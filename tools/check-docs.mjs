@@ -19,7 +19,10 @@ const unformat = (text) =>
 
 const plain = (text) => {
   const code = [];
-  const masked = text.replace(/(`+)([\s\S]*?)\1/g, (_, __, inner) => `\uE000${code.push(inner) - 1}\uE001`);
+  const masked = text.replace(
+    /(`+)([\s\S]*?)\1|\\([!-\/:-@[-`{-~])/g,
+    (_, __, inner, escaped) => `\uE000${code.push(inner ?? escaped) - 1}\uE001`,
+  );
   return unformat(masked).replace(/\uE000(\d+)\uE001/g, (_, i) => code[Number(i)]);
 };
 

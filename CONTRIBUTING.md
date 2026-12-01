@@ -31,13 +31,13 @@ The tests run on linux-x64 and darwin-arm64. The pixel gate needs the bundle tha
 
 Every golden comes from Chromium in the reference container. sosie output never becomes a golden.
 
-- `tools/oracle/ref/Dockerfile` defines the reference image. `tools/oracle/capture.sh` runs the captures in that image and refuses every other image id.
+- `tools/oracle/ref/Dockerfile` defines the reference image. `tools/oracle/capture.sh` runs on a Docker host, starts every capture in that image and refuses every other image id.
 - Captures run on linux/amd64. [SPEC.md](SPEC.md#goldens) names the browser, the fonts, the locale, the clock and the dpr.
 - Geometry goldens live in `tests/golden/synthetic`. The PNG goldens live in a release asset, which `tests/golden/pixels.lock.json` pins by SHA-256.
 
 To change a golden:
 
-1. Run `tools/oracle/capture.sh` in the reference image.
+1. Run `tools/oracle/capture.sh` on a Docker host that holds the reference image.
 2. For new PNGs, pack them with `python3 tools/oracle/mkbundle.py target/oracle <asset>.tar.gz`, publish the asset as a new prerelease `goldens-<n>`, and pin its tag, name and SHA-256 in `tests/golden/pixels.lock.json`.
 3. Run `node tools/golden-stamp.mjs --write`. `tests/golden/stamps.json` then records the hashes of the inputs, the geometry, the harness, the fonts lock and the pixel bundle.
 4. Commit the goldens, the stamps and the lock in one pull request.

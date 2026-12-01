@@ -6,8 +6,7 @@ body:
     id: input
     attributes:
       label: Input
-      description: The input you passed to sosie, as text or as an attached file.
-      render: json
+      description: The input you passed to sosie. Paste it or attach it as a file.
     validations:
       required: true
   - type: textarea

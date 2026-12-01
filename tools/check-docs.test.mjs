@@ -14,18 +14,30 @@ function repo(files) {
   return root;
 }
 
-const guide = "# Guide\n\n## Set up `cargo` twice\n\n## Set up `cargo` twice\n";
+const guide = [
+  "# Guide",
+  "## Set up `cargo` twice",
+  "## Set up `cargo` twice",
+  "# foo",
+  "# foo",
+  "# foo-1",
+  "## _Usage_",
+  "Setext title\n------------",
+].join("\n\n");
 
 test("accepts links, fragments, images and picture sources that resolve", () => {
   const root = repo({
     "docs/guide.md": guide,
     "docs/a.png": "",
     "docs/b.png": "",
+    "docs/a b.png": "",
     "README.md": [
       "# Title",
       "[guide](docs/guide.md) [twice](docs/guide.md#set-up-cargo-twice-1) [top](#title)",
+      "[third](docs/guide.md#foo-1-1) [usage](docs/guide.md#usage) [setext](docs/guide.md#setext-title)",
       "![a](docs/a.png) [https](https://example.com) [mail](mailto:a@b.c) [dir](docs/)",
-      '<picture><source srcset="docs/b.png 2x, docs/a.png"><img src="docs/a.png"></picture>',
+      "[![a](docs/a.png)](docs/guide.md 'title') ![space](<docs/a b.png>) ![raw](docs/a.png?raw=true)",
+      '<picture><source srcset="docs/b.png 2x, docs/a.png"><img src = "docs/a.png"></picture>',
       "[ref]: docs/guide.md",
       "~~~sh\n[skipped](missing.md)\n~~~",
       "`[skipped](missing.md)`",
@@ -37,25 +49,36 @@ test("accepts links, fragments, images and picture sources that resolve", () => 
 test("reports each dead path, fragment and image", () => {
   const root = repo({
     "docs/guide.md": guide,
+    "docs/a.png": "",
     "README.md": [
       "# Title",
       "[gone](docs/gone.md)",
-      "[bad](docs/guide.md#nowhere)",
-      "[self](#missing)",
+      "[bad](docs/guide.md#nowhere) [emphasis](docs/guide.md#_usage_)",
+      "[self](#missing) [fenced](#ghost)",
+      "~~~html\n<a name=\"ghost\"></a>\n~~~",
       "![img](docs/missing.png)",
-      '<source srcset="docs/dark.png">',
+      "[![a](docs/a.png)](docs/linked.md 'title') ![space](<docs/no such.png>)",
+      "<source srcset='docs/dark.png'> <img src = \"docs/spaced.png\">",
       "[ref]: docs/old.md",
       "[up](../outside.md)",
     ].join("\n"),
   });
-  assert.deepEqual(check(root, ["README.md", "SECURITY.md"]).sort(), [
-    "README.md: docs/gone.md points at missing docs/gone.md",
-    "README.md: docs/guide.md#nowhere names no heading in docs/guide.md",
-    "README.md: #missing names no heading in README.md",
-    "README.md: docs/missing.png points at missing docs/missing.png",
-    "README.md: docs/old.md points at missing docs/old.md",
-    "README.md: docs/dark.png points at missing docs/dark.png",
-    "README.md: ../outside.md leaves the repository",
-    "SECURITY.md: file missing",
-  ].sort());
+  assert.deepEqual(
+    check(root, ["README.md", "SECURITY.md"]).sort(),
+    [
+      "README.md: docs/gone.md points at missing docs/gone.md",
+      "README.md: docs/guide.md#nowhere names no heading in docs/guide.md",
+      "README.md: docs/guide.md#_usage_ names no heading in docs/guide.md",
+      "README.md: #missing names no heading in README.md",
+      "README.md: #ghost names no heading in README.md",
+      "README.md: docs/missing.png points at missing docs/missing.png",
+      "README.md: docs/linked.md points at missing docs/linked.md",
+      "README.md: docs/no such.png points at missing docs/no such.png",
+      "README.md: docs/dark.png points at missing docs/dark.png",
+      "README.md: docs/spaced.png points at missing docs/spaced.png",
+      "README.md: docs/old.md points at missing docs/old.md",
+      "README.md: ../outside.md leaves the repository",
+      "SECURITY.md: file missing",
+    ].sort(),
+  );
 });

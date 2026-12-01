@@ -9,31 +9,57 @@ const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 const stripFences = (text) => text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$/gm, "");
 const stripCode = (text) => stripFences(text).replace(/(`+)[\s\S]*?\1/g, "");
 
+const plain = (text) =>
+  text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/(^|[^\p{L}\p{N}_])_{1,3}(?=\S)(.+?)(?<=\S)_{1,3}(?![\p{L}\p{N}_])/gu, "$1$2")
+    .replace(/[`*~]/g, "");
+
+function headings(markdown) {
+  const text = stripFences(markdown);
+  const atx = [...text.matchAll(/^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/gm)];
+  const setext = [...text.matchAll(/^ {0,3}([^\s#|>*+-].*)\n {0,3}(?:=+|-+)[ \t]*$/gm)];
+  return [...atx, ...setext].sort((a, b) => a.index - b.index).map((m) => m[1].trim());
+}
+
+const attrs = (text, name) =>
+  [...text.matchAll(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, "gi"))].map(
+    (m) => m[1] ?? m[2] ?? m[3],
+  );
+
 export function slugs(markdown) {
   const seen = new Map();
   const out = new Set();
-  for (const [, raw] of stripFences(markdown).matchAll(/^#{1,6}[ \t]+(.+?)[ \t#]*$/gm)) {
-    const text = raw
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/<[^>]+>/g, "")
-      .replace(/[`*~]/g, "");
-    const base = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
-    const n = seen.get(base) ?? 0;
-    seen.set(base, n + 1);
-    out.add(n === 0 ? base : `${base}-${n}`);
+  for (const heading of headings(markdown)) {
+    const base = plain(heading).toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+    let slug = base;
+    while (seen.has(slug)) {
+      const n = seen.get(base) + 1;
+      seen.set(base, n);
+      slug = `${base}-${n}`;
+    }
+    seen.set(slug, 0);
+    out.add(slug);
   }
-  for (const [, id] of markdown.matchAll(/<a\s[^>]*(?:name|id)="([^"]+)"/g)) out.add(id);
+  for (const [, tag] of stripFences(markdown).matchAll(/<a(\s[^>]*)>/gi)) {
+    for (const id of [...attrs(tag, "name"), ...attrs(tag, "id")]) out.add(id);
+  }
   return out;
 }
+
+const unbracket = (dest) => dest.replace(/^<(.*)>$/, "$1");
 
 export function targets(markdown) {
   const text = stripCode(markdown);
   const found = [];
-  for (const [, target] of text.matchAll(/!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) found.push(target);
-  for (const [, target] of text.matchAll(/^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+"[^"]*")?\s*$/gm)) found.push(target);
-  for (const [, target] of text.matchAll(/\s(?:href|src)="([^"]+)"/g)) found.push(target);
-  for (const [, set] of text.matchAll(/\ssrcset="([^"]+)"/g)) {
-    for (const entry of set.split(",")) found.push(entry.trim().split(/\s+/)[0]);
+  for (const [, dest] of text.matchAll(/\]\(\s*(<[^>\n]*>|[^\s()]+)/g)) found.push(unbracket(dest));
+  for (const [, dest] of text.matchAll(/^ {0,3}\[[^\]]+\]:\s*(<[^>\n]*>|\S+)/gm)) found.push(unbracket(dest));
+  for (const [, tag] of text.matchAll(/<[a-z][a-z0-9-]*(\s[^>]*)>/gi)) {
+    found.push(...attrs(tag, "href"), ...attrs(tag, "src"));
+    for (const set of attrs(tag, "srcset")) {
+      for (const entry of set.split(",")) found.push(entry.trim().split(/\s+/)[0]);
+    }
   }
   return found.filter(Boolean);
 }
@@ -53,8 +79,8 @@ export function check(root, docs = DOCS) {
     }
     for (const target of targets(readFileSync(file, "utf8"))) {
       if (EXTERNAL.test(target) || target.startsWith("//")) continue;
-      const [pathPart, fragment] = target.split("#", 2);
-      const path = decodeURIComponent(pathPart);
+      const [withQuery, fragment] = target.split("#", 2);
+      const path = decodeURIComponent(withQuery.split("?")[0]);
       const dest = path === "" ? file : path.startsWith("/") ? join(root, path) : resolve(dirname(file), path);
       const shown = relative(root, dest) || ".";
       if (shown.startsWith("..")) {

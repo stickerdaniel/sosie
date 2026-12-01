@@ -12,7 +12,7 @@ const stripCode = (text) => stripFences(text).replace(/(`+)[\s\S]*?\1/g, "");
 const unformat = (text) =>
   text
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/(^|[^\p{L}\p{N}_])_{1,3}(?=\S)(.+?)(?<=\S)_{1,3}(?![\p{L}\p{N}_])/gu, "$1$2")
     .replace(/[*~]/g, "");
 

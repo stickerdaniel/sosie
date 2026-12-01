@@ -23,7 +23,8 @@ refuse() {
 verify="$release_dir/verify.sh"
 pass "genuine archive" "$verify" "$genuine" "$version" "$target"
 refuse "wrong version" "$verify" "$genuine" "9.9.9" "$target"
-refuse "wrong target" "$verify" "$genuine" "$version" darwin-arm64
+refuse "wrong target format" "$verify" "$genuine" "$version" darwin-arm64
+refuse "wrong target machine" "$verify" "$genuine" "$version" linux-arm64
 
 tree="$work/tree"
 mkdir -p "$tree/tools"
@@ -63,20 +64,30 @@ set_dir
 cp "$genuine" "$work/set/sosie-$version-win32-arm64.zip"
 echo "$(sha256_file "$genuine")  sosie-$version-win32-arm64.zip" >> "$work/set/SHA256SUMS"
 refuse "SHA256SUMS with one extra archive" manifest
+set_dir
+printf '%s' "$(cat "$work/set/SHA256SUMS")" > "$work/sums" && mv "$work/sums" "$work/set/SHA256SUMS"
+last="$(archive_names "$version" | tail -1)"
+echo x >> "$work/set/$last"
+refuse "SHA256SUMS without a final newline and a changed last archive" manifest
 
 set_dir
 commit=0123456789abcdef0123456789abcdef01234567
 mkdir "$work/stub"
 cat > "$work/stub/gh" <<'STUB'
 #!/usr/bin/env bash
-echo "gh $*" >> "$STUB_LOG"
+line="gh"
+for arg in "$@"; do
+  case "$arg" in "$STUB_DIR"/*) arg="${arg##*/}" ;; esac
+  line+=" $arg"
+done
+echo "$line" >> "$STUB_LOG"
 case "$1 $2" in
+  "api repos/{owner}/{repo}/commits/"*) echo "$STUB_TAGGED" ;;
   "release view")
     case "$STUB_STATE" in
       none) echo "release not found" >&2; exit 1 ;;
-      draft-same) echo '{"isDraft":true,"targetCommitish":"'"$STUB_COMMIT"'","assets":[{"name":"SHA256SUMS"}]}' ;;
-      draft-other) echo '{"isDraft":true,"targetCommitish":"fedcba9876543210fedcba9876543210fedcba98","assets":[]}' ;;
-      published) echo '{"isDraft":false,"targetCommitish":"'"$STUB_COMMIT"'","assets":[]}' ;;
+      draft) echo '{"isDraft":true,"assets":[{"name":"SHA256SUMS"},{"name":"sosie-x.tar.gz"}]}' ;;
+      published) echo '{"isDraft":false,"assets":[]}' ;;
       error) echo "HTTP 502" >&2; exit 1 ;;
     esac ;;
   "release upload") [ -z "${STUB_FAIL_UPLOAD:-}" ] || { echo "upload failed" >&2; exit 1; } ;;
@@ -84,28 +95,53 @@ esac
 STUB
 chmod +x "$work/stub/gh"
 
+tag="v$version"
+lookup="gh api repos/{owner}/{repo}/commits/$tag --jq .sha"
+view="gh release view $tag --json isDraft,assets"
+create="gh release create $tag --draft --verify-tag --title $tag --generate-notes"
+upload="gh release upload $tag SHA256SUMS $(archive_names "$version" | tr '\n' ' ' | sed 's/ $//')"
+edit="gh release edit $tag --draft=false --latest"
+deletes="gh release delete-asset $tag SHA256SUMS --yes
+gh release delete-asset $tag sosie-x.tar.gz --yes"
+
 publish_case() {
-  local label=$1 state=$2 want_status=$3 want_calls=$4 fail_upload=${5:-}
+  local label=$1 state=$2 tagged=$3 want_status=$4 want_calls=$5 fail_upload=${6:-}
   : > "$work/calls.log"
   local status=0
-  PATH="$work/stub:$PATH" STUB_LOG="$work/calls.log" STUB_STATE="$state" STUB_COMMIT="$commit" STUB_FAIL_UPLOAD="$fail_upload" \
+  PATH="$work/stub:$PATH" STUB_LOG="$work/calls.log" STUB_DIR="$work/set" STUB_STATE="$state" STUB_TAGGED="$tagged" STUB_FAIL_UPLOAD="$fail_upload" \
     "$release_dir/publish.sh" "$version" "$work/set" "$commit" > "$work/out.log" 2>&1 || status=$?
   local calls
-  calls="$(cut -d' ' -f2-4 "$work/calls.log" | tr '\n' ';')"
+  calls="$(cat "$work/calls.log")"
   if { [ "$want_status" = 0 ] && [ "$status" = 0 ]; } || { [ "$want_status" = fail ] && [ "$status" != 0 ]; }; then
     if [ "$calls" = "$want_calls" ]; then echo "ok   publish: $label"; return; fi
   fi
-  echo "FAIL publish: $label: status $status, calls $calls; want $want_status, $want_calls"
+  echo "FAIL publish: $label: status $status; calls:"
+  echo "$calls"
+  echo "want $want_status, calls:"
+  echo "$want_calls"
   cat "$work/out.log"
   failures=$((failures + 1))
 }
-tag="v$version"
-publish_case "no release" none 0 "release view $tag;release create $tag;release upload $tag;release edit $tag;"
-publish_case "draft at the same commit" draft-same 0 "release view $tag;release delete-asset $tag;release upload $tag;release edit $tag;"
-publish_case "draft at another commit" draft-other fail "release view $tag;"
-publish_case "published release" published fail "release view $tag;"
-publish_case "unknown gh error" error fail "release view $tag;"
-publish_case "failing upload" none fail "release view $tag;release create $tag;release upload $tag;" 1
+other=fedcba9876543210fedcba9876543210fedcba98
+publish_case "no release" none "$commit" 0 "$lookup
+$view
+$create
+$upload
+$edit"
+publish_case "draft at the same commit" draft "$commit" 0 "$lookup
+$view
+$deletes
+$upload
+$edit"
+publish_case "tag at another commit" draft "$other" fail "$lookup"
+publish_case "published release" published "$commit" fail "$lookup
+$view"
+publish_case "unknown gh error" error "$commit" fail "$lookup
+$view"
+publish_case "failing upload" none "$commit" fail "$lookup
+$view
+$create
+$upload" 1
 
 [ "$failures" -eq 0 ] || fail "$failures selftest cases failed"
 echo "selftest ok"

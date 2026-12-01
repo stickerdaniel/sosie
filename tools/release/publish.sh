@@ -11,17 +11,18 @@ tag="v$version"
 files=("$dir/SHA256SUMS")
 while IFS= read -r name; do files+=("$dir/$name"); done < <(archive_names "$version")
 
+tagged="$(gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha)"
+[ "$tagged" = "$commit" ] || fail "tag $tag points at $tagged, not $commit; nothing changed"
+
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
-if view="$(gh release view "$tag" --json isDraft,targetCommitish,assets 2> "$err")"; then
+if view="$(gh release view "$tag" --json isDraft,assets 2> "$err")"; then
   [ "$(jq -r .isDraft <<< "$view")" = true ] || fail "release $tag is published; nothing changed"
-  target="$(jq -r .targetCommitish <<< "$view")"
-  [ "$target" = "$commit" ] || fail "draft $tag targets $target, not $commit; nothing changed"
   while IFS= read -r asset; do
     [ -z "$asset" ] || gh release delete-asset "$tag" "$asset" --yes
   done < <(jq -r '.assets[].name' <<< "$view")
 elif grep -q 'release not found' "$err"; then
-  gh release create "$tag" --draft --verify-tag --target "$commit" --title "$tag" --generate-notes
+  gh release create "$tag" --draft --verify-tag --title "$tag" --generate-notes
 else
   cat "$err" >&2
   fail "gh release view $tag failed"

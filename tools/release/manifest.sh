@@ -24,7 +24,7 @@ $(diff <(echo "$expected") <(echo "$listed") || true)"
     present="$(cd "$dir" && find . -maxdepth 1 -type f -name 'sosie-*' | sed 's|^\./||' | LC_ALL=C sort)"
     [ "$present" = "$expected" ] || fail "archives in $dir differ from the target list:
 $(diff <(echo "$expected") <(echo "$present") || true)"
-    while read -r digest name; do
+    while read -r digest name || [ -n "$digest" ]; do
       name="${name#\*}"
       got="$(sha256_file "$dir/$name")"
       [ "$got" = "$digest" ] || fail "$name has SHA-256 $got, SHA256SUMS lists $digest"

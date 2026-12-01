@@ -16,11 +16,11 @@ const unformat = (text) =>
     .replace(/(^|[^\p{L}\p{N}_])_{1,3}(?=\S)(.+?)(?<=\S)_{1,3}(?![\p{L}\p{N}_])/gu, "$1$2")
     .replace(/[*~]/g, "");
 
-const plain = (text) =>
-  text
-    .split(/(`+)([\s\S]*?)\1/)
-    .map((part, i) => (i % 3 === 0 ? unformat(part) : i % 3 === 2 ? part : ""))
-    .join("");
+const plain = (text) => {
+  const code = [];
+  const masked = text.replace(/(`+)([\s\S]*?)\1/g, (_, __, inner) => `\uE000${code.push(inner) - 1}\uE001`);
+  return unformat(masked).replace(/\uE000(\d+)\uE001/g, (_, i) => code[Number(i)]);
+};
 
 function headings(markdown) {
   const text = stripFences(markdown);
@@ -31,10 +31,16 @@ function headings(markdown) {
 
 const TAG = /<([a-z][a-z0-9-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/gi;
 
-const attrs = (text, name) =>
-  [...text.matchAll(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, "gi"))].map(
-    (m) => m[1] ?? m[2] ?? m[3],
-  );
+const ATTR = /\s*([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gy;
+
+const attrs = (text, name) => {
+  const values = [];
+  ATTR.lastIndex = 0;
+  for (let m; (m = ATTR.exec(text)) && m[0]; ) {
+    if (m[1].toLowerCase() === name) values.push(m[2] ?? m[3] ?? m[4] ?? "");
+  }
+  return values;
+};
 
 export function slugs(markdown) {
   const seen = new Map();

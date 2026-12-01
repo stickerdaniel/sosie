@@ -25,6 +25,8 @@ const guide = [
   "Setext title\n------------",
   "## `_code_` name",
   "1. Step\n---",
+  "## _Use `code` here_",
+  "## [Read `cargo`](guide.md)",
 ].join("\n\n");
 
 test("accepts links, fragments, images and picture sources that resolve", () => {
@@ -43,6 +45,8 @@ test("accepts links, fragments, images and picture sources that resolve", () => 
       '<picture><source srcset="docs/b.png 2x, docs/a.png"><img src = "docs/a.png"></picture>',
       "[code](docs/guide.md#_code_-name) [parens](docs/guide(1).md)",
       '<picture><source media="(width > 600px)" srcset="docs/b.png"></picture>',
+      "[use](docs/guide.md#use-code-here) [read](docs/guide.md#read-cargo)",
+      `<img alt='Example: width > 600, src="sample.png"' src="docs/a.png">`,
       "[ref]: docs/guide.md",
       "~~~sh\n[skipped](missing.md)\n~~~",
       "`[skipped](missing.md)`",
@@ -67,6 +71,7 @@ test("reports each dead path, fragment and image", () => {
       "[ref]: docs/old.md",
       "[up](../outside.md)",
       "[parens](docs/guide.md(missing)) [list](docs/guide.md#1-step) [code](docs/guide.md#code-name)",
+      "[use](docs/guide.md#_use-code-here_) [read](docs/guide.md#read-cargoguidemd)",
       '<picture><source media="(width > 600px)" srcset="docs/wide.png"></picture>',
     ].join("\n"),
   });
@@ -89,6 +94,8 @@ test("reports each dead path, fragment and image", () => {
       "README.md: docs/guide.md#1-step names no heading in docs/guide.md",
       "README.md: docs/guide.md#code-name names no heading in docs/guide.md",
       "README.md: docs/wide.png points at missing docs/wide.png",
+      "README.md: docs/guide.md#_use-code-here_ names no heading in docs/guide.md",
+      "README.md: docs/guide.md#read-cargoguidemd names no heading in docs/guide.md",
       "SECURITY.md: file missing",
     ].sort(),
   );

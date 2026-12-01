@@ -6,9 +6,9 @@ use sosie_core::chart::{
     format_change, format_value, percent_change, render, tone, FONT_STACK, PRIMER,
 };
 use sosie_core::{
-    layout, rasterize, Chart, ChartError, Direction, DisplayList, Family, FamilyList, Fonts,
-    Inline, Item, LimitError, MetricError, OverflowWrap, Palette, Paragraph, Pixmap, Radii, Rect,
-    Rendered, Rgba, Shape, TextStyle, Theme, Tone, WhiteSpace, WrappedName,
+    layout, rasterize, Advances, Chart, ChartError, Direction, DisplayList, Family, FamilyList,
+    Fonts, Inline, Item, LimitError, MetricError, OverflowWrap, Palette, Paragraph, Pixmap, Radii,
+    Rect, Rendered, Rgba, Shape, TextStyle, Theme, Tone, WhiteSpace, WrappedName,
 };
 use std::collections::BTreeMap;
 
@@ -180,6 +180,7 @@ fn measure(text: &str, size: f32, weight: u16, white_space: WhiteSpace, width: f
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 2.0,
+        advances: Advances::Exact,
     };
     let inlines = [Inline::Text {
         text: text.to_string(),

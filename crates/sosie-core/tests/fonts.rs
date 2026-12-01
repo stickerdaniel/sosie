@@ -4,8 +4,8 @@ use common::{all_fonts, hex, read, LAZY_FONTS, MONO, SANS};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sosie_core::{
-    layout, Direction, DisplayList, FamilyList, FontError, Fonts, Inline, Item, OverflowWrap, Pack,
-    Paragraph, TextStyle, WhiteSpace,
+    layout, Advances, Direction, DisplayList, FamilyList, FontError, Fonts, Inline, Item,
+    OverflowWrap, Pack, Paragraph, TextStyle, WhiteSpace,
 };
 
 #[derive(Deserialize)]
@@ -42,6 +42,7 @@ fn faces(fonts: &Fonts, text: &str, style: TextStyle) -> Vec<&'static str> {
         overflow_wrap: OverflowWrap::Anywhere,
         direction: Direction::Auto,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let t = layout(
         fonts,

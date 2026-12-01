@@ -72,6 +72,13 @@ pub struct Paragraph {
     pub overflow_wrap: OverflowWrap,
     pub direction: Direction,
     pub dpr: f32,
+    pub advances: Advances,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Advances {
+    Exact,
+    FreeType,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -320,11 +327,20 @@ struct Para<'a> {
     strut: (f32, f32),
     tab_space: f32,
     subpixel: bool,
+    advances: Advances,
 }
 
-fn space_width(fonts: &Fonts, face: FaceId, size: f32) -> f32 {
+fn space_width(fonts: &Fonts, face: FaceId, size: f32, advances: Advances) -> f32 {
     let mut gl = Vec::new();
-    shape::shape(fonts.expect(face), " ", size, false, None, &mut gl);
+    shape::shape(
+        fonts.expect(face),
+        " ",
+        size,
+        advances,
+        false,
+        None,
+        &mut gl,
+    );
     gl.iter().map(|g| g.adv).sum()
 }
 
@@ -685,8 +701,9 @@ impl<'a> Para<'a> {
             avail: para.width,
             rtl_base,
             strut,
-            tab_space: space_width(fonts, strut_style.primary, para.strut.size),
+            tab_space: space_width(fonts, strut_style.primary, para.strut.size, para.advances),
             subpixel,
+            advances: para.advances,
         };
         p.adv = p.shape_range(0, n).0;
         p
@@ -716,6 +733,7 @@ impl<'a> Para<'a> {
             self.fonts.expect(first.face),
             sub,
             st.size,
+            self.advances,
             first.level % 2 == 1,
             script::hb_script(first.script),
             glyphs,

@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::{render_markdown, MarkdownError};
-use sosie_core::{rasterize, Fonts, LimitError, Limits, Theme};
+use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Theme};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -478,6 +478,53 @@ fn font_scale_outside_the_range_fails() {
             );
         }
     }
+}
+
+fn glyph_items(out: &sosie_core::github::Rendered) -> Vec<(f32, f32)> {
+    out.list
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Glyphs {
+                x,
+                baseline,
+                glyphs,
+                ..
+            } => glyphs.first().map(|g| (x + g.x, *baseline)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn glyph_rows_round_like_chromium() {
+    let fonts = all_fonts();
+    for (page_y, rows) in [
+        (0.25, [29, 30]),
+        (0.625, [31, 30]),
+        (0.875, [30, 31]),
+        (0.9375, [30, 31]),
+    ] {
+        let opts = Options {
+            page_y,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, "<p>l<code>l</code></p>", &opts).unwrap();
+        let got: Vec<i64> = glyph_items(&out)
+            .iter()
+            .map(|(_, b)| (b * 2.0).round() as i64)
+            .collect();
+        assert_eq!(got, rows, "page y {page_y}");
+    }
+}
+
+#[test]
+fn inline_items_start_where_chromium_puts_them() {
+    let fonts = all_fonts();
+    let body = "<p>The old plan <del>used three passes</del> uses one pass</p>";
+    let out = render_markdown(&fonts, body, &Options::new(454.0, Theme::Light)).unwrap();
+    let starts: Vec<f32> = glyph_items(&out).iter().map(|(x, _)| x * 64.0).collect();
+    assert_eq!(starts, [0.0, 5419.0, 13011.0]);
 }
 
 #[test]

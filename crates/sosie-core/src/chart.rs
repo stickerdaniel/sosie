@@ -3,7 +3,7 @@ use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
 use crate::text::{
-    layout, Direction, Inline, InlineBox, OverflowWrap, Paragraph, TextLayout, TextStyle,
+    layout, Advances, Direction, Inline, InlineBox, OverflowWrap, Paragraph, TextLayout, TextStyle,
     WhiteSpace,
 };
 use std::fmt;
@@ -420,6 +420,7 @@ impl Typesetter<'_> {
             overflow_wrap: OverflowWrap::Normal,
             direction: Direction::Ltr,
             dpr: CHECKED_DPR,
+            advances: Advances::Exact,
         };
         layout(self.fonts, &para, inlines).expect("chart font sizes lie within the layout limits")
     }

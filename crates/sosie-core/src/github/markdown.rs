@@ -6,8 +6,8 @@ use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
 use crate::text::{
-    layout, Direction, Inline, InlineBackground, LayoutError, OverflowWrap, Paragraph, TextLayout,
-    TextStyle, WhiteSpace,
+    layout, Advances, Direction, Inline, InlineBackground, LayoutError, OverflowWrap, Paragraph,
+    TextLayout, TextStyle, WhiteSpace,
 };
 use std::collections::BTreeSet;
 use std::fmt;
@@ -1041,6 +1041,7 @@ impl<'a> Engine<'a> {
             overflow_wrap: wrap,
             direction: Direction::Ltr,
             dpr: self.dpr,
+            advances: Advances::FreeType,
         };
         Ok(layout(self.fonts, &p, &para.inlines)?)
     }

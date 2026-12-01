@@ -9,21 +9,21 @@ const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 const stripFences = (text) => text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$/gm, "");
 const stripCode = (text) => stripFences(text).replace(/(`+)[\s\S]*?\1/g, "");
 
+const INLINE = /(`+)([\s\S]*?)\1|<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>|\\([!-\/:-@[-`{-~])/g;
+
 const unformat = (text) =>
   text
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/(^|[^\p{L}\p{N}_])_{1,3}(?=\S)(.+?)(?<=\S)_{1,3}(?![\p{L}\p{N}_])/gu, "$1$2")
     .replace(/[*~]/g, "");
 
 const plain = (text) => {
-  const code = [];
-  const masked = text.replace(
-    /(`+)([\s\S]*?)\1|\\([!-\/:-@[-`{-~])/g,
-    (_, __, inner, escaped) => `\uE000${code.push(inner ?? escaped) - 1}\uE001`,
-  );
-  return unformat(masked).replace(/\uE000(\d+)\uE001/g, (_, i) => code[Number(i)]);
+  const kept = [];
+  const masked = text.replace(INLINE, (_, __, code, escaped) => {
+    const literal = code ?? escaped;
+    return literal === undefined ? "" : `\uE000${kept.push(literal) - 1}\uE001`;
+  });
+  return unformat(masked).replace(/\uE000(\d+)\uE001/g, (_, i) => kept[Number(i)]);
 };
 
 function headings(markdown) {

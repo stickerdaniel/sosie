@@ -30,6 +30,7 @@ const guide = [
   "## Vec<`T`>",
   "## Content <!-- omit in toc --><!-- markdownlint-disable -->",
   "## About \\<!-- literal --> and \\_x\\_",
+  "## Before<!-- \\-->After",
 ].join("\n\n");
 
 test("accepts links, fragments, images and picture sources that resolve", () => {
@@ -49,7 +50,7 @@ test("accepts links, fragments, images and picture sources that resolve", () => 
       "[code](docs/guide.md#_code_-name) [parens](docs/guide(1).md)",
       '<picture><source media="(width > 600px)" srcset="docs/b.png"></picture>',
       "[use](docs/guide.md#use-code-here) [read](docs/guide.md#read-cargo) [vec](docs/guide.md#vect) [content](docs/guide.md#content-)",
-      "[about](docs/guide.md#about----literal----and-_x_)",
+      "[about](docs/guide.md#about----literal----and-_x_) [before](docs/guide.md#beforeafter)",
       `<img alt='Example: width > 600, src="sample.png"' src="docs/a.png">`,
       "[ref]: docs/guide.md",
       "~~~sh\n[skipped](missing.md)\n~~~",
@@ -77,6 +78,7 @@ test("reports each dead path, fragment and image", () => {
       "[parens](docs/guide.md(missing)) [list](docs/guide.md#1-step) [code](docs/guide.md#code-name)",
       "[use](docs/guide.md#_use-code-here_) [read](docs/guide.md#read-cargoguidemd) [vec](docs/guide.md#vec)",
       "[content](docs/guide.md#content----omit-in-toc------markdownlint-disable---) [about](docs/guide.md#about--and-x)",
+      "[before](docs/guide.md#before-----after)",
       '<picture><source media="(width > 600px)" srcset="docs/wide.png"></picture>',
     ].join("\n"),
   });
@@ -104,6 +106,7 @@ test("reports each dead path, fragment and image", () => {
       "README.md: docs/guide.md#vec names no heading in docs/guide.md",
       "README.md: docs/guide.md#content----omit-in-toc------markdownlint-disable--- names no heading in docs/guide.md",
       "README.md: docs/guide.md#about--and-x names no heading in docs/guide.md",
+      "README.md: docs/guide.md#before-----after names no heading in docs/guide.md",
       "SECURITY.md: file missing",
     ].sort(),
   );

@@ -137,11 +137,12 @@ fn the_palette_equals_the_primer_tokens() {
     assert_eq!(tokens.package, PRIMER);
     assert_eq!(tokens.font_stack, FONT_STACK);
     for (name, theme) in [("light", Theme::Light), ("dark", Theme::Dark)] {
-        let want: BTreeMap<&str, Rgba> = tokens.themes[name]
-            .iter()
-            .map(|(k, v)| (k.as_str(), hex(v)))
+        let got = named(theme.palette());
+        let want: BTreeMap<&str, Rgba> = got
+            .keys()
+            .map(|&k| (k, hex(&tokens.themes[name][k])))
             .collect();
-        assert_eq!(named(theme.palette()), want, "{name}");
+        assert_eq!(got, want, "{name}");
     }
 }
 

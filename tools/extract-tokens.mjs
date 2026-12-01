@@ -19,22 +19,32 @@ const TOKENS = [
   "fgColor-muted",
   "fgColor-success",
   "fgColor-danger",
+  "fgColor-accent",
+  ...[
+    "brackethighlighter-angle", "brackethighlighter-unmatched", "carriage-return-bg", "carriage-return-text", "comment",
+    "constant", "constant-other-reference-link", "entity", "entity-tag", "invalid-illegal-bg", "invalid-illegal-text",
+    "keyword", "markup-bold", "markup-changed-bg", "markup-changed-text", "markup-deleted-bg", "markup-deleted-text",
+    "markup-heading", "markup-ignored-bg", "markup-ignored-text", "markup-inserted-bg", "markup-inserted-text",
+    "markup-italic", "markup-list", "meta-diff-range", "storage-modifier-import", "string", "string-regexp",
+    "sublimelinter-gutter-mark", "variable",
+  ].map((t) => `color-prettylights-syntax-${t}`),
 ];
 
 const dir = await mkdtemp(join(tmpdir(), "primer-"));
 try {
-  const { stdout } = await run("npm", ["pack", "@primer/primitives@latest", "--silent", "--pack-destination", dir]);
+  const { stdout } = await run("npm", ["pack", "@primer/primitives@11.10.0", "--silent", "--pack-destination", dir]);
   await run("tar", ["xzf", join(dir, stdout.trim()), "-C", dir]);
   const pkg = JSON.parse(await readFile(join(dir, "package/package.json"), "utf8"));
   const read = async (theme) => {
     const css = await readFile(join(dir, `package/dist/css/functional/themes/${theme}.css`), "utf8");
-    return Object.fromEntries(
-      TOKENS.map((token) => {
-        const match = css.match(new RegExp(`--${token}:\\s*([^;]+);`));
-        if (!match) throw new Error(`${theme}.css has no --${token}`);
-        return [token, match[1].trim()];
-      }),
-    );
+    const value = (token, depth = 0) => {
+      const match = css.match(new RegExp(`--${token}:\\s*([^;]+);`));
+      if (!match || depth > 8) throw new Error(`${theme}.css has no --${token}`);
+      const v = match[1].trim();
+      const ref = v.match(/^var\(--([^,)]+)\)$/);
+      return ref ? value(ref[1], depth + 1) : v;
+    };
+    return Object.fromEntries(TOKENS.map((token) => [token, value(token)]));
   };
   const typography = await readFile(join(dir, "package/dist/css/functional/typography/typography.css"), "utf8");
   const fontStack = typography.match(/--fontStack-system:\s*([^;]+);/)?.[1].trim();

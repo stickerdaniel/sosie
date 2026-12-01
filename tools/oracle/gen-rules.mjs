@@ -1,0 +1,237 @@
+import { readFileSync, writeFileSync } from "node:fs";
+
+const RULES = "crates/sosie-core/rules/github-web.json";
+const TOKENS = "assets/primer-tokens.json";
+const OUT = "crates/sosie-core/src/github/rules.rs";
+
+const captured = JSON.parse(readFileSync(RULES, "utf8")).rules;
+const tokens = JSON.parse(readFileSync(TOKENS, "utf8")).themes;
+const px = (v) => {
+  const n = Number.parseFloat(v);
+  if (!Number.isFinite(n)) throw new Error(`not a length: ${v}`);
+  return n;
+};
+const num = (v) => {
+  const s = String(Number(v.toFixed(6)));
+  return s.includes(".") || s.includes("e") ? s : `${s}.0`;
+};
+
+function rule(name) {
+  const seen = [];
+  for (const [variant, kinds] of Object.entries(captured))
+    for (const [kind, rules] of Object.entries(kinds)) if (rules[name]) seen.push({ where: `${variant}/${kind}`, r: rules[name] });
+  if (!seen.length) throw new Error(`${RULES} holds no rule ${name}`);
+  return seen;
+}
+
+const LAYOUT = ["fontSize", "fontWeight", "fontStyle", "lineHeight", "marginBottom", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderBottomWidth", "borderLeftWidth", "borderTopLeftRadius", "textUnderlineOffset", "verticalAlign", "whiteSpace", "tabSize", "height"];
+
+function layout(name, skip = []) {
+  const seen = rule(name);
+  const first = seen[0];
+  for (const s of seen)
+    for (const p of LAYOUT)
+      if (!skip.includes(p) && s.r[p] !== first.r[p]) throw new Error(`${name}.${p} differs: ${first.where} ${first.r[p]}, ${s.where} ${s.r[p]}`);
+  return first.r;
+}
+
+function color(css) {
+  const m = css.match(/^rgba?\(([^)]+)\)$/);
+  if (!m) throw new Error(`not a color: ${css}`);
+  const [r, g, b, a = "1"] = m[1].split(",").map((x) => x.trim());
+  return [Number(r), Number(g), Number(b), Math.round(Number(a) * 255)];
+}
+
+function hex(v) {
+  const s = v.replace("#", "");
+  const n = (i) => Number.parseInt(s.slice(i, i + 2), 16);
+  return [n(0), n(2), n(4), s.length === 8 ? n(6) : 255];
+}
+
+const rgba = ([r, g, b, a]) => `Rgba { r: ${r}, g: ${g}, b: ${b}, a: ${a} }`;
+
+const SYNTAX = [
+  ["pl-c", "comment"],
+  ["pl-c1", "constant"],
+  ["pl-e", "entity"],
+  ["pl-en", "entity"],
+  ["pl-smi", "storage-modifier-import"],
+  ["pl-ent", "entity-tag"],
+  ["pl-k", "keyword"],
+  ["pl-s", "string"],
+  ["pl-pds", "string"],
+  ["pl-sr", "string"],
+  ["pl-v", "variable"],
+  ["pl-smw", "variable"],
+  ["pl-bu", "invalid-illegal-text"],
+  ["pl-ii", "invalid-illegal-text", "invalid-illegal-bg"],
+  ["pl-c2", "carriage-return-text", "carriage-return-bg"],
+  ["pl-ml", "markup-list"],
+  ["pl-mh", "markup-heading", null, 700],
+  ["pl-ms", "markup-heading", null, 700],
+  ["pl-mi", "markup-italic", null, null, true],
+  ["pl-mb", "markup-bold", null, 700],
+  ["pl-md", "markup-deleted-text", "markup-deleted-bg"],
+  ["pl-mi1", "markup-inserted-text", "markup-inserted-bg"],
+  ["pl-mc", "markup-changed-text", "markup-changed-bg"],
+  ["pl-mi2", "markup-ignored-text", "markup-ignored-bg"],
+  ["pl-mdr", "meta-diff-range", null, 700],
+  ["pl-ba", "brackethighlighter-angle"],
+  ["pl-sg", "sublimelinter-gutter-mark"],
+  ["pl-corl", "constant-other-reference-link"],
+];
+
+const body = layout("body", ["height", "verticalAlign", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "listStyleType"]);
+const base = px(body.fontSize);
+const headings = ["h1", "h2", "h3", "h4", "h5", "h6"].map((h) => layout(h, ["height"]));
+const headingMargin = px(rule("heading")[0].r.marginTop);
+const p = layout("p", ["height", "listStyleType"]);
+const ul = layout("ul", ["height", "listStyleType"]);
+const liGap = layout("li + li", ["height", "listStyleType"]);
+const liP = layout("li > p", ["height", "listStyleType"]);
+const quote = layout("blockquote", ["height", "listStyleType"]);
+const hr = layout("hr", ["listStyleType"]);
+const highlight = layout("highlight", ["height", "listStyleType"]);
+const pre = layout("highlight pre", ["height", "listStyleType"]);
+const code = layout("code", ["listStyleType"]);
+const headingCode = layout("heading code", ["listStyleType", "height"]);
+const headingWithCode = layout("heading with code", ["listStyleType", "height"]);
+const link = layout("a", ["listStyleType"]);
+const emoji = layout("g-emoji", ["listStyleType"]);
+const mention = layout("user-mention", ["listStyleType"]);
+const strong = layout("strong", ["listStyleType"]);
+
+const box = (r) => `Block { size: ${num(px(r.fontSize))}, line_height: ${num(px(r.lineHeight))}, weight: ${Number(r.fontWeight)}, margin_bottom: ${num(px(r.marginBottom))}, padding_bottom: ${num(px(r.paddingBottom))}, border_bottom: ${num(px(r.borderBottomWidth))} }`;
+
+function palette(theme) {
+  const t = tokens[theme];
+  const v = `${theme}-800`;
+  const issue = captured[v].issue;
+  const c = (name, prop = "color") => rgba(color(issue[name][prop]));
+  const syntax = SYNTAX.map(([cls, text, bg, weight, italic]) => {
+    const fg = hex(t[`color-prettylights-syntax-${text}`]);
+    const back = bg ? `Some(${rgba(hex(t[`color-prettylights-syntax-${bg}`]))})` : "None";
+    return `        Syntax { class: "${cls}", color: ${rgba(fg)}, background: ${back}, weight: ${weight ?? 400}, italic: ${italic ?? false} },`;
+  });
+  return `pub(crate) const ${theme.toUpperCase()}: Palette = Palette {
+    background: ${rgba(hex(t["bgColor-default"]))},
+    fg: ${c("body")},
+    muted: ${c("blockquote")},
+    accent: ${c("a")},
+    heading_border: ${c("h1", "borderBottomColor")},
+    quote_border: ${c("blockquote", "borderLeftColor")},
+    hr: ${c("hr", "backgroundColor")},
+    code_background: ${c("code", "backgroundColor")},
+    pre_background: ${c("highlight pre", "backgroundColor")},
+    h6: ${c("h6")},
+    syntax: &[
+${syntax.join("\n")}
+    ],
+};`;
+}
+
+function checkSyntax() {
+  const problems = [];
+  for (const [variant, kinds] of Object.entries(captured))
+    for (const rules of Object.values(kinds))
+      for (const [cls, r] of Object.entries(rules)) {
+        if (!cls.startsWith("pl-")) continue;
+        const entry = SYNTAX.find(([c]) => c === cls);
+        const theme = variant.split("-")[0];
+        const want = entry ? hex(tokens[theme][`color-prettylights-syntax-${entry[1]}`]) : color(rules["highlight pre"]?.color ?? r.color);
+        if (JSON.stringify(color(r.color)) !== JSON.stringify(want)) problems.push(`${variant} ${cls}: captured ${r.color}, table ${want}`);
+      }
+  if (problems.length) throw new Error(`syntax colors differ from the capture:\n${problems.join("\n")}`);
+}
+
+checkSyntax();
+const out = `// Generated by tools/oracle/gen-rules.mjs from crates/sosie-core/rules/github-web.json and assets/primer-tokens.json. Do not edit.
+
+use crate::color::Rgba;
+
+pub(crate) struct Block {
+    pub size: f32,
+    pub line_height: f32,
+    pub weight: u16,
+    pub margin_bottom: f32,
+    pub padding_bottom: f32,
+    pub border_bottom: f32,
+}
+
+pub(crate) struct Syntax {
+    pub class: &'static str,
+    pub color: Rgba,
+    pub background: Option<Rgba>,
+    pub weight: u16,
+    pub italic: bool,
+}
+
+pub(crate) struct Palette {
+    pub background: Rgba,
+    pub fg: Rgba,
+    pub muted: Rgba,
+    pub accent: Rgba,
+    pub heading_border: Rgba,
+    pub quote_border: Rgba,
+    pub hr: Rgba,
+    pub code_background: Rgba,
+    pub pre_background: Rgba,
+    pub h6: Rgba,
+    pub syntax: &'static [Syntax],
+}
+
+pub(crate) const SANS: &str = ${JSON.stringify(body.fontFamily)};
+pub(crate) const MONO: &str = ${JSON.stringify(pre.fontFamily)};
+pub(crate) const BASE_SIZE: f32 = ${num(base)};
+pub(crate) const BASE_LINE_HEIGHT: f32 = ${num(px(body.lineHeight) / base)};
+pub(crate) const PARAGRAPH_MARGIN: f32 = ${num(px(p.marginBottom))};
+pub(crate) const HEADING_MARGIN_TOP: f32 = ${num(headingMargin)};
+pub(crate) const HEADINGS: [Block; 6] = [
+${headings.map((h) => `    ${box(h)},`).join("\n")}
+];
+pub(crate) const LIST_INDENT: f32 = ${num(px(ul.paddingLeft))};
+pub(crate) const LIST_MARGIN: f32 = ${num(px(ul.marginBottom))};
+pub(crate) const LIST_ITEM_GAP: f32 = ${num(px(liGap.marginTop) / base)};
+pub(crate) const LIST_PARAGRAPH_MARGIN_TOP: f32 = ${num(px(liP.marginTop))};
+pub(crate) const QUOTE_PADDING_X: f32 = ${num(px(quote.paddingLeft))};
+pub(crate) const QUOTE_BORDER: f32 = ${num(px(quote.borderLeftWidth))};
+pub(crate) const QUOTE_MARGIN: f32 = ${num(px(quote.marginBottom))};
+pub(crate) const HR_HEIGHT: f32 = ${num(px(hr.height))};
+pub(crate) const HR_MARGIN: f32 = ${num(px(hr.marginBottom))};
+pub(crate) const HIGHLIGHT_MARGIN: f32 = ${num(px(highlight.marginBottom))};
+pub(crate) const PRE_SIZE: f32 = ${num(px(pre.fontSize) / base)};
+pub(crate) const PRE_LINE_HEIGHT: f32 = ${num(px(pre.lineHeight) / px(pre.fontSize))};
+pub(crate) const PRE_PADDING: f32 = ${num(px(pre.paddingTop))};
+pub(crate) const PRE_RADIUS: f32 = ${num(px(pre.borderTopLeftRadius))};
+pub(crate) const PRE_MIN_HEIGHT: f32 = ${num(px(pre.minHeight))};
+pub(crate) const PRE_TAB: u32 = ${Number(pre.tabSize)};
+pub(crate) const CODE_SIZE: f32 = ${num(px(code.fontSize) / base)};
+pub(crate) const CODE_PADDING_Y: f32 = ${num(px(code.paddingTop) / px(code.fontSize))};
+pub(crate) const CODE_PADDING_X: f32 = ${num(px(code.paddingLeft) / px(code.fontSize))};
+pub(crate) const CODE_RADIUS: f32 = ${num(px(code.borderTopLeftRadius))};
+pub(crate) const CODE_TAB: u32 = ${Number(code.tabSize)};
+pub(crate) const HEADING_CODE_SIZE: f32 = ${num(px(headingCode.fontSize) / px(headingWithCode.fontSize))};
+pub(crate) const HEADING_CODE_PADDING_Y: f32 = ${num(px(headingCode.paddingTop) / px(headingCode.fontSize))};
+pub(crate) const HEADING_CODE_PADDING_X: f32 = ${num(px(headingCode.paddingLeft) / px(headingCode.fontSize))};
+pub(crate) const STRONG_WEIGHT: u16 = ${Number(strong.fontWeight)};
+pub(crate) const MENTION_WEIGHT: u16 = ${Number(mention.fontWeight)};
+pub(crate) const UNDERLINE_OFFSET: f32 = ${num(px(link.textUnderlineOffset))};
+pub(crate) const EMOJI_SIZE: f32 = ${num(px(emoji.fontSize) / base)};
+pub(crate) const EMOJI_VERTICAL_ALIGN: f32 = ${num(px(emoji.verticalAlign) / px(emoji.fontSize))};
+pub(crate) const EMOJI_FAMILY: &str = ${JSON.stringify(emoji.fontFamily)};
+
+${palette("light")}
+
+${palette("dark")}
+`;
+
+if (process.argv.includes("--check")) {
+  if (readFileSync(OUT, "utf8") !== out) {
+    console.error(`${OUT} differs from the output of tools/oracle/gen-rules.mjs`);
+    process.exit(1);
+  }
+  console.log(`${OUT} is current`);
+} else {
+  writeFileSync(OUT, out);
+  console.log(`wrote ${OUT}`);
+}

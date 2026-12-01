@@ -17,7 +17,7 @@ pub struct Options {
     pub width: f32,
     pub dpr: f32,
     pub font_scale: f32,
-    pub phase: f32,
+    pub page_y: f32,
     pub theme: Theme,
     pub limits: Limits,
 }
@@ -28,7 +28,7 @@ impl Options {
             width,
             dpr: 2.0,
             font_scale: 1.0,
-            phase: 0.0,
+            page_y: 0.0,
             theme,
             limits: Limits::default(),
         }
@@ -127,7 +127,7 @@ pub fn render_markdown(
     let limits = &opts.limits;
     limits.html(body_html)?;
     limits.surface(opts.width, opts.font_scale)?;
-    limits.phase(opts.phase)?;
+    limits.page_y(opts.page_y)?;
     limits.output(opts.width, 1.0, opts.dpr)?;
     let tree = html::parse(body_html);
     limits.nesting(tree.depth())?;
@@ -135,12 +135,14 @@ pub fn render_markdown(
         Theme::Light => &rules::LIGHT,
         Theme::Dark => &rules::DARK,
     };
+    let lift = (opts.page_y * opts.dpr).round() / opts.dpr;
     let mut engine = Engine {
         fonts,
         tree: &tree,
         pal,
         scale: opts.font_scale,
         dpr: opts.dpr,
+        lift,
         sans: FamilyList::parse(rules::SANS),
         mono: FamilyList::parse(rules::MONO),
         emoji: FamilyList::parse(rules::EMOJI_FAMILY),
@@ -154,7 +156,7 @@ pub fn render_markdown(
         marker: None,
     };
     let root = Ctx::root(pal, opts.font_scale);
-    let origin = opts.phase / opts.dpr;
+    let origin = opts.page_y - lift;
     let mut flow = Flow {
         y: origin,
         margin: 0.0,
@@ -322,6 +324,7 @@ struct Engine<'a> {
     pal: &'a Palette,
     scale: f32,
     dpr: f32,
+    lift: f32,
     sans: FamilyList,
     mono: FamilyList,
     emoji: FamilyList,
@@ -383,6 +386,20 @@ fn floor64(v: f32) -> f32 {
 }
 
 impl<'a> Engine<'a> {
+    fn snap(&self, y: f32) -> f32 {
+        (y + self.lift + 0.5).floor() - self.lift
+    }
+
+    fn snapped(&self, r: Rect) -> Rect {
+        let (x, y) = (r.x.round(), self.snap(r.y));
+        Rect {
+            x,
+            y,
+            w: (r.x + r.w).round() - x,
+            h: self.snap(r.y + r.h) - y,
+        }
+    }
+
     fn is_block(&self, id: NodeId) -> bool {
         self.tree.name(id).is_some_and(|n| BLOCKS.contains(&n))
     }
@@ -683,12 +700,12 @@ impl<'a> Engine<'a> {
         self.waiting.retain(|&i| i != index);
         self.geometry.blocks[index].rect.y = top;
         self.geometry.blocks[index].rect.h = bottom - top;
-        let rect = Rect {
+        let rect = self.snapped(Rect {
             x,
             y: top,
             w,
             h: bottom - top,
-        };
+        });
         let mut under = Vec::new();
         if let Some((color, radius)) = spec.background {
             under.push(Item::Fill {
@@ -712,7 +729,7 @@ impl<'a> Engine<'a> {
             under.push(Item::Fill {
                 shape: Shape {
                     rect: Rect {
-                        y: bottom - width,
+                        y: rect.y + rect.h - width,
                         h: width,
                         ..rect
                     },
@@ -817,7 +834,7 @@ impl<'a> Engine<'a> {
             paint_at,
             vec![Item::Fill {
                 shape: Shape {
-                    rect,
+                    rect: self.snapped(rect),
                     radii: Radii::all(rules::PRE_RADIUS * s),
                 },
                 color: self.pal.pre_background,
@@ -1076,10 +1093,44 @@ impl<'a> Engine<'a> {
 
     fn paint(&mut self, laid: &TextLayout, para: &Para, x: f32, y: f32) {
         let mut list = DisplayList::new(0.0, 0.0, Rgba::TRANSPARENT);
-        laid.paint_shifted(&mut list, x, y, |i| {
-            para.deco.get(i).map_or(0.0, |d| d.shift)
-        });
-        self.items.extend(list.items);
+        laid.paint_snapped(
+            &mut list,
+            x,
+            y,
+            |i| para.deco.get(i).map_or(0.0, |d| d.shift),
+            |v| self.snap(v),
+        );
+        for item in list.items {
+            let item = match item {
+                Item::TextBackground {
+                    x0,
+                    x1,
+                    baseline,
+                    ascent,
+                    descent,
+                    padding_y,
+                    radius,
+                    color,
+                } => {
+                    let pad = floor64(padding_y);
+                    let top = baseline - ascent - pad;
+                    Item::Fill {
+                        shape: Shape {
+                            rect: self.snapped(Rect {
+                                x: x0,
+                                y: top,
+                                w: x1 - x0,
+                                h: baseline + descent + pad - top,
+                            }),
+                            radii: Radii::all(radius),
+                        },
+                        color,
+                    }
+                }
+                other => other,
+            };
+            self.items.push(item);
+        }
         for line in &laid.lines {
             let baseline = y + line.baseline;
             for seg in &line.segments {
@@ -1094,21 +1145,22 @@ impl<'a> Engine<'a> {
                 };
                 let face = self.fonts.face(seg.face);
                 let Some(face) = face else { continue };
-                let dpr = self.dpr;
-                let size = style.size * dpr;
-                let thickness = (size / 10.0).max(1.0);
+                let size = style.size;
+                let thickness = size / 10.0;
                 let height = thickness.floor().max(1.0);
-                let ascent = face.ascent * size / face.upem;
-                let text_top = baseline * dpr - face.rounded_metrics(size, dpr > 1.0).0;
+                let ascent = face.rounded_metrics(size, self.dpr > 1.0).0;
+                let origin = self.snap(baseline + seg.parent) - seg.parent;
+                let text_top = origin - ascent;
+                let underline = ascent + (rules::UNDERLINE_OFFSET * self.scale).round();
                 let mut line = |offset: f32| {
-                    let top = (text_top + offset + 0.5).floor();
+                    let top = self.snap(text_top + offset);
                     self.items.push(Item::Fill {
                         shape: Shape {
                             rect: Rect {
                                 x: x + seg.x0,
-                                y: top / dpr,
+                                y: top,
                                 w: seg.x1 - seg.x0,
-                                h: height / dpr,
+                                h: height,
                             },
                             radii: Radii::default(),
                         },
@@ -1116,7 +1168,7 @@ impl<'a> Engine<'a> {
                     });
                 };
                 if d.underline {
-                    line(ascent.round() + (rules::UNDERLINE_OFFSET * self.scale * dpr).round());
+                    line(underline);
                 }
                 if d.strike {
                     line(2.0 * ascent / 3.0 - thickness / 2.0);
@@ -1133,6 +1185,7 @@ impl<'a> Engine<'a> {
             return;
         };
         let baseline = top + line.baseline;
+        let snapped = self.snap(top + line.top) + line.baseline - line.top;
         let content_x = m.x;
         match m.kind {
             ListKind::Unordered => {
@@ -1143,7 +1196,7 @@ impl<'a> Engine<'a> {
                 let offset = ascent * 2 / 3;
                 let bullet = (offset + 1) / 2;
                 let x0 = (content_x * d).round() as i64 - offset - 12;
-                let y0 = (baseline * d).round() as i64 - ascent + 3 * (ascent - offset) / 2 - 2;
+                let y0 = (snapped * d).round() as i64 - ascent + 3 * (ascent - offset) / 2 - 2;
                 let rect = Rect {
                     x: x0 as f32 / d,
                     y: y0 as f32 / d,

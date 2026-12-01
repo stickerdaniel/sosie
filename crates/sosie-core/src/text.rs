@@ -86,6 +86,7 @@ pub struct PlacedBox {
 #[derive(Clone, Debug, PartialEq)]
 struct Run {
     inline: usize,
+    parent: f32,
     face: FaceId,
     size: f32,
     color: Rgba,
@@ -106,6 +107,7 @@ struct Background {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Segment {
     pub inline: usize,
+    pub parent: f32,
     pub face: FaceId,
     pub x0: f32,
     pub x1: f32,
@@ -152,15 +154,27 @@ impl TextLayout {
     }
 
     pub fn paint(&self, list: &mut DisplayList, x: f32, y: f32) {
-        self.paint_shifted(list, x, y, |_| 0.0);
+        self.emit(list, x, y, |_| 0.0, None);
     }
 
-    pub fn paint_shifted(
+    pub fn paint_snapped(
         &self,
         list: &mut DisplayList,
         x: f32,
         y: f32,
         shift: impl Fn(usize) -> f32,
+        snap: impl Fn(f32) -> f32,
+    ) {
+        self.emit(list, x, y, shift, Some(&snap));
+    }
+
+    fn emit(
+        &self,
+        list: &mut DisplayList,
+        x: f32,
+        y: f32,
+        shift: impl Fn(usize) -> f32,
+        snap: Option<&dyn Fn(f32) -> f32>,
     ) {
         for line in &self.lines {
             let baseline = y + line.baseline;
@@ -182,7 +196,10 @@ impl TextLayout {
                     size: r.size,
                     color: r.color,
                     x,
-                    baseline: baseline + shift(r.inline),
+                    baseline: snap.map_or(baseline, |snap| {
+                        let top = baseline + r.parent;
+                        snap(top) - r.parent
+                    }) + shift(r.inline),
                     glyphs: r.glyphs.clone(),
                 });
             }
@@ -1109,6 +1126,13 @@ impl<'a> Para<'a> {
                 last.1 += trim;
             }
         }
+        let parent = |span: usize| {
+            let st = &self.styles[span];
+            st.background.map_or(-above, |bg| {
+                let face = self.fonts.expect(st.primary);
+                -(face.rounded_metrics(st.size, self.subpixel).0 + floor64(bg.padding_y))
+            })
+        };
         let mut runs = Vec::new();
         let mut boxes = Vec::new();
         let mut glyphs = Vec::new();
@@ -1189,6 +1213,7 @@ impl<'a> Para<'a> {
                 }
                 runs.push(Run {
                     inline: span,
+                    parent: parent(span),
                     face: first.face,
                     size: st.size,
                     color: self.styles[span].color,
@@ -1214,6 +1239,7 @@ impl<'a> Para<'a> {
             if x0 < x1 {
                 segments.push(Segment {
                     inline: span,
+                    parent: parent(span),
                     face: st.primary,
                     x0: shift + x0,
                     x1: shift + x1,

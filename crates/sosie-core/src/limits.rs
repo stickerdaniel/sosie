@@ -45,7 +45,7 @@ pub enum LimitError {
     Nesting { depth: usize, max: usize },
     SurfaceWidth { width: f32, min: f32, max: f32 },
     FontScale { scale: f32, min: f32, max: f32 },
-    Phase { phase: f32 },
+    PageY { page_y: f32 },
 }
 
 impl LimitError {
@@ -61,7 +61,7 @@ impl LimitError {
             LimitError::Nesting { .. } => "nesting-too-deep",
             LimitError::SurfaceWidth { .. } => "width-out-of-range",
             LimitError::FontScale { .. } => "font-scale-out-of-range",
-            LimitError::Phase { .. } => "phase-out-of-range",
+            LimitError::PageY { .. } => "page-y-out-of-range",
         }
     }
 }
@@ -91,8 +91,8 @@ impl fmt::Display for LimitError {
             LimitError::FontScale { scale, min, max } => {
                 write!(f, "font scale {scale} is outside {min} to {max}")
             }
-            LimitError::Phase { phase } => {
-                write!(f, "phase {phase} device px is outside -0.5 to 0.5")
+            LimitError::PageY { page_y } => {
+                write!(f, "page y {page_y} px is outside 0 to 1")
             }
             LimitError::Bytes { pixels } => {
                 write!(
@@ -127,11 +127,11 @@ impl Limits {
         Ok(())
     }
 
-    pub(crate) fn phase(&self, phase: f32) -> Result<(), LimitError> {
-        if (-0.5..=0.5).contains(&phase) {
+    pub(crate) fn page_y(&self, page_y: f32) -> Result<(), LimitError> {
+        if (0.0..1.0).contains(&page_y) {
             Ok(())
         } else {
-            Err(LimitError::Phase { phase })
+            Err(LimitError::PageY { page_y })
         }
     }
 

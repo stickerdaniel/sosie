@@ -237,9 +237,8 @@ fn page_fixtures_within_the_gates() {
         for variant in VARIANTS {
             let key = format!("{variant}/{}", f.key);
             let cap: Capture = json(&format!("tests/golden/page/markdown/{key}.json"));
-            let top = cap.frame.y * 2.0;
             let opts = Options {
-                phase: top - top.round(),
+                page_y: cap.frame.y.rem_euclid(1.0),
                 ..Options::new(cap.frame.w, theme(variant))
             };
             let out = render_markdown(&fonts, &f.body_html, &opts)
@@ -482,21 +481,21 @@ fn font_scale_outside_the_range_fails() {
 }
 
 #[test]
-fn phase_outside_half_a_device_pixel_fails() {
+fn page_y_outside_one_css_pixel_fails() {
     let fonts = Fonts::new();
-    for (phase, ok) in [
-        (-0.5, true),
-        (0.5, true),
-        (-0.51, false),
-        (0.51, false),
+    for (page_y, ok) in [
+        (0.0, true),
+        (0.99, true),
+        (-0.01, false),
+        (1.0, false),
         (f32::NAN, false),
     ] {
         let opts = Options {
-            phase,
+            page_y,
             ..Options::new(454.0, Theme::Light)
         };
         let got = render_markdown(&fonts, body(), &opts).map(|_| ());
-        assert_eq!(got.is_ok(), ok, "{phase}: {got:?}");
+        assert_eq!(got.is_ok(), ok, "{page_y}: {got:?}");
     }
 }
 

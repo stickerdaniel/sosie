@@ -18,6 +18,7 @@ const FALLBACK_FIXTURES: usize = 15;
 const BLOCK_EDGE: f32 = 0.5;
 const SURFACE_HEIGHT: f32 = 1.0;
 const LINE_WIDTH: f32 = 4.0 / 64.0;
+const MASKED_SHARE: f32 = 0.05;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -237,6 +238,13 @@ fn page_fixtures_within_the_gates() {
         for variant in VARIANTS {
             let key = format!("{variant}/{}", f.key);
             let cap: Capture = json(&format!("tests/golden/page/markdown/{key}.json"));
+            let masked: f32 = cap.masks.iter().map(|m| m.rect.w * m.rect.h).sum();
+            if masked > MASKED_SHARE * cap.frame.w * cap.frame.h {
+                failures.push(format!(
+                    "{key}: masks cover {masked} of {} px",
+                    cap.frame.w * cap.frame.h
+                ));
+            }
             let opts = Options {
                 page_y: cap.frame.y.rem_euclid(1.0),
                 ..Options::new(cap.frame.w, theme(variant))

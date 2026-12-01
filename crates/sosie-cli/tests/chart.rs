@@ -181,6 +181,20 @@ fn usage_and_chart_errors_exit_2() {
 }
 
 #[test]
+fn version_prints_the_workspace_version() {
+    for flag in ["--version", "-V"] {
+        let out = sosie(&scratch("version"), &[flag]);
+        assert_eq!(out.status.code(), Some(0), "{flag}: {}", stderr(&out));
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            "sosie 0.1.0\n",
+            "{flag}"
+        );
+        assert_eq!(stderr(&out), "", "{flag}");
+    }
+}
+
+#[test]
 fn help_names_the_receivers_that_need_png() {
     let out = sosie(&scratch("help"), &["--help"]);
     assert_eq!(out.status.code(), Some(0));

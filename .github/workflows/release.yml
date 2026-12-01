@@ -1,0 +1,231 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tools/release/**
+      - examples/**
+      - Cargo.toml
+      - Cargo.lock
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      targets: ${{ steps.meta.outputs.targets }}
+      commit: ${{ steps.meta.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: meta
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          [ "$(echo "$version" | wc -l)" -eq 1 ] && [ -n "$version" ]
+          {
+            echo "version=$version"
+            echo "targets=$(jq -c . tools/release/targets.json)"
+            echo "commit=$COMMIT"
+          } >> "$GITHUB_OUTPUT"
+      - name: Tag, ancestry and ci
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          COMMIT: ${{ github.sha }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] && [ "$REF" != refs/heads/main ]; then
+            echo "a dry run runs on main, not on $REF" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "$COMMIT is not on main" >&2
+            exit 1
+          fi
+          if [ "$EVENT" = push ] && [ "$REF" != "refs/tags/v$VERSION" ]; then
+            echo "tag ${REF#refs/tags/} differs from v$VERSION, the workspace version" >&2
+            exit 1
+          fi
+          ci="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&per_page=1" \
+            --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"')"
+          echo "ci on $COMMIT: $ci"
+          case "$ci" in
+            "completed success "*) ;;
+            *) echo "ci on $COMMIT is not green" >&2; exit 1 ;;
+          esac
+
+  build:
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.gate.outputs.targets) }}
+    name: build (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: cargo build --release --locked -p sosie-cli
+      - name: Package
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: tools/release/package.sh "$VERSION" "$TARGET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: archive-${{ matrix.target }}
+          path: dist/sosie-*
+          if-no-files-found: error
+          retention-days: 7
+
+  verify:
+    needs: [gate, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.gate.outputs.targets) }}
+    name: verify (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: archive-${{ matrix.target }}
+          path: dist
+      - name: Verify the packed binary
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          ARCHIVE: ${{ matrix.archive }}
+        run: tools/release/verify.sh "dist/sosie-$VERSION-$TARGET.$ARCHIVE" "$VERSION" "$TARGET"
+
+  install:
+    needs: gate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install from source into an empty CARGO_HOME
+        env:
+          REPO: ${{ github.server_url }}/${{ github.repository }}
+          COMMIT: ${{ needs.gate.outputs.commit }}
+        run: |
+          home="$(mktemp -d)"
+          cd "$RUNNER_TEMP"
+          CARGO_HOME="$home" cargo install --git "$REPO" --rev "$COMMIT" --locked sosie-cli
+          echo "INSTALLED=$home/bin/sosie" >> "$GITHUB_ENV"
+      - name: Examples outside the checkout
+        run: tools/check-examples.sh --check "$INSTALLED"
+
+  manifest:
+    needs: [gate, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: archive-*
+          merge-multiple: true
+          path: dist
+      - name: SHA256SUMS
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          tools/release/manifest.sh write dist "$VERSION"
+          tools/release/manifest.sh check dist "$VERSION"
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  selftest:
+    needs: [gate, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: archive-linux-x64
+          path: dist
+      - name: Planted faults
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: tools/release/selftest.sh "dist/sosie-$VERSION-linux-x64.tar.gz" "$VERSION"
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [gate, build, verify, install, manifest, selftest]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release
+          path: dist
+      - name: SHA256SUMS
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: tools/release/manifest.sh check dist "$VERSION"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/sosie-*
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: tools/release/publish.sh "$VERSION" dist "$COMMIT"

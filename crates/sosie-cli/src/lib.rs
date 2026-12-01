@@ -15,6 +15,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = r#"Usage: sosie chart <metrics.json> <out-prefix> [--width 978] [--format webp|png]
+       sosie --version
 
 Renders metric bars in light and dark at dpr 2, writes
 <out-prefix>-light.<ext> and <out-prefix>-dark.<ext> and prints both paths.
@@ -84,6 +85,7 @@ struct ChartArgs {
 
 enum Command {
     Help,
+    Version,
     Chart(ChartArgs),
 }
 
@@ -96,6 +98,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, Error> {
     match args.next() {
         Some(cmd) if cmd == "chart" => {}
         Some(flag) if flag == "--help" || flag == "-h" => return Ok(Command::Help),
+        Some(flag) if flag == "--version" || flag == "-V" => return Ok(Command::Version),
         Some(cmd) => return Err(usage(format!("unknown command {}", cmd.display()))),
         None => return Err(usage("missing command")),
     }
@@ -137,6 +140,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, Error> {
 pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) -> Result<(), Error> {
     match parse(args)? {
         Command::Help => writeln!(stdout, "{USAGE}").map_err(Error::Stdout),
+        Command::Version => {
+            writeln!(stdout, "sosie {}", env!("CARGO_PKG_VERSION")).map_err(Error::Stdout)
+        }
         Command::Chart(args) => chart_command(&args, stdout),
     }
 }

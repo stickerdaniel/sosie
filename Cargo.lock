@@ -306,7 +306,7 @@ checksum = "913a7d294ad056474749152107309fdee3ec17d2482d1ab70fdc61a81c64b9a3"
 [[package]]
 name = "image-webp"
 version = "0.2.4"
-source = "git+https://github.com/marcbachmann/image-webp?rev=f99a7c20abce962bfcc7950792fe27e1d1a9b6bc#f99a7c20abce962bfcc7950792fe27e1d1a9b6bc"
+source = "git+https://github.com/stickerdaniel/image-webp?rev=f99a7c20abce962bfcc7950792fe27e1d1a9b6bc#f99a7c20abce962bfcc7950792fe27e1d1a9b6bc"
 dependencies = [
  "byteorder-lite",
  "quick-error",
@@ -517,7 +517,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "sosie-cli"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sosie-core",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "sosie-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cpu-time",
  "harfrust",

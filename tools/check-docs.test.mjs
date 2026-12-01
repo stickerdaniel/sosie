@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { check } from "./check-docs.mjs";
+
+function repo(files) {
+  const root = mkdtempSync(join(tmpdir(), "check-docs-"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+
+const guide = [
+  "# Guide",
+  "## Set up `cargo` twice",
+  "## Set up `cargo` twice",
+  "# foo",
+  "# foo",
+  "# foo-1",
+  "## _Usage_",
+  "Setext title\n------------",
+  "## `_code_` name",
+  "1. Step\n---",
+  "## _Use `code` here_",
+  "## [Read `cargo`](guide.md)",
+  "## Vec<`T`>",
+  "## Content <!-- omit in toc --><!-- markdownlint-disable -->",
+  "## About \\<!-- literal --> and \\_x\\_",
+  "## Before<!-- \\-->After",
+  '## Tag<span title="`>hidden`">Code</span>',
+  '## <span title="\\>hidden">Escape</span>',
+  '## <span title="<!-- note -->hidden">Comment</span>',
+].join("\n\n");
+
+test("accepts links, fragments, images and picture sources that resolve", () => {
+  const root = repo({
+    "docs/guide.md": guide,
+    "docs/a.png": "",
+    "docs/b.png": "",
+    "docs/a b.png": "",
+    "docs/guide(1).md": "# Copy",
+    "README.md": [
+      "# Title",
+      "[guide](docs/guide.md) [twice](docs/guide.md#set-up-cargo-twice-1) [top](#title)",
+      "[third](docs/guide.md#foo-1-1) [usage](docs/guide.md#usage) [setext](docs/guide.md#setext-title)",
+      "![a](docs/a.png) [https](https://example.com) [mail](mailto:a@b.c) [dir](docs/)",
+      "[![a](docs/a.png)](docs/guide.md 'title') ![space](<docs/a b.png>) ![raw](docs/a.png?raw=true)",
+      '<picture><source srcset="docs/b.png 2x, docs/a.png"><img src = "docs/a.png"></picture>',
+      "[code](docs/guide.md#_code_-name) [parens](docs/guide(1).md)",
+      '<picture><source media="(width > 600px)" srcset="docs/b.png"></picture>',
+      "[use](docs/guide.md#use-code-here) [read](docs/guide.md#read-cargo) [vec](docs/guide.md#vect) [content](docs/guide.md#content-)",
+      "[about](docs/guide.md#about----literal----and-_x_) [before](docs/guide.md#beforeafter)",
+      "[tag](docs/guide.md#tagcode) [escape](docs/guide.md#escape) [comment](docs/guide.md#comment)",
+      `<img alt='Example: width > 600, src="sample.png"' src="docs/a.png">`,
+      "[ref]: docs/guide.md",
+      "~~~sh\n[skipped](missing.md)\n~~~",
+      "`[skipped](missing.md)`",
+    ].join("\n"),
+  });
+  assert.deepEqual(check(root, ["README.md"]), []);
+});
+
+test("reports each dead path, fragment and image", () => {
+  const root = repo({
+    "docs/guide.md": guide,
+    "docs/a.png": "",
+    "README.md": [
+      "# Title",
+      "[gone](docs/gone.md)",
+      "[bad](docs/guide.md#nowhere) [emphasis](docs/guide.md#_usage_)",
+      "[self](#missing) [fenced](#ghost)",
+      "~~~html\n<a name=\"ghost\"></a>\n~~~",
+      "![img](docs/missing.png)",
+      "[![a](docs/a.png)](docs/linked.md 'title') ![space](<docs/no such.png>)",
+      "<source srcset='docs/dark.png'> <img src = \"docs/spaced.png\">",
+      "[ref]: docs/old.md",
+      "[up](../outside.md)",
+      "[parens](docs/guide.md(missing)) [list](docs/guide.md#1-step) [code](docs/guide.md#code-name)",
+      "[use](docs/guide.md#_use-code-here_) [read](docs/guide.md#read-cargoguidemd) [vec](docs/guide.md#vec)",
+      "[content](docs/guide.md#content----omit-in-toc------markdownlint-disable---) [about](docs/guide.md#about--and-x)",
+      "[before](docs/guide.md#before-----after)",
+      "[tag](docs/guide.md#taghiddencode) [escape](docs/guide.md#hiddenescape) [comment](docs/guide.md#hiddencomment)",
+      '<picture><source media="(width > 600px)" srcset="docs/wide.png"></picture>',
+    ].join("\n"),
+  });
+  assert.deepEqual(
+    check(root, ["README.md", "SECURITY.md"]).sort(),
+    [
+      "README.md: docs/gone.md points at missing docs/gone.md",
+      "README.md: docs/guide.md#nowhere names no heading in docs/guide.md",
+      "README.md: docs/guide.md#_usage_ names no heading in docs/guide.md",
+      "README.md: #missing names no heading in README.md",
+      "README.md: #ghost names no heading in README.md",
+      "README.md: docs/missing.png points at missing docs/missing.png",
+      "README.md: docs/linked.md points at missing docs/linked.md",
+      "README.md: docs/no such.png points at missing docs/no such.png",
+      "README.md: docs/dark.png points at missing docs/dark.png",
+      "README.md: docs/spaced.png points at missing docs/spaced.png",
+      "README.md: docs/old.md points at missing docs/old.md",
+      "README.md: ../outside.md leaves the repository",
+      "README.md: docs/guide.md(missing) points at missing docs/guide.md(missing)",
+      "README.md: docs/guide.md#1-step names no heading in docs/guide.md",
+      "README.md: docs/guide.md#code-name names no heading in docs/guide.md",
+      "README.md: docs/wide.png points at missing docs/wide.png",
+      "README.md: docs/guide.md#_use-code-here_ names no heading in docs/guide.md",
+      "README.md: docs/guide.md#read-cargoguidemd names no heading in docs/guide.md",
+      "README.md: docs/guide.md#vec names no heading in docs/guide.md",
+      "README.md: docs/guide.md#content----omit-in-toc------markdownlint-disable--- names no heading in docs/guide.md",
+      "README.md: docs/guide.md#about--and-x names no heading in docs/guide.md",
+      "README.md: docs/guide.md#before-----after names no heading in docs/guide.md",
+      "README.md: docs/guide.md#taghiddencode names no heading in docs/guide.md",
+      "README.md: docs/guide.md#hiddenescape names no heading in docs/guide.md",
+      "README.md: docs/guide.md#hiddencomment names no heading in docs/guide.md",
+      "SECURITY.md: file missing",
+    ].sort(),
+  );
+});

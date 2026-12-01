@@ -1,8 +1,8 @@
 # sosie
 
-sosie renders GitHub write actions, such as a comment or a review, as a PNG that matches github.com. It runs as a Rust core, with no browser and no network.
+sosie is a renderer in progress for GitHub write actions, such as a comment or a review. Its goal is a PNG that matches github.com, drawn by a Rust core with no browser and no network.
 
-The repository is private and under construction.
+Status: `main` holds the text layout and paint core with its Chromium gates. It draws no GitHub surface yet.
 
 ## Layout
 

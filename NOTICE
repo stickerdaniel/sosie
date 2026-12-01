@@ -44,6 +44,16 @@ Adapted
                         tables
   paint/shapes.rs       from paint/shapes.rs, squircles removed
 
+html5ever
+
+github/html.rs adapts the arena tree sink of html5ever's example
+examples/arena.rs at html5ever 0.40.1, https://github.com/servo/html5ever,
+licensed Apache-2.0 OR MIT, used here under Apache-2.0. Changes: nodes live
+in index vectors behind RefCell instead of an arena of references, the sink
+keeps element names for elem_name, comments and processing instructions
+become empty nodes, and finish lifts the fragment's html element children
+to the root.
+
 Skia
 
 paint/glyph.rs follows Skia's quadratic subdivision (cheap_distance and

@@ -34,6 +34,7 @@ fn raised_limits_refuse_an_unaddressable_byte_count() {
         max_width_px: u32::MAX,
         max_height_px: u32::MAX,
         max_pixels: u64::MAX,
+        ..Limits::default()
     };
     for (height, pixels) in [(2_147_483_648.0, 1 << 62), (1_073_741_824.0, 1 << 61)] {
         let list = DisplayList::new(2_147_483_648.0, height, Rgba::WHITE);

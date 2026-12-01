@@ -89,6 +89,7 @@ pub fn rasterize(
         },
         dpr,
         fonts,
+        clip: None,
     };
     for item in &list.items {
         r.item(item);
@@ -116,6 +117,7 @@ struct Renderer<'a> {
     pm: Pixmap,
     dpr: f32,
     fonts: &'a Fonts,
+    clip: Option<[i64; 4]>,
 }
 
 fn floor64(v: f32) -> f32 {
@@ -183,6 +185,17 @@ impl Renderer<'_> {
                 baseline,
                 glyphs,
             } => self.glyphs(*face, *size, *color, *x, *baseline, glyphs),
+            Item::ClipText { rect } => {
+                let d = self.dpr;
+                self.clip = rect.map(|r| {
+                    [
+                        (r.x * d).round() as i64,
+                        (r.y * d).round() as i64,
+                        ((r.x + r.w) * d).round() as i64,
+                        ((r.y + r.h) * d).round() as i64,
+                    ]
+                });
+            }
             Item::TextBackground {
                 x0,
                 x1,
@@ -428,8 +441,8 @@ impl Renderer<'_> {
         c: Rgba,
         lut: Option<&[u8; 256]>,
     ) {
+        let (xs, ys) = self.visible(left, w, top, h);
         let pw = self.pm.width as i64;
-        let (xs, ys) = (visible(left, w, pw), visible(top, h, self.pm.height as i64));
         for y in ys {
             let py = top + y;
             for x in xs.clone() {
@@ -450,9 +463,26 @@ impl Renderer<'_> {
         }
     }
 
+    fn visible(
+        &self,
+        left: i64,
+        w: u32,
+        top: i64,
+        h: u32,
+    ) -> (std::ops::Range<i64>, std::ops::Range<i64>) {
+        let [x0, y0, x1, y1] =
+            self.clip
+                .unwrap_or([0, 0, self.pm.width as i64, self.pm.height as i64]);
+        let x1 = x1.min(self.pm.width as i64);
+        let y1 = y1.min(self.pm.height as i64);
+        let xs = visible(left - x0.max(0), w, x1 - x0.max(0));
+        let ys = visible(top - y0.max(0), h, y1 - y0.max(0));
+        (xs, ys)
+    }
+
     fn blit_premul(&mut self, src: &[u8], w: u32, h: u32, left: i64, top: i64) {
         let pw = self.pm.width as i64;
-        let (xs, ys) = (visible(left, w, pw), visible(top, h, self.pm.height as i64));
+        let (xs, ys) = self.visible(left, w, top, h);
         for y in ys {
             let py = top + y;
             for x in xs.clone() {

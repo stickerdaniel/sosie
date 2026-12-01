@@ -85,6 +85,7 @@ pub struct PlacedBox {
 
 #[derive(Clone, Debug, PartialEq)]
 struct Run {
+    inline: usize,
     face: FaceId,
     size: f32,
     color: Rgba,
@@ -102,6 +103,14 @@ struct Background {
     color: Rgba,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Segment {
+    pub inline: usize,
+    pub face: FaceId,
+    pub x0: f32,
+    pub x1: f32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub range: Range<usize>,
@@ -111,6 +120,7 @@ pub struct Line {
     pub ink_width: f32,
     pub advance: f32,
     pub boxes: Vec<PlacedBox>,
+    pub segments: Vec<Segment>,
     runs: Vec<Run>,
     backgrounds: Vec<Background>,
 }
@@ -142,6 +152,16 @@ impl TextLayout {
     }
 
     pub fn paint(&self, list: &mut DisplayList, x: f32, y: f32) {
+        self.paint_shifted(list, x, y, |_| 0.0);
+    }
+
+    pub fn paint_shifted(
+        &self,
+        list: &mut DisplayList,
+        x: f32,
+        y: f32,
+        shift: impl Fn(usize) -> f32,
+    ) {
         for line in &self.lines {
             let baseline = y + line.baseline;
             for b in &line.backgrounds {
@@ -162,7 +182,7 @@ impl TextLayout {
                     size: r.size,
                     color: r.color,
                     x,
-                    baseline,
+                    baseline: baseline + shift(r.inline),
                     glyphs: r.glyphs.clone(),
                 });
             }
@@ -1168,6 +1188,7 @@ impl<'a> Para<'a> {
                     }
                 }
                 runs.push(Run {
+                    inline: span,
                     face: first.face,
                     size: st.size,
                     color: self.styles[span].color,
@@ -1177,6 +1198,7 @@ impl<'a> Para<'a> {
             }
         }
         let mut backgrounds = Vec::new();
+        let mut segments = Vec::new();
         let mut k = ls;
         while k < t {
             let span = self.g[k].span;
@@ -1185,6 +1207,18 @@ impl<'a> Para<'a> {
                 k += 1;
             }
             let st = &self.styles[span];
+            let inked = (s..k).filter(|&j| !(self.g[j].nl || self.g[j].cr || self.g[j].atom));
+            let (x0, x1) = inked.fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), j| {
+                (a.min(vpos[j - ls].0), b.max(vpos[j - ls].1))
+            });
+            if x0 < x1 {
+                segments.push(Segment {
+                    inline: span,
+                    face: st.primary,
+                    x0: shift + x0,
+                    x1: shift + x1,
+                });
+            }
             if let Some(bg) = st.background {
                 let face = self.fonts.expect(st.primary);
                 let (ascent, descent) = face.rounded_metrics(st.size, self.subpixel);
@@ -1219,6 +1253,7 @@ impl<'a> Para<'a> {
             ink_width,
             advance: full,
             boxes,
+            segments,
             runs,
             backgrounds,
         }

@@ -5,6 +5,7 @@ pub mod chart;
 pub mod color;
 pub mod display;
 pub mod fonts;
+pub mod github;
 pub mod limits;
 mod linebreak;
 pub mod paint;
@@ -25,5 +26,6 @@ pub use paint::{
 };
 pub use text::{
     layout, Direction, Inline, InlineBackground, InlineBox, LayoutError, Line, OverflowWrap,
-    Paragraph, PlacedBox, TextLayout, TextStyle, Warning, WhiteSpace, MAX_FONT_SIZE, MIN_FONT_SIZE,
+    Paragraph, PlacedBox, Segment, TextLayout, TextStyle, Warning, WhiteSpace, MAX_FONT_SIZE,
+    MIN_FONT_SIZE,
 };

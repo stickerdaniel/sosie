@@ -24,6 +24,8 @@ jobs:
         run: tools/check-forbid-unsafe.sh
       - name: Golden stamps
         run: node tools/golden-stamp.mjs --check
+      - name: Generated GitHub rules
+        run: node tools/oracle/gen-rules.mjs --check
       - name: Document links
         run: |
           node --test tools/check-docs.test.mjs

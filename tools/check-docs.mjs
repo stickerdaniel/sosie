@@ -9,7 +9,12 @@ const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 const stripFences = (text) => text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$/gm, "");
 const stripCode = (text) => stripFences(text).replace(/(`+)[\s\S]*?\1/g, "");
 
-const INLINE = /(`+)([\s\S]*?)\1|<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>|\\([!-\/:-@[-`{-~])/g;
+const TAG = /<([a-z][a-z0-9-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/gi;
+
+const INLINE = new RegExp(
+  String.raw`(?<fence>\`+)(?<code>[\s\S]*?)\k<fence>|<!--[\s\S]*?-->|${TAG.source}|<\/[a-z][a-z0-9-]*\s*>|\\(?<escaped>[!-\/:-@[-\`{-~])`,
+  "gi",
+);
 
 const unformat = (text) =>
   text
@@ -19,7 +24,8 @@ const unformat = (text) =>
 
 const plain = (text) => {
   const kept = [];
-  const masked = text.replace(INLINE, (_, __, code, escaped) => {
+  const masked = text.replace(INLINE, (...match) => {
+    const { code, escaped } = match.at(-1);
     const literal = code ?? escaped;
     return literal === undefined ? "" : `\uE000${kept.push(literal) - 1}\uE001`;
   });
@@ -32,8 +38,6 @@ function headings(markdown) {
   const setext = [...text.matchAll(/^ {0,3}(?!\d{1,9}[.)](?:\s|$))([^\s#|>*+-].*)\n {0,3}(?:=+|-+)[ \t]*$/gm)];
   return [...atx, ...setext].sort((a, b) => a.index - b.index).map((m) => m[1].trim());
 }
-
-const TAG = /<([a-z][a-z0-9-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/gi;
 
 const ATTR = /\s*([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gy;
 

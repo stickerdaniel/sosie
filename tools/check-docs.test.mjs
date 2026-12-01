@@ -31,6 +31,9 @@ const guide = [
   "## Content <!-- omit in toc --><!-- markdownlint-disable -->",
   "## About \\<!-- literal --> and \\_x\\_",
   "## Before<!-- \\-->After",
+  '## Tag<span title="`>hidden`">Code</span>',
+  '## <span title="\\>hidden">Escape</span>',
+  '## <span title="<!-- note -->hidden">Comment</span>',
 ].join("\n\n");
 
 test("accepts links, fragments, images and picture sources that resolve", () => {
@@ -51,6 +54,7 @@ test("accepts links, fragments, images and picture sources that resolve", () => 
       '<picture><source media="(width > 600px)" srcset="docs/b.png"></picture>',
       "[use](docs/guide.md#use-code-here) [read](docs/guide.md#read-cargo) [vec](docs/guide.md#vect) [content](docs/guide.md#content-)",
       "[about](docs/guide.md#about----literal----and-_x_) [before](docs/guide.md#beforeafter)",
+      "[tag](docs/guide.md#tagcode) [escape](docs/guide.md#escape) [comment](docs/guide.md#comment)",
       `<img alt='Example: width > 600, src="sample.png"' src="docs/a.png">`,
       "[ref]: docs/guide.md",
       "~~~sh\n[skipped](missing.md)\n~~~",
@@ -79,6 +83,7 @@ test("reports each dead path, fragment and image", () => {
       "[use](docs/guide.md#_use-code-here_) [read](docs/guide.md#read-cargoguidemd) [vec](docs/guide.md#vec)",
       "[content](docs/guide.md#content----omit-in-toc------markdownlint-disable---) [about](docs/guide.md#about--and-x)",
       "[before](docs/guide.md#before-----after)",
+      "[tag](docs/guide.md#taghiddencode) [escape](docs/guide.md#hiddenescape) [comment](docs/guide.md#hiddencomment)",
       '<picture><source media="(width > 600px)" srcset="docs/wide.png"></picture>',
     ].join("\n"),
   });
@@ -107,6 +112,9 @@ test("reports each dead path, fragment and image", () => {
       "README.md: docs/guide.md#content----omit-in-toc------markdownlint-disable--- names no heading in docs/guide.md",
       "README.md: docs/guide.md#about--and-x names no heading in docs/guide.md",
       "README.md: docs/guide.md#before-----after names no heading in docs/guide.md",
+      "README.md: docs/guide.md#taghiddencode names no heading in docs/guide.md",
+      "README.md: docs/guide.md#hiddenescape names no heading in docs/guide.md",
+      "README.md: docs/guide.md#hiddencomment names no heading in docs/guide.md",
       "SECURITY.md: file missing",
     ].sort(),
   );

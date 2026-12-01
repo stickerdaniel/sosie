@@ -635,24 +635,29 @@ impl Row {
                     color: segment.color,
                 }),
                 Ink::Hatched => {
-                    let shape = Shape {
-                        rect,
-                        radii: Radii {
-                            tl: 0.0,
-                            tr: RADIUS,
-                            br: RADIUS,
-                            bl: 0.0,
-                        },
-                    };
                     list.push(Item::Hatch {
-                        shape,
+                        shape: Shape {
+                            rect: Rect {
+                                x: rect.x,
+                                y: rect.y + BORDER,
+                                w: rect.w - BORDER,
+                                h: rect.h - 2.0 * BORDER,
+                            },
+                            radii: Radii {
+                                tl: 0.0,
+                                tr: RADIUS - BORDER,
+                                br: RADIUS - BORDER,
+                                bl: 0.0,
+                            },
+                        },
                         clip: track,
                         color: with_alpha(segment.color, STRIPE_ALPHA_PERCENT),
                         stripe: STRIPE,
                         period: STRIPE_PERIOD,
                     });
-                    list.push(Item::ClippedBorder {
-                        shape,
+                    list.push(Item::OpenLeftBorder {
+                        rect,
+                        right_radius: RADIUS,
                         clip: track,
                         width: BORDER,
                         color: with_alpha(segment.color, OUTLINE_ALPHA_PERCENT),

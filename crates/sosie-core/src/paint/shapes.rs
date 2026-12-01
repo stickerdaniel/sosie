@@ -38,6 +38,53 @@ pub(crate) fn path(shape: &Shape) -> Option<Path> {
     round_rect(rect, scale_radii(rect.w, rect.h, shape.radii))
 }
 
+pub(crate) fn open_left_ring(r: Rect, tr: f32, br: f32, width: f32) -> Option<Path> {
+    if !r.w.is_finite() || !r.h.is_finite() || r.w <= 0.0 || r.h <= 0.0 {
+        return None;
+    }
+    let (l, t, rr, b) = (r.x, r.y, r.x + r.w, r.y + r.h);
+    let (it, ib, irr) = (t + width, b - width, rr - width);
+    if irr <= l || ib <= it {
+        return round_rect(
+            r,
+            Radii {
+                tl: 0.0,
+                tr,
+                br,
+                bl: 0.0,
+            },
+        );
+    }
+    let (itr, ibr) = ((tr - width).max(0.0), (br - width).max(0.0));
+    let mut p = PathBuilder::new();
+    p.move_to(l, t);
+    p.line_to(rr - tr, t);
+    if tr > 0.0 {
+        let k = tr * KAPPA;
+        p.cubic_to(rr - tr + k, t, rr, t + tr - k, rr, t + tr);
+    }
+    p.line_to(rr, b - br);
+    if br > 0.0 {
+        let k = br * KAPPA;
+        p.cubic_to(rr, b - br + k, rr - br + k, b, rr - br, b);
+    }
+    p.line_to(l, b);
+    p.line_to(l, ib);
+    p.line_to(irr - ibr, ib);
+    if ibr > 0.0 {
+        let k = ibr * KAPPA;
+        p.cubic_to(irr - ibr + k, ib, irr, ib - ibr + k, irr, ib - ibr);
+    }
+    p.line_to(irr, it + itr);
+    if itr > 0.0 {
+        let k = itr * KAPPA;
+        p.cubic_to(irr, it + itr - k, irr - itr + k, it, irr - itr, it);
+    }
+    p.line_to(l, it);
+    p.close();
+    p.finish()
+}
+
 pub(crate) fn scale_rect(r: Rect, dpr: f32) -> Rect {
     Rect {
         x: r.x * dpr,

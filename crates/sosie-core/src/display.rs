@@ -57,8 +57,9 @@ pub enum Item {
         width: f32,
         color: Rgba,
     },
-    ClippedBorder {
-        shape: Shape,
+    OpenLeftBorder {
+        rect: Rect,
+        right_radius: f32,
         clip: Shape,
         width: f32,
         color: Rgba,

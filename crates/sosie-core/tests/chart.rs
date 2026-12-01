@@ -247,7 +247,7 @@ fn segments(list: &DisplayList) -> Vec<Segment> {
         .iter()
         .filter_map(|i| {
             let (ink, shape, clip) = match i {
-                Item::ClippedFill { shape, clip, color } => (Ink::Solid(*color), shape, clip),
+                Item::ClippedFill { shape, clip, color } => (Ink::Solid(*color), *shape, clip),
                 Item::Hatch {
                     shape,
                     clip,
@@ -256,15 +256,25 @@ fn segments(list: &DisplayList) -> Vec<Segment> {
                     period,
                 } => {
                     assert_eq!((*stripe, *period), (3.0, 6.0));
-                    (Ink::Stripes(*color), shape, clip)
+                    (Ink::Stripes(*color), *shape, clip)
                 }
-                Item::ClippedBorder {
-                    shape,
+                Item::OpenLeftBorder {
+                    rect,
+                    right_radius,
                     clip,
                     width,
                     color,
                 } => {
                     assert_eq!(*width, 1.0);
+                    let shape = Shape {
+                        rect: *rect,
+                        radii: Radii {
+                            tl: 0.0,
+                            tr: *right_radius,
+                            br: *right_radius,
+                            bl: 0.0,
+                        },
+                    };
                     (Ink::Outline(*color), shape, clip)
                 }
                 _ => return None,
@@ -273,7 +283,7 @@ fn segments(list: &DisplayList) -> Vec<Segment> {
                 ink,
                 x: shape.rect.x,
                 w: shape.rect.w,
-                shape: *shape,
+                shape,
                 clip: *clip,
             })
         })
@@ -292,14 +302,32 @@ const ROUND_RIGHT: Radii = Radii {
     br: 6.0,
     bl: 0.0,
 };
+const ROUND_RIGHT_INSIDE: Radii = Radii {
+    tl: 0.0,
+    tr: 5.0,
+    br: 5.0,
+    bl: 0.0,
+};
 
 fn assert_segment(got: &Segment, ink: Ink, x: f64, w: f64, radii: Radii, track: Rect) {
+    assert_inset_segment(got, ink, x, w, 0.0, radii, track);
+}
+
+fn assert_inset_segment(
+    got: &Segment,
+    ink: Ink,
+    x: f64,
+    w: f64,
+    inset_y: f32,
+    radii: Radii,
+    track: Rect,
+) {
     assert_eq!(got.ink, ink, "{got:?}");
     assert!((f64::from(got.x) - x).abs() < 1e-4, "x {} vs {x}", got.x);
     assert!((f64::from(got.w) - w).abs() < 1e-4, "w {} vs {w}", got.w);
     assert_eq!(
         (got.shape.rect.y, got.shape.rect.h, got.shape.radii),
-        (track.y, 10.0, radii)
+        (track.y + inset_y, 10.0 - 2.0 * inset_y, radii)
     );
     assert_eq!(
         got.clip,
@@ -339,16 +367,23 @@ fn the_reference_chart_has_the_css_geometry() {
             SQUARE,
             row,
         );
-        for (s, ink) in [(1, Ink::Stripes(stripes)), (2, Ink::Outline(outline))] {
-            assert_segment(
-                &segments[at + s],
-                ink,
-                283.0 + ms(after),
-                ms(before - after),
-                ROUND_RIGHT,
-                row,
-            );
-        }
+        assert_inset_segment(
+            &segments[at + 1],
+            Ink::Stripes(stripes),
+            283.0 + ms(after),
+            ms(before - after) - 1.0,
+            1.0,
+            ROUND_RIGHT_INSIDE,
+            row,
+        );
+        assert_segment(
+            &segments[at + 2],
+            Ink::Outline(outline),
+            283.0 + ms(after),
+            ms(before - after),
+            ROUND_RIGHT,
+            row,
+        );
     };
     decrease(0, rows[0], 588.0, 1136.0);
     decrease(3, rows[1], 774.0, 1136.0);
@@ -391,7 +426,7 @@ fn metrics_with_one_unit_share_a_scale() {
     let widths: Vec<f64> = segments.iter().map(|s| f64::from(s.w)).collect();
     let want = [
         ms(40.0),
-        ms(10.0),
+        ms(10.0) - 1.0,
         ms(10.0),
         ms(400.0),
         ms(100.0),
@@ -420,12 +455,13 @@ fn a_tiny_after_keeps_half_a_percent_of_the_track() {
         SQUARE,
         track,
     );
-    assert_segment(
+    assert_inset_segment(
         &segments[1],
         Ink::Stripes(hex("#1f883d73")),
         283.0 + 0.268,
-        268.0 * 0.999,
-        ROUND_RIGHT,
+        268.0 * 0.999 - 1.0,
+        1.0,
+        ROUND_RIGHT_INSIDE,
         track,
     );
 }
@@ -848,17 +884,20 @@ fn outside_rounded_rect(x: f32, y: f32, r: Rect, radius: f32) -> f32 {
 }
 
 #[test]
-fn the_removed_part_has_135_degree_stripes_inside_an_outline() {
+fn the_removed_part_has_135_degree_stripes_inside_an_outline_open_to_the_fill() {
     let pm = raster(&reference_chart(), Theme::Light);
     let track = over(hex("#818b981f"), hex("#ffffff"));
     let stripe = over(hex("#1f883d73"), track);
     let left = 2.0 * (283.0 + 268.0 * 588.0 / 1136.0);
+    let phase = |x: u32, y: u32| {
+        (((f64::from(x) + 0.5 - left) + (f64::from(y) + 0.5 - 127.0)) / 2.0
+            * std::f64::consts::FRAC_1_SQRT_2)
+            .rem_euclid(6.0)
+    };
     let (mut stripes, mut gaps) = (0, 0);
     for y in 127..143u32 {
-        for x in 846..1080u32 {
-            let along = ((f64::from(x) + 0.5 - left) + (f64::from(y) + 0.5 - 125.0)) / 2.0
-                * std::f64::consts::FRAC_1_SQRT_2;
-            let phase = along.rem_euclid(6.0);
+        for x in 844..1080u32 {
+            let phase = phase(x, y);
             if [0.0, 3.0, 6.0]
                 .iter()
                 .any(|edge| (phase - edge).abs() < 0.01)
@@ -876,14 +915,32 @@ fn the_removed_part_has_135_degree_stripes_inside_an_outline() {
         }
     }
     assert!(stripes > 1500 && gaps > 1500, "{stripes} {gaps}");
-    let outline = hex("#1f883d8c");
-    for x in 846..1080u32 {
-        let p = pm.pixel(x, 125).expect("pixel");
-        let options = [over(outline, track), over(outline, stripe)];
-        assert!(
-            options.iter().any(|&o| near(p, o, 1)),
-            "{x},125: {p:?} vs {options:?}"
-        );
+    let seam = left.floor() as u32;
+    let cover = (left.fract() * 255.0).round() as u8;
+    let solid = Rgba {
+        a: cover,
+        ..hex(SUCCESS)
+    };
+    let partial_stripe = Rgba {
+        a: ((0x73 * u32::from(255 - cover) + 127) / 255) as u8,
+        ..hex(SUCCESS)
+    };
+    for y in 127..143u32 {
+        let p = pm.pixel(seam, y).expect("pixel");
+        let under = over(solid, track);
+        let want = if phase(seam, y) < 3.0 {
+            over(partial_stripe, under)
+        } else {
+            under
+        };
+        assert!(near(p, want, 3), "{seam},{y}: {p:?} vs {want:?}");
+    }
+    let outline = over(hex("#1f883d8c"), track);
+    for y in [125, 126, 143, 144] {
+        for x in 844..1080u32 {
+            let p = pm.pixel(x, y).expect("pixel");
+            assert!(near(p, outline, 1), "{x},{y}: {p:?} vs {outline:?}");
+        }
     }
     assert_eq!(pm.pixel(1101, 144), Some(hex("#ffffff")));
 }

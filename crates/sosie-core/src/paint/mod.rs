@@ -155,13 +155,14 @@ impl Renderer<'_> {
                 shape,
                 width,
                 color,
-            } => self.border(shape, None, *width, *color),
-            Item::ClippedBorder {
-                shape,
+            } => self.border(shape, *width, *color),
+            Item::OpenLeftBorder {
+                rect,
+                right_radius,
                 clip,
                 width,
                 color,
-            } => self.border(shape, Some(clip), *width, *color),
+            } => self.open_left_border(*rect, *right_radius, clip, *width, *color),
             Item::Polygons { polygons, color } => {
                 if let Some(p) = shapes::polygons(polygons, self.dpr) {
                     self.fill(&p, *color, FillRule::Winding);
@@ -216,7 +217,7 @@ impl Renderer<'_> {
         }
     }
 
-    fn border(&mut self, shape: &Shape, clip: Option<&Shape>, width: f32, color: Rgba) {
+    fn border(&mut self, shape: &Shape, width: f32, color: Rgba) {
         if !width.is_finite() || width <= 0.0 {
             return;
         }
@@ -246,14 +247,42 @@ impl Renderer<'_> {
         if let Some(i) = shapes::path(&inner) {
             pb.push_path(&i);
         }
-        let Some(ring) = pb.finish() else {
+        if let Some(ring) = pb.finish() {
+            self.fill(&ring, color, FillRule::EvenOdd);
+        }
+    }
+
+    fn open_left_border(
+        &mut self,
+        rect: Rect,
+        right_radius: f32,
+        clip: &Shape,
+        width: f32,
+        color: Rgba,
+    ) {
+        if !width.is_finite() || width <= 0.0 {
+            return;
+        }
+        let d = self.dpr;
+        let outer = shapes::scale_rect(rect, d);
+        let r = right_radius * d;
+        let fitted = shapes::scale_radii(
+            outer.w,
+            outer.h,
+            Radii {
+                tl: 0.0,
+                tr: r,
+                br: r,
+                bl: 0.0,
+            },
+        );
+        let (Some(ring), Some(c)) = (
+            shapes::open_left_ring(outer, fitted.tr, fitted.br, width * d),
+            shapes::path(&scale_shape(clip, d)),
+        ) else {
             return;
         };
-        match clip.map(|c| shapes::path(&scale_shape(c, self.dpr))) {
-            None => self.fill(&ring, color, FillRule::EvenOdd),
-            Some(Some(c)) => self.clipped_fill(&ring, &c, FillRule::EvenOdd, color, |_, _| true),
-            Some(None) => {}
-        }
+        self.clipped_fill(&ring, &c, FillRule::Winding, color, |_, _| true);
     }
 
     fn hatch(&mut self, shape: &Shape, clip: &Shape, color: Rgba, stripe: f32, period: f32) {

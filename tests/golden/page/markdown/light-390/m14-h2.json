@@ -1,0 +1,1 @@
+{"key":"m14-h2","variant":"light-390","box":{"x":33,"y":721.390625,"w":324,"h":70.546875},"blocks":[{"tag":"h2","x":0,"y":0,"w":324,"h":33.547},{"tag":"p","x":0,"y":49.547,"w":324,"h":21}],"texts":[{"tag":"h2","lines":[{"text":"A second-level heading","x":0,"w":240.75}]},{"tag":"p","lines":[{"text":"The paragraph under it.","x":0,"w":156.313}]}],"maskRects":[]}

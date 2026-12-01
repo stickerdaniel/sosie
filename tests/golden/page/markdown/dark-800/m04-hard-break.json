@@ -1,0 +1,1 @@
+{"key":"m04-hard-break","variant":"dark-800","box":{"x":41,"y":968,"w":454,"h":63},"blocks":[{"tag":"p","x":0,"y":0,"w":454,"h":63}],"texts":[{"tag":"p","lines":[{"text":"Line one ends with two spaces","x":0,"w":199.922},{"text":"line two follows after a hard break","x":0,"w":223.766},{"text":"and line three after a backslash break.","x":0,"w":250.266}]}],"maskRects":[]}

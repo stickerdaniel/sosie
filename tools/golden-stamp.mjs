@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const STAMPS = "tests/golden/stamps.json";
 const LOCK = "tests/golden/pixels.lock.json";
-const GOLDEN_ROOT = "tests/golden/synthetic";
+const GOLDEN_ROOTS = ["tests/golden/synthetic", "tests/golden/page"];
+const FONTS = "assets/fonts.lock.json";
+const UPSTREAM = "assets/upstream.lock.json";
+const PAGE_FIXTURES = "tests/fixtures/github/markdown";
+const PAGE_GEOMETRY = "tests/golden/page/markdown";
 
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const hashes = (paths) => Object.fromEntries(paths.map((p) => [p, sha(p)]));
@@ -20,17 +24,65 @@ function capture(logs) {
   const runs = logs.map((l) => JSON.parse(readFileSync(l, "utf8").trim().split("\n").pop()));
   const browsers = [...new Set(runs.map((r) => r.browser))];
   if (browsers.length !== 1) throw new Error(`captures used several browsers: ${browsers}`);
+  const record = "target/oracle/verify-record";
   return {
     image: readFileSync("target/oracle/image-id", "utf8").trim(),
+    ...(existsSync(record) ? { reference: verified(readFileSync(record, "utf8").trim()) } : {}),
     browser: browsers[0],
     launchArgs: runs[0].args,
     clock: runs[0].clock,
     locale: "en-US",
     timezone: "UTC",
     dpr: 2,
-    fonts: { "assets/fonts.lock.json": sha("assets/fonts.lock.json") },
+    fonts: referenceFonts(),
     masks: [],
     date: new Date().toISOString().slice(0, 10),
+  };
+}
+
+const json = (path) => JSON.parse(readFileSync(path, "utf8"));
+const shaText = (text) => createHash("sha256").update(text).digest("hex");
+
+function referenceFonts() {
+  return { [`${FONTS}#reference`]: shaText(JSON.stringify(json(FONTS).reference)) };
+}
+
+function fontHash(key) {
+  return key.endsWith("#reference") ? referenceFonts()[key] : sha(key);
+}
+
+function verified(path) {
+  const v = json(path);
+  if (!v.ok) throw new Error(`${path} records a failed verify run`);
+  return { image: v.image, host: v.host, arch: v.arch, container: v.container, browser: v.browser, date: v.date };
+}
+
+function pageCapture(dir) {
+  const stamp = json(join(dir, "stamp.json"));
+  return {
+    reference: verified(join(dir, "verify.json")),
+    browser: stamp.browser,
+    launchArgs: stamp.launchArgs,
+    clock: stamp.clock,
+    locale: "en-US",
+    timezone: "UTC",
+    dpr: 2,
+    fonts: referenceFonts(),
+    masks: ["clipboard-copy"],
+    date: stamp.takenAt.slice(0, 10),
+  };
+}
+
+function upstream(dir) {
+  const stamp = json(join(dir, "stamp.json"));
+  const sheets = new Map();
+  for (const page of stamp.pages) for (const css of page.stylesheets) sheets.set(css.url, css.sha256);
+  return {
+    version: 1,
+    captured: stamp.takenAt,
+    browser: stamp.browser,
+    pages: [...new Set(stamp.pages.map((p) => p.url))].sort(),
+    stylesheets: [...sheets].sort(([a], [b]) => a.localeCompare(b)).map(([url, sha256]) => ({ url, sha256 })),
   };
 }
 
@@ -63,16 +115,38 @@ function describe() {
       harness: hashes([...HARNESS, "tools/oracle/paint-cases.mjs"]),
       logs: ["target/oracle/paint-1.log", "target/oracle/paint-2.log"],
     },
+    "page-markdown": {
+      class: "page",
+      viewport: { widths: [390, 800], themes: ["light", "dark"] },
+      crop: "content box of the comment's innermost .markdown-body",
+      inputs: hashes(files(PAGE_FIXTURES).sort()),
+      geometry: hashes(files(PAGE_GEOMETRY).sort()),
+      harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+    },
   };
 }
 
+function option(name) {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? process.argv[i + 1] : undefined;
+}
+
 function write() {
-  const lock = JSON.parse(readFileSync(LOCK, "utf8"));
+  const lock = json(LOCK);
+  const old = json(STAMPS).goldens;
+  const verify = option("--verify");
+  const pages = option("--pages");
   const goldens = {};
   for (const [name, { logs, ...rest }] of Object.entries(describe())) {
     const tag = lock.goldens[name];
-    goldens[name] = { ...rest, capture: capture(logs), bundle: tag ? { tag, ...lock.bundles[tag] } : null };
+    let taken;
+    if (rest.class === "page") taken = pages ? pageCapture(pages) : old[name]?.capture;
+    else if (logs.every((l) => existsSync(l))) taken = capture(logs);
+    else taken = old[name] && { ...old[name].capture, fonts: referenceFonts(), ...(verify ? { reference: verified(verify) } : {}) };
+    if (!taken) throw new Error(`${name}: no capture record; pass ${rest.class === "page" ? "--pages <dir>" : "the capture logs"}`);
+    goldens[name] = { ...rest, capture: taken, bundle: tag ? { tag, ...lock.bundles[tag] } : null };
   }
+  if (pages) writeFileSync(UPSTREAM, JSON.stringify(upstream(pages), null, 2) + "\n");
   writeFileSync(STAMPS, JSON.stringify({ version: 1, goldens }, null, 2) + "\n");
   console.log(`wrote ${STAMPS}`);
 }
@@ -96,13 +170,13 @@ function check() {
       }
     }
     for (const [path, want] of Object.entries(stamp.capture.fonts)) {
-      if (sha(path) !== want) errors.push(`${name}: ${path} changed after the capture`);
+      if (fontHash(path) !== want) errors.push(`${name}: ${path} changed after the capture`);
     }
     const tag = lock.goldens[name];
     const bundle = tag ? { tag, ...lock.bundles[tag] } : null;
     if (JSON.stringify(bundle) !== JSON.stringify(stamp.bundle)) errors.push(`${name}: pixel bundle ${JSON.stringify(bundle)} differs from stamp ${JSON.stringify(stamp.bundle)}`);
   }
-  for (const path of files(GOLDEN_ROOT)) {
+  for (const path of GOLDEN_ROOTS.flatMap(files)) {
     if (!stamped.has(path)) errors.push(`${path} has no stamp`);
   }
   for (const name of Object.keys(lock.goldens)) {

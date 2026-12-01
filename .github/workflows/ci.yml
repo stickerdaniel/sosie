@@ -69,3 +69,30 @@ jobs:
         run: cargo test --workspace --locked --lib --test layout --test limits
       - name: Text bench
         run: cargo run --release --locked --example bench_text
+      - name: Examples
+        run: |
+          cargo build --release --locked -p sosie-cli
+          tools/check-examples.sh --check target/release/sosie
+
+  determinism:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+          - os: macos-15-intel
+            target: darwin-x64
+          - os: windows-2025
+            target: win32-x64
+    name: determinism (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Toolchain and architecture
+        shell: bash
+        run: |
+          rustc -vV
+          uname -m
+      - name: Determinism
+        run: cargo test -p sosie-core --release --locked --test determinism

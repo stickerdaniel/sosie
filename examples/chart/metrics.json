@@ -1,0 +1,8 @@
+{
+  "title": "Performance",
+  "metrics": [
+    { "name": "First Contentful Paint", "unit": "ms", "before": 1136, "after": 588, "lowerIsBetter": true },
+    { "name": "JavaScript bundle", "unit": "kB", "before": 292.5, "after": 287.7, "lowerIsBetter": true },
+    { "name": "Lighthouse score", "unit": "", "before": 91, "after": 97, "lowerIsBetter": false }
+  ]
+}

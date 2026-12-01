@@ -1,0 +1,7 @@
+[
+  { "target": "linux-x64", "runner": "ubuntu-24.04", "format": "ELF", "machine": "x86-64", "archive": "tar.gz", "exe": "" },
+  { "target": "linux-arm64", "runner": "ubuntu-24.04-arm", "format": "ELF", "machine": "arm64", "archive": "tar.gz", "exe": "" },
+  { "target": "darwin-arm64", "runner": "macos-15", "format": "Mach-O", "machine": "arm64", "archive": "tar.gz", "exe": "" },
+  { "target": "darwin-x64", "runner": "macos-15-intel", "format": "Mach-O", "machine": "x86-64", "archive": "tar.gz", "exe": "" },
+  { "target": "win32-x64", "runner": "windows-2025", "format": "PE", "machine": "x86-64", "archive": "zip", "exe": ".exe" }
+]

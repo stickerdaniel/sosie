@@ -12,7 +12,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 
 `encode(&pixmap, Format)` writes WebP or PNG. Both are lossless and decode to the pixmap byte for byte, checked by `encoded_images_decode_to_the_pixmap`.
 
-- WebP: VP8L lossless from image-webp 0.2.4, a Rust port of libwebp 1.6.0's lossless encoder (`github.com/marcbachmann/image-webp`, commit `f99a7c20abce962bfcc7950792fe27e1d1a9b6bc`). Settings: method 4, quality 75, `exact` on, so fully transparent pixels keep their RGB, near-lossless 100, fast mode off. Each side is at most 16,383 px, else `EncodeError::TooLarge`.
+- WebP: VP8L lossless from image-webp 0.2.4, a Rust port of libwebp 1.6.0's lossless encoder (`github.com/marcbachmann/image-webp`, commit `f99a7c20abce962bfcc7950792fe27e1d1a9b6bc`, fetched from the fork `github.com/stickerdaniel/image-webp`). Settings: method 4, quality 75, `exact` on, so fully transparent pixels keep their RGB, near-lossless 100, fast mode off. Each side is at most 16,383 px, else `EncodeError::TooLarge`.
 - PNG: 8-bit RGBA, compressed at png's `Balanced` level with `Adaptive` filters by flate2's pure-Rust backend. `encode_png` returns the same bytes.
 - `encode` checks the pixmap before it calls an encoder: a zero side is `EncodeError::Empty`, an RGBA length other than width × height × 4 is `EncodeError::Buffer`. An encoder failure or empty output is `EncodeError::Encoder`.
 - The port computes some entropy estimates with `f64::ln`, a system libm call, for histogram counts of 65,536 and more. The raster rule that no float library call reaches the output therefore does not cover WebP bytes. The cross-platform hash gate in Determinism covers them.
@@ -149,7 +149,7 @@ Text captures: 384. Fill captures: 96. 56 captures lie above B, none above 1.5 %
 - `transparent-64x48`, fully transparent pixels with non-zero RGB;
 - `flat-400x200`, more than 256 colors and 78,400 pixels of one color, which reaches the port's `f64::ln` path.
 
-One hash set holds on linux-x64 and darwin-arm64. CI runs the test on both, and on linux-x64 a second time with `IMAGE_WEBP_NO_AVX2=1`, which turns off the port's AVX2 kernels.
+One hash set holds on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64. CI runs the test on all five, and on linux-x64 a second time with `IMAGE_WEBP_NO_AVX2=1`, which turns off the port's AVX2 kernels. The release workflow requires the same hashes from the packed binary of each target (`examples/expected.json`).
 
 ## Bench
 

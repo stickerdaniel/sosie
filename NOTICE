@@ -148,7 +148,8 @@ libwebp
 
 WebP output uses image-webp 0.2.4, a Rust port of libwebp 1.6.0's
 lossless encoder, https://github.com/marcbachmann/image-webp, commit
-f99a7c20abce962bfcc7950792fe27e1d1a9b6bc, as a dependency. Its license
+f99a7c20abce962bfcc7950792fe27e1d1a9b6bc, as a dependency. Cargo fetches
+that commit from the fork https://github.com/stickerdaniel/image-webp. Its license
 expression is (MIT OR Apache-2.0) AND BSD-3-Clause. The parts ported from
 libwebp, https://chromium.googlesource.com/webm/libwebp, are distributed
 under libwebp's license and patent grant. This is their text from the

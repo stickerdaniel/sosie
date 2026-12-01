@@ -37,9 +37,9 @@ Every golden comes from Chromium in the reference container. sosie output never 
 
 To change a golden:
 
-1. Run `tools/oracle/capture.sh` on a Docker host that holds the reference image.
-2. For new PNGs, pack them with `python3 tools/oracle/mkbundle.py target/oracle <asset>.tar.gz`, publish the asset as a new prerelease `goldens-<n>`, and pin its tag, name and SHA-256 in `tests/golden/pixels.lock.json`.
-3. Run `node tools/golden-stamp.mjs --write`. `tests/golden/stamps.json` then records the hashes of the inputs, the geometry, the harness, the fonts lock and the pixel bundle.
+1. Run `tools/oracle/capture.sh` on a Docker host that holds the reference image. For the Markdown pages, run `tools/oracle/capture-pages.sh <image> target/pages` and copy each `<variant>/<key>.json` to `tests/golden/page/markdown`.
+2. For new PNGs, pack them with `python3 tools/oracle/mkbundle.py target/oracle <asset>.tar.gz`, or `target/pages` for the pages, publish the asset as a new prerelease `goldens-<n>`, and pin its tag, name and SHA-256 in `tests/golden/pixels.lock.json`.
+3. Run `node tools/golden-stamp.mjs --write`, with `--pages target/pages` after a page capture. `tests/golden/stamps.json` then records the hashes of the inputs, the geometry, the harness, the fonts lock and the pixel bundle.
 4. Commit the goldens, the stamps and the lock in one pull request.
 
 `node tools/golden-stamp.mjs --check` fails when a golden, an input or the harness changes without a new stamp.

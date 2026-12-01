@@ -6,10 +6,14 @@ import sys
 import tarfile
 
 stage, out = sys.argv[1], sys.argv[2]
+PAGE_VARIANTS = ("dark-390", "dark-800", "light-390", "light-800")
+if os.path.isdir(os.path.join(stage, PAGE_VARIANTS[0])):
+    groups = [(os.path.join(stage, v), f"page-markdown/{v}") for v in PAGE_VARIANTS]
+else:
+    groups = [(os.path.join(stage, f"paint-{s}"), f"synthetic-paint/{s}") for s in ("1", "2")]
 items = []
-for s in ("1", "2"):
-    src = os.path.join(stage, f"paint-{s}")
-    items += [(os.path.join(src, n), f"synthetic-paint/{s}/{n}") for n in sorted(os.listdir(src)) if n.endswith(".png")]
+for src, prefix in groups:
+    items += [(os.path.join(src, n), f"{prefix}/{n}") for n in sorted(os.listdir(src)) if n.endswith(".png")]
 
 buf = io.BytesIO()
 with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as t:

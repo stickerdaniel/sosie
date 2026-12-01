@@ -23,6 +23,8 @@ const guide = [
   "# foo-1",
   "## _Usage_",
   "Setext title\n------------",
+  "## `_code_` name",
+  "1. Step\n---",
 ].join("\n\n");
 
 test("accepts links, fragments, images and picture sources that resolve", () => {
@@ -31,6 +33,7 @@ test("accepts links, fragments, images and picture sources that resolve", () => 
     "docs/a.png": "",
     "docs/b.png": "",
     "docs/a b.png": "",
+    "docs/guide(1).md": "# Copy",
     "README.md": [
       "# Title",
       "[guide](docs/guide.md) [twice](docs/guide.md#set-up-cargo-twice-1) [top](#title)",
@@ -38,6 +41,8 @@ test("accepts links, fragments, images and picture sources that resolve", () => 
       "![a](docs/a.png) [https](https://example.com) [mail](mailto:a@b.c) [dir](docs/)",
       "[![a](docs/a.png)](docs/guide.md 'title') ![space](<docs/a b.png>) ![raw](docs/a.png?raw=true)",
       '<picture><source srcset="docs/b.png 2x, docs/a.png"><img src = "docs/a.png"></picture>',
+      "[code](docs/guide.md#_code_-name) [parens](docs/guide(1).md)",
+      '<picture><source media="(width > 600px)" srcset="docs/b.png"></picture>',
       "[ref]: docs/guide.md",
       "~~~sh\n[skipped](missing.md)\n~~~",
       "`[skipped](missing.md)`",
@@ -61,6 +66,8 @@ test("reports each dead path, fragment and image", () => {
       "<source srcset='docs/dark.png'> <img src = \"docs/spaced.png\">",
       "[ref]: docs/old.md",
       "[up](../outside.md)",
+      "[parens](docs/guide.md(missing)) [list](docs/guide.md#1-step) [code](docs/guide.md#code-name)",
+      '<picture><source media="(width > 600px)" srcset="docs/wide.png"></picture>',
     ].join("\n"),
   });
   assert.deepEqual(
@@ -78,6 +85,10 @@ test("reports each dead path, fragment and image", () => {
       "README.md: docs/spaced.png points at missing docs/spaced.png",
       "README.md: docs/old.md points at missing docs/old.md",
       "README.md: ../outside.md leaves the repository",
+      "README.md: docs/guide.md(missing) points at missing docs/guide.md(missing)",
+      "README.md: docs/guide.md#1-step names no heading in docs/guide.md",
+      "README.md: docs/guide.md#code-name names no heading in docs/guide.md",
+      "README.md: docs/wide.png points at missing docs/wide.png",
       "SECURITY.md: file missing",
     ].sort(),
   );

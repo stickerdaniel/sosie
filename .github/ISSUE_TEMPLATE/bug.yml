@@ -1,0 +1,37 @@
+name: Bug
+description: sosie crashes, fails or behaves differently from its documentation.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: The commands or the code you ran, and the input.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: The output, the error message and the exit status.
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: sosie commit or version
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      placeholder: linux-x64, darwin-arm64, ...
+    validations:
+      required: true

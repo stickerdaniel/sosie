@@ -1,0 +1,50 @@
+name: Rendering mismatch
+description: sosie draws something differently from GitHub.
+labels: ["rendering"]
+body:
+  - type: textarea
+    id: input
+    attributes:
+      label: Input
+      description: The input you passed to sosie, as text or as an attached file.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: sosie
+    attributes:
+      label: sosie's image
+      description: Attach the image that sosie wrote.
+    validations:
+      required: true
+  - type: textarea
+    id: github
+    attributes:
+      label: GitHub's rendering
+      description: The URL of the GitHub page that shows the same content, or a capture of it.
+    validations:
+      required: true
+  - type: input
+    id: width
+    attributes:
+      label: Width
+      description: The width in CSS px.
+      placeholder: "800"
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      options:
+        - light
+        - dark
+        - both
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: sosie commit or version
+    validations:
+      required: true

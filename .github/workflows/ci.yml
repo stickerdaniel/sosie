@@ -24,6 +24,10 @@ jobs:
         run: tools/check-forbid-unsafe.sh
       - name: Golden stamps
         run: node tools/golden-stamp.mjs --check
+      - name: Document links
+        run: |
+          node --test tools/check-docs.test.mjs
+          node tools/check-docs.mjs
 
   test:
     strategy:

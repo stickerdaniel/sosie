@@ -1,0 +1,16 @@
+{
+  "key": "m12-emoji-typed",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323788103,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323788103",
+  "createdAt": "2026-12-01T19:58:15Z",
+  "body": "Typed emoji 😀 🚀 ✅ ⚠️ 👩‍💻 🇩🇪 sit between words and at the end 🎉",
+  "bodyHtml": "<p dir=\"auto\">Typed emoji 😀 🚀 ✅ <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> 👩‍💻 🇩🇪 sit between words and at the end 🎉</p>",
+  "markdownHtml": "<p dir=\"auto\">Typed emoji 😀 🚀 ✅ <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> 👩‍💻 🇩🇪 sit between words and at the end 🎉</p>"
+}

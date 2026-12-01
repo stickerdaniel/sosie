@@ -1,0 +1,16 @@
+{
+  "key": "m18-ul",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323939986,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323939986",
+  "createdAt": "2026-12-01T20:02:49Z",
+  "body": "- apples\n- pears\n- plums",
+  "bodyHtml": "<ul dir=\"auto\">\n<li>apples</li>\n<li>pears</li>\n<li>plums</li>\n</ul>",
+  "markdownHtml": "<ul dir=\"auto\">\n<li>apples</li>\n<li>pears</li>\n<li>plums</li>\n</ul>"
+}

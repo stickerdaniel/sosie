@@ -1,0 +1,16 @@
+{
+  "key": "f10-sup",
+  "suite": "fallback",
+  "element": "sup",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323918753,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323918753",
+  "createdAt": "2026-12-01T20:02:10Z",
+  "body": "E = mc<sup>2</sup> uses a superscript.",
+  "bodyHtml": "<p dir=\"auto\">E = mc<sup>2</sup> uses a superscript.</p>",
+  "markdownHtml": "<p dir=\"auto\">E = mc<sup>2</sup> uses a superscript.</p>"
+}

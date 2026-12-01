@@ -1,0 +1,16 @@
+{
+  "key": "m49-long-token",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323870954,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323870954",
+  "createdAt": "2026-12-01T20:00:43Z",
+  "body": "A long token: abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz ends the line.",
+  "bodyHtml": "<p dir=\"auto\">A long token: abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz ends the line.</p>",
+  "markdownHtml": "<p dir=\"auto\">A long token: abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz ends the line.</p>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "m53-headings-lists",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323881288,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323881288",
+  "createdAt": "2026-12-01T20:01:02Z",
+  "body": "## Steps\n\n1. one\n2. two\n\n## Notes\n\n- a note\n- another note",
+  "bodyHtml": "<h2 dir=\"auto\">Steps</h2>\n<ol dir=\"auto\">\n<li>one</li>\n<li>two</li>\n</ol>\n<h2 dir=\"auto\">Notes</h2>\n<ul dir=\"auto\">\n<li>a note</li>\n<li>another note</li>\n</ul>",
+  "markdownHtml": "<h2 dir=\"auto\">Steps</h2>\n<ol dir=\"auto\">\n<li>one</li>\n<li>two</li>\n</ol>\n<h2 dir=\"auto\">Notes</h2>\n<ul dir=\"auto\">\n<li>a note</li>\n<li>another note</li>\n</ul>"
+}

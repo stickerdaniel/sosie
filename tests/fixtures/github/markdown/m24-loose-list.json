@@ -1,0 +1,16 @@
+{
+  "key": "m24-loose-list",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323814940,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323814940",
+  "createdAt": "2026-12-01T19:59:02Z",
+  "body": "- A loose list item.\n\n- Another loose item, separated by a blank line.\n\n- The third loose item.",
+  "bodyHtml": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">A loose list item.</p>\n</li>\n<li>\n<p dir=\"auto\">Another loose item, separated by a blank line.</p>\n</li>\n<li>\n<p dir=\"auto\">The third loose item.</p>\n</li>\n</ul>",
+  "markdownHtml": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">A loose list item.</p>\n</li>\n<li>\n<p dir=\"auto\">Another loose item, separated by a blank line.</p>\n</li>\n<li>\n<p dir=\"auto\">The third loose item.</p>\n</li>\n</ul>"
+}

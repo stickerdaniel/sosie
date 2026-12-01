@@ -1,0 +1,16 @@
+{
+  "key": "m14-h2",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323794092,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323794092",
+  "createdAt": "2026-12-01T19:58:25Z",
+  "body": "## A second-level heading\n\nThe paragraph under it.",
+  "bodyHtml": "<h2 dir=\"auto\">A second-level heading</h2>\n<p dir=\"auto\">The paragraph under it.</p>",
+  "markdownHtml": "<h2 dir=\"auto\">A second-level heading</h2>\n<p dir=\"auto\">The paragraph under it.</p>"
+}

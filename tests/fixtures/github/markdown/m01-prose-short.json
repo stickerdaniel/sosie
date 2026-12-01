@@ -1,0 +1,16 @@
+{
+  "key": "m01-prose-short",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323763965,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323763965",
+  "createdAt": "2026-12-01T19:57:33Z",
+  "body": "A single short paragraph.",
+  "bodyHtml": "<p dir=\"auto\">A single short paragraph.</p>",
+  "markdownHtml": "<p dir=\"auto\">A single short paragraph.</p>"
+}

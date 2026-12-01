@@ -1,0 +1,16 @@
+{
+  "key": "f01-table",
+  "suite": "fallback",
+  "element": "table",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323897794,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323897794",
+  "createdAt": "2026-12-01T20:01:32Z",
+  "body": "| Gate | Limit |\n| --- | --- |\n| pixel | 0.815 % |\n| height | 1 px |",
+  "bodyHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Gate</th>\n<th>Limit</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>pixel</td>\n<td>0.815 %</td>\n</tr>\n<tr>\n<td>height</td>\n<td>1 px</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+  "markdownHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Gate</th>\n<th>Limit</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>pixel</td>\n<td>0.815 %</td>\n</tr>\n<tr>\n<td>height</td>\n<td>1 px</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+}

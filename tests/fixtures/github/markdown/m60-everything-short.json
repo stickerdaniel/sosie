@@ -1,0 +1,16 @@
+{
+  "key": "m60-everything-short",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323894693,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323894693",
+  "createdAt": "2026-12-01T20:01:26Z",
+  "body": "#### Summary\n\n> **Note:** `main` is green.\n\n- [x-ray](https://github.com/stickerdaniel/sosie-canary) :mag:\n\n---\n\n~~done~~ *next*",
+  "bodyHtml": "<h4 dir=\"auto\">Summary</h4>\n<blockquote>\n<p dir=\"auto\"><strong>Note:</strong> <code class=\"notranslate\">main</code> is green.</p>\n</blockquote>\n<ul dir=\"auto\">\n<li><a href=\"https://github.com/stickerdaniel/sosie-canary\">x-ray</a> 🔍</li>\n</ul>\n<hr>\n<p dir=\"auto\"><del>done</del> <em>next</em></p>",
+  "markdownHtml": "<h4 dir=\"auto\">Summary</h4>\n<blockquote>\n<p dir=\"auto\"><strong>Note:</strong> <code class=\"notranslate\">main</code> is green.</p>\n</blockquote>\n<ul dir=\"auto\">\n<li><a href=\"https://github.com/stickerdaniel/sosie-canary\">x-ray</a> 🔍</li>\n</ul>\n<hr>\n<p dir=\"auto\"><del>done</del> <em>next</em></p>"
+}

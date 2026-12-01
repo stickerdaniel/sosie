@@ -1,0 +1,16 @@
+{
+  "key": "m56-review-reply",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323886724,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323886724",
+  "createdAt": "2026-12-01T20:01:12Z",
+  "body": "Thanks for the review. I changed three things:\n\n1. `layout` now returns the height\n2. the test asserts the warning code\n3. the README names the limit\n\n> Should `explain` print JSON?\n\nYes, it prints the report as JSON.",
+  "bodyHtml": "<p dir=\"auto\">Thanks for the review. I changed three things:</p>\n<ol dir=\"auto\">\n<li><code class=\"notranslate\">layout</code> now returns the height</li>\n<li>the test asserts the warning code</li>\n<li>the README names the limit</li>\n</ol>\n<blockquote>\n<p dir=\"auto\">Should <code class=\"notranslate\">explain</code> print JSON?</p>\n</blockquote>\n<p dir=\"auto\">Yes, it prints the report as JSON.</p>",
+  "markdownHtml": "<p dir=\"auto\">Thanks for the review. I changed three things:</p>\n<ol dir=\"auto\">\n<li><code class=\"notranslate\">layout</code> now returns the height</li>\n<li>the test asserts the warning code</li>\n<li>the README names the limit</li>\n</ol>\n<blockquote>\n<p dir=\"auto\">Should <code class=\"notranslate\">explain</code> print JSON?</p>\n</blockquote>\n<p dir=\"auto\">Yes, it prints the report as JSON.</p>"
+}

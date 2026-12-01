@@ -1,0 +1,16 @@
+{
+  "key": "f03-task-list",
+  "suite": "fallback",
+  "element": "input",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323901269,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323901269",
+  "createdAt": "2026-12-01T20:01:38Z",
+  "body": "- [x] seed the fixtures\n- [ ] capture them",
+  "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> seed the fixtures</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> capture them</li>\n</ul>",
+  "markdownHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> seed the fixtures</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> capture them</li>\n</ul>"
+}

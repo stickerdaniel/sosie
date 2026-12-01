@@ -1,0 +1,16 @@
+{
+  "key": "m40-yaml",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323849662,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323849662",
+  "createdAt": "2026-12-01T20:00:05Z",
+  "body": "```yaml\nname: ci\non:\n  pull_request:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test --locked\n```",
+  "bodyHtml": "<div class=\"highlight highlight-source-yaml notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"name: ci\non:\n  pull_request:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test --locked\"><pre class=\"notranslate\"><span class=\"pl-ent\">name</span>: <span class=\"pl-s\">ci</span>\n<span class=\"pl-ent\">on</span>:\n  <span class=\"pl-ent\">pull_request</span>:\n<span class=\"pl-ent\">jobs</span>:\n  <span class=\"pl-ent\">test</span>:\n    <span class=\"pl-ent\">runs-on</span>: <span class=\"pl-s\">ubuntu-latest</span>\n    <span class=\"pl-ent\">steps</span>:\n      - <span class=\"pl-ent\">run</span>: <span class=\"pl-s\">cargo test --locked</span></pre></div>",
+  "markdownHtml": "<div class=\"highlight highlight-source-yaml\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-ent\">name</span>: <span class=\"pl-s\">ci</span>\n<span class=\"pl-ent\">on</span>:\n  <span class=\"pl-ent\">pull_request</span>:\n<span class=\"pl-ent\">jobs</span>:\n  <span class=\"pl-ent\">test</span>:\n    <span class=\"pl-ent\">runs-on</span>: <span class=\"pl-s\">ubuntu-latest</span>\n    <span class=\"pl-ent\">steps</span>:\n      - <span class=\"pl-ent\">run</span>: <span class=\"pl-s\">cargo test --locked</span></pre></div>"
+}

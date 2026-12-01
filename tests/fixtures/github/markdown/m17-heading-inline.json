@@ -1,0 +1,16 @@
+{
+  "key": "m17-heading-inline",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323802157,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323802157",
+  "createdAt": "2026-12-01T19:58:39Z",
+  "body": "## Heading with `code` and *emphasis*\n\nA paragraph with **bold** text.",
+  "bodyHtml": "<h2 dir=\"auto\">Heading with <code class=\"notranslate\">code</code> and <em>emphasis</em></h2>\n<p dir=\"auto\">A paragraph with <strong>bold</strong> text.</p>",
+  "markdownHtml": "<h2 dir=\"auto\">Heading with <code class=\"notranslate\">code</code> and <em>emphasis</em></h2>\n<p dir=\"auto\">A paragraph with <strong>bold</strong> text.</p>"
+}

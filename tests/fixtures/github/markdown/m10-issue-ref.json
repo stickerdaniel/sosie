@@ -1,0 +1,16 @@
+{
+  "key": "m10-issue-ref",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323937189,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323937189",
+  "createdAt": "2026-12-01T20:02:44Z",
+  "body": "This refers to #1, the first fixture issue, and to the review pull request #2.",
+  "bodyHtml": "<p dir=\"auto\">This refers to <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"6574523024\" data-permission-text=\"Title is private\" data-url=\"https://github.com/stickerdaniel/sosie-canary/issues/1\" data-hovercard-type=\"issue\" data-hovercard-url=\"/stickerdaniel/sosie-canary/issues/1/hovercard\" href=\"https://github.com/stickerdaniel/sosie-canary/issues/1\">#1</a>, the first fixture issue, and to the review pull request <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"6574523810\" data-permission-text=\"Title is private\" data-url=\"https://github.com/stickerdaniel/sosie-canary/issues/2\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/stickerdaniel/sosie-canary/pull/2/hovercard\" href=\"https://github.com/stickerdaniel/sosie-canary/pull/2\">#2</a>.</p>",
+  "markdownHtml": "<p dir=\"auto\">This refers to <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"6574523024\" data-permission-text=\"Title is private\" data-url=\"https://github.com/stickerdaniel/sosie-canary/issues/1\" data-hovercard-type=\"issue\" data-hovercard-url=\"/stickerdaniel/sosie-canary/issues/1/hovercard\" href=\"https://github.com/stickerdaniel/sosie-canary/issues/1\">#1</a>, the first fixture issue, and to the review pull request <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"6574523810\" data-permission-text=\"Title is private\" data-url=\"https://github.com/stickerdaniel/sosie-canary/issues/2\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/stickerdaniel/sosie-canary/pull/2/hovercard\" href=\"https://github.com/stickerdaniel/sosie-canary/pull/2\">#2</a>.</p>"
+}

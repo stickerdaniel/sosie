@@ -1,0 +1,16 @@
+{
+  "key": "m08-links",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323780049,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323780049",
+  "createdAt": "2026-12-01T19:58:01Z",
+  "body": "Read the [canary README](https://github.com/stickerdaniel/sosie-canary/blob/main/README.md) or the [first fixture issue](https://github.com/stickerdaniel/sosie-canary/issues/1). A bare URL also links: https://github.com/stickerdaniel/sosie-canary.",
+  "bodyHtml": "<p dir=\"auto\">Read the <a href=\"https://github.com/stickerdaniel/sosie-canary/blob/main/README.md\">canary README</a> or the <a href=\"https://github.com/stickerdaniel/sosie-canary/issues/1\" data-hovercard-type=\"issue\" data-hovercard-url=\"/stickerdaniel/sosie-canary/issues/1/hovercard\">first fixture issue</a>. A bare URL also links: <a href=\"https://github.com/stickerdaniel/sosie-canary\">https://github.com/stickerdaniel/sosie-canary</a>.</p>",
+  "markdownHtml": "<p dir=\"auto\">Read the <a href=\"https://github.com/stickerdaniel/sosie-canary/blob/main/README.md\">canary README</a> or the <a href=\"https://github.com/stickerdaniel/sosie-canary/issues/1\" data-hovercard-type=\"issue\" data-hovercard-url=\"/stickerdaniel/sosie-canary/issues/1/hovercard\">first fixture issue</a>. A bare URL also links: <a href=\"https://github.com/stickerdaniel/sosie-canary\">https://github.com/stickerdaniel/sosie-canary</a>.</p>"
+}

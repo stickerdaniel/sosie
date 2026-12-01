@@ -1,0 +1,16 @@
+{
+  "key": "m27-blockquote",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323945116,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323945116",
+  "createdAt": "2026-12-01T20:02:59Z",
+  "body": "> A quoted sentence from an earlier comment.",
+  "bodyHtml": "<blockquote>\n<p dir=\"auto\">A quoted sentence from an earlier comment.</p>\n</blockquote>",
+  "markdownHtml": "<blockquote>\n<p dir=\"auto\">A quoted sentence from an earlier comment.</p>\n</blockquote>"
+}

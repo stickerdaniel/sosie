@@ -1,0 +1,16 @@
+{
+  "key": "f05-details",
+  "suite": "fallback",
+  "element": "details",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323906296,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323906296",
+  "createdAt": "2026-12-01T20:01:47Z",
+  "body": "<details>\n<summary>Closed details</summary>\n\nHidden text.\n\n</details>",
+  "bodyHtml": "<details>\n<summary>Closed details</summary>\n<p dir=\"auto\">Hidden text.</p>\n</details>",
+  "markdownHtml": "<details>\n<summary>Closed details</summary>\n<p dir=\"auto\">Hidden text.</p>\n</details>"
+}

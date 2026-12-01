@@ -1,0 +1,16 @@
+{
+  "key": "m11-emoji-codes",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323785270,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323785270",
+  "createdAt": "2026-12-01T19:58:10Z",
+  "body": "Shortcodes :tada: :rocket: :white_check_mark: :warning: and :+1: turn into emoji.",
+  "bodyHtml": "<p dir=\"auto\">Shortcodes 🎉 🚀 ✅ <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> and 👍 turn into emoji.</p>",
+  "markdownHtml": "<p dir=\"auto\">Shortcodes 🎉 🚀 ✅ <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> and 👍 turn into emoji.</p>"
+}

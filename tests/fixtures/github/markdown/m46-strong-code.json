@@ -1,0 +1,16 @@
+{
+  "key": "m46-strong-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323862507,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323862507",
+  "createdAt": "2026-12-01T20:00:28Z",
+  "body": "**Bold with `code` inside** and *italic with `code` inside* both keep the code font.",
+  "bodyHtml": "<p dir=\"auto\"><strong>Bold with <code class=\"notranslate\">code</code> inside</strong> and <em>italic with <code class=\"notranslate\">code</code> inside</em> both keep the code font.</p>",
+  "markdownHtml": "<p dir=\"auto\"><strong>Bold with <code class=\"notranslate\">code</code> inside</strong> and <em>italic with <code class=\"notranslate\">code</code> inside</em> both keep the code font.</p>"
+}

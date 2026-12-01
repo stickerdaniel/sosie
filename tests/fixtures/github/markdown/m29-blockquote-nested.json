@@ -1,0 +1,16 @@
+{
+  "key": "m29-blockquote-nested",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 5,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/5"
+  },
+  "id": 7323826046,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/5#issuecomment-7323826046",
+  "createdAt": "2026-12-01T19:59:22Z",
+  "body": "> Outer quote.\n>\n> > Inner quote inside the outer one.\n>\n> Back in the outer quote.",
+  "bodyHtml": "<blockquote>\n<p dir=\"auto\">Outer quote.</p>\n<blockquote>\n<p dir=\"auto\">Inner quote inside the outer one.</p>\n</blockquote>\n<p dir=\"auto\">Back in the outer quote.</p>\n</blockquote>",
+  "markdownHtml": "<blockquote>\n<p dir=\"auto\">Outer quote.</p>\n<blockquote>\n<p dir=\"auto\">Inner quote inside the outer one.</p>\n</blockquote>\n<p dir=\"auto\">Back in the outer quote.</p>\n</blockquote>"
+}

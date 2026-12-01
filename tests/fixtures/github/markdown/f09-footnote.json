@@ -1,0 +1,16 @@
+{
+  "key": "f09-footnote",
+  "suite": "fallback",
+  "element": "section.footnotes",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323916274,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323916274",
+  "createdAt": "2026-12-01T20:02:06Z",
+  "body": "A claim with a footnote.[^1]\n\n[^1]: The footnote text.",
+  "bodyHtml": "<p dir=\"auto\">A claim with a footnote.<sup><a href=\"#user-content-fn-1-6d456cc8b22af21a14c25e55650a1b0c\" id=\"user-content-fnref-1-6d456cc8b22af21a14c25e55650a1b0c\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-6d456cc8b22af21a14c25e55650a1b0c\">\n<p dir=\"auto\">The footnote text. <a href=\"#user-content-fnref-1-6d456cc8b22af21a14c25e55650a1b0c\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>",
+  "markdownHtml": "<p dir=\"auto\">A claim with a footnote.<sup><a href=\"#user-content-fn-1-c3698999e708738530146f583c9922eb\" id=\"user-content-fnref-1-c3698999e708738530146f583c9922eb\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\" dir=\"auto\">Footnotes</h2>\n<ol dir=\"auto\">\n<li id=\"user-content-fn-1-c3698999e708738530146f583c9922eb\">\n<p dir=\"auto\">The footnote text. <a href=\"#user-content-fnref-1-c3698999e708738530146f583c9922eb\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>"
+}

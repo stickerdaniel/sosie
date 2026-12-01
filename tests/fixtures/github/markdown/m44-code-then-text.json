@@ -1,0 +1,16 @@
+{
+  "key": "m44-code-then-text",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323859646,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323859646",
+  "createdAt": "2026-12-01T20:00:23Z",
+  "body": "Run this first:\n\n```sh\nnpm ci\n```\n\nThen run the tests and read the report.",
+  "bodyHtml": "<p dir=\"auto\">Run this first:</p>\n<div class=\"highlight highlight-source-shell notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"npm ci\"><pre class=\"notranslate\">npm ci</pre></div>\n<p dir=\"auto\">Then run the tests and read the report.</p>",
+  "markdownHtml": "<p dir=\"auto\">Run this first:</p>\n<div class=\"highlight highlight-source-shell\" dir=\"auto\"><pre class=\"notranslate\">npm ci</pre></div>\n<p dir=\"auto\">Then run the tests and read the report.</p>"
+}

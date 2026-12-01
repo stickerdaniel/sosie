@@ -1,0 +1,16 @@
+{
+  "key": "m52-cyrillic-greek",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323878818,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323878818",
+  "createdAt": "2026-12-01T20:00:58Z",
+  "body": "Mixed scripts: Привет, мир. Καλημέρα κόσμε. Back to Latin.",
+  "bodyHtml": "<p dir=\"auto\">Mixed scripts: Привет, мир. Καλημέρα κόσμε. Back to Latin.</p>",
+  "markdownHtml": "<p dir=\"auto\">Mixed scripts: Привет, мир. Καλημέρα κόσμε. Back to Latin.</p>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "m42-css",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323854762,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323854762",
+  "createdAt": "2026-12-01T20:00:14Z",
+  "body": "```css\n.markdown-body code {\n  padding: 0.2em 0.4em;\n  border-radius: 6px;\n  background-color: #818b981f;\n}\n```",
+  "bodyHtml": "<div class=\"highlight highlight-source-css notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\".markdown-body code {\n  padding: 0.2em 0.4em;\n  border-radius: 6px;\n  background-color: #818b981f;\n}\"><pre class=\"notranslate\"><span class=\"pl-kos\">.</span><span class=\"pl-c1\">markdown-body</span> <span class=\"pl-ent\">code</span> <span class=\"pl-kos\">{</span>\n  <span class=\"pl-c1\">padding</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">0.2<span class=\"pl-smi\">em</span></span> <span class=\"pl-c1\">0.4<span class=\"pl-smi\">em</span></span><span class=\"pl-kos\">;</span>\n  <span class=\"pl-c1\">border-radius</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">6<span class=\"pl-smi\">px</span></span><span class=\"pl-kos\">;</span>\n  <span class=\"pl-c1\">background-color</span><span class=\"pl-kos\">:</span> <span class=\"pl-pds\"><span class=\"pl-kos\">#</span>818b981f</span><span class=\"pl-kos\">;</span>\n<span class=\"pl-kos\">}</span></pre></div>",
+  "markdownHtml": "<div class=\"highlight highlight-source-css\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-kos\">.</span><span class=\"pl-c1\">markdown-body</span> <span class=\"pl-ent\">code</span> <span class=\"pl-kos\">{</span>\n  <span class=\"pl-c1\">padding</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">0.2<span class=\"pl-smi\">em</span></span> <span class=\"pl-c1\">0.4<span class=\"pl-smi\">em</span></span><span class=\"pl-kos\">;</span>\n  <span class=\"pl-c1\">border-radius</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">6<span class=\"pl-smi\">px</span></span><span class=\"pl-kos\">;</span>\n  <span class=\"pl-c1\">background-color</span><span class=\"pl-kos\">:</span> <span class=\"pl-pds\"><span class=\"pl-kos\">#</span>818b981f</span><span class=\"pl-kos\">;</span>\n<span class=\"pl-kos\">}</span></pre></div>"
+}

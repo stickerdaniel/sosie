@@ -1,0 +1,16 @@
+{
+  "key": "m15-h3-h6",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323796700,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323796700",
+  "createdAt": "2026-12-01T19:58:30Z",
+  "body": "### Third level\n\n#### Fourth level\n\n##### Fifth level\n\n###### Sixth level",
+  "bodyHtml": "<h3 dir=\"auto\">Third level</h3>\n<h4 dir=\"auto\">Fourth level</h4>\n<h5 dir=\"auto\">Fifth level</h5>\n<h6 dir=\"auto\">Sixth level</h6>",
+  "markdownHtml": "<h3 dir=\"auto\">Third level</h3>\n<h4 dir=\"auto\">Fourth level</h4>\n<h5 dir=\"auto\">Fifth level</h5>\n<h6 dir=\"auto\">Sixth level</h6>"
+}

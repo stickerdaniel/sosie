@@ -1,0 +1,16 @@
+{
+  "key": "m16-heading-wrap",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323799473,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323799473",
+  "createdAt": "2026-12-01T19:58:35Z",
+  "body": "# A first-level heading that is long enough to wrap onto a second line\n\nText below.",
+  "bodyHtml": "<h1 dir=\"auto\">A first-level heading that is long enough to wrap onto a second line</h1>\n<p dir=\"auto\">Text below.</p>",
+  "markdownHtml": "<h1 dir=\"auto\">A first-level heading that is long enough to wrap onto a second line</h1>\n<p dir=\"auto\">Text below.</p>"
+}

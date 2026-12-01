@@ -1,0 +1,16 @@
+{
+  "key": "m55-release-notes",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323955485,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323955485",
+  "createdAt": "2026-12-01T20:03:18Z",
+  "body": "### Changes\n\n- **render:** draws headings and lists\n- **limits:** rejects input above 8 MiB\n\n### Fixes\n\n- the `pre` background keeps its radius\n\nThanks @stickerdaniel :rocket:",
+  "bodyHtml": "<h3 dir=\"auto\">Changes</h3>\n<ul dir=\"auto\">\n<li><strong>render:</strong> draws headings and lists</li>\n<li><strong>limits:</strong> rejects input above 8 MiB</li>\n</ul>\n<h3 dir=\"auto\">Fixes</h3>\n<ul dir=\"auto\">\n<li>the <code class=\"notranslate\">pre</code> background keeps its radius</li>\n</ul>\n<p dir=\"auto\">Thanks <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a> 🚀</p>",
+  "markdownHtml": "<h3 dir=\"auto\">Changes</h3>\n<ul dir=\"auto\">\n<li><strong>render:</strong> draws headings and lists</li>\n<li><strong>limits:</strong> rejects input above 8 MiB</li>\n</ul>\n<h3 dir=\"auto\">Fixes</h3>\n<ul dir=\"auto\">\n<li>the <code class=\"notranslate\">pre</code> background keeps its radius</li>\n</ul>\n<p dir=\"auto\">Thanks <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a> 🚀</p>"
+}

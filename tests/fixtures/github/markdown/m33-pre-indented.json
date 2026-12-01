@@ -1,0 +1,16 @@
+{
+  "key": "m33-pre-indented",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 5,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/5"
+  },
+  "id": 7323833664,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/5#issuecomment-7323833664",
+  "createdAt": "2026-12-01T19:59:35Z",
+  "body": "An indented code block follows:\n\n    let x = 1;\n    let y = x + 1;",
+  "bodyHtml": "<p dir=\"auto\">An indented code block follows:</p>\n<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"let x = 1;\nlet y = x + 1;\"><pre class=\"notranslate\"><code class=\"notranslate\">let x = 1;\nlet y = x + 1;\n</code></pre></div>",
+  "markdownHtml": "<p dir=\"auto\">An indented code block follows:</p>\n<pre class=\"notranslate\"><code class=\"notranslate\">let x = 1;\nlet y = x + 1;\n</code></pre>"
+}

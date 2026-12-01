@@ -1,0 +1,16 @@
+{
+  "key": "m39-shell",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323847097,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323847097",
+  "createdAt": "2026-12-01T20:00:00Z",
+  "body": "```sh\n#!/usr/bin/env bash\nset -euo pipefail\nfor f in target/*.png; do\n  echo \"checking $f\"\ndone\n```",
+  "bodyHtml": "<div class=\"highlight highlight-source-shell notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"#!/usr/bin/env bash\nset -euo pipefail\nfor f in target/*.png; do\n  echo &quot;checking $f&quot;\ndone\"><pre class=\"notranslate\"><span class=\"pl-c\"><span class=\"pl-c\">#!</span>/usr/bin/env bash</span>\n<span class=\"pl-c1\">set</span> -euo pipefail\n<span class=\"pl-k\">for</span> <span class=\"pl-smi\">f</span> <span class=\"pl-k\">in</span> target/<span class=\"pl-k\">*</span>.png<span class=\"pl-k\">;</span> <span class=\"pl-k\">do</span>\n  <span class=\"pl-c1\">echo</span> <span class=\"pl-s\"><span class=\"pl-pds\">\"</span>checking <span class=\"pl-smi\">$f</span><span class=\"pl-pds\">\"</span></span>\n<span class=\"pl-k\">done</span></pre></div>",
+  "markdownHtml": "<div class=\"highlight highlight-source-shell\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-c\"><span class=\"pl-c\">#!</span>/usr/bin/env bash</span>\n<span class=\"pl-c1\">set</span> -euo pipefail\n<span class=\"pl-k\">for</span> <span class=\"pl-smi\">f</span> <span class=\"pl-k\">in</span> target/<span class=\"pl-k\">*</span>.png<span class=\"pl-k\">;</span> <span class=\"pl-k\">do</span>\n  <span class=\"pl-c1\">echo</span> <span class=\"pl-s\"><span class=\"pl-pds\">\"</span>checking <span class=\"pl-smi\">$f</span><span class=\"pl-pds\">\"</span></span>\n<span class=\"pl-k\">done</span></pre></div>"
+}

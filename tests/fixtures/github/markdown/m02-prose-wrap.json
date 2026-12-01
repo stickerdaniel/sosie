@@ -1,0 +1,16 @@
+{
+  "key": "m02-prose-wrap",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323766607,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323766607",
+  "createdAt": "2026-12-01T19:57:38Z",
+  "body": "A paragraph long enough to wrap at both widths. It describes how a renderer lays out words, how a line ends at the last opportunity that fits, and how the next line starts with the following word.",
+  "bodyHtml": "<p dir=\"auto\">A paragraph long enough to wrap at both widths. It describes how a renderer lays out words, how a line ends at the last opportunity that fits, and how the next line starts with the following word.</p>",
+  "markdownHtml": "<p dir=\"auto\">A paragraph long enough to wrap at both widths. It describes how a renderer lays out words, how a line ends at the last opportunity that fits, and how the next line starts with the following word.</p>"
+}

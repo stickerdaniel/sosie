@@ -1,0 +1,16 @@
+{
+  "key": "f08-math-block",
+  "suite": "fallback",
+  "element": "math-renderer",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323913780,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323913780",
+  "createdAt": "2026-12-01T20:02:01Z",
+  "body": "$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$",
+  "bodyHtml": "<p dir=\"auto\"><math-renderer class=\"js-display-math\" style=\"display: block\" data-run-id=\"9d616a75bf1d12727775f2ca3beac8bc\">$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$</math-renderer></p>",
+  "markdownHtml": "<p dir=\"auto\"><math-renderer class=\"js-display-math\" style=\"display: block\" data-run-id=\"b5d8e9e27f1966c030e9d513b5b5eb2b\">$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$</math-renderer></p>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "m09-mention",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323782514,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323782514",
+  "createdAt": "2026-12-01T19:58:06Z",
+  "body": "@stickerdaniel wrote this comment, and @stickerdaniel reviews it.",
+  "bodyHtml": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a> wrote this comment, and <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a> reviews it.</p>",
+  "markdownHtml": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a> wrote this comment, and <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a> reviews it.</p>"
+}

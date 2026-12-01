@@ -1,0 +1,16 @@
+{
+  "key": "m32-pre-plain",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 5,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/5"
+  },
+  "id": 7323831207,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/5#issuecomment-7323831207",
+  "createdAt": "2026-12-01T19:59:31Z",
+  "body": "```\nplain text in a fenced block\n  with indentation kept\n\ttab-indented line\n```",
+  "bodyHtml": "<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"plain text in a fenced block\n  with indentation kept\n\ttab-indented line\"><pre class=\"notranslate\"><code class=\"notranslate\">plain text in a fenced block\n  with indentation kept\n\ttab-indented line\n</code></pre></div>",
+  "markdownHtml": "<pre class=\"notranslate\"><code class=\"notranslate\">plain text in a fenced block\n  with indentation kept\n\ttab-indented line\n</code></pre>"
+}

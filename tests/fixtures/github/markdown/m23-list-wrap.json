@@ -1,0 +1,16 @@
+{
+  "key": "m23-list-wrap",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323812255,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323812255",
+  "createdAt": "2026-12-01T19:58:57Z",
+  "body": "- An item long enough to wrap at the narrow width, so its second line aligns with the first word and not with the bullet.\n- A short item.",
+  "bodyHtml": "<ul dir=\"auto\">\n<li>An item long enough to wrap at the narrow width, so its second line aligns with the first word and not with the bullet.</li>\n<li>A short item.</li>\n</ul>",
+  "markdownHtml": "<ul dir=\"auto\">\n<li>An item long enough to wrap at the narrow width, so its second line aligns with the first word and not with the bullet.</li>\n<li>A short item.</li>\n</ul>"
+}

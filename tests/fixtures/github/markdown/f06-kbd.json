@@ -1,0 +1,16 @@
+{
+  "key": "f06-kbd",
+  "suite": "fallback",
+  "element": "kbd",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323908702,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323908702",
+  "createdAt": "2026-12-01T20:01:52Z",
+  "body": "Press <kbd>Ctrl</kbd> to continue.",
+  "bodyHtml": "<p dir=\"auto\">Press <kbd>Ctrl</kbd> to continue.</p>",
+  "markdownHtml": "<p dir=\"auto\">Press <kbd>Ctrl</kbd> to continue.</p>"
+}

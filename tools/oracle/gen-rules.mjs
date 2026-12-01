@@ -63,7 +63,7 @@ const SYNTAX = [
   ["pl-sr", "string"],
   ["pl-v", "variable"],
   ["pl-smw", "variable"],
-  ["pl-bu", "invalid-illegal-text"],
+  ["pl-bu", "brackethighlighter-unmatched"],
   ["pl-ii", "invalid-illegal-text", "invalid-illegal-bg"],
   ["pl-c2", "carriage-return-text", "carriage-return-bg"],
   ["pl-ml", "markup-list"],

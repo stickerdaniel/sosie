@@ -102,7 +102,7 @@ pub(crate) const LIGHT: Palette = Palette {
         Syntax { class: "pl-sr", color: Rgba { r: 10, g: 48, b: 105, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-v", color: Rgba { r: 149, g: 56, b: 0, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-smw", color: Rgba { r: 149, g: 56, b: 0, a: 255 }, background: None, weight: 400, italic: false },
-        Syntax { class: "pl-bu", color: Rgba { r: 209, g: 36, b: 47, a: 255 }, background: None, weight: 400, italic: false },
+        Syntax { class: "pl-bu", color: Rgba { r: 130, g: 7, b: 30, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-ii", color: Rgba { r: 209, g: 36, b: 47, a: 255 }, background: Some(Rgba { r: 255, g: 235, b: 233, a: 255 }), weight: 400, italic: false },
         Syntax { class: "pl-c2", color: Rgba { r: 246, g: 248, b: 250, a: 255 }, background: Some(Rgba { r: 207, g: 34, b: 46, a: 255 }), weight: 400, italic: false },
         Syntax { class: "pl-ml", color: Rgba { r: 59, g: 35, b: 0, a: 255 }, background: None, weight: 400, italic: false },

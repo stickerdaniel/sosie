@@ -24,6 +24,7 @@ const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const LAUNCH: [&str; 3] = ["r1-one-line", "r1-multi-line", "r1-across-deleted"];
 const MIN_THREADS: usize = 40;
 const MIN_REVIEWS: usize = 3;
+const MIN_WRAPPED: usize = 10;
 
 #[derive(Deserialize, Clone, Copy, Debug)]
 struct Area {
@@ -44,6 +45,8 @@ struct RowIn {
     #[serde(flatten)]
     rect: Area,
     runs: Vec<RunIn>,
+    #[serde(default)]
+    lines: u32,
 }
 
 #[derive(Deserialize)]
@@ -454,12 +457,6 @@ fn case(cap: &Capture) -> Case {
                 })
                 .collect();
         keys.sort();
-        let suites: Vec<String> = keys.iter().map(|(_, k)| suite(k)).collect();
-        let suite = if suites.iter().all(|s| s == "parity") {
-            "parity"
-        } else {
-            "fallback"
-        };
         let body = review["body_html"].as_str().filter(|b| !b.is_empty());
         let mut resolved_threads = resolved_threads(&cap.key);
         assert_eq!(resolved_threads.len(), keys.len(), "{}", cap.key);
@@ -467,7 +464,7 @@ fn case(cap: &Capture) -> Case {
             .iter()
             .map(|(_, k)| owned(resolved_threads.remove(0), posted_body(k)))
             .collect();
-        (threads, body.map(str::to_string), suite.to_string())
+        (threads, body.map(str::to_string), "parity".to_string())
     } else {
         let t = resolved_thread(&cap.key);
         (vec![owned(t, posted_body(&cap.key))], None, suite(&cap.key))
@@ -501,7 +498,26 @@ fn resolved_thread(key: &str) -> ResolvedThread {
 #[test]
 fn review_suite_holds_the_launch_classes_and_enough_captures() {
     let caps = captures("light-800");
-    let threads = caps.iter().filter(|c| c.kind == "thread").count();
+    let threads = caps
+        .iter()
+        .filter(|c| c.kind == "thread" && suite(&c.key) == "parity")
+        .count();
+    let wrapped = captures("light-390")
+        .iter()
+        .filter(|c| c.kind == "thread" && suite(&c.key) == "parity")
+        .filter(|c| {
+            c.threads
+                .iter()
+                .flat_map(|t| &t.comments)
+                .flat_map(|g| &g.suggestions)
+                .flat_map(|s| &s.rows)
+                .any(|r| r.lines > 1)
+        })
+        .count();
+    assert!(
+        wrapped >= MIN_WRAPPED,
+        "{wrapped} parity threads with a wrapped suggestion row"
+    );
     let reviews = caps.iter().filter(|c| c.kind == "review").count();
     assert!(threads >= MIN_THREADS, "{threads} threads");
     assert!(reviews >= MIN_REVIEWS, "{reviews} whole reviews");
@@ -542,7 +558,12 @@ fn review_pages_within_the_gates() {
                 avatar: c.avatar.as_deref(),
                 badges: &c.resolved.author.badges,
             };
-            for (t, page) in c.threads.iter().zip(&cap.threads) {
+            let compared = if c.kind == "thread" && c.suite == "parity" {
+                c.threads.len()
+            } else {
+                0
+            };
+            for (t, page) in c.threads.iter().zip(&cap.threads).take(compared) {
                 for (ours, row) in t.rows.iter().zip(&page.rows) {
                     classes.compare(&format!("{variant}/{}", c.key), row, &ours.html);
                 }

@@ -1,0 +1,32 @@
+{
+  "key": "r3-prose",
+  "class": "plain-prose",
+  "review": {
+    "key": "rv-r3",
+    "id": 6147764557
+  },
+  "spec": {
+    "path": "scripts/report.py",
+    "line": 23,
+    "side": "RIGHT",
+    "body": "This line reads `sys.argv[1]` without a check.\n\n- Pass the path as an argument.\n- Print the **usage** when it is missing."
+  },
+  "comment": {
+    "id": 4767165470,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767165470",
+    "path": "scripts/report.py",
+    "line": 23,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -3,28 +3,27 @@\n \n \n def load(path):\n-    with open(path) as handle:\n+    with open(path, encoding=\"utf-8\") as handle:\n         return json.load(handle)\n \n \n def total(rows):\n     result = 0\n     for row in rows:\n-        result += row[\"amount\"]\n+        result += int(row[\"amount\"])\n     return result\n \n \n def render(rows):\n-    lines = []\n-    for row in rows:\n-        lines.append(f\"{row['name']}: {row['amount']}\")\n+    lines = [f\"{row['name']}: {row['amount']}\" for row in rows]\n     return \"\\n\".join(lines)\n \n \n def main():\n     rows = load(sys.argv[1])",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:11:32Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "This line reads `sys.argv[1]` without a check.\n\n- Pass the path as an argument.\n- Print the **usage** when it is missing.",
+    "body_html": "<p dir=\"auto\">This line reads <code class=\"notranslate\">sys.argv[1]</code> without a check.</p>\n<ul dir=\"auto\">\n<li>Pass the path as an argument.</li>\n<li>Print the <strong>usage</strong> when it is missing.</li>\n</ul>"
+  },
+  "markdownHtml": "<p dir=\"auto\">This line reads <code class=\"notranslate\">sys.argv[1]</code> without a check.</p>\n<ul dir=\"auto\">\n<li>Pass the path as an argument.</li>\n<li>Print the <strong>usage</strong> when it is missing.</li>\n</ul>"
+}

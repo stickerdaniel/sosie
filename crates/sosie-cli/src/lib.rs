@@ -3,20 +3,22 @@
 mod input;
 pub mod output;
 mod packs;
+mod reviews;
 pub mod table;
 
 use output::{OutputError, Targets};
 use serde_json::json;
 use sosie_core::chart::NAME_WIDTH;
 use sosie_core::github::{
-    render_comment, render_markdown, Comment, Instant, Options, Origin, Page,
+    render_comment, render_markdown, render_review, render_thread, Comment, Instant, Options,
+    Origin, Page, Person, Review,
 };
 use sosie_core::{
     chart, encode, rasterize, Chart, ChartError, DisplayList, Fonts, Format, LimitError, Limits,
     Pixmap, RenderError, Theme, WrappedName,
 };
 use sosie_resolve::model::{self, CommentSurface, MarkdownSurface, PageKind};
-use sosie_resolve::{Clock, Fetch, FetchError, NoCache, Request, Resolved, Response, Spec};
+use sosie_resolve::{AnySpec, Clock, Fetch, FetchError, NoCache, Request, Resolved, Response};
 use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
@@ -434,6 +436,34 @@ fn surface(path: &OsStr, stdin: &mut dyn Read) -> Result<Surface, Error> {
             ),
             c.author.avatar_bytes().map_err(|e| input(&name, e))?,
         ),
+        Resolved::Review(r) => {
+            let mut text = format!(
+                "{} {} View reviewed changes",
+                r.author.login,
+                r.author.badges.join(" ")
+            );
+            if let Some(body) = &r.body {
+                text.push(' ');
+                text.push_str(&body_text(&body.html, &name)?);
+            }
+            for t in &r.threads {
+                text.push(' ');
+                text.push_str(&reviews::text(t, Limits::default().max_nesting));
+                text.push(' ');
+                text.push_str(&body_text(&t.body.html, &name)?);
+            }
+            (text, r.author.avatar_bytes().map_err(|e| input(&name, e))?)
+        }
+        Resolved::ReviewComment(c) => (
+            format!(
+                "{} {} {} {}",
+                c.author.login,
+                c.author.badges.join(" "),
+                reviews::text(&c.thread, Limits::default().max_nesting),
+                body_text(&c.thread.body.html, &name)?
+            ),
+            c.author.avatar_bytes().map_err(|e| input(&name, e))?,
+        ),
     };
     let fonts = packs::fonts_for(&text).map_err(|e| failure("fonts", e))?;
     Ok(Surface {
@@ -482,13 +512,19 @@ fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
         MarkdownError::Limit(l) => limit(l, &s.name),
         MarkdownError::Layout(_) => input(&s.name, e),
     };
-    let dialect = |body: &model::Html| Options {
-        origin: match body.origin {
+    let comment_error = |e: CommentError| match e {
+        CommentError::Markdown(m) => markdown_error(m),
+        CommentError::Limit(l) => limit(&l, &s.name),
+        e @ CommentError::Avatar(_) => input(&s.name, e),
+    };
+    let with_origin = |origin: model::Origin| Options {
+        origin: match origin {
             model::Origin::Posted => Origin::Posted,
             model::Origin::MarkdownEndpoint => Origin::MarkdownEndpoint,
         },
         ..opts.clone()
     };
+    let dialect = |body: &model::Html| with_origin(body.origin);
     match &s.resolved {
         Resolved::Markdown(m) => {
             let out = render_markdown(&s.fonts, &m.body.html, &dialect(&m.body))
@@ -520,11 +556,61 @@ fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
                 badges: &author.badges,
                 body_html: &body.html,
             };
-            let out = render_comment(&s.fonts, &comment, &dialect(body)).map_err(|e| match e {
-                CommentError::Markdown(m) => markdown_error(m),
-                CommentError::Limit(l) => limit(&l, &s.name),
-                e @ CommentError::Avatar(_) => input(&s.name, e),
-            })?;
+            let out = render_comment(&s.fonts, &comment, &dialect(body)).map_err(comment_error)?;
+            Ok(Layout {
+                list: out.list,
+                warnings: out.report.warnings,
+                clipped: out.report.clipped_lines,
+            })
+        }
+        Resolved::Review(r) => {
+            let origin = reviews::origin(r.body.iter().chain(r.threads.iter().map(|t| &t.body)))
+                .map_err(|e| input(&s.name, e))?;
+            let owned: Vec<_> = r.threads.iter().map(reviews::owned).collect();
+            let threads: Vec<_> = r
+                .threads
+                .iter()
+                .zip(&owned)
+                .map(|(t, o)| reviews::thread(t, o))
+                .collect();
+            let review = Review {
+                event: reviews::event(r.event),
+                reviewer_is_author: r.reviewer_is_author,
+                author: Person {
+                    login: &r.author.login,
+                    avatar: s.avatar.as_deref(),
+                    badges: &r.author.badges,
+                },
+                created_at: instant(&r.created_at, "createdAt", &s.name)?,
+                now: instant(&r.now, "now", &s.name)?,
+                body_html: r.body.as_ref().map(|b| b.html.as_str()),
+                threads: &threads,
+            };
+            let out =
+                render_review(&s.fonts, &review, &with_origin(origin)).map_err(comment_error)?;
+            Ok(Layout {
+                list: out.list,
+                warnings: out.report.warnings,
+                clipped: out.report.clipped_lines,
+            })
+        }
+        Resolved::ReviewComment(c) => {
+            let owned = reviews::owned(&c.thread);
+            let thread = reviews::thread(&c.thread, &owned);
+            let author = Person {
+                login: &c.author.login,
+                avatar: s.avatar.as_deref(),
+                badges: &c.author.badges,
+            };
+            let out = render_thread(
+                &s.fonts,
+                &author,
+                instant(&c.created_at, "createdAt", &s.name)?,
+                instant(&c.now, "now", &s.name)?,
+                &thread,
+                &dialect(&c.thread.body),
+            )
+            .map_err(comment_error)?;
             Ok(Layout {
                 list: out.list,
                 warnings: out.report.warnings,
@@ -578,10 +664,7 @@ fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) ->
         warnings = layout.warnings;
         clipped = layout.clipped;
     }
-    let kind = match &s.resolved {
-        Resolved::Markdown(_) => "markdown",
-        Resolved::Comment(_) => "comment",
-    };
+    let kind = s.resolved.kind();
     let report = json!({
         "kind": kind,
         "themes": themes,
@@ -622,14 +705,14 @@ fn resolve_command(
         stdin,
         Some(sosie_resolve::MAX_SPEC_BYTES),
     )?;
-    let spec = Spec::parse(&bytes).map_err(|e| input(&name, e))?;
+    let spec = AnySpec::parse(&bytes).map_err(|e| input(&name, e))?;
     let target = &p.positionals[1];
     let targets = if target == "-" {
         None
     } else {
         Some(Targets::check([PathBuf::from(target)])?)
     };
-    let resolved = sosie_resolve::resolve(&spec, fetch, &NoCache, clock).map_err(|e| {
+    let resolved = sosie_resolve::resolve_any(&spec, fetch, &NoCache, clock).map_err(|e| {
         if e.is_input() {
             input(&name, e)
         } else {

@@ -97,6 +97,48 @@
       "title": "Metric bars at the narrowest width",
       "input": "examples/chart/metrics.json",
       "width": 646
+    },
+    {
+      "id": "r1-one-line-800",
+      "kind": "review",
+      "title": "One-line suggestion",
+      "fixture": "r1-one-line",
+      "width": 800
+    },
+    {
+      "id": "r1-multi-line-800",
+      "kind": "review",
+      "title": "Multi-line suggestion",
+      "fixture": "r1-multi-line",
+      "width": 800
+    },
+    {
+      "id": "r1-across-deleted-800",
+      "kind": "review",
+      "title": "Range across a deleted line",
+      "fixture": "r1-across-deleted",
+      "width": 800
+    },
+    {
+      "id": "s2-file-three-800",
+      "kind": "review",
+      "title": "File comment with a three-line suggestion",
+      "fixture": "s2-file-three",
+      "width": 800
+    },
+    {
+      "id": "r2-one-line-wrap-390",
+      "kind": "review",
+      "title": "Suggestion with wrapped rows",
+      "fixture": "r2-one-line-wrap",
+      "width": 390
+    },
+    {
+      "id": "review-6147768842-800",
+      "kind": "review",
+      "title": "Whole review with ten threads",
+      "fixture": "review-6147768842",
+      "width": 800
     }
   ]
 }

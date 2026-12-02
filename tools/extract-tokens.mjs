@@ -20,6 +20,15 @@ const TOKENS = [
   "fgColor-success",
   "fgColor-danger",
   "fgColor-accent",
+  "fgColor-onEmphasis",
+  "bgColor-accent-muted",
+  "bgColor-success-muted",
+  "bgColor-danger-muted",
+  "timelineBadge-bgColor",
+  ...[
+    "additionLine-bgColor", "additionNum-bgColor", "additionWord-bgColor", "deletionLine-bgColor", "deletionNum-bgColor",
+    "deletionWord-bgColor", "hunkLine-bgColor", "hunkLine-fgColor", "hunkNum-bgColor-rest",
+  ].map((t) => `diffBlob-${t}`),
   ...[
     "brackethighlighter-angle", "brackethighlighter-unmatched", "carriage-return-bg", "carriage-return-text", "comment",
     "constant", "constant-other-reference-link", "entity", "entity-tag", "invalid-illegal-bg", "invalid-illegal-text",

@@ -1,0 +1,1380 @@
+use crate::model::{
+    object, strict, Author, DiffRow, Event, Html, ModelError, Note, Origin, Range,
+    ReviewCommentSurface, ReviewSurface, RowKind, Side, SuggestionRow, Thread,
+};
+use crate::{
+    body_html, check_preview, check_repo, cost, person, string, Preview, ResolveError, Session,
+    API, MAX_SPEC_BYTES,
+};
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use sosie_core::github::code::{self, Run};
+use sosie_core::github::comment::badges;
+use sosie_core::github::marks::{
+    diff_pairs, marks_approximate, suggestion_pairs, word_marks, Ranges,
+};
+use sosie_core::Limits;
+use std::collections::{BTreeMap, HashMap};
+
+pub const MAX_BLOCKS: usize = 50;
+pub const MAX_CALL_BYTES: usize = 256 << 10;
+const SENTINEL: &str = "fn sentinel() -> u8 {\n    0\n}";
+const FILE_PAGE: usize = 100;
+const FILE_PAGES: usize = 30;
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LineComment {
+    pub path: String,
+    pub body: String,
+    pub line: u32,
+    #[serde(default)]
+    pub side: Option<Side>,
+    #[serde(default)]
+    pub start_line: Option<u32>,
+    #[serde(default)]
+    pub start_side: Option<Side>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewSpec {
+    pub repo: String,
+    pub pr: u64,
+    pub commit_id: String,
+    pub event: Event,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default)]
+    pub comments: Vec<LineComment>,
+    #[serde(default)]
+    pub preview: Preview,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SubjectType {
+    Line,
+    File,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewCommentSpec {
+    pub repo: String,
+    pub pr: u64,
+    pub commit_id: String,
+    pub path: String,
+    pub body: String,
+    #[serde(default)]
+    pub line: Option<u32>,
+    #[serde(default)]
+    pub side: Option<Side>,
+    #[serde(default)]
+    pub start_line: Option<u32>,
+    #[serde(default)]
+    pub start_side: Option<Side>,
+    #[serde(default)]
+    pub subject_type: Option<SubjectType>,
+    #[serde(default)]
+    pub preview: Preview,
+}
+
+fn refused(code: &'static str, reason: impl Into<String>) -> ResolveError {
+    ResolveError::Refused {
+        code,
+        reason: reason.into(),
+    }
+}
+
+fn invalid(why: impl Into<String>) -> ResolveError {
+    ResolveError::Spec(ModelError::Invalid(why.into()))
+}
+
+fn check_commit(commit: &str) -> Result<(), ResolveError> {
+    let hex = commit.len() == 40
+        && commit
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    if hex {
+        Ok(())
+    } else {
+        Err(invalid(format!(
+            "commit_id {commit:?} is not a 40-character lowercase hex SHA"
+        )))
+    }
+}
+
+fn check_common(repo: &str, pr: u64, commit: &str, preview: &Preview) -> Result<(), ResolveError> {
+    check_repo(repo).map_err(ResolveError::Spec)?;
+    if pr == 0 {
+        return Err(invalid("pr must be 1 or more"));
+    }
+    check_commit(commit)?;
+    check_preview(preview).map_err(ResolveError::Spec)
+}
+
+fn check_line(field: &str, line: Option<u32>) -> Result<(), ResolveError> {
+    if line == Some(0) {
+        return Err(invalid(format!("{field} must be 1 or more")));
+    }
+    Ok(())
+}
+
+pub(crate) fn parse_review(map: Map<String, Value>) -> Result<ReviewSpec, ResolveError> {
+    match map.get("event") {
+        None | Some(Value::Null) => {
+            return Err(refused(
+                "pending-review-unsupported",
+                "a review without event stays pending on GitHub; set event to COMMENT, APPROVE or REQUEST_CHANGES",
+            ))
+        }
+        Some(Value::String(e)) if e.is_empty() => {
+            return Err(refused(
+                "pending-review-unsupported",
+                "an empty event creates a pending review on GitHub; set event to COMMENT, APPROVE or REQUEST_CHANGES",
+            ))
+        }
+        _ => {}
+    }
+    let spec: ReviewSpec = strict(map).map_err(ResolveError::Spec)?;
+    check_common(&spec.repo, spec.pr, &spec.commit_id, &spec.preview)?;
+    for (i, c) in spec.comments.iter().enumerate() {
+        check_line(&format!("comments[{i}].line"), Some(c.line))?;
+        check_line(&format!("comments[{i}].start_line"), c.start_line)?;
+    }
+    Ok(spec)
+}
+
+pub(crate) fn parse_review_comment(
+    map: Map<String, Value>,
+) -> Result<ReviewCommentSpec, ResolveError> {
+    if map.contains_key("in_reply_to") {
+        return Err(refused(
+            "reply-unsupported",
+            "sosie draws a new thread; a reply through in_reply_to joins a thread sosie cannot see",
+        ));
+    }
+    let spec: ReviewCommentSpec = strict(map).map_err(ResolveError::Spec)?;
+    check_common(&spec.repo, spec.pr, &spec.commit_id, &spec.preview)?;
+    check_line("line", spec.line)?;
+    check_line("start_line", spec.start_line)?;
+    match (spec.subject_type, spec.line) {
+        (Some(SubjectType::File), Some(_)) => {
+            return Err(invalid("a comment with subject_type file takes no line"))
+        }
+        (Some(SubjectType::File), None) if spec.start_line.is_some() => {
+            return Err(invalid(
+                "a comment with subject_type file takes no start_line",
+            ))
+        }
+        (Some(SubjectType::Line) | None, None) => {
+            return Err(invalid(
+                "a line comment needs line; use subject_type file for a file comment",
+            ))
+        }
+        _ => {}
+    }
+    Ok(spec)
+}
+
+pub(crate) enum Shape {
+    Comment,
+    Review(Map<String, Value>),
+    ReviewComment(Map<String, Value>),
+}
+
+pub(crate) fn shape(bytes: &[u8]) -> Result<Shape, ResolveError> {
+    let map = object(bytes, MAX_SPEC_BYTES).map_err(ResolveError::Spec)?;
+    if !map.contains_key("pr") {
+        return Ok(Shape::Comment);
+    }
+    let single = ["path", "subject_type", "in_reply_to", "line"]
+        .iter()
+        .any(|k| map.contains_key(*k));
+    Ok(if single {
+        Shape::ReviewComment(map)
+    } else {
+        Shape::Review(map)
+    })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PatchRow {
+    pub kind: RowKind,
+    pub left: Option<u32>,
+    pub right: Option<u32>,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Hunk {
+    pub header: String,
+    pub rows: Vec<PatchRow>,
+}
+
+fn hunk_start(line: &str) -> Option<(u32, u32)> {
+    let rest = line.strip_prefix("@@ -")?;
+    let (old, rest) = rest.split_once(" +")?;
+    let (new, _) = rest.split_once(" @@")?;
+    let first = |s: &str| s.split(',').next()?.parse().ok();
+    Some((first(old)?, first(new)?))
+}
+
+pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
+    let mut hunks: Vec<Hunk> = Vec::new();
+    let (mut old, mut new) = (0u32, 0u32);
+    for raw in patch.split('\n') {
+        if let Some((o, n)) = hunk_start(raw) {
+            old = o;
+            new = n;
+            hunks.push(Hunk {
+                header: raw.trim_end_matches('\r').to_string(),
+                rows: Vec::new(),
+            });
+            continue;
+        }
+        let Some(hunk) = hunks.last_mut() else {
+            continue;
+        };
+        if raw.starts_with('\\') {
+            continue;
+        }
+        let text = raw
+            .get(1..)
+            .unwrap_or("")
+            .trim_end_matches('\r')
+            .to_string();
+        let row = match raw.as_bytes().first() {
+            Some(b'+') => {
+                new += 1;
+                PatchRow {
+                    kind: RowKind::Addition,
+                    left: None,
+                    right: Some(new - 1),
+                    text,
+                }
+            }
+            Some(b'-') => {
+                old += 1;
+                PatchRow {
+                    kind: RowKind::Deletion,
+                    left: Some(old - 1),
+                    right: None,
+                    text,
+                }
+            }
+            Some(b' ') => {
+                old += 1;
+                new += 1;
+                PatchRow {
+                    kind: RowKind::Context,
+                    left: Some(old - 1),
+                    right: Some(new - 1),
+                    text,
+                }
+            }
+            _ => continue,
+        };
+        hunk.rows.push(row);
+    }
+    hunks
+}
+
+fn on_side(row: &PatchRow, side: Side, line: u32) -> bool {
+    match side {
+        Side::Right => row.kind != RowKind::Deletion && row.right == Some(line),
+        Side::Left => row.kind != RowKind::Addition && row.left == Some(line),
+    }
+}
+
+pub(crate) fn locate(hunks: &[Hunk], side: Side, line: u32) -> Option<(usize, usize)> {
+    hunks.iter().enumerate().find_map(|(h, hunk)| {
+        hunk.rows
+            .iter()
+            .position(|r| on_side(r, side, line))
+            .map(|i| (h, i))
+    })
+}
+
+fn side_name(side: Side) -> &'static str {
+    match side {
+        Side::Left => "LEFT",
+        Side::Right => "RIGHT",
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct File {
+    pub patch: Option<String>,
+    pub previous: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Placement {
+    File,
+    Line {
+        hunk: usize,
+        start: usize,
+        end: usize,
+        start_line: u32,
+        range: Option<(Side, Side)>,
+    },
+}
+
+pub(crate) struct Target<'a> {
+    pub path: &'a str,
+    pub line: Option<u32>,
+    pub side: Option<Side>,
+    pub start_line: Option<u32>,
+    pub start_side: Option<Side>,
+}
+
+pub(crate) fn place(
+    pr: u64,
+    files: &BTreeMap<String, File>,
+    t: &Target<'_>,
+) -> Result<(Placement, Vec<Hunk>), ResolveError> {
+    let file = files.get(t.path).ok_or_else(|| {
+        refused(
+            "path-outside-pull",
+            format!(
+                "{} is no changed file of pull request {pr}; give a path from its Files changed",
+                t.path
+            ),
+        )
+    })?;
+    let Some(line) = t.line else {
+        let hunks = file.patch.as_deref().map(parse_patch).unwrap_or_default();
+        return Ok((Placement::File, hunks));
+    };
+    let patch = file.patch.as_deref().ok_or_else(|| {
+        refused(
+            "file-without-patch",
+            format!(
+                "{} has no patch (binary or too large), so a line comment cannot sit on it; make it a file comment with \"subject_type\": \"file\"",
+                t.path
+            ),
+        )
+    })?;
+    let hunks = parse_patch(patch);
+    let side = t.side.unwrap_or(Side::Right);
+    let outside = |side: Side, line: u32| {
+        refused(
+            "line-outside-diff",
+            format!(
+                "{}:{line} ({}) is not in the diff, and GitHub refuses a comment there; take a line from a hunk: {}",
+                t.path,
+                side_name(side),
+                hunks
+                    .iter()
+                    .map(|h| h.header.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        )
+    };
+    let (h, end) = locate(&hunks, side, line).ok_or_else(|| outside(side, line))?;
+    let start_side = t.start_side.unwrap_or(side);
+    let start_line = t.start_line.unwrap_or(line);
+    if start_line == line && start_side == side {
+        return Ok((
+            Placement::Line {
+                hunk: h,
+                start: end,
+                end,
+                start_line: line,
+                range: None,
+            },
+            hunks,
+        ));
+    }
+    let (sh, start) =
+        locate(&hunks, start_side, start_line).ok_or_else(|| outside(start_side, start_line))?;
+    if sh != h {
+        return Err(refused(
+            "range-across-hunks",
+            format!(
+                "{}: start_line {start_line} and line {line} sit in two hunks; GitHub takes a range inside one hunk",
+                t.path
+            ),
+        ));
+    }
+    if start > end {
+        return Err(refused(
+            "range-reversed",
+            format!(
+                "{}: start_line {start_line} ({}) comes after line {line} ({}) in the diff",
+                t.path,
+                side_name(start_side),
+                side_name(side)
+            ),
+        ));
+    }
+    Ok((
+        Placement::Line {
+            hunk: h,
+            start,
+            end,
+            start_line,
+            range: Some((start_side, side)),
+        },
+        hunks,
+    ))
+}
+
+pub(crate) fn drawn_rows(hunk: &Hunk, placement: &Placement) -> Vec<(Option<usize>, PatchRow)> {
+    let Placement::Line {
+        start, end, range, ..
+    } = *placement
+    else {
+        return Vec::new();
+    };
+    let from = if range.is_some() {
+        start
+    } else {
+        end.saturating_sub(3)
+    };
+    let mut out = Vec::with_capacity(end - from + 2);
+    if range.is_none() && end < 3 {
+        out.push((
+            None,
+            PatchRow {
+                kind: RowKind::Hunk,
+                left: None,
+                right: None,
+                text: hunk.header.clone(),
+            },
+        ));
+    }
+    out.extend((from..=end).map(|i| (Some(i), hunk.rows[i].clone())));
+    out
+}
+
+pub(crate) fn diff_marks(hunk: &Hunk) -> HashMap<usize, Ranges> {
+    let mut out = HashMap::new();
+    let rows = &hunk.rows;
+    let mut i = 0;
+    while i < rows.len() {
+        if rows[i].kind != RowKind::Deletion {
+            i += 1;
+            continue;
+        }
+        let d0 = i;
+        while i < rows.len() && rows[i].kind == RowKind::Deletion {
+            i += 1;
+        }
+        let a0 = i;
+        while i < rows.len() && rows[i].kind == RowKind::Addition {
+            i += 1;
+        }
+        let (d, a) = (a0 - d0, i - a0);
+        for k in 0..diff_pairs(d, a) {
+            let (dm, am) = word_marks(&rows[d0 + k].text, &rows[a0 + k].text);
+            out.insert(d0 + k, dm);
+            out.insert(a0 + k, am);
+        }
+    }
+    out
+}
+
+pub(crate) fn suggestion_texts(markdown: &str) -> Vec<Vec<String>> {
+    use pulldown_cmark::{CodeBlockKind, Event as Md, Parser, Tag, TagEnd};
+    let mut out = Vec::new();
+    let mut current: Option<String> = None;
+    for event in Parser::new(markdown) {
+        match event {
+            Md::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info)))
+                if info.split_whitespace().next() == Some("suggestion") =>
+            {
+                current = Some(String::new());
+            }
+            Md::Text(t) => {
+                if let Some(c) = current.as_mut() {
+                    c.push_str(&t);
+                }
+            }
+            Md::End(TagEnd::CodeBlock) => {
+                if let Some(c) = current.take() {
+                    let c = c.strip_suffix('\n').unwrap_or(&c);
+                    out.push(if c.is_empty() {
+                        Vec::new()
+                    } else {
+                        c.split('\n').map(str::to_string).collect()
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn info_string(path: &str) -> String {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() => ext.to_string(),
+        _ => name.to_string(),
+    }
+}
+
+pub(crate) fn fence(lines: &[String], info: &str) -> String {
+    let longest = lines
+        .iter()
+        .flat_map(|l| l.split(|c| c != '`'))
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let ticks = "`".repeat((longest + 1).max(3));
+    let info = info.replace(['`', '\n', '\r'], "");
+    format!("{ticks}{info}\n{}\n{ticks}", lines.join("\n"))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Block {
+    pub info: String,
+    pub lines: Vec<String>,
+}
+
+fn blank(line: &str) -> bool {
+    line.trim().is_empty()
+}
+
+impl Block {
+    fn inner(&self) -> (usize, usize) {
+        let lead = self.lines.iter().take_while(|l| blank(l)).count();
+        let trail = self.lines[lead..]
+            .iter()
+            .rev()
+            .take_while(|l| blank(l))
+            .count();
+        (lead, self.lines.len() - trail)
+    }
+
+    fn markdown(&self) -> String {
+        let (a, b) = self.inner();
+        fence(&self.lines[a..b], &self.info)
+    }
+}
+
+fn plain(text: &str) -> Vec<Run> {
+    vec![Run {
+        text: text.to_string(),
+        syntax: Vec::new(),
+        mark: false,
+    }]
+}
+
+fn spanned(lines: &[Vec<Run>]) -> bool {
+    lines.iter().flatten().any(|r| !r.syntax.is_empty())
+}
+
+fn line_text(runs: &[Run]) -> String {
+    runs.iter().map(|r| r.text.as_str()).collect()
+}
+
+pub(crate) struct Highlighter<'s, 'a> {
+    pub session: &'s Session<'a>,
+    pub repo: &'s str,
+    pub warnings: &'s mut Vec<Note>,
+}
+
+impl Highlighter<'_, '_> {
+    fn warn(&mut self, element: &str) {
+        self.warnings.push(Note {
+            code: "highlight-unavailable".to_string(),
+            element: element.to_string(),
+        });
+    }
+
+    fn call(&mut self, blocks: &[&Block]) -> Result<Option<Vec<Vec<Vec<Run>>>>, ResolveError> {
+        let mut text: Vec<String> = blocks.iter().map(|b| b.markdown()).collect();
+        text.push(fence(&[SENTINEL.to_string()], "rust"));
+        let text = text.join("\n\n");
+        for _ in 0..2 {
+            let html = self.session.markdown(self.repo, &text)?;
+            let answer =
+                code::highlighted_blocks(&html, Limits::default().max_nesting).unwrap_or_default();
+            if answer.last().is_some_and(|s| spanned(s)) {
+                return Ok(Some(answer));
+            }
+        }
+        Ok(None)
+    }
+
+    pub(crate) fn run(
+        &mut self,
+        blocks: &[Block],
+    ) -> Result<Vec<Option<Vec<Vec<Run>>>>, ResolveError> {
+        let mut out: Vec<Option<Vec<Vec<Run>>>> = vec![None; blocks.len()];
+        let sentinel = fence(&[SENTINEL.to_string()], "rust").len() + 2;
+        let mut batch: Vec<usize> = Vec::new();
+        let mut bytes = sentinel;
+        let mut batches = Vec::new();
+        for (i, b) in blocks.iter().enumerate() {
+            let (lead, end) = b.inner();
+            if lead >= end {
+                out[i] = Some(b.lines.iter().map(|l| plain(l)).collect());
+                continue;
+            }
+            let size = b.markdown().len() + 2;
+            if size + sentinel > MAX_CALL_BYTES {
+                self.warn("pre");
+                continue;
+            }
+            if batch.len() + 1 >= MAX_BLOCKS || bytes + size > MAX_CALL_BYTES {
+                batches.push(std::mem::take(&mut batch));
+                bytes = sentinel;
+            }
+            batch.push(i);
+            bytes += size;
+        }
+        if !batch.is_empty() {
+            batches.push(batch);
+        }
+        for batch in batches {
+            let sent: Vec<&Block> = batch.iter().map(|&i| &blocks[i]).collect();
+            let Some(answer) = self.call(&sent)? else {
+                self.warn("pre");
+                continue;
+            };
+            if answer.len() != sent.len() + 1 {
+                self.warn("pre");
+                continue;
+            }
+            for (&i, got) in batch.iter().zip(answer) {
+                let b = &blocks[i];
+                let (lead, end) = b.inner();
+                let want = &b.lines[lead..end];
+                let same = got.len() == want.len()
+                    && got.iter().zip(want).all(|(g, w)| line_text(g) == *w);
+                if !same {
+                    self.warn("pre");
+                    continue;
+                }
+                let mut lines: Vec<Vec<Run>> = b.lines[..lead].iter().map(|l| plain(l)).collect();
+                lines.extend(got);
+                lines.extend(b.lines[end..].iter().map(|l| plain(l)));
+                out[i] = Some(lines);
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn encode_path(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for b in path.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b'/') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+pub(crate) fn content(
+    session: &Session<'_>,
+    repo: &str,
+    path: &str,
+    sha: &str,
+) -> Result<Option<Vec<String>>, ResolveError> {
+    let url = format!(
+        "{API}/repos/{repo}/contents/{}?ref={sha}",
+        encode_path(path)
+    );
+    let bytes = session.cached(&format!("content:{repo}:{sha}:{path}"), || {
+        session.get(url.clone())
+    })?;
+    let answer: Value = serde_json::from_slice(&bytes).map_err(|e| ResolveError::Answer {
+        url: url.clone(),
+        reason: e.to_string(),
+    })?;
+    if answer.get("encoding").and_then(Value::as_str) != Some("base64") {
+        return Ok(None);
+    }
+    let packed: String = answer
+        .get("content")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_ascii_whitespace())
+        .collect();
+    let Ok(raw) = STANDARD.decode(packed) else {
+        return Ok(None);
+    };
+    if raw.len() > MAX_CALL_BYTES {
+        return Ok(None);
+    }
+    let Ok(text) = String::from_utf8(raw) else {
+        return Ok(None);
+    };
+    let text = text.strip_suffix('\n').unwrap_or(&text);
+    Ok(Some(
+        text.split('\n')
+            .map(|l| l.trim_end_matches('\r').to_string())
+            .collect(),
+    ))
+}
+
+pub(crate) struct Pull {
+    pub author: String,
+    pub head: String,
+    pub base: String,
+}
+
+pub(crate) fn pull(session: &Session<'_>, repo: &str, pr: u64) -> Result<Pull, ResolveError> {
+    let url = format!("{API}/repos/{repo}/pulls/{pr}");
+    let v = session.json(url.clone())?;
+    Ok(Pull {
+        author: string(&v, &["user", "login"], &url)?,
+        head: string(&v, &["head", "sha"], &url)?,
+        base: string(&v, &["base", "sha"], &url)?,
+    })
+}
+
+pub(crate) fn files(
+    session: &Session<'_>,
+    repo: &str,
+    pr: u64,
+) -> Result<BTreeMap<String, File>, ResolveError> {
+    let mut out = BTreeMap::new();
+    for page in 1..=FILE_PAGES {
+        let url = format!("{API}/repos/{repo}/pulls/{pr}/files?per_page={FILE_PAGE}&page={page}");
+        let v = session.json(url.clone())?;
+        let list = v.as_array().ok_or_else(|| ResolveError::Answer {
+            url: url.clone(),
+            reason: "expected a JSON array".to_string(),
+        })?;
+        for f in list {
+            let name = string(f, &["filename"], &url)?;
+            let text = |k: &str| f.get(k).and_then(Value::as_str).map(str::to_string);
+            out.insert(
+                name,
+                File {
+                    patch: text("patch"),
+                    previous: text("previous_filename"),
+                },
+            );
+        }
+        if list.len() < FILE_PAGE {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+fn merge_base(session: &Session<'_>, repo: &str, pull: &Pull) -> Result<String, ResolveError> {
+    let url = format!("{API}/repos/{repo}/compare/{}...{}", pull.base, pull.head);
+    let v = session.json(url.clone())?;
+    string(&v, &["merge_base_commit", "sha"], &url)
+}
+
+pub(crate) struct Comment<'a> {
+    pub target: Target<'a>,
+    pub body: &'a str,
+}
+
+struct Placed<'a> {
+    comment: &'a Comment<'a>,
+    placement: Placement,
+    hunks: Vec<Hunk>,
+}
+
+fn whole_comment(runs: &[Run]) -> bool {
+    let mut text = runs.iter().filter(|r| !r.text.trim().is_empty()).peekable();
+    text.peek().is_some() && text.all(|r| r.syntax.iter().any(|c| c == "pl-c"))
+}
+
+fn fill_html(runs: Option<&Vec<Run>>, text: &str, marks: Option<&Ranges>) -> String {
+    let runs = runs.cloned().unwrap_or_else(|| plain(text));
+    match marks {
+        Some(m) if !m.is_empty() => code::to_html(&code::mark(&runs, m)),
+        _ => code::to_html(&runs),
+    }
+}
+
+pub(crate) fn threads(
+    session: &Session<'_>,
+    repo: &str,
+    pr: u64,
+    commit_id: &str,
+    comments: &[Comment<'_>],
+    warnings: &mut Vec<Note>,
+) -> Result<(Pull, Vec<Thread>), ResolveError> {
+    let pull = pull(session, repo, pr)?;
+    if pull.head != commit_id {
+        return Err(refused(
+            "stale-commit",
+            format!(
+                "pull request {pr} is at {}, the spec's commit_id is {}; check each comment against the new head and set commit_id to {}",
+                &pull.head[..pull.head.len().min(7)],
+                &commit_id[..7],
+                pull.head
+            ),
+        ));
+    }
+    let files = files(session, repo, pr)?;
+    let placed = comments
+        .iter()
+        .map(|c| {
+            let (placement, hunks) = place(pr, &files, &c.target)?;
+            Ok(Placed {
+                comment: c,
+                placement,
+                hunks,
+            })
+        })
+        .collect::<Result<Vec<_>, ResolveError>>()?;
+
+    let mut sides: BTreeMap<(String, Side), Vec<u32>> = BTreeMap::new();
+    for p in &placed {
+        let Placement::Line { hunk, .. } = p.placement else {
+            continue;
+        };
+        for (_, row) in drawn_rows(&p.hunks[hunk], &p.placement) {
+            let path = p.comment.target.path.to_string();
+            match row.kind {
+                RowKind::Deletion => sides
+                    .entry((path, Side::Left))
+                    .or_default()
+                    .extend(row.left),
+                RowKind::Addition | RowKind::Context => sides
+                    .entry((path, Side::Right))
+                    .or_default()
+                    .extend(row.right),
+                RowKind::Hunk => {}
+            }
+        }
+    }
+    let base = if sides.keys().any(|(_, s)| *s == Side::Left) {
+        Some(merge_base(session, repo, &pull)?)
+    } else {
+        None
+    };
+    let mut blocks = Vec::new();
+    let mut side_block: HashMap<(String, Side), usize> = HashMap::new();
+    for ((path, side), numbers) in &sides {
+        let (name, sha) = match side {
+            Side::Right => (path.as_str(), commit_id),
+            Side::Left => (
+                files[path].previous.as_deref().unwrap_or(path),
+                base.as_deref().unwrap_or(commit_id),
+            ),
+        };
+        let lines = content(session, repo, name, sha)?;
+        let fits = lines
+            .as_ref()
+            .is_some_and(|lines| numbers.iter().all(|&n| lines.get(n as usize - 1).is_some()));
+        let Some(lines) = lines.filter(|_| fits) else {
+            warnings.push(Note {
+                code: "highlight-unavailable".to_string(),
+                element: format!("{path} {}", side_name(*side)),
+            });
+            continue;
+        };
+        side_block.insert((path.clone(), *side), blocks.len());
+        blocks.push(Block {
+            info: info_string(name),
+            lines,
+        });
+    }
+
+    struct SuggestionBlocks {
+        deletions: Vec<Option<usize>>,
+        additions: Vec<Option<usize>>,
+        deleted: Vec<String>,
+        added: Vec<String>,
+    }
+    let mut suggested: Vec<Vec<SuggestionBlocks>> = Vec::new();
+    for p in &placed {
+        let info = info_string(p.comment.target.path);
+        let deleted: Vec<String> = match p.placement {
+            Placement::File => vec![String::new()],
+            Placement::Line {
+                hunk, start, end, ..
+            } => p.hunks[hunk].rows[start..=end]
+                .iter()
+                .map(|r| r.text.clone())
+                .collect(),
+        };
+        let mut line_block = |line: &String| {
+            blocks.push(Block {
+                info: info.clone(),
+                lines: vec![line.clone()],
+            });
+            Some(blocks.len() - 1)
+        };
+        let mut list = Vec::new();
+        for added in suggestion_texts(p.comment.body) {
+            let deletions = if p.placement == Placement::File {
+                vec![None; deleted.len()]
+            } else {
+                deleted.iter().map(&mut line_block).collect()
+            };
+            let additions = added.iter().map(&mut line_block).collect();
+            list.push(SuggestionBlocks {
+                deletions,
+                additions,
+                deleted: deleted.clone(),
+                added,
+            });
+        }
+        suggested.push(list);
+    }
+
+    let highlighted = Highlighter {
+        session,
+        repo,
+        warnings,
+    }
+    .run(&blocks)?;
+
+    let guard: HashMap<(String, Side), bool> = side_block
+        .iter()
+        .map(|(key, &b)| {
+            let lines = &blocks[b].lines;
+            let ok = placed
+                .iter()
+                .filter(|p| p.comment.target.path == key.0)
+                .all(|p| match p.placement {
+                    Placement::Line { hunk, .. } => drawn_rows(&p.hunks[hunk], &p.placement)
+                        .iter()
+                        .all(|(_, r)| {
+                            let n = match (key.1, r.kind) {
+                                (Side::Left, RowKind::Deletion) => r.left,
+                                (Side::Right, RowKind::Addition | RowKind::Context) => r.right,
+                                _ => None,
+                            };
+                            n.is_none_or(|n| lines.get(n as usize - 1) == Some(&r.text))
+                        }),
+                    Placement::File => true,
+                });
+            (key.clone(), ok)
+        })
+        .collect();
+    for (key, ok) in &guard {
+        if !ok {
+            warnings.push(Note {
+                code: "highlight-unavailable".to_string(),
+                element: format!("{} {}", key.0, side_name(key.1)),
+            });
+        }
+    }
+    let side_lines = |path: &str, side: Side, n: Option<u32>| -> Option<&Vec<Run>> {
+        let key = (path.to_string(), side);
+        if !guard.get(&key).copied().unwrap_or(false) {
+            return None;
+        }
+        let lines = highlighted[*side_block.get(&key)?].as_ref()?;
+        lines.get(n? as usize - 1)
+    };
+
+    let mut out = Vec::with_capacity(placed.len());
+    for (p, list) in placed.iter().zip(suggested) {
+        let path = p.comment.target.path;
+        let (rows, range) = match p.placement {
+            Placement::File => (Vec::new(), None),
+            Placement::Line { hunk, range, .. } => {
+                let h = &p.hunks[hunk];
+                let marks = diff_marks(h);
+                let rows = drawn_rows(h, &p.placement)
+                    .into_iter()
+                    .map(|(index, r)| {
+                        let runs = match r.kind {
+                            RowKind::Deletion => side_lines(path, Side::Left, r.left),
+                            RowKind::Addition | RowKind::Context => {
+                                side_lines(path, Side::Right, r.right)
+                            }
+                            RowKind::Hunk => None,
+                        };
+                        DiffRow {
+                            kind: r.kind,
+                            left: r.left,
+                            right: r.right,
+                            html: fill_html(runs, &r.text, index.and_then(|i| marks.get(&i))),
+                        }
+                    })
+                    .collect();
+                (rows, range.map(|(start, end)| Range { start, end }))
+            }
+        };
+        let first = match p.placement {
+            Placement::Line { start_line, .. } => Some(start_line),
+            Placement::File => None,
+        };
+        let mut approximate_marks = false;
+        let mut approximate_highlight = false;
+        let suggestions: Vec<Vec<SuggestionRow>> = list
+            .into_iter()
+            .map(|s| {
+                let pairs = suggestion_pairs(s.deleted.len(), s.added.len());
+                let mut del_marks = vec![Vec::new(); s.deleted.len()];
+                let mut add_marks = vec![Vec::new(); s.added.len()];
+                for k in 0..pairs {
+                    let (d, a) = word_marks(&s.deleted[k], &s.added[k]);
+                    approximate_marks |= marks_approximate(&s.deleted[k], &d);
+                    del_marks[k] = d;
+                    add_marks[k] = a;
+                }
+                let block = |i: &Option<usize>| {
+                    i.and_then(|i| highlighted[i].as_ref())
+                        .and_then(|lines| lines.first())
+                };
+                approximate_highlight |= s.added.is_empty()
+                    && s.deletions
+                        .iter()
+                        .any(|i| block(i).is_some_and(|runs| whole_comment(runs)));
+                let number = |k: usize| first.map(|f| f + k as u32);
+                let mut rows: Vec<SuggestionRow> = s
+                    .deleted
+                    .iter()
+                    .enumerate()
+                    .map(|(k, text)| SuggestionRow {
+                        kind: RowKind::Deletion,
+                        number: number(k),
+                        html: fill_html(block(&s.deletions[k]), text, Some(&del_marks[k])),
+                    })
+                    .collect();
+                rows.extend(s.added.iter().enumerate().map(|(k, text)| SuggestionRow {
+                    kind: RowKind::Addition,
+                    number: number(k),
+                    html: fill_html(block(&s.additions[k]), text, Some(&add_marks[k])),
+                }));
+                rows
+            })
+            .collect();
+        for (approximate, code) in [
+            (approximate_marks, "suggestion-word-marks-approximate"),
+            (approximate_highlight, "suggestion-highlight-approximate"),
+        ] {
+            if approximate {
+                warnings.push(Note {
+                    code: code.to_string(),
+                    element: path.to_string(),
+                });
+            }
+        }
+        let html = body_html(session, repo, p.comment.body, warnings)?;
+        out.push(Thread {
+            path: path.to_string(),
+            rows,
+            range,
+            body: Html {
+                html,
+                origin: Origin::MarkdownEndpoint,
+            },
+            suggestions,
+        });
+    }
+    Ok((pull, out))
+}
+
+struct Who {
+    author: Author,
+    reviewer_is_author: bool,
+    created_at: String,
+    now: String,
+}
+
+const COPILOT: &str = "Copilot";
+
+fn who(
+    session: &Session<'_>,
+    preview: &Preview,
+    pull_author: &str,
+    clock: &dyn crate::Clock,
+    warnings: &mut Vec<Note>,
+) -> Result<Who, ResolveError> {
+    let p = person(session, preview)?;
+    let is_author = p.login.eq_ignore_ascii_case(pull_author);
+    if preview.author_association.is_none() {
+        warnings.push(Note {
+            code: "author-association-unknown".to_string(),
+            element: "badge".to_string(),
+        });
+    }
+    let copilot = p.bot && p.login == COPILOT;
+    if copilot {
+        warnings.push(Note {
+            code: "header-special-unsupported".to_string(),
+            element: "header".to_string(),
+        });
+    }
+    let avatar = crate::avatar(session, &p.avatar_url)?;
+    let now = preview
+        .now
+        .clone()
+        .unwrap_or_else(|| clock.now().to_string());
+    Ok(Who {
+        author: Author {
+            badges: if copilot {
+                Vec::new()
+            } else {
+                badges(
+                    preview.author_association.as_deref().unwrap_or("NONE"),
+                    p.bot,
+                    is_author,
+                )
+            },
+            login: p.login,
+            avatar: Some(avatar),
+        },
+        reviewer_is_author: is_author,
+        created_at: preview.created_at.clone().unwrap_or_else(|| now.clone()),
+        now,
+    })
+}
+
+fn write_note(warnings: &mut Vec<Note>) {
+    warnings.push(Note {
+        code: "write-unverified".to_string(),
+        element: "review".to_string(),
+    });
+}
+
+pub(crate) fn resolve_review(
+    spec: &ReviewSpec,
+    session: &Session<'_>,
+    clock: &dyn crate::Clock,
+    start: u64,
+) -> Result<ReviewSurface, ResolveError> {
+    let mut warnings = Vec::new();
+    let comments: Vec<Comment<'_>> = spec
+        .comments
+        .iter()
+        .map(|c| Comment {
+            target: Target {
+                path: &c.path,
+                line: Some(c.line),
+                side: c.side,
+                start_line: c.start_line,
+                start_side: c.start_side,
+            },
+            body: &c.body,
+        })
+        .collect();
+    let (pull, threads) = threads(
+        session,
+        &spec.repo,
+        spec.pr,
+        &spec.commit_id,
+        &comments,
+        &mut warnings,
+    )?;
+    let w = who(session, &spec.preview, &pull.author, clock, &mut warnings)?;
+    let body = if spec.body.trim().is_empty() {
+        None
+    } else {
+        Some(Html {
+            html: body_html(session, &spec.repo, &spec.body, &mut warnings)?,
+            origin: Origin::MarkdownEndpoint,
+        })
+    };
+    write_note(&mut warnings);
+    Ok(ReviewSurface {
+        event: spec.event,
+        author: w.author,
+        reviewer_is_author: w.reviewer_is_author,
+        created_at: w.created_at,
+        now: w.now,
+        body,
+        threads,
+        resolve: Some(cost(session, clock, start, &spec.repo, warnings)),
+    })
+}
+
+pub(crate) fn resolve_review_comment(
+    spec: &ReviewCommentSpec,
+    session: &Session<'_>,
+    clock: &dyn crate::Clock,
+    start: u64,
+) -> Result<ReviewCommentSurface, ResolveError> {
+    let mut warnings = Vec::new();
+    let comment = Comment {
+        target: Target {
+            path: &spec.path,
+            line: spec.line,
+            side: spec.side,
+            start_line: spec.start_line,
+            start_side: spec.start_side,
+        },
+        body: &spec.body,
+    };
+    let (pull, mut threads) = threads(
+        session,
+        &spec.repo,
+        spec.pr,
+        &spec.commit_id,
+        std::slice::from_ref(&comment),
+        &mut warnings,
+    )?;
+    let w = who(session, &spec.preview, &pull.author, clock, &mut warnings)?;
+    warnings.push(Note {
+        code: "review-comment-own-review".to_string(),
+        element: "review".to_string(),
+    });
+    write_note(&mut warnings);
+    Ok(ReviewCommentSurface {
+        author: w.author,
+        created_at: w.created_at,
+        now: w.now,
+        thread: threads.remove(0),
+        resolve: Some(cost(session, clock, start, &spec.repo, warnings)),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PATCH: &str = "@@ -1,5 +1,6 @@\n fn a() {\n-    let x = 1;\n+    let x = 2;\n+    let y = 3;\n     x\n }\n@@ -20,3 +21,3 @@ fn b() {\n     one\n-    two\n+    zwei\n";
+
+    fn files() -> BTreeMap<String, File> {
+        BTreeMap::from([(
+            "src/a.rs".to_string(),
+            File {
+                patch: Some(PATCH.to_string()),
+                previous: None,
+            },
+        )])
+    }
+
+    fn target(line: u32, side: Side, start: Option<(u32, Side)>) -> Target<'static> {
+        Target {
+            path: "src/a.rs",
+            line: Some(line),
+            side: Some(side),
+            start_line: start.map(|s| s.0),
+            start_side: start.map(|s| s.1),
+        }
+    }
+
+    fn code(t: Target<'_>) -> &'static str {
+        match place(1, &files(), &t) {
+            Err(ResolveError::Refused { code, .. }) => code,
+            other => panic!("{:?}", other.map(|p| p.0)),
+        }
+    }
+
+    #[test]
+    fn patch_rows_carry_both_numbers() {
+        let hunks = parse_patch(PATCH);
+        assert_eq!(hunks.len(), 2);
+        let r = &hunks[0].rows;
+        assert_eq!(
+            (r[1].kind, r[1].left, r[1].right),
+            (RowKind::Deletion, Some(2), None)
+        );
+        assert_eq!(
+            (r[3].kind, r[3].left, r[3].right),
+            (RowKind::Addition, None, Some(3))
+        );
+        assert_eq!((r[4].left, r[4].right), (Some(3), Some(4)));
+        assert_eq!(locate(&hunks, Side::Right, 22), Some((1, 2)));
+        assert_eq!(locate(&hunks, Side::Left, 21), Some((1, 1)));
+        assert_eq!(locate(&hunks, Side::Left, 6), None);
+    }
+
+    #[test]
+    fn negative_classes_fail_with_their_codes() {
+        let none: Target<'_> = Target {
+            path: "src/b.rs",
+            ..target(1, Side::Right, None)
+        };
+        assert_eq!(code(none), "path-outside-pull");
+        assert_eq!(code(target(9, Side::Right, None)), "line-outside-diff");
+        assert_eq!(
+            code(target(5, Side::Right, Some((9, Side::Right)))),
+            "line-outside-diff"
+        );
+        assert_eq!(
+            code(target(2, Side::Right, Some((4, Side::Right)))),
+            "range-reversed"
+        );
+        assert_eq!(
+            code(target(22, Side::Right, Some((1, Side::Right)))),
+            "range-across-hunks"
+        );
+        let mut binary = files();
+        if let Some(f) = binary.get_mut("src/a.rs") {
+            f.patch = None;
+        }
+        assert!(matches!(
+            place(1, &binary, &target(1, Side::Right, None)),
+            Err(ResolveError::Refused {
+                code: "file-without-patch",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn one_line_rows_take_four_or_the_header() {
+        let hunks = parse_patch(PATCH);
+        let (p, _) = place(1, &files(), &target(4, Side::Right, None)).unwrap();
+        let rows = drawn_rows(&hunks[0], &p);
+        let texts: Vec<&str> = rows.iter().map(|(_, r)| r.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            [
+                "    let x = 1;",
+                "    let x = 2;",
+                "    let y = 3;",
+                "    x"
+            ]
+        );
+        let (p, _) = place(1, &files(), &target(2, Side::Right, None)).unwrap();
+        let rows = drawn_rows(&hunks[0], &p);
+        assert_eq!(rows[0].1.kind, RowKind::Hunk);
+        assert_eq!(rows.len(), 4);
+    }
+
+    #[test]
+    fn a_range_shows_other_side_rows_between_its_ends() {
+        let hunks = parse_patch(PATCH);
+        let (p, _) = place(1, &files(), &target(3, Side::Right, Some((1, Side::Right)))).unwrap();
+        let rows = drawn_rows(&hunks[0], &p);
+        let kinds: Vec<RowKind> = rows.iter().map(|(_, r)| r.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                RowKind::Context,
+                RowKind::Deletion,
+                RowKind::Addition,
+                RowKind::Addition
+            ]
+        );
+    }
+
+    #[test]
+    fn fences_outgrow_the_longest_backtick_run() {
+        let lines = vec!["a ```` b".to_string(), "`".to_string()];
+        assert!(fence(&lines, "md").starts_with("`````md\n"));
+        assert!(fence(&["x".to_string()], "rs").starts_with("```rs\n"));
+        assert_eq!(info_string("build/Makefile"), "Makefile");
+        assert_eq!(info_string("src/.env"), ".env");
+        assert_eq!(info_string("a/b.test.ts"), "ts");
+    }
+
+    #[test]
+    fn suggestion_text_keeps_empty_and_crlf_blocks() {
+        let body = "x\r\n\r\n```suggestion\r\na\r\nb\r\n```\r\n\r\n```suggestion\n```\n";
+        assert_eq!(
+            suggestion_texts(body),
+            vec![vec!["a".to_string(), "b".to_string()], Vec::new()]
+        );
+    }
+
+    #[test]
+    fn equal_change_blocks_pair_their_rows() {
+        let hunks = parse_patch(PATCH);
+        let marks = diff_marks(&hunks[1]);
+        assert_eq!(marks.get(&1), Some(&vec![(4, 7)]));
+        assert_eq!(marks.get(&2), Some(&vec![(4, 8)]));
+        assert!(diff_marks(&hunks[0]).is_empty());
+    }
+}

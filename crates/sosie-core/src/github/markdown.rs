@@ -1,5 +1,6 @@
+use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::html::{self, Node, NodeId, Tree};
-use super::rules::{self, Palette};
+use super::rules::{self, DiffPalette, Palette};
 use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
@@ -108,6 +109,25 @@ pub struct LineBox {
     pub width: f32,
 }
 
+pub(crate) fn line_boxes(laid: &TextLayout, x: f32) -> Vec<LineBox> {
+    laid.lines
+        .iter()
+        .filter(|l| !laid.line_text(l).trim_end_matches(['\n', '\r']).is_empty())
+        .map(|l| {
+            let a = l
+                .segments
+                .iter()
+                .map(|s| s.x0)
+                .fold(f32::INFINITY, f32::min);
+            LineBox {
+                text: laid.line_text(l).to_string(),
+                x: if a.is_finite() { x + a } else { x },
+                width: l.ink_width,
+            }
+        })
+        .collect()
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLines {
     pub tag: &'static str,
@@ -132,8 +152,20 @@ pub fn render_markdown(
     body_html: &str,
     opts: &Options,
 ) -> Result<Rendered, MarkdownError> {
+    render_markdown_with(fonts, body_html, opts, &[])
+}
+
+pub fn render_markdown_with(
+    fonts: &Fonts,
+    body_html: &str,
+    opts: &Options,
+    suggestions: &[Suggestion],
+) -> Result<Rendered, MarkdownError> {
     let limits = &opts.limits;
     limits.html(body_html)?;
+    for row in suggestions.iter().flat_map(|s| &s.rows) {
+        limits.html(&row.html)?;
+    }
     limits.surface(opts.width, opts.font_scale)?;
     limits.page_y(opts.page_y)?;
     limits.output(opts.width, 1.0, opts.dpr)?;
@@ -141,12 +173,16 @@ pub fn render_markdown(
         depth,
         max: limits.max_nesting,
     })?;
-    let pal = match opts.theme {
-        Theme::Light => &rules::LIGHT,
-        Theme::Dark => &rules::DARK,
+    let (pal, diff) = match opts.theme {
+        Theme::Light => (&rules::LIGHT, &rules::DIFF_LIGHT),
+        Theme::Dark => (&rules::DARK, &rules::DIFF_DARK),
     };
     let lift = (opts.page_y * opts.dpr).round() / opts.dpr;
     let mut engine = Engine {
+        diff,
+        suggestions,
+        next_suggestion: 0,
+        max_depth: limits.max_nesting,
         fonts,
         tree: &tree,
         pal,
@@ -332,6 +368,10 @@ struct Marker {
 }
 
 struct Engine<'a> {
+    diff: &'a DiffPalette,
+    suggestions: &'a [Suggestion],
+    next_suggestion: usize,
+    max_depth: usize,
     fonts: &'a Fonts,
     tree: &'a Tree,
     pal: &'a Palette,
@@ -351,6 +391,157 @@ struct Engine<'a> {
     markers: Vec<Marker>,
     endpoint: bool,
 }
+
+pub(crate) struct SyntaxLook {
+    pub color: Rgba,
+    pub weight: Option<u16>,
+    pub italic: bool,
+    pub background: Option<Rgba>,
+}
+
+pub(crate) fn syntax_class(pal: &Palette, class: &str) -> &'static str {
+    match class {
+        "pl-s1" => "pl-s1",
+        "pl-pse" => "pl-pse",
+        _ => pal
+            .syntax
+            .iter()
+            .find(|s| s.class == class)
+            .map_or("pl-other", |s| s.class),
+    }
+}
+
+pub(crate) fn syntax_look(pal: &Palette, stack: &[&'static str]) -> Option<SyntaxLook> {
+    let &last = stack.last()?;
+    let outer = &stack[..stack.len() - 1];
+    let inside_string = outer.contains(&"pl-s");
+    let inside_escape = outer
+        .iter()
+        .position(|&s| s == "pl-s")
+        .is_some_and(|i| outer[i..].contains(&"pl-pse"));
+    let inside_regexp = outer.contains(&"pl-sr");
+    let class = match last {
+        "pl-v" if inside_string => "pl-c1",
+        "pl-en" if outer.contains(&"pl-mh") => "pl-mh",
+        "pl-s1" if inside_escape => "pl-s",
+        "pl-s1" if inside_string => "pl-smi",
+        "pl-cce" if inside_regexp => "pl-sr",
+        other => other,
+    };
+    let rule = pal.syntax.iter().find(|s| s.class == class)?;
+    let bold = last == "pl-cce" && inside_regexp;
+    Some(SyntaxLook {
+        color: rule.color,
+        weight: if bold {
+            Some(700)
+        } else {
+            (rule.weight != 400).then_some(rule.weight)
+        },
+        italic: rule.italic,
+        background: rule.background,
+    })
+}
+
+pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
+    let tail: Vec<Item> = items.drain(start..).collect();
+    for item in tail {
+        if let (
+            Some(Item::TextBackground {
+                x1: prev_x1,
+                baseline: prev_baseline,
+                radius: prev_radius,
+                color: prev_color,
+                ..
+            }),
+            Item::TextBackground {
+                x0,
+                x1,
+                baseline,
+                radius,
+                color,
+                ..
+            },
+        ) = (items.last_mut(), &item)
+        {
+            if *radius > 0.0
+                && prev_radius == radius
+                && prev_color == color
+                && prev_baseline == baseline
+                && (*prev_x1 - x0).abs() <= 1.0 / 64.0
+            {
+                *prev_x1 = *x1;
+                continue;
+            }
+        }
+        items.push(item);
+    }
+}
+
+pub(crate) fn code_inlines(
+    pal: &Palette,
+    html: &str,
+    base: &TextStyle,
+    word: Rgba,
+    radius: f32,
+    max_depth: usize,
+) -> Result<Vec<Inline>, LimitError> {
+    let runs = code::runs(html, max_depth).map_err(|depth| LimitError::Nesting {
+        depth,
+        max: max_depth,
+    })?;
+    let mut out = Vec::new();
+    for run in runs {
+        let mut style = base.clone();
+        let stack: Vec<&'static str> = run.syntax.iter().map(|c| syntax_class(pal, c)).collect();
+        if let Some(look) = syntax_look(pal, &stack) {
+            style.color = look.color;
+            if let Some(w) = look.weight {
+                style.weight = w;
+            }
+            style.italic |= look.italic;
+            style.background = look.background.map(|color| InlineBackground {
+                padding_x: 0.0,
+                padding_y: 0.0,
+                radius: 0.0,
+                color,
+            });
+        }
+        if run.mark {
+            style.color = base.color;
+            style.background = Some(InlineBackground {
+                padding_x: 0.0,
+                padding_y: 0.0,
+                radius,
+                color: word,
+            });
+        }
+        out.push(Inline::Text {
+            text: run.text,
+            style,
+        });
+    }
+    if out.is_empty() {
+        out.push(Inline::Text {
+            text: String::new(),
+            style: base.clone(),
+        });
+    }
+    Ok(out)
+}
+
+const SUGGESTION_MARGIN: f32 = 8.0;
+const SUGGESTION_HEADER_SIZE: f32 = 12.0;
+const SUGGESTION_HEADER_LINE: f32 = 15.0;
+const SUGGESTION_HEADER_PADDING: f32 = 8.0;
+const SUGGESTION_CODE_SIZE: f32 = 12.0;
+const SUGGESTION_CODE_LINE: f32 = 18.0;
+const SUGGESTION_TAB: u32 = 8;
+const SUGGESTION_NUMBER_WIDTH: f32 = 50.0;
+const SUGGESTION_CODE_PADDING: [f32; 4] = [4.0, 8.0, 4.0, 22.0];
+const SUGGESTION_NUMBER_PADDING_RIGHT: f32 = 8.0;
+const SUGGESTION_MARKER_X: f32 = 8.0;
+const SUGGESTION_RADIUS: f32 = 6.0;
+const SUGGESTION_MARK_RADIUS: f32 = 3.0;
 
 const BLOCKS: &[&str] = &[
     "address",
@@ -578,6 +769,21 @@ impl<'a> Engine<'a> {
                 spec.margin_bottom = rules::HR_MARGIN * s;
                 spec.background = Some((self.pal.hr, 0.0));
                 spec.min_height = rules::HR_HEIGHT * s;
+            }
+            "pre" if self.endpoint && self.tree.attr(id, "lang") == Some("suggestion") => {
+                if let Some(sug) = self.suggestions.get(self.next_suggestion) {
+                    self.next_suggestion += 1;
+                    return self.suggestion(&sug.rows, &ctx, x, w, flow, (zero_top, zero_bottom));
+                }
+                self.warnings.insert(Warning {
+                    code: "suggestion-unresolved",
+                    element: "pre".to_string(),
+                });
+                return self.pre(id, &ctx, x, w, flow, zero_bottom, true);
+            }
+            "div" if self.tree.has_class(id, "js-suggested-changes-blob") => {
+                let sug = code::parse_blob(self.tree, id);
+                return self.suggestion(&sug.rows, &ctx, x, w, flow, (zero_top, zero_bottom));
             }
             "pre" => {
                 let own = !self
@@ -871,6 +1077,205 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    fn code_para(&self, row: &CodeRow, ctx: &Ctx, word: Rgba) -> Result<Para, LimitError> {
+        let inlines = code_inlines(
+            self.pal,
+            &row.html,
+            &self.style(ctx),
+            word,
+            SUGGESTION_MARK_RADIUS * self.scale,
+            self.max_depth,
+        )?;
+        let deco = inlines
+            .iter()
+            .map(|_| Deco {
+                underline: false,
+                strike: false,
+                shift: 0.0,
+            })
+            .collect();
+        Ok(Para { inlines, deco })
+    }
+
+    fn suggestion(
+        &mut self,
+        rows: &[CodeRow],
+        parent: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+        (zero_top, zero_bottom): (bool, bool),
+    ) -> Result<(), MarkdownError> {
+        let s = self.scale;
+        if !zero_top {
+            flow.margin = flow.margin.max(SUGGESTION_MARGIN * s);
+        }
+        let top = self.resolve(flow);
+        let index = self.open_box("suggestion", x, w, top);
+        let paint_at = self.items.len();
+        let mut under = Vec::new();
+        let mut head = parent.clone();
+        head.font = Font::Sans;
+        head.size = SUGGESTION_HEADER_SIZE * s;
+        head.line_height = SUGGESTION_HEADER_LINE / SUGGESTION_HEADER_SIZE;
+        head.weight = 400;
+        head.italic = false;
+        head.color = self.diff.muted;
+        head.ws = WhiteSpace::Normal;
+        head.syntax.clear();
+        head.background = None;
+        head.block = "div";
+        let mut label = Para::default();
+        self.text("Suggested change", &head, &mut label);
+        let pad = SUGGESTION_HEADER_PADDING * s;
+        let laid = self.lay(
+            &label,
+            &head,
+            (w - 2.0 - 2.0 * pad).max(0.0),
+            OverflowWrap::Anywhere,
+        )?;
+        self.paint(&laid, &label, x + 1.0 + pad, top + 1.0 + pad);
+        let header_h = laid.height + 2.0 * pad;
+        let mut y = top + 1.0 + header_h;
+        under.push(Item::Fill {
+            shape: Shape {
+                rect: self.snapped(Rect {
+                    x: x + 1.0,
+                    y,
+                    w: w - 2.0,
+                    h: 1.0,
+                }),
+                radii: Radii::default(),
+            },
+            color: self.diff.border,
+        });
+        y += 1.0;
+        let mut ctx = parent.clone();
+        ctx.font = Font::Mono;
+        ctx.size = SUGGESTION_CODE_SIZE * s;
+        ctx.line_height = SUGGESTION_CODE_LINE / SUGGESTION_CODE_SIZE;
+        ctx.weight = 400;
+        ctx.italic = false;
+        ctx.color = self.diff.fg;
+        ctx.ws = WhiteSpace::PreWrap;
+        ctx.tab = SUGGESTION_TAB;
+        ctx.syntax.clear();
+        ctx.background = None;
+        ctx.underline = false;
+        ctx.strike = false;
+        ctx.block = "td";
+        let num_w = SUGGESTION_NUMBER_WIDTH * s;
+        let [cpt, cpr, cpb, cpl] = SUGGESTION_CODE_PADDING.map(|v| v * s);
+        let npr = SUGGESTION_NUMBER_PADDING_RIGHT * s;
+        let inner_x = x + 1.0;
+        let inner_w = w - 2.0;
+        let code_x = inner_x + num_w;
+        let code_w = (inner_w - num_w).max(0.0);
+        let last = rows.len().saturating_sub(1);
+        for (k, row) in rows.iter().enumerate() {
+            let (line_bg, num_bg, word, marker) = match row.kind {
+                RowKind::Deletion => (
+                    self.diff.deletion_line,
+                    self.diff.deletion_num,
+                    self.diff.deletion_word,
+                    "-",
+                ),
+                _ => (
+                    self.diff.addition_line,
+                    self.diff.addition_num,
+                    self.diff.addition_word,
+                    "+",
+                ),
+            };
+            let para = self.code_para(row, &ctx, word)?;
+            let laid = self.lay(
+                &para,
+                &ctx,
+                (code_w - cpl - cpr).max(0.0),
+                OverflowWrap::Anywhere,
+            )?;
+            let text_h = laid.height.max(ctx.line_px());
+            let row_h = cpt + text_h + cpb;
+            let radius = if k == last {
+                SUGGESTION_RADIUS * s - 1.0
+            } else {
+                0.0
+            };
+            under.push(Item::Fill {
+                shape: Shape {
+                    rect: self.snapped(Rect {
+                        x: inner_x,
+                        y,
+                        w: num_w,
+                        h: row_h,
+                    }),
+                    radii: Radii {
+                        tl: 0.0,
+                        tr: 0.0,
+                        br: 0.0,
+                        bl: radius,
+                    },
+                },
+                color: num_bg,
+            });
+            under.push(Item::Fill {
+                shape: Shape {
+                    rect: self.snapped(Rect {
+                        x: code_x,
+                        y,
+                        w: code_w,
+                        h: row_h,
+                    }),
+                    radii: Radii {
+                        tl: 0.0,
+                        tr: 0.0,
+                        br: radius,
+                        bl: 0.0,
+                    },
+                },
+                color: line_bg,
+            });
+            if let Some(n) = row.number {
+                let mut num = Para::default();
+                self.text(&n.to_string(), &ctx, &mut num);
+                let nl = self.lay(&num, &ctx, num_w, OverflowWrap::Normal)?;
+                let nw = nl.lines.first().map_or(0.0, |l| l.advance);
+                self.paint(&nl, &num, code_x - npr - nw, y + cpt);
+            }
+            let mut mark = Para::default();
+            self.text(marker, &ctx, &mut mark);
+            let ml = self.lay(&mark, &ctx, cpl, OverflowWrap::Normal)?;
+            self.paint(&ml, &mark, code_x + SUGGESTION_MARKER_X * s, y + cpt);
+            self.paint_with(&laid, &para, code_x + cpl, y + cpt, true);
+            self.record_lines("td", &laid, code_x + cpl);
+            y += row_h;
+        }
+        let height = y + 1.0 - top;
+        let rect = Rect {
+            x,
+            y: top,
+            w,
+            h: height,
+        };
+        under.push(Item::Border {
+            shape: Shape {
+                rect: self.snapped(rect),
+                radii: Radii::all(SUGGESTION_RADIUS * s),
+            },
+            width: 1.0,
+            color: self.diff.border,
+        });
+        self.underlay(paint_at, under);
+        self.geometry.blocks[index].rect.h = height;
+        flow.y = top + height;
+        flow.margin = if zero_bottom {
+            0.0
+        } else {
+            SUGGESTION_MARGIN * s
+        };
+        Ok(())
+    }
+
     fn inline_pre(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) {
         match self.tree.node(id) {
             Node::Text(t) => {
@@ -899,53 +1304,24 @@ impl<'a> Engine<'a> {
     }
 
     fn syntax_name(&self, class: &str) -> &'static str {
-        match class {
-            "pl-s1" => "pl-s1",
-            "pl-pse" => "pl-pse",
-            _ => self
-                .pal
-                .syntax
-                .iter()
-                .find(|s| s.class == class)
-                .map_or("pl-other", |s| s.class),
-        }
+        syntax_class(self.pal, class)
     }
 
     fn apply_syntax(&self, c: &mut Ctx) {
-        let Some(&last) = c.syntax.last() else {
-            return;
-        };
-        let outer = &c.syntax[..c.syntax.len() - 1];
-        let inside_string = outer.contains(&"pl-s");
-        let inside_escape = outer
-            .iter()
-            .position(|&s| s == "pl-s")
-            .is_some_and(|i| outer[i..].contains(&"pl-pse"));
-        let inside_regexp = outer.contains(&"pl-sr");
-        let class = match last {
-            "pl-v" if inside_string => "pl-c1",
-            "pl-s1" if inside_escape => "pl-s",
-            "pl-s1" if inside_string => "pl-smi",
-            "pl-cce" if inside_regexp => "pl-sr",
-            other => other,
-        };
-        if let Some(rule) = self.pal.syntax.iter().find(|s| s.class == class) {
-            c.color = rule.color;
-            if rule.weight != 400 {
-                c.weight = rule.weight;
+        if let Some(look) = syntax_look(self.pal, &c.syntax) {
+            c.color = look.color;
+            if let Some(w) = look.weight {
+                c.weight = w;
             }
-            if rule.italic {
+            if look.italic {
                 c.italic = true;
             }
-            c.background = rule.background.map(|color| InlineBackground {
+            c.background = look.background.map(|color| InlineBackground {
                 padding_x: 0.0,
                 padding_y: 0.0,
                 radius: 0.0,
                 color,
             });
-        }
-        if last == "pl-cce" && inside_regexp {
-            c.weight = 700;
         }
     }
 
@@ -1122,27 +1498,15 @@ impl<'a> Engine<'a> {
     fn record_lines(&mut self, tag: &'static str, laid: &TextLayout, x: f32) {
         self.geometry.texts.push(TextLines {
             tag,
-            lines: laid
-                .lines
-                .iter()
-                .filter(|l| !laid.line_text(l).trim_end_matches(['\n', '\r']).is_empty())
-                .map(|l| {
-                    let a = l
-                        .segments
-                        .iter()
-                        .map(|s| s.x0)
-                        .fold(f32::INFINITY, f32::min);
-                    LineBox {
-                        text: laid.line_text(l).to_string(),
-                        x: if a.is_finite() { x + a } else { x },
-                        width: l.ink_width,
-                    }
-                })
-                .collect(),
+            lines: line_boxes(laid, x),
         });
     }
 
     fn paint(&mut self, laid: &TextLayout, para: &Para, x: f32, y: f32) {
+        self.paint_with(laid, para, x, y, false);
+    }
+
+    fn paint_with(&mut self, laid: &TextLayout, para: &Para, x: f32, y: f32, marks: bool) {
         let mut list = DisplayList::new(0.0, 0.0, Rgba::TRANSPARENT);
         laid.paint_snapped(
             &mut list,
@@ -1151,6 +1515,9 @@ impl<'a> Engine<'a> {
             |i| para.deco.get(i).map_or(0.0, |d| d.shift),
             |v| self.snap(v),
         );
+        if marks {
+            merge_marks(&mut list.items, 0);
+        }
         for item in list.items {
             let item = match item {
                 Item::TextBackground {

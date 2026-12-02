@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { images, MANIFEST, references } from "./gallery.mjs";
+import { images, inParity, MANIFEST, references } from "./gallery.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(repo, MANIFEST), "utf8"));
@@ -66,4 +66,11 @@ test("a comparison inside inline code or with a negated dark query fails", () =>
     "README.md: m36-python-390 shows sosie, expected chromium, sosie",
     "README.md: 2 gallery entries, at least 3 required",
   ]);
+});
+
+test("a whole review is in the parity suite only when every thread is", () => {
+  assert.equal(inParity(repo, "review-6147768842"), true);
+  assert.equal(inParity(repo, "review-6147756268"), false);
+  assert.equal(inParity(repo, "r1-one-line"), true);
+  assert.equal(inParity(repo, "r1-wrap"), false);
 });

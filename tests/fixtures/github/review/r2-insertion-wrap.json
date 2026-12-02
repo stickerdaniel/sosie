@@ -1,0 +1,34 @@
+{
+  "key": "r2-insertion-wrap",
+  "class": "insertion",
+  "review": {
+    "key": "rv-r2",
+    "id": 6147757898
+  },
+  "spec": {
+    "path": "src/client.ts",
+    "line": 40,
+    "side": "RIGHT",
+    "body": "```suggestion\n  const retries = options.retries === 1 ? \"1 retry\" : `${options.retries} retries`;\n  return `${options.baseUrl} with ${retries} and a timeout of ${options.timeoutMs} ms`;\n```"
+  },
+  "comment": {
+    "id": 4767160762,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767160762",
+    "path": "src/client.ts",
+    "line": 40,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -6,33 +7,35 @@ export interface Options {\n \n export const defaults: Options = {\n   baseUrl: \"https://example.com/api\",\n-  timeoutMs: 5000,\n-  retries: 2,\n+  timeoutMs: 10_000,\n+  retries: 3,\n };\n \n export function endpoint(options: Options, path: string): string {\n-  return `${options.baseUrl}/${path}`;\n+  return new URL(path, options.baseUrl).toString();\n }\n \n export function banner(name: string): string {\n-  return \"Client \" + name;\n+  return `Client ${name}\n+ready`;\n }\n \n export async function fetchJson(url: string, options: Options): Promise<unknown> {\n   const controller = new AbortController();\n   const timer = setTimeout(() => controller.abort(), options.timeoutMs);\n   try {\n-    const response = await fetch(url, { signal: controller.signal });\n+    const response = await fetch(url, { signal: controller.signal, headers: { accept: \"application/json\" } });\n+    if (!response.ok) throw new Error(`HTTP ${response.status}`);\n     return await response.json();\n   } finally {\n     clearTimeout(timer);\n   }\n }\n \n export function backoff(attempt: number): number {\n-  return 100 * 2 ** attempt;\n+  return Math.min(100 * 2 ** attempt, 10_000);\n }\n \n export function describe(options: Options): string {\n-  return `${options.baseUrl} with ${options.retries} retries`;\n+  return `${options.baseUrl} with ${options.retries} retries and ${options.timeoutMs} ms`;",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:11:07Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "```suggestion\n  const retries = options.retries === 1 ? \"1 retry\" : `${options.retries} retries`;\n  return `${options.baseUrl} with ${retries} and a timeout of ${options.timeoutMs} ms`;\n```",
+    "body_html": "  <div class=\"my-2 border rounded-2 js-suggested-changes-blob diff-view js-check-hidden-unicode\" id=\"\">\n    <div class=\"f6 p-2 lh-condensed border-bottom d-flex\">\n      <div class=\"flex-auto flex-items-center color-fg-muted\">\n        Suggested change\n      </div>\n    </div>\n    <div itemprop=\"text\" class=\"blob-wrapper data file rounded-0\" style=\"margin: 0; border: none; overflow-y: visible; overflow-x: auto;\">\n      <table class=\"d-table tab-size mb-0 width-full\" data-paste-markdown-skip=\"\">\n          <tbody><tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"40\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">  <span class=\"pl-k x x-first\">return</span><span class=\"x\"> </span><span class=\"pl-s\"><span class=\"x\">`</span><span class=\"pl-s1\"><span class=\"pl-kos x\">${</span><span class=\"pl-s1 x\">options</span><span class=\"pl-kos x\">.</span><span class=\"pl-c1 x\">baseUrl</span><span class=\"pl-kos x\">}</span></span><span class=\"x\"> with </span><span class=\"pl-s1\"><span class=\"pl-kos x x-last\">${</span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">retries</span><span class=\"pl-kos x x-first\">}</span></span><span class=\"x x-last\"> retries and </span><span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1 x x-first\">timeoutMs</span><span class=\"pl-kos x\">}</span></span><span class=\"x x-last\"> ms</span>`</span><span class=\"pl-kos\">;</span></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default\" data-line-number=\"40\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\">  <span class=\"pl-k x x-first\">const</span><span class=\"x\"> </span><span class=\"pl-s1 x\">retries</span><span class=\"x\"> </span><span class=\"pl-c1 x\">=</span><span class=\"x x-last\"> </span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">retries</span><span class=\"x x-first\"> </span><span class=\"pl-c1 x\">===</span><span class=\"x\"> </span><span class=\"pl-c1 x\">1</span><span class=\"x\"> ? </span><span class=\"pl-s x\">\"1 retry\"</span><span class=\"x\"> : </span><span class=\"pl-s\"><span class=\"x x-last\">`</span><span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1 x x-first\">retries</span><span class=\"pl-kos x\">}</span></span><span class=\"x x-last\"> retries</span>`</span><span class=\"pl-kos\">;</span></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default\" data-line-number=\"41\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\">  <span class=\"pl-k\">return</span> <span class=\"pl-s\">`<span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">baseUrl</span><span class=\"pl-kos\">}</span></span> with <span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">retries</span><span class=\"pl-kos\">}</span></span> and a timeout of <span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">}</span></span> ms`</span><span class=\"pl-kos\">;</span></td>\n          </tr>\n      </tbody></table>\n    </div>\n    <div class=\"js-apply-changes\"></div>\n  </div>\n"
+  },
+  "markdownHtml": "<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">  const retries = options.retries === 1 ? \"1 retry\" : `${options.retries} retries`;\n  return `${options.baseUrl} with ${retries} and a timeout of ${options.timeoutMs} ms`;\n</code></pre>",
+  "suite": "fallback",
+  "reason": "suggestion-word-marks-approximate"
+}

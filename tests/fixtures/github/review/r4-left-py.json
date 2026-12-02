@@ -1,0 +1,32 @@
+{
+  "key": "r4-left-py",
+  "class": "left",
+  "review": {
+    "key": "rv-r4",
+    "id": 6147768842
+  },
+  "spec": {
+    "path": "scripts/report.py",
+    "line": 20,
+    "side": "LEFT",
+    "body": "```suggestion\n        lines.append(f\"{row['name']}: {row['amount']:.2f}\")\n```"
+  },
+  "comment": {
+    "id": 4767168240,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767168240",
+    "path": "scripts/report.py",
+    "line": 20,
+    "side": "LEFT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -3,28 +3,27 @@\n \n \n def load(path):\n-    with open(path) as handle:\n+    with open(path, encoding=\"utf-8\") as handle:\n         return json.load(handle)\n \n \n def total(rows):\n     result = 0\n     for row in rows:\n-        result += row[\"amount\"]\n+        result += int(row[\"amount\"])\n     return result\n \n \n def render(rows):\n-    lines = []\n-    for row in rows:\n-        lines.append(f\"{row['name']}: {row['amount']}\")",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:11:48Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "```suggestion\n        lines.append(f\"{row['name']}: {row['amount']:.2f}\")\n```",
+    "body_html": "  <div class=\"my-2 border rounded-2 js-suggested-changes-blob diff-view js-check-hidden-unicode\" id=\"\">\n    <div class=\"f6 p-2 lh-condensed border-bottom d-flex\">\n      <div class=\"flex-auto flex-items-center color-fg-muted\">\n        Suggested change\n      </div>\n    </div>\n    <div itemprop=\"text\" class=\"blob-wrapper data file rounded-0\" style=\"margin: 0; border: none; overflow-y: visible; overflow-x: auto;\">\n      <table class=\"d-table tab-size mb-0 width-full\" data-paste-markdown-skip=\"\">\n          <tbody><tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"20\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">        <span class=\"pl-s1\">lines</span>.<span class=\"pl-c1\">append</span>(<span class=\"pl-s\">f\"<span class=\"pl-s1\"><span class=\"pl-kos\">{</span><span class=\"pl-s1\">row</span>[<span class=\"pl-s\">'name'</span>]<span class=\"pl-kos\">}</span></span>: <span class=\"pl-s1\"><span class=\"pl-kos\">{</span><span class=\"pl-s1\">row</span>[<span class=\"pl-s\">'amount'</span>]<span class=\"pl-kos\">}</span></span>\"</span>)</td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default\" data-line-number=\"20\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\">        <span class=\"pl-s1\">lines</span>.<span class=\"pl-c1\">append</span>(<span class=\"pl-s\">f\"<span class=\"pl-s1\"><span class=\"pl-kos\">{</span><span class=\"pl-s1\">row</span>[<span class=\"pl-s\">'name'</span>]<span class=\"pl-kos\">}</span></span>: <span class=\"pl-s1\"><span class=\"pl-kos\">{</span><span class=\"pl-s1\">row</span>[<span class=\"pl-s\">'amount'</span>]<span class=\"x x-first x-last\">:.2f</span><span class=\"pl-kos\">}</span></span>\"</span>)</td>\n          </tr>\n      </tbody></table>\n    </div>\n    <div class=\"js-apply-changes\"></div>\n  </div>\n"
+  },
+  "markdownHtml": "<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">        lines.append(f\"{row['name']}: {row['amount']:.2f}\")\n</code></pre>"
+}

@@ -1,0 +1,32 @@
+{
+  "key": "r1-identical",
+  "class": "identical",
+  "review": {
+    "key": "rv-r1",
+    "id": 6147756268
+  },
+  "spec": {
+    "path": "src/parser.rs",
+    "line": 41,
+    "side": "RIGHT",
+    "body": "```suggestion\n    items.iter().min_by_key(|item| item.weight).filter(|item| item.weight > 0)\n```\n\nThis suggestion repeats the line unchanged."
+  },
+  "comment": {
+    "id": 4767159548,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159548",
+    "path": "src/parser.rs",
+    "line": 41,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -24,36 +24,37 @@ pub fn heaviest(items: &[Item]) -> Option<&Item> {\n     items.iter().max_by_key(|item| item.weight)\n }\n \n-pub fn index_by_name(items: &[Item]) -> HashMap<String, u32> {\n+pub fn index_by_name(items: &[Item]) -> HashMap<&str, u32> {\n     let mut map = HashMap::new();\n+    // Names repeat, the last weight wins.\n     for item in items {\n-        map.insert(item.name.clone(), item.weight);\n+        map.insert(item.name.as_str(), item.weight);\n     }\n     map\n }\n \n pub fn describe(item: &Item) -> String {\n-    format!(\"{} weighs {}\", item.name, item.weight)\n+    format!(\"{} weighs {} units\", item.name,item.weight)\n }\n \n pub fn lightest(items: &[Item]) -> Option<&Item> {\n-    items.iter().min_by_key(|item| item.weight)\n+    items.iter().min_by_key(|item| item.weight).filter(|item| item.weight > 0)",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:11:01Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "```suggestion\n    items.iter().min_by_key(|item| item.weight).filter(|item| item.weight > 0)\n```\n\nThis suggestion repeats the line unchanged.",
+    "body_html": "  <div class=\"my-2 border rounded-2 js-suggested-changes-blob diff-view js-check-hidden-unicode\" id=\"\">\n    <div class=\"f6 p-2 lh-condensed border-bottom d-flex\">\n      <div class=\"flex-auto flex-items-center color-fg-muted\">\n        Suggested change\n      </div>\n    </div>\n    <div itemprop=\"text\" class=\"blob-wrapper data file rounded-0\" style=\"margin: 0; border: none; overflow-y: visible; overflow-x: auto;\">\n      <table class=\"d-table tab-size mb-0 width-full\" data-paste-markdown-skip=\"\">\n          <tbody><tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"41\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">filter</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span> &gt; <span class=\"pl-c1\">0</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\"></span></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default\" data-line-number=\"41\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\">    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">filter</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span> &gt; <span class=\"pl-c1\">0</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\"></span></td>\n          </tr>\n      </tbody></table>\n    </div>\n    <div class=\"js-apply-changes\"></div>\n  </div>\n\n<p dir=\"auto\">This suggestion repeats the line unchanged.</p>"
+  },
+  "markdownHtml": "<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">    items.iter().min_by_key(|item| item.weight).filter(|item| item.weight &gt; 0)\n</code></pre>\n<p dir=\"auto\">This suggestion repeats the line unchanged.</p>"
+}

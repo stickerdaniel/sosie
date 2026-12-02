@@ -1,0 +1,32 @@
+{
+  "key": "r2-left-plain",
+  "class": "plain-left",
+  "review": {
+    "key": "rv-r2",
+    "id": 6147757898
+  },
+  "spec": {
+    "path": "src/client.ts",
+    "line": 25,
+    "side": "LEFT",
+    "body": "A plain comment on a deleted line."
+  },
+  "comment": {
+    "id": 4767160691,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767160691",
+    "path": "src/client.ts",
+    "line": 25,
+    "side": "LEFT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -6,33 +7,35 @@ export interface Options {\n \n export const defaults: Options = {\n   baseUrl: \"https://example.com/api\",\n-  timeoutMs: 5000,\n-  retries: 2,\n+  timeoutMs: 10_000,\n+  retries: 3,\n };\n \n export function endpoint(options: Options, path: string): string {\n-  return `${options.baseUrl}/${path}`;\n+  return new URL(path, options.baseUrl).toString();\n }\n \n export function banner(name: string): string {\n-  return \"Client \" + name;\n+  return `Client ${name}\n+ready`;\n }\n \n export async function fetchJson(url: string, options: Options): Promise<unknown> {\n   const controller = new AbortController();\n   const timer = setTimeout(() => controller.abort(), options.timeoutMs);\n   try {\n-    const response = await fetch(url, { signal: controller.signal });",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:11:07Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "A plain comment on a deleted line.",
+    "body_html": "<p dir=\"auto\">A plain comment on a deleted line.</p>"
+  },
+  "markdownHtml": "<p dir=\"auto\">A plain comment on a deleted line.</p>"
+}

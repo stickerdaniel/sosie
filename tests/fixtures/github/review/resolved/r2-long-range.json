@@ -1,0 +1,81 @@
+{
+  "author": {
+    "avatar": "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",
+    "badges": [
+      "Owner",
+      "Author"
+    ],
+    "login": "stickerdaniel"
+  },
+  "createdAt": "2026-12-02T09:11:07Z",
+  "kind": "review-comment",
+  "now": "2026-12-02T12:00:00Z",
+  "resolve": {
+    "calls": 9,
+    "context": "stickerdaniel/sosie-canary",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": [
+      {
+        "code": "review-comment-own-review",
+        "element": "review"
+      },
+      {
+        "code": "write-unverified",
+        "element": "review"
+      }
+    ]
+  },
+  "thread": {
+    "body": {
+      "html": "<p dir=\"auto\">A plain comment on a seven-row range.</p>",
+      "origin": "markdown-endpoint"
+    },
+    "path": "src/client.ts",
+    "range": {
+      "end": "RIGHT",
+      "start": "RIGHT"
+    },
+    "rows": [
+      {
+        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">controller</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">AbortController</span><span class=\"pl-kos\">();</span>",
+        "kind": "context",
+        "left": 22,
+        "right": 24
+      },
+      {
+        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(()</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(),</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">);</span>",
+        "kind": "context",
+        "left": 23,
+        "right": 25
+      },
+      {
+        "html": "  <span class=\"pl-k\">try</span> <span class=\"pl-kos\">{</span>",
+        "kind": "context",
+        "left": 24,
+        "right": 26
+      },
+      {
+        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">});</span>",
+        "kind": "deletion",
+        "left": 25
+      },
+      {
+        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">headers</span>: <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">accept</span>: <span class=\"pl-s\">&quot;application/json&quot;</span> <span class=\"pl-kos\">}</span> <span class=\"pl-kos\">});</span>",
+        "kind": "addition",
+        "right": 27
+      },
+      {
+        "html": "    <span class=\"pl-k\">if</span> <span class=\"pl-kos\">(</span><span class=\"pl-c1\">!</span><span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">ok</span><span class=\"pl-kos\">)</span> <span class=\"pl-k\">throw</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">`HTTP </span><span class=\"pl-s pl-s1 pl-kos\">${</span><span class=\"pl-s pl-s1 pl-s1\">response</span><span class=\"pl-s pl-s1 pl-kos\">.</span><span class=\"pl-s pl-s1 pl-c1\">status</span><span class=\"pl-s pl-s1 pl-kos\">}</span><span class=\"pl-s\">`</span><span class=\"pl-kos\">);</span>",
+        "kind": "addition",
+        "right": 28
+      },
+      {
+        "html": "    <span class=\"pl-k\">return</span> <span class=\"pl-k\">await</span> <span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">json</span><span class=\"pl-kos\">();</span>",
+        "kind": "context",
+        "left": 26,
+        "right": 29
+      }
+    ]
+  }
+}

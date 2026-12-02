@@ -1188,7 +1188,6 @@
         "tools/oracle/reviews.mjs": "005fe396ad4b1b78e48eb9bfcb1214a74dc75a49c8b5f0fc48a22c7d2e0cabc8",
         "tools/oracle/lib.mjs": "7abadd129aa3efbb8c814ed7c174c7cc012966089d6ce449471cb0ef6b59c386",
         "tools/oracle/capture-reviews.sh": "8a79ff8da5e2c72f5b5707583e575dba92d6642dee4ec0eb3d8b1e5854f63283",
-        "tools/oracle/highlight.mjs": "c19ad46b6e844249a0cf13bee0a88e4b7a533a4602e790abf783d38a2413370f",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",

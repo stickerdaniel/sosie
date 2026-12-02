@@ -149,7 +149,7 @@ function describe() {
       crop: "border box of each review thread, and of each whole review timeline item",
       inputs: hashes([...files(REVIEW_FIXTURES), ...files(AVATARS)].sort()),
       geometry: hashes(files(REVIEW_GEOMETRY).sort()),
-      harness: hashes(["tools/oracle/reviews.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-reviews.sh", "tools/oracle/highlight.mjs", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
+      harness: hashes(["tools/oracle/reviews.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-reviews.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
     },
   };
 }

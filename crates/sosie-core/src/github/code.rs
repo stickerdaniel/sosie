@@ -214,6 +214,20 @@ pub(crate) fn parse_blob(tree: &Tree, blob: NodeId) -> Suggestion {
     Suggestion { rows }
 }
 
+pub fn posted_suggestions(body_html: &str, max_depth: usize) -> Result<Vec<Suggestion>, usize> {
+    let tree = html::parse(body_html, max_depth)?;
+    let mut out = Vec::new();
+    let mut stack = vec![Tree::ROOT];
+    while let Some(id) = stack.pop() {
+        if tree.has_class(id, "js-suggested-changes-blob") {
+            out.push(parse_blob(&tree, id));
+            continue;
+        }
+        stack.extend(tree.children(id).iter().rev());
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

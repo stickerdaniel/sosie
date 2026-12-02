@@ -1,0 +1,495 @@
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use serde_json::{json, Value};
+use sosie_core::github::code::{posted_suggestions, text_of, RowKind as CoreKind};
+use sosie_core::github::Instant;
+use sosie_resolve::model::{ReviewCommentSurface, RowKind, Side, Thread};
+use sosie_resolve::{
+    resolve_any, AnySpec, Clock, Fetch, FetchError, Method, NoCache, Request, ResolveError,
+    Resolved, Response,
+};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+const API: &str = "https://api.github.com";
+const CANARY: &str = "stickerdaniel/sosie-canary";
+const AVATAR: &str = "https://avatars.githubusercontent.com/u/63877413?v=4&size=48";
+const AVATAR_FILE: &str =
+    "avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png";
+const DEPTH: usize = 128;
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/github")
+}
+
+fn read(name: &str) -> Vec<u8> {
+    let path = root().join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+fn json_file(name: &str) -> Value {
+    serde_json::from_slice(&read(name)).unwrap()
+}
+
+struct Fixture {
+    key: String,
+    spec: Value,
+    comment: Value,
+    markdown: String,
+}
+
+fn fixtures() -> Vec<Fixture> {
+    let mut out: Vec<Fixture> = std::fs::read_dir(root().join("review"))
+        .unwrap()
+        .filter_map(|e| {
+            let name = e.unwrap().file_name().into_string().unwrap();
+            let v = name
+                .strip_suffix(".json")
+                .filter(|n| *n != "pull")
+                .map(|_| json_file(&format!("review/{name}")))?;
+            let comment = v.get("comment").filter(|c| c.is_object())?.clone();
+            Some(Fixture {
+                key: v["key"].as_str()?.to_string(),
+                spec: v["spec"].clone(),
+                markdown: v["markdownHtml"].as_str()?.to_string(),
+                comment,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.key.cmp(&b.key));
+    out
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Spans {
+    Always,
+    LostOnce,
+    Lost,
+}
+
+fn escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+fn keyword(line: &str) -> String {
+    let start = line.find(|c: char| c.is_ascii_alphabetic());
+    let Some(start) = start else {
+        return escape(line);
+    };
+    let end = line[start..]
+        .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .map_or(line.len(), |e| start + e);
+    format!(
+        "{}<span class=\"pl-k\">{}</span>{}",
+        escape(&line[..start]),
+        escape(&line[start..end]),
+        escape(&line[end..])
+    )
+}
+
+fn highlight(text: &str, spans: bool) -> String {
+    let mut blocks = Vec::new();
+    let mut lines = text.split('\n');
+    while let Some(line) = lines.next() {
+        let ticks = line.len() - line.trim_start_matches('`').len();
+        if ticks < 3 {
+            continue;
+        }
+        let info = &line[ticks..];
+        let close = "`".repeat(ticks);
+        let body: Vec<String> = lines
+            .by_ref()
+            .take_while(|l| *l != close)
+            .map(|l| if spans { keyword(l) } else { escape(l) })
+            .collect();
+        blocks.push(format!(
+            "<div class=\"highlight highlight-source-{info}\" dir=\"auto\"><pre class=\"notranslate\">{}</pre></div>",
+            body.join("\n")
+        ));
+    }
+    blocks.join("\n")
+}
+
+struct Canary {
+    head: String,
+    base: String,
+    spans: Spans,
+    answers: Cell<usize>,
+    bodies: HashMap<String, String>,
+    contents: RefCell<HashMap<(String, String), String>>,
+    seen: RefCell<Vec<(Method, String)>>,
+}
+
+impl Canary {
+    fn new(spans: Spans) -> Canary {
+        let pull = json_file("review/pull.json");
+        let bodies = fixtures()
+            .into_iter()
+            .map(|f| (f.spec["body"].as_str().unwrap().to_string(), f.markdown))
+            .collect();
+        Canary {
+            head: pull["head"].as_str().unwrap().to_string(),
+            base: pull["mergeBase"].as_str().unwrap().to_string(),
+            spans,
+            answers: Cell::new(0),
+            bodies,
+            contents: RefCell::new(HashMap::new()),
+            seen: RefCell::new(Vec::new()),
+        }
+    }
+
+    fn replace_content(&self, path: &str, sha: &str, text: String) {
+        self.contents
+            .borrow_mut()
+            .insert((path.to_string(), sha.to_string()), text);
+    }
+
+    fn content(&self, path: &str, sha: &str) -> Vec<u8> {
+        if let Some(text) = self
+            .contents
+            .borrow()
+            .get(&(path.to_string(), sha.to_string()))
+        {
+            return json!({ "encoding": "base64", "content": STANDARD.encode(text) })
+                .to_string()
+                .into_bytes();
+        }
+        let side = if sha == self.head { "head" } else { "base" };
+        assert!(sha == self.head || sha == self.base, "unknown ref {sha}");
+        read(&format!(
+            "review/api/content-{side}-{}.json",
+            path.replace('/', "_")
+        ))
+    }
+}
+
+impl Fetch for Canary {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        self.seen
+            .borrow_mut()
+            .push((request.method, request.url.clone()));
+        let ok = |body: Vec<u8>| Ok(Response { status: 200, body });
+        let repo = format!("{API}/repos/{CANARY}");
+        let url = request.url.as_str();
+        if request.method == Method::Post {
+            let sent: Value = serde_json::from_slice(request.body.as_deref().unwrap()).unwrap();
+            let text = sent["text"].as_str().unwrap();
+            if text.contains("fn sentinel()") {
+                let n = self.answers.get();
+                self.answers.set(n + 1);
+                let spans = match self.spans {
+                    Spans::Always => true,
+                    Spans::LostOnce => n % 2 == 1,
+                    Spans::Lost => false,
+                };
+                return ok(highlight(text, spans).into_bytes());
+            }
+            let html = self
+                .bodies
+                .get(text)
+                .cloned()
+                .unwrap_or_else(|| format!("<p>{}</p>", escape(text)));
+            return ok(html.into_bytes());
+        }
+        if url == format!("{repo}/pulls/14") {
+            return ok(read("review/api/pull-14.json"));
+        }
+        if url == format!("{repo}/pulls/14/files?per_page=100&page=1") {
+            return ok(read("review/api/pull-14-files.json"));
+        }
+        if url == format!("{repo}/compare/{}...{}", self.base, self.head) {
+            return ok(read("review/api/compare.json"));
+        }
+        if url == format!("{API}/users/stickerdaniel") {
+            return ok(read("api/user-stickerdaniel.json"));
+        }
+        if url == AVATAR {
+            return ok(read(AVATAR_FILE));
+        }
+        if let Some(rest) = url.strip_prefix(&format!("{repo}/contents/")) {
+            let (path, sha) = rest.split_once("?ref=").unwrap();
+            return ok(self.content(path, sha));
+        }
+        panic!("no recorded answer for {url}")
+    }
+}
+
+struct FixedClock;
+
+impl Clock for FixedClock {
+    fn now(&self) -> Instant {
+        Instant::parse("2026-12-02T12:00:00Z").unwrap()
+    }
+
+    fn millis(&self) -> u64 {
+        0
+    }
+}
+
+fn single_spec(f: &Fixture, commit: &str) -> Value {
+    let c = &f.comment;
+    let mut spec = json!({
+        "repo": CANARY,
+        "pr": 14,
+        "commit_id": commit,
+        "path": c["path"],
+        "body": f.spec["body"],
+        "preview": {
+            "login": "stickerdaniel",
+            "author_association": "OWNER",
+            "created_at": c["created_at"],
+            "now": "2026-12-02T12:00:00Z"
+        }
+    });
+    if c["subject_type"] == "file" {
+        spec["subject_type"] = json!("file");
+    } else {
+        for k in ["line", "side", "start_line", "start_side"] {
+            if !c[k].is_null() {
+                spec[k] = c[k].clone();
+            }
+        }
+    }
+    spec
+}
+
+fn resolve_single(canary: &Canary, spec: &Value) -> Result<ReviewCommentSurface, ResolveError> {
+    let spec = AnySpec::parse(spec.to_string().as_bytes())?;
+    match resolve_any(&spec, canary, &NoCache, &FixedClock)? {
+        Resolved::ReviewComment(c) => Ok(c),
+        other => panic!("not a review comment: {}", other.kind()),
+    }
+}
+
+fn warnings(c: &ReviewCommentSurface) -> Vec<(String, String)> {
+    c.resolve
+        .as_ref()
+        .map(|r| {
+            r.warnings
+                .iter()
+                .map(|w| (w.code.clone(), w.element.clone()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn text(html: &str) -> String {
+    text_of(html, DEPTH).unwrap()
+}
+
+fn fixture(key: &str) -> Fixture {
+    fixtures().into_iter().find(|f| f.key == key).unwrap()
+}
+
+fn rows_hold_spans(t: &Thread) -> bool {
+    t.rows.iter().any(|r| r.html.contains("pl-"))
+}
+
+fn right_rows_hold_spans(t: &Thread) -> bool {
+    t.rows
+        .iter()
+        .filter(|r| r.right.is_some())
+        .any(|r| r.html.contains("pl-"))
+}
+
+#[test]
+fn every_thread_draws_the_rows_of_its_diff_hunk() {
+    let canary = Canary::new(Spans::Always);
+    let all = fixtures();
+    assert!(all.len() >= 40, "{} fixtures", all.len());
+    for f in &all {
+        let c = resolve_single(&canary, &single_spec(f, &canary.head))
+            .unwrap_or_else(|e| panic!("{}: {e}", f.key));
+        let rows = &c.thread.rows;
+        if f.comment["subject_type"] == "file" {
+            assert!(rows.is_empty(), "{}", f.key);
+            continue;
+        }
+        let hunk = f.comment["diff_hunk"].as_str().unwrap();
+        let mut lines: Vec<&str> = hunk.split('\n').collect();
+        let header = lines.remove(0);
+        let body: Vec<String> = lines
+            .iter()
+            .map(|l| l.get(1..).unwrap_or("").trim_end_matches('\r').to_string())
+            .collect();
+        let drawn: Vec<String> = rows
+            .iter()
+            .filter(|r| r.kind != RowKind::Hunk)
+            .map(|r| text(&r.html))
+            .collect();
+        assert_eq!(drawn[..], body[body.len() - drawn.len()..], "{}", f.key);
+        let ranged = !f.comment["start_line"].is_null();
+        assert_eq!(c.thread.range.is_some(), ranged, "{}", f.key);
+        if !ranged {
+            assert_eq!(drawn.len(), body.len().min(4), "{}", f.key);
+            let has_header = rows.first().map(|r| r.kind) == Some(RowKind::Hunk);
+            assert_eq!(has_header, body.len() < 4, "{}", f.key);
+            if has_header {
+                assert_eq!(text(&rows[0].html), header, "{}", f.key);
+            }
+        }
+        let last = rows.last().unwrap();
+        let line = f.comment["line"].as_u64().unwrap() as u32;
+        let number = match f.comment["side"].as_str() {
+            Some("LEFT") => last.left,
+            _ => last.right,
+        };
+        assert_eq!(number, Some(line), "{}", f.key);
+    }
+}
+
+#[test]
+fn endpoint_suggestion_rows_equal_the_posted_rows() {
+    let canary = Canary::new(Spans::Always);
+    let mut compared = 0;
+    for f in fixtures() {
+        let posted = posted_suggestions(f.comment["body_html"].as_str().unwrap(), DEPTH).unwrap();
+        let c = resolve_single(&canary, &single_spec(&f, &canary.head)).unwrap();
+        let ours = &c.thread.suggestions;
+        assert_eq!(ours.len(), posted.len(), "{}", f.key);
+        for (a, b) in ours.iter().zip(&posted) {
+            let a: Vec<(bool, Option<u32>, String)> = a
+                .iter()
+                .map(|r| (r.kind == RowKind::Deletion, r.number, text(&r.html)))
+                .collect();
+            let b: Vec<(bool, Option<u32>, String)> = b
+                .rows
+                .iter()
+                .map(|r| (r.kind == CoreKind::Deletion, r.number, text(&r.html)))
+                .collect();
+            assert_eq!(a, b, "{}", f.key);
+            compared += 1;
+        }
+    }
+    assert!(compared >= 40, "{compared} suggestion boxes");
+}
+
+#[test]
+fn a_sentinel_without_spans_is_asked_again_once() {
+    let f = fixture("r1-one-line");
+    let again = Canary::new(Spans::LostOnce);
+    let c = resolve_single(&again, &single_spec(&f, &again.head)).unwrap();
+    assert!(rows_hold_spans(&c.thread));
+    assert!(!warnings(&c).iter().any(|w| w.0 == "highlight-unavailable"));
+    assert_eq!(again.answers.get(), 2);
+
+    let lost = Canary::new(Spans::Lost);
+    let c = resolve_single(&lost, &single_spec(&f, &lost.head)).unwrap();
+    assert!(!rows_hold_spans(&c.thread));
+    assert!(warnings(&c).iter().any(|w| w.0 == "highlight-unavailable"));
+    assert_eq!(lost.answers.get(), 2);
+}
+
+#[test]
+fn a_file_side_that_fails_the_guard_or_the_limit_stays_plain() {
+    let f = fixture("r1-one-line");
+    let path = f.comment["path"].as_str().unwrap().to_string();
+    let canary = Canary::new(Spans::Always);
+    let c = resolve_single(&canary, &single_spec(&f, &canary.head)).unwrap();
+    assert!(right_rows_hold_spans(&c.thread));
+
+    let moved = Canary::new(Spans::Always);
+    let head = moved.head.clone();
+    let original = json_file(&format!(
+        "review/api/content-head-{}.json",
+        path.replace('/', "_")
+    ));
+    let packed: String = original["content"]
+        .as_str()
+        .unwrap()
+        .chars()
+        .filter(|c| !c.is_ascii_whitespace())
+        .collect();
+    let text = String::from_utf8(STANDARD.decode(packed).unwrap()).unwrap();
+    moved.replace_content(&path, &head, format!("// shifted\n{text}"));
+    let c = resolve_single(&moved, &single_spec(&f, &head)).unwrap();
+    assert!(!right_rows_hold_spans(&c.thread));
+    assert!(warnings(&c).contains(&("highlight-unavailable".to_string(), format!("{path} RIGHT"))));
+
+    let big = Canary::new(Spans::Always);
+    big.replace_content(&path, &head, format!("{text}{}", "// pad\n".repeat(40_000)));
+    let c = resolve_single(&big, &single_spec(&f, &head)).unwrap();
+    assert!(!right_rows_hold_spans(&c.thread));
+    assert!(warnings(&c).contains(&("highlight-unavailable".to_string(), format!("{path} RIGHT"))));
+}
+
+#[test]
+fn a_moved_head_is_refused() {
+    let f = fixture("r1-one-line");
+    let canary = Canary::new(Spans::Always);
+    let err = resolve_single(&canary, &single_spec(&f, &"a".repeat(40))).unwrap_err();
+    assert_eq!(err.code(), "stale-commit");
+    assert!(err.to_string().contains(&canary.head), "{err}");
+}
+
+#[test]
+fn a_review_resolves_every_comment_into_a_thread() {
+    let canary = Canary::new(Spans::Always);
+    let picked = ["r1-one-line", "r1-multi-line", "r1-across-deleted"].map(fixture);
+    let comments: Vec<Value> = picked
+        .iter()
+        .map(|f| {
+            let mut c = single_spec(f, &canary.head);
+            let obj = c.as_object_mut().unwrap();
+            for k in ["repo", "pr", "commit_id", "preview", "subject_type"] {
+                obj.remove(k);
+            }
+            c
+        })
+        .collect();
+    let spec = json!({
+        "repo": CANARY,
+        "pr": 14,
+        "commit_id": canary.head,
+        "event": "COMMENT",
+        "body": "Three suggestions.",
+        "comments": comments,
+        "preview": { "login": "stickerdaniel", "author_association": "OWNER" }
+    });
+    let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
+    let Resolved::Review(r) = resolve_any(&spec, &canary, &NoCache, &FixedClock).unwrap() else {
+        panic!("review expected")
+    };
+    assert_eq!(r.threads.len(), 3);
+    assert!(r.reviewer_is_author);
+    assert_eq!(r.author.badges, ["Owner", "Author"]);
+    assert_eq!(r.body.unwrap().html, "<p>Three suggestions.</p>");
+    assert_eq!(
+        r.threads[1].range.map(|g| (g.start, g.end)),
+        Some((Side::Right, Side::Right))
+    );
+}
+
+#[test]
+fn specs_name_what_github_would_refuse() {
+    let base = json!({
+        "repo": CANARY,
+        "pr": 14,
+        "commit_id": "a".repeat(40),
+        "body": "",
+        "comments": []
+    });
+    let code = |v: Value| AnySpec::parse(v.to_string().as_bytes()).unwrap_err().code();
+    assert_eq!(code(base.clone()), "pending-review-unsupported");
+    let mut empty = base.clone();
+    empty["event"] = json!("");
+    assert_eq!(code(empty), "pending-review-unsupported");
+    let mut file = base.clone();
+    file["event"] = json!("COMMENT");
+    file["comments"] = json!([{ "path": "a", "body": "b", "subject_type": "file" }]);
+    assert_eq!(code(file), "unknown-field");
+    let reply = json!({
+        "repo": CANARY, "pr": 14, "commit_id": "a".repeat(40),
+        "path": "a", "body": "b", "line": 1, "in_reply_to": 5
+    });
+    assert_eq!(code(reply), "reply-unsupported");
+    let filed = json!({
+        "repo": CANARY, "pr": 14, "commit_id": "a".repeat(40),
+        "path": "a", "body": "b", "line": 1, "subject_type": "file"
+    });
+    assert_eq!(code(filed), "invalid-input");
+}

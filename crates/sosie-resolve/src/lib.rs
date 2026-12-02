@@ -55,7 +55,7 @@ pub trait Fetch {
 }
 
 pub trait Cache {
-    pub(crate) fn get(&self, key: &str) -> Option<Vec<u8>>;
+    fn get(&self, key: &str) -> Option<Vec<u8>>;
     fn put(&self, key: &str, value: &[u8]);
 }
 
@@ -257,7 +257,7 @@ impl Session<'_> {
         Ok(response.body)
     }
 
-    fn get(&self, url: String) -> Result<Vec<u8>, ResolveError> {
+    pub(crate) fn get(&self, url: String) -> Result<Vec<u8>, ResolveError> {
         self.send(Request {
             method: Method::Get,
             url,

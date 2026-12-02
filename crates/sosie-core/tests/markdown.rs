@@ -441,6 +441,21 @@ fn nesting_above_the_limit_fails() {
 }
 
 #[test]
+fn nesting_stops_the_parse_near_the_limit() {
+    let fonts = Fonts::new();
+    let max = Limits::default().max_nesting;
+    let got = render_markdown(
+        &fonts,
+        &"<div>".repeat(200_000),
+        &Options::new(454.0, Theme::Light),
+    );
+    let Err(MarkdownError::Limit(LimitError::Nesting { depth, .. })) = got else {
+        panic!("{got:?}");
+    };
+    assert!(depth > max && depth < 2 * max, "{depth}");
+}
+
+#[test]
 fn width_outside_the_range_fails() {
     let fonts = Fonts::new();
     let l = Limits::default();

@@ -4,7 +4,7 @@ use html5ever::tendril::{StrTendril, TendrilSink};
 use html5ever::{local_name, ns, parse_fragment, Attribute, QualName};
 use html5ever::{LocalName, Namespace};
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 pub type NodeId = usize;
 
@@ -112,6 +112,8 @@ struct Sink {
     children: RefCell<Vec<Vec<NodeId>>>,
     parent: RefCell<Vec<Option<NodeId>>>,
     names: RefCell<Vec<Option<QualName>>>,
+    depth: RefCell<Vec<usize>>,
+    deepest: Cell<usize>,
 }
 
 impl Sink {
@@ -121,6 +123,8 @@ impl Sink {
             children: RefCell::new(vec![Vec::new()]),
             parent: RefCell::new(vec![None]),
             names: RefCell::new(vec![None]),
+            depth: RefCell::new(vec![0]),
+            deepest: Cell::new(0),
         }
     }
 
@@ -130,6 +134,7 @@ impl Sink {
         self.children.borrow_mut().push(Vec::new());
         self.parent.borrow_mut().push(None);
         self.names.borrow_mut().push(name);
+        self.depth.borrow_mut().push(0);
         nodes.len() - 1
     }
 
@@ -159,6 +164,11 @@ impl Sink {
         let index = index.min(self.children.borrow()[parent].len());
         self.children.borrow_mut()[parent].insert(index, id);
         self.parent.borrow_mut()[id] = Some(parent);
+        if matches!(self.nodes.borrow()[id], Node::Element { .. }) {
+            let mut depth = self.depth.borrow_mut();
+            depth[id] = depth[parent] + 1;
+            self.deepest.set(self.deepest.get().max(depth[id]));
+        }
     }
 }
 
@@ -287,7 +297,23 @@ impl TreeSink for Sink {
     }
 }
 
-pub fn parse(html: &str) -> Tree {
+const CHUNK: usize = 512;
+
+pub fn parse<E>(html: &str, check: impl Fn(usize) -> Result<(), E>) -> Result<Tree, E> {
     let context = QualName::new(None, ns!(html), local_name!("div"));
-    parse_fragment(Sink::new(), Default::default(), context, Vec::new(), false).one(html)
+    let mut parser = parse_fragment(Sink::new(), Default::default(), context, Vec::new(), false);
+    let mut rest = html;
+    while !rest.is_empty() {
+        let mut at = rest.len().min(CHUNK);
+        while !rest.is_char_boundary(at) {
+            at += 1;
+        }
+        let (head, tail) = rest.split_at(at);
+        parser.process(StrTendril::from_slice(head));
+        check(parser.tokenizer.sink.sink.deepest.get().saturating_sub(1))?;
+        rest = tail;
+    }
+    let tree = parser.finish();
+    check(tree.depth())?;
+    Ok(tree)
 }

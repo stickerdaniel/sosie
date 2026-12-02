@@ -57,6 +57,7 @@ pub enum LimitError {
     ImageBytes { bytes: usize, max: usize },
     ImageSize { width: u32, height: u32 },
     DecodedBytes { bytes: u64, max: u64 },
+    DecoderBytes { max: u64 },
 }
 
 impl LimitError {
@@ -75,7 +76,8 @@ impl LimitError {
             LimitError::PageY { .. } => "page-y-out-of-range",
             LimitError::ImageBytes { .. }
             | LimitError::ImageSize { .. }
-            | LimitError::DecodedBytes { .. } => "image-too-large",
+            | LimitError::DecodedBytes { .. }
+            | LimitError::DecoderBytes { .. } => "image-too-large",
         }
     }
 }
@@ -117,6 +119,9 @@ impl fmt::Display for LimitError {
             ),
             LimitError::DecodedBytes { bytes, max } => {
                 write!(f, "decoded images of {bytes} bytes exceed {max} bytes")
+            }
+            LimitError::DecoderBytes { max } => {
+                write!(f, "the decoder needs more than the {max} bytes left")
             }
             LimitError::Bytes { pixels } => {
                 write!(

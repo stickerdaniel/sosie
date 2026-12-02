@@ -11,6 +11,10 @@ description = "Command line for sosie: GitHub surfaces and metric bar charts as 
 name = "sosie"
 path = "src/main.rs"
 
+[[test]]
+name = "resolve_process"
+harness = false
+
 [dependencies]
 sosie-core = { path = "../sosie-core" }
 sosie-resolve = { path = "../sosie-resolve" }

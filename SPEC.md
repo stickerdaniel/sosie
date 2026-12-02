@@ -70,7 +70,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 
 `Limits::default()` accepts a dpr from 1 to 4, a device width up to 8,192 px, a device height up to 32,768 px and up to 64M pixels. `rasterize` checks the device size with saturating arithmetic before it allocates. A size whose RGBA byte count exceeds `isize::MAX` fails with `LimitError::Bytes`. A fill mask covers only the part of a shape inside the pixmap. Glyph and emoji blits clip with saturating 64-bit spans, so a glyph at any finite position outside the pixmap is skipped. The glyph cache holds at most 12 MiB and the emoji strike cache at most 64 MiB; a cache that would exceed its budget is emptied. A failed emoji lookup is not cached. Text length has no cap yet.
 
-Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 16M pixels, and decode to at most 256 MiB, the PNG frame and its RGBA copy counted together (`image-too-large`, checked from the header before decoding). PNG and JPEG decode; any other format fails with `image-unsupported`, a truncated or corrupt file with `image-corrupt`.
+Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 16M pixels, and decode to at most 256 MiB (`image-too-large`). For a PNG, sosie reserves the frame, its RGBA copy and a bound on png's uncounted unfiltering buffer from the header before decoding, and the decoder gets the rest as its own limit. `tests/decode_budget.rs` measures the peak allocation of a decode with a counting allocator and keeps it under the smallest budget that decodes. PNG and JPEG decode; any other format fails with `image-unsupported`, a truncated or corrupt file with `image-corrupt`.
 
 ## Chart
 

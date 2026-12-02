@@ -267,6 +267,16 @@ pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) ->
     )
 }
 
+pub fn exit(result: Result<(), Error>) -> std::process::ExitCode {
+    match result {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::ExitCode::from(e.exit_code())
+        }
+    }
+}
+
 pub fn run_with(
     args: impl IntoIterator<Item = OsString>,
     stdin: &mut dyn Read,

@@ -71,8 +71,13 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
     })
 }
 
+fn png_working_bytes(row: u64) -> u64 {
+    const KIB: u64 = 1024;
+    let shift_back = (4 * row).next_multiple_of(64).max(128 * KIB);
+    2 * (shift_back + 3 * row + 64 * KIB) + row
+}
+
 fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
-    let corrupt = |e: png::DecodingError| ImageError::Corrupt(e.to_string());
     let read = |budget: u64| {
         let mut decoder = png::Decoder::new_with_limits(
             Cursor::new(bytes),
@@ -83,7 +88,7 @@ fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
         decoder.set_transformations(png::Transformations::normalize_to_color8());
         decoder.set_ignore_text_chunk(true);
         decoder.set_ignore_iccp_chunk(true);
-        decoder.read_info().map_err(corrupt)
+        decoder.read_info().map_err(|e| png_error(e, budget))
     };
     let header = read(limits.max_decoded_bytes)?;
     let (width, height) = (header.info().width, header.info().height);
@@ -91,8 +96,11 @@ fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
     let size = header
         .output_buffer_size()
         .ok_or(ImageError::Limit(LimitError::ImageSize { width, height }))?;
+    let working = png_working_bytes(header.info().raw_row_length() as u64);
     drop(header);
-    let reserved = rgba_bytes.saturating_add(size as u64);
+    let reserved = rgba_bytes
+        .saturating_add(size as u64)
+        .saturating_add(working);
     let rest = limits
         .max_decoded_bytes
         .checked_sub(reserved)
@@ -103,7 +111,10 @@ fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
         }))?;
     let mut reader = read(rest)?;
     let mut buf = vec![0; size];
-    let info = reader.next_frame(&mut buf).map_err(corrupt)?;
+    let info = reader
+        .next_frame(&mut buf)
+        .map_err(|e| png_error(e, rest))?;
+    drop(reader);
     let (w, h) = (info.width, info.height);
     let line = info.line_size;
     let channels = match info.color_type {
@@ -127,6 +138,15 @@ fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
         }
     }
     Ok((w, h, rgba))
+}
+
+fn png_error(e: png::DecodingError, budget: u64) -> ImageError {
+    match e {
+        png::DecodingError::LimitsExceeded => {
+            ImageError::Limit(LimitError::DecoderBytes { max: budget })
+        }
+        e => ImageError::Corrupt(e.to_string()),
+    }
 }
 
 fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
@@ -225,29 +245,35 @@ mod tests {
     }
 
     #[test]
-    fn the_frame_and_its_rgba_copy_count_together() {
+    fn a_budget_without_room_for_the_decoder_fails_as_too_large() {
         let bytes = png(1024, 1024, png::ColorType::Rgba, &vec![0; 1024 * 1024 * 4]);
-        let tight = Limits {
-            max_decoded_bytes: 6 << 20,
-            ..Limits::default()
-        };
-        assert_eq!(
-            decode(&bytes, &tight).unwrap_err().code(),
-            "image-too-large"
-        );
-        let exact = Limits {
-            max_decoded_bytes: 8 << 20,
-            ..Limits::default()
-        };
-        assert_eq!(
-            decode(&bytes, &exact).unwrap_err().code(),
-            "image-too-large"
-        );
+        for max in [6 << 20, 8 << 20, (8 << 20) + (64 << 10)] {
+            let limits = Limits {
+                max_decoded_bytes: max,
+                ..Limits::default()
+            };
+            assert_eq!(
+                decode(&bytes, &limits).unwrap_err().code(),
+                "image-too-large",
+                "{max}"
+            );
+        }
         let roomy = Limits {
             max_decoded_bytes: 9 << 20,
             ..Limits::default()
         };
         assert_eq!(decode(&bytes, &roomy).unwrap().width, 1024);
+    }
+
+    #[test]
+    fn a_decoder_over_its_share_reports_the_limit() {
+        let bytes = png(1024, 1024, png::ColorType::Rgba, &vec![0; 1024 * 1024 * 4]);
+        let one_byte_left = Limits {
+            max_decoded_bytes: (8 << 20) + png_working_bytes(1 + 1024 * 4) + 1,
+            ..Limits::default()
+        };
+        let err = decode(&bytes, &one_byte_left).unwrap_err();
+        assert_eq!(err.code(), "image-too-large", "{err}");
     }
 
     #[test]

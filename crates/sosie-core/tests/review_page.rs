@@ -3,8 +3,8 @@ mod common;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use common::gates::{
-    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, MASKED_SHARE, SLACK, STRICT_TOLERANCE, SURFACE_HEIGHT,
-    TOLERANCE,
+    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, SLACK, STRICT_TOLERANCE,
+    SURFACE_HEIGHT, TOLERANCE,
 };
 use common::{all_fonts, decode_png, json, root, write_report};
 use serde::Deserialize;
@@ -13,7 +13,7 @@ use sosie_core::github::code::{runs, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{
     render_review, render_thread, DiffRow, Event, Person, Review, Side, Thread,
 };
-use sosie_core::github::{Instant, Options, Origin};
+use sosie_core::github::{Geometry, Instant, Options, Origin};
 use sosie_core::{rasterize, Limits, Rect, Theme};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -55,10 +55,36 @@ struct SuggestionIn {
 }
 
 #[derive(Deserialize)]
+struct BlockIn {
+    tag: String,
+    #[serde(flatten)]
+    rect: Area,
+}
+
+#[derive(Deserialize)]
+struct LineIn {
+    text: String,
+    w: f32,
+}
+
+#[derive(Deserialize)]
+struct TextIn {
+    tag: String,
+    lines: Vec<LineIn>,
+}
+
+#[derive(Deserialize)]
+struct MarkdownIn {
+    blocks: Vec<BlockIn>,
+    texts: Vec<TextIn>,
+}
+
+#[derive(Deserialize)]
 struct CommentIn {
     h3: Area,
     body: Area,
     suggestions: Vec<SuggestionIn>,
+    markdown: MarkdownIn,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +100,7 @@ struct ThreadIn {
 #[derive(Deserialize)]
 struct SummaryIn {
     body: Option<Area>,
+    markdown: Option<MarkdownIn>,
 }
 
 #[derive(Deserialize)]
@@ -139,8 +166,19 @@ struct ResolvedThread {
 }
 
 #[derive(Deserialize)]
+struct NoteIn {
+    code: String,
+}
+
+#[derive(Deserialize)]
+struct CostIn {
+    warnings: Vec<NoteIn>,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Resolved {
+    resolve: Option<CostIn>,
     author: AuthorIn,
     created_at: String,
     now: String,
@@ -298,6 +336,57 @@ fn rows_near(a: Rect, b: Area) -> bool {
     near(a.y, b.y, BLOCK_EDGE) && near(a.h, b.h, BLOCK_EDGE)
 }
 
+fn normalize(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn markdown_gates(name: &str, ours: &Geometry, page: &MarkdownIn, out: &mut Vec<String>) {
+    if ours.blocks.len() != page.blocks.len() {
+        out.push(format!(
+            "{name}: {} blocks against {}",
+            ours.blocks.len(),
+            page.blocks.len()
+        ));
+    } else {
+        for (a, b) in ours.blocks.iter().zip(&page.blocks) {
+            if a.tag != b.tag || !edges_near(a.rect, b.rect) {
+                out.push(format!(
+                    "{name}: block {} {:?} against {} {:?}",
+                    a.tag, a.rect, b.tag, b.rect
+                ));
+            }
+        }
+    }
+    let texts: Vec<_> = ours.texts.iter().filter(|t| !t.lines.is_empty()).collect();
+    if texts.len() != page.texts.len() {
+        out.push(format!(
+            "{name}: {} text blocks against {}",
+            texts.len(),
+            page.texts.len()
+        ));
+        return;
+    }
+    for (a, b) in texts.iter().zip(&page.texts) {
+        let ours: Vec<String> = a.lines.iter().map(|l| normalize(&l.text)).collect();
+        let chrome: Vec<String> = b.lines.iter().map(|l| normalize(&l.text)).collect();
+        if a.tag != b.tag || ours != chrome {
+            out.push(format!(
+                "{name}: {} lines {ours:?} against {} {chrome:?}",
+                a.tag, b.tag
+            ));
+            continue;
+        }
+        for (l, m) in a.lines.iter().zip(&b.lines) {
+            if !near(l.width, m.w, LINE_WIDTH) {
+                out.push(format!(
+                    "{name}: line {:?} width {} against {}",
+                    m.text, l.width, m.w
+                ));
+            }
+        }
+    }
+}
+
 fn chars_of(runs_in: &[(String, Vec<String>, bool)]) -> Vec<(char, String, bool)> {
     runs_in
         .iter()
@@ -364,6 +453,9 @@ impl Classes {
         }
         if marks {
             self.marks += 1;
+        } else if self.first.len() < 40 {
+            let text: String = a.iter().map(|c| c.0).collect();
+            self.first.push(format!("{key}: marks differ in {text:?}"));
         }
     }
 }
@@ -464,7 +556,12 @@ fn case(cap: &Capture) -> Case {
             .iter()
             .map(|(_, k)| owned(resolved_threads.remove(0), posted_body(k)))
             .collect();
-        (threads, body.map(str::to_string), "parity".to_string())
+        let suite = if keys.iter().all(|(_, k)| suite(k) == "parity") {
+            "parity"
+        } else {
+            "fallback"
+        };
+        (threads, body.map(str::to_string), suite.to_string())
     } else {
         let t = resolved_thread(&cap.key);
         (vec![owned(t, posted_body(&cap.key))], None, suite(&cap.key))
@@ -518,7 +615,10 @@ fn review_suite_holds_the_launch_classes_and_enough_captures() {
         wrapped >= MIN_WRAPPED,
         "{wrapped} parity threads with a wrapped suggestion row"
     );
-    let reviews = caps.iter().filter(|c| c.kind == "review").count();
+    let reviews = caps
+        .iter()
+        .filter(|c| c.kind == "review" && case(c).suite == "parity")
+        .count();
     assert!(threads >= MIN_THREADS, "{threads} threads");
     assert!(reviews >= MIN_REVIEWS, "{reviews} whole reviews");
     for variant in VARIANTS {
@@ -564,16 +664,33 @@ fn review_pages_within_the_gates() {
                 0
             };
             for (t, page) in c.threads.iter().zip(&cap.threads).take(compared) {
+                if t.rows.len() != page.rows.len() {
+                    failures.push(format!(
+                        "{variant}/{}: {} diff rows against {}",
+                        c.key,
+                        t.rows.len(),
+                        page.rows.len()
+                    ));
+                }
                 for (ours, row) in t.rows.iter().zip(&page.rows) {
                     classes.compare(&format!("{variant}/{}", c.key), row, &ours.html);
                 }
-                let page_rows = page
+                let page_rows: Vec<&RowIn> = page
                     .comments
                     .iter()
                     .flat_map(|g| &g.suggestions)
-                    .flat_map(|s| &s.rows);
-                let our_rows = t.suggestions.iter().flat_map(|s| &s.rows);
-                for (ours, row) in our_rows.zip(page_rows) {
+                    .flat_map(|s| &s.rows)
+                    .collect();
+                let our_rows: Vec<&CodeRow> = t.suggestions.iter().flat_map(|s| &s.rows).collect();
+                if our_rows.len() != page_rows.len() {
+                    failures.push(format!(
+                        "{variant}/{}: {} suggested rows against {}",
+                        c.key,
+                        our_rows.len(),
+                        page_rows.len()
+                    ));
+                }
+                for (ours, row) in our_rows.into_iter().zip(page_rows) {
                     classes.compare(&format!("{variant}/{} suggestion", c.key), row, &ours.html);
                 }
             }
@@ -625,6 +742,16 @@ fn review_pages_within_the_gates() {
                         geometry.push(format!("summary {ours:?} against {page:?}"));
                     }
                 }
+                match (
+                    &g.body,
+                    cap.summary.as_ref().and_then(|s| s.markdown.as_ref()),
+                ) {
+                    (Some(ours), Some(page)) => {
+                        markdown_gates("review body", &ours.markdown, page, &mut geometry)
+                    }
+                    (None, None) => {}
+                    _ => geometry.push("review body presence differs".to_string()),
+                }
                 if g.threads.len() != cap.threads.len() {
                     geometry.push(format!(
                         "{} threads against {}",
@@ -648,6 +775,14 @@ fn review_pages_within_the_gates() {
                         if !edges_near(a, b) {
                             geometry.push(format!("thread {i} {name} {a:?} against {b:?}"));
                         }
+                    }
+                    if let Some(comment) = page.comments.first() {
+                        markdown_gates(
+                            &format!("thread {i} body"),
+                            &ours.markdown,
+                            &comment.markdown,
+                            &mut geometry,
+                        );
                     }
                     match (ours.label, page.label) {
                         (Some(a), Some(b)) if !edges_near(a, b) => {
@@ -709,6 +844,20 @@ fn review_pages_within_the_gates() {
                 }
                 if c.suite != "parity" {
                     fallback.push(format!("{key}: {:.4} %", 100.0 * ratio));
+                    if c.kind == "thread" {
+                        let reason = fixture(&c.key)["reason"].as_str().unwrap_or("").to_string();
+                        let warned = c
+                            .resolved
+                            .resolve
+                            .iter()
+                            .flat_map(|r| &r.warnings)
+                            .any(|w| w.code == reason);
+                        if !warned {
+                            failures.push(format!(
+                                "{key}: no warning {reason:?} in the resolved thread"
+                            ));
+                        }
+                    }
                     continue;
                 }
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
@@ -771,6 +920,10 @@ fn review_pages_within_the_gates() {
     assert_eq!(
         classes.syntax, classes.rows,
         "rows whose pl-* classes differ from the page"
+    );
+    assert_eq!(
+        classes.marks, classes.rows,
+        "rows whose word marks differ from the page"
     );
     assert!(failures.is_empty(), "{} geometry failures", failures.len());
     assert!(

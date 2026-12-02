@@ -11,3 +11,10 @@ pub use markdown::{
     TextLines, Warning,
 };
 pub use time::{Instant, TimeError};
+
+pub fn body_text(body_html: &str, max_depth: usize) -> String {
+    html::parse(body_html, max_depth).map_or_else(
+        |_| body_html.to_string(),
+        |tree| tree.text_content(html::Tree::ROOT),
+    )
+}

@@ -5,7 +5,7 @@ use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
-use crate::limits::LimitError;
+use crate::limits::{LimitError, Limits};
 use crate::paint::{decode_image, Bitmap, ImageError};
 use crate::text::{
     layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextLayout, TextStyle, WhiteSpace,
@@ -51,7 +51,7 @@ impl fmt::Display for CommentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CommentError::Markdown(e) => write!(f, "{e}"),
-            CommentError::Avatar(e) => write!(f, "avatar: {e}"),
+            CommentError::Avatar(e) => write!(f, "{e}"),
             CommentError::Limit(e) => write!(f, "{}: {e}", e.code()),
         }
     }
@@ -404,6 +404,10 @@ pub fn render_comment(
         comment.body_html,
         &Options {
             width: body_width,
+            limits: Limits {
+                min_width: body_width.min(opts.limits.min_width),
+                ..opts.limits
+            },
             ..opts.clone()
         },
     )?;

@@ -64,7 +64,13 @@ impl Instant {
     pub fn parse(s: &str) -> Result<Instant, TimeError> {
         let fail = || TimeError(s.to_string());
         let b = s.as_bytes();
-        if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' {
+        if !s.is_ascii()
+            || b.len() < 20
+            || b[4] != b'-'
+            || b[7] != b'-'
+            || b[10] != b'T'
+            || b[13] != b':'
+        {
             return Err(fail());
         }
         if b[16] != b':' || *b.last().ok_or_else(fail)? != b'Z' {
@@ -436,6 +442,8 @@ mod tests {
             "2026-12-01 19:57:33Z",
             "2026-12-01T19:57:33",
             "2026-12-01T19:57:33+01:00",
+            "2026-12-01T19:57:0\u{e9}Z",
+            "2026-12-01T19:5\u{e9}:00Z",
         ] {
             assert!(Instant::parse(bad).is_err(), "{bad}");
         }

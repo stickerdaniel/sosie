@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 const WIDTH: f32 = 800.0;
 const DPR: f32 = 2.0;
 const RUNS: usize = 200;
+const COLD_RUNS: usize = 20;
 const BODIES: [&str; 4] = [
     "m02-prose-wrap",
     "m07-inline-code",
@@ -78,12 +79,21 @@ fn main() -> ExitCode {
     };
     let opts = Options::new(WIDTH, Theme::Light);
     let limits = &opts.limits;
-    let t0 = Instant::now();
-    let fonts = Fonts::new();
-    let out = render_comment(&fonts, &comment, &opts).unwrap_or_else(|e| panic!("{e}"));
-    let pixmap = rasterize(&fonts, &out.list, DPR, limits).unwrap_or_else(|e| panic!("{e}"));
-    let png = encode_png(&pixmap);
-    let cold = t0.elapsed();
+    let cold_render = || {
+        let fonts = Fonts::new();
+        let out = render_comment(&fonts, &comment, &opts).unwrap_or_else(|e| panic!("{e}"));
+        let pixmap = rasterize(&fonts, &out.list, DPR, limits).unwrap_or_else(|e| panic!("{e}"));
+        let png = encode_png(&pixmap);
+        (fonts, pixmap, png)
+    };
+    let mut cold = Vec::new();
+    for _ in 0..COLD_RUNS {
+        let t = Instant::now();
+        let _ = cold_render();
+        cold.push(t.elapsed());
+    }
+    let cold = stats(cold);
+    let (fonts, pixmap, png) = cold_render();
 
     let (mut lay, mut ras, mut enc, mut drawn, mut all, mut webp) = (
         Vec::new(),
@@ -119,8 +129,8 @@ fn main() -> ExitCode {
         png.len()
     );
     println!(
-        "cold render (Fonts::new, layout, raster, PNG): {:.3} ms",
-        ms(cold)
+        "cold (Fonts::new, layout, raster, PNG) over {COLD_RUNS} runs: p50 {:.3} ms, p95 {:.3} ms",
+        cold.p50, cold.p95
     );
     for (name, v) in [
         ("layout", lay),

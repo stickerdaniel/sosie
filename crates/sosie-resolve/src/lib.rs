@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sosie_core::github::comment::badges;
 use sosie_core::github::Instant;
+use sosie_core::{LimitError, Limits};
 use std::cell::Cell;
 use std::fmt;
 
@@ -122,7 +123,8 @@ impl Spec {
             }
         }
         if let Some(login) = &spec.preview.login {
-            if !valid(login) {
+            let account = login.strip_suffix("[bot]").unwrap_or(login);
+            if !valid(account) {
                 return Err(ModelError::Invalid(format!(
                     "preview.login {login:?} is not a GitHub login"
                 )));
@@ -132,13 +134,15 @@ impl Spec {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ResolveError {
     Spec(ModelError),
     LoginRequired,
     Status { status: u16, url: String },
     Fetch(FetchError),
     Answer { url: String, reason: String },
+    Limit(LimitError),
+    TooLarge { bytes: usize, max: usize },
 }
 
 impl ResolveError {
@@ -149,11 +153,19 @@ impl ResolveError {
             ResolveError::Status { .. } => "github-status",
             ResolveError::Fetch(e) => e.code,
             ResolveError::Answer { .. } => "github-answer",
+            ResolveError::Limit(e) => e.code(),
+            ResolveError::TooLarge { .. } => "resolved-too-large",
         }
     }
 
     pub fn is_input(&self) -> bool {
-        matches!(self, ResolveError::Spec(_) | ResolveError::LoginRequired)
+        matches!(
+            self,
+            ResolveError::Spec(_)
+                | ResolveError::LoginRequired
+                | ResolveError::Limit(_)
+                | ResolveError::TooLarge { .. }
+        )
     }
 }
 
@@ -171,6 +183,11 @@ impl fmt::Display for ResolveError {
             }
             ResolveError::Fetch(e) => e.fmt(f),
             ResolveError::Answer { url, reason } => write!(f, "{code}: {url}: {reason}"),
+            ResolveError::Limit(e) => write!(f, "{code}: {e}"),
+            ResolveError::TooLarge { bytes, max } => write!(
+                f,
+                "{code}: the resolved JSON of {bytes} bytes exceeds the {max} bytes that render and explain read"
+            ),
         }
     }
 }
@@ -233,10 +250,41 @@ impl Session<'_> {
             url: url.clone(),
             body: Some(body.to_string().into_bytes()),
         })?;
-        String::from_utf8(bytes).map_err(|e| ResolveError::Answer {
+        let html = String::from_utf8(bytes).map_err(|e| ResolveError::Answer {
             url,
             reason: e.to_string(),
-        })
+        })?;
+        Limits::default().html(&html).map_err(ResolveError::Limit)?;
+        Ok(html)
+    }
+}
+
+fn container_content(line: &str) -> &str {
+    let mut rest = line;
+    loop {
+        let t = rest.trim_start_matches(' ');
+        if let Some(r) = t.strip_prefix('>') {
+            rest = r;
+            continue;
+        }
+        let digits = t.len() - t.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let marker = ["- ", "* ", "+ "]
+            .iter()
+            .find_map(|m| t.strip_prefix(m))
+            .or_else(|| {
+                (1..=9)
+                    .contains(&digits)
+                    .then(|| {
+                        t[digits..]
+                            .strip_prefix(". ")
+                            .or(t[digits..].strip_prefix(") "))
+                    })
+                    .flatten()
+            });
+        match marker {
+            Some(r) => rest = r,
+            None => return t,
+        }
     }
 }
 
@@ -244,15 +292,14 @@ pub fn fenced_info_strings(markdown: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut open: Option<(char, usize)> = None;
     for line in markdown.lines() {
-        let indent = line.len() - line.trim_start_matches(' ').len();
-        let rest = line.trim_start_matches(' ');
+        let rest = container_content(line);
         let fence = rest.chars().next().filter(|c| matches!(c, '`' | '~'));
         let run = fence.map_or(0, |c| rest.chars().take_while(|&x| x == c).count());
         match (open, fence) {
             (Some((c, n)), Some(f)) if f == c && run >= n && rest[run..].trim().is_empty() => {
                 open = None;
             }
-            (None, Some(f)) if indent <= 3 && run >= 3 => {
+            (None, Some(f)) if run >= 3 => {
                 let info = rest[run..].trim();
                 if f == '`' && info.contains('`') {
                     continue;
@@ -275,7 +322,7 @@ fn wants_highlight(markdown: &str) -> bool {
 }
 
 fn highlighted(html: &str) -> bool {
-    html.contains("class=\"pl-")
+    html.contains("<span class=\"pl-")
 }
 
 fn body_html(
@@ -318,6 +365,23 @@ pub fn resolve(
     cache: &dyn Cache,
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
+    let resolved = surface(spec, fetch, cache, clock)?;
+    let bytes = resolved.to_json().len();
+    if bytes > model::MAX_INPUT_BYTES {
+        return Err(ResolveError::TooLarge {
+            bytes,
+            max: model::MAX_INPUT_BYTES,
+        });
+    }
+    Ok(resolved)
+}
+
+fn surface(
+    spec: &Spec,
+    fetch: &dyn Fetch,
+    cache: &dyn Cache,
+    clock: &dyn Clock,
+) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
     let session = Session {
         fetch,
@@ -346,7 +410,8 @@ pub fn resolve(
     let issue_author = string(&issue, &["user", "login"], &issue_url)?;
     let (user, url) = match &spec.preview.login {
         Some(login) => {
-            let url = format!("{API}/users/{login}");
+            let segment = login.replace('[', "%5B").replace(']', "%5D");
+            let url = format!("{API}/users/{segment}");
             (session.json(url.clone())?, url)
         }
         None => {
@@ -363,13 +428,7 @@ pub fn resolve(
     let avatar_url = string(&user, &["avatar_url"], &url)?;
     let bot = field(&user, &["type"]).and_then(Value::as_str) == Some("Bot");
     let is_author = login.eq_ignore_ascii_case(&issue_author);
-    let association = match &spec.preview.author_association {
-        Some(a) => Some(a.clone()),
-        None if is_author => field(&issue, &["author_association"])
-            .and_then(Value::as_str)
-            .map(str::to_string),
-        None => None,
-    };
+    let association = spec.preview.author_association.clone();
     if association.is_none() {
         warnings.push(Note {
             code: "author-association-unknown".to_string(),
@@ -380,9 +439,11 @@ pub fn resolve(
         PageKind::Issue => {
             let sep = if avatar_url.contains('?') { '&' } else { '?' };
             let url = format!("{avatar_url}{sep}size={AVATAR_SIZE}");
-            Some(Author::encode_avatar(
-                &session.cached(&format!("avatar:{url}"), || session.get(url.clone()))?,
-            ))
+            let bytes = session.cached(&format!("avatar:{url}"), || session.get(url.clone()))?;
+            Limits::default()
+                .image_bytes(bytes.len())
+                .map_err(ResolveError::Limit)?;
+            Some(Author::encode_avatar(&bytes))
         }
         PageKind::Pull => None,
     };

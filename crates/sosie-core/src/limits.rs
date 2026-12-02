@@ -131,7 +131,7 @@ impl fmt::Display for LimitError {
 impl std::error::Error for LimitError {}
 
 impl Limits {
-    pub(crate) fn html(&self, html: &str) -> Result<(), LimitError> {
+    pub fn html(&self, html: &str) -> Result<(), LimitError> {
         if html.len() > self.max_html_bytes {
             return Err(LimitError::Html {
                 bytes: html.len(),
@@ -141,7 +141,7 @@ impl Limits {
         Ok(())
     }
 
-    pub(crate) fn image_bytes(&self, bytes: usize) -> Result<(), LimitError> {
+    pub fn image_bytes(&self, bytes: usize) -> Result<(), LimitError> {
         if bytes > self.max_image_bytes {
             return Err(LimitError::ImageBytes {
                 bytes,

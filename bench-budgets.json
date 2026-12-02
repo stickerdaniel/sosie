@@ -1,0 +1,12 @@
+{
+  "comment": {
+    "warmP50Ms": 30.6,
+    "measured": {
+      "runner": "ubuntu-latest",
+      "run": 46802834277,
+      "commit": "197ce0f494",
+      "warmP50Ms": 15.304,
+      "warmP95Ms": 15.686
+    }
+  }
+}

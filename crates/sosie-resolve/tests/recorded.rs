@@ -162,7 +162,11 @@ fn an_issue_comment_resolves_with_the_avatar_badges_and_rendered_body() {
             "repo": CANARY,
             "issue": 3,
             "body": SUGGESTION,
-            "preview": { "login": "stickerdaniel", "created_at": "2026-12-01T20:00:00Z" }
+            "preview": {
+                "login": "stickerdaniel",
+                "author_association": "OWNER",
+                "created_at": "2026-12-01T20:00:00Z"
+            }
         })),
         &fetch,
         &NoCache,
@@ -209,7 +213,7 @@ fn the_suggestion_only_body_of_comment_4675469026_needs_no_repeat() {
     let resolved = resolve(
         &spec(serde_json::json!({
             "repo": CANARY, "issue": 10, "body": SUGGESTION,
-            "preview": { "login": "stickerdaniel" }
+            "preview": { "login": "stickerdaniel", "author_association": "OWNER" }
         })),
         &fetch,
         &NoCache,
@@ -371,4 +375,162 @@ fn a_spec_is_checked_before_any_request() {
         let err = Spec::parse(json.as_bytes()).unwrap_err();
         assert_eq!(err.code(), code, "{json}: {err}");
     }
+}
+
+fn pull_comment(login: &str, user: &str, body: &str, markdown: Response) -> Resolved {
+    let segment = login.replace('[', "%5B").replace(']', "%5D");
+    let fetch = Recorded::new(vec![
+        (
+            get(format!("{API}/repos/{CANARY}/issues/10")),
+            ok("api/issue-10.json"),
+        ),
+        (get(format!("{API}/users/{segment}")), ok(user)),
+        (markdown_request(body, CANARY), markdown),
+    ]);
+    resolve(
+        &spec(serde_json::json!({
+            "repo": CANARY, "issue": 10, "body": body,
+            "preview": { "login": login }
+        })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_or_else(|e| panic!("{e}"))
+}
+
+#[test]
+fn without_author_association_only_the_author_badge_is_drawn() {
+    let resolved = pull_comment(
+        "stickerdaniel",
+        "api/user-stickerdaniel.json",
+        SUGGESTION,
+        ok("api/markdown-suggestion.html"),
+    );
+    assert_eq!(warnings(&resolved), ["author-association-unknown"]);
+    assert_eq!(comment(resolved).author.badges, ["Author"]);
+}
+
+#[test]
+fn a_bot_login_resolves_with_the_bot_badge() {
+    let resolved = pull_comment(
+        "dependabot[bot]",
+        "api/user-dependabot-bot.json",
+        SUGGESTION,
+        ok("api/markdown-suggestion.html"),
+    );
+    let c = comment(resolved);
+    assert_eq!(c.author.login, "dependabot[bot]");
+    assert_eq!(c.author.badges, ["Bot"]);
+}
+
+fn markdown_body(body: &str, answers: Vec<Response>) -> (Resolved, usize) {
+    let mut recorded = vec![(get(format!("{API}/repos/{CANARY}")), ok("api/repo.json"))];
+    recorded.extend(
+        answers
+            .into_iter()
+            .map(|a| (markdown_request(body, CANARY), a)),
+    );
+    let fetch = Recorded::new(recorded);
+    let resolved = resolve(
+        &spec(serde_json::json!({ "repo": CANARY, "body": body })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let posts = fetch
+        .seen()
+        .iter()
+        .filter(|(m, _)| *m == Method::Post)
+        .count();
+    (resolved, posts)
+}
+
+fn with_prefix(prefix: &str, answer: Response) -> Response {
+    let mut body = prefix.as_bytes().to_vec();
+    body.extend(answer.body);
+    Response { status: 200, body }
+}
+
+#[test]
+fn fences_inside_quotes_and_lists_ask_for_highlighting() {
+    for body in [
+        "> ```rust\n> fn main() {}\n> ```",
+        "- item\n\n  ```rust\n  fn main() {}\n  ```",
+        "1. item\n   ```rust\n   fn main() {}\n   ```",
+    ] {
+        let (resolved, posts) =
+            markdown_body(body, vec![unhighlighted_rust(), unhighlighted_rust()]);
+        assert_eq!(posts, 2, "{body}");
+        assert_eq!(warnings(&resolved), ["highlight-unavailable"], "{body}");
+    }
+}
+
+#[test]
+fn prose_that_mentions_a_pl_class_is_no_highlighting() {
+    let body = "class=\"pl-fake\n\n```rust\nfn main() {}\n```";
+    let prose = "<p>class=\"pl-fake</p>\n";
+    let (resolved, posts) = markdown_body(
+        body,
+        vec![
+            with_prefix(prose, unhighlighted_rust()),
+            with_prefix(prose, ok("api/markdown-rust.html")),
+        ],
+    );
+    assert_eq!(posts, 2);
+    assert_eq!(warnings(&resolved), Vec::<String>::new());
+}
+
+#[test]
+fn an_answer_above_the_render_limits_fails_before_any_output() {
+    let html = format!("<p>{}</p>", "x".repeat(1 << 20));
+    let fetch = Recorded::new(vec![
+        (get(format!("{API}/repos/{CANARY}")), ok("api/repo.json")),
+        (
+            markdown_request("x", CANARY),
+            Response {
+                status: 200,
+                body: html.into_bytes(),
+            },
+        ),
+    ]);
+    let err = resolve(
+        &spec(serde_json::json!({ "repo": CANARY, "body": "x" })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "html-too-large");
+    assert!(err.is_input());
+
+    let fetch = Recorded::new(vec![
+        (
+            get(format!("{API}/repos/{CANARY}/issues/3")),
+            ok("api/issue-3.json"),
+        ),
+        (
+            get(format!("{API}/users/stickerdaniel")),
+            ok("api/user-stickerdaniel.json"),
+        ),
+        (
+            get(AVATAR),
+            Response {
+                status: 200,
+                body: vec![0; (5 << 20) + 1],
+            },
+        ),
+    ]);
+    let err = resolve(
+        &spec(serde_json::json!({
+            "repo": CANARY, "issue": 3, "body": "x",
+            "preview": { "login": "stickerdaniel" }
+        })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "image-too-large");
 }

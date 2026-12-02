@@ -422,3 +422,198 @@ fn defaults_equal_the_stated_values() {
         }
     }
 }
+
+fn comment_with(fields: &[(&str, serde_json::Value)]) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(COMMENT).unwrap();
+    for (field, value) in fields {
+        let mut target = &mut v;
+        let parts: Vec<&str> = field.split('.').collect();
+        for part in &parts[..parts.len() - 1] {
+            target = &mut target[*part];
+        }
+        target[parts[parts.len() - 1]] = value.clone();
+    }
+    v.to_string()
+}
+
+#[test]
+fn chart_keeps_single_hyphen_positionals() {
+    let dir = scratch("hyphen");
+    let out = sosie(
+        &dir,
+        &["chart", "metrics.json", "-draft", "--format", "png"],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stdout), "-draft-light.png\n-draft-dark.png\n");
+}
+
+#[test]
+fn comment_errors_name_their_code_first() {
+    let dir = scratch("codes");
+    fails(
+        &sosie(&dir, &["render", "comment.json", "out", "--width", "199"]),
+        2,
+        "sosie: --width: width-out-of-range: width 199 px is outside 200 to 2000 px",
+        "width",
+    );
+    fs::write(
+        dir.join("avatar.json"),
+        comment_with(&[
+            ("page", "issue".into()),
+            ("author.avatar", "bm90IGFuIGltYWdl".into()),
+        ]),
+    )
+    .unwrap();
+    fails(
+        &sosie(&dir, &["explain", "avatar.json"]),
+        2,
+        "sosie: avatar.json: image-unsupported: the image is neither PNG nor JPEG",
+        "avatar",
+    );
+    fs::write(
+        dir.join("time.json"),
+        comment_with(&[("createdAt", "2026-12-01T19:57:0\u{e9}Z".into())]),
+    )
+    .unwrap();
+    fails(
+        &sosie(&dir, &["explain", "time.json"]),
+        2,
+        "sosie: time.json: invalid-input: createdAt: \"2026-12-01T19:57:0\u{e9}Z\" is not a UTC time of the form 2026-12-01T19:57:33Z",
+        "time",
+    );
+    fs::write(dir.join("big.json"), vec![b' '; (8 << 20) + 1]).unwrap();
+    fails(
+        &sosie(&dir, &["explain", "big.json"]),
+        2,
+        "sosie: big.json: input-too-large: more than 8388608 bytes",
+        "size",
+    );
+}
+
+#[test]
+fn a_comment_renders_at_the_narrowest_page_width() {
+    let dir = scratch("narrow");
+    for page in ["issue", "pull"] {
+        fs::write(
+            dir.join("narrow.json"),
+            comment_with(&[("page", page.into())]),
+        )
+        .unwrap();
+        let out = sosie(&dir, &["render", "narrow.json", "narrow", "--width", "200"]);
+        assert_eq!(out.status.code(), Some(0), "{page}: {}", text(&out.stderr));
+    }
+}
+
+#[test]
+fn character_references_load_the_same_fonts_as_literal_text() {
+    let dir = scratch("references");
+    let body = |html: &str| {
+        format!(r#"{{"kind":"markdown","body":{{"html":"{html}","origin":"markdown-endpoint"}}}}"#)
+    };
+    fs::write(
+        dir.join("literal.json"),
+        body("<p>\u{65e5}\u{672c} \u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{645}\u{631}\u{62d}\u{628}\u{627} \u{1f680}</p>"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("refs.json"),
+        body("<p>&#x65e5;&#x672c; &#x5e9;&#x5dc;&#x5d5;&#x5dd; &#x645;&#x631;&#x62d;&#x628;&#x627; &#x1f680;</p>"),
+    )
+    .unwrap();
+    for (input, prefix) in [("literal.json", "literal"), ("refs.json", "refs")] {
+        let out = sosie(&dir, &["render", input, prefix, "--format", "png"]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    }
+    for theme in ["light", "dark"] {
+        assert!(
+            fs::read(dir.join(format!("literal-{theme}.png"))).unwrap()
+                == fs::read(dir.join(format!("refs-{theme}.png"))).unwrap(),
+            "{theme}"
+        );
+    }
+}
+
+mod resolve_in_process {
+    use sosie_core::github::Instant;
+    use sosie_resolve::{Clock, Fetch, FetchError, Method, Request, Response};
+    use std::ffi::OsString;
+    use std::fs;
+    use std::path::PathBuf;
+
+    const API: &str = "https://api.github.com";
+
+    fn fixture(rel: &str) -> Vec<u8> {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/github")
+            .join(rel);
+        fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    struct Recorded;
+
+    impl Fetch for Recorded {
+        fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+            let body = match (request.method, request.url.as_str()) {
+                (Method::Get, u) if u == format!("{API}/repos/stickerdaniel/sosie-canary") => {
+                    fixture("api/repo.json")
+                }
+                (Method::Post, u) if u == format!("{API}/markdown") => {
+                    fixture("api/markdown-rust.html")
+                }
+                other => panic!("no recorded answer for {other:?}"),
+            };
+            Ok(Response { status: 200, body })
+        }
+    }
+
+    struct Fixed;
+
+    impl Clock for Fixed {
+        fn now(&self) -> Instant {
+            Instant::parse("2026-12-02T00:00:00Z").unwrap()
+        }
+
+        fn millis(&self) -> u64 {
+            0
+        }
+    }
+
+    fn run(args: &[&str]) -> (Result<(), sosie_cli::Error>, String) {
+        let mut stdout = Vec::new();
+        let result = sosie_cli::run_with(
+            args.iter().map(OsString::from),
+            &mut stdout,
+            &Recorded,
+            &Fixed,
+        );
+        (result, String::from_utf8(stdout).unwrap())
+    }
+
+    #[test]
+    fn resolve_writes_the_file_and_prints_its_path_or_prints_the_json() {
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("contract-resolve");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let spec = dir.join("spec.json");
+        fs::write(
+            &spec,
+            r#"{"repo":"stickerdaniel/sosie-canary","body":"```rust\nfn main() {}\n```"}"#,
+        )
+        .unwrap();
+        let out = dir.join("resolved.json");
+        let (result, stdout) = run(&["resolve", spec.to_str().unwrap(), out.to_str().unwrap()]);
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(stdout, format!("{}\n", out.display()));
+        let written = fs::read_to_string(&out).unwrap();
+        let (result, printed) = run(&["resolve", spec.to_str().unwrap(), "-"]);
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(printed, written);
+        let resolved: serde_json::Value = serde_json::from_str(&written).unwrap();
+        assert_eq!(resolved["kind"], "markdown");
+        assert_eq!(
+            resolved["body"]["html"].as_str().unwrap().as_bytes(),
+            fixture("api/markdown-rust.html")
+        );
+        assert_eq!(resolved["resolve"]["calls"], 2);
+    }
+}

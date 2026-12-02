@@ -16,7 +16,8 @@ use sosie_core::{
     Pixmap, RenderError, Theme, WrappedName,
 };
 use sosie_resolve::model::{self, CommentSurface, MarkdownSurface, PageKind};
-use sosie_resolve::{Clock, NoCache, Resolved, Spec};
+use sosie_resolve::{Clock, Fetch, FetchError, NoCache, Request, Resolved, Response, Spec};
+use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io::{self, Read, Write};
@@ -162,7 +163,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocation, Error> 
         let text = arg.to_str();
         match text {
             Some("--help" | "-h") => return Ok(Invocation::Help(command)),
-            Some(flag) if flag.starts_with('-') && flag != "-" => {
+            Some(flag) if flag.starts_with("--") => {
                 let (name, inline) = match flag.split_once('=') {
                     Some((n, v)) => (n, Some(OsString::from(v))),
                     None => (flag, None),
@@ -243,7 +244,29 @@ impl Parsed {
     }
 }
 
+struct LazyNet(OnceCell<sosie_resolve_net::Net>);
+
+impl Fetch for LazyNet {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        self.0
+            .get_or_init(sosie_resolve_net::Net::from_env)
+            .fetch(request)
+    }
+}
+
 pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) -> Result<(), Error> {
+    let clock = SystemClock {
+        start: std::time::Instant::now(),
+    };
+    run_with(args, stdout, &LazyNet(OnceCell::new()), &clock)
+}
+
+pub fn run_with(
+    args: impl IntoIterator<Item = OsString>,
+    stdout: &mut impl Write,
+    fetch: &dyn Fetch,
+    clock: &dyn Clock,
+) -> Result<(), Error> {
     let out = |stdout: &mut dyn Write, text: &str| {
         writeln!(stdout, "{text}").map_err(|e| failure("stdout", e))
     };
@@ -255,23 +278,32 @@ pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) ->
             "chart" => chart_command(&p, stdout),
             "render" => render_command(&p, stdout),
             "explain" => explain_command(&p, stdout),
-            "resolve" => resolve_command(&p, stdout),
+            "resolve" => resolve_command(&p, stdout, fetch, clock),
             other => unreachable!("command {other} has no handler"),
         },
     }
 }
 
-fn read_input(path: &OsStr) -> Result<(Vec<u8>, String), Error> {
-    if path == "-" {
-        let mut bytes = Vec::new();
-        io::stdin()
-            .lock()
-            .read_to_end(&mut bytes)
-            .map_err(|e| failure("stdin", e))?;
-        return Ok((bytes, "stdin".to_string()));
+fn read_input(path: &OsStr, max: Option<usize>) -> Result<(Vec<u8>, String), Error> {
+    let (reader, name): (Box<dyn Read>, String) = if path == "-" {
+        (Box::new(io::stdin().lock()), "stdin".to_string())
+    } else {
+        let name = shown(Path::new(path));
+        let file = std::fs::File::open(path).map_err(|e| failure(&name, e))?;
+        (Box::new(file), name)
+    };
+    let limit = max.map_or(u64::MAX, |m| m as u64 + 1);
+    let mut bytes = Vec::new();
+    reader
+        .take(limit)
+        .read_to_end(&mut bytes)
+        .map_err(|e| failure(&name, e))?;
+    if let Some(max) = max.filter(|&m| bytes.len() > m) {
+        return Err(input(
+            &name,
+            format!("input-too-large: more than {max} bytes"),
+        ));
     }
-    let name = shown(Path::new(path));
-    let bytes = std::fs::read(path).map_err(|e| failure(&name, e))?;
     Ok((bytes, name))
 }
 
@@ -320,7 +352,7 @@ fn chart_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
         .parse()
         .map_err(|_| usage(Some(p.command), "--width", "needs a whole number of CSS px"))?;
     let format = p.format()?;
-    let (json, name) = read_input(&p.positionals[0])?;
+    let (json, name) = read_input(&p.positionals[0], None)?;
     let parsed = input::parse(&json).map_err(|why| input(&name, why))?;
     let chart = Chart::new(parsed.title, parsed.metrics).map_err(|e| input(&name, e))?;
     let fonts = Fonts::new();
@@ -351,17 +383,21 @@ struct Surface {
     name: String,
 }
 
+fn body_text(html: &str) -> String {
+    sosie_core::github::body_text(html, Limits::default().max_nesting)
+}
+
 fn surface(path: &OsStr) -> Result<Surface, Error> {
-    let (bytes, name) = read_input(path)?;
+    let (bytes, name) = read_input(path, Some(model::MAX_INPUT_BYTES))?;
     let resolved = Resolved::parse(&bytes).map_err(|e| input(&name, e))?;
     let (text, avatar) = match &resolved {
-        Resolved::Markdown(MarkdownSurface { body, .. }) => (body.html.clone(), None),
+        Resolved::Markdown(MarkdownSurface { body, .. }) => (body_text(&body.html), None),
         Resolved::Comment(c) => (
             format!(
                 "{} {} {}",
                 c.author.login,
                 c.author.badges.join(" "),
-                c.body.html
+                body_text(&c.body.html)
             ),
             c.author.avatar_bytes().map_err(|e| input(&name, e))?,
         ),
@@ -393,13 +429,14 @@ fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
     })
 }
 
-fn limit_subject(e: &LimitError, name: &str) -> String {
-    match e {
-        LimitError::SurfaceWidth { .. } => "--width".to_string(),
-        LimitError::Dpr { .. } => "--dpr".to_string(),
-        LimitError::FontScale { .. } => "--font-scale".to_string(),
-        _ => name.to_string(),
-    }
+fn limit(e: &LimitError, name: &str) -> Error {
+    let subject = match e {
+        LimitError::SurfaceWidth { .. } => "--width",
+        LimitError::Dpr { .. } => "--dpr",
+        LimitError::FontScale { .. } => "--font-scale",
+        _ => name,
+    };
+    input(subject, format!("{}: {e}", e.code()))
 }
 
 fn instant(value: &str, field: &str, name: &str) -> Result<Instant, Error> {
@@ -409,7 +446,7 @@ fn instant(value: &str, field: &str, name: &str) -> Result<Instant, Error> {
 fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
     use sosie_core::github::{CommentError, MarkdownError};
     let markdown_error = |e: MarkdownError| match &e {
-        MarkdownError::Limit(l) => input(limit_subject(l, &s.name), e),
+        MarkdownError::Limit(l) => limit(l, &s.name),
         MarkdownError::Layout(_) => input(&s.name, e),
     };
     let dialect = |body: &model::Html| Options {
@@ -452,7 +489,7 @@ fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
             };
             let out = render_comment(&s.fonts, &comment, &dialect(body)).map_err(|e| match e {
                 CommentError::Markdown(m) => markdown_error(m),
-                CommentError::Limit(l) => input(limit_subject(&l, &s.name), l),
+                CommentError::Limit(l) => limit(&l, &s.name),
                 e @ CommentError::Avatar(_) => input(&s.name, e),
             })?;
             Ok(Layout {
@@ -473,7 +510,7 @@ fn render_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
         let layout = lay_out(&s, opts)?;
         let pixmap =
             rasterize(&s.fonts, &layout.list, opts.dpr, &opts.limits).map_err(|e| match e {
-                RenderError::Limit(l) => input(limit_subject(&l, &s.name), l),
+                RenderError::Limit(l) => limit(&l, &s.name),
                 e => input(&s.name, e),
             })?;
         Ok((pixmap, layout))
@@ -540,8 +577,13 @@ impl Clock for SystemClock {
     }
 }
 
-fn resolve_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
-    let (bytes, name) = read_input(&p.positionals[0])?;
+fn resolve_command(
+    p: &Parsed,
+    stdout: &mut impl Write,
+    fetch: &dyn Fetch,
+    clock: &dyn Clock,
+) -> Result<(), Error> {
+    let (bytes, name) = read_input(&p.positionals[0], Some(sosie_resolve::MAX_SPEC_BYTES))?;
     let spec = Spec::parse(&bytes).map_err(|e| input(&name, e))?;
     let target = &p.positionals[1];
     let targets = if target == "-" {
@@ -549,11 +591,7 @@ fn resolve_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
     } else {
         Some(Targets::check([PathBuf::from(target)])?)
     };
-    let net = sosie_resolve_net::Net::from_env();
-    let clock = SystemClock {
-        start: std::time::Instant::now(),
-    };
-    let resolved = sosie_resolve::resolve(&spec, &net, &NoCache, &clock).map_err(|e| {
+    let resolved = sosie_resolve::resolve(&spec, fetch, &NoCache, clock).map_err(|e| {
         if e.is_input() {
             input(&name, e)
         } else {

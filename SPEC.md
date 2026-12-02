@@ -121,7 +121,7 @@ The reference is Chromium 141.0.7390.37 in the container built from `tools/oracl
 - Paint: `tests/golden/synthetic/paint`. Two seeded case sets of 240 cases each, border boxes from Chromium. The PNGs are in the release asset pinned by `tests/golden/pixels.lock.json`; `tools/fetch-goldens.sh` downloads and verifies it.
 - Markdown pages: `tests/golden/page/markdown`. 75 fixtures from `tests/fixtures/github/markdown`, posted as comments to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh`. Geometry is in git, the 300 PNGs in `goldens-3`. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
 - `tests/golden/stamps.json` records the hashes of inputs, geometry, harness, fonts lock and bundle. `node tools/golden-stamp.mjs --check` fails on any drift.
-- `tools/oracle/capture.sh` recaptures everything in the container.
+- `tools/oracle/capture.sh <image>` recaptures the synthetic goldens in the container, `tools/oracle/capture-pages.sh <image> <out>` the Markdown pages.
 
 ## Gates
 

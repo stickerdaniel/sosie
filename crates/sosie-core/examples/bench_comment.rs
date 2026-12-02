@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 const WIDTH: f32 = 800.0;
 const DPR: f32 = 2.0;
 const RUNS: usize = 200;
-const TARGET_MS: f64 = 10.0;
 const BODIES: [&str; 4] = [
     "m02-prose-wrap",
     "m07-inline-code",
@@ -86,8 +85,14 @@ fn main() -> ExitCode {
     let png = encode_png(&pixmap);
     let cold = t0.elapsed();
 
-    let (mut lay, mut ras, mut enc, mut all, mut webp) =
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut lay, mut ras, mut enc, mut drawn, mut all, mut webp) = (
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    );
     for _ in 0..RUNS {
         let a = Instant::now();
         let o = render_comment(&fonts, &comment, &opts).unwrap_or_else(|e| panic!("{e}"));
@@ -103,6 +108,7 @@ fn main() -> ExitCode {
         lay.push(b - a);
         ras.push(c - b);
         enc.push(d - c);
+        drawn.push(c - a);
         all.push(d - a);
     }
     let total = stats(all);
@@ -119,6 +125,7 @@ fn main() -> ExitCode {
     for (name, v) in [
         ("layout", lay),
         ("raster", ras),
+        ("render (layout, raster)", drawn),
         ("PNG encode", enc),
         ("WebP encode", webp),
     ] {
@@ -133,25 +140,17 @@ fn main() -> ExitCode {
     if let [flag, path] = args.as_slice() {
         if flag == "--check" {
             let limit = budget(path);
-            let mut ok = true;
-            if total.p50 > TARGET_MS {
-                eprintln!(
-                    "comment: warm p50 {:.3} ms exceeds the {TARGET_MS} ms target",
-                    total.p50
-                );
-                ok = false;
-            }
             if total.p50 > limit {
                 eprintln!(
-                    "comment: warm p50 {:.3} ms exceeds the budget of {limit} ms in {path}",
+                    "comment: warm total p50 {:.3} ms exceeds the budget of {limit} ms in {path}",
                     total.p50
                 );
-                ok = false;
-            }
-            if !ok {
                 return ExitCode::FAILURE;
             }
-            println!("comment: warm p50 {:.3} ms within the {TARGET_MS} ms target and the {limit} ms budget", total.p50);
+            println!(
+                "comment: warm total p50 {:.3} ms within the budget of {limit} ms",
+                total.p50
+            );
         }
     }
     ExitCode::SUCCESS

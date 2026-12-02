@@ -421,13 +421,6 @@ pub fn render_comment(
         h: height,
     };
     let outer = p.rect(frame);
-    items.push(Item::Fill {
-        shape: Shape {
-            rect: outer,
-            radii: Radii::all(RADIUS),
-        },
-        color: chrome.page,
-    });
     let head = p.rect(Rect {
         x: 1.0,
         y: 1.0,

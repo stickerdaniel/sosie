@@ -380,6 +380,17 @@ export const REVIEWS = [
       { key: "r4-format-py", class: "one-line", path: "scripts/report.py", at: [R, '    print(f"total: {total(rows)}")'], body: s('    print(f"total: {total(rows):,}")') },
     ],
   },
+  {
+    key: "rv-r5",
+    body: "Review fixtures, part 5: a whole review of parity classes.",
+    comments: [
+      { key: "r5-one-line", class: "one-line", path: "src/client.ts", at: [R, "  retries: 3,"], body: s("  retries: 6,") },
+      { key: "r5-multi-line", class: "multi-line", path: "src/parser.rs", from: [R, "    let mut out = Vec::with_capacity(items.len());"], at: [R, "    out.extend(items.iter().map(|item| item.name.clone()));"], body: s("    let out: Vec<String> = items.iter().map(|item| item.name.to_string()).collect();") },
+      { key: "r5-across-deleted", class: "across-deleted", path: "scripts/report.py", from: [R, "    result = 0"], at: [R, '        result += int(row["amount"])'], body: s('    result = sum(int(row["amount"]) for row in rows if row["amount"])') },
+      { key: "r5-plain-context", class: "plain-context", path: "src/parser.rs", at: [R, "    let name = parts.next()?.trim().to_string();"], body: "A plain comment on a context line, in the fifth review." },
+      { key: "r5-plain-left", class: "plain-left", path: "src/client.ts", at: [L, "    const response = await fetch(url, { signal: controller.signal });"], body: "A plain comment on a deleted line, in the fifth review." },
+    ],
+  },
 ];
 
 export const SINGLES = [

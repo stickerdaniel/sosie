@@ -51,7 +51,7 @@ async function write(key, method, path, body, { tolerate = false } = {}) {
   if (index.review[key]) return index.review[key];
   if (writes >= MAX_WRITES) throw new Stop(`write budget of ${MAX_WRITES} reached before ${key}`);
   if (dry) {
-    console.log(`would ${method} ${path} for ${key}: ${JSON.stringify(body).slice(0, 400)}`);
+    console.log(`would ${method} ${path} for ${key}: ${JSON.stringify(body)}`);
     return null;
   }
   const wait = lastWrite + GAP_MS - Date.now();
@@ -180,7 +180,7 @@ async function main() {
   const base = await commitFiles("rv-base", PULL.base, main.object.sha, mainCommit.tree.sha, "base", PULL.baseMessage);
   const head = await commitFiles("rv-head", PULL.head, base.commit, base.tree, "head", PULL.headMessage);
   const pr = await write(PULL.key, "POST", `/repos/${REPO}/pulls`, { title: PULL.title, head: PULL.head, base: PULL.base, body: PULL.body });
-  if (dry) return;
+  if (!pr) return;
   const number = pr.answer.number;
   const headSha = pr.answer.head.sha;
 

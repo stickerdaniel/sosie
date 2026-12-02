@@ -1,0 +1,32 @@
+{
+  "key": "r5-one-line",
+  "class": "one-line",
+  "review": {
+    "key": "rv-r5",
+    "id": 6151527002
+  },
+  "spec": {
+    "path": "src/client.ts",
+    "line": 11,
+    "side": "RIGHT",
+    "body": "```suggestion\n  retries: 6,\n```"
+  },
+  "comment": {
+    "id": 4770141084,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4770141084",
+    "path": "src/client.ts",
+    "line": 11,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -6,33 +7,35 @@ export interface Options {\n \n export const defaults: Options = {\n   baseUrl: \"https://example.com/api\",\n-  timeoutMs: 5000,\n-  retries: 2,\n+  timeoutMs: 10_000,\n+  retries: 3,",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T13:19:11Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "```suggestion\n  retries: 6,\n```",
+    "body_html": "  <div class=\"my-2 border rounded-2 js-suggested-changes-blob diff-view js-check-hidden-unicode\" id=\"\">\n    <div class=\"f6 p-2 lh-condensed border-bottom d-flex\">\n      <div class=\"flex-auto flex-items-center color-fg-muted\">\n        Suggested change\n      </div>\n    </div>\n    <div itemprop=\"text\" class=\"blob-wrapper data file rounded-0\" style=\"margin: 0; border: none; overflow-y: visible; overflow-x: auto;\">\n      <table class=\"d-table tab-size mb-0 width-full\" data-paste-markdown-skip=\"\">\n          <tbody><tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"11\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">  <span class=\"pl-s1\">retries</span>: <span class=\"pl-c1 x x-first x-last\">3</span><span class=\"pl-kos\">,</span></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default\" data-line-number=\"11\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\">  <span class=\"pl-s1\">retries</span>: <span class=\"pl-c1 x x-first x-last\">6</span><span class=\"pl-kos\">,</span></td>\n          </tr>\n      </tbody></table>\n    </div>\n    <div class=\"js-apply-changes\"></div>\n  </div>\n"
+  },
+  "markdownHtml": "<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">  retries: 6,\n</code></pre>"
+}

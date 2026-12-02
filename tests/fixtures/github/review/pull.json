@@ -167,6 +167,15 @@
       "submitted_at": "2026-12-02T09:12:27Z",
       "user": "stickerdaniel",
       "author_association": "OWNER"
+    },
+    {
+      "id": 6151527002,
+      "state": "COMMENTED",
+      "body": "Review fixtures, part 5: a whole review of parity classes.",
+      "body_html": "<p dir=\"auto\">Review fixtures, part 5: a whole review of parity classes.</p>",
+      "submitted_at": "2026-12-02T13:19:11Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
     }
   ]
 }

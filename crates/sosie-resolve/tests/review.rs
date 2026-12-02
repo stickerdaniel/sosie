@@ -312,6 +312,13 @@ fn every_thread_draws_the_rows_of_its_diff_hunk() {
         let hunk = f.comment["diff_hunk"].as_str().unwrap();
         let mut lines: Vec<&str> = hunk.split('\n').collect();
         let header = lines.remove(0);
+        let no_newline: Vec<bool> = lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| !l.starts_with('\\'))
+            .map(|(i, _)| lines.get(i + 1).is_some_and(|n| n.starts_with('\\')))
+            .collect();
+        lines.retain(|l| !l.starts_with('\\'));
         let body: Vec<String> = lines
             .iter()
             .map(|l| l.get(1..).unwrap_or("").trim_end_matches('\r').to_string())
@@ -322,6 +329,17 @@ fn every_thread_draws_the_rows_of_its_diff_hunk() {
             .map(|r| text(&r.html))
             .collect();
         assert_eq!(drawn[..], body[body.len() - drawn.len()..], "{}", f.key);
+        let marked: Vec<bool> = rows
+            .iter()
+            .filter(|r| r.kind != RowKind::Hunk)
+            .map(|r| r.no_newline)
+            .collect();
+        assert_eq!(
+            marked[..],
+            no_newline[no_newline.len() - marked.len()..],
+            "{}",
+            f.key
+        );
         let ranged = !f.comment["start_line"].is_null();
         assert_eq!(c.thread.range.is_some(), ranged, "{}", f.key);
         if !ranged {

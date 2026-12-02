@@ -127,6 +127,12 @@ pub struct DiffRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub right: Option<u32>,
     pub html: String,
+    #[serde(
+        default,
+        rename = "noNewline",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub no_newline: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -19,18 +19,21 @@ fn rows() -> Vec<DiffRow> {
             left: Some(7),
             right: Some(7),
             html: "<span class=\"pl-k\">fn</span> main() {".to_string(),
+            no_newline: false,
         },
         DiffRow {
             kind: RowKind::Deletion,
             left: Some(8),
             right: None,
             html: "    let <span class=\"x\">a</span> = 1;".to_string(),
+            no_newline: false,
         },
         DiffRow {
             kind: RowKind::Addition,
             left: None,
             right: Some(8),
             html: long,
+            no_newline: false,
         },
     ]
 }

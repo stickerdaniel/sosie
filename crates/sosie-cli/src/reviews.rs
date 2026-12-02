@@ -41,6 +41,7 @@ pub(crate) fn owned(t: &model::Thread) -> Owned {
                 left: r.left,
                 right: r.right,
                 html: r.html.clone(),
+                no_newline: r.no_newline,
             })
             .collect(),
         suggestions: t

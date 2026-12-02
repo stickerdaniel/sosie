@@ -205,6 +205,7 @@ pub(crate) struct PatchRow {
     pub left: Option<u32>,
     pub right: Option<u32>,
     pub text: String,
+    pub no_newline: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -237,6 +238,12 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
         let Some(hunk) = hunks.last_mut() else {
             continue;
         };
+        if raw.starts_with('\\') {
+            if let Some(last) = hunk.rows.last_mut() {
+                last.no_newline = true;
+            }
+            continue;
+        }
         let text = raw
             .get(1..)
             .unwrap_or("")
@@ -250,6 +257,7 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
                     left: None,
                     right: Some(new - 1),
                     text,
+                    no_newline: false,
                 }
             }
             Some(b'-') => {
@@ -259,6 +267,7 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
                     left: Some(old - 1),
                     right: None,
                     text,
+                    no_newline: false,
                 }
             }
             Some(b' ') => {
@@ -269,6 +278,7 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
                     left: Some(old - 1),
                     right: Some(new - 1),
                     text,
+                    no_newline: false,
                 }
             }
             _ => continue,
@@ -441,6 +451,7 @@ pub(crate) fn drawn_rows(hunk: &Hunk, placement: &Placement) -> Vec<(Option<usiz
                 left: None,
                 right: None,
                 text: hunk.header.clone(),
+                no_newline: false,
             },
         ));
     }
@@ -986,6 +997,7 @@ pub(crate) fn threads(
                             left: r.left,
                             right: r.right,
                             html: fill_html(runs, &r.text, index.and_then(|i| marks.get(&i))),
+                            no_newline: r.no_newline,
                         }
                     })
                     .collect();

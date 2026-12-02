@@ -38,6 +38,7 @@ pub struct DiffRow {
     pub left: Option<u32>,
     pub right: Option<u32>,
     pub html: String,
+    pub no_newline: bool,
 }
 
 impl DiffRow {
@@ -124,6 +125,7 @@ const MARKER_X: f32 = 8.0;
 const CODE_SIZE: f32 = 12.0;
 const CODE_TAB: u32 = 4;
 const MARK_RADIUS: f32 = 3.0;
+const NO_NEWLINE_GAP: f32 = 4.0;
 const GROUP_X: f32 = 12.0;
 const GROUP_RIGHT: f32 = 16.0;
 const GROUP_TOP: f32 = 16.0;
@@ -510,6 +512,28 @@ impl Ctx<'_> {
         let start = p.items.len();
         p.items.push(Item::ClipText { rect: Some(clip) });
         p.paint_text(&text, x, top, None);
+        if row.no_newline {
+            let at = x + text.width + NO_NEWLINE_GAP;
+            let muted = self.mono(ROW, self.diff.muted);
+            let note = lay(
+                p,
+                &[styled("No newline at end of file", muted.clone())],
+                muted,
+                1_000_000.0,
+                OverflowWrap::Normal,
+            )?;
+            let icon_x = at;
+            if icon_x < clip_right {
+                icon(
+                    p,
+                    octicon::NO_ENTRY,
+                    icon_x,
+                    top + (ROW - 16.0) / 2.0,
+                    self.diff.danger,
+                );
+            }
+            p.paint_text(&note, icon_x + 16.0 + NO_NEWLINE_GAP, top, None);
+        }
         p.items.push(Item::ClipText { rect: None });
         clip_marks(&mut p.items, start, clip_right);
         Ok(())

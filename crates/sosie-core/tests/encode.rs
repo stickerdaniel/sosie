@@ -1,6 +1,6 @@
 mod common;
 
-use common::{decode_webp, pixmap};
+use common::{decode_png, decode_webp, pixmap};
 use sosie_core::{encode, encode_png, EncodeError, Format, Pixmap};
 
 fn gray(width: u32, height: u32) -> Pixmap {
@@ -35,11 +35,22 @@ fn webp_rejects_16384_px_per_side() {
 fn png_has_no_webp_side_limit() {
     let p = gray(16_384, 1);
     assert_eq!(encode(&p, Format::Png), Ok(encode_png(&p)));
+    let fast = encode(&p, Format::PngFast).expect("fast png");
+    assert_eq!(decode_png(&fast), (p.width, p.height, p.rgba));
+}
+
+#[test]
+fn encode_png_returns_nothing_for_a_pixmap_encode_rejects() {
+    let short = Pixmap {
+        rgba: vec![0; 15],
+        ..gray(2, 2)
+    };
+    assert_eq!(encode_png(&short), Vec::<u8>::new());
 }
 
 #[test]
 fn an_empty_pixmap_is_rejected() {
-    for format in [Format::Webp, Format::Png] {
+    for format in [Format::Webp, Format::Png, Format::PngFast] {
         for (width, height) in [(0, 4), (4, 0)] {
             let p = Pixmap {
                 width,
@@ -62,7 +73,7 @@ fn a_buffer_that_does_not_match_the_size_is_rejected() {
         height: u32::MAX,
         rgba: vec![0; 16],
     };
-    for format in [Format::Webp, Format::Png] {
+    for format in [Format::Webp, Format::Png, Format::PngFast] {
         assert_eq!(
             encode(&short, format),
             Err(EncodeError::Buffer {

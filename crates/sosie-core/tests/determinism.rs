@@ -111,9 +111,13 @@ fn encoded(fonts: &Fonts) -> Vec<(String, Format, Pixmap, Vec<u8>)> {
     cases(fonts)
         .into_iter()
         .flat_map(|(name, pixmap)| {
-            [Format::Png, Format::Webp].map(|format| {
+            [Format::Png, Format::PngFast, Format::Webp].map(|format| {
                 let bytes = encode(&pixmap, format).unwrap_or_else(|e| panic!("{name}: {e}"));
-                let key = format!("{name}.{}", format.extension());
+                let suffix = match format {
+                    Format::PngFast => "fast.png",
+                    _ => format.extension(),
+                };
+                let key = format!("{name}.{suffix}");
                 (key, format, pixmap.clone(), bytes)
             })
         })
@@ -142,10 +146,15 @@ fn encoded_images_decode_to_the_pixmap() {
     let fonts = all_fonts();
     for (key, format, pixmap, bytes) in encoded(&fonts) {
         let (w, h, rgba) = match format {
-            Format::Png => decode_png(&bytes),
+            Format::Png | Format::PngFast => decode_png(&bytes),
             Format::Webp => decode_webp(&bytes),
         };
         assert_eq!((w, h), (pixmap.width, pixmap.height), "{key}: size");
         assert!(rgba == pixmap.rgba, "{key}: decoded pixels differ");
     }
+}
+
+#[test]
+fn png_is_no_larger_than_png_balanced_on_the_determinism_set() {
+    common::assert_png_no_larger_than_png_crate("determinism", &cases(&all_fonts()));
 }

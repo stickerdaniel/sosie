@@ -95,7 +95,10 @@ fn main() -> ExitCode {
     let cold = stats(cold);
     let (fonts, pixmap, png) = cold_render();
 
-    let (mut lay, mut ras, mut enc, mut drawn, mut all, mut webp) = (
+    let fast_png = encode(&pixmap, Format::PngFast).unwrap_or_else(|e| panic!("{e}"));
+    let (mut lay, mut ras, mut enc, mut drawn, mut all, mut webp, mut fast, mut fast_all) = (
+        Vec::new(),
+        Vec::new(),
         Vec::new(),
         Vec::new(),
         Vec::new(),
@@ -113,8 +116,14 @@ fn main() -> ExitCode {
         let d = Instant::now();
         assert!(bytes == png, "PNG bytes differ between runs");
         let w = encode(&pm, Format::Webp).unwrap_or_else(|e| panic!("{e}"));
-        webp.push(d.elapsed());
+        let e = Instant::now();
+        webp.push(e - d);
         assert!(!w.is_empty());
+        let f = encode(&pm, Format::PngFast).unwrap_or_else(|e| panic!("{e}"));
+        let g = Instant::now();
+        assert!(f == fast_png, "fast PNG bytes differ between runs");
+        fast.push(g - e);
+        fast_all.push((c - a) + (g - e));
         lay.push(b - a);
         ras.push(c - b);
         enc.push(d - c);
@@ -137,6 +146,7 @@ fn main() -> ExitCode {
         ("raster", ras),
         ("render (layout, raster)", drawn),
         ("PNG encode", enc),
+        ("PNG --fast encode", fast),
         ("WebP encode", webp),
     ] {
         let s = stats(v);
@@ -145,6 +155,13 @@ fn main() -> ExitCode {
     println!(
         "warm total (layout, raster, PNG): p50 {:.3} ms, p95 {:.3} ms",
         total.p50, total.p95
+    );
+    let fast_total = stats(fast_all);
+    println!(
+        "warm total (layout, raster, PNG --fast): p50 {:.3} ms, p95 {:.3} ms, {} bytes",
+        fast_total.p50,
+        fast_total.p95,
+        fast_png.len()
     );
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let [flag, path] = args.as_slice() {

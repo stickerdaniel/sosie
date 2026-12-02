@@ -25,8 +25,9 @@ Adapted
   paint/coverage.rs     from paint/coverage.rs, mask_transformed removed,
                         mask and SUBSAMPLES limited to tests
   paint/encode.rs       from paint/encode.rs, encode_png_best removed,
-                        Balanced compression with Adaptive filters, a
-                        checked encode entry point for WebP and PNG added
+                        PNG compressed by paint/png_stream.rs, a fast PNG
+                        mode with Paeth filters and a checked encode entry
+                        point for WebP and PNG added
   shape.rs              from shape.rs, plan key reduced to face, direction
                         and script, chws feature on the CJK face, advances
                         from the 26.6 size or the bitmap strike, and for

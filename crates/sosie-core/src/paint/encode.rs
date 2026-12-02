@@ -1,6 +1,6 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use crate::paint::Pixmap;
+use crate::paint::{png_stream, Pixmap};
 use std::fmt;
 
 pub const WEBP_MAX_SIDE: u32 = 16_383;
@@ -9,13 +9,14 @@ pub const WEBP_MAX_SIDE: u32 = 16_383;
 pub enum Format {
     Webp,
     Png,
+    PngFast,
 }
 
 impl Format {
     pub const fn extension(self) -> &'static str {
         match self {
             Format::Webp => "webp",
-            Format::Png => "png",
+            Format::Png | Format::PngFast => "png",
         }
     }
 }
@@ -64,7 +65,7 @@ impl fmt::Display for EncodeError {
 
 impl std::error::Error for EncodeError {}
 
-pub fn encode(p: &Pixmap, format: Format) -> Result<Vec<u8>, EncodeError> {
+fn check(p: &Pixmap) -> Result<(), EncodeError> {
     if p.width == 0 || p.height == 0 {
         return Err(EncodeError::Empty);
     }
@@ -77,8 +78,14 @@ pub fn encode(p: &Pixmap, format: Format) -> Result<Vec<u8>, EncodeError> {
             actual: p.rgba.len(),
         });
     }
+    Ok(())
+}
+
+pub fn encode(p: &Pixmap, format: Format) -> Result<Vec<u8>, EncodeError> {
+    check(p)?;
     let out = match format {
         Format::Png => encode_png(p),
+        Format::PngFast => encode_png_fast(p),
         Format::Webp => encode_webp(p)?,
     };
     if out.is_empty() {
@@ -111,13 +118,37 @@ fn encode_webp(p: &Pixmap) -> Result<Vec<u8>, EncodeError> {
 }
 
 pub fn encode_png(p: &Pixmap) -> Vec<u8> {
-    let mut out = Vec::with_capacity(1024 + p.rgba.len() / 8);
+    if check(p).is_err() {
+        return Vec::new();
+    }
+    let Some(zlib) = png_stream::zlib(&p.rgba, p.width, p.height, png_stream::threads()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::with_capacity(zlib.len() + 64);
     {
         let mut enc = png::Encoder::new(&mut out, p.width, p.height);
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
-        enc.set_compression(png::Compression::Balanced);
-        enc.set_filter(png::Filter::Adaptive);
+        let Ok(mut w) = enc.write_header() else {
+            return Vec::new();
+        };
+        for idat in zlib.chunks(i32::MAX as usize) {
+            if w.write_chunk(png::chunk::IDAT, idat).is_err() {
+                return Vec::new();
+            }
+        }
+    }
+    out
+}
+
+fn encode_png_fast(p: &Pixmap) -> Vec<u8> {
+    let mut out = Vec::with_capacity(1024 + p.rgba.len() / 4);
+    {
+        let mut enc = png::Encoder::new(&mut out, p.width, p.height);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.set_compression(png::Compression::Fast);
+        enc.set_filter(png::Filter::Paeth);
         let Ok(mut w) = enc.write_header() else {
             return Vec::new();
         };

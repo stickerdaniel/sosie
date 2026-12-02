@@ -508,3 +508,46 @@ fn out_label(parts: &[sosie_core::github::Part]) -> String {
         .find(|p| p.role == Role::Time)
         .map_or_else(String::new, |p| p.text.clone())
 }
+
+#[test]
+fn png_is_no_larger_than_png_balanced_on_the_page_renders() {
+    let fonts = all_fonts();
+    let limits = Limits::default();
+    let now = Instant::parse(CLOCK).unwrap();
+    let mut pixmaps = Vec::new();
+    for variant in VARIANTS {
+        for cap in captures(variant) {
+            let f = fixture(&cap.key);
+            let avatar_bytes = cap.avatar.as_deref().map(avatar);
+            let labels = badges("OWNER", false, true);
+            for (origin, html, dialect) in [
+                ("posted", &f.body_html, Origin::Posted),
+                (
+                    "markdown-endpoint",
+                    &f.markdown_html,
+                    Origin::MarkdownEndpoint,
+                ),
+            ] {
+                let key = format!("{origin}/{variant}/{}", cap.key);
+                let comment = Comment {
+                    page: page(&cap.kind),
+                    login: LOGIN,
+                    avatar: avatar_bytes.as_deref(),
+                    created_at: Instant::parse(&f.created_at).unwrap(),
+                    now,
+                    badges: &labels,
+                    body_html: html,
+                };
+                let opts = Options {
+                    page_y: cap.frame.y.rem_euclid(1.0),
+                    origin: dialect,
+                    ..Options::new(cap.viewport, theme(variant))
+                };
+                let out = render_comment(&fonts, &comment, &opts).unwrap();
+                pixmaps.push((key, rasterize(&fonts, &out.list, DPR, &limits).unwrap()));
+            }
+        }
+    }
+    assert_eq!(pixmaps.len(), 320);
+    common::assert_png_no_larger_than_png_crate("pages", &pixmaps);
+}

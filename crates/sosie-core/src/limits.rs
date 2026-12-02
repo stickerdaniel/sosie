@@ -13,6 +13,10 @@ pub struct Limits {
     pub max_width: f32,
     pub min_font_scale: f32,
     pub max_font_scale: f32,
+    pub max_image_bytes: usize,
+    pub max_image_side: u32,
+    pub max_image_pixels: u64,
+    pub max_decoded_bytes: u64,
 }
 
 impl Default for Limits {
@@ -29,6 +33,10 @@ impl Default for Limits {
             max_width: 2_000.0,
             min_font_scale: 0.5,
             max_font_scale: 2.0,
+            max_image_bytes: 5 << 20,
+            max_image_side: 8_192,
+            max_image_pixels: 16_000_000,
+            max_decoded_bytes: 256 << 20,
         }
     }
 }
@@ -46,6 +54,9 @@ pub enum LimitError {
     SurfaceWidth { width: f32, min: f32, max: f32 },
     FontScale { scale: f32, min: f32, max: f32 },
     PageY { page_y: f32 },
+    ImageBytes { bytes: usize, max: usize },
+    ImageSize { width: u32, height: u32 },
+    DecodedBytes { bytes: u64, max: u64 },
 }
 
 impl LimitError {
@@ -62,6 +73,9 @@ impl LimitError {
             LimitError::SurfaceWidth { .. } => "width-out-of-range",
             LimitError::FontScale { .. } => "font-scale-out-of-range",
             LimitError::PageY { .. } => "page-y-out-of-range",
+            LimitError::ImageBytes { .. }
+            | LimitError::ImageSize { .. }
+            | LimitError::DecodedBytes { .. } => "image-too-large",
         }
     }
 }
@@ -94,6 +108,16 @@ impl fmt::Display for LimitError {
             LimitError::PageY { page_y } => {
                 write!(f, "page y {page_y} px is outside 0 to 1")
             }
+            LimitError::ImageBytes { bytes, max } => {
+                write!(f, "encoded image of {bytes} bytes exceeds {max} bytes")
+            }
+            LimitError::ImageSize { width, height } => write!(
+                f,
+                "image of {width} by {height} px exceeds the side or pixel limit"
+            ),
+            LimitError::DecodedBytes { bytes, max } => {
+                write!(f, "decoded images of {bytes} bytes exceed {max} bytes")
+            }
             LimitError::Bytes { pixels } => {
                 write!(
                     f,
@@ -115,6 +139,36 @@ impl Limits {
             });
         }
         Ok(())
+    }
+
+    pub(crate) fn image_bytes(&self, bytes: usize) -> Result<(), LimitError> {
+        if bytes > self.max_image_bytes {
+            return Err(LimitError::ImageBytes {
+                bytes,
+                max: self.max_image_bytes,
+            });
+        }
+        Ok(())
+    }
+
+    pub(crate) fn image_size(&self, width: u32, height: u32) -> Result<u64, LimitError> {
+        let pixels = width as u64 * height as u64;
+        if width == 0
+            || height == 0
+            || width > self.max_image_side
+            || height > self.max_image_side
+            || pixels > self.max_image_pixels
+        {
+            return Err(LimitError::ImageSize { width, height });
+        }
+        let bytes = pixels * 4;
+        if bytes > self.max_decoded_bytes {
+            return Err(LimitError::DecodedBytes {
+                bytes,
+                max: self.max_decoded_bytes,
+            });
+        }
+        Ok(bytes)
     }
 
     pub(crate) fn page_y(&self, page_y: f32) -> Result<(), LimitError> {

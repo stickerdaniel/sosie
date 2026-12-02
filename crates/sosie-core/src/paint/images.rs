@@ -1,0 +1,251 @@
+use crate::limits::{LimitError, Limits};
+use std::fmt;
+use std::io::Cursor;
+use zune_jpeg::zune_core::colorspace::ColorSpace;
+use zune_jpeg::zune_core::options::DecoderOptions;
+use zune_jpeg::JpegDecoder;
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Bitmap {
+    pub width: u32,
+    pub height: u32,
+    pub premultiplied: Vec<u8>,
+}
+
+impl fmt::Debug for Bitmap {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Bitmap({}x{})", self.width, self.height)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ImageError {
+    Limit(LimitError),
+    Unsupported,
+    Corrupt(String),
+}
+
+impl ImageError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            ImageError::Limit(e) => e.code(),
+            ImageError::Unsupported => "image-unsupported",
+            ImageError::Corrupt(_) => "image-corrupt",
+        }
+    }
+}
+
+impl fmt::Display for ImageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ImageError::Limit(e) => write!(f, "{}: {e}", e.code()),
+            ImageError::Unsupported => {
+                write!(f, "{}: the image is neither PNG nor JPEG", self.code())
+            }
+            ImageError::Corrupt(why) => write!(f, "{}: {why}", self.code()),
+        }
+    }
+}
+
+impl std::error::Error for ImageError {}
+
+impl From<LimitError> for ImageError {
+    fn from(e: LimitError) -> Self {
+        ImageError::Limit(e)
+    }
+}
+
+pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
+    limits.image_bytes(bytes.len())?;
+    let (width, height, rgba) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        png_rgba(bytes, limits)?
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        jpeg_rgba(bytes, limits)?
+    } else {
+        return Err(ImageError::Unsupported);
+    };
+    Ok(Bitmap {
+        width,
+        height,
+        premultiplied: premultiply(rgba),
+    })
+}
+
+fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let corrupt = |e: png::DecodingError| ImageError::Corrupt(e.to_string());
+    let mut decoder = png::Decoder::new_with_limits(
+        Cursor::new(bytes),
+        png::Limits {
+            bytes: usize::try_from(limits.max_decoded_bytes).unwrap_or(usize::MAX),
+        },
+    );
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().map_err(corrupt)?;
+    let (width, height) = (reader.info().width, reader.info().height);
+    limits.image_size(width, height)?;
+    let size = reader
+        .output_buffer_size()
+        .ok_or(ImageError::Limit(LimitError::ImageSize { width, height }))?;
+    let mut buf = vec![0; size];
+    let info = reader.next_frame(&mut buf).map_err(corrupt)?;
+    let (w, h) = (info.width, info.height);
+    let line = info.line_size;
+    let channels = match info.color_type {
+        png::ColorType::Grayscale => 1,
+        png::ColorType::GrayscaleAlpha => 2,
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        png::ColorType::Indexed => return Err(ImageError::Unsupported),
+    };
+    let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
+    for y in 0..h as usize {
+        let row = &buf[y * line..y * line + w as usize * channels];
+        for px in row.chunks_exact(channels) {
+            rgba.extend_from_slice(&match *px {
+                [v] => [v, v, v, 255],
+                [v, a] => [v, v, v, a],
+                [r, g, b] => [r, g, b, 255],
+                [r, g, b, a] => [r, g, b, a],
+                _ => unreachable!("chunks_exact yields {channels} samples"),
+            });
+        }
+    }
+    Ok((w, h, rgba))
+}
+
+fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let corrupt = |e: zune_jpeg::errors::DecodeErrors| ImageError::Corrupt(format!("{e:?}"));
+    let side = limits.max_image_side as usize;
+    let options = DecoderOptions::default()
+        .set_max_width(side)
+        .set_max_height(side)
+        .jpeg_set_out_colorspace(ColorSpace::RGBA);
+    let mut decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
+    decoder.decode_headers().map_err(corrupt)?;
+    let info = decoder
+        .info()
+        .ok_or_else(|| ImageError::Corrupt("JPEG header without a frame".to_string()))?;
+    let (width, height) = (u32::from(info.width), u32::from(info.height));
+    limits.image_size(width, height)?;
+    let rgba = decoder.decode().map_err(corrupt)?;
+    if rgba.len() != width as usize * height as usize * 4 {
+        return Err(ImageError::Corrupt(format!(
+            "JPEG decoded to {} bytes for {width} by {height} px",
+            rgba.len()
+        )));
+    }
+    Ok((width, height, rgba))
+}
+
+fn premultiply(mut rgba: Vec<u8>) -> Vec<u8> {
+    for px in rgba.as_chunks_mut::<4>().0 {
+        let a = px[3] as u32;
+        if a == 255 {
+            continue;
+        }
+        for c in &mut px[..3] {
+            let v = *c as u32 * a + 128;
+            *c = ((v + (v >> 8)) >> 8) as u8;
+        }
+    }
+    rgba
+}
+
+pub(crate) fn sample(bitmap: &Bitmap, x: f32, y: f32) -> [u32; 4] {
+    let (w, h) = (bitmap.width as i64, bitmap.height as i64);
+    let fx = x.floor();
+    let fy = y.floor();
+    let (tx, ty) = (x - fx, y - fy);
+    let at = |ix: i64, iy: i64| -> [f32; 4] {
+        let i = ((iy.clamp(0, h - 1) * w + ix.clamp(0, w - 1)) * 4) as usize;
+        let p = &bitmap.premultiplied[i..i + 4];
+        [p[0] as f32, p[1] as f32, p[2] as f32, p[3] as f32]
+    };
+    let (ix, iy) = (fx as i64, fy as i64);
+    let (a, b, c, d) = (
+        at(ix, iy),
+        at(ix + 1, iy),
+        at(ix, iy + 1),
+        at(ix + 1, iy + 1),
+    );
+    std::array::from_fn(|k| {
+        let top = a[k] + (b[k] - a[k]) * tx;
+        let bottom = c[k] + (d[k] - c[k]) * tx;
+        (top + (bottom - top) * ty).round().clamp(0.0, 255.0) as u32
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn png(w: u32, h: u32, color: png::ColorType, data: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut enc = png::Encoder::new(&mut out, w, h);
+        enc.set_color(color);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().unwrap();
+        writer.write_image_data(data).unwrap();
+        writer.finish().unwrap();
+        out
+    }
+
+    #[test]
+    fn png_pixels_come_back_premultiplied() {
+        let bytes = png(
+            2,
+            1,
+            png::ColorType::Rgba,
+            &[255, 0, 0, 255, 0, 0, 255, 128],
+        );
+        let b = decode(&bytes, &Limits::default()).unwrap();
+        assert_eq!((b.width, b.height), (2, 1));
+        assert_eq!(b.premultiplied, vec![255, 0, 0, 255, 0, 0, 128, 128]);
+        let gray = png(1, 1, png::ColorType::Grayscale, &[7]);
+        assert_eq!(
+            decode(&gray, &Limits::default()).unwrap().premultiplied,
+            vec![7, 7, 7, 255]
+        );
+    }
+
+    #[test]
+    fn oversized_images_fail_before_decoding() {
+        let bytes = png(3, 2, png::ColorType::Rgb, &[0; 18]);
+        let narrow = Limits {
+            max_image_side: 2,
+            ..Limits::default()
+        };
+        assert_eq!(
+            decode(&bytes, &narrow).unwrap_err().code(),
+            "image-too-large"
+        );
+        let small = Limits {
+            max_image_bytes: bytes.len() - 1,
+            ..Limits::default()
+        };
+        assert_eq!(
+            decode(&bytes, &small).unwrap_err().code(),
+            "image-too-large"
+        );
+    }
+
+    #[test]
+    fn unknown_and_truncated_bytes_fail_with_their_codes() {
+        assert_eq!(
+            decode(b"GIF89a", &Limits::default()).unwrap_err().code(),
+            "image-unsupported"
+        );
+        let bytes = png(4, 4, png::ColorType::Rgb, &[9; 48]);
+        let cut = &bytes[..bytes.len() - 20];
+        assert_eq!(
+            decode(cut, &Limits::default()).unwrap_err().code(),
+            "image-corrupt"
+        );
+        assert_eq!(
+            decode(&[0xff, 0xd8, 0xff, 0xe0, 0, 16], &Limits::default())
+                .unwrap_err()
+                .code(),
+            "image-corrupt"
+        );
+    }
+}

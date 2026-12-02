@@ -4,6 +4,7 @@ mod coverage;
 mod emoji;
 mod encode;
 mod glyph;
+mod images;
 mod shapes;
 
 use crate::color::Rgba;
@@ -11,6 +12,7 @@ use crate::display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
 use crate::fonts::{FaceId, Fonts};
 use crate::limits::{LimitError, Limits};
 pub use encode::{encode, encode_png, EncodeError, Format, WEBP_MAX_SIDE};
+pub use images::{decode as decode_image, Bitmap, ImageError};
 use std::fmt;
 use tiny_skia::{FillRule, Path, PathBuilder};
 
@@ -225,6 +227,55 @@ impl Renderer<'_> {
                 };
                 if let Some(p) = shapes::path(&shape) {
                     self.fill(&p, *color, FillRule::Winding);
+                }
+            }
+            Item::Image { rect, clip, bitmap } => self.image(*rect, clip, bitmap),
+        }
+    }
+
+    fn image(&mut self, rect: Rect, clip: &Shape, bitmap: &Bitmap) {
+        let d = self.dpr;
+        let dev = shapes::scale_rect(rect, d);
+        if !(dev.w > 0.0 && dev.h > 0.0) || bitmap.width == 0 || bitmap.height == 0 {
+            return;
+        }
+        let Some(clip) = shapes::path(&scale_shape(clip, d)) else {
+            return;
+        };
+        let Some(r) = self.region(&clip) else {
+            return;
+        };
+        let Some(cov) = coverage::mask_small(&clip, r.w, r.h, FillRule::Winding, r.left, r.top)
+        else {
+            return;
+        };
+        let (sx, sy) = (bitmap.width as f32 / dev.w, bitmap.height as f32 / dev.h);
+        let pw = self.pm.width as i64;
+        let (xs, ys) = self.visible(r.left as i64, r.w, r.top as i64, r.h);
+        for y in ys {
+            let py = r.top as i64 + y;
+            let fy = (py as f32 + 0.5 - dev.y) * sy - 0.5;
+            if py as f32 + 0.5 < dev.y || py as f32 + 0.5 > dev.y + dev.h {
+                continue;
+            }
+            for x in xs.clone() {
+                let px = r.left as i64 + x;
+                if px as f32 + 0.5 < dev.x || px as f32 + 0.5 > dev.x + dev.w {
+                    continue;
+                }
+                let c = cov[(y * r.w as i64 + x) as usize] as u32;
+                if c == 0 {
+                    continue;
+                }
+                let fx = (px as f32 + 0.5 - dev.x) * sx - 0.5;
+                let s = images::sample(bitmap, fx, fy);
+                let a = (s[3] * c + 127) / 255;
+                let i = ((py * pw + px) * 4) as usize;
+                let inv = 255 - a;
+                for k in 0..3 {
+                    let src = (s[k] * c + 127) / 255;
+                    let dst = self.pm.rgba[i + k] as u32;
+                    self.pm.rgba[i + k] = (src + (dst * inv + 127) / 255).min(255) as u8;
                 }
             }
         }

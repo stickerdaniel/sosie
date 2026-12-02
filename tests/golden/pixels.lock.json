@@ -10,10 +10,16 @@
       "asset": "page-markdown-1.tar.gz",
       "sha256": "fc56fc0e4f582a81681970577cfbe822a142e035cc9bb4e709f5a2d2878fdf32",
       "bytes": 6675853
+    },
+    "goldens-4": {
+      "asset": "page-comment-1.tar.gz",
+      "sha256": "c815dc36ff81b233b6cc5c190d3bad0a9742768e1729acc29bdb85e061da117c",
+      "bytes": 6982742
     }
   },
   "goldens": {
     "synthetic-paint": "goldens-2",
-    "page-markdown": "goldens-3"
+    "page-markdown": "goldens-3",
+    "page-comment": "goldens-4"
   }
 }

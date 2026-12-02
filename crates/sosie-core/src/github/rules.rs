@@ -34,10 +34,8 @@ pub(crate) struct Palette {
 }
 
 pub(crate) struct DiffPalette {
-    pub page: Rgba,
     pub fg: Rgba,
     pub muted: Rgba,
-    pub header: Rgba,
     pub border: Rgba,
     pub line: Rgba,
     pub success: Rgba,
@@ -189,10 +187,8 @@ pub(crate) const DARK: Palette = Palette {
 };
 
 pub(crate) const DIFF_LIGHT: DiffPalette = DiffPalette {
-    page: Rgba { r: 255, g: 255, b: 255, a: 255 },
     fg: Rgba { r: 31, g: 35, b: 40, a: 255 },
     muted: Rgba { r: 89, g: 99, b: 110, a: 255 },
-    header: Rgba { r: 246, g: 248, b: 250, a: 255 },
     border: Rgba { r: 209, g: 217, b: 224, a: 255 },
     line: Rgba { r: 209, g: 217, b: 224, a: 179 },
     success: Rgba { r: 26, g: 127, b: 55, a: 255 },
@@ -213,10 +209,8 @@ pub(crate) const DIFF_LIGHT: DiffPalette = DiffPalette {
 };
 
 pub(crate) const DIFF_DARK: DiffPalette = DiffPalette {
-    page: Rgba { r: 13, g: 17, b: 23, a: 255 },
     fg: Rgba { r: 240, g: 246, b: 252, a: 255 },
     muted: Rgba { r: 145, g: 152, b: 161, a: 255 },
-    header: Rgba { r: 21, g: 27, b: 35, a: 255 },
     border: Rgba { r: 61, g: 68, b: 77, a: 255 },
     line: Rgba { r: 61, g: 68, b: 77, a: 179 },
     success: Rgba { r: 63, g: 185, b: 80, a: 255 },

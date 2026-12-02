@@ -113,9 +113,7 @@ pub struct Rendered {
 const RADIUS: f32 = 6.0;
 const THREAD_INSET: f32 = 40.0;
 const THREAD_GAP: f32 = 16.0;
-const PATH_HEADER: f32 = 44.0;
 const PATH_X: f32 = 45.0;
-const PATH_TOP: f32 = 14.0;
 const LABEL_ROW: f32 = 35.0;
 const ROW: f32 = 20.0;
 const HUNK_ROW: f32 = 28.0;
@@ -606,6 +604,9 @@ impl Ctx<'_> {
         }
 
         let mut row_rects = Vec::with_capacity(t.rows.len());
+        self.opts
+            .limits
+            .output(width, y + t.rows.len() as f32 * HUNK_ROW, self.opts.dpr)?;
         if !t.rows.is_empty() {
             let num_style = self.mono(ROW, diff.muted);
             let code_x = x0 + 1.0 + 2.0 * NUM_WIDTH;
@@ -909,8 +910,22 @@ fn context<'a>(fonts: &'a Fonts, opts: &'a Options) -> Result<Ctx<'a>, CommentEr
     })
 }
 
-fn check_html(opts: &Options, html: &str) -> Result<(), CommentError> {
-    opts.limits.html(html)?;
+fn thread_bytes(t: &Thread<'_>) -> usize {
+    let rows: usize = t.rows.iter().map(|r| r.html.len()).sum();
+    let suggested: usize = t
+        .suggestions
+        .iter()
+        .flat_map(|s| &s.rows)
+        .map(|r| r.html.len())
+        .sum();
+    t.path.len() + t.body_html.len() + rows + suggested
+}
+
+fn check_bytes(opts: &Options, bytes: usize) -> Result<(), CommentError> {
+    let max = opts.limits.max_html_bytes;
+    if bytes > max {
+        return Err(crate::limits::LimitError::Html { bytes, max }.into());
+    }
     Ok(())
 }
 
@@ -926,7 +941,7 @@ pub fn render_thread(
     thread: &Thread<'_>,
     opts: &Options,
 ) -> Result<Rendered, CommentError> {
-    check_html(opts, thread.body_html)?;
+    check_bytes(opts, thread_bytes(thread))?;
     let mut ctx = context(fonts, opts)?;
     let avatar = decode(&opts.limits, author.avatar)?;
     if avatar.is_none() {
@@ -966,12 +981,9 @@ pub fn render_review(
     review: &Review<'_>,
     opts: &Options,
 ) -> Result<Rendered, CommentError> {
-    if let Some(body) = review.body_html {
-        check_html(opts, body)?;
-    }
-    for t in review.threads {
-        check_html(opts, t.body_html)?;
-    }
+    let bytes = review.body_html.map_or(0, str::len)
+        + review.threads.iter().map(thread_bytes).sum::<usize>();
+    check_bytes(opts, bytes)?;
     let mut ctx = context(fonts, opts)?;
     let chrome = ctx.chrome;
     let diff = ctx.diff;
@@ -1234,6 +1246,7 @@ pub fn render_review(
             tw,
         )?;
         y += g.rect.h + THREAD_GAP;
+        opts.limits.output(width, y, opts.dpr)?;
         threads.push(g);
     }
     let height = y;

@@ -137,22 +137,9 @@ pub fn mark(runs: &[Run], ranges: &[(usize, usize)]) -> Vec<Run> {
     out
 }
 
-pub fn highlighted_lines(pre_html: &str, max_depth: usize) -> Result<Vec<Vec<Run>>, usize> {
-    let tree = html::parse(pre_html, max_depth)?;
-    let mut code = None;
-    let mut stack = vec![Tree::ROOT];
-    while let Some(id) = stack.pop() {
-        if tree.name(id) == Some("pre") {
-            code = Some(id);
-            break;
-        }
-        stack.extend(tree.children(id).iter().rev());
-    }
-    let Some(pre) = code else {
-        return Ok(Vec::new());
-    };
+fn lines_of(tree: &Tree, pre: NodeId) -> Vec<Vec<Run>> {
     let mut lines = vec![Vec::new()];
-    for run in node_runs(&tree, pre) {
+    for run in node_runs(tree, pre) {
         let mut parts = run.text.split('\n').peekable();
         while let Some(part) = parts.next() {
             if let Some(line) = lines.last_mut().filter(|_| !part.is_empty()) {
@@ -170,7 +157,21 @@ pub fn highlighted_lines(pre_html: &str, max_depth: usize) -> Result<Vec<Vec<Run
     if lines.last().is_some_and(Vec::is_empty) && lines.len() > 1 {
         lines.pop();
     }
-    Ok(lines)
+    lines
+}
+
+pub fn highlighted_blocks(html: &str, max_depth: usize) -> Result<Vec<Vec<Vec<Run>>>, usize> {
+    let tree = html::parse(html, max_depth)?;
+    let mut blocks = Vec::new();
+    let mut stack = vec![Tree::ROOT];
+    while let Some(id) = stack.pop() {
+        if tree.name(id) == Some("pre") {
+            blocks.push(lines_of(&tree, id));
+            continue;
+        }
+        stack.extend(tree.children(id).iter().rev());
+    }
+    Ok(blocks)
 }
 
 pub(crate) fn parse_blob(tree: &Tree, blob: NodeId) -> Suggestion {
@@ -229,12 +230,14 @@ mod tests {
     }
 
     #[test]
-    fn highlighted_lines_follow_newlines_inside_spans() {
-        let lines = highlighted_lines(
-            "<div class=\"highlight\"><pre><span class=\"pl-c\">/* a\nb */</span>\nc\n</pre></div>",
+    fn highlighted_blocks_split_lines_inside_spans() {
+        let blocks = highlighted_blocks(
+            "<div class=\"highlight\"><pre><span class=\"pl-c\">/* a\nb */</span>\nc\n</pre></div><pre>d</pre>",
             32,
         )
         .unwrap();
+        assert_eq!(blocks.len(), 2);
+        let lines = &blocks[0];
         let text: Vec<String> = lines
             .iter()
             .map(|l| l.iter().map(|r| r.text.as_str()).collect())

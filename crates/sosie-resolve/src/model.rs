@@ -94,11 +94,108 @@ pub struct CommentSurface {
     pub resolve: Option<Cost>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RowKind {
+    Context,
+    Addition,
+    Deletion,
+    Hunk,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Side {
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Event {
+    Comment,
+    Approve,
+    RequestChanges,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiffRow {
+    pub kind: RowKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right: Option<u32>,
+    pub html: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuggestionRow {
+    pub kind: RowKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    pub html: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Range {
+    pub start: Side,
+    pub end: Side,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thread {
+    pub path: String,
+    #[serde(default)]
+    pub rows: Vec<DiffRow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<Range>,
+    pub body: Html,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suggestions: Vec<Vec<SuggestionRow>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewSurface {
+    pub event: Event,
+    pub author: Author,
+    #[serde(rename = "reviewerIsAuthor")]
+    pub reviewer_is_author: bool,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    pub now: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<Html>,
+    pub threads: Vec<Thread>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolve: Option<Cost>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewCommentSurface {
+    pub author: Author,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    pub now: String,
+    pub thread: Thread,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolve: Option<Cost>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Resolved {
     Markdown(MarkdownSurface),
     Comment(CommentSurface),
+    Review(ReviewSurface),
+    ReviewComment(ReviewCommentSurface),
 }
+
+pub const KINDS: [&str; 4] = ["markdown", "comment", "review", "review-comment"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModelError {
@@ -133,7 +230,8 @@ impl fmt::Display for ModelError {
             }
             ModelError::UnknownKind(kind) => write!(
                 f,
-                "{code}: kind {kind:?} is not one of \"markdown\", \"comment\""
+                "{code}: kind {kind:?} is not one of {}",
+                KINDS.map(|k| format!("{k:?}")).join(", ")
             ),
         }
     }
@@ -177,6 +275,8 @@ impl Resolved {
         match kind.as_str() {
             "markdown" => strict(map).map(Resolved::Markdown),
             "comment" => strict(map).map(Resolved::Comment),
+            "review" => strict(map).map(Resolved::Review),
+            "review-comment" => strict(map).map(Resolved::ReviewComment),
             _ => Err(ModelError::UnknownKind(kind)),
         }
     }
@@ -185,6 +285,8 @@ impl Resolved {
         let (kind, value) = match self {
             Resolved::Markdown(m) => ("markdown", serde_json::to_value(m)),
             Resolved::Comment(c) => ("comment", serde_json::to_value(c)),
+            Resolved::Review(r) => ("review", serde_json::to_value(r)),
+            Resolved::ReviewComment(r) => ("review-comment", serde_json::to_value(r)),
         };
         let Ok(Value::Object(fields)) = value else {
             unreachable!("surfaces serialize to objects")
@@ -202,6 +304,17 @@ impl Resolved {
         match self {
             Resolved::Markdown(m) => m.resolve.as_ref(),
             Resolved::Comment(c) => c.resolve.as_ref(),
+            Resolved::Review(r) => r.resolve.as_ref(),
+            Resolved::ReviewComment(r) => r.resolve.as_ref(),
+        }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Resolved::Markdown(_) => KINDS[0],
+            Resolved::Comment(_) => KINDS[1],
+            Resolved::Review(_) => KINDS[2],
+            Resolved::ReviewComment(_) => KINDS[3],
         }
     }
 }
@@ -236,7 +349,7 @@ mod tests {
     fn unknown_fields_kinds_and_sizes_fail_with_their_codes() {
         let extra = COMMENT.replace("\"now\"", "\"subject_type\": \"line\", \"now\"");
         let nested = COMMENT.replace("\"origin\": \"posted\"", "\"origin\": \"posted\", \"x\": 1");
-        let kind = COMMENT.replace("\"comment\"", "\"review\"");
+        let kind = COMMENT.replace("\"comment\"", "\"readme\"");
         for (input, code) in [
             (extra.as_str(), "unknown-field"),
             (nested.as_str(), "unknown-field"),

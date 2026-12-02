@@ -110,10 +110,8 @@ function diffPalette(theme) {
   const t = tokens[theme];
   const d = (name) => rgba(hex(t[name]));
   return `pub(crate) const DIFF_${theme.toUpperCase()}: DiffPalette = DiffPalette {
-    page: ${d("bgColor-default")},
     fg: ${d("fgColor-default")},
     muted: ${d("fgColor-muted")},
-    header: ${d("bgColor-muted")},
     border: ${d("borderColor-default")},
     line: ${d("borderColor-muted")},
     success: ${d("fgColor-success")},
@@ -212,10 +210,8 @@ pub(crate) struct Palette {
 }
 
 pub(crate) struct DiffPalette {
-    pub page: Rgba,
     pub fg: Rgba,
     pub muted: Rgba,
-    pub header: Rgba,
     pub border: Rgba,
     pub line: Rgba,
     pub success: Rgba,

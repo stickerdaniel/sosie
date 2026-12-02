@@ -111,11 +111,12 @@ fn deflate(
     let before = (d.total_in(), d.total_out());
     let status = d.compress(input, out, flush).ok()?;
     let used = (d.total_in() - before.0) as usize;
+    let written = (d.total_out() - before.1) as usize;
     let done = match flush {
         zlib_rs::DeflateFlush::Finish => matches!(status, zlib_rs::Status::StreamEnd),
-        _ => matches!(status, zlib_rs::Status::Ok),
+        _ => matches!(status, zlib_rs::Status::Ok) && written < out.len(),
     };
-    (done && used == input.len()).then_some((d.total_out() - before.1) as usize)
+    (done && used == input.len()).then_some(written)
 }
 
 fn single(filtered: &[u8]) -> Option<Vec<u8>> {
@@ -184,21 +185,32 @@ pub(super) fn zlib(rgba: &[u8], width: u32, height: u32, threads: usize) -> Opti
         return single(&filtered);
     }
     let count = total.div_ceil(CHUNK);
-    let workers = threads.clamp(1, count);
+    let workers = threads.clamp(1, count).min(height as usize);
     let per = count.div_ceil(workers);
     let parts: Vec<Piece> = if workers == 1 {
         pieces(rgba, stride, total, 0..count)?
     } else {
+        let ranges: Vec<_> = (0..count)
+            .step_by(per)
+            .map(|first| first..(first + per).min(count))
+            .collect();
         std::thread::scope(|s| {
-            let handles: Vec<_> = (0..count)
-                .step_by(per)
-                .map(|first| {
-                    s.spawn(move || pieces(rgba, stride, total, first..(first + per).min(count)))
+            let handles: Vec<_> = ranges
+                .iter()
+                .map(|r| {
+                    let r = r.clone();
+                    std::thread::Builder::new()
+                        .spawn_scoped(s, move || pieces(rgba, stride, total, r))
+                        .ok()
                 })
                 .collect();
             handles
                 .into_iter()
-                .map(|h| h.join().ok().flatten())
+                .zip(&ranges)
+                .map(|(h, r)| match h {
+                    Some(h) => h.join().ok().flatten(),
+                    None => pieces(rgba, stride, total, r.clone()),
+                })
                 .collect::<Option<Vec<_>>>()
         })?
         .into_iter()
@@ -246,11 +258,13 @@ mod tests {
 
     #[test]
     fn every_thread_count_gives_the_same_stream() {
-        let (w, h) = (700, 500);
-        let rgba = image(w, h);
-        let one = zlib(&rgba, w, h, 1).unwrap();
-        for t in [2, 3, 4, 8, 64] {
-            assert!(zlib(&rgba, w, h, t).unwrap() == one, "{t} threads");
+        for (w, h) in [(700, 500), (70_000, 1), (40_000, 3)] {
+            let rgba = image(w, h);
+            let one = zlib(&rgba, w, h, 1).unwrap();
+            assert_eq!(inflate(&one).len(), h as usize * (w as usize * BPP + 1));
+            for t in [2, 3, 4, 8, 64] {
+                assert!(zlib(&rgba, w, h, t).unwrap() == one, "{w}x{h}, {t} threads");
+            }
         }
     }
 

@@ -9,6 +9,8 @@ const FONTS = "assets/fonts.lock.json";
 const UPSTREAM = "assets/upstream.lock.json";
 const PAGE_FIXTURES = "tests/fixtures/github/markdown";
 const PAGE_GEOMETRY = "tests/golden/page/markdown";
+const COMMENT_GEOMETRY = "tests/golden/page/comment";
+const AVATARS = "tests/fixtures/github/avatars";
 
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const hashes = (paths) => Object.fromEntries(paths.map((p) => [p, sha(p)]));
@@ -57,18 +59,19 @@ function verified(path) {
   return { image: v.image, host: v.host, arch: v.arch, container: v.container, browser: v.browser, date: v.date };
 }
 
-function pageCapture(dir) {
+function pageCapture(dir, masks) {
   const stamp = json(join(dir, "stamp.json"));
   return {
     reference: verified(join(dir, "verify.json")),
     browser: stamp.browser,
+    ...(stamp.harness ? { harness: stamp.harness } : {}),
     launchArgs: stamp.launchArgs,
     clock: stamp.clock,
     locale: "en-US",
     timezone: "UTC",
     dpr: 2,
     fonts: referenceFonts(),
-    masks: ["clipboard-copy"],
+    masks,
     date: stamp.takenAt.slice(0, 10),
   };
 }
@@ -117,11 +120,23 @@ function describe() {
     },
     "page-markdown": {
       class: "page",
+      source: "--pages",
+      masks: ["clipboard-copy"],
       viewport: { widths: [390, 800], themes: ["light", "dark"] },
       crop: "content box of the comment's innermost .markdown-body",
       inputs: hashes(files(PAGE_FIXTURES).sort()),
       geometry: hashes(files(PAGE_GEOMETRY).sort()),
       harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+    },
+    "page-comment": {
+      class: "page",
+      source: "--comments",
+      masks: ["control", "clipboard-copy"],
+      viewport: { widths: [390, 800], themes: ["light", "dark"], pages: ["issue", "pull"] },
+      crop: "border box of the whole timeline comment, header and body",
+      inputs: hashes([...files(PAGE_FIXTURES), ...files(AVATARS)].sort()),
+      geometry: hashes(files(COMMENT_GEOMETRY).sort()),
+      harness: hashes(["tools/oracle/comments.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-comments.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
     },
   };
 }
@@ -137,13 +152,13 @@ function write() {
   const verify = option("--verify");
   const pages = option("--pages");
   const goldens = {};
-  for (const [name, { logs, ...rest }] of Object.entries(describe())) {
+  for (const [name, { logs, source, masks, ...rest }] of Object.entries(describe())) {
     const tag = lock.goldens[name];
     let taken;
-    if (rest.class === "page") taken = pages ? pageCapture(pages) : old[name]?.capture;
+    if (rest.class === "page") taken = option(source) ? pageCapture(option(source), masks) : old[name]?.capture;
     else if (logs.every((l) => existsSync(l))) taken = capture(logs);
     else taken = old[name] && { ...old[name].capture, fonts: referenceFonts(), ...(verify ? { reference: verified(verify) } : {}) };
-    if (!taken) throw new Error(`${name}: no capture record; pass ${rest.class === "page" ? "--pages <dir>" : "the capture logs"}`);
+    if (!taken) throw new Error(`${name}: no capture record; pass ${rest.class === "page" ? `${source} <dir>` : "the capture logs"}`);
     goldens[name] = { ...rest, capture: taken, bundle: tag ? { tag, ...lock.bundles[tag] } : null };
   }
   if (pages) writeFileSync(UPSTREAM, JSON.stringify(upstream(pages), null, 2) + "\n");

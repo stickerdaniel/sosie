@@ -84,7 +84,7 @@ fn a_wrapped_name_warns_on_stderr_and_still_writes_both_files() {
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert_eq!(
         stderr(&out),
-        "sosie: warning: metrics[1] name wraps onto 2 lines in the 250 px name column: \"First Contentful Paint on a cold cache\"; a shorter name keeps the row on one line\n"
+        "sosie: warning: name-wrapped: metrics[1] name wraps onto 2 lines in the 250 px name column: \"First Contentful Paint on a cold cache\"; a shorter name keeps the row on one line\n"
     );
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
@@ -157,7 +157,7 @@ fn a_malformed_metric_exits_2_naming_its_index() {
     let out = sosie(&dir, &["chart", "bad.json", "bars"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(
-        stderr(&out).starts_with("metrics.json: metrics[1] needs a name"),
+        stderr(&out).starts_with("sosie: bad.json: metrics[1] needs a name"),
         "{}",
         stderr(&out)
     );
@@ -196,7 +196,7 @@ fn version_prints_the_workspace_version() {
 
 #[test]
 fn help_names_the_receivers_that_need_png() {
-    let out = sosie(&scratch("help"), &["--help"]);
+    let out = sosie(&scratch("help"), &["chart", "--help"]);
     assert_eq!(out.status.code(), Some(0));
     let help = String::from_utf8_lossy(&out.stdout);
     for receiver in [
@@ -212,7 +212,7 @@ fn help_names_the_receivers_that_need_png() {
 
 #[test]
 fn help_names_the_wrapped_name_warning_and_the_width_range() {
-    let out = sosie(&scratch("help-warning"), &["--help"]);
+    let out = sosie(&scratch("help-warning"), &["chart", "--help"]);
     let help = String::from_utf8_lossy(&out.stdout);
     for text in [
         "250 px name column",
@@ -233,7 +233,7 @@ fn a_directory_at_the_dark_path_fails_before_any_change() {
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(
         stderr(&out),
-        "bars-dark.webp: exists and is not a regular file\n"
+        "sosie: bars-dark.webp: exists and is not a regular file\n"
     );
     assert_eq!(
         fs::read_to_string(dir.join("bars-light.webp")).unwrap(),
@@ -259,7 +259,7 @@ fn a_symlink_at_the_light_path_fails_before_any_change() {
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(
         stderr(&out),
-        "bars-light.webp: exists and is not a regular file\n"
+        "sosie: bars-light.webp: exists and is not a regular file\n"
     );
     assert!(fs::symlink_metadata(dir.join("bars-light.webp"))
         .unwrap()

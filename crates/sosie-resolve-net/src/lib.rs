@@ -1,0 +1,474 @@
+#![forbid(unsafe_code)]
+
+use sosie_resolve::{Fetch, FetchError, Method, Request, Response};
+use std::fmt;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use ureq::http::Uri;
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use ureq::Agent;
+
+pub const API_HOST: &str = "api.github.com";
+pub const MAX_REDIRECTS: usize = 3;
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_BODY: u64 = 16 << 20;
+
+pub fn is_public(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_public_v4(v4),
+        IpAddr::V6(v6) => match (v6.to_ipv4_mapped(), v6.segments()) {
+            (Some(v4), _) => is_public_v4(v4),
+            (None, [0x0064, 0xff9b, 0, 0, 0, 0, ..]) => {
+                let [.., a, b, c, d] = v6.octets();
+                is_public_v4(Ipv4Addr::new(a, b, c, d))
+            }
+            _ => is_public_v6(v6),
+        },
+    }
+}
+
+fn is_public_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    !(ip.is_unspecified()
+        || ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || ip.is_multicast()
+        || a == 0
+        || (a == 100 && (64..128).contains(&b))
+        || (a == 192 && b == 0 && ip.octets()[2] == 0)
+        || (a == 198 && (18..20).contains(&b))
+        || a >= 240)
+}
+
+fn is_public_v6(ip: Ipv6Addr) -> bool {
+    let first = ip.segments()[0];
+    !(ip.is_unspecified()
+        || ip.is_loopback()
+        || ip.is_multicast()
+        || (first & 0xfe00) == 0xfc00
+        || (first & 0xffc0) == 0xfe80
+        || (first & 0xffc0) == 0xfec0
+        || first == 0x2001 && ip.segments()[1] == 0x0db8
+        || first == 0x0064 && ip.segments()[1] == 0xff9b)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal(pub String);
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+pub fn check_addresses(host: &str, addrs: &[SocketAddr], allow: &[IpAddr]) -> Result<(), Refusal> {
+    match addrs
+        .iter()
+        .find(|a| !is_public(a.ip()) && !allow.contains(&a.ip()))
+    {
+        Some(bad) => Err(Refusal(format!(
+            "{host} resolves to {}, a loopback, private or link-local address",
+            bad.ip()
+        ))),
+        None => Ok(()),
+    }
+}
+
+pub fn check_url(url: &str) -> Result<String, Refusal> {
+    let uri: Uri = url
+        .parse()
+        .map_err(|_| Refusal(format!("{url} is not a URL")))?;
+    if uri.scheme_str() != Some("https") {
+        return Err(Refusal(format!("{url} is not an https URL")));
+    }
+    let host = uri
+        .host()
+        .ok_or_else(|| Refusal(format!("{url} names no host")))?;
+    if uri.authority().is_some_and(|a| a.as_str().contains('@')) {
+        return Err(Refusal(format!("{url} carries credentials")));
+    }
+    Ok(host.to_ascii_lowercase())
+}
+
+pub fn sends_token(url: &str) -> bool {
+    check_url(url).is_ok_and(|host| host == API_HOST)
+}
+
+#[derive(Debug)]
+struct PolicyResolver {
+    allow: Vec<IpAddr>,
+    refusal: Arc<Mutex<Option<Refusal>>>,
+}
+
+impl Resolver for PolicyResolver {
+    fn resolve(
+        &self,
+        uri: &Uri,
+        config: &ureq::config::Config,
+        timeout: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let addrs = DefaultResolver::default().resolve(uri, config, timeout)?;
+        let host = uri.host().unwrap_or_default();
+        if let Err(refusal) = check_addresses(host, &addrs, &self.allow) {
+            if let Ok(mut slot) = self.refusal.lock() {
+                *slot = Some(refusal);
+            }
+            return Err(ureq::Error::HostNotFound);
+        }
+        Ok(addrs)
+    }
+}
+
+pub struct Raw {
+    pub status: u16,
+    pub location: Option<String>,
+    pub body: Vec<u8>,
+}
+
+pub struct Hop<'a> {
+    pub method: Method,
+    pub url: &'a str,
+    pub token: Option<&'a str>,
+    pub body: Option<&'a [u8]>,
+    pub timeout: Duration,
+}
+
+pub fn follow(
+    request: &Request,
+    token: Option<&str>,
+    deadline: Instant,
+    mut send: impl FnMut(&Hop<'_>) -> Result<Raw, FetchError>,
+) -> Result<Response, FetchError> {
+    let refused = |r: Refusal| FetchError {
+        code: "fetch-refused",
+        reason: r.0,
+    };
+    let mut url = request.url.clone();
+    let mut method = request.method;
+    let mut body = request.body.clone();
+    for hop in 0..=MAX_REDIRECTS {
+        let host = check_url(&url).map_err(refused)?;
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(FetchError {
+                code: "fetch-timeout",
+                reason: format!(
+                    "{url}: the resolve took longer than {} s",
+                    TOTAL_TIMEOUT.as_secs()
+                ),
+            });
+        }
+        let raw = send(&Hop {
+            method,
+            url: &url,
+            token: token.filter(|_| host == API_HOST),
+            body: body.as_deref(),
+            timeout: left.min(REQUEST_TIMEOUT),
+        })?;
+        if !matches!(raw.status, 301 | 302 | 303 | 307 | 308) {
+            return Ok(Response {
+                status: raw.status,
+                body: raw.body,
+            });
+        }
+        if hop == MAX_REDIRECTS {
+            break;
+        }
+        let location = raw.location.ok_or_else(|| FetchError {
+            code: "fetch-redirect",
+            reason: format!("{url}: HTTP {} without a Location", raw.status),
+        })?;
+        let next = resolve_location(&url, &location).map_err(refused)?;
+        if raw.status == 303 || (method == Method::Post && matches!(raw.status, 301 | 302)) {
+            method = Method::Get;
+            body = None;
+        }
+        url = next;
+    }
+    Err(FetchError {
+        code: "fetch-redirect",
+        reason: format!("{} redirects more than {MAX_REDIRECTS} times", request.url),
+    })
+}
+
+fn resolve_location(base: &str, location: &str) -> Result<String, Refusal> {
+    if location.starts_with("https://") || location.starts_with("http://") {
+        return Ok(location.to_string());
+    }
+    let uri: Uri = base
+        .parse()
+        .map_err(|_| Refusal(format!("{base} is not a URL")))?;
+    let authority = uri.authority().map(|a| a.as_str()).unwrap_or_default();
+    if let Some(rest) = location.strip_prefix("//") {
+        return Ok(format!("https://{rest}"));
+    }
+    if location.starts_with('/') {
+        return Ok(format!("https://{authority}{location}"));
+    }
+    Err(Refusal(format!(
+        "{base} redirects to the relative location {location:?}"
+    )))
+}
+
+pub struct Net {
+    agent: Agent,
+    token: Option<String>,
+    deadline: Instant,
+    refusal: Arc<Mutex<Option<Refusal>>>,
+    user_agent: String,
+}
+
+impl Net {
+    pub fn new(token: Option<String>, allow: Vec<IpAddr>) -> Net {
+        let refusal = Arc::new(Mutex::new(None));
+        let config = Agent::config_builder()
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .https_only(true)
+            .proxy(None)
+            .build();
+        let agent = Agent::with_parts(
+            config,
+            DefaultConnector::new(),
+            PolicyResolver {
+                allow,
+                refusal: refusal.clone(),
+            },
+        );
+        Net {
+            agent,
+            token: token.filter(|t| !t.is_empty()),
+            deadline: Instant::now() + TOTAL_TIMEOUT,
+            refusal,
+            user_agent: format!("sosie/{}", env!("CARGO_PKG_VERSION")),
+        }
+    }
+
+    pub fn from_env() -> Net {
+        let token = std::env::var("GH_TOKEN")
+            .ok()
+            .filter(|t| !t.is_empty())
+            .or_else(|| std::env::var("GITHUB_TOKEN").ok());
+        Net::new(token, Vec::new())
+    }
+
+    fn send(&self, hop: &Hop<'_>) -> Result<Raw, FetchError> {
+        let fail = |e: ureq::Error| {
+            let refused = self.refusal.lock().ok().and_then(|mut r| r.take());
+            match refused {
+                Some(r) => FetchError {
+                    code: "fetch-refused",
+                    reason: r.0,
+                },
+                None => FetchError {
+                    code: "fetch-failed",
+                    reason: format!("{}: {e}", hop.url),
+                },
+            }
+        };
+        let accept = if hop.url.starts_with("https://api.github.com/") {
+            "application/vnd.github+json"
+        } else {
+            "*/*"
+        };
+        let mut response = match (hop.method, hop.body) {
+            (Method::Post, body) => {
+                let mut b = self
+                    .agent
+                    .post(hop.url)
+                    .config()
+                    .timeout_global(Some(hop.timeout))
+                    .build()
+                    .header("User-Agent", &self.user_agent)
+                    .header("Accept", accept)
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("Content-Type", "application/json");
+                if let Some(t) = hop.token {
+                    b = b.header("Authorization", &format!("Bearer {t}"));
+                }
+                b.send(body.unwrap_or_default()).map_err(fail)?
+            }
+            (Method::Get, _) => {
+                let mut b = self
+                    .agent
+                    .get(hop.url)
+                    .config()
+                    .timeout_global(Some(hop.timeout))
+                    .build()
+                    .header("User-Agent", &self.user_agent)
+                    .header("Accept", accept)
+                    .header("X-GitHub-Api-Version", "2022-11-28");
+                if let Some(t) = hop.token {
+                    b = b.header("Authorization", &format!("Bearer {t}"));
+                }
+                b.call().map_err(fail)?
+            }
+        };
+        let status = response.status().as_u16();
+        let location = response
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        let body = response
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY)
+            .read_to_vec()
+            .map_err(fail)?;
+        Ok(Raw {
+            status,
+            location,
+            body,
+        })
+    }
+}
+
+impl Fetch for Net {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        follow(request, self.token.as_deref(), self.deadline, |hop| {
+            self.send(hop)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_and_local_addresses_are_refused() {
+        for ip in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.16.0.9",
+            "192.168.1.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "::1",
+            "fe80::1",
+            "fd00::1",
+            "::ffff:127.0.0.1",
+            "64:ff9b::a9fe:a9fe",
+            "64:ff9b::7f00:1",
+        ] {
+            assert!(!is_public(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in [
+            "140.82.112.6",
+            "185.199.108.133",
+            "2606:50c0:8000::154",
+            "64:ff9b::8c52:7006",
+        ] {
+            assert!(is_public(ip.parse().unwrap()), "{ip}");
+        }
+        let local: SocketAddr = "127.0.0.1:443".parse().unwrap();
+        assert!(check_addresses("x", &[local], &[]).is_err());
+        assert!(check_addresses("x", &[local], &[local.ip()]).is_ok());
+    }
+
+    #[test]
+    fn the_net_fetch_refuses_a_host_that_resolves_to_loopback() {
+        let net = Net::new(Some("secret".to_string()), Vec::new());
+        let err = net
+            .fetch(&Request {
+                method: Method::Get,
+                url: "https://localhost/".to_string(),
+                body: None,
+            })
+            .unwrap_err();
+        assert_eq!(err.code, "fetch-refused", "{err}");
+    }
+
+    #[test]
+    fn plain_http_is_refused() {
+        let net = Net::new(None, Vec::new());
+        let err = net
+            .fetch(&Request {
+                method: Method::Get,
+                url: "http://api.github.com/".to_string(),
+                body: None,
+            })
+            .unwrap_err();
+        assert_eq!(err.code, "fetch-refused");
+    }
+
+    type Hop = (String, Option<String>, Method);
+
+    fn hops(answers: Vec<(u16, Option<&str>)>) -> (Result<Response, FetchError>, Vec<Hop>) {
+        let mut seen = Vec::new();
+        let mut answers = answers.into_iter();
+        let req = Request {
+            method: Method::Post,
+            url: "https://api.github.com/markdown".to_string(),
+            body: Some(b"{}".to_vec()),
+        };
+        let out = follow(
+            &req,
+            Some("secret"),
+            Instant::now() + TOTAL_TIMEOUT,
+            |hop| {
+                seen.push((
+                    hop.url.to_string(),
+                    hop.token.map(str::to_string),
+                    hop.method,
+                ));
+                let (status, location) = answers.next().expect("an answer per hop");
+                Ok(Raw {
+                    status,
+                    location: location.map(str::to_string),
+                    body: b"ok".to_vec(),
+                })
+            },
+        );
+        (out, seen)
+    }
+
+    #[test]
+    fn the_token_goes_only_to_the_api_host_also_after_a_redirect() {
+        let (out, seen) = hops(vec![
+            (302, Some("https://evil.example/steal")),
+            (307, Some("/again")),
+            (200, None),
+        ]);
+        assert_eq!(out.unwrap().status, 200);
+        assert_eq!(seen[0].1.as_deref(), Some("secret"));
+        assert_eq!(
+            seen[1],
+            ("https://evil.example/steal".to_string(), None, Method::Get)
+        );
+        assert_eq!(seen[2].0, "https://evil.example/again");
+        assert_eq!(seen[2].1, None);
+    }
+
+    #[test]
+    fn redirects_stop_after_three_and_never_downgrade_to_http() {
+        let loop_ = vec![(302, Some("https://api.github.com/x")); 4];
+        let (out, seen) = hops(loop_);
+        assert_eq!(out.unwrap_err().code, "fetch-redirect");
+        assert_eq!(seen.len(), MAX_REDIRECTS + 1);
+        let (out, seen) = hops(vec![(301, Some("http://api.github.com/x"))]);
+        assert_eq!(out.unwrap_err().code, "fetch-refused");
+        assert_eq!(seen.len(), 1);
+    }
+
+    #[test]
+    fn the_token_is_never_sent_to_lookalike_hosts() {
+        for url in [
+            "https://api.github.com.evil.example/",
+            "https://evil.example/api.github.com",
+            "https://avatars.githubusercontent.com/u/1",
+            "http://api.github.com/",
+        ] {
+            assert!(!sends_token(url), "{url}");
+        }
+        assert!(sends_token("https://API.github.com/user"));
+    }
+}

@@ -7,7 +7,7 @@ pub struct Input {
 }
 
 pub fn parse(json: &[u8]) -> Result<Input, String> {
-    let fail = |why: &str| format!("metrics.json: {why}");
+    let fail = |why: &str| why.to_string();
     let raw: Value = serde_json::from_slice(json).map_err(|e| fail(&e.to_string()))?;
     let empty = Map::new();
     let input = match &raw {

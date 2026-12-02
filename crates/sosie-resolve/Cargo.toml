@@ -1,0 +1,15 @@
+[package]
+name = "sosie-resolve"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Turns a sosie spec into resolved GitHub HTML through injected fetch, cache and clock."
+
+[dependencies]
+sosie-core = { path = "../sosie-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+pulldown-cmark = { version = "0.13", default-features = false }

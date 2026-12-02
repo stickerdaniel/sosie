@@ -12,6 +12,12 @@ use crate::text::{
 use std::collections::BTreeSet;
 use std::fmt;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Posted,
+    MarkdownEndpoint,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     pub width: f32,
@@ -20,6 +26,7 @@ pub struct Options {
     pub page_y: f32,
     pub theme: Theme,
     pub limits: Limits,
+    pub origin: Origin,
 }
 
 impl Options {
@@ -31,6 +38,7 @@ impl Options {
             page_y: 0.0,
             theme,
             limits: Limits::default(),
+            origin: Origin::Posted,
         }
     }
 }
@@ -156,6 +164,7 @@ pub fn render_markdown(
         geometry: Geometry::default(),
         waiting: Vec::new(),
         markers: Vec::new(),
+        endpoint: opts.origin == Origin::MarkdownEndpoint,
     };
     let root = Ctx::root(pal, opts.font_scale);
     let origin = opts.page_y - lift;
@@ -340,6 +349,7 @@ struct Engine<'a> {
     geometry: Geometry,
     waiting: Vec<usize>,
     markers: Vec<Marker>,
+    endpoint: bool,
 }
 
 const BLOCKS: &[&str] = &[
@@ -574,7 +584,16 @@ impl<'a> Engine<'a> {
                     .tree
                     .parent(id)
                     .is_some_and(|p| self.tree.has_class(p, "highlight"));
-                return self.pre(id, &ctx, x, w, flow, zero_bottom, own);
+                let wrapped_when_posted = own && self.endpoint;
+                return self.pre(
+                    id,
+                    &ctx,
+                    x,
+                    w,
+                    flow,
+                    zero_bottom && !wrapped_when_posted,
+                    own,
+                );
             }
             "div" if self.tree.has_class(id, "highlight") => {
                 spec.tag = "div";

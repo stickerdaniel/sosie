@@ -1,5 +1,7 @@
 use crate::color::Rgba;
 use crate::fonts::FaceId;
+use crate::paint::Bitmap;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Rect {
@@ -96,6 +98,68 @@ pub enum Item {
         radius: f32,
         color: Rgba,
     },
+    Image {
+        rect: Rect,
+        clip: Shape,
+        bitmap: Arc<Bitmap>,
+    },
+}
+
+impl Rect {
+    fn moved(self, dx: f32, dy: f32) -> Rect {
+        Rect {
+            x: self.x + dx,
+            y: self.y + dy,
+            ..self
+        }
+    }
+}
+
+impl Shape {
+    fn moved(self, dx: f32, dy: f32) -> Shape {
+        Shape {
+            rect: self.rect.moved(dx, dy),
+            ..self
+        }
+    }
+}
+
+impl Item {
+    pub fn translate(&mut self, dx: f32, dy: f32) {
+        match self {
+            Item::Fill { shape, .. } | Item::Border { shape, .. } => *shape = shape.moved(dx, dy),
+            Item::ClippedFill { shape, clip, .. } | Item::Hatch { shape, clip, .. } => {
+                *shape = shape.moved(dx, dy);
+                *clip = clip.moved(dx, dy);
+            }
+            Item::OpenLeftBorder { rect, clip, .. } => {
+                *rect = rect.moved(dx, dy);
+                *clip = clip.moved(dx, dy);
+            }
+            Item::Polygons { polygons, .. } => {
+                for p in polygons.iter_mut().flatten() {
+                    p[0] += dx;
+                    p[1] += dy;
+                }
+            }
+            Item::Glyphs { x, baseline, .. } => {
+                *x += dx;
+                *baseline += dy;
+            }
+            Item::ClipText { rect } => *rect = rect.map(|r| r.moved(dx, dy)),
+            Item::TextBackground {
+                x0, x1, baseline, ..
+            } => {
+                *x0 += dx;
+                *x1 += dx;
+                *baseline += dy;
+            }
+            Item::Image { rect, clip, .. } => {
+                *rect = rect.moved(dx, dy);
+                *clip = clip.moved(dx, dy);
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -185,3 +185,48 @@ fn an_unloaded_pack_leaves_its_characters_on_the_primary_face() {
         ["NotoSans-Regular.ttf"]
     );
 }
+
+fn with_packs(packs: &[Pack]) -> Fonts {
+    let mut fonts = Fonts::new();
+    for pack in packs {
+        let i = Pack::LAZY
+            .iter()
+            .position(|p| p == pack)
+            .unwrap_or_else(|| panic!("{pack:?} is not lazy"));
+        fonts
+            .register(read(&format!("assets/fonts/{}", LAZY_FONTS[i])))
+            .unwrap_or_else(|e| panic!("{pack:?}: {e}"));
+    }
+    fonts
+}
+
+#[test]
+fn the_packs_a_text_needs_draw_it_like_all_fonts() {
+    let all = all_fonts();
+    for text in [
+        "plain ASCII, Привет, Ελληνικά",
+        "漢字 and かな and カナ",
+        "한국어",
+        "「引用」。",
+        "مرحبا",
+        "שלום",
+        "ok 🚀",
+        "❤️ and 1️⃣",
+        "🇩🇪 flag",
+        "mixed 漢字 مرحبا שלום 👍",
+    ] {
+        let packs = Pack::needed_by(text);
+        for (family, label) in [(SANS, "sans"), (MONO, "mono")] {
+            assert_eq!(
+                faces(&with_packs(&packs), text, style(family, 400, false)),
+                faces(&all, text, style(family, 400, false)),
+                "{label} {text:?} with {packs:?}"
+            );
+        }
+    }
+    assert_eq!(Pack::needed_by("plain ASCII, Привет"), Vec::<Pack>::new());
+    assert_eq!(
+        Pack::needed_by("mixed 漢字 مرحبا שלום 👍"),
+        Pack::LAZY.to_vec()
+    );
+}

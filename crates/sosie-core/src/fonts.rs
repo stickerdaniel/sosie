@@ -17,6 +17,47 @@ pub enum Pack {
     Hebrew,
 }
 
+impl Pack {
+    pub const LAZY: [Pack; 4] = [Pack::Emoji, Pack::Cjk, Pack::Arabic, Pack::Hebrew];
+
+    pub fn needed_by(text: &str) -> Vec<Pack> {
+        use icu_properties::props::Script;
+        use icu_properties::CodePointMapData;
+        let scripts = CodePointMapData::<Script>::new();
+        let mut found = [false; 4];
+        for c in text.chars() {
+            let pack = match scripts.get(c) {
+                Script::Han
+                | Script::Hiragana
+                | Script::Katakana
+                | Script::Hangul
+                | Script::Bopomofo => Some(1),
+                Script::Arabic => Some(2),
+                Script::Hebrew => Some(3),
+                _ if is_emoji_presentation(c)
+                    || matches!(c, '\u{fe0f}' | '\u{20e3}' | '\u{1f1e6}'..='\u{1f1ff}') =>
+                {
+                    Some(0)
+                }
+                _ if ('\u{3000}'..='\u{303f}').contains(&c)
+                    || ('\u{ff00}'..='\u{ffef}').contains(&c) =>
+                {
+                    Some(1)
+                }
+                _ => None,
+            };
+            if let Some(i) = pack {
+                found[i] = true;
+            }
+        }
+        Pack::LAZY
+            .into_iter()
+            .zip(found)
+            .filter_map(|(p, f)| f.then_some(p))
+            .collect()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Family {
     NotoSans,
@@ -324,6 +365,16 @@ impl Fonts {
             return Err(FontError::Unknown { sha256: digest });
         };
         let face = Face::load(id as FaceId, Bytes::Owned(Arc::new(data)))?;
+        self.faces[id] = Some(face);
+        Ok(SPECS[id].pack)
+    }
+
+    pub fn register_static(&mut self, data: &'static [u8]) -> Result<Pack, FontError> {
+        let digest = hex(&Sha256::digest(data));
+        let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) else {
+            return Err(FontError::Unknown { sha256: digest });
+        };
+        let face = Face::load(id as FaceId, Bytes::Static(data))?;
         self.faces[id] = Some(face);
         Ok(SPECS[id].pack)
     }

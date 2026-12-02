@@ -109,6 +109,25 @@ pub struct LineBox {
     pub width: f32,
 }
 
+pub(crate) fn line_boxes(laid: &TextLayout, x: f32) -> Vec<LineBox> {
+    laid.lines
+        .iter()
+        .filter(|l| !laid.line_text(l).trim_end_matches(['\n', '\r']).is_empty())
+        .map(|l| {
+            let a = l
+                .segments
+                .iter()
+                .map(|s| s.x0)
+                .fold(f32::INFINITY, f32::min);
+            LineBox {
+                text: laid.line_text(l).to_string(),
+                x: if a.is_finite() { x + a } else { x },
+                width: l.ink_width,
+            }
+        })
+        .collect()
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLines {
     pub tag: &'static str,
@@ -1476,23 +1495,7 @@ impl<'a> Engine<'a> {
     fn record_lines(&mut self, tag: &'static str, laid: &TextLayout, x: f32) {
         self.geometry.texts.push(TextLines {
             tag,
-            lines: laid
-                .lines
-                .iter()
-                .filter(|l| !laid.line_text(l).trim_end_matches(['\n', '\r']).is_empty())
-                .map(|l| {
-                    let a = l
-                        .segments
-                        .iter()
-                        .map(|s| s.x0)
-                        .fold(f32::INFINITY, f32::min);
-                    LineBox {
-                        text: laid.line_text(l).to_string(),
-                        x: if a.is_finite() { x + a } else { x },
-                        width: l.ink_width,
-                    }
-                })
-                .collect(),
+            lines: line_boxes(laid, x),
         });
     }
 

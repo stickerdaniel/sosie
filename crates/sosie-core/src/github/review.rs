@@ -3,7 +3,9 @@ use super::comment::{
     box_width, ceil64, Chrome, CommentError, Labels, Page, Painter, Part, Role, Text, DARK,
     LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
 };
-use super::markdown::{code_inlines, render_markdown_with, Geometry, Options, Report, Warning};
+use super::markdown::{
+    code_inlines, line_boxes, render_markdown_with, Geometry, LineBox, Options, Report, Warning,
+};
 use super::octicon;
 use super::rules::{self, DiffPalette, Palette};
 use super::time::{relative_label, Instant};
@@ -83,6 +85,7 @@ pub struct ThreadGeometry {
     pub header: Rect,
     pub label: Option<Rect>,
     pub rows: Vec<Rect>,
+    pub row_lines: Vec<Vec<LineBox>>,
     pub comment_header: Rect,
     pub body: Rect,
     pub markdown: Geometry,
@@ -621,6 +624,7 @@ impl Ctx<'_> {
         }
 
         let mut row_rects = Vec::with_capacity(t.rows.len());
+        let mut row_lines = Vec::with_capacity(t.rows.len());
         self.opts
             .limits
             .output(width, y + min_rows_height(t.rows), self.opts.dpr)?;
@@ -704,6 +708,7 @@ impl Ctx<'_> {
                     p.paint_text(&mt, code_x + MARKER_X, text_top, None);
                 }
                 self.code_row(p, &text, text_x, text_top, right);
+                row_lines.push(line_boxes(&text.laid, text_x));
                 row_rects.push(Rect {
                     x: x0 + 1.0,
                     y,
@@ -846,6 +851,7 @@ impl Ctx<'_> {
             header,
             label,
             rows: row_rects,
+            row_lines,
             comment_header: Rect {
                 x: group_x,
                 y: top,

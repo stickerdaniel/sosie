@@ -110,6 +110,42 @@ function measure({ sel, up, masks }) {
     const tops = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
     return tops.size;
   };
+  const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const textLines = (el, accept, left) => {
+    const lines = [];
+    let cur = null;
+    let prev = null;
+    const range = document.createRange();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (accept(n) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+    });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const { segment, index } of seg.segment(node.data)) {
+        if (segment === "\n") {
+          cur = null;
+          prev = null;
+          continue;
+        }
+        range.setStart(node, index);
+        range.setEnd(node, index + segment.length);
+        const q = [...range.getClientRects()].filter((x) => x.width > 0 || x.height > 0)[0];
+        if (!q) continue;
+        const space = /^\s+$/.test(segment);
+        const middle = (q.top + q.bottom) / 2;
+        if (cur && prev && middle > prev.top && middle < prev.bottom) cur.text += segment;
+        else {
+          cur = { text: segment, left: Infinity, right: -Infinity };
+          lines.push(cur);
+        }
+        prev = q;
+        if (!space) {
+          cur.left = Math.min(cur.left, q.left);
+          cur.right = Math.max(cur.right, q.right);
+        }
+      }
+    }
+    return lines.map((l) => ({ text: l.text, x: Number.isFinite(l.left) ? r3(l.left - left) : 0, w: Number.isFinite(l.left) ? r3(l.right - l.left) : 0 }));
+  };
   const markdown = (body) => {
     const cs = getComputedStyle(body);
     const br = body.getBoundingClientRect();
@@ -122,43 +158,11 @@ function measure({ sel, up, masks }) {
       .filter((e) => e.matches(BLOB) || !e.closest(BLOB))
       .map((e) => ({ tag: e.matches(BLOB) ? "suggestion" : e.tagName.toLowerCase(), ...inBody(e.getBoundingClientRect()) }));
     const TEXT = `p,h1,h2,h3,h4,h5,h6,li,pre,${BLOB} .blob-code-inner`;
-    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
     const texts = [];
     for (const el of body.querySelectorAll(TEXT)) {
       if (!el.matches(".blob-code-inner") && el.closest(BLOB)) continue;
-      const lines = [];
-      let cur = null;
-      let prev = null;
-      const range = document.createRange();
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-        acceptNode: (n) => (n.parentElement.closest(TEXT) === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
-      });
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        for (const { segment, index } of seg.segment(node.data)) {
-          if (segment === "\n") {
-            cur = null;
-            prev = null;
-            continue;
-          }
-          range.setStart(node, index);
-          range.setEnd(node, index + segment.length);
-          const q = [...range.getClientRects()].filter((x) => x.width > 0 || x.height > 0)[0];
-          if (!q) continue;
-          const space = /^\s+$/.test(segment);
-          const middle = (q.top + q.bottom) / 2;
-          if (cur && prev && middle > prev.top && middle < prev.bottom) cur.text += segment;
-          else {
-            cur = { text: segment, left: Infinity, right: -Infinity };
-            lines.push(cur);
-          }
-          prev = q;
-          if (!space) {
-            cur.left = Math.min(cur.left, q.left);
-            cur.right = Math.max(cur.right, q.right);
-          }
-        }
-      }
-      if (lines.length) texts.push({ tag: el.matches(".blob-code-inner") ? "td" : el.tagName.toLowerCase(), lines: lines.map((l) => ({ text: l.text, x: Number.isFinite(l.left) ? r3(l.left - left) : 0, w: Number.isFinite(l.left) ? r3(l.right - l.left) : 0 })) });
+      const lines = textLines(el, (n) => n.parentElement.closest(TEXT) === el, left);
+      if (lines.length) texts.push({ tag: el.matches(".blob-code-inner") ? "td" : el.tagName.toLowerCase(), lines });
     }
     return { blocks, texts };
   };
@@ -170,7 +174,7 @@ function measure({ sel, up, masks }) {
       const nums = [...tr.querySelectorAll("td.blob-num")].map((n) => n.getAttribute("data-line-number"));
       const kind = code.classList.contains("blob-code-addition") ? "addition" : code.classList.contains("blob-code-deletion") ? "deletion" : code.classList.contains("blob-code-hunk") ? "hunk" : "context";
       const inner = tr.querySelector(".blob-code-inner") ?? code;
-      return { kind, numbers: nums, ...rel(tr.getBoundingClientRect()), runs: runs(inner) };
+      return { kind, numbers: nums, ...rel(tr.getBoundingClientRect()), runs: runs(inner), textLines: textLines(inner, () => true, inner.getBoundingClientRect().left) };
     });
     const groups = [...t.querySelectorAll(".timeline-comment-group")].map((g) => {
       const h3 = g.querySelector("h3");

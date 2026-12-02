@@ -13,7 +13,7 @@ use sosie_core::github::code::{runs, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{
     render_review, render_thread, DiffRow, Event, Person, Review, Side, Thread,
 };
-use sosie_core::github::{Geometry, Instant, Options, Origin};
+use sosie_core::github::{Geometry, Instant, LineBox, Options, Origin};
 use sosie_core::{rasterize, Limits, Rect, Theme};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -47,6 +47,8 @@ struct RowIn {
     runs: Vec<RunIn>,
     #[serde(default)]
     lines: u32,
+    #[serde(default, rename = "textLines")]
+    text_lines: Vec<LineIn>,
 }
 
 #[derive(Deserialize)]
@@ -383,6 +385,25 @@ fn markdown_gates(name: &str, ours: &Geometry, page: &MarkdownIn, out: &mut Vec<
                     m.text, l.width, m.w
                 ));
             }
+        }
+    }
+}
+
+fn row_line_gates(thread: usize, ours: &[LineBox], page: &[LineIn], out: &mut Vec<String>) {
+    let a: Vec<String> = ours.iter().map(|l| normalize(&l.text)).collect();
+    let b: Vec<String> = page.iter().map(|l| normalize(&l.text)).collect();
+    if a != b {
+        out.push(format!(
+            "thread {thread}: diff row lines {a:?} against {b:?}"
+        ));
+        return;
+    }
+    for (l, m) in ours.iter().zip(page) {
+        if !near(l.width, m.w, LINE_WIDTH) {
+            out.push(format!(
+                "thread {thread}: diff line {:?} width {} against {}",
+                m.text, l.width, m.w
+            ));
         }
     }
 }
@@ -804,6 +825,9 @@ fn review_pages_within_the_gates() {
                             if !rows_near(*a, b.rect) {
                                 geometry.push(format!("thread {i} row {a:?} against {:?}", b.rect));
                             }
+                        }
+                        for (lines, b) in ours.row_lines.iter().zip(&page.rows) {
+                            row_line_gates(i, lines, &b.text_lines, &mut geometry);
                         }
                     }
                 }

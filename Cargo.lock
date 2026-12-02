@@ -794,6 +794,7 @@ dependencies = [
 name = "sosie-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "cpu-time",
  "harfrust",
  "html5ever",

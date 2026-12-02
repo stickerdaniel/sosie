@@ -3,27 +3,46 @@ set -euo pipefail
 
 usage() {
   echo "usage: tools/check-examples.sh [--check | --write] <sosie binary>" >&2
+  echo "       tools/check-examples.sh --library" >&2
   exit 2
 }
 
 mode=--check
 case "${1:-}" in
-  --check | --write) mode=$1; shift ;;
+  --check | --write | --library) mode=$1; shift ;;
 esac
-[ $# -eq 1 ] || usage
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 expected="$root/examples/expected.json"
-[ -f "$1" ] || { echo "$1: no such binary" >&2; exit 1; }
-bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
-
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
-case "$bin" in
-  *.exe) cp "$bin" "$work/bin/sosie.exe" ;;
-  *) cp "$bin" "$work/bin/sosie" ;;
+
+if [ "$mode" = --library ]; then
+  [ $# -eq 0 ] || usage
+  cargo build --release --locked --manifest-path "$root/Cargo.toml" -p sosie-core --example chart --example comment
+  examples="$root/target/release/examples"
+  cat > "$work/bin/sosie" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+command=\$1
+shift
+case "\$command" in
+  chart) exec "$examples/chart" "\$@" ;;
+  render) exec "$examples/comment" "\$@" ;;
+  *) echo "sosie \$command: no library example" >&2; exit 2 ;;
 esac
+EOF
+  chmod +x "$work/bin/sosie"
+else
+  [ $# -eq 1 ] || usage
+  [ -f "$1" ] || { echo "$1: no such binary" >&2; exit 1; }
+  bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+  case "$bin" in
+    *.exe) cp "$bin" "$work/bin/sosie.exe" ;;
+    *) cp "$bin" "$work/bin/sosie" ;;
+  esac
+fi
 cp -R "$root/examples" "$work/examples"
 
 sha256() {

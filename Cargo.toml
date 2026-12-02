@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/sosie-core", "crates/sosie-cli"]
+members = ["crates/sosie-core", "crates/sosie-resolve", "crates/sosie-resolve-net", "crates/sosie-cli"]
 
 [workspace.package]
 version = "0.1.0"

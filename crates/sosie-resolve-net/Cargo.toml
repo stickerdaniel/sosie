@@ -1,0 +1,12 @@
+[package]
+name = "sosie-resolve-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "HTTPS fetch for sosie-resolve with the GitHub token and address policy."
+
+[dependencies]
+sosie-resolve = { path = "../sosie-resolve" }
+ureq = "3.1"

@@ -1,0 +1,374 @@
+use sosie_core::github::Instant;
+use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Note, Origin};
+use sosie_resolve::{
+    resolve, Clock, Fetch, FetchError, Method, NoCache, PageKind, Request, ResolveError, Resolved,
+    Response, Spec,
+};
+use std::cell::RefCell;
+use std::path::PathBuf;
+
+const API: &str = "https://api.github.com";
+const CANARY: &str = "stickerdaniel/sosie-canary";
+const AVATAR: &str = "https://avatars.githubusercontent.com/u/63877413?v=4&size=48";
+const AVATAR_FILE: &str =
+    "avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png";
+const SUGGESTION: &str = "```suggestion\n    format!(\"Hi, {name}!\")\n```";
+const RUST: &str = "```rust\nfn main() {}\n```";
+
+fn fixture(name: &str) -> Vec<u8> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/github")
+        .join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+fn ok(name: &str) -> Response {
+    Response {
+        status: 200,
+        body: fixture(name),
+    }
+}
+
+fn status(status: u16, name: &str) -> Response {
+    Response {
+        status,
+        body: fixture(name),
+    }
+}
+
+fn unhighlighted_rust() -> Response {
+    let html = String::from_utf8(fixture("api/markdown-rust.html")).unwrap();
+    let mut plain = String::new();
+    let mut rest = html.as_str();
+    while let Some(start) = rest.find("<span class=\"pl-") {
+        plain.push_str(&rest[..start]);
+        let after = &rest[start..];
+        let open_end = after.find('>').unwrap() + 1;
+        let close = after.find("</span>").unwrap();
+        plain.push_str(&after[open_end..close]);
+        rest = &after[close + "</span>".len()..];
+    }
+    plain.push_str(rest);
+    assert!(!plain.contains("pl-"), "{plain}");
+    Response {
+        status: 200,
+        body: plain.into_bytes(),
+    }
+}
+
+fn markdown_request(text: &str, context: &str) -> Request {
+    Request {
+        method: Method::Post,
+        url: format!("{API}/markdown"),
+        body: Some(
+            serde_json::json!({ "text": text, "mode": "gfm", "context": context })
+                .to_string()
+                .into_bytes(),
+        ),
+    }
+}
+
+fn get(url: impl Into<String>) -> Request {
+    Request {
+        method: Method::Get,
+        url: url.into(),
+        body: None,
+    }
+}
+
+struct Recorded {
+    answers: RefCell<Vec<(Request, Response)>>,
+    seen: RefCell<Vec<Request>>,
+}
+
+impl Recorded {
+    fn new(answers: Vec<(Request, Response)>) -> Self {
+        Recorded {
+            answers: RefCell::new(answers),
+            seen: RefCell::new(Vec::new()),
+        }
+    }
+
+    fn seen(&self) -> Vec<(Method, String)> {
+        self.seen
+            .borrow()
+            .iter()
+            .map(|r| (r.method, r.url.clone()))
+            .collect()
+    }
+}
+
+impl Fetch for Recorded {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        self.seen.borrow_mut().push(request.clone());
+        let mut answers = self.answers.borrow_mut();
+        let i = answers
+            .iter()
+            .position(|(r, _)| r == request)
+            .unwrap_or_else(|| panic!("no recorded answer for {request:?}"));
+        Ok(answers.remove(i).1)
+    }
+}
+
+struct FixedClock;
+
+impl Clock for FixedClock {
+    fn now(&self) -> Instant {
+        Instant::parse("2026-12-02T00:00:00Z").unwrap()
+    }
+
+    fn millis(&self) -> u64 {
+        0
+    }
+}
+
+fn spec(json: serde_json::Value) -> Spec {
+    Spec::parse(json.to_string().as_bytes()).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn comment(resolved: Resolved) -> CommentSurface {
+    match resolved {
+        Resolved::Comment(c) => c,
+        other => panic!("not a comment: {other:?}"),
+    }
+}
+
+fn warnings(resolved: &Resolved) -> Vec<String> {
+    resolved
+        .cost()
+        .map(|c| c.warnings.iter().map(|w| w.code.clone()).collect())
+        .unwrap_or_default()
+}
+
+#[test]
+fn an_issue_comment_resolves_with_the_avatar_badges_and_rendered_body() {
+    let fetch = Recorded::new(vec![
+        (
+            get(format!("{API}/repos/{CANARY}/issues/3")),
+            ok("api/issue-3.json"),
+        ),
+        (
+            get(format!("{API}/users/stickerdaniel")),
+            ok("api/user-stickerdaniel.json"),
+        ),
+        (get(AVATAR), ok(AVATAR_FILE)),
+        (
+            markdown_request(SUGGESTION, CANARY),
+            ok("api/markdown-suggestion.html"),
+        ),
+    ]);
+    let resolved = resolve(
+        &spec(serde_json::json!({
+            "repo": CANARY,
+            "issue": 3,
+            "body": SUGGESTION,
+            "preview": { "login": "stickerdaniel", "created_at": "2026-12-01T20:00:00Z" }
+        })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(warnings(&resolved), Vec::<String>::new());
+    let c = comment(resolved);
+    assert_eq!(c.page, PageKind::Issue);
+    assert_eq!(c.author.login, "stickerdaniel");
+    assert_eq!(c.author.badges, ["Owner", "Author"]);
+    assert_eq!(c.author.avatar_bytes().unwrap(), Some(fixture(AVATAR_FILE)));
+    assert_eq!(c.created_at, "2026-12-01T20:00:00Z");
+    assert_eq!(c.now, "2026-12-02T00:00:00Z");
+    assert_eq!(
+        c.body,
+        Html {
+            html: String::from_utf8(fixture("api/markdown-suggestion.html")).unwrap(),
+            origin: Origin::MarkdownEndpoint,
+        }
+    );
+    assert_eq!(
+        c.resolve.map(|r| (r.calls, r.context)),
+        Some((4, CANARY.to_string()))
+    );
+}
+
+#[test]
+fn the_suggestion_only_body_of_comment_4675469026_needs_no_repeat() {
+    let fetch = Recorded::new(vec![
+        (
+            get(format!("{API}/repos/{CANARY}/issues/10")),
+            ok("api/issue-10.json"),
+        ),
+        (
+            get(format!("{API}/users/stickerdaniel")),
+            ok("api/user-stickerdaniel.json"),
+        ),
+        (
+            markdown_request(SUGGESTION, CANARY),
+            ok("api/markdown-suggestion.html"),
+        ),
+    ]);
+    let resolved = resolve(
+        &spec(serde_json::json!({
+            "repo": CANARY, "issue": 10, "body": SUGGESTION,
+            "preview": { "login": "stickerdaniel" }
+        })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(warnings(&resolved), Vec::<String>::new());
+    let c = comment(resolved);
+    assert_eq!(c.page, PageKind::Pull);
+    assert_eq!(c.author.avatar, None);
+    assert_eq!(
+        fetch.seen(),
+        [
+            (Method::Get, format!("{API}/repos/{CANARY}/issues/10")),
+            (Method::Get, format!("{API}/users/stickerdaniel")),
+            (Method::Post, format!("{API}/markdown")),
+        ]
+    );
+}
+
+fn markdown_only(answers: Vec<Response>) -> (Resolved, usize) {
+    let mut recorded = vec![(get(format!("{API}/repos/{CANARY}")), ok("api/repo.json"))];
+    recorded.extend(
+        answers
+            .into_iter()
+            .map(|a| (markdown_request(RUST, CANARY), a)),
+    );
+    let fetch = Recorded::new(recorded);
+    let resolved = resolve(
+        &spec(serde_json::json!({ "repo": CANARY, "body": RUST })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let posts = fetch
+        .seen()
+        .iter()
+        .filter(|(m, _)| *m == Method::Post)
+        .count();
+    (resolved, posts)
+}
+
+#[test]
+fn a_body_that_lost_its_highlighting_is_rendered_once_more() {
+    let (resolved, posts) = markdown_only(vec![unhighlighted_rust(), ok("api/markdown-rust.html")]);
+    assert_eq!(posts, 2);
+    assert_eq!(warnings(&resolved), Vec::<String>::new());
+    match resolved {
+        Resolved::Markdown(MarkdownSurface { body, .. }) => {
+            assert_eq!(body.html.as_bytes(), fixture("api/markdown-rust.html"))
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_second_loss_keeps_the_body_and_warns_highlight_unavailable() {
+    let (resolved, posts) = markdown_only(vec![unhighlighted_rust(), unhighlighted_rust()]);
+    assert_eq!(posts, 2);
+    assert_eq!(
+        resolved.cost().map(|c| c.warnings.clone()),
+        Some(vec![Note {
+            code: "highlight-unavailable".to_string(),
+            element: "pre".to_string(),
+        }])
+    );
+}
+
+#[test]
+fn a_highlighted_first_answer_is_not_repeated() {
+    let (resolved, posts) = markdown_only(vec![ok("api/markdown-rust.html")]);
+    assert_eq!(posts, 1);
+    assert_eq!(warnings(&resolved), Vec::<String>::new());
+}
+
+#[test]
+fn a_missing_issue_fails_with_its_404() {
+    let fetch = Recorded::new(vec![(
+        get(format!("{API}/repos/{CANARY}/issues/999999")),
+        status(404, "api/issue-999999.404.json"),
+    )]);
+    let err = resolve(
+        &spec(serde_json::json!({ "repo": CANARY, "issue": 999999, "body": "Hi", "preview": { "login": "stickerdaniel" } })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_err();
+    assert_eq!(
+        err,
+        ResolveError::Status {
+            status: 404,
+            url: format!("{API}/repos/{CANARY}/issues/999999"),
+        }
+    );
+    assert!(!err.is_input());
+    assert_eq!(fetch.seen().len(), 1);
+}
+
+#[test]
+fn a_missing_context_repository_fails_before_any_render() {
+    let missing = "stickerdaniel/sosie-canary-missing-zz";
+    let fetch = Recorded::new(vec![(
+        get(format!("{API}/repos/{missing}")),
+        status(404, "api/repo-missing.404.json"),
+    )]);
+    let err = resolve(
+        &spec(serde_json::json!({ "repo": missing, "body": "Hello" })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "github-status");
+    assert_eq!(
+        err.to_string(),
+        format!("github-status: GitHub answered HTTP 404 for {API}/repos/{missing}")
+    );
+    assert_eq!(fetch.seen().len(), 1);
+}
+
+#[test]
+fn without_token_or_login_the_author_is_unknown() {
+    let fetch = Recorded::new(vec![
+        (
+            get(format!("{API}/repos/{CANARY}/issues/3")),
+            ok("api/issue-3.json"),
+        ),
+        (get(format!("{API}/user")), status(401, "api/user.401.json")),
+    ]);
+    let err = resolve(
+        &spec(serde_json::json!({ "repo": CANARY, "issue": 3, "body": "Hi" })),
+        &fetch,
+        &NoCache,
+        &FixedClock,
+    )
+    .unwrap_err();
+    assert_eq!(err, ResolveError::LoginRequired);
+    assert!(err.is_input());
+}
+
+#[test]
+fn a_spec_is_checked_before_any_request() {
+    for (json, code) in [
+        (r#"{"repo":"no-slash","body":"x"}"#, "invalid-input"),
+        (r#"{"repo":"a/b","body":"x","issue":0}"#, "invalid-input"),
+        (r#"{"repo":"a/b","body":"x","extra":1}"#, "unknown-field"),
+        (
+            r#"{"repo":"a/b","body":"x","preview":{"now":"yesterday"}}"#,
+            "invalid-input",
+        ),
+        (
+            r#"{"repo":"a/b","body":"x","preview":{"login":"../x"}}"#,
+            "invalid-input",
+        ),
+        (r#"{"repo":"a/b""#, "json-syntax"),
+    ] {
+        let err = Spec::parse(json.as_bytes()).unwrap_err();
+        assert_eq!(err.code(), code, "{json}: {err}");
+    }
+}

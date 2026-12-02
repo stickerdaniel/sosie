@@ -1,0 +1,137 @@
+#[derive(Debug)]
+pub struct Opt {
+    pub name: &'static str,
+    pub value: &'static str,
+    pub default: &'static str,
+    pub help: &'static str,
+}
+
+#[derive(Debug)]
+pub struct Command {
+    pub name: &'static str,
+    pub positionals: &'static [&'static str],
+    pub options: &'static [Opt],
+    pub summary: &'static str,
+    pub details: &'static str,
+}
+
+const FORMAT: Opt = Opt {
+    name: "--format",
+    value: "webp|png",
+    default: "webp",
+    help: "lossless WebP or PNG",
+};
+const DPR: Opt = Opt {
+    name: "--dpr",
+    value: "<1 to 4>",
+    default: "2",
+    help: "device pixels per CSS px",
+};
+const FONT_SCALE: Opt = Opt {
+    name: "--font-scale",
+    value: "<0.5 to 2>",
+    default: "1",
+    help: "factor on the body font sizes",
+};
+const PAGE_WIDTH: Opt = Opt {
+    name: "--width",
+    value: "<css px>",
+    default: "800",
+    help: "page width for a comment, body width for markdown",
+};
+
+pub const EXIT: &str = "Exit status: 0 on success, also with warnings; 2 when the input is wrong
+(usage, JSON, an unknown field or kind, a limit, a refusal); 1 for file,
+encoder, network and GitHub errors.";
+
+pub const COMMANDS: [Command; 4] = [
+    Command {
+        name: "chart",
+        positionals: &["<metrics.json>", "<out-prefix>"],
+        options: &[
+            Opt {
+                name: "--width",
+                value: "<css px>",
+                default: "978",
+                help: "CSS px from 646 to 4096",
+            },
+            FORMAT,
+        ],
+        summary: "Render metric bars in light and dark",
+        details: r#"Renders metric bars in light and dark at dpr 2, writes
+<out-prefix>-light.<ext> and <out-prefix>-dark.<ext> and prints both paths.
+
+metrics.json: { "title"?: string, "metrics": [{ "name": string, "unit": string, "before": number, "after": number, "lowerIsBetter": boolean }] }
+
+A name wider than the 250 px name column wraps at its spaces and makes its
+row taller. Each such name prints a warning to stderr; the files are still
+written. A single word wider than 250 px is a metrics.json error.
+
+These receivers need --format png: Slack image blocks, Outlook for Windows,
+LinkedIn and Facebook og:image, Gmail (converts WebP to JPG), desk albums
+with labels."#,
+    },
+    Command {
+        name: "render",
+        positionals: &["<resolved.json>", "<out-prefix>"],
+        options: &[PAGE_WIDTH, DPR, FONT_SCALE, FORMAT],
+        summary: "Render a resolved GitHub surface in light and dark",
+        details: "Draws the surface of resolved.json (kind markdown or comment) without a\nnetwork connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.",
+    },
+    Command {
+        name: "explain",
+        positionals: &["<resolved.json>"],
+        options: &[PAGE_WIDTH, DPR, FONT_SCALE],
+        summary: "Print the layout report of a resolved surface as JSON",
+        details: "Lays out resolved.json in light and dark and prints the size per theme,\nthe warnings, the count of clipped lines and the resolve cost as JSON.\nDraws, encodes and fetches nothing. resolved.json of - reads stdin.",
+    },
+    Command {
+        name: "resolve",
+        positionals: &["<spec.json>", "<resolved.json>"],
+        options: &[],
+        summary: "Resolve a spec through GitHub's API into resolved JSON",
+        details: r#"Renders the body of spec.json with POST /markdown in the context of its
+repository and writes resolved.json. A resolved.json of - prints the JSON to
+stdout instead of the path.
+
+spec.json: { "repo": "owner/name", "issue"?: number, "body": string,
+  "preview"?: { "login"?, "author_association"?, "created_at"?, "now"? } }
+With "issue" the result is a comment on that issue or pull request,
+without it a bare markdown body. The token comes from GH_TOKEN, then
+GITHUB_TOKEN, and goes to api.github.com only; public repositories
+resolve without one when preview.login names the author."#,
+    },
+];
+
+pub fn find(name: &str) -> Option<&'static Command> {
+    COMMANDS.iter().find(|c| c.name == name)
+}
+
+pub fn global_usage() -> String {
+    let mut out = String::from("Usage: sosie <command> [options]\n\nCommands:\n");
+    for c in &COMMANDS {
+        out.push_str(&format!("  {:<9} {}\n", c.name, c.summary));
+    }
+    out.push_str("\nRun sosie <command> --help for its arguments, options and exit statuses.\nsosie --version prints the version.");
+    out
+}
+
+pub fn usage(c: &Command) -> String {
+    let mut out = format!("Usage: sosie {} {}", c.name, c.positionals.join(" "));
+    if !c.options.is_empty() {
+        out.push_str(" [options]");
+    }
+    out.push_str("\n\n");
+    out.push_str(c.details);
+    out.push('\n');
+    if !c.options.is_empty() {
+        out.push_str("\nOptions:\n");
+        for o in c.options {
+            let flag = format!("{} {}", o.name, o.value);
+            out.push_str(&format!("  {flag:<24} {}, default {}\n", o.help, o.default));
+        }
+    }
+    out.push('\n');
+    out.push_str(EXIT);
+    out
+}

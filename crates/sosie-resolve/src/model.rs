@@ -1,0 +1,256 @@
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::fmt;
+
+pub const MAX_INPUT_BYTES: usize = 8 << 20;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Origin {
+    MarkdownEndpoint,
+    Posted,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PageKind {
+    Issue,
+    Pull,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Html {
+    pub html: String,
+    pub origin: Origin,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Note {
+    pub code: String,
+    pub element: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cost {
+    pub calls: u32,
+    pub ms: u64,
+    pub context: String,
+    pub origin: Origin,
+    #[serde(default)]
+    pub warnings: Vec<Note>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Author {
+    pub login: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(default)]
+    pub badges: Vec<String>,
+}
+
+impl Author {
+    pub fn avatar_bytes(&self) -> Result<Option<Vec<u8>>, ModelError> {
+        self.avatar
+            .as_deref()
+            .map(|a| {
+                STANDARD
+                    .decode(a)
+                    .map_err(|e| ModelError::Invalid(format!("author.avatar: {e}")))
+            })
+            .transpose()
+    }
+
+    pub fn encode_avatar(bytes: &[u8]) -> String {
+        STANDARD.encode(bytes)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarkdownSurface {
+    pub body: Html,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolve: Option<Cost>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommentSurface {
+    pub page: PageKind,
+    pub author: Author,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    pub now: String,
+    pub body: Html,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolve: Option<Cost>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Resolved {
+    Markdown(MarkdownSurface),
+    Comment(CommentSurface),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ModelError {
+    TooLarge { bytes: usize, max: usize },
+    Syntax(String),
+    UnknownKind(String),
+    UnknownField(String),
+    Invalid(String),
+}
+
+impl ModelError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            ModelError::TooLarge { .. } => "input-too-large",
+            ModelError::Syntax(_) => "json-syntax",
+            ModelError::UnknownKind(_) => "unknown-kind",
+            ModelError::UnknownField(_) => "unknown-field",
+            ModelError::Invalid(_) => "invalid-input",
+        }
+    }
+}
+
+impl fmt::Display for ModelError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let code = self.code();
+        match self {
+            ModelError::TooLarge { bytes, max } => {
+                write!(f, "{code}: {bytes} bytes exceed {max} bytes")
+            }
+            ModelError::Syntax(why) | ModelError::UnknownField(why) | ModelError::Invalid(why) => {
+                write!(f, "{code}: {why}")
+            }
+            ModelError::UnknownKind(kind) => write!(
+                f,
+                "{code}: kind {kind:?} is not one of \"markdown\", \"comment\""
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ModelError {}
+
+pub(crate) fn object(bytes: &[u8], max: usize) -> Result<Map<String, Value>, ModelError> {
+    if bytes.len() > max {
+        return Err(ModelError::TooLarge {
+            bytes: bytes.len(),
+            max,
+        });
+    }
+    match serde_json::from_slice(bytes) {
+        Ok(Value::Object(map)) => Ok(map),
+        Ok(_) => Err(ModelError::Invalid("expected a JSON object".to_string())),
+        Err(e) => Err(ModelError::Syntax(e.to_string())),
+    }
+}
+
+pub(crate) fn strict<T: DeserializeOwned>(map: Map<String, Value>) -> Result<T, ModelError> {
+    serde_json::from_value(Value::Object(map)).map_err(|e| {
+        let why = e.to_string();
+        if why.starts_with("unknown field") {
+            ModelError::UnknownField(why)
+        } else {
+            ModelError::Invalid(why)
+        }
+    })
+}
+
+impl Resolved {
+    pub fn parse(bytes: &[u8]) -> Result<Resolved, ModelError> {
+        let mut map = object(bytes, MAX_INPUT_BYTES)?;
+        let kind = match map.remove("kind") {
+            Some(Value::String(k)) => k,
+            Some(_) => return Err(ModelError::Invalid("kind must be a string".to_string())),
+            None => return Err(ModelError::Invalid("missing field `kind`".to_string())),
+        };
+        match kind.as_str() {
+            "markdown" => strict(map).map(Resolved::Markdown),
+            "comment" => strict(map).map(Resolved::Comment),
+            _ => Err(ModelError::UnknownKind(kind)),
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        let (kind, value) = match self {
+            Resolved::Markdown(m) => ("markdown", serde_json::to_value(m)),
+            Resolved::Comment(c) => ("comment", serde_json::to_value(c)),
+        };
+        let Ok(Value::Object(fields)) = value else {
+            unreachable!("surfaces serialize to objects")
+        };
+        let mut out = Map::new();
+        out.insert("kind".to_string(), Value::String(kind.to_string()));
+        out.extend(fields);
+        let mut text = serde_json::to_string_pretty(&Value::Object(out))
+            .unwrap_or_else(|_| unreachable!("a JSON value serializes"));
+        text.push('\n');
+        text
+    }
+
+    pub fn cost(&self) -> Option<&Cost> {
+        match self {
+            Resolved::Markdown(m) => m.resolve.as_ref(),
+            Resolved::Comment(c) => c.resolve.as_ref(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const COMMENT: &str = r#"{
+      "kind": "comment",
+      "page": "issue",
+      "author": { "login": "octo", "avatar": "iVBORw0K", "badges": ["Owner"] },
+      "createdAt": "2026-12-01T19:57:33Z",
+      "now": "2026-12-02T00:00:00Z",
+      "body": { "html": "<p>Hi</p>", "origin": "posted" }
+    }"#;
+
+    #[test]
+    fn a_comment_round_trips_through_json() {
+        let parsed = Resolved::parse(COMMENT.as_bytes()).unwrap();
+        let Resolved::Comment(c) = &parsed else {
+            panic!("comment expected")
+        };
+        assert_eq!(c.author.avatar_bytes().unwrap().unwrap(), b"\x89PNG\r\n");
+        assert_eq!(
+            Resolved::parse(parsed.to_json().as_bytes()).unwrap(),
+            parsed
+        );
+    }
+
+    #[test]
+    fn unknown_fields_kinds_and_sizes_fail_with_their_codes() {
+        let extra = COMMENT.replace("\"now\"", "\"subject_type\": \"line\", \"now\"");
+        let nested = COMMENT.replace("\"origin\": \"posted\"", "\"origin\": \"posted\", \"x\": 1");
+        let kind = COMMENT.replace("\"comment\"", "\"review\"");
+        for (input, code) in [
+            (extra.as_str(), "unknown-field"),
+            (nested.as_str(), "unknown-field"),
+            (kind.as_str(), "unknown-kind"),
+            ("{", "json-syntax"),
+            ("[]", "invalid-input"),
+        ] {
+            assert_eq!(
+                Resolved::parse(input.as_bytes()).unwrap_err().code(),
+                code,
+                "{input}"
+            );
+        }
+        let big = vec![b' '; MAX_INPUT_BYTES + 1];
+        assert_eq!(Resolved::parse(&big).unwrap_err().code(), "input-too-large");
+    }
+}

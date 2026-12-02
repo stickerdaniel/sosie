@@ -2,57 +2,49 @@
 
 mod input;
 pub mod output;
+mod packs;
+pub mod table;
 
 use output::{OutputError, Targets};
+use serde_json::json;
 use sosie_core::chart::NAME_WIDTH;
-use sosie_core::{
-    chart, encode, rasterize, Chart, ChartError, EncodeError, Fonts, Format, Pixmap, Theme,
-    WrappedName,
+use sosie_core::github::{
+    render_comment, render_markdown, Comment, Instant, Options, Origin, Page,
 };
-use std::ffi::OsString;
+use sosie_core::{
+    chart, encode, rasterize, Chart, ChartError, DisplayList, Fonts, Format, LimitError, Limits,
+    Pixmap, RenderError, Theme, WrappedName,
+};
+use sosie_resolve::model::{self, CommentSurface, MarkdownSurface, PageKind};
+use sosie_resolve::{Clock, NoCache, Resolved, Spec};
+use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-
-pub const USAGE: &str = r#"Usage: sosie chart <metrics.json> <out-prefix> [--width 978] [--format webp|png]
-       sosie --version
-
-Renders metric bars in light and dark at dpr 2, writes
-<out-prefix>-light.<ext> and <out-prefix>-dark.<ext> and prints both paths.
-
-metrics.json: { "title"?: string, "metrics": [{ "name": string, "unit": string, "before": number, "after": number, "lowerIsBetter": boolean }] }
-
-  --width   CSS px from 646 to 4096, default 978
-  --format  webp (lossless, default) or png
-
-A name wider than the 250 px name column wraps at its spaces and makes its
-row taller. Each such name prints a warning to stderr; the files are still
-written. A single word wider than 250 px is a metrics.json error.
-
-These receivers need --format png: Slack image blocks, Outlook for Windows,
-LinkedIn and Facebook og:image, Gmail (converts WebP to JPG), desk albums
-with labels.
-
-Exit status: 2 for usage, JSON and chart errors, 1 for I/O and encode errors."#;
-
-const DEFAULT_WIDTH: u32 = 978;
-const DPR: f32 = 2.0;
+use table::Command;
 
 #[derive(Debug)]
 pub enum Error {
-    Usage(String),
-    Input(String),
-    Read { path: PathBuf, source: io::Error },
-    Encode { path: PathBuf, source: EncodeError },
-    Output(OutputError),
-    Stdout(io::Error),
+    Usage {
+        command: Option<&'static Command>,
+        subject: String,
+        reason: String,
+    },
+    Input {
+        subject: String,
+        reason: String,
+    },
+    Failure {
+        subject: String,
+        reason: String,
+    },
 }
 
 impl Error {
     pub fn exit_code(&self) -> u8 {
         match self {
-            Error::Usage(_) | Error::Input(_) => 2,
-            Error::Read { .. } | Error::Encode { .. } | Error::Output(_) | Error::Stdout(_) => 1,
+            Error::Usage { .. } | Error::Input { .. } => 2,
+            Error::Failure { .. } => 1,
         }
     }
 }
@@ -60,153 +52,534 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Usage(why) => write!(f, "sosie: {why}\n\n{USAGE}"),
-            Error::Input(why) => f.write_str(why),
-            Error::Read { path, source } => write!(f, "{}: {source}", path.display()),
-            Error::Encode {
-                path,
-                source: source @ EncodeError::TooLarge { .. },
-            } => write!(f, "{}: {source}; PNG has no such limit", path.display()),
-            Error::Encode { path, source } => write!(f, "{}: {source}", path.display()),
-            Error::Output(e) => e.fmt(f),
-            Error::Stdout(e) => write!(f, "stdout: {e}"),
+            Error::Usage {
+                command,
+                subject,
+                reason,
+            } => {
+                let usage = command.map_or_else(table::global_usage, table::usage);
+                write!(f, "sosie: {subject}: {reason}\n\n{usage}")
+            }
+            Error::Input { subject, reason } | Error::Failure { subject, reason } => {
+                write!(f, "sosie: {subject}: {reason}")
+            }
         }
     }
 }
 
 impl std::error::Error for Error {}
 
-struct ChartArgs {
-    input: PathBuf,
-    prefix: OsString,
-    width: u32,
-    format: Format,
-}
-
-enum Command {
-    Help,
-    Version,
-    Chart(ChartArgs),
-}
-
-fn usage(why: impl Into<String>) -> Error {
-    Error::Usage(why.into())
-}
-
-fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, Error> {
-    let mut args = args.into_iter();
-    match args.next() {
-        Some(cmd) if cmd == "chart" => {}
-        Some(flag) if flag == "--help" || flag == "-h" => return Ok(Command::Help),
-        Some(flag) if flag == "--version" || flag == "-V" => return Ok(Command::Version),
-        Some(cmd) => return Err(usage(format!("unknown command {}", cmd.display()))),
-        None => return Err(usage("missing command")),
+fn input(subject: impl Into<String>, reason: impl fmt::Display) -> Error {
+    Error::Input {
+        subject: subject.into(),
+        reason: reason.to_string(),
     }
-    let mut positional = Vec::new();
-    let mut width = DEFAULT_WIDTH;
-    let mut format = Format::Webp;
-    while let Some(arg) = args.next() {
-        match arg.to_str() {
-            Some("--help" | "-h") => return Ok(Command::Help),
-            Some("--width") => {
-                width = args
-                    .next()
-                    .and_then(|v| v.to_str()?.parse().ok())
-                    .ok_or_else(|| usage("--width needs a whole number of CSS px"))?;
+}
+
+fn failure(subject: impl Into<String>, reason: impl fmt::Display) -> Error {
+    Error::Failure {
+        subject: subject.into(),
+        reason: reason.to_string(),
+    }
+}
+
+fn shown(path: &Path) -> String {
+    path.display().to_string()
+}
+
+impl From<OutputError> for Error {
+    fn from(e: OutputError) -> Self {
+        match e {
+            OutputError::NotRegular(path) => {
+                failure(shown(&path), "exists and is not a regular file")
             }
-            Some("--format") => {
-                format = match args.next().as_ref().and_then(|v| v.to_str()) {
-                    Some("webp") => Format::Webp,
-                    Some("png") => Format::Png,
-                    _ => return Err(usage("--format needs webp or png")),
-                };
+            OutputError::Io { path, source } => failure(shown(&path), source),
+            OutputError::Rollback {
+                path,
+                source,
+                failed,
+            } => {
+                let mut reason = format!("{source}; rollback failed");
+                for (p, e) in failed {
+                    reason.push_str(&format!(", {}: {e}", p.display()));
+                }
+                failure(shown(&path), reason)
             }
-            Some(flag) if flag.starts_with("--") => {
-                return Err(usage(format!("unknown option {flag}")))
-            }
-            _ => positional.push(arg),
         }
     }
-    let [input, prefix] = <[OsString; 2]>::try_from(positional)
-        .map_err(|_| usage("chart needs <metrics.json> and <out-prefix>"))?;
-    Ok(Command::Chart(ChartArgs {
-        input: input.into(),
-        prefix,
-        width,
-        format,
+}
+
+struct Parsed {
+    command: &'static Command,
+    positionals: Vec<OsString>,
+    values: Vec<(&'static str, OsString)>,
+}
+
+enum Invocation {
+    GlobalHelp,
+    Version,
+    Help(&'static Command),
+    Run(Parsed),
+}
+
+fn usage(command: Option<&'static Command>, subject: impl Into<String>, reason: &str) -> Error {
+    Error::Usage {
+        command,
+        subject: subject.into(),
+        reason: reason.to_string(),
+    }
+}
+
+fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocation, Error> {
+    let mut args = args.into_iter();
+    let names = table::COMMANDS
+        .iter()
+        .map(|c| c.name)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let first = match args.next() {
+        None => return Err(usage(None, "command", &format!("missing, one of {names}"))),
+        Some(a) => a,
+    };
+    let command = match first.to_str() {
+        Some("--help" | "-h") => return Ok(Invocation::GlobalHelp),
+        Some("help") => {
+            return Ok(match args.next().as_deref().and_then(OsStr::to_str) {
+                Some(name) => match table::find(name) {
+                    Some(c) => Invocation::Help(c),
+                    None => return Err(usage(None, name, "unknown command")),
+                },
+                None => Invocation::GlobalHelp,
+            })
+        }
+        Some("--version" | "-V") => return Ok(Invocation::Version),
+        Some(name) => table::find(name).ok_or_else(|| usage(None, name, "unknown command"))?,
+        None => return Err(usage(None, first.to_string_lossy(), "unknown command")),
+    };
+    let mut positionals = Vec::new();
+    let mut values = Vec::new();
+    while let Some(arg) = args.next() {
+        let text = arg.to_str();
+        match text {
+            Some("--help" | "-h") => return Ok(Invocation::Help(command)),
+            Some(flag) if flag.starts_with('-') && flag != "-" => {
+                let (name, inline) = match flag.split_once('=') {
+                    Some((n, v)) => (n, Some(OsString::from(v))),
+                    None => (flag, None),
+                };
+                let Some(opt) = command.options.iter().find(|o| o.name == name) else {
+                    return Err(usage(Some(command), name, "unknown option"));
+                };
+                let value = match inline.or_else(|| args.next()) {
+                    Some(v) => v,
+                    None => {
+                        return Err(usage(
+                            Some(command),
+                            opt.name,
+                            &format!("needs a value {}", opt.value),
+                        ))
+                    }
+                };
+                values.push((opt.name, value));
+            }
+            _ => positionals.push(arg),
+        }
+    }
+    if positionals.len() != command.positionals.len() {
+        return Err(usage(
+            Some(command),
+            command.name,
+            &format!("needs {}", command.positionals.join(" and ")),
+        ));
+    }
+    Ok(Invocation::Run(Parsed {
+        command,
+        positionals,
+        values,
     }))
 }
 
-pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) -> Result<(), Error> {
-    match parse(args)? {
-        Command::Help => writeln!(stdout, "{USAGE}").map_err(Error::Stdout),
-        Command::Version => {
-            writeln!(stdout, "sosie {}", env!("CARGO_PKG_VERSION")).map_err(Error::Stdout)
+impl Parsed {
+    fn value(&self, name: &str) -> Option<&OsString> {
+        self.values
+            .iter()
+            .rev()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v)
+    }
+
+    fn default(&self, name: &str) -> &'static str {
+        self.command
+            .options
+            .iter()
+            .find(|o| o.name == name)
+            .map_or("", |o| o.default)
+    }
+
+    fn text(&self, name: &str) -> Result<String, Error> {
+        match self.value(name) {
+            None => Ok(self.default(name).to_string()),
+            Some(v) => v
+                .to_str()
+                .map(str::to_string)
+                .ok_or_else(|| usage(Some(self.command), name, "is not UTF-8")),
         }
-        Command::Chart(args) => chart_command(&args, stdout),
+    }
+
+    fn number(&self, name: &str) -> Result<f32, Error> {
+        self.text(name)?
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| usage(Some(self.command), name, "needs a number"))
+    }
+
+    fn format(&self) -> Result<Format, Error> {
+        match self.text("--format")?.as_str() {
+            "webp" => Ok(Format::Webp),
+            "png" => Ok(Format::Png),
+            _ => Err(usage(Some(self.command), "--format", "needs webp or png")),
+        }
     }
 }
 
-fn output_paths(prefix: &OsString, format: Format) -> [PathBuf; 2] {
+pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) -> Result<(), Error> {
+    let out = |stdout: &mut dyn Write, text: &str| {
+        writeln!(stdout, "{text}").map_err(|e| failure("stdout", e))
+    };
+    match parse(args)? {
+        Invocation::GlobalHelp => out(stdout, &table::global_usage()),
+        Invocation::Help(c) => out(stdout, &table::usage(c)),
+        Invocation::Version => out(stdout, &format!("sosie {}", env!("CARGO_PKG_VERSION"))),
+        Invocation::Run(p) => match p.command.name {
+            "chart" => chart_command(&p, stdout),
+            "render" => render_command(&p, stdout),
+            "explain" => explain_command(&p, stdout),
+            "resolve" => resolve_command(&p, stdout),
+            other => unreachable!("command {other} has no handler"),
+        },
+    }
+}
+
+fn read_input(path: &OsStr) -> Result<(Vec<u8>, String), Error> {
+    if path == "-" {
+        let mut bytes = Vec::new();
+        io::stdin()
+            .lock()
+            .read_to_end(&mut bytes)
+            .map_err(|e| failure("stdin", e))?;
+        return Ok((bytes, "stdin".to_string()));
+    }
+    let name = shown(Path::new(path));
+    let bytes = std::fs::read(path).map_err(|e| failure(&name, e))?;
+    Ok((bytes, name))
+}
+
+fn output_paths(prefix: &OsStr, format: Format) -> [PathBuf; 2] {
     ["light", "dark"].map(|theme| {
-        let mut path = prefix.clone();
+        let mut path = prefix.to_os_string();
         path.push(format!("-{theme}.{}", format.extension()));
         PathBuf::from(path)
     })
 }
 
-fn render(
-    fonts: &Fonts,
-    chart: &Chart,
-    theme: Theme,
-    width: u32,
-) -> Result<(Pixmap, Vec<WrappedName>), Error> {
-    let rendered = chart::render(fonts, chart, theme, width).map_err(|e| match e {
-        ChartError::Width { .. } => Error::Input(format!("--width: {e}")),
-        e => Error::Input(format!("metrics.json: {e}")),
-    })?;
-    let pixmap = rasterize(fonts, &rendered.list, DPR, &Default::default())
-        .map_err(|e| Error::Input(format!("metrics.json: {e}")))?;
-    Ok((pixmap, rendered.wrapped))
-}
-
-fn chart_command(args: &ChartArgs, stdout: &mut impl Write) -> Result<(), Error> {
-    let json = std::fs::read(&args.input).map_err(|source| Error::Read {
-        path: args.input.clone(),
-        source,
-    })?;
-    let input = input::parse(&json).map_err(Error::Input)?;
-    let chart = Chart::new(input.title, input.metrics)
-        .map_err(|e| Error::Input(format!("metrics.json: {e}")))?;
-    let fonts = Fonts::new();
-    let [light, dark] = [Theme::Light, Theme::Dark].map(|t| render(&fonts, &chart, t, args.width));
-    let ((light, wrapped), (dark, _)) = (light?, dark?);
-    let pixmaps = [light, dark];
-    let targets = Targets::check(output_paths(&args.prefix, args.format)).map_err(Error::Output)?;
+fn write_images(
+    prefix: &OsStr,
+    format: Format,
+    pixmaps: [Pixmap; 2],
+    stdout: &mut impl Write,
+) -> Result<(), Error> {
+    let targets = Targets::check(output_paths(prefix, format))?;
     let paths = targets.paths();
     let [light, dark] = std::array::from_fn(|i| {
-        encode(&pixmaps[i], args.format).map_err(|source| Error::Encode {
-            path: paths[i].clone(),
-            source,
+        encode(&pixmaps[i], format).map_err(|e| match e {
+            e @ sosie_core::EncodeError::TooLarge { .. } => {
+                failure(shown(&paths[i]), format!("{e}; PNG has no such limit"))
+            }
+            e => failure(shown(&paths[i]), e),
         })
     });
     let bytes = [light?, dark?];
-    let stale = targets
-        .write(
-            bytes.each_ref().map(Vec::as_slice),
-            |from: &Path, to: &Path| std::fs::rename(from, to),
-        )
-        .map_err(Error::Output)?;
+    let stale = targets.write(
+        bytes.each_ref().map(Vec::as_slice),
+        |from: &Path, to: &Path| std::fs::rename(from, to),
+    )?;
     let mut stderr = io::stderr().lock();
     for backup in stale {
-        let _ = writeln!(stderr, "sosie: warning: {backup}");
-    }
-    for WrappedName { index, lines } in wrapped {
-        let name = &chart.metrics()[index].name;
-        let _ = writeln!(stderr, "sosie: warning: metrics[{index}] name wraps onto {lines} lines in the {NAME_WIDTH} px name column: {name:?}; a shorter name keeps the row on one line");
+        let _ = writeln!(stderr, "sosie: warning: stale-backup: {backup}");
     }
     for path in paths {
-        writeln!(stdout, "{}", path.display()).map_err(Error::Stdout)?;
+        writeln!(stdout, "{}", path.display()).map_err(|e| failure("stdout", e))?;
+    }
+    Ok(())
+}
+
+fn chart_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
+    let width: u32 = p
+        .text("--width")?
+        .parse()
+        .map_err(|_| usage(Some(p.command), "--width", "needs a whole number of CSS px"))?;
+    let format = p.format()?;
+    let (json, name) = read_input(&p.positionals[0])?;
+    let parsed = input::parse(&json).map_err(|why| input(&name, why))?;
+    let chart = Chart::new(parsed.title, parsed.metrics).map_err(|e| input(&name, e))?;
+    let fonts = Fonts::new();
+    let draw = |theme: Theme| -> Result<(Pixmap, Vec<WrappedName>), Error> {
+        let rendered = chart::render(&fonts, &chart, theme, width).map_err(|e| match e {
+            ChartError::Width { .. } => input("--width", e),
+            e => input(&name, e),
+        })?;
+        let pixmap = rasterize(&fonts, &rendered.list, 2.0, &Default::default())
+            .map_err(|e| input(&name, e))?;
+        Ok((pixmap, rendered.wrapped))
+    };
+    let (light, wrapped) = draw(Theme::Light)?;
+    let (dark, _) = draw(Theme::Dark)?;
+    write_images(&p.positionals[1], format, [light, dark], stdout)?;
+    let mut stderr = io::stderr().lock();
+    for WrappedName { index, lines } in wrapped {
+        let metric = &chart.metrics()[index].name;
+        let _ = writeln!(stderr, "sosie: warning: name-wrapped: metrics[{index}] name wraps onto {lines} lines in the {NAME_WIDTH} px name column: {metric:?}; a shorter name keeps the row on one line");
+    }
+    Ok(())
+}
+
+struct Surface {
+    resolved: Resolved,
+    fonts: Fonts,
+    avatar: Option<Vec<u8>>,
+    name: String,
+}
+
+fn surface(path: &OsStr) -> Result<Surface, Error> {
+    let (bytes, name) = read_input(path)?;
+    let resolved = Resolved::parse(&bytes).map_err(|e| input(&name, e))?;
+    let (text, avatar) = match &resolved {
+        Resolved::Markdown(MarkdownSurface { body, .. }) => (body.html.clone(), None),
+        Resolved::Comment(c) => (
+            format!(
+                "{} {} {}",
+                c.author.login,
+                c.author.badges.join(" "),
+                c.body.html
+            ),
+            c.author.avatar_bytes().map_err(|e| input(&name, e))?,
+        ),
+    };
+    let fonts = packs::fonts_for(&text).map_err(|e| failure("fonts", e))?;
+    Ok(Surface {
+        resolved,
+        fonts,
+        avatar,
+        name,
+    })
+}
+
+struct Layout {
+    list: DisplayList,
+    warnings: Vec<sosie_core::github::Warning>,
+    clipped: usize,
+}
+
+fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
+    Ok(Options {
+        width: p.number("--width")?,
+        dpr: p.number("--dpr")?,
+        font_scale: p.number("--font-scale")?,
+        page_y: 0.0,
+        theme,
+        limits: Limits::default(),
+        origin: Origin::Posted,
+    })
+}
+
+fn limit_subject(e: &LimitError, name: &str) -> String {
+    match e {
+        LimitError::SurfaceWidth { .. } => "--width".to_string(),
+        LimitError::Dpr { .. } => "--dpr".to_string(),
+        LimitError::FontScale { .. } => "--font-scale".to_string(),
+        _ => name.to_string(),
+    }
+}
+
+fn instant(value: &str, field: &str, name: &str) -> Result<Instant, Error> {
+    Instant::parse(value).map_err(|e| input(name, format!("invalid-input: {field}: {e}")))
+}
+
+fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
+    use sosie_core::github::{CommentError, MarkdownError};
+    let markdown_error = |e: MarkdownError| match &e {
+        MarkdownError::Limit(l) => input(limit_subject(l, &s.name), e),
+        MarkdownError::Layout(_) => input(&s.name, e),
+    };
+    let dialect = |body: &model::Html| Options {
+        origin: match body.origin {
+            model::Origin::Posted => Origin::Posted,
+            model::Origin::MarkdownEndpoint => Origin::MarkdownEndpoint,
+        },
+        ..opts.clone()
+    };
+    match &s.resolved {
+        Resolved::Markdown(m) => {
+            let out = render_markdown(&s.fonts, &m.body.html, &dialect(&m.body))
+                .map_err(markdown_error)?;
+            Ok(Layout {
+                list: out.list,
+                warnings: out.report.warnings,
+                clipped: out.report.clipped_lines,
+            })
+        }
+        Resolved::Comment(c) => {
+            let CommentSurface {
+                page,
+                author,
+                created_at,
+                now,
+                body,
+                ..
+            } = c;
+            let comment = Comment {
+                page: match page {
+                    PageKind::Issue => Page::Issue,
+                    PageKind::Pull => Page::Pull,
+                },
+                login: &author.login,
+                avatar: s.avatar.as_deref(),
+                created_at: instant(created_at, "createdAt", &s.name)?,
+                now: instant(now, "now", &s.name)?,
+                badges: &author.badges,
+                body_html: &body.html,
+            };
+            let out = render_comment(&s.fonts, &comment, &dialect(body)).map_err(|e| match e {
+                CommentError::Markdown(m) => markdown_error(m),
+                CommentError::Limit(l) => input(limit_subject(&l, &s.name), l),
+                e @ CommentError::Avatar(_) => input(&s.name, e),
+            })?;
+            Ok(Layout {
+                list: out.list,
+                warnings: out.report.warnings,
+                clipped: out.report.clipped_lines,
+            })
+        }
+    }
+}
+
+fn render_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
+    let format = p.format()?;
+    let light_opts = options(p, Theme::Light)?;
+    let dark_opts = options(p, Theme::Dark)?;
+    let s = surface(&p.positionals[0])?;
+    let draw = |opts: &Options| -> Result<(Pixmap, Layout), Error> {
+        let layout = lay_out(&s, opts)?;
+        let pixmap =
+            rasterize(&s.fonts, &layout.list, opts.dpr, &opts.limits).map_err(|e| match e {
+                RenderError::Limit(l) => input(limit_subject(&l, &s.name), l),
+                e => input(&s.name, e),
+            })?;
+        Ok((pixmap, layout))
+    };
+    let (light, layout) = draw(&light_opts)?;
+    let (dark, _) = draw(&dark_opts)?;
+    write_images(&p.positionals[1], format, [light, dark], stdout)?;
+    let mut stderr = io::stderr().lock();
+    for w in &layout.warnings {
+        let _ = writeln!(stderr, "sosie: warning: {}: {}", w.code, w.element);
+    }
+    Ok(())
+}
+
+fn explain_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
+    let s = surface(&p.positionals[0])?;
+    let mut themes = serde_json::Map::new();
+    let mut warnings = Vec::new();
+    let mut clipped = 0;
+    for (theme, label) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+        let opts = options(p, theme)?;
+        let layout = lay_out(&s, &opts)?;
+        let (w, h) = (layout.list.width, layout.list.height);
+        themes.insert(
+            label.to_string(),
+            json!({
+                "width": w,
+                "height": h,
+                "pixels": [(w * opts.dpr).round(), (h * opts.dpr).round()],
+            }),
+        );
+        warnings = layout.warnings;
+        clipped = layout.clipped;
+    }
+    let kind = match &s.resolved {
+        Resolved::Markdown(_) => "markdown",
+        Resolved::Comment(_) => "comment",
+    };
+    let report = json!({
+        "kind": kind,
+        "themes": themes,
+        "warnings": warnings.iter().map(|w| json!({ "code": w.code, "element": w.element })).collect::<Vec<_>>(),
+        "clippedLines": clipped,
+        "resolve": s.resolved.cost(),
+    });
+    let text = serde_json::to_string_pretty(&report).map_err(|e| failure("stdout", e))?;
+    writeln!(stdout, "{text}").map_err(|e| failure("stdout", e))
+}
+
+struct SystemClock {
+    start: std::time::Instant,
+}
+
+impl Clock for SystemClock {
+    fn now(&self) -> Instant {
+        let ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        Instant::from_unix_ms(ms - ms.rem_euclid(1000))
+    }
+
+    fn millis(&self) -> u64 {
+        self.start.elapsed().as_millis() as u64
+    }
+}
+
+fn resolve_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
+    let (bytes, name) = read_input(&p.positionals[0])?;
+    let spec = Spec::parse(&bytes).map_err(|e| input(&name, e))?;
+    let target = &p.positionals[1];
+    let targets = if target == "-" {
+        None
+    } else {
+        Some(Targets::check([PathBuf::from(target)])?)
+    };
+    let net = sosie_resolve_net::Net::from_env();
+    let clock = SystemClock {
+        start: std::time::Instant::now(),
+    };
+    let resolved = sosie_resolve::resolve(&spec, &net, &NoCache, &clock).map_err(|e| {
+        if e.is_input() {
+            input(&name, e)
+        } else {
+            failure(&name, e)
+        }
+    })?;
+    let json = resolved.to_json();
+    match targets {
+        None => stdout
+            .write_all(json.as_bytes())
+            .map_err(|e| failure("stdout", e))?,
+        Some(targets) => {
+            let stale = targets.write([json.as_bytes()], |from: &Path, to: &Path| {
+                std::fs::rename(from, to)
+            })?;
+            let mut stderr = io::stderr().lock();
+            for backup in stale {
+                let _ = writeln!(stderr, "sosie: warning: stale-backup: {backup}");
+            }
+            writeln!(stdout, "{}", targets.paths()[0].display())
+                .map_err(|e| failure("stdout", e))?;
+        }
+    }
+    let mut stderr = io::stderr().lock();
+    for w in resolved.cost().map_or(&[][..], |c| c.warnings.as_slice()) {
+        let _ = writeln!(stderr, "sosie: warning: {}: {}", w.code, w.element);
     }
     Ok(())
 }

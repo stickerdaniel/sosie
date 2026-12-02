@@ -552,23 +552,32 @@ fn items_without_their_own_line_keep_their_markers() {
         dpr: 2.0,
         ..Options::new(400.0, Theme::Light)
     };
-    for (body, want) in [
+    let cases: [(&str, &[[f32; 3]]); 4] = [
         (
             "<ul><li></li><li>x</li></ul>",
-            [[12.0, 8.0, 5.0], [12.0, 33.0, 5.0]],
+            &[[12.0, 8.0, 5.0], [12.0, 33.0, 5.0]],
         ),
         (
             "<ul><li><ul><li>x</li></ul></li></ul>",
-            [[12.0, 8.0, 5.0], [39.5, 7.5, 6.0]],
+            &[[12.0, 8.0, 5.0], [39.5, 7.5, 6.0]],
         ),
-    ] {
+        (
+            "<p>a</p><ul><li><hr></li><li>x</li></ul>",
+            &[[12.0, 53.0, 5.0], [12.0, 98.0, 5.0]],
+        ),
+        (
+            "<p>a</p><ul><li><hr><ul><li></li></ul></li><li>x</li></ul>",
+            &[[12.0, 78.0, 5.0], [39.5, 77.5, 6.0], [12.0, 103.0, 5.0]],
+        ),
+    ];
+    for (body, want) in cases {
         let out = render_markdown(&fonts, body, &opts).unwrap();
         let markers: Vec<[f32; 3]> = out
             .list
             .items
             .iter()
             .filter_map(|i| match i {
-                Item::Fill { shape, .. } | Item::Border { shape, .. } => {
+                Item::Fill { shape, .. } | Item::Border { shape, .. } if shape.rect.w < 10.0 => {
                     Some([shape.rect.x, shape.rect.y, shape.rect.w])
                 }
                 _ => None,

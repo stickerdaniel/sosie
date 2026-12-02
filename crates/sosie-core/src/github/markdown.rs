@@ -685,7 +685,7 @@ impl<'a> Engine<'a> {
             self.children(id, ctx, x + bl + pl, w - bl - pl - pr, flow, edges)?;
         }
         if spec.marker.is_some_and(|i| self.markers.len() > i) {
-            self.strut(ctx, w - bl - pl - pr, flow)?;
+            self.strut(index, ctx, w - bl - pl - pr, flow)?;
         }
         let top = top.unwrap_or_else(|| self.geometry.blocks[index].rect.y);
         let bottom_edge = pb > 0.0 || bb > 0.0;
@@ -1198,7 +1198,13 @@ impl<'a> Engine<'a> {
         }
     }
 
-    fn strut(&mut self, ctx: &Ctx, w: f32, flow: &mut Flow) -> Result<(), MarkdownError> {
+    fn strut(
+        &mut self,
+        index: usize,
+        ctx: &Ctx,
+        w: f32,
+        flow: &mut Flow,
+    ) -> Result<(), MarkdownError> {
         let mut c = ctx.clone();
         c.ws = WhiteSpace::Pre;
         c.background = None;
@@ -1214,9 +1220,14 @@ impl<'a> Engine<'a> {
             }],
         };
         let laid = self.lay(&para, &c, w, OverflowWrap::Anywhere)?;
-        let top = self.resolve(flow);
+        let resolved = self.geometry.blocks[index].rect.y;
+        let top = if resolved.is_nan() {
+            self.resolve(flow)
+        } else {
+            resolved
+        };
         self.marker_at(&laid, top, &c);
-        flow.y = top + laid.height;
+        flow.y = flow.y.max(top + laid.height);
         Ok(())
     }
 

@@ -456,6 +456,35 @@ fn nesting_stops_the_parse_near_the_limit() {
 }
 
 #[test]
+fn bullets_sit_where_chromium_puts_them() {
+    let fonts = all_fonts();
+    for (dpr, font_scale, want) in [
+        (1.0, 1.0, [11.0, 8.0, 5.0]),
+        (2.0, 1.0, [12.0, 8.0, 5.0]),
+        (4.0, 1.0, [12.0, 8.0, 5.0]),
+        (1.0, 0.5, [3.0, 4.0, 2.0]),
+        (4.0, 2.0, [30.0, 17.0, 10.0]),
+    ] {
+        let opts = Options {
+            dpr,
+            font_scale,
+            ..Options::new(400.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, "<ul><li>x</li></ul>", &opts).unwrap();
+        let bullets: Vec<[f32; 3]> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Fill { shape, .. } => Some([shape.rect.x, shape.rect.y, shape.rect.w]),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bullets, [want], "dpr {dpr} font scale {font_scale}");
+    }
+}
+
+#[test]
 fn width_outside_the_range_fails() {
     let fonts = Fonts::new();
     let l = Limits::default();

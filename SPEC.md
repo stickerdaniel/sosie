@@ -110,6 +110,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 | Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
 | Each inline item starts at the sum of the earlier items' widths, each rounded up to 1/64 px, with FreeType advances | source, probe | Blink `ShapeResult::SnappedWidth`, `platform/fonts/shaping/shape_result.h:173`, `core/layout/inline/line_breaker.cc:1437` to 1454; reference probe: `del` starts at 84.671875 and 203.296875 px |
 | Underline at ascent + round(`text-underline-offset`), line-through at 2 × ascent / 3 − thickness / 2, thickness `floor(size / 10)` at least 1 px, y snapped with `floor(y + 0.5)` on the page grid | source, probe | Blink `core/paint/text_decoration_info.cc:79` and 400, `core/paint/decoration_line_painter.cc:19` to 27 |
+| Disc, circle and square markers in CSS px: `offset = A * 2 / 3` with `A` the text's integer ascent, size `(offset + 1) / 2`, x `content - offset - 7`, y `text top + 3 * (A - offset) / 2` | source, probe | Blink `core/layout/list/list_marker.cc:400` to 463; reference probe at dpr 1, 2 and 4 and font scales 0.5, 1 and 2: same CSS position at every dpr |
 | Inline code backgrounds, block fills and borders snap to whole CSS px on the page | probe | reference probe: code background rows 48 to 85 for layout 48.97 to 86.47 |
 
 ## Goldens
@@ -168,8 +169,8 @@ The 60 parity fixtures in 4 variants give 240 captures. A capture passes when it
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 120 | 0.3498 / 1.2666 % | 1.1511 % (dark-800/m09-mention) |
-| light | 120 | 0.3354 / 1.7149 % | 1.0729 % (light-390/m11-emoji-codes) |
+| dark | 120 | 0.3405 / 1.2511 % | 1.1511 % (dark-800/m09-mention) |
+| light | 120 | 0.3257 / 1.6996 % | 1.0729 % (light-390/m11-emoji-codes) |
 
 All 240 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 

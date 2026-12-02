@@ -1191,17 +1191,14 @@ impl<'a> Engine<'a> {
             ListKind::Unordered => {
                 let face = self.fonts.face(self.fonts_primary(Font::Sans, ctx));
                 let Some(face) = face else { return };
-                let d = self.dpr;
-                let ascent = (face.ascent * m.size * d / face.upem).round() as i64;
+                let ascent = face.rounded_metrics(m.size, self.dpr > 1.0).0 as i32;
                 let offset = ascent * 2 / 3;
-                let bullet = (offset + 1) / 2;
-                let x0 = (content_x * d).round() as i64 - offset - 12;
-                let y0 = (snapped * d).round() as i64 - ascent + 3 * (ascent - offset) / 2 - 2;
+                let bullet = ((offset + 1) / 2) as f32;
                 let rect = Rect {
-                    x: x0 as f32 / d,
-                    y: y0 as f32 / d,
-                    w: bullet as f32 / d,
-                    h: bullet as f32 / d,
+                    x: content_x - (offset + 7) as f32,
+                    y: snapped - ascent as f32 + (3 * (ascent - offset) / 2) as f32,
+                    w: bullet,
+                    h: bullet,
                 };
                 let item = match m.depth {
                     0 | 1 => Item::Fill {

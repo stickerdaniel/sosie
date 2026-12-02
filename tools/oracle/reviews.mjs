@@ -110,6 +110,58 @@ function measure({ sel, up, masks }) {
     const tops = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
     return tops.size;
   };
+  const markdown = (body) => {
+    const cs = getComputedStyle(body);
+    const br = body.getBoundingClientRect();
+    const px = (v) => parseFloat(v) || 0;
+    const left = br.left + px(cs.borderLeftWidth) + px(cs.paddingLeft);
+    const top = br.top + px(cs.borderTopWidth) + px(cs.paddingTop);
+    const inBody = (q) => ({ x: r3(q.left - left), y: r3(q.top - top), w: r3(q.width), h: r3(q.height) });
+    const BLOB = ".js-suggested-changes-blob";
+    const blocks = [...body.querySelectorAll(`p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,hr,pre,div.highlight,table,details,dl,section,${BLOB}`)]
+      .filter((e) => e.matches(BLOB) || !e.closest(BLOB))
+      .map((e) => ({ tag: e.matches(BLOB) ? "suggestion" : e.tagName.toLowerCase(), ...inBody(e.getBoundingClientRect()) }));
+    const TEXT = `p,h1,h2,h3,h4,h5,h6,li,pre,${BLOB} .blob-code-inner`;
+    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    const texts = [];
+    for (const el of body.querySelectorAll(TEXT)) {
+      if (!el.matches(".blob-code-inner") && el.closest(BLOB)) continue;
+      const lines = [];
+      let cur = null;
+      let prev = null;
+      const range = document.createRange();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (n.parentElement.closest(TEXT) === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+      });
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const { segment, index } of seg.segment(node.data)) {
+          if (segment === "\n") {
+            cur = null;
+            prev = null;
+            continue;
+          }
+          range.setStart(node, index);
+          range.setEnd(node, index + segment.length);
+          const q = [...range.getClientRects()].filter((x) => x.width > 0 || x.height > 0)[0];
+          if (!q) continue;
+          const space = /^\s+$/.test(segment);
+          const middle = (q.top + q.bottom) / 2;
+          if (cur && prev && middle > prev.top && middle < prev.bottom) cur.text += segment;
+          else {
+            cur = { text: segment, left: Infinity, right: -Infinity };
+            lines.push(cur);
+          }
+          prev = q;
+          if (!space) {
+            cur.left = Math.min(cur.left, q.left);
+            cur.right = Math.max(cur.right, q.right);
+          }
+        }
+      }
+      if (lines.length) texts.push({ tag: el.matches(".blob-code-inner") ? "td" : el.tagName.toLowerCase(), lines: lines.map((l) => ({ text: l.text, x: Number.isFinite(l.left) ? r3(l.left - left) : 0, w: Number.isFinite(l.left) ? r3(l.right - l.left) : 0 })) });
+    }
+    return { blocks, texts };
+  };
   const threads = [...frame.matches("review-thread-collapsible") ? [frame] : frame.querySelectorAll("review-thread-collapsible")].map((t) => {
     const header = t.querySelector(":scope > div");
     const label = t.querySelector(".js-multi-line-preview-start")?.closest("div.f6");
@@ -139,15 +191,17 @@ function measure({ sel, up, masks }) {
       const time = g.querySelector("relative-time");
       part("time", time, time?.shadowRoot?.textContent.trim());
       for (const b of g.querySelectorAll(".Label")) part("badge", b, b.textContent.trim());
-      return { h3: rel(h3.getBoundingClientRect()), body: rel(body.getBoundingClientRect()), blocks, suggestions, parts };
+      return { h3: rel(h3.getBoundingClientRect()), body: rel(body.getBoundingClientRect()), blocks, suggestions, parts, markdown: markdown(body) };
     });
     return { ...rel(t.getBoundingClientRect()), header: rel(header.getBoundingClientRect()), label: label ? { ...rel(label.getBoundingClientRect()), text: label.textContent.replace(/\s+/g, " ").trim() } : null, rows, comments: groups };
   });
   const summary = frame.matches("review-thread-collapsible") ? null : (() => {
     const body = frame.querySelector(".TimelineItem-body");
     const box = frame.querySelector(".timeline-comment-group:not(review-thread-collapsible .timeline-comment-group)");
+    const md = box?.querySelector(".comment-body");
     return {
       body: body ? { ...rel(body.getBoundingClientRect()), text: body.textContent.replace(/\s+/g, " ").trim() } : null,
+      markdown: md ? markdown(md) : null,
       box: box ? rel(box.getBoundingClientRect()) : null,
       badge: rel(frame.querySelector(".TimelineItem-badge").getBoundingClientRect()),
     };
@@ -194,9 +248,9 @@ async function capture(theme, width) {
       await tab.waitForFunction(hydration, { items: slim, ok: true }, { timeout: HYDRATION_TIMEOUT, polling: 100 });
     } catch {}
     const before = await tab.evaluate(hydration, { items: slim, ok: false });
-    if (before.problems.length) {
+    if (before.problems.length || before.pending.length) {
       await context.close();
-      if (attempt === ATTEMPTS) throw new Error(`hydration incomplete in ${variant}: ${before.problems.join("; ")}`);
+      if (attempt === ATTEMPTS) throw new Error(`hydration incomplete in ${variant}: ${[...before.problems, ...before.pending.map((k) => `${k}: awaiting highlight`)].join("; ")}`);
       await new Promise((r) => setTimeout(r, RETRY_MS));
       continue;
     }
@@ -208,6 +262,7 @@ async function capture(theme, width) {
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { items: slim, ok: false });
     if (JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant}`);
+    if (after.pending.length) throw new Error(`highlighting still pending after the screenshot in ${variant}: ${after.pending.join(", ")}`);
     stamp.pages.push({ variant, status: resp.status(), forms: rule.forms, threads: rule.onPage.length, awaitingHighlight: after.pending, stylesheets: css });
     for (const it of items) {
       const geo = await tab.evaluate(measure, { sel: it.sel, up: it.up, masks: MASKS });

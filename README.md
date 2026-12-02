@@ -8,7 +8,7 @@ sosie draws GitHub issue and pull request comments as images, without a browser.
 `sosie resolve` turns Markdown into GitHub's HTML through GitHub's API. `sosie render` draws that HTML offline, with the fonts built into the binary.
 
 <table>
-<tr><th>github.com</th><th>sosie</th></tr>
+<tr><th width="50%">github.com</th><th width="50%">sosie</th></tr>
 <tr>
 <td><a href="docs/gallery/m36-python-390-light-chromium.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m36-python-390-dark-chromium.png"><img src="docs/gallery/m36-python-390-light-chromium.png" width="358" alt="An issue comment with a Python block, captured from github.com in Chromium"></picture></a></td>
 <td><a href="docs/gallery/m36-python-390-light-sosie.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m36-python-390-dark-sosie.png"><img src="docs/gallery/m36-python-390-light-sosie.png" width="358" alt="An issue comment with a Python block, drawn by sosie"></picture></a></td>
@@ -96,7 +96,7 @@ A chart imitates no GitHub page, so no Chromium capture stands beside it. Tests 
 - The reference is Chromium on Linux, where GitHub's font stack resolves to Noto Sans and Liberation Mono. sosie embeds these fonts. On a Mac, github.com uses the system fonts, so sosie's images match the Linux rendering.
 
 <table>
-<tr><th>github.com</th><th>sosie</th></tr>
+<tr><th width="50%">github.com</th><th width="50%">sosie</th></tr>
 <tr>
 <td><a href="docs/gallery/m55-release-notes-390-light-chromium.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m55-release-notes-390-dark-chromium.png"><img src="docs/gallery/m55-release-notes-390-light-chromium.png" width="358" alt="A pull request comment with release notes, captured from github.com in Chromium"></picture></a></td>
 <td><a href="docs/gallery/m55-release-notes-390-light-sosie.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m55-release-notes-390-dark-sosie.png"><img src="docs/gallery/m55-release-notes-390-light-sosie.png" width="358" alt="A pull request comment with release notes, drawn by sosie"></picture></a></td>

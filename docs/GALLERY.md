@@ -7,7 +7,7 @@ Each pair shows a comment captured from github.com in Chromium 141.0.7390.37 on 
 ## Comments at 800 px
 
 <table>
-<tr><th>github.com</th><th>sosie</th></tr>
+<tr><th width="50%">github.com</th><th width="50%">sosie</th></tr>
 <tr><td colspan="2"><b>Issue comment, wrapped prose</b></td></tr>
 <tr>
 <td><a href="gallery/m02-prose-wrap-800-light-chromium.png"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/m02-prose-wrap-800-dark-chromium.png"><img src="gallery/m02-prose-wrap-800-light-chromium.png" width="488" alt="Issue comment, wrapped prose, captured from github.com in Chromium"></picture></a></td>
@@ -63,7 +63,7 @@ Each pair shows a comment captured from github.com in Chromium 141.0.7390.37 on 
 ## Comments at 390 px, the phone width
 
 <table>
-<tr><th>github.com</th><th>sosie</th></tr>
+<tr><th width="50%">github.com</th><th width="50%">sosie</th></tr>
 <tr><td colspan="2"><b>Issue comment with a Python block</b></td></tr>
 <tr>
 <td><a href="gallery/m36-python-390-light-chromium.png"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/m36-python-390-dark-chromium.png"><img src="gallery/m36-python-390-light-chromium.png" width="358" alt="Issue comment with a Python block, captured from github.com in Chromium"></picture></a></td>

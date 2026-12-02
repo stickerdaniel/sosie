@@ -564,7 +564,8 @@ fn specs_name_what_github_would_refuse() {
     assert_eq!(code(filed), "invalid-input");
 }
 
-fn review_spec(canary: &Canary, id: u64, picked: &[Fixture], submitted_at: &str) -> Value {
+fn review_spec(canary: &Canary, review: &Value, picked: &[Fixture]) -> Value {
+    let id = review["id"].as_u64().unwrap();
     let comments: Vec<Value> = picked
         .iter()
         .map(|f| {
@@ -582,11 +583,12 @@ fn review_spec(canary: &Canary, id: u64, picked: &[Fixture], submitted_at: &str)
         "pr": 14,
         "commit_id": canary.head,
         "event": "COMMENT",
+        "body": review["body"],
         "comments": comments,
         "preview": {
             "login": "stickerdaniel",
             "author_association": "OWNER",
-            "created_at": submitted_at,
+            "created_at": review["submitted_at"],
             "now": "2026-12-02T12:00:00Z"
         }
     })
@@ -617,7 +619,7 @@ fn resolved_fixtures_equal_a_fresh_resolve() {
             continue;
         }
         picked.sort_by_key(|f| f.comment["id"].as_u64());
-        let spec = review_spec(&canary, id, &picked, r["submitted_at"].as_str().unwrap());
+        let spec = review_spec(&canary, r, &picked);
         let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
         let resolved = resolve_any(&spec, &canary, &NoCache, &FixedClock)
             .unwrap_or_else(|e| panic!("review {id}: {e}"));

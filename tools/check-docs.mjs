@@ -7,7 +7,7 @@ export const COMMANDS = "examples/commands.sh";
 
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 
-const stripFences = (text) => text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$/gm, "");
+export const stripFences = (text) => text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$/gm, "");
 const stripCode = (text) => stripFences(text).replace(/(`+)[\s\S]*?\1/g, "");
 
 const TAG = /<([a-z][a-z0-9-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/gi;
@@ -73,6 +73,8 @@ export function slugs(markdown) {
 
 const unbracket = (dest) => dest.replace(/^<(.*)>$/, "$1");
 
+export const stripComments = (text) => text.replace(/<!--[\s\S]*?-->/g, "");
+
 export function targets(markdown) {
   const text = stripCode(markdown);
   const found = [];
@@ -135,16 +137,25 @@ export function commands(root, readme = "README.md") {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
-  const shown = fencedLines(readFileSync(join(root, readme), "utf8"));
+  const shown = fencedLines(stripComments(readFileSync(join(root, readme), "utf8")));
   return wanted.filter((l) => !shown.has(l)).map((l) => `${readme}: lacks the command line "${l}" of ${COMMANDS}`);
+}
+
+export function install(root, readme = "README.md") {
+  const field = (file, name) => readFileSync(join(root, file), "utf8").match(new RegExp(`^${name} = "(.+)"$`, "m"))?.[1];
+  const want = `cargo install --git ${field("Cargo.toml", "repository")} --locked ${field("crates/sosie-cli/Cargo.toml", "name")}`;
+  const shown = [...fencedLines(stripComments(readFileSync(join(root, readme), "utf8")))].filter((l) => l.startsWith("cargo install"));
+  const errors = shown.filter((l) => l !== want).map((l) => `${readme}: "${l}" differs from "${want}"`);
+  if (!shown.includes(want)) errors.push(`${readme}: lacks the install line "${want}"`);
+  return errors;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  const errors = [...check(root), ...commands(root)];
+  const errors = [...check(root), ...commands(root), ...install(root)];
   if (errors.length) {
     console.error(errors.join("\n"));
     process.exit(1);
   }
-  console.log(`docs ok: ${DOCS.join(", ")}; README.md holds every line of ${COMMANDS}`);
+  console.log(`docs ok: ${DOCS.join(", ")}; README.md holds every line of ${COMMANDS} and the install line`);
 }

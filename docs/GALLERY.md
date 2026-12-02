@@ -1,6 +1,6 @@
 # Gallery
 
-Each pair shows a comment captured from github.com in Chromium 141.0.7390.37 on the left and sosie's render of the same HTML on the right. GitHub shows the dark images when your system uses a dark theme. Select an image to open it at full size.
+Each pair shows a comment captured from github.com in Chromium 141.0.7390.37 on the left and sosie's render of the same HTML on the right. GitHub shows the dark images when your system uses a dark theme. Each image links to its light version at full size.
 
 `node tools/gallery.mjs --check <sosie binary>` runs in CI: it renders every sosie image again and requires the same bytes, and it requires each Chromium image to equal its file in the pinned capture bundle. [`gallery/manifest.json`](gallery/manifest.json) names the fixture and the width of each entry.
 

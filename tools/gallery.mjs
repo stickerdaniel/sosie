@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { targets } from "./check-docs.mjs";
+import { stripComments, stripFences, targets } from "./check-docs.mjs";
 
 export const GALLERY = "docs/gallery";
 export const MANIFEST = `${GALLERY}/manifest.json`;
@@ -61,27 +61,60 @@ function source(root, goldens, bin, entry, work) {
     source === "sosie" ? rendered(theme) : join(goldens, "page-comment", `${theme}-${entry.width}`, `${entry.fixture}.png`);
 }
 
-function referenced(root, doc) {
+const NAME = /^(?<id>.+)-(?<theme>light|dark)-(?<source>chromium|sosie)\.png$/;
+const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "i"))?.[1];
+
+function displayed(root, doc) {
   const file = join(root, doc);
-  const text = readFileSync(file, "utf8");
-  return new Set(
-    targets(text)
-      .map((t) => relative(root, resolve(dirname(file), decodeURIComponent(t.split(/[?#]/)[0]))))
-      .filter((p) => p.startsWith(`${GALLERY}/`) && p.endsWith(".png")),
-  );
+  const text = stripComments(stripFences(readFileSync(file, "utf8")));
+  const path = (t) => relative(root, resolve(dirname(file), decodeURIComponent(t.split(/[?#]/)[0])));
+  const errors = [];
+  const shown = [];
+  const outside = text.replace(/<picture>[\s\S]*?<\/picture>/gi, (picture) => {
+    const sources = [...picture.matchAll(/<source\b[^>]*>/gi)].map((m) => m[0]);
+    const imgs = [...picture.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
+    const dark = sources.length === 1 && /prefers-color-scheme:\s*dark/.test(attr(sources[0], "media") ?? "") ? attr(sources[0], "srcset") : undefined;
+    const light = imgs.length === 1 ? attr(imgs[0], "src") : undefined;
+    if (!dark || !light) {
+      errors.push(`${doc}: a picture needs one dark source and one img`);
+      return "";
+    }
+    const [d, l] = [dark, light].map((t) => path(t));
+    const [dm, lm] = [d, l].map((p) => dirname(p) === GALLERY && basename(p).match(NAME)?.groups);
+    if (!dm && !lm) return "";
+    if (!dm || !lm || dm.theme !== "dark" || lm.theme !== "light" || dm.id !== lm.id || dm.source !== lm.source) {
+      errors.push(`${doc}: picture pairs ${d} with ${l}`);
+      return "";
+    }
+    shown.push({ id: lm.id, source: lm.source });
+    return picture.replace(/<(source|img)\b[^>]*>/gi, "");
+  });
+  const stray = [
+    ...[...outside.matchAll(/<img\b[^>]*>/gi)].map((m) => attr(m[0], "src")),
+    ...[...outside.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)/g)].map((m) => m[1]),
+  ];
+  for (const t of stray.filter(Boolean)) {
+    const p = path(t);
+    if (p.startsWith(`${GALLERY}/`)) errors.push(`${doc}: ${p} is shown outside a picture`);
+  }
+  return { shown, errors, linked: targets(text).map(path).filter((p) => p.startsWith(`${GALLERY}/`) && p.endsWith(".png")) };
 }
 
 export function references(root, manifest) {
   const errors = [];
   const files = new Map(manifest.entries.flatMap((e) => images(e).map((i) => [i.file, e.id])));
   const kinds = new Map(manifest.entries.map((e) => [e.id, e]));
+  const order = (e) => (e.kind === "comment" ? ["chromium", "sosie"] : ["sosie"]);
   const shown = (doc) => {
-    const refs = referenced(root, doc);
-    for (const ref of refs) if (!files.has(ref)) errors.push(`${doc}: ${ref} is no gallery image`);
-    const complete = manifest.entries.filter((e) => images(e).every((i) => refs.has(i.file)));
+    const found = displayed(root, doc);
+    errors.push(...found.errors);
+    for (const ref of found.linked) if (!files.has(ref)) errors.push(`${doc}: ${ref} is no gallery image`);
+    const complete = [];
     for (const e of manifest.entries) {
-      const some = images(e).some((i) => refs.has(i.file));
-      if (some && !complete.includes(e)) errors.push(`${doc}: ${e.id} lacks a theme or a source`);
+      const seen = found.shown.filter((s) => s.id === e.id).map((s) => s.source);
+      if (seen.length === 0) continue;
+      if (seen.join() === order(e).join()) complete.push(e);
+      else errors.push(`${doc}: ${e.id} shows ${seen.join(", ")}, expected ${order(e).join(", ")}`);
     }
     return complete;
   };

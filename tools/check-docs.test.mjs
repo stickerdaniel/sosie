@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { check, commands } from "./check-docs.mjs";
+import { check, commands, install } from "./check-docs.mjs";
 
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), "check-docs-"));
@@ -140,10 +140,30 @@ test("requires every line of examples/commands.sh inside a README code block", (
 test("reports a command line that the README lacks or shows only inline", () => {
   const root = repo({
     "examples/commands.sh": "sosie chart in.json out\nsosie render r.json out\n",
-    "README.md": "# Title\n\nRun `sosie render r.json out`.\n\n```sh\nsosie chart in.json out --width 646\n```\n",
+    "README.md": "# Title\n\nRun `sosie render r.json out`.\n\n```sh\nsosie chart in.json out --width 646\n```\n\n<!--\n```sh\nsosie chart in.json out\n```\n-->\n",
   });
   assert.deepEqual(commands(root), [
     'README.md: lacks the command line "sosie chart in.json out" of examples/commands.sh',
     'README.md: lacks the command line "sosie render r.json out" of examples/commands.sh',
   ]);
+});
+
+const crates = {
+  "Cargo.toml": '[workspace.package]\nrepository = "https://github.com/o/r"\n',
+  "crates/sosie-cli/Cargo.toml": '[package]\nname = "sosie-cli"\n',
+};
+
+test("accepts the install line built from the repository and the CLI package", () => {
+  const root = repo({ ...crates, "README.md": "```sh\ncargo install --git https://github.com/o/r --locked sosie-cli\n```\n" });
+  assert.deepEqual(install(root), []);
+});
+
+test("reports a missing or changed install line", () => {
+  const wrong = repo({ ...crates, "README.md": "```sh\ncargo install --git https://github.com/o/r --locked other-cli\n```\n" });
+  assert.deepEqual(install(wrong), [
+    'README.md: "cargo install --git https://github.com/o/r --locked other-cli" differs from "cargo install --git https://github.com/o/r --locked sosie-cli"',
+    'README.md: lacks the install line "cargo install --git https://github.com/o/r --locked sosie-cli"',
+  ]);
+  const hidden = repo({ ...crates, "README.md": "<!--\n```sh\ncargo install --git https://github.com/o/r --locked sosie-cli\n```\n-->\n" });
+  assert.deepEqual(install(hidden), ['README.md: lacks the install line "cargo install --git https://github.com/o/r --locked sosie-cli"']);
 });

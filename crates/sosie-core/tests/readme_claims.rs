@@ -26,7 +26,16 @@ struct Upstream {
 }
 
 fn readme() -> String {
-    String::from_utf8(read("README.md")).expect("README.md is UTF-8")
+    let text = String::from_utf8(read("README.md")).expect("README.md is UTF-8");
+    let mut shown = String::new();
+    let mut rest = text.as_str();
+    while let Some(start) = rest.find("<!--") {
+        shown.push_str(&rest[..start]);
+        rest = rest[start..]
+            .find("-->")
+            .map_or("", |end| &rest[start + end + 3..]);
+    }
+    shown + rest
 }
 
 fn fixtures() -> Vec<Fixture> {
@@ -70,7 +79,11 @@ fn section<'a>(text: &'a str, heading: &str) -> &'a str {
 fn items(section: &str) -> Vec<&str> {
     section
         .lines()
-        .filter_map(|l| l.strip_prefix("- "))
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            l.strip_prefix("- ")
+                .unwrap_or_else(|| panic!("README.md list line {l:?} does not start with \"- \""))
+        })
         .collect()
 }
 
@@ -93,33 +106,23 @@ fn table(section: &str) -> Vec<Vec<String>> {
 }
 
 fn rows(section: &str) -> BTreeMap<String, String> {
-    table(section)
-        .into_iter()
-        .map(|cells| {
-            assert_eq!(cells.len(), 2, "README.md table row {cells:?}");
-            (cells[0].clone(), cells[1].clone())
-        })
-        .collect()
-}
-
-fn numbers(text: &str) -> Vec<f64> {
-    let mut out = Vec::new();
-    let mut token = String::new();
-    for c in text.chars().chain([' ']) {
-        if c.is_ascii_digit() || ((c == '.' || c == '/') && !token.is_empty()) {
-            token.push(c);
-            continue;
-        }
-        let t = token.trim_end_matches(['.', '/']);
-        if !t.is_empty() {
-            out.push(match t.split_once('/') {
-                Some((a, b)) => a.parse::<f64>().unwrap() / b.parse::<f64>().unwrap(),
-                None => t.parse().unwrap(),
-            });
-        }
-        token.clear();
+    let mut out = BTreeMap::new();
+    for cells in table(section) {
+        assert_eq!(cells.len(), 2, "README.md table row {cells:?}");
+        let label = cells[0].clone();
+        assert!(
+            out.insert(label.clone(), cells[1].clone()).is_none(),
+            "README.md table repeats the row {label:?}"
+        );
     }
     out
+}
+
+fn percent(share: f64) -> String {
+    format!("{:.4}", 100.0 * share)
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string()
 }
 
 fn has_element(html: &str, selector: &str) -> bool {
@@ -205,23 +208,48 @@ fn every_fallback_element_reports_its_warning_code() {
 }
 
 #[test]
+fn nothing_listed_as_not_drawn_is_listed_as_drawn() {
+    let text = readme();
+    let drawn = items(section(&text, "### Drawn within the gates"));
+    let fallback = table(section(&text, "### Drawn as a fallback"));
+    let listed: Vec<&str> = drawn
+        .iter()
+        .flat_map(|item| ticks(item))
+        .chain(fallback.iter().flat_map(|row| ticks(&row[0])))
+        .collect();
+    let not_drawn = items(section(&text, "### Not drawn"));
+    assert!(
+        !not_drawn.is_empty(),
+        "the list of what is not drawn is empty"
+    );
+    for item in not_drawn {
+        for name in ticks(item) {
+            assert!(
+                !listed.contains(&name),
+                "{name} is listed as drawn and as not drawn"
+            );
+        }
+    }
+}
+
+#[test]
 fn readme_limits_equal_the_gate_constants() {
     let text = readme();
     let limits = rows(section(&text, "### Limits"));
-    let expected: BTreeMap<&str, Vec<f64>> = BTreeMap::from([
-        ("Line breaks", vec![0.0]),
-        ("Line width", vec![f64::from(LINE_WIDTH)]),
-        ("Block edges", vec![f64::from(BLOCK_EDGE)]),
-        ("Surface height", vec![f64::from(SURFACE_HEIGHT)]),
+    let expected: BTreeMap<&str, String> = BTreeMap::from([
+        ("Line breaks", "0 mismatches".to_string()),
+        ("Line width", format!("within {}/64 px", LINE_WIDTH * 64.0)),
+        ("Block edges", format!("within {BLOCK_EDGE} px")),
+        ("Surface height", format!("within {SURFACE_HEIGHT} px")),
         (
             "Differing pixel",
-            vec![f64::from(SLACK), f64::from(TOLERANCE)],
+            format!("no Chromium pixel within {SLACK} device px matches within {TOLERANCE} levels on every channel"),
         ),
-        ("Differing pixels per pool", vec![100.0 * BUDGET_B]),
-        ("Differing pixels per capture", vec![100.0 * CAPTURE_LIMIT]),
+        ("Differing pixels per pool", format!("at most {} %", percent(BUDGET_B))),
+        ("Differing pixels per capture", format!("at most {} %", percent(CAPTURE_LIMIT))),
         (
             "Masked area per capture",
-            vec![100.0 * f64::from(MASKED_SHARE)],
+            format!("at most {} %", percent(f64::from(MASKED_SHARE))),
         ),
     ]);
     assert_eq!(
@@ -230,10 +258,9 @@ fn readme_limits_equal_the_gate_constants() {
         "rows of the limits table"
     );
     for (name, want) in expected {
-        let got = numbers(&limits[name]);
-        assert!(
-            got.len() == want.len() && got.iter().zip(&want).all(|(a, b)| (a - b).abs() < 1e-6),
-            "{name}: README states {got:?}, the gate tests use {want:?}"
+        assert_eq!(
+            limits[name], want,
+            "{name}: the README against the constants of the gate tests"
         );
     }
 }
@@ -291,8 +318,8 @@ fn readme_counts_equal_the_golden_captures() {
     );
     for (name, want) in expected {
         assert_eq!(
-            numbers(&suites[name]),
-            vec![want as f64],
+            suites[name],
+            want.to_string(),
             "{name}: README count against the goldens"
         );
     }
@@ -323,7 +350,7 @@ fn selectors_match_tags_and_classes() {
     assert!(!has_element(html, "b"));
     assert!(!has_element(html, "table"));
     assert_eq!(
-        numbers("within 4/64 px, 0.815 % and 1.5 %."),
-        vec![0.0625, 0.815, 1.5]
+        [percent(0.00815), percent(0.015), percent(0.05)],
+        ["0.815", "1.5", "5"]
     );
 }

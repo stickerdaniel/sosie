@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { images, MANIFEST, references } from "./gallery.mjs";
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const manifest = JSON.parse(readFileSync(join(repo, MANIFEST), "utf8"));
+
+function copy(edit = {}) {
+  const root = mkdtempSync(join(tmpdir(), "gallery-"));
+  for (const path of ["README.md", "docs/GALLERY.md", MANIFEST, "tests/golden/page/comment"]) {
+    cpSync(join(repo, path), join(root, path), { recursive: true });
+  }
+  for (const entry of manifest.entries) for (const { file } of images(entry)) writeFileSync(join(root, file), "");
+  for (const [path, change] of Object.entries(edit)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), change(readFileSync(join(root, path), "utf8")));
+  }
+  return root;
+}
+
+const first = (text, from, to) => {
+  const i = text.indexOf(from);
+  assert.notEqual(i, -1, `${from} not found`);
+  return text.slice(0, i) + to + text.slice(i + from.length);
+};
+
+test("the committed documents show every entry", () => {
+  assert.deepEqual(references(copy(), manifest), []);
+});
+
+test("a light image that shows the other source fails", () => {
+  const swap = (text) => first(text, 'src="docs/gallery/m36-python-390-light-sosie.png"', 'src="docs/gallery/m36-python-390-light-chromium.png"');
+  assert.deepEqual(references(copy({ "README.md": swap }), manifest), [
+    "README.md: picture pairs docs/gallery/m36-python-390-dark-sosie.png with docs/gallery/m36-python-390-light-chromium.png",
+    "README.md: m36-python-390 shows chromium, expected chromium, sosie",
+    "README.md: 2 gallery entries, at least 3 required",
+  ]);
+});
+
+test("a comparison hidden in an HTML comment does not count", () => {
+  const hide = (text) => first(first(text, "<table>", "<!--<table>"), "</table>", "</table>-->");
+  assert.deepEqual(references(copy({ "README.md": hide }), manifest), ["README.md: 2 gallery entries, at least 3 required"]);
+});
+
+test("swapped columns and a stray image fail", () => {
+  const swap = (text) =>
+    text.replace(/m02-prose-wrap-800-(light|dark)-(chromium|sosie)/g, (_, theme, source) => `m02-prose-wrap-800-${theme}-${source === "chromium" ? "sosie" : "chromium"}`);
+  const stray = (text) => `${text}\n![x](gallery/chart-646-light-sosie.png)\n`;
+  assert.deepEqual(references(copy({ "docs/GALLERY.md": (t) => stray(swap(t)) }), manifest), [
+    "docs/GALLERY.md: docs/gallery/chart-646-light-sosie.png is shown outside a picture",
+    "docs/GALLERY.md: m02-prose-wrap-800 shows sosie, chromium, expected chromium, sosie",
+    "docs/GALLERY.md: missing m02-prose-wrap-800",
+  ]);
+});

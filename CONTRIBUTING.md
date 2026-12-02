@@ -18,7 +18,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 tools/check-forbid-unsafe.sh
 node tools/golden-stamp.mjs --check
 node tools/check-docs.mjs
-node --test tools/check-docs.test.mjs
+node --test tools/check-docs.test.mjs tools/gallery.test.mjs
 tools/fetch-goldens.sh
 cargo test --workspace --release -- --nocapture
 cargo test --workspace --lib --test layout --test limits

@@ -176,9 +176,9 @@ Every gate compares sosie with Chromium 141.0.7390.37 in a Linux container built
 | Differing pixels per capture | at most 1.5 % |
 | Masked area per capture | at most 5 % |
 
-A pool is one theme of one page suite, or one stratum in one theme of the synthetic suite. The masks cover the controls that sosie leaves out, such as the menu and the copy button. [SPEC.md](SPEC.md#gates) defines each gate and lists the measured pools.
+A Markdown pool is one theme over both widths. A comment pool is one theme over both pages and widths, with the posted HTML and the HTML from GitHub's Markdown API in separate pools. A synthetic pool is one stratum in one theme. The masks cover the controls that sosie leaves out, such as the menu and the copy button. [SPEC.md](SPEC.md#gates) defines each gate and lists the measured pools.
 
-Each output also has one SHA-256 on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64. CI checks the hashes on every pull request.
+The determinism cases cover text in four scripts, the chart and three synthetic images. Each case has one PNG and one WebP SHA-256 on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64. CI checks these hashes on every pull request.
 
 ## Contributing
 

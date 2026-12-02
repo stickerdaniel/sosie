@@ -905,7 +905,7 @@ pub(crate) fn threads(
         };
         let mut list = Vec::new();
         for added in suggestion_texts(p.comment.body) {
-            let deletions = if p.placement == Placement::File || added.is_empty() {
+            let deletions = if p.placement == Placement::File {
                 vec![None; deleted.len()]
             } else {
                 deleted.iter().map(&mut line_block).collect()

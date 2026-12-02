@@ -11,10 +11,12 @@ const THEMES = ["light", "dark"];
 const CLOCK = "2026-12-02T00:00:00Z";
 const LOGIN = "stickerdaniel";
 const BADGES = ["Owner", "Author"];
-const MIN = { gallery: 12, readme: 3, comments: 10, charts: 2 };
+const MIN = { gallery: 20, readme: 3, comments: 10, charts: 2, reviews: 6 };
+const COMPARED = ["comment", "review"];
+const REVIEWS = "tests/fixtures/github/review";
 
 export function images(entry) {
-  const sources = entry.kind === "comment" ? ["chromium", "sosie"] : ["sosie"];
+  const sources = COMPARED.includes(entry.kind) ? ["chromium", "sosie"] : ["sosie"];
   return THEMES.flatMap((theme) =>
     sources.map((source) => ({ theme, source, file: `${GALLERY}/${entry.id}-${theme}-${source}.png` })),
   );
@@ -41,9 +43,19 @@ function resolved(root, entry) {
   };
 }
 
+function review(root, entry) {
+  if (!entry.fixture.startsWith("review-")) {
+    const fixture = readJson(root, `${REVIEWS}/${entry.fixture}.json`);
+    if ((fixture.suite ?? "parity") !== "parity") throw new Error(`${entry.id}: fixture ${entry.fixture} is not in the parity suite`);
+  }
+  return join(root, REVIEWS, "resolved", `${entry.fixture}.json`);
+}
+
 function render(root, bin, entry, work) {
   const prefix = join(work, entry.id);
-  if (entry.kind === "comment") {
+  if (entry.kind === "review") {
+    execFileSync(bin, ["render", review(root, entry), prefix, "--width", String(entry.width), "--format", "png"], { stdio: ["ignore", "ignore", "inherit"] });
+  } else if (entry.kind === "comment") {
     const input = `${prefix}.json`;
     writeFileSync(input, JSON.stringify(resolved(root, entry)));
     execFileSync(bin, ["render", input, prefix, "--width", String(entry.width), "--format", "png"], { stdio: ["ignore", "ignore", "inherit"] });
@@ -58,7 +70,7 @@ function render(root, bin, entry, work) {
 function source(root, goldens, bin, entry, work) {
   const rendered = render(root, bin, entry, work);
   return ({ theme, source }) =>
-    source === "sosie" ? rendered(theme) : join(goldens, "page-comment", `${theme}-${entry.width}`, `${entry.fixture}.png`);
+    source === "sosie" ? rendered(theme) : join(goldens, `page-${entry.kind}`, `${theme}-${entry.width}`, `${entry.fixture}.png`);
 }
 
 const NAME = /^(?<id>.+)-(?<theme>light|dark)-(?<source>chromium|sosie)\.png$/;
@@ -104,7 +116,7 @@ export function references(root, manifest) {
   const errors = [];
   const files = new Map(manifest.entries.flatMap((e) => images(e).map((i) => [i.file, e.id])));
   const kinds = new Map(manifest.entries.map((e) => [e.id, e]));
-  const order = (e) => (e.kind === "comment" ? ["chromium", "sosie"] : ["sosie"]);
+  const order = (e) => (COMPARED.includes(e.kind) ? ["chromium", "sosie"] : ["sosie"]);
   const shown = (doc) => {
     const found = displayed(root, doc);
     errors.push(...found.errors);
@@ -130,6 +142,8 @@ export function references(root, manifest) {
   if (manifest.entries.length < MIN.gallery) errors.push(`gallery: ${manifest.entries.length} entries, at least ${MIN.gallery} required`);
   if (comments.length < MIN.comments) errors.push(`gallery: ${comments.length} comments, at least ${MIN.comments} required`);
   if (charts.length < MIN.charts) errors.push(`gallery: ${charts.length} charts, at least ${MIN.charts} required`);
+  const reviews = manifest.entries.filter((e) => e.kind === "review");
+  if (reviews.length < MIN.reviews) errors.push(`gallery: ${reviews.length} reviews, at least ${MIN.reviews} required`);
   const pages = new Set(comments.map((e) => capture(root, e, "light").kind));
   for (const page of ["issue", "pull"]) if (!pages.has(page)) errors.push(`gallery: no comment from a ${page} page`);
   const onDisk = readdirSync(join(root, GALLERY)).filter((f) => f.endsWith(".png"));

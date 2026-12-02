@@ -852,6 +852,9 @@ impl<'a> Engine<'a> {
                 self.text(&t, ctx, para);
             }
             Node::Element { .. } => {
+                if !matches!(self.tree.name(id), Some("span" | "code")) {
+                    self.warn(id);
+                }
                 let mut c = ctx.clone();
                 if let Some(class) = self.tree.attr(id, "class") {
                     for cl in class.split_ascii_whitespace() {
@@ -978,6 +981,16 @@ impl<'a> Engine<'a> {
                     radius: rules::CODE_RADIUS * self.scale,
                     color: self.pal.code_background,
                 });
+                let mut stack = self.tree.children(id).to_vec();
+                while let Some(k) = stack.pop() {
+                    if self.tree.name(k).is_some_and(|n| n != "span") {
+                        self.warn(k);
+                    }
+                    stack.extend(self.tree.children(k));
+                }
+                let t = self.tree.text_content(id);
+                self.text(&t, &c, para);
+                return;
             }
             "a" => {
                 c.underline = true;
@@ -1015,6 +1028,7 @@ impl<'a> Engine<'a> {
         for &k in self.tree.children(id) {
             if self.is_block(k) {
                 self.warn(k);
+                self.note_unsupported(k);
                 let t = self.tree.text_content(k);
                 self.text(&t, &c, para);
             } else {

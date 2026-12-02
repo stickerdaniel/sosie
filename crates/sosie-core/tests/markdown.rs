@@ -455,6 +455,53 @@ fn nesting_stops_the_parse_near_the_limit() {
     assert!(depth > max && depth < 2 * max, "{depth}");
 }
 
+fn warned(out: &sosie_core::github::markdown::Rendered) -> Vec<&str> {
+    out.report
+        .warnings
+        .iter()
+        .map(|w| w.element.as_str())
+        .collect()
+}
+
+#[test]
+fn inline_code_stays_one_box_around_its_children() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let plain = render_markdown(&fonts, "<p><code>abc</code></p>", &opts).unwrap();
+    let span = render_markdown(&fonts, "<p><code>a<span>b</span>c</code></p>", &opts).unwrap();
+    let strong =
+        render_markdown(&fonts, "<p><code>a<strong>b</strong>c</code></p>", &opts).unwrap();
+    assert_eq!(span.list, plain.list);
+    assert!(warned(&span).is_empty(), "{:?}", warned(&span));
+    assert_eq!(strong.list, plain.list);
+    assert_eq!(warned(&strong), ["strong"]);
+}
+
+#[test]
+fn empty_inline_code_keeps_its_padding() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let width = |body: &str| {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        out.geometry.texts[0].lines[0].width
+    };
+    let padding = width("<p>a<code></code>b</p>") - width("<p>ab</p>");
+    assert!((padding - 9.5).abs() < 1.0 / 64.0, "{padding}");
+}
+
+#[test]
+fn unsupported_elements_inside_pre_and_flattened_blocks_warn() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    for body in [
+        "<pre><code><kbd>x</kbd></code></pre>",
+        "<p><strong><div><kbd>x</kbd></div></strong></p>",
+    ] {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        assert!(warned(&out).contains(&"kbd"), "{body}: {:?}", warned(&out));
+    }
+}
+
 #[test]
 fn bullets_sit_where_chromium_puts_them() {
     let fonts = all_fonts();

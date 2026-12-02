@@ -37,6 +37,7 @@ struct Fixture {
     spec: Value,
     comment: Value,
     markdown: String,
+    review: Option<(String, u64)>,
 }
 
 fn fixtures() -> Vec<Fixture> {
@@ -53,6 +54,10 @@ fn fixtures() -> Vec<Fixture> {
                 key: v["key"].as_str()?.to_string(),
                 spec: v["spec"].clone(),
                 markdown: v["markdownHtml"].as_str()?.to_string(),
+                review: v["review"]["key"]
+                    .as_str()
+                    .zip(v["review"]["id"].as_u64())
+                    .map(|(k, id)| (k.to_string(), id)),
                 comment,
             })
         })
@@ -91,7 +96,37 @@ fn keyword(line: &str) -> String {
     )
 }
 
-fn highlight(text: &str, spans: bool) -> String {
+fn recorded_highlight() -> HashMap<String, String> {
+    let blocks: Vec<Value> = serde_json::from_slice(&read("review/api/highlight.json")).unwrap();
+    blocks
+        .into_iter()
+        .map(|b| {
+            let field = |k: &str| b[k].as_str().unwrap().to_string();
+            (field("markdown"), field("html"))
+        })
+        .collect()
+}
+
+fn record_block(markdown: &str) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("SOSIE_RECORD_HIGHLIGHT") else {
+        return;
+    };
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap();
+    file.write_all(format!("{}\n", json!({ "markdown": markdown })).as_bytes())
+        .unwrap();
+}
+
+fn highlight(
+    text: &str,
+    spans: bool,
+    recorded: &HashMap<String, String>,
+    misses: &Cell<usize>,
+) -> String {
     let mut blocks = Vec::new();
     let mut lines = text.split('\n');
     while let Some(line) = lines.next() {
@@ -101,9 +136,18 @@ fn highlight(text: &str, spans: bool) -> String {
         }
         let info = &line[ticks..];
         let close = "`".repeat(ticks);
-        let body: Vec<String> = lines
-            .by_ref()
-            .take_while(|l| *l != close)
+        let raw: Vec<&str> = lines.by_ref().take_while(|l| *l != close).collect();
+        let markdown = format!("{close}{info}\n{}\n{close}", raw.join("\n"));
+        if spans && !markdown.contains("fn sentinel()") {
+            if let Some(html) = recorded.get(&markdown) {
+                blocks.push(html.clone());
+                continue;
+            }
+            misses.set(misses.get() + 1);
+            record_block(&markdown);
+        }
+        let body: Vec<String> = raw
+            .iter()
             .map(|l| if spans { keyword(l) } else { escape(l) })
             .collect();
         blocks.push(format!(
@@ -118,6 +162,8 @@ struct Canary {
     head: String,
     base: String,
     spans: Spans,
+    recorded: HashMap<String, String>,
+    misses: Cell<usize>,
     answers: Cell<usize>,
     bodies: HashMap<String, String>,
     contents: RefCell<HashMap<(String, String), String>>,
@@ -135,6 +181,8 @@ impl Canary {
             head: pull["head"].as_str().unwrap().to_string(),
             base: pull["mergeBase"].as_str().unwrap().to_string(),
             spans,
+            recorded: recorded_highlight(),
+            misses: Cell::new(0),
             answers: Cell::new(0),
             bodies,
             contents: RefCell::new(HashMap::new()),
@@ -186,7 +234,7 @@ impl Fetch for Canary {
                     Spans::LostOnce => n % 2 == 1,
                     Spans::Lost => false,
                 };
-                return ok(highlight(text, spans).into_bytes());
+                return ok(highlight(text, spans, &self.recorded, &self.misses).into_bytes());
             }
             let html = self
                 .bodies
@@ -514,4 +562,85 @@ fn specs_name_what_github_would_refuse() {
         "path": "a", "body": "b", "line": 1, "subject_type": "file"
     });
     assert_eq!(code(filed), "invalid-input");
+}
+
+fn review_spec(canary: &Canary, id: u64, picked: &[Fixture], submitted_at: &str) -> Value {
+    let comments: Vec<Value> = picked
+        .iter()
+        .map(|f| {
+            let mut c = single_spec(f, &canary.head);
+            let obj = c.as_object_mut().unwrap();
+            for k in ["repo", "pr", "commit_id", "preview"] {
+                obj.remove(k);
+            }
+            c
+        })
+        .collect();
+    assert!(!comments.is_empty(), "review {id} has no fixture comments");
+    json!({
+        "repo": CANARY,
+        "pr": 14,
+        "commit_id": canary.head,
+        "event": "COMMENT",
+        "comments": comments,
+        "preview": {
+            "login": "stickerdaniel",
+            "author_association": "OWNER",
+            "created_at": submitted_at,
+            "now": "2026-12-02T12:00:00Z"
+        }
+    })
+}
+
+#[test]
+fn resolved_fixtures_equal_a_fresh_resolve() {
+    let canary = Canary::new(Spans::Always);
+    let mut fresh: Vec<(String, Value)> = Vec::new();
+    for f in fixtures() {
+        let c = resolve_single(&canary, &single_spec(&f, &canary.head))
+            .unwrap_or_else(|e| panic!("{}: {e}", f.key));
+        let value = serde_json::from_str(&Resolved::ReviewComment(c).to_json()).unwrap();
+        fresh.push((f.key.clone(), value));
+    }
+    let pull = json_file("review/pull.json");
+    for r in pull["reviews"].as_array().unwrap() {
+        let id = r["id"].as_u64().unwrap();
+        let mut picked: Vec<Fixture> = fixtures()
+            .into_iter()
+            .filter(|f| {
+                f.review
+                    .as_ref()
+                    .is_some_and(|(k, rid)| k.starts_with("rv-") && *rid == id)
+            })
+            .collect();
+        if picked.is_empty() {
+            continue;
+        }
+        picked.sort_by_key(|f| f.comment["id"].as_u64());
+        let spec = review_spec(&canary, id, &picked, r["submitted_at"].as_str().unwrap());
+        let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
+        let resolved = resolve_any(&spec, &canary, &NoCache, &FixedClock)
+            .unwrap_or_else(|e| panic!("review {id}: {e}"));
+        fresh.push((format!("review-{id}"), serde_json::from_str(&resolved.to_json()).unwrap()));
+    }
+    assert!(fresh.len() >= 53, "{} resolved fixtures", fresh.len());
+    let dir = root().join("review/resolved");
+    let bless = std::env::var_os("SOSIE_BLESS").is_some();
+    if bless {
+        std::fs::create_dir_all(&dir).unwrap();
+    }
+    let mut stale = Vec::new();
+    for (key, value) in &fresh {
+        let path = dir.join(format!("{key}.json"));
+        let text = format!("{}\n", serde_json::to_string_pretty(value).unwrap());
+        if bless {
+            std::fs::write(&path, &text).unwrap();
+        } else if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+            stale.push(key.clone());
+        }
+    }
+    if std::env::var_os("SOSIE_RECORD_HIGHLIGHT").is_none() {
+        assert_eq!(canary.misses.get(), 0, "highlight blocks without a recorded answer");
+    }
+    assert!(stale.is_empty(), "resolved fixtures differ from a fresh resolve: {stale:?}");
 }

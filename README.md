@@ -30,7 +30,8 @@ cargo test --workspace --release
 node tools/golden-stamp.mjs --check
 cargo run --release --example bench_text
 cargo run --release --example bench_comment -- --check bench-budgets.json
-cargo build --release -p sosie-cli && tools/check-examples.sh --check target/release/sosie
+cargo build --release -p sosie-cli
+tools/check-examples.sh --check target/release/sosie
 ```
 
 `tools/fetch-goldens.sh` and `tools/check-examples.sh` need `jq`; the fetch uses `gh` when it is logged in. Without the bundle the pixel test skips locally and fails in CI.

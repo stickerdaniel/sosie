@@ -1,0 +1,16 @@
+{
+  "key": "m26-list-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 5,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/5"
+  },
+  "id": 7323820934,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/5#issuecomment-7323820934",
+  "createdAt": "2026-12-01T19:59:12Z",
+  "body": "- install the tool:\n\n  ```sh\n  cargo install --locked sosie-cli\n  ```\n\n- run it",
+  "bodyHtml": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">install the tool:</p>\n<div class=\"highlight highlight-source-shell notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"cargo install --locked sosie-cli\"><pre class=\"notranslate\">cargo install --locked sosie-cli</pre></div>\n</li>\n<li>\n<p dir=\"auto\">run it</p>\n</li>\n</ul>",
+  "markdownHtml": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">install the tool:</p>\n<div class=\"highlight highlight-source-shell\" dir=\"auto\"><pre class=\"notranslate\">cargo install --locked sosie-cli</pre></div>\n</li>\n<li>\n<p dir=\"auto\">run it</p>\n</li>\n</ul>"
+}

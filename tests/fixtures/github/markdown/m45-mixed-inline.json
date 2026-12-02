@@ -1,0 +1,16 @@
+{
+  "key": "m45-mixed-inline",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323952808,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323952808",
+  "createdAt": "2026-12-01T20:03:14Z",
+  "body": "A sentence with **bold**, *italic*, `code`, ~~struck~~, a [link](https://github.com/stickerdaniel/sosie-canary), @stickerdaniel, #1 and :tada: in one paragraph that wraps.",
+  "bodyHtml": "<p dir=\"auto\">A sentence with <strong>bold</strong>, <em>italic</em>, <code class=\"notranslate\">code</code>, <del>struck</del>, a <a href=\"https://github.com/stickerdaniel/sosie-canary\">link</a>, <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a>, <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"6574523024\" data-permission-text=\"Title is private\" data-url=\"https://github.com/stickerdaniel/sosie-canary/issues/1\" data-hovercard-type=\"issue\" data-hovercard-url=\"/stickerdaniel/sosie-canary/issues/1/hovercard\" href=\"https://github.com/stickerdaniel/sosie-canary/issues/1\">#1</a> and 🎉 in one paragraph that wraps.</p>",
+  "markdownHtml": "<p dir=\"auto\">A sentence with <strong>bold</strong>, <em>italic</em>, <code class=\"notranslate\">code</code>, <del>struck</del>, a <a href=\"https://github.com/stickerdaniel/sosie-canary\">link</a>, <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/stickerdaniel/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/stickerdaniel\">@stickerdaniel</a>, <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"6574523024\" data-permission-text=\"Title is private\" data-url=\"https://github.com/stickerdaniel/sosie-canary/issues/1\" data-hovercard-type=\"issue\" data-hovercard-url=\"/stickerdaniel/sosie-canary/issues/1/hovercard\" href=\"https://github.com/stickerdaniel/sosie-canary/issues/1\">#1</a> and 🎉 in one paragraph that wraps.</p>"
+}

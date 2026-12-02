@@ -1,5 +1,5 @@
 use sosie_core::{
-    encode_png, layout, rasterize, Direction, DisplayList, FamilyList, Fonts, Inline,
+    encode_png, layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Inline,
     InlineBackground, Limits, OverflowWrap, Paragraph, Rgba, TextLayout, TextStyle, WhiteSpace,
 };
 use std::time::{Duration, Instant};
@@ -63,6 +63,7 @@ fn comment() -> (Paragraph, Vec<Inline>) {
         overflow_wrap: OverflowWrap::Anywhere,
         direction: Direction::Ltr,
         dpr: DPR,
+        advances: Advances::Exact,
     };
     (para, inlines)
 }

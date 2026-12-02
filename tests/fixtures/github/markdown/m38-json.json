@@ -1,0 +1,16 @@
+{
+  "key": "m38-json",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323844633,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323844633",
+  "createdAt": "2026-12-01T19:59:55Z",
+  "body": "```json\n{\n  \"kind\": \"markdown\",\n  \"width\": 800,\n  \"dpr\": 2,\n  \"themes\": [\"light\", \"dark\"],\n  \"strict\": true,\n  \"limit\": null\n}\n```",
+  "bodyHtml": "<div class=\"highlight highlight-source-json notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"{\n  &quot;kind&quot;: &quot;markdown&quot;,\n  &quot;width&quot;: 800,\n  &quot;dpr&quot;: 2,\n  &quot;themes&quot;: [&quot;light&quot;, &quot;dark&quot;],\n  &quot;strict&quot;: true,\n  &quot;limit&quot;: null\n}\"><pre class=\"notranslate\">{\n  <span class=\"pl-ent\">\"kind\"</span>: <span class=\"pl-s\"><span class=\"pl-pds\">\"</span>markdown<span class=\"pl-pds\">\"</span></span>,\n  <span class=\"pl-ent\">\"width\"</span>: <span class=\"pl-c1\">800</span>,\n  <span class=\"pl-ent\">\"dpr\"</span>: <span class=\"pl-c1\">2</span>,\n  <span class=\"pl-ent\">\"themes\"</span>: [<span class=\"pl-s\"><span class=\"pl-pds\">\"</span>light<span class=\"pl-pds\">\"</span></span>, <span class=\"pl-s\"><span class=\"pl-pds\">\"</span>dark<span class=\"pl-pds\">\"</span></span>],\n  <span class=\"pl-ent\">\"strict\"</span>: <span class=\"pl-c1\">true</span>,\n  <span class=\"pl-ent\">\"limit\"</span>: <span class=\"pl-c1\">null</span>\n}</pre></div>",
+  "markdownHtml": "<div class=\"highlight highlight-source-json\" dir=\"auto\"><pre class=\"notranslate\">{\n  <span class=\"pl-ent\">\"kind\"</span>: <span class=\"pl-s\"><span class=\"pl-pds\">\"</span>markdown<span class=\"pl-pds\">\"</span></span>,\n  <span class=\"pl-ent\">\"width\"</span>: <span class=\"pl-c1\">800</span>,\n  <span class=\"pl-ent\">\"dpr\"</span>: <span class=\"pl-c1\">2</span>,\n  <span class=\"pl-ent\">\"themes\"</span>: [<span class=\"pl-s\"><span class=\"pl-pds\">\"</span>light<span class=\"pl-pds\">\"</span></span>, <span class=\"pl-s\"><span class=\"pl-pds\">\"</span>dark<span class=\"pl-pds\">\"</span></span>],\n  <span class=\"pl-ent\">\"strict\"</span>: <span class=\"pl-c1\">true</span>,\n  <span class=\"pl-ent\">\"limit\"</span>: <span class=\"pl-c1\">null</span>\n}</pre></div>"
+}

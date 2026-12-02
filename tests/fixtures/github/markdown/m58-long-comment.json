@@ -1,0 +1,16 @@
+{
+  "key": "m58-long-comment",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323889276,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323889276",
+  "createdAt": "2026-12-01T20:01:17Z",
+  "body": "This comment is longer than the others. It holds several paragraphs, so the surface height grows with the content.\n\nThe second paragraph adds a list:\n\n- one point about layout\n- one point about paint\n- one point about the gates\n\nThe third paragraph adds a code block:\n\n```ts\nconst ratio = differing / total;\n```\n\nThe last paragraph closes it with a link to [the canary](https://github.com/stickerdaniel/sosie-canary).",
+  "bodyHtml": "<p dir=\"auto\">This comment is longer than the others. It holds several paragraphs, so the surface height grows with the content.</p>\n<p dir=\"auto\">The second paragraph adds a list:</p>\n<ul dir=\"auto\">\n<li>one point about layout</li>\n<li>one point about paint</li>\n<li>one point about the gates</li>\n</ul>\n<p dir=\"auto\">The third paragraph adds a code block:</p>\n<div class=\"highlight highlight-source-ts notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"const ratio = differing / total;\"><pre class=\"notranslate\"><span class=\"pl-k\">const</span> <span class=\"pl-s1\">ratio</span> <span class=\"pl-c1\">=</span> <span class=\"pl-s1\">differing</span> <span class=\"pl-c1\">/</span> <span class=\"pl-s1\">total</span><span class=\"pl-kos\">;</span></pre></div>\n<p dir=\"auto\">The last paragraph closes it with a link to <a href=\"https://github.com/stickerdaniel/sosie-canary\">the canary</a>.</p>",
+  "markdownHtml": "<p dir=\"auto\">This comment is longer than the others. It holds several paragraphs, so the surface height grows with the content.</p>\n<p dir=\"auto\">The second paragraph adds a list:</p>\n<ul dir=\"auto\">\n<li>one point about layout</li>\n<li>one point about paint</li>\n<li>one point about the gates</li>\n</ul>\n<p dir=\"auto\">The third paragraph adds a code block:</p>\n<div class=\"highlight highlight-source-ts\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-k\">const</span> <span class=\"pl-s1\">ratio</span> <span class=\"pl-c1\">=</span> <span class=\"pl-s1\">differing</span> <span class=\"pl-c1\">/</span> <span class=\"pl-s1\">total</span><span class=\"pl-kos\">;</span></pre></div>\n<p dir=\"auto\">The last paragraph closes it with a link to <a href=\"https://github.com/stickerdaniel/sosie-canary\">the canary</a>.</p>"
+}

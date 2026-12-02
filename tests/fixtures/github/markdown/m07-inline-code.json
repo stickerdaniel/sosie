@@ -1,0 +1,16 @@
+{
+  "key": "m07-inline-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323777406,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323777406",
+  "createdAt": "2026-12-01T19:57:56Z",
+  "body": "Call `render()` with a `Spec`, then pass the result to `encode(Format::Png)`. A `very_long_identifier_inside_inline_code` tests the background across a wrap.",
+  "bodyHtml": "<p dir=\"auto\">Call <code class=\"notranslate\">render()</code> with a <code class=\"notranslate\">Spec</code>, then pass the result to <code class=\"notranslate\">encode(Format::Png)</code>. A <code class=\"notranslate\">very_long_identifier_inside_inline_code</code> tests the background across a wrap.</p>",
+  "markdownHtml": "<p dir=\"auto\">Call <code class=\"notranslate\">render()</code> with a <code class=\"notranslate\">Spec</code>, then pass the result to <code class=\"notranslate\">encode(Format::Png)</code>. A <code class=\"notranslate\">very_long_identifier_inside_inline_code</code> tests the background across a wrap.</p>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "m04-hard-break",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323772103,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323772103",
+  "createdAt": "2026-12-01T19:57:47Z",
+  "body": "Line one ends with two spaces  \nline two follows after a hard break\\\nand line three after a backslash break.",
+  "bodyHtml": "<p dir=\"auto\">Line one ends with two spaces<br>\nline two follows after a hard break<br>\nand line three after a backslash break.</p>",
+  "markdownHtml": "<p dir=\"auto\">Line one ends with two spaces<br>\nline two follows after a hard break<br>\nand line three after a backslash break.</p>"
+}

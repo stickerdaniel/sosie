@@ -1,0 +1,16 @@
+{
+  "key": "m05-strong-em",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323934535,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323934535",
+  "createdAt": "2026-12-01T20:02:40Z",
+  "body": "Some **strong words**, some *emphasized words*, and ***both at once*** inside one sentence that wraps onto a second line at the narrow width.",
+  "bodyHtml": "<p dir=\"auto\">Some <strong>strong words</strong>, some <em>emphasized words</em>, and <em><strong>both at once</strong></em> inside one sentence that wraps onto a second line at the narrow width.</p>",
+  "markdownHtml": "<p dir=\"auto\">Some <strong>strong words</strong>, some <em>emphasized words</em>, and <em><strong>both at once</strong></em> inside one sentence that wraps onto a second line at the narrow width.</p>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "f07-math-inline",
+  "suite": "fallback",
+  "element": "math-renderer",
+  "page": {
+    "kind": "issue",
+    "number": 8,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/8"
+  },
+  "id": 7323911308,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/8#issuecomment-7323911308",
+  "createdAt": "2026-12-01T20:01:56Z",
+  "body": "Inline math $a^2 + b^2 = c^2$ in a sentence.",
+  "bodyHtml": "<p dir=\"auto\">Inline math <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"ff033ed51d025f314757ea4111ff9ed7\">$a^2 + b^2 = c^2$</math-renderer> in a sentence.</p>",
+  "markdownHtml": "<p dir=\"auto\">Inline math <math-renderer class=\"js-inline-math\" style=\"display: inline-block\" data-run-id=\"bc19283df07b7b1fad40c6832f999bdc\">$a^2 + b^2 = c^2$</math-renderer> in a sentence.</p>"
+}

@@ -83,6 +83,9 @@ pub enum Item {
         baseline: f32,
         glyphs: Vec<GlyphPos>,
     },
+    ClipText {
+        rect: Option<Rect>,
+    },
     TextBackground {
         x0: f32,
         x1: f32,

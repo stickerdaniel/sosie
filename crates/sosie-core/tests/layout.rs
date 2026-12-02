@@ -3,8 +3,8 @@ mod common;
 use common::{all_fonts, hex, MONO, SANS};
 use cpu_time::ThreadTime;
 use sosie_core::{
-    layout, rasterize, Direction, DisplayList, FamilyList, Fonts, Inline, InlineBox, Item,
-    LayoutError, Limits, OverflowWrap, Paragraph, TextLayout, TextStyle, Warning, WhiteSpace,
+    layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Inline, InlineBox,
+    Item, LayoutError, Limits, OverflowWrap, Paragraph, TextLayout, TextStyle, Warning, WhiteSpace,
     MAX_FONT_SIZE,
 };
 use std::time::Duration;
@@ -35,6 +35,7 @@ fn para(
         overflow_wrap,
         direction,
         dpr: 1.0,
+        advances: Advances::Exact,
     }
 }
 
@@ -440,6 +441,7 @@ fn break_spaces_may_break_between_preserved_spaces() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let t = layout(
         &fonts,
@@ -510,6 +512,7 @@ fn an_rtl_ligature_paints_where_chromium_puts_it() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Rtl,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     for (word, left, ink_x, ink_y) in [
         ("لا", 25.078125, (27, 55), (16, 58)),
@@ -572,6 +575,7 @@ fn break_spaces_may_break_after_each_preserved_tab() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let t = layout(
         &fonts,
@@ -611,6 +615,7 @@ fn trimmed_cjk_brackets_paint_inside_the_measured_box() {
             overflow_wrap: OverflowWrap::Normal,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let inlines: Vec<Inline> = parts
             .iter()
@@ -670,6 +675,7 @@ fn pre_wrap_whitespace_may_break_before_break_spaces_whitespace() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     for (first, second, b_left) in [("a\t", "\tb", 6.015625), ("a ", " b", 6.0)] {
         let t = layout(
@@ -765,6 +771,7 @@ fn an_rtl_trimmed_bracket_paints_where_chromium_puts_it() {
             overflow_wrap: OverflowWrap::Normal,
             direction,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let t = layout(
             &fonts,
@@ -797,6 +804,7 @@ fn a_cjk_trim_uses_the_trimmed_characters_own_size() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     for (first, second, advance, left, ink) in [
         (14.0, 60.0, 141.0, 41.0, (43, 158)),
@@ -886,6 +894,7 @@ fn whitespace_after_a_break_hangs_like_chromium() {
             overflow_wrap,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let inlines: Vec<Inline> = parts
             .iter()
@@ -938,6 +947,7 @@ fn unmirrored_punctuation_keeps_its_trim_side_in_rtl() {
                 overflow_wrap: OverflowWrap::Normal,
                 direction,
                 dpr: 1.0,
+                advances: Advances::Exact,
             };
             let t = layout(
                 &fonts,
@@ -989,6 +999,7 @@ fn mono_wrapped(
         overflow_wrap,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let inlines: Vec<Inline> = parts
         .iter()
@@ -1118,6 +1129,7 @@ fn a_spans_own_white_space_governs_wrapping_inside_it() {
             overflow_wrap: OverflowWrap::Normal,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let t = layout(
             &fonts,
@@ -1175,6 +1187,7 @@ fn a_break_between_spans_follows_the_span_before_it_or_the_strut() {
             overflow_wrap: OverflowWrap::Normal,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let t = layout(
             &fonts,
@@ -1282,6 +1295,7 @@ fn mono_padded(
         overflow_wrap,
         direction,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let inlines: Vec<Inline> = parts
         .iter()
@@ -1534,6 +1548,7 @@ fn trimmed_line_end(strut: WhiteSpace, direction: Direction) -> (Vec<(f32, f32)>
         overflow_wrap: OverflowWrap::Normal,
         direction,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let t = layout(
         &fonts,
@@ -1609,6 +1624,7 @@ fn an_overridden_line_end_bracket_paints_inside_the_line() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let t = layout(
         &fonts,
@@ -2144,6 +2160,7 @@ fn assert_chromium_rows(rows: impl IntoIterator<Item = ChromiumRow>) {
             overflow_wrap,
             direction,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let t = layout(shared_fonts(), &p, &inlines).unwrap_or_else(|e| panic!("{e}"));
         let what = format!("{} inlines {direction:?} at width {width}", inlines.len());
@@ -2628,6 +2645,7 @@ fn an_inline_box_before_a_break_spaces_space_keeps_its_line() {
             overflow_wrap: OverflowWrap::Normal,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let t = layout(shared_fonts(), &p, &inlines).unwrap_or_else(|e| panic!("{e}"));
         let what = format!("{:?}", inlines[0]);
@@ -2716,6 +2734,7 @@ fn an_inline_box_before_pre_whitespace_breaks_like_chromium() {
             overflow_wrap: OverflowWrap::Normal,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let t = layout(&all_fonts(), &p, &inlines).unwrap_or_else(|e| panic!("{e}"));
         let mut list = DisplayList::new(100.0, 400.0, hex("#ffffff"));
@@ -2772,6 +2791,7 @@ fn many_preserved_newlines_lay_out_in_linear_time() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     assert_scales_linearly("preserved newlines", 200_000, |n| {
         let inlines = [Inline::Text {
@@ -2799,6 +2819,7 @@ fn long_carriage_return_runs_scale_linearly() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Rtl,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     assert_scales_linearly("carriage returns", 20_000, |n| {
         let inlines = [Inline::Text {
@@ -2847,6 +2868,7 @@ fn long_lines_and_unbreakable_words_lay_out_in_linear_time() {
             overflow_wrap: OverflowWrap::Anywhere,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         assert_scales_linearly(what, count, |n| {
             let mut inlines = vec![text(unit.repeat(n), &st)];
@@ -2881,6 +2903,7 @@ fn trimmed_cjk_punctuation_never_moves_the_pen_backwards() {
         overflow_wrap: OverflowWrap::Anywhere,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     for size in [0.01, 0.02, 0.05] {
         let inlines = [text("x", &st), text("。。", &cjk(size)), text("y", &st)];
@@ -3000,6 +3023,7 @@ fn spread_negative_trims_and_many_spans_cost_like_linear_controls() {
             overflow_wrap: OverflowWrap::Anywhere,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let (t, elapsed) = measure_layout(shared_fonts(), &p, inlines);
         assert_eq!(t.lines.len(), lines);
@@ -3054,6 +3078,7 @@ fn long_break_spaces_whitespace_runs_scale_linearly() {
         overflow_wrap: OverflowWrap::Normal,
         direction: Direction::Ltr,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     for (what, unit) in [("break-spaces spaces", " "), ("break-spaces tabs", "\t")] {
         let run = |n: usize| {
@@ -3124,6 +3149,7 @@ fn unsafe_shaping_cuts_scale_linearly() {
             overflow_wrap,
             direction: Direction::Ltr,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         assert_scales_linearly(what, count, |n| {
             let inlines = [Inline::Text {
@@ -3511,6 +3537,7 @@ fn an_rtl_tab_run_gives_its_position_advance_to_the_last_tab() {
             overflow_wrap: OverflowWrap::Anywhere,
             direction,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let inlines = [
             Inline::Text {
@@ -3577,6 +3604,7 @@ fn line_metrics_round_ascent_and_descent_like_chromium_at_each_dpr() {
             overflow_wrap: OverflowWrap::Normal,
             direction: Direction::Ltr,
             dpr,
+            advances: Advances::Exact,
         };
         let inlines = [Inline::Text {
             text: text.into(),
@@ -3738,6 +3766,7 @@ fn a_space_skipped_at_an_overflowing_line_end_keeps_its_span_padding() {
             overflow_wrap,
             direction: Direction::Rtl,
             dpr: 1.0,
+            advances: Advances::Exact,
         };
         let inlines = [
             padded(P, "a", 10.0, 16.0, None),
@@ -3786,6 +3815,7 @@ fn a_space_skipped_alone_in_its_span_keeps_the_padding_off_the_text_before() {
         overflow_wrap: OverflowWrap::Anywhere,
         direction: Direction::Rtl,
         dpr: 1.0,
+        advances: Advances::Exact,
     };
     let inlines = [
         padded(P, "b", 10.0, 16.0, None),

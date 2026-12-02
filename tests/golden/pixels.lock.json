@@ -5,9 +5,15 @@
       "asset": "synthetic-paint-2.tar.gz",
       "sha256": "6e5796ebd4decd513a71eece9809e5bc85122e1793232a83590ffe0ede6fa5bf",
       "bytes": 15265144
+    },
+    "goldens-3": {
+      "asset": "page-markdown-1.tar.gz",
+      "sha256": "fc56fc0e4f582a81681970577cfbe822a142e035cc9bb4e709f5a2d2878fdf32",
+      "bytes": 6675853
     }
   },
   "goldens": {
-    "synthetic-paint": "goldens-2"
+    "synthetic-paint": "goldens-2",
+    "page-markdown": "goldens-3"
   }
 }

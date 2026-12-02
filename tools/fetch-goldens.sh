@@ -12,7 +12,11 @@ sha256() {
 
 jq -r '.bundles | to_entries[] | [.key, .value.asset, .value.sha256] | @tsv' "$lock" |
 while IFS=$'\t' read -r tag asset want; do
-  gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$dest" --clobber
+  if gh auth status >/dev/null 2>&1; then
+    gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$dest" --clobber
+  else
+    curl -fsSL -o "$dest/$asset" "https://github.com/$repo/releases/download/$tag/$asset"
+  fi
   got="$(sha256 "$dest/$asset")"
   if [ "$got" != "$want" ]; then
     echo "bundle $tag: $asset has SHA-256 $got, lock pins $want" >&2

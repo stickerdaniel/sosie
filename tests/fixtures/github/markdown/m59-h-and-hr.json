@@ -1,0 +1,16 @@
+{
+  "key": "m59-h-and-hr",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323892004,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323892004",
+  "createdAt": "2026-12-01T20:01:21Z",
+  "body": "# Title\n\nIntro text.\n\n---\n\n## Section\n\nSection text.",
+  "bodyHtml": "<h1 dir=\"auto\">Title</h1>\n<p dir=\"auto\">Intro text.</p>\n<hr>\n<h2 dir=\"auto\">Section</h2>\n<p dir=\"auto\">Section text.</p>",
+  "markdownHtml": "<h1 dir=\"auto\">Title</h1>\n<p dir=\"auto\">Intro text.</p>\n<hr>\n<h2 dir=\"auto\">Section</h2>\n<p dir=\"auto\">Section text.</p>"
+}

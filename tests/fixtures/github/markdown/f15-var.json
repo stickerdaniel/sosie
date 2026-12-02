@@ -1,0 +1,16 @@
+{
+  "key": "f15-var",
+  "suite": "fallback",
+  "element": "var",
+  "page": {
+    "kind": "issue",
+    "number": 9,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/9"
+  },
+  "id": 7323931377,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/9#issuecomment-7323931377",
+  "createdAt": "2026-12-01T20:02:34Z",
+  "body": "Set <var>width</var> to a number of pixels.",
+  "bodyHtml": "<p dir=\"auto\">Set <var>width</var> to a number of pixels.</p>",
+  "markdownHtml": "<p dir=\"auto\">Set <var>width</var> to a number of pixels.</p>"
+}

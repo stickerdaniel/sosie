@@ -2,6 +2,7 @@
 
 use crate::fonts::Face;
 use crate::fonts::Family;
+use crate::text::Advances;
 use harfrust::{Buffer, Direction, Feature, ShapeOptions, ShapePlan, ShaperFont, Tag};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -144,6 +145,7 @@ pub fn shape(
     face: &Face,
     text: &str,
     size: f32,
+    advances: Advances,
     rtl: bool,
     script: Option<harfrust::Script>,
     out: &mut Vec<ShapedGlyph>,
@@ -178,20 +180,30 @@ pub fn shape(
         };
         let own_scale = match face.strike_ppem {
             Some(ppem) => OwnScale::Strike(ppem as f64),
-            None => OwnScale::Outline((size as f64 * 64.0).floor() / 64.0),
+            None => {
+                let char_size = (size as f64 * 64.0).floor();
+                match advances {
+                    Advances::Exact => OwnScale::Outline(char_size / 64.0),
+                    Advances::FreeType => {
+                        let char_size = char_size as i64;
+                        OwnScale::Fixed((char_size * 65536 + upem / 2) / upem)
+                    }
+                }
+            }
         };
         let infos = buffer.glyph_infos();
         let positions = buffer.glyph_positions();
         out.reserve(infos.len());
         for (info, pos) in infos.iter().zip(positions) {
             let own = shaper.glyph_h_advance(harfrust::GlyphId::new(info.glyph_id)) as i64;
-            let own_px = match own_scale {
+            let fixed = |px: f64| (px as f32 * 65536.0) as i64;
+            let own_fixed = match own_scale {
                 OwnScale::Strike(ppem) => {
-                    ((own as f64 * ppem / face.upem as f64).round() * size as f64 / ppem) as f32
+                    fixed((own as f64 * ppem / face.upem as f64).round() * size as f64 / ppem)
                 }
-                OwnScale::Outline(ft_size) => (own as f64 * ft_size / face.upem as f64) as f32,
+                OwnScale::Outline(ft_size) => fixed(own as f64 * ft_size / face.upem as f64),
+                OwnScale::Fixed(x_scale) => (own * x_scale + 32).div_euclid(64),
             };
-            let own_fixed = (own_px * 65536.0) as i64;
             let adjust_fixed = hb_scale(pos.x_advance as i64 - own);
             out.push(ShapedGlyph {
                 id: info.glyph_id,
@@ -210,4 +222,5 @@ pub fn shape(
 enum OwnScale {
     Strike(f64),
     Outline(f64),
+    Fixed(i64),
 }

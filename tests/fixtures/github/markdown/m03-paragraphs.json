@@ -1,0 +1,16 @@
+{
+  "key": "m03-paragraphs",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323769277,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323769277",
+  "createdAt": "2026-12-01T19:57:42Z",
+  "body": "First paragraph with one sentence.\n\nSecond paragraph, separated by a blank line.\n\nThird paragraph closes the comment.",
+  "bodyHtml": "<p dir=\"auto\">First paragraph with one sentence.</p>\n<p dir=\"auto\">Second paragraph, separated by a blank line.</p>\n<p dir=\"auto\">Third paragraph closes the comment.</p>",
+  "markdownHtml": "<p dir=\"auto\">First paragraph with one sentence.</p>\n<p dir=\"auto\">Second paragraph, separated by a blank line.</p>\n<p dir=\"auto\">Third paragraph closes the comment.</p>"
+}

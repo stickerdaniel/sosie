@@ -1,0 +1,16 @@
+{
+  "key": "m21-nested-ul",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323809702,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323809702",
+  "createdAt": "2026-12-01T19:58:53Z",
+  "body": "- outer one\n  - inner one\n    - innermost one\n    - innermost two\n  - inner two\n- outer two",
+  "bodyHtml": "<ul dir=\"auto\">\n<li>outer one\n<ul dir=\"auto\">\n<li>inner one\n<ul dir=\"auto\">\n<li>innermost one</li>\n<li>innermost two</li>\n</ul>\n</li>\n<li>inner two</li>\n</ul>\n</li>\n<li>outer two</li>\n</ul>",
+  "markdownHtml": "<ul dir=\"auto\">\n<li>outer one\n<ul dir=\"auto\">\n<li>inner one\n<ul dir=\"auto\">\n<li>innermost one</li>\n<li>innermost two</li>\n</ul>\n</li>\n<li>inner two</li>\n</ul>\n</li>\n<li>outer two</li>\n</ul>"
+}

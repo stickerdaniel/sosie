@@ -1,0 +1,16 @@
+{
+  "key": "m47-link-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323865106,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323865106",
+  "createdAt": "2026-12-01T20:00:33Z",
+  "body": "The function [`sosie_core::render`](https://github.com/stickerdaniel/sosie) links its code span.",
+  "bodyHtml": "<p dir=\"auto\">The function <a href=\"https://github.com/stickerdaniel/sosie\"><code class=\"notranslate\">sosie_core::render</code></a> links its code span.</p>",
+  "markdownHtml": "<p dir=\"auto\">The function <a href=\"https://github.com/stickerdaniel/sosie\"><code class=\"notranslate\">sosie_core::render</code></a> links its code span.</p>"
+}

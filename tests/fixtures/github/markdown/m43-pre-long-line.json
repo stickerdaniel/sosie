@@ -1,0 +1,16 @@
+{
+  "key": "m43-pre-long-line",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323857126,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323857126",
+  "createdAt": "2026-12-01T20:00:18Z",
+  "body": "```js\nconst width = 390;\nconst message = \"This line of code is far wider than the comment box, so the block scrolls instead of wrapping at either width\";\nconsole.log(message);\n```",
+  "bodyHtml": "<div class=\"highlight highlight-source-js notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"const width = 390;\nconst message = &quot;This line of code is far wider than the comment box, so the block scrolls instead of wrapping at either width&quot;;\nconsole.log(message);\"><pre class=\"notranslate\"><span class=\"pl-k\">const</span> <span class=\"pl-s1\">width</span> <span class=\"pl-c1\">=</span> <span class=\"pl-c1\">390</span><span class=\"pl-kos\">;</span>\n<span class=\"pl-k\">const</span> <span class=\"pl-s1\">message</span> <span class=\"pl-c1\">=</span> <span class=\"pl-s\">\"This line of code is far wider than the comment box, so the block scrolls instead of wrapping at either width\"</span><span class=\"pl-kos\">;</span>\n<span class=\"pl-smi\">console</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">log</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">message</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>",
+  "markdownHtml": "<div class=\"highlight highlight-source-js\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-k\">const</span> <span class=\"pl-s1\">width</span> <span class=\"pl-c1\">=</span> <span class=\"pl-c1\">390</span><span class=\"pl-kos\">;</span>\n<span class=\"pl-k\">const</span> <span class=\"pl-s1\">message</span> <span class=\"pl-c1\">=</span> <span class=\"pl-s\">\"This line of code is far wider than the comment box, so the block scrolls instead of wrapping at either width\"</span><span class=\"pl-kos\">;</span>\n<span class=\"pl-smi\">console</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">log</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">message</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>"
+}

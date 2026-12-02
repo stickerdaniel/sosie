@@ -1,0 +1,16 @@
+{
+  "key": "m57-bug-report",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323957962,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323957962",
+  "createdAt": "2026-12-01T20:03:23Z",
+  "body": "## Steps to reproduce\n\n1. Run `sosie render spec.json out`\n2. Open `out-light.png`\n\n## Expected\n\nThe heading has a bottom border.\n\n## Actual\n\nThe border is missing.",
+  "bodyHtml": "<h2 dir=\"auto\">Steps to reproduce</h2>\n<ol dir=\"auto\">\n<li>Run <code class=\"notranslate\">sosie render spec.json out</code></li>\n<li>Open <code class=\"notranslate\">out-light.png</code></li>\n</ol>\n<h2 dir=\"auto\">Expected</h2>\n<p dir=\"auto\">The heading has a bottom border.</p>\n<h2 dir=\"auto\">Actual</h2>\n<p dir=\"auto\">The border is missing.</p>",
+  "markdownHtml": "<h2 dir=\"auto\">Steps to reproduce</h2>\n<ol dir=\"auto\">\n<li>Run <code class=\"notranslate\">sosie render spec.json out</code></li>\n<li>Open <code class=\"notranslate\">out-light.png</code></li>\n</ol>\n<h2 dir=\"auto\">Expected</h2>\n<p dir=\"auto\">The heading has a bottom border.</p>\n<h2 dir=\"auto\">Actual</h2>\n<p dir=\"auto\">The border is missing.</p>"
+}

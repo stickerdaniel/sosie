@@ -1,0 +1,16 @@
+{
+  "key": "m30-blockquote-list",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 5,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/5"
+  },
+  "id": 7323828634,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/5#issuecomment-7323828634",
+  "createdAt": "2026-12-01T19:59:26Z",
+  "body": "> Steps from the issue:\n>\n> 1. open the page\n> 2. read the label\n>\n> Both steps passed.",
+  "bodyHtml": "<blockquote>\n<p dir=\"auto\">Steps from the issue:</p>\n<ol dir=\"auto\">\n<li>open the page</li>\n<li>read the label</li>\n</ol>\n<p dir=\"auto\">Both steps passed.</p>\n</blockquote>",
+  "markdownHtml": "<blockquote>\n<p dir=\"auto\">Steps from the issue:</p>\n<ol dir=\"auto\">\n<li>open the page</li>\n<li>read the label</li>\n</ol>\n<p dir=\"auto\">Both steps passed.</p>\n</blockquote>"
+}

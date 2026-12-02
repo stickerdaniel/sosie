@@ -1,0 +1,16 @@
+{
+  "key": "m48-long-url",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323867727,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323867727",
+  "createdAt": "2026-12-01T20:00:38Z",
+  "body": "A long URL that cannot break at a space: https://github.com/stickerdaniel/sosie-canary/blob/main/src/greet.rs#L1-L3 and text after it.",
+  "bodyHtml": "<p dir=\"auto\">A long URL that cannot break at a space: <a href=\"https://github.com/stickerdaniel/sosie-canary/blob/main/src/greet.rs#L1-L3\">https://github.com/stickerdaniel/sosie-canary/blob/main/src/greet.rs#L1-L3</a> and text after it.</p>",
+  "markdownHtml": "<p dir=\"auto\">A long URL that cannot break at a space: <a href=\"https://github.com/stickerdaniel/sosie-canary/blob/main/src/greet.rs#L1-L3\">https://github.com/stickerdaniel/sosie-canary/blob/main/src/greet.rs#L1-L3</a> and text after it.</p>"
+}

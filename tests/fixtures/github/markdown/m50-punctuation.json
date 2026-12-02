@@ -1,0 +1,16 @@
+{
+  "key": "m50-punctuation",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323873613,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323873613",
+  "createdAt": "2026-12-01T20:00:48Z",
+  "body": "Quotes \"straight\" and “curly”, an ellipsis… dashes - and – en, (parentheses), [brackets], {braces}, 50 % and 3/4.",
+  "bodyHtml": "<p dir=\"auto\">Quotes \"straight\" and “curly”, an ellipsis… dashes - and – en, (parentheses), [brackets], {braces}, 50 % and 3/4.</p>",
+  "markdownHtml": "<p dir=\"auto\">Quotes \"straight\" and “curly”, an ellipsis… dashes - and – en, (parentheses), [brackets], {braces}, 50 % and 3/4.</p>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "m54-quote-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323883927,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323883927",
+  "createdAt": "2026-12-01T20:01:07Z",
+  "body": "> Run `cargo test` before the push.\n\n```rust\nassert_eq!(1 + 1, 2);\n```",
+  "bodyHtml": "<blockquote>\n<p dir=\"auto\">Run <code class=\"notranslate\">cargo test</code> before the push.</p>\n</blockquote>\n<div class=\"highlight highlight-source-rust notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"assert_eq!(1 + 1, 2);\"><pre class=\"notranslate\"><span class=\"pl-en\">assert_eq</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-c1\">1</span> + <span class=\"pl-c1\">1</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">2</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>",
+  "markdownHtml": "<blockquote>\n<p dir=\"auto\">Run <code class=\"notranslate\">cargo test</code> before the push.</p>\n</blockquote>\n<div class=\"highlight highlight-source-rust\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-en\">assert_eq</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-c1\">1</span> + <span class=\"pl-c1\">1</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">2</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>"
+}

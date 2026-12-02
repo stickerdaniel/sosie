@@ -3,8 +3,8 @@ mod common;
 use common::{all_fonts, decode_png, decode_webp, hex, json, pixmap, reference_chart, SANS};
 use sha2::{Digest, Sha256};
 use sosie_core::{
-    chart, encode, layout, rasterize, Direction, DisplayList, FamilyList, Fonts, Format, Inline,
-    OverflowWrap, Paragraph, Pixmap, TextStyle, Theme, WhiteSpace,
+    chart, encode, layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Format,
+    Inline, OverflowWrap, Paragraph, Pixmap, TextStyle, Theme, WhiteSpace,
 };
 use std::collections::BTreeMap;
 
@@ -26,6 +26,7 @@ fn render(fonts: &Fonts, text: &str, direction: Direction) -> Pixmap {
         overflow_wrap: OverflowWrap::Anywhere,
         direction,
         dpr: 2.0,
+        advances: Advances::Exact,
     };
     let bold = TextStyle {
         weight: 600,

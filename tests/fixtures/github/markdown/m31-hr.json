@@ -1,0 +1,16 @@
+{
+  "key": "m31-hr",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323947614,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323947614",
+  "createdAt": "2026-12-01T20:03:04Z",
+  "body": "Text above the rule.\n\n---\n\nText below the rule.",
+  "bodyHtml": "<p dir=\"auto\">Text above the rule.</p>\n<hr>\n<p dir=\"auto\">Text below the rule.</p>",
+  "markdownHtml": "<p dir=\"auto\">Text above the rule.</p>\n<hr>\n<p dir=\"auto\">Text below the rule.</p>"
+}

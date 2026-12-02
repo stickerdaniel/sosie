@@ -1,0 +1,16 @@
+{
+  "key": "m06-del",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 3,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/3"
+  },
+  "id": 7323774751,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323774751",
+  "createdAt": "2026-12-01T19:57:51Z",
+  "body": "The old plan ~~used three passes~~ uses one pass, and ~~this whole clause is struck through to show a longer deletion that wraps~~ the rest stays.",
+  "bodyHtml": "<p dir=\"auto\">The old plan <del>used three passes</del> uses one pass, and <del>this whole clause is struck through to show a longer deletion that wraps</del> the rest stays.</p>",
+  "markdownHtml": "<p dir=\"auto\">The old plan <del>used three passes</del> uses one pass, and <del>this whole clause is struck through to show a longer deletion that wraps</del> the rest stays.</p>"
+}

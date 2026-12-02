@@ -1,0 +1,157 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+import { FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED } from "./fixtures/markdown.mjs";
+
+const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
+const API = "https://api.github.com";
+const INDEX = "tests/fixtures/github/index.json";
+const FIXTURES = "tests/fixtures/github/markdown";
+const MAX_WRITES = 30;
+const PER_PAGE = 10;
+const GAP_MS = 3000;
+const token = process.env.SOSIE_CANARY_TOKEN;
+const dry = process.argv.includes("--dry-run");
+const refresh = process.argv.includes("--refresh");
+
+if (!token && !dry) {
+  console.error("seed.mjs: SOSIE_CANARY_TOKEN is not set");
+  process.exit(2);
+}
+
+const index = existsSync(INDEX) ? JSON.parse(readFileSync(INDEX, "utf8")) : {};
+index.markdown ??= {};
+mkdirSync("tests/fixtures/github", { recursive: true });
+const save = () => writeFileSync(INDEX, JSON.stringify(index, null, 2) + "\n");
+let writes = 0;
+
+class Stop extends Error {}
+
+async function call(method, path, body, accept = "application/vnd.github.full+json") {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: {
+      accept,
+      authorization: `Bearer ${token}`,
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "sosie-seed",
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  if (res.status === 403 || res.status === 429) throw new Stop(`${method} ${path}: HTTP ${res.status}: ${text.slice(0, 300)}`);
+  if (!res.ok) throw new Error(`${method} ${path}: HTTP ${res.status}: ${text.slice(0, 300)}`);
+  return accept === "text/html" ? text : text ? JSON.parse(text) : null;
+}
+
+async function write(key, method, path, body, pick) {
+  if (index.markdown[key]) return index.markdown[key];
+  if (writes >= MAX_WRITES) throw new Stop(`write budget of ${MAX_WRITES} reached before ${key}`);
+  if (dry) {
+    console.log(`would ${method} ${path} for ${key}`);
+    return null;
+  }
+  if (writes > 0) await sleep(GAP_MS);
+  writes += 1;
+  const json = await call(method, path, body);
+  index.markdown[key] = { ...pick(json), createdAt: json.created_at ?? null };
+  save();
+  console.log(`${key} ${index.markdown[key].url ?? ""}`);
+  return index.markdown[key];
+}
+
+function pages() {
+  const onIssues = SUPPORTED.filter((c) => !ON_PULL.includes(c.key)).map((c) => ({ ...c, suite: "parity" }));
+  const fallback = FALLBACK.map((c) => ({ ...c, suite: "fallback" }));
+  const supportedIssues = ISSUES.slice(0, Math.ceil(onIssues.length / PER_PAGE));
+  const fallbackIssues = ISSUES.slice(supportedIssues.length);
+  const out = [];
+  supportedIssues.forEach((issue, i) => out.push({ page: issue.key, comments: onIssues.slice(i * PER_PAGE, (i + 1) * PER_PAGE) }));
+  fallbackIssues.forEach((issue, i) => out.push({ page: issue.key, comments: fallback.slice(i * PER_PAGE, (i + 1) * PER_PAGE) }));
+  out.push({ page: PULL.key, comments: SUPPORTED.filter((c) => ON_PULL.includes(c.key)).map((c) => ({ ...c, suite: "parity" })) });
+  const placed = out.flatMap((p) => p.comments).length;
+  if (placed !== SUPPORTED.length + FALLBACK.length) throw new Error(`placed ${placed} of ${SUPPORTED.length + FALLBACK.length} fixtures`);
+  if (out.some((p) => p.comments.length > PER_PAGE)) throw new Error(`a page holds more than ${PER_PAGE} fixtures`);
+  return out;
+}
+
+async function pageRule(page) {
+  const html = await (await fetch(page.url, { headers: { "user-agent": "sosie-seed" } })).text();
+  const want = Object.values(index.markdown).filter((c) => c.page === page.key).map((c) => String(c.id));
+  const onPage = new Set([...html.matchAll(/issuecomment-(\d+)/g)].map((m) => m[1]));
+  const missing = want.filter((id) => !onPage.has(id));
+  const forms = (html.match(/js-review-hidden-comment-ids/g) ?? []).length;
+  if (missing.length || forms) throw new Stop(`${page.key}: capture rule fails, ${missing.length} fixtures missing, ${forms} hidden-conversation forms`);
+  console.log(`${page.key}: ${want.length} fixtures on the logged-out page`);
+}
+
+async function edit(c, comment) {
+  const file = `${FIXTURES}/${c.key}.json`;
+  if (!existsSync(file) || JSON.parse(readFileSync(file, "utf8")).body === c.body) return false;
+  if (writes >= MAX_WRITES) throw new Stop(`write budget of ${MAX_WRITES} reached before the edit of ${c.key}`);
+  if (dry) {
+    console.log(`would PATCH comment ${comment.id} for ${c.key}`);
+    return false;
+  }
+  if (writes > 0) await sleep(GAP_MS);
+  writes += 1;
+  await call("PATCH", `/repos/${REPO}/issues/comments/${comment.id}`, { body: c.body });
+  console.log(`${c.key} edited`);
+  return true;
+}
+
+async function record(c, page, comment, again = false) {
+  const file = `${FIXTURES}/${c.key}.json`;
+  if (existsSync(file) && !again) return;
+  const posted = await call("GET", `/repos/${REPO}/issues/comments/${comment.id}`);
+  const rendered = await call("POST", "/markdown", { text: c.body, mode: "gfm", context: REPO }, "text/html");
+  mkdirSync(FIXTURES, { recursive: true });
+  const fixture = {
+    key: c.key,
+    suite: c.suite,
+    element: c.element ?? null,
+    page: { kind: page.key === PULL.key ? "pull" : "issue", number: page.number, url: page.url },
+    id: comment.id,
+    url: comment.url,
+    createdAt: posted.created_at,
+    body: c.body,
+    bodyHtml: posted.body_html,
+    markdownHtml: rendered,
+  };
+  writeFileSync(file, JSON.stringify(fixture, null, 2) + "\n");
+}
+
+async function main() {
+  for (const issue of ISSUES) {
+    await write(issue.key, "POST", `/repos/${REPO}/issues`, { title: issue.title, body: issue.body }, (j) => ({ kind: "issue", number: j.number, id: j.id, url: j.html_url }));
+  }
+  if (!index.markdown[PULL.key]) {
+    const main = dry ? null : await call("GET", `/repos/${REPO}/git/ref/heads/main`);
+    await write(`${PULL.key}-branch`, "POST", `/repos/${REPO}/git/refs`, { ref: `refs/heads/${PULL.branch}`, sha: main?.object.sha }, (j) => ({ ref: j.ref, sha: j.object.sha }));
+    await write(`${PULL.key}-file`, "PUT", `/repos/${REPO}/contents/${PULL.path}`, { message: PULL.message, content: Buffer.from(PULL.content).toString("base64"), branch: PULL.branch }, (j) => ({ sha: j.commit.sha }));
+    await write(PULL.key, "POST", `/repos/${REPO}/pulls`, { title: PULL.title, head: PULL.branch, base: "main", body: PULL.body }, (j) => ({ kind: "pull", number: j.number, id: j.id, url: j.html_url, head: j.head.sha }));
+  }
+  for (const { page: key, comments } of pages()) {
+    const page = { key, ...index.markdown[key] };
+    let posted = 0;
+    for (const c of comments) {
+      const before = writes;
+      const comment = await write(c.key, "POST", `/repos/${REPO}/issues/${page.number}/comments`, { body: c.body }, (j) => ({ page: key, id: j.id, url: j.html_url }));
+      if (!comment) continue;
+      const edited = await edit(c, comment);
+      posted += writes - before;
+      await record(c, page, comment, edited || refresh);
+    }
+    if (!dry && (posted || process.argv.includes("--check"))) await pageRule(page);
+  }
+}
+
+try {
+  await main();
+  console.log(`writes this run: ${writes}; fixtures in the index: ${Object.keys(index.markdown).filter((k) => /^[mf]\d\d-/.test(k)).length}`);
+} catch (e) {
+  save();
+  console.error(`seed.mjs: ${e.message}`);
+  console.error(`writes this run: ${writes}`);
+  process.exit(e instanceof Stop ? 3 : 1);
+}

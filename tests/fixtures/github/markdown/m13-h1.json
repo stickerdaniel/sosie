@@ -1,0 +1,16 @@
+{
+  "key": "m13-h1",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323791325,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323791325",
+  "createdAt": "2026-12-01T19:58:21Z",
+  "body": "# A first-level heading\n\nThe paragraph under it.",
+  "bodyHtml": "<h1 dir=\"auto\">A first-level heading</h1>\n<p dir=\"auto\">The paragraph under it.</p>",
+  "markdownHtml": "<h1 dir=\"auto\">A first-level heading</h1>\n<p dir=\"auto\">The paragraph under it.</p>"
+}

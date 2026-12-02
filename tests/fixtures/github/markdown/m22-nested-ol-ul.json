@@ -1,0 +1,16 @@
+{
+  "key": "m22-nested-ol-ul",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 10,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/10"
+  },
+  "id": 7323942613,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323942613",
+  "createdAt": "2026-12-01T20:02:54Z",
+  "body": "1. prepare\n   - fetch the bundle\n   - verify its hash\n2. render\n   1. light theme\n   2. dark theme\n3. compare",
+  "bodyHtml": "<ol dir=\"auto\">\n<li>prepare\n<ul dir=\"auto\">\n<li>fetch the bundle</li>\n<li>verify its hash</li>\n</ul>\n</li>\n<li>render\n<ol dir=\"auto\">\n<li>light theme</li>\n<li>dark theme</li>\n</ol>\n</li>\n<li>compare</li>\n</ol>",
+  "markdownHtml": "<ol dir=\"auto\">\n<li>prepare\n<ul dir=\"auto\">\n<li>fetch the bundle</li>\n<li>verify its hash</li>\n</ul>\n</li>\n<li>render\n<ol dir=\"auto\">\n<li>light theme</li>\n<li>dark theme</li>\n</ol>\n</li>\n<li>compare</li>\n</ol>"
+}

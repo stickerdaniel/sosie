@@ -1,0 +1,16 @@
+{
+  "key": "m41-diff",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 6,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/6"
+  },
+  "id": 7323852242,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/6#issuecomment-7323852242",
+  "createdAt": "2026-12-01T20:00:09Z",
+  "body": "```diff\n--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,3 +1,3 @@\n-pub fn old() {}\n+pub fn new() {}\n fn unchanged() {}\n```",
+  "bodyHtml": "<div class=\"highlight highlight-source-diff notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,3 +1,3 @@\n-pub fn old() {}\n+pub fn new() {}\n fn unchanged() {}\"><pre class=\"notranslate\"><span class=\"pl-md\">--- a/src/lib.rs</span>\n<span class=\"pl-mi1\">+++ b/src/lib.rs</span>\n<span class=\"pl-mdr\">@@ -1,3 +1,3 @@</span>\n<span class=\"pl-md\"><span class=\"pl-md\">-</span>pub fn old() {}</span>\n<span class=\"pl-mi1\"><span class=\"pl-mi1\">+</span>pub fn new() {}</span>\n fn unchanged() {}</pre></div>",
+  "markdownHtml": "<div class=\"highlight highlight-source-diff\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-md\">--- a/src/lib.rs</span>\n<span class=\"pl-mi1\">+++ b/src/lib.rs</span>\n<span class=\"pl-mdr\">@@ -1,3 +1,3 @@</span>\n<span class=\"pl-md\"><span class=\"pl-md\">-</span>pub fn old() {}</span>\n<span class=\"pl-mi1\"><span class=\"pl-mi1\">+</span>pub fn new() {}</span>\n fn unchanged() {}</pre></div>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "m20-ol-start",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323807403,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323807403",
+  "createdAt": "2026-12-01T19:58:48Z",
+  "body": "7. item seven\n8. item eight\n9. item nine\n10. item ten\n11. item eleven",
+  "bodyHtml": "<ol start=\"7\" dir=\"auto\">\n<li>item seven</li>\n<li>item eight</li>\n<li>item nine</li>\n<li>item ten</li>\n<li>item eleven</li>\n</ol>",
+  "markdownHtml": "<ol start=\"7\" dir=\"auto\">\n<li>item seven</li>\n<li>item eight</li>\n<li>item nine</li>\n<li>item ten</li>\n<li>item eleven</li>\n</ol>"
+}

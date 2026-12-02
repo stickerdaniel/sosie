@@ -38,7 +38,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 
 - Line breaking: ICU4X UAX #14 at `line-break: auto` (Normal strictness), with Blink's ASCII fast path.
 - Shaping: harfrust per run of face, size, script and direction. A span boundary splits a run only when padding sits at it, so equal adjacent spans keep kerning and Arabic joining. Paint splits each shaped run back into its spans. A span piece starts at the leftmost layout position of all graphemes its glyph clusters cover, so an RTL ligature paints from its visual left edge. The CJK face gets the `chws` feature. A CJK open bracket after punctuation, and a CJK closing bracket or full stop before punctuation, lose half of their own font size in advance, at most their whole advance. Paint removes the trim on the glyph's blank side: the left of an open bracket and the right of a closing bracket or full stop. A right-to-left run mirrors brackets, so their sides swap there; full stops and commas keep theirs. A closing bracket at the end of an overflowing line loses half its size too, on any line under a wrapping strut and on a soft-wrapped line under a `pre` strut. An RTL paragraph aligns the line by its trimmed width.
-- Sizes are truncated to 26.6 fixed point (`floor64(size * dpr)`). Advances come from that size, or from the strike ppem for a bitmap face.
+- Sizes are truncated to 26.6 fixed point (`floor64(size * dpr)`). Advances come from that size, or from the strike ppem for a bitmap face. `Paragraph::advances` picks the outline advance: `Advances::Exact` scales the font units by the 26.6 size, `Advances::FreeType` takes FreeType's fixed-point `linearHoriAdvance` as Chromium does, `FT_MulDiv(units, FT_DivFix(floor(size × 64), upem), 64)`, rounded at both steps. The Markdown engine uses `FreeType`. The chart and the synthetic gates use `Exact`.
 - Line fitting follows Blink: item widths rounded up to 1/64 px, a fit check with 1/64 px tolerance on every line, a reshape at each candidate break, and an `overflow-wrap: anywhere` fallback. Each line starts without that fallback and turns it on when a wrapping span or the strut applies its style on that line. An overflow in a `pre` span that starts the line therefore gets no retry. A candidate whose cut HarfBuzz marks safe to break reuses the last reshape's advances. Measuring one line's candidates reshapes at most 6 times over the normal pass and the `overflow-wrap: anywhere` pass together, and later candidates reuse the last reshape's advances. The fallback measures each prefix with the same 1/64 px tolerance. It breaks only where the white-space rules allow a break, and at the first such position when no break fits.
 - `white-space`: `normal`, `pre`, `pre-wrap` and `break-spaces`, with `tab-size`. Line breaking ports Blink's `LineBreaker` from Chromium 141.0.7390.37 (`line_breaker.cc`, `shaping_line_breaker.cc`); NOTICE carries Chromium's license.
   - Items: every span gives an open and a close item that carry its inline padding, text items split at span, bidi level, tab and newline boundaries, tab runs, CR and LF items, and one item per inline box. Spaces that start the paragraph or follow a preserved newline in a `pre-wrap` or `break-spaces` span get a generated break opportunity after them and form their own item, so their width rounds up to 1/64 px on its own.
@@ -64,7 +64,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 - Open-left borders: one contour along the top, right and bottom of the rect, `width` thick, with the outer right radii fitted as for fills and the inner right radii reduced by `width`. Its mask, non-zero, times the clip's mask, as for clipped fills.
 - Polygons: the polygons of one item fill as one path with the non-zero rule, so overlapping polygons blend once.
 - Hatches: a clipped fill that paints only the 135° stripes of a CSS `repeating-linear-gradient(135deg, color 0 stripe, transparent stripe period)`. A device pixel paints when `((x + 0.5 - x0) + (y + 0.5 - y0)) / dpr * √2/2` modulo `period` is below `stripe`, with (x0, y0) the shape's device top-left corner. Stripe edges get no antialiasing, as in Chromium.
-- Inline code backgrounds: device rows from `ceil(base - ascent - padding)` to `floor(base + descent + padding)`, horizontal edges rounded.
+- Inline code backgrounds: device rows from `ceil(base - ascent - padding)` to `floor(base + descent + padding)`, horizontal edges rounded. The Markdown engine draws them as fills snapped on the page grid instead (GitHub Markdown).
 
 ## Limits
 
@@ -72,7 +72,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 
 ## Chart
 
-`chart::render` draws one bar per metric from a `Chart` at a whole CSS width W and returns the display list with the indices and line counts of wrapped names. The reference uses W = 814 px. Colors are the 12 `@primer/primitives` 11.10.0 tokens in `assets/primer-tokens.json`; `node tools/primer-tokens.mjs` refreshes the file from npm, and a test compares it with `Palette::LIGHT` and `Palette::DARK`. Text uses the primer system font stack, which resolves to Noto Sans.
+`chart::render` draws one bar per metric from a `Chart` at a whole CSS width W and returns the display list with the indices and line counts of wrapped names. The reference uses W = 814 px. Colors are 12 of the `@primer/primitives` 11.10.0 tokens in `assets/primer-tokens.json`; `node tools/extract-tokens.mjs` refreshes the file from npm, and a test compares it with `Palette::LIGHT` and `Palette::DARK`. Text uses the primer system font stack, which resolves to Noto Sans.
 
 - Box: a 1 px `borderColor-default` border with radius 6, on `bgColor-default`. Content starts 17 px inside each side.
 - Header, only for a non-empty title: 12 px padding above and below, 14/21 px text at weight 600 wrapped at W - 34, a `bgColor-muted` background with top radii 5, and a 1 px `borderColor-default` bottom border.
@@ -91,14 +91,38 @@ This file states what the core guarantees, how each guarantee is checked, and th
 - Warning: `sosie chart` prints one stderr line per wrapped name, still writes both files and exits 0.
 - The Chromium gates do not cover charts. Tests check the geometry against numbers derived from the CSS.
 
+## GitHub Markdown
+
+`github::render_markdown(fonts, body_html, options)` draws the HTML that GitHub serves for a comment body (`body_html`). html5ever parses it as a fragment. The result holds the display list, a report (width, height, warnings, clipped lines) and the block and line geometry the gates compare.
+
+- Options: width 200 to 2,000 CSS px, dpr 1 to 4, font scale 0.5 to 2, theme light or dark, `page_y` from 0 to below 1. Each value outside its range fails with its code: `width-out-of-range`, `dpr-out-of-range`, `font-scale-out-of-range`, `page-y-out-of-range`.
+- Input limits: at most 1 MiB of HTML (`html-too-large`, checked before parsing) and an element depth of at most 128 (`nesting-too-deep`, checked after every 512 bytes of parsing, so a deeper body stops the parse early). The output limits of Limits apply to the drawn surface (`output-too-large`).
+- Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`. Inline: `strong`, `b`, `em`, `i`, `del`, `s`, `strike`, `code`, `tt`, `a`, `g-emoji`, `br`, `span`. Top-level lists draw disc and decimal markers, a list inside a list circle and lower roman, deeper lists square and lower alpha.
+- Code blocks: the `pl-*` classes of GitHub's highlighter map to the prettylights tokens of `assets/primer-tokens.json`, with the class map of github-markdown-css 5.9.0. A line wider than the block is clipped at its edge and counted in `clipped_lines`.
+- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. The 15 fallback fixtures (table, alert, task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
+- Layout runs left to right. The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left.
+- `page_y` is the fractional page y of the surface's top in CSS px. Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body. A standalone render uses 0.
+
+| Rule | Status | Evidence |
+| --- | --- | --- |
+| Fonts, sizes, line heights, margins, paddings, borders, radii and colors of each element | captured | `crates/sosie-core/rules/github-web.json`, computed styles from 8 github.com pages in 4 variants by `tools/oracle/capture-rules.mjs`; `tools/oracle/gen-rules.mjs` writes `src/github/rules.rs`, CI checks it is current. Every captured `h6` is a last child, so h6 takes the bottom margin that h1 to h5 share |
+| `pl-*` class to token | source | github-markdown-css 5.9.0, `github-markdown.css` |
+| Text y: the top of the text's parent box, the line box or a `code` box, rounds to whole CSS px on the page, then the integer ascent is added | source, probe | Blink `PhysicalBoxRect`, `core/paint/text_fragment_painter.cc:60` to 87, parent offset `core/paint/box_fragment_painter.cc:735` to 747 and 2096 to 2108; reference probe: 16 of 16 predicted glyph rows |
+| Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
+| Each inline item starts at the sum of the earlier items' widths, each rounded up to 1/64 px, with FreeType advances | source, probe | Blink `ShapeResult::SnappedWidth`, `platform/fonts/shaping/shape_result.h:173`, `core/layout/inline/line_breaker.cc:1437` to 1454; reference probe: `del` starts at 84.671875 and 203.296875 px |
+| Underline at ascent + round(`text-underline-offset`), line-through at 2 × ascent / 3 − thickness / 2, thickness `floor(size / 10)` at least 1 px, y snapped with `floor(y + 0.5)` on the page grid | source, probe | Blink `core/paint/text_decoration_info.cc:79` and 400, `core/paint/decoration_line_painter.cc:19` to 27 |
+| Disc, circle and square markers in CSS px: `offset = A * 2 / 3` with `A` the text's integer ascent, size `(offset + 1) / 2`, x `content - offset - 7`, y `text top + 3 * (A - offset) / 2`, the rect snapped to whole CSS px on the page. Every pending marker sits on the first line laid out inside its item, also when that line is in a nested list. When an item's children give no line, every pending marker sits on an empty line at the item's top, and the item is at least that line tall | source, probe | Blink `core/layout/list/list_marker.cc:400` to 463; reference probe at dpr 1, 2 and 4 and font scales 0.5, 1 and 2: same CSS position at every dpr |
+| Inline code backgrounds, block fills and borders snap to whole CSS px on the page | probe | reference probe: code background rows 48 to 85 for layout 48.97 to 86.47 |
+
 ## Goldens
 
-The reference is Chromium 141.0.7390.37 in the container built from `tools/oracle/ref/Dockerfile` (image `sha256:5efae82b8506de988fbb5ce15766350e339cf9da75ee8957cc8f10148e988f9b`, linux/amd64; `capture.sh` refuses any other image id), with the fonts from `assets/fonts.lock.json`, locale en-US, timezone UTC, a fixed clock and dpr 2.
+The reference is Chromium 141.0.7390.37 in the container built from `tools/oracle/ref/Dockerfile` (linux/amd64), with the fonts from `assets/fonts.lock.json`, locale en-US, timezone UTC, a fixed clock and dpr 2. `tools/oracle/ref/verify.sh` checks an image by content: the browser build, the font hashes, the faces Chromium picks, the text geometry and the paint boxes in git, and the 480 paint PNGs of `goldens-2` byte for byte. `capture.sh` and `capture-pages.sh` run only with an image that passed the check on the same host, and each stamp records that run.
 
 - Text geometry: `tests/golden/synthetic/text`. Two seeded corpora, 4,224 layouts, block heights, line texts and line widths from Chromium. 192 of them, in `pre-tabs` and `mono-wrap`, end in one to three LF or consist of LF only.
 - Paint: `tests/golden/synthetic/paint`. Two seeded case sets of 240 cases each, border boxes from Chromium. The PNGs are in the release asset pinned by `tests/golden/pixels.lock.json`; `tools/fetch-goldens.sh` downloads and verifies it.
+- Markdown pages: `tests/golden/page/markdown`. 75 fixtures from `tests/fixtures/github/markdown`, posted as comments to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh`. Geometry is in git, the 300 PNGs in `goldens-3`. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
 - `tests/golden/stamps.json` records the hashes of inputs, geometry, harness, fonts lock and bundle. `node tools/golden-stamp.mjs --check` fails on any drift.
-- `tools/oracle/capture.sh` recaptures everything in the container.
+- `tools/oracle/capture.sh <image>` recaptures the synthetic goldens in the container, `tools/oracle/capture-pages.sh <image> <out>` the Markdown pages.
 
 ## Gates
 
@@ -139,6 +163,17 @@ The gate covers all 480 captures of `goldens-1` (240 authored cases, light and d
 | borders-fills | 96 | 0.0849 / 0.2163 % | 0.0913 / 0.1832 % | 0.4464 % (set-1/fills-dark-0) |
 
 Text captures: 384. Fill captures: 96. 56 captures lie above B, none above 1.5 %. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
+
+### Markdown pages
+
+The 60 parity fixtures in 4 variants give 240 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
+
+| Pool | Captures | Gate / strict | Worst capture |
+| --- | --- | --- | --- |
+| dark | 120 | 0.3355 / 1.2470 % | 1.1511 % (dark-800/m09-mention) |
+| light | 120 | 0.3210 / 1.6965 % | 1.0729 % (light-390/m11-emoji-codes) |
+
+All 240 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
 ### Determinism
 

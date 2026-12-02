@@ -1,0 +1,16 @@
+{
+  "key": "m28-blockquote-wrap",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 5,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/5"
+  },
+  "id": 7323823554,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/5#issuecomment-7323823554",
+  "createdAt": "2026-12-01T19:59:17Z",
+  "body": "> A quoted paragraph long enough to wrap at both widths, so the quote bar runs along every line of it and the indent holds for the continuation lines.\n\nThe reply follows.",
+  "bodyHtml": "<blockquote>\n<p dir=\"auto\">A quoted paragraph long enough to wrap at both widths, so the quote bar runs along every line of it and the indent holds for the continuation lines.</p>\n</blockquote>\n<p dir=\"auto\">The reply follows.</p>",
+  "markdownHtml": "<blockquote>\n<p dir=\"auto\">A quoted paragraph long enough to wrap at both widths, so the quote bar runs along every line of it and the indent holds for the continuation lines.</p>\n</blockquote>\n<p dir=\"auto\">The reply follows.</p>"
+}

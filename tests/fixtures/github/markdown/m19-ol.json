@@ -1,0 +1,16 @@
+{
+  "key": "m19-ol",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 4,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/4"
+  },
+  "id": 7323804799,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/4#issuecomment-7323804799",
+  "createdAt": "2026-12-01T19:58:44Z",
+  "body": "1. first step\n2. second step\n3. third step",
+  "bodyHtml": "<ol dir=\"auto\">\n<li>first step</li>\n<li>second step</li>\n<li>third step</li>\n</ol>",
+  "markdownHtml": "<ol dir=\"auto\">\n<li>first step</li>\n<li>second step</li>\n<li>third step</li>\n</ol>"
+}

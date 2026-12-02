@@ -1,0 +1,16 @@
+{
+  "key": "m25-list-paragraphs",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 5,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/5"
+  },
+  "id": 7323818011,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/5#issuecomment-7323818011",
+  "createdAt": "2026-12-01T19:59:07Z",
+  "body": "1. A step with a paragraph.\n\n   A second paragraph inside the same step.\n\n2. The next step.",
+  "bodyHtml": "<ol dir=\"auto\">\n<li>\n<p dir=\"auto\">A step with a paragraph.</p>\n<p dir=\"auto\">A second paragraph inside the same step.</p>\n</li>\n<li>\n<p dir=\"auto\">The next step.</p>\n</li>\n</ol>",
+  "markdownHtml": "<ol dir=\"auto\">\n<li>\n<p dir=\"auto\">A step with a paragraph.</p>\n<p dir=\"auto\">A second paragraph inside the same step.</p>\n</li>\n<li>\n<p dir=\"auto\">The next step.</p>\n</li>\n</ol>"
+}

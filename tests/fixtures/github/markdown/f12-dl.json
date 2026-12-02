@@ -1,0 +1,16 @@
+{
+  "key": "f12-dl",
+  "suite": "fallback",
+  "element": "dl",
+  "page": {
+    "kind": "issue",
+    "number": 9,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/9"
+  },
+  "id": 7323924248,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/9#issuecomment-7323924248",
+  "createdAt": "2026-12-01T20:02:20Z",
+  "body": "<dl>\n<dt>Term</dt>\n<dd>Its definition.</dd>\n</dl>",
+  "bodyHtml": "<dl>\n<dt>Term</dt>\n<dd>Its definition.</dd>\n</dl>",
+  "markdownHtml": "<dl>\n<dt>Term</dt>\n<dd>Its definition.</dd>\n</dl>"
+}

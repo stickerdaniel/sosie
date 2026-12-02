@@ -1,0 +1,16 @@
+{
+  "key": "m51-numbers",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 7,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/7"
+  },
+  "id": 7323876206,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/7#issuecomment-7323876206",
+  "createdAt": "2026-12-01T20:00:53Z",
+  "body": "Version 0.1.0 renders 1,234 pixels in 9.87 ms at dpr 2 on 2026-12-02.",
+  "bodyHtml": "<p dir=\"auto\">Version 0.1.0 renders 1,234 pixels in 9.87 ms at dpr 2 on 2026-12-02.</p>",
+  "markdownHtml": "<p dir=\"auto\">Version 0.1.0 renders 1,234 pixels in 9.87 ms at dpr 2 on 2026-12-02.</p>"
+}

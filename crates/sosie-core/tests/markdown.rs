@@ -1,0 +1,770 @@
+mod common;
+
+use common::{all_fonts, decode_png, json, root, write_report};
+use serde::Deserialize;
+use serde_json::json;
+use sosie_core::github::markdown::Options;
+use sosie_core::github::{render_markdown, MarkdownError};
+use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Theme};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+const BUDGET_B: f64 = 0.00815;
+const CAPTURE_LIMIT: f64 = 0.015;
+const DPR: f32 = 2.0;
+const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
+const PARITY_FIXTURES: usize = 60;
+const FALLBACK_FIXTURES: usize = 15;
+const BLOCK_EDGE: f32 = 0.5;
+const SURFACE_HEIGHT: f32 = 1.0;
+const LINE_WIDTH: f32 = 4.0 / 64.0;
+const MASKED_SHARE: f32 = 0.05;
+
+#[derive(Deserialize)]
+struct Fixture {
+    key: String,
+    suite: String,
+    element: Option<String>,
+    #[serde(rename = "bodyHtml")]
+    body_html: String,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+struct Rect {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+#[derive(Deserialize)]
+struct Block {
+    tag: String,
+    #[serde(flatten)]
+    rect: Rect,
+}
+
+#[derive(Deserialize)]
+struct Line {
+    text: String,
+    w: f32,
+}
+
+#[derive(Deserialize)]
+struct Text {
+    lines: Vec<Line>,
+}
+
+#[derive(Deserialize)]
+struct Mask {
+    #[serde(flatten)]
+    rect: Rect,
+}
+
+#[derive(Deserialize)]
+struct Capture {
+    #[serde(rename = "box")]
+    frame: Rect,
+    blocks: Vec<Block>,
+    texts: Vec<Text>,
+    #[serde(rename = "maskRects")]
+    masks: Vec<Mask>,
+}
+
+fn fixtures() -> Vec<Fixture> {
+    let dir = root().join("tests/fixtures/github/markdown");
+    let mut names: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|e| e.expect("dir entry").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    names.sort();
+    names
+        .iter()
+        .map(|p| {
+            let rel = p.strip_prefix(root()).expect("fixture under root");
+            json(rel.to_str().expect("utf-8 path"))
+        })
+        .collect()
+}
+
+fn theme(variant: &str) -> Theme {
+    if variant.starts_with("light") {
+        Theme::Light
+    } else {
+        Theme::Dark
+    }
+}
+
+fn bundle() -> Option<PathBuf> {
+    let dir = std::env::var_os("SOSIE_GOLDENS")
+        .map_or_else(|| root().join("target/goldens"), PathBuf::from)
+        .join("page-markdown");
+    if dir.is_dir() {
+        return Some(dir);
+    }
+    assert!(
+        std::env::var_os("CI").is_none(),
+        "pixel bundle missing at {}: run tools/fetch-goldens.sh",
+        dir.display()
+    );
+    None
+}
+
+fn normalize(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn masked_diff(
+    ours: &[u8],
+    theirs: &[u8],
+    w: u32,
+    h: u32,
+    mask: &[bool],
+    tol: u8,
+    slack: i32,
+) -> (u64, u64) {
+    let mut diff = 0;
+    let mut counted = 0;
+    for y in 0..h {
+        for x in 0..w {
+            let p = (y * w + x) as usize;
+            if mask[p] {
+                continue;
+            }
+            counted += 1;
+            let i = p * 4;
+            let mut ok = false;
+            'n: for dy in -slack..=slack {
+                for dx in -slack..=slack {
+                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                    if nx < 0 || ny < 0 || nx as u32 >= w || ny as u32 >= h {
+                        continue;
+                    }
+                    let j = ((ny as u32 * w + nx as u32) * 4) as usize;
+                    if (0..4).all(|k| ours[i + k].abs_diff(theirs[j + k]) <= tol) {
+                        ok = true;
+                        break 'n;
+                    }
+                }
+            }
+            if !ok {
+                diff += 1;
+            }
+        }
+    }
+    (diff, counted)
+}
+
+#[derive(Default)]
+struct Pool {
+    diff: u64,
+    strict: u64,
+    pixels: u64,
+    worst: f64,
+    worst_case: String,
+}
+
+#[test]
+fn fixture_suites_hold_sixty_parity_and_fifteen_fallback_bodies() {
+    let all = fixtures();
+    assert_eq!(
+        all.iter().filter(|f| f.suite == "parity").count(),
+        PARITY_FIXTURES
+    );
+    assert_eq!(
+        all.iter().filter(|f| f.suite == "fallback").count(),
+        FALLBACK_FIXTURES
+    );
+}
+
+#[test]
+fn fallback_fixtures_report_their_warning_code() {
+    let fonts = all_fonts();
+    for f in fixtures().iter().filter(|f| f.suite == "fallback") {
+        let element = f
+            .element
+            .as_deref()
+            .expect("fallback fixture names its element");
+        let out = render_markdown(&fonts, &f.body_html, &Options::new(454.0, Theme::Light))
+            .unwrap_or_else(|e| panic!("{}: {e}", f.key));
+        assert!(
+            out.report
+                .warnings
+                .iter()
+                .any(|w| w.code == "unsupported-element" && w.element == element),
+            "{}: warnings {:?} lack unsupported-element {element}",
+            f.key,
+            out.report.warnings
+        );
+        assert!(
+            out.report.height > 0.0 && out.report.height < 2_000.0,
+            "{}",
+            f.key
+        );
+        rasterize(&fonts, &out.list, DPR, &Limits::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", f.key));
+    }
+}
+
+#[test]
+fn parity_fixtures_render_without_warnings() {
+    let fonts = all_fonts();
+    for f in fixtures().iter().filter(|f| f.suite == "parity") {
+        let out = render_markdown(&fonts, &f.body_html, &Options::new(454.0, Theme::Light))
+            .unwrap_or_else(|e| panic!("{}: {e}", f.key));
+        assert!(
+            out.report.warnings.is_empty(),
+            "{}: {:?}",
+            f.key,
+            out.report.warnings
+        );
+    }
+}
+
+#[test]
+fn page_fixtures_within_the_gates() {
+    let Some(dir) = bundle() else {
+        println!("markdown page gates skipped: no bundle at target/goldens");
+        return;
+    };
+    let dump = std::env::var_os("SOSIE_DUMP").map(PathBuf::from);
+    let fonts = all_fonts();
+    let limits = Limits::default();
+    let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
+    let mut failures: Vec<String> = Vec::new();
+    let mut captures = Vec::new();
+    for f in fixtures().iter().filter(|f| f.suite == "parity") {
+        for variant in VARIANTS {
+            let key = format!("{variant}/{}", f.key);
+            let cap: Capture = json(&format!("tests/golden/page/markdown/{key}.json"));
+            let masked: f32 = cap.masks.iter().map(|m| m.rect.w * m.rect.h).sum();
+            if masked > MASKED_SHARE * cap.frame.w * cap.frame.h {
+                failures.push(format!(
+                    "{key}: masks cover {masked} of {} px",
+                    cap.frame.w * cap.frame.h
+                ));
+            }
+            let opts = Options {
+                page_y: cap.frame.y.rem_euclid(1.0),
+                ..Options::new(cap.frame.w, theme(variant))
+            };
+            let out = render_markdown(&fonts, &f.body_html, &opts)
+                .unwrap_or_else(|e| panic!("{key}: {e}"));
+            if (out.report.height - cap.frame.h).abs() > SURFACE_HEIGHT {
+                failures.push(format!(
+                    "{key}: height {} against {}",
+                    out.report.height, cap.frame.h
+                ));
+            }
+            let theirs: Vec<&Block> = cap.blocks.iter().collect();
+            if theirs.len() != out.geometry.blocks.len() {
+                failures.push(format!(
+                    "{key}: {} blocks against {}",
+                    out.geometry.blocks.len(),
+                    theirs.len()
+                ));
+            } else {
+                for (a, b) in out.geometry.blocks.iter().zip(&theirs) {
+                    let edges = [
+                        (a.rect.x, b.rect.x),
+                        (a.rect.y, b.rect.y),
+                        (a.rect.x + a.rect.w, b.rect.x + b.rect.w),
+                        (a.rect.y + a.rect.h, b.rect.y + b.rect.h),
+                    ];
+                    if a.tag != b.tag || edges.iter().any(|(p, q)| (p - q).abs() > BLOCK_EDGE) {
+                        failures.push(format!(
+                            "{key}: block {} {:?} against {} ({}, {}, {}, {})",
+                            a.tag, a.rect, b.tag, b.rect.x, b.rect.y, b.rect.w, b.rect.h
+                        ));
+                    }
+                }
+            }
+            if out.geometry.texts.len() != cap.texts.len() {
+                failures.push(format!(
+                    "{key}: {} text blocks against {}",
+                    out.geometry.texts.len(),
+                    cap.texts.len()
+                ));
+            } else {
+                for (a, b) in out.geometry.texts.iter().zip(&cap.texts) {
+                    let ours: Vec<String> = a.lines.iter().map(|l| normalize(&l.text)).collect();
+                    let chrome: Vec<String> = b.lines.iter().map(|l| normalize(&l.text)).collect();
+                    if ours != chrome {
+                        failures.push(format!("{key}: lines {ours:?} against {chrome:?}"));
+                        continue;
+                    }
+                    for (l, m) in a.lines.iter().zip(&b.lines) {
+                        if (l.width - m.w).abs() > LINE_WIDTH {
+                            failures.push(format!(
+                                "{key}: line {:?} width {} against {}",
+                                m.text, l.width, m.w
+                            ));
+                        }
+                    }
+                }
+            }
+            let png = std::fs::read(dir.join(format!("{key}.png")))
+                .unwrap_or_else(|e| panic!("{key}: {e}"));
+            let (w, h, expected) = decode_png(&png);
+            let mut list = out.list.clone();
+            list.height = h as f32 / DPR;
+            list.width = w as f32 / DPR;
+            let pm =
+                rasterize(&fonts, &list, DPR, &limits).unwrap_or_else(|e| panic!("{key}: {e}"));
+            let mut mask = vec![false; (w * h) as usize];
+            for m in &cap.masks {
+                let (x0, y0) = (
+                    (m.rect.x * DPR).floor().max(0.0) as u32,
+                    (m.rect.y * DPR).floor().max(0.0) as u32,
+                );
+                let (x1, y1) = (
+                    ((m.rect.x + m.rect.w) * DPR).ceil().min(w as f32) as u32,
+                    ((m.rect.y + m.rect.h) * DPR).ceil().min(h as f32) as u32,
+                );
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        mask[(y * w + x) as usize] = true;
+                    }
+                }
+            }
+            let (gate, pixels) = masked_diff(&pm.rgba, &expected, w, h, &mask, 8, 1);
+            let (strict, _) = masked_diff(&pm.rgba, &expected, w, h, &mask, 2, 0);
+            let ratio = gate as f64 / pixels.max(1) as f64;
+            captures.push((key.clone(), ratio));
+            let pool = pools
+                .entry(format!(
+                    "markdown/{}",
+                    &variant[..variant.find('-').unwrap_or(0)]
+                ))
+                .or_default();
+            pool.diff += gate;
+            pool.strict += strict;
+            pool.pixels += pixels;
+            if ratio > pool.worst {
+                pool.worst = ratio;
+                pool.worst_case = key.clone();
+            }
+            if let Some(d) = &dump {
+                let out_dir = d.join(variant);
+                std::fs::create_dir_all(&out_dir).expect("dump dir");
+                std::fs::write(out_dir.join(format!("{}.png", f.key)), pm.to_png()).expect("dump");
+            }
+        }
+    }
+    let report: BTreeMap<&String, serde_json::Value> = pools
+        .iter()
+        .map(|(k, p)| (k, json!({ "pixels": p.pixels, "gate": p.diff as f64 / p.pixels.max(1) as f64, "strict": p.strict as f64 / p.pixels.max(1) as f64, "worst": p.worst, "worstCase": p.worst_case })))
+        .collect();
+    let over: Vec<String> = captures
+        .iter()
+        .filter(|(_, r)| *r > CAPTURE_LIMIT)
+        .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
+        .collect();
+    let mut sorted = captures.clone();
+    sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
+    write_report(
+        "markdown.json",
+        &json!({ "budget": BUDGET_B, "captureLimit": CAPTURE_LIMIT, "captures": captures.len(), "pools": report, "worst": sorted.iter().take(15).map(|(k, r)| json!({"case": k, "gate": r})).collect::<Vec<_>>(), "failures": failures }),
+    );
+    for (k, p) in &pools {
+        println!(
+            "{k:16} gate {:.4} % strict {:.4} % worst {:.4} % ({})",
+            100.0 * p.diff as f64 / p.pixels.max(1) as f64,
+            100.0 * p.strict as f64 / p.pixels.max(1) as f64,
+            100.0 * p.worst,
+            p.worst_case
+        );
+    }
+    for (k, r) in sorted.iter().take(10) {
+        println!("  {k}: {:.4} %", 100.0 * r);
+    }
+    assert_eq!(captures.len(), PARITY_FIXTURES * VARIANTS.len());
+    assert!(
+        failures.is_empty(),
+        "{} geometry failures: {failures:#?}",
+        failures.len()
+    );
+    assert!(
+        over.is_empty(),
+        "captures above {:.1} %: {over:#?}",
+        100.0 * CAPTURE_LIMIT
+    );
+    let above: Vec<String> = pools
+        .iter()
+        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
+        .map(|(k, p)| {
+            format!(
+                "{k}: {:.4} %",
+                100.0 * p.diff as f64 / p.pixels.max(1) as f64
+            )
+        })
+        .collect();
+    assert!(above.is_empty(), "pools above budget B: {above:#?}");
+}
+
+fn body() -> &'static str {
+    "<p>text</p>"
+}
+
+#[test]
+fn html_above_the_field_limit_fails_before_parsing() {
+    let fonts = Fonts::new();
+    let limits = Limits::default();
+    let at = format!("<!--{}-->", "a".repeat(limits.max_html_bytes - 7));
+    let got = render_markdown(&fonts, &at, &Options::new(454.0, Theme::Light)).map(|_| ());
+    assert!(got.is_ok(), "{got:?}");
+    let above = format!("{at} ");
+    assert_eq!(
+        render_markdown(&fonts, &above, &Options::new(454.0, Theme::Light)).map(|_| ()),
+        Err(MarkdownError::Limit(LimitError::Html {
+            bytes: limits.max_html_bytes + 1,
+            max: limits.max_html_bytes
+        }))
+    );
+}
+
+#[test]
+fn nesting_above_the_limit_fails() {
+    let fonts = Fonts::new();
+    let max = Limits::default().max_nesting;
+    let nest = |n: usize| format!("{}x{}", "<blockquote>".repeat(n), "</blockquote>".repeat(n));
+    let got = render_markdown(&fonts, &nest(max), &Options::new(454.0, Theme::Light)).map(|_| ());
+    assert!(got.is_ok(), "{got:?}");
+    assert_eq!(
+        render_markdown(&fonts, &nest(max + 1), &Options::new(454.0, Theme::Light)).map(|_| ()),
+        Err(MarkdownError::Limit(LimitError::Nesting {
+            depth: max + 1,
+            max
+        }))
+    );
+}
+
+#[test]
+fn nesting_stops_the_parse_near_the_limit() {
+    let fonts = Fonts::new();
+    let max = Limits::default().max_nesting;
+    for body in ["<div>".repeat(200_000), "<b><i><div></b>".repeat(20_000)] {
+        let got = render_markdown(&fonts, &body, &Options::new(454.0, Theme::Light));
+        let Err(MarkdownError::Limit(LimitError::Nesting { depth, .. })) = got else {
+            panic!("{got:?}");
+        };
+        assert!(depth > max && depth < 2 * max, "{depth}");
+    }
+}
+
+fn warned(out: &sosie_core::github::markdown::Rendered) -> Vec<&str> {
+    out.report
+        .warnings
+        .iter()
+        .map(|w| w.element.as_str())
+        .collect()
+}
+
+#[test]
+fn inline_code_stays_one_box_around_its_children() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let plain = render_markdown(&fonts, "<p><code>abc</code></p>", &opts).unwrap();
+    let span = render_markdown(&fonts, "<p><code>a<span>b</span>c</code></p>", &opts).unwrap();
+    let strong =
+        render_markdown(&fonts, "<p><code>a<strong>b</strong>c</code></p>", &opts).unwrap();
+    assert_eq!(span.list, plain.list);
+    assert!(warned(&span).is_empty(), "{:?}", warned(&span));
+    assert_eq!(strong.list, plain.list);
+    assert_eq!(warned(&strong), ["strong"]);
+}
+
+#[test]
+fn empty_inline_code_keeps_its_padding() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let width = |body: &str| {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        out.geometry.texts[0].lines[0].width
+    };
+    let padding = width("<p>a<code></code>b</p>") - width("<p>ab</p>");
+    assert!((padding - 9.5).abs() < 1.0 / 64.0, "{padding}");
+}
+
+#[test]
+fn unsupported_elements_inside_pre_and_flattened_blocks_warn() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    for body in [
+        "<pre><code><kbd>x</kbd></code></pre>",
+        "<p><strong><div><kbd>x</kbd></div></strong></p>",
+    ] {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        assert!(warned(&out).contains(&"kbd"), "{body}: {:?}", warned(&out));
+    }
+}
+
+#[test]
+fn a_heading_6_keeps_its_bottom_margin_before_a_paragraph() {
+    let fonts = all_fonts();
+    let out = render_markdown(
+        &fonts,
+        "<h6>Heading</h6><p>After</p>",
+        &Options::new(454.0, Theme::Light),
+    )
+    .unwrap();
+    let [h6, p] = &out.geometry.blocks[..] else {
+        panic!("{:?}", out.geometry.blocks);
+    };
+    assert_eq!(p.rect.y - (h6.rect.y + h6.rect.h), 16.0);
+}
+
+#[test]
+fn bullets_sit_where_chromium_puts_them() {
+    let fonts = all_fonts();
+    for (dpr, font_scale, want) in [
+        (1.0, 1.0, [11.0, 8.0, 5.0]),
+        (2.0, 1.0, [12.0, 8.0, 5.0]),
+        (4.0, 1.0, [12.0, 8.0, 5.0]),
+        (1.0, 0.5, [3.0, 4.0, 2.0]),
+        (4.0, 2.0, [30.0, 17.0, 10.0]),
+        (1.0, 1.1, [14.0, 10.0, 5.0]),
+    ] {
+        let opts = Options {
+            dpr,
+            font_scale,
+            ..Options::new(400.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, "<ul><li>x</li></ul>", &opts).unwrap();
+        let bullets: Vec<[f32; 3]> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Fill { shape, .. } => Some([shape.rect.x, shape.rect.y, shape.rect.w]),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bullets, [want], "dpr {dpr} font scale {font_scale}");
+    }
+}
+
+#[test]
+fn items_without_their_own_line_keep_their_markers() {
+    let fonts = all_fonts();
+    let opts = Options {
+        dpr: 2.0,
+        ..Options::new(400.0, Theme::Light)
+    };
+    let cases: [(&str, &[[f32; 3]]); 4] = [
+        (
+            "<ul><li></li><li>x</li></ul>",
+            &[[12.0, 8.0, 5.0], [12.0, 33.0, 5.0]],
+        ),
+        (
+            "<ul><li><ul><li>x</li></ul></li></ul>",
+            &[[12.0, 8.0, 5.0], [39.5, 7.5, 6.0]],
+        ),
+        (
+            "<p>a</p><ul><li><hr></li><li>x</li></ul>",
+            &[[12.0, 53.0, 5.0], [12.0, 98.0, 5.0]],
+        ),
+        (
+            "<p>a</p><ul><li><hr><ul><li></li></ul></li><li>x</li></ul>",
+            &[[12.0, 78.0, 5.0], [39.5, 77.5, 6.0], [12.0, 103.0, 5.0]],
+        ),
+    ];
+    for (body, want) in cases {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        let markers: Vec<[f32; 3]> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Fill { shape, .. } | Item::Border { shape, .. } if shape.rect.w < 10.0 => {
+                    Some([shape.rect.x, shape.rect.y, shape.rect.w])
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(markers, want, "{body}");
+    }
+}
+
+#[test]
+fn the_largest_nesting_limit_parses_a_body() {
+    let mut opts = Options::new(454.0, Theme::Light);
+    opts.limits.max_nesting = usize::MAX;
+    assert!(render_markdown(&Fonts::new(), "", &opts).is_ok());
+}
+
+#[test]
+fn an_identifier_inside_a_string_takes_the_interpolation_color() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let render = |class: &str| {
+        let body =
+            format!(r#"<pre><span class="pl-s">"<span class="{class}">theme</span>"</span></pre>"#);
+        render_markdown(&fonts, &body, &opts).unwrap().list
+    };
+    assert_eq!(render("pl-s1"), render("pl-smi"));
+}
+
+#[test]
+fn an_identifier_inside_a_string_escape_keeps_the_string_color() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let render = |class: &str| {
+        let body = format!(
+            r#"<pre><span class="pl-s"><span class="pl-pse"><span class="{class}">x</span></span></span></pre>"#
+        );
+        render_markdown(&fonts, &body, &opts).unwrap().list
+    };
+    assert_eq!(render("pl-s1"), render("pl-unknown"));
+}
+
+#[test]
+fn width_outside_the_range_fails() {
+    let fonts = Fonts::new();
+    let l = Limits::default();
+    for ok in [l.min_width, l.max_width] {
+        assert!(
+            render_markdown(&fonts, body(), &Options::new(ok, Theme::Light)).is_ok(),
+            "{ok}"
+        );
+    }
+    for bad in [l.min_width - 1.0, l.max_width + 1.0, f32::NAN] {
+        let err = render_markdown(&fonts, body(), &Options::new(bad, Theme::Light)).map(|_| ());
+        assert!(
+            matches!(
+                err,
+                Err(MarkdownError::Limit(LimitError::SurfaceWidth { .. }))
+            ),
+            "{bad}: {err:?}"
+        );
+    }
+}
+
+#[test]
+fn font_scale_outside_the_range_fails() {
+    let fonts = Fonts::new();
+    let l = Limits::default();
+    for (scale, ok) in [
+        (l.min_font_scale, true),
+        (l.max_font_scale, true),
+        (0.49, false),
+        (2.01, false),
+    ] {
+        let opts = Options {
+            font_scale: scale,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let got = render_markdown(&fonts, body(), &opts).map(|_| ());
+        if ok {
+            assert!(got.is_ok(), "{scale}: {got:?}");
+        } else {
+            assert!(
+                matches!(got, Err(MarkdownError::Limit(LimitError::FontScale { .. }))),
+                "{scale}: {got:?}"
+            );
+        }
+    }
+}
+
+fn glyph_items(out: &sosie_core::github::Rendered) -> Vec<(f32, f32)> {
+    out.list
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Glyphs {
+                x,
+                baseline,
+                glyphs,
+                ..
+            } => glyphs.first().map(|g| (x + g.x, *baseline)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn glyph_rows_round_like_chromium() {
+    let fonts = all_fonts();
+    for (page_y, rows) in [
+        (0.25, [29, 30]),
+        (0.625, [31, 30]),
+        (0.875, [30, 31]),
+        (0.9375, [30, 31]),
+    ] {
+        let opts = Options {
+            page_y,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, "<p>l<code>l</code></p>", &opts).unwrap();
+        let got: Vec<i64> = glyph_items(&out)
+            .iter()
+            .map(|(_, b)| (b * 2.0).round() as i64)
+            .collect();
+        assert_eq!(got, rows, "page y {page_y}");
+    }
+}
+
+#[test]
+fn inline_items_start_where_chromium_puts_them() {
+    let fonts = all_fonts();
+    let body = "<p>The old plan <del>used three passes</del> uses one pass</p>";
+    let out = render_markdown(&fonts, body, &Options::new(454.0, Theme::Light)).unwrap();
+    let starts: Vec<f32> = glyph_items(&out).iter().map(|(x, _)| x * 64.0).collect();
+    assert_eq!(starts, [0.0, 5419.0, 13011.0]);
+}
+
+#[test]
+fn page_y_outside_one_css_pixel_fails() {
+    let fonts = Fonts::new();
+    for (page_y, ok) in [
+        (0.0, true),
+        (0.99, true),
+        (-0.01, false),
+        (1.0, false),
+        (f32::NAN, false),
+    ] {
+        let opts = Options {
+            page_y,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let got = render_markdown(&fonts, body(), &opts).map(|_| ());
+        assert_eq!(got.is_ok(), ok, "{page_y}: {got:?}");
+    }
+}
+
+#[test]
+fn dpr_outside_the_range_fails() {
+    let fonts = Fonts::new();
+    for (dpr, ok) in [(1.0, true), (4.0, true), (0.9, false), (4.1, false)] {
+        let opts = Options {
+            dpr,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let got = render_markdown(&fonts, body(), &opts).map(|_| ());
+        assert_eq!(got.is_ok(), ok, "{dpr}: {got:?}");
+    }
+}
+
+#[test]
+fn output_above_the_pixel_limit_fails() {
+    let fonts = Fonts::new();
+    let tall = "<p>x</p>".repeat(1_000);
+    let limits = Limits {
+        max_height_px: 2_000,
+        ..Limits::default()
+    };
+    let got = render_markdown(
+        &fonts,
+        &tall,
+        &Options {
+            limits,
+            ..Options::new(454.0, Theme::Light)
+        },
+    )
+    .map(|_| ());
+    assert!(
+        matches!(got, Err(MarkdownError::Limit(LimitError::Height { .. }))),
+        "{got:?}"
+    );
+}

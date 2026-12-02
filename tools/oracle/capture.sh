@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-pinned="sha256:5efae82b8506de988fbb5ce15766350e339cf9da75ee8957cc8f10148e988f9b"
-image="${SOSIE_REF_IMAGE:-$pinned}"
+image="${1:?usage: capture.sh <reference image>}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 text="tests/golden/synthetic/text"
 paint="tests/golden/synthetic/paint"
@@ -10,11 +9,8 @@ stage="target/oracle"
 
 cd "$root"
 id="$(docker image inspect "$image" --format '{{.Id}}')"
-if [ "$id" != "$pinned" ]; then
-  echo "reference image $image is $id, capture.sh pins $pinned" >&2
-  exit 1
-fi
 mkdir -p "$text" "$paint" "$stage"
+tools/oracle/ref/passed.sh "$image" > "$stage/verify-record"
 
 node tools/oracle/corpus.mjs 20261124 "$text/corpus-1.json"
 node tools/oracle/corpus.mjs 777 "$text/corpus-2.json"

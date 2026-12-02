@@ -171,6 +171,13 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocation, Error> 
                 let Some(opt) = command.options.iter().find(|o| o.name == name) else {
                     return Err(usage(Some(command), name, "unknown option"));
                 };
+                if opt.value.is_empty() {
+                    if inline.is_some() {
+                        return Err(usage(Some(command), opt.name, "takes no value"));
+                    }
+                    values.push((opt.name, OsString::new()));
+                    continue;
+                }
                 let value = match inline.or_else(|| args.next()) {
                     Some(v) => v,
                     None => {
@@ -236,9 +243,12 @@ impl Parsed {
     }
 
     fn format(&self) -> Result<Format, Error> {
-        match self.text("--format")?.as_str() {
-            "webp" => Ok(Format::Webp),
-            "png" => Ok(Format::Png),
+        let fast = self.value("--fast").is_some();
+        match (self.text("--format")?.as_str(), fast) {
+            ("webp", false) => Ok(Format::Webp),
+            ("png", false) => Ok(Format::Png),
+            ("png", true) => Ok(Format::PngFast),
+            ("webp", true) => Err(usage(Some(self.command), "--fast", "needs --format png")),
             _ => Err(usage(Some(self.command), "--format", "needs webp or png")),
         }
     }

@@ -408,3 +408,35 @@ pub fn reference_metrics() -> Vec<Metric> {
 pub fn reference_chart() -> Chart {
     Chart::new(Some("Performance".to_string()), reference_metrics()).expect("reference chart")
 }
+
+fn png_crate_balanced(p: &Pixmap) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut enc = png::Encoder::new(&mut out, p.width, p.height);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.set_compression(png::Compression::Balanced);
+    enc.set_filter(png::Filter::Adaptive);
+    enc.write_header()
+        .and_then(|mut w| w.write_image_data(&p.rgba))
+        .expect("png crate");
+    out
+}
+
+pub fn assert_png_no_larger_than_png_crate(set: &str, pixmaps: &[(String, Pixmap)]) {
+    let (mut ours, mut theirs) = (0, 0);
+    for (key, p) in pixmaps {
+        let png = sosie_core::encode_png(p);
+        let base = png_crate_balanced(p);
+        assert!(decode_png(&png).2 == p.rgba, "{set} {key}: pixels differ");
+        assert!(
+            png.len() * 100 <= base.len() * 101,
+            "{set} {key}: {} B against {} B from png Balanced",
+            png.len(),
+            base.len()
+        );
+        ours += png.len();
+        theirs += base.len();
+    }
+    println!("{set}: encode_png {ours} B, png Balanced {theirs} B");
+    assert!(ours <= theirs, "{set}: {ours} B against {theirs} B");
+}

@@ -5,6 +5,7 @@ mod emoji;
 mod encode;
 mod glyph;
 mod images;
+mod png_stream;
 mod shapes;
 
 use crate::color::Rgba;

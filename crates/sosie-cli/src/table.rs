@@ -21,6 +21,12 @@ const FORMAT: Opt = Opt {
     default: "webp",
     help: "lossless WebP or PNG",
 };
+const FAST: Opt = Opt {
+    name: "--fast",
+    value: "",
+    default: "off",
+    help: "PNG in about a quarter of the time, files about 1.8 times larger; needs --format png",
+};
 const DPR: Opt = Opt {
     name: "--dpr",
     value: "<1 to 4>",
@@ -74,7 +80,7 @@ with labels."#,
     Command {
         name: "render",
         positionals: &["<resolved.json>", "<out-prefix>"],
-        options: &[PAGE_WIDTH, DPR, FONT_SCALE, FORMAT],
+        options: &[PAGE_WIDTH, DPR, FONT_SCALE, FORMAT, FAST],
         summary: "Render a resolved GitHub surface in light and dark",
         details: "Draws the surface of resolved.json (kind markdown or comment) without a\nnetwork connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.",
     },
@@ -128,6 +134,7 @@ pub fn usage(c: &Command) -> String {
         out.push_str("\nOptions:\n");
         for o in c.options {
             let flag = format!("{} {}", o.name, o.value);
+            let flag = flag.trim_end();
             out.push_str(&format!("  {flag:<24} {}, default {}\n", o.help, o.default));
         }
     }

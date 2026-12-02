@@ -23,6 +23,7 @@ const COMMANDS: [Cmd; 4] = [
             ("--dpr", "2"),
             ("--font-scale", "1"),
             ("--format", "webp"),
+            ("--fast", "off"),
         ],
     },
     Cmd {
@@ -226,6 +227,38 @@ fn usage_errors_exit_2_with_the_subject_and_the_usage() {
     fails(&out, 2, "sosie: --format: needs webp or png", "format");
     let out = sosie(&dir, &["explain", "markdown.json", "--dpr", "wide"]);
     fails(&out, 2, "sosie: --dpr: needs a number", "dpr");
+    let out = sosie(&dir, &["render", "markdown.json", "out", "--fast"]);
+    fails(&out, 2, "sosie: --fast: needs --format png", "fast webp");
+    let out = sosie(&dir, &["render", "markdown.json", "out", "--fast=on"]);
+    fails(&out, 2, "sosie: --fast: takes no value", "fast value");
+    let out = sosie(&dir, &["chart", "metrics.json", "out", "--fast"]);
+    fails(&out, 2, "sosie: --fast: unknown option", "chart fast");
+}
+
+#[test]
+fn fast_png_holds_the_same_pixels_in_other_bytes() {
+    let dir = scratch("fast");
+    for (prefix, flags) in [("small", &[][..]), ("fast", &["--fast"][..])] {
+        let mut args = vec!["render", "comment.json", prefix, "--format", "png"];
+        args.extend(flags);
+        let out = sosie(&dir, &args);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        assert_eq!(
+            text(&out.stdout),
+            format!("{prefix}-light.png\n{prefix}-dark.png\n")
+        );
+    }
+    for theme in ["light", "dark"] {
+        let [small, fast] =
+            ["small", "fast"].map(|p| fs::read(dir.join(format!("{p}-{theme}.png"))).unwrap());
+        assert!(small != fast, "{theme}: --fast wrote the default bytes");
+        let pixels = |bytes: &[u8]| {
+            sosie_core::decode_image(bytes, &sosie_core::Limits::default())
+                .unwrap()
+                .premultiplied
+        };
+        assert!(pixels(&small) == pixels(&fast), "{theme}: pixels differ");
+    }
 }
 
 #[test]
@@ -390,7 +423,12 @@ fn defaults_equal_the_stated_values() {
     let dir = scratch("defaults");
     for cmd in COMMANDS.iter().filter(|c| c.name != "resolve") {
         let input = input_for(cmd.name);
-        let stated: Vec<&str> = cmd.options.iter().flat_map(|(o, d)| [*o, *d]).collect();
+        let stated: Vec<&str> = cmd
+            .options
+            .iter()
+            .filter(|(_, d)| *d != "off")
+            .flat_map(|(o, d)| [*o, *d])
+            .collect();
         let plain = sosie(
             &dir,
             &[cmd.name, input, "plain"][..cmd.positionals.len() + 1],

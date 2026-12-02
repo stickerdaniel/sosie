@@ -19,7 +19,7 @@ for (const markdown of blocks) {
   });
   if (!r.ok) throw new Error(`POST /markdown: HTTP ${r.status}`);
   const html = (await r.text()).trim();
-  if ((html.match(/<div class="highlight /g) ?? []).length !== 1) throw new Error(`answer holds no single highlight block: ${html.slice(0, 200)}`);
+  if ((html.match(/<pre[ >]/g) ?? []).length !== 1) throw new Error(`answer holds no single code block: ${html.slice(0, 200)}`);
   answers.push({ markdown, html });
   await new Promise((done) => setTimeout(done, PAUSE_MS));
 }

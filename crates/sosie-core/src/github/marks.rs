@@ -6,25 +6,30 @@ pub type Ranges = Vec<(usize, usize)>;
 enum Class {
     Word,
     Space,
+    Operator,
     Punct,
 }
 
-fn class(c: char) -> Class {
+const OPERATORS: &str = "-+*/=<>!&|%^~";
+
+fn class(c: char, operators: bool) -> Class {
     if c.is_alphanumeric() || c == '_' {
         Class::Word
     } else if c.is_whitespace() {
         Class::Space
+    } else if operators && OPERATORS.contains(c) {
+        Class::Operator
     } else {
         Class::Punct
     }
 }
 
-fn tokens(s: &str) -> Vec<(usize, &str)> {
+fn tokens(s: &str, operators: bool) -> Vec<(usize, &str)> {
     let mut out = Vec::new();
     let mut start = 0;
     let mut prev: Option<Class> = None;
     for (i, c) in s.char_indices() {
-        let k = class(c);
+        let k = class(c, operators);
         if let Some(p) = prev {
             if p != k || k == Class::Punct {
                 out.push((start, &s[start..i]));
@@ -139,26 +144,36 @@ fn ranges(tokens: &[(usize, &str)], unmatched: &[bool]) -> Ranges {
     out
 }
 
+fn middle<'a>(s: &'a str, fine: &[(usize, &str)], from: usize, to: usize) -> Vec<(usize, &'a str)> {
+    let start = fine.get(from).map_or(s.len(), |t| t.0);
+    let end = fine.get(to).map_or(s.len(), |t| t.0);
+    tokens(&s[start..end], true)
+        .into_iter()
+        .map(|(i, t)| (start + i, t))
+        .collect()
+}
+
 pub fn word_marks(deleted: &str, added: &str) -> (Ranges, Ranges) {
-    let ta = tokens(deleted);
-    let tb = tokens(added);
+    let fa = tokens(deleted, false);
+    let fb = tokens(added, false);
+    let mut prefix = 0;
+    while prefix < fa.len().min(fb.len()) && fa[prefix].1 == fb[prefix].1 {
+        prefix += 1;
+    }
+    let mut suffix = 0;
+    while suffix < (fa.len() - prefix).min(fb.len() - prefix)
+        && fa[fa.len() - 1 - suffix].1 == fb[fb.len() - 1 - suffix].1
+    {
+        suffix += 1;
+    }
+    let ta = middle(deleted, &fa, prefix, fa.len() - suffix);
+    let tb = middle(added, &fb, prefix, fb.len() - suffix);
     let mut d = Diff {
         a: ta.iter().map(|t| t.1).collect(),
         b: tb.iter().map(|t| t.1).collect(),
         matched: Vec::new(),
     };
-    let (mut a0, mut b0, mut a1, mut b1) = (0, 0, d.a.len(), d.b.len());
-    while a0 < a1 && b0 < b1 && d.a[a0] == d.b[b0] {
-        d.matched.push((a0, b0));
-        a0 += 1;
-        b0 += 1;
-    }
-    while a1 > a0 && b1 > b0 && d.a[a1 - 1] == d.b[b1 - 1] {
-        a1 -= 1;
-        b1 -= 1;
-        d.matched.push((a1, b1));
-    }
-    d.solve(a0, a1, b0, b1);
+    d.solve(0, d.a.len(), 0, d.b.len());
     let mut ua = vec![true; ta.len()];
     let mut ub = vec![true; tb.len()];
     for &(i, j) in &d.matched {
@@ -203,7 +218,7 @@ mod tests {
     }
 
     #[test]
-    fn observed_suggestion_marks_are_reproduced() {
+    fn observed_marks_are_reproduced() {
         for (del, add, want_del, want_add) in [
             (
                 "    let weight: u32 = parts.next()?.trim().parse().ok()?;",
@@ -240,6 +255,24 @@ mod tests {
                 "use std::collections::BTreeMap;",
                 "",
                 "[use std::collections::BTreeMap;]",
+            ),
+            (
+                "        total += item.weight;",
+                "        total = total.saturating_add(item.weight);",
+                "        total [+= ]item.weight;",
+                "        total [= total.saturating_add(]item.weight[)];",
+            ),
+            (
+                "pub fn index_by_name(items: &[Item]) -> HashMap<String, u32> {",
+                "pub fn index_by_name(items: &[Item]) -> HashMap<&str, u32> {",
+                "pub fn index_by_name(items: &[Item]) -> HashMap<[String], u32> {",
+                "pub fn index_by_name(items: &[Item]) -> HashMap<[&str], u32> {",
+            ),
+            (
+                "        result += row[\"amount\"]",
+                "        result += int(row[\"amount\"])",
+                "        result += row[\"amount\"]",
+                "        result += [int(]row[\"amount\"][)]",
             ),
             ("same", "same", "same", "same"),
         ] {

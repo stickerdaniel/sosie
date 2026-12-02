@@ -579,6 +579,13 @@ fn items_without_their_own_line_keep_their_markers() {
 }
 
 #[test]
+fn the_largest_nesting_limit_parses_a_body() {
+    let mut opts = Options::new(454.0, Theme::Light);
+    opts.limits.max_nesting = usize::MAX;
+    assert!(render_markdown(&Fonts::new(), "", &opts).is_ok());
+}
+
+#[test]
 fn width_outside_the_range_fails() {
     let fonts = Fonts::new();
     let l = Limits::default();

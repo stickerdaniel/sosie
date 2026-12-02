@@ -210,7 +210,7 @@ impl Sink {
         while let Some(n) = at {
             if matches!(nodes[n], Node::Element { .. }) {
                 depth += 1;
-                if depth > self.cap + 1 {
+                if depth > self.cap.saturating_add(1) {
                     break;
                 }
             }

@@ -98,17 +98,26 @@ fn a_review_above_the_verified_size_draws_every_thread_and_says_so() {
 }
 
 #[test]
-fn diff_rows_never_wrap_and_summaries_other_than_comment_are_derived() {
+fn code_rows_keep_one_line_prose_rows_wrap_and_other_summaries_are_derived() {
     let fonts = all_fonts();
     let rows = rows();
     let badges = Vec::new();
-    let threads = [Thread {
-        path: "src/main.rs",
-        rows: &rows,
-        range: None,
-        body_html: "<p>Short.</p>",
-        suggestions: &[],
-    }];
+    let threads = [
+        Thread {
+            path: "src/main.rs",
+            rows: &rows,
+            range: None,
+            body_html: "<p>Short.</p>",
+            suggestions: &[],
+        },
+        Thread {
+            path: "docs/notes.md",
+            rows: &rows,
+            range: None,
+            body_html: "<p>Short.</p>",
+            suggestions: &[],
+        },
+    ];
     for (event, derived) in [
         (Event::Comment, false),
         (Event::Approve, true),
@@ -121,9 +130,13 @@ fn diff_rows_never_wrap_and_summaries_other_than_comment_are_derived() {
                 &Options::new(width, Theme::Dark),
             )
             .unwrap();
-            let t = &out.geometry.threads[0];
-            assert!(t.rows.iter().all(|r| r.h == 20.0), "{:?}", t.rows);
-            assert!(t.rect.x + t.rect.w <= out.report.width);
+            let [code, prose] = &out.geometry.threads[..] else {
+                panic!("two threads expected")
+            };
+            assert!(code.rows.iter().all(|r| r.h == 20.0), "{:?}", code.rows);
+            assert_eq!(prose.rows[0].h, 20.0);
+            assert!(prose.rows[2].h >= 40.0, "{:?}", prose.rows);
+            assert!(code.rect.x + code.rect.w <= out.report.width);
             assert_eq!(
                 codes(&out.report.warnings).contains(&"review-summary-derived"),
                 derived

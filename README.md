@@ -90,7 +90,7 @@ A chart imitates no GitHub page, so no Chromium capture stands beside it. Tests 
 | `sosie_core::rasterize` | an RGBA pixmap of a display list |
 | `sosie_core::encode` | a pixmap as lossless WebP or PNG |
 
-[`crates/sosie-core/examples/comment.rs`](crates/sosie-core/examples/comment.rs), [`review.rs`](crates/sosie-core/examples/review.rs) and [`chart.rs`](crates/sosie-core/examples/chart.rs) call these functions and write the same bytes as `sosie render` and `sosie chart`. `sosie-core` opens no file, makes no network call and reads no clock: the caller passes the HTML, the font bytes and the current time.
+[`crates/sosie-core/examples/comment.rs`](crates/sosie-core/examples/comment.rs), [`review.rs`](crates/sosie-core/examples/review.rs) and [`chart.rs`](crates/sosie-core/examples/chart.rs) call `render_comment`, `render_review` and `chart::render` with `rasterize` and `encode`, and write the same bytes as `sosie render` and `sosie chart`. `sosie-core` opens no file, makes no network call and reads no clock: the caller passes the HTML, the font bytes and the current time.
 
 ### Input files
 

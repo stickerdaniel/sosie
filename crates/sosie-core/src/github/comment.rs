@@ -103,18 +103,18 @@ pub struct Rendered {
     pub geometry: CommentGeometry,
 }
 
-struct Chrome {
-    page: Rgba,
-    header: Rgba,
-    border: Rgba,
-    fg: Rgba,
-    muted: Rgba,
-    label_border_issue: Rgba,
-    avatar_ring: Rgba,
-    placeholder: Rgba,
+pub(crate) struct Chrome {
+    pub(crate) page: Rgba,
+    pub(crate) header: Rgba,
+    pub(crate) border: Rgba,
+    pub(crate) fg: Rgba,
+    pub(crate) muted: Rgba,
+    pub(crate) label_border_issue: Rgba,
+    pub(crate) avatar_ring: Rgba,
+    pub(crate) placeholder: Rgba,
 }
 
-const LIGHT: Chrome = Chrome {
+pub(crate) const LIGHT: Chrome = Chrome {
     page: Rgba::hex(0xffffff),
     header: Rgba::hex(0xf6f8fa),
     border: Rgba::hex(0xd1d9e0),
@@ -135,7 +135,7 @@ const LIGHT: Chrome = Chrome {
     placeholder: Rgba::hex(0xeff2f5),
 };
 
-const DARK: Chrome = Chrome {
+pub(crate) const DARK: Chrome = Chrome {
     page: Rgba::hex(0x0d1117),
     header: Rgba::hex(0x151b23),
     border: Rgba::hex(0x3d444d),
@@ -156,8 +156,8 @@ const DARK: Chrome = Chrome {
     placeholder: Rgba::hex(0x262c36),
 };
 
-const SMALL: f32 = 544.0;
-const MEDIUM: f32 = 768.0;
+pub(crate) const SMALL: f32 = 544.0;
+pub(crate) const MEDIUM: f32 = 768.0;
 const LARGE: f32 = 1012.0;
 const RADIUS: f32 = 6.0;
 const BODY_INSET: f32 = 16.0;
@@ -166,7 +166,7 @@ const ISSUE_REACTIONS_GAP: f32 = 12.0;
 const ISSUE_TIME_GAP: f32 = 230.0 / 64.0;
 const PULL_ROW: f32 = 21.0;
 const PULL_GAP: f32 = 4.0;
-const LABEL_HEIGHT: f32 = 20.0;
+pub(crate) const LABEL_HEIGHT: f32 = 20.0;
 const LABEL_PADDING: f32 = 6.0;
 
 pub fn box_width(page: Page, viewport: f32) -> f32 {
@@ -180,31 +180,31 @@ pub fn box_width(page: Page, viewport: f32) -> f32 {
     }
 }
 
-fn ceil64(v: f32) -> f32 {
+pub(crate) fn ceil64(v: f32) -> f32 {
     (v * 64.0).ceil() / 64.0
 }
 
-struct Painter<'a> {
-    fonts: &'a Fonts,
-    dpr: f32,
-    lift: f32,
-    origin: f32,
-    sans: FamilyList,
-    items: Vec<Item>,
-    parts: Vec<Part>,
+pub(crate) struct Painter<'a> {
+    pub(crate) fonts: &'a Fonts,
+    pub(crate) dpr: f32,
+    pub(crate) lift: f32,
+    pub(crate) origin: f32,
+    pub(crate) sans: FamilyList,
+    pub(crate) items: Vec<Item>,
+    pub(crate) parts: Vec<Part>,
 }
 
-struct Text {
-    laid: TextLayout,
-    width: f32,
+pub(crate) struct Text {
+    pub(crate) laid: TextLayout,
+    pub(crate) width: f32,
 }
 
 impl Painter<'_> {
-    fn snap(&self, y: f32) -> f32 {
+    pub(crate) fn snap(&self, y: f32) -> f32 {
         (y + self.lift + 0.5).floor() - self.lift
     }
 
-    fn rect(&self, r: Rect) -> Rect {
+    pub(crate) fn rect(&self, r: Rect) -> Rect {
         let (x0, x1) = (r.x.round(), (r.x + r.w).round());
         let y0 = self.snap(r.y + self.origin);
         let y1 = self.snap(r.y + r.h + self.origin);
@@ -216,7 +216,7 @@ impl Painter<'_> {
         }
     }
 
-    fn border(&mut self, r: Rect, radii: Radii, color: Rgba) {
+    pub(crate) fn border(&mut self, r: Rect, radii: Radii, color: Rgba) {
         let rect = self.rect(r);
         self.items.push(Item::Border {
             shape: Shape { rect, radii },
@@ -225,7 +225,7 @@ impl Painter<'_> {
         });
     }
 
-    fn style(&self, size: f32, line: f32, weight: u16, color: Rgba) -> TextStyle {
+    pub(crate) fn style(&self, size: f32, line: f32, weight: u16, color: Rgba) -> TextStyle {
         TextStyle {
             family: self.sans.clone(),
             size,
@@ -239,7 +239,12 @@ impl Painter<'_> {
         }
     }
 
-    fn text(&self, s: &str, strut: TextStyle, style: TextStyle) -> Result<Text, CommentError> {
+    pub(crate) fn text(
+        &self,
+        s: &str,
+        strut: TextStyle,
+        style: TextStyle,
+    ) -> Result<Text, CommentError> {
         let para = Paragraph {
             width: 100_000.0,
             strut,
@@ -261,7 +266,13 @@ impl Painter<'_> {
         Ok(Text { laid, width })
     }
 
-    fn paint_text(&mut self, t: &Text, x: f32, top: f32, underline: Option<(f32, Rgba)>) {
+    pub(crate) fn paint_text(
+        &mut self,
+        t: &Text,
+        x: f32,
+        top: f32,
+        underline: Option<(f32, Rgba)>,
+    ) {
         let mut list = DisplayList::new(0.0, 0.0, Rgba::TRANSPARENT);
         let y = top + self.origin;
         t.laid
@@ -297,7 +308,7 @@ impl Painter<'_> {
         }
     }
 
-    fn part(&mut self, role: Role, rect: Rect, text: &str) {
+    pub(crate) fn part(&mut self, role: Role, rect: Rect, text: &str) {
         self.parts.push(Part {
             role,
             rect,
@@ -306,13 +317,13 @@ impl Painter<'_> {
     }
 }
 
-struct Labels {
-    texts: Vec<Text>,
-    widths: Vec<f32>,
+pub(crate) struct Labels {
+    pub(crate) texts: Vec<Text>,
+    pub(crate) widths: Vec<f32>,
 }
 
 impl Labels {
-    fn new(
+    pub(crate) fn new(
         p: &Painter<'_>,
         badges: &[String],
         color: Rgba,
@@ -330,7 +341,14 @@ impl Labels {
         Ok(Labels { texts, widths })
     }
 
-    fn paint(&self, p: &mut Painter<'_>, badges: &[String], xs: &[f32], top: f32, border: Rgba) {
+    pub(crate) fn paint(
+        &self,
+        p: &mut Painter<'_>,
+        badges: &[String],
+        xs: &[f32],
+        top: f32,
+        border: Rgba,
+    ) {
         for (((t, w), x), name) in self.texts.iter().zip(&self.widths).zip(xs).zip(badges) {
             let rect = Rect {
                 x: *x,

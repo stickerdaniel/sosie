@@ -1,0 +1,172 @@
+{
+  "repo": "stickerdaniel/sosie-canary",
+  "number": 14,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/14",
+  "author": "stickerdaniel",
+  "base": "4909ba249d3e0d8264d21f6b515916b1f882bc53",
+  "head": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+  "mergeBase": "4909ba249d3e0d8264d21f6b515916b1f882bc53",
+  "files": [
+    {
+      "filename": "build/Makefile",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -1,5 +1,5 @@\n build:\n-\tcargo build\n+\tcargo build --release\n \n test:\n \tcargo test"
+    },
+    {
+      "filename": "data/lines.txt",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -1,4 +1,4 @@\n alpha\r\n-beta\r\n+beta two\r\n gamma\r\n delta\r"
+    },
+    {
+      "filename": "docs/guide.md",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -2,6 +2,8 @@\n \n Install the package and call `load` with a path.\n \n+Run:\n+\n     report data.json\n \n-The report lists every row.\n+The report lists every row and the total."
+    },
+    {
+      "filename": "docs/notes.md",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -1,3 +1,3 @@\n # Notes\n \n-Keep the notes short.\n\\ No newline at end of file\n+Keep the notes short and dated.\n\\ No newline at end of file"
+    },
+    {
+      "filename": "scripts/report.py",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -3,28 +3,27 @@\n \n \n def load(path):\n-    with open(path) as handle:\n+    with open(path, encoding=\"utf-8\") as handle:\n         return json.load(handle)\n \n \n def total(rows):\n     result = 0\n     for row in rows:\n-        result += row[\"amount\"]\n+        result += int(row[\"amount\"])\n     return result\n \n \n def render(rows):\n-    lines = []\n-    for row in rows:\n-        lines.append(f\"{row['name']}: {row['amount']}\")\n+    lines = [f\"{row['name']}: {row['amount']}\" for row in rows]\n     return \"\\n\".join(lines)\n \n \n def main():\n     rows = load(sys.argv[1])\n     print(render(rows))\n-    print(\"total\", total(rows))\n+    print(\"rows\", len(rows))\n+    print(f\"total: {total(rows)}\")\n \n \n if __name__ == \"__main__\":"
+    },
+    {
+      "filename": "src/client.ts",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -1,3 +1,4 @@\n+// Client for the example API.\n export interface Options {\n   baseUrl: string;\n   timeoutMs: number;\n@@ -6,33 +7,35 @@ export interface Options {\n \n export const defaults: Options = {\n   baseUrl: \"https://example.com/api\",\n-  timeoutMs: 5000,\n-  retries: 2,\n+  timeoutMs: 10_000,\n+  retries: 3,\n };\n \n export function endpoint(options: Options, path: string): string {\n-  return `${options.baseUrl}/${path}`;\n+  return new URL(path, options.baseUrl).toString();\n }\n \n export function banner(name: string): string {\n-  return \"Client \" + name;\n+  return `Client ${name}\n+ready`;\n }\n \n export async function fetchJson(url: string, options: Options): Promise<unknown> {\n   const controller = new AbortController();\n   const timer = setTimeout(() => controller.abort(), options.timeoutMs);\n   try {\n-    const response = await fetch(url, { signal: controller.signal });\n+    const response = await fetch(url, { signal: controller.signal, headers: { accept: \"application/json\" } });\n+    if (!response.ok) throw new Error(`HTTP ${response.status}`);\n     return await response.json();\n   } finally {\n     clearTimeout(timer);\n   }\n }\n \n export function backoff(attempt: number): number {\n-  return 100 * 2 ** attempt;\n+  return Math.min(100 * 2 ** attempt, 10_000);\n }\n \n export function describe(options: Options): string {\n-  return `${options.baseUrl} with ${options.retries} retries`;\n+  return `${options.baseUrl} with ${options.retries} retries and ${options.timeoutMs} ms`;\n }"
+    },
+    {
+      "filename": "src/parser.rs",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -8,14 +8,14 @@ pub struct Item {\n pub fn parse_line(line: &str) -> Option<Item> {\n     let mut parts = line.split(',');\n     let name = parts.next()?.trim().to_string();\n-    let weight = parts.next()?.trim().parse().ok()?;\n+    let weight: u32 = parts.next()?.trim().parse().ok()?;\n     Some(Item { name, weight })\n }\n \n pub fn total_weight(items: &[Item]) -> u32 {\n-    let mut total = 0;\n+    let mut total: u32 = 0;\n     for item in items {\n-        total += item.weight;\n+        total = total.saturating_add(item.weight);\n     }\n     total\n }\n@@ -24,36 +24,37 @@ pub fn heaviest(items: &[Item]) -> Option<&Item> {\n     items.iter().max_by_key(|item| item.weight)\n }\n \n-pub fn index_by_name(items: &[Item]) -> HashMap<String, u32> {\n+pub fn index_by_name(items: &[Item]) -> HashMap<&str, u32> {\n     let mut map = HashMap::new();\n+    // Names repeat, the last weight wins.\n     for item in items {\n-        map.insert(item.name.clone(), item.weight);\n+        map.insert(item.name.as_str(), item.weight);\n     }\n     map\n }\n \n pub fn describe(item: &Item) -> String {\n-    format!(\"{} weighs {}\", item.name, item.weight)\n+    format!(\"{} weighs {} units\", item.name,item.weight)\n }\n \n pub fn lightest(items: &[Item]) -> Option<&Item> {\n-    items.iter().min_by_key(|item| item.weight)\n+    items.iter().min_by_key(|item| item.weight).filter(|item| item.weight > 0)\n }\n \n pub fn names(items: &[Item]) -> Vec<String> {\n-    let mut out = Vec::new();\n-    for item in items {\n-        out.push(item.name.clone());\n-    }\n+    let mut out = Vec::with_capacity(items.len());\n+    out.extend(items.iter().map(|item| item.name.clone()));\n     out\n }\n \n pub fn summary(items: &[Item]) -> String {\n     let count = items.len();\n     let total = total_weight(items);\n-    format!(\"{count} items, {total} in total\")\n+    format!(\"{count} items weigh {total} in total, the heaviest is {}\", heaviest(items).map_or(\"none\", |item| item.name.as_str()))\n }\n \n pub fn filter_heavy(items: &[Item], limit: u32) -> Vec<&Item> {\n-    items.iter().filter(|item| item.weight > limit).collect()\n+    let mut heavy: Vec<&Item> = items.iter().filter(|item| item.weight > limit).collect();\n+    heavy.sort_by_key(|item| std::cmp::Reverse(item.weight));\n+    heavy\n }"
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6147752056,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:10:45Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147753410,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:10:50Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147754847,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:10:55Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147756268,
+      "state": "COMMENTED",
+      "body": "Review fixtures, part 1: suggestion classes on Rust code.",
+      "body_html": "<p dir=\"auto\">Review fixtures, part 1: suggestion classes on Rust code.</p>",
+      "submitted_at": "2026-12-02T09:11:00Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147757898,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:11:06Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147764557,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:11:32Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147768842,
+      "state": "COMMENTED",
+      "body": "Review fixtures, part 4: ranges across deleted lines and long rows.",
+      "body_html": "<p dir=\"auto\">Review fixtures, part 4: ranges across deleted lines and long rows.</p>",
+      "submitted_at": "2026-12-02T09:11:47Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147772645,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:12:02Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147773868,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:12:07Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147775132,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:12:12Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147776525,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:12:17Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147777734,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:12:22Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6147778971,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-02T09:12:27Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    }
+  ]
+}

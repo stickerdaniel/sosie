@@ -1,0 +1,32 @@
+{
+  "key": "s3-file-plain",
+  "class": "file-plain",
+  "review": {
+    "key": "s3-file-plain",
+    "id": 6147775132
+  },
+  "spec": {
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "path": "scripts/report.py",
+    "subject_type": "file",
+    "body": "This file needs a module docstring."
+  },
+  "comment": {
+    "id": 4767172456,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767172456",
+    "path": "scripts/report.py",
+    "line": 1,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "file",
+    "diff_hunk": "",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:12:12Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "This file needs a module docstring.",
+    "body_html": "<p dir=\"auto\">This file needs a module docstring.</p>"
+  },
+  "markdownHtml": "<p dir=\"auto\">This file needs a module docstring.</p>"
+}

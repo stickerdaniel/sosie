@@ -33,6 +33,30 @@ pub(crate) struct Palette {
     pub syntax: &'static [Syntax],
 }
 
+pub(crate) struct DiffPalette {
+    pub page: Rgba,
+    pub fg: Rgba,
+    pub muted: Rgba,
+    pub header: Rgba,
+    pub border: Rgba,
+    pub line: Rgba,
+    pub success: Rgba,
+    pub danger: Rgba,
+    pub success_emphasis: Rgba,
+    pub danger_emphasis: Rgba,
+    pub on_emphasis: Rgba,
+    pub badge: Rgba,
+    pub addition_line: Rgba,
+    pub addition_num: Rgba,
+    pub addition_word: Rgba,
+    pub deletion_line: Rgba,
+    pub deletion_num: Rgba,
+    pub deletion_word: Rgba,
+    pub hunk_line: Rgba,
+    pub hunk_fg: Rgba,
+    pub hunk_num: Rgba,
+}
+
 pub(crate) const SANS: &str = "\"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"";
 pub(crate) const MONO: &str = "ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, Consolas, \"Liberation Mono\", monospace";
 pub(crate) const BASE_SIZE: f32 = 14.0;
@@ -162,4 +186,52 @@ pub(crate) const DARK: Palette = Palette {
         Syntax { class: "pl-sg", color: Rgba { r: 61, g: 68, b: 77, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-corl", color: Rgba { r: 165, g: 214, b: 255, a: 255 }, background: None, weight: 400, italic: false },
     ],
+};
+
+pub(crate) const DIFF_LIGHT: DiffPalette = DiffPalette {
+    page: Rgba { r: 255, g: 255, b: 255, a: 255 },
+    fg: Rgba { r: 31, g: 35, b: 40, a: 255 },
+    muted: Rgba { r: 89, g: 99, b: 110, a: 255 },
+    header: Rgba { r: 246, g: 248, b: 250, a: 255 },
+    border: Rgba { r: 209, g: 217, b: 224, a: 255 },
+    line: Rgba { r: 209, g: 217, b: 224, a: 179 },
+    success: Rgba { r: 26, g: 127, b: 55, a: 255 },
+    danger: Rgba { r: 209, g: 36, b: 47, a: 255 },
+    success_emphasis: Rgba { r: 31, g: 136, b: 61, a: 255 },
+    danger_emphasis: Rgba { r: 207, g: 34, b: 46, a: 255 },
+    on_emphasis: Rgba { r: 255, g: 255, b: 255, a: 255 },
+    badge: Rgba { r: 246, g: 248, b: 250, a: 255 },
+    addition_line: Rgba { r: 218, g: 251, b: 225, a: 255 },
+    addition_num: Rgba { r: 172, g: 238, b: 187, a: 255 },
+    addition_word: Rgba { r: 172, g: 238, b: 187, a: 255 },
+    deletion_line: Rgba { r: 255, g: 235, b: 233, a: 255 },
+    deletion_num: Rgba { r: 255, g: 206, b: 203, a: 255 },
+    deletion_word: Rgba { r: 255, g: 206, b: 203, a: 255 },
+    hunk_line: Rgba { r: 221, g: 244, b: 255, a: 255 },
+    hunk_fg: Rgba { r: 89, g: 99, b: 110, a: 255 },
+    hunk_num: Rgba { r: 182, g: 227, b: 255, a: 255 },
+};
+
+pub(crate) const DIFF_DARK: DiffPalette = DiffPalette {
+    page: Rgba { r: 13, g: 17, b: 23, a: 255 },
+    fg: Rgba { r: 240, g: 246, b: 252, a: 255 },
+    muted: Rgba { r: 145, g: 152, b: 161, a: 255 },
+    header: Rgba { r: 21, g: 27, b: 35, a: 255 },
+    border: Rgba { r: 61, g: 68, b: 77, a: 255 },
+    line: Rgba { r: 61, g: 68, b: 77, a: 179 },
+    success: Rgba { r: 63, g: 185, b: 80, a: 255 },
+    danger: Rgba { r: 248, g: 81, b: 73, a: 255 },
+    success_emphasis: Rgba { r: 35, g: 134, b: 54, a: 255 },
+    danger_emphasis: Rgba { r: 218, g: 54, b: 51, a: 255 },
+    on_emphasis: Rgba { r: 255, g: 255, b: 255, a: 255 },
+    badge: Rgba { r: 33, g: 40, b: 48, a: 255 },
+    addition_line: Rgba { r: 46, g: 160, b: 67, a: 38 },
+    addition_num: Rgba { r: 63, g: 185, b: 80, a: 77 },
+    addition_word: Rgba { r: 46, g: 160, b: 67, a: 102 },
+    deletion_line: Rgba { r: 248, g: 81, b: 73, a: 26 },
+    deletion_num: Rgba { r: 248, g: 81, b: 73, a: 77 },
+    deletion_word: Rgba { r: 248, g: 81, b: 73, a: 102 },
+    hunk_line: Rgba { r: 56, g: 139, b: 253, a: 26 },
+    hunk_fg: Rgba { r: 145, g: 152, b: 161, a: 255 },
+    hunk_num: Rgba { r: 12, g: 45, b: 107, a: 255 },
 };

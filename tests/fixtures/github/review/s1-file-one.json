@@ -1,0 +1,32 @@
+{
+  "key": "s1-file-one",
+  "class": "file-one",
+  "review": {
+    "key": "s1-file-one",
+    "id": 6147772645
+  },
+  "spec": {
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "path": "src/parser.rs",
+    "subject_type": "file",
+    "body": "```suggestion\nuse std::collections::BTreeMap;\n```"
+  },
+  "comment": {
+    "id": 4767170773,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767170773",
+    "path": "src/parser.rs",
+    "line": 1,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "file",
+    "diff_hunk": "",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:12:02Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "```suggestion\nuse std::collections::BTreeMap;\n```",
+    "body_html": "  <div class=\"my-2 border rounded-2 js-suggested-changes-blob diff-view js-check-hidden-unicode\" id=\"\">\n    <div class=\"f6 p-2 lh-condensed border-bottom d-flex\">\n      <div class=\"flex-auto flex-items-center color-fg-muted\">\n        Suggested change\n      </div>\n    </div>\n    <div itemprop=\"text\" class=\"blob-wrapper data file rounded-0\" style=\"margin: 0; border: none; overflow-y: visible; overflow-x: auto;\">\n      <table class=\"d-table tab-size mb-0 width-full\" data-paste-markdown-skip=\"\">\n          <tbody><tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default blob-num-hidden\" data-line-number=\"·\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\"></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default blob-num-hidden\" data-line-number=\"·\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\"><span class=\"pl-k x x-first\">use</span><span class=\"x\"> std</span><span class=\"pl-kos x\">::</span><span class=\"x\">collections</span><span class=\"pl-kos x\">::</span><span class=\"pl-v x\">BTreeMap</span><span class=\"pl-kos x x-last\">;</span></td>\n          </tr>\n      </tbody></table>\n    </div>\n    <div class=\"js-apply-changes\"></div>\n  </div>\n"
+  },
+  "markdownHtml": "<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">use std::collections::BTreeMap;\n</code></pre>"
+}

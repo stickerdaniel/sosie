@@ -1,0 +1,33 @@
+{
+  "key": "s4-line-one",
+  "class": "one-line",
+  "review": {
+    "key": "s4-line-one",
+    "id": 6147776525
+  },
+  "spec": {
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "path": "docs/guide.md",
+    "line": 9,
+    "side": "RIGHT",
+    "body": "```suggestion\nThe report lists every row, then the total.\n```"
+  },
+  "comment": {
+    "id": 4767173390,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767173390",
+    "path": "docs/guide.md",
+    "line": 9,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -2,6 +2,8 @@\n \n Install the package and call `load` with a path.\n \n+Run:\n+\n     report data.json\n \n-The report lists every row.\n+The report lists every row and the total.",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:12:17Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "```suggestion\nThe report lists every row, then the total.\n```",
+    "body_html": "  <div class=\"my-2 border rounded-2 js-suggested-changes-blob diff-view js-check-hidden-unicode\" id=\"\">\n    <div class=\"f6 p-2 lh-condensed border-bottom d-flex\">\n      <div class=\"flex-auto flex-items-center color-fg-muted\">\n        Suggested change\n      </div>\n    </div>\n    <div itemprop=\"text\" class=\"blob-wrapper data file rounded-0\" style=\"margin: 0; border: none; overflow-y: visible; overflow-x: auto;\">\n      <table class=\"d-table tab-size mb-0 width-full\" data-paste-markdown-skip=\"\">\n          <tbody><tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"9\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">The report lists every row<span class=\"x x-first x-last\"> and</span> the total.</td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default\" data-line-number=\"9\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\">The report lists every row<span class=\"x x-first x-last\">, then</span> the total.</td>\n          </tr>\n      </tbody></table>\n    </div>\n    <div class=\"js-apply-changes\"></div>\n  </div>\n"
+  },
+  "markdownHtml": "<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">The report lists every row, then the total.\n</code></pre>"
+}

@@ -1,0 +1,1256 @@
+use super::code::{RowKind, Suggestion};
+use super::comment::{
+    box_width, ceil64, Chrome, CommentError, Labels, Page, Painter, Part, Role, Text, DARK,
+    LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
+};
+use super::markdown::{code_inlines, render_markdown_with, Geometry, Options, Report, Warning};
+use super::octicon;
+use super::rules::{self, DiffPalette, Palette};
+use super::time::{relative_label, Instant};
+use crate::chart::Theme;
+use crate::color::Rgba;
+use crate::display::{DisplayList, Item, Radii, Rect, Shape};
+use crate::fonts::{FamilyList, Fonts};
+use crate::paint::{decode_image, Bitmap};
+use crate::text::{
+    layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextStyle, WhiteSpace,
+};
+use std::sync::Arc;
+
+pub const VERIFIED_THREADS: usize = 10;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    Comment,
+    Approve,
+    RequestChanges,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiffRow {
+    pub kind: RowKind,
+    pub left: Option<u32>,
+    pub right: Option<u32>,
+    pub html: String,
+}
+
+impl DiffRow {
+    fn number(&self, side: Side) -> Option<u32> {
+        match side {
+            Side::Left => self.left,
+            Side::Right => self.right,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Person<'a> {
+    pub login: &'a str,
+    pub avatar: Option<&'a [u8]>,
+    pub badges: &'a [String],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Thread<'a> {
+    pub path: &'a str,
+    pub rows: &'a [DiffRow],
+    pub range: Option<(Side, Side)>,
+    pub body_html: &'a str,
+    pub suggestions: &'a [Suggestion],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Review<'a> {
+    pub event: Event,
+    pub reviewer_is_author: bool,
+    pub author: Person<'a>,
+    pub created_at: Instant,
+    pub now: Instant,
+    pub body_html: Option<&'a str>,
+    pub threads: &'a [Thread<'a>],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ThreadGeometry {
+    pub rect: Rect,
+    pub header: Rect,
+    pub label: Option<Rect>,
+    pub rows: Vec<Rect>,
+    pub comment_header: Rect,
+    pub body: Rect,
+    pub markdown: Geometry,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BodyGeometry {
+    pub rect: Rect,
+    pub header: Rect,
+    pub body: Rect,
+    pub markdown: Geometry,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReviewGeometry {
+    pub summary: Option<Rect>,
+    pub body: Option<BodyGeometry>,
+    pub threads: Vec<ThreadGeometry>,
+    pub parts: Vec<Part>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rendered {
+    pub list: DisplayList,
+    pub report: Report,
+    pub geometry: ReviewGeometry,
+}
+
+const RADIUS: f32 = 6.0;
+const THREAD_INSET: f32 = 40.0;
+const THREAD_GAP: f32 = 16.0;
+const PATH_HEADER: f32 = 44.0;
+const PATH_X: f32 = 45.0;
+const PATH_TOP: f32 = 14.0;
+const LABEL_ROW: f32 = 35.0;
+const ROW: f32 = 20.0;
+const HUNK_ROW: f32 = 28.0;
+const NUM_WIDTH: f32 = 50.0;
+const NUM_PADDING: f32 = 10.0;
+const CODE_PADDING: f32 = 22.0;
+const MARKER_X: f32 = 8.0;
+const CODE_SIZE: f32 = 12.0;
+const CODE_TAB: u32 = 4;
+const MARK_RADIUS: f32 = 3.0;
+const GROUP_X: f32 = 12.0;
+const GROUP_RIGHT: f32 = 16.0;
+const GROUP_TOP: f32 = 16.0;
+const AVATAR: f32 = 24.0;
+const AVATAR_GAP: f32 = 8.0;
+const FLEX_GAP: f32 = 4.0;
+const H3_PADDING: f32 = 8.0;
+const BODY_X: f32 = 36.0;
+const BODY_PADDING_TOP: f32 = 4.0;
+const AFTER_BODY: f32 = 8.0 + 16.0;
+const ACTIONS: f32 = 24.0;
+const ACTIONS_GAP: f32 = 8.0;
+const RIGHT_PADDING: f32 = 16.0;
+const LINE: f32 = 21.0;
+const AUTHOR_LINE: f32 = 19.0;
+const TIMELINE_X: f32 = 16.0;
+const BADGE: f32 = 32.0;
+const BADGE_TOP: f32 = 16.0;
+const SUMMARY_X: f32 = 41.0;
+const SUMMARY_TOP: f32 = 21.0;
+const SUMMARY_BOTTOM: f32 = 16.0;
+const BUTTON_HEIGHT: f32 = 28.0;
+const BUTTON_PADDING: f32 = 8.0;
+const BUTTON_GAP: f32 = 8.0;
+const BOX_TOP: f32 = 5.0;
+const BOX_BOTTOM: f32 = 16.0;
+const BOX_INSET: f32 = 16.0;
+const BOX_HEADER: f32 = 37.0;
+const CARET: f32 = 8.0;
+const CARET_X: f32 = 17.0;
+
+struct Ctx<'a> {
+    fonts: &'a Fonts,
+    opts: &'a Options,
+    chrome: &'static Chrome,
+    diff: &'static DiffPalette,
+    pal: &'static Palette,
+    mono: FamilyList,
+    viewport: f32,
+    warnings: Vec<Warning>,
+    clipped: usize,
+}
+
+fn palettes(theme: Theme) -> (&'static Chrome, &'static DiffPalette, &'static Palette) {
+    match theme {
+        Theme::Light => (&LIGHT, &rules::DIFF_LIGHT, &rules::LIGHT),
+        Theme::Dark => (&DARK, &rules::DIFF_DARK, &rules::DARK),
+    }
+}
+
+fn painter<'a>(fonts: &'a Fonts, opts: &Options) -> Painter<'a> {
+    let lift = (opts.page_y * opts.dpr).round() / opts.dpr;
+    Painter {
+        fonts,
+        dpr: opts.dpr,
+        lift,
+        origin: opts.page_y - lift,
+        sans: FamilyList::parse(rules::SANS),
+        items: Vec::new(),
+        parts: Vec::new(),
+    }
+}
+
+fn fill(p: &mut Painter<'_>, r: Rect, radii: Radii, color: Rgba) {
+    let rect = p.rect(r);
+    p.items.push(Item::Fill {
+        shape: Shape { rect, radii },
+        color,
+    });
+}
+
+fn icon(p: &mut Painter<'_>, d: &str, x: f32, y: f32, color: Rgba) {
+    let polygons = octicon::polygons(d, 1.0, x, p.snap(y + p.origin));
+    p.items.push(Item::Polygons { polygons, color });
+}
+
+fn avatar_image(
+    p: &mut Painter<'_>,
+    bitmap: Option<&Arc<Bitmap>>,
+    chrome: &Chrome,
+    x: f32,
+    y: f32,
+) {
+    let r = Rect {
+        x,
+        y,
+        w: AVATAR,
+        h: AVATAR,
+    };
+    let snapped = p.rect(r);
+    let circle = Shape {
+        rect: snapped,
+        radii: Radii::all(AVATAR / 2.0),
+    };
+    match bitmap {
+        Some(bitmap) => p.items.push(Item::Image {
+            rect: snapped,
+            clip: circle,
+            bitmap: bitmap.clone(),
+        }),
+        None => p.items.push(Item::Fill {
+            shape: circle,
+            color: chrome.placeholder,
+        }),
+    }
+    p.items.push(Item::Border {
+        shape: Shape {
+            rect: Rect {
+                x: snapped.x - 1.0,
+                y: snapped.y - 1.0,
+                w: snapped.w + 2.0,
+                h: snapped.h + 2.0,
+            },
+            radii: Radii::all(AVATAR / 2.0 + 1.0),
+        },
+        width: 1.0,
+        color: chrome.avatar_ring,
+    });
+    p.part(Role::Avatar, r, "");
+}
+
+fn lay(
+    p: &Painter<'_>,
+    inlines: &[Inline],
+    strut: TextStyle,
+    width: f32,
+    wrap: OverflowWrap,
+) -> Result<Text, CommentError> {
+    let para = Paragraph {
+        width,
+        strut,
+        overflow_wrap: wrap,
+        direction: Direction::Ltr,
+        dpr: p.dpr,
+        advances: Advances::FreeType,
+    };
+    let laid = layout(p.fonts, &para, inlines).map_err(super::markdown::MarkdownError::from)?;
+    let width = ceil64(laid.lines.iter().map(|l| l.advance).fold(0.0, f32::max));
+    Ok(Text { laid, width })
+}
+
+fn styled(text: &str, style: TextStyle) -> Inline {
+    Inline::Text {
+        text: text.to_string(),
+        style,
+    }
+}
+
+struct Byline {
+    lines: Text,
+    time: Text,
+    time_at: (f32, usize),
+}
+
+fn name_action(
+    p: &Painter<'_>,
+    chrome: &Chrome,
+    login: &str,
+    action: &str,
+    width: f32,
+) -> Result<Text, CommentError> {
+    let muted = p.style(14.0, LINE, 400, chrome.muted);
+    let bold = p.style(14.0, LINE, rules::STRONG_WEIGHT, chrome.fg);
+    lay(
+        p,
+        &[
+            styled(login, bold),
+            styled(&format!(" {action}"), muted.clone()),
+        ],
+        muted,
+        width,
+        OverflowWrap::Normal,
+    )
+}
+
+fn byline(
+    p: &Painter<'_>,
+    chrome: &Chrome,
+    login: &str,
+    action: &str,
+    time: &str,
+    width: f32,
+) -> Result<Byline, CommentError> {
+    let lines = name_action(p, chrome, login, action, width)?;
+    let muted = p.style(14.0, LINE, 400, chrome.muted);
+    let mut pre = muted.clone();
+    pre.white_space = WhiteSpace::Pre;
+    let space = p.text(" ", pre.clone(), pre)?.width;
+    let time = p.text(time, muted.clone(), muted)?;
+    let last = lines.laid.lines.len().saturating_sub(1);
+    let end = lines.laid.lines.last().map_or(0.0, |l| l.advance);
+    let time_at = if end + space + time.width <= width {
+        (end + space, last)
+    } else {
+        (0.0, last + 1)
+    };
+    Ok(Byline {
+        lines,
+        time,
+        time_at,
+    })
+}
+
+impl Byline {
+    fn rows(&self) -> usize {
+        self.time_at.1 + 1
+    }
+
+    fn paint(
+        &self,
+        p: &mut Painter<'_>,
+        chrome: &Chrome,
+        x: f32,
+        top: f32,
+        login: &str,
+        label: &str,
+    ) {
+        p.paint_text(&self.lines, x, top, None);
+        let first = self.lines.laid.lines.first();
+        let login_w = first
+            .and_then(|l| l.segments.iter().find(|s| s.inline == 0))
+            .map_or(0.0, |s| s.x1 - s.x0);
+        p.part(
+            Role::Author,
+            Rect {
+                x,
+                y: top,
+                w: ceil64(login_w),
+                h: LINE,
+            },
+            login,
+        );
+        let (tx, row) = self.time_at;
+        let ty = top + row as f32 * LINE;
+        p.paint_text(&self.time, x + tx, ty, Some((14.0, chrome.muted)));
+        p.part(
+            Role::Time,
+            Rect {
+                x: x + tx,
+                y: ty,
+                w: self.time.width,
+                h: LINE,
+            },
+            label,
+        );
+    }
+}
+
+fn badge_width(labels: &Labels) -> f32 {
+    labels.widths.iter().map(|w| w + FLEX_GAP).sum()
+}
+
+fn right_block(labels: &Labels) -> f32 {
+    RIGHT_PADDING + badge_width(labels) + ACTIONS_GAP + ACTIONS
+}
+
+fn badge_row(
+    p: &mut Painter<'_>,
+    chrome: &Chrome,
+    labels: &Labels,
+    badges: &[String],
+    right: f32,
+    center: f32,
+) {
+    let control = Rect {
+        x: right - ACTIONS,
+        y: (center - LINE / 2.0).floor(),
+        w: ACTIONS,
+        h: LINE,
+    };
+    p.part(Role::Control, control, "");
+    let mut xs = Vec::with_capacity(labels.widths.len());
+    let mut at = control.x - ACTIONS_GAP - badge_width(labels);
+    for w in &labels.widths {
+        at += FLEX_GAP;
+        xs.push(at);
+        at += w;
+    }
+    labels.paint(
+        p,
+        badges,
+        &xs,
+        (center - LABEL_HEIGHT / 2.0).round(),
+        chrome.border,
+    );
+}
+
+fn under_fill(p: &Painter<'_>, under: &mut Vec<Item>, r: Rect, color: Rgba) {
+    under.push(Item::Fill {
+        shape: Shape {
+            rect: p.rect(r),
+            radii: Radii::default(),
+        },
+        color,
+    });
+}
+
+impl Ctx<'_> {
+    fn badges<'b>(&self, badges: &'b [String]) -> &'b [String] {
+        if self.viewport < SMALL {
+            &[]
+        } else {
+            badges
+        }
+    }
+
+    fn mono(&self, line: f32, color: Rgba) -> TextStyle {
+        TextStyle {
+            family: self.mono.clone(),
+            size: CODE_SIZE,
+            line_height: line,
+            weight: 400,
+            italic: false,
+            color,
+            white_space: WhiteSpace::Pre,
+            tab_size: CODE_TAB,
+            background: None,
+        }
+    }
+
+    fn markdown(
+        &mut self,
+        html: &str,
+        suggestions: &[Suggestion],
+        width: f32,
+        page_y: f32,
+    ) -> Result<super::markdown::Rendered, CommentError> {
+        let md = render_markdown_with(
+            self.fonts,
+            html,
+            &Options {
+                width,
+                page_y,
+                limits: crate::limits::Limits {
+                    min_width: width.min(self.opts.limits.min_width),
+                    ..self.opts.limits
+                },
+                ..self.opts.clone()
+            },
+            suggestions,
+        )?;
+        self.warnings.extend(md.report.warnings.iter().cloned());
+        self.clipped += md.report.clipped_lines;
+        Ok(md)
+    }
+
+    fn code_row(
+        &self,
+        p: &mut Painter<'_>,
+        row: &DiffRow,
+        x: f32,
+        top: f32,
+        clip_right: f32,
+    ) -> Result<(), CommentError> {
+        let (word, color) = match row.kind {
+            RowKind::Addition => (self.diff.addition_word, self.diff.fg),
+            RowKind::Deletion => (self.diff.deletion_word, self.diff.fg),
+            RowKind::Hunk => (Rgba::TRANSPARENT, self.diff.hunk_fg),
+            RowKind::Context => (Rgba::TRANSPARENT, self.diff.fg),
+        };
+        let base = self.mono(ROW, color);
+        let inlines: Vec<Inline> = if row.kind == RowKind::Hunk {
+            vec![styled(
+                &super::code::text_of(&row.html, self.opts.limits.max_nesting).unwrap_or_default(),
+                base.clone(),
+            )]
+        } else {
+            code_inlines(
+                self.pal,
+                &row.html,
+                &base,
+                word,
+                MARK_RADIUS,
+                self.opts.limits.max_nesting,
+            )
+        };
+        let text = lay(p, &inlines, base, 1_000_000.0, OverflowWrap::Normal)?;
+        let clip = Rect {
+            x,
+            y: top + p.origin,
+            w: (clip_right - x).max(0.0),
+            h: ROW,
+        };
+        let start = p.items.len();
+        p.items.push(Item::ClipText { rect: Some(clip) });
+        p.paint_text(&text, x, top, None);
+        p.items.push(Item::ClipText { rect: None });
+        clip_marks(&mut p.items, start, clip_right);
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn thread(
+        &mut self,
+        p: &mut Painter<'_>,
+        author: &Person<'_>,
+        avatar: Option<&Arc<Bitmap>>,
+        time: &str,
+        t: &Thread<'_>,
+        x0: f32,
+        y0: f32,
+        width: f32,
+    ) -> Result<ThreadGeometry, CommentError> {
+        let chrome = self.chrome;
+        let diff = self.diff;
+        let inner = width - 2.0;
+        let start = p.items.len();
+        let mut under = Vec::new();
+
+        let path_style = self.mono(18.0, chrome.fg);
+        let path = lay(
+            p,
+            &[styled(t.path, path_style.clone())],
+            path_style,
+            (inner - PATH_X - 2.0 * 8.0).max(1.0),
+            OverflowWrap::Anywhere,
+        )?;
+        let content = path.laid.height.max(BUTTON_HEIGHT);
+        let header_h = content + 16.0;
+        let header = Rect {
+            x: x0 + 1.0,
+            y: y0 + 1.0,
+            w: inner,
+            h: header_h,
+        };
+        icon(p, octicon::CHEVRON_DOWN, x0 + 15.0, y0 + 15.0, chrome.muted);
+        let path_top = y0 + 9.0 + (content - path.laid.height) / 2.0;
+        p.paint_text(&path, x0 + PATH_X, path_top, None);
+        let mut y = y0 + 1.0 + header_h;
+
+        let mut label = None;
+        if let (Some((start_side, end_side)), Some(first), Some(last)) =
+            (t.range, t.rows.first(), t.rows.last())
+        {
+            let end = |row: &DiffRow, side: Side| -> (String, Rgba) {
+                let n = row.number(side).unwrap_or(0);
+                match row.kind {
+                    RowKind::Addition => (format!("+{n}"), diff.success),
+                    RowKind::Deletion => (format!("-{n}"), diff.danger),
+                    _ => (n.to_string(), chrome.muted),
+                }
+            };
+            let (a, ac) = end(first, start_side);
+            let (b, bc) = end(last, end_side);
+            let muted = p.style(12.0, 18.0, 400, chrome.muted);
+            let text = lay(
+                p,
+                &[
+                    styled("Comment on lines ", muted.clone()),
+                    styled(&a, p.style(12.0, 18.0, 400, ac)),
+                    styled(" to ", muted.clone()),
+                    styled(&b, p.style(12.0, 18.0, 400, bc)),
+                ],
+                muted,
+                (inner - 32.0).max(1.0),
+                OverflowWrap::Normal,
+            )?;
+            let h = (text.laid.height + 17.0).max(LABEL_ROW);
+            p.paint_text(&text, x0 + 17.0, y + 8.0, None);
+            under_fill(
+                p,
+                &mut under,
+                Rect {
+                    x: x0 + 1.0,
+                    y: y + h - 1.0,
+                    w: inner,
+                    h: 1.0,
+                },
+                chrome.border,
+            );
+            label = Some(Rect {
+                x: x0 + 1.0,
+                y,
+                w: inner,
+                h,
+            });
+            y += h;
+        }
+
+        let mut row_rects = Vec::with_capacity(t.rows.len());
+        if !t.rows.is_empty() {
+            let num_style = self.mono(ROW, diff.muted);
+            let code_x = x0 + 1.0 + 2.0 * NUM_WIDTH;
+            let right = x0 + width - 1.0;
+            for row in t.rows {
+                let h = if row.kind == RowKind::Hunk {
+                    HUNK_ROW
+                } else {
+                    ROW
+                };
+                let colors = match row.kind {
+                    RowKind::Addition => Some((diff.addition_num, diff.addition_line)),
+                    RowKind::Deletion => Some((diff.deletion_num, diff.deletion_line)),
+                    RowKind::Hunk => Some((diff.hunk_num, diff.hunk_line)),
+                    RowKind::Context => None,
+                };
+                if let Some((num_bg, line_bg)) = colors {
+                    under_fill(
+                        p,
+                        &mut under,
+                        Rect {
+                            x: x0 + 1.0,
+                            y,
+                            w: 2.0 * NUM_WIDTH,
+                            h,
+                        },
+                        num_bg,
+                    );
+                    under_fill(
+                        p,
+                        &mut under,
+                        Rect {
+                            x: code_x,
+                            y,
+                            w: (right - code_x).max(0.0),
+                            h,
+                        },
+                        line_bg,
+                    );
+                }
+                let text_top = y + (h - ROW) / 2.0;
+                for (col, n) in [(0.0, row.left), (NUM_WIDTH, row.right)] {
+                    let cell = x0 + 1.0 + col;
+                    let number = match (row.kind, n) {
+                        (RowKind::Hunk, _) => Some("...".to_string()),
+                        (_, Some(n)) => Some(n.to_string()),
+                        _ => None,
+                    };
+                    let Some(number) = number else { continue };
+                    let num = p.text(&number, num_style.clone(), num_style.clone())?;
+                    let nx = if row.kind == RowKind::Hunk {
+                        cell + (NUM_WIDTH - num.width) / 2.0
+                    } else {
+                        cell + NUM_WIDTH - NUM_PADDING - num.width
+                    };
+                    p.paint_text(&num, nx, text_top, None);
+                }
+                let marker = match row.kind {
+                    RowKind::Addition => Some("+"),
+                    RowKind::Deletion => Some("-"),
+                    _ => None,
+                };
+                if let Some(m) = marker {
+                    let style = self.mono(ROW, diff.fg);
+                    let mt = p.text(m, style.clone(), style)?;
+                    p.paint_text(&mt, code_x + MARKER_X, text_top, None);
+                }
+                self.code_row(p, row, code_x + CODE_PADDING, text_top, right)?;
+                row_rects.push(Rect {
+                    x: x0 + 1.0,
+                    y,
+                    w: inner,
+                    h,
+                });
+                y += h;
+            }
+            under_fill(
+                p,
+                &mut under,
+                Rect {
+                    x: x0 + 1.0,
+                    y,
+                    w: inner,
+                    h: 1.0,
+                },
+                chrome.border,
+            );
+            y += 1.0;
+        }
+
+        let group_x = x0 + 1.0 + GROUP_X;
+        let group_right = x0 + width - 1.0 - GROUP_RIGHT;
+        let top = y + GROUP_TOP;
+        let badges = self.badges(author.badges);
+        let labels = Labels::new(p, badges, chrome.muted, 18.0)?;
+        let h3_w = (group_right - group_x - right_block(&labels)).max(0.0);
+        let muted = p.style(14.0, AUTHOR_LINE, 400, chrome.muted);
+        let name = p.text(
+            author.login,
+            muted.clone(),
+            p.style(14.0, AUTHOR_LINE, rules::STRONG_WEIGHT, chrome.fg),
+        )?;
+        let stamp = p.text(time, muted.clone(), muted)?;
+        let mut rows: Vec<f32> = Vec::new();
+        let mut placed: Vec<(f32, usize)> = Vec::with_capacity(3);
+        let mut cursor = f32::INFINITY;
+        for (w, h) in [
+            (AVATAR + AVATAR_GAP, AVATAR),
+            (name.width, AUTHOR_LINE),
+            (stamp.width, LINE),
+        ] {
+            let at = cursor + FLEX_GAP;
+            match rows.last_mut() {
+                Some(row) if at + w <= h3_w => {
+                    *row = row.max(h);
+                    placed.push((at, rows.len() - 1));
+                    cursor = at + w;
+                }
+                _ => {
+                    rows.push(h);
+                    placed.push((0.0, rows.len() - 1));
+                    cursor = w;
+                }
+            }
+        }
+        let mut row_tops = Vec::with_capacity(rows.len());
+        let mut at = top + H3_PADDING;
+        for h in &rows {
+            row_tops.push(at);
+            at += h + FLEX_GAP;
+        }
+        let h3_h = at - FLEX_GAP + H3_PADDING - top;
+        let centered = |k: usize, h: f32| {
+            let r = placed[k].1;
+            row_tops[r] + (rows[r] - h) / 2.0
+        };
+        avatar_image(
+            p,
+            avatar,
+            chrome,
+            group_x + placed[0].0,
+            centered(0, AVATAR),
+        );
+        let name_at = Rect {
+            x: group_x + placed[1].0,
+            y: centered(1, AUTHOR_LINE),
+            w: name.width,
+            h: AUTHOR_LINE,
+        };
+        p.paint_text(&name, name_at.x, name_at.y, None);
+        p.part(Role::Author, name_at, author.login);
+        let time_at = Rect {
+            x: group_x + placed[2].0,
+            y: centered(2, LINE) + 1.0,
+            w: stamp.width,
+            h: AUTHOR_LINE,
+        };
+        p.paint_text(&stamp, time_at.x, time_at.y, Some((14.0, chrome.muted)));
+        p.part(Role::Time, time_at, time);
+        badge_row(p, chrome, &labels, badges, group_right, top + h3_h / 2.0);
+
+        let body_x = group_x + BODY_X;
+        let body_w = (group_right - body_x).max(1.0);
+        let body_top = top + h3_h + BODY_PADDING_TOP;
+        let md = self.markdown(
+            t.body_html,
+            t.suggestions,
+            body_w,
+            self.opts.page_y + body_top,
+        )?;
+        let body_h = md.report.height;
+        for mut item in md.list.items {
+            item.translate(body_x, body_top);
+            p.items.push(item);
+        }
+        let height = body_top + body_h + AFTER_BODY + 1.0 - y0;
+        let rect = Rect {
+            x: x0,
+            y: y0,
+            w: width,
+            h: height,
+        };
+        let text: Vec<Item> = p.items.drain(start..).collect();
+        p.items.push(Item::Fill {
+            shape: Shape {
+                rect: p.rect(rect),
+                radii: Radii::all(RADIUS),
+            },
+            color: chrome.page,
+        });
+        p.items.push(Item::Fill {
+            shape: Shape {
+                rect: p.rect(header),
+                radii: Radii {
+                    tl: RADIUS - 1.0,
+                    tr: RADIUS - 1.0,
+                    br: 0.0,
+                    bl: 0.0,
+                },
+            },
+            color: chrome.header,
+        });
+        p.items.extend(under);
+        p.items.extend(text);
+        p.border(rect, Radii::all(RADIUS), chrome.border);
+        Ok(ThreadGeometry {
+            rect,
+            header,
+            label,
+            rows: row_rects,
+            comment_header: Rect {
+                x: group_x,
+                y: top,
+                w: h3_w,
+                h: h3_h,
+            },
+            body: Rect {
+                x: body_x,
+                y: body_top,
+                w: body_w,
+                h: body_h,
+            },
+            markdown: md.geometry,
+        })
+    }
+}
+
+fn clip_marks(items: &mut Vec<Item>, start: usize, right: f32) {
+    let tail: Vec<Item> = items.drain(start..).collect();
+    for mut item in tail {
+        if let Item::TextBackground { x0, x1, .. } = &mut item {
+            if *x0 >= right {
+                continue;
+            }
+            *x1 = x1.min(right);
+        }
+        items.push(item);
+    }
+}
+
+fn decode(
+    limits: &crate::limits::Limits,
+    bytes: Option<&[u8]>,
+) -> Result<Option<Arc<Bitmap>>, CommentError> {
+    bytes
+        .map(|b| {
+            decode_image(b, limits)
+                .map(Arc::new)
+                .map_err(CommentError::Avatar)
+        })
+        .transpose()
+}
+
+fn finish(
+    ctx: Ctx<'_>,
+    p: Painter<'_>,
+    width: f32,
+    height: f32,
+    summary: Option<Rect>,
+    body: Option<BodyGeometry>,
+    threads: Vec<ThreadGeometry>,
+) -> Result<Rendered, CommentError> {
+    ctx.opts.limits.output(width, height, ctx.opts.dpr)?;
+    let mut warnings = ctx.warnings;
+    warnings.sort();
+    warnings.dedup();
+    let mut list = DisplayList::new(width, height, ctx.chrome.page);
+    list.items = p.items;
+    Ok(Rendered {
+        list,
+        report: Report {
+            width,
+            height,
+            warnings,
+            clipped_lines: ctx.clipped,
+        },
+        geometry: ReviewGeometry {
+            summary,
+            body,
+            threads,
+            parts: p.parts,
+        },
+    })
+}
+
+fn context<'a>(fonts: &'a Fonts, opts: &'a Options) -> Result<Ctx<'a>, CommentError> {
+    let limits = &opts.limits;
+    limits.page_y(opts.page_y)?;
+    limits.surface(opts.width, opts.font_scale)?;
+    let (chrome, diff, pal) = palettes(opts.theme);
+    Ok(Ctx {
+        fonts,
+        opts,
+        chrome,
+        diff,
+        pal,
+        mono: FamilyList::parse(rules::MONO),
+        viewport: opts.width,
+        warnings: Vec::new(),
+        clipped: 0,
+    })
+}
+
+fn check_html(opts: &Options, html: &str) -> Result<(), CommentError> {
+    opts.limits.html(html)?;
+    Ok(())
+}
+
+pub fn thread_width(viewport: f32) -> f32 {
+    box_width(Page::Pull, viewport) - THREAD_INSET
+}
+
+pub fn render_thread(
+    fonts: &Fonts,
+    author: &Person<'_>,
+    created_at: Instant,
+    now: Instant,
+    thread: &Thread<'_>,
+    opts: &Options,
+) -> Result<Rendered, CommentError> {
+    check_html(opts, thread.body_html)?;
+    let mut ctx = context(fonts, opts)?;
+    let avatar = decode(&opts.limits, author.avatar)?;
+    if avatar.is_none() {
+        ctx.warnings.push(Warning {
+            code: "avatar-missing",
+            element: "img".to_string(),
+        });
+    }
+    let width = thread_width(opts.width);
+    let mut p = painter(fonts, opts);
+    let label = relative_label(created_at, now);
+    let g = ctx.thread(
+        &mut p,
+        author,
+        avatar.as_ref(),
+        &label,
+        thread,
+        0.0,
+        0.0,
+        width,
+    )?;
+    let height = g.rect.h;
+    finish(ctx, p, width, height, None, None, vec![g])
+}
+
+pub fn summary_action(event: Event, reviewer_is_author: bool) -> &'static str {
+    match event {
+        Event::Approve => "approved these changes",
+        Event::RequestChanges => "requested changes",
+        Event::Comment if reviewer_is_author => "commented",
+        Event::Comment => "reviewed",
+    }
+}
+
+pub fn render_review(
+    fonts: &Fonts,
+    review: &Review<'_>,
+    opts: &Options,
+) -> Result<Rendered, CommentError> {
+    if let Some(body) = review.body_html {
+        check_html(opts, body)?;
+    }
+    for t in review.threads {
+        check_html(opts, t.body_html)?;
+    }
+    let mut ctx = context(fonts, opts)?;
+    let chrome = ctx.chrome;
+    let diff = ctx.diff;
+    let avatar = decode(&opts.limits, review.author.avatar)?;
+    let wide = opts.width >= MEDIUM;
+    let body_html = review.body_html.filter(|b| !b.trim().is_empty());
+    let draws_avatar = !review.threads.is_empty() || (body_html.is_some() && !wide);
+    if avatar.is_none() && draws_avatar {
+        ctx.warnings.push(Warning {
+            code: "avatar-missing",
+            element: "img".to_string(),
+        });
+    }
+    if review.threads.len() > VERIFIED_THREADS {
+        ctx.warnings.push(Warning {
+            code: "review-size-unverified",
+            element: "review".to_string(),
+        });
+    }
+    if review.event != Event::Comment {
+        ctx.warnings.push(Warning {
+            code: "review-summary-derived",
+            element: "TimelineItem".to_string(),
+        });
+    }
+    let width = box_width(Page::Pull, opts.width);
+    let mut p = painter(fonts, opts);
+    let mut under = Vec::new();
+    let label = relative_label(review.created_at, review.now);
+    let action = summary_action(review.event, review.reviewer_is_author);
+
+    let body_w = width - SUMMARY_X;
+    let button_style = p.style(12.0, 18.0, 500, chrome.fg);
+    let button = p.text("View reviewed changes", button_style.clone(), button_style)?;
+    let button_w = button.width + 2.0 * BUTTON_PADDING;
+    let text_w = if wide {
+        (body_w - BUTTON_GAP - button_w).max(1.0)
+    } else {
+        body_w
+    };
+    let line = byline(&p, chrome, review.author.login, action, &label, text_w)?;
+    let text_h = line.rows() as f32 * LINE;
+    let (button_at, summary_h, text_top) = if wide {
+        let h = text_h.max(BUTTON_HEIGHT);
+        (
+            (width - button_w, SUMMARY_TOP),
+            h,
+            SUMMARY_TOP + (h - text_h) / 2.0,
+        )
+    } else {
+        (
+            (SUMMARY_X, SUMMARY_TOP + text_h + 8.0),
+            text_h + 8.0 + BUTTON_HEIGHT,
+            SUMMARY_TOP,
+        )
+    };
+    let (badge_bg, icon_color, path) = match review.event {
+        Event::Comment => (diff.badge, chrome.muted, octicon::EYE),
+        Event::Approve => (diff.success_emphasis, diff.on_emphasis, octicon::CHECK),
+        Event::RequestChanges => (diff.danger_emphasis, diff.on_emphasis, octicon::FILE_DIFF),
+    };
+    let badge = Rect {
+        x: 1.0,
+        y: BADGE_TOP,
+        w: BADGE,
+        h: BADGE,
+    };
+    fill(&mut p, badge, Radii::all(BADGE / 2.0), badge_bg);
+    icon(&mut p, path, badge.x + 8.0, badge.y + 8.0, icon_color);
+    line.paint(
+        &mut p,
+        chrome,
+        SUMMARY_X,
+        text_top,
+        review.author.login,
+        &label,
+    );
+    let button_line = button.laid.lines.first().map_or(18.0, |l| l.height);
+    p.paint_text(
+        &button,
+        button_at.0 + BUTTON_PADDING,
+        button_at.1 + ((BUTTON_HEIGHT - button_line) / 2.0).floor(),
+        None,
+    );
+    p.part(
+        Role::Control,
+        Rect {
+            x: button_at.0,
+            y: button_at.1,
+            w: button_w,
+            h: BUTTON_HEIGHT,
+        },
+        "View reviewed changes",
+    );
+    let summary = Rect {
+        x: SUMMARY_X,
+        y: SUMMARY_TOP,
+        w: body_w,
+        h: summary_h,
+    };
+    let mut y = SUMMARY_TOP + summary_h + SUMMARY_BOTTOM;
+
+    let body = match body_html {
+        None => None,
+        Some(html) => {
+            let top = y + BOX_TOP;
+            let h3_x = 1.0 + BOX_INSET;
+            let badges = ctx.badges(review.author.badges);
+            let labels = Labels::new(&p, badges, chrome.muted, 18.0)?;
+            let inner_right = width - 1.0 - BOX_INSET;
+            let avatar_w = if wide {
+                0.0
+            } else {
+                AVATAR + AVATAR_GAP + FLEX_GAP
+            };
+            let h3_w = (inner_right - h3_x - right_block(&labels)).max(1.0);
+            let head = name_action(
+                &p,
+                chrome,
+                review.author.login,
+                "left a comment",
+                (h3_w - avatar_w).max(1.0),
+            )?;
+            let rows = head.laid.lines.len().max(1);
+            let content_h = (rows as f32 * LINE).max(if wide { 0.0 } else { AVATAR });
+            let h3_h = 2.0 * H3_PADDING + content_h;
+            if !wide {
+                avatar_image(
+                    &mut p,
+                    avatar.as_ref(),
+                    chrome,
+                    h3_x,
+                    top + 1.0 + H3_PADDING,
+                );
+            }
+            let head_top = top + 1.0 + H3_PADDING + (content_h - rows as f32 * LINE) / 2.0;
+            p.paint_text(&head, h3_x + avatar_w, head_top, None);
+            p.part(
+                Role::Author,
+                Rect {
+                    x: h3_x + avatar_w,
+                    y: head_top,
+                    w: head.width,
+                    h: rows as f32 * LINE,
+                },
+                review.author.login,
+            );
+            let header_h = h3_h.max(BOX_HEADER) + 1.0;
+            badge_row(
+                &mut p,
+                chrome,
+                &labels,
+                badges,
+                inner_right,
+                top + 1.0 + (header_h - 1.0) / 2.0,
+            );
+            let header = Rect {
+                x: 1.0,
+                y: top + 1.0,
+                w: width - 2.0,
+                h: header_h,
+            };
+            let md_top = top + 1.0 + header_h + BOX_INSET;
+            let md_w = width - 2.0 - 2.0 * BOX_INSET;
+            let md = ctx.markdown(html, &[], md_w, opts.page_y + md_top)?;
+            for mut item in md.list.items {
+                item.translate(1.0 + BOX_INSET, md_top);
+                p.items.push(item);
+            }
+            let box_h = 1.0 + header_h + 2.0 * BOX_INSET + md.report.height + 1.0;
+            let rect = Rect {
+                x: 0.0,
+                y: top,
+                w: width,
+                h: box_h,
+            };
+            under.push(Item::Fill {
+                shape: Shape {
+                    rect: p.rect(rect),
+                    radii: Radii::all(RADIUS),
+                },
+                color: chrome.page,
+            });
+            under.push(Item::Fill {
+                shape: Shape {
+                    rect: p.rect(Rect {
+                        h: header_h - 1.0,
+                        ..header
+                    }),
+                    radii: Radii {
+                        tl: RADIUS - 1.0,
+                        tr: RADIUS - 1.0,
+                        br: 0.0,
+                        bl: 0.0,
+                    },
+                },
+                color: chrome.header,
+            });
+            under_fill(
+                &p,
+                &mut under,
+                Rect {
+                    y: header.y + header_h - 1.0,
+                    h: 1.0,
+                    ..header
+                },
+                chrome.border,
+            );
+            under.push(Item::Border {
+                shape: Shape {
+                    rect: p.rect(rect),
+                    radii: Radii::all(RADIUS),
+                },
+                width: 1.0,
+                color: chrome.border,
+            });
+            let base = p.snap(top + p.origin);
+            under.push(Item::Polygons {
+                polygons: vec![vec![
+                    [CARET_X - CARET, base + 0.5],
+                    [CARET_X, base - CARET],
+                    [CARET_X + CARET, base + 0.5],
+                ]],
+                color: chrome.border,
+            });
+            under.push(Item::Polygons {
+                polygons: vec![vec![
+                    [CARET_X - CARET + 1.5, base + 1.0],
+                    [CARET_X, base - CARET + 1.5],
+                    [CARET_X + CARET - 1.5, base + 1.0],
+                ]],
+                color: chrome.header,
+            });
+            y = top + box_h + BOX_BOTTOM;
+            Some(BodyGeometry {
+                rect,
+                header,
+                body: Rect {
+                    x: 1.0 + BOX_INSET,
+                    y: md_top,
+                    w: md_w,
+                    h: md.report.height,
+                },
+                markdown: md.geometry,
+            })
+        }
+    };
+
+    let mut threads = Vec::with_capacity(review.threads.len());
+    let tw = width - THREAD_INSET;
+    for t in review.threads {
+        let g = ctx.thread(
+            &mut p,
+            &review.author,
+            avatar.as_ref(),
+            &label,
+            t,
+            THREAD_INSET,
+            y,
+            tw,
+        )?;
+        y += g.rect.h + THREAD_GAP;
+        threads.push(g);
+    }
+    let height = y;
+    let mut items = vec![Item::Fill {
+        shape: Shape {
+            rect: p.rect(Rect {
+                x: TIMELINE_X,
+                y: 0.0,
+                w: 2.0,
+                h: height,
+            }),
+            radii: Radii::default(),
+        },
+        color: diff.line,
+    }];
+    items.append(&mut under);
+    items.append(&mut p.items);
+    p.items = items;
+    finish(ctx, p, width, height, Some(summary), body, threads)
+}

@@ -106,6 +106,34 @@ const strong = layout("strong", ["listStyleType"]);
 
 const box = (r) => `Block { size: ${num(px(r.fontSize))}, line_height: ${num(px(r.lineHeight))}, weight: ${Number(r.fontWeight)}, margin_bottom: ${num(px(r.marginBottom))}, padding_bottom: ${num(px(r.paddingBottom))}, border_bottom: ${num(px(r.borderBottomWidth))} }`;
 
+function diffPalette(theme) {
+  const t = tokens[theme];
+  const d = (name) => rgba(hex(t[name]));
+  return `pub(crate) const DIFF_${theme.toUpperCase()}: DiffPalette = DiffPalette {
+    page: ${d("bgColor-default")},
+    fg: ${d("fgColor-default")},
+    muted: ${d("fgColor-muted")},
+    header: ${d("bgColor-muted")},
+    border: ${d("borderColor-default")},
+    line: ${d("borderColor-muted")},
+    success: ${d("fgColor-success")},
+    danger: ${d("fgColor-danger")},
+    success_emphasis: ${d("bgColor-success-emphasis")},
+    danger_emphasis: ${d("bgColor-danger-emphasis")},
+    on_emphasis: ${d("fgColor-onEmphasis")},
+    badge: ${d("timelineBadge-bgColor")},
+    addition_line: ${d("diffBlob-additionLine-bgColor")},
+    addition_num: ${d("diffBlob-additionNum-bgColor")},
+    addition_word: ${d("diffBlob-additionWord-bgColor")},
+    deletion_line: ${d("diffBlob-deletionLine-bgColor")},
+    deletion_num: ${d("diffBlob-deletionNum-bgColor")},
+    deletion_word: ${d("diffBlob-deletionWord-bgColor")},
+    hunk_line: ${d("diffBlob-hunkLine-bgColor")},
+    hunk_fg: ${d("diffBlob-hunkLine-fgColor")},
+    hunk_num: ${d("diffBlob-hunkNum-bgColor-rest")},
+};`;
+}
+
 function palette(theme) {
   const t = tokens[theme];
   const v = `${theme}-800`;
@@ -183,6 +211,30 @@ pub(crate) struct Palette {
     pub syntax: &'static [Syntax],
 }
 
+pub(crate) struct DiffPalette {
+    pub page: Rgba,
+    pub fg: Rgba,
+    pub muted: Rgba,
+    pub header: Rgba,
+    pub border: Rgba,
+    pub line: Rgba,
+    pub success: Rgba,
+    pub danger: Rgba,
+    pub success_emphasis: Rgba,
+    pub danger_emphasis: Rgba,
+    pub on_emphasis: Rgba,
+    pub badge: Rgba,
+    pub addition_line: Rgba,
+    pub addition_num: Rgba,
+    pub addition_word: Rgba,
+    pub deletion_line: Rgba,
+    pub deletion_num: Rgba,
+    pub deletion_word: Rgba,
+    pub hunk_line: Rgba,
+    pub hunk_fg: Rgba,
+    pub hunk_num: Rgba,
+}
+
 pub(crate) const SANS: &str = ${JSON.stringify(body.fontFamily)};
 pub(crate) const MONO: &str = ${JSON.stringify(pre.fontFamily)};
 pub(crate) const BASE_SIZE: f32 = ${num(base)};
@@ -226,6 +278,10 @@ pub(crate) const EMOJI_FAMILY: &str = ${JSON.stringify(emoji.fontFamily)};
 ${palette("light")}
 
 ${palette("dark")}
+
+${diffPalette("light")}
+
+${diffPalette("dark")}
 `;
 
 if (process.argv.includes("--check")) {

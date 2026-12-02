@@ -1,0 +1,35 @@
+{
+  "key": "u15-right-to-left",
+  "class": "u15-right-to-left",
+  "review": {
+    "key": "u15-right-to-left",
+    "id": 6147754847
+  },
+  "spec": {
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "path": "src/parser.rs",
+    "line": 18,
+    "side": "LEFT",
+    "body": "```suggestion\n    let total: u32 = items.iter().map(|item| item.weight).sum();\n```",
+    "start_line": 16,
+    "start_side": "RIGHT"
+  },
+  "comment": {
+    "id": 4767158470,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767158470",
+    "path": "src/parser.rs",
+    "line": 18,
+    "side": "LEFT",
+    "start_line": 16,
+    "start_side": "RIGHT",
+    "subject_type": "line",
+    "diff_hunk": "@@ -8,14 +8,14 @@ pub struct Item {\n pub fn parse_line(line: &str) -> Option<Item> {\n     let mut parts = line.split(',');\n     let name = parts.next()?.trim().to_string();\n-    let weight = parts.next()?.trim().parse().ok()?;\n+    let weight: u32 = parts.next()?.trim().parse().ok()?;\n     Some(Item { name, weight })\n }\n \n pub fn total_weight(items: &[Item]) -> u32 {\n-    let mut total = 0;\n+    let mut total: u32 = 0;\n     for item in items {\n-        total += item.weight;",
+    "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+    "created_at": "2026-12-02T09:10:55Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "```suggestion\n    let total: u32 = items.iter().map(|item| item.weight).sum();\n```",
+    "body_html": "  <div class=\"my-2 border rounded-2 js-suggested-changes-blob diff-view js-check-hidden-unicode\" id=\"\">\n    <div class=\"f6 p-2 lh-condensed border-bottom d-flex\">\n      <div class=\"flex-auto flex-items-center color-fg-muted\">\n        Suggested change\n      </div>\n    </div>\n    <div itemprop=\"text\" class=\"blob-wrapper data file rounded-0\" style=\"margin: 0; border: none; overflow-y: visible; overflow-x: auto;\">\n      <table class=\"d-table tab-size mb-0 width-full\" data-paste-markdown-skip=\"\">\n          <tbody><tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"16\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> total<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">u32</span> = <span class=\"pl-c1\">0</span><span class=\"pl-kos\">;</span></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"17\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">    <span class=\"pl-k\">for</span> item <span class=\"pl-k\">in</span> items <span class=\"pl-kos\">{</span></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-deletion text-right border-0 px-2 py-1 lh-default\" data-line-number=\"18\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-deletion js-blob-code-deletion blob-code-marker-deletion\">        total += item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">;</span></td>\n          </tr>\n          <tr class=\"border-0\">\n            <td class=\"blob-num blob-num-addition text-right border-0 px-2 py-1 lh-default\" data-line-number=\"16\"></td>\n            <td class=\"border-0 px-2 py-1 blob-code-inner blob-code-addition js-blob-code-addition blob-code-marker-addition\">    <span class=\"pl-k\">let</span> total<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">u32</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">sum</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></td>\n          </tr>\n      </tbody></table>\n    </div>\n    <div class=\"js-apply-changes\"></div>\n  </div>\n"
+  },
+  "markdownHtml": "<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">    let total: u32 = items.iter().map(|item| item.weight).sum();\n</code></pre>"
+}

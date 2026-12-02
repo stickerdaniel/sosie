@@ -23,6 +23,10 @@ tools/fetch-goldens.sh
 cargo test --workspace --release -- --nocapture
 cargo test --workspace --lib --test layout --test limits
 cargo run --release --example bench_text
+cargo build --release --locked -p sosie-cli
+tools/check-examples.sh --check target/release/sosie
+tools/check-examples.sh --library
+node tools/gallery.mjs --check target/release/sosie
 ```
 
 The tests run on linux-x64 and darwin-arm64. The pixel gate needs the bundle that `tools/fetch-goldens.sh` downloads to `target/goldens`. Without the bundle, the pixel test skips locally and fails in CI.
@@ -44,6 +48,14 @@ To change a golden:
 
 `node tools/golden-stamp.mjs --check` fails when a golden, an input or the harness changes without a new stamp.
 
+## Gallery
+
+[docs/GALLERY.md](docs/GALLERY.md) and the README show images from `docs/gallery`. [docs/gallery/manifest.json](docs/gallery/manifest.json) names each entry: a comment by its fixture and page width, or a chart by its input and width. A comment entry holds the Chromium capture from the pinned bundle and sosie's render in light and dark, a chart entry the render alone.
+
+To add an entry, add it to the manifest, run `node tools/gallery.mjs --write target/release/sosie` after `tools/fetch-goldens.sh`, and show its images in `docs/GALLERY.md`. `--check` fails when a file differs from a fresh render or from the bundle, when a document shows an image the manifest lacks, or when `docs/GALLERY.md` misses an entry.
+
+The README states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/readme_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request.
+
 ## Code
 
 - Every crate root carries `#![forbid(unsafe_code)]`. `tools/check-forbid-unsafe.sh` checks this.
@@ -55,6 +67,24 @@ To change a golden:
 - Commit messages follow `<type>(<scope>): <Subject>`, for example `fix(paint): Clip glyphs at the pixmap edge`. The subject is imperative and capitalized.
 - One pull request covers one change. Its description states the problem, the solution and what you verified beyond CI.
 - A pull request that changes rendered output shows the images before and after.
+
+## Releasing
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds and checks the `sosie` binary for linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64, each on a GitHub-hosted runner of that architecture. It runs on three events:
+
+- A pull request that changes the workflow, `tools/release/`, `examples/`, `Cargo.toml` or `Cargo.lock` starts a validation run.
+- A manual dispatch on `main` starts a dry run. It requires a green `ci` run on that commit and keeps the archives and `SHA256SUMS` as workflow artifacts for 7 days.
+- A pushed tag `v<version>` on a commit of `main` starts the release. `<version>` must equal the workspace version in `Cargo.toml`.
+
+Every run builds and packs each target, unpacks each archive on its own runner, checks the binary's file format and architecture, and requires the hashes of `examples/expected.json`. It installs the README's `cargo install` line, pinned to the commit, into an empty `CARGO_HOME`, checks `SHA256SUMS`, and plants five faults that the checks must catch. Only a tag runs `publish`, which attests each archive's build provenance and publishes the archives and `SHA256SUMS` as the latest GitHub Release.
+
+A maintainer pushes a tag only after a green dry run on the same commit:
+
+```sh
+gh workflow run release.yml --ref main
+git tag v<version> <commit>
+git push origin v<version>
+```
 
 ## Reporting
 

@@ -2,7 +2,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md"];
+export const DOCS = ["README.md", "docs/GALLERY.md", "CONTRIBUTING.md", "SECURITY.md"];
+export const COMMANDS = "examples/commands.sh";
 
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -121,12 +122,29 @@ export function check(root, docs = DOCS) {
   return errors;
 }
 
+function fencedLines(markdown) {
+  const lines = [];
+  for (const m of markdown.matchAll(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^\1\2[^\n]*$/gm)) {
+    lines.push(...m[3].split("\n").map((l) => l.trim()));
+  }
+  return new Set(lines);
+}
+
+export function commands(root, readme = "README.md") {
+  const wanted = readFileSync(join(root, COMMANDS), "utf8")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"));
+  const shown = fencedLines(readFileSync(join(root, readme), "utf8"));
+  return wanted.filter((l) => !shown.has(l)).map((l) => `${readme}: lacks the command line "${l}" of ${COMMANDS}`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  const errors = check(root);
+  const errors = [...check(root), ...commands(root)];
   if (errors.length) {
     console.error(errors.join("\n"));
     process.exit(1);
   }
-  console.log(`docs ok: ${DOCS.join(", ")}`);
+  console.log(`docs ok: ${DOCS.join(", ")}; README.md holds every line of ${COMMANDS}`);
 }

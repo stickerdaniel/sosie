@@ -1,0 +1,102 @@
+{
+  "entries": [
+    {
+      "id": "m36-python-390",
+      "kind": "comment",
+      "title": "Issue comment with a Python block",
+      "fixture": "m36-python",
+      "width": 390
+    },
+    {
+      "id": "m55-release-notes-390",
+      "kind": "comment",
+      "title": "Pull request comment with release notes",
+      "fixture": "m55-release-notes",
+      "width": 390
+    },
+    {
+      "id": "m02-prose-wrap-800",
+      "kind": "comment",
+      "title": "Issue comment, wrapped prose",
+      "fixture": "m02-prose-wrap",
+      "width": 800
+    },
+    {
+      "id": "m12-emoji-typed-800",
+      "kind": "comment",
+      "title": "Issue comment, typed emoji",
+      "fixture": "m12-emoji-typed",
+      "width": 800
+    },
+    {
+      "id": "m09-mention-800",
+      "kind": "comment",
+      "title": "Issue comment, mention",
+      "fixture": "m09-mention",
+      "width": 800
+    },
+    {
+      "id": "m29-blockquote-nested-800",
+      "kind": "comment",
+      "title": "Issue comment, nested quotes",
+      "fixture": "m29-blockquote-nested",
+      "width": 800
+    },
+    {
+      "id": "m35-typescript-800",
+      "kind": "comment",
+      "title": "Issue comment, TypeScript block",
+      "fixture": "m35-typescript",
+      "width": 800
+    },
+    {
+      "id": "m05-strong-em-800",
+      "kind": "comment",
+      "title": "Pull request comment, bold and italic",
+      "fixture": "m05-strong-em",
+      "width": 800
+    },
+    {
+      "id": "m22-nested-ol-ul-800",
+      "kind": "comment",
+      "title": "Pull request comment, nested lists",
+      "fixture": "m22-nested-ol-ul",
+      "width": 800
+    },
+    {
+      "id": "m34-rust-800",
+      "kind": "comment",
+      "title": "Pull request comment, Rust block",
+      "fixture": "m34-rust",
+      "width": 800
+    },
+    {
+      "id": "m55-release-notes-800",
+      "kind": "comment",
+      "title": "Pull request comment, release notes",
+      "fixture": "m55-release-notes",
+      "width": 800
+    },
+    {
+      "id": "m57-bug-report-800",
+      "kind": "comment",
+      "title": "Pull request comment, headings and a list",
+      "fixture": "m57-bug-report",
+      "width": 800
+    },
+    {
+      "id": "chart-978",
+      "kind": "chart",
+      "title": "Metric bars at the default width",
+      "input": "examples/chart/metrics.json",
+      "width": 978
+    },
+    {
+      "id": "chart-646",
+      "kind": "chart",
+      "title": "Metric bars at the narrowest width",
+      "input": "examples/chart/metrics.json",
+      "width": 646
+    }
+  ]
+}

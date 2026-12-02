@@ -1,41 +1,189 @@
 # sosie
 
-sosie is a renderer in progress for GitHub write actions, such as a comment or a review. Its goal is a PNG that matches github.com, drawn by a Rust core with no browser and no network.
+[![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)
+[![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-Status: `main` draws a whole GitHub issue or pull request comment, with its header, author badges and avatar, from HTML that `sosie resolve` fetches through GitHub's API. The Markdown body and the comment each have their Chromium gates. Reviews and review comments are not drawn yet.
+sosie draws GitHub issue and pull request comments as images, without a browser. Each image shows the comment as github.com draws it, in light and dark, as lossless WebP or PNG. An agent can check its comment as an image before it posts it.
 
-## Layout
+`sosie resolve` turns Markdown into GitHub's HTML through GitHub's API. `sosie render` draws that HTML offline, with the fonts built into the binary.
 
-| Path | Content |
-| --- | --- |
-| `crates/sosie-core` | text layout, font selection, display list, raster, WebP and PNG; `src/github` draws GitHub Markdown bodies and comments |
-| `crates/sosie-resolve` | turns a spec into resolved JSON through `POST /markdown`, with injected fetch, cache and clock |
-| `crates/sosie-resolve-net` | the HTTPS fetch for `sosie resolve`: HTTPS only, public addresses only, the token for `api.github.com` alone |
-| `tests/fixtures/github` | the Markdown fixtures, the canary comments they were posted as, their avatars and recorded API answers |
-| `crates/sosie-cli` | the `sosie` binary: `chart` draws metric bars, `resolve` fetches a comment's HTML, `render` draws resolved JSON offline, `explain` prints its layout report; `sosie --help` lists the options |
-| `examples` | inputs for `chart` and `render`, the commands that run them and the hashes of their output |
-| `assets/fonts` | the pinned fonts and their licenses |
-| `tests/golden` | Chromium goldens: geometry in git, PNGs in a pinned release asset |
-| `tools/oracle` | the reference container and the capture harness |
+<table>
+<tr><th>github.com</th><th>sosie</th></tr>
+<tr>
+<td><a href="docs/gallery/m36-python-390-light-chromium.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m36-python-390-dark-chromium.png"><img src="docs/gallery/m36-python-390-light-chromium.png" width="358" alt="An issue comment with a Python block, captured from github.com in Chromium"></picture></a></td>
+<td><a href="docs/gallery/m36-python-390-light-sosie.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m36-python-390-dark-sosie.png"><img src="docs/gallery/m36-python-390-light-sosie.png" width="358" alt="An issue comment with a Python block, drawn by sosie"></picture></a></td>
+</tr>
+</table>
 
-`SPEC.md` lists the rules the core follows and the gate numbers.
+The same issue comment at 390 px, the phone width: captured from github.com in Chromium 141 on the left, drawn by sosie from the comment's HTML on the right. Chromium also draws the menu and the copy button; the tests mask both, and sosie leaves them out. The [gallery](docs/GALLERY.md) shows more comments and charts.
 
-Pixel parity against Chromium: budget B is 0.815 % of pixels per pool of stratum and theme, and each capture may reach 1.5 %. On the synthetic suite the worst pool is sans-prose dark at 0.8080 %, and the worst capture is 0.9656 %. On the Markdown parity suite, 60 comment bodies with paragraphs, headings, lists, quotes, rules, code blocks and inline styles in 4 variants (240 captures), the worst pool is dark at 0.3355 %, and the worst capture is 1.1511 %. The 15 fallback fixtures with unsupported elements count in no pool.
-
-## Checks
+## Install
 
 ```sh
-tools/fetch-goldens.sh
-cargo test --workspace --release
-node tools/golden-stamp.mjs --check
-cargo run --release --example bench_text
-cargo run --release --example bench_comment -- --check bench-budgets.json
-cargo build --release -p sosie-cli
-tools/check-examples.sh --check target/release/sosie
+cargo install --git https://github.com/stickerdaniel/sosie --locked sosie-cli
 ```
 
-`tools/fetch-goldens.sh` and `tools/check-examples.sh` need `jq`; the fetch uses `gh` when it is logged in. Without the bundle the pixel test skips locally and fails in CI.
+The command builds the `sosie` binary from source and needs Rust with Cargo. sosie has no binary release yet.
+
+## Usage
+
+The example comment holds typed emoji and a Chinese, an Arabic and a Hebrew word. Draw it in light and dark:
+
+```sh
+sosie render examples/comment/resolved.json comment
+sosie render examples/comment/resolved.json comment --format png
+```
+
+The first command writes `comment-light.webp` and `comment-dark.webp` and prints both paths. The second command writes both images as PNG.
+
+[`examples/comment/resolved.json`](examples/comment/resolved.json) came from [`examples/comment/spec.json`](examples/comment/spec.json): `sosie resolve <spec.json> <resolved.json>` sends the spec's Markdown to GitHub's Markdown API and writes the HTML, the author with avatar and badges, and the times into the resolved file. It creates nothing on GitHub.
+
+## Charts
+
+```sh
+sosie chart examples/chart/metrics.json chart
+sosie chart examples/chart/metrics.json chart --format png
+```
+
+`sosie chart` draws before and after numbers as bars in GitHub's light and dark colors, from a file like [`examples/chart/metrics.json`](examples/chart/metrics.json). Each row shows both values and the change in percent.
+
+<a href="docs/gallery/chart-978-light-sosie.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/chart-978-dark-sosie.png"><img src="docs/gallery/chart-978-light-sosie.png" width="978" alt="Metric bars for First Contentful Paint, JavaScript bundle and Lighthouse score, drawn by sosie"></picture></a>
+
+A chart imitates no GitHub page, so no Chromium capture stands beside it. Tests check its geometry against numbers derived from GitHub's CSS ([SPEC.md](SPEC.md#chart)).
+
+## API
+
+### Command line
+
+| Command | Arguments | Options and defaults | Prints |
+| --- | --- | --- | --- |
+| `sosie render` | `<resolved.json> <out-prefix>` | `--width 800`, `--dpr 2`, `--font-scale 1`, `--format webp` | the two image paths |
+| `sosie explain` | `<resolved.json>` | `--width 800`, `--dpr 2`, `--font-scale 1` | the layout report as JSON |
+| `sosie resolve` | `<spec.json> <resolved.json>` | none | the path of the resolved file |
+| `sosie chart` | `<metrics.json> <out-prefix>` | `--width 978`, `--format webp` | the two image paths |
+
+- `render` and `chart` write `<out-prefix>-light.<ext>` and `<out-prefix>-dark.<ext>`. `--format png` writes PNG instead of lossless WebP.
+- An input path of `-` reads stdin. With `-` as its output, `resolve` prints the JSON instead of a path, so `resolve` can pipe into `render`.
+- Exit status 0 means success, also with warnings. 2 means the input is wrong: usage, JSON, an unknown field, a limit or a refusal. 1 means a file, encoder, network or GitHub error.
+- `sosie <command> --help` lists the arguments, the options and their ranges.
+- `resolve` reads a token from `GH_TOKEN`, then `GITHUB_TOKEN`, and sends it to `api.github.com` only. A spec for a public repository that names `preview.login` resolves without a token.
+
+### Rust
+
+| Function | Returns |
+| --- | --- |
+| `sosie_core::github::render_comment` | the display list and report of a whole comment, from its HTML, avatar, author, badges and times |
+| `sosie_core::github::render_markdown` | the display list and report of a comment body |
+| `sosie_core::chart::render` | the display list of metric bars |
+| `sosie_core::rasterize` | an RGBA pixmap of a display list |
+| `sosie_core::encode` | a pixmap as lossless WebP or PNG |
+
+[`crates/sosie-core/examples/comment.rs`](crates/sosie-core/examples/comment.rs) and [`chart.rs`](crates/sosie-core/examples/chart.rs) call these functions and write the same bytes as `sosie render` and `sosie chart`. `sosie-core` opens no file, makes no network call and reads no clock: the caller passes the HTML, the font bytes and the current time.
+
+### Input files
+
+| File | Fields |
+| --- | --- |
+| [resolved JSON](examples/comment/resolved.json) | `kind` (`comment` or `markdown`), `page` (`issue` or `pull`), `author` with `login`, a base64 `avatar` and `badges`, `createdAt` and `now` for the time label, `body` with its `html` and `origin` |
+| [spec JSON](examples/comment/spec.json) | `repo`, optional `issue`, `body` as Markdown, optional `preview` with `login`, `author_association`, `created_at` and `now` |
+| [metrics JSON](examples/chart/metrics.json) | optional `title`, `metrics` with `name`, `unit`, `before`, `after` and `lowerIsBetter` |
+
+## How it imitates GitHub
+
+- sosie draws the HTML that GitHub produces. `sosie resolve` renders the Markdown through GitHub's API in the context of its repository, so mentions, issue links, emoji and the syntax classes of code blocks come from GitHub.
+- The styles come from github.com: the fonts, sizes, margins and colors of each element were read from live pages in Chromium and stored in [`crates/sosie-core/rules/github-web.json`](crates/sosie-core/rules/github-web.json).
+- Glyph positions and pixel rounding follow Chromium's source. [SPEC.md](SPEC.md#github-markdown) lists each rule with the source line or the probe behind it.
+- The reference is Chromium on Linux, where GitHub's font stack resolves to Noto Sans and Liberation Mono. sosie embeds these fonts. On a Mac, github.com uses the system fonts, so sosie's images match the Linux rendering.
+
+<table>
+<tr><th>github.com</th><th>sosie</th></tr>
+<tr>
+<td><a href="docs/gallery/m55-release-notes-390-light-chromium.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m55-release-notes-390-dark-chromium.png"><img src="docs/gallery/m55-release-notes-390-light-chromium.png" width="358" alt="A pull request comment with release notes, captured from github.com in Chromium"></picture></a></td>
+<td><a href="docs/gallery/m55-release-notes-390-light-sosie.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/m55-release-notes-390-dark-sosie.png"><img src="docs/gallery/m55-release-notes-390-light-sosie.png" width="358" alt="A pull request comment with release notes, drawn by sosie"></picture></a></td>
+</tr>
+</table>
+
+A pull request comment at 390 px. From 390 to 1,011 px the pull request page draws no avatar beside the comment.
+
+## What it handles
+
+sosie draws the comment box with its header, avatar, author, relative time and badges on issue and pull request pages.
+
+### Drawn within the gates
+
+- `p` and `br`: paragraphs and hard line breaks
+- `h1`, `h2`, `h3`, `h4`, `h5` and `h6`: headings
+- `strong`, `em` and `del`: bold, italic and struck-through text
+- `code`: inline code
+- `a`, `a.user-mention` and `a.issue-link`: links, mentions and issue references
+- `g-emoji`: emoji
+- `ul`, `ol` and `li`: bulleted and numbered lists, also nested
+- `blockquote`: quotes, also nested
+- `hr`: horizontal rules
+- `pre` and `div.highlight`: code blocks with GitHub's syntax colors
+
+### Drawn as a fallback
+
+A fallback element draws its text in the style around it, and the render reports a warning.
+
+| Element | Content | Warning |
+| --- | --- | --- |
+| `table` | tables | `unsupported-element` |
+| `div.markdown-alert` | alerts | `unsupported-element` |
+| `input` | task list checkboxes | `unsupported-element` |
+| `img` | images in the body | `unsupported-element` |
+| `details` | collapsed sections | `unsupported-element` |
+| `kbd` | keyboard keys | `unsupported-element` |
+| `math-renderer` | inline and block math | `unsupported-element` |
+| `section.footnotes` | footnotes | `unsupported-element` |
+| `sup` | superscript | `unsupported-element` |
+| `sub` | subscript | `unsupported-element` |
+| `dl` | definition lists | `unsupported-element` |
+| `ins` | inserted text | `unsupported-element` |
+| `samp` | sample output | `unsupported-element` |
+| `var` | variables | `unsupported-element` |
+
+### Not drawn
+
+- Reviews, review comments and suggested changes
+- Issue and pull request descriptions
+- README files
+- Right-to-left block layout: list markers, indents and quote borders stay on the left
+- The avatar column beside a pull request comment on pages 1,012 px and wider, with the warning `avatar-column-unsupported`
+
+## How the tests work
+
+Every gate compares sosie with Chromium 141.0.7390.37 in a Linux container built from [`tools/oracle/ref/Dockerfile`](tools/oracle/ref/Dockerfile), with pinned fonts, at dpr 2, in light and dark. The page captures come from comments posted to [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary), at 390 and 800 px. The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) were captured on 2026-12-01.
+
+### Suites
+
+| Suite | Chromium captures |
+| --- | --- |
+| Comments on issue and pull request pages | 160 |
+| Markdown bodies | 240 |
+| Synthetic text and fills | 480 |
+
+### Limits
+
+| Check | Limit |
+| --- | --- |
+| Line breaks | 0 mismatches |
+| Line width | within 4/64 px |
+| Block edges | within 0.5 px |
+| Surface height | within 1 px |
+| Differing pixel | no Chromium pixel within 1 device px matches within 8 levels on every channel |
+| Differing pixels per pool | at most 0.815 % |
+| Differing pixels per capture | at most 1.5 % |
+| Masked area per capture | at most 5 % |
+
+A pool is one theme of one page suite, or one stratum in one theme of the synthetic suite. The masks cover the controls that sosie leaves out, such as the menu and the copy button. [SPEC.md](SPEC.md#gates) defines each gate and lists the measured pools.
+
+Each output also has one SHA-256 on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64. CI checks the hashes on every pull request.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) lists the toolchain, the checks and how to change a golden. Report a rendering mismatch or a bug with an [issue form](https://github.com/stickerdaniel/sosie/issues/new/choose), and a vulnerability as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`. The fonts in `assets/fonts` are under the SIL Open Font License 1.1.
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The fonts in [`assets/fonts`](assets/fonts) are under the SIL Open Font License 1.1.

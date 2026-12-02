@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { check } from "./check-docs.mjs";
+import { check, commands } from "./check-docs.mjs";
 
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), "check-docs-"));
@@ -118,4 +118,32 @@ test("reports each dead path, fragment and image", () => {
       "SECURITY.md: file missing",
     ].sort(),
   );
+});
+
+test("requires every line of examples/commands.sh inside a README code block", () => {
+  const root = repo({
+    "examples/commands.sh": "sosie chart in.json out\n\n# comment\nsosie render r.json out --format png\n",
+    "README.md": [
+      "# Title",
+      "Run `sosie chart in.json out` inline.",
+      "```sh",
+      "sosie chart in.json out",
+      "```",
+      "~~~",
+      "  sosie render r.json out --format png  ",
+      "~~~",
+    ].join("\n"),
+  });
+  assert.deepEqual(commands(root), []);
+});
+
+test("reports a command line that the README lacks or shows only inline", () => {
+  const root = repo({
+    "examples/commands.sh": "sosie chart in.json out\nsosie render r.json out\n",
+    "README.md": "# Title\n\nRun `sosie render r.json out`.\n\n```sh\nsosie chart in.json out --width 646\n```\n",
+  });
+  assert.deepEqual(commands(root), [
+    'README.md: lacks the command line "sosie chart in.json out" of examples/commands.sh',
+    'README.md: lacks the command line "sosie render r.json out" of examples/commands.sh',
+  ]);
 });

@@ -85,6 +85,10 @@ jobs:
         run: |
           cargo build --release --locked -p sosie-cli
           tools/check-examples.sh --check target/release/sosie
+      - name: Library examples
+        run: tools/check-examples.sh --library
+      - name: Gallery
+        run: node tools/gallery.mjs --check target/release/sosie
       - name: Examples without network
         if: runner.os == 'Linux'
         run: sudo unshare --net -- env PATH="$PATH" tools/check-examples.sh --check target/release/sosie

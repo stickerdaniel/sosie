@@ -15,11 +15,17 @@
       "asset": "page-comment-1.tar.gz",
       "sha256": "c815dc36ff81b233b6cc5c190d3bad0a9742768e1729acc29bdb85e061da117c",
       "bytes": 6982742
+    },
+    "goldens-5": {
+      "asset": "page-review-1.tar.gz",
+      "sha256": "fd5edcc4a9982bda84351294dfba7695fe2745fbbae60e672596545955f995ef",
+      "bytes": 31158337
     }
   },
   "goldens": {
     "synthetic-paint": "goldens-2",
     "page-markdown": "goldens-3",
-    "page-comment": "goldens-4"
+    "page-comment": "goldens-4",
+    "page-review": "goldens-5"
   }
 }

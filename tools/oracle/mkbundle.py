@@ -6,9 +6,10 @@ import sys
 import tarfile
 
 stage, out = sys.argv[1], sys.argv[2]
+name = sys.argv[3] if len(sys.argv) > 3 else "page-markdown"
 PAGE_VARIANTS = ("dark-390", "dark-800", "light-390", "light-800")
 if os.path.isdir(os.path.join(stage, PAGE_VARIANTS[0])):
-    groups = [(os.path.join(stage, v), f"page-markdown/{v}") for v in PAGE_VARIANTS]
+    groups = [(os.path.join(stage, v), f"{name}/{v}") for v in PAGE_VARIANTS]
 else:
     groups = [(os.path.join(stage, f"paint-{s}"), f"synthetic-paint/{s}") for s in ("1", "2")]
 items = []

@@ -10,6 +10,8 @@ const UPSTREAM = "assets/upstream.lock.json";
 const PAGE_FIXTURES = "tests/fixtures/github/markdown";
 const PAGE_GEOMETRY = "tests/golden/page/markdown";
 const COMMENT_GEOMETRY = "tests/golden/page/comment";
+const REVIEW_FIXTURES = "tests/fixtures/github/review";
+const REVIEW_GEOMETRY = "tests/golden/page/review";
 const AVATARS = "tests/fixtures/github/avatars";
 
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -61,8 +63,9 @@ function verified(path) {
 
 function pageCapture(dir, masks) {
   const stamp = json(join(dir, "stamp.json"));
+  const host = join(dir, "host.json");
   return {
-    reference: verified(join(dir, "verify.json")),
+    reference: { ...verified(join(dir, "verify.json")), ...(existsSync(host) ? { runner: json(host) } : {}) },
     browser: stamp.browser,
     ...(stamp.harness ? { harness: stamp.harness } : {}),
     launchArgs: stamp.launchArgs,
@@ -137,6 +140,16 @@ function describe() {
       inputs: hashes([...files(PAGE_FIXTURES), ...files(AVATARS)].sort()),
       geometry: hashes(files(COMMENT_GEOMETRY).sort()),
       harness: hashes(["tools/oracle/comments.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-comments.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+    },
+    "page-review": {
+      class: "page",
+      source: "--reviews",
+      masks: ["control"],
+      viewport: { widths: [390, 800], themes: ["light", "dark"], pages: ["pull"] },
+      crop: "border box of each review thread, and of each whole review timeline item",
+      inputs: hashes([...files(REVIEW_FIXTURES), ...files(AVATARS)].sort()),
+      geometry: hashes(files(REVIEW_GEOMETRY).sort()),
+      harness: hashes(["tools/oracle/reviews.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-reviews.sh", "tools/oracle/highlight.mjs", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
     },
   };
 }

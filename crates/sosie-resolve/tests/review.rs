@@ -360,12 +360,6 @@ fn every_thread_draws_the_rows_of_its_diff_hunk() {
         let hunk = f.comment["diff_hunk"].as_str().unwrap();
         let mut lines: Vec<&str> = hunk.split('\n').collect();
         let header = lines.remove(0);
-        let no_newline: Vec<bool> = lines
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| !l.starts_with('\\'))
-            .map(|(i, _)| lines.get(i + 1).is_some_and(|n| n.starts_with('\\')))
-            .collect();
         lines.retain(|l| !l.starts_with('\\'));
         let body: Vec<String> = lines
             .iter()
@@ -377,21 +371,6 @@ fn every_thread_draws_the_rows_of_its_diff_hunk() {
             .map(|r| text(&r.html))
             .collect();
         assert_eq!(drawn[..], body[body.len() - drawn.len()..], "{}", f.key);
-        let marked: Vec<bool> = rows
-            .iter()
-            .filter(|r| r.kind != RowKind::Hunk)
-            .map(|r| r.no_newline)
-            .collect();
-        let k = marked.len() - 1;
-        assert_eq!(
-            marked[..k],
-            no_newline[no_newline.len() - marked.len()..no_newline.len() - 1],
-            "{}",
-            f.key
-        );
-        if f.key == "r3-no-newline" {
-            assert_eq!(marked[2..], [true, true], "the page marks both rows");
-        }
         let ranged = !f.comment["start_line"].is_null();
         assert_eq!(c.thread.range.is_some(), ranged, "{}", f.key);
         if !ranged {

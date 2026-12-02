@@ -88,8 +88,8 @@ Its license:
 
 Octicons
 
-github/octicon.rs embeds the 16 px path data of five icons (chevron-down,
-eye, check, file-diff, no-entry) from @primer/octicons 19.42.0,
+github/octicon.rs embeds the 16 px path data of four icons (chevron-down,
+eye, check, file-diff) from @primer/octicons 19.42.0,
 https://github.com/primer/octicons, build/data.json, unchanged. Its license:
 
   MIT License

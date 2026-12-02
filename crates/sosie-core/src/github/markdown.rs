@@ -400,6 +400,7 @@ pub(crate) fn syntax_look(pal: &Palette, stack: &[&'static str]) -> Option<Synta
     let inside_regexp = outer.contains(&"pl-sr");
     let class = match last {
         "pl-v" if inside_string => "pl-c1",
+        "pl-en" if outer.contains(&"pl-mh") => "pl-mh",
         "pl-s1" if inside_escape => "pl-s",
         "pl-s1" if inside_string => "pl-smi",
         "pl-cce" if inside_regexp => "pl-sr",
@@ -417,6 +418,41 @@ pub(crate) fn syntax_look(pal: &Palette, stack: &[&'static str]) -> Option<Synta
         italic: rule.italic,
         background: rule.background,
     })
+}
+
+pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
+    let tail: Vec<Item> = items.drain(start..).collect();
+    for item in tail {
+        if let (
+            Some(Item::TextBackground {
+                x1: prev_x1,
+                baseline: prev_baseline,
+                radius: prev_radius,
+                color: prev_color,
+                ..
+            }),
+            Item::TextBackground {
+                x0,
+                x1,
+                baseline,
+                radius,
+                color,
+                ..
+            },
+        ) = (items.last_mut(), &item)
+        {
+            if *radius > 0.0
+                && prev_radius == radius
+                && prev_color == color
+                && prev_baseline == baseline
+                && (*prev_x1 - x0).abs() < 0.01
+            {
+                *prev_x1 = *x1;
+                continue;
+            }
+        }
+        items.push(item);
+    }
 }
 
 pub(crate) fn code_inlines(
@@ -1183,7 +1219,7 @@ impl<'a> Engine<'a> {
             self.text(marker, &ctx, &mut mark);
             let ml = self.lay(&mark, &ctx, cpl, OverflowWrap::Normal)?;
             self.paint(&ml, &mark, code_x + SUGGESTION_MARKER_X * s, y + cpt);
-            self.paint(&laid, &para, code_x + cpl, y + cpt);
+            self.paint_with(&laid, &para, code_x + cpl, y + cpt, true);
             self.record_lines("td", &laid, code_x + cpl);
             y += row_h;
         }
@@ -1456,6 +1492,10 @@ impl<'a> Engine<'a> {
     }
 
     fn paint(&mut self, laid: &TextLayout, para: &Para, x: f32, y: f32) {
+        self.paint_with(laid, para, x, y, false);
+    }
+
+    fn paint_with(&mut self, laid: &TextLayout, para: &Para, x: f32, y: f32, marks: bool) {
         let mut list = DisplayList::new(0.0, 0.0, Rgba::TRANSPARENT);
         laid.paint_snapped(
             &mut list,
@@ -1464,6 +1504,9 @@ impl<'a> Engine<'a> {
             |i| para.deco.get(i).map_or(0.0, |d| d.shift),
             |v| self.snap(v),
         );
+        if marks {
+            merge_marks(&mut list.items, 0);
+        }
         for item in list.items {
             let item = match item {
                 Item::TextBackground {

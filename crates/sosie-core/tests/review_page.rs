@@ -104,8 +104,6 @@ struct DiffRowIn {
     left: Option<u32>,
     right: Option<u32>,
     html: String,
-    #[serde(default)]
-    no_newline: bool,
 }
 
 #[derive(Deserialize)]
@@ -186,7 +184,6 @@ fn owned(t: ResolvedThread, posted_body: String) -> Owned {
                 left: r.left,
                 right: r.right,
                 html: r.html,
-                no_newline: r.no_newline,
             })
             .collect(),
         range: t.range.map(|g| (side(&g.start), side(&g.end))),
@@ -301,6 +298,7 @@ fn chars_of(runs_in: &[(String, Vec<String>, bool)]) -> Vec<(char, String, bool)
         .flat_map(|(text, classes, mark)| {
             let mut c = classes.clone();
             c.sort();
+            c.dedup();
             let c = c.join(" ");
             text.chars().map(move |ch| (ch, c.clone(), *mark))
         })

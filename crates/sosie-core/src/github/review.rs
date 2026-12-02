@@ -38,7 +38,6 @@ pub struct DiffRow {
     pub left: Option<u32>,
     pub right: Option<u32>,
     pub html: String,
-    pub no_newline: bool,
 }
 
 impl DiffRow {
@@ -121,11 +120,12 @@ const HUNK_ROW: f32 = 28.0;
 const NUM_WIDTH: f32 = 50.0;
 const NUM_PADDING: f32 = 10.0;
 const CODE_PADDING: f32 = 22.0;
+const CODE_PADDING_RIGHT: f32 = 10.0;
+const PROSE: [&str; 3] = ["md", "markdown", "txt"];
 const MARKER_X: f32 = 8.0;
 const CODE_SIZE: f32 = 12.0;
 const CODE_TAB: u32 = 4;
 const MARK_RADIUS: f32 = 3.0;
-const NO_NEWLINE_GAP: f32 = 4.0;
 const GROUP_X: f32 = 12.0;
 const GROUP_RIGHT: f32 = 16.0;
 const GROUP_TOP: f32 = 16.0;
@@ -265,6 +265,12 @@ fn lay(
     let laid = layout(p.fonts, &para, inlines).map_err(super::markdown::MarkdownError::from)?;
     let width = ceil64(laid.lines.iter().map(|l| l.advance).fold(0.0, f32::max));
     Ok(Text { laid, width })
+}
+
+fn prose(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.rsplit_once('.')
+        .is_some_and(|(stem, ext)| !stem.is_empty() && PROSE.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 fn styled(text: &str, style: TextStyle) -> Inline {
@@ -472,21 +478,26 @@ impl Ctx<'_> {
         Ok(md)
     }
 
-    fn code_row(
+    fn row_text(
         &self,
-        p: &mut Painter<'_>,
+        p: &Painter<'_>,
         row: &DiffRow,
-        x: f32,
-        top: f32,
-        clip_right: f32,
-    ) -> Result<(), CommentError> {
+        wrap: Option<f32>,
+    ) -> Result<Text, CommentError> {
         let (word, color) = match row.kind {
             RowKind::Addition => (self.diff.addition_word, self.diff.fg),
             RowKind::Deletion => (self.diff.deletion_word, self.diff.fg),
             RowKind::Hunk => (Rgba::TRANSPARENT, self.diff.hunk_fg),
             RowKind::Context => (Rgba::TRANSPARENT, self.diff.fg),
         };
-        let base = self.mono(ROW, color);
+        let mut base = self.mono(ROW, color);
+        let (width, overflow) = match wrap {
+            Some(w) if row.kind != RowKind::Hunk => {
+                base.white_space = WhiteSpace::PreWrap;
+                (w.max(1.0), OverflowWrap::Anywhere)
+            }
+            _ => (1_000_000.0, OverflowWrap::Normal),
+        };
         let inlines: Vec<Inline> = if row.kind == RowKind::Hunk {
             vec![styled(
                 &super::code::text_of(&row.html, self.opts.limits.max_nesting).unwrap_or_default(),
@@ -502,41 +513,22 @@ impl Ctx<'_> {
                 self.opts.limits.max_nesting,
             )
         };
-        let text = lay(p, &inlines, base, 1_000_000.0, OverflowWrap::Normal)?;
+        lay(p, &inlines, base, width, overflow)
+    }
+
+    fn code_row(&self, p: &mut Painter<'_>, text: &Text, x: f32, top: f32, clip_right: f32) {
         let clip = Rect {
             x,
             y: top + p.origin,
             w: (clip_right - x).max(0.0),
-            h: ROW,
+            h: text.laid.height.max(ROW),
         };
         let start = p.items.len();
         p.items.push(Item::ClipText { rect: Some(clip) });
-        p.paint_text(&text, x, top, None);
-        if row.no_newline {
-            let at = x + text.width + NO_NEWLINE_GAP;
-            let muted = self.mono(ROW, self.diff.muted);
-            let note = lay(
-                p,
-                &[styled("No newline at end of file", muted.clone())],
-                muted,
-                1_000_000.0,
-                OverflowWrap::Normal,
-            )?;
-            let icon_x = at;
-            if icon_x < clip_right {
-                icon(
-                    p,
-                    octicon::NO_ENTRY,
-                    icon_x,
-                    top + (ROW - 16.0) / 2.0,
-                    self.diff.danger,
-                );
-            }
-            p.paint_text(&note, icon_x + 16.0 + NO_NEWLINE_GAP, top, None);
-        }
+        p.paint_text(text, x, top, None);
+        super::markdown::merge_marks(&mut p.items, start + 1);
         p.items.push(Item::ClipText { rect: None });
         clip_marks(&mut p.items, start, clip_right);
-        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -619,10 +611,10 @@ impl Ctx<'_> {
                 chrome.border,
             );
             label = Some(Rect {
-                x: x0 + 1.0,
-                y,
-                w: inner,
-                h,
+                x: x0 + 17.0,
+                y: y + 8.0,
+                w: text.width,
+                h: text.laid.height,
             });
             y += h;
         }
@@ -632,14 +624,18 @@ impl Ctx<'_> {
             .limits
             .output(width, y + t.rows.len() as f32 * HUNK_ROW, self.opts.dpr)?;
         if !t.rows.is_empty() {
-            let num_style = self.mono(ROW, diff.muted);
+            let muted_num = self.mono(ROW, diff.muted);
+            let strong_num = self.mono(ROW, diff.fg);
             let code_x = x0 + 1.0 + 2.0 * NUM_WIDTH;
             let right = x0 + width - 1.0;
+            let text_x = code_x + CODE_PADDING;
+            let wrap = prose(t.path).then_some(right - text_x - CODE_PADDING_RIGHT);
             for row in t.rows {
+                let text = self.row_text(p, row, wrap)?;
                 let h = if row.kind == RowKind::Hunk {
                     HUNK_ROW
                 } else {
-                    ROW
+                    text.laid.height.max(ROW)
                 };
                 let colors = match row.kind {
                     RowKind::Addition => Some((diff.addition_num, diff.addition_line)),
@@ -671,7 +667,11 @@ impl Ctx<'_> {
                         line_bg,
                     );
                 }
-                let text_top = y + (h - ROW) / 2.0;
+                let text_top = if row.kind == RowKind::Hunk {
+                    y + (h - ROW) / 2.0
+                } else {
+                    y
+                };
                 for (col, n) in [(0.0, row.left), (NUM_WIDTH, row.right)] {
                     let cell = x0 + 1.0 + col;
                     let number = match (row.kind, n) {
@@ -680,6 +680,10 @@ impl Ctx<'_> {
                         _ => None,
                     };
                     let Some(number) = number else { continue };
+                    let num_style = match row.kind {
+                        RowKind::Addition | RowKind::Deletion => &strong_num,
+                        _ => &muted_num,
+                    };
                     let num = p.text(&number, num_style.clone(), num_style.clone())?;
                     let nx = if row.kind == RowKind::Hunk {
                         cell + (NUM_WIDTH - num.width) / 2.0
@@ -698,7 +702,7 @@ impl Ctx<'_> {
                     let mt = p.text(m, style.clone(), style)?;
                     p.paint_text(&mt, code_x + MARKER_X, text_top, None);
                 }
-                self.code_row(p, row, code_x + CODE_PADDING, text_top, right)?;
+                self.code_row(p, &text, text_x, text_top, right);
                 row_rects.push(Rect {
                     x: x0 + 1.0,
                     y,
@@ -725,7 +729,7 @@ impl Ctx<'_> {
         let group_right = x0 + width - 1.0 - GROUP_RIGHT;
         let top = y + GROUP_TOP;
         let badges = self.badges(author.badges);
-        let labels = Labels::new(p, badges, chrome.muted, 18.0)?;
+        let labels = Labels::new(p, badges, chrome.fg, 18.0)?;
         let h3_w = (group_right - group_x - right_block(&labels)).max(0.0);
         let muted = p.style(14.0, AUTHOR_LINE, 400, chrome.muted);
         let name = p.text(
@@ -849,9 +853,9 @@ impl Ctx<'_> {
             },
             body: Rect {
                 x: body_x,
-                y: body_top,
+                y: body_top - BODY_PADDING_TOP,
                 w: body_w,
-                h: body_h,
+                h: body_h + BODY_PADDING_TOP,
             },
             markdown: md.geometry,
         })
@@ -1116,7 +1120,7 @@ pub fn render_review(
             let top = y + BOX_TOP;
             let h3_x = 1.0 + BOX_INSET;
             let badges = ctx.badges(review.author.badges);
-            let labels = Labels::new(&p, badges, chrome.muted, 18.0)?;
+            let labels = Labels::new(&p, badges, chrome.fg, 18.0)?;
             let inner_right = width - 1.0 - BOX_INSET;
             let avatar_w = if wide {
                 0.0

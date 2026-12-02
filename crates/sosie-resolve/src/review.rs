@@ -205,7 +205,6 @@ pub(crate) struct PatchRow {
     pub left: Option<u32>,
     pub right: Option<u32>,
     pub text: String,
-    pub no_newline: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -239,9 +238,6 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
             continue;
         };
         if raw.starts_with('\\') {
-            if let Some(last) = hunk.rows.last_mut() {
-                last.no_newline = true;
-            }
             continue;
         }
         let text = raw
@@ -257,7 +253,6 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
                     left: None,
                     right: Some(new - 1),
                     text,
-                    no_newline: false,
                 }
             }
             Some(b'-') => {
@@ -267,7 +262,6 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
                     left: Some(old - 1),
                     right: None,
                     text,
-                    no_newline: false,
                 }
             }
             Some(b' ') => {
@@ -278,7 +272,6 @@ pub(crate) fn parse_patch(patch: &str) -> Vec<Hunk> {
                     left: Some(old - 1),
                     right: Some(new - 1),
                     text,
-                    no_newline: false,
                 }
             }
             _ => continue,
@@ -451,7 +444,6 @@ pub(crate) fn drawn_rows(hunk: &Hunk, placement: &Placement) -> Vec<(Option<usiz
                 left: None,
                 right: None,
                 text: hunk.header.clone(),
-                no_newline: false,
             },
         ));
     }
@@ -887,8 +879,8 @@ pub(crate) fn threads(
     }
 
     struct SuggestionBlocks {
-        deletions: Option<usize>,
-        additions: usize,
+        deletions: Vec<Option<usize>>,
+        additions: Vec<Option<usize>>,
         deleted: Vec<String>,
         added: Vec<String>,
     }
@@ -904,22 +896,24 @@ pub(crate) fn threads(
                 .map(|r| r.text.clone())
                 .collect(),
         };
-        let mut list = Vec::new();
-        for added in suggestion_texts(p.comment.body) {
-            let deletions = (p.placement != Placement::File).then(|| {
-                blocks.push(Block {
-                    info: info.clone(),
-                    lines: deleted.clone(),
-                });
-                blocks.len() - 1
-            });
+        let mut line_block = |line: &String| {
             blocks.push(Block {
                 info: info.clone(),
-                lines: added.clone(),
+                lines: vec![line.clone()],
             });
+            Some(blocks.len() - 1)
+        };
+        let mut list = Vec::new();
+        for added in suggestion_texts(p.comment.body) {
+            let deletions = if p.placement == Placement::File || added.is_empty() {
+                vec![None; deleted.len()]
+            } else {
+                deleted.iter().map(&mut line_block).collect()
+            };
+            let additions = added.iter().map(&mut line_block).collect();
             list.push(SuggestionBlocks {
                 deletions,
-                additions: blocks.len() - 1,
+                additions,
                 deleted: deleted.clone(),
                 added,
             });
@@ -997,7 +991,6 @@ pub(crate) fn threads(
                             left: r.left,
                             right: r.right,
                             html: fill_html(runs, &r.text, index.and_then(|i| marks.get(&i))),
-                            no_newline: r.no_newline,
                         }
                     })
                     .collect();
@@ -1024,9 +1017,9 @@ pub(crate) fn threads(
                         *m = vec![(0, text.len())];
                     }
                 }
-                let block = |i: Option<usize>, k: usize| {
+                let block = |i: &Option<usize>| {
                     i.and_then(|i| highlighted[i].as_ref())
-                        .and_then(|lines| lines.get(k))
+                        .and_then(|lines| lines.first())
                 };
                 let number = |k: usize| first.map(|f| f + k as u32);
                 let mut rows: Vec<SuggestionRow> = s
@@ -1036,13 +1029,13 @@ pub(crate) fn threads(
                     .map(|(k, text)| SuggestionRow {
                         kind: RowKind::Deletion,
                         number: number(k),
-                        html: fill_html(block(s.deletions, k), text, Some(&del_marks[k])),
+                        html: fill_html(block(&s.deletions[k]), text, Some(&del_marks[k])),
                     })
                     .collect();
                 rows.extend(s.added.iter().enumerate().map(|(k, text)| SuggestionRow {
                     kind: RowKind::Addition,
                     number: number(k),
-                    html: fill_html(block(Some(s.additions), k), text, Some(&add_marks[k])),
+                    html: fill_html(block(&s.additions[k]), text, Some(&add_marks[k])),
                 }));
                 rows
             })

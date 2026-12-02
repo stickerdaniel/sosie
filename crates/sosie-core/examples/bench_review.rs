@@ -56,7 +56,6 @@ fn input(key: &str) -> Input {
                 left: (kind != RowKind::Addition).then_some(1),
                 right: (kind != RowKind::Deletion).then_some(1),
                 html: escape(l.get(1..).unwrap_or("")),
-                no_newline: false,
             }
         })
         .collect();

@@ -48,8 +48,6 @@ struct Row {
     right: Option<u32>,
     number: Option<u32>,
     html: String,
-    #[serde(default)]
-    no_newline: bool,
 }
 
 #[derive(Deserialize)]
@@ -143,7 +141,6 @@ fn main() -> Result<(), Box<dyn Error>> {
                     left: w.left,
                     right: w.right,
                     html: w.html.clone(),
-                    no_newline: w.no_newline,
                 })
                 .collect()
         })

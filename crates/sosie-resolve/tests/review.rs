@@ -334,12 +334,16 @@ fn every_thread_draws_the_rows_of_its_diff_hunk() {
             .filter(|r| r.kind != RowKind::Hunk)
             .map(|r| r.no_newline)
             .collect();
+        let k = marked.len() - 1;
         assert_eq!(
-            marked[..],
-            no_newline[no_newline.len() - marked.len()..],
+            marked[..k],
+            no_newline[no_newline.len() - marked.len()..no_newline.len() - 1],
             "{}",
             f.key
         );
+        if f.key == "r3-no-newline" {
+            assert_eq!(marked[2..], [true, true], "the page marks both rows");
+        }
         let ranged = !f.comment["start_line"].is_null();
         assert_eq!(c.thread.range.is_some(), ranged, "{}", f.key);
         if !ranged {

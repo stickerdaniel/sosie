@@ -43,16 +43,6 @@ sosie render examples/review/resolved.json review
 sosie render examples/review/resolved.json review --format png
 ```
 
-<table>
-<tr><th width="50%">github.com</th><th width="50%">sosie</th></tr>
-<tr>
-<td><a href="docs/gallery/r1-across-deleted-800-light-chromium.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/r1-across-deleted-800-dark-chromium.png"><img src="docs/gallery/r1-across-deleted-800-light-chromium.png" width="376" alt="A review thread with a suggested change across a deleted line, captured from github.com in Chromium"></picture></a></td>
-<td><a href="docs/gallery/r1-across-deleted-800-light-sosie.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/gallery/r1-across-deleted-800-dark-sosie.png"><img src="docs/gallery/r1-across-deleted-800-light-sosie.png" width="376" alt="A review thread with a suggested change across a deleted line, drawn by sosie"></picture></a></td>
-</tr>
-</table>
-
-The example review's third comment at 800 px: captured from the canary's pull request page in Chromium on the left, drawn by sosie on the right. sosie leaves out the comment menu.
-
 [`examples/comment/resolved.json`](examples/comment/resolved.json) came from [`examples/comment/spec.json`](examples/comment/spec.json): `sosie resolve <spec.json> <resolved.json>` sends the spec's Markdown to GitHub's Markdown API and writes the HTML, the author with avatar and badges, and the times into the resolved file. It creates nothing on GitHub.
 
 [`examples/review/resolved.json`](examples/review/resolved.json) came from [`examples/review/spec.json`](examples/review/spec.json), a review of a pull request in [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary). For a review, `sosie resolve` also reads the pull request, its diff and the changed files at the spec's commit, and checks each comment's lines against the diff. It creates no review, and every resolved review carries the warning `write-unverified`.

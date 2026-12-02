@@ -21,6 +21,10 @@
         "element": "review"
       },
       {
+        "code": "suggestion-highlight-approximate",
+        "element": "src/parser.rs"
+      },
+      {
         "code": "write-unverified",
         "element": "review"
       }

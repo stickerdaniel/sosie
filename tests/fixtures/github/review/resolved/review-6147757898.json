@@ -18,6 +18,10 @@
     "origin": "markdown-endpoint",
     "warnings": [
       {
+        "code": "suggestion-word-marks-approximate",
+        "element": "src/client.ts"
+      },
+      {
         "code": "write-unverified",
         "element": "review"
       }

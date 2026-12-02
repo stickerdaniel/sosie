@@ -21,6 +21,10 @@
         "element": "review"
       },
       {
+        "code": "suggestion-word-marks-approximate",
+        "element": "src/parser.rs"
+      },
+      {
         "code": "write-unverified",
         "element": "review"
       }

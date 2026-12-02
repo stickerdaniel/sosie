@@ -720,3 +720,52 @@ fn only_fallback_fixtures_warn_of_their_approximation() {
     }
     assert!(warned >= 3, "{warned} approximation warnings");
 }
+
+fn char_classes(runs: impl IntoIterator<Item = (String, Vec<String>)>) -> Vec<(char, Vec<String>)> {
+    runs.into_iter()
+        .flat_map(|(text, classes)| {
+            let mut c: Vec<String> = classes.into_iter().filter(|c| c != "x").collect();
+            c.sort();
+            c.dedup();
+            text.chars()
+                .map(move |ch| (ch, c.clone()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn each_suggested_line_takes_the_classes_of_its_own_block() {
+    let canary = Canary::new(Spans::Always);
+    let f = fixture("r2-u22-template");
+    let c = resolve_single(&canary, &single_spec(&f, &canary.head)).unwrap();
+    let page: Value = serde_json::from_slice(
+        &std::fs::read(root().join("../../golden/page/review/light-800/r2-u22-template.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let page_rows = page["threads"][0]["comments"][0]["suggestions"][0]["rows"]
+        .as_array()
+        .unwrap();
+    let ours = &c.thread.suggestions[0];
+    assert_eq!(ours.len(), page_rows.len());
+    for (row, want) in ours.iter().zip(page_rows) {
+        let got = char_classes(
+            sosie_core::github::code::runs(&row.html, 128)
+                .unwrap()
+                .into_iter()
+                .map(|r| (r.text, r.syntax)),
+        );
+        let want = char_classes(want["runs"].as_array().unwrap().iter().map(|r| {
+            let classes = r["classes"].as_array().unwrap();
+            (
+                r["text"].as_str().unwrap().to_string(),
+                classes
+                    .iter()
+                    .map(|c| c.as_str().unwrap().to_string())
+                    .collect(),
+            )
+        }));
+        assert_eq!(got, want, "row {}", row.html);
+    }
+}

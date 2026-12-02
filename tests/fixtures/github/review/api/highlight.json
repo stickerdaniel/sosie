@@ -120,6 +120,10 @@
   "html": "<div class=\"highlight highlight-source-python\" dir=\"auto\"><pre class=\"notranslate\">    <span class=\"pl-s1\">result</span> <span class=\"pl-c1\">=</span> <span class=\"pl-c1\">0</span></pre></div>"
  },
  {
+  "markdown": "```py\n    result = sum(int(row[\"amount\"]) for row in rows if row[\"amount\"])\n```",
+  "html": "<div class=\"highlight highlight-source-python\" dir=\"auto\"><pre class=\"notranslate\">    <span class=\"pl-s1\">result</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">sum</span>(<span class=\"pl-en\">int</span>(<span class=\"pl-s1\">row</span>[<span class=\"pl-s\">\"amount\"</span>]) <span class=\"pl-k\">for</span> <span class=\"pl-s1\">row</span> <span class=\"pl-c1\">in</span> <span class=\"pl-s1\">rows</span> <span class=\"pl-k\">if</span> <span class=\"pl-s1\">row</span>[<span class=\"pl-s\">\"amount\"</span>])</pre></div>"
+ },
+ {
   "markdown": "```py\n    result = sum(int(row[\"amount\"]) for row in rows)\n```",
   "html": "<div class=\"highlight highlight-source-python\" dir=\"auto\"><pre class=\"notranslate\">    <span class=\"pl-s1\">result</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">sum</span>(<span class=\"pl-en\">int</span>(<span class=\"pl-s1\">row</span>[<span class=\"pl-s\">\"amount\"</span>]) <span class=\"pl-k\">for</span> <span class=\"pl-s1\">row</span> <span class=\"pl-c1\">in</span> <span class=\"pl-s1\">rows</span>)</pre></div>"
  },
@@ -264,6 +268,10 @@
   "html": "<div class=\"highlight highlight-source-rust\" dir=\"auto\"><pre class=\"notranslate\">    <span class=\"pl-k\">let</span> out<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">String</span><span class=\"pl-kos\">&gt;</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">collect</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>"
  },
  {
+  "markdown": "```rs\n    let out: Vec<String> = items.iter().map(|item| item.name.to_string()).collect();\n```",
+  "html": "<div class=\"highlight highlight-source-rust\" dir=\"auto\"><pre class=\"notranslate\">    <span class=\"pl-k\">let</span> out<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">String</span><span class=\"pl-kos\">&gt;</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">to_string</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">collect</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>"
+ },
+ {
   "markdown": "```rs\n    let total: u32 = items.iter().map(|item| item.weight).sum();\n```",
   "html": "<div class=\"highlight highlight-source-rust\" dir=\"auto\"><pre class=\"notranslate\">    <span class=\"pl-k\">let</span> total<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">u32</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">sum</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>"
  },
@@ -332,6 +340,10 @@
   "html": "<div class=\"highlight highlight-source-ts\" dir=\"auto\"><pre class=\"notranslate\">  <span class=\"pl-s1\">retries</span>: <span class=\"pl-c1\">5</span><span class=\"pl-kos\">,</span></pre></div>"
  },
  {
+  "markdown": "```ts\n  retries: 6,\n```",
+  "html": "<div class=\"highlight highlight-source-ts\" dir=\"auto\"><pre class=\"notranslate\">  <span class=\"pl-s1\">retries</span>: <span class=\"pl-c1\">6</span><span class=\"pl-kos\">,</span></pre></div>"
+ },
+ {
   "markdown": "```ts\n  return Math.min(100 * 2 ** attempt, 10_000);\n```",
   "html": "<div class=\"highlight highlight-source-ts\" dir=\"auto\"><pre class=\"notranslate\">  <span class=\"pl-k\">return</span> <span class=\"pl-v\">Math</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">min</span><span class=\"pl-kos\">(</span><span class=\"pl-c1\">100</span> <span class=\"pl-c1\">*</span> <span class=\"pl-c1\">2</span> <span class=\"pl-c1\">**</span> <span class=\"pl-s1\">attempt</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">10_000</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span></pre></div>"
  },
@@ -354,6 +366,14 @@
  {
   "markdown": "```ts\n  return `Client ${name}\n```",
   "html": "<div class=\"highlight highlight-source-ts\" dir=\"auto\"><pre class=\"notranslate\">  <span class=\"pl-k\">return</span> `Client <span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">name</span><span class=\"pl-kos\">}</span></span></pre></div>"
+ },
+ {
+  "markdown": "```ts\n  return `Client ${name}\nis ready`;\n```",
+  "html": "<div class=\"highlight highlight-source-ts\" dir=\"auto\"><pre class=\"notranslate\">  <span class=\"pl-k\">return</span> <span class=\"pl-s\">`Client <span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">name</span><span class=\"pl-kos\">}</span></span></span>\n<span class=\"pl-s\">is ready`</span><span class=\"pl-kos\">;</span></pre></div>"
+ },
+ {
+  "markdown": "```ts\n  return `Client ${name}\nready`;\n```",
+  "html": "<div class=\"highlight highlight-source-ts\" dir=\"auto\"><pre class=\"notranslate\">  <span class=\"pl-k\">return</span> <span class=\"pl-s\">`Client <span class=\"pl-s1\"><span class=\"pl-kos\">${</span><span class=\"pl-s1\">name</span><span class=\"pl-kos\">}</span></span></span>\n<span class=\"pl-s\">ready`</span><span class=\"pl-kos\">;</span></pre></div>"
  },
  {
   "markdown": "```ts\n  return new URL(path, options.baseUrl).href;\n```",

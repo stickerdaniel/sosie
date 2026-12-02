@@ -22,6 +22,14 @@
     "origin": "markdown-endpoint",
     "warnings": [
       {
+        "code": "suggestion-highlight-approximate",
+        "element": "src/parser.rs"
+      },
+      {
+        "code": "suggestion-word-marks-approximate",
+        "element": "src/parser.rs"
+      },
+      {
         "code": "write-unverified",
         "element": "review"
       }

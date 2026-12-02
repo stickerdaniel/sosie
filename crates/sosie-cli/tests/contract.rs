@@ -274,14 +274,14 @@ fn malformed_and_unknown_input_exit_2() {
         };
         fails(&out, 2, &format!("sosie: bad.json: {reason}"), cmd.name);
     }
-    fs::write(dir.join("review.json"), r#"{"kind":"review"}"#).unwrap();
+    fs::write(dir.join("readme.json"), r#"{"kind":"readme"}"#).unwrap();
     for name in ["render", "explain"] {
         let cmd = COMMANDS.iter().find(|c| c.name == name).unwrap();
-        let out = sosie(&dir, &args_with(cmd, "review.json", &[]));
+        let out = sosie(&dir, &args_with(cmd, "readme.json", &[]));
         fails(
             &out,
             2,
-            r#"sosie: review.json: unknown-kind: kind "review" is not one of "markdown", "comment""#,
+            r#"sosie: readme.json: unknown-kind: kind "readme" is not one of "markdown", "comment", "review", "review-comment""#,
             name,
         );
     }

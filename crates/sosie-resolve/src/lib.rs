@@ -156,12 +156,14 @@ pub enum AnySpec {
 
 impl AnySpec {
     pub fn parse(bytes: &[u8]) -> Result<AnySpec, ResolveError> {
-        match review::split_spec(bytes)? {
-            None => Spec::parse(bytes)
+        match review::shape(bytes)? {
+            review::Shape::Comment => Spec::parse(bytes)
                 .map(AnySpec::Comment)
                 .map_err(ResolveError::Spec),
-            Some((true, map)) => review::parse_review_comment(map).map(AnySpec::ReviewComment),
-            Some((false, map)) => review::parse_review(map).map(AnySpec::Review),
+            review::Shape::ReviewComment(map) => {
+                review::parse_review_comment(map).map(AnySpec::ReviewComment)
+            }
+            review::Shape::Review(map) => review::parse_review(map).map(AnySpec::Review),
         }
     }
 

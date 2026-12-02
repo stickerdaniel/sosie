@@ -178,15 +178,25 @@ pub(crate) fn parse_review_comment(
     Ok(spec)
 }
 
-pub(crate) fn split_spec(bytes: &[u8]) -> Result<Option<(bool, Map<String, Value>)>, ResolveError> {
+pub(crate) enum Shape {
+    Comment,
+    Review(Map<String, Value>),
+    ReviewComment(Map<String, Value>),
+}
+
+pub(crate) fn shape(bytes: &[u8]) -> Result<Shape, ResolveError> {
     let map = object(bytes, MAX_SPEC_BYTES).map_err(ResolveError::Spec)?;
     if !map.contains_key("pr") {
-        return Ok(None);
+        return Ok(Shape::Comment);
     }
     let single = ["path", "subject_type", "in_reply_to", "line"]
         .iter()
         .any(|k| map.contains_key(*k));
-    Ok(Some((single, map)))
+    Ok(if single {
+        Shape::ReviewComment(map)
+    } else {
+        Shape::Review(map)
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

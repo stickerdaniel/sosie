@@ -13,7 +13,8 @@ This file states what the core guarantees, how each guarantee is checked, and th
 `encode(&pixmap, Format)` writes WebP or PNG. Both are lossless and decode to the pixmap byte for byte, checked by `encoded_images_decode_to_the_pixmap`.
 
 - WebP: VP8L lossless from image-webp 0.2.4, a Rust port of libwebp 1.6.0's lossless encoder (`github.com/marcbachmann/image-webp`, commit `f99a7c20abce962bfcc7950792fe27e1d1a9b6bc`, fetched from the fork `github.com/stickerdaniel/image-webp`). Settings: method 4, quality 75, `exact` on, so fully transparent pixels keep their RGB, near-lossless 100, fast mode off. Each side is at most 16,383 px, else `EncodeError::TooLarge`.
-- PNG: 8-bit RGBA, compressed at png's `Balanced` level with `Adaptive` filters by flate2's pure-Rust backend. `encode_png` returns the same bytes.
+- PNG: 8-bit RGBA. Each row takes the filter whose bytes, read as signed, have the smallest sum of absolute values, tried in the order Up, Sub, Average, Paeth, with the later filter winning a tie. zlib-rs 0.6.9, pure Rust, compresses the filtered rows. Filtered rows of at most 256 KiB form one zlib stream at level 9. Larger ones split into 256 KiB pieces: each piece is a raw deflate stream at level 6, primed with the 32 KiB before it and ended by a sync flush, and the pieces join into one zlib stream with the combined Adler-32. The pieces depend only on the image, so the bytes are the same for every thread count; `encode_png` uses one thread per available core. On the 320 comment page renders and the Determinism set, no PNG is more than 1 % larger than png 0.18's `Balanced` level with `Adaptive` filters, and each set is smaller in total, checked by `png_is_no_larger_than_png_balanced_on_the_page_renders` and `png_is_no_larger_than_png_balanced_on_the_determinism_set`: 12,008,268 against 12,227,838 bytes and 202,437 against 205,174 bytes. `encode_png` returns the same bytes as `Format::Png`.
+- PNG fast (`Format::PngFast`, `sosie render --format png --fast`): png 0.18's `Fast` level (fdeflate) with the `Paeth` filter on every row. The 10-line bench comment is 210,027 bytes, against 112,744 bytes from `Format::Png`.
 - `encode` checks the pixmap before it calls an encoder: a zero side is `EncodeError::Empty`, an RGBA length other than width × height × 4 is `EncodeError::Buffer`. An encoder failure or empty output is `EncodeError::Encoder`.
 - The port computes some entropy estimates with `f64::ln`, a system libm call, for histogram counts of 65,536 and more. The raster rule that no float library call reaches the output therefore does not cover WebP bytes. The cross-platform hash gate in Determinism covers them.
 - The port's SIMD kernels use `unsafe`. On x86_64 it picks AVX2 at runtime unless `IMAGE_WEBP_NO_AVX2` is set.
@@ -210,7 +211,7 @@ All 320 captures pass every geometry gate. The largest masked share is 3.02 %.
 
 ### Determinism
 
-`crates/sosie-core/tests/determinism.json` pins the PNG and the WebP SHA-256 of each case under `<case>.png` and `<case>.webp`:
+`crates/sosie-core/tests/determinism.json` pins the PNG, the fast PNG and the WebP SHA-256 of each case under `<case>.png`, `<case>.fast.png` and `<case>.webp`:
 
 - four text cases (ASCII, emoji, CJK, RTL) at 784 px and the reference chart in light and dark at 814 px, all at dpr 2;
 - `gradient-333x77`, an odd-sized gradient;
@@ -223,4 +224,14 @@ One hash set holds on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32
 
 `cargo run --release --example bench_text` renders a 10-line comment at 800 px and dpr 2 (1,600 by 500 px) and reports p50 and p95 over 200 warm runs. See the PR that last changed the numbers for the measuring machine.
 
-`cargo run --release --example bench_comment` renders a whole issue comment with avatar and badges and a 10-line body at 800 px and dpr 2, and reports cold and warm p50 and p95 for layout, raster, PNG and WebP encoding. With `--check bench-budgets.json` it fails when the warm p50 of layout, raster and PNG exceeds the regression budget in `bench-budgets.json`: twice the slower of two p50 measurements on GitHub `ubuntu-latest` runners, whose speed differs by up to 1.7 times between runs.
+`cargo run --release --example bench_comment` renders a whole issue comment with avatar and badges and a 10-line body at 800 px and dpr 2, and reports cold and warm p50 and p95 for layout, raster, PNG and WebP encoding. It also reports the warm total with `Format::PngFast`. With `--check bench-budgets.json` it fails when the warm p50 of layout, raster and PNG exceeds the regression budget in `bench-budgets.json`: twice the slowest p50 measurement on GitHub `ubuntu-latest` runners, whose speed differs by up to 1.9 times between runs.
+
+A comment renders with PNG encoding in at most 10 ms warm p50 on GitHub `ubuntu-latest` with `--fast`. Three runners of run 46830097206 at commit aa9a324975 measured, as warm p50 of layout, raster and PNG:
+
+| Runner CPU | `--format png` | `--format png --fast` | png `Balanced`, before |
+| --- | --- | --- | --- |
+| AMD EPYC 9V74 | 8.370 ms | 5.851 ms | 20.446 ms |
+| Intel Xeon Platinum 8370C | 11.387 ms | 7.578 ms | 23.350 ms |
+| AMD EPYC 9V45 | 6.011 ms | 4.304 ms | 15.408 ms |
+
+The default PNG meets 10 ms on two of the three runners.

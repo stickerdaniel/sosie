@@ -1,20 +1,30 @@
 {
   "comment": {
-    "warmP50Ms": 53.4,
+    "warmP50Ms": 22.8,
     "measured": [
       {
         "runner": "ubuntu-latest",
-        "run": 46802834277,
-        "commit": "197ce0f494",
-        "warmP50Ms": 15.304,
-        "warmP95Ms": 15.686
+        "cpu": "AMD EPYC 9V74",
+        "run": 46830097206,
+        "commit": "aa9a324975",
+        "warmP50Ms": 8.37,
+        "warmP95Ms": 9.017
       },
       {
         "runner": "ubuntu-latest",
-        "run": 46805160620,
-        "commit": "56660b1e31",
-        "warmP50Ms": 26.7,
-        "warmP95Ms": 26.844
+        "cpu": "Intel Xeon Platinum 8370C",
+        "run": 46830097206,
+        "commit": "aa9a324975",
+        "warmP50Ms": 11.387,
+        "warmP95Ms": 12.111
+      },
+      {
+        "runner": "ubuntu-latest",
+        "cpu": "AMD EPYC 9V45",
+        "run": 46830097206,
+        "commit": "aa9a324975",
+        "warmP50Ms": 6.011,
+        "warmP95Ms": 6.483
       }
     ]
   }

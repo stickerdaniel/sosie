@@ -6,9 +6,10 @@ use common::gates::{
 use common::{all_fonts, json, read, root};
 use serde::Deserialize;
 use sosie_core::github::markdown::Options;
-use sosie_core::github::render_markdown;
+use sosie_core::github::review::VERIFIED_THREADS;
+use sosie_core::github::{render_markdown, render_review, Event, Instant, Person, Review};
 use sosie_core::Theme;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -17,6 +18,19 @@ struct Fixture {
     element: Option<String>,
     #[serde(rename = "bodyHtml")]
     body_html: String,
+}
+
+#[derive(Deserialize)]
+struct ReviewFixture {
+    key: String,
+    class: String,
+    #[serde(default = "parity")]
+    suite: String,
+    reason: Option<String>,
+}
+
+fn parity() -> String {
+    "parity".to_string()
 }
 
 #[derive(Deserialize)]
@@ -55,6 +69,47 @@ fn fixtures() -> Vec<Fixture> {
         .iter()
         .map(|n| json(&format!("tests/fixtures/github/markdown/{n}")))
         .collect()
+}
+
+const REVIEWS: &str = "tests/fixtures/github/review";
+
+fn review_fixtures() -> Vec<ReviewFixture> {
+    let dir = root().join(REVIEWS);
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|e| {
+            e.expect("dir entry")
+                .file_name()
+                .into_string()
+                .expect("utf-8")
+        })
+        .filter(|n| n.ends_with(".json") && n != "pull.json")
+        .collect();
+    names.sort();
+    names
+        .iter()
+        .map(|n| json(&format!("{REVIEWS}/{n}")))
+        .collect()
+}
+
+fn captured_review_events() -> BTreeSet<String> {
+    json_files("tests/golden/page/review")
+        .into_iter()
+        .filter(|k| k.starts_with("review-"))
+        .map(|k| {
+            let resolved: serde_json::Value = json(&format!("{REVIEWS}/resolved/{k}.json"));
+            resolved["event"].as_str().expect("event").to_string()
+        })
+        .collect()
+}
+
+fn event(name: &str) -> Option<Event> {
+    match name {
+        "COMMENT" => Some(Event::Comment),
+        "APPROVE" => Some(Event::Approve),
+        "REQUEST_CHANGES" => Some(Event::RequestChanges),
+        _ => None,
+    }
 }
 
 fn section<'a>(text: &'a str, heading: &str) -> &'a str {
@@ -162,12 +217,21 @@ fn every_element_drawn_within_the_gates_has_a_parity_fixture() {
         .into_iter()
         .filter(|f| f.suite == "parity")
         .collect();
+    let classes: BTreeSet<String> = review_fixtures()
+        .into_iter()
+        .filter(|f| f.suite == "parity")
+        .map(|f| f.class)
+        .collect();
+    let events = captured_review_events();
     let mut missing = Vec::new();
     for item in drawn {
         let selectors = ticks(item);
         assert!(!selectors.is_empty(), "item {item:?} names no element");
         for s in selectors {
-            if !parity.iter().any(|f| has_element(&f.body_html, s)) {
+            if !parity.iter().any(|f| has_element(&f.body_html, s))
+                && !classes.contains(s)
+                && !events.contains(s)
+            {
                 missing.push(s.to_string());
             }
         }
@@ -192,6 +256,33 @@ fn every_fallback_element_reports_its_warning_code() {
             "row {row:?} names no element and code"
         );
         let (element, code) = (first[0], last[0]);
+        if let Some(event) = event(element) {
+            let at = Instant::parse("2026-12-02T12:00:00Z").unwrap();
+            let out = render_review(
+                &fonts,
+                &Review {
+                    event,
+                    reviewer_is_author: false,
+                    author: Person {
+                        login: "octo",
+                        avatar: None,
+                        badges: &[],
+                    },
+                    created_at: at,
+                    now: at,
+                    body_html: None,
+                    threads: &[],
+                },
+                &Options::new(800.0, Theme::Light),
+            )
+            .unwrap_or_else(|e| panic!("{element}: {e}"));
+            assert!(
+                out.report.warnings.iter().any(|w| w.code == code),
+                "{element}: warnings {:?} lack {code}",
+                out.report.warnings
+            );
+            continue;
+        }
         let fixture = all
             .iter()
             .find(|f| f.suite == "fallback" && f.element.as_deref() == Some(element))
@@ -303,6 +394,11 @@ fn readme_counts_equal_the_golden_captures() {
         .iter()
         .filter(|k| parity.contains(k))
         .count();
+    let reviews_in_parity: BTreeSet<String> = review_fixtures()
+        .into_iter()
+        .filter(|f| f.suite == "parity")
+        .map(|f| f.key)
+        .collect();
     let synthetic: usize = [1, 2]
         .iter()
         .map(|n| {
@@ -317,6 +413,13 @@ fn readme_counts_equal_the_golden_captures() {
         ),
         ("Markdown bodies", markdown),
         ("Synthetic text and fills", synthetic),
+        (
+            "Review threads and whole reviews on a pull request page",
+            json_files("tests/golden/page/review")
+                .iter()
+                .filter(|k| k.starts_with("review-") || reviews_in_parity.contains(*k))
+                .count(),
+        ),
     ]);
     assert_eq!(
         suites.keys().map(String::as_str).collect::<Vec<_>>(),
@@ -330,6 +433,31 @@ fn readme_counts_equal_the_golden_captures() {
             "{name}: README count against the goldens"
         );
     }
+}
+
+#[test]
+fn readme_names_the_review_fallback_reasons_and_the_thread_limit() {
+    let text = readme();
+    let reasons: BTreeSet<String> = review_fixtures()
+        .into_iter()
+        .filter(|f| f.suite == "fallback")
+        .map(|f| {
+            f.reason
+                .unwrap_or_else(|| panic!("{}: fallback without reason", f.key))
+        })
+        .collect();
+    assert!(
+        !reasons.is_empty(),
+        "no review fixture in the fallback suite"
+    );
+    for reason in reasons {
+        assert!(
+            text.contains(&format!("`{reason}`")),
+            "README.md lacks the review fallback reason {reason}"
+        );
+    }
+    let limit = format!("more than {VERIFIED_THREADS} threads");
+    assert!(text.contains(&limit), "README.md lacks {limit:?}");
 }
 
 #[test]

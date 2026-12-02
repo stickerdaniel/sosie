@@ -269,8 +269,9 @@ fn lay(
 
 fn prose(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
-    name.rsplit_once('.')
-        .is_some_and(|(stem, ext)| !stem.is_empty() && PROSE.contains(&ext.to_ascii_lowercase().as_str()))
+    name.rsplit_once('.').is_some_and(|(stem, ext)| {
+        !stem.is_empty() && PROSE.contains(&ext.to_ascii_lowercase().as_str())
+    })
 }
 
 fn styled(text: &str, style: TextStyle) -> Inline {

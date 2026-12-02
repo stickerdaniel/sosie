@@ -602,7 +602,10 @@ fn resolved_fixtures_equal_a_fresh_resolve() {
         let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
         let resolved = resolve_any(&spec, &canary, &NoCache, &FixedClock)
             .unwrap_or_else(|e| panic!("review {id}: {e}"));
-        fresh.push((format!("review-{id}"), serde_json::from_str(&resolved.to_json()).unwrap()));
+        fresh.push((
+            format!("review-{id}"),
+            serde_json::from_str(&resolved.to_json()).unwrap(),
+        ));
     }
     assert!(fresh.len() >= 53, "{} resolved fixtures", fresh.len());
     let dir = root().join("review/resolved");
@@ -621,7 +624,14 @@ fn resolved_fixtures_equal_a_fresh_resolve() {
         }
     }
     if std::env::var_os("SOSIE_RECORD_HIGHLIGHT").is_none() {
-        assert_eq!(canary.misses.get(), 0, "highlight blocks without a recorded answer");
+        assert_eq!(
+            canary.misses.get(),
+            0,
+            "highlight blocks without a recorded answer"
+        );
     }
-    assert!(stale.is_empty(), "resolved fixtures differ from a fresh resolve: {stale:?}");
+    assert!(
+        stale.is_empty(),
+        "resolved fixtures differ from a fresh resolve: {stale:?}"
+    );
 }

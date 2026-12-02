@@ -251,7 +251,10 @@ fn posted_body(key: &str) -> String {
 }
 
 fn suite(key: &str) -> String {
-    fixture(key)["suite"].as_str().unwrap_or("parity").to_string()
+    fixture(key)["suite"]
+        .as_str()
+        .unwrap_or("parity")
+        .to_string()
 }
 
 fn theme(variant: &str) -> Theme {
@@ -353,7 +356,8 @@ impl Classes {
             self.syntax += 1;
         } else if self.first.len() < 40 {
             let text: String = a.iter().map(|c| c.0).collect();
-            self.first.push(format!("{key}: syntax differs in {text:?}"));
+            self.first
+                .push(format!("{key}: syntax differs in {text:?}"));
         }
         if marks {
             self.marks += 1;
@@ -435,19 +439,20 @@ fn case(cap: &Capture) -> Case {
             .iter()
             .find(|r| r["id"].as_u64() == Some(id))
             .unwrap();
-        let mut keys: Vec<(u64, String)> = std::fs::read_dir(root().join("tests/fixtures/github/review"))
-            .unwrap()
-            .filter_map(|e| {
-                let name = e.ok()?.file_name().into_string().ok()?;
-                let key = name.strip_suffix(".json")?.to_string();
-                if key == "pull" {
-                    return None;
-                }
-                let f = fixture(&key);
-                (f["review"]["id"].as_u64() == Some(id))
-                    .then(|| (f["comment"]["id"].as_u64().unwrap(), key))
-            })
-            .collect();
+        let mut keys: Vec<(u64, String)> =
+            std::fs::read_dir(root().join("tests/fixtures/github/review"))
+                .unwrap()
+                .filter_map(|e| {
+                    let name = e.ok()?.file_name().into_string().ok()?;
+                    let key = name.strip_suffix(".json")?.to_string();
+                    if key == "pull" {
+                        return None;
+                    }
+                    let f = fixture(&key);
+                    (f["review"]["id"].as_u64() == Some(id))
+                        .then(|| (f["comment"]["id"].as_u64().unwrap(), key))
+                })
+                .collect();
         keys.sort();
         let suites: Vec<String> = keys.iter().map(|(_, k)| suite(k)).collect();
         let suite = if suites.iter().all(|s| s == "parity") {
@@ -541,7 +546,11 @@ fn review_pages_within_the_gates() {
                 for (ours, row) in t.rows.iter().zip(&page.rows) {
                     classes.compare(&format!("{variant}/{}", c.key), row, &ours.html);
                 }
-                let page_rows = page.comments.iter().flat_map(|g| &g.suggestions).flat_map(|s| &s.rows);
+                let page_rows = page
+                    .comments
+                    .iter()
+                    .flat_map(|g| &g.suggestions)
+                    .flat_map(|s| &s.rows);
                 let our_rows = t.suggestions.iter().flat_map(|s| &s.rows);
                 for (ours, row) in our_rows.zip(page_rows) {
                     classes.compare(&format!("{variant}/{} suggestion", c.key), row, &ours.html);
@@ -552,7 +561,8 @@ fn review_pages_within_the_gates() {
                 ("markdown-endpoint", Origin::MarkdownEndpoint),
             ] {
                 let key = format!("{origin}/{variant}/{}", c.key);
-                let threads: Vec<Thread<'_>> = c.threads.iter().map(|t| thread(t, dialect)).collect();
+                let threads: Vec<Thread<'_>> =
+                    c.threads.iter().map(|t| thread(t, dialect)).collect();
                 let opts = Options {
                     page_y: cap.frame.y.rem_euclid(1.0),
                     origin: dialect,
@@ -575,25 +585,41 @@ fn review_pages_within_the_gates() {
                 .unwrap_or_else(|e| panic!("{key}: {e}"));
                 let mut geometry = Vec::new();
                 if !near(out.report.width, cap.frame.w, BLOCK_EDGE) {
-                    geometry.push(format!("width {} against {}", out.report.width, cap.frame.w));
+                    geometry.push(format!(
+                        "width {} against {}",
+                        out.report.width, cap.frame.w
+                    ));
                 }
                 if !near(out.report.height, cap.frame.h, SURFACE_HEIGHT) {
-                    geometry.push(format!("height {} against {}", out.report.height, cap.frame.h));
+                    geometry.push(format!(
+                        "height {} against {}",
+                        out.report.height, cap.frame.h
+                    ));
                 }
                 let g = &out.geometry;
-                if let (Some(ours), Some(page)) = (g.summary, cap.summary.as_ref().and_then(|s| s.body)) {
+                if let (Some(ours), Some(page)) =
+                    (g.summary, cap.summary.as_ref().and_then(|s| s.body))
+                {
                     if !edges_near(ours, page) {
                         geometry.push(format!("summary {ours:?} against {page:?}"));
                     }
                 }
                 if g.threads.len() != cap.threads.len() {
-                    geometry.push(format!("{} threads against {}", g.threads.len(), cap.threads.len()));
+                    geometry.push(format!(
+                        "{} threads against {}",
+                        g.threads.len(),
+                        cap.threads.len()
+                    ));
                 }
                 for (i, (ours, page)) in g.threads.iter().zip(&cap.threads).enumerate() {
                     let checks = [
                         ("thread", ours.rect, Some(page.rect)),
                         ("header", ours.header, Some(page.header)),
-                        ("comment header", ours.comment_header, page.comments.first().map(|c| c.h3)),
+                        (
+                            "comment header",
+                            ours.comment_header,
+                            page.comments.first().map(|c| c.h3),
+                        ),
                         ("body", ours.body, page.comments.first().map(|c| c.body)),
                     ];
                     for (name, a, b) in checks {
@@ -612,7 +638,11 @@ fn review_pages_within_the_gates() {
                         _ => {}
                     }
                     if ours.rows.len() != page.rows.len() {
-                        geometry.push(format!("thread {i}: {} rows against {}", ours.rows.len(), page.rows.len()));
+                        geometry.push(format!(
+                            "thread {i}: {} rows against {}",
+                            ours.rows.len(),
+                            page.rows.len()
+                        ));
                     } else {
                         for (a, b) in ours.rows.iter().zip(&page.rows) {
                             if !rows_near(*a, b.rect) {
@@ -627,7 +657,8 @@ fn review_pages_within_the_gates() {
                 let mut list = out.list.clone();
                 list.width = w as f32 / DPR;
                 list.height = h as f32 / DPR;
-                let pm = rasterize(&fonts, &list, DPR, &limits).unwrap_or_else(|e| panic!("{key}: {e}"));
+                let pm =
+                    rasterize(&fonts, &list, DPR, &limits).unwrap_or_else(|e| panic!("{key}: {e}"));
                 let mut mask = vec![false; (w * h) as usize];
                 for m in &cap.masks {
                     let (x0, y0) = (
@@ -644,13 +675,16 @@ fn review_pages_within_the_gates() {
                         }
                     }
                 }
-                let (gate, pixels) = masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
-                let (strict, _) = masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
+                let (gate, pixels) =
+                    masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
+                let (strict, _) =
+                    masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
                 let ratio = gate as f64 / pixels.max(1) as f64;
                 if let Some(d) = &dump {
                     let out_dir = d.join(origin).join(variant);
                     std::fs::create_dir_all(&out_dir).expect("dump dir");
-                    std::fs::write(out_dir.join(format!("{}.png", c.key)), pm.to_png()).expect("dump");
+                    std::fs::write(out_dir.join(format!("{}.png", c.key)), pm.to_png())
+                        .expect("dump");
                 }
                 if c.suite != "parity" {
                     fallback.push(format!("{key}: {:.4} %", 100.0 * ratio));
@@ -659,7 +693,11 @@ fn review_pages_within_the_gates() {
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
                 seen.push((key.clone(), ratio));
                 let pool = pools
-                    .entry(format!("{origin}/{}/{}", c.kind, &variant[..variant.find('-').unwrap_or(0)]))
+                    .entry(format!(
+                        "{origin}/{}/{}",
+                        c.kind,
+                        &variant[..variant.find('-').unwrap_or(0)]
+                    ))
                     .or_default();
                 pool.diff += gate;
                 pool.strict += strict;
@@ -709,13 +747,25 @@ fn review_pages_within_the_gates() {
         .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
         .collect();
     assert!(seen.len() >= 2 * MIN_THREADS * VARIANTS.len());
-    assert_eq!(classes.syntax, classes.rows, "rows whose pl-* classes differ from the page");
+    assert_eq!(
+        classes.syntax, classes.rows,
+        "rows whose pl-* classes differ from the page"
+    );
     assert!(failures.is_empty(), "{} geometry failures", failures.len());
-    assert!(over.is_empty(), "captures above {:.1} %: {over:#?}", 100.0 * CAPTURE_LIMIT);
+    assert!(
+        over.is_empty(),
+        "captures above {:.1} %: {over:#?}",
+        100.0 * CAPTURE_LIMIT
+    );
     let above: Vec<String> = pools
         .iter()
         .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
-        .map(|(k, p)| format!("{k}: {:.4} %", 100.0 * p.diff as f64 / p.pixels.max(1) as f64))
+        .map(|(k, p)| {
+            format!(
+                "{k}: {:.4} %",
+                100.0 * p.diff as f64 / p.pixels.max(1) as f64
+            )
+        })
         .collect();
     assert!(above.is_empty(), "pools above budget B: {above:#?}");
 }

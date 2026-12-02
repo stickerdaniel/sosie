@@ -42,7 +42,8 @@ async function apiThreadIds() {
   const [, owner, repo, , number] = new URL(URL_).pathname.split("/");
   const ids = [];
   for (let next = `https://api.github.com/repos/${owner}/${repo}/pulls/${number}/comments?per_page=100`; next; ) {
-    const r = await fetch(next, { headers: { accept: "application/vnd.github+json" } });
+    const token = process.env.GITHUB_TOKEN;
+    const r = await fetch(next, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
     if (!r.ok) throw new Error(`${next}: HTTP ${r.status}`);
     ids.push(...(await r.json()).filter((c) => !c.in_reply_to_id).map((c) => String(c.id)));
     next = r.headers.get("link")?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
@@ -52,6 +53,7 @@ async function apiThreadIds() {
 
 function hydration({ items, ok }) {
   const problems = [];
+  const pending = [];
   const labels = {};
   for (const it of items) {
     const anchor = document.querySelector(it.sel);
@@ -69,8 +71,9 @@ function hydration({ items, ok }) {
       else if (drawn === fallback) problems.push(`${it.key}: relative-time still draws its fallback "${fallback}"`);
     }
     for (const img of root.querySelectorAll("img")) if (!img.complete || !img.naturalWidth) problems.push(`${it.key}: image ${img.src} not loaded`);
+    if (root.querySelector("deferred-diff-lines.awaiting-highlight")) pending.push(it.key);
   }
-  return ok ? problems.length === 0 : { problems, labels };
+  return ok ? problems.length === 0 && pending.length === 0 : { problems, pending, labels };
 }
 
 function pageRule() {
@@ -205,7 +208,7 @@ async function capture(theme, width) {
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { items: slim, ok: false });
     if (JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant}`);
-    stamp.pages.push({ variant, status: resp.status(), forms: rule.forms, threads: rule.onPage.length, stylesheets: css });
+    stamp.pages.push({ variant, status: resp.status(), forms: rule.forms, threads: rule.onPage.length, awaitingHighlight: after.pending, stylesheets: css });
     for (const it of items) {
       const geo = await tab.evaluate(measure, { sel: it.sel, up: it.up, masks: MASKS });
       const png = crop(shot, geo.frame);

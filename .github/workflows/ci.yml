@@ -81,6 +81,8 @@ jobs:
         run: cargo run --release --locked --example bench_text
       - name: Comment bench
         run: cargo run --release --locked --example bench_comment -- --check bench-budgets.json
+      - name: Review bench
+        run: cargo run --release --locked --example bench_review
       - name: Examples
         run: |
           cargo build --release --locked -p sosie-cli

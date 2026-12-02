@@ -1,5 +1,9 @@
 mod common;
 
+use common::gates::{
+    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, SLACK, STRICT_TOLERANCE,
+    SURFACE_HEIGHT, TOLERANCE,
+};
 use common::{all_fonts, decode_png, json, root, write_report};
 use serde::Deserialize;
 use serde_json::json;
@@ -9,16 +13,10 @@ use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Theme};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-const BUDGET_B: f64 = 0.00815;
-const CAPTURE_LIMIT: f64 = 0.015;
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const PARITY_FIXTURES: usize = 60;
 const FALLBACK_FIXTURES: usize = 15;
-const BLOCK_EDGE: f32 = 0.5;
-const SURFACE_HEIGHT: f32 = 1.0;
-const LINE_WIDTH: f32 = 4.0 / 64.0;
-const MASKED_SHARE: f32 = 0.05;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -328,8 +326,8 @@ fn page_fixtures_within_the_gates() {
                     }
                 }
             }
-            let (gate, pixels) = masked_diff(&pm.rgba, &expected, w, h, &mask, 8, 1);
-            let (strict, _) = masked_diff(&pm.rgba, &expected, w, h, &mask, 2, 0);
+            let (gate, pixels) = masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
+            let (strict, _) = masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
             let ratio = gate as f64 / pixels.max(1) as f64;
             captures.push((key.clone(), ratio));
             let pool = pools

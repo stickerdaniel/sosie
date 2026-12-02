@@ -36,7 +36,7 @@ jobs:
         run: node tools/oracle/gen-rules.mjs --check
       - name: Document links
         run: |
-          node --test tools/check-docs.test.mjs
+          node --test tools/check-docs.test.mjs tools/gallery.test.mjs
           node tools/check-docs.mjs
 
   test:
@@ -85,6 +85,10 @@ jobs:
         run: |
           cargo build --release --locked -p sosie-cli
           tools/check-examples.sh --check target/release/sosie
+      - name: Library examples
+        run: tools/check-examples.sh --library
+      - name: Gallery
+        run: node tools/gallery.mjs --check target/release/sosie
       - name: Examples without network
         if: runner.os == 'Linux'
         run: sudo unshare --net -- env PATH="$PATH" tools/check-examples.sh --check target/release/sosie

@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod gates;
+
 use serde::Deserialize;
 use sosie_core::{
     layout, Advances, Chart, Direction, DisplayList, FamilyList, Fonts, Inline, InlineBackground,

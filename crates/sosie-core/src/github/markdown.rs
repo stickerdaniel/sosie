@@ -880,24 +880,32 @@ impl<'a> Engine<'a> {
     }
 
     fn syntax_name(&self, class: &str) -> &'static str {
-        if class == "pl-s1" {
-            return "pl-s1";
+        match class {
+            "pl-s1" => "pl-s1",
+            "pl-pse" => "pl-pse",
+            _ => self
+                .pal
+                .syntax
+                .iter()
+                .find(|s| s.class == class)
+                .map_or("pl-other", |s| s.class),
         }
-        self.pal
-            .syntax
-            .iter()
-            .find(|s| s.class == class)
-            .map_or("pl-other", |s| s.class)
     }
 
     fn apply_syntax(&self, c: &mut Ctx) {
         let Some(&last) = c.syntax.last() else {
             return;
         };
-        let inside_string = c.syntax[..c.syntax.len() - 1].contains(&"pl-s");
-        let inside_regexp = c.syntax[..c.syntax.len() - 1].contains(&"pl-sr");
+        let outer = &c.syntax[..c.syntax.len() - 1];
+        let inside_string = outer.contains(&"pl-s");
+        let inside_escape = outer
+            .iter()
+            .position(|&s| s == "pl-s")
+            .is_some_and(|i| outer[i..].contains(&"pl-pse"));
+        let inside_regexp = outer.contains(&"pl-sr");
         let class = match last {
             "pl-v" if inside_string => "pl-c1",
+            "pl-s1" if inside_escape => "pl-s",
             "pl-s1" if inside_string => "pl-smi",
             "pl-cce" if inside_regexp => "pl-sr",
             other => other,

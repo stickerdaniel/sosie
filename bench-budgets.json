@@ -27,5 +27,18 @@
         "warmP95Ms": 6.483
       }
     ]
+  },
+  "review": {
+    "warmP50Ms": 77.2,
+    "measured": [
+      {
+        "runner": "ubuntu-latest",
+        "cpu": "not recorded",
+        "run": 46863675256,
+        "commit": "ce4ca66",
+        "warmP50Ms": 38.558,
+        "warmP95Ms": 39.199
+      }
+    ]
   }
 }

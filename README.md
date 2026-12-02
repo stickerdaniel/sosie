@@ -184,7 +184,7 @@ Every gate compares sosie with Chromium 141.0.7390.37 in a Linux container built
 | Comments on issue and pull request pages | 160 |
 | Markdown bodies | 240 |
 | Synthetic text and fills | 480 |
-| Review threads and whole reviews on a pull request page | 200 |
+| Review threads and whole reviews on a pull request page | 216 |
 
 ### Limits
 
@@ -201,7 +201,7 @@ Every gate compares sosie with Chromium 141.0.7390.37 in a Linux container built
 
 A Markdown pool is one theme over both widths. A comment pool is one theme over both pages and widths, with the posted HTML and the HTML from GitHub's Markdown API in separate pools. A synthetic pool is one stratum in one theme. A review pool is one origin in one theme over both widths, with threads and whole reviews in separate pools. The masks cover the controls that sosie leaves out, such as the menu and the copy button. [SPEC.md](SPEC.md#gates) defines each gate and lists the measured pools.
 
-The canary holds reviews with the `COMMENT` event alone, so the `APPROVE` and `REQUEST_CHANGES` summary lines stand outside the gates. A review of more than 10 threads draws every thread with the warning `review-size-unverified`, because the canary measured GitHub's page up to 10 threads. Review threads where sosie's word marks or syntax colors differ from GitHub's stay outside the review pools, each with its reason in its fixture: `suggestion-word-marks-approximate` and `suggestion-highlight-approximate`.
+The canary holds reviews with the `COMMENT` event alone, so the `APPROVE` and `REQUEST_CHANGES` summary lines stand outside the gates. A review of more than 10 threads draws every thread with the warning `review-size-unverified`, because the canary measured GitHub's page up to 10 threads. Review threads where sosie's word marks or syntax colors differ from GitHub's stay outside the review pools, and so do whole reviews that hold such a thread. `sosie resolve` reports the same reason as a warning: `suggestion-word-marks-approximate` and `suggestion-highlight-approximate`. A review by the Copilot reviewer draws the ordinary header without labels and warns `header-special-unsupported`, because GitHub draws a header of its own for that account.
 
 The determinism cases cover four text cases (ASCII, emoji, CJK and right-to-left), the chart in both themes and three synthetic images. Each case has one PNG, one fast PNG and one WebP SHA-256 on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64. CI checks these hashes on every pull request.
 

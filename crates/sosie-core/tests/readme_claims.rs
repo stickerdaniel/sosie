@@ -27,6 +27,12 @@ struct ReviewFixture {
     #[serde(default = "parity")]
     suite: String,
     reason: Option<String>,
+    review: ReviewRef,
+}
+
+#[derive(Deserialize)]
+struct ReviewRef {
+    id: u64,
 }
 
 fn parity() -> String {
@@ -394,11 +400,14 @@ fn readme_counts_equal_the_golden_captures() {
         .iter()
         .filter(|k| parity.contains(k))
         .count();
-    let reviews_in_parity: BTreeSet<String> = review_fixtures()
-        .into_iter()
-        .filter(|f| f.suite == "parity")
-        .map(|f| f.key)
-        .collect();
+    let threads = review_fixtures();
+    let in_parity = |key: &str| match key.strip_prefix("review-") {
+        Some(id) => threads
+            .iter()
+            .filter(|f| f.review.id.to_string() == id)
+            .all(|f| f.suite == "parity"),
+        None => threads.iter().any(|f| f.key == key && f.suite == "parity"),
+    };
     let synthetic: usize = [1, 2]
         .iter()
         .map(|n| {
@@ -417,7 +426,7 @@ fn readme_counts_equal_the_golden_captures() {
             "Review threads and whole reviews on a pull request page",
             json_files("tests/golden/page/review")
                 .iter()
-                .filter(|k| k.starts_with("review-") || reviews_in_parity.contains(*k))
+                .filter(|k| in_parity(k))
                 .count(),
         ),
     ]);

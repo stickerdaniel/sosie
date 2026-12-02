@@ -43,11 +43,17 @@ function resolved(root, entry) {
   };
 }
 
+export function inParity(root, key) {
+  const id = key.startsWith("review-") ? Number(key.slice("review-".length)) : undefined;
+  const threads = readdirSync(join(root, REVIEWS))
+    .filter((f) => f.endsWith(".json") && f !== "pull.json")
+    .map((f) => ({ key: f.slice(0, -".json".length), ...readJson(root, `${REVIEWS}/${f}`) }))
+    .filter((f) => (id === undefined ? f.key === key : f.review?.id === id));
+  return threads.length > 0 && threads.every((f) => (f.suite ?? "parity") === "parity");
+}
+
 function review(root, entry) {
-  if (!entry.fixture.startsWith("review-")) {
-    const fixture = readJson(root, `${REVIEWS}/${entry.fixture}.json`);
-    if ((fixture.suite ?? "parity") !== "parity") throw new Error(`${entry.id}: fixture ${entry.fixture} is not in the parity suite`);
-  }
+  if (!inParity(root, entry.fixture)) throw new Error(`${entry.id}: fixture ${entry.fixture} is not in the parity suite`);
   return join(root, REVIEWS, "resolved", `${entry.fixture}.json`);
 }
 

@@ -658,7 +658,7 @@ fn review_pages_within_the_gates() {
                 avatar: c.avatar.as_deref(),
                 badges: &c.resolved.author.badges,
             };
-            let compared = if c.kind == "thread" && c.suite == "parity" {
+            let compared = if c.suite == "parity" {
                 c.threads.len()
             } else {
                 0

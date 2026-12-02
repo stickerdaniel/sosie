@@ -147,7 +147,8 @@ export function install(root, readme = "README.md") {
   const field = (file, name) => readFileSync(join(root, file), "utf8").match(new RegExp(`^${name} = "(.+)"$`, "m"))?.[1];
   const repository = field("Cargo.toml", "repository");
   const text = stripComments(readFileSync(join(root, readme), "utf8"));
-  const tag = text.match(new RegExp(`${repository}/releases/tag/(v[0-9][^)\\s]*)`))?.[1];
+  const release = `${repository}/releases/tag/`;
+  const tag = targets(text).find((target) => target.startsWith(release))?.slice(release.length);
   if (!tag) return [`${readme}: lacks a link to a release of ${repository}`];
   const want = `cargo install --git ${repository} --tag ${tag} --locked ${field("crates/sosie-cli/Cargo.toml", "name")}`;
   const shown = [...fencedLines(text)].filter((l) => l.startsWith("cargo install"));

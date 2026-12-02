@@ -161,6 +161,8 @@ test("accepts the install line built from the repository and the CLI package", (
 test("reports a README without a release link", () => {
   const root = repo({ ...crates, "README.md": "```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli\n```\n" });
   assert.deepEqual(install(root), ["README.md: lacks a link to a release of https://github.com/o/r"]);
+  const typo = repo({ ...crates, "README.md": "[release](https://github-com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli\n```\n" });
+  assert.deepEqual(install(typo), ["README.md: lacks a link to a release of https://github.com/o/r"]);
 });
 
 test("reports a missing or changed install line", () => {

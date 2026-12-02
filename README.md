@@ -17,7 +17,7 @@ Status: `main` holds the text layout and paint core and the GitHub Markdown body
 
 `SPEC.md` lists the rules the core follows and the gate numbers.
 
-Pixel parity against Chromium: budget B is 0.815 % of pixels per pool of stratum and theme, and each capture may reach 1.5 %. On the synthetic suite the worst pool is sans-prose dark at 0.8080 %, and the worst capture is 0.9656 %. On the Markdown parity suite, 60 comment bodies with paragraphs, headings, lists, quotes, rules, code blocks and inline styles in 4 variants (240 captures), the worst pool is dark at 0.3405 %, and the worst capture is 1.1511 %. The 15 fallback fixtures with unsupported elements count in no pool.
+Pixel parity against Chromium: budget B is 0.815 % of pixels per pool of stratum and theme, and each capture may reach 1.5 %. On the synthetic suite the worst pool is sans-prose dark at 0.8080 %, and the worst capture is 0.9656 %. On the Markdown parity suite, 60 comment bodies with paragraphs, headings, lists, quotes, rules, code blocks and inline styles in 4 variants (240 captures), the worst pool is dark at 0.3355 %, and the worst capture is 1.1511 %. The 15 fallback fixtures with unsupported elements count in no pool.
 
 ## Checks
 

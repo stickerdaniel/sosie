@@ -880,6 +880,9 @@ impl<'a> Engine<'a> {
     }
 
     fn syntax_name(&self, class: &str) -> &'static str {
+        if class == "pl-s1" {
+            return "pl-s1";
+        }
         self.pal
             .syntax
             .iter()

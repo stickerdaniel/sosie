@@ -170,8 +170,8 @@ The 60 parity fixtures in 4 variants give 240 captures. A capture passes when it
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 120 | 0.3405 / 1.2511 % | 1.1511 % (dark-800/m09-mention) |
-| light | 120 | 0.3257 / 1.6996 % | 1.0729 % (light-390/m11-emoji-codes) |
+| dark | 120 | 0.3355 / 1.2470 % | 1.1511 % (dark-800/m09-mention) |
+| light | 120 | 0.3210 / 1.6965 % | 1.0729 % (light-390/m11-emoji-codes) |
 
 All 240 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 

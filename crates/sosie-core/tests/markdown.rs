@@ -595,6 +595,18 @@ fn the_largest_nesting_limit_parses_a_body() {
 }
 
 #[test]
+fn an_identifier_inside_a_string_takes_the_interpolation_color() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let render = |class: &str| {
+        let body =
+            format!(r#"<pre><span class="pl-s">"<span class="{class}">theme</span>"</span></pre>"#);
+        render_markdown(&fonts, &body, &opts).unwrap().list
+    };
+    assert_eq!(render("pl-s1"), render("pl-smi"));
+}
+
+#[test]
 fn width_outside_the_range_fails() {
     let fonts = Fonts::new();
     let l = Limits::default();

@@ -112,18 +112,18 @@ struct Sink {
     children: RefCell<Vec<Vec<NodeId>>>,
     parent: RefCell<Vec<Option<NodeId>>>,
     names: RefCell<Vec<Option<QualName>>>,
-    depth: RefCell<Vec<usize>>,
+    cap: usize,
     deepest: Cell<usize>,
 }
 
 impl Sink {
-    fn new() -> Sink {
+    fn new(cap: usize) -> Sink {
         Sink {
             nodes: RefCell::new(vec![Node::Root]),
             children: RefCell::new(vec![Vec::new()]),
             parent: RefCell::new(vec![None]),
             names: RefCell::new(vec![None]),
-            depth: RefCell::new(vec![0]),
+            cap,
             deepest: Cell::new(0),
         }
     }
@@ -134,7 +134,6 @@ impl Sink {
         self.children.borrow_mut().push(Vec::new());
         self.parent.borrow_mut().push(None);
         self.names.borrow_mut().push(name);
-        self.depth.borrow_mut().push(0);
         nodes.len() - 1
     }
 
@@ -165,10 +164,25 @@ impl Sink {
         self.children.borrow_mut()[parent].insert(index, id);
         self.parent.borrow_mut()[id] = Some(parent);
         if matches!(self.nodes.borrow()[id], Node::Element { .. }) {
-            let mut depth = self.depth.borrow_mut();
-            depth[id] = depth[parent] + 1;
-            self.deepest.set(self.deepest.get().max(depth[id]));
+            self.deepest.set(self.deepest.get().max(self.depth(id)));
         }
+    }
+
+    fn depth(&self, id: NodeId) -> usize {
+        let nodes = self.nodes.borrow();
+        let parents = self.parent.borrow();
+        let mut depth = 0;
+        let mut at = Some(id);
+        while let Some(n) = at {
+            if matches!(nodes[n], Node::Element { .. }) {
+                depth += 1;
+                if depth > self.cap + 1 {
+                    break;
+                }
+            }
+            at = parents[n];
+        }
+        depth.saturating_sub(1)
     }
 }
 
@@ -299,9 +313,10 @@ impl TreeSink for Sink {
 
 const CHUNK: usize = 512;
 
-pub fn parse<E>(html: &str, check: impl Fn(usize) -> Result<(), E>) -> Result<Tree, E> {
+pub fn parse(html: &str, max_depth: usize) -> Result<Tree, usize> {
     let context = QualName::new(None, ns!(html), local_name!("div"));
-    let mut parser = parse_fragment(Sink::new(), Default::default(), context, Vec::new(), false);
+    let sink = Sink::new(max_depth);
+    let mut parser = parse_fragment(sink, Default::default(), context, Vec::new(), false);
     let mut rest = html;
     while !rest.is_empty() {
         let mut at = rest.len().min(CHUNK);
@@ -310,10 +325,15 @@ pub fn parse<E>(html: &str, check: impl Fn(usize) -> Result<(), E>) -> Result<Tr
         }
         let (head, tail) = rest.split_at(at);
         parser.process(StrTendril::from_slice(head));
-        check(parser.tokenizer.sink.sink.deepest.get().saturating_sub(1))?;
+        let deepest = parser.tokenizer.sink.sink.deepest.get();
+        if deepest > max_depth {
+            return Err(deepest);
+        }
         rest = tail;
     }
     let tree = parser.finish();
-    check(tree.depth())?;
-    Ok(tree)
+    match tree.depth() {
+        depth if depth > max_depth => Err(depth),
+        _ => Ok(tree),
+    }
 }

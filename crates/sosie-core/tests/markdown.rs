@@ -444,15 +444,13 @@ fn nesting_above_the_limit_fails() {
 fn nesting_stops_the_parse_near_the_limit() {
     let fonts = Fonts::new();
     let max = Limits::default().max_nesting;
-    let got = render_markdown(
-        &fonts,
-        &"<div>".repeat(200_000),
-        &Options::new(454.0, Theme::Light),
-    );
-    let Err(MarkdownError::Limit(LimitError::Nesting { depth, .. })) = got else {
-        panic!("{got:?}");
-    };
-    assert!(depth > max && depth < 2 * max, "{depth}");
+    for body in ["<div>".repeat(200_000), "<b><i><div></b>".repeat(20_000)] {
+        let got = render_markdown(&fonts, &body, &Options::new(454.0, Theme::Light));
+        let Err(MarkdownError::Limit(LimitError::Nesting { depth, .. })) = got else {
+            panic!("{got:?}");
+        };
+        assert!(depth > max && depth < 2 * max, "{depth}");
+    }
 }
 
 fn warned(out: &sosie_core::github::markdown::Rendered) -> Vec<&str> {

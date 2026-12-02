@@ -129,7 +129,10 @@ pub fn render_markdown(
     limits.surface(opts.width, opts.font_scale)?;
     limits.page_y(opts.page_y)?;
     limits.output(opts.width, 1.0, opts.dpr)?;
-    let tree = html::parse(body_html, |depth| limits.nesting(depth))?;
+    let tree = html::parse(body_html, limits.max_nesting).map_err(|depth| LimitError::Nesting {
+        depth,
+        max: limits.max_nesting,
+    })?;
     let pal = match opts.theme {
         Theme::Light => &rules::LIGHT,
         Theme::Dark => &rules::DARK,

@@ -117,16 +117,6 @@ impl Limits {
         Ok(())
     }
 
-    pub(crate) fn nesting(&self, depth: usize) -> Result<(), LimitError> {
-        if depth > self.max_nesting {
-            return Err(LimitError::Nesting {
-                depth,
-                max: self.max_nesting,
-            });
-        }
-        Ok(())
-    }
-
     pub(crate) fn page_y(&self, page_y: f32) -> Result<(), LimitError> {
         if (0.0..1.0).contains(&page_y) {
             Ok(())

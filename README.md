@@ -1,6 +1,7 @@
 # sosie
 
 [![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)
+[![release](https://img.shields.io/github/v/release/stickerdaniel/sosie?sort=semver)](https://github.com/stickerdaniel/sosie/releases/latest)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 sosie draws GitHub issue and pull request comments, review threads with suggested changes and whole reviews as images, without a browser. Each image shows the comment as github.com draws it, in light and dark, as lossless WebP or PNG. An agent can check its comment as an image before it posts it.
@@ -19,11 +20,29 @@ The same issue comment at 390 px, the phone width: captured from github.com in C
 
 ## Install
 
+The [v0.1.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.1.0) holds one archive per platform with the `sosie` binary and its licence files. On an Apple silicon Mac:
+
 ```sh
-cargo install --git https://github.com/stickerdaniel/sosie --locked sosie-cli
+curl -fsSLO https://github.com/stickerdaniel/sosie/releases/download/v0.1.0/sosie-0.1.0-darwin-arm64.tar.gz
+tar -xzf sosie-0.1.0-darwin-arm64.tar.gz
+./sosie-0.1.0-darwin-arm64/sosie --version
 ```
 
-The command builds the `sosie` binary from source and needs Rust with Cargo. sosie has no binary release yet.
+| Platform | Archive |
+| --- | --- |
+| macOS, Apple silicon | `sosie-0.1.0-darwin-arm64.tar.gz` |
+| macOS, Intel | `sosie-0.1.0-darwin-x64.tar.gz` |
+| Linux x86-64, glibc 2.35 or newer | `sosie-0.1.0-linux-x64.tar.gz` |
+| Linux arm64, glibc 2.35 or newer | `sosie-0.1.0-linux-arm64.tar.gz` |
+| Windows x86-64 | `sosie-0.1.0-win32-x64.zip` |
+
+`SHA256SUMS` in the release lists each archive's digest. GitHub attests each archive's build, and `gh attestation verify <archive> --repo stickerdaniel/sosie` checks that the release workflow built it from the tagged commit.
+
+To build from source with Rust and Cargo:
+
+```sh
+cargo install --git https://github.com/stickerdaniel/sosie --tag v0.1.0 --locked sosie-cli
+```
 
 ## Usage
 

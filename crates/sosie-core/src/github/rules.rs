@@ -45,7 +45,7 @@ pub(crate) const HEADINGS: [Block; 6] = [
     Block { size: 17.5, line_height: 21.875, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
     Block { size: 14.0, line_height: 17.5, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
     Block { size: 12.25, line_height: 15.3125, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
-    Block { size: 11.9, line_height: 14.875, weight: 600, margin_bottom: 0.0, padding_bottom: 0.0, border_bottom: 0.0 },
+    Block { size: 11.9, line_height: 14.875, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
 ];
 pub(crate) const LIST_INDENT: f32 = 28.0;
 pub(crate) const LIST_MARGIN: f32 = 16.0;

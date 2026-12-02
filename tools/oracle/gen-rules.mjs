@@ -84,6 +84,9 @@ const SYNTAX = [
 const body = layout("body", ["height", "verticalAlign", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "listStyleType"]);
 const base = px(body.fontSize);
 const headings = ["h1", "h2", "h3", "h4", "h5", "h6"].map((h) => layout(h, ["height"]));
+const headingBottom = new Set(headings.slice(0, 5).map((h) => h.marginBottom));
+if (headingBottom.size !== 1) throw new Error(`h1 to h5 margin-bottom differ: ${[...headingBottom]}`);
+headings[5] = { ...headings[5], marginBottom: headings[0].marginBottom };
 const headingMargin = px(rule("heading")[0].r.marginTop);
 const p = layout("p", ["height", "listStyleType"]);
 const ul = layout("ul", ["height", "listStyleType"]);

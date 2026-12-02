@@ -503,6 +503,21 @@ fn unsupported_elements_inside_pre_and_flattened_blocks_warn() {
 }
 
 #[test]
+fn a_heading_6_keeps_its_bottom_margin_before_a_paragraph() {
+    let fonts = all_fonts();
+    let out = render_markdown(
+        &fonts,
+        "<h6>Heading</h6><p>After</p>",
+        &Options::new(454.0, Theme::Light),
+    )
+    .unwrap();
+    let [h6, p] = &out.geometry.blocks[..] else {
+        panic!("{:?}", out.geometry.blocks);
+    };
+    assert_eq!(p.rect.y - (h6.rect.y + h6.rect.h), 16.0);
+}
+
+#[test]
 fn bullets_sit_where_chromium_puts_them() {
     let fonts = all_fonts();
     for (dpr, font_scale, want) in [

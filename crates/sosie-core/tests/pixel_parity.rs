@@ -1,5 +1,6 @@
 mod common;
 
+use common::gates::{BUDGET_B, CAPTURE_LIMIT, SLACK, STRICT_TOLERANCE, TOLERANCE};
 use common::{
     all_fonts, case_height, decode_png, diff_ratio, json, paint_case, root, write_report, CaseBox,
     PaintCase, CASE_PADDING, PRE_PADDING,
@@ -9,8 +10,6 @@ use sosie_core::{rasterize, Limits};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
-const BUDGET_B: f64 = 0.00815;
-const CAPTURE_LIMIT: f64 = 0.015;
 const DPR: f32 = 2.0;
 const TEXT_STRATA: [&str; 3] = ["sans-prose", "mono-code", "emoji"];
 
@@ -112,8 +111,8 @@ fn text_and_fills_raster_within_budget_b() {
             let pm =
                 rasterize(&fonts, &list, DPR, &limits).unwrap_or_else(|e| panic!("{key}: {e}"));
             assert_eq!((pm.width, pm.height), (cw, ch), "{key}: raster size");
-            let (gate, pixels) = diff_ratio(&pm.rgba, &expected, cw, ch, 8, 1);
-            let (strict, _) = diff_ratio(&pm.rgba, &expected, cw, ch, 2, 0);
+            let (gate, pixels) = diff_ratio(&pm.rgba, &expected, cw, ch, TOLERANCE, SLACK);
+            let (strict, _) = diff_ratio(&pm.rgba, &expected, cw, ch, STRICT_TOLERANCE, 0);
             if TEXT_STRATA.contains(&c.stratum.as_str()) {
                 text_fixtures += 1;
             }

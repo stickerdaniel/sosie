@@ -1,10 +1,10 @@
 mod common;
 
+use common::gates::LINE_WIDTH;
 use common::{all_fonts, json, lay_out, write_report, ChromeLayout, LayoutIn};
 use serde_json::json;
 use std::collections::{BTreeMap, HashMap};
 
-const WIDTH_TOLERANCE: f32 = 4.0 / 64.0;
 const HEIGHT_TOLERANCE: f32 = 1.0 / 64.0;
 const REPORTED: [&str; 1] = ["cjk"];
 const SETS: [(&str, &str); 2] = [
@@ -92,7 +92,7 @@ fn line_breaks_and_widths_match_chromium() {
             for (cline, oline) in c.lines.iter().zip(&painted) {
                 let d = (cline.w - oline.ink_width).abs();
                 s.max_width_diff = s.max_width_diff.max(d);
-                if d > WIDTH_TOLERANCE {
+                if d > LINE_WIDTH {
                     s.width_mismatch_lines += 1;
                     bad = true;
                 }

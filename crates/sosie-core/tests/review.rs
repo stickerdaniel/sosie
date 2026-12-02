@@ -7,7 +7,7 @@ use sosie_core::github::review::{
     render_review, render_thread, DiffRow, Event, Person, Review, Thread, VERIFIED_THREADS,
 };
 use sosie_core::github::{Instant, Options, Origin};
-use sosie_core::Theme;
+use sosie_core::{Item, Theme};
 
 const DEPTH: usize = 128;
 
@@ -189,4 +189,42 @@ fn a_posted_body_and_an_endpoint_body_draw_one_suggestion_alike() {
         heights.push(out.report.height);
     }
     assert!((heights[0] - heights[1]).abs() <= 1.0, "{heights:?}");
+}
+
+#[test]
+fn touching_word_marks_draw_one_box() {
+    let fonts = all_fonts();
+    let row = DiffRow {
+        kind: RowKind::Addition,
+        left: None,
+        right: Some(18),
+        html: "        total <span class=\"x\">= total</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">saturating_add</span><span class=\"pl-kos x\">(</span>1);".to_string(),
+    };
+    let thread = Thread {
+        path: "src/parser.rs",
+        rows: std::slice::from_ref(&row),
+        range: None,
+        body_html: "<p>One box.</p>",
+        suggestions: &[],
+    };
+    let badges = Vec::new();
+    let out = render_thread(
+        &fonts,
+        &person(&badges),
+        at("2026-12-01T12:00:00Z"),
+        at("2026-12-02T12:00:00Z"),
+        &thread,
+        &Options::new(1200.0, Theme::Light),
+    )
+    .unwrap();
+    let marks: Vec<(f32, f32)> = out
+        .list
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::TextBackground { x0, x1, radius, .. } if *radius > 0.0 => Some((*x0, *x1)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks.len(), 1, "{marks:?}");
 }

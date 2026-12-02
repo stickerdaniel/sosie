@@ -8,7 +8,7 @@ export const COMMANDS = "examples/commands.sh";
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 
 export const stripFences = (text) => text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$/gm, "");
-const stripCode = (text) => stripFences(text).replace(/(`+)[\s\S]*?\1/g, "");
+export const stripCode = (text) => stripFences(text).replace(/(`+)[\s\S]*?\1/g, "");
 
 const TAG = /<([a-z][a-z0-9-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/gi;
 
@@ -73,7 +73,9 @@ export function slugs(markdown) {
 
 const unbracket = (dest) => dest.replace(/^<(.*)>$/, "$1");
 
-export const stripComments = (text) => text.replace(/<!--[\s\S]*?-->/g, "");
+const VISIBLE = /^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[^\n]*$|(`+)[\s\S]*?\3|<!--[\s\S]*?(?:-->|$(?![\s\S]))/gm;
+
+export const stripComments = (text) => text.replace(VISIBLE, (m) => (m.startsWith("<!--") ? "" : m));
 
 export function targets(markdown) {
   const text = stripCode(markdown);

@@ -56,3 +56,14 @@ test("swapped columns and a stray image fail", () => {
     "docs/GALLERY.md: missing m02-prose-wrap-800",
   ]);
 });
+
+test("a comparison inside inline code or with a negated dark query fails", () => {
+  const code = (text) => text.replace(/<table>[\s\S]*?<\/table>/, (block) => "`" + block.replace(/\n/g, " ") + "`");
+  assert.deepEqual(references(copy({ "README.md": code }), manifest), ["README.md: 2 gallery entries, at least 3 required"]);
+  const negated = (text) => first(text, 'media="(prefers-color-scheme: dark)"', 'media="not (prefers-color-scheme: dark)"');
+  assert.deepEqual(references(copy({ "README.md": negated }), manifest), [
+    "README.md: a picture needs one dark source and one img",
+    "README.md: m36-python-390 shows sosie, expected chromium, sosie",
+    "README.md: 2 gallery entries, at least 3 required",
+  ]);
+});

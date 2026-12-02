@@ -94,7 +94,14 @@ fn ticks(line: &str) -> Vec<&str> {
 fn table(section: &str) -> Vec<Vec<String>> {
     section
         .lines()
-        .filter(|l| l.starts_with('|'))
+        .skip_while(|l| !l.starts_with('|'))
+        .take_while(|l| !l.trim().is_empty())
+        .inspect(|l| {
+            assert!(
+                l.starts_with('|'),
+                "README.md table line {l:?} does not start with \"|\""
+            )
+        })
         .skip(2)
         .map(|l| {
             l.trim_matches('|')

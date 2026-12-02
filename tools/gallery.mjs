@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { stripComments, stripFences, targets } from "./check-docs.mjs";
+import { stripCode, stripComments, targets } from "./check-docs.mjs";
 
 export const GALLERY = "docs/gallery";
 export const MANIFEST = `${GALLERY}/manifest.json`;
@@ -66,14 +66,14 @@ const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`,
 
 function displayed(root, doc) {
   const file = join(root, doc);
-  const text = stripComments(stripFences(readFileSync(file, "utf8")));
+  const text = stripCode(stripComments(readFileSync(file, "utf8")));
   const path = (t) => relative(root, resolve(dirname(file), decodeURIComponent(t.split(/[?#]/)[0])));
   const errors = [];
   const shown = [];
   const outside = text.replace(/<picture>[\s\S]*?<\/picture>/gi, (picture) => {
     const sources = [...picture.matchAll(/<source\b[^>]*>/gi)].map((m) => m[0]);
     const imgs = [...picture.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
-    const dark = sources.length === 1 && /prefers-color-scheme:\s*dark/.test(attr(sources[0], "media") ?? "") ? attr(sources[0], "srcset") : undefined;
+    const dark = sources.length === 1 && /^\(\s*prefers-color-scheme:\s*dark\s*\)$/.test(attr(sources[0], "media") ?? "") ? attr(sources[0], "srcset") : undefined;
     const light = imgs.length === 1 ? attr(imgs[0], "src") : undefined;
     if (!dark || !light) {
       errors.push(`${doc}: a picture needs one dark source and one img`);

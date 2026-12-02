@@ -167,3 +167,13 @@ test("reports a missing or changed install line", () => {
   const hidden = repo({ ...crates, "README.md": "<!--\n```sh\ncargo install --git https://github.com/o/r --locked sosie-cli\n```\n-->\n" });
   assert.deepEqual(install(hidden), ['README.md: lacks the install line "cargo install --git https://github.com/o/r --locked sosie-cli"']);
 });
+
+test("reads code blocks as shown: comment markers inside a fence stay, an unclosed comment hides the rest", () => {
+  const literal = repo({ ...crates, "README.md": "```sh\ncargo install --git https://github.com/o/r --locked sosie<!-- x -->-cli\n```\n" });
+  assert.deepEqual(install(literal), [
+    'README.md: "cargo install --git https://github.com/o/r --locked sosie<!-- x -->-cli" differs from "cargo install --git https://github.com/o/r --locked sosie-cli"',
+    'README.md: lacks the install line "cargo install --git https://github.com/o/r --locked sosie-cli"',
+  ]);
+  const unclosed = repo({ ...crates, "README.md": "<!--\n```sh\ncargo install --git https://github.com/o/r --locked sosie-cli\n```\n" });
+  assert.deepEqual(install(unclosed), ['README.md: lacks the install line "cargo install --git https://github.com/o/r --locked sosie-cli"']);
+});

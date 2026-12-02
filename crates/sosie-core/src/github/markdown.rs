@@ -1240,12 +1240,12 @@ impl<'a> Engine<'a> {
                 let ascent = face.rounded_metrics(m.size, self.dpr > 1.0).0 as i32;
                 let offset = ascent * 2 / 3;
                 let bullet = ((offset + 1) / 2) as f32;
-                let rect = Rect {
+                let rect = self.snapped(Rect {
                     x: content_x - (offset + 7) as f32,
                     y: snapped - ascent as f32 + (3 * (ascent - offset) / 2) as f32,
                     w: bullet,
                     h: bullet,
-                };
+                });
                 let item = match m.depth {
                     0 | 1 => Item::Fill {
                         shape: Shape {

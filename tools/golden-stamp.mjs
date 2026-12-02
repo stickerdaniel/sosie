@@ -64,6 +64,7 @@ function pageCapture(dir, masks) {
   return {
     reference: verified(join(dir, "verify.json")),
     browser: stamp.browser,
+    ...(stamp.harness ? { harness: stamp.harness } : {}),
     launchArgs: stamp.launchArgs,
     clock: stamp.clock,
     locale: "en-US",

@@ -786,7 +786,7 @@
         "tests/golden/page/comment/light-800/m57-bug-report.json": "9465cd9d0f6bdd663b39057ae9ae8691eec3fff55a30c4dd23a15fca41f57da5"
       },
       "harness": {
-        "tools/oracle/comments.mjs": "b3e916bc85c77623f3d8ac79678f874123a60237ea160d937a62d1db5ca13d54",
+        "tools/oracle/comments.mjs": "3ddff431fa603c755312868c18c467cee0aa0eae013b1bd983506665418a6859",
         "tools/oracle/lib.mjs": "7abadd129aa3efbb8c814ed7c174c7cc012966089d6ce449471cb0ef6b59c386",
         "tools/oracle/capture-comments.sh": "37a300d9287bf4093c9ad3cca4ad784ab1baa4d5b97610fc436ef6fb2a49d204",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
@@ -805,6 +805,7 @@
           "date": "2026-12-02T02:45:06.914Z"
         },
         "browser": "141.0.7390.37",
+        "harness": "b3e916bc85c77623f3d8ac79678f874123a60237ea160d937a62d1db5ca13d54",
         "launchArgs": [
           "--font-render-hinting=none",
           "--disable-lcd-text"

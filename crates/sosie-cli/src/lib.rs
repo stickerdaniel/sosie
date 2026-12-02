@@ -258,11 +258,18 @@ pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) ->
     let clock = SystemClock {
         start: std::time::Instant::now(),
     };
-    run_with(args, stdout, &LazyNet(OnceCell::new()), &clock)
+    run_with(
+        args,
+        &mut io::stdin().lock(),
+        stdout,
+        &LazyNet(OnceCell::new()),
+        &clock,
+    )
 }
 
 pub fn run_with(
     args: impl IntoIterator<Item = OsString>,
+    stdin: &mut dyn Read,
     stdout: &mut impl Write,
     fetch: &dyn Fetch,
     clock: &dyn Clock,
@@ -275,18 +282,22 @@ pub fn run_with(
         Invocation::Help(c) => out(stdout, &table::usage(c)),
         Invocation::Version => out(stdout, &format!("sosie {}", env!("CARGO_PKG_VERSION"))),
         Invocation::Run(p) => match p.command.name {
-            "chart" => chart_command(&p, stdout),
-            "render" => render_command(&p, stdout),
-            "explain" => explain_command(&p, stdout),
-            "resolve" => resolve_command(&p, stdout, fetch, clock),
+            "chart" => chart_command(&p, stdin, stdout),
+            "render" => render_command(&p, stdin, stdout),
+            "explain" => explain_command(&p, stdin, stdout),
+            "resolve" => resolve_command(&p, stdin, stdout, fetch, clock),
             other => unreachable!("command {other} has no handler"),
         },
     }
 }
 
-fn read_input(path: &OsStr, max: Option<usize>) -> Result<(Vec<u8>, String), Error> {
-    let (reader, name): (Box<dyn Read>, String) = if path == "-" {
-        (Box::new(io::stdin().lock()), "stdin".to_string())
+fn read_input(
+    path: &OsStr,
+    stdin: &mut dyn Read,
+    max: Option<usize>,
+) -> Result<(Vec<u8>, String), Error> {
+    let (reader, name): (Box<dyn Read + '_>, String) = if path == "-" {
+        (Box::new(stdin), "stdin".to_string())
     } else {
         let name = shown(Path::new(path));
         let file = std::fs::File::open(path).map_err(|e| failure(&name, e))?;
@@ -346,13 +357,13 @@ fn write_images(
     Ok(())
 }
 
-fn chart_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
+fn chart_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> Result<(), Error> {
     let width: u32 = p
         .text("--width")?
         .parse()
         .map_err(|_| usage(Some(p.command), "--width", "needs a whole number of CSS px"))?;
     let format = p.format()?;
-    let (json, name) = read_input(&p.positionals[0], None)?;
+    let (json, name) = read_input(&p.positionals[0], stdin, None)?;
     let parsed = input::parse(&json).map_err(|why| input(&name, why))?;
     let chart = Chart::new(parsed.title, parsed.metrics).map_err(|e| input(&name, e))?;
     let fonts = Fonts::new();
@@ -383,21 +394,23 @@ struct Surface {
     name: String,
 }
 
-fn body_text(html: &str) -> String {
-    sosie_core::github::body_text(html, Limits::default().max_nesting)
+fn body_text(html: &str, name: &str) -> Result<String, Error> {
+    let limits = Limits::default();
+    limits.html(html).map_err(|e| limit(&e, name))?;
+    Ok(sosie_core::github::body_text(html, limits.max_nesting))
 }
 
-fn surface(path: &OsStr) -> Result<Surface, Error> {
-    let (bytes, name) = read_input(path, Some(model::MAX_INPUT_BYTES))?;
+fn surface(path: &OsStr, stdin: &mut dyn Read) -> Result<Surface, Error> {
+    let (bytes, name) = read_input(path, stdin, Some(model::MAX_INPUT_BYTES))?;
     let resolved = Resolved::parse(&bytes).map_err(|e| input(&name, e))?;
     let (text, avatar) = match &resolved {
-        Resolved::Markdown(MarkdownSurface { body, .. }) => (body_text(&body.html), None),
+        Resolved::Markdown(MarkdownSurface { body, .. }) => (body_text(&body.html, &name)?, None),
         Resolved::Comment(c) => (
             format!(
                 "{} {} {}",
                 c.author.login,
                 c.author.badges.join(" "),
-                body_text(&c.body.html)
+                body_text(&c.body.html, &name)?
             ),
             c.author.avatar_bytes().map_err(|e| input(&name, e))?,
         ),
@@ -501,11 +514,11 @@ fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
     }
 }
 
-fn render_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
+fn render_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> Result<(), Error> {
     let format = p.format()?;
     let light_opts = options(p, Theme::Light)?;
     let dark_opts = options(p, Theme::Dark)?;
-    let s = surface(&p.positionals[0])?;
+    let s = surface(&p.positionals[0], stdin)?;
     let draw = |opts: &Options| -> Result<(Pixmap, Layout), Error> {
         let layout = lay_out(&s, opts)?;
         let pixmap =
@@ -525,8 +538,8 @@ fn render_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
     Ok(())
 }
 
-fn explain_command(p: &Parsed, stdout: &mut impl Write) -> Result<(), Error> {
-    let s = surface(&p.positionals[0])?;
+fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> Result<(), Error> {
+    let s = surface(&p.positionals[0], stdin)?;
     let mut themes = serde_json::Map::new();
     let mut warnings = Vec::new();
     let mut clipped = 0;
@@ -579,11 +592,16 @@ impl Clock for SystemClock {
 
 fn resolve_command(
     p: &Parsed,
+    stdin: &mut dyn Read,
     stdout: &mut impl Write,
     fetch: &dyn Fetch,
     clock: &dyn Clock,
 ) -> Result<(), Error> {
-    let (bytes, name) = read_input(&p.positionals[0], Some(sosie_resolve::MAX_SPEC_BYTES))?;
+    let (bytes, name) = read_input(
+        &p.positionals[0],
+        stdin,
+        Some(sosie_resolve::MAX_SPEC_BYTES),
+    )?;
     let spec = Spec::parse(&bytes).map_err(|e| input(&name, e))?;
     let target = &p.positionals[1];
     let targets = if target == "-" {

@@ -259,60 +259,16 @@ impl Session<'_> {
     }
 }
 
-fn container_content(line: &str) -> &str {
-    let mut rest = line;
-    loop {
-        let t = rest.trim_start_matches(' ');
-        if let Some(r) = t.strip_prefix('>') {
-            rest = r;
-            continue;
-        }
-        let digits = t.len() - t.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        let marker = ["- ", "* ", "+ "]
-            .iter()
-            .find_map(|m| t.strip_prefix(m))
-            .or_else(|| {
-                (1..=9)
-                    .contains(&digits)
-                    .then(|| {
-                        t[digits..]
-                            .strip_prefix(". ")
-                            .or(t[digits..].strip_prefix(") "))
-                    })
-                    .flatten()
-            });
-        match marker {
-            Some(r) => rest = r,
-            None => return t,
-        }
-    }
-}
-
-pub fn fenced_info_strings(markdown: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut open: Option<(char, usize)> = None;
-    for line in markdown.lines() {
-        let rest = container_content(line);
-        let fence = rest.chars().next().filter(|c| matches!(c, '`' | '~'));
-        let run = fence.map_or(0, |c| rest.chars().take_while(|&x| x == c).count());
-        match (open, fence) {
-            (Some((c, n)), Some(f)) if f == c && run >= n && rest[run..].trim().is_empty() => {
-                open = None;
+fn fenced_info_strings(markdown: &str) -> Vec<String> {
+    use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
+    Parser::new(markdown)
+        .filter_map(|event| match event {
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) => {
+                info.split_whitespace().next().map(str::to_ascii_lowercase)
             }
-            (None, Some(f)) if run >= 3 => {
-                let info = rest[run..].trim();
-                if f == '`' && info.contains('`') {
-                    continue;
-                }
-                open = Some((f, run));
-                if let Some(word) = info.split_whitespace().next() {
-                    out.push(word.to_ascii_lowercase());
-                }
-            }
-            _ => {}
-        }
-    }
-    out
+            _ => None,
+        })
+        .collect()
 }
 
 fn wants_highlight(markdown: &str) -> bool {

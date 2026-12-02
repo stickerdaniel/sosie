@@ -578,10 +578,11 @@ mod resolve_in_process {
         }
     }
 
-    fn run(args: &[&str]) -> (Result<(), sosie_cli::Error>, String) {
+    fn run(args: &[&str], stdin: &[u8]) -> (Result<(), sosie_cli::Error>, String) {
         let mut stdout = Vec::new();
         let result = sosie_cli::run_with(
             args.iter().map(OsString::from),
+            &mut &stdin[..],
             &mut stdout,
             &Recorded,
             &Fixed,
@@ -595,19 +596,23 @@ mod resolve_in_process {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let spec = dir.join("spec.json");
-        fs::write(
-            &spec,
-            r#"{"repo":"stickerdaniel/sosie-canary","body":"```rust\nfn main() {}\n```"}"#,
-        )
-        .unwrap();
+        let spec_json =
+            r#"{"repo":"stickerdaniel/sosie-canary","body":"```rust\nfn main() {}\n```"}"#;
+        fs::write(&spec, spec_json).unwrap();
         let out = dir.join("resolved.json");
-        let (result, stdout) = run(&["resolve", spec.to_str().unwrap(), out.to_str().unwrap()]);
+        let (result, stdout) = run(
+            &["resolve", spec.to_str().unwrap(), out.to_str().unwrap()],
+            b"",
+        );
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(stdout, format!("{}\n", out.display()));
         let written = fs::read_to_string(&out).unwrap();
-        let (result, printed) = run(&["resolve", spec.to_str().unwrap(), "-"]);
+        let (result, printed) = run(&["resolve", spec.to_str().unwrap(), "-"], b"");
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(printed, written);
+        let (result, piped) = run(&["resolve", "-", "-"], spec_json.as_bytes());
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(piped, written);
         let resolved: serde_json::Value = serde_json::from_str(&written).unwrap();
         assert_eq!(resolved["kind"], "markdown");
         assert_eq!(

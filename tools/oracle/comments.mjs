@@ -36,6 +36,18 @@ const fixtures = readdirSync("tests/fixtures/github/markdown")
   .filter((f) => f.suite === "parity" && PAGES.includes(f.page.url));
 const pages = PAGES.map((url) => ({ url, kind: fixtures.find((f) => f.page.url === url).page.kind, fixtures: fixtures.filter((f) => f.page.url === url) }));
 
+async function apiIds(url) {
+  const [, owner, repo, , number] = new URL(url).pathname.split("/");
+  const ids = [];
+  for (let next = `https://api.github.com/repos/${owner}/${repo}/issues/${number}/comments?per_page=100`; next; ) {
+    const r = await fetch(next, { headers: { accept: "application/vnd.github+json" } });
+    if (!r.ok) throw new Error(`${next}: HTTP ${r.status}`);
+    ids.push(...(await r.json()).map((c) => String(c.id)));
+    next = r.headers.get("link")?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
+  }
+  return ids.sort();
+}
+
 function hydration({ ids, ok }) {
   const problems = [];
   const labels = {};
@@ -214,6 +226,7 @@ function crop(png, box) {
   return PNG.sync.write(out);
 }
 
+for (const page of pages) page.api = await apiIds(page.url);
 const browser = await launch();
 const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), pages: [], fixtures: [], avatars: {} };
 mkdirSync(join(outDir, "avatars"), { recursive: true });
@@ -252,10 +265,12 @@ async function capture(theme, width, page) {
     }
     const rule = await tab.evaluate(pageRule, ids);
     if (rule.forms || rule.missing.length) throw new Error(`capture rule fails on ${page.url} in ${variant}: ${rule.forms} forms, missing ${rule.missing.join(", ")}`);
+    const onPage = [...rule.onPage].sort();
+    if (onPage.join() !== page.api.join()) throw new Error(`capture rule fails on ${page.url} in ${variant}: page ids ${onPage.join(", ")} differ from API ids ${page.api.join(", ")}`);
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { ids, ok: false });
     if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);
-    stamp.pages.push({ variant, url: page.url, kind: page.kind, status: resp.status(), forms: rule.forms, fixtures: ids.length, stylesheets: css });
+    stamp.pages.push({ variant, url: page.url, kind: page.kind, status: resp.status(), forms: rule.forms, fixtures: ids.length, apiIds: page.api.length, stylesheets: css });
     for (const f of page.fixtures) {
       const geo = await tab.evaluate(measure, { id: f.id, kind: page.kind });
       const png = crop(shot, geo.frame);

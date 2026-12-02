@@ -468,6 +468,22 @@ fn fences_inside_quotes_and_lists_ask_for_highlighting() {
 }
 
 #[test]
+fn a_fence_ends_with_its_quote() {
+    let body = "> ~~~txt\n> literal\n\n~~~rust\nfn main() {}\n~~~";
+    let (resolved, posts) = markdown_body(body, vec![unhighlighted_rust(), unhighlighted_rust()]);
+    assert_eq!(posts, 2);
+    assert_eq!(warnings(&resolved), ["highlight-unavailable"]);
+}
+
+#[test]
+fn an_indented_fence_is_literal_code() {
+    let body = "    ~~~rust\n    fn main() {}\n    ~~~";
+    let (resolved, posts) = markdown_body(body, vec![unhighlighted_rust()]);
+    assert_eq!(posts, 1);
+    assert_eq!(warnings(&resolved), Vec::<String>::new());
+}
+
+#[test]
 fn prose_that_mentions_a_pl_class_is_no_highlighting() {
     let body = "class=\"pl-fake\n\n```rust\nfn main() {}\n```";
     let prose = "<p>class=\"pl-fake</p>\n";

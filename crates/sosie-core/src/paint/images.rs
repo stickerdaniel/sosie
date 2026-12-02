@@ -73,26 +73,35 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
 
 fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
     let corrupt = |e: png::DecodingError| ImageError::Corrupt(e.to_string());
-    let mut decoder = png::Decoder::new_with_limits(
-        Cursor::new(bytes),
-        png::Limits {
-            bytes: usize::try_from(limits.max_decoded_bytes).unwrap_or(usize::MAX),
-        },
-    );
-    decoder.set_transformations(png::Transformations::normalize_to_color8());
-    let mut reader = decoder.read_info().map_err(corrupt)?;
-    let (width, height) = (reader.info().width, reader.info().height);
+    let read = |budget: u64| {
+        let mut decoder = png::Decoder::new_with_limits(
+            Cursor::new(bytes),
+            png::Limits {
+                bytes: usize::try_from(budget).unwrap_or(usize::MAX),
+            },
+        );
+        decoder.set_transformations(png::Transformations::normalize_to_color8());
+        decoder.set_ignore_text_chunk(true);
+        decoder.set_ignore_iccp_chunk(true);
+        decoder.read_info().map_err(corrupt)
+    };
+    let header = read(limits.max_decoded_bytes)?;
+    let (width, height) = (header.info().width, header.info().height);
     let rgba_bytes = limits.image_size(width, height)?;
-    let size = reader
+    let size = header
         .output_buffer_size()
         .ok_or(ImageError::Limit(LimitError::ImageSize { width, height }))?;
-    let both = rgba_bytes.saturating_add(size as u64);
-    if both > limits.max_decoded_bytes {
-        return Err(ImageError::Limit(LimitError::DecodedBytes {
-            bytes: both,
+    drop(header);
+    let reserved = rgba_bytes.saturating_add(size as u64);
+    let rest = limits
+        .max_decoded_bytes
+        .checked_sub(reserved)
+        .filter(|&r| r > 0)
+        .ok_or(ImageError::Limit(LimitError::DecodedBytes {
+            bytes: reserved,
             max: limits.max_decoded_bytes,
-        }));
-    }
+        }))?;
+    let mut reader = read(rest)?;
     let mut buf = vec![0; size];
     let info = reader.next_frame(&mut buf).map_err(corrupt)?;
     let (w, h) = (info.width, info.height);
@@ -226,8 +235,16 @@ mod tests {
             decode(&bytes, &tight).unwrap_err().code(),
             "image-too-large"
         );
-        let roomy = Limits {
+        let exact = Limits {
             max_decoded_bytes: 8 << 20,
+            ..Limits::default()
+        };
+        assert_eq!(
+            decode(&bytes, &exact).unwrap_err().code(),
+            "image-too-large"
+        );
+        let roomy = Limits {
+            max_decoded_bytes: 9 << 20,
             ..Limits::default()
         };
         assert_eq!(decode(&bytes, &roomy).unwrap().width, 1024);

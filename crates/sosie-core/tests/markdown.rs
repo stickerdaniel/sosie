@@ -545,6 +545,39 @@ fn bullets_sit_where_chromium_puts_them() {
 }
 
 #[test]
+fn items_without_their_own_line_keep_their_markers() {
+    let fonts = all_fonts();
+    let opts = Options {
+        dpr: 2.0,
+        ..Options::new(400.0, Theme::Light)
+    };
+    for (body, want) in [
+        (
+            "<ul><li></li><li>x</li></ul>",
+            [[12.0, 8.0, 5.0], [12.0, 33.0, 5.0]],
+        ),
+        (
+            "<ul><li><ul><li>x</li></ul></li></ul>",
+            [[12.0, 8.0, 5.0], [39.5, 7.5, 6.0]],
+        ),
+    ] {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        let markers: Vec<[f32; 3]> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Fill { shape, .. } | Item::Border { shape, .. } => {
+                    Some([shape.rect.x, shape.rect.y, shape.rect.w])
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(markers, want, "{body}");
+    }
+}
+
+#[test]
 fn width_outside_the_range_fails() {
     let fonts = Fonts::new();
     let l = Limits::default();

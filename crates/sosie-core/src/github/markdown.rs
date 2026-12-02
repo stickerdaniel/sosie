@@ -155,7 +155,7 @@ pub fn render_markdown(
         clipped: 0,
         geometry: Geometry::default(),
         waiting: Vec::new(),
-        marker: None,
+        markers: Vec::new(),
     };
     let root = Ctx::root(pal, opts.font_scale);
     let origin = opts.page_y - lift;
@@ -294,6 +294,7 @@ struct Spec {
     border_bottom: Option<(f32, Rgba)>,
     background: Option<(Rgba, f32)>,
     min_height: f32,
+    marker: Option<usize>,
 }
 
 impl Spec {
@@ -307,6 +308,7 @@ impl Spec {
             border_bottom: None,
             background: None,
             min_height: 0.0,
+            marker: None,
         }
     }
 }
@@ -337,7 +339,7 @@ struct Engine<'a> {
     clipped: usize,
     geometry: Geometry,
     waiting: Vec<usize>,
-    marker: Option<Marker>,
+    markers: Vec<Marker>,
 }
 
 const BLOCKS: &[&str] = &[
@@ -606,15 +608,14 @@ impl<'a> Engine<'a> {
             color: ctx.color,
             size: ctx.size,
         });
-        let is_li = marker.is_some();
-        if is_li {
-            self.marker = marker;
+        let pending = self.markers.len();
+        if let Some(m) = marker {
+            spec.marker = Some(pending);
+            self.markers.push(m);
         }
         ctx.block = spec.tag;
         self.boxed(id, &ctx, x, w, flow, spec, edges)?;
-        if is_li {
-            self.marker = None;
-        }
+        self.markers.truncate(pending);
         Ok(())
     }
 
@@ -682,6 +683,9 @@ impl<'a> Engine<'a> {
             flow.y += spec.min_height;
         } else {
             self.children(id, ctx, x + bl + pl, w - bl - pl - pr, flow, edges)?;
+        }
+        if spec.marker.is_some_and(|i| self.markers.len() > i) {
+            self.strut(ctx, w - bl - pl - pr, flow)?;
         }
         let top = top.unwrap_or_else(|| self.geometry.blocks[index].rect.y);
         let bottom_edge = pb > 0.0 || bb > 0.0;
@@ -1194,15 +1198,40 @@ impl<'a> Engine<'a> {
         }
     }
 
-    fn marker_at(&mut self, laid: &TextLayout, top: f32, ctx: &Ctx) {
-        let Some(m) = self.marker.take() else {
-            return;
+    fn strut(&mut self, ctx: &Ctx, w: f32, flow: &mut Flow) -> Result<(), MarkdownError> {
+        let mut c = ctx.clone();
+        c.ws = WhiteSpace::Pre;
+        c.background = None;
+        let para = Para {
+            inlines: vec![Inline::Text {
+                text: " ".to_string(),
+                style: self.style(&c),
+            }],
+            deco: vec![Deco {
+                underline: false,
+                strike: false,
+                shift: 0.0,
+            }],
         };
+        let laid = self.lay(&para, &c, w, OverflowWrap::Anywhere)?;
+        let top = self.resolve(flow);
+        self.marker_at(&laid, top, &c);
+        flow.y = top + laid.height;
+        Ok(())
+    }
+
+    fn marker_at(&mut self, laid: &TextLayout, top: f32, ctx: &Ctx) {
         let Some(line) = laid.lines.first() else {
             return;
         };
         let baseline = top + line.baseline;
         let snapped = self.snap(top + line.top) + line.baseline - line.top;
+        for m in std::mem::take(&mut self.markers) {
+            self.draw_marker(m, baseline, snapped, ctx);
+        }
+    }
+
+    fn draw_marker(&mut self, m: Marker, baseline: f32, snapped: f32, ctx: &Ctx) {
         let content_x = m.x;
         match m.kind {
             ListKind::Unordered => {

@@ -1080,6 +1080,8 @@ struct Who {
     now: String,
 }
 
+const COPILOT: &str = "Copilot";
+
 fn who(
     session: &Session<'_>,
     preview: &Preview,
@@ -1095,6 +1097,13 @@ fn who(
             element: "badge".to_string(),
         });
     }
+    let copilot = p.bot && p.login == COPILOT;
+    if copilot {
+        warnings.push(Note {
+            code: "header-special-unsupported".to_string(),
+            element: "header".to_string(),
+        });
+    }
     let avatar = crate::avatar(session, &p.avatar_url)?;
     let now = preview
         .now
@@ -1102,11 +1111,15 @@ fn who(
         .unwrap_or_else(|| clock.now().to_string());
     Ok(Who {
         author: Author {
-            badges: badges(
-                preview.author_association.as_deref().unwrap_or("NONE"),
-                p.bot,
-                is_author,
-            ),
+            badges: if copilot {
+                Vec::new()
+            } else {
+                badges(
+                    preview.author_association.as_deref().unwrap_or("NONE"),
+                    p.bot,
+                    is_author,
+                )
+            },
             login: p.login,
             avatar: Some(avatar),
         },

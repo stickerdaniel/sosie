@@ -15,6 +15,7 @@ use std::path::PathBuf;
 const API: &str = "https://api.github.com";
 const CANARY: &str = "stickerdaniel/sosie-canary";
 const AVATAR: &str = "https://avatars.githubusercontent.com/u/63877413?v=4&size=48";
+const COPILOT_AVATAR: &str = "https://avatars.githubusercontent.com/in/946600?v=4&size=48";
 const AVATAR_FILE: &str =
     "avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png";
 const DEPTH: usize = 128;
@@ -257,7 +258,10 @@ impl Fetch for Canary {
         if url == format!("{API}/users/stickerdaniel") {
             return ok(read("api/user-stickerdaniel.json"));
         }
-        if url == AVATAR {
+        if url == format!("{API}/users/copilot-pull-request-reviewer%5Bbot%5D") {
+            return ok(read("api/user-copilot.json"));
+        }
+        if url == AVATAR || url == COPILOT_AVATAR {
             return ok(read(AVATAR_FILE));
         }
         if let Some(rest) = url.strip_prefix(&format!("{repo}/contents/")) {
@@ -533,6 +537,41 @@ fn a_review_resolves_every_comment_into_a_thread() {
     assert_eq!(
         r.threads[1].range.map(|g| (g.start, g.end)),
         Some((Side::Right, Side::Right))
+    );
+}
+
+#[test]
+fn the_copilot_reviewer_gets_an_unlabelled_header_and_a_warning() {
+    let canary = Canary::new(Spans::Always);
+    let review = |login: &str| {
+        let spec = json!({
+            "repo": CANARY,
+            "pr": 14,
+            "commit_id": canary.head,
+            "event": "COMMENT",
+            "body": "One review.",
+            "comments": [],
+            "preview": { "login": login, "author_association": "CONTRIBUTOR" }
+        });
+        let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
+        let Resolved::Review(r) = resolve_any(&spec, &canary, &NoCache, &FixedClock).unwrap()
+        else {
+            panic!("review expected")
+        };
+        let special = r.resolve.is_some_and(|c| {
+            c.warnings
+                .iter()
+                .any(|n| n.code == "header-special-unsupported")
+        });
+        (r.author.badges, special)
+    };
+    assert_eq!(
+        review("copilot-pull-request-reviewer[bot]"),
+        (Vec::<String>::new(), true)
+    );
+    assert_eq!(
+        review("stickerdaniel"),
+        (vec!["Contributor".to_string(), "Author".to_string()], false)
     );
 }
 

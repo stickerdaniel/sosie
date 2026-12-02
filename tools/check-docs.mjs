@@ -145,7 +145,7 @@ export function commands(root, readme = "README.md") {
 
 export function install(root, readme = "README.md") {
   const field = (file, name) => readFileSync(join(root, file), "utf8").match(new RegExp(`^${name} = "(.+)"$`, "m"))?.[1];
-  const want = `cargo install --git ${field("Cargo.toml", "repository")} --locked ${field("crates/sosie-cli/Cargo.toml", "name")}`;
+  const want = `cargo install --git ${field("Cargo.toml", "repository")} --tag v${field("Cargo.toml", "version")} --locked ${field("crates/sosie-cli/Cargo.toml", "name")}`;
   const shown = [...fencedLines(stripComments(readFileSync(join(root, readme), "utf8")))].filter((l) => l.startsWith("cargo install"));
   const errors = shown.filter((l) => l !== want).map((l) => `${readme}: "${l}" differs from "${want}"`);
   if (!shown.includes(want)) errors.push(`${readme}: lacks the install line "${want}"`);

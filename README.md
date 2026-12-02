@@ -25,7 +25,8 @@ The [v0.1.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.1.0)
 ```sh
 curl -fsSLO https://github.com/stickerdaniel/sosie/releases/download/v0.1.0/sosie-0.1.0-darwin-arm64.tar.gz
 tar -xzf sosie-0.1.0-darwin-arm64.tar.gz
-./sosie-0.1.0-darwin-arm64/sosie --version
+sudo mv sosie-0.1.0-darwin-arm64/sosie /usr/local/bin/
+sosie --version
 ```
 
 | Platform | Archive |
@@ -36,7 +37,12 @@ tar -xzf sosie-0.1.0-darwin-arm64.tar.gz
 | Linux arm64, glibc 2.35 or newer | `sosie-0.1.0-linux-arm64.tar.gz` |
 | Windows x86-64 | `sosie-0.1.0-win32-x64.zip` |
 
-`SHA256SUMS` in the release lists each archive's digest. GitHub attests each archive's build, and `gh attestation verify <archive> --repo stickerdaniel/sosie` checks that the release workflow built it from the tagged commit.
+`SHA256SUMS` in the release lists each archive's digest. GitHub attests each archive's build. This command checks that `release.yml` built the archive from the `v0.1.0` tag:
+
+```sh
+gh attestation verify sosie-0.1.0-darwin-arm64.tar.gz --repo stickerdaniel/sosie \
+  --signer-workflow stickerdaniel/sosie/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
+```
 
 To build from source with Rust and Cargo:
 
@@ -46,7 +52,7 @@ cargo install --git https://github.com/stickerdaniel/sosie --tag v0.1.0 --locked
 
 ## Usage
 
-The example comment holds typed emoji and a Chinese, an Arabic and a Hebrew word. Draw it in light and dark:
+The commands below read the example files of this repository, so run them in a clone. The example comment holds typed emoji and a Chinese, an Arabic and a Hebrew word. Draw it in light and dark:
 
 ```sh
 sosie render examples/comment/resolved.json comment

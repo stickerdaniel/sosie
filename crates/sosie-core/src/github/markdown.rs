@@ -163,6 +163,9 @@ pub fn render_markdown_with(
 ) -> Result<Rendered, MarkdownError> {
     let limits = &opts.limits;
     limits.html(body_html)?;
+    for row in suggestions.iter().flat_map(|s| &s.rows) {
+        limits.html(&row.html)?;
+    }
     limits.surface(opts.width, opts.font_scale)?;
     limits.page_y(opts.page_y)?;
     limits.output(opts.width, 1.0, opts.dpr)?;

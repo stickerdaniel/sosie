@@ -321,3 +321,29 @@ fn clipped_code_rows_count_in_the_report() {
         assert_eq!(out.clipped_lines, clipped, "{path}");
     }
 }
+
+#[test]
+fn an_explicit_suggestion_row_has_its_own_html_limit() {
+    use sosie_core::github::code::{CodeRow, Suggestion};
+    use sosie_core::github::markdown::render_markdown_with;
+    let mut opts = Options::new(800.0, Theme::Light);
+    opts.origin = Origin::MarkdownEndpoint;
+    let suggestion = |html: String| {
+        vec![Suggestion {
+            rows: vec![CodeRow {
+                kind: RowKind::Addition,
+                number: Some(1),
+                other: None,
+                html,
+            }],
+        }]
+    };
+    let render = |s: &[Suggestion]| {
+        render_markdown_with(&all_fonts(), "<pre lang=\"suggestion\">x</pre>", &opts, s)
+            .map(|_| ())
+            .map_err(|e| e.code())
+    };
+    assert_eq!(render(&suggestion("x".to_string())), Ok(()));
+    let over = format!("<!--{}-->x", "x".repeat(opts.limits.max_html_bytes));
+    assert_eq!(render(&suggestion(over)), Err("html-too-large"));
+}

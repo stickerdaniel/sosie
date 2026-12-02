@@ -272,10 +272,9 @@ impl Renderer<'_> {
                 let a = (s[3] * c + 127) / 255;
                 let i = ((py * pw + px) * 4) as usize;
                 let inv = 255 - a;
-                for k in 0..3 {
-                    let src = (s[k] * c + 127) / 255;
-                    let dst = self.pm.rgba[i + k] as u32;
-                    self.pm.rgba[i + k] = (src + (dst * inv + 127) / 255).min(255) as u8;
+                for (dst, &channel) in self.pm.rgba[i..i + 3].iter_mut().zip(&s[..3]) {
+                    let src = (channel * c + 127) / 255;
+                    *dst = (src + (*dst as u32 * inv + 127) / 255).min(255) as u8;
                 }
             }
         }

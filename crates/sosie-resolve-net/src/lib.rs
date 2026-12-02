@@ -21,7 +21,7 @@ pub fn is_public(ip: IpAddr) -> bool {
         IpAddr::V4(v4) => is_public_v4(v4),
         IpAddr::V6(v6) => match (v6.to_ipv4_mapped(), v6.segments()) {
             (Some(v4), _) => is_public_v4(v4),
-            ([0x0064, 0xff9b, 0, 0, 0, 0, ..], _) => {
+            (None, [0x0064, 0xff9b, 0, 0, 0, 0, ..]) => {
                 let [.., a, b, c, d] = v6.octets();
                 is_public_v4(Ipv4Addr::new(a, b, c, d))
             }
@@ -400,12 +400,9 @@ mod tests {
         assert_eq!(err.code, "fetch-refused");
     }
 
-    fn hops(
-        answers: Vec<(u16, Option<&str>)>,
-    ) -> (
-        Result<Response, FetchError>,
-        Vec<(String, Option<String>, Method)>,
-    ) {
+    type Hop = (String, Option<String>, Method);
+
+    fn hops(answers: Vec<(u16, Option<&str>)>) -> (Result<Response, FetchError>, Vec<Hop>) {
         let mut seen = Vec::new();
         let mut answers = answers.into_iter();
         let req = Request {

@@ -271,9 +271,7 @@ fn round_to_single_unit(d: Duration, relative_to: Instant, date: Instant) -> Dur
         } else {
             days += round_div(hours, 24);
         }
-    } else if days != 0 && hours >= 12 {
-        days += round_div(hours, 24);
-    } else if days == 0 && hours >= 21 {
+    } else if (days != 0 && hours >= 12) || (days == 0 && hours >= 21) {
         days += round_div(hours, 24);
     }
     if days != 0 || weeks != 0 || months != 0 || years != 0 {

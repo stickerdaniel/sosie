@@ -456,7 +456,7 @@ impl Ctx<'_> {
             html,
             &Options {
                 width,
-                page_y,
+                page_y: page_y.rem_euclid(1.0),
                 limits: crate::limits::Limits {
                     min_width: width.min(self.opts.limits.min_width),
                     ..self.opts.limits

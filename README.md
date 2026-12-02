@@ -25,6 +25,7 @@ The [v0.1.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.1.0)
 ```sh
 curl -fsSLO https://github.com/stickerdaniel/sosie/releases/download/v0.1.0/sosie-0.1.0-darwin-arm64.tar.gz
 tar -xzf sosie-0.1.0-darwin-arm64.tar.gz
+sudo mkdir -p /usr/local/bin
 sudo mv sosie-0.1.0-darwin-arm64/sosie /usr/local/bin/
 sosie --version
 ```

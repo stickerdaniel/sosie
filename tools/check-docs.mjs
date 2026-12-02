@@ -145,8 +145,12 @@ export function commands(root, readme = "README.md") {
 
 export function install(root, readme = "README.md") {
   const field = (file, name) => readFileSync(join(root, file), "utf8").match(new RegExp(`^${name} = "(.+)"$`, "m"))?.[1];
-  const want = `cargo install --git ${field("Cargo.toml", "repository")} --tag v${field("Cargo.toml", "version")} --locked ${field("crates/sosie-cli/Cargo.toml", "name")}`;
-  const shown = [...fencedLines(stripComments(readFileSync(join(root, readme), "utf8")))].filter((l) => l.startsWith("cargo install"));
+  const repository = field("Cargo.toml", "repository");
+  const text = stripComments(readFileSync(join(root, readme), "utf8"));
+  const tag = text.match(new RegExp(`${repository}/releases/tag/(v[0-9][^)\\s]*)`))?.[1];
+  if (!tag) return [`${readme}: lacks a link to a release of ${repository}`];
+  const want = `cargo install --git ${repository} --tag ${tag} --locked ${field("crates/sosie-cli/Cargo.toml", "name")}`;
+  const shown = [...fencedLines(text)].filter((l) => l.startsWith("cargo install"));
   const errors = shown.filter((l) => l !== want).map((l) => `${readme}: "${l}" differs from "${want}"`);
   if (!shown.includes(want)) errors.push(`${readme}: lacks the install line "${want}"`);
   return errors;

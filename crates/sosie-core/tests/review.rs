@@ -6,7 +6,7 @@ use sosie_core::github::code::{posted_suggestions, RowKind};
 use sosie_core::github::review::{
     render_review, render_thread, DiffRow, Event, Person, Review, Thread, VERIFIED_THREADS,
 };
-use sosie_core::github::{Instant, Options, Origin};
+use sosie_core::github::{Instant, Options, Origin, Report};
 use sosie_core::{Item, Theme};
 
 const DEPTH: usize = 128;
@@ -227,4 +227,97 @@ fn touching_word_marks_draw_one_box() {
         })
         .collect();
     assert_eq!(marks.len(), 1, "{marks:?}");
+}
+
+fn thread_of<'a>(path: &'a str, rows: &'a [DiffRow], body_html: &'a str) -> Thread<'a> {
+    Thread {
+        path,
+        rows,
+        range: None,
+        body_html,
+        suggestions: &[],
+    }
+}
+
+fn render_one(thread: &Thread<'_>, opts: &Options) -> Result<Report, String> {
+    render_thread(
+        &all_fonts(),
+        &person(&[]),
+        at("2026-12-01T12:00:00Z"),
+        at("2026-12-02T12:00:00Z"),
+        thread,
+        opts,
+    )
+    .map(|r| r.report)
+    .map_err(|e| e.code().to_string())
+}
+
+#[test]
+fn code_rows_nested_past_the_limit_fail_by_name() {
+    let deep = format!(
+        "{}X{}",
+        "<span>".repeat(DEPTH + 1),
+        "</span>".repeat(DEPTH + 1)
+    );
+    for kind in [RowKind::Context, RowKind::Hunk] {
+        let rows = vec![DiffRow {
+            kind,
+            left: Some(1),
+            right: Some(1),
+            html: deep.clone(),
+        }];
+        let thread = thread_of("src/main.rs", &rows, "<p>Short.</p>");
+        let got = render_one(&thread, &Options::new(800.0, Theme::Light));
+        assert_eq!(got.err().as_deref(), Some("nesting-too-deep"), "{kind:?}");
+    }
+}
+
+#[test]
+fn the_html_limit_holds_per_field() {
+    let fonts = all_fonts();
+    let rows = rows();
+    let max = Options::new(800.0, Theme::Light).limits.max_html_bytes;
+    let body = |n: usize| format!("<p>Short.</p><!--{}-->", "x".repeat(n));
+    let under = body(max * 6 / 10);
+    let threads = [
+        thread_of("src/main.rs", &rows, &under),
+        thread_of("src/lib.rs", &rows, &under),
+    ];
+    let both = render_review(
+        &fonts,
+        &review(&threads, &[], Event::Comment),
+        &Options::new(800.0, Theme::Light),
+    );
+    assert!(both.is_ok(), "{:?}", both.err().map(|e| e.code()));
+    let over = body(max);
+    let thread = thread_of("src/main.rs", &rows, &over);
+    let got = render_one(&thread, &Options::new(800.0, Theme::Light));
+    assert_eq!(got.err().as_deref(), Some("html-too-large"));
+}
+
+#[test]
+fn a_long_range_of_short_rows_renders_when_its_output_fits() {
+    let rows: Vec<DiffRow> = (1..=600)
+        .map(|n| DiffRow {
+            kind: RowKind::Context,
+            left: Some(n),
+            right: Some(n),
+            html: "x".to_string(),
+        })
+        .collect();
+    let thread = thread_of("src/main.rs", &rows, "<p>Short.</p>");
+    let mut opts = Options::new(800.0, Theme::Light);
+    opts.dpr = 2.0;
+    let out = render_one(&thread, &opts).unwrap();
+    assert!(out.height > 600.0 * 20.0);
+}
+
+#[test]
+fn clipped_code_rows_count_in_the_report() {
+    let rows = rows();
+    for (path, clipped) in [("src/main.rs", 1), ("docs/notes.md", 0)] {
+        let thread = thread_of(path, &rows, "<p>Short.</p>");
+        let out = render_one(&thread, &Options::new(390.0, Theme::Light)).unwrap();
+        assert_eq!(out.clipped_lines, clipped, "{path}");
+    }
 }

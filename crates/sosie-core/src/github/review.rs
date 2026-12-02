@@ -11,6 +11,7 @@ use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
+use crate::limits::LimitError;
 use crate::paint::{decode_image, Bitmap};
 use crate::text::{
     layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextStyle, WhiteSpace,
@@ -499,25 +500,24 @@ impl Ctx<'_> {
             }
             _ => (1_000_000.0, OverflowWrap::Normal),
         };
+        let max = self.opts.limits.max_nesting;
         let inlines: Vec<Inline> = if row.kind == RowKind::Hunk {
-            vec![styled(
-                &super::code::text_of(&row.html, self.opts.limits.max_nesting).unwrap_or_default(),
-                base.clone(),
-            )]
+            let text = super::code::text_of(&row.html, max)
+                .map_err(|depth| LimitError::Nesting { depth, max })?;
+            vec![styled(&text, base.clone())]
         } else {
-            code_inlines(
-                self.pal,
-                &row.html,
-                &base,
-                word,
-                MARK_RADIUS,
-                self.opts.limits.max_nesting,
-            )
+            code_inlines(self.pal, &row.html, &base, word, MARK_RADIUS, max)?
         };
         lay(p, &inlines, base, width, overflow)
     }
 
-    fn code_row(&self, p: &mut Painter<'_>, text: &Text, x: f32, top: f32, clip_right: f32) {
+    fn code_row(&mut self, p: &mut Painter<'_>, text: &Text, x: f32, top: f32, clip_right: f32) {
+        self.clipped += text
+            .laid
+            .lines
+            .iter()
+            .filter(|l| l.segments.iter().any(|g| x + g.x1 > clip_right + 0.01))
+            .count();
         let clip = Rect {
             x,
             y: top + p.origin,
@@ -623,7 +623,7 @@ impl Ctx<'_> {
         let mut row_rects = Vec::with_capacity(t.rows.len());
         self.opts
             .limits
-            .output(width, y + t.rows.len() as f32 * HUNK_ROW, self.opts.dpr)?;
+            .output(width, y + min_rows_height(t.rows), self.opts.dpr)?;
         if !t.rows.is_empty() {
             let muted_num = self.mono(ROW, diff.muted);
             let strong_num = self.mono(ROW, diff.fg);
@@ -939,23 +939,29 @@ fn context<'a>(fonts: &'a Fonts, opts: &'a Options) -> Result<Ctx<'a>, CommentEr
     })
 }
 
-fn thread_bytes(t: &Thread<'_>) -> usize {
-    let rows: usize = t.rows.iter().map(|r| r.html.len()).sum();
-    let suggested: usize = t
+fn min_rows_height(rows: &[DiffRow]) -> f32 {
+    rows.iter()
+        .map(|r| {
+            if r.kind == RowKind::Hunk {
+                HUNK_ROW
+            } else {
+                ROW
+            }
+        })
+        .sum()
+}
+
+fn check_fields(opts: &Options, t: &Thread<'_>) -> Result<(), LimitError> {
+    let rows = t.rows.iter().map(|r| r.html.as_str());
+    let suggested = t
         .suggestions
         .iter()
         .flat_map(|s| &s.rows)
-        .map(|r| r.html.len())
-        .sum();
-    t.path.len() + t.body_html.len() + rows + suggested
-}
-
-fn check_bytes(opts: &Options, bytes: usize) -> Result<(), CommentError> {
-    let max = opts.limits.max_html_bytes;
-    if bytes > max {
-        return Err(crate::limits::LimitError::Html { bytes, max }.into());
-    }
-    Ok(())
+        .map(|r| r.html.as_str());
+    std::iter::once(t.body_html)
+        .chain(rows)
+        .chain(suggested)
+        .try_for_each(|html| opts.limits.html(html))
 }
 
 pub fn thread_width(viewport: f32) -> f32 {
@@ -970,7 +976,7 @@ pub fn render_thread(
     thread: &Thread<'_>,
     opts: &Options,
 ) -> Result<Rendered, CommentError> {
-    check_bytes(opts, thread_bytes(thread))?;
+    check_fields(opts, thread)?;
     let mut ctx = context(fonts, opts)?;
     let avatar = decode(&opts.limits, author.avatar)?;
     if avatar.is_none() {
@@ -1010,9 +1016,10 @@ pub fn render_review(
     review: &Review<'_>,
     opts: &Options,
 ) -> Result<Rendered, CommentError> {
-    let bytes = review.body_html.map_or(0, str::len)
-        + review.threads.iter().map(thread_bytes).sum::<usize>();
-    check_bytes(opts, bytes)?;
+    opts.limits.html(review.body_html.unwrap_or_default())?;
+    for t in review.threads {
+        check_fields(opts, t)?;
+    }
     let mut ctx = context(fonts, opts)?;
     let chrome = ctx.chrome;
     let diff = ctx.diff;

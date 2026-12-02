@@ -462,9 +462,13 @@ pub(crate) fn code_inlines(
     word: Rgba,
     radius: f32,
     max_depth: usize,
-) -> Vec<Inline> {
+) -> Result<Vec<Inline>, LimitError> {
+    let runs = code::runs(html, max_depth).map_err(|depth| LimitError::Nesting {
+        depth,
+        max: max_depth,
+    })?;
     let mut out = Vec::new();
-    for run in code::runs(html, max_depth).unwrap_or_default() {
+    for run in runs {
         let mut style = base.clone();
         let stack: Vec<&'static str> = run.syntax.iter().map(|c| syntax_class(pal, c)).collect();
         if let Some(look) = syntax_look(pal, &stack) {
@@ -500,7 +504,7 @@ pub(crate) fn code_inlines(
             style: base.clone(),
         });
     }
-    out
+    Ok(out)
 }
 
 const SUGGESTION_MARGIN: f32 = 8.0;
@@ -1051,7 +1055,7 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    fn code_para(&self, row: &CodeRow, ctx: &Ctx, word: Rgba) -> Para {
+    fn code_para(&self, row: &CodeRow, ctx: &Ctx, word: Rgba) -> Result<Para, LimitError> {
         let inlines = code_inlines(
             self.pal,
             &row.html,
@@ -1059,7 +1063,7 @@ impl<'a> Engine<'a> {
             word,
             SUGGESTION_MARK_RADIUS * self.scale,
             self.max_depth,
-        );
+        )?;
         let deco = inlines
             .iter()
             .map(|_| Deco {
@@ -1068,7 +1072,7 @@ impl<'a> Engine<'a> {
                 shift: 0.0,
             })
             .collect();
-        Para { inlines, deco }
+        Ok(Para { inlines, deco })
     }
 
     fn suggestion(
@@ -1161,7 +1165,7 @@ impl<'a> Engine<'a> {
                     "+",
                 ),
             };
-            let para = self.code_para(row, &ctx, word);
+            let para = self.code_para(row, &ctx, word)?;
             let laid = self.lay(
                 &para,
                 &ctx,

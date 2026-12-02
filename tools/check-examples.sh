@@ -20,7 +20,7 @@ mkdir "$work/bin"
 
 if [ "$mode" = --library ]; then
   [ $# -eq 0 ] || usage
-  cargo build --release --locked --manifest-path "$root/Cargo.toml" -p sosie-core --example chart --example comment
+  cargo build --release --locked --manifest-path "$root/Cargo.toml" -p sosie-core --example chart --example comment --example review
   examples="$root/target/release/examples"
   cat > "$work/bin/sosie" <<EOF
 #!/usr/bin/env bash
@@ -29,7 +29,11 @@ command=\$1
 shift
 case "\$command" in
   chart) exec "$examples/chart" "\$@" ;;
-  render) exec "$examples/comment" "\$@" ;;
+  render)
+    case "\$(jq -r .kind "\$1")" in
+      review) exec "$examples/review" "\$@" ;;
+      *) exec "$examples/comment" "\$@" ;;
+    esac ;;
   *) echo "sosie \$command: no library example" >&2; exit 2 ;;
 esac
 EOF

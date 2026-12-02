@@ -1,0 +1,37 @@
+{
+  "repo": "stickerdaniel/sosie-canary",
+  "pr": 14,
+  "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a",
+  "event": "COMMENT",
+  "body": "Three suggestions for the parser.",
+  "comments": [
+    {
+      "path": "src/parser.rs",
+      "line": 11,
+      "side": "RIGHT",
+      "body": "```suggestion\n    let weight = parts.next()?.trim().parse::<u32>().ok()?;\n```"
+    },
+    {
+      "path": "src/parser.rs",
+      "line": 46,
+      "side": "RIGHT",
+      "start_line": 45,
+      "start_side": "RIGHT",
+      "body": "```suggestion\n    let out: Vec<String> = items.iter().map(|item| item.name.clone()).collect();\n```"
+    },
+    {
+      "path": "src/parser.rs",
+      "line": 18,
+      "side": "RIGHT",
+      "start_line": 16,
+      "start_side": "RIGHT",
+      "body": "```suggestion\n    let total: u32 = items.iter().map(|item| item.weight).sum();\n```\n\nOne iterator replaces the loop."
+    }
+  ],
+  "preview": {
+    "login": "stickerdaniel",
+    "author_association": "OWNER",
+    "created_at": "2026-12-01T20:00:00Z",
+    "now": "2026-12-02T00:00:00Z"
+  }
+}

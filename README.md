@@ -57,12 +57,12 @@ A chart imitates no GitHub page, so no Chromium capture stands beside it. Tests 
 
 | Command | Arguments | Options and defaults | Prints |
 | --- | --- | --- | --- |
-| `sosie render` | `<resolved.json> <out-prefix>` | `--width 800`, `--dpr 2`, `--font-scale 1`, `--format webp` | the two image paths |
+| `sosie render` | `<resolved.json> <out-prefix>` | `--width 800`, `--dpr 2`, `--font-scale 1`, `--format webp`, `--fast` off | the two image paths |
 | `sosie explain` | `<resolved.json>` | `--width 800`, `--dpr 2`, `--font-scale 1` | the layout report as JSON |
 | `sosie resolve` | `<spec.json> <resolved.json>` | none | the path of the resolved file |
 | `sosie chart` | `<metrics.json> <out-prefix>` | `--width 978`, `--format webp` | the two image paths |
 
-- `render` and `chart` write `<out-prefix>-light.<ext>` and `<out-prefix>-dark.<ext>`. `--format png` writes PNG instead of lossless WebP.
+- `render` and `chart` write `<out-prefix>-light.<ext>` and `<out-prefix>-dark.<ext>`. `--format png` writes PNG instead of lossless WebP. `render --fast` needs `--format png` and writes larger PNG files.
 - An input path of `-` reads stdin. With `-` as its output, `resolve` prints the JSON instead of a path, so `resolve` can pipe into `render`.
 - Exit status 0 means success, also with warnings. 2 means the input is wrong: usage, JSON, an unknown field, a limit or a refusal. 1 means a file, encoder, network or GitHub error.
 - `sosie <command> --help` lists the arguments, the options and their ranges.

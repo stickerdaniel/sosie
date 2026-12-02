@@ -1012,11 +1012,6 @@ pub(crate) fn threads(
                     del_marks[k] = d;
                     add_marks[k] = a;
                 }
-                if first.is_none() {
-                    for (m, text) in add_marks.iter_mut().zip(&s.added) {
-                        *m = vec![(0, text.len())];
-                    }
-                }
                 let block = |i: &Option<usize>| {
                     i.and_then(|i| highlighted[i].as_ref())
                         .and_then(|lines| lines.first())

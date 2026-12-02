@@ -166,7 +166,7 @@ impl Limits {
         {
             return Err(LimitError::ImageSize { width, height });
         }
-        let bytes = pixels * 4;
+        let bytes = pixels.saturating_mul(4);
         if bytes > self.max_decoded_bytes {
             return Err(LimitError::DecodedBytes {
                 bytes,

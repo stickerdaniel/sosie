@@ -126,7 +126,8 @@ fn png_plan(bytes: &[u8], limits: &Limits) -> Result<PngPlan, ImageError> {
     }
     let (width, height, row) = header.ok_or_else(truncated)?;
     let rgba = limits.image_size(width, height)?;
-    let reserved = (2 * rgba)
+    let reserved = rgba
+        .saturating_mul(2)
         .saturating_add(png_working_bytes(row))
         .saturating_add(4 * u64::from(width))
         .saturating_add(2 * retained)
@@ -330,6 +331,26 @@ mod tests {
         };
         let err = decode(&bytes, &one_byte_left).unwrap_err();
         assert_eq!(err.code(), "image-too-large", "{err}");
+    }
+
+    #[test]
+    fn a_huge_header_under_widened_limits_is_too_large() {
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.extend(13u32.to_be_bytes());
+        bytes.extend(b"IHDR");
+        bytes.extend(2_147_483_647u32.to_be_bytes());
+        bytes.extend(1_073_741_825u32.to_be_bytes());
+        bytes.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
+        bytes.extend(0u32.to_be_bytes());
+        bytes.extend(b"IEND");
+        bytes.extend([0, 0, 0, 0]);
+        let wide = Limits {
+            max_image_side: u32::MAX,
+            max_image_pixels: u64::MAX,
+            max_decoded_bytes: u64::MAX,
+            ..Limits::default()
+        };
+        assert_eq!(decode(&bytes, &wide).unwrap_err().code(), "image-too-large");
     }
 
     #[test]

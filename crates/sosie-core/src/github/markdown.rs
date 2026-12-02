@@ -481,6 +481,7 @@ pub(crate) fn code_inlines(
             });
         }
         if run.mark {
+            style.color = base.color;
             style.background = Some(InlineBackground {
                 padding_x: 0.0,
                 padding_y: 0.0,

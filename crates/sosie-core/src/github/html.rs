@@ -107,10 +107,18 @@ impl ElemName for Name {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+struct Links {
+    parent: Option<NodeId>,
+    first: Option<NodeId>,
+    last: Option<NodeId>,
+    prev: Option<NodeId>,
+    next: Option<NodeId>,
+}
+
 struct Sink {
     nodes: RefCell<Vec<Node>>,
-    children: RefCell<Vec<Vec<NodeId>>>,
-    parent: RefCell<Vec<Option<NodeId>>>,
+    links: RefCell<Vec<Links>>,
     names: RefCell<Vec<Option<QualName>>>,
     cap: usize,
     deepest: Cell<usize>,
@@ -120,8 +128,7 @@ impl Sink {
     fn new(cap: usize) -> Sink {
         Sink {
             nodes: RefCell::new(vec![Node::Root]),
-            children: RefCell::new(vec![Vec::new()]),
-            parent: RefCell::new(vec![None]),
+            links: RefCell::new(vec![Links::default()]),
             names: RefCell::new(vec![None]),
             cap,
             deepest: Cell::new(0),
@@ -131,24 +138,39 @@ impl Sink {
     fn add(&self, node: Node, name: Option<QualName>) -> NodeId {
         let mut nodes = self.nodes.borrow_mut();
         nodes.push(node);
-        self.children.borrow_mut().push(Vec::new());
-        self.parent.borrow_mut().push(None);
+        self.links.borrow_mut().push(Links::default());
         self.names.borrow_mut().push(name);
         nodes.len() - 1
     }
 
     fn detach(&self, id: NodeId) {
-        if let Some(p) = self.parent.borrow_mut()[id].take() {
-            self.children.borrow_mut()[p].retain(|&c| c != id);
+        let mut l = self.links.borrow_mut();
+        let Links {
+            parent, prev, next, ..
+        } = l[id];
+        let Some(p) = parent else {
+            return;
+        };
+        match prev {
+            Some(a) => l[a].next = next,
+            None => l[p].first = next,
         }
+        match next {
+            Some(b) => l[b].prev = prev,
+            None => l[p].last = prev,
+        }
+        l[id].parent = None;
+        l[id].prev = None;
+        l[id].next = None;
     }
 
-    fn insert(&self, parent: NodeId, index: usize, child: NodeOrText<NodeId>) {
+    fn insert(&self, parent: NodeId, before: Option<NodeId>, child: NodeOrText<NodeId>) {
         let id = match child {
             NodeOrText::AppendText(text) => {
-                let prev = index
-                    .checked_sub(1)
-                    .map(|i| self.children.borrow()[parent][i]);
+                let prev = {
+                    let l = self.links.borrow();
+                    before.map_or(l[parent].last, |b| l[b].prev)
+                };
                 if let Some(prev) = prev {
                     if let Node::Text(t) = &mut self.nodes.borrow_mut()[prev] {
                         t.push_str(&text);
@@ -160,9 +182,21 @@ impl Sink {
             NodeOrText::AppendNode(id) => id,
         };
         self.detach(id);
-        let index = index.min(self.children.borrow()[parent].len());
-        self.children.borrow_mut()[parent].insert(index, id);
-        self.parent.borrow_mut()[id] = Some(parent);
+        {
+            let mut l = self.links.borrow_mut();
+            let prev = before.map_or(l[parent].last, |b| l[b].prev);
+            l[id].parent = Some(parent);
+            l[id].prev = prev;
+            l[id].next = before;
+            match prev {
+                Some(a) => l[a].next = Some(id),
+                None => l[parent].first = Some(id),
+            }
+            match before {
+                Some(b) => l[b].prev = Some(id),
+                None => l[parent].last = Some(id),
+            }
+        }
         if matches!(self.nodes.borrow()[id], Node::Element { .. }) {
             self.deepest.set(self.deepest.get().max(self.depth(id)));
         }
@@ -170,7 +204,7 @@ impl Sink {
 
     fn depth(&self, id: NodeId) -> usize {
         let nodes = self.nodes.borrow();
-        let parents = self.parent.borrow();
+        let links = self.links.borrow();
         let mut depth = 0;
         let mut at = Some(id);
         while let Some(n) = at {
@@ -180,9 +214,20 @@ impl Sink {
                     break;
                 }
             }
-            at = parents[n];
+            at = links[n].parent;
         }
         depth.saturating_sub(1)
+    }
+
+    fn children_of(&self, id: NodeId) -> Vec<NodeId> {
+        let links = self.links.borrow();
+        let mut out = Vec::new();
+        let mut at = links[id].first;
+        while let Some(c) = at {
+            out.push(c);
+            at = links[c].next;
+        }
+        out
     }
 }
 
@@ -192,8 +237,10 @@ impl TreeSink for Sink {
     type ElemName<'a> = Name;
 
     fn finish(self) -> Tree {
+        let mut children: Vec<Vec<NodeId>> = (0..self.nodes.borrow().len())
+            .map(|id| self.children_of(id))
+            .collect();
         let nodes = self.nodes.into_inner();
-        let mut children = self.children.into_inner();
         if let Some(html) = children[Tree::ROOT].first().copied() {
             children[Tree::ROOT] = std::mem::take(&mut children[html]);
         }
@@ -247,19 +294,14 @@ impl TreeSink for Sink {
     }
 
     fn append(&self, parent: &NodeId, child: NodeOrText<NodeId>) {
-        let end = self.children.borrow()[*parent].len();
-        self.insert(*parent, end, child);
+        self.insert(*parent, None, child);
     }
 
     fn append_before_sibling(&self, sibling: &NodeId, child: NodeOrText<NodeId>) {
-        let Some(parent) = self.parent.borrow()[*sibling] else {
+        let Some(parent) = self.links.borrow()[*sibling].parent else {
             return;
         };
-        let index = self.children.borrow()[parent]
-            .iter()
-            .position(|&c| c == *sibling)
-            .unwrap_or(0);
-        self.insert(parent, index, child);
+        self.insert(parent, Some(*sibling), child);
     }
 
     fn append_based_on_parent_node(
@@ -268,7 +310,7 @@ impl TreeSink for Sink {
         prev_element: &NodeId,
         child: NodeOrText<NodeId>,
     ) {
-        if self.parent.borrow()[*element].is_some() {
+        if self.links.borrow()[*element].parent.is_some() {
             self.append_before_sibling(element, child)
         } else {
             self.append(prev_element, child)
@@ -303,9 +345,7 @@ impl TreeSink for Sink {
     }
 
     fn reparent_children(&self, node: &NodeId, new_parent: &NodeId) {
-        let moved = std::mem::take(&mut self.children.borrow_mut()[*node]);
-        for c in moved {
-            self.parent.borrow_mut()[c] = None;
+        for c in self.children_of(*node) {
             self.append(new_parent, NodeOrText::AppendNode(c));
         }
     }

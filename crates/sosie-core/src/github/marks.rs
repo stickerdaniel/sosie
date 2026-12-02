@@ -183,6 +183,17 @@ pub fn word_marks(deleted: &str, added: &str) -> (Ranges, Ranges) {
     (ranges(&ta, &ua), ranges(&tb, &ub))
 }
 
+pub const APPROXIMATE_SHARE: f64 = 0.4;
+
+pub fn marks_approximate(deleted: &str, marks: &Ranges) -> bool {
+    let total = deleted.chars().count();
+    let marked: usize = marks
+        .iter()
+        .map(|&(a, b)| deleted[a..b].chars().count())
+        .sum();
+    marked < total && marked as f64 > APPROXIMATE_SHARE * total as f64
+}
+
 pub fn suggestion_pairs(deletions: usize, additions: usize) -> usize {
     if deletions <= additions {
         deletions
@@ -202,6 +213,20 @@ pub fn diff_pairs(deletions: usize, additions: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pair_with_most_of_its_deleted_row_marked_is_approximate() {
+        let approximate = |d: &str, a: &str| marks_approximate(d, &word_marks(d, a).0);
+        assert!(approximate(
+            "  return `${options.baseUrl} with ${options.retries} retries and ${options.timeoutMs} ms`;",
+            "  const retries = options.retries === 1 ? \"1 retry\" : `${options.retries} retries`;",
+        ));
+        assert!(!approximate(
+            "    let weight: u32 = parts.next()?.trim().parse().ok()?;",
+            "    let weight = parts.next()?.trim().parse::<u32>().ok()?;",
+        ));
+        assert!(!approximate("abc", "xyz"));
+    }
 
     fn show(s: &str, r: &Ranges) -> String {
         let mut out = String::new();

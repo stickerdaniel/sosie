@@ -12,7 +12,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use sosie_core::github::code::{self, Run};
 use sosie_core::github::comment::badges;
-use sosie_core::github::marks::{diff_pairs, suggestion_pairs, word_marks, Ranges};
+use sosie_core::github::marks::{
+    diff_pairs, marks_approximate, suggestion_pairs, word_marks, Ranges,
+};
 use sosie_core::Limits;
 use std::collections::{BTreeMap, HashMap};
 
@@ -782,6 +784,11 @@ struct Placed<'a> {
     hunks: Vec<Hunk>,
 }
 
+fn whole_comment(runs: &[Run]) -> bool {
+    let mut text = runs.iter().filter(|r| !r.text.trim().is_empty()).peekable();
+    text.peek().is_some() && text.all(|r| r.syntax.iter().any(|c| c == "pl-c"))
+}
+
 fn fill_html(runs: Option<&Vec<Run>>, text: &str, marks: Option<&Ranges>) -> String {
     let runs = runs.cloned().unwrap_or_else(|| plain(text));
     match marks {
@@ -999,7 +1006,9 @@ pub(crate) fn threads(
             Placement::Line { start_line, .. } => Some(start_line),
             Placement::File => None,
         };
-        let suggestions = list
+        let mut approximate_marks = false;
+        let mut approximate_highlight = false;
+        let suggestions: Vec<Vec<SuggestionRow>> = list
             .into_iter()
             .map(|s| {
                 let pairs = suggestion_pairs(s.deleted.len(), s.added.len());
@@ -1007,6 +1016,7 @@ pub(crate) fn threads(
                 let mut add_marks = vec![Vec::new(); s.added.len()];
                 for k in 0..pairs {
                     let (d, a) = word_marks(&s.deleted[k], &s.added[k]);
+                    approximate_marks |= marks_approximate(&s.deleted[k], &d);
                     del_marks[k] = d;
                     add_marks[k] = a;
                 }
@@ -1014,6 +1024,10 @@ pub(crate) fn threads(
                     i.and_then(|i| highlighted[i].as_ref())
                         .and_then(|lines| lines.first())
                 };
+                approximate_highlight |= s.added.is_empty()
+                    && s.deletions
+                        .iter()
+                        .any(|i| block(i).is_some_and(|runs| whole_comment(runs)));
                 let number = |k: usize| first.map(|f| f + k as u32);
                 let mut rows: Vec<SuggestionRow> = s
                     .deleted
@@ -1033,6 +1047,17 @@ pub(crate) fn threads(
                 rows
             })
             .collect();
+        for (approximate, code) in [
+            (approximate_marks, "suggestion-word-marks-approximate"),
+            (approximate_highlight, "suggestion-highlight-approximate"),
+        ] {
+            if approximate {
+                warnings.push(Note {
+                    code: code.to_string(),
+                    element: path.to_string(),
+                });
+            }
+        }
         let html = body_html(session, repo, p.comment.body, warnings)?;
         out.push(Thread {
             path: path.to_string(),

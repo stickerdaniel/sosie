@@ -38,6 +38,7 @@ struct Fixture {
     comment: Value,
     markdown: String,
     review: Option<(String, u64)>,
+    reason: Option<String>,
 }
 
 fn fixtures() -> Vec<Fixture> {
@@ -58,6 +59,7 @@ fn fixtures() -> Vec<Fixture> {
                     .as_str()
                     .zip(v["review"]["id"].as_u64())
                     .map(|(k, id)| (k.to_string(), id)),
+                reason: v["reason"].as_str().map(str::to_string),
                 comment,
             })
         })
@@ -655,4 +657,27 @@ fn resolved_fixtures_equal_a_fresh_resolve() {
         stale.is_empty(),
         "resolved fixtures differ from a fresh resolve: {stale:?}"
     );
+}
+
+#[test]
+fn only_fallback_fixtures_warn_of_their_approximation() {
+    let canary = Canary::new(Spans::Always);
+    let mut warned = 0;
+    for f in fixtures() {
+        let c = resolve_single(&canary, &single_spec(&f, &canary.head))
+            .unwrap_or_else(|e| panic!("{}: {e}", f.key));
+        let codes: Vec<String> = warnings(&c)
+            .into_iter()
+            .map(|w| w.0)
+            .filter(|code| code.ends_with("-approximate"))
+            .collect();
+        assert_eq!(
+            codes,
+            f.reason.iter().cloned().collect::<Vec<_>>(),
+            "{}",
+            f.key
+        );
+        warned += codes.len();
+    }
+    assert!(warned >= 3, "{warned} approximation warnings");
 }

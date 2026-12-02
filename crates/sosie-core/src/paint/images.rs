@@ -71,45 +71,101 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
     })
 }
 
+const PNG_SETUP_BYTES: u64 = 64 * 1024;
+
 fn png_working_bytes(row: u64) -> u64 {
     const KIB: u64 = 1024;
     let shift_back = (4 * row).next_multiple_of(64).max(128 * KIB);
     2 * (shift_back + 3 * row + 64 * KIB) + row
 }
 
-fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
-    let read = |budget: u64| {
-        let mut decoder = png::Decoder::new_with_limits(
-            Cursor::new(bytes),
-            png::Limits {
-                bytes: usize::try_from(budget).unwrap_or(usize::MAX),
-            },
-        );
-        decoder.set_transformations(png::Transformations::normalize_to_color8());
-        decoder.set_ignore_text_chunk(true);
-        decoder.set_ignore_iccp_chunk(true);
-        decoder.read_info().map_err(|e| png_error(e, budget))
+struct PngPlan {
+    width: u32,
+    height: u32,
+    rgba: u64,
+    reserved: u64,
+}
+
+fn png_plan(bytes: &[u8], limits: &Limits) -> Result<PngPlan, ImageError> {
+    let truncated = || ImageError::Corrupt("PNG chunk runs past the end".to_string());
+    let be = |at: usize| -> Result<u32, ImageError> {
+        let b = bytes.get(at..at + 4).ok_or_else(truncated)?;
+        Ok(u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
     };
-    let header = read(limits.max_decoded_bytes)?;
-    let (width, height) = (header.info().width, header.info().height);
-    let rgba_bytes = limits.image_size(width, height)?;
-    let size = header
-        .output_buffer_size()
-        .ok_or(ImageError::Limit(LimitError::ImageSize { width, height }))?;
-    let working = png_working_bytes(header.info().raw_row_length() as u64);
-    drop(header);
-    let reserved = rgba_bytes
-        .saturating_add(size as u64)
-        .saturating_add(working);
+    let mut at = 8;
+    let mut header: Option<(u32, u32, u64)> = None;
+    let mut retained: u64 = 0;
+    loop {
+        let len = be(at)? as usize;
+        let end = at
+            .checked_add(12)
+            .and_then(|v| v.checked_add(len))
+            .filter(|&end| end <= bytes.len())
+            .ok_or_else(truncated)?;
+        let kind = &bytes[at + 4..at + 8];
+        let data = &bytes[at + 8..end - 4];
+        match (kind, header) {
+            (b"IHDR", None) if data.len() == 13 => {
+                let channels = match data[9] {
+                    0 | 3 => 1,
+                    4 => 2,
+                    2 => 3,
+                    6 => 4,
+                    other => return Err(ImageError::Corrupt(format!("PNG color type {other}"))),
+                };
+                let (width, height) = (be(at + 8)?, be(at + 12)?);
+                let bits = u64::from(width) * channels * u64::from(data[8]);
+                header = Some((width, height, 1 + bits.div_ceil(8)));
+            }
+            (_, None) => return Err(ImageError::Corrupt("PNG without IHDR first".to_string())),
+            (b"IEND", Some(_)) => break,
+            (b"IDAT", Some(_)) => {}
+            (_, Some(_)) => retained += len as u64,
+        }
+        at = end;
+    }
+    let (width, height, row) = header.ok_or_else(truncated)?;
+    let rgba = limits.image_size(width, height)?;
+    let reserved = (2 * rgba)
+        .saturating_add(png_working_bytes(row))
+        .saturating_add(4 * u64::from(width))
+        .saturating_add(2 * retained)
+        .saturating_add(PNG_SETUP_BYTES);
+    Ok(PngPlan {
+        width,
+        height,
+        rgba,
+        reserved,
+    })
+}
+
+fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let plan = png_plan(bytes, limits)?;
     let rest = limits
         .max_decoded_bytes
-        .checked_sub(reserved)
+        .checked_sub(plan.reserved)
         .filter(|&r| r > 0)
         .ok_or(ImageError::Limit(LimitError::DecodedBytes {
-            bytes: reserved,
+            bytes: plan.reserved,
             max: limits.max_decoded_bytes,
         }))?;
-    let mut reader = read(rest)?;
+    let mut decoder = png::Decoder::new_with_limits(
+        Cursor::new(bytes),
+        png::Limits {
+            bytes: usize::try_from(rest).unwrap_or(usize::MAX),
+        },
+    );
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    decoder.set_ignore_text_chunk(true);
+    decoder.set_ignore_iccp_chunk(true);
+    let mut reader = decoder.read_info().map_err(|e| png_error(e, rest))?;
+    let size = reader
+        .output_buffer_size()
+        .filter(|&size| size as u64 <= plan.rgba)
+        .ok_or(ImageError::Limit(LimitError::ImageSize {
+            width: plan.width,
+            height: plan.height,
+        }))?;
     let mut buf = vec![0; size];
     let info = reader
         .next_frame(&mut buf)
@@ -269,7 +325,7 @@ mod tests {
     fn a_decoder_over_its_share_reports_the_limit() {
         let bytes = png(1024, 1024, png::ColorType::Rgba, &vec![0; 1024 * 1024 * 4]);
         let one_byte_left = Limits {
-            max_decoded_bytes: (8 << 20) + png_working_bytes(1 + 1024 * 4) + 1,
+            max_decoded_bytes: png_plan(&bytes, &Limits::default()).unwrap().reserved + 1,
             ..Limits::default()
         };
         let err = decode(&bytes, &one_byte_left).unwrap_err();

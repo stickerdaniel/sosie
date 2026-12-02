@@ -51,12 +51,24 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
-fn png(w: u32, h: u32, color: png::ColorType, depth: png::BitDepth, data: &[u8]) -> Vec<u8> {
+fn png(
+    w: u32,
+    h: u32,
+    color: png::ColorType,
+    depth: png::BitDepth,
+    data: &[u8],
+    exif: Option<&[u8]>,
+) -> Vec<u8> {
     let mut out = Vec::new();
     let mut enc = png::Encoder::new(&mut out, w, h);
     enc.set_color(color);
     enc.set_depth(depth);
     let mut writer = enc.write_header().unwrap();
+    if let Some(exif) = exif {
+        writer
+            .write_chunk(png::chunk::ChunkType(*b"eXIf"), exif)
+            .unwrap();
+    }
     writer.write_image_data(data).unwrap();
     writer.finish().unwrap();
     out
@@ -74,7 +86,7 @@ fn noise(len: usize) -> Vec<u8> {
         .collect()
 }
 
-fn peak_of(bytes: &[u8], max: u64) -> (bool, i64) {
+fn decodes_within(name: &str, bytes: &[u8], max: u64) -> bool {
     let limits = Limits {
         max_decoded_bytes: max,
         ..Limits::default()
@@ -82,11 +94,16 @@ fn peak_of(bytes: &[u8], max: u64) -> (bool, i64) {
     LIVE.with(|l| l.set(0));
     PEAK.with(|p| p.set(0));
     let ok = decode_image(bytes, &limits).is_ok();
-    (ok, PEAK.with(Cell::get))
+    let peak = PEAK.with(Cell::get);
+    assert!(
+        peak <= max as i64,
+        "{name}: peak {peak} bytes exceeds the budget of {max} bytes (decoded: {ok})"
+    );
+    ok
 }
 
 #[test]
-fn a_png_decode_stays_within_the_smallest_budget_it_accepts() {
+fn a_png_decode_never_allocates_past_its_budget() {
     let cases = [
         (
             "zeros 512 rgba",
@@ -96,6 +113,7 @@ fn a_png_decode_stays_within_the_smallest_budget_it_accepts() {
                 png::ColorType::Rgba,
                 png::BitDepth::Eight,
                 &vec![0; 512 * 512 * 4],
+                None,
             ),
         ),
         (
@@ -106,6 +124,7 @@ fn a_png_decode_stays_within_the_smallest_budget_it_accepts() {
                 png::ColorType::Rgba,
                 png::BitDepth::Eight,
                 &noise(512 * 512 * 4),
+                None,
             ),
         ),
         (
@@ -116,6 +135,7 @@ fn a_png_decode_stays_within_the_smallest_budget_it_accepts() {
                 png::ColorType::Rgb,
                 png::BitDepth::Sixteen,
                 &noise(3000 * 40 * 6),
+                None,
             ),
         ),
         (
@@ -126,26 +146,38 @@ fn a_png_decode_stays_within_the_smallest_budget_it_accepts() {
                 png::ColorType::Grayscale,
                 png::BitDepth::Eight,
                 &noise(4000),
+                None,
+            ),
+        ),
+        (
+            "1x1 rgba with 2 MiB exif",
+            png(
+                1,
+                1,
+                png::ColorType::Rgba,
+                png::BitDepth::Eight,
+                &[1, 2, 3, 4],
+                Some(&vec![0; 2 << 20]),
             ),
         ),
     ];
     for (name, bytes) in cases {
         let (mut low, mut high) = (0u64, 64 << 20);
-        assert!(peak_of(&bytes, high).0, "{name}: fails at {high} bytes");
+        assert!(
+            decodes_within(name, &bytes, high),
+            "{name}: fails at {high} bytes"
+        );
         while high - low > 1 {
             let mid = low + (high - low) / 2;
-            if peak_of(&bytes, mid).0 {
+            if decodes_within(name, &bytes, mid) {
                 high = mid;
             } else {
                 low = mid;
             }
         }
-        let (ok, peak) = peak_of(&bytes, high);
-        assert!(ok, "{name}");
-        println!("{name}: smallest budget {high} bytes, peak {peak} bytes");
-        assert!(
-            peak <= high as i64,
-            "{name}: peak {peak} bytes exceeds the budget of {high} bytes"
-        );
+        for max in [64 << 10, high / 2, high - 1, high, high + 4096] {
+            decodes_within(name, &bytes, max);
+        }
+        println!("{name}: smallest budget {high} bytes");
     }
 }

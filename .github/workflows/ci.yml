@@ -22,6 +22,14 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: forbid(unsafe_code) in every crate
         run: tools/check-forbid-unsafe.sh
+      - name: No C build in sosie-core
+        run: |
+          cargo tree -p sosie-core --locked -e normal,build --prefix none --format '{p}' > core-tree.txt
+          if grep -E '^(cc|ring|aws-lc-sys|aws-lc-rs|openssl-sys|cmake) ' core-tree.txt; then
+            echo "sosie-core depends on a C build" >&2
+            exit 1
+          fi
+          wc -l < core-tree.txt
       - name: Golden stamps
         run: node tools/golden-stamp.mjs --check
       - name: Generated GitHub rules
@@ -71,10 +79,17 @@ jobs:
         run: cargo test --workspace --locked --lib --test layout --test limits
       - name: Text bench
         run: cargo run --release --locked --example bench_text
+      - name: Comment bench
+        run: cargo run --release --locked --example bench_comment
       - name: Examples
         run: |
           cargo build --release --locked -p sosie-cli
           tools/check-examples.sh --check target/release/sosie
+      - name: Examples without network
+        if: runner.os == 'Linux'
+        run: sudo unshare --net -- env PATH="$PATH" tools/check-examples.sh --check target/release/sosie
+      - name: Binary size
+        run: ls -l target/release/sosie
 
   determinism:
     strategy:

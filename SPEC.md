@@ -70,6 +70,8 @@ This file states what the core guarantees, how each guarantee is checked, and th
 
 `Limits::default()` accepts a dpr from 1 to 4, a device width up to 8,192 px, a device height up to 32,768 px and up to 64M pixels. `rasterize` checks the device size with saturating arithmetic before it allocates. A size whose RGBA byte count exceeds `isize::MAX` fails with `LimitError::Bytes`. A fill mask covers only the part of a shape inside the pixmap. Glyph and emoji blits clip with saturating 64-bit spans, so a glyph at any finite position outside the pixmap is skipped. The glyph cache holds at most 12 MiB and the emoji strike cache at most 64 MiB; a cache that would exceed its budget is emptied. A failed emoji lookup is not cached. Text length has no cap yet.
 
+Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 16M pixels, and decode to at most 256 MiB (`image-too-large`, checked from the header before decoding). PNG and JPEG decode; any other format fails with `image-unsupported`, a truncated or corrupt file with `image-corrupt`.
+
 ## Chart
 
 `chart::render` draws one bar per metric from a `Chart` at a whole CSS width W and returns the display list with the indices and line counts of wrapped names. The reference uses W = 814 px. Colors are 12 of the `@primer/primitives` 11.10.0 tokens in `assets/primer-tokens.json`; `node tools/extract-tokens.mjs` refreshes the file from npm, and a test compares it with `Palette::LIGHT` and `Palette::DARK`. Text uses the primer system font stack, which resolves to Noto Sans.
@@ -114,6 +116,23 @@ This file states what the core guarantees, how each guarantee is checked, and th
 | Disc, circle and square markers in CSS px: `offset = A * 2 / 3` with `A` the text's integer ascent, size `(offset + 1) / 2`, x `content - offset - 7`, y `text top + 3 * (A - offset) / 2`, the rect snapped to whole CSS px on the page. Every pending marker sits on the first line laid out inside its item, also when that line is in a nested list. When an item's children give no line, every pending marker sits on an empty line at the item's top, and the item is at least that line tall | source, probe | Blink `core/layout/list/list_marker.cc:400` to 463; reference probe at dpr 1, 2 and 4 and font scales 0.5, 1 and 2: same CSS position at every dpr |
 | Inline code backgrounds, block fills and borders snap to whole CSS px on the page | probe | reference probe: code background rows 48 to 85 for layout 48.97 to 86.47 |
 
+## GitHub comment
+
+`github::render_comment(fonts, comment, options)` draws a whole timeline comment: the border box, the header with avatar, author, relative time and badges, and the body through `render_markdown` at the box width minus 34 px. `options.width` is the page width, from which the box width follows GitHub's layout: below 768 px the page width minus 32 (below 544 px) or 48; from 768 px the page width minus 312 on an issue page and minus 384 on a pull request page.
+
+- Issue page: a 37 px header on the subtle canvas with a 24 px circular avatar at (9, 7) and its 1 px ring, the author at x 41 in 14 px weight 500, the time label in the `micro` format ("4h ago", 12 px below a 544 px page, else 14 px), and the badges as 12 px labels 8 px apart, right-aligned at W minus 37. The body starts at (17, 54).
+- Pull request page: the header row wraps; it holds the author in weight 600, "commented" and the underlined time label in the relative format ("4 hours ago"). Badges hide below a 544 px page. No avatar is drawn at 390 to 1,011 px; from 1,012 px the page shows the avatar in a column outside the box, which sosie leaves out with the warning `avatar-column-unsupported`.
+- The time label follows `relative-time-element`: calendar days in UTC, a future time reads as 1 minute ago in the micro format, 30 days or more read as a date.
+- Badges come from the author association: `Owner`, `Member`, `Collaborator` or `Contributor`, `Bot` for an app, and `Author` for the issue author.
+- A comment on an issue page without avatar bytes draws a placeholder circle and adds `avatar-missing`. The avatar decodes under the image limits, scales bilinearly and is clipped to the circle.
+- `Origin::MarkdownEndpoint` marks HTML from `POST /markdown`. GitHub wraps a bare `pre` in a `snippet-clipboard-content` block when it posts a comment, so with this origin a bare `pre` keeps its bottom margin.
+
+## Resolve
+
+`sosie-resolve` turns a spec (`repo`, optional `issue`, `body`, optional `preview` with `login`, `author_association`, `created_at`, `now`) into resolved JSON through an injected `Fetch`, `Cache` and `Clock`. Without `issue` it checks that the context repository exists, then renders the body. With `issue` it reads the issue for the page kind and its author, reads the user (`preview.login`, else the token's user; without both it fails with `login-required`), takes the avatar at 48 px for an issue page, and renders the body with `POST /markdown` in `gfm` mode with the repository as context. A body with a fenced block other than `suggestion` or `txt` whose answer has no `pl-` span is rendered once more; a second loss adds `highlight-unavailable`. Any answer outside 200 to 299 fails with `github-status` and the HTTP status. The result records calls, milliseconds, context, origin and warnings.
+
+`sosie-resolve-net` fetches over HTTPS only, follows at most 3 redirects, allows 10 s per request and 30 s in total, connects only to the public address it validated (no loopback, private, link-local or unspecified address, also after a redirect) and sends the token only to `api.github.com`. The token comes from `GH_TOKEN`, then `GITHUB_TOKEN`. It is the only crate that builds C, through `ring`; CI checks that `sosie-core` depends on no C build.
+
 ## Goldens
 
 The reference is Chromium 141.0.7390.37 in the container built from `tools/oracle/ref/Dockerfile` (linux/amd64), with the fonts from `assets/fonts.lock.json`, locale en-US, timezone UTC, a fixed clock and dpr 2. `tools/oracle/ref/verify.sh` checks an image by content: the browser build, the font hashes, the faces Chromium picks, the text geometry and the paint boxes in git, and the 480 paint PNGs of `goldens-2` byte for byte. `capture.sh` and `capture-pages.sh` run only with an image that passed the check on the same host, and each stamp records that run.
@@ -121,6 +140,7 @@ The reference is Chromium 141.0.7390.37 in the container built from `tools/oracl
 - Text geometry: `tests/golden/synthetic/text`. Two seeded corpora, 4,224 layouts, block heights, line texts and line widths from Chromium. 192 of them, in `pre-tabs` and `mono-wrap`, end in one to three LF or consist of LF only.
 - Paint: `tests/golden/synthetic/paint`. Two seeded case sets of 240 cases each, border boxes from Chromium. The PNGs are in the release asset pinned by `tests/golden/pixels.lock.json`; `tools/fetch-goldens.sh` downloads and verifies it.
 - Markdown pages: `tests/golden/page/markdown`. 75 fixtures from `tests/fixtures/github/markdown`, posted as comments to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh`. Geometry is in git, the 300 PNGs in `goldens-3`. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
+- Comment pages: `tests/golden/page/comment`. 40 of the same posted comments, 30 from issues 3, 4 and 5 and 10 from pull request 10 of `stickerdaniel/sosie-canary`, captured whole with their avatars by `tools/oracle/capture-comments.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T00:00:00Z. Geometry is in git, the 160 PNGs in `goldens-4`, the avatar in `tests/fixtures/github/avatars`. The crop is the comment's border box, with the header's menu control and the copy buttons masked.
 - `tests/golden/stamps.json` records the hashes of inputs, geometry, harness, fonts lock and bundle. `node tools/golden-stamp.mjs --check` fails on any drift.
 - `tools/oracle/capture.sh <image>` recaptures the synthetic goldens in the container, `tools/oracle/capture-pages.sh <image> <out>` the Markdown pages.
 
@@ -175,6 +195,19 @@ The 60 parity fixtures in 4 variants give 240 captures. A capture passes when it
 
 All 240 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
+### Comment pages
+
+The 40 comments in 4 variants give 160 captures. Each runs twice, once with the posted body (`posted`) and once with the body marked as `POST /markdown` output (`markdown-endpoint`): 320 captures. A capture passes when the surface width and the header and body edges are within 0.5 px, the surface height within 1 px, the author and time label x within 0.5 px and their widths within 4/64 px, the body's line breaks, line widths and block edges pass the Markdown page gates, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. A pool is one origin in one theme over both pages and widths, with budget B.
+
+| Pool | Captures | Gate / strict | Worst capture |
+| --- | --- | --- | --- |
+| posted dark | 80 | 0.2360 / 0.9934 % | 0.4908 % (dark-390/m02-prose-wrap) |
+| posted light | 80 | 0.2283 / 1.2730 % | 0.4606 % (light-390/m05-strong-em) |
+| markdown-endpoint dark | 80 | 0.2360 / 0.9934 % | 0.4908 % (dark-390/m02-prose-wrap) |
+| markdown-endpoint light | 80 | 0.2283 / 1.2730 % | 0.4606 % (light-390/m05-strong-em) |
+
+All 320 captures pass every geometry gate. The largest masked share is 3.02 %.
+
 ### Determinism
 
 `crates/sosie-core/tests/determinism.json` pins the PNG and the WebP SHA-256 of each case under `<case>.png` and `<case>.webp`:
@@ -189,3 +222,5 @@ One hash set holds on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32
 ## Bench
 
 `cargo run --release --example bench_text` renders a 10-line comment at 800 px and dpr 2 (1,600 by 500 px) and reports p50 and p95 over 200 warm runs. See the PR that last changed the numbers for the measuring machine.
+
+`cargo run --release --example bench_comment` renders a whole issue comment with avatar and badges and a 10-line body at 800 px and dpr 2, and reports cold and warm p50 and p95 for layout, raster, PNG and WebP encoding. With `--check bench-budgets.json` it fails when the warm p50 of layout, raster and PNG exceeds 10 ms or the budget in `bench-budgets.json`, which is twice the p50 measured on a GitHub `ubuntu-latest` runner.

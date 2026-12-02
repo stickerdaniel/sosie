@@ -433,16 +433,7 @@ fn a_sentinel_without_spans_is_asked_again_once() {
     assert_eq!(lost.answers.get(), 2);
 }
 
-#[test]
-fn a_file_side_that_fails_the_guard_or_the_limit_stays_plain() {
-    let f = fixture("r1-one-line");
-    let path = f.comment["path"].as_str().unwrap().to_string();
-    let canary = Canary::new(Spans::Always);
-    let c = resolve_single(&canary, &single_spec(&f, &canary.head)).unwrap();
-    assert!(right_rows_hold_spans(&c.thread));
-
-    let moved = Canary::new(Spans::Always);
-    let head = moved.head.clone();
+fn head_text(path: &str) -> String {
     let original = json_file(&format!(
         "review/api/content-head-{}.json",
         path.replace('/', "_")
@@ -453,7 +444,37 @@ fn a_file_side_that_fails_the_guard_or_the_limit_stays_plain() {
         .chars()
         .filter(|c| !c.is_ascii_whitespace())
         .collect();
-    let text = String::from_utf8(STANDARD.decode(packed).unwrap()).unwrap();
+    String::from_utf8(STANDARD.decode(packed).unwrap()).unwrap()
+}
+
+#[test]
+fn a_crlf_file_side_resolves_like_its_lf_copy() {
+    let f = fixture("r1-multi-line");
+    let path = f.comment["path"].as_str().unwrap().to_string();
+    let lf = Canary::new(Spans::Always);
+    let want = resolve_single(&lf, &single_spec(&f, &lf.head)).unwrap();
+    let crlf = Canary::new(Spans::Always);
+    let head = crlf.head.clone();
+    crlf.replace_content(&path, &head, head_text(&path).replace('\n', "\r\n"));
+    let got = resolve_single(&crlf, &single_spec(&f, &head)).unwrap();
+    assert_eq!(crlf.misses.get(), 0);
+    assert_eq!(
+        Resolved::ReviewComment(got).to_json(),
+        Resolved::ReviewComment(want).to_json()
+    );
+}
+
+#[test]
+fn a_file_side_that_fails_the_guard_or_the_limit_stays_plain() {
+    let f = fixture("r1-one-line");
+    let path = f.comment["path"].as_str().unwrap().to_string();
+    let canary = Canary::new(Spans::Always);
+    let c = resolve_single(&canary, &single_spec(&f, &canary.head)).unwrap();
+    assert!(right_rows_hold_spans(&c.thread));
+
+    let moved = Canary::new(Spans::Always);
+    let head = moved.head.clone();
+    let text = head_text(&path);
     moved.replace_content(&path, &head, format!("// shifted\n{text}"));
     let c = resolve_single(&moved, &single_spec(&f, &head)).unwrap();
     assert!(!right_rows_hold_spans(&c.thread));

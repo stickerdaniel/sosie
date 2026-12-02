@@ -500,9 +500,7 @@ pub(crate) fn suggestion_texts(markdown: &str) -> Vec<Vec<String>> {
                     out.push(if c.is_empty() {
                         Vec::new()
                     } else {
-                        c.split('\n')
-                            .map(|l| l.trim_end_matches('\r').to_string())
-                            .collect()
+                        c.split('\n').map(str::to_string).collect()
                     });
                 }
             }

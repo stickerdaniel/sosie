@@ -53,6 +53,7 @@ const CASES = {
   "tools/oracle/capture.sh": RUST,
   "tools/canary/run.mjs": RUST,
   "tools/release/package.sh": RUST,
+  "tools/release/targets.json": RUST_SITE,
   "SPEC.md": RUST,
   "SECURITY.md": RUST,
   "bench-budgets.json": RUST,

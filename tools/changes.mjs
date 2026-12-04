@@ -43,6 +43,7 @@ const NOT_SITE = [
 ];
 
 const SITE = [
+  "tools/release/targets.json",
   "crates/sosie-cli/Cargo.toml",
   "crates/sosie-cli/src/input.rs",
   "tests/fixtures/github/markdown/",

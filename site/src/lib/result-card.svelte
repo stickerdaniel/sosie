@@ -16,7 +16,7 @@
   let mounted = $state(false);
   onMount(() => (mounted = true));
   const theme = $derived<Theme | undefined>(mounted ? (chosen ?? mode.current) : undefined);
-  const forced = $derived(theme === systemPrefersMode.current ? undefined : theme);
+  const forced = $derived(theme && systemPrefersMode.current && theme !== systemPrefersMode.current ? theme : undefined);
   const narrow = $derived(slot.images[NARROW]!);
   const wide = $derived(slot.images[WIDE]!);
 </script>

@@ -16,7 +16,7 @@ test("Lighthouse rates the home page 95 or more for mobile performance, as the m
       expect(lhr.configSettings.formFactor).toBe("mobile");
       const score = Math.round(lhr.categories.performance!.score! * 100);
       const metrics = METRICS.map((id) => `${id} ${lhr.audits[id]!.displayValue}`).join(", ");
-      runs.push({ score, detail: `${score} (${metrics}; LCP element ${JSON.stringify(lhr.audits["lcp-breakdown-insight"]?.details).match(/"selector":"([^"]+)"/)?.[1]})` });
+      runs.push({ score, detail: `${score} (${metrics}; LCP element ${JSON.stringify(lhr.audits["lcp-breakdown-insight"]?.details ?? {}).match(/"selector":"([^"]+)"/)?.[1] ?? "unavailable"})` });
     }
   } finally {
     await browser.close();

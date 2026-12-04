@@ -137,6 +137,22 @@ for (const scheme of THEMES) {
   });
 }
 
+test("the tile renders start loading only after the page's load event, so they never compete with the hero", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator("[data-tile]").first().scrollIntoViewIfNeeded();
+  await expect(page.locator("[data-tile] img:visible").first()).toHaveJSProperty("complete", true);
+  const timing = await page.evaluate(() => ({
+    load: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventStart,
+    tiles: performance
+      .getEntriesByType("resource")
+      .filter((entry) => /\/renders\/(?!hero-)/.test(entry.name))
+      .map((entry) => ({ name: entry.name, start: entry.startTime })),
+  }));
+  expect(timing.tiles.length).toBeGreaterThan(0);
+  for (const tile of timing.tiles) expect(tile.start, tile.name).toBeGreaterThanOrEqual(timing.load);
+});
+
 test("Download PNG saves the render of the shown theme", async ({ page }) => {
   await visit(page, "/", "dark", 1440);
   for (const theme of ["light", "dark"] as const) {

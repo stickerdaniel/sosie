@@ -15,7 +15,7 @@ declare global {
 
 const headers = siteHeaders();
 
-for (const path of ["/", "/llms.txt", "/licences.txt", "/favicon.svg", "/fonts/mona-sans-latin-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
+for (const path of ["/", "/llms.txt", "/licences.txt", "/favicon.svg", "/fonts/sosie-sans-ascii-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
   test(`${path} carries every header of _headers`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);

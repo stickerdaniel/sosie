@@ -2,11 +2,11 @@
 
 The project site: one page. SvelteKit prerenders it to static files in `build/`. Tailwind reads its colors from `assets/primer-tokens.json`. The install tabs come from the README's Install section and its archive table. The release pill and the GitHub links come from `Cargo.toml`.
 
-The build also writes two text files: `/llms.txt`, a copy of `README.md`, and `/licences.txt`, the texts of `LICENSE`, `NOTICE`, `assets/fonts/licenses/` and the site fonts in `static/fonts/`.
+The build also writes two text files: `/llms.txt`, a copy of `README.md`, and `/licences.txt`, the texts of `LICENSE`, `NOTICE`, `assets/fonts/licenses/` and the site fonts in `static/fonts/`. The site fonts hold only the printable ASCII range, U+0020 to U+007E, plus the ellipsis U+2026 that `text-overflow` draws, and `app.css` limits them to that `unicode-range`. They are subsets of the Fontsource latin files of Mona Sans and JetBrains Mono, made with `pyftsubset --unicodes=U+0020-007E,U+2026 --layout-features='*' --name-IDs='*' --flavor=woff2`. The OFL reserves the name Mona, so the Mona Sans subset carries the name Sosie Sans in its `name` table; the copyright notice stays.
 
 ## Renders
 
-`renders.json` lists the slots the page shows: the hero render and one render per tile. Each slot names a parity fixture or, for the chart, `chart.json`, plus its widths. The Markdown slot instead joins top-level blocks of parity fixtures, each named by fixture and index. `tools/slots.mjs` builds each slot's input. `scripts/renders.ts` draws every slot in both themes through the sosie-web module in `static/wasm/` and writes the PNGs to `static/renders/`. It loads the font packs a slot needs from `assets/fonts/`. It stops when a PNG's SHA-256 differs from `renders.lock.json`.
+`renders.json` lists the slots the page shows: the hero render and one render per tile. Each slot names a parity fixture or, for the chart, `chart.json`, plus its widths. The Markdown slot instead joins top-level blocks of parity fixtures, each named by fixture and index. `tools/slots.mjs` builds each slot's input. `scripts/renders.ts` draws every slot in both themes through the sosie-web module in `static/wasm/` and writes a PNG and a lossless WebP of each to `static/renders/`. It loads the font packs a slot needs from `assets/fonts/`. It stops when a file's SHA-256 differs from `renders.lock.json`. The page shows the WebP files, and the Download PNG link points at the PNG.
 
 `renders.lock.json` holds the hashes of the native renders. After a change to a slot or to the renderer, write it again from the repository root:
 
@@ -15,7 +15,7 @@ cargo build --release -p sosie-cli
 node tools/slots.mjs --bless target/release/sosie
 ```
 
-CI checks the lock natively (`node tools/slots.mjs --check`), in the browser gate of `crates/sosie-web`, in the prebuild, and against the PNGs in `build/renders/`.
+CI checks the lock natively (`node tools/slots.mjs --check`), in the browser gate of `crates/sosie-web`, in the prebuild, and against the files in `build/renders/`. A build test draws each WebP and its PNG on a Chromium canvas and requires equal pixels.
 
 ## Commands
 

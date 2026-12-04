@@ -121,8 +121,8 @@ test(`the site slots render to ${LOCK}`, async ({ page }) => {
   const lock: Record<string, string> = JSON.parse(read(LOCK));
   const images = slotImages(slots(ROOT));
   expect(images.map((image) => image.file).sort()).toEqual(Object.keys(lock).sort());
-  for (const { slot, width, theme, file } of images) {
-    const outcome = await run(page, job(slot.export, slot.input, theme, "png", width));
+  for (const { slot, width, theme, format, file } of images) {
+    const outcome = await run(page, job(slot.export, slot.input, theme, format, width));
     expect.soft(outcome, file).toMatchObject({ ok: true, sha256: lock[file] });
   }
   expect(errors).toEqual([]);

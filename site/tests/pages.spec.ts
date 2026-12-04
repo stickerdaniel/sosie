@@ -20,6 +20,7 @@ async function visit(page: Page, path: string, theme: Theme, width: number) {
   await page.addInitScript((mode) => localStorage.setItem("mode-watcher-mode", mode), theme);
   await page.goto(path, { waitUntil: "networkidle" });
   await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+  await expect(page.locator("[data-tile] svg"), "the tiles swap their placeholders for images once the page has hydrated and loaded").toHaveCount(0);
 }
 
 for (const theme of THEMES) {

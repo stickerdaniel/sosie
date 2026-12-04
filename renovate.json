@@ -5,6 +5,10 @@
     {
       "matchManagers": ["cargo"],
       "groupName": "cargo dependencies"
+    },
+    {
+      "matchFileNames": ["site/**"],
+      "groupName": "site dependencies"
     }
   ]
 }

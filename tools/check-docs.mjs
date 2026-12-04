@@ -126,9 +126,11 @@ export function check(root, docs = DOCS) {
   return errors;
 }
 
+const FENCE = /^([ \t]*)(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^\1\2[^\n]*$/gm;
+
 function fencedLines(markdown) {
   const lines = [];
-  for (const m of markdown.matchAll(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^\1\2[^\n]*$/gm)) {
+  for (const m of markdown.matchAll(FENCE)) {
     lines.push(...m[3].split("\n").map((l) => l.trim()));
   }
   return new Set(lines);
@@ -155,6 +157,21 @@ export function install(root, readme = "README.md") {
   const errors = shown.filter((l) => l !== want).map((l) => `${readme}: "${l}" differs from "${want}"`);
   if (!shown.includes(want)) errors.push(`${readme}: lacks the install line "${want}"`);
   return errors;
+}
+
+export function installLines(root, readme = "README.md") {
+  const text = stripComments(readFileSync(join(root, readme), "utf8"));
+  const fences = [...text.matchAll(FENCE)].map((m) => ({
+    start: m.index,
+    end: m.index + m[0].length,
+    lines: m[3].split("\n").filter((l) => l.trim()),
+  }));
+  const outside = (index) => !fences.some((f) => index >= f.start && index < f.end);
+  const heads = [...text.matchAll(/^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$/gm)].filter((m) => outside(m.index));
+  const at = heads.findIndex((m) => m[1] === "##" && m[2] === "Install");
+  if (at < 0) return [];
+  const end = heads.slice(at + 1).find((m) => m[1].length <= 2)?.index ?? text.length;
+  return fences.filter((f) => f.start > heads[at].index && f.start < end).map((f) => f.lines);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

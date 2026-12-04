@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { check, commands, install } from "./check-docs.mjs";
+import { check, commands, install, installLines } from "./check-docs.mjs";
 
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), "check-docs-"));
@@ -188,4 +188,30 @@ test("reads code blocks as shown: comment markers inside a fence stay, an unclos
   ]);
   const unclosed = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n<!--\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli\n```\n" });
   assert.deepEqual(install(unclosed), ['README.md: lacks the install line "cargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli"']);
+});
+
+test("installLines returns the command blocks of the Install section in order", () => {
+  const root = repo({
+    "README.md": [
+      "# Tool",
+      "```sh\nbefore --install\n```",
+      "## Install",
+      "Download:",
+      "```sh\ncurl -fsSLO https://example.com/a.tar.gz\n\ntar -xzf a.tar.gz\n```",
+      "<!--\n```sh\nhidden --line\n```\n-->",
+      "### From source",
+      "~~~sh\ncargo install tool \\\n  --locked\n## not a heading\n~~~",
+      "## Usage",
+      "```sh\ntool run\n```",
+    ].join("\n\n"),
+  });
+  assert.deepEqual(installLines(root), [
+    ["curl -fsSLO https://example.com/a.tar.gz", "tar -xzf a.tar.gz"],
+    ["cargo install tool \\", "  --locked", "## not a heading"],
+  ]);
+});
+
+test("installLines returns nothing without an Install section", () => {
+  assert.deepEqual(installLines(repo({ "README.md": "# Tool\n\n## Installing\n\n```sh\ntool\n```\n" })), []);
+  assert.deepEqual(installLines(repo({ "README.md": "# Tool\n\n```md\n## Install\n```\n\n```sh\ntool\n```\n" })), []);
 });

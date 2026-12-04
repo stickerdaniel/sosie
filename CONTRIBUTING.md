@@ -10,7 +10,7 @@ sosie measures its output against Chromium. A change is done when the gates in [
 
 ## Checks
 
-CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
+CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set, the job `site` only when `site` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
 
 ```sh
 node --test tools/changes.test.mjs
@@ -31,6 +31,10 @@ node tools/gallery.mjs --check target/release/sosie
 ```
 
 The tests run on linux-x64 and darwin-arm64. The pixel gate needs the bundle that `tools/fetch-goldens.sh` downloads to `target/goldens`. Without the bundle, the pixel test skips locally and fails in CI.
+
+## Site
+
+`site/` holds the project site, a SvelteKit app that prerenders to static files. [site/README.md](site/README.md) lists its commands. The `site` job runs them on a clean runner. It builds the WebAssembly module first when `crates/sosie-web/scripts/build-wasm.sh` exists.
 
 ## Goldens
 

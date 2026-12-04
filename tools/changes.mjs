@@ -35,7 +35,7 @@ const NOT_SITE = [
   "bench-budgets.json",
 ];
 
-export const GATES = { check: "rust", test: "rust", determinism: "rust" };
+export const GATES = { check: "rust", test: "rust", determinism: "rust", site: "site" };
 
 const matches = (path, patterns) => patterns.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p));
 

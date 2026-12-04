@@ -6,7 +6,9 @@ use sosie_core::{
 use sosie_resolve::draw::{self, DrawError};
 use sosie_resolve::Resolved;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fmt::Display;
+use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
 #[path = "../../sosie-cli/src/input.rs"]
@@ -62,7 +64,8 @@ impl From<Format> for sosie_core::Format {
 }
 
 thread_local! {
-    static FONTS: RefCell<Fonts> = RefCell::new(Fonts::new());
+    static PACKS: RefCell<HashMap<Pack, &'static [u8]>> = RefCell::new(HashMap::new());
+    static SETS: RefCell<HashMap<Vec<Pack>, Rc<Fonts>>> = RefCell::new(HashMap::new());
 }
 
 fn limits() -> Limits {
@@ -121,6 +124,44 @@ fn charted(e: ChartError) -> SosieError {
     }
 }
 
+fn font_error(e: FontError) -> SosieError {
+    match e {
+        FontError::Unknown { .. } => SosieError::new("font-unknown", e),
+        FontError::Invalid(_) => SosieError::new("font-invalid", e),
+    }
+}
+
+fn fonts_for(packs: Vec<Pack>) -> Result<Rc<Fonts>, SosieError> {
+    if let Some(fonts) = SETS.with_borrow(|sets| sets.get(&packs).cloned()) {
+        return Ok(fonts);
+    }
+    let files = PACKS.with_borrow(|loaded| {
+        let missing: Vec<_> = packs
+            .iter()
+            .filter(|p| !loaded.contains_key(p))
+            .filter_map(|p| file(*p))
+            .collect();
+        if missing.is_empty() {
+            Ok(packs
+                .iter()
+                .filter_map(|p| loaded.get(p).copied())
+                .collect::<Vec<_>>())
+        } else {
+            Err(SosieError::new(
+                "pack-missing",
+                format_args!("register {} first", missing.join(", ")),
+            ))
+        }
+    })?;
+    let mut fonts = Fonts::new();
+    for bytes in files {
+        fonts.register_static(bytes).map_err(font_error)?;
+    }
+    let fonts = Rc::new(fonts);
+    SETS.with_borrow_mut(|sets| sets.insert(packs, Rc::clone(&fonts)));
+    Ok(fonts)
+}
+
 fn needed(resolved: &Resolved) -> Result<Vec<Pack>, SosieError> {
     let text = draw::text(resolved, &limits()).map_err(drawn)?;
     Ok(Pack::needed_by(&text))
@@ -142,13 +183,11 @@ pub fn packs(resolved: &[u8]) -> Result<Vec<String>, SosieError> {
 
 #[wasm_bindgen]
 pub fn register_font(bytes: Vec<u8>) -> Result<(), SosieError> {
-    FONTS
-        .with_borrow_mut(|fonts| fonts.register(bytes))
-        .map(drop)
-        .map_err(|e| match e {
-            FontError::Unknown { .. } => SosieError::new("font-unknown", e),
-            FontError::Invalid(_) => SosieError::new("font-invalid", e),
-        })
+    let pack = Fonts::new().register(bytes.clone()).map_err(font_error)?;
+    PACKS.with_borrow_mut(|loaded| {
+        loaded.entry(pack).or_insert_with(|| Vec::leak(bytes));
+    });
+    Ok(())
 }
 
 #[wasm_bindgen]
@@ -159,32 +198,19 @@ pub fn render(
     width: f32,
 ) -> Result<Vec<u8>, SosieError> {
     let resolved = parse(resolved)?;
-    let packs = needed(&resolved)?;
-    FONTS.with_borrow(|fonts| {
-        let missing: Vec<_> = packs
-            .into_iter()
-            .filter(|p| !fonts.loaded(*p))
-            .filter_map(file)
-            .collect();
-        if !missing.is_empty() {
-            return Err(SosieError::new(
-                "pack-missing",
-                format_args!("register {} first", missing.join(", ")),
-            ));
-        }
-        let opts = Options {
-            width,
-            dpr: DPR,
-            font_scale: 1.0,
-            page_y: 0.0,
-            theme: theme.into(),
-            limits: limits(),
-            origin: Origin::Posted,
-        };
-        let layout = draw::layout(&resolved, fonts, &opts).map_err(drawn)?;
-        let pixmap = rasterize(fonts, &layout.list, DPR, &opts.limits).map_err(rastered)?;
-        encode(&pixmap, format.into()).map_err(encoded)
-    })
+    let fonts = fonts_for(needed(&resolved)?)?;
+    let opts = Options {
+        width,
+        dpr: DPR,
+        font_scale: 1.0,
+        page_y: 0.0,
+        theme: theme.into(),
+        limits: limits(),
+        origin: Origin::Posted,
+    };
+    let layout = draw::layout(&resolved, &fonts, &opts).map_err(drawn)?;
+    let pixmap = rasterize(&fonts, &layout.list, DPR, &opts.limits).map_err(rastered)?;
+    encode(&pixmap, format.into()).map_err(encoded)
 }
 
 #[wasm_bindgen]

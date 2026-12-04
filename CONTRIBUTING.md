@@ -7,10 +7,11 @@ sosie measures its output against Chromium. A change is done when the gates in [
 - Rust: `rust-toolchain.toml` pins the channel and the components `rustfmt` and `clippy`. `rustup` installs them on the first `cargo` call.
 - Node.js 22 or newer for the scripts in `tools/`.
 - `gh` and `jq` for `tools/fetch-goldens.sh`.
+- bun 1.4.5 and Node.js 22.18 or newer for the browser gate in `crates/sosie-web/tests/browser`.
 
 ## Checks
 
-CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set, the job `site` only when `site` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
+CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set, the job `wasm` only when `web` is set, the job `site` only when `site` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
 
 ```sh
 node --test tools/changes.test.mjs
@@ -31,6 +32,25 @@ node tools/gallery.mjs --check target/release/sosie
 ```
 
 The tests run on linux-x64 and darwin-arm64. The pixel gate needs the bundle that `tools/fetch-goldens.sh` downloads to `target/goldens`. Without the bundle, the pixel test skips locally and fails in CI.
+
+## WebAssembly
+
+`crates/sosie-web` renders resolved surfaces and charts in a browser. It builds for `wasm32-unknown-unknown`; on other targets the crate is empty. `crates/sosie-web/scripts/build-wasm.sh <out-dir>` installs `wasm-bindgen-cli` at the `Cargo.lock` version into `target/wasm-bindgen-cli`, builds the module with `+simd128` and writes the module and its JavaScript bindings to `<out-dir>`.
+
+The `wasm` job runs these commands:
+
+```sh
+crates/sosie-web/scripts/build-wasm.sh target/sosie-web-pkg
+cargo clippy -p sosie-web --target wasm32-unknown-unknown --locked -- -D warnings
+cargo build --release --locked -p sosie-cli
+cd crates/sosie-web/tests/browser
+bun install --frozen-lockfile
+bun run check
+bunx playwright install --with-deps chromium firefox webkit
+bun run test
+```
+
+`bun run test` renders the examples, the gallery comments and the canary reviews with ten threads in Chromium, Firefox and WebKit. Each image must equal its hash in `examples/expected.json` or the native binary's output byte for byte. The module must stay within 2,400,000 bytes of brotli. The test server sends the headers of `crates/sosie-web/tests/browser/_headers` on every response, and that file must equal `site/static/_headers`.
 
 ## Site
 

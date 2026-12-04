@@ -99,3 +99,4 @@ git push origin v<version>
 
 - A rendering mismatch or a bug: open an issue with one of the [issue forms](https://github.com/stickerdaniel/sosie/issues/new/choose).
 - A vulnerability: follow [SECURITY.md](SECURITY.md).
+

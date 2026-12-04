@@ -153,24 +153,28 @@ test("the tile renders start loading only after the page's load event, so they n
   for (const tile of timing.tiles) expect(tile.start, tile.name).toBeGreaterThanOrEqual(timing.load);
 });
 
-test("without JavaScript every tile shows its light render", async ({ browser, browserName }) => {
-  test.skip(browserName !== "chromium", "one engine covers the noscript markup");
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
-  await page.goto("/", { waitUntil: "networkidle" });
-  const tiles = page.locator("[data-tile]");
-  await expect(tiles).toHaveCount(6);
-  for (const tile of await tiles.all()) {
-    await tile.scrollIntoViewIfNeeded();
-    const image = tile.locator("img:visible");
-    await expect(image).toHaveCount(1);
-    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
-    expect(await image.getAttribute("src")).toMatch(/-light\.png$/);
-    expect(await image.getAttribute("alt")).toBeTruthy();
-    await expect(tile.locator("svg:visible")).toHaveCount(0);
+for (const scheme of THEMES) {
+  for (const width of WIDTHS) {
+    test(`without JavaScript at ${width} px under a ${scheme} system theme, every tile shows its light render`, async ({ browser, browserName }) => {
+      test.skip(browserName !== "chromium", "one engine covers the noscript markup");
+      const context = await browser.newContext({ javaScriptEnabled: false, colorScheme: scheme, viewport: { width, height: 900 } });
+      const page = await context.newPage();
+      await page.goto("/", { waitUntil: "networkidle" });
+      const tiles = page.locator("[data-tile]");
+      await expect(tiles).toHaveCount(6);
+      for (const tile of await tiles.all()) {
+        await tile.scrollIntoViewIfNeeded();
+        const image = tile.locator("img:visible");
+        await expect(image).toHaveCount(1);
+        await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+        expect(await image.getAttribute("src")).toMatch(/-light\.png$/);
+        expect(await image.getAttribute("alt")).toBeTruthy();
+        await expect(tile.locator("svg:visible")).toHaveCount(0);
+      }
+      await context.close();
+    });
   }
-  await context.close();
-});
+}
 
 test("Download PNG saves the render of the shown theme", async ({ page }) => {
   await visit(page, "/", "dark", 1440);

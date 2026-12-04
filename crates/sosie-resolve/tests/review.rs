@@ -5,8 +5,8 @@ use sosie_core::github::code::{posted_suggestions, text_of, RowKind as CoreKind}
 use sosie_core::github::Instant;
 use sosie_resolve::model::{ReviewCommentSurface, RowKind, Side, Thread};
 use sosie_resolve::{
-    resolve_any, AnySpec, Clock, Fetch, FetchError, Method, NoCache, Rate, Request, ResolveError,
-    Resolved, Response,
+    resolve_any, resolve_url, Accept, AnySpec, Clock, Fetch, FetchError, Method, NoCache, Rate,
+    Request, ResolveError, Resolved, Response, Target,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -170,7 +170,12 @@ struct Canary {
     answers: Cell<usize>,
     bodies: HashMap<String, String>,
     contents: RefCell<HashMap<(String, String), String>>,
-    seen: RefCell<Vec<(Method, String)>>,
+    comments: RefCell<HashMap<u64, Value>>,
+    pull: RefCell<Value>,
+    file_pages: RefCell<Option<Vec<Value>>>,
+    repos: RefCell<HashMap<String, Value>>,
+    rate: Cell<Rate>,
+    seen: RefCell<Vec<(Method, String, Accept)>>,
 }
 
 impl Canary {
@@ -189,8 +194,31 @@ impl Canary {
             answers: Cell::new(0),
             bodies,
             contents: RefCell::new(HashMap::new()),
+            comments: RefCell::new(
+                serde_json::from_slice::<Vec<Value>>(&read("links/pull-14-comments.json"))
+                    .unwrap()
+                    .into_iter()
+                    .map(|c| (c["id"].as_u64().unwrap(), c))
+                    .collect(),
+            ),
+            pull: RefCell::new(json_file("review/api/pull-14.json")),
+            file_pages: RefCell::new(None),
+            repos: RefCell::new(HashMap::new()),
+            rate: Cell::new(Rate::default()),
             seen: RefCell::new(Vec::new()),
         }
+    }
+
+    fn edit_comment(&self, id: u64, edit: impl FnOnce(&mut Value)) {
+        edit(self.comments.borrow_mut().get_mut(&id).unwrap());
+    }
+
+    fn calls(&self) -> usize {
+        self.seen.borrow().len()
+    }
+
+    fn sent(&self, url: &str) -> bool {
+        self.seen.borrow().iter().any(|(_, u, _)| u == url)
     }
 
     fn replace_content(&self, path: &str, sha: &str, text: String) {
@@ -222,16 +250,36 @@ impl Fetch for Canary {
     fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
         self.seen
             .borrow_mut()
-            .push((request.method, request.url.clone()));
+            .push((request.method, request.url.clone(), request.accept));
         let ok = |body: Vec<u8>| {
             Ok(Response {
                 status: 200,
                 body,
-                rate: Rate::default(),
+                rate: self.rate.get(),
             })
         };
         let repo = format!("{API}/repos/{CANARY}");
         let url = request.url.as_str();
+        if let Some(id) = url
+            .strip_prefix(&format!("{API}/repos/"))
+            .and_then(|rest| rest.split_once("/pulls/comments/"))
+            .and_then(|(_, id)| id.parse::<u64>().ok())
+        {
+            let comment = self.comments.borrow().get(&id).cloned().unwrap();
+            return ok(serde_json::to_vec(&comment).unwrap());
+        }
+        if let Some(answer) = url
+            .strip_prefix(&format!("{API}/repos/"))
+            .and_then(|name| self.repos.borrow().get(name).cloned())
+        {
+            return ok(serde_json::to_vec(&answer).unwrap());
+        }
+        if let Some(page) = url.strip_prefix(&format!("{repo}/pulls/14/files?per_page=100&page=")) {
+            if let Some(pages) = self.file_pages.borrow().as_ref() {
+                let page: usize = page.parse().unwrap();
+                return ok(serde_json::to_vec(&pages[page - 1]).unwrap());
+            }
+        }
         if request.method == Method::Post {
             let sent: Value = serde_json::from_slice(request.body.as_deref().unwrap()).unwrap();
             let text = sent["text"].as_str().unwrap();
@@ -253,7 +301,7 @@ impl Fetch for Canary {
             return ok(html.into_bytes());
         }
         if url == format!("{repo}/pulls/14") {
-            return ok(read("review/api/pull-14.json"));
+            return ok(serde_json::to_vec(&*self.pull.borrow()).unwrap());
         }
         if url == format!("{repo}/pulls/14/files?per_page=100&page=1") {
             return ok(read("review/api/pull-14-files.json"));
@@ -774,4 +822,507 @@ fn each_suggested_line_takes_the_classes_of_its_own_block() {
         }));
         assert_eq!(got, want, "row {}", row.html);
     }
+}
+
+const CAP: usize = 10;
+
+fn link_of(id: u64) -> String {
+    format!("https://github.com/{CANARY}/pull/14#discussion_r{id}")
+}
+
+fn comment_id(f: &Fixture) -> u64 {
+    f.comment["id"].as_u64().unwrap()
+}
+
+fn by_link(canary: &Canary, link: &str) -> Result<ReviewCommentSurface, ResolveError> {
+    match resolve_url(&Target::parse(link)?, canary, &NoCache, &FixedClock)? {
+        Resolved::ReviewComment(c) => Ok(c),
+        other => panic!("not a review comment: {}", other.kind()),
+    }
+}
+
+fn resolved(key: &str) -> ReviewCommentSurface {
+    match Resolved::parse(&read(&format!("review/resolved/{key}.json"))).unwrap() {
+        Resolved::ReviewComment(c) => c,
+        other => panic!("not a review comment: {}", other.kind()),
+    }
+}
+
+const DRAFT_ONLY: [&str; 2] = ["review-comment-own-review", "write-unverified"];
+
+#[test]
+fn each_canary_review_comment_resolves_by_link_to_its_resolved_thread() {
+    let mut most = 0;
+    let all = fixtures();
+    for f in &all {
+        let canary = Canary::new(Spans::Always);
+        let id = comment_id(f);
+        let got = by_link(&canary, &link_of(id)).unwrap_or_else(|e| panic!("{}: {e}", f.key));
+        let want = resolved(&f.key);
+        assert_eq!(got.thread, want.thread, "{}", f.key);
+        assert_eq!(
+            (&got.author, &got.created_at, &got.now),
+            (&want.author, &want.created_at, &want.now),
+            "{}",
+            f.key
+        );
+        let (cost, recorded) = (got.resolve.unwrap(), want.resolve.unwrap());
+        let drafted: Vec<_> = recorded
+            .warnings
+            .into_iter()
+            .filter(|w| !DRAFT_ONLY.contains(&w.code.as_str()))
+            .collect();
+        assert_eq!(cost.warnings, drafted, "{}", f.key);
+        assert_eq!(cost.calls, recorded.calls + 1, "{}", f.key);
+        assert_eq!(cost.calls as usize, canary.calls(), "{}", f.key);
+        assert_eq!(cost.context, CANARY, "{}", f.key);
+        assert_eq!(
+            canary.seen.borrow()[0],
+            (
+                Method::Get,
+                format!("{API}/repos/{CANARY}/pulls/comments/{id}"),
+                Accept::Json
+            ),
+            "{}",
+            f.key
+        );
+        most = most.max(canary.calls());
+    }
+    assert_eq!(all.len(), 54);
+    assert_eq!(most, CAP);
+}
+
+#[test]
+fn a_files_link_resolves_like_the_discussion_link() {
+    let f = fixture("r1-across-deleted");
+    let id = comment_id(&f);
+    let discussion = by_link(&Canary::new(Spans::Always), &link_of(id)).unwrap();
+    let files = by_link(
+        &Canary::new(Spans::Always),
+        &format!("https://github.com/{CANARY}/pull/14/files#r{id}"),
+    )
+    .unwrap();
+    assert_eq!(files, discussion);
+}
+
+#[test]
+fn a_file_comment_drops_the_line_github_reports_for_it() {
+    for key in ["s1-file-one", "s2-file-three", "s3-file-plain"] {
+        let canary = Canary::new(Spans::Always);
+        let id = comment_id(&fixture(key));
+        let answer = canary.comments.borrow()[&id].clone();
+        assert_eq!(
+            (
+                &answer["subject_type"],
+                &answer["line"],
+                &answer["position"]
+            ),
+            (&json!("file"), &json!(1), &json!(1)),
+            "{key}"
+        );
+        canary.edit_comment(id, |c| {
+            c["start_line"] = json!(1);
+            c["start_side"] = json!("LEFT");
+        });
+        let c = by_link(&canary, &link_of(id)).unwrap_or_else(|e| panic!("{key}: {e}"));
+        assert!(c.thread.rows.is_empty(), "{key}");
+        assert_eq!(c.thread.range, None, "{key}");
+        assert_eq!(c.thread, resolved(key).thread, "{key}");
+    }
+}
+
+#[test]
+fn a_malformed_review_comment_answer_fails_after_one_call() {
+    let line = comment_id(&fixture("r1-one-line"));
+    let file = comment_id(&fixture("s1-file-one"));
+    type Edit = fn(&mut Value);
+    let edits: [(&str, u64, Edit); 7] = [
+        ("line comment without line", line, |c| {
+            c["line"] = Value::Null
+        }),
+        ("line 0", line, |c| c["line"] = json!(0)),
+        ("start_line 0", line, |c| c["start_line"] = json!(0)),
+        ("unknown side", line, |c| c["side"] = json!("MIDDLE")),
+        ("unknown subject", file, |c| {
+            c["subject_type"] = json!("hunk")
+        }),
+        ("short commit", file, |c| c["commit_id"] = json!("ef60730")),
+        ("no path", file, |c| {
+            c.as_object_mut().unwrap().remove("path");
+        }),
+    ];
+    for (case, id, edit) in edits {
+        let canary = Canary::new(Spans::Always);
+        canary.edit_comment(id, edit);
+        let err = by_link(&canary, &link_of(id)).unwrap_err();
+        assert_eq!(err.code(), "github-answer", "{case}: {err}");
+        assert!(!err.is_input(), "{case}");
+        assert_eq!(canary.calls(), 1, "{case}");
+    }
+}
+
+#[test]
+fn a_comment_outside_the_current_head_is_review_outdated() {
+    let f = fixture("r1-one-line");
+    let id = comment_id(&f);
+    type Edit = fn(&Canary, u64);
+    let cases: [(&str, Edit, usize); 4] = [
+        (
+            "an older commit with a line",
+            |c, id| {
+                let older = c.base.clone();
+                c.edit_comment(id, |c| c["commit_id"] = json!(older));
+            },
+            2,
+        ),
+        (
+            "a force-pushed head",
+            |c, _| c.pull.borrow_mut()["head"]["sha"] = json!("1".repeat(40)),
+            2,
+        ),
+        (
+            "a null position",
+            |c, id| c.edit_comment(id, |c| c["position"] = Value::Null),
+            1,
+        ),
+        (
+            "a line the current patch lacks",
+            |c, id| c.edit_comment(id, |c| c["line"] = json!(900)),
+            3,
+        ),
+    ];
+    for (case, edit, calls) in cases {
+        let canary = Canary::new(Spans::Always);
+        edit(&canary, id);
+        assert_ne!(canary.comments.borrow()[&id]["line"], Value::Null, "{case}");
+        let err = by_link(&canary, &link_of(id)).unwrap_err();
+        assert_eq!(err.code(), "review-outdated", "{case}: {err}");
+        assert!(err.is_input(), "{case}");
+        assert_eq!(canary.calls(), calls, "{case}");
+    }
+}
+
+#[test]
+fn a_comment_on_a_renamed_or_deleted_file_reads_the_old_side() {
+    let f = fixture("r1-across-deleted");
+    let path = f.comment["path"].as_str().unwrap().to_string();
+    let canary = Canary::new(Spans::Always);
+    let mut files: Vec<Value> =
+        serde_json::from_slice(&read("review/api/pull-14-files.json")).unwrap();
+    let entry = files.iter_mut().find(|e| e["filename"] == path).unwrap();
+    entry["status"] = json!("renamed");
+    entry["previous_filename"] = json!("src/old.rs");
+    *canary.file_pages.borrow_mut() = Some(vec![json!(files)]);
+    let base = base_text(&path);
+    let merge_base = canary.base.clone();
+    canary.replace_content("src/old.rs", &merge_base, base);
+    let c = by_link(&canary, &link_of(comment_id(&f))).unwrap();
+    assert_eq!(c.thread, resolved(&f.key).thread);
+    assert!(canary.sent(&format!(
+        "{API}/repos/{CANARY}/contents/src/old.rs?ref={merge_base}"
+    )));
+
+    let canary = Canary::new(Spans::Always);
+    let id = comment_id(&f);
+    let removed = "data/lines.txt";
+    let old = base_text(removed);
+    let old: Vec<&str> = old.lines().collect();
+    let patch = format!(
+        "@@ -1,{} +0,0 @@\n{}",
+        old.len(),
+        old.iter()
+            .map(|l| format!("-{l}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    let mut files: Vec<Value> =
+        serde_json::from_slice(&read("review/api/pull-14-files.json")).unwrap();
+    let entry = files.iter_mut().find(|e| e["filename"] == removed).unwrap();
+    entry["status"] = json!("removed");
+    entry["patch"] = json!(patch);
+    *canary.file_pages.borrow_mut() = Some(vec![json!(files)]);
+    canary.edit_comment(id, |c| {
+        c["path"] = json!(removed);
+        c["side"] = json!("LEFT");
+        c["line"] = json!(2);
+        c["start_line"] = Value::Null;
+        c["start_side"] = Value::Null;
+        c["body"] = json!("Why delete this?");
+    });
+    let c = by_link(&canary, &link_of(id)).unwrap_or_else(|e| panic!("{e}"));
+    let rows: Vec<(RowKind, Option<u32>, String)> = c
+        .thread
+        .rows
+        .iter()
+        .map(|r| (r.kind, r.left, text(&r.html)))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                RowKind::Hunk,
+                None,
+                patch.lines().next().unwrap().to_string()
+            ),
+            (RowKind::Deletion, Some(1), old[0].to_string()),
+            (RowKind::Deletion, Some(2), old[1].to_string())
+        ]
+    );
+}
+
+fn base_text(path: &str) -> String {
+    let original = json_file(&format!(
+        "review/api/content-base-{}.json",
+        path.replace('/', "_")
+    ));
+    let packed: String = original["content"]
+        .as_str()
+        .unwrap()
+        .chars()
+        .filter(|c| !c.is_ascii_whitespace())
+        .collect();
+    String::from_utf8(STANDARD.decode(packed).unwrap()).unwrap()
+}
+
+#[test]
+fn a_reply_link_is_refused_after_one_call() {
+    let canary = Canary::new(Spans::Always);
+    let f = fixture("r1-one-line");
+    let id = comment_id(&f);
+    canary.edit_comment(id, |c| c["in_reply_to_id"] = json!(4767159000u64));
+    let err = by_link(&canary, &link_of(id)).unwrap_err();
+    assert_eq!(err.code(), "reply-unsupported", "{err}");
+    assert_eq!(canary.calls(), 1);
+}
+
+#[test]
+fn too_few_calls_left_after_the_first_answer_is_rate_limited() {
+    let id = comment_id(&fixture("r1-one-line"));
+    for (remaining, code) in [(3, Some("rate-limited")), (4, None)] {
+        let canary = Canary::new(Spans::Always);
+        canary.rate.set(Rate {
+            remaining: Some(remaining),
+            reset: None,
+            retry_after: None,
+        });
+        match (by_link(&canary, &link_of(id)), code) {
+            (Err(e), Some(code)) => {
+                assert_eq!(e.code(), code, "{e}");
+                assert_eq!(canary.calls(), 1);
+            }
+            (Ok(_), None) => assert_eq!(canary.calls(), CAP),
+            (other, _) => panic!("remaining {remaining}: {:?}", other.map(|_| ())),
+        }
+    }
+    let renamed = format!("https://github.com/{OLD_NAME}/pull/14#discussion_r{id}");
+    for (remaining, calls) in [(4, 1), (5, 7)] {
+        let canary = Canary::new(Spans::Always);
+        canary
+            .repos
+            .borrow_mut()
+            .insert(OLD_NAME.to_string(), json_file("api/repo.json"));
+        canary.rate.set(Rate {
+            remaining: Some(remaining),
+            reset: None,
+            retry_after: None,
+        });
+        let result = by_link(&canary, &renamed);
+        assert_eq!(
+            result.err().map(|e| e.code()),
+            (remaining == 4).then_some("rate-limited"),
+            "remaining {remaining}"
+        );
+        assert_eq!(canary.calls(), calls, "remaining {remaining}");
+    }
+}
+
+fn padded(real: usize, total: usize) -> Vec<Value> {
+    let mut files: Vec<Value> =
+        serde_json::from_slice(&read("review/api/pull-14-files.json")).unwrap();
+    assert_eq!(files.len(), real);
+    files.extend((real..total).map(|i| {
+        json!({ "filename": format!("pad/{i:04}.txt"), "status": "added", "patch": "@@ -0,0 +1 @@\n+pad" })
+    }));
+    files.chunks(100).map(|c| json!(c)).collect()
+}
+
+fn notes(c: &ReviewCommentSurface, code: &str) -> Vec<String> {
+    warnings(c)
+        .into_iter()
+        .filter(|w| w.0 == code)
+        .map(|w| w.1)
+        .collect()
+}
+
+#[test]
+fn pages_of_changed_files_stay_inside_the_cap() {
+    let one_side = fixtures()
+        .into_iter()
+        .find(|f| resolved(&f.key).resolve.unwrap().calls == 7)
+        .unwrap();
+    let canary = Canary::new(Spans::Always);
+    *canary.file_pages.borrow_mut() = Some(padded(7, 250));
+    let c = by_link(&canary, &link_of(comment_id(&one_side))).unwrap();
+    assert_eq!(canary.calls(), CAP, "{}", one_side.key);
+    assert!(canary.sent(&format!(
+        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=3"
+    )));
+    assert_eq!(c.thread, resolved(&one_side.key).thread, "{}", one_side.key);
+    assert!(notes(&c, "highlight-unavailable").is_empty());
+
+    let two_sides = fixture("r1-across-deleted");
+    let path = two_sides.comment["path"].as_str().unwrap();
+    let canary = Canary::new(Spans::Always);
+    *canary.file_pages.borrow_mut() = Some(padded(7, 150));
+    let c = by_link(&canary, &link_of(comment_id(&two_sides))).unwrap();
+    assert!(canary.sent(&format!(
+        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=2"
+    )));
+    assert_eq!(canary.calls(), 7);
+    assert!(!rows_hold_spans(&c.thread));
+    assert_eq!(
+        notes(&c, "highlight-unavailable"),
+        [
+            "pre".to_string(),
+            format!("{path} LEFT"),
+            format!("{path} RIGHT")
+        ]
+    );
+    let plain: Vec<String> = c.thread.rows.iter().map(|r| text(&r.html)).collect();
+    let want: Vec<String> = resolved(&two_sides.key)
+        .thread
+        .rows
+        .iter()
+        .map(|r| text(&r.html))
+        .collect();
+    assert_eq!(plain, want);
+    assert_eq!(c.thread.body, resolved(&two_sides.key).thread.body);
+}
+
+#[test]
+fn a_page_past_the_reservation_is_refused_before_it_is_sent() {
+    let f = fixture("r1-one-line");
+    let canary = Canary::new(Spans::Always);
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1000));
+    let err = by_link(&canary, &link_of(comment_id(&f))).unwrap_err();
+    assert_eq!(err.code(), "request-budget-exceeded", "{err}");
+    assert!(err.is_input());
+    assert_eq!(canary.calls(), 7);
+    let page = |n: usize| format!("{API}/repos/{CANARY}/pulls/14/files?per_page=100&page={n}");
+    assert!(canary.sent(&page(5)));
+    assert!(!canary.sent(&page(6)));
+    assert!(err.to_string().contains(&page(6)), "{err}");
+}
+
+#[test]
+fn a_lost_sentinel_at_the_cap_keeps_the_plain_rows() {
+    let f = fixture("r1-across-deleted");
+    let canary = Canary::new(Spans::LostOnce);
+    let c = by_link(&canary, &link_of(comment_id(&f))).unwrap();
+    assert_eq!(canary.calls(), CAP);
+    assert_eq!(canary.answers.get(), 1);
+    assert!(!rows_hold_spans(&c.thread));
+    assert_eq!(notes(&c, "highlight-unavailable"), ["pre"]);
+
+    let small = fixtures()
+        .into_iter()
+        .find(|f| resolved(&f.key).resolve.unwrap().calls == 7)
+        .unwrap();
+    let canary = Canary::new(Spans::LostOnce);
+    let c = by_link(&canary, &link_of(comment_id(&small))).unwrap();
+    assert_eq!(canary.answers.get(), 2);
+    assert_eq!(canary.calls(), 9);
+    assert_eq!(c.thread, resolved(&small.key).thread);
+}
+
+const OLD_NAME: &str = "StickerDaniel/sosie-canary-old";
+
+#[test]
+fn a_renamed_repository_resolves_under_its_canonical_name() {
+    let f = fixture("r1-across-deleted");
+    let id = comment_id(&f);
+    let canary = Canary::new(Spans::Always);
+    canary
+        .repos
+        .borrow_mut()
+        .insert(OLD_NAME.to_string(), json_file("api/repo.json"));
+    let c = by_link(
+        &canary,
+        &format!("https://github.com/{OLD_NAME}/pull/14#discussion_r{id}"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(canary.sent(&format!("{API}/repos/{OLD_NAME}")));
+    assert_eq!(canary.calls(), 7);
+    let cost = c.resolve.clone().unwrap();
+    assert_eq!(cost.context, CANARY);
+    assert!(warnings(&c).contains(&("repository-renamed".to_string(), CANARY.to_string())));
+    assert_eq!(
+        c.thread
+            .rows
+            .iter()
+            .map(|r| text(&r.html))
+            .collect::<Vec<_>>(),
+        resolved(&f.key)
+            .thread
+            .rows
+            .iter()
+            .map(|r| text(&r.html))
+            .collect::<Vec<_>>()
+    );
+
+    let canary = Canary::new(Spans::Always);
+    let c = by_link(
+        &canary,
+        &format!("https://github.com/StickerDaniel/Sosie-Canary/pull/14#discussion_r{id}"),
+    )
+    .unwrap();
+    assert_eq!(canary.calls(), CAP);
+    assert!(warnings(&c).iter().all(|w| w.0 != "repository-renamed"));
+}
+
+#[test]
+fn a_comment_of_another_repository_with_the_same_number_is_a_link_mismatch() {
+    let other = "octocat/Hello-World";
+    let id = comment_id(&fixture("r1-one-line"));
+    let canary = Canary::new(Spans::Always);
+    let mut repo = json_file("api/repo.json");
+    repo["full_name"] = json!(other);
+    canary.repos.borrow_mut().insert(other.to_string(), repo);
+    let err = by_link(
+        &canary,
+        &format!("https://github.com/{other}/pull/14#discussion_r{id}"),
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "link-mismatch", "{err}");
+    assert!(err.is_input());
+    assert_eq!(canary.calls(), 2);
+
+    let canary = Canary::new(Spans::Always);
+    let err = by_link(
+        &canary,
+        &format!("https://github.com/{CANARY}/pull/15#discussion_r{id}"),
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "link-mismatch", "{err}");
+    assert_eq!(canary.calls(), 1);
+}
+
+#[test]
+fn a_fenced_body_without_spans_at_the_cap_is_not_asked_again() {
+    let f = fixture("r4-fenced-body");
+    let body = f.spec["body"].as_str().unwrap().to_string();
+    let mut canary = Canary::new(Spans::Always);
+    canary.bodies.remove(&body);
+    let c = by_link(&canary, &link_of(comment_id(&f))).unwrap();
+    assert_eq!(canary.calls(), CAP);
+    assert_eq!(notes(&c, "highlight-unavailable"), ["pre"]);
+    let markdown = |seen: &[(Method, String, Accept)]| {
+        seen.iter().filter(|(m, ..)| *m == Method::Post).count()
+    };
+    assert_eq!(markdown(&canary.seen.borrow()), 2);
+
+    let mut spec = Canary::new(Spans::Always);
+    spec.bodies.remove(&body);
+    resolve_single(&spec, &single_spec(&f, &spec.head)).unwrap();
+    assert_eq!(markdown(&spec.seen.borrow()), 3);
 }

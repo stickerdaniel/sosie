@@ -577,14 +577,12 @@ fn a_deleted_author_resolves_as_ghost_without_avatar() {
     assert_eq!(fetch.calls(), 2);
 }
 
-fn review_comment(reply: bool) -> Recorded {
+fn reply() -> Recorded {
     let mut body: Value = serde_json::from_slice(&recorded(&format!(
         "links/review-comment-{REVIEW_COMMENT}.json"
     )))
     .unwrap();
-    if reply {
-        body["in_reply_to_id"] = 4767159000u64.into();
-    }
+    body["in_reply_to_id"] = 4767159000u64.into();
     Recorded::new(vec![(
         get(
             format!("{API}/repos/{CANARY}/pulls/comments/{REVIEW_COMMENT}"),
@@ -595,19 +593,15 @@ fn review_comment(reply: bool) -> Recorded {
 }
 
 #[test]
-fn replies_review_comments_and_reviews_are_refused() {
+fn replies_and_reviews_are_refused() {
     let url = format!("https://github.com/{CANARY}/pull/14#discussion_r{REVIEW_COMMENT}");
-    let fetch = review_comment(true);
+    let fetch = reply();
     let err = link(&url, &fetch).unwrap_err();
     assert_eq!(err.code(), "reply-unsupported", "{err}");
     assert!(err.is_input());
     assert_eq!(fetch.calls(), 1);
 
-    let fetch = review_comment(false);
-    assert_eq!(link(&url, &fetch).unwrap_err().code(), "url-unsupported");
-    assert_eq!(fetch.calls(), 1);
-
-    let fetch = review_comment(true);
+    let fetch = reply();
     let err = link(
         &format!("https://github.com/{CANARY}/pull/15#discussion_r{REVIEW_COMMENT}"),
         &fetch,

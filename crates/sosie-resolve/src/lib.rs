@@ -296,6 +296,7 @@ pub enum LinkRefusal {
     ReplyUnsupported,
     LinkMismatch,
     RequestBudgetExceeded,
+    ReviewOutdated,
 }
 
 impl LinkRefusal {
@@ -305,6 +306,7 @@ impl LinkRefusal {
             LinkRefusal::ReplyUnsupported => "reply-unsupported",
             LinkRefusal::LinkMismatch => "link-mismatch",
             LinkRefusal::RequestBudgetExceeded => "request-budget-exceeded",
+            LinkRefusal::ReviewOutdated => "review-outdated",
         }
     }
 }
@@ -480,6 +482,26 @@ impl<'a> Session<'a> {
         })
     }
 
+    pub(crate) fn fits(&self, calls: u32) -> bool {
+        match self.policy {
+            Policy::Spec => true,
+            Policy::Link { cap, .. } => self.calls.get() + calls <= cap,
+        }
+    }
+
+    pub(crate) fn leaves(&self, url: &str, later: u32) -> Result<(), ResolveError> {
+        match self.policy {
+            Policy::Link { cap, .. } if !self.fits(1 + later) => Err(ResolveError::Link {
+                refusal: LinkRefusal::RequestBudgetExceeded,
+                reason: format!(
+                    "{url} would be request {}, and the link needs {later} more of the {cap} requests it may make",
+                    self.calls.get() + 1
+                ),
+            }),
+            _ => Ok(()),
+        }
+    }
+
     pub(crate) fn fetch(&self, url: String, accept: Accept) -> Result<Response, ResolveError> {
         self.send(Request {
             method: Method::Get,
@@ -558,9 +580,17 @@ pub(crate) fn body_html(
     repo: &str,
     text: &str,
     warnings: &mut Vec<Note>,
+    floor: u32,
 ) -> Result<String, ResolveError> {
     let first = session.markdown(repo, text)?;
     if !wants_highlight(text) || highlighted(&first) {
+        return Ok(first);
+    }
+    if !session.fits(1 + floor) {
+        warnings.push(Note {
+            code: "highlight-unavailable".to_string(),
+            element: "pre".to_string(),
+        });
         return Ok(first);
     }
     let second = session.markdown(repo, text)?;
@@ -658,9 +688,13 @@ pub fn resolve_any(
     checked(match spec {
         AnySpec::Comment(s) => surface(s, fetch, cache, clock)?,
         AnySpec::Review(s) => Resolved::Review(review::resolve_review(s, &session, clock, start)?),
-        AnySpec::ReviewComment(s) => {
-            Resolved::ReviewComment(review::resolve_review_comment(s, &session, clock, start)?)
-        }
+        AnySpec::ReviewComment(s) => Resolved::ReviewComment(review::resolve_review_comment(
+            s,
+            &session,
+            clock,
+            start,
+            review::Source::Spec,
+        )?),
     })
 }
 
@@ -692,7 +726,7 @@ fn surface(
     let mut warnings = Vec::new();
     let Some(number) = spec.issue else {
         session.get(format!("{API}/repos/{}", spec.repo))?;
-        let html = body_html(&session, &spec.repo, &spec.body, &mut warnings)?;
+        let html = body_html(&session, &spec.repo, &spec.body, &mut warnings, 0)?;
         return Ok(Resolved::Markdown(MarkdownSurface {
             body: Html {
                 html,
@@ -726,7 +760,7 @@ fn surface(
         PageKind::Issue => Some(avatar(&session, &avatar_url)?),
         PageKind::Pull => None,
     };
-    let html = body_html(&session, &spec.repo, &spec.body, &mut warnings)?;
+    let html = body_html(&session, &spec.repo, &spec.body, &mut warnings, 0)?;
     let now = match &spec.preview.now {
         Some(t) => t.clone(),
         None => clock.now().to_string(),

@@ -6,6 +6,8 @@
 
 sosie draws GitHub comments, review threads and whole reviews as github.com shows them, in light and dark, without a browser. An agent can check its comment as an image before it posts it.
 
+[sosie.page](https://sosie.page) shows each kind of render that sosie draws.
+
 ## Install
 
 The [v0.2.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.2.0) holds one archive per platform. On an Apple silicon Mac:

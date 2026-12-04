@@ -12,7 +12,29 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.paths.outputs.rust }}
+      web: ${{ steps.paths.outputs.web }}
+      site: ${{ steps.paths.outputs.site }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Path classifier tests
+        run: node --test tools/changes.test.mjs
+      - id: paths
+        name: Changed paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node tools/changes.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+
   check:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -40,6 +62,8 @@ jobs:
           node tools/check-docs.mjs
 
   test:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -100,6 +124,8 @@ jobs:
         run: ls -l target/release/sosie
 
   determinism:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -121,3 +147,16 @@ jobs:
           uname -m
       - name: Determinism
         run: cargo test -p sosie-core --release --locked --test determinism
+
+  ci:
+    needs: [changes, check, test, determinism]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Required jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node tools/changes.mjs --verdict

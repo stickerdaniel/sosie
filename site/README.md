@@ -1,10 +1,25 @@
 # sosie site
 
-The project site. SvelteKit prerenders every page to static files in `build/`. Tailwind reads its colors from `assets/primer-tokens.json`, the install blocks from the README's Install section, and the licences page from `LICENSE`, `NOTICE` and `assets/fonts/licenses/`.
+The project site: one page. SvelteKit prerenders it to static files in `build/`. Tailwind reads its colors from `assets/primer-tokens.json`. The install tabs come from the README's Install section and its archive table. The release pill and the GitHub links come from `Cargo.toml`.
+
+The build also writes two text files: `/llms.txt`, a copy of `README.md`, and `/licences.txt`, the texts of `LICENSE`, `NOTICE`, `assets/fonts/licenses/` and the site fonts in `static/fonts/`.
+
+## Renders
+
+`renders.json` lists the slots the page shows: the hero render and one render per tile. Each slot names a parity fixture or, for the chart, `chart.json`, plus its widths. `tools/slots.mjs` builds each slot's input. `scripts/renders.ts` draws every slot in both themes through the sosie-web module in `static/wasm/` and writes the PNGs to `static/renders/`. It stops when a slot needs the font packs, and when a PNG's SHA-256 differs from `renders.lock.json`.
+
+`renders.lock.json` holds the hashes of the native renders. After a change to a slot or to the renderer, write it again from the repository root:
+
+```sh
+cargo build --release -p sosie-cli
+node tools/slots.mjs --bless target/release/sosie
+```
+
+CI checks the lock natively (`node tools/slots.mjs --check`), in the browser gate of `crates/sosie-web`, in the prebuild, and against the PNGs in `build/renders/`.
 
 ## Commands
 
-Node.js 22.17 or newer and bun at the version in `package.json`. Run these in `site/`:
+Node.js 22.17 or newer and bun at the version in `package.json`. Run these in `site/`, after `crates/sosie-web/scripts/build-wasm.sh site/static/wasm` from the repository root:
 
 ```sh
 bun install --frozen-lockfile
@@ -17,8 +32,8 @@ bun run test
 
 - `bun run check` runs `svelte-check`.
 - `bun run lint` runs ESLint. It fails on `{@html}`.
-- `bun run build` fails on a broken internal link or a missing fragment, and when the README's Install section holds no command block or `tools/check-docs.mjs` reports an install line error. It moves every inline script to `build/_app/immutable/scripts/`, so the pages run under `script-src 'self'`.
-- `bun run test` serves a copy of `build/` with `wrangler pages dev`, which applies `static/_headers`. The copy adds the Content Security Policy check page from `tests/csp/` under `/csp-check/`; `build/` stays without it.
+- `bun run build` draws the renders, then fails on a broken internal link or a missing fragment, and when the README's Install section or archive table lacks a line the install tabs need. It moves every inline script to `build/_app/immutable/scripts/`, so the page runs under `script-src 'self'`.
+- `bun run test` serves a copy of `build/` with `wrangler pages dev`, which applies `static/_headers`. The copy adds the Content Security Policy check page from `tests/csp/` under `/csp-check/`; `build/` stays without it. The `chromium`, `firefox` and `webkit` projects check the page's colors, keyboard order, axe rules, renders and headers. The `lighthouse` project expects a mobile performance score of 95 or more.
 
 ## Headers
 

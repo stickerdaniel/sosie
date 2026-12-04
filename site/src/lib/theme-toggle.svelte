@@ -1,12 +1,15 @@
 <script lang="ts">
-  import { Toggle } from "bits-ui";
+  import { Switch } from "bits-ui";
   import { mode, setMode } from "mode-watcher";
+  import Icon from "#lib/icon.svelte";
 </script>
 
-<Toggle.Root
-  pressed={mode.current === "dark"}
-  onPressedChange={(dark) => setMode(dark ? "dark" : "light")}
-  class="rounded-md border border-line px-3 py-1.5 text-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+<Switch.Root
+  checked={mode.current === "dark"}
+  onCheckedChange={(dark) => setMode(dark ? "dark" : "light")}
+  aria-label="Dark theme"
+  class="inline-flex size-10 cursor-pointer items-center justify-center rounded-[9px] text-fg hover:bg-hairline"
 >
-  Dark theme
-</Toggle.Root>
+  <span class="hidden dark:inline"><Icon name="sun" size={22} /></span>
+  <span class="dark:hidden"><Icon name="moon" size={20} /></span>
+</Switch.Root>

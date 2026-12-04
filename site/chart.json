@@ -1,0 +1,8 @@
+{
+  "title": "Performance",
+  "metrics": [
+    { "name": "First Contentful Paint", "unit": "ms", "before": 1136, "after": 588, "lowerIsBetter": true },
+    { "name": "Lighthouse score", "unit": "", "before": 72, "after": 97, "lowerIsBetter": false },
+    { "name": "Throughput", "unit": "req/s", "before": 1240, "after": 860, "lowerIsBetter": false }
+  ]
+}

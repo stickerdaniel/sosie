@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 8788;
+const SERVED = /(served|pages)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "tests",
@@ -9,9 +10,10 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}` },
   projects: [
     { name: "build", testMatch: "build.spec.ts" },
-    { name: "chromium", testMatch: "served.spec.ts", use: devices["Desktop Chrome"] },
-    { name: "firefox", testMatch: "served.spec.ts", use: devices["Desktop Firefox"] },
-    { name: "webkit", testMatch: "served.spec.ts", use: devices["Desktop Safari"] },
+    { name: "chromium", testMatch: SERVED, use: devices["Desktop Chrome"] },
+    { name: "firefox", testMatch: SERVED, use: devices["Desktop Firefox"] },
+    { name: "webkit", testMatch: SERVED, use: devices["Desktop Safari"] },
+    { name: "lighthouse", testMatch: "lighthouse.spec.ts" },
   ],
   webServer: {
     command: `bun tests/stage.ts && wrangler pages dev .pages --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`,

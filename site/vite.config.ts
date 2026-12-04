@@ -4,9 +4,11 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { externalScripts } from "./plugins/external-scripts.ts";
+import { siteIcons } from "./plugins/icons.ts";
 import { publish, repo } from "./plugins/repo.ts";
 
 const out = "build";
+const site = fileURLToPath(new URL(".", import.meta.url));
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 export default defineConfig({
@@ -14,6 +16,7 @@ export default defineConfig({
     tailwindcss(),
     repo(root),
     publish(root),
+    siteIcons(site),
     sveltekit({
       adapter: externalScripts(adapter({ pages: out, assets: out, strict: true }), out),
       paths: { relative: false },

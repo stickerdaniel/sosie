@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod draw;
 pub mod model;
 pub mod review;
 

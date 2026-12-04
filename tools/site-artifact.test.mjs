@@ -222,7 +222,7 @@ const BUILD = {
 
 const stageRun = steps(ci).find((step) => step.name === "Stage the site artifact").run;
 
-function artifact({ files = BUILD, after = () => {}, stream = true } = {}) {
+function artifact({ files = BUILD, after = () => {}, stream = true, directories = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "site-artifact-"));
   try {
     for (const [path, bytes] of Object.entries(files)) {
@@ -232,7 +232,7 @@ function artifact({ files = BUILD, after = () => {}, stream = true } = {}) {
     execFileSync("bash", ["-eo", "pipefail", "-c", stageRun], { cwd: dir });
     after(join(dir, "site-build"));
     const out = join(dir, "a.zip");
-    const zip = execFileSync("zip", ["-qry", stream ? "-" : out, "."], { cwd: join(dir, "site-build"), maxBuffer: 1 << 26 });
+    const zip = execFileSync("zip", [directories ? "-qry" : "-qryD", stream ? "-" : out, "."], { cwd: join(dir, "site-build"), maxBuffer: 1 << 26 });
     return stream ? zip : readFileSync(out);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -309,7 +309,9 @@ test("a Pages runtime entrypoint fails", () => {
 });
 
 test("a replay test build fails", () => {
-  rejects(artifact({ files: { ...BUILD, "replay-test/wasm/sosie_web_bg.wasm": BUILD["wasm/sosie_web_bg.3f9a.wasm"] } }), /build\/replay-test(\/[^:]*)?: replay test build/);
+  const files = { ...BUILD, "replay-test/wasm/sosie_web_bg.wasm": BUILD["wasm/sosie_web_bg.3f9a.wasm"] };
+  rejects(artifact({ files }), /build\/replay-test\/?: replay test build/);
+  rejects(artifact({ files, directories: false }), /build\/replay-test\/wasm\/sosie_web_bg\.wasm: replay test build/);
 });
 
 test("a module declaring the replay test exports fails", () => {

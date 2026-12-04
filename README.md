@@ -8,28 +8,28 @@ sosie draws GitHub comments, review threads and whole reviews as github.com show
 
 ## Install
 
-The [v0.1.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.1.0) holds one archive per platform. On an Apple silicon Mac:
+The [v0.2.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.2.0) holds one archive per platform. On an Apple silicon Mac:
 
 ```sh
-curl -fsSLO https://github.com/stickerdaniel/sosie/releases/download/v0.1.0/sosie-0.1.0-darwin-arm64.tar.gz
-tar -xzf sosie-0.1.0-darwin-arm64.tar.gz
+curl -fsSLO https://github.com/stickerdaniel/sosie/releases/download/v0.2.0/sosie-0.2.0-darwin-arm64.tar.gz
+tar -xzf sosie-0.2.0-darwin-arm64.tar.gz
 sudo mkdir -p /usr/local/bin
-sudo mv sosie-0.1.0-darwin-arm64/sosie /usr/local/bin/
+sudo mv sosie-0.2.0-darwin-arm64/sosie /usr/local/bin/
 sosie --version
 ```
 
 | Platform | Archive |
 | --- | --- |
-| macOS, Apple silicon | `sosie-0.1.0-darwin-arm64.tar.gz` |
-| macOS, Intel | `sosie-0.1.0-darwin-x64.tar.gz` |
-| Linux x86-64, glibc 2.35 or newer | `sosie-0.1.0-linux-x64.tar.gz` |
-| Linux arm64, glibc 2.35 or newer | `sosie-0.1.0-linux-arm64.tar.gz` |
-| Windows x86-64 | `sosie-0.1.0-win32-x64.zip` |
+| macOS, Apple silicon | `sosie-0.2.0-darwin-arm64.tar.gz` |
+| macOS, Intel | `sosie-0.2.0-darwin-x64.tar.gz` |
+| Linux x86-64, glibc 2.35 or newer | `sosie-0.2.0-linux-x64.tar.gz` |
+| Linux arm64, glibc 2.35 or newer | `sosie-0.2.0-linux-arm64.tar.gz` |
+| Windows x86-64 | `sosie-0.2.0-win32-x64.zip` |
 
 The release lists each archive's SHA-256 in `SHA256SUMS`, and GitHub attests each archive's build. To build from source with Rust and Cargo:
 
 ```sh
-cargo install --git https://github.com/stickerdaniel/sosie --tag v0.1.0 --locked sosie-cli
+cargo install --git https://github.com/stickerdaniel/sosie --tag v0.2.0 --locked sosie-cli
 ```
 
 ## Example

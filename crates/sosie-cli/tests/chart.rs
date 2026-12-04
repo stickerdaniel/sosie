@@ -187,7 +187,7 @@ fn version_prints_the_workspace_version() {
         assert_eq!(out.status.code(), Some(0), "{flag}: {}", stderr(&out));
         assert_eq!(
             String::from_utf8_lossy(&out.stdout),
-            "sosie 0.1.0\n",
+            concat!("sosie ", env!("CARGO_PKG_VERSION"), "\n"),
             "{flag}"
         );
         assert_eq!(stderr(&out), "", "{flag}");

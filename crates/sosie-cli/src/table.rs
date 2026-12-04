@@ -111,8 +111,11 @@ In place of spec.json, a GitHub link resolves the posted HTML of what it
 names: an issue or pull request comment
 (https://github.com/owner/name/issues/1#issuecomment-2) becomes a comment,
 an issue or pull request link (https://github.com/owner/name/pull/3) its
-description as a markdown body. A link makes at most 3 calls. Replies,
-review comments, reviews and other URLs are refused."#,
+description as a markdown body. A review comment
+(https://github.com/owner/name/pull/3#discussion_r4) and a review
+(https://github.com/owner/name/pull/3#pullrequestreview-5) resolve at the
+pull request's head. A link makes at most 3 calls, 10 for a review comment
+and 30 for a review. Replies and other URLs are refused."#,
     },
 ];
 

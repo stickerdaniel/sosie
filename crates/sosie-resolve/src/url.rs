@@ -206,8 +206,8 @@ fn renamed(target: &Target, repo: &Repo, warnings: &mut Vec<Note>) {
 
 fn html(value: &Value, url: &str) -> Result<String, ResolveError> {
     let html = match field(value, &["body_html"]) {
-        None | Some(Value::Null) => String::new(),
-        Some(_) => string(value, &["body_html"], url)?,
+        Some(Value::Null) => String::new(),
+        _ => string(value, &["body_html"], url)?,
     };
     Limits::default().html(&html).map_err(ResolveError::Limit)?;
     Ok(html)
@@ -287,15 +287,25 @@ fn comment(
         });
     }
     let repo = member(&comment, "issue_url", "issues", target, &url)?;
+    let issue_url = format!("{API}/repos/{}/issues/{}", target.repo, target.number);
+    let (issue, _) = read(session, issue_url.clone(), Accept::Html)?;
+    let linked = member(&issue, "url", "issues", target, &issue_url)?;
+    if !linked.same(&repo) {
+        return Err(ResolveError::Link {
+            refusal: LinkRefusal::LinkMismatch,
+            reason: format!(
+                "{url} belongs to {repo}#{}, and the link's issue is {linked}#{}",
+                target.number, target.number
+            ),
+        });
+    }
     let mut warnings = Vec::new();
     renamed(target, &repo, &mut warnings);
-    let issue_url = format!("{API}/repos/{repo}/issues/{}", target.number);
-    let (issue, _) = read(session, issue_url.clone(), Accept::Html)?;
     let page = match field(&issue, &["pull_request"]) {
         None | Some(Value::Null) => PageKind::Issue,
         Some(_) => PageKind::Pull,
     };
-    let issue_author = string(&issue, &["user", "login"], &issue_url)?;
+    let issue_author = field(&issue, &["user", "login"]).and_then(Value::as_str);
     let (login, avatar_url, bot) = match field(&comment, &["user"]) {
         None | Some(Value::Null) => ("ghost".to_string(), None, false),
         Some(user) => (
@@ -314,7 +324,11 @@ fn comment(
     Ok(Resolved::Comment(CommentSurface {
         page,
         author: Author {
-            badges: badges(association, bot, login.eq_ignore_ascii_case(&issue_author)),
+            badges: badges(
+                association,
+                bot,
+                issue_author.is_some_and(|a| a.eq_ignore_ascii_case(&login)),
+            ),
             login,
             avatar,
         },

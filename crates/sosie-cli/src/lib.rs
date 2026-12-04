@@ -545,10 +545,10 @@ fn resolve_command(
     clock: &dyn Clock,
 ) -> Result<(), Error> {
     let source = &p.positionals[0];
-    let (name, request) = match source
-        .to_str()
-        .filter(|s| s.starts_with("https://") || s.starts_with("http://"))
-    {
+    let (name, request) = match source.to_str().filter(|s| {
+        let s = s.to_ascii_lowercase();
+        s.starts_with("https://") || s.starts_with("http://")
+    }) {
         Some(link) => (
             link.to_string(),
             Source::Link(Target::parse(link).map_err(|e| input(link, e))?),

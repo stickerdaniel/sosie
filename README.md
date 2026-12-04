@@ -77,12 +77,12 @@ sosie render examples/review/resolved.json review --format png
 sosie resolve "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323763965" comment.json
 ```
 
-| Link | Resolves to | Requests, at most |
+| Link | Resolves to | Calls, at most |
 | --- | --- | --- |
 | `https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>`, also under `/pull/<n>` | `comment` with the author, avatar, badges and time | 3 |
 | `https://github.com/<owner>/<repo>/issues/<n>` or `/pull/<n>` | `markdown`, the description's body | 2 |
 
-The comment must belong to the issue or pull request the link names, otherwise `resolve` refuses with `link-mismatch`. A renamed repository resolves under its new name with the warning `repository-renamed`. Replies refuse with `reply-unsupported`, and review comments, reviews and other URLs with `url-unsupported`. A 404 fails with `not-found-or-private`, a refused request with `forbidden`, and GitHub's rate limits with `rate-limited` or `rate-limited-secondary` and the seconds to wait.
+A call counts once with its redirects. A link calls `api.github.com` and `avatars.githubusercontent.com` only. The comment must belong to the issue or pull request the link names, otherwise `resolve` refuses with `link-mismatch`. A renamed repository resolves under its new name with the warning `repository-renamed`. Replies refuse with `reply-unsupported`, and review comments, reviews and other URLs with `url-unsupported`. A 404 fails with `not-found-or-private`, a refused request with `forbidden`, and GitHub's rate limits with `rate-limited` or `rate-limited-secondary` and the seconds to wait.
 
 [`examples/review/resolved.json`](examples/review/resolved.json) came from [`examples/review/spec.json`](examples/review/spec.json), a review of a pull request in [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary). For a review, `sosie resolve` also reads the pull request, its diff and the changed files at the spec's commit, and checks each comment's lines against the diff. It creates no review, and every resolved review carries the warning `write-unverified`.
 

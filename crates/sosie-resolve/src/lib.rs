@@ -18,6 +18,10 @@ use std::fmt;
 pub use url::{resolve_url, Item, Repo, Target};
 
 pub const API: &str = "https://api.github.com";
+pub const LINK_HOSTS: [&str; 2] = [
+    "https://api.github.com/",
+    "https://avatars.githubusercontent.com/",
+];
 pub const MAX_SPEC_BYTES: usize = 1 << 20;
 const AVATAR_SIZE: u32 = 48;
 const SPAN_FREE: [&str; 2] = ["suggestion", "txt"];
@@ -436,6 +440,15 @@ impl<'a> Session<'a> {
     pub(crate) fn send(&self, request: Request) -> Result<Response, ResolveError> {
         let calls = self.calls.get() + 1;
         if let Policy::Link { cap, .. } = self.policy {
+            if !LINK_HOSTS.iter().any(|host| request.url.starts_with(host)) {
+                return Err(ResolveError::Fetch(FetchError {
+                    code: "fetch-refused",
+                    reason: format!(
+                        "{} is on neither {} nor {}",
+                        request.url, LINK_HOSTS[0], LINK_HOSTS[1]
+                    ),
+                }));
+            }
             if calls > cap {
                 return Err(ResolveError::Link {
                     refusal: LinkRefusal::RequestBudgetExceeded,

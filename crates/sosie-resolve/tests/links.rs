@@ -429,12 +429,23 @@ fn a_comment_of_another_issue_refuses_with_link_mismatch() {
     assert_eq!(err.code(), "link-mismatch", "{err}");
 }
 
+fn under(repo: &str) -> Vec<(Request, Response)> {
+    let mut answers = canary_comment(ISSUE_COMMENT, 3);
+    answers[0].0 = get(comment_url(repo, ISSUE_COMMENT), Accept::Html);
+    answers[1].0 = get(issue_url(repo, 3), Accept::Html);
+    answers
+}
+
+fn edited(answer: &mut Response, edit: impl FnOnce(&mut Value)) {
+    let mut body: Value = serde_json::from_slice(&answer.body).unwrap();
+    edit(&mut body);
+    answer.body = serde_json::to_vec(&body).unwrap();
+}
+
 #[test]
 fn a_renamed_repository_resolves_under_its_canonical_name() {
     let old = "StickerDaniel/sosie-canary-old";
-    let mut answers = canary_comment(ISSUE_COMMENT, 3);
-    answers[0].0 = get(comment_url(old, ISSUE_COMMENT), Accept::Html);
-    let fetch = Recorded::new(answers);
+    let fetch = Recorded::new(under(old));
     let c = comment(
         link(
             &format!("https://github.com/{old}/issues/3#issuecomment-{ISSUE_COMMENT}"),
@@ -455,18 +466,92 @@ fn a_renamed_repository_resolves_under_its_canonical_name() {
     let other_case = comment(
         link(
             &format!("https://github.com/StickerDaniel/Sosie-Canary/issues/3#issuecomment-{ISSUE_COMMENT}"),
-            &Recorded::new({
-                let mut answers = canary_comment(ISSUE_COMMENT, 3);
-                answers[0].0 = get(
-                    comment_url("StickerDaniel/Sosie-Canary", ISSUE_COMMENT),
-                    Accept::Html,
-                );
-                answers
-            }),
+            &Recorded::new(under("StickerDaniel/Sosie-Canary")),
         )
         .unwrap(),
     );
     assert!(other_case.resolve.unwrap().warnings.is_empty());
+}
+
+#[test]
+fn a_comment_of_another_repository_refuses_unless_the_linked_issue_agrees() {
+    let other = "octocat/Hello-World";
+    let mut answers = under(other);
+    edited(&mut answers[1].1, |issue| {
+        issue["url"] = issue_url(other, 3).into();
+    });
+    let fetch = Recorded::new(answers);
+    let err = link(
+        &format!("https://github.com/{other}/issues/3#issuecomment-{ISSUE_COMMENT}"),
+        &fetch,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "link-mismatch", "{err}");
+    assert_eq!(fetch.calls(), 2);
+}
+
+#[test]
+fn an_answer_without_body_html_is_no_posted_body() {
+    let mut answers = canary_comment(PULL_COMMENT, 10);
+    edited(&mut answers[0].1, |c| {
+        c.as_object_mut().unwrap().remove("body_html");
+    });
+    let err = link(
+        &format!("https://github.com/{CANARY}/pull/10#issuecomment-{PULL_COMMENT}"),
+        &Recorded::new(answers),
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "github-answer", "{err}");
+
+    let mut issue = ok(recorded("links/issue-10.json"));
+    edited(&mut issue, |i| {
+        i.as_object_mut().unwrap().remove("body_html");
+    });
+    let fetch = Recorded::new(vec![(get(issue_url(CANARY, 10), Accept::Html), issue)]);
+    let err = link(&format!("https://github.com/{CANARY}/pull/10"), &fetch).unwrap_err();
+    assert_eq!(err.code(), "github-answer", "{err}");
+
+    let mut issue = ok(recorded("links/issue-10.json"));
+    edited(&mut issue, |i| i["body_html"] = Value::Null);
+    let fetch = Recorded::new(vec![(get(issue_url(CANARY, 10), Accept::Html), issue)]);
+    let Resolved::Markdown(m) =
+        link(&format!("https://github.com/{CANARY}/pull/10"), &fetch).unwrap()
+    else {
+        panic!("not markdown")
+    };
+    assert_eq!(m.body.html, "");
+}
+
+#[test]
+fn a_deleted_issue_author_leaves_the_comment_without_the_author_badge() {
+    let mut answers = canary_comment(ISSUE_COMMENT, 3);
+    edited(&mut answers[1].1, |issue| issue["user"] = Value::Null);
+    let c = comment(
+        link(
+            &format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}"),
+            &Recorded::new(answers),
+        )
+        .unwrap_or_else(|e| panic!("{e}")),
+    );
+    assert_eq!(c.author.login, "stickerdaniel");
+    assert_eq!(c.author.badges, ["Owner"]);
+}
+
+#[test]
+fn a_link_requests_nothing_outside_the_github_api_and_avatar_hosts() {
+    let mut answers = canary_comment(ISSUE_COMMENT, 3);
+    edited(&mut answers[0].1, |c| {
+        c["user"]["avatar_url"] =
+            "https://avatars.githubusercontent.com.evil.example/u/1?v=4".into();
+    });
+    let fetch = Recorded::new(answers);
+    let err = link(
+        &format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}"),
+        &fetch,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "fetch-refused", "{err}");
+    assert_eq!(fetch.calls(), 2);
 }
 
 #[test]

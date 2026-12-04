@@ -105,14 +105,18 @@ fn an_unsupported_link_is_an_input_error_before_any_request() {
             panic!("no request expected: {request:?}")
         }
     }
-    let link = "https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-3546101405";
-    let args = ["resolve", link, "-"].map(OsString::from);
-    let err =
-        sosie_cli::run_with(args, &mut &b""[..], &mut Vec::new(), &Never, &Fixed).unwrap_err();
-    assert_eq!(err.exit_code(), 2);
-    assert!(
-        err.to_string()
-            .starts_with(&format!("sosie: {link}: url-unsupported: ")),
-        "{err}"
-    );
+    for link in [
+        "https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-3546101405",
+        "HTTPS://GitHub.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-3546101405",
+    ] {
+        let args = ["resolve", link, "-"].map(OsString::from);
+        let err =
+            sosie_cli::run_with(args, &mut &b""[..], &mut Vec::new(), &Never, &Fixed).unwrap_err();
+        assert_eq!(err.exit_code(), 2);
+        assert!(
+            err.to_string()
+                .starts_with(&format!("sosie: {link}: url-unsupported: ")),
+            "{err}"
+        );
+    }
 }

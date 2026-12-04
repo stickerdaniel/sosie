@@ -116,6 +116,27 @@ test("every image has a width, a height and alt text", async ({ page }) => {
   expect(missing).toEqual([]);
 });
 
+for (const scheme of THEMES) {
+  test(`with the system theme ${scheme}, hydration leaves the hero picture as prerendered`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.addInitScript(() => {
+      const changes: string[] = [];
+      Object.assign(window, { pictureChanges: changes });
+      new MutationObserver((records) => {
+        for (const record of records) {
+          const node = record.target instanceof Element ? record.target : record.target.parentElement;
+          if (node?.closest("picture") && document.querySelector("[data-render-theme]")) changes.push(`${record.type} ${record.attributeName ?? ""}`);
+        }
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "srcset", "media", "sizes"] });
+    });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.locator("[data-render-theme]")).toHaveAttribute("data-render-theme", scheme);
+    await expect.poll(async () => basename(await page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc))).toBe(`hero-390-${scheme}.png`);
+    expect(await page.evaluate(() => (window as unknown as { pictureChanges: string[] }).pictureChanges)).toEqual([]);
+  });
+}
+
 test("Download PNG saves the render of the shown theme", async ({ page }) => {
   await visit(page, "/", "dark", 1440);
   for (const theme of ["light", "dark"] as const) {

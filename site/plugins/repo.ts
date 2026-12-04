@@ -26,9 +26,11 @@ function installBlocks(root: string): string[][] {
 
 const DOWNLOAD = /^curl -fsSLO (?<base>https:\/\/\S+\/releases\/download\/(?<tag>[^/\s]+))\/(?<archive>\S+\.tar\.gz)$/;
 const PLATFORMS = [
-  { label: "macOS", platform: "macOS, Apple silicon" },
-  { label: "Linux", platform: "Linux x86-64, glibc 2.35 or newer" },
+  { label: "macOS", platform: "macOS, Apple silicon", target: "darwin-arm64" },
+  { label: "Linux", platform: "Linux x86-64, glibc 2.35 or newer", target: "linux-x64" },
 ] as const;
+
+type Target = { target: string; archive: string };
 
 type InstallTab = { label: string; command: string };
 
@@ -51,9 +53,18 @@ export function installTabs(root: string): InstallTab[] {
   const archives = new Map(
     table(readFileSync(join(root, "README.md"), "utf8"), "## Install").map(([platform, archive]) => [platform, archive!.replaceAll("`", "")]),
   );
-  const archive = PLATFORMS.map(({ label, platform }) => {
+  const targets: Target[] = JSON.parse(readFileSync(join(root, "tools/release/targets.json"), "utf8"));
+  const packaged = (target: string) => {
+    const entry = targets.find((candidate) => candidate.target === target);
+    if (!entry) throw new Error(`tools/release/targets.json: no target ${target}`);
+    return `sosie-${version.slice(1)}-${target}.${entry.archive}`;
+  };
+  if (download.archive !== packaged(PLATFORMS[0].target)) {
+    throw new Error(`README.md: the Install section downloads ${download.archive}, the ${version} release packs ${packaged(PLATFORMS[0].target)}`);
+  }
+  const archive = PLATFORMS.map(({ label, platform, target }) => {
     const name = archives.get(platform);
-    if (!name?.endsWith(".tar.gz")) throw new Error(`README.md: the Install table lists no .tar.gz archive for "${platform}"`);
+    if (name !== packaged(target)) throw new Error(`README.md: the Install table lists ${name} for "${platform}", the ${version} release packs ${packaged(target)}`);
     const moves = steps.map((line) => line.replaceAll(folder(download.archive!), folder(name)));
     return { label, command: [`curl -fsSL ${download.base}/${name} | tar -xz`, ...moves].join(" && ") };
   });

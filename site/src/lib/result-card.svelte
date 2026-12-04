@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ToggleGroup } from "bits-ui";
-  import { mode } from "mode-watcher";
+  import { mode, systemPrefersMode } from "mode-watcher";
   import { onMount, type Snippet } from "svelte";
   import type { Slot, Theme } from "../../plugins/slots.ts";
   import Icon from "#lib/icon.svelte";
@@ -16,6 +16,7 @@
   let mounted = $state(false);
   onMount(() => (mounted = true));
   const theme = $derived<Theme | undefined>(mounted ? (chosen ?? mode.current) : undefined);
+  const forced = $derived(theme === systemPrefersMode.current ? undefined : theme);
   const narrow = $derived(slot.images[NARROW]!);
   const wide = $derived(slot.images[WIDE]!);
 </script>
@@ -24,15 +25,15 @@
   <div class="rounded-t-[19px] border-b border-hairline bg-canvas-muted">{@render header()}</div>
   <div data-render-theme={theme} class="dot-grid flex justify-center bg-canvas px-4 py-7 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14">
     <picture>
-      {#if theme}
-        <source media="(max-width: 899px)" srcset={narrow[theme].src} width={narrow[theme].width} height={narrow[theme].height} />
+      {#if forced}
+        <source media="(max-width: 899px)" srcset={narrow[forced].src} width={narrow[forced].width} height={narrow[forced].height} />
       {:else}
         <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.src} width={narrow.dark.width} height={narrow.dark.height} />
         <source media="(prefers-color-scheme: dark)" srcset={wide.dark.src} width={wide.dark.width} height={wide.dark.height} />
         <source media="(max-width: 899px)" srcset={narrow.light.src} width={narrow.light.width} height={narrow.light.height} />
       {/if}
       <img
-        src={wide[theme ?? FALLBACK].src}
+        src={wide[forced ?? FALLBACK].src}
         width={wide.light.width}
         height={wide.light.height}
         alt={alt[theme ?? FALLBACK]}

@@ -155,15 +155,26 @@ test("each archive tab puts an executable sosie on the PATH from an archive laid
   }
 });
 
-test("a Cargo.toml version that the README's install commands do not download fails the install tabs", () => {
+test("a Cargo.toml version that the README's install commands or archive table do not match fails the install tabs", () => {
   const copy = scratch();
   mkdirSync(join(copy, "crates/sosie-cli"), { recursive: true });
   copyFileSync(join(root, "README.md"), join(copy, "README.md"));
   copyFileSync(join(root, "crates/sosie-cli/Cargo.toml"), join(copy, "crates/sosie-cli/Cargo.toml"));
+  mkdirSync(join(copy, "tools/release"), { recursive: true });
+  copyFileSync(join(root, "tools/release/targets.json"), join(copy, "tools/release/targets.json"));
   const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const version = cargo.match(/^version = "(.+)"$/m)![1]!;
+  const next = version.replace(/^(\d+)\.(\d+)\.\d+$/, (_, major, minor) => `${major}.${Number(minor) + 1}.0`);
   writeFileSync(join(copy, "Cargo.toml"), cargo);
   expect(installTabs(copy).length).toBe(3);
-  writeFileSync(join(copy, "Cargo.toml"), cargo.replace(/^version = "(\d+)\.(\d+)\.(\d+)"$/m, (_, major, minor) => `version = "${major}.${Number(minor) + 1}.0"`));
-  expect(() => installTabs(copy)).toThrow(/the Install section downloads v\S+, Cargo.toml is at v\S+/);
+  writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
+  expect(() => installTabs(copy)).toThrow(`the Install section downloads v${version}, Cargo.toml is at v${next}`);
+  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`));
+  expect(() => installTabs(copy)).toThrow(`the Install section downloads sosie-${version}-darwin-arm64.tar.gz, the v${next} release packs sosie-${next}-darwin-arm64.tar.gz`);
+  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-darwin-arm64`, `sosie-${next}-darwin-arm64`));
+  expect(() => installTabs(copy)).toThrow(`the Install table lists sosie-${version}-linux-x64.tar.gz for "Linux x86-64, glibc 2.35 or newer", the v${next} release packs sosie-${next}-linux-x64.tar.gz`);
+  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-`, `sosie-${next}-`));
+  expect(installTabs(copy).length).toBe(3);
   rmSync(copy, { recursive: true, force: true });
 });

@@ -233,7 +233,23 @@ jobs:
           cat /etc/apt/apt-mirrors.txt
           grep -rh "^[^#]" /etc/apt/sources.list /etc/apt/sources.list.d/ || true
           ls -ld /var/cache/apt/archives
-          echo 'Acquire::http::azure.archive.ubuntu.com::Dl-Limit "30";' | sudo tee /etc/apt/apt.conf.d/99stall
+          cat > "$RUNNER_TEMP/slow.py" <<'PY'
+          import socket, threading, time
+          def pump(src, dst, rate):
+              while data := src.recv(1024 if rate else 65536):
+                  dst.sendall(data)
+                  if rate:
+                      time.sleep(1024 / rate)
+              dst.close()
+          server = socket.create_server(("127.0.0.1", 3128))
+          while True:
+              client, _ = server.accept()
+              upstream = socket.create_connection(("azure.archive.ubuntu.com", 80))
+              threading.Thread(target=pump, args=(client, upstream, 0), daemon=True).start()
+              threading.Thread(target=pump, args=(upstream, client, 30_000), daemon=True).start()
+          PY
+          nohup python3 "$RUNNER_TEMP/slow.py" > "$RUNNER_TEMP/slow.log" 2>&1 &
+          echo 'Acquire::http::Proxy::azure.archive.ubuntu.com "http://127.0.0.1:3128";' | sudo tee /etc/apt/apt.conf.d/99stall
       - name: Browsers
         uses: ./.github/actions/playwright
         timeout-minutes: 12

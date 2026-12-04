@@ -39,12 +39,12 @@ cargo install --git https://github.com/stickerdaniel/sosie --tag v0.2.0 --locked
 In a clone of this repository:
 
 ```sh
-sosie render examples/comment/resolved.json comment --format png
+sosie render examples/comment/resolved.json comment
 ```
 
-The command writes `comment-light.png` and `comment-dark.png`:
+The command writes `comment-light.webp` and `comment-dark.webp`:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/comment-dark.png"><img src="docs/readme/comment-light.png" width="488" alt="An issue comment with typed emoji and greetings in Chinese, Arabic and Hebrew, drawn by sosie"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/comment-dark.webp"><img src="docs/readme/comment-light.webp" width="488" alt="An issue comment with typed emoji and greetings in Chinese, Arabic and Hebrew, drawn by sosie"></picture>
 
 ## Commands
 
@@ -57,7 +57,7 @@ The command writes `comment-light.png` and `comment-dark.png`:
 
 - `resolve` sends the Markdown of a spec through GitHub's Markdown API. From a link, it reads the posted HTML of a description or a comment, and rebuilds a review comment or a whole review at the pull request's head. It creates nothing on GitHub.
 - `render` draws a resolved file offline: a comment, a Markdown body, a review comment or a whole review. `chart` draws before and after numbers as bars.
-- `render` and `chart` write `<out-prefix>-light.<ext>` and `<out-prefix>-dark.<ext>`. `--format png` writes PNG in place of lossless WebP.
+- `render` and `chart` write `<out-prefix>-light.webp` and `<out-prefix>-dark.webp`, lossless WebP. `--format png` writes PNG for a receiver without WebP support, such as Slack image blocks, Outlook for Windows or a LinkedIn or Facebook `og:image`.
 - An input path of `-` reads stdin. With `-` as its output, `resolve` prints the JSON, so `resolve` can pipe into `render`.
 - `resolve` reads a token from `GH_TOKEN`, then `GITHUB_TOKEN`, and sends it to `api.github.com` only.
 - Exit status 0 means success, also with warnings. 2 means the input is wrong. 1 means a file, encoder, network or GitHub error.

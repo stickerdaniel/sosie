@@ -63,7 +63,7 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: false && needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:

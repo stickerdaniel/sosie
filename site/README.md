@@ -38,3 +38,7 @@ bun run test
 ## Headers
 
 `static/_headers` sets the Content Security Policy, `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff` on every path. `style-src` allows one inline style by hash: the style attribute of SvelteKit's route announcer.
+
+## Deploy
+
+A push to `main` that runs the `site` job uploads `build/` and its `manifest.sha256` as the artifact `site-build`. After that `ci` run succeeds, `.github/workflows/site-deploy.yml` deploys the artifact to the Pages project `sosie`. It first checks the run, the artifact digest and the manifest, and it deploys only a commit ahead of the one in production. It then compares the served bytes and headers with the manifest. The Cloudflare token lives in the `production` environment, which only `main` can use.

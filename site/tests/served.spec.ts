@@ -15,13 +15,38 @@ declare global {
 
 const headers = siteHeaders();
 
-for (const path of ["/", "/llms.txt", "/licences.txt", "/favicon.svg", "/fonts/sosie-sans-ascii-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
+for (const path of ["/", "/llms.txt", "/licences.txt", "/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", "/fonts/sosie-sans-ascii-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
   test(`${path} carries every header of _headers`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(response.headers()).toMatchObject(headers);
   });
 }
+
+test("each icon path serves its image type with the planned sizes", async ({ request }) => {
+  const served = async (path: string) => {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    return { type: response.headers()["content-type"], body: await response.body() };
+  };
+  const svg = await served("/favicon.svg");
+  expect(svg.type).toBe("image/svg+xml");
+  expect(svg.body.toString("utf8")).toMatch(/^<svg\b/);
+
+  const ico = await served("/favicon.ico");
+  expect(ico.type).toMatch(/^image\/(x-icon|vnd\.microsoft\.icon)$/);
+  expect(ico.body.subarray(0, 4)).toEqual(Buffer.from([0, 0, 1, 0]));
+  const entries = Array.from({ length: ico.body.readUInt16LE(4) }, (_, i) => {
+    const at = 6 + 16 * i;
+    const image = ico.body.subarray(ico.body.readUInt32LE(at + 12));
+    return { size: ico.body[at], png: image.readUInt32BE(16) === ico.body[at] && image.readUInt32BE(20) === ico.body[at] };
+  });
+  expect(entries).toEqual([16, 32, 48].map((size) => ({ size, png: true })));
+
+  const touch = await served("/apple-touch-icon.png");
+  expect(touch.type).toBe("image/png");
+  expect({ width: touch.body.readUInt32BE(16), height: touch.body.readUInt32BE(20), colorType: touch.body[25] }).toEqual({ width: 180, height: 180, colorType: 2 });
+});
 
 test("the worker script gets the site CSP, instantiates WebAssembly and cannot reach a third host", async ({ page }) => {
   const hits: string[] = [];

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { resolved as galleryComment } from "../../../../tools/gallery.mjs";
 import { ROOT, SOSIE } from "./paths.ts";
@@ -10,8 +10,9 @@ import type { FormatName, Job, Outcome, ThemeName } from "./protocol.ts";
 const THEMES: readonly ThemeName[] = ["light", "dark"];
 const FORMATS: readonly FormatName[] = ["png", "webp"];
 const WIDTHS = [390, 800] as const;
+const CANARIES = "tests/fixtures/github/review/resolved";
 const REVIEWS = ["review-6147756268", "review-6147757898", "review-6147764557", "review-6147768842"].map(
-  (id) => `tests/fixtures/github/review/resolved/${id}.json`,
+  (id) => `${CANARIES}/${id}.json`,
 );
 
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
@@ -64,7 +65,7 @@ async function run(page: Page, job: Job): Promise<Outcome> {
 }
 
 function native(input: string, width: number): Record<ThemeName, string> {
-  const prefix = test.info().outputPath(`native-${width}`);
+  const prefix = test.info().outputPath(`native-${basename(input, ".json")}-${width}`);
   execFileSync(SOSIE, ["render", input, prefix, "--width", String(width), "--format", "png"], {
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -114,12 +115,15 @@ for (const [fixture, entries] of comments) {
   });
 }
 
-test("the canary reviews each have ten threads", () => {
-  for (const review of REVIEWS) {
-    const surface = JSON.parse(read(review));
-    expect(surface.kind, review).toBe("review");
-    expect(surface.threads, review).toHaveLength(10);
-  }
+test("the canary reviews with ten threads are the pinned four", () => {
+  const found = readdirSync(join(ROOT, CANARIES))
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => `${CANARIES}/${f}`)
+    .filter((path) => {
+      const surface = JSON.parse(read(path));
+      return surface.kind === "review" && surface.threads.length >= 10;
+    });
+  expect(found.sort()).toEqual([...REVIEWS].sort());
 });
 
 for (const review of REVIEWS) {
@@ -130,21 +134,29 @@ for (const review of REVIEWS) {
   });
 }
 
-test("packs registered for one input leave the next input's bytes unchanged", async ({ page }) => {
+test("each input renders with only its own packs, in any order", async ({ page }) => {
   const errors = await open(page);
-  const surface = galleryComment(ROOT, comments.get("m02-prose-wrap")![0]!);
-  surface.body.html += "<p>Swap ⇄ sides</p>";
-  const file = test.info().outputPath("arrows.json");
-  writeFileSync(file, JSON.stringify(surface));
-  const want = native(file, 800);
-  const example = read("examples/comment/resolved.json");
+  const base = galleryComment(ROOT, comments.get("m02-prose-wrap")![0]!);
+  const variant = (name: string, html: string) => {
+    const surface = structuredClone(base);
+    surface.body.html += html;
+    const file = test.info().outputPath(`${name}.json`);
+    writeFileSync(file, JSON.stringify(surface));
+    return { name, input: JSON.stringify(surface), want: native(file, 800) };
+  };
+  const arrows = variant("arrows", "<p>Swap ⇄ sides</p>");
+  const hebrew = variant("hebrew", "<p>שלום ⇄</p>");
+  const cjk = variant("cjk", "<p>漢字 ⇄</p>");
+  const example = {
+    name: "example",
+    input: read("examples/comment/resolved.json"),
+    want: { light: expected["comment-light.png"], dark: expected["comment-dark.png"] },
+  };
   for (const theme of THEMES) {
-    expect.soft(await run(page, job("render", example, theme, "png", 800)), `example ${theme}`).toMatchObject({
-      ok: true,
-      sha256: expected[`comment-${theme}.png`],
-    });
-    const outcome = await run(page, job("render", JSON.stringify(surface), theme, "png", 800));
-    expect.soft(outcome, `arrows ${theme} after the example`).toMatchObject({ ok: true, sha256: want[theme] });
+    for (const step of [arrows, example, arrows, hebrew, cjk, hebrew, arrows]) {
+      const outcome = await run(page, job("render", step.input, theme, "png", 800));
+      expect.soft(outcome, `${step.name} ${theme}`).toMatchObject({ ok: true, sha256: step.want[theme] });
+    }
   }
   expect(errors).toEqual([]);
 });

@@ -150,6 +150,59 @@ A spec with `pr` resolves a review (`event` and `comments`) or, with `path`, `li
 
 `sosie-resolve-net` fetches over HTTPS only, follows at most 3 redirects, allows 10 s per request and 30 s in total, connects only to the public address it validated (no loopback, private, link-local or unspecified address, also after a redirect) and sends the token only to `api.github.com`. Each request names its media type: `application/vnd.github+json`, `application/vnd.github.html+json`, or `*/*` for an avatar. Each answer carries `X-RateLimit-Remaining`, `X-RateLimit-Reset` and `Retry-After` as non-negative integers, or none when a header is missing or malformed. The token comes from `GH_TOKEN`, then `GITHUB_TOKEN`. It is the only crate that builds C, through `ring`; CI checks that `sosie-core` depends on no C build.
 
+## Coverage
+
+sosie draws the comment box with its header, avatar, author, relative time and badges on issue and pull request pages. On a pull request page it draws review threads with their path, diff rows and line numbers, and whole reviews from the summary line to the last thread. `crates/sosie-core/tests/spec_claims.rs` checks the three lists below against the fixtures and the warning codes.
+
+### Drawn within the gates
+
+- `p` and `br`: paragraphs and hard line breaks
+- `h1`, `h2`, `h3`, `h4`, `h5` and `h6`: headings
+- `strong`, `em` and `del`: bold, italic and struck-through text
+- `code`: inline code
+- `a`, `a.user-mention` and `a.issue-link`: links, mentions and issue references
+- `g-emoji`: emoji
+- `ul`, `ol` and `li`: bulleted and numbered lists, also nested
+- `blockquote`: quotes, also nested
+- `hr`: horizontal rules
+- `pre` and `div.highlight`: code blocks with GitHub's syntax colors
+- `one-line`, `multi-line` and `across-deleted`: suggested changes on one line, on several lines and across a deleted line
+- `file-one` and `file-three`: suggested changes in a comment on a whole file
+- `insertion`, `deletion`, `identical`, `whitespace`, `tabs`, `crlf` and `two-blocks`: suggested changes that add, remove, keep or reindent lines
+- `plain-context`, `plain-range`, `plain-left`, `plain-hunk-start` and `plain-prose`: review threads without a suggested change
+- `COMMENT`: whole reviews with the comment event
+
+### Drawn as a fallback
+
+A fallback element draws its text in the style around it, and the render reports a warning. A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line from read-only captures of other pull requests and reports a warning too.
+
+| Element | Content | Warning |
+| --- | --- | --- |
+| `table` | tables | `unsupported-element` |
+| `div.markdown-alert` | alerts | `unsupported-element` |
+| `input` | task list checkboxes | `unsupported-element` |
+| `img` | images in the body | `unsupported-element` |
+| `details` | collapsed sections | `unsupported-element` |
+| `kbd` | keyboard keys | `unsupported-element` |
+| `math-renderer` | inline and block math | `unsupported-element` |
+| `section.footnotes` | footnotes | `unsupported-element` |
+| `sup` | superscript | `unsupported-element` |
+| `sub` | subscript | `unsupported-element` |
+| `dl` | definition lists | `unsupported-element` |
+| `ins` | inserted text | `unsupported-element` |
+| `samp` | sample output | `unsupported-element` |
+| `var` | variables | `unsupported-element` |
+| `APPROVE` | the summary line of an approving review | `review-summary-derived` |
+| `REQUEST_CHANGES` | the summary line of a review that requests changes | `review-summary-derived` |
+
+### Not drawn
+
+- Pending reviews and replies in a thread: `sosie resolve` refuses them with `pending-review-unsupported` and `reply-unsupported`
+- The frame of issue and pull request descriptions: a description link resolves to its body alone
+- README files
+- Right-to-left block layout: list markers, indents and quote borders stay on the left
+- The avatar column beside a pull request comment on pages 1,012 px and wider, with the warning `avatar-column-unsupported`
+
 ## Goldens
 
 The reference is Chromium 141.0.7390.37 in the container built from `tools/oracle/ref/Dockerfile` (linux/amd64), with the fonts from `assets/fonts.lock.json`, locale en-US, timezone UTC, a fixed clock and dpr 2. `tools/oracle/ref/verify.sh` checks an image by content: the browser build, the font hashes, the faces Chromium picks, the text geometry and the paint boxes in git, and the 480 paint PNGs of `goldens-2` byte for byte. `capture.sh` and `capture-pages.sh` run only with an image that passed the check on the same host, and each stamp records that run.
@@ -164,6 +217,32 @@ The reference is Chromium 141.0.7390.37 in the container built from `tools/oracl
 - `tools/oracle/capture.sh <image>` recaptures the synthetic text and paint goldens in the container, `tools/oracle/capture-inline.sh <image>` the inline geometry, `tools/oracle/capture-pages.sh <image> <out>` the Markdown pages.
 
 ## Gates
+
+Every gate compares sosie with the Chromium reference of [Goldens](#goldens). The page captures come from comments and reviews posted to [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary), at 390 and 800 px, in light and dark. The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) were captured on 2026-12-01. `crates/sosie-core/tests/spec_claims.rs` checks the two tables below against the gate constants and the goldens.
+
+### Suites
+
+| Suite | Chromium captures |
+| --- | --- |
+| Comments on issue and pull request pages | 160 |
+| Markdown bodies | 240 |
+| Synthetic text and fills | 480 |
+| Review threads and whole reviews on a pull request page | 216 |
+
+### Gate limits
+
+| Check | Limit |
+| --- | --- |
+| Line breaks | 0 mismatches |
+| Line width | within 4/64 px |
+| Block edges | within 0.5 px |
+| Surface height | within 1 px |
+| Differing pixel | no Chromium pixel within 1 device px matches within 8 levels on every channel |
+| Differing pixels per pool | at most 0.815 % |
+| Differing pixels per capture | at most 1.5 % |
+| Masked area per capture | at most 5 % |
+
+The canary holds reviews with the `COMMENT` event alone, so the `APPROVE` and `REQUEST_CHANGES` summary lines stand outside the gates. A review of more than 10 threads draws every thread with the warning `review-size-unverified`, because the canary measured GitHub's page up to 10 threads. Review threads where sosie's word marks or syntax colors differ from GitHub's stay outside the review pools, and so do whole reviews that hold such a thread. `sosie resolve` reports the same reason as a warning: `suggestion-word-marks-approximate` and `suggestion-highlight-approximate`. A review by the Copilot reviewer draws the ordinary header without labels and warns `header-special-unsupported`, because GitHub draws a header of its own for that account.
 
 ### Text
 

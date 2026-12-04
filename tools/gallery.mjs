@@ -11,7 +11,7 @@ const THEMES = ["light", "dark"];
 const CLOCK = "2026-12-02T00:00:00Z";
 const LOGIN = "stickerdaniel";
 const BADGES = ["Owner", "Author"];
-const MIN = { gallery: 20, readme: 3, comments: 10, charts: 2, reviews: 6 };
+const MIN = { gallery: 20, comments: 10, charts: 2, reviews: 6 };
 const COMPARED = ["comment", "review"];
 const REVIEWS = "tests/fixtures/github/review";
 
@@ -137,12 +137,10 @@ export function references(root, manifest) {
     return complete;
   };
   const gallery = shown("docs/GALLERY.md");
-  const readme = shown("README.md");
   if (gallery.length !== manifest.entries.length) {
     const missing = manifest.entries.filter((e) => !gallery.includes(e)).map((e) => e.id);
     errors.push(`docs/GALLERY.md: missing ${missing.join(", ")}`);
   }
-  if (readme.length < MIN.readme) errors.push(`README.md: ${readme.length} gallery entries, at least ${MIN.readme} required`);
   const comments = manifest.entries.filter((e) => e.kind === "comment");
   const charts = manifest.entries.filter((e) => e.kind === "chart");
   if (manifest.entries.length < MIN.gallery) errors.push(`gallery: ${manifest.entries.length} entries, at least ${MIN.gallery} required`);

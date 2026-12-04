@@ -45,8 +45,8 @@ struct Upstream {
     browser: String,
 }
 
-fn readme() -> String {
-    let text = String::from_utf8(read("README.md")).expect("README.md is UTF-8");
+fn spec() -> String {
+    let text = String::from_utf8(read("SPEC.md")).expect("SPEC.md is UTF-8");
     let mut shown = String::new();
     let mut rest = text.as_str();
     while let Some(start) = rest.find("<!--") {
@@ -123,7 +123,7 @@ fn section<'a>(text: &'a str, heading: &str) -> &'a str {
     let start = text
         .lines()
         .position(|l| l.trim_end() == heading)
-        .unwrap_or_else(|| panic!("README.md has no heading {heading:?}"));
+        .unwrap_or_else(|| panic!("SPEC.md has no heading {heading:?}"));
     let lines: Vec<&str> = text.lines().collect();
     let end = lines[start + 1..]
         .iter()
@@ -143,7 +143,7 @@ fn items(section: &str) -> Vec<&str> {
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
             l.strip_prefix("- ")
-                .unwrap_or_else(|| panic!("README.md list line {l:?} does not start with \"- \""))
+                .unwrap_or_else(|| panic!("SPEC.md list line {l:?} does not start with \"- \""))
         })
         .collect()
 }
@@ -160,7 +160,7 @@ fn table(section: &str) -> Vec<Vec<String>> {
         .inspect(|l| {
             assert!(
                 l.starts_with('|'),
-                "README.md table line {l:?} does not start with \"|\""
+                "SPEC.md table line {l:?} does not start with \"|\""
             )
         })
         .skip(2)
@@ -176,11 +176,11 @@ fn table(section: &str) -> Vec<Vec<String>> {
 fn rows(section: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for cells in table(section) {
-        assert_eq!(cells.len(), 2, "README.md table row {cells:?}");
+        assert_eq!(cells.len(), 2, "SPEC.md table row {cells:?}");
         let label = cells[0].clone();
         assert!(
             out.insert(label.clone(), cells[1].clone()).is_none(),
-            "README.md table repeats the row {label:?}"
+            "SPEC.md table repeats the row {label:?}"
         );
     }
     out
@@ -216,7 +216,7 @@ fn has_element(html: &str, selector: &str) -> bool {
 
 #[test]
 fn every_element_drawn_within_the_gates_has_a_parity_fixture() {
-    let text = readme();
+    let text = spec();
     let drawn = items(section(&text, "### Drawn within the gates"));
     assert!(!drawn.is_empty(), "the list of drawn elements is empty");
     let parity: Vec<Fixture> = fixtures()
@@ -247,7 +247,7 @@ fn every_element_drawn_within_the_gates_has_a_parity_fixture() {
 
 #[test]
 fn every_fallback_element_reports_its_warning_code() {
-    let text = readme();
+    let text = spec();
     let listed = table(section(&text, "### Drawn as a fallback"));
     assert!(
         !listed.is_empty(),
@@ -313,7 +313,7 @@ fn every_fallback_element_reports_its_warning_code() {
 
 #[test]
 fn nothing_listed_as_not_drawn_is_listed_as_drawn() {
-    let text = readme();
+    let text = spec();
     let drawn = items(section(&text, "### Drawn within the gates"));
     let fallback = table(section(&text, "### Drawn as a fallback"));
     let listed: Vec<&str> = drawn
@@ -337,9 +337,9 @@ fn nothing_listed_as_not_drawn_is_listed_as_drawn() {
 }
 
 #[test]
-fn readme_limits_equal_the_gate_constants() {
-    let text = readme();
-    let limits = rows(section(&text, "### Limits"));
+fn spec_limits_equal_the_gate_constants() {
+    let text = spec();
+    let limits = rows(section(&text, "### Gate limits"));
     let expected: BTreeMap<&str, String> = BTreeMap::from([
         ("Line breaks", "0 mismatches".to_string()),
         ("Line width", format!("within {}/64 px", LINE_WIDTH * 64.0)),
@@ -364,7 +364,7 @@ fn readme_limits_equal_the_gate_constants() {
     for (name, want) in expected {
         assert_eq!(
             limits[name], want,
-            "{name}: the README against the constants of the gate tests"
+            "{name}: SPEC.md against the constants of the gate tests"
         );
     }
 }
@@ -388,8 +388,8 @@ fn json_files(dir: &str) -> Vec<String> {
 }
 
 #[test]
-fn readme_counts_equal_the_golden_captures() {
-    let text = readme();
+fn spec_counts_equal_the_golden_captures() {
+    let text = spec();
     let suites = rows(section(&text, "### Suites"));
     let parity: Vec<String> = fixtures()
         .into_iter()
@@ -439,14 +439,14 @@ fn readme_counts_equal_the_golden_captures() {
         assert_eq!(
             suites[name],
             want.to_string(),
-            "{name}: README count against the goldens"
+            "{name}: SPEC.md count against the goldens"
         );
     }
 }
 
 #[test]
-fn readme_names_the_review_fallback_reasons_and_the_thread_limit() {
-    let text = readme();
+fn spec_names_the_review_fallback_reasons_and_the_thread_limit() {
+    let text = spec();
     let reasons: BTreeSet<String> = review_fixtures()
         .into_iter()
         .filter(|f| f.suite == "fallback")
@@ -462,24 +462,24 @@ fn readme_names_the_review_fallback_reasons_and_the_thread_limit() {
     for reason in reasons {
         assert!(
             text.contains(&format!("`{reason}`")),
-            "README.md lacks the review fallback reason {reason}"
+            "SPEC.md lacks the review fallback reason {reason}"
         );
     }
     let limit = format!("more than {VERIFIED_THREADS} threads");
-    assert!(text.contains(&limit), "README.md lacks {limit:?}");
+    assert!(text.contains(&limit), "SPEC.md lacks {limit:?}");
 }
 
 #[test]
-fn readme_names_the_reference_browser_and_capture_date() {
-    let text = readme();
+fn spec_names_the_reference_browser_and_capture_date() {
+    let text = spec();
     let upstream: Upstream = json("assets/upstream.lock.json");
     let browser = format!("Chromium {}", upstream.browser);
-    assert!(text.contains(&browser), "README.md lacks {browser:?}");
-    let date = &upstream.captured[..10];
     assert!(
-        text.contains(date),
-        "README.md lacks the capture date {date}"
+        section(&text, "## Goldens").contains(&browser),
+        "SPEC.md Goldens lacks {browser:?}"
     );
+    let date = &upstream.captured[..10];
+    assert!(text.contains(date), "SPEC.md lacks the capture date {date}");
 }
 
 #[test]

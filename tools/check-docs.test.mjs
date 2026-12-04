@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { check, commands, install, installLines } from "./check-docs.mjs";
+import { check, commands, install, installLines, outputs } from "./check-docs.mjs";
 
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), "check-docs-"));
@@ -120,31 +121,77 @@ test("reports each dead path, fragment and image", () => {
   );
 });
 
-test("requires every line of examples/commands.sh inside a README code block", () => {
+test("accepts README commands that examples/commands.sh runs", () => {
   const root = repo({
-    "examples/commands.sh": "sosie chart in.json out\n\n# comment\nsosie render r.json out --format png\n",
+    "examples/commands.sh": "sosie chart examples/in.json out\n\n# comment\nsosie render examples/r.json out --format png\n",
     "README.md": [
       "# Title",
-      "Run `sosie chart in.json out` inline.",
       "```sh",
-      "sosie chart in.json out",
+      "sosie --version",
+      "sosie chart examples/in.json out",
       "```",
       "~~~",
-      "  sosie render r.json out --format png  ",
+      "  sosie render examples/r.json out --format png  ",
       "~~~",
     ].join("\n"),
   });
   assert.deepEqual(commands(root), []);
 });
 
-test("reports a command line that the README lacks or shows only inline", () => {
+test("reports a README command on an example that examples/commands.sh does not run", () => {
   const root = repo({
-    "examples/commands.sh": "sosie chart in.json out\nsosie render r.json out\n",
-    "README.md": "# Title\n\nRun `sosie render r.json out`.\n\n```sh\nsosie chart in.json out --width 646\n```\n\n<!--\n```sh\nsosie chart in.json out\n```\n-->\n",
+    "examples/commands.sh": "sosie chart examples/in.json out\n",
+    "README.md": "# Title\n\n```sh\nsosie chart examples/in.json out --width 646\n```\n",
   });
-  assert.deepEqual(commands(root), [
-    'README.md: lacks the command line "sosie chart in.json out" of examples/commands.sh',
-    'README.md: lacks the command line "sosie render r.json out" of examples/commands.sh',
+  assert.deepEqual(commands(root), ['README.md: "sosie chart examples/in.json out --width 646" is no command line of examples/commands.sh']);
+});
+
+test("reports a README without a command on an example, also when it shows one only inline or in a comment", () => {
+  const root = repo({
+    "examples/commands.sh": "sosie chart examples/in.json out\n",
+    "README.md": "# Title\n\nRun `sosie chart examples/in.json out`.\n\n<!--\n```sh\nsosie chart examples/in.json out\n```\n-->\n",
+  });
+  assert.deepEqual(commands(root), ["README.md: shows no command line of examples/commands.sh"]);
+});
+
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+test("accepts README images that equal the outputs examples/expected.json records", () => {
+  const root = repo({
+    "examples/expected.json": JSON.stringify({ "a-light.png": sha256("light"), "a-dark.png": sha256("dark") }),
+    "docs/readme/a-light.png": "light",
+    "docs/readme/a-dark.png": "dark",
+    "README.md": '<picture><source srcset="./docs/readme/a-dark.png"><img src="/docs/readme/a-light.png"></picture> [license](LICENSE) [full size](docs/gallery/x.png) [linked][x] ![ci](https://example.com/badge.svg)\n\n[x]: docs/gallery/x.png',
+  });
+  assert.deepEqual(outputs(root), []);
+});
+
+test("reports a README image that differs from its output or names no output", () => {
+  const root = repo({
+    "examples/expected.json": JSON.stringify({ "a-light.png": sha256("light") }),
+    "docs/readme/a-light.png": "stale",
+    "docs/readme/b-light.png": "light",
+    "README.md": "",
+  });
+  assert.deepEqual(outputs(root).sort(), [
+    "docs/readme/a-light.png: differs from the output a-light.png in examples/expected.json",
+    "docs/readme/b-light.png: examples/expected.json names no output b-light.png",
+  ]);
+});
+
+test("reports a README image outside the checked outputs", () => {
+  const root = repo({
+    "examples/expected.json": JSON.stringify({ "a-light.png": sha256("light") }),
+    "docs/readme/a-light.png": "light",
+    "README.md": '<picture><source srcset="docs/gallery/x-dark.png"><img src="docs/readme/a-light.png"></picture>\n![y](docs/y.webp)\n![e](docs/gallery/x%2Epng)\n![full][Ref  One] ![short]\n![short]: shown with a colon\n<!-- ![z](docs/z.png) -->\n`![c](docs/c.png)`\n\n[ref one]: docs/r.png\n[short]: <docs/s.png>\n[short]: docs/readme/a-light.png',
+  });
+  assert.deepEqual(outputs(root).sort(), [
+    "README.md: docs/gallery/x%2Epng is no output in docs/readme",
+    "README.md: docs/gallery/x-dark.png is no output in docs/readme",
+    "README.md: docs/r.png is no output in docs/readme",
+    "README.md: docs/s.png is no output in docs/readme",
+    "README.md: docs/s.png is no output in docs/readme",
+    "README.md: docs/y.webp is no output in docs/readme",
   ]);
 });
 

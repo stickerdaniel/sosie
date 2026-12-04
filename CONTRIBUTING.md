@@ -85,11 +85,13 @@ A link fixture under `tests/fixtures/github/links` is GitHub's answer for a cana
 
 ## Gallery
 
-[docs/GALLERY.md](docs/GALLERY.md) and the README show images from `docs/gallery`. [docs/gallery/manifest.json](docs/gallery/manifest.json) names each entry: a comment or review thread by its fixture and page width, a whole review by its id and page width, or a chart by its input and width. A comment or review entry holds the Chromium capture from the pinned bundle and sosie's render in light and dark, a chart entry the render alone.
+[docs/GALLERY.md](docs/GALLERY.md) shows the images from `docs/gallery`. [docs/gallery/manifest.json](docs/gallery/manifest.json) names each entry: a comment or review thread by its fixture and page width, a whole review by its id and page width, or a chart by its input and width. A comment or review entry holds the Chromium capture from the pinned bundle and sosie's render in light and dark, a chart entry the render alone.
 
 To add an entry, add it to the manifest, run `node tools/gallery.mjs --write target/release/sosie` after `tools/fetch-goldens.sh`, and show its images in `docs/GALLERY.md`. `--check` fails when a file differs from a fresh render or from the bundle, when a document shows an image the manifest lacks, or when `docs/GALLERY.md` misses an entry.
 
-The README states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/readme_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request.
+[SPEC.md](SPEC.md) states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/spec_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request.
+
+The README shows the images in `docs/readme`, which a line of `examples/commands.sh` writes. `node tools/check-docs.mjs` fails when the README runs a command on an example that `examples/commands.sh` lacks, or when an image in `docs/readme` differs from its hash in `examples/expected.json`. `tools/check-examples.sh --write <sosie binary>` rewrites both.
 
 ## Code
 
@@ -111,7 +113,7 @@ The README states the limits, the suite sizes and the element lists that `crates
 - A manual dispatch on `main` starts a dry run. It requires a green `ci` run on that commit and keeps the archives and `SHA256SUMS` as workflow artifacts for 7 days.
 - A pushed tag `v<version>` on a commit of `main` starts the release. `<version>` must equal the workspace version in `Cargo.toml`.
 
-Every run builds and packs each target, unpacks each archive on its own runner, checks the binary's file format and architecture, and requires the hashes of `examples/expected.json`. It installs the README's `cargo install` line, pinned to the commit, into an empty `CARGO_HOME`, checks `SHA256SUMS`, and plants five faults that the checks must catch. Only a tag runs `publish`, which attests each archive's build provenance and publishes the archives and `SHA256SUMS` as the latest GitHub Release.
+Every run builds and packs each target, unpacks each archive on its own runner, checks the binary's file format and architecture, and requires the hashes of `examples/expected.json`. It installs `sosie-cli` from the commit into an empty `CARGO_HOME`, checks `SHA256SUMS`, and plants five faults that the checks must catch. Only a tag runs `publish`, which attests each archive's build provenance and publishes the archives and `SHA256SUMS` as the latest GitHub Release.
 
 A maintainer pushes a tag only after a green dry run on the same commit:
 

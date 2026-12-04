@@ -62,8 +62,12 @@ actual="$(
 )"
 
 if [ "$mode" = --write ]; then
+  for shown in "$root"/docs/readme/*; do
+    [ -e "$shown" ] || continue
+    cp "$(basename "$shown")" "$shown"
+  done
   printf '%s\n' "$actual" > "$expected"
-  echo "wrote $expected"
+  echo "wrote $expected and $root/docs/readme"
   exit 0
 fi
 

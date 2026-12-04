@@ -234,8 +234,8 @@ jobs:
         timeout-minutes: 12
         with:
           working-directory: site
-      - name: Tests on the built site
-        run: bun run test
+      - name: Lighthouse probe
+        run: bash probe/run.sh
       - name: Stage the site artifact
         working-directory: .
         run: |

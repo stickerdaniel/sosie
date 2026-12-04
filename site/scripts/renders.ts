@@ -8,6 +8,7 @@ type Lock = Record<string, string>;
 interface Module {
   initSync(options: { module: Uint8Array }): unknown;
   packs(resolved: Uint8Array): string[];
+  register_font(bytes: Uint8Array): void;
   text(resolved: Uint8Array): string;
   render(resolved: Uint8Array, theme: number, format: number, width: number): Uint8Array;
   chart(metrics: Uint8Array, theme: number, format: number, width: number): Uint8Array;
@@ -24,6 +25,7 @@ export interface Options {
 }
 
 const SITE = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const FONTS = "assets/fonts";
 
 export const defaults = (): Options => ({
   root: resolve(SITE, ".."),
@@ -58,10 +60,7 @@ export async function generate(options: Options): Promise<number> {
   mkdirSync(options.out, { recursive: true });
   for (const { slot, width, theme: name, file } of images(list)) {
     const input = new TextEncoder().encode(slot.input);
-    if (slot.export === "render") {
-      const needed = sosie.packs(input);
-      if (needed.length) throw new Error(`${slot.id}: needs the font packs ${needed.join(", ")}; slots draw without packs`);
-    }
+    if (slot.export === "render") for (const pack of sosie.packs(input)) sosie.register_font(readFileSync(join(options.root, FONTS, pack)));
     const draw = slot.export === "chart" ? sosie.chart : sosie.render;
     writeFileSync(join(options.out, file), draw(input, theme[name], sosie.Format.Png, width));
   }

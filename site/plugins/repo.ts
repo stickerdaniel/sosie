@@ -26,8 +26,8 @@ function installBlocks(root: string): string[][] {
 
 const DOWNLOAD = /^curl -fsSLO (?<base>https:\/\/\S+\/releases\/download\/(?<tag>[^/\s]+))\/(?<archive>\S+\.tar\.gz)$/;
 const PLATFORMS = [
-  { label: "macOS", platform: "macOS, Apple silicon", target: "darwin-arm64" },
-  { label: "Linux", platform: "Linux x86-64, glibc 2.35 or newer", target: "linux-x64" },
+  { os: "macOS", platform: "macOS, Apple silicon", target: "darwin-arm64" },
+  { os: "Linux", platform: "Linux x86-64, glibc 2.35 or newer", target: "linux-x64" },
 ] as const;
 
 type Target = { target: string; archive: string };
@@ -62,11 +62,11 @@ export function installTabs(root: string): InstallTab[] {
   if (download.archive !== packaged(PLATFORMS[0].target)) {
     throw new Error(`README.md: the Install section downloads ${download.archive}, the ${version} release packs ${packaged(PLATFORMS[0].target)}`);
   }
-  const archive = PLATFORMS.map(({ label, platform, target }) => {
+  const archive = PLATFORMS.map(({ os, platform, target }) => {
     const name = archives.get(platform);
     if (name !== packaged(target)) throw new Error(`README.md: the Install table lists ${name} for "${platform}", the ${version} release packs ${packaged(target)}`);
     const moves = steps.map((line) => line.replaceAll(folder(download.archive!), folder(name)));
-    return { label, command: [`curl -fsSL ${download.base}/${name} | tar -xz`, ...moves].join(" && ") };
+    return { label: `${os} ${target.split("-")[1]}`, command: [`curl -fsSL ${download.base}/${name} | tar -xz`, ...moves].join(" && ") };
   });
   return [...archive, { label: "Cargo", command: cargo }];
 }

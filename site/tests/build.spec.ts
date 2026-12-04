@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { installTabs } from "../plugins/repo.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
-import { LOCK, SLOTS, slots } from "../../tools/slots.mjs";
+import { LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { siteHeaders } from "./headers.ts";
 
 const site = resolve(".");
@@ -127,19 +127,23 @@ test("a generator input with a changed width fails the lock check", async () => 
   expect(outcome).toContain("issue-comment-391-light.png: not in site/renders.lock.json");
 });
 
-test("a slot whose text needs a font pack fails the build", async () => {
-  const outcome = await generateWith((slot) => ({ ...slot, fixture: "m55-release-notes" }));
-  expect(outcome).toContain("issue-comment: needs the font packs NotoColorEmoji.ttf");
+test("a slot whose fixture is outside the parity suite fails the build", async () => {
+  const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", blocks: [["m55-release-notes", 0], ["f01-table", 0]] }));
+  expect(outcome).toContain("f01-table: fixture is not in the parity suite");
 });
 
-test("a slot whose fixture is outside the parity suite fails the build", async () => {
-  const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", fixture: "f01-table" }));
-  expect(outcome).toContain("f01-table: fixture is not in the parity suite");
+test("the Markdown slot splits a fixture into its top-level blocks and keeps a nested block whole", () => {
+  const html = (fixture: string): string => JSON.parse(readFileSync(join(root, `tests/fixtures/github/markdown/${fixture}.json`), "utf8")).markdownHtml;
+  const tags = (fixture: string) => topLevel(html(fixture)).map((block: string) => block.match(/^<(\w+)/)?.[1]);
+  expect(tags("m55-release-notes")).toEqual(["h3", "ul", "h3", "ul", "p"]);
+  expect(tags("m26-list-code")).toEqual(["ul"]);
+  expect(tags("m39-shell")).toEqual(["div"]);
+  expect(topLevel(html("m04-hard-break"))).toEqual([html("m04-hard-break")]);
 });
 
 test("each archive tab puts an executable sosie on the PATH from an archive laid out like tools/release/package.sh", () => {
   const tabs = installTabs(root).filter((tab) => tab.command.startsWith("curl "));
-  expect(tabs.map((tab) => tab.label)).toEqual(["macOS", "Linux"]);
+  expect(tabs.map((tab) => tab.label)).toEqual(["macOS arm64", "Linux x64"]);
   for (const tab of tabs) {
     const dir = scratch();
     const name = tab.command.match(/\/(sosie-[^/\s]+)\.tar\.gz /)![1]!;

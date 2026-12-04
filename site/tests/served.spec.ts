@@ -65,7 +65,7 @@ test("the pages hydrate under the CSP without a violation", async ({ page }) => 
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await page.getByRole("radio", { name: "Light" }).click();
-  await page.getByRole("tab", { name: "Linux" }).click();
+  await page.getByRole("tab", { name: "Linux x64" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("linux-x64");
 
   expect(await page.evaluate(() => window.violations)).toEqual([]);

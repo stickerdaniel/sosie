@@ -19,7 +19,7 @@ export const TILES: readonly Tile[] = [
     id: "markdown-body",
     title: "Markdown body",
     text: "The body alone, with GitHub's mentions, emoji and syntax colors.",
-    alt: "A Markdown body with headings from the third to the sixth level, drawn by sosie",
+    alt: "Release notes with a heading, a list, a mention, an emoji and a line of Rust, drawn by sosie",
     span: "third",
   },
   {

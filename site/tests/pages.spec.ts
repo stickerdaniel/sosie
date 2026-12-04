@@ -90,7 +90,7 @@ test("Tab walks the home page in DOM order with a visible focus ring, and arrows
     seen.push(focused.name);
     if (focused.name === "Releases") break;
   }
-  const order = ["sosie home", "sosie on GitHub", "Dark theme", /^v\d+\.\d+\.\d+ is out$/, "macOS", "All archives", "Copy", /^github\.com\/stickerdaniel\/sosie-canary\//, "Dark", "Download PNG", "LLMs", "GitHub", "Releases"];
+  const order = ["sosie home", "sosie on GitHub", "Dark theme", /^v\d+\.\d+\.\d+ is out$/, "macOS arm64", "All archives", "Copy", /^github\.com\/stickerdaniel\/sosie-canary\//, "Dark", "Download PNG", "LLMs", "GitHub", "Releases"];
   const at: number[] = [];
   for (const name of order) at.push(seen.findIndex((s, index) => index > (at.at(-1) ?? -1) && (typeof name === "string" ? s === name : name.test(s))));
   expect(at.every((index) => index >= 0), seen.join(" | ")).toBe(true);
@@ -102,9 +102,9 @@ test("Tab walks the home page in DOM order with a visible focus ring, and arrows
   await page.keyboard.press("Space");
   await expect.poll(() => page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\/hero-1011-light\.png$/);
 
-  await page.getByRole("tab", { name: "macOS" }).focus();
+  await page.getByRole("tab", { name: "macOS arm64" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Linux" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Linux x64" })).toBeFocused();
   await expect(page.getByRole("tabpanel")).toContainText("linux-x64.tar.gz | tar -xz");
 });
 

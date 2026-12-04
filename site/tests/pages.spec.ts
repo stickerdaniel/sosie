@@ -279,11 +279,10 @@ for (const theme of THEMES) {
   });
 }
 
-test("the site serves the README as /llms.txt and the font licences as /licences.txt", async ({ request }) => {
+test("the site serves the built README as /llms.txt and the font licences as /licences.txt", async ({ request }) => {
   const llms = await request.get("/llms.txt");
   expect(llms.status()).toBe(200);
-  expect(await llms.text()).toBe(readFileSync(join(root, "README.md"), "utf8"));
-  const licences = await (await request.get("/licences.txt")).text();
+  expect(await llms.text()).toBe(readFileSync("build/llms.txt", "utf8"));  const licences = await (await request.get("/licences.txt")).text();
   for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("static/fonts", file), "utf8").trimEnd());
   expect(licences).toContain("SIL Open Font License, Version 1.1");
 });

@@ -3,10 +3,11 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { release } from "../plugins/readme.ts";
 import { installTabs } from "../plugins/repo.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
 import { LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
-import { siteHeaders } from "./headers.ts";
+import { headerRules } from "./headers.ts";
 
 const site = resolve(".");
 const root = resolve("..");
@@ -14,32 +15,88 @@ const lock: Record<string, string> = JSON.parse(readFileSync(join(root, LOCK), "
 
 const scratch = () => mkdtempSync(join(tmpdir(), "sosie-site-"));
 
-test("_headers sets the planned policy on every path", () => {
-  expect(siteHeaders()).toEqual({
-    "content-security-policy": [
-      "default-src 'self'",
-      "script-src 'self' 'wasm-unsafe-eval'",
-      "worker-src 'self'",
-      "connect-src 'self' https://api.github.com https://avatars.githubusercontent.com",
-      "img-src 'self' blob: data:",
-      "style-src 'self' 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='",
-      "font-src 'self'",
-      "frame-ancestors 'none'",
-    ].join("; "),
-    "referrer-policy": "no-referrer",
-    "x-content-type-options": "nosniff",
+test("_headers sets the planned policy on every path, caches hashed assets for a year and types the Markdown twin", () => {
+  expect(headerRules()).toEqual({
+    "/*": {
+      "content-security-policy": [
+        "default-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval'",
+        "worker-src 'self'",
+        "connect-src 'self' https://api.github.com https://avatars.githubusercontent.com",
+        "img-src 'self' blob: data:",
+        "style-src 'self' 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='",
+        "font-src 'self'",
+        "frame-ancestors 'none'",
+      ].join("; "),
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=63072000; includeSubDomains",
+    },
+    "/install": { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
+    "/install.ps1": { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
+    "/_app/immutable/*": { "cache-control": "public, max-age=31536000, immutable" },
+    "/index.md": { "content-type": "text/markdown; charset=utf-8", link: '<https://sosie.page/>; rel="canonical"' },
   });
 });
 
-test("the build holds _headers, one page, llms.txt, licences.txt and no test fixture", () => {
+test("the build holds _headers, the home and 404 pages, the agent files and no test fixture", () => {
   expect(readFileSync("build/_headers", "utf8")).toBe(readFileSync("static/_headers", "utf8"));
   expect(existsSync("build/csp-check")).toBe(false);
   const html = readdirSync("build", { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".html"));
-  expect(html).toEqual(["index.html"]);
-  expect(readFileSync("build/llms.txt", "utf8")).toBe(readFileSync(join(root, "README.md"), "utf8"));
+  expect(html.toSorted()).toEqual(["404.html", "index.html"]);
+  const repository = /https:\/\/(github\.com\/stickerdaniel\/sosie\/(blob|tree)|raw\.githubusercontent\.com\/stickerdaniel\/sosie)\/main\//g;
+  expect(readFileSync("build/llms.txt", "utf8").replace(repository, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
   const licences = readFileSync("build/licences.txt", "utf8");
   for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("static/fonts", file), "utf8").trimEnd());
-  for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+  for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\b(src=|type="application\/ld\+json"))[^>]*>/);
+  expect(readFileSync("build/robots.txt", "utf8")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://sosie.page/sitemap.xml\n");
+  expect(readFileSync("build/sitemap.xml", "utf8")).toContain("<loc>https://sosie.page/</loc>");
+});
+
+test("index.md carries the home page's headings, lede, tiles and every install command", async ({ page }) => {
+  await page.setContent(readFileSync("build/index.html", "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
+  const markdown = readFileSync("build/index.md", "utf8");
+  const texts = await page.locator("h1, h1 + p, h2, h2 + p, h3, figcaption p").allTextContents();
+  expect(texts.length).toBeGreaterThan(10);
+  for (const text of texts) expect(markdown).toContain(text.trim());
+  const commands = installTabs(root).map((tab) => tab.command);
+  for (const command of commands) expect(markdown).toContain(`\`\`\`sh\n${command}\n\`\`\``);
+  expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
+});
+
+test("the home page head names its canonical URL, Markdown twin, social image and JSON-LD", async ({ page }) => {
+  const html = readFileSync("build/index.html", "utf8");
+  await page.setContent(html.replace(/<script(?![^>]*type="application\/ld\+json")\b[\s\S]*?<\/script>/g, ""));
+  const head = page.locator("head");
+  expect(await page.title()).toBe("sosie: GitHub → Image");
+  await expect(head.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://sosie.page/");
+  await expect(head.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute("href", "https://sosie.page/index.md");
+  await expect(head.locator('link[rel="alternate"][href="https://sosie.page/llms.txt"]')).toHaveCount(1);
+  const og = await head.locator('meta[property^="og:"], meta[name^="twitter:"]').evaluateAll((metas) =>
+    Object.fromEntries(metas.map((meta) => [meta.getAttribute("property") ?? meta.getAttribute("name"), meta.getAttribute("content")])),
+  );
+  expect(og).toMatchObject({
+    "og:url": "https://sosie.page/",
+    "og:title": "sosie: GitHub → Image",
+    "twitter:title": "sosie: GitHub → Image",
+    "og:image": "https://sosie.page/renders/hero-1011-light.png",
+    "twitter:card": "summary_large_image",
+    "twitter:image": "https://sosie.page/renders/hero-1011-light.png",
+  });
+  const png = readFileSync("build/renders/hero-1011-light.png");
+  expect([og["og:image:width"], og["og:image:height"]]).toEqual([String(png.readUInt32BE(16)), String(png.readUInt32BE(20))]);
+  const graph = JSON.parse(await head.locator('script[type="application/ld+json"]').textContent() ?? "")["@graph"];
+  expect(graph.map((node: { "@type": string }) => node["@type"])).toEqual(["WebSite", "SoftwareApplication"]);
+  expect(graph[0].url).toBe("https://sosie.page/");
+  expect(graph[1].softwareVersion).toBe(release(root).version.slice(1));
+});
+
+test("the 404 page keeps crawlers out and links home", () => {
+  const html = readFileSync("build/404.html", "utf8");
+  expect(html).toContain('<meta name="robots" content="noindex"');
+  expect(html).not.toContain('rel="canonical"');
+  expect(html).not.toContain("application/ld+json");
+  expect(html).toMatch(/<a href="\/"[^>]*>Go to the home page<\/a>/);
 });
 
 test("the build holds no replay-test path and the shipped module declares Resolve.link without the test constructors", () => {

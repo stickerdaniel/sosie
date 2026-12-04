@@ -12,6 +12,7 @@ declare module "virtual:sosie/identity" {
 declare module "virtual:sosie/home" {
   export const hero: ReturnType<typeof import("../plugins/slots.ts").hero>;
   export const slots: import("../plugins/slots.ts").Slot[];
+  export const og: ReturnType<typeof import("../plugins/slots.ts").ogImage>;
 }
 
 declare module "virtual:sosie/primer.css";

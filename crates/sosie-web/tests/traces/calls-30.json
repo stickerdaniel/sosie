@@ -1,0 +1,338 @@
+{
+  "exchanges": [
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/1"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/2"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/3"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/4"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/5"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/6"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/7"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/8"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/9"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/10"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/11"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/12"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/13"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/14"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/15"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/16"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/17"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/18"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/19"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/20"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/21"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/22"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/23"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/24"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/25"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/26"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/27"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/28"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/29"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "filler": 1118481
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/sosie-replay/30"
+    }
+  ],
+  "input": {
+    "calls": 30
+  },
+  "now": 1796169600000
+}

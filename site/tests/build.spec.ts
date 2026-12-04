@@ -42,6 +42,30 @@ test("the build holds _headers, one page, llms.txt, licences.txt and no test fix
   for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
 });
 
+test("the build holds no replay-test path and the shipped module declares Resolve.link without the test constructors", () => {
+  expect(readdirSync("build", { recursive: true, encoding: "utf8" }).filter((path) => path.includes("replay-test"))).toEqual([]);
+  const types = readFileSync("build/wasm/sosie_web.d.ts", "utf8");
+  expect(types).toMatch(/static link\(url: string, now_ms: number\): Resolve;/);
+  expect(types).not.toMatch(/\b(spec|calls)\(/);
+});
+
+test("each engine project lists the four transport spec files", () => {
+  const list = spawnSync("node_modules/.bin/playwright", ["test", "--list", "--reporter=json"], { encoding: "utf8", maxBuffer: 1 << 26 });
+  expect(list.status, list.stderr).toBe(0);
+  type Suite = { file: string; specs: Array<{ tests: Array<{ projectName: string }> }>; suites?: Suite[] };
+  const listed = new Map<string, Set<string>>();
+  const walk = (suite: Suite) => {
+    for (const spec of suite.specs) for (const t of spec.tests) listed.set(t.projectName, (listed.get(t.projectName) ?? new Set()).add(suite.file));
+    for (const inner of suite.suites ?? []) walk({ ...inner, file: suite.file });
+  };
+  for (const suite of JSON.parse(list.stdout).suites as Suite[]) walk(suite);
+  for (const project of ["chromium", "firefox", "webkit"]) {
+    for (const file of ["transport.served.spec.ts", "replay.served.spec.ts", "cooldown.served.spec.ts", "memory.served.spec.ts"]) {
+      expect(listed.get(project), `${project} ${file}`).toContain(file);
+    }
+  }
+});
+
 test("a broken internal link fails the build", () => {
   const copy = scratch();
   try {

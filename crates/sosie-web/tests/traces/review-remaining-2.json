@@ -1,0 +1,21 @@
+{
+  "exchanges": [
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "text": "{\"_links\":{\"html\":{\"href\":\"https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-6184509965\"},\"pull_request\":{\"href\":\"https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/14\"}},\"author_association\":\"OWNER\",\"body\":\"Review fixtures, part 6: a file comment next to a line comment.\",\"commit_id\":\"ef607305ee621ea0c7da5cbee2193ec12b8cbb0a\",\"copilot_code_review_effort\":null,\"html_url\":\"https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-6184509965\",\"id\":6184509965,\"is_copilot_code_review\":false,\"node_id\":\"PRR_kwDOV5juQ88AAAABcKAiDQ\",\"pull_request_url\":\"https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/14\",\"state\":\"COMMENTED\",\"submitted_at\":\"2026-12-04T06:33:25Z\",\"user\":{\"avatar_url\":\"https://avatars.githubusercontent.com/u/63877413?u=2e7697d3e83360e057d55dab2eef43cbd7b0cc15&v=4\",\"events_url\":\"https://api.github.com/users/stickerdaniel/events{/privacy}\",\"followers_url\":\"https://api.github.com/users/stickerdaniel/followers\",\"following_url\":\"https://api.github.com/users/stickerdaniel/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/stickerdaniel/gists{/gist_id}\",\"gravatar_id\":\"\",\"html_url\":\"https://github.com/stickerdaniel\",\"id\":63877413,\"login\":\"stickerdaniel\",\"node_id\":\"MDQ6VXNlcjYzODc3NDEz\",\"organizations_url\":\"https://api.github.com/users/stickerdaniel/orgs\",\"received_events_url\":\"https://api.github.com/users/stickerdaniel/received_events\",\"repos_url\":\"https://api.github.com/users/stickerdaniel/repos\",\"site_admin\":false,\"starred_url\":\"https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/stickerdaniel/subscriptions\",\"type\":\"User\",\"url\":\"https://api.github.com/users/stickerdaniel\",\"user_view_type\":\"public\"}}"
+      },
+      "headers": {
+        "X-RateLimit-Remaining": "2"
+      },
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/14/reviews/6184509965"
+    }
+  ],
+  "input": {
+    "link": "https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-6184509965"
+  },
+  "now": 1796212800000
+}

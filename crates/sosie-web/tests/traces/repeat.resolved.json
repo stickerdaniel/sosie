@@ -1,0 +1,14 @@
+{
+  "body": {
+    "html": "<div class=\"highlight highlight-source-rust\"><pre><span class=\"pl-k\">fn</span> <span class=\"pl-en\">main</span>() {}</pre></div>",
+    "origin": "markdown-endpoint"
+  },
+  "kind": "markdown",
+  "resolve": {
+    "calls": 3,
+    "context": "stickerdaniel/sosie-canary",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": []
+  }
+}

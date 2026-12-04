@@ -1,0 +1,24 @@
+{
+  "author": {
+    "badges": [
+      "Owner",
+      "Author"
+    ],
+    "login": "stickerdaniel"
+  },
+  "body": {
+    "html": "<div class=\"highlight highlight-source-rust notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"use std::fmt;\n\npub struct Point { x: i32, y: i32 }\n\nimpl fmt::Display for Point {\n    fn fmt(&amp;self, f: &amp;mut fmt::Formatter&lt;'_&gt;) -&gt; fmt::Result {\n        write!(f, &quot;({}, {})&quot;, self.x, self.y)\n    }\n}\"><pre class=\"notranslate\"><span class=\"pl-k\">use</span> std<span class=\"pl-kos\">::</span>fmt<span class=\"pl-kos\">;</span>\n\n<span class=\"pl-k\">pub</span> <span class=\"pl-k\">struct</span> <span class=\"pl-smi\">Point</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">x</span><span class=\"pl-kos\">:</span> <span class=\"pl-smi\">i32</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">y</span><span class=\"pl-kos\">:</span> <span class=\"pl-smi\">i32</span> <span class=\"pl-kos\">}</span>\n\n<span class=\"pl-k\">impl</span> fmt<span class=\"pl-kos\">::</span><span class=\"pl-smi\">Display</span> <span class=\"pl-k\">for</span> <span class=\"pl-smi\">Point</span> <span class=\"pl-kos\">{</span>\n    <span class=\"pl-k\">fn</span> <span class=\"pl-en\">fmt</span><span class=\"pl-kos\">(</span><span class=\"pl-c1\">&amp;</span><span class=\"pl-smi\">self</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">f</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-k\">mut</span> fmt<span class=\"pl-kos\">::</span><span class=\"pl-smi\">Formatter</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-c1\">'</span><span class=\"pl-ent\">_</span><span class=\"pl-kos\">&gt;</span><span class=\"pl-kos\">)</span> -&gt; fmt<span class=\"pl-kos\">::</span><span class=\"pl-smi\">Result</span> <span class=\"pl-kos\">{</span>\n        <span class=\"pl-en\">write</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span>f<span class=\"pl-kos\">,</span> <span class=\"pl-s\">\"({}, {})\"</span><span class=\"pl-kos\">,</span> <span class=\"pl-smi\">self</span><span class=\"pl-kos\">.</span>x<span class=\"pl-kos\">,</span> <span class=\"pl-smi\">self</span><span class=\"pl-kos\">.</span>y<span class=\"pl-kos\">)</span>\n    <span class=\"pl-kos\">}</span>\n<span class=\"pl-kos\">}</span></pre></div>",
+    "origin": "posted"
+  },
+  "createdAt": "2026-12-01T20:03:08Z",
+  "kind": "comment",
+  "now": "2026-12-02T00:00:00Z",
+  "page": "pull",
+  "resolve": {
+    "calls": 2,
+    "context": "stickerdaniel/sosie-canary",
+    "ms": 0,
+    "origin": "posted",
+    "warnings": []
+  }
+}

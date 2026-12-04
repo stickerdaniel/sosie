@@ -8,10 +8,13 @@ const BUDGET = 2_400_000;
 
 test(`the module stays within ${BUDGET} bytes of brotli`, () => {
   const wasm = readFileSync(join(PKG, "sosie_web_bg.wasm"));
-  const brotli = brotliCompressSync(wasm, {
-    params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: wasm.length },
-  }).length;
-  test.info().annotations.push({ type: "module", description: `${wasm.length} bytes raw, ${brotli} bytes brotli` });
-  console.log(`sosie_web_bg.wasm: ${wasm.length} bytes raw, ${brotli} bytes brotli, budget ${BUDGET}`);
-  expect(brotli).toBeLessThanOrEqual(BUDGET);
+  const brotli = (quality: number) =>
+    brotliCompressSync(wasm, {
+      params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: wasm.length },
+    }).length;
+  const [gated, served] = [brotli(11), brotli(2)];
+  const line = `${wasm.length} bytes raw, ${gated} bytes brotli quality 11, ${served} bytes brotli quality 2 (served estimate)`;
+  test.info().annotations.push({ type: "module", description: line });
+  console.log(`sosie_web_bg.wasm: ${line}, budget ${BUDGET} at quality 11`);
+  expect(gated).toBeLessThanOrEqual(BUDGET);
 });

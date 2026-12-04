@@ -13,3 +13,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 pulldown-cmark = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+sosie-resolve-net = { path = "../sosie-resolve-net" }

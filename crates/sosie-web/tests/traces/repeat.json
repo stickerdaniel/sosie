@@ -1,0 +1,41 @@
+{
+  "exchanges": [
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "text": "{\"full_name\":\"stickerdaniel/sosie-canary\"}"
+      },
+      "headers": {},
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/repos/stickerdaniel/sosie-canary"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "text": "<div class=\"highlight highlight-source-rust\"><pre>fn main() {}</pre></div>"
+      },
+      "headers": {},
+      "method": "POST",
+      "requestBody": "{\"context\":\"stickerdaniel/sosie-canary\",\"mode\":\"gfm\",\"text\":\"```rust\\nfn main() {}\\n```\"}",
+      "status": 200,
+      "url": "https://api.github.com/markdown"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "text": "<div class=\"highlight highlight-source-rust\"><pre><span class=\"pl-k\">fn</span> <span class=\"pl-en\">main</span>() {}</pre></div>"
+      },
+      "headers": {},
+      "method": "POST",
+      "requestBody": "{\"context\":\"stickerdaniel/sosie-canary\",\"mode\":\"gfm\",\"text\":\"```rust\\nfn main() {}\\n```\"}",
+      "status": 200,
+      "url": "https://api.github.com/markdown"
+    }
+  ],
+  "input": {
+    "spec": "crates/sosie-web/tests/traces/repeat.spec.json"
+  },
+  "now": 1796169600000
+}

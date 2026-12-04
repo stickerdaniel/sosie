@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
-  echo "usage: crates/sosie-web/scripts/build-wasm.sh <out-dir>" >&2
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  echo "usage: crates/sosie-web/scripts/build-wasm.sh <out-dir> [features]" >&2
   exit 2
+fi
+features=()
+if [ $# -eq 2 ]; then
+  features=(--features "$2")
 fi
 mkdir -p "$1"
 out="$(cd "$1" && pwd)"
@@ -22,6 +26,6 @@ fi
 
 rustup target add wasm32-unknown-unknown
 CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="-C target-feature=+simd128" \
-  cargo build --release --locked -p sosie-web --target wasm32-unknown-unknown
+  cargo build --release --locked -p sosie-web --target wasm32-unknown-unknown ${features[@]+"${features[@]}"}
 "$cli/bin/wasm-bindgen" --target web --out-dir "$out" target/wasm32-unknown-unknown/release/sosie_web.wasm
 echo "$out/sosie_web_bg.wasm: $(wc -c < "$out/sosie_web_bg.wasm" | tr -d ' ') bytes"

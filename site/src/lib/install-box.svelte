@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Tabs } from "bits-ui";
   import { release } from "virtual:sosie/identity";
-  import { tabs } from "virtual:sosie/install";
+  import { tabs, widest } from "virtual:sosie/install";
   import Icon from "#lib/icon.svelte";
 
   let { id }: { id?: string } = $props();
@@ -16,7 +16,7 @@
   }
 </script>
 
-<Tabs.Root {id} bind:value={active} class="mx-auto mt-[30px] max-w-[640px] scroll-mt-6 text-left min-[900px]:mt-10">
+<Tabs.Root {id} bind:value={active} class="mx-auto mt-[30px] w-fit max-w-full scroll-mt-6 text-left min-[900px]:mt-10">
   <div class="mb-2 flex flex-wrap items-center gap-0.5">
     <Tabs.List aria-label="Install" class="flex gap-0.5">
       {#each tabs as tab (tab.label)}
@@ -32,16 +32,24 @@
     >
   </div>
   <div class="relative flex items-center rounded-xl border border-line-muted bg-canvas-muted shadow-card">
-    {#each tabs as tab (tab.label)}
-      <Tabs.Content value={tab.label} class="mask-r-from-[calc(100%-40px)] min-w-0 flex-1 overflow-x-auto rounded-l-xl [scrollbar-width:none] focus-visible:mask-none">
-        <pre
-          class="py-[13px] pl-4 font-mono text-[13px] leading-normal font-medium whitespace-pre text-fg"><code
-            ><span class="text-fg-muted select-none">$ </span>{#each parts(tab.command) as part, index (index)}{#if part.startsWith("https://")}<span
-                  class="text-string">{part}</span
-                >{:else}{part}{/if}{/each}</code
-          ></pre>
-      </Tabs.Content>
-    {/each}
+    <div class="min-w-0 flex-1">
+      <span aria-hidden="true" class="invisible block h-0 overflow-hidden pl-4 font-mono text-[13px] font-medium whitespace-pre">$ {widest}</span>
+      {#each tabs as tab (tab.label)}
+        <Tabs.Content
+          value={tab.label}
+          class="w-0 min-w-full overflow-x-auto rounded-l-xl [scrollbar-width:none] focus-visible:mask-none {tab.command.length > widest.length
+            ? 'mask-r-from-[calc(100%-40px)]'
+            : 'max-[460px]:mask-r-from-[calc(100%-40px)]'}"
+        >
+          <pre
+            class="py-[13px] pl-4 font-mono text-[13px] leading-normal font-medium whitespace-pre text-fg"><code
+              ><span class="text-fg-muted select-none">$ </span>{#each parts(tab.command) as part, index (index)}{#if part.startsWith("https://")}<span
+                    class="text-string">{part}</span
+                  >{:else}{part}{/if}{/each}</code
+            ></pre>
+        </Tabs.Content>
+      {/each}
+    </div>
     <button
       type="button"
       onclick={copy}

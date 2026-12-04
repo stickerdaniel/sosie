@@ -109,6 +109,22 @@ test("Tab walks the home page in DOM order with a visible focus ring, and arrows
   await expect(page.getByRole("tabpanel")).toContainText("irm https://sosie.page/install.ps1 | iex");
 });
 
+test("the install box ends at the copy button after the widest script command and keeps its width on every tab", async ({ page }) => {
+  await visit(page, "/", "light", 1440);
+  const box = page.locator("#install");
+  const widths = new Set<number>();
+  for (const tab of await box.getByRole("tab").all()) {
+    await tab.click();
+    widths.add((await box.boundingBox())!.width);
+  }
+  expect(widths.size).toBe(1);
+  await box.getByRole("tab", { name: "macOS" }).click();
+  const code = (await box.getByRole("tabpanel").locator("code").boundingBox())!;
+  const copy = (await box.getByRole("button", { name: "Copy" }).boundingBox())!;
+  expect(copy.x - (code.x + code.width)).toBeGreaterThanOrEqual(0);
+  expect(copy.x - (code.x + code.width)).toBeLessThan(16);
+});
+
 test("every image has a width, a height and alt text", async ({ page }) => {
   await page.goto("/");
   const missing = await page.locator("img").evaluateAll((imgs) =>

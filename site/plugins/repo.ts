@@ -84,7 +84,8 @@ export function primerCss(root: string): string {
 }
 
 const modules = {
-  "virtual:sosie/install": (root: string) => `export const tabs = ${JSON.stringify(installTabs(root))};`,
+  "virtual:sosie/install": (root: string) =>
+    `export const tabs = ${JSON.stringify(installTabs(root))}; export const widest = ${JSON.stringify(SHELL.length >= POWERSHELL.length ? SHELL : POWERSHELL)};`,
   "virtual:sosie/primer.css": primerCss,
   "virtual:sosie/identity": (root: string) =>
     `export const release = ${JSON.stringify(release(root))}; export const build = ${JSON.stringify(build(root))}; export const year = ${new Date().getUTCFullYear()};`,

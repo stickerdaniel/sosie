@@ -1,5 +1,6 @@
 declare module "virtual:sosie/install" {
   export const tabs: ReturnType<typeof import("../plugins/repo.ts").installTabs>;
+  export const widest: string;
 }
 
 declare module "virtual:sosie/identity" {

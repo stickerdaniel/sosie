@@ -12,10 +12,33 @@ export const THEMES = ["light", "dark"];
 
 const readJson = (root, path) => JSON.parse(readFileSync(join(root, path), "utf8"));
 
-function markdown(root, fixture) {
-  const source = readJson(root, `tests/fixtures/github/markdown/${fixture}.json`);
-  if (source.suite !== "parity") throw new Error(`${fixture}: fixture is not in the parity suite`);
-  return { kind: "markdown", body: { html: source.markdownHtml, origin: "markdown-endpoint" } };
+const NESTING = /<\/?(?:p|ul|ol|blockquote|div|pre|table|details)\b[^>]*>/g;
+
+export function topLevel(html) {
+  const blocks = [];
+  let lines = [];
+  let depth = 0;
+  for (const line of html.split("\n")) {
+    lines.push(line);
+    for (const [tag] of line.matchAll(NESTING)) depth += tag.startsWith("</") ? -1 : 1;
+    if (depth === 0) {
+      blocks.push(lines.join("\n"));
+      lines = [];
+    }
+  }
+  if (lines.length) throw new Error(`unclosed block: ${lines[0]}`);
+  return blocks;
+}
+
+function markdown(root, picks) {
+  const html = picks.map(([fixture, index]) => {
+    const source = readJson(root, `tests/fixtures/github/markdown/${fixture}.json`);
+    if (source.suite !== "parity") throw new Error(`${fixture}: fixture is not in the parity suite`);
+    const block = topLevel(source.markdownHtml)[index];
+    if (block === undefined) throw new Error(`${fixture}: no block ${index}`);
+    return block;
+  });
+  return { kind: "markdown", body: { html: html.join("\n"), origin: "markdown-endpoint" } };
 }
 
 function review(root, fixture) {
@@ -25,7 +48,7 @@ function review(root, fixture) {
 
 const BUILDERS = {
   comment: (root, slot) => JSON.stringify(resolved(root, { id: slot.id, fixture: slot.fixture, width: 390 })),
-  markdown: (root, slot) => JSON.stringify(markdown(root, slot.fixture)),
+  markdown: (root, slot) => JSON.stringify(markdown(root, slot.blocks)),
   review: (root, slot) => JSON.stringify(review(root, slot.fixture)),
   chart: (root, slot) => readFileSync(join(root, slot.input), "utf8"),
 };

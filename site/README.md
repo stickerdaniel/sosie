@@ -6,7 +6,7 @@ The build also writes two text files: `/llms.txt`, a copy of `README.md`, and `/
 
 ## Renders
 
-`renders.json` lists the slots the page shows: the hero render and one render per tile. Each slot names a parity fixture or, for the chart, `chart.json`, plus its widths. `tools/slots.mjs` builds each slot's input. `scripts/renders.ts` draws every slot in both themes through the sosie-web module in `static/wasm/` and writes the PNGs to `static/renders/`. It stops when a slot needs the font packs, and when a PNG's SHA-256 differs from `renders.lock.json`.
+`renders.json` lists the slots the page shows: the hero render and one render per tile. Each slot names a parity fixture or, for the chart, `chart.json`, plus its widths. The Markdown slot instead joins top-level blocks of parity fixtures, each named by fixture and index. `tools/slots.mjs` builds each slot's input. `scripts/renders.ts` draws every slot in both themes through the sosie-web module in `static/wasm/` and writes the PNGs to `static/renders/`. It loads the font packs a slot needs from `assets/fonts/`. It stops when a PNG's SHA-256 differs from `renders.lock.json`.
 
 `renders.lock.json` holds the hashes of the native renders. After a change to a slot or to the renderer, write it again from the repository root:
 

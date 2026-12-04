@@ -277,6 +277,12 @@ test("a truncated archive fails", () => {
   rejects(zip.subarray(0, zip.length - 100), /no end record/);
 });
 
+test("a local header whose compression method differs from the central directory fails", () => {
+  const zip = Buffer.from(artifact());
+  zip.writeUInt16LE(99, 8);
+  rejects(zip, /local header disagrees with the central directory/);
+});
+
 test("an entry with a ../ path fails", () => {
   const zip = artifact({ after: (dir) => writeFileSync(join(dir, "xx-escape.txt"), "x") });
   const patched = Buffer.from(zip.toString("latin1").replaceAll("xx-escape.txt", "../escape.txt"), "latin1");

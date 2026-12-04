@@ -80,6 +80,15 @@ export function readZip(zip) {
     const localName = zip.readUInt16LE(local + 26);
     const data = local + 30 + localName + zip.readUInt16LE(local + 28);
     if (zip.toString("latin1", local + 30, local + 30 + localName) !== name) throw new Error(`${name}: local name differs`);
+    const sizesInDescriptor = flags & 0x8;
+    if (
+      zip.readUInt16LE(local + 6) !== flags ||
+      zip.readUInt16LE(local + 8) !== method ||
+      (!sizesInDescriptor &&
+        (zip.readUInt32LE(local + 14) !== crc || zip.readUInt32LE(local + 18) !== packed || zip.readUInt32LE(local + 22) !== unpacked))
+    ) {
+      throw new Error(`${name}: local header disagrees with the central directory`);
+    }
     if (data + packed > start) throw new Error(`${name}: data runs into the central directory`);
     regions.push([local, data + packed, name]);
 

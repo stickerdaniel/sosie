@@ -15,7 +15,9 @@ use sosie_core::{
 };
 use sosie_resolve::draw::{self, DrawError, Layout};
 use sosie_resolve::model;
-use sosie_resolve::{AnySpec, Clock, Fetch, FetchError, NoCache, Request, Resolved, Response};
+use sosie_resolve::{
+    AnySpec, Clock, Fetch, FetchError, NoCache, Request, Resolved, Response, Target,
+};
 use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
@@ -530,6 +532,11 @@ impl Clock for SystemClock {
     }
 }
 
+enum Source {
+    Spec(AnySpec),
+    Link(Target),
+}
+
 fn resolve_command(
     p: &Parsed,
     stdin: &mut dyn Read,
@@ -537,19 +544,32 @@ fn resolve_command(
     fetch: &dyn Fetch,
     clock: &dyn Clock,
 ) -> Result<(), Error> {
-    let (bytes, name) = read_input(
-        &p.positionals[0],
-        stdin,
-        Some(sosie_resolve::MAX_SPEC_BYTES),
-    )?;
-    let spec = AnySpec::parse(&bytes).map_err(|e| input(&name, e))?;
+    let source = &p.positionals[0];
+    let (name, request) = match source.to_str().filter(|s| {
+        let s = s.to_ascii_lowercase();
+        s.starts_with("https://") || s.starts_with("http://")
+    }) {
+        Some(link) => (
+            link.to_string(),
+            Source::Link(Target::parse(link).map_err(|e| input(link, e))?),
+        ),
+        None => {
+            let (bytes, name) = read_input(source, stdin, Some(sosie_resolve::MAX_SPEC_BYTES))?;
+            let spec = AnySpec::parse(&bytes).map_err(|e| input(&name, e))?;
+            (name, Source::Spec(spec))
+        }
+    };
     let target = &p.positionals[1];
     let targets = if target == "-" {
         None
     } else {
         Some(Targets::check([PathBuf::from(target)])?)
     };
-    let resolved = sosie_resolve::resolve_any(&spec, fetch, &NoCache, clock).map_err(|e| {
+    let resolved = match &request {
+        Source::Spec(spec) => sosie_resolve::resolve_any(spec, fetch, &NoCache, clock),
+        Source::Link(target) => sosie_resolve::resolve_url(target, fetch, &NoCache, clock),
+    }
+    .map_err(|e| {
         if e.is_input() {
             input(&name, e)
         } else {

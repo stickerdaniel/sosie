@@ -105,7 +105,14 @@ spec.json: { "repo": "owner/name", "issue"?: number, "body": string,
 With "issue" the result is a comment on that issue or pull request,
 without it a bare markdown body. The token comes from GH_TOKEN, then
 GITHUB_TOKEN, and goes to api.github.com only; public repositories
-resolve without one when preview.login names the author."#,
+resolve without one when preview.login names the author.
+
+In place of spec.json, a GitHub link resolves the posted HTML of what it
+names: an issue or pull request comment
+(https://github.com/owner/name/issues/1#issuecomment-2) becomes a comment,
+an issue or pull request link (https://github.com/owner/name/pull/3) its
+description as a markdown body. A link makes at most 3 calls. Replies,
+review comments, reviews and other URLs are refused."#,
     },
 ];
 

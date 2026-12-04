@@ -6,7 +6,7 @@
 
 sosie draws GitHub issue and pull request comments, review threads with suggested changes and whole reviews as images, without a browser. Each image shows the comment as github.com draws it, in light and dark, as lossless WebP or PNG. An agent can check its comment as an image before it posts it.
 
-`sosie resolve` turns Markdown into GitHub's HTML through GitHub's API. `sosie render` draws that HTML offline, with the fonts built into the binary.
+`sosie resolve` turns Markdown into GitHub's HTML through GitHub's API, or reads the posted HTML of a GitHub comment link. `sosie render` draws that HTML offline, with the fonts built into the binary.
 
 <table>
 <tr><th width="50%">github.com</th><th width="50%">sosie</th></tr>
@@ -71,6 +71,19 @@ sosie render examples/review/resolved.json review --format png
 
 [`examples/comment/resolved.json`](examples/comment/resolved.json) came from [`examples/comment/spec.json`](examples/comment/spec.json): `sosie resolve <spec.json> <resolved.json>` sends the spec's Markdown to GitHub's Markdown API and writes the HTML, the author with avatar and badges, and the times into the resolved file. It creates nothing on GitHub.
 
+`sosie resolve <link> <resolved.json>` reads a posted comment or description from its GitHub link and writes the HTML GitHub stored for it, with the origin `posted`:
+
+```sh
+sosie resolve "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323763965" comment.json
+```
+
+| Link | Resolves to | Calls, at most |
+| --- | --- | --- |
+| `https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>`, also under `/pull/<n>` | `comment` with the author, avatar, badges and time | 3 |
+| `https://github.com/<owner>/<repo>/issues/<n>` or `/pull/<n>` | `markdown`, the description's body | 2 |
+
+A call counts once with its redirects. Each call starts at `api.github.com` or `avatars.githubusercontent.com`. A redirect can lead to another public HTTPS host, and the token still goes to `api.github.com` only. The comment must belong to the issue or pull request the link names, otherwise `resolve` refuses with `link-mismatch`. A renamed repository resolves under its new name with the warning `repository-renamed`. Replies refuse with `reply-unsupported`, and review comments, reviews and other URLs with `url-unsupported`. A 404 fails with `not-found-or-private`, a refused request with `forbidden`, and GitHub's rate limits with `rate-limited` or `rate-limited-secondary` and the seconds to wait.
+
 [`examples/review/resolved.json`](examples/review/resolved.json) came from [`examples/review/spec.json`](examples/review/spec.json), a review of a pull request in [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary). For a review, `sosie resolve` also reads the pull request, its diff and the changed files at the spec's commit, and checks each comment's lines against the diff. It creates no review, and every resolved review carries the warning `write-unverified`.
 
 ## Charts
@@ -94,7 +107,7 @@ A chart imitates no GitHub page, so no Chromium capture stands beside it. Tests 
 | --- | --- | --- | --- |
 | `sosie render` | `<resolved.json> <out-prefix>` | `--width 800`, `--dpr 2`, `--font-scale 1`, `--format webp`, `--fast` off | the two image paths |
 | `sosie explain` | `<resolved.json>` | `--width 800`, `--dpr 2`, `--font-scale 1` | the layout report as JSON |
-| `sosie resolve` | `<spec.json> <resolved.json>` | none | the path of the resolved file |
+| `sosie resolve` | `<spec.json> <resolved.json>`, or a GitHub link in place of `<spec.json>` | none | the path of the resolved file |
 | `sosie chart` | `<metrics.json> <out-prefix>` | `--width 978`, `--format webp` | the two image paths |
 
 - `render` and `explain` take a resolved comment, Markdown body, review or review comment.
@@ -194,7 +207,7 @@ A fallback element draws its text in the style around it, and the render reports
 ### Not drawn
 
 - Pending reviews and replies in a thread: `sosie resolve` refuses them with `pending-review-unsupported` and `reply-unsupported`
-- Issue and pull request descriptions
+- The frame of issue and pull request descriptions: a description link resolves to its body alone
 - README files
 - Right-to-left block layout: list markers, indents and quote borders stay on the left
 - The avatar column beside a pull request comment on pages 1,012 px and wider, with the warning `avatar-column-unsupported`

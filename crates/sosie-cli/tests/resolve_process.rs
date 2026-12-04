@@ -1,5 +1,5 @@
 use sosie_core::github::Instant;
-use sosie_resolve::{Clock, Fetch, FetchError, Method, Request, Response};
+use sosie_resolve::{Accept, Clock, Fetch, FetchError, Method, Rate, Request, Response};
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -9,6 +9,7 @@ use std::process::{Command, ExitCode, Output, Stdio};
 const API: &str = "https://api.github.com";
 const CHILD: &str = "SOSIE_RECORDED_CHILD";
 const SPEC: &str = r#"{"repo":"stickerdaniel/sosie-canary","body":"```rust\nfn main() {}\n```"}"#;
+const LINK: &str = "https://github.com/stickerdaniel/sosie-canary/pull/10#issuecomment-7323950088";
 
 fn fixture(rel: &str) -> Vec<u8> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -28,9 +29,27 @@ impl Fetch for Recorded {
             (Method::Post, u) if u == format!("{API}/markdown") => {
                 fixture("api/markdown-rust.html")
             }
+            (Method::Get, u)
+                if request.accept == Accept::Html
+                    && u == format!(
+                        "{API}/repos/stickerdaniel/sosie-canary/issues/comments/7323950088"
+                    ) =>
+            {
+                fixture("links/comment-7323950088.json")
+            }
+            (Method::Get, u)
+                if request.accept == Accept::Html
+                    && u == format!("{API}/repos/stickerdaniel/sosie-canary/issues/10") =>
+            {
+                fixture("links/issue-10.json")
+            }
             other => panic!("no recorded answer for {other:?}"),
         };
-        Ok(Response { status: 200, body })
+        Ok(Response {
+            status: 200,
+            body,
+            rate: Rate::default(),
+        })
     }
 }
 
@@ -106,6 +125,16 @@ fn main() -> ExitCode {
         fixture("api/markdown-rust.html")
     );
     assert_eq!(resolved["resolve"]["calls"], 2);
-    println!("resolve_process: file, stdout and stdin runs exit 0 with the same bytes");
+
+    let linked: serde_json::Value =
+        serde_json::from_slice(&sosie(&["resolve", LINK, "-"], b"").stdout).unwrap();
+    let posted: serde_json::Value =
+        serde_json::from_slice(&fixture("markdown/m34-rust.json")).unwrap();
+    assert_eq!(linked["kind"], "comment");
+    assert_eq!(linked["page"], "pull");
+    assert_eq!(linked["body"]["html"], posted["bodyHtml"]);
+    assert_eq!(linked["body"]["origin"], "posted");
+    assert_eq!(linked["resolve"]["calls"], 2);
+    println!("resolve_process: file, stdout, stdin and link runs exit 0 with the expected bytes");
     ExitCode::SUCCESS
 }

@@ -107,14 +107,19 @@ export function absoluteLinks(root: string, markdown: string): string {
   const { repository } = release(root);
   const file = (path: string) => `${repository.replace("https://github.com/", "https://raw.githubusercontent.com/")}/main/${path}`;
   const page = (target: string) => {
-    const path = target.split("#")[0]!;
+    const path = decodeURIComponent(target.split(/[?#]/)[0]!);
     return `${repository}/${statSync(join(root, path)).isDirectory() ? "tree" : "blob"}/main/${target}`;
   };
   const relative = (target: string, absolute: (target: string) => string) => (RELATIVE.test(target) ? absolute(target) : target);
+  const rewrite = (prose: string) =>
+    prose
+      .replace(/(!\[[^\]]*\]\()([^)\s]+)\)/g, (_, head: string, target: string) => `${head}${relative(target, file)})`)
+      .replace(/\]\(([^)\s]+)\)/g, (_, target: string) => `](${relative(target, page)})`)
+      .replace(/\b(src|srcset)="([^"]+)"/g, (_, name: string, target: string) => `${name}="${relative(target, file)}"`);
   return markdown
-    .replace(/(!\[[^\]]*\]\()([^)\s]+)\)/g, (_, head: string, target: string) => `${head}${relative(target, file)})`)
-    .replace(/\]\(([^)\s]+)\)/g, (_, target: string) => `](${relative(target, page)})`)
-    .replace(/\b(src|srcset)="([^"]+)"/g, (_, name: string, target: string) => `${name}="${relative(target, file)}"`);
+    .split(/(^```[\s\S]*?^```)/m)
+    .map((part, index) => (index % 2 ? part : rewrite(part)))
+    .join("");
 }
 
 export const PUBLISHED = {

@@ -20,7 +20,15 @@ export type LighthouseBudget = Record<FormFactor, FormFactorBudget>;
 
 export type Sample = { scores: Record<Category, number>; metrics: Record<Metric, number> };
 
-export const readBudget = (file = "lighthouse-budget.json"): LighthouseBudget => JSON.parse(readFileSync(file, "utf8"));
+export function readBudget(file = "lighthouse-budget.json"): LighthouseBudget {
+  const budget: LighthouseBudget = JSON.parse(readFileSync(file, "utf8"));
+  for (const formFactor of ["mobile", "desktop"] as const) {
+    const { minScore, max } = budget[formFactor] ?? {};
+    const missing = [minScore, ...METRIC_IDS.map((id) => max?.[id])].some((value) => typeof value !== "number");
+    if (missing) throw new Error(`${file}: ${formFactor} needs a numeric minScore and a max for ${METRIC_IDS.join(", ")}`);
+  }
+  return budget;
+}
 
 export function median(values: readonly number[]): number {
   if (values.length === 0) throw new Error("Expected at least one value");

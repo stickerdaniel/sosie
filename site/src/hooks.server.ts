@@ -6,5 +6,5 @@ const HOME_JSON_LD = jsonLdScript(homeStructuredData(release));
 
 export const handle: Handle = ({ event, resolve }) =>
   resolve(event, {
-    transformPageChunk: ({ html }) => (event.route.id === "/" ? html.replace("</head>", `${HOME_JSON_LD}</head>`) : html),
+    transformPageChunk: ({ html }) => (event.route.id === "/" ? html.replace("</head>", () => `${HOME_JSON_LD}</head>`) : html),
   });

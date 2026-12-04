@@ -35,7 +35,7 @@ export function homeStructuredData(release: Release) {
         description: HOME.description,
         url: root,
         applicationCategory: "DeveloperApplication",
-        operatingSystem: "macOS, Linux",
+        operatingSystem: "macOS, Linux, Windows",
         softwareVersion: release.version.replace(/^v/, ""),
         downloadUrl: release.url,
         license: "https://www.apache.org/licenses/LICENSE-2.0",

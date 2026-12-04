@@ -190,8 +190,8 @@ jobs:
           done < "$RUNNER_TEMP/served.sha256"
           (cd "$served" && sha256sum --check --strict --quiet "$RUNNER_TEMP/served.sha256")
           echo "$(wc -l < "$RUNNER_TEMP/served.sha256") served files match manifest.sha256"
-          for path in / /install /install.ps1 $(cd "$site/build" && printf '/%s ' wasm/*.wasm); do
+          for path in / /index.md /install /install.ps1 $(cd "$site/build" && printf '/%s ' wasm/*.wasm _app/immutable/entry/start.*.js); do
             curl -fsSI --retry 5 --retry-all-errors -H 'Accept-Encoding: br' "$URL$path" |
               node tools/site-artifact.mjs headers "$site/build/_headers" "$path"
           done
-          echo "Every _headers value is served on /, the install scripts and the module"
+          echo "Every _headers value is served on /, /index.md, the install scripts, the module and a hashed script"

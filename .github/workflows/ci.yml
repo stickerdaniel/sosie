@@ -148,8 +148,47 @@ jobs:
       - name: Determinism
         run: cargo test -p sosie-core --release --locked --test determinism
 
+  site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: site/package.json
+      - name: WebAssembly module
+        working-directory: .
+        run: |
+          if [ -e crates/sosie-web/scripts/build-wasm.sh ]; then
+            crates/sosie-web/scripts/build-wasm.sh site/static/wasm
+          else
+            echo "crates/sosie-web/scripts/build-wasm.sh is absent; the site loads no module"
+          fi
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Types
+        run: bun run check
+      - name: Lint
+        run: bun run lint
+      - name: Build
+        run: bun run build
+      - name: Browsers
+        run: bunx playwright install --with-deps chromium firefox webkit
+      - name: Tests on the built site
+        run: bun run test
+
   ci:
-    needs: [changes, check, test, determinism]
+    needs: [changes, check, test, determinism, site]
     if: always()
     runs-on: ubuntu-latest
     steps:

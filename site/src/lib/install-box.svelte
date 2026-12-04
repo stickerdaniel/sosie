@@ -50,7 +50,7 @@
       {#each tabs as tab (tab.label)}
         <Tabs.Content
           value={tab.label}
-          class="w-0 min-w-full overflow-x-auto rounded-l-xl [scrollbar-width:none] focus-visible:mask-none data-more:mask-r-from-[calc(100%-40px)]"
+          class="w-0 min-w-full overflow-x-auto rounded-l-xl [scrollbar-width:none] data-more:not-focus-visible:mask-r-from-[calc(100%-40px)]"
         >
           {#snippet child({ props })}
             <div {...props} use:fade>

@@ -127,18 +127,25 @@ test("the install box ends at the copy button after the widest script command an
 
 test("the install command fades at the right edge only while more of it is hidden", async ({ page }) => {
   await visit(page, "/", "light", 1440);
-  const box = page.locator("#install");
-  await expect(box.getByRole("tabpanel")).not.toHaveAttribute("data-more");
-  await box.getByRole("tab", { name: "Cargo" }).click();
-  await expect(box.getByRole("tabpanel")).toHaveAttribute("data-more");
-  await box.getByRole("tabpanel").evaluate((panel) => panel.scrollTo({ left: panel.scrollWidth }));
-  await expect(box.getByRole("tabpanel")).not.toHaveAttribute("data-more");
+  const panel = page.locator("#install").getByRole("tabpanel");
+  const masked = () => panel.evaluate((node) => (getComputedStyle(node).maskImage || getComputedStyle(node).webkitMaskImage) !== "none");
+  const toEnd = () => panel.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
+  expect(await masked()).toBe(false);
+  await page.locator("#install").getByRole("tab", { name: "Cargo" }).click();
+  await expect.poll(masked).toBe(true);
+  await toEnd();
+  await expect.poll(masked).toBe(false);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await box.getByRole("tab", { name: "macOS" }).click();
-  await expect(box.getByRole("tabpanel")).toHaveAttribute("data-more");
-  await box.getByRole("tabpanel").evaluate((panel) => panel.scrollTo({ left: panel.scrollWidth }));
-  await expect(box.getByRole("tabpanel")).not.toHaveAttribute("data-more");
+  await page.locator("#install").getByRole("tab", { name: "macOS" }).click();
+  await expect.poll(masked).toBe(true);
+  await page.locator("#install").getByRole("link", { name: "All archives" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(panel).toBeFocused();
+  await expect.poll(masked).toBe(false);
+  await panel.evaluate((node) => node.blur());
+  await toEnd();
+  await expect.poll(masked).toBe(false);
 });
 
 test("every image has a width, a height and alt text", async ({ page }) => {

@@ -3,18 +3,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
-  font-family: "Mona Sans";
-  src: url("/fonts/mona-sans-latin-wdth-normal.woff2") format("woff2");
+  font-family: "Sosie Sans";
+  src: url("/fonts/sosie-sans-ascii-wdth-normal.woff2") format("woff2");
   font-weight: 200 900;
   font-stretch: 75% 125%;
   font-display: swap;
+  unicode-range: U+0020-007E, U+2026;
 }
 
 @font-face {
   font-family: "JetBrains Mono";
-  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  src: url("/fonts/jetbrains-mono-ascii-wght-normal.woff2") format("woff2");
   font-weight: 100 800;
   font-display: swap;
+  unicode-range: U+0020-007E, U+2026;
 }
 
 :root,
@@ -44,7 +46,7 @@
 }
 
 @theme inline {
-  --font-sans: "Mona Sans", var(--primer-font-stack);
+  --font-sans: "Sosie Sans", var(--primer-font-stack);
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-canvas: var(--bgColor-default);
   --color-canvas-muted: var(--bgColor-muted);

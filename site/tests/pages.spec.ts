@@ -36,7 +36,7 @@ for (const theme of THEMES) {
       expect(await css(page.locator(":focus"), "outline-color")).toBe(rgb(values["fgColor-accent"]!));
       const hero = page.locator("img[data-hero]");
       await expect(hero).toBeVisible();
-      expect(basename(await hero.evaluate((img: HTMLImageElement) => img.currentSrc))).toBe(`hero-${width === 390 ? 390 : 1011}-${theme}.png`);
+      await expect.poll(async () => basename(await hero.evaluate((img: HTMLImageElement) => img.currentSrc))).toBe(`hero-${width === 390 ? 390 : 1011}-${theme}.webp`);
     });
   }
 }
@@ -100,7 +100,7 @@ test("Tab walks the home page in DOM order with a visible focus ring, and arrows
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Light" })).toBeFocused();
   await page.keyboard.press("Space");
-  await expect.poll(() => page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\/hero-1011-light\.png$/);
+  await expect.poll(() => page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\/hero-1011-light\.webp$/);
 
   await page.getByRole("tab", { name: "macOS arm64" }).focus();
   await page.keyboard.press("ArrowRight");
@@ -132,7 +132,7 @@ for (const scheme of THEMES) {
     });
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.locator("[data-render-theme]")).toHaveAttribute("data-render-theme", scheme);
-    await expect.poll(async () => basename(await page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc))).toBe(`hero-390-${scheme}.png`);
+    await expect.poll(async () => basename(await page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc))).toBe(`hero-390-${scheme}.webp`);
     expect(await page.evaluate(() => (window as unknown as { pictureChanges: string[] }).pictureChanges)).toEqual([]);
   });
 }
@@ -172,11 +172,11 @@ for (const scheme of THEMES) {
         const image = tile.locator("img:visible");
         await expect(image).toHaveCount(1);
         await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
-        expect(await image.getAttribute("src")).toMatch(/-light\.png$/);
+        expect(await image.getAttribute("src")).toMatch(/-light\.webp$/);
         expect(await image.getAttribute("alt")).toBeTruthy();
         await expect(tile.locator("svg:visible")).toHaveCount(0);
       }
-      expect(tileRequests.filter((path) => !path.endsWith("-light.png"))).toEqual([]);
+      expect(tileRequests.filter((path) => !path.endsWith("-light.webp"))).toEqual([]);
       await context.close();
     });
   }
@@ -231,9 +231,9 @@ for (const theme of THEMES) {
     );
     expect(tiles.map((t) => t.tile)).toEqual(["issue-comment", "pull-request-comment", "markdown-body", "review", "review-comment", "metric-chart"]);
     for (const { tile, shown } of tiles) {
-      expect(shown, tile!).toEqual([`/renders/${tile}-${tile === "metric-chart" ? 814 : 390}-${theme}.png`]);
+      expect(shown, tile!).toEqual([`/renders/${tile}-${tile === "metric-chart" ? 814 : 390}-${theme}.webp`]);
       const response = await request.get(shown[0]!);
-      expect(response.headers()["content-type"]).toBe("image/png");
+      expect(response.headers()["content-type"]).toBe("image/webp");
       expect(await response.body()).toEqual(readFileSync(`build${shown[0]}`));
     }
   });

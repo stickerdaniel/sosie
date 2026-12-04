@@ -65,12 +65,19 @@ export function slots(root, file = SLOTS) {
   });
 }
 
-export const name = (id, width, theme) => `${id}-${width}-${theme}.png`;
+/** @typedef {"png" | "webp"} Format */
+/** @type {Format[]} */
+export const FORMATS = ["png", "webp"];
 
-/** @param {Slot[]} list @returns {{ slot: Slot, width: number, theme: Theme, file: string }[]} */
+/** @param {string} id @param {number} width @param {Theme} theme @param {Format} format */
+export const name = (id, width, theme, format) => `${id}-${width}-${theme}.${format}`;
+
+/** @param {Slot[]} list @returns {{ slot: Slot, width: number, theme: Theme, format: Format, file: string }[]} */
 export function images(list) {
   return list.flatMap((slot) =>
-    slot.widths.flatMap((width) => THEMES.map((theme) => ({ slot, width, theme, file: name(slot.id, width, theme) }))),
+    slot.widths.flatMap((width) =>
+      THEMES.flatMap((theme) => FORMATS.map((format) => ({ slot, width, theme, format, file: name(slot.id, width, theme, format) }))),
+    ),
   );
 }
 
@@ -84,12 +91,13 @@ export function native(root, bin) {
       const input = join(work, `${slot.id}.json`);
       writeFileSync(input, slot.input);
       for (const width of slot.widths) {
-        const prefix = join(work, `${slot.id}-${width}`);
-        const command = slot.export === "chart" ? "chart" : "render";
-        execFileSync(bin, [command, input, prefix, "--width", String(width), "--format", "png"], {
-          stdio: ["ignore", "ignore", "inherit"],
-        });
-        for (const theme of THEMES) hashes[name(slot.id, width, theme)] = sha256(readFileSync(`${prefix}-${theme}.png`));
+        for (const format of FORMATS) {
+          const prefix = join(work, `${slot.id}-${width}`);
+          execFileSync(bin, [slot.export, input, prefix, "--width", String(width), "--format", format], {
+            stdio: ["ignore", "ignore", "inherit"],
+          });
+          for (const theme of THEMES) hashes[name(slot.id, width, theme, format)] = sha256(readFileSync(`${prefix}-${theme}.${format}`));
+        }
       }
     }
     return hashes;

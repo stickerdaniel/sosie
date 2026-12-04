@@ -1,3 +1,11 @@
+macro_rules! png_receivers {
+    () => {
+        "These receivers need --format png: Slack image blocks, Outlook for Windows,
+LinkedIn and Facebook og:image, Gmail (converts WebP to JPG), desk albums
+with labels."
+    };
+}
+
 #[derive(Debug)]
 pub struct Opt {
     pub name: &'static str,
@@ -19,7 +27,7 @@ const FORMAT: Opt = Opt {
     name: "--format",
     value: "webp|png",
     default: "webp",
-    help: "lossless WebP or PNG",
+    help: "lossless WebP, or PNG for receivers without WebP",
 };
 const FAST: Opt = Opt {
     name: "--fast",
@@ -64,7 +72,8 @@ pub const COMMANDS: [Command; 4] = [
             FORMAT,
         ],
         summary: "Render metric bars in light and dark",
-        details: r#"Renders metric bars in light and dark at dpr 2, writes
+        details: concat!(
+            r#"Renders metric bars in light and dark at dpr 2, writes
 <out-prefix>-light.<ext> and <out-prefix>-dark.<ext> and prints both paths.
 
 metrics.json: { "title"?: string, "metrics": [{ "name": string, "unit": string, "before": number, "after": number, "lowerIsBetter": boolean }] }
@@ -73,16 +82,19 @@ A name wider than the 250 px name column wraps at its spaces and makes its
 row taller. Each such name prints a warning to stderr; the files are still
 written. A single word wider than 250 px is a metrics.json error.
 
-These receivers need --format png: Slack image blocks, Outlook for Windows,
-LinkedIn and Facebook og:image, Gmail (converts WebP to JPG), desk albums
-with labels."#,
+"#,
+            png_receivers!()
+        ),
     },
     Command {
         name: "render",
         positionals: &["<resolved.json>", "<out-prefix>"],
         options: &[PAGE_WIDTH, DPR, FONT_SCALE, FORMAT, FAST],
         summary: "Render a resolved GitHub surface in light and dark",
-        details: "Draws the surface of resolved.json (kind markdown or comment) without a\nnetwork connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.",
+        details: concat!(
+            "Draws the surface of resolved.json (kind markdown or comment) without a\nnetwork connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.\n\n",
+            png_receivers!()
+        ),
     },
     Command {
         name: "explain",

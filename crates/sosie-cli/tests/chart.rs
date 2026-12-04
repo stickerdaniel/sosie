@@ -196,17 +196,19 @@ fn version_prints_the_workspace_version() {
 
 #[test]
 fn help_names_the_receivers_that_need_png() {
-    let out = sosie(&scratch("help"), &["chart", "--help"]);
-    assert_eq!(out.status.code(), Some(0));
-    let help = String::from_utf8_lossy(&out.stdout);
-    for receiver in [
-        "Slack image blocks",
-        "Outlook for Windows",
-        "LinkedIn and Facebook og:image",
-        "Gmail (converts WebP to JPG)",
-        "desk albums",
-    ] {
-        assert!(help.contains(receiver), "{receiver}");
+    for command in ["chart", "render"] {
+        let out = sosie(&scratch("help"), &[command, "--help"]);
+        assert_eq!(out.status.code(), Some(0));
+        let help = String::from_utf8_lossy(&out.stdout);
+        for receiver in [
+            "Slack image blocks",
+            "Outlook for Windows",
+            "LinkedIn and Facebook og:image",
+            "Gmail (converts WebP to JPG)",
+            "desk albums",
+        ] {
+            assert!(help.contains(receiver), "{command}: {receiver}");
+        }
     }
 }
 

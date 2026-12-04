@@ -4,6 +4,10 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- `sosie render --help` and `sosie chart --help` name the receivers that need `--format png`: Slack image blocks, Outlook for Windows, LinkedIn and Facebook `og:image`, and Gmail ([#59](https://github.com/stickerdaniel/sosie/pull/59)).
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

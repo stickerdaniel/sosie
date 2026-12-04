@@ -13,7 +13,7 @@
   images, without a browser.
 </p>
 
-<h2 class="mt-10 text-xl font-semibold">Install</h2>
+<h2 class="mt-9 text-xl font-semibold">Install</h2>
 {#each blocks as lines, index (index)}
   <pre class="mt-4 overflow-x-auto rounded-md border border-line-muted bg-canvas-muted p-4 text-sm"><code
       >{lines.join("\n")}</code

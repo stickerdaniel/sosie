@@ -1,0 +1,65 @@
+{
+  "source": "Chrome for Testing 159.0.8154.6 headless shell at the width and dpr of each case, Noto Sans from assets/fonts, with the table, list and paragraph rules of github-markdown-css; markerRows are the first and last device rows with a marker pixel darker than 128 in the 28 CSS px left of the list content, from scratch probe marker-probe.mjs on 2026-12-04",
+  "cases": [
+    {
+      "key": "one",
+      "html": "<ol><li><table><thead><tr><th>x</th><th>Header</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>After.</p></li></ol>",
+      "markerRows": [
+        36,
+        55
+      ],
+      "width": 454,
+      "dpr": 2
+    },
+    {
+      "key": "three",
+      "html": "<ol><li><table><thead><tr><th>x<br>y<br>z</th><th>Header</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>After.</p></li></ol>",
+      "markerRows": [
+        120,
+        139
+      ],
+      "width": 454,
+      "dpr": 2
+    },
+    {
+      "key": "bulletone",
+      "html": "<ul><li><table><thead><tr><th>x</th><th>Header</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>After.</p></li></ul>",
+      "markerRows": [
+        40,
+        49
+      ],
+      "width": 454,
+      "dpr": 2
+    },
+    {
+      "key": "bullet",
+      "html": "<ul><li><table><thead><tr><th>x<br>y</th><th>Header</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>After.</p></li></ul>",
+      "markerRows": [
+        82,
+        91
+      ],
+      "width": 454,
+      "dpr": 2
+    },
+    {
+      "key": "bulletone-dpr1",
+      "html": "<ul><li><table><thead><tr><th>x</th><th>Header</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>After.</p></li></ul>",
+      "width": 454,
+      "dpr": 1,
+      "markerRows": [
+        20,
+        24
+      ]
+    },
+    {
+      "key": "overflow-200",
+      "html": "<ol><li><table><thead><tr><th>supercalifragilisticexpialidocious</th><th>Header</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>After.</p></li></ol>",
+      "width": 200,
+      "dpr": 2,
+      "markerRows": [
+        36,
+        55
+      ]
+    }
+  ]
+}

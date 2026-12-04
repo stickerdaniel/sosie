@@ -1,0 +1,16 @@
+{
+  "key": "t03-table-results",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 15,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/15"
+  },
+  "id": 7412642519,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412642519",
+  "createdAt": "2026-12-04T13:16:34Z",
+  "body": "Results on the canary:\n\n| Suite | Captures | Worst capture | Pool ratio |\n| --- | ---: | --- | ---: |\n| Markdown bodies | 240 | dark-800/m09-mention | 0.3355 % |\n| Comment pages | 160 | dark-390/m02-prose-wrap | 0.2360 % |\n| Review threads | 216 | dark-390/r4-fenced-body | 0.3167 % |\n| Synthetic text | 480 | set-2/sans-prose-dark-4 | 0.8080 % |",
+  "bodyHtml": "<p dir=\"auto\">Results on the canary:</p>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Suite</th>\n<th align=\"right\">Captures</th>\n<th>Worst capture</th>\n<th align=\"right\">Pool ratio</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Markdown bodies</td>\n<td align=\"right\">240</td>\n<td>dark-800/m09-mention</td>\n<td align=\"right\">0.3355 %</td>\n</tr>\n<tr>\n<td>Comment pages</td>\n<td align=\"right\">160</td>\n<td>dark-390/m02-prose-wrap</td>\n<td align=\"right\">0.2360 %</td>\n</tr>\n<tr>\n<td>Review threads</td>\n<td align=\"right\">216</td>\n<td>dark-390/r4-fenced-body</td>\n<td align=\"right\">0.3167 %</td>\n</tr>\n<tr>\n<td>Synthetic text</td>\n<td align=\"right\">480</td>\n<td>set-2/sans-prose-dark-4</td>\n<td align=\"right\">0.8080 %</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+  "markdownHtml": "<p dir=\"auto\">Results on the canary:</p>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Suite</th>\n<th align=\"right\">Captures</th>\n<th>Worst capture</th>\n<th align=\"right\">Pool ratio</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Markdown bodies</td>\n<td align=\"right\">240</td>\n<td>dark-800/m09-mention</td>\n<td align=\"right\">0.3355 %</td>\n</tr>\n<tr>\n<td>Comment pages</td>\n<td align=\"right\">160</td>\n<td>dark-390/m02-prose-wrap</td>\n<td align=\"right\">0.2360 %</td>\n</tr>\n<tr>\n<td>Review threads</td>\n<td align=\"right\">216</td>\n<td>dark-390/r4-fenced-body</td>\n<td align=\"right\">0.3167 %</td>\n</tr>\n<tr>\n<td>Synthetic text</td>\n<td align=\"right\">480</td>\n<td>set-2/sans-prose-dark-4</td>\n<td align=\"right\">0.8080 %</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+}

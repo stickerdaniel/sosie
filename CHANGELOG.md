@@ -4,9 +4,14 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- `sosie render` draws GitHub tables as github.com does: a bold header row, cell borders, striped rows, the column alignment and inline code, links, emphasis and emoji in cells, at github.com's column widths ([#68](https://github.com/stickerdaniel/sosie/pull/68)).
+
 ### Changed
 
 - `sosie render --help` and `sosie chart --help` name the receivers that need `--format png`: Slack image blocks, Outlook for Windows, LinkedIn and Facebook `og:image`, and Gmail ([#59](https://github.com/stickerdaniel/sosie/pull/59)).
+- A code block, table or diff row wider than its box shows the part that github.com shows before a reader scrolls, and `sosie render` warns `overflow-clipped` for it. Code blocks and diff rows were already cut there without the warning ([#68](https://github.com/stickerdaniel/sosie/pull/68)).
 
 ## [0.2.0] - 2026-12-04
 

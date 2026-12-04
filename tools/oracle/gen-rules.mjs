@@ -103,6 +103,11 @@ const link = layout("a", ["listStyleType"]);
 const emoji = layout("g-emoji", ["listStyleType"]);
 const mention = layout("user-mention", ["listStyleType"]);
 const strong = layout("strong", ["listStyleType"]);
+const table = layout("table", ["height", "listStyleType"]);
+const th = layout("th", ["height", "listStyleType", "verticalAlign"]);
+const td = layout("td", ["height", "listStyleType", "verticalAlign"]);
+for (const p of ["paddingTop", "paddingLeft", "borderLeftWidth"])
+  if (th[p] !== td[p]) throw new Error(`th.${p} ${th[p]} differs from td.${p} ${td[p]}`);
 
 const box = (r) => `Block { size: ${num(px(r.fontSize))}, line_height: ${num(px(r.lineHeight))}, weight: ${Number(r.fontWeight)}, margin_bottom: ${num(px(r.marginBottom))}, padding_bottom: ${num(px(r.paddingBottom))}, border_bottom: ${num(px(r.borderBottomWidth))} }`;
 
@@ -162,6 +167,8 @@ function palette(theme) {
     code_background: ${c("code", "backgroundColor")},
     pre_background: ${c("highlight pre", "backgroundColor")},
     h6: ${c("h6")},
+    table_border: ${c("td", "borderLeftColor")},
+    table_stripe: ${c("tr even", "backgroundColor")},
     syntax: &[
 ${syntax.join("\n")}
     ],
@@ -226,6 +233,8 @@ pub(crate) struct Palette {
     pub code_background: Rgba,
     pub pre_background: Rgba,
     pub h6: Rgba,
+    pub table_border: Rgba,
+    pub table_stripe: Rgba,
     pub syntax: &'static [Syntax],
     pub alerts: [Alert; ${ALERTS.length}],
 }
@@ -290,6 +299,11 @@ pub(crate) const MENTION_WEIGHT: u16 = ${Number(mention.fontWeight)};
 pub(crate) const UNDERLINE_OFFSET: f32 = ${num(px(link.textUnderlineOffset))};
 pub(crate) const EMOJI_SIZE: f32 = ${num(px(emoji.fontSize) / base)};
 pub(crate) const EMOJI_VERTICAL_ALIGN: f32 = ${num(px(emoji.verticalAlign) / px(emoji.fontSize))};
+pub(crate) const TABLE_MARGIN: f32 = ${num(px(table.marginBottom))};
+pub(crate) const TABLE_CELL_PADDING_Y: f32 = ${num(px(td.paddingTop))};
+pub(crate) const TABLE_CELL_PADDING_X: f32 = ${num(px(td.paddingLeft))};
+pub(crate) const TABLE_BORDER: f32 = ${num(px(td.borderLeftWidth))};
+pub(crate) const TABLE_HEADER_WEIGHT: u16 = ${Number(th.fontWeight)};
 pub(crate) const EMOJI_FAMILY: &str = ${JSON.stringify(emoji.fontFamily)};
 
 ${palette("light")}

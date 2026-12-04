@@ -10,6 +10,8 @@ export const ISSUES = [
   { key: "md-issue-g", title: "Unsupported Markdown fixtures B", body: "Comments on this issue hold one element each that sosie draws as a fallback." },
 ];
 
+export const TABLE_ISSUE = { key: "md-issue-h", title: "Markdown table fixtures", body: "Comments on this issue are Markdown table fixtures for sosie. Each one is test data." };
+
 export const PULL = {
   key: "md-pull",
   title: "Markdown fixtures on a pull request timeline",
@@ -86,7 +88,7 @@ export const SUPPORTED = [
 ];
 
 export const FALLBACK = [
-  { key: "f01-table", element: "table", body: "| Gate | Limit |\n| --- | --- |\n| pixel | 0.815 % |\n| height | 1 px |" },
+  { key: "f01-table", suite: "parity", body: "| Gate | Limit |\n| --- | --- |\n| pixel | 0.815 % |\n| height | 1 px |" },
   { key: "f02-alert", suite: "parity", body: "> [!NOTE]\n> An alert draws an octicon and a colored bar." },
   { key: "f03-task-list", element: "input", body: "- [x] seed the fixtures\n- [ ] capture them" },
   { key: "f04-image", element: "img", body: "An image: ![octocat](https://github.githubassets.com/images/icons/emoji/octocat.png)" },
@@ -101,4 +103,14 @@ export const FALLBACK = [
   { key: "f13-ins", element: "ins", body: "Text with <ins>inserted words</ins> in it." },
   { key: "f14-samp", element: "samp", body: "The tool printed <samp>ok: 3 checks</samp> and exited." },
   { key: "f15-var", element: "var", body: "Set <var>width</var> to a number of pixels." },
+];
+
+export const TABLES = [
+  { key: "t01-table-align", body: "| Left | Center | Right | Default |\n| :--- | :---: | ---: | --- |\n| a | bb | ccc | dddd |\n| longer left text | mid | 12.5 | plain |\n| x | centered cell | 1,234.56 | y |" },
+  { key: "t02-table-inline", body: "| Cell | Content |\n| --- | --- |\n| code | `render_markdown` and `Options` |\n| link | [the canary](https://github.com/stickerdaniel/sosie-canary) |\n| emphasis | **bold**, *italic* and ~~struck~~ |\n| emoji | :rocket: :white_check_mark: |\n| break | first line<br>second line |\n| empty |  |" },
+  { key: "t03-table-results", body: "Results on the canary:\n\n| Suite | Captures | Worst capture | Pool ratio |\n| --- | ---: | --- | ---: |\n| Markdown bodies | 240 | dark-800/m09-mention | 0.3355 % |\n| Comment pages | 160 | dark-390/m02-prose-wrap | 0.2360 % |\n| Review threads | 216 | dark-390/r4-fenced-body | 0.3167 % |\n| Synthetic text | 480 | set-2/sans-prose-dark-4 | 0.8080 % |" },
+  { key: "t04-table-wrap", body: "| Step | What happens |\n| --- | --- |\n| Parse | html5ever parses the body as a fragment and keeps the element names and attributes. |\n| Measure | Each column takes the widest word of its cells as its minimum and the longest line as its maximum, then the table shares the free width in proportion to the difference. |\n| Paint | Rows, borders and text. |" },
+  { key: "t05-table-overflow", body: "| Path | Owner | Status | Lines | Changed |\n| --- | --- | --- | ---: | --- |\n| crates/sosie-core/src/github/markdown.rs | renderer | modified | 1797 | 2026-12-04 |\n| crates/sosie-core/tests/markdown.rs | gates | modified | 520 | 2026-12-04 |\n| tools/oracle/pages.mjs | capture | modified | 190 | 2026-12-04 |" },
+  { key: "t06-table-list", body: "1. First item with a table:\n\n   | Key | Value |\n   | --- | --- |\n   | width | 800 |\n   | theme | dark |\n\n2. Second item after the table." },
+  { key: "t07-table-quote", body: "> The gate limits:\n>\n> | Check | Limit |\n> | --- | --- |\n> | Line width | within 4/64 px |\n> | Block edges | within 0.5 px |\n\nA paragraph after the quote." },
 ];

@@ -1,0 +1,16 @@
+{
+  "key": "t06-table-list",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 15,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/15"
+  },
+  "id": 7412648988,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412648988",
+  "createdAt": "2026-12-04T13:16:49Z",
+  "body": "1. First item with a table:\n\n   | Key | Value |\n   | --- | --- |\n   | width | 800 |\n   | theme | dark |\n\n2. Second item after the table.",
+  "bodyHtml": "<ol dir=\"auto\">\n<li>\n<p dir=\"auto\">First item with a table:</p>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Key</th>\n<th>Value</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>width</td>\n<td>800</td>\n</tr>\n<tr>\n<td>theme</td>\n<td>dark</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</li>\n<li>\n<p dir=\"auto\">Second item after the table.</p>\n</li>\n</ol>",
+  "markdownHtml": "<ol dir=\"auto\">\n<li>\n<p dir=\"auto\">First item with a table:</p>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Key</th>\n<th>Value</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>width</td>\n<td>800</td>\n</tr>\n<tr>\n<td>theme</td>\n<td>dark</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</li>\n<li>\n<p dir=\"auto\">Second item after the table.</p>\n</li>\n</ol>"
+}

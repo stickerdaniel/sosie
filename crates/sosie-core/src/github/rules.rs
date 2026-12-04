@@ -38,6 +38,8 @@ pub(crate) struct Palette {
     pub code_background: Rgba,
     pub pre_background: Rgba,
     pub h6: Rgba,
+    pub table_border: Rgba,
+    pub table_stripe: Rgba,
     pub syntax: &'static [Syntax],
     pub alerts: [Alert; 5],
 }
@@ -107,6 +109,11 @@ pub(crate) const MENTION_WEIGHT: u16 = 600;
 pub(crate) const UNDERLINE_OFFSET: f32 = 3.2;
 pub(crate) const EMOJI_SIZE: f32 = 1.25;
 pub(crate) const EMOJI_VERTICAL_ALIGN: f32 = -0.075;
+pub(crate) const TABLE_MARGIN: f32 = 16.0;
+pub(crate) const TABLE_CELL_PADDING_Y: f32 = 6.0;
+pub(crate) const TABLE_CELL_PADDING_X: f32 = 13.0;
+pub(crate) const TABLE_BORDER: f32 = 1.0;
+pub(crate) const TABLE_HEADER_WEIGHT: u16 = 600;
 pub(crate) const EMOJI_FAMILY: &str = "\"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"";
 
 pub(crate) const LIGHT: Palette = Palette {
@@ -120,6 +127,8 @@ pub(crate) const LIGHT: Palette = Palette {
     code_background: Rgba { r: 129, g: 139, b: 152, a: 31 },
     pre_background: Rgba { r: 246, g: 248, b: 250, a: 255 },
     h6: Rgba { r: 89, g: 99, b: 110, a: 255 },
+    table_border: Rgba { r: 209, g: 217, b: 224, a: 255 },
+    table_stripe: Rgba { r: 246, g: 248, b: 250, a: 255 },
     syntax: &[
         Syntax { class: "pl-c", color: Rgba { r: 89, g: 99, b: 110, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-c1", color: Rgba { r: 5, g: 80, b: 174, a: 255 }, background: None, weight: 400, italic: false },
@@ -170,6 +179,8 @@ pub(crate) const DARK: Palette = Palette {
     code_background: Rgba { r: 101, g: 108, b: 118, a: 51 },
     pre_background: Rgba { r: 21, g: 27, b: 35, a: 255 },
     h6: Rgba { r: 145, g: 152, b: 161, a: 255 },
+    table_border: Rgba { r: 61, g: 68, b: 77, a: 255 },
+    table_stripe: Rgba { r: 21, g: 27, b: 35, a: 255 },
     syntax: &[
         Syntax { class: "pl-c", color: Rgba { r: 145, g: 152, b: 161, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-c1", color: Rgba { r: 121, g: 192, b: 255, a: 255 }, background: None, weight: 400, italic: false },

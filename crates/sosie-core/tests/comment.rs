@@ -299,8 +299,14 @@ fn page_comments_within_the_gates() {
                 };
                 let out = render_comment(&fonts, &comment, &opts)
                     .unwrap_or_else(|e| panic!("{key}: {e}"));
-                if !out.report.warnings.is_empty() {
-                    failures.push(format!("{key}: warnings {:?}", out.report.warnings));
+                let unexpected: Vec<_> = out
+                    .report
+                    .warnings
+                    .iter()
+                    .filter(|w| w.code != "overflow-clipped" || out.report.clipped_lines == 0)
+                    .collect();
+                if !unexpected.is_empty() {
+                    failures.push(format!("{key}: warnings {unexpected:?}"));
                 }
                 if !near(out.report.width, cap.frame.w, BLOCK_EDGE) {
                     failures.push(format!(

@@ -15,8 +15,8 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 61;
-const FALLBACK_FIXTURES: usize = 14;
+const PARITY_FIXTURES: usize = 69;
+const FALLBACK_FIXTURES: usize = 13;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -45,11 +45,13 @@ struct Block {
 #[derive(Deserialize)]
 struct Line {
     text: String,
+    x: f32,
     w: f32,
 }
 
 #[derive(Deserialize)]
 struct Text {
+    tag: String,
     lines: Vec<Line>,
 }
 
@@ -164,7 +166,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_61_parity_and_14_fallback_bodies() {
+fn fixture_suites_hold_69_parity_and_13_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -211,10 +213,22 @@ fn parity_fixtures_render_without_warnings() {
     for f in fixtures().iter().filter(|f| f.suite == "parity") {
         let out = render_markdown(&fonts, &f.body_html, &Options::new(454.0, Theme::Light))
             .unwrap_or_else(|e| panic!("{}: {e}", f.key));
-        assert!(
-            out.report.warnings.is_empty(),
-            "{}: {:?}",
+        let others: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .filter(|w| w.code != "overflow-clipped")
+            .collect();
+        assert!(others.is_empty(), "{}: {others:?}", f.key);
+        assert_eq!(
+            out.report.clipped_lines > 0,
+            out.report
+                .warnings
+                .iter()
+                .any(|w| w.code == "overflow-clipped"),
+            "{}: {} clipped lines, warnings {:?}",
             f.key,
+            out.report.clipped_lines,
             out.report.warnings
         );
     }
@@ -297,6 +311,12 @@ fn page_fixtures_within_the_gates() {
                             failures.push(format!(
                                 "{key}: line {:?} width {} against {}",
                                 m.text, l.width, m.w
+                            ));
+                        }
+                        if matches!(b.tag.as_str(), "th" | "td") && (l.x - m.x).abs() > BLOCK_EDGE {
+                            failures.push(format!(
+                                "{key}: line {:?} x {} against {}",
+                                m.text, l.x, m.x
                             ));
                         }
                     }
@@ -492,6 +512,123 @@ fn alerts_draw_border_icon_and_title_in_githubs_colors() {
                 "A second line after a soft break."
             ],
             "{variant}: the br inside the alert breaks the line"
+        );
+    }
+}
+
+#[test]
+fn content_wider_than_the_body_is_clipped_and_reported() {
+    let fonts = all_fonts();
+    let by_key = |key: &str| {
+        fixtures()
+            .into_iter()
+            .find(|f| f.key == key)
+            .unwrap_or_else(|| panic!("no fixture {key}"))
+            .body_html
+    };
+    for (key, element, width, clipped) in [
+        ("t05-table-overflow", Some("table"), 454.0, 7),
+        ("t05-table-overflow", None, 1_400.0, 0),
+        ("m43-pre-long-line", Some("pre"), 454.0, 1),
+        ("t03-table-results", None, 454.0, 0),
+    ] {
+        let out = render_markdown(&fonts, &by_key(key), &Options::new(width, Theme::Light))
+            .unwrap_or_else(|e| panic!("{key}: {e}"));
+        let flagged: Vec<&str> = out
+            .report
+            .warnings
+            .iter()
+            .filter(|w| w.code == "overflow-clipped")
+            .map(|w| w.element.as_str())
+            .collect();
+        assert_eq!(
+            flagged,
+            element.into_iter().collect::<Vec<_>>(),
+            "{key} at {width}"
+        );
+        assert_eq!(out.report.clipped_lines, clipped, "{key} at {width}");
+        let table = out.geometry.blocks.iter().find(|b| b.tag == "table");
+        if let Some(t) = table {
+            assert!(
+                t.rect.w <= width,
+                "{key}: table {} wider than {width}",
+                t.rect.w
+            );
+        }
+    }
+}
+
+#[test]
+fn a_wide_table_in_a_quote_paints_nothing_right_of_the_quote_content() {
+    let fonts = all_fonts();
+    let table = fixtures()
+        .into_iter()
+        .find(|f| f.key == "t05-table-overflow")
+        .expect("t05 fixture")
+        .body_html;
+    let width = 454.0;
+    for theme in [Theme::Light, Theme::Dark] {
+        let html = format!("<blockquote>{table}</blockquote>");
+        let out = render_markdown(&fonts, &html, &Options::new(width, theme)).expect("render");
+        assert!(out.report.clipped_lines > 0);
+        let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).expect("rasterize");
+        let background = match theme {
+            Theme::Light => [255, 255, 255, 255],
+            Theme::Dark => [13, 17, 23, 255],
+        };
+        let edge = ((width - 14.0) * DPR) as u32;
+        let leaked = (0..pm.height)
+            .flat_map(|y| (edge..pm.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let i = ((y * pm.width + x) * 4) as usize;
+                pm.rgba[i..i + 4] != background[..]
+            })
+            .count();
+        assert_eq!(leaked, 0, "{theme:?}: pixels right of the quote content");
+    }
+}
+
+#[derive(Deserialize)]
+struct MarkerCase {
+    key: String,
+    html: String,
+    width: f32,
+    dpr: f32,
+    #[serde(rename = "markerRows")]
+    marker_rows: [u32; 2],
+}
+
+#[derive(Deserialize)]
+struct MarkerCases {
+    cases: Vec<MarkerCase>,
+}
+
+#[test]
+fn a_list_marker_sits_on_the_first_table_row_baseline() {
+    let fonts = all_fonts();
+    let probe: MarkerCases = json("tests/fixtures/github/table-markers.json");
+    for case in &probe.cases {
+        let opts = Options {
+            dpr: case.dpr,
+            ..Options::new(case.width, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &case.html, &opts)
+            .unwrap_or_else(|e| panic!("{}: {e}", case.key));
+        let pm = rasterize(&fonts, &out.list, case.dpr, &Limits::default()).expect("rasterize");
+        let gutter = (28.0 * case.dpr) as u32 - 2;
+        let rows: Vec<u32> = (0..pm.height)
+            .filter(|&y| {
+                (0..gutter).any(|x| {
+                    let i = ((y * pm.width + x) * 4) as usize;
+                    pm.rgba[i..i + 3].iter().map(|&c| u32::from(c)).sum::<u32>() < 3 * 128
+                })
+            })
+            .collect();
+        assert_eq!(
+            [rows[0], rows[rows.len() - 1]],
+            case.marker_rows,
+            "{}: marker rows",
+            case.key
         );
     }
 }

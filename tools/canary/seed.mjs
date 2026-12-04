@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED } from "./fixtures/markdown.mjs";
+import { FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES } from "./fixtures/markdown.mjs";
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
 const API = "https://api.github.com";
@@ -68,9 +68,11 @@ function pages() {
   const out = [];
   supportedIssues.forEach((issue, i) => out.push({ page: issue.key, comments: onIssues.slice(i * PER_PAGE, (i + 1) * PER_PAGE) }));
   fallbackIssues.forEach((issue, i) => out.push({ page: issue.key, comments: fallback.slice(i * PER_PAGE, (i + 1) * PER_PAGE) }));
+  out.push({ page: TABLE_ISSUE.key, comments: TABLES.map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: PULL.key, comments: SUPPORTED.filter((c) => ON_PULL.includes(c.key)).map((c) => ({ ...c, suite: "parity" })) });
   const placed = out.flatMap((p) => p.comments).length;
-  if (placed !== SUPPORTED.length + FALLBACK.length) throw new Error(`placed ${placed} of ${SUPPORTED.length + FALLBACK.length} fixtures`);
+  const total = SUPPORTED.length + FALLBACK.length + TABLES.length;
+  if (placed !== total) throw new Error(`placed ${placed} of ${total} fixtures`);
   if (out.some((p) => p.comments.length > PER_PAGE)) throw new Error(`a page holds more than ${PER_PAGE} fixtures`);
   return out;
 }
@@ -122,7 +124,7 @@ async function record(c, page, comment, again = false) {
 }
 
 async function main() {
-  for (const issue of ISSUES) {
+  for (const issue of [...ISSUES, TABLE_ISSUE]) {
     await write(issue.key, "POST", `/repos/${REPO}/issues`, { title: issue.title, body: issue.body }, (j) => ({ kind: "issue", number: j.number, id: j.id, url: j.html_url }));
   }
   if (!index.markdown[PULL.key]) {
@@ -148,7 +150,7 @@ async function main() {
 
 try {
   await main();
-  console.log(`writes this run: ${writes}; fixtures in the index: ${Object.keys(index.markdown).filter((k) => /^[mf]\d\d-/.test(k)).length}`);
+  console.log(`writes this run: ${writes}; fixtures in the index: ${Object.keys(index.markdown).filter((k) => /^[mft]\d\d-/.test(k)).length}`);
 } catch (e) {
   save();
   console.error(`seed.mjs: ${e.message}`);

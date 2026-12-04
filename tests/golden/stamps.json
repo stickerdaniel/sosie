@@ -157,7 +157,7 @@
       },
       "crop": "content box of the comment's innermost .markdown-body",
       "inputs": {
-        "tests/fixtures/github/markdown/f01-table.json": "b814f5786ce929b256eec3de489c2ca695f1a8026597b551afa899014fbb38ed",
+        "tests/fixtures/github/markdown/f01-table.json": "f29cd6fcc997b81ade8fd471e01c16bb01756e52d30239d8bfc5a4d1f5f6d497",
         "tests/fixtures/github/markdown/f02-alert.json": "c36cb019bea7d15d37bb62976c9cbef13d21b5bf3184fe65be428d9a2171942f",
         "tests/fixtures/github/markdown/f03-task-list.json": "a0809b3b6c5a3b1ece53100df3e3d253404220b4418c590f0f96abed89b9a0f9",
         "tests/fixtures/github/markdown/f04-image.json": "8c37cf0a3edfd16b2f6d2ef07f57c11e93c73409606c8e866fbe40923fe34a79",
@@ -231,10 +231,17 @@
         "tests/fixtures/github/markdown/m57-bug-report.json": "27d9fd34c30abfc7d4d17ce1dd4589c2e6a07255447ec565c32f61e6615417fb",
         "tests/fixtures/github/markdown/m58-long-comment.json": "5411ae153727c303717cf96f474df849b295c48d3da7dd4e6abdd96a2978007c",
         "tests/fixtures/github/markdown/m59-h-and-hr.json": "eb84cb40c24f49b035841e6714e46d26b433fa24295ac9b59ea1e0bbcce34155",
-        "tests/fixtures/github/markdown/m60-everything-short.json": "55570ca894ddffe0d3c957ac780d1f9fa7f1dcc2ff1ec63db7f6379fffee7889"
+        "tests/fixtures/github/markdown/m60-everything-short.json": "55570ca894ddffe0d3c957ac780d1f9fa7f1dcc2ff1ec63db7f6379fffee7889",
+        "tests/fixtures/github/markdown/t01-table-align.json": "0e89075897bc245c4d1ac6ea3dcc4029bb31bc7aa275d1ce6564db8215cac718",
+        "tests/fixtures/github/markdown/t02-table-inline.json": "f61a54680ce192c80ad7bcd6463cbf7a4c1355d5ad2a428b486757b5c377cac5",
+        "tests/fixtures/github/markdown/t03-table-results.json": "762849ff6b41af82b46e8324919dfcfeb911814b39f17bb4d0bfb93b97f3f2b2",
+        "tests/fixtures/github/markdown/t04-table-wrap.json": "49ebdd0f6c4a90ad1c52db8d42579657f7439c505553ddff18584d76280aaa5e",
+        "tests/fixtures/github/markdown/t05-table-overflow.json": "4ce864237af9160db2cf4788da936c2762d9bd056c1c62a94eeac7184cadb0dd",
+        "tests/fixtures/github/markdown/t06-table-list.json": "b80c94b176f8f11115ac78a4cf40a124cbc3d6b1bad7fd9b8274e90cbf804ce4",
+        "tests/fixtures/github/markdown/t07-table-quote.json": "ad2c3f6a0e320cc4936d62fdf2bd450805b69294b3ace28a96dfec04bae97d07"
       },
       "geometry": {
-        "tests/golden/page/markdown/dark-390/f01-table.json": "f8b5bfbb75ff45d50ec13a1f437d4e524c68685e1803c0c0cff6790916bab646",
+        "tests/golden/page/markdown/dark-390/f01-table.json": "4927864bb0652525cc82b84ff2af868a27b231b20ff233718b0039f7f737b6c4",
         "tests/golden/page/markdown/dark-390/f02-alert.json": "78f0672cdf83009a4b3a082b276ab249647de3ede2d6bd28a2bb3775d56d8147",
         "tests/golden/page/markdown/dark-390/f03-task-list.json": "f6745e3a2b5760dbdbc8d64ff77b6933c5f9fe08d8d2c5ab4aa5fcdd83b64d0b",
         "tests/golden/page/markdown/dark-390/f04-image.json": "bb59e8b89ee5512236c93c2e4ba1cbdf0689745524aa67217184274e8749c652",
@@ -309,7 +316,14 @@
         "tests/golden/page/markdown/dark-390/m58-long-comment.json": "b19827b1787fb20dd0577badc60bcabecedb6c2bfa581c91007cd4553496398e",
         "tests/golden/page/markdown/dark-390/m59-h-and-hr.json": "ec4dcaf1d5ee5b9c5c9d0e7d66eb0cc6374a6e132a1aae0ef8ca82753177b43f",
         "tests/golden/page/markdown/dark-390/m60-everything-short.json": "e5f5a0b6df9887815d46fe965b079760f67fa7a5c6e7d5744e1fa78d2798b214",
-        "tests/golden/page/markdown/dark-800/f01-table.json": "067500c3be13e5ecc10598652a95584eb8a782d6b9ce1cfa7a9c5bb8484c39a9",
+        "tests/golden/page/markdown/dark-390/t01-table-align.json": "0961ae52fc308acc774989970d9ffb5a68511b7b17f4abce4c65f204acc2ac8d",
+        "tests/golden/page/markdown/dark-390/t02-table-inline.json": "3a9a418a688a9fea25eaa8f5fc873a21d33f392610e5742a6d4bb64b1987cd37",
+        "tests/golden/page/markdown/dark-390/t03-table-results.json": "cd4f1522711ae60d671f7fcba7a4f3ca3fc1b99759357eeed6ee30e1d681f6b1",
+        "tests/golden/page/markdown/dark-390/t04-table-wrap.json": "820e35bd0a5626a3bc33190285770ec241f169051a83da9a426f14bd5a156e1d",
+        "tests/golden/page/markdown/dark-390/t05-table-overflow.json": "1634b78f8edb9b2e6cfb5574cd70c886ca94556283371eb709ddc55ad7507860",
+        "tests/golden/page/markdown/dark-390/t06-table-list.json": "43e91ece44ae85cb59d8b6909b33e275c118a8e99440342aa9ca9bfb028d6a0d",
+        "tests/golden/page/markdown/dark-390/t07-table-quote.json": "234f4296e11a806f69a4332e3169da37fcb5e6d4901a6c35ba0374ca62585e23",
+        "tests/golden/page/markdown/dark-800/f01-table.json": "ebbd6db22efc31753d1ffcb5cb3f625eaac55c72259b23c811c16351f987514d",
         "tests/golden/page/markdown/dark-800/f02-alert.json": "aa16d12f49d12ceba24771c393b506d32fdea2c75792421b96f7b6c3a9423e5c",
         "tests/golden/page/markdown/dark-800/f03-task-list.json": "2774328a1d94bdf8a1f56a73a4e9a0c3771683225e040629ab49216397bfdc93",
         "tests/golden/page/markdown/dark-800/f04-image.json": "1bf0db6878fe3c91e55df585bf5bb73c2c3515f29bfe9c8183d85a84afc73db8",
@@ -384,7 +398,14 @@
         "tests/golden/page/markdown/dark-800/m58-long-comment.json": "97e0d862f10a890bf30476a7d91b9fdc7b9469945ecbb6a4a3a59c9f3fd4939c",
         "tests/golden/page/markdown/dark-800/m59-h-and-hr.json": "e93fcdb00581e4728fd91f2765a87cf462ce383966f3e4b935bbd2f12d7b57a0",
         "tests/golden/page/markdown/dark-800/m60-everything-short.json": "c3490f150f77bea036cf81b640244c1fd3e1c8c988592c964538a6c2b27499a7",
-        "tests/golden/page/markdown/light-390/f01-table.json": "d1d98162d51371f5f666dd2c4b05c71ef93818affb81a10f3c131dda0ccd4989",
+        "tests/golden/page/markdown/dark-800/t01-table-align.json": "762f0a89e1973ba15b7453661d0c5be50210dc521211f28c12e4fc7e605b6ac9",
+        "tests/golden/page/markdown/dark-800/t02-table-inline.json": "b3a8ff0f1a38360e1183226edcd381529b968b6e27ba6051ce7c8eda3385b14e",
+        "tests/golden/page/markdown/dark-800/t03-table-results.json": "faf81a8112f673bf80056aa016dfe008b78a0478dca15c635a75219bb0cc1f3e",
+        "tests/golden/page/markdown/dark-800/t04-table-wrap.json": "a37100875b7a7cf191847667faa565912ccece199eb9f725722becc97b97dbc1",
+        "tests/golden/page/markdown/dark-800/t05-table-overflow.json": "fc34c67bb1b59dddb150df69398f83e955dac916edb8f762bde8ca79282f1ac5",
+        "tests/golden/page/markdown/dark-800/t06-table-list.json": "e9880aeb46b0d3bad3cda0d426313a0f19484314becb7a0ff08431c44bffcef0",
+        "tests/golden/page/markdown/dark-800/t07-table-quote.json": "2736d18360359ed106a8bbd7fc0c566cbe4e2803692f7353f4c7f6c9370ce23a",
+        "tests/golden/page/markdown/light-390/f01-table.json": "d1998648ebeeb1561a518f2b37cfa1e305f6b3d36fb9eb1631540de8910438a9",
         "tests/golden/page/markdown/light-390/f02-alert.json": "25db21cdb46bb4746b2f0ddd20feffb948b6db1771bbfec66060a4cb193eacd8",
         "tests/golden/page/markdown/light-390/f03-task-list.json": "88401e901984f2705f8828bdb7e9f5b5cc2d31407f03f5fbcf2b154cefdea6c8",
         "tests/golden/page/markdown/light-390/f04-image.json": "6cfeb1a3342ae211072b87ab58b5eb1861eba3130c94003bc06eb6d38fd9e149",
@@ -459,7 +480,14 @@
         "tests/golden/page/markdown/light-390/m58-long-comment.json": "0aa7b9b8a3cbda2138435f6ffeb49a2e7f8bda27d0db647d1396a093f776772a",
         "tests/golden/page/markdown/light-390/m59-h-and-hr.json": "de88cba8d90cb0ec763a78167d24c9cbd1164337ad91c6a7c7a75163a955370e",
         "tests/golden/page/markdown/light-390/m60-everything-short.json": "924981df49dfe09855e8ecc7cf13b437650664367d62271686573c390510f0e0",
-        "tests/golden/page/markdown/light-800/f01-table.json": "757be858f0eb60d95af802ed9d9e8a8a77caa3176fadd99fb63de76316aef3e0",
+        "tests/golden/page/markdown/light-390/t01-table-align.json": "a24f12e0dbf3b8836451472cac7f39ce9e37a71c8bc6f2202547a8acd7d7f6f8",
+        "tests/golden/page/markdown/light-390/t02-table-inline.json": "b50c525c9812f15df69e4b7389a81c47a56e5fb9981395142bb531cff48bfb26",
+        "tests/golden/page/markdown/light-390/t03-table-results.json": "614df456a3bdf9228c9a998ece49afa292f00842161ea2e52845e700149e8936",
+        "tests/golden/page/markdown/light-390/t04-table-wrap.json": "34f1466bd3edcd0c812761f2fbb93837f9eebd44ff043eccb15b163ef9f616e1",
+        "tests/golden/page/markdown/light-390/t05-table-overflow.json": "6972c4dfc7ded35915cf0987a13edf49e7e9bc343a4ee1ada63f2b959c55b6f7",
+        "tests/golden/page/markdown/light-390/t06-table-list.json": "0a9216a58f0aedf1865f35c27691f08d7e58a4dfedcd089b2bd6120d05c71072",
+        "tests/golden/page/markdown/light-390/t07-table-quote.json": "910dcd5757123d45fb092e55e6d7c9cfbdd913cdda12acaba36bad32d8b89306",
+        "tests/golden/page/markdown/light-800/f01-table.json": "4b6412c98f7861a999a8c132b33d3774e982c73742a858cf1f5ef25b0cbbc844",
         "tests/golden/page/markdown/light-800/f02-alert.json": "648d0a810ae6f64d8f17f19600925806d6c0aa9ee62ac2953a6b7789fa5903fb",
         "tests/golden/page/markdown/light-800/f03-task-list.json": "6ebf1690c049d2e40a3fc6ecb45643232f9f13e704d867fd8b02a679874ea629",
         "tests/golden/page/markdown/light-800/f04-image.json": "f97f19ede1f4d93279a5fabbf8ccc6f48184507ccfb3699eaa66abea61fb7036",
@@ -533,29 +561,37 @@
         "tests/golden/page/markdown/light-800/m57-bug-report.json": "c9de7a28f4141bac3f9315c8f9db3c36103e214dc1573c72d212b6e1eea12e36",
         "tests/golden/page/markdown/light-800/m58-long-comment.json": "b9e799b3bd77b55fcb33b297330be6f243501b88cb2bdd1064dd4ef2824401b9",
         "tests/golden/page/markdown/light-800/m59-h-and-hr.json": "a865fb1fe167c05ee5f4656b15e019eed845b0328e85026653b2af199b32ccd5",
-        "tests/golden/page/markdown/light-800/m60-everything-short.json": "2a316e4e57c7922352a1726d502d8dee44def565eb1095397d93cc93d4620a20"
+        "tests/golden/page/markdown/light-800/m60-everything-short.json": "2a316e4e57c7922352a1726d502d8dee44def565eb1095397d93cc93d4620a20",
+        "tests/golden/page/markdown/light-800/t01-table-align.json": "19a416e3a046dcb4e75bb1a4c3d7f4d0ee2266d980e616fa883588277cc126be",
+        "tests/golden/page/markdown/light-800/t02-table-inline.json": "7671a74a53a41ee3c95dd586c5f06f8b980083ab8cd0c284fcd38b7bdd25b895",
+        "tests/golden/page/markdown/light-800/t03-table-results.json": "1d354d4381a772baf70aa9e5edf18a27889b3a19cb76921b29d466c2ef09d0f0",
+        "tests/golden/page/markdown/light-800/t04-table-wrap.json": "c2496b5b3b13e928ce8820fc211e97f486c1cd102cde6804a78ec33baec2e038",
+        "tests/golden/page/markdown/light-800/t05-table-overflow.json": "8e76127718263d416733892aebf05e4b8f63c532c247046d3264abf3fc5a32ca",
+        "tests/golden/page/markdown/light-800/t06-table-list.json": "99e1ff83da63ffb0a32890ea7cdf51efb52c1184f719c86178f4d483b9b68333",
+        "tests/golden/page/markdown/light-800/t07-table-quote.json": "a944a33c9f8063d06bc3d080c6c6810b9713577fa589bf6a4d4aa22a9fada018"
       },
       "harness": {
-        "tools/oracle/pages.mjs": "b464374ace4fc15434dc67ec7cf90e684c757b9ecf7677f9ce3e6d6ad8b5039c",
-        "tools/oracle/capture-rules.mjs": "204c2f073cc32ad8fc79b3ead1c2e71a7a502824d93409f6bf8fa996b9c43968",
+        "tools/oracle/pages.mjs": "54bbb173d5fb04cd92e2a5f5b34c3ca2374c3e2ae7ce1649e06054c146b1be44",
+        "tools/oracle/capture-rules.mjs": "e5c4b7001d1c8e836f2ead105f2b000b3c762f06d123b8111a443796082e72c7",
         "tools/oracle/lib.mjs": "7abadd129aa3efbb8c814ed7c174c7cc012966089d6ce449471cb0ef6b59c386",
         "tools/oracle/capture-pages.sh": "2335550352ea4e35c6ab970dfff0fc452609f5846f6d40b9e164852a1c57727f",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
-        "tools/canary/seed.mjs": "71673e58c83a3f4b93d4c4c1b34dc1c9b7d62ad1548739fe0de55e96b985ff07"
+        "tools/canary/seed.mjs": "c48bb9978c966544860ef60f990d59560a7d97a43414a5fed16fa62566ba7ec6"
       },
       "capture": {
         "reference": {
-          "image": "sha256:6b7fbb149c419e6ddde5935db7053d07844d3ab083d6d14654acf364605e4f25",
-          "host": "box-node-18aea520a585a8df",
+          "image": "sha256:990131812deaea1ebccaacf1bc6a269a3de8898a177380790c98a6c5a42a59ec",
+          "host": "box-node-b25ab6a6ed6590b2",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-01T23:32:11.699Z"
+          "date": "2026-12-04T13:33:26.266Z"
         },
         "browser": "141.0.7390.37",
+        "harness": "54bbb173d5fb04cd92e2a5f5b34c3ca2374c3e2ae7ce1649e06054c146b1be44",
         "launchArgs": [
           "--font-render-hinting=none",
           "--disable-lcd-text"
@@ -570,13 +606,13 @@
         "masks": [
           "clipboard-copy"
         ],
-        "date": "2026-12-01"
+        "date": "2026-12-04"
       },
       "bundle": {
-        "tag": "goldens-3",
-        "asset": "page-markdown-1.tar.gz",
-        "sha256": "fc56fc0e4f582a81681970577cfbe822a142e035cc9bb4e709f5a2d2878fdf32",
-        "bytes": 6675853
+        "tag": "goldens-7",
+        "asset": "page-markdown-2.tar.gz",
+        "sha256": "3ce369a3fad56752b820c080ddb7dd68a85b2b65dfe711cd80f9cda2d6cec209",
+        "bytes": 8049402
       }
     },
     "page-comment": {
@@ -598,7 +634,7 @@
       "crop": "border box of the whole timeline comment, header and body",
       "inputs": {
         "tests/fixtures/github/avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png": "46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d",
-        "tests/fixtures/github/markdown/f01-table.json": "b814f5786ce929b256eec3de489c2ca695f1a8026597b551afa899014fbb38ed",
+        "tests/fixtures/github/markdown/f01-table.json": "f29cd6fcc997b81ade8fd471e01c16bb01756e52d30239d8bfc5a4d1f5f6d497",
         "tests/fixtures/github/markdown/f02-alert.json": "c36cb019bea7d15d37bb62976c9cbef13d21b5bf3184fe65be428d9a2171942f",
         "tests/fixtures/github/markdown/f03-task-list.json": "a0809b3b6c5a3b1ece53100df3e3d253404220b4418c590f0f96abed89b9a0f9",
         "tests/fixtures/github/markdown/f04-image.json": "8c37cf0a3edfd16b2f6d2ef07f57c11e93c73409606c8e866fbe40923fe34a79",
@@ -672,7 +708,14 @@
         "tests/fixtures/github/markdown/m57-bug-report.json": "27d9fd34c30abfc7d4d17ce1dd4589c2e6a07255447ec565c32f61e6615417fb",
         "tests/fixtures/github/markdown/m58-long-comment.json": "5411ae153727c303717cf96f474df849b295c48d3da7dd4e6abdd96a2978007c",
         "tests/fixtures/github/markdown/m59-h-and-hr.json": "eb84cb40c24f49b035841e6714e46d26b433fa24295ac9b59ea1e0bbcce34155",
-        "tests/fixtures/github/markdown/m60-everything-short.json": "55570ca894ddffe0d3c957ac780d1f9fa7f1dcc2ff1ec63db7f6379fffee7889"
+        "tests/fixtures/github/markdown/m60-everything-short.json": "55570ca894ddffe0d3c957ac780d1f9fa7f1dcc2ff1ec63db7f6379fffee7889",
+        "tests/fixtures/github/markdown/t01-table-align.json": "0e89075897bc245c4d1ac6ea3dcc4029bb31bc7aa275d1ce6564db8215cac718",
+        "tests/fixtures/github/markdown/t02-table-inline.json": "f61a54680ce192c80ad7bcd6463cbf7a4c1355d5ad2a428b486757b5c377cac5",
+        "tests/fixtures/github/markdown/t03-table-results.json": "762849ff6b41af82b46e8324919dfcfeb911814b39f17bb4d0bfb93b97f3f2b2",
+        "tests/fixtures/github/markdown/t04-table-wrap.json": "49ebdd0f6c4a90ad1c52db8d42579657f7439c505553ddff18584d76280aaa5e",
+        "tests/fixtures/github/markdown/t05-table-overflow.json": "4ce864237af9160db2cf4788da936c2762d9bd056c1c62a94eeac7184cadb0dd",
+        "tests/fixtures/github/markdown/t06-table-list.json": "b80c94b176f8f11115ac78a4cf40a124cbc3d6b1bad7fd9b8274e90cbf804ce4",
+        "tests/fixtures/github/markdown/t07-table-quote.json": "ad2c3f6a0e320cc4936d62fdf2bd450805b69294b3ace28a96dfec04bae97d07"
       },
       "geometry": {
         "tests/golden/page/comment/dark-390/m01-prose-short.json": "d695c37c46321aa34f8324b069ec63872645e381da4987024ef4cf54a01334cb",
@@ -844,7 +887,7 @@
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
-        "tools/canary/seed.mjs": "71673e58c83a3f4b93d4c4c1b34dc1c9b7d62ad1548739fe0de55e96b985ff07"
+        "tools/canary/seed.mjs": "c48bb9978c966544860ef60f990d59560a7d97a43414a5fed16fa62566ba7ec6"
       },
       "capture": {
         "reference": {

@@ -1,0 +1,16 @@
+{
+  "key": "t05-table-overflow",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 15,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/15"
+  },
+  "id": 7412646900,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412646900",
+  "createdAt": "2026-12-04T13:16:44Z",
+  "body": "| Path | Owner | Status | Lines | Changed |\n| --- | --- | --- | ---: | --- |\n| crates/sosie-core/src/github/markdown.rs | renderer | modified | 1797 | 2026-12-04 |\n| crates/sosie-core/tests/markdown.rs | gates | modified | 520 | 2026-12-04 |\n| tools/oracle/pages.mjs | capture | modified | 190 | 2026-12-04 |",
+  "bodyHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Path</th>\n<th>Owner</th>\n<th>Status</th>\n<th align=\"right\">Lines</th>\n<th>Changed</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>crates/sosie-core/src/github/markdown.rs</td>\n<td>renderer</td>\n<td>modified</td>\n<td align=\"right\">1797</td>\n<td>2026-12-04</td>\n</tr>\n<tr>\n<td>crates/sosie-core/tests/markdown.rs</td>\n<td>gates</td>\n<td>modified</td>\n<td align=\"right\">520</td>\n<td>2026-12-04</td>\n</tr>\n<tr>\n<td>tools/oracle/pages.mjs</td>\n<td>capture</td>\n<td>modified</td>\n<td align=\"right\">190</td>\n<td>2026-12-04</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+  "markdownHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Path</th>\n<th>Owner</th>\n<th>Status</th>\n<th align=\"right\">Lines</th>\n<th>Changed</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>crates/sosie-core/src/github/markdown.rs</td>\n<td>renderer</td>\n<td>modified</td>\n<td align=\"right\">1797</td>\n<td>2026-12-04</td>\n</tr>\n<tr>\n<td>crates/sosie-core/tests/markdown.rs</td>\n<td>gates</td>\n<td>modified</td>\n<td align=\"right\">520</td>\n<td>2026-12-04</td>\n</tr>\n<tr>\n<td>tools/oracle/pages.mjs</td>\n<td>capture</td>\n<td>modified</td>\n<td align=\"right\">190</td>\n<td>2026-12-04</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+}

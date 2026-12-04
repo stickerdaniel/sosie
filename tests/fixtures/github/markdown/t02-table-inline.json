@@ -1,0 +1,16 @@
+{
+  "key": "t02-table-inline",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 15,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/15"
+  },
+  "id": 7412640686,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412640686",
+  "createdAt": "2026-12-04T13:16:29Z",
+  "body": "| Cell | Content |\n| --- | --- |\n| code | `render_markdown` and `Options` |\n| link | [the canary](https://github.com/stickerdaniel/sosie-canary) |\n| emphasis | **bold**, *italic* and ~~struck~~ |\n| emoji | :rocket: :white_check_mark: |\n| break | first line<br>second line |\n| empty |  |",
+  "bodyHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Cell</th>\n<th>Content</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>code</td>\n<td><code class=\"notranslate\">render_markdown</code> and <code class=\"notranslate\">Options</code></td>\n</tr>\n<tr>\n<td>link</td>\n<td><a href=\"https://github.com/stickerdaniel/sosie-canary\">the canary</a></td>\n</tr>\n<tr>\n<td>emphasis</td>\n<td><strong>bold</strong>, <em>italic</em> and <del>struck</del></td>\n</tr>\n<tr>\n<td>emoji</td>\n<td>🚀 ✅</td>\n</tr>\n<tr>\n<td>break</td>\n<td>first line<br>second line</td>\n</tr>\n<tr>\n<td>empty</td>\n<td></td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+  "markdownHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Cell</th>\n<th>Content</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>code</td>\n<td><code class=\"notranslate\">render_markdown</code> and <code class=\"notranslate\">Options</code></td>\n</tr>\n<tr>\n<td>link</td>\n<td><a href=\"https://github.com/stickerdaniel/sosie-canary\">the canary</a></td>\n</tr>\n<tr>\n<td>emphasis</td>\n<td><strong>bold</strong>, <em>italic</em> and <del>struck</del></td>\n</tr>\n<tr>\n<td>emoji</td>\n<td>🚀 ✅</td>\n</tr>\n<tr>\n<td>break</td>\n<td>first line<br>second line</td>\n</tr>\n<tr>\n<td>empty</td>\n<td></td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+}

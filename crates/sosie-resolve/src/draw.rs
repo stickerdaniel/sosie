@@ -1,0 +1,312 @@
+use crate::model::{self, Author, CommentSurface, PageKind, Resolved};
+use crate::ModelError;
+use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
+use sosie_core::github::review::{DiffRow, Event, Side, Thread};
+use sosie_core::github::{
+    render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Instant,
+    MarkdownError, Options, Origin, Page, Person, Report, Review, TimeError,
+};
+use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits};
+use std::fmt;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum DrawError {
+    Limit(LimitError),
+    Layout(LayoutError),
+    AvatarEncoding(ModelError),
+    AvatarImage(ImageError),
+    Time {
+        field: &'static str,
+        error: TimeError,
+    },
+    MixedOrigins,
+}
+
+impl fmt::Display for DrawError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DrawError::Limit(e) => write!(f, "{}: {e}", e.code()),
+            DrawError::Layout(e) => write!(f, "{}", MarkdownError::Layout(*e)),
+            DrawError::AvatarEncoding(e) => write!(f, "{e}"),
+            DrawError::AvatarImage(e) => write!(f, "{e}"),
+            DrawError::Time { field, error } => write!(f, "invalid-input: {field}: {error}"),
+            DrawError::MixedOrigins => write!(
+                f,
+                "invalid-input: every body of one review needs the same origin"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for DrawError {}
+
+impl From<MarkdownError> for DrawError {
+    fn from(e: MarkdownError) -> Self {
+        match e {
+            MarkdownError::Limit(e) => DrawError::Limit(e),
+            MarkdownError::Layout(e) => DrawError::Layout(e),
+        }
+    }
+}
+
+impl From<CommentError> for DrawError {
+    fn from(e: CommentError) -> Self {
+        match e {
+            CommentError::Markdown(e) => e.into(),
+            CommentError::Avatar(e) => DrawError::AvatarImage(e),
+            CommentError::Limit(e) => DrawError::Limit(e),
+        }
+    }
+}
+
+pub struct Layout {
+    pub list: DisplayList,
+    pub report: Report,
+}
+
+pub fn text(resolved: &Resolved, limits: &Limits) -> Result<String, DrawError> {
+    let body = |html: &model::Html| -> Result<String, DrawError> {
+        limits.html(&html.html).map_err(DrawError::Limit)?;
+        Ok(sosie_core::github::body_text(
+            &html.html,
+            limits.max_nesting,
+        ))
+    };
+    let text = match resolved {
+        Resolved::Markdown(m) => return body(&m.body),
+        Resolved::Comment(c) => format!(
+            "{} {} {}",
+            c.author.login,
+            c.author.badges.join(" "),
+            body(&c.body)?
+        ),
+        Resolved::Review(r) => {
+            let mut text = format!(
+                "{} {} View reviewed changes",
+                r.author.login,
+                r.author.badges.join(" ")
+            );
+            if let Some(b) = &r.body {
+                text.push(' ');
+                text.push_str(&body(b)?);
+            }
+            for t in &r.threads {
+                text.push(' ');
+                text.push_str(&code_text(t, limits.max_nesting));
+                text.push(' ');
+                text.push_str(&body(&t.body)?);
+            }
+            text
+        }
+        Resolved::ReviewComment(c) => format!(
+            "{} {} {} {}",
+            c.author.login,
+            c.author.badges.join(" "),
+            code_text(&c.thread, limits.max_nesting),
+            body(&c.thread.body)?
+        ),
+    };
+    avatar(author(resolved))?;
+    Ok(text)
+}
+
+pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layout, DrawError> {
+    let avatar = avatar(author(resolved))?;
+    let avatar = avatar.as_deref();
+    let with_origin = |origin: model::Origin| Options {
+        origin: match origin {
+            model::Origin::Posted => Origin::Posted,
+            model::Origin::MarkdownEndpoint => Origin::MarkdownEndpoint,
+        },
+        ..opts.clone()
+    };
+    let dialect = |body: &model::Html| with_origin(body.origin);
+    let (list, report) = match resolved {
+        Resolved::Markdown(m) => {
+            let out = render_markdown(fonts, &m.body.html, &dialect(&m.body))?;
+            (out.list, out.report)
+        }
+        Resolved::Comment(c) => {
+            let CommentSurface {
+                page,
+                author,
+                created_at,
+                now,
+                body,
+                ..
+            } = c;
+            let comment = Comment {
+                page: match page {
+                    PageKind::Issue => Page::Issue,
+                    PageKind::Pull => Page::Pull,
+                },
+                login: &author.login,
+                avatar,
+                created_at: instant(created_at, "createdAt")?,
+                now: instant(now, "now")?,
+                badges: &author.badges,
+                body_html: &body.html,
+            };
+            let out = render_comment(fonts, &comment, &dialect(body))?;
+            (out.list, out.report)
+        }
+        Resolved::Review(r) => {
+            let origin = shared_origin(r.body.iter().chain(r.threads.iter().map(|t| &t.body)))?;
+            let owned: Vec<_> = r.threads.iter().map(owned).collect();
+            let threads: Vec<_> = r
+                .threads
+                .iter()
+                .zip(&owned)
+                .map(|(t, o)| thread(t, o))
+                .collect();
+            let review = Review {
+                event: event(r.event),
+                reviewer_is_author: r.reviewer_is_author,
+                author: Person {
+                    login: &r.author.login,
+                    avatar,
+                    badges: &r.author.badges,
+                },
+                created_at: instant(&r.created_at, "createdAt")?,
+                now: instant(&r.now, "now")?,
+                body_html: r.body.as_ref().map(|b| b.html.as_str()),
+                threads: &threads,
+            };
+            let out = render_review(fonts, &review, &with_origin(origin))?;
+            (out.list, out.report)
+        }
+        Resolved::ReviewComment(c) => {
+            let owned = owned(&c.thread);
+            let thread = thread(&c.thread, &owned);
+            let author = Person {
+                login: &c.author.login,
+                avatar,
+                badges: &c.author.badges,
+            };
+            let out = render_thread(
+                fonts,
+                &author,
+                instant(&c.created_at, "createdAt")?,
+                instant(&c.now, "now")?,
+                &thread,
+                &dialect(&c.thread.body),
+            )?;
+            (out.list, out.report)
+        }
+    };
+    Ok(Layout { list, report })
+}
+
+fn author(resolved: &Resolved) -> Option<&Author> {
+    match resolved {
+        Resolved::Markdown(_) => None,
+        Resolved::Comment(c) => Some(&c.author),
+        Resolved::Review(r) => Some(&r.author),
+        Resolved::ReviewComment(c) => Some(&c.author),
+    }
+}
+
+fn avatar(author: Option<&Author>) -> Result<Option<Vec<u8>>, DrawError> {
+    Ok(author
+        .map(Author::avatar_bytes)
+        .transpose()
+        .map_err(DrawError::AvatarEncoding)?
+        .flatten())
+}
+
+fn instant(value: &str, field: &'static str) -> Result<Instant, DrawError> {
+    Instant::parse(value).map_err(|error| DrawError::Time { field, error })
+}
+
+fn code_text(t: &model::Thread, max_depth: usize) -> String {
+    let rows = t.rows.iter().map(|r| r.html.as_str());
+    let suggested = t.suggestions.iter().flatten().map(|r| r.html.as_str());
+    let mut out = t.path.clone();
+    for html in rows.chain(suggested) {
+        out.push(' ');
+        out.push_str(&code::text_of(html, max_depth).unwrap_or_default());
+    }
+    out
+}
+
+fn shared_origin<'a>(
+    mut bodies: impl Iterator<Item = &'a model::Html>,
+) -> Result<model::Origin, DrawError> {
+    let Some(first) = bodies.next() else {
+        return Ok(model::Origin::MarkdownEndpoint);
+    };
+    if bodies.all(|b| b.origin == first.origin) {
+        Ok(first.origin)
+    } else {
+        Err(DrawError::MixedOrigins)
+    }
+}
+
+struct Owned {
+    rows: Vec<DiffRow>,
+    suggestions: Vec<Suggestion>,
+}
+
+fn kind(k: model::RowKind) -> RowKind {
+    match k {
+        model::RowKind::Context => RowKind::Context,
+        model::RowKind::Addition => RowKind::Addition,
+        model::RowKind::Deletion => RowKind::Deletion,
+        model::RowKind::Hunk => RowKind::Hunk,
+    }
+}
+
+fn side(s: model::Side) -> Side {
+    match s {
+        model::Side::Left => Side::Left,
+        model::Side::Right => Side::Right,
+    }
+}
+
+fn event(e: model::Event) -> Event {
+    match e {
+        model::Event::Comment => Event::Comment,
+        model::Event::Approve => Event::Approve,
+        model::Event::RequestChanges => Event::RequestChanges,
+    }
+}
+
+fn owned(t: &model::Thread) -> Owned {
+    Owned {
+        rows: t
+            .rows
+            .iter()
+            .map(|r| DiffRow {
+                kind: kind(r.kind),
+                left: r.left,
+                right: r.right,
+                html: r.html.clone(),
+            })
+            .collect(),
+        suggestions: t
+            .suggestions
+            .iter()
+            .map(|rows| Suggestion {
+                rows: rows
+                    .iter()
+                    .map(|r| CodeRow {
+                        kind: kind(r.kind),
+                        number: r.number,
+                        other: None,
+                        html: r.html.clone(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
+fn thread<'a>(t: &'a model::Thread, o: &'a Owned) -> Thread<'a> {
+    Thread {
+        path: &t.path,
+        rows: &o.rows,
+        range: t.range.map(|r| (side(r.start), side(r.end))),
+        body_html: &t.body.html,
+        suggestions: &o.suggestions,
+    }
+}

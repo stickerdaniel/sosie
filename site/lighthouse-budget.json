@@ -10,7 +10,7 @@
 		}
 	},
 	"mobile": {
-		"minScore": 97,
+		"minScore": 100,
 		"max": {
 			"first-contentful-paint": 2500,
 			"largest-contentful-paint": 2800,

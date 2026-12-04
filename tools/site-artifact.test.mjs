@@ -11,6 +11,7 @@ import { extract, missingHeaders, validate } from "./site-artifact.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
 const deploy = readFileSync(join(root, ".github/workflows/site-deploy.yml"), "utf8");
+const preview = readFileSync(join(root, ".github/workflows/site-preview.yml"), "utf8");
 const CANONICAL_ID = 429286294;
 
 function blocks(lines, from, indent) {
@@ -101,6 +102,7 @@ function context(fields = {}) {
           head_repository: { full_name: "stickerdaniel/sosie" },
           head_sha: "a".repeat(40),
           id: 42,
+          run_attempt: 3,
           workflow_id: CANONICAL_ID,
           ...fields,
         },
@@ -109,15 +111,20 @@ function context(fields = {}) {
   };
 }
 
-function runStep(step, env, gh) {
+function runStep(step, env, gh, bins = {}, setup = () => {}) {
   const dir = mkdtempSync(join(tmpdir(), "site-deploy-"));
   try {
+    setup(dir);
     const bin = join(dir, "bin");
     mkdirSync(bin);
     const calls = join(dir, "calls");
     writeFileSync(calls, "");
     writeFileSync(join(bin, "gh"), `#!/bin/sh\necho "$*" >> "${calls}"\n${gh}\n`);
     chmodSync(join(bin, "gh"), 0o755);
+    for (const [name, body] of Object.entries(bins)) {
+      writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\n${body}\n`);
+      chmodSync(join(bin, name), 0o755);
+    }
     writeFileSync(join(dir, "output"), "");
     const script = join(dir, "step.sh");
     writeFileSync(script, step.run);
@@ -142,15 +149,15 @@ const GH_ANSWERS = `case "$*" in
   *) exit 9 ;;
 esac`;
 
-function runJob(fields) {
+function runJob(fields, workflow = deploy, answers = GH_ANSWERS) {
   const ctx = context(fields);
-  const jobEnv = Object.fromEntries(Object.entries(job(deploy).env).map(([k, v]) => [k, resolve(v, ctx)]));
+  const jobEnv = Object.fromEntries(Object.entries(job(workflow).env).map(([k, v]) => [k, resolve(v, ctx)]));
   const calls = [];
   const outputs = {};
   for (const id of ["identity", "artifact"]) {
-    const step = steps(deploy).find((candidate) => candidate.id === id);
+    const step = steps(workflow).find((candidate) => candidate.id === id);
     const env = Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, resolve(v, ctx)]));
-    const result = runStep(step, { ...jobEnv, ...env }, GH_ANSWERS);
+    const result = runStep(step, { ...jobEnv, ...env }, answers);
     calls.push(...result.calls);
     outputs[id] = { status: result.status, output: result.output };
     if (result.status !== 0) break;
@@ -209,6 +216,110 @@ test("only steps 6a and 7 see Cloudflare values, and neither calls gh", () => {
     if (/\bgh /.test(step.run)) assert.equal(mapsCloudflare, false, `step ${step.id ?? step.name} calls gh with Cloudflare values`);
   }
   for (const step of cloudflare) assert.equal(step.env.GH_TOKEN, undefined);
+});
+
+test("the preview job runs only for a successful pull request run of this repository's ci.yml", () => {
+  const { if: condition } = job(preview);
+  const pr = { event: "pull_request", head_branch: "feature" };
+  assert.equal(evaluate(condition, context(pr)), true);
+  for (const fields of [
+    { event: "push" },
+    { conclusion: "failure" },
+    { path: ".github/workflows/other.yml" },
+    { head_repository: { full_name: "fork/sosie" } },
+  ]) {
+    assert.equal(evaluate(condition, context({ ...pr, ...fields })), false, JSON.stringify(fields));
+  }
+});
+
+test("a run of another workflow fails the preview identity step before any artifact call", () => {
+  const { calls, outputs } = runJob({ event: "pull_request", workflow_id: 1 }, preview);
+  assert.notEqual(outputs.identity.status, 0);
+  assert.equal(outputs.artifact, undefined);
+});
+
+test("only the preview deploy step sees Cloudflare values, and it calls no gh", () => {
+  const all = steps(preview);
+  const step = all.find((candidate) => candidate.id === "deploy");
+  preview.split("\n").forEach((line, i) => {
+    if (/CLOUDFLARE_|secrets\./.test(line)) assert.ok(i >= step.first && i <= step.last, `line ${i + 1} outside the deploy step: ${line.trim()}`);
+  });
+  assert.doesNotMatch(step.run, /\bgh /);
+  assert.equal(step.env.GH_TOKEN, undefined);
+});
+
+function previewDeploy(branch, version = "7") {
+  const step = steps(preview).find((candidate) => candidate.id === "deploy");
+  const project = JSON.stringify({ success: true, result: { name: "sosie", production_branch: "main" } });
+  const deployed = JSON.stringify({
+    type: "pages-deploy-detailed",
+    environment: "preview",
+    deployment_trigger: { metadata: { commit_hash: "a".repeat(40) } },
+    url: "https://0123abcd.sosie-2zn.pages.dev",
+    alias: "https://feature-x.sosie-2zn.pages.dev",
+  });
+  return runStep(step, { HEAD_BRANCH: branch, HEAD_SHA: "a".repeat(40), CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "acct" }, "exit 9", {
+    curl: `while [ $# -gt 0 ]; do [ "$1" = -o ] && printf '%s' '${project}' > "$2"; shift; done`,
+    npx: `echo '${deployed}' > "$WRANGLER_OUTPUT_FILE_PATH"`,
+  }, (dir) => {
+    mkdirSync(join(dir, "site/build/_app"), { recursive: true });
+    writeFileSync(join(dir, "site/build/_app/version.json"), JSON.stringify({ version }));
+  });
+}
+
+function previewHeaders(headers) {
+  const step = steps(preview).find((candidate) => candidate.id === "headers");
+  const dir = mkdtempSync(join(tmpdir(), "site-preview-"));
+  try {
+    mkdirSync(join(dir, "site/build"), { recursive: true });
+    writeFileSync(join(dir, "site/build/_headers"), headers);
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", step.run], { env: { ...process.env, RUNNER_TEMP: dir } });
+    return { status: result.status, headers: readFileSync(join(dir, "site/build/_headers"), "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("the preview _headers detach the noindex header that Pages adds", () => {
+  assert.deepEqual(previewHeaders("/*\n  X-Content-Type-Options: nosniff\n"), {
+    status: 0,
+    headers: "/*\n  X-Content-Type-Options: nosniff\n\n/*\n  ! X-Robots-Tag\n",
+  });
+});
+
+test("a build whose _headers sets X-Robots-Tag gets no preview", () => {
+  assert.notEqual(previewHeaders("/*\n  x-robots-tag: noindex\n").status, 0);
+});
+
+test("a run without a site-build artifact counts as skipped only when its site job was skipped", () => {
+  const answers = (site) => `case "$*" in
+  *actions/workflows/ci.yml*) echo ${CANONICAL_ID} ;;
+  *artifacts*) echo '{"artifacts":[]}' ;;
+  *runs/42/attempts/3/jobs*) echo ${site} ;;
+  *) exit 9 ;;
+esac`;
+  const fields = { event: "pull_request", head_branch: "feature" };
+  assert.equal(runJob(fields, preview, answers("skipped")).outputs.artifact.output, "found=false\n");
+  assert.notEqual(runJob(fields, preview, answers("success")).outputs.artifact.status, 0);
+});
+
+test("the preview deploy publishes the deployment URL and its build version", () => {
+  const { status, calls, output } = previewDeploy("feature/x");
+  assert.equal(status, 0);
+  assert.ok(calls.some((call) => call.startsWith("npx ") && call.includes("--branch=feature/x")), calls.join("\n"));
+  assert.equal(output, "url=https://0123abcd.sosie-2zn.pages.dev\nversion=7\n");
+});
+
+test("the preview deploy refuses a version that is not a decimal timestamp before Wrangler runs", () => {
+  const { status, calls } = previewDeploy("feature/x", "7\nurl=https://evil.example");
+  assert.notEqual(status, 0);
+  assert.ok(calls.every((call) => !call.startsWith("npx ")), calls.join("\n"));
+});
+
+test("the preview deploy refuses the production branch before Wrangler runs", () => {
+  const { status, calls } = previewDeploy("main");
+  assert.notEqual(status, 0);
+  assert.ok(calls.every((call) => !call.startsWith("npx ")), calls.join("\n"));
 });
 
 const BUILD = {

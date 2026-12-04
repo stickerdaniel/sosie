@@ -4,7 +4,7 @@ use sosie_core::{
     chart as bars, encode, rasterize, Chart, ChartError, EncodeError, FontError, Fonts, Limits,
     Pack, RenderError,
 };
-use sosie_resolve::draw::{self, DrawError};
+use sosie_resolve::draw::{self, DrawError, Finding};
 use sosie_resolve::{Method, Rate, Resolved, Response};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -226,13 +226,65 @@ pub fn register_font(bytes: Vec<u8>) -> Result<(), SosieError> {
     Ok(())
 }
 
+#[wasm_bindgen(typescript_custom_section)]
+const WARNING_TYPES: &str = r#"
+export interface Warning {
+  code: string;
+  element: string;
+  impact: "loss" | "info";
+  origin: "resolve" | "render";
+}
+"#;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = JSON, js_name = parse)]
+    fn json_parse(text: &str) -> JsValue;
+}
+
+#[wasm_bindgen]
+pub struct Rendered {
+    bytes: Vec<u8>,
+    warnings: String,
+}
+
+#[wasm_bindgen]
+impl Rendered {
+    #[wasm_bindgen(getter)]
+    pub fn bytes(&self) -> Vec<u8> {
+        self.bytes.clone()
+    }
+
+    #[wasm_bindgen(getter, unchecked_return_type = "Warning[]")]
+    pub fn warnings(&self) -> JsValue {
+        json_parse(&self.warnings)
+    }
+}
+
+fn warnings_json(found: &[Finding]) -> String {
+    serde_json::Value::Array(
+        found
+            .iter()
+            .map(|f| {
+                serde_json::json!({
+                    "code": f.code.as_str(),
+                    "element": f.element,
+                    "impact": f.impact().as_str(),
+                    "origin": f.origin.as_str(),
+                })
+            })
+            .collect(),
+    )
+    .to_string()
+}
+
 #[wasm_bindgen]
 pub fn render(
     resolved: &[u8],
     theme: Theme,
     format: Format,
     width: f32,
-) -> Result<Vec<u8>, SosieError> {
+) -> Result<Rendered, SosieError> {
     let resolved = parse(resolved)?;
     let fonts = fonts_for(needed(&resolved)?)?;
     let opts = Options {
@@ -246,7 +298,10 @@ pub fn render(
     };
     let layout = draw::layout(&resolved, &fonts, &opts).map_err(drawn)?;
     let pixmap = rasterize(&fonts, &layout.list, DPR, &opts.limits).map_err(rastered)?;
-    encode(&pixmap, format.into()).map_err(encoded)
+    Ok(Rendered {
+        bytes: encode(&pixmap, format.into()).map_err(encoded)?,
+        warnings: warnings_json(&draw::findings(&resolved, [&layout.report])),
+    })
 }
 
 #[wasm_bindgen]

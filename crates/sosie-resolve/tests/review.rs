@@ -52,7 +52,7 @@ fn warnings(c: &ReviewCommentSurface) -> Vec<(String, String)> {
         .map(|r| {
             r.warnings
                 .iter()
-                .map(|w| (w.code.clone(), w.element.clone()))
+                .map(|w| (w.code.as_str().to_string(), w.element.clone()))
                 .collect()
         })
         .unwrap_or_default()
@@ -284,7 +284,7 @@ fn the_copilot_reviewer_gets_an_unlabelled_header_and_a_warning() {
         let special = r.resolve.is_some_and(|c| {
             c.warnings
                 .iter()
-                .any(|n| n.code == "header-special-unsupported")
+                .any(|n| n.code.as_str() == "header-special-unsupported")
         });
         (r.author.badges, special)
     };
@@ -987,7 +987,7 @@ fn review_notes(r: &ReviewSurface, code: &str) -> Vec<String> {
     r.resolve
         .iter()
         .flat_map(|c| &c.warnings)
-        .filter(|w| w.code == code)
+        .filter(|w| w.code.as_str() == code)
         .map(|w| w.element.clone())
         .collect()
 }
@@ -1023,7 +1023,7 @@ fn each_canary_review_resolves_by_link_to_its_resolved_fixture() {
         let posted: Vec<_> = recorded
             .warnings
             .into_iter()
-            .filter(|w| w.code != "write-unverified")
+            .filter(|w| w.code.as_str() != "write-unverified")
             .collect();
         assert_eq!(cost.warnings, posted, "{id}");
         assert_eq!(cost.calls, recorded.calls + 1, "{id}");
@@ -1417,5 +1417,44 @@ fn a_ghost_review_reserves_no_avatar_call() {
         assert_eq!(r.threads.len(), count as usize);
         let json = Resolved::Review(r).to_json();
         assert!(Resolved::parse(json.as_bytes()).is_ok(), "{json}");
+    }
+}
+
+#[test]
+fn unreviewed_markup_in_the_highlighter_answer_becomes_a_loss_note() {
+    let f = fixture("r3-multi-line-py");
+    let wrapped = |html: &str| {
+        html.replace(
+            "<pre class=\"notranslate\">",
+            "<pre class=\"notranslate\"><div class=\"newthing\">",
+        )
+        .replace("</pre>", "</div></pre>")
+    };
+    let renamed = |html: &str| html.replace("pl-c1", "pl-zz");
+    let sibling = |html: &str| format!("{html}\n<p dir=\"auto\"><kbd>Copy</kbd></p>");
+    for (name, edit, element) in [
+        (
+            "wrapper",
+            &wrapped as &dyn Fn(&str) -> String,
+            "div.newthing",
+        ),
+        ("class", &renamed, "span.pl-zz"),
+        ("sibling", &sibling, "p in #root"),
+    ] {
+        let mut canary = Canary::new(Spans::Always);
+        for html in canary.recorded.values_mut() {
+            *html = edit(html);
+        }
+        let c = resolve_single(&canary, &single_spec(&f, &canary.head)).unwrap();
+        let rows = c.thread.rows.iter().map(|r| &r.html);
+        let suggested = c.thread.suggestions.iter().flatten().map(|r| &r.html);
+        for html in rows.chain(suggested) {
+            assert!(!html.contains("<div"), "{name}: {html}");
+        }
+        assert!(
+            notes(&c, "unknown-element").iter().any(|e| e == element),
+            "{name}: {:?}",
+            warnings(&c)
+        );
     }
 }

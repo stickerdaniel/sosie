@@ -3,8 +3,8 @@ use crate::ModelError;
 use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{DiffRow, Event, Side, Thread};
 use sosie_core::github::{
-    render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Instant,
-    MarkdownError, Options, Origin, Page, Person, Report, Review, TimeError,
+    render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Impact,
+    Instant, MarkdownError, Options, Origin, Page, Person, Report, Review, TimeError, WarningCode,
 };
 use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits};
 use std::fmt;
@@ -62,6 +62,59 @@ impl From<CommentError> for DrawError {
 pub struct Layout {
     pub list: DisplayList,
     pub report: Report,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Source {
+    Resolve,
+    Render,
+}
+
+impl Source {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Source::Resolve => "resolve",
+            Source::Render => "render",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Finding {
+    pub code: WarningCode,
+    pub element: String,
+    pub origin: Source,
+}
+
+impl Finding {
+    pub fn impact(&self) -> Impact {
+        self.code.impact()
+    }
+}
+
+pub fn findings<'r>(
+    resolved: &Resolved,
+    reports: impl IntoIterator<Item = &'r Report>,
+) -> Vec<Finding> {
+    let notes = resolved.cost().map_or(&[][..], |c| c.warnings.as_slice());
+    let mut out: Vec<Finding> = notes
+        .iter()
+        .map(|n| Finding {
+            code: n.code,
+            element: n.element.clone(),
+            origin: Source::Resolve,
+        })
+        .chain(reports.into_iter().flat_map(|r| {
+            r.warnings.iter().map(|w| Finding {
+                code: w.code,
+                element: w.element.clone(),
+                origin: Source::Render,
+            })
+        }))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 pub fn text(resolved: &Resolved, limits: &Limits) -> Result<String, DrawError> {

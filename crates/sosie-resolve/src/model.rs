@@ -3,6 +3,7 @@ use base64::Engine;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use sosie_core::github::WarningCode;
 use std::fmt;
 
 pub const MAX_INPUT_BYTES: usize = 8 << 20;
@@ -31,8 +32,25 @@ pub struct Html {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Note {
-    pub code: String,
+    #[serde(with = "code")]
+    pub code: WarningCode,
     pub element: String,
+}
+
+mod code {
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serializer};
+    use sosie_core::github::WarningCode;
+
+    pub fn serialize<S: Serializer>(code: &WarningCode, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(code.as_str())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<WarningCode, D::Error> {
+        let text = String::deserialize(d)?;
+        WarningCode::parse(&text)
+            .ok_or_else(|| D::Error::custom(format!("unknown warning code {text:?}")))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

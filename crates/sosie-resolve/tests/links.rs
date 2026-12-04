@@ -148,11 +148,9 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
                 "{at}"
             );
             assert!(
-                drawn
-                    .report
-                    .warnings
-                    .iter()
-                    .all(|w| w.code == "overflow-clipped" && drawn.report.clipped_lines > 0),
+                drawn.report.warnings.iter().all(
+                    |w| w.code.as_str() == "overflow-clipped" && drawn.report.clipped_lines > 0
+                ),
                 "{at}: {:?}",
                 drawn.report.warnings
             );

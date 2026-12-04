@@ -303,7 +303,9 @@ fn page_comments_within_the_gates() {
                     .report
                     .warnings
                     .iter()
-                    .filter(|w| w.code != "overflow-clipped" || out.report.clipped_lines == 0)
+                    .filter(|w| {
+                        w.code.as_str() != "overflow-clipped" || out.report.clipped_lines == 0
+                    })
                     .collect();
                 if !unexpected.is_empty() {
                     failures.push(format!("{key}: warnings {unexpected:?}"));

@@ -6,9 +6,11 @@ use super::comment::{
 use super::markdown::{
     code_inlines, line_boxes, render_markdown_with, Geometry, LineBox, Options, Report, Warning,
 };
+use super::markup::{self, Root};
 use super::octicon;
 use super::rules::{self, DiffPalette, Palette};
 use super::time::{relative_label, Instant};
+use super::warning::WarningCode;
 use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
@@ -524,7 +526,7 @@ impl Ctx<'_> {
         if clipped > 0 {
             self.clipped += clipped;
             self.warnings.push(Warning {
-                code: "overflow-clipped",
+                code: WarningCode::OverflowClipped,
                 element: "diff".to_string(),
             });
         }
@@ -643,6 +645,10 @@ impl Ctx<'_> {
             let text_x = code_x + CODE_PADDING;
             let wrap = prose(t.path).then_some(right - text_x - CODE_PADDING_RIGHT);
             for row in t.rows {
+                let max = self.opts.limits.max_nesting;
+                let found = markup::check(&row.html, Root::Row, max)
+                    .map_err(|depth| LimitError::Nesting { depth, max })?;
+                self.warnings.extend(found);
                 let text = self.row_text(p, row, wrap)?;
                 let h = if row.kind == RowKind::Hunk {
                     HUNK_ROW
@@ -994,7 +1000,7 @@ pub fn render_thread(
     let avatar = decode(&opts.limits, author.avatar)?;
     if avatar.is_none() {
         ctx.warnings.push(Warning {
-            code: "avatar-missing",
+            code: WarningCode::AvatarMissing,
             element: "img".to_string(),
         });
     }
@@ -1042,19 +1048,19 @@ pub fn render_review(
     let draws_avatar = !review.threads.is_empty() || (body_html.is_some() && !wide);
     if avatar.is_none() && draws_avatar {
         ctx.warnings.push(Warning {
-            code: "avatar-missing",
+            code: WarningCode::AvatarMissing,
             element: "img".to_string(),
         });
     }
     if review.threads.len() > VERIFIED_THREADS {
         ctx.warnings.push(Warning {
-            code: "review-size-unverified",
+            code: WarningCode::ReviewSizeUnverified,
             element: "review".to_string(),
         });
     }
     if review.event != Event::Comment {
         ctx.warnings.push(Warning {
-            code: "review-summary-derived",
+            code: WarningCode::ReviewSummaryDerived,
             element: "TimelineItem".to_string(),
         });
     }

@@ -10,8 +10,15 @@ interface Output {
 
 export type Job = (Output & { kind: "render"; packs: "load" | "skip" }) | (Output & { kind: "chart" });
 
+export interface Warning {
+  code: string;
+  element: string;
+  impact: "loss" | "info";
+  origin: "resolve" | "render";
+}
+
 export type Outcome =
-  | { ok: true; sha256: string; bytes: number; ms: number }
+  | { ok: true; sha256: string; bytes: number; ms: number; warnings: Warning[] }
   | { ok: false; code: string; message: string; trapped: boolean };
 
 export interface Request {

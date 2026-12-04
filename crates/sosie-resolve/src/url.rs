@@ -12,6 +12,7 @@ use crate::{
 use serde::Deserialize;
 use serde_json::Value;
 use sosie_core::github::comment::badges;
+use sosie_core::github::WarningCode;
 use sosie_core::Limits;
 use std::fmt;
 use std::num::NonZeroU64;
@@ -220,7 +221,7 @@ fn member(
 fn renamed(target: &Target, repo: &Repo, warnings: &mut Vec<Note>) {
     if !repo.same(&target.repo) {
         warnings.push(Note {
-            code: "repository-renamed".to_string(),
+            code: WarningCode::RepositoryRenamed,
             element: repo.to_string(),
         });
     }

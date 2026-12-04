@@ -146,7 +146,12 @@ fn comment(resolved: Resolved) -> CommentSurface {
 fn warnings(resolved: &Resolved) -> Vec<String> {
     resolved
         .cost()
-        .map(|c| c.warnings.iter().map(|w| w.code.clone()).collect())
+        .map(|c| {
+            c.warnings
+                .iter()
+                .map(|w| w.code.as_str().to_string())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -287,7 +292,7 @@ fn a_second_loss_keeps_the_body_and_warns_highlight_unavailable() {
     assert_eq!(
         resolved.cost().map(|c| c.warnings.clone()),
         Some(vec![Note {
-            code: "highlight-unavailable".to_string(),
+            code: sosie_core::github::WarningCode::HighlightUnavailable,
             element: "pre".to_string(),
         }])
     );

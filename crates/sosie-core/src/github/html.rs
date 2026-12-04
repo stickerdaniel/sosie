@@ -72,12 +72,32 @@ impl Tree {
     fn collect_text(&self, id: NodeId, out: &mut String) {
         match &self.nodes[id] {
             Node::Text(t) => out.push_str(t),
+            Node::Element { name, .. } if name == "img" => {
+                out.push_str(self.attr(id, "alt").unwrap_or_default());
+            }
             _ => {
                 for &c in &self.children[id] {
                     self.collect_text(c, out);
                 }
             }
         }
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn elements(&self) -> impl Iterator<Item = NodeId> + '_ {
+        let mut stack = vec![Self::ROOT];
+        std::iter::from_fn(move || {
+            while let Some(id) = stack.pop() {
+                stack.extend(self.children[id].iter().rev());
+                if matches!(self.nodes[id], Node::Element { .. }) {
+                    return Some(id);
+                }
+            }
+            None
+        })
     }
 
     pub fn depth(&self) -> usize {

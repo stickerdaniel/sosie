@@ -8,12 +8,13 @@ pub mod table;
 use output::{OutputError, Targets};
 use serde_json::json;
 use sosie_core::chart::NAME_WIDTH;
+use sosie_core::github::Impact;
 use sosie_core::github::{Instant, Options, Origin};
 use sosie_core::{
     chart, encode, rasterize, Chart, ChartError, Fonts, Format, LimitError, Limits, Pixmap,
     RenderError, Theme, WrappedName,
 };
-use sosie_resolve::draw::{self, DrawError, Layout};
+use sosie_resolve::draw::{self, DrawError, Finding, Layout};
 use sosie_resolve::model;
 use sosie_resolve::{
     AnySpec, Clock, Fetch, FetchError, NoCache, Request, Resolved, Response, Target,
@@ -70,6 +71,21 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    Done,
+    Simplified,
+}
+
+impl Status {
+    pub fn exit_code(self) -> u8 {
+        match self {
+            Status::Done => 0,
+            Status::Simplified => 3,
+        }
+    }
+}
 
 fn input(subject: impl Into<String>, reason: impl fmt::Display) -> Error {
     Error::Input {
@@ -265,7 +281,10 @@ impl Fetch for LazyNet {
     }
 }
 
-pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) -> Result<(), Error> {
+pub fn run(
+    args: impl IntoIterator<Item = OsString>,
+    stdout: &mut impl Write,
+) -> Result<Status, Error> {
     let clock = SystemClock {
         start: std::time::Instant::now(),
     };
@@ -278,9 +297,9 @@ pub fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write) ->
     )
 }
 
-pub fn exit(result: Result<(), Error>) -> std::process::ExitCode {
+pub fn exit(result: Result<Status, Error>) -> std::process::ExitCode {
     match result {
-        Ok(()) => std::process::ExitCode::SUCCESS,
+        Ok(status) => std::process::ExitCode::from(status.exit_code()),
         Err(e) => {
             eprintln!("{e}");
             std::process::ExitCode::from(e.exit_code())
@@ -294,22 +313,23 @@ pub fn run_with(
     stdout: &mut impl Write,
     fetch: &dyn Fetch,
     clock: &dyn Clock,
-) -> Result<(), Error> {
+) -> Result<Status, Error> {
     let out = |stdout: &mut dyn Write, text: &str| {
         writeln!(stdout, "{text}").map_err(|e| failure("stdout", e))
     };
-    match parse(args)? {
+    let done = match parse(args)? {
         Invocation::GlobalHelp => out(stdout, &table::global_usage()),
         Invocation::Help(c) => out(stdout, &table::usage(c)),
         Invocation::Version => out(stdout, &format!("sosie {}", env!("CARGO_PKG_VERSION"))),
         Invocation::Run(p) => match p.command.name {
             "chart" => chart_command(&p, stdin, stdout),
-            "render" => render_command(&p, stdin, stdout),
+            "render" => return render_command(&p, stdin, stdout),
             "explain" => explain_command(&p, stdin, stdout),
             "resolve" => resolve_command(&p, stdin, stdout, fetch, clock),
             other => unreachable!("command {other} has no handler"),
         },
-    }
+    };
+    done.map(|()| Status::Done)
 }
 
 fn read_input(
@@ -459,7 +479,11 @@ fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
     draw::layout(&s.resolved, &s.fonts, opts).map_err(|e| drawn(e, &s.name))
 }
 
-fn render_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> Result<(), Error> {
+fn render_command(
+    p: &Parsed,
+    stdin: &mut dyn Read,
+    stdout: &mut impl Write,
+) -> Result<Status, Error> {
     let format = p.format()?;
     let light_opts = options(p, Theme::Light)?;
     let dark_opts = options(p, Theme::Dark)?;
@@ -473,20 +497,36 @@ fn render_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> 
             })?;
         Ok((pixmap, layout))
     };
-    let (light, layout) = draw(&light_opts)?;
-    let (dark, _) = draw(&dark_opts)?;
+    let (light, light_layout) = draw(&light_opts)?;
+    let (dark, dark_layout) = draw(&dark_opts)?;
     write_images(&p.positionals[1], format, [light, dark], stdout)?;
+    let found = draw::findings(&s.resolved, [&light_layout.report, &dark_layout.report]);
     let mut stderr = io::stderr().lock();
-    for w in &layout.report.warnings {
-        let _ = writeln!(stderr, "sosie: warning: {}: {}", w.code, w.element);
+    for f in &found {
+        let _ = writeln!(stderr, "sosie: warning: {}", shown_finding(f));
     }
-    Ok(())
+    let lost = found.iter().any(|f| f.impact() == Impact::Loss);
+    Ok(if lost && p.value("--allow-fallback").is_none() {
+        Status::Simplified
+    } else {
+        Status::Done
+    })
+}
+
+fn shown_finding(f: &Finding) -> String {
+    format!(
+        "{}: {} ({}, {})",
+        f.code,
+        f.element,
+        f.impact(),
+        f.origin.as_str()
+    )
 }
 
 fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> Result<(), Error> {
     let s = surface(&p.positionals[0], stdin)?;
     let mut themes = serde_json::Map::new();
-    let mut warnings = Vec::new();
+    let mut reports = Vec::new();
     let mut clipped = 0;
     for (theme, label) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
         let opts = options(p, theme)?;
@@ -500,14 +540,25 @@ fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) ->
                 "pixels": [(w * opts.dpr).round(), (h * opts.dpr).round()],
             }),
         );
-        warnings = layout.report.warnings;
         clipped = layout.report.clipped_lines;
+        reports.push(layout.report);
     }
     let kind = s.resolved.kind();
+    let warnings: Vec<_> = draw::findings(&s.resolved, &reports)
+        .iter()
+        .map(|f| {
+            json!({
+                "code": f.code.as_str(),
+                "element": f.element,
+                "impact": f.impact().as_str(),
+                "origin": f.origin.as_str(),
+            })
+        })
+        .collect();
     let report = json!({
         "kind": kind,
         "themes": themes,
-        "warnings": warnings.iter().map(|w| json!({ "code": w.code, "element": w.element })).collect::<Vec<_>>(),
+        "warnings": warnings,
         "clippedLines": clipped,
         "resolve": s.resolved.cost(),
     });
@@ -595,7 +646,13 @@ fn resolve_command(
     }
     let mut stderr = io::stderr().lock();
     for w in resolved.cost().map_or(&[][..], |c| c.warnings.as_slice()) {
-        let _ = writeln!(stderr, "sosie: warning: {}: {}", w.code, w.element);
+        let _ = writeln!(
+            stderr,
+            "sosie: warning: {}: {} ({})",
+            w.code,
+            w.element,
+            w.code.impact()
+        );
     }
     Ok(())
 }

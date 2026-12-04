@@ -5,12 +5,25 @@ import { compare, images, LOCK, sha256, SLOTS, slots } from "../../tools/slots.m
 
 type Lock = Record<string, string>;
 
+interface Warning {
+  code: string;
+  element: string;
+  impact: "loss" | "info";
+  origin: "resolve" | "render";
+}
+
+interface Rendered {
+  readonly bytes: Uint8Array;
+  readonly warnings: Warning[];
+  free(): void;
+}
+
 interface Module {
   initSync(options: { module: Uint8Array }): unknown;
   packs(resolved: Uint8Array): string[];
   register_font(bytes: Uint8Array): void;
   text(resolved: Uint8Array): string;
-  render(resolved: Uint8Array, theme: number, format: number, width: number): Uint8Array;
+  render(resolved: Uint8Array, theme: number, format: number, width: number): Rendered;
   chart(metrics: Uint8Array, theme: number, format: number, width: number): Uint8Array;
   Theme: { Light: number; Dark: number };
   Format: { Png: number; Webp: number };
@@ -22,6 +35,7 @@ export interface Options {
   out: string;
   slots?: string;
   lock?: string;
+  list?: ReturnType<typeof slots>;
 }
 
 const SITE = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -53,16 +67,24 @@ export function verify(dir: string, lock: Lock): string[] {
 
 export async function generate(options: Options): Promise<number> {
   const sosie = await load(options.wasm);
-  const list = slots(options.root, options.slots ?? SLOTS);
+  const list = options.list ?? slots(options.root, options.slots ?? SLOTS);
   const theme = { light: sosie.Theme.Light, dark: sosie.Theme.Dark };
   const format = { png: sosie.Format.Png, webp: sosie.Format.Webp };
   rmSync(options.out, { recursive: true, force: true });
   mkdirSync(options.out, { recursive: true });
   for (const { slot, width, theme: name, format: encoding, file } of images(list)) {
     const input = new TextEncoder().encode(slot.input);
-    if (slot.export === "render") for (const pack of sosie.packs(input)) sosie.register_font(readFileSync(join(options.root, FONTS, pack)));
-    const draw = slot.export === "chart" ? sosie.chart : sosie.render;
-    writeFileSync(join(options.out, file), draw(input, theme[name], format[encoding], width));
+    if (slot.export === "chart") {
+      writeFileSync(join(options.out, file), sosie.chart(input, theme[name], format[encoding], width));
+      continue;
+    }
+    for (const pack of sosie.packs(input)) sosie.register_font(readFileSync(join(options.root, FONTS, pack)));
+    const rendered = sosie.render(input, theme[name], format[encoding], width);
+    const { bytes, warnings } = rendered;
+    rendered.free();
+    const lost = warnings.filter((w) => w.impact === "loss");
+    if (lost.length) throw new Error(`${file}: ${lost.map((w) => `${w.code}: ${w.element} (${w.origin})`).join(", ")} simplifies the render`);
+    writeFileSync(join(options.out, file), bytes);
   }
   const lock: Lock = JSON.parse(readFileSync(join(options.root, options.lock ?? LOCK), "utf8"));
   const errors = verify(options.out, lock);

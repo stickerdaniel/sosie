@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { release } from "../plugins/readme.ts";
 import { installTabs } from "../plugins/repo.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
-import { LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
+import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { headerRules } from "./headers.ts";
 
 const site = resolve(".");
@@ -242,6 +242,21 @@ test("a slot whose fixture is outside the parity suite fails the build", async (
   expect(JSON.parse(readFileSync(join(root, `tests/fixtures/github/markdown/${fallback}.json`), "utf8")).suite).toBe("fallback");
   const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", blocks: [["m55-release-notes", 0], [fallback, 0]] }));
   expect(outcome).toContain(`${fallback}: fixture is not in the parity suite`);
+});
+
+test("a slot whose render loses content fails the build before the lock check", async () => {
+  const list = slots(root);
+  const html = JSON.parse(readFileSync(join(root, "tests/fixtures/github/markdown/f03-task-list.json"), "utf8")).markdownHtml;
+  list[1] = { ...list[1]!, input: JSON.stringify({ kind: "markdown", body: { html, origin: "markdown-endpoint" } }) };
+  const first = images(list).find((image) => image.slot === list[1])!;
+  const copy = scratch();
+  try {
+    await expect(generate({ ...defaults(), list, out: copy })).rejects.toThrow(
+      new Error(`${first.file}: unsupported-element: input (render) simplifies the render`),
+    );
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 });
 
 test("the Markdown slot splits a fixture into its top-level blocks and keeps a nested block whole", () => {

@@ -159,6 +159,11 @@ for (const scheme of THEMES) {
       test.skip(browserName !== "chromium", "one engine covers the noscript markup");
       const context = await browser.newContext({ javaScriptEnabled: false, colorScheme: scheme, viewport: { width, height: 900 } });
       const page = await context.newPage();
+      const tileRequests: string[] = [];
+      page.on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path.startsWith("/renders/") && !path.startsWith("/renders/hero-")) tileRequests.push(path);
+      });
       await page.goto("/", { waitUntil: "networkidle" });
       const tiles = page.locator("[data-tile]");
       await expect(tiles).toHaveCount(6);
@@ -171,6 +176,7 @@ for (const scheme of THEMES) {
         expect(await image.getAttribute("alt")).toBeTruthy();
         await expect(tile.locator("svg:visible")).toHaveCount(0);
       }
+      expect(tileRequests.filter((path) => !path.endsWith("-light.png"))).toEqual([]);
       await context.close();
     });
   }

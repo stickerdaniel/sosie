@@ -36,16 +36,18 @@
       height={image.height}
       class={["block h-auto max-w-full [@media(scripting:none)]:hidden", shown[image.theme]]}
     ></svg>
-    <noscript
-      ><img
-        src={image.src}
-        width={image.width}
-        height={image.height}
-        {alt}
-        decoding="async"
-        data-theme-image={image.theme}
-        class={["block h-auto max-w-full", shown[image.theme]]}
-      /></noscript
-    >
+    {#if image.theme === "light"}
+      <noscript
+        ><img
+          src={image.src}
+          width={image.width}
+          height={image.height}
+          {alt}
+          decoding="async"
+          data-theme-image={image.theme}
+          class="block h-auto max-w-full"
+        /></noscript
+      >
+    {/if}
   {/if}
 {/each}

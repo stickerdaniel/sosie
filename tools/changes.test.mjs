@@ -1,0 +1,195 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { flags, verdict } from "./changes.mjs";
+
+const script = join(dirname(fileURLToPath(import.meta.url)), "changes.mjs");
+
+const ALL = { rust: true, web: true, site: true };
+const RUST = { rust: true, web: false, site: false };
+const RUST_SITE = { rust: true, web: false, site: true };
+const RUST_WEB = { rust: true, web: true, site: false };
+const SITE = { rust: false, web: false, site: true };
+
+const CASES = {
+  "crates/sosie-core/src/lib.rs": ALL,
+  "crates/sosie-resolve/src/review.rs": ALL,
+  "crates/sosie-web/src/lib.rs": ALL,
+  "crates/sosie-web/tests/traces/comment.json": ALL,
+  "crates/sosie-cli/src/main.rs": RUST_WEB,
+  "crates/sosie-resolve-net/src/lib.rs": RUST,
+  "assets/fonts/fonts.lock.json": ALL,
+  "Cargo.toml": ALL,
+  "Cargo.lock": ALL,
+  "rust-toolchain.toml": ALL,
+  "examples/comment/resolved.json": ALL,
+  "examples/expected.json": ALL,
+  "tests/fixtures/github/markdown/m34-rust.json": RUST_WEB,
+  "tests/fixtures/github/avatars/u1.png": RUST_WEB,
+  "tests/fixtures/github/review/r1.json": RUST_WEB,
+  "tests/golden/page/comment/light-390/m34-rust.json": RUST_WEB,
+  "tests/golden/stamps.json": RUST_WEB,
+  "tests/canary.rs": RUST,
+  "docs/gallery/manifest.json": ALL,
+  "docs/gallery/m36-python-390-light-sosie.png": ALL,
+  "tools/gallery.mjs": ALL,
+  "tools/check-docs.mjs": ALL,
+  "tools/changes.mjs": ALL,
+  ".github/workflows/ci.yml": ALL,
+  ".github/workflows/release.yml": RUST,
+  "tools/oracle/capture.sh": RUST,
+  "tools/canary/run.mjs": RUST,
+  "tools/release/package.sh": RUST,
+  "SPEC.md": RUST,
+  "SECURITY.md": RUST,
+  "bench-budgets.json": RUST,
+  "README.md": RUST_SITE,
+  "docs/GALLERY.md": RUST_SITE,
+  "tools/golden-stamp.mjs": RUST_SITE,
+  "unknown/new.txt": RUST_SITE,
+  "site/src/lib/sosie/worker.ts": SITE,
+  "site/static/_headers": SITE,
+  "site/package.json": SITE,
+};
+
+function repo(files) {
+  const root = mkdtempSync(join(tmpdir(), "changes-"));
+  const run = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  run("init", "-q", "-b", "main");
+  run("config", "user.email", "test@example.com");
+  run("config", "user.name", "test");
+  run("config", "commit.gpgsign", "false");
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const move = (from, to) => {
+    mkdirSync(dirname(join(root, to)), { recursive: true });
+    run("mv", from, to);
+  };
+  for (const [path, text] of Object.entries(files)) write(path, text);
+  run("add", "-A");
+  run("commit", "-qm", "base");
+  return { root, run, write, move, base: run("rev-parse", "HEAD") };
+}
+
+function commit(r, change) {
+  change(r);
+  r.run("add", "-A");
+  r.run("commit", "-qm", "change");
+  return r.run("rev-parse", "HEAD");
+}
+
+const flagsFor = (r, base, head) => {
+  const out = execFileSync("node", [script, base, head], { cwd: r.root, encoding: "utf8" });
+  return Object.fromEntries(out.trim().split("\n").map((line) => line.split("=")).map(([k, v]) => [k, v === "true"]));
+};
+
+const content = (n) => Array.from({ length: n }, (_, i) => `line ${i}\n`).join("");
+
+for (const [path, expected] of Object.entries(CASES)) {
+  test(`a change to ${path} sets ${JSON.stringify(expected)}`, () => {
+    assert.deepEqual(flags([path]), expected);
+  });
+}
+
+test("a fixture renamed into site/ counts the old and the new path", (t) => {
+  const r = repo({ "tests/fixtures/github/markdown/m34-rust.json": content(40) });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.move("tests/fixtures/github/markdown/m34-rust.json", "site/m34-rust.json"));
+  assert.match(r.run("diff", "--name-status", "-M", `${r.base}...${head}`), /^R100/);
+  assert.deepEqual(flagsFor(r, r.base, head), ALL);
+});
+
+test("a file renamed out of site/ into tests/ counts the old and the new path", (t) => {
+  const r = repo({ "site/fixture.json": content(40) });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.move("site/fixture.json", "tests/fixtures/github/markdown/fixture.json"));
+  assert.deepEqual(flagsFor(r, r.base, head), ALL);
+});
+
+test("a deleted gallery entry file sets web", (t) => {
+  const r = repo({ "docs/gallery/m36-python-390-light-sosie.png": content(40), "site/a.txt": "a" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.run("rm", "-q", "docs/gallery/m36-python-390-light-sosie.png"));
+  assert.deepEqual(flagsFor(r, r.base, head), ALL);
+});
+
+test("a deleted canary fixture sets rust and web", (t) => {
+  const r = repo({ "tests/fixtures/github/review/r1.json": content(40) });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.run("rm", "-q", "tests/fixtures/github/review/r1.json"));
+  assert.deepEqual(flagsFor(r, r.base, head), RUST_WEB);
+});
+
+test("a path with spaces and non-ASCII characters keeps its class", (t) => {
+  const r = repo({ "keep.txt": "x" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.write("site/static/über uns.txt", "x"));
+  assert.deepEqual(flagsFor(r, r.base, head), SITE);
+});
+
+test("only the changes of the head branch count", (t) => {
+  const r = repo({ "keep.txt": "x" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  r.run("checkout", "-qb", "topic");
+  const head = commit(r, () => r.write("site/index.html", "x"));
+  r.run("checkout", "-q", "main");
+  const base = commit(r, () => r.write("crates/sosie-core/src/lib.rs", "x"));
+  assert.deepEqual(flagsFor(r, base, head), SITE);
+});
+
+test("a missing or zero base sets every flag", (t) => {
+  const r = repo({ "keep.txt": "x" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.write("site/index.html", "x"));
+  assert.deepEqual(flagsFor(r, "0".repeat(40), head), ALL);
+  assert.deepEqual(flagsFor(r, "", head), ALL);
+  assert.deepEqual(flagsFor(r, "1".repeat(40), head), ALL);
+});
+
+const needs = (rust, results) => ({
+  changes: { result: "success", outputs: { rust: String(rust), web: "false", site: "true" } },
+  ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])),
+});
+
+const done = (result) => ({ check: result, test: result, determinism: result });
+
+test("ci passes when every job succeeded", () => {
+  assert.deepEqual(verdict(needs(true, done("success"))), []);
+});
+
+test("ci passes when the Rust jobs skipped while rust is false", () => {
+  assert.deepEqual(verdict(needs(false, done("skipped"))), []);
+});
+
+test("ci fails when a Rust job skipped while rust is true", () => {
+  assert.deepEqual(verdict(needs(true, { ...done("success"), test: "skipped" })), ["test: skipped while rust is true"]);
+});
+
+test("ci fails on a failed or cancelled job", () => {
+  assert.deepEqual(verdict(needs(true, { ...done("success"), check: "failure", determinism: "cancelled" })), [
+    "check: failure while rust is true",
+    "determinism: cancelled while rust is true",
+  ]);
+  assert.deepEqual(verdict(needs(false, { ...done("skipped"), test: "failure" })), ["test: failure while rust is false"]);
+});
+
+test("ci fails when changes did not succeed", () => {
+  const failed = { ...needs(false, done("skipped")), changes: { result: "failure", outputs: {} } };
+  assert.deepEqual(verdict(failed), [
+    "changes: failure",
+    "check: skipped while rust is unset",
+    "test: skipped while rust is unset",
+    "determinism: skipped while rust is unset",
+  ]);
+});
+
+test("ci fails on a missing job and on a job without a rule", () => {
+  const { determinism, ...rest } = done("success");
+  assert.deepEqual(verdict(needs(true, { ...rest, wasm: "success" })), ["wasm: no rule", "determinism: missing while rust is true"]);
+});

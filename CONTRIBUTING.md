@@ -10,9 +10,10 @@ sosie measures its output against Chromium. A change is done when the gates in [
 
 ## Checks
 
-CI runs these commands on every pull request. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
 
 ```sh
+node --test tools/changes.test.mjs
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 tools/check-forbid-unsafe.sh

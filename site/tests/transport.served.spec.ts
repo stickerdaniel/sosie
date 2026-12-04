@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { ServerResponse } from "node:http";
 import type { Need } from "../src/lib/sosie/driver.ts";
-import { EXPOSE, expect, sequence, stream, test } from "./mock.ts";
+import { EXPOSE, expect, sequence, test } from "./mock.ts";
 import type { Direct, Feed, Ran, Run } from "./replay/worker.ts";
 import { siteHeaders } from "./headers.ts";
 import { trace } from "./traces.ts";
@@ -162,13 +162,18 @@ test.describe("caps and deadlines", () => {
     expect(r.result.delivered).toBe(0);
   });
 
-  test("a streamed answer past the answer cap ends the link with nothing delivered", async ({ page, mock }) => {
-    mock.handle((_request, response) => stream(response, 256 * MiB));
+  test("a streamed answer one byte past the answer cap closes the open connection with nothing delivered", async ({ page, mock }) => {
+    let closed = false;
+    mock.handle((_request, response) => {
+      response.on("close", () => (closed = true));
+      response.writeHead(200, EXPOSE);
+      response.write(Buffer.alloc(16 * MiB + 1, 0x20));
+    });
     const r = await calls(page, 1);
     expect(code(r)).toBe("response-too-large");
+    expect(r.result.read).toBe(16 * MiB + 1);
     expect(r.result.delivered).toBe(0);
-    expect(r.result.read).toBeGreaterThan(16 * MiB);
-    expect(r.result.read).toBeLessThanOrEqual(20 * MiB);
+    await expect.poll(() => closed).toBe(true);
   });
 
   test("a hanging answer ends with fetch-timeout after 10 s", async ({ page, mock }) => {

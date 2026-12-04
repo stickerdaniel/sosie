@@ -45,10 +45,10 @@ grep "  $archive\$" SHA256SUMS | shasum -a 256 -c &&
   ~/.local/bin/sosie --version
 ```
 
-GitHub attests each archive's build. To build the [v0.3.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.3.0) from source with Rust and Cargo:
+GitHub attests each archive's build. To build the [v0.4.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.4.0) from source with Rust and Cargo:
 
 ```sh
-cargo install --git https://github.com/stickerdaniel/sosie --tag v0.3.0 --locked sosie-cli
+cargo install --git https://github.com/stickerdaniel/sosie --tag v0.4.0 --locked sosie-cli
 ```
 
 ## Example

@@ -794,7 +794,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "sosie-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde_json",
  "sosie-core",
@@ -804,7 +804,7 @@ dependencies = [
 
 [[package]]
 name = "sosie-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "cpu-time",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "sosie-resolve"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "pulldown-cmark",
@@ -838,7 +838,7 @@ dependencies = [
 
 [[package]]
 name = "sosie-resolve-net"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "sosie-resolve",
  "ureq",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "sosie-web"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "serde_json",

@@ -222,7 +222,7 @@ const BUILD = {
 
 const stageRun = steps(ci).find((step) => step.name === "Stage the site artifact").run;
 
-function artifact({ files = BUILD, after = () => {} } = {}) {
+function artifact({ files = BUILD, after = () => {}, stream = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "site-artifact-"));
   try {
     for (const [path, bytes] of Object.entries(files)) {
@@ -231,8 +231,9 @@ function artifact({ files = BUILD, after = () => {} } = {}) {
     }
     execFileSync("bash", ["-eo", "pipefail", "-c", stageRun], { cwd: dir });
     after(join(dir, "site-build"));
-    execFileSync("zip", ["-qry", join(dir, "a.zip"), "."], { cwd: join(dir, "site-build") });
-    return readFileSync(join(dir, "a.zip"));
+    const out = join(dir, "a.zip");
+    const zip = execFileSync("zip", ["-qry", stream ? "-" : out, "."], { cwd: join(dir, "site-build"), maxBuffer: 1 << 26 });
+    return stream ? zip : readFileSync(out);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -283,6 +284,13 @@ test("a local header whose compression method differs from the central directory
   rejects(zip, /local header disagrees with the central directory/);
 });
 
+test("a data descriptor whose CRC differs from the central directory fails", () => {
+  const zip = Buffer.from(artifact());
+  const descriptor = zip.indexOf(Buffer.from([0x50, 0x4b, 0x07, 0x08]));
+  zip.writeUInt32LE(zip.readUInt32LE(descriptor + 4) ^ 1, descriptor + 4);
+  rejects(zip, /data descriptor disagrees with the central directory/);
+});
+
 test("an entry with a ../ path fails", () => {
   const zip = artifact({ after: (dir) => writeFileSync(join(dir, "xx-escape.txt"), "x") });
   const patched = Buffer.from(zip.toString("latin1").replaceAll("xx-escape.txt", "../escape.txt"), "latin1");
@@ -290,7 +298,7 @@ test("an entry with a ../ path fails", () => {
 });
 
 test("a symlink fails", () => {
-  rejects(artifact({ after: (dir) => symlinkSync("index.html", join(dir, "build/link.html")) }), /link\.html: mode 120[0-7]{3} is not a regular file/);
+  rejects(artifact({ after: (dir) => symlinkSync("index.html", join(dir, "build/link.html")), stream: false }), /link\.html: mode 120[0-7]{3} is not a regular file/);
 });
 
 test("a Pages runtime entrypoint fails", () => {

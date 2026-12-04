@@ -90,7 +90,15 @@ export function readZip(zip) {
       throw new Error(`${name}: local header disagrees with the central directory`);
     }
     if (data + packed > start) throw new Error(`${name}: data runs into the central directory`);
-    regions.push([local, data + packed, name]);
+    let stop = data + packed;
+    if (sizesInDescriptor) {
+      if (stop + 4 <= start && zip.readUInt32LE(stop) === 0x08074b50) stop += 4;
+      if (stop + 12 > start || zip.readUInt32LE(stop) !== crc || zip.readUInt32LE(stop + 4) !== packed || zip.readUInt32LE(stop + 8) !== unpacked) {
+        throw new Error(`${name}: data descriptor disagrees with the central directory`);
+      }
+      stop += 12;
+    }
+    regions.push([local, stop, name]);
 
     total += unpacked;
     if (total > MAX_BYTES) throw new Error(`zip: more than ${MAX_BYTES} bytes unpacked`);

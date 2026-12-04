@@ -238,3 +238,4 @@ The determinism cases cover four text cases (ASCII, emoji, CJK and right-to-left
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The fonts in [`assets/fonts`](assets/fonts) are under the SIL Open Font License 1.1.
+

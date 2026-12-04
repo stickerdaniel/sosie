@@ -19,3 +19,4 @@ Out of scope: output that differs from GitHub without a security impact. Report 
 ## Supported versions
 
 Reports apply to the [latest release](https://github.com/stickerdaniel/sosie/releases/latest) and to the `main` branch. A fix ships in a new release.
+

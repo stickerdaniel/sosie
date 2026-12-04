@@ -61,7 +61,7 @@ function joined(parts: Uint8Array[], length: number): Uint8Array {
 
 async function send(need: Need, counts: Counts, link: AbortSignal): Promise<Received | Failed> {
   if (!allowed(need)) return { code: "fetch-refused", message: `${need.method} ${need.url} is outside ${HOSTS.join(" and ")}` };
-  if (counts.fetches >= MAX_FETCHES) return { code: "budget-exceeded", message: `${need.url} would be request ${counts.fetches + 1}, past ${MAX_FETCHES}` };
+  if (counts.fetches > MAX_FETCHES) return { code: "budget-exceeded", message: `${need.url} would be request ${counts.fetches + 1}, past ${MAX_FETCHES}` };
   if (link.aborted) return { code: "fetch-timeout", message: `the link passed its ${LINK_MS} ms deadline before ${need.url}` };
   const limit = Math.min(ANSWER_CAP, LINK_TOTAL - counts.delivered);
   const over = (bytes: number): Failed =>

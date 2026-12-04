@@ -59,8 +59,8 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   const texts = await page.locator("h1, h1 + p, h2, h2 + p, h3, figcaption p").allTextContents();
   expect(texts.length).toBeGreaterThan(10);
   for (const text of texts) expect(markdown).toContain(text.trim());
-  const commands = installTabs(root).map((tab) => tab.command);
-  for (const command of commands) expect(markdown).toContain(`\`\`\`sh\n${command}\n\`\`\``);
+  for (const tab of installTabs(root)) expect(markdown).toContain(`### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``);
+  expect(markdown).toContain("```powershell\nirm https://sosie.page/install.ps1 | iex\n```");
   expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
 });
 

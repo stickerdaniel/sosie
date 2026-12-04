@@ -29,7 +29,7 @@ function installBlocks(root: string): string[][] {
 const SHELL = "curl -fsSL https://sosie.page/install | sh";
 const POWERSHELL = "irm https://sosie.page/install.ps1 | iex";
 
-type InstallTab = { label: string; command: string };
+type InstallTab = { label: string; command: string; shell: "sh" | "powershell" };
 
 export function installTabs(root: string): InstallTab[] {
   const { version } = release(root);
@@ -40,10 +40,10 @@ export function installTabs(root: string): InstallTab[] {
   const cargo = lines.find((line) => line.startsWith("cargo install "))!;
   if (!cargo.includes(` --tag ${version} `)) throw new Error(`README.md: "${cargo}" installs no ${version}`);
   return [
-    { label: "macOS", command: SHELL },
-    { label: "Linux", command: SHELL },
-    { label: "Windows", command: POWERSHELL },
-    { label: "Cargo", command: cargo },
+    { label: "macOS", command: SHELL, shell: "sh" },
+    { label: "Linux", command: SHELL, shell: "sh" },
+    { label: "Windows", command: POWERSHELL, shell: "powershell" },
+    { label: "Cargo", command: cargo, shell: "sh" },
   ];
 }
 
@@ -76,7 +76,7 @@ export function homeMarkdown(root: string): string {
     `The example on the page is [a review comment on ${path}](${example}), drawn by sosie in GitHub's light and dark themes.`,
     "## Install",
     `[${version} is out](${url}).`,
-    ...installTabs(root).map((tab) => `### ${tab.label}\n\n\`\`\`sh\n${tab.command}\n\`\`\``),
+    ...installTabs(root).map((tab) => `### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``),
     `## ${HOME.surfaces.heading}`,
     HOME.surfaces.text,
     TILES.map((tile) => `- **${tile.title}**: ${tile.text}`).join("\n"),

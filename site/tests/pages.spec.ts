@@ -125,6 +125,22 @@ test("the install box ends at the copy button after the widest script command an
   expect(copy.x - (code.x + code.width)).toBeLessThan(16);
 });
 
+test("the install command fades at the right edge only while more of it is hidden", async ({ page }) => {
+  await visit(page, "/", "light", 1440);
+  const box = page.locator("#install");
+  await expect(box.getByRole("tabpanel")).not.toHaveAttribute("data-more");
+  await box.getByRole("tab", { name: "Cargo" }).click();
+  await expect(box.getByRole("tabpanel")).toHaveAttribute("data-more");
+  await box.getByRole("tabpanel").evaluate((panel) => panel.scrollTo({ left: panel.scrollWidth }));
+  await expect(box.getByRole("tabpanel")).not.toHaveAttribute("data-more");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await box.getByRole("tab", { name: "macOS" }).click();
+  await expect(box.getByRole("tabpanel")).toHaveAttribute("data-more");
+  await box.getByRole("tabpanel").evaluate((panel) => panel.scrollTo({ left: panel.scrollWidth }));
+  await expect(box.getByRole("tabpanel")).not.toHaveAttribute("data-more");
+});
+
 test("every image has a width, a height and alt text", async ({ page }) => {
   await page.goto("/");
   const missing = await page.locator("img").evaluateAll((imgs) =>

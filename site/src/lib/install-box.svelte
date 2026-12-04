@@ -10,6 +10,19 @@
   let copied = $state<string>();
   const parts = (command: string) => command.split(/(https:\/\/\S+)/).filter(Boolean);
 
+  function fade(node: HTMLElement) {
+    const update = () => node.toggleAttribute("data-more", node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
+    const resize = new ResizeObserver(update);
+    resize.observe(node);
+    node.addEventListener("scroll", update, { passive: true });
+    return {
+      destroy() {
+        resize.disconnect();
+        node.removeEventListener("scroll", update);
+      },
+    };
+  }
+
   async function copy() {
     await navigator.clipboard.writeText(tabs.find((tab) => tab.label === active)!.command);
     copied = active;
@@ -37,16 +50,18 @@
       {#each tabs as tab (tab.label)}
         <Tabs.Content
           value={tab.label}
-          class="w-0 min-w-full overflow-x-auto rounded-l-xl [scrollbar-width:none] focus-visible:mask-none {tab.command.length > widest.length
-            ? 'mask-r-from-[calc(100%-40px)]'
-            : 'max-[460px]:mask-r-from-[calc(100%-40px)]'}"
+          class="w-0 min-w-full overflow-x-auto rounded-l-xl [scrollbar-width:none] focus-visible:mask-none data-more:mask-r-from-[calc(100%-40px)]"
         >
-          <pre
+          {#snippet child({ props })}
+            <div {...props} use:fade>
+              <pre
             class="py-[13px] pl-4 font-mono text-[13px] leading-normal font-medium whitespace-pre text-fg"><code
               ><span class="text-fg-muted select-none">$ </span>{#each parts(tab.command) as part, index (index)}{#if part.startsWith("https://")}<span
                     class="text-string">{part}</span
                   >{:else}{part}{/if}{/each}</code
             ></pre>
+            </div>
+          {/snippet}
         </Tabs.Content>
       {/each}
     </div>

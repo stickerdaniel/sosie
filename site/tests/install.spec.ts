@@ -1,0 +1,166 @@
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+
+const SCRIPT = readFileSync("static/install", "utf8");
+const LATEST = "9.9.0";
+const PINNED = "9.8.0";
+const PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64"];
+
+type Machine = { os: string; arch: string; glibc?: string };
+type Run = { status: number | null; stdout: string; stderr: string };
+
+let server: Server;
+let releases: string;
+let work: string;
+let assets: Map<string, Buffer>;
+const requests: string[] = [];
+
+function archive(version: string, platform: string): Buffer {
+  const name = `sosie-${version}-${platform}`;
+  const stage = mkdtempSync(join(work, "stage-"));
+  mkdirSync(join(stage, name));
+  writeFileSync(join(stage, name, "sosie"), `#!/bin/sh\necho "sosie ${version} ${platform}"\n`, { mode: 0o755 });
+  const tar = spawnSync("tar", ["-czf", "-", "-C", stage, name], { maxBuffer: 1 << 24 });
+  expect(tar.status, String(tar.stderr)).toBe(0);
+  return tar.stdout;
+}
+
+function release(version: string) {
+  const sums: string[] = [];
+  for (const platform of PLATFORMS) {
+    const name = `sosie-${version}-${platform}.tar.gz`;
+    const bytes = archive(version, platform);
+    assets.set(`/releases/download/v${version}/${name}`, bytes);
+    sums.push(`${createHash("sha256").update(bytes).digest("hex")}  ${name}`);
+  }
+  assets.set(`/releases/download/v${version}/SHA256SUMS`, Buffer.from(`${sums.join("\n")}\n`));
+}
+
+test.beforeAll(async () => {
+  work = mkdtempSync(join(tmpdir(), "sosie-install-"));
+  assets = new Map();
+  release(LATEST);
+  release(PINNED);
+  server = createServer((request, response) => {
+    requests.push(request.url!);
+    if (request.url === "/releases/latest") {
+      response.writeHead(302, { location: `${releases}/tag/v${LATEST}` }).end();
+      return;
+    }
+    const body = assets.get(request.url!);
+    response.writeHead(body ? 200 : 404).end(body);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  releases = `http://127.0.0.1:${(server.address() as AddressInfo).port}/releases`;
+});
+
+test.afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(work, { recursive: true, force: true });
+});
+
+test.beforeEach(() => {
+  requests.length = 0;
+});
+
+function fakeBin({ os, arch, glibc }: Machine): string {
+  const bin = mkdtempSync(join(work, "bin-"));
+  writeFileSync(join(bin, "uname"), `#!/bin/sh\ncase "$1" in -s) echo ${os} ;; -m) echo ${arch} ;; *) exit 1 ;; esac\n`, { mode: 0o755 });
+  writeFileSync(join(bin, "getconf"), glibc ? `#!/bin/sh\necho "glibc ${glibc}"\n` : "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  writeFileSync(join(bin, "sysctl"), "#!/bin/sh\necho 0\n", { mode: 0o755 });
+  return bin;
+}
+
+function install(machine: Machine, args: string[] = [], env: Record<string, string> = {}): Promise<Run & { home: string }> {
+  const home = mkdtempSync(join(work, "home-"));
+  const { SOSIE_VERSION: _version, SOSIE_INSTALL_DIR: _dir, ...inherited } = process.env;
+  const child = spawn("sh", ["-s", "--", ...args], {
+    env: { ...inherited, HOME: home, SHELL: "/bin/zsh", PATH: `${fakeBin(machine)}:${process.env.PATH}`, SOSIE_RELEASES_URL: releases, ...env },
+  });
+  child.stdin.end(SCRIPT);
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk) => (stdout += chunk));
+  child.stderr.on("data", (chunk) => (stderr += chunk));
+  return new Promise((resolve) => child.on("close", (status) => resolve({ status, stdout, stderr, home })));
+}
+
+const LINUX: Machine = { os: "Linux", arch: "x86_64", glibc: "2.39" };
+
+test("without options the script installs the latest release into a new ~/.local/bin and prints the PATH line", async () => {
+  const run = await install(LINUX);
+  expect(run.status, run.stderr).toBe(0);
+  const bin = join(run.home, ".local/bin");
+  expect(run.stdout).toContain(`installed ${bin}/sosie`);
+  expect(run.stdout).toContain(`sosie ${LATEST} linux-x64`);
+  expect(run.stdout).toContain(`echo 'export PATH="${bin}:$PATH"' >> "${run.home}/.zshrc"`);
+  expect(spawnSync(join(bin, "sosie"), { encoding: "utf8" }).stdout).toBe(`sosie ${LATEST} linux-x64\n`);
+  expect(requests).toEqual(["/releases/latest", `/releases/download/v${LATEST}/sosie-${LATEST}-linux-x64.tar.gz`, `/releases/download/v${LATEST}/SHA256SUMS`]);
+});
+
+test("--version and SOSIE_VERSION install the named release without asking for the latest", async () => {
+  for (const [args, env] of [[["--version", PINNED], {}], [[], { SOSIE_VERSION: `v${PINNED}` }]] as const) {
+    requests.length = 0;
+    const dir = join(mkdtempSync(join(work, "pinned-")), "deep", "bin");
+    const run = await install(LINUX, [...args], { ...env, SOSIE_INSTALL_DIR: dir });
+    expect(run.status, run.stderr).toBe(0);
+    expect(spawnSync(join(dir, "sosie"), { encoding: "utf8" }).stdout).toBe(`sosie ${PINNED} linux-x64\n`);
+    expect(requests).not.toContain("/releases/latest");
+  }
+});
+
+test("each machine gets the archive of its system and CPU", async () => {
+  for (const [machine, platform] of [
+    [{ os: "Darwin", arch: "arm64" }, "darwin-arm64"],
+    [{ os: "Darwin", arch: "x86_64" }, "darwin-x64"],
+    [{ os: "Linux", arch: "aarch64", glibc: "2.35" }, "linux-arm64"],
+  ] as const) {
+    const run = await install(machine);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain(`sosie ${LATEST} ${platform}`);
+  }
+});
+
+test("an archive whose SHA-256 differs from SHA256SUMS installs nothing", async () => {
+  const path = `/releases/download/v${LATEST}/sosie-${LATEST}-linux-x64.tar.gz`;
+  const genuine = assets.get(path)!;
+  assets.set(path, Buffer.concat([genuine, Buffer.from([0])]));
+  try {
+    const run = await install(LINUX);
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain(`sosie-${LATEST}-linux-x64.tar.gz has SHA-256`);
+    expect(existsSync(join(run.home, ".local/bin/sosie"))).toBe(false);
+  } finally {
+    assets.set(path, genuine);
+  }
+});
+
+test("an unsupported system, CPU or libc is refused before any download", async () => {
+  for (const [machine, message] of [
+    [{ os: "FreeBSD", arch: "amd64" }, "sosie has no build for FreeBSD"],
+    [{ os: "Linux", arch: "i686", glibc: "2.39" }, "sosie has no build for the i686 CPU"],
+    [{ os: "Linux", arch: "x86_64", glibc: "2.31" }, "needs glibc 2.35 or newer, and this system has glibc 2.31"],
+    [{ os: "Linux", arch: "x86_64" }, "this system has no glibc"],
+  ] as const) {
+    const run = await install(machine);
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain(message);
+    expect(existsSync(join(run.home, ".local"))).toBe(false);
+  }
+  expect(requests).toEqual([]);
+});
+
+test("a version with a path or shell character is refused", async () => {
+  for (const version of ["../1.0.0", "1.0.0/x", "1.0;id"]) {
+    const run = await install(LINUX, ["--version", version]);
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain("is no sosie version");
+  }
+  expect(requests).toEqual([]);
+});

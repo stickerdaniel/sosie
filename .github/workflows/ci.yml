@@ -227,6 +227,8 @@ jobs:
         run: bun run check
       - name: Lint
         run: bun run lint
+      - name: Install script
+        run: shellcheck -s sh static/install
       - name: Build
         run: bun run build
       - name: Replay test module

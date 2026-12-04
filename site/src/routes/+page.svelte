@@ -12,10 +12,10 @@
   const tileImages = (id: string) => Object.values(slot(id).images)[0]!;
   const heroImages = slot("hero").images;
   const preloads = [
-    { media: "(prefers-color-scheme: dark) and (max-width: 899px)", href: heroImages[390]!.dark.src },
-    { media: "(prefers-color-scheme: dark) and (min-width: 900px)", href: heroImages[1011]!.dark.src },
-    { media: "(prefers-color-scheme: light) and (max-width: 899px)", href: heroImages[390]!.light.src },
-    { media: "(prefers-color-scheme: light) and (min-width: 900px)", href: heroImages[1011]!.light.src },
+    { media: "(prefers-color-scheme: dark) and (max-width: 899px)", href: heroImages[390]!.dark.webp },
+    { media: "(prefers-color-scheme: dark) and (min-width: 900px)", href: heroImages[1011]!.dark.webp },
+    { media: "(prefers-color-scheme: light) and (max-width: 899px)", href: heroImages[390]!.light.webp },
+    { media: "(prefers-color-scheme: light) and (min-width: 900px)", href: heroImages[1011]!.light.webp },
   ];
   const alt = {
     dark: `A review comment on ${hero.path} with a suggested change that replaces a loop with one iterator, drawn by sosie in GitHub's dark theme`,

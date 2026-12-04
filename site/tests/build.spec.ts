@@ -66,6 +66,12 @@ test("each engine project lists the four transport spec files", () => {
   }
 });
 
+test("the home page text, hidden panels included, stays in the range of the subset site fonts", async ({ page }) => {
+  await page.setContent(readFileSync("build/index.html", "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
+  const text = await page.evaluate(() => document.body.textContent ?? "");
+  expect([...new Set(text)].filter((char) => !/[\x20-\x7E\u2026\n\t]/.test(char))).toEqual([]);
+});
+
 test("a broken internal link fails the build", () => {
   const copy = scratch();
   try {
@@ -83,7 +89,7 @@ test("a broken internal link fails the build", () => {
       encoding: "utf8",
       env: { ...process.env, SOSIE_BUILD_SHA: "0".repeat(40) },
     });
-    expect(build.stdout + build.stderr).toContain("renders: 16 PNGs match");
+    expect(build.stdout + build.stderr).toContain("renders: 32 files match");
     expect(build.status).not.toBe(0);
     expect(build.stdout + build.stderr).toContain("/nowhere");
   } finally {
@@ -115,7 +121,30 @@ test("every slot input parses as the planned kind and page", async () => {
 
 test("the built renders equal their lock", () => {
   expect(verify("build/renders", lock)).toEqual([]);
-  expect(Object.keys(lock)).toHaveLength(16);
+  expect(Object.keys(lock)).toHaveLength(32);
+});
+
+test("each built WebP draws the same canvas pixels as its locked PNG", async ({ page }) => {
+  const pngs = Object.keys(lock).filter((file) => file.endsWith(".png"));
+  expect(pngs).toHaveLength(16);
+  for (const png of pngs) {
+    const webp = png.replace(/\.png$/, ".webp");
+    const url = (file: string, type: string) => `data:${type};base64,${readFileSync(join("build/renders", file)).toString("base64")}`;
+    const decoded = await page.evaluate(
+      async (sources) => {
+        const decode = async (source: string) => {
+          const bitmap = await createImageBitmap(await (await fetch(source)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+          context.drawImage(bitmap, 0, 0);
+          return { size: `${bitmap.width}x${bitmap.height}`, data: context.getImageData(0, 0, bitmap.width, bitmap.height).data };
+        };
+        const [png, webp] = [await decode(sources.png), await decode(sources.webp)];
+        return { png: png.size, webp: webp.size, differing: png.data.filter((value, index) => value !== webp.data[index]).length };
+      },
+      { png: url(png, "image/png"), webp: url(webp, "image/webp") },
+    );
+    expect(decoded, webp).toEqual({ png: decoded.png, webp: decoded.png, differing: 0 });
+  }
 });
 
 test("a built PNG swapped for another decodable PNG of the same size fails the lock check", () => {

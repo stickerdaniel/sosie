@@ -15,10 +15,10 @@
   });
 </script>
 
-{#each Object.values(images) as image (image.src)}
+{#each Object.values(images) as image (image.webp)}
   {#if loaded}
     <img
-      src={image.src}
+      src={image.webp}
       width={image.width}
       height={image.height}
       {alt}
@@ -39,7 +39,7 @@
     {#if image.theme === "light"}
       <noscript
         ><img
-          src={image.src}
+          src={image.webp}
           width={image.width}
           height={image.height}
           {alt}

@@ -26,14 +26,14 @@
   <div data-render-theme={theme} class="dot-grid flex justify-center bg-canvas px-4 py-7 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14">
     <picture>
       {#if forced}
-        <source media="(max-width: 899px)" srcset={narrow[forced].src} width={narrow[forced].width} height={narrow[forced].height} />
+        <source media="(max-width: 899px)" srcset={narrow[forced].webp} width={narrow[forced].width} height={narrow[forced].height} />
       {:else}
-        <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.src} width={narrow.dark.width} height={narrow.dark.height} />
-        <source media="(prefers-color-scheme: dark)" srcset={wide.dark.src} width={wide.dark.width} height={wide.dark.height} />
-        <source media="(max-width: 899px)" srcset={narrow.light.src} width={narrow.light.width} height={narrow.light.height} />
+        <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.webp} width={narrow.dark.width} height={narrow.dark.height} />
+        <source media="(prefers-color-scheme: dark)" srcset={wide.dark.webp} width={wide.dark.width} height={wide.dark.height} />
+        <source media="(max-width: 899px)" srcset={narrow.light.webp} width={narrow.light.width} height={narrow.light.height} />
       {/if}
       <img
-        src={wide[forced ?? FALLBACK].src}
+        src={wide[forced ?? FALLBACK].webp}
         width={wide.light.width}
         height={wide.light.height}
         alt={alt[theme ?? FALLBACK]}
@@ -63,7 +63,7 @@
     </ToggleGroup.Root>
     {#each [{ images: narrow, only: "min-[900px]:hidden" }, { images: wide, only: "max-[899px]:hidden" }] as size (size.only)}
       <a
-        href={size.images[theme ?? FALLBACK].src}
+        href={size.images[theme ?? FALLBACK].png}
         download="thread-{theme ?? FALLBACK}.png"
         class={[
           "inline-flex h-8 items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg",

@@ -13,7 +13,7 @@ interface Module {
   render(resolved: Uint8Array, theme: number, format: number, width: number): Uint8Array;
   chart(metrics: Uint8Array, theme: number, format: number, width: number): Uint8Array;
   Theme: { Light: number; Dark: number };
-  Format: { Png: number };
+  Format: { Png: number; Webp: number };
 }
 
 export interface Options {
@@ -42,7 +42,6 @@ export async function load(wasm: string): Promise<Module> {
 export function hashes(dir: string): Lock {
   return Object.fromEntries(
     readdirSync(dir)
-      .filter((file) => file.endsWith(".png"))
       .sort()
       .map((file) => [file, sha256(readFileSync(join(dir, file)))]),
   );
@@ -56,13 +55,14 @@ export async function generate(options: Options): Promise<number> {
   const sosie = await load(options.wasm);
   const list = slots(options.root, options.slots ?? SLOTS);
   const theme = { light: sosie.Theme.Light, dark: sosie.Theme.Dark };
+  const format = { png: sosie.Format.Png, webp: sosie.Format.Webp };
   rmSync(options.out, { recursive: true, force: true });
   mkdirSync(options.out, { recursive: true });
-  for (const { slot, width, theme: name, file } of images(list)) {
+  for (const { slot, width, theme: name, format: encoding, file } of images(list)) {
     const input = new TextEncoder().encode(slot.input);
     if (slot.export === "render") for (const pack of sosie.packs(input)) sosie.register_font(readFileSync(join(options.root, FONTS, pack)));
     const draw = slot.export === "chart" ? sosie.chart : sosie.render;
-    writeFileSync(join(options.out, file), draw(input, theme[name], sosie.Format.Png, width));
+    writeFileSync(join(options.out, file), draw(input, theme[name], format[encoding], width));
   }
   const lock: Lock = JSON.parse(readFileSync(join(options.root, options.lock ?? LOCK), "utf8"));
   const errors = verify(options.out, lock);
@@ -72,5 +72,5 @@ export async function generate(options: Options): Promise<number> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const count = await generate(defaults());
-  console.log(`renders: ${count} PNGs match ${LOCK}`);
+  console.log(`renders: ${count} files match ${LOCK}`);
 }

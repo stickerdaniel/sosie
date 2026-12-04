@@ -9,7 +9,7 @@ type Licence = { title: string; path: string; text: string };
 
 const FONT_LICENCES = "assets/fonts/licenses";
 const SITE_FONTS = [
-  ["Mona Sans, site font", "site/static/fonts/mona-sans-OFL.txt"],
+  ["Sosie Sans, a subset of Mona Sans, site font", "site/static/fonts/mona-sans-OFL.txt"],
   ["JetBrains Mono, site font", "site/static/fonts/jetbrains-mono-OFL.txt"],
 ] as const;
 const RENDERS = "site/static/renders";

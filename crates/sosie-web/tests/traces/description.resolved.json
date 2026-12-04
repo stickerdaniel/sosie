@@ -1,0 +1,14 @@
+{
+  "body": {
+    "html": "<p dir=\"auto\">Comments on this issue are Markdown fixtures for sosie. Each one is test data.</p>",
+    "origin": "posted"
+  },
+  "kind": "markdown",
+  "resolve": {
+    "calls": 1,
+    "context": "stickerdaniel/sosie-canary",
+    "ms": 0,
+    "origin": "posted",
+    "warnings": []
+  }
+}

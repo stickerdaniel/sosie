@@ -1,0 +1,21 @@
+{
+  "exchanges": [
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "text": "{\"_links\":{\"html\":{\"href\":\"https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159469\"},\"pull_request\":{\"href\":\"https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/14\"},\"self\":{\"href\":\"https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments/4767159469\"}},\"author_association\":\"OWNER\",\"body\":\"```suggestion\\n    let weight = parts.next()?.trim().parse::<u32>().ok()?;\\n```\",\"commit_id\":\"ef607305ee621ea0c7da5cbee2193ec12b8cbb0a\",\"copilot_code_review_severity\":null,\"copilot_code_review_sources\":[],\"created_at\":\"2026-12-02T09:11:00Z\",\"diff_hunk\":\"@@ -8,14 +8,14 @@ pub struct Item {\\n pub fn parse_line(line: &str) -> Option<Item> {\\n     let mut parts = line.split(',');\\n     let name = parts.next()?.trim().to_string();\\n-    let weight = parts.next()?.trim().parse().ok()?;\\n+    let weight: u32 = parts.next()?.trim().parse().ok()?;\",\"html_url\":\"https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159469\",\"id\":4767159469,\"is_copilot_code_review\":false,\"line\":11,\"node_id\":\"PRRC_kwDOV5juQ88AAAABHCUUrQ\",\"original_commit_id\":\"ef607305ee621ea0c7da5cbee2193ec12b8cbb0a\",\"original_line\":11,\"original_position\":5,\"original_start_line\":null,\"path\":\"src/parser.rs\",\"position\":5,\"pull_request_review_id\":6147756268,\"pull_request_url\":\"https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/14\",\"reactions\":{\"+1\":0,\"-1\":0,\"confused\":0,\"eyes\":0,\"heart\":0,\"hooray\":0,\"laugh\":0,\"rocket\":0,\"total_count\":0,\"url\":\"https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments/4767159469/reactions\"},\"side\":\"RIGHT\",\"start_line\":null,\"start_side\":null,\"subject_type\":\"line\",\"updated_at\":\"2026-12-02T09:11:01Z\",\"url\":\"https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments/4767159469\",\"user\":{\"avatar_url\":\"https://avatars.githubusercontent.com/u/63877413?v=4\",\"events_url\":\"https://api.github.com/users/stickerdaniel/events{/privacy}\",\"followers_url\":\"https://api.github.com/users/stickerdaniel/followers\",\"following_url\":\"https://api.github.com/users/stickerdaniel/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/stickerdaniel/gists{/gist_id}\",\"gravatar_id\":\"\",\"html_url\":\"https://github.com/stickerdaniel\",\"id\":63877413,\"login\":\"stickerdaniel\",\"node_id\":\"MDQ6VXNlcjYzODc3NDEz\",\"organizations_url\":\"https://api.github.com/users/stickerdaniel/orgs\",\"received_events_url\":\"https://api.github.com/users/stickerdaniel/received_events\",\"repos_url\":\"https://api.github.com/users/stickerdaniel/repos\",\"site_admin\":false,\"starred_url\":\"https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/stickerdaniel/subscriptions\",\"type\":\"User\",\"url\":\"https://api.github.com/users/stickerdaniel\",\"user_view_type\":\"public\"}}"
+      },
+      "headers": {
+        "X-RateLimit-Remaining": "3"
+      },
+      "method": "GET",
+      "requestBody": null,
+      "status": 200,
+      "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments/4767159469"
+    }
+  ],
+  "input": {
+    "link": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159469"
+  },
+  "now": 1796212800000
+}

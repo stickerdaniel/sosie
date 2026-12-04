@@ -833,6 +833,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sosie-core",
+ "sosie-resolve-net",
 ]
 
 [[package]]
@@ -847,6 +848,7 @@ dependencies = [
 name = "sosie-web"
 version = "0.2.0"
 dependencies = [
+ "base64 0.22.1",
  "serde_json",
  "sosie-core",
  "sosie-resolve",

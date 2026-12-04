@@ -4,134 +4,17 @@ use sosie_core::github::{render_comment, Comment, Instant, Options, Origin as Co
 use sosie_core::{rasterize, Fonts, Limits, Rect, Theme};
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Origin};
 use sosie_resolve::{
-    draw, resolve, resolve_url, Accept, Answer, Clock, Fetch, FetchError, Item, Method, NoCache,
-    PageKind, Rate, Repo, Request, ResolveError, Resolved, Response, Spec, Target,
+    draw, resolve, Accept, Answer, Item, NoCache, PageKind, Rate, Repo, Request, ResolveError,
+    Resolved, Response, Spec, Target,
 };
-use std::cell::RefCell;
 use std::num::NonZeroU64;
-use std::path::PathBuf;
 
-const API: &str = "https://api.github.com";
-const CANARY: &str = "stickerdaniel/sosie-canary";
-const CLOCK: &str = "2026-12-02T00:00:00Z";
-const NOW: u64 = 1_796_169_600;
-const AVATAR: &str = "https://avatars.githubusercontent.com/u/63877413?u=2e7697d3e83360e057d55dab2eef43cbd7b0cc15&v=4&size=48";
-const AVATAR_FILE: &str =
-    "avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png";
-const ISSUE_COMMENT: u64 = 7323763965;
-const PULL_COMMENT: u64 = 7323950088;
-const REVIEW_COMMENT: u64 = 4767159577;
+mod common;
+use common::recorded::*;
+
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const BLOCK_EDGE: f32 = 0.5;
 const SURFACE_HEIGHT: f32 = 1.0;
-
-fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn read(rel: &str) -> Vec<u8> {
-    let path = root().join(rel);
-    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-
-fn json(rel: &str) -> Value {
-    serde_json::from_slice(&read(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
-}
-
-fn recorded(name: &str) -> Vec<u8> {
-    read(&format!("tests/fixtures/github/{name}"))
-}
-
-fn answer(status: u16, body: Vec<u8>, rate: Rate) -> Response {
-    Response { status, body, rate }
-}
-
-fn ok(body: Vec<u8>) -> Response {
-    answer(200, body, Rate::default())
-}
-
-fn get(url: impl Into<String>, accept: Accept) -> Request {
-    Request {
-        method: Method::Get,
-        url: url.into(),
-        body: None,
-        accept,
-    }
-}
-
-fn comment_url(repo: &str, id: u64) -> String {
-    format!("{API}/repos/{repo}/issues/comments/{id}")
-}
-
-fn issue_url(repo: &str, n: u64) -> String {
-    format!("{API}/repos/{repo}/issues/{n}")
-}
-
-struct Recorded {
-    answers: RefCell<Vec<(Request, Response)>>,
-    seen: RefCell<Vec<Request>>,
-}
-
-impl Recorded {
-    fn new(answers: Vec<(Request, Response)>) -> Self {
-        Recorded {
-            answers: RefCell::new(answers),
-            seen: RefCell::new(Vec::new()),
-        }
-    }
-
-    fn calls(&self) -> usize {
-        self.seen.borrow().len()
-    }
-}
-
-impl Fetch for Recorded {
-    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
-        self.seen.borrow_mut().push(request.clone());
-        let mut answers = self.answers.borrow_mut();
-        let i = answers
-            .iter()
-            .position(|(r, _)| r == request)
-            .ok_or_else(|| FetchError {
-                code: "unrecorded",
-                reason: format!("{request:?}"),
-            })?;
-        Ok(answers.remove(i).1)
-    }
-}
-
-struct FixedClock;
-
-impl Clock for FixedClock {
-    fn now(&self) -> Instant {
-        Instant::parse(CLOCK).unwrap()
-    }
-
-    fn millis(&self) -> u64 {
-        0
-    }
-}
-
-fn link(url: &str, fetch: &Recorded) -> Result<Resolved, ResolveError> {
-    resolve_url(&Target::parse(url)?, fetch, &NoCache, &FixedClock)
-}
-
-fn canary_comment(id: u64, issue: u64) -> Vec<(Request, Response)> {
-    let mut answers = vec![
-        (
-            get(comment_url(CANARY, id), Accept::Html),
-            ok(recorded(&format!("links/comment-{id}.json"))),
-        ),
-        (
-            get(issue_url(CANARY, issue), Accept::Html),
-            ok(recorded(&format!("links/issue-{issue}.json"))),
-        ),
-    ];
-    if issue != 10 {
-        answers.push((get(AVATAR, Accept::Any), ok(recorded(AVATAR_FILE))));
-    }
-    answers
-}
 
 fn comment(resolved: Resolved) -> CommentSurface {
     match resolved {
@@ -581,21 +464,6 @@ fn a_deleted_author_resolves_as_ghost_without_avatar() {
     assert!(c.author.badges.is_empty());
     assert_eq!(c.page, PageKind::Issue);
     assert_eq!(fetch.calls(), 2);
-}
-
-fn reply() -> Recorded {
-    let mut body: Value = serde_json::from_slice(&recorded(&format!(
-        "links/review-comment-{REVIEW_COMMENT}.json"
-    )))
-    .unwrap();
-    body["in_reply_to_id"] = 4767159000u64.into();
-    Recorded::new(vec![(
-        get(
-            format!("{API}/repos/{CANARY}/pulls/comments/{REVIEW_COMMENT}"),
-            Accept::Json,
-        ),
-        ok(serde_json::to_vec(&body).unwrap()),
-    )])
 }
 
 #[test]

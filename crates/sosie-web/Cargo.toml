@@ -10,8 +10,16 @@ description = "WebAssembly bindings that render resolved GitHub surfaces and met
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+[features]
+replay-test = []
+
+[dependencies]
 sosie-core = { path = "../sosie-core" }
 sosie-resolve = { path = "../sosie-resolve" }
 serde_json = "1"
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 wasm-bindgen = "0.2.130"
+
+[dev-dependencies]
+base64 = "0.22"

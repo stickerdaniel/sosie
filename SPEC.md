@@ -100,9 +100,11 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 
 - Options: width 200 to 2,000 CSS px, dpr 1 to 4, font scale 0.5 to 2, theme light or dark, `page_y` from 0 to below 1. Each value outside its range fails with its code: `width-out-of-range`, `dpr-out-of-range`, `font-scale-out-of-range`, `page-y-out-of-range`.
 - Input limits: at most 1 MiB of HTML (`html-too-large`, checked before parsing) and an element depth of at most 128 (`nesting-too-deep`, checked after every 512 bytes of parsing, so a deeper body stops the parse early). The output limits of Limits apply to the drawn surface (`output-too-large`).
-- Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`, `div.markdown-alert`. Inline: `strong`, `b`, `em`, `i`, `del`, `s`, `strike`, `code`, `tt`, `a`, `g-emoji`, `br`, `span`. Top-level lists draw disc and decimal markers, a list inside a list circle and lower roman, deeper lists square and lower alpha.
-- Code blocks: the `pl-*` classes of GitHub's highlighter map to the prettylights tokens of `assets/primer-tokens.json`, with the class map of github-markdown-css 5.9.0. A line wider than the block is clipped at its edge and counted in `clipped_lines`.
-- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. The 14 fallback fixtures (table, task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
+- Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`, `div.markdown-alert`, `table` with `thead`, `tbody`, `tfoot`, `tr`, `th` and `td`. Inline: `strong`, `b`, `em`, `i`, `del`, `s`, `strike`, `code`, `tt`, `a`, `g-emoji`, `br`, `span`. Top-level lists draw disc and decimal markers, a list inside a list circle and lower roman, deeper lists square and lower alpha.
+- Code blocks: the `pl-*` classes of GitHub's highlighter map to the prettylights tokens of `assets/primer-tokens.json`, with the class map of github-markdown-css 5.9.0.
+- Tables: GitHub lays a table out as a block of `width: max-content; max-width: 100%` with collapsed 1 px borders. Each column's minimum is its widest unbreakable run plus padding and border, its maximum its widest unwrapped line. A table whose maximum fits takes the maximum widths; otherwise each column gets its minimum plus a share of the free width in proportion to its maximum minus its minimum, in 1/64 px, with the rest on the last column, as in Blink's `DistributeInlineSizeToComputedInlineSizeAuto`. `th` is bold and centered, cells take `align` or `style="text-align: …"`, cell text is vertically centered in its row, and every even body row takes the muted background. Row groups draw in source order, and every row draws borders for as many cells as the widest row holds; Chromium moves a `tfoot` below the body and draws no borders for missing cells. GitHub's pipe tables give every row the same cells and no `tfoot`. A list marker beside a table that starts its item takes the first row's bottom content edge as its baseline, and a disc, circle or square sits as many px higher as the subpixel ascent of its font is below the whole-pixel ascent, 1 px for Noto Sans at 14 px and a dpr above 1; `tests/fixtures/github/table-markers.json` holds the Chromium rows that `a_list_marker_sits_on_the_first_table_row_baseline` checks.
+- Overflow: GitHub scrolls a code block, a table or a diff row wider than its box, and the page shows the left part. sosie draws that view: the content is clipped at the box edge, each clipped line counts in `clipped_lines`, and the render adds the warning `overflow-clipped` with the element `pre`, `table` or `diff`.
+- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. The 13 fallback fixtures (task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
 - Layout runs left to right. The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left.
 - `page_y` is the fractional page y of the surface's top in CSS px. Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body. A standalone render uses 0.
 
@@ -111,6 +113,7 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 | Fonts, sizes, line heights, margins, paddings, borders, radii and colors of each element | captured | `crates/sosie-core/rules/github-web.json`, computed styles from 8 github.com pages in 4 variants by `tools/oracle/capture-rules.mjs`; `tools/oracle/gen-rules.mjs` writes `src/github/rules.rs`, CI checks it is current. Every captured `h6` is a last child, so h6 takes the bottom margin that h1 to h5 share |
 | `pl-*` class to token | source | github-markdown-css 5.9.0, `github-markdown.css` |
 | Alerts: padding 8 px by 16 px, the quote border width, a 16 px bottom margin, a title row of weight 500 and line height 1 with the 16 px octicon of the kind, drawn from a built-in path, 8 px before the text, both centered on the row; border and title colors are the `borderColor-*-emphasis` and `fgColor-*` tokens of `assets/primer-tokens.json` for accent (note), success (tip), done (important), attention (warning) and danger (caution) | source, captured | github-markdown-css 5.9.0, `.markdown-alert`; computed styles on github.com on 2026-12-04 in `tests/fixtures/github/alerts.json`; the `f02-alert` page captures |
+| Tables: cell padding 6 by 13 px, 1 px collapsed borders in `borderColor-default`, `th` weight 600, even body rows in `bgColor-muted`, 16 px bottom margin; column widths from Blink's auto table layout; the content box of a cell starts 1 px plus its padding right of its column edge | source, captured | github-markdown-css 5.9.0, `.markdown-body table`; Blink `core/layout/table/table_layout_utils.cc`, `DistributeInlineSizeToComputedInlineSizeAuto`; computed styles in `crates/sosie-core/rules/github-web.json`; the `f01` and `t01` to `t07` page captures |
 | Text y: the top of the text's parent box, the line box or a `code` box, rounds to whole CSS px on the page, then the integer ascent is added | source, probe | Blink `PhysicalBoxRect`, `core/paint/text_fragment_painter.cc:60` to 87, parent offset `core/paint/box_fragment_painter.cc:735` to 747 and 2096 to 2108; reference probe: 16 of 16 predicted glyph rows |
 | Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
 | Each inline item starts at the sum of the earlier items' widths, each rounded up to 1/64 px, with FreeType advances | source, probe | Blink `ShapeResult::SnappedWidth`, `platform/fonts/shaping/shape_result.h:173`, `core/layout/inline/line_breaker.cc:1437` to 1454; reference probe: `del` starts at 84.671875 and 203.296875 px |
@@ -166,6 +169,7 @@ sosie draws the comment box with its header, avatar, author, relative time and b
 - `ul`, `ol` and `li`: bulleted and numbered lists, also nested
 - `blockquote`: quotes, also nested
 - `div.markdown-alert`: alerts; the page captures cover the note kind, and a raster test checks the border color, octicon and title color of all five kinds against github.com
+- `table`, `th` and `td`: tables with aligned columns, inline content in cells, wrapped and clipped columns, also inside lists and quotes
 - `hr`: horizontal rules
 - `pre` and `div.highlight`: code blocks with GitHub's syntax colors
 - `one-line`, `multi-line` and `across-deleted`: suggested changes on one line, on several lines and across a deleted line
@@ -180,7 +184,6 @@ A fallback element draws its text in the style around it, and the render reports
 
 | Element | Content | Warning |
 | --- | --- | --- |
-| `table` | tables | `unsupported-element` |
 | `input` | task list checkboxes | `unsupported-element` |
 | `img` | images in the body | `unsupported-element` |
 | `details` | collapsed sections | `unsupported-element` |
@@ -211,7 +214,7 @@ The reference is Chromium 141.0.7390.37 in the container built from `tools/oracl
 - Text geometry: `tests/golden/synthetic/text`. Two seeded corpora, 4,224 layouts, block heights, line texts and line widths from Chromium. 192 of them, in `pre-tabs` and `mono-wrap`, end in one to three LF or consist of LF only.
 - Paint: `tests/golden/synthetic/paint`. Two seeded case sets of 240 cases each, border boxes from Chromium. The PNGs are in the release asset pinned by `tests/golden/pixels.lock.json`; `tools/fetch-goldens.sh` downloads and verifies it.
 - Inline geometry: `tests/golden/synthetic/inline`. 32 cases in `cases.json`, from the ten sections of issue 4: spans of 10 px Liberation Mono or 14 px Noto Sans with a line height of 80 and a tab size of 1, inline boxes, both directions, `overflow-wrap` `normal` and `anywhere`. `tools/oracle/capture-inline.sh` captures each case at dpr 1 and dpr 2: the block height, the x and baseline of each painted grapheme wider than 1/64 px, the inline box positions and the span background extents. `crates/sosie-core/tests/inline_parity.rs` requires the height exactly and every other value within 1/64 px.
-- Markdown pages: `tests/golden/page/markdown`. 75 fixtures from `tests/fixtures/github/markdown`, posted as comments to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh`. Geometry is in git, the 300 PNGs in `goldens-3`. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
+- Markdown pages: `tests/golden/page/markdown`. 82 fixtures from `tests/fixtures/github/markdown`, posted as comments to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh` on 2026-12-04, on a linux/amd64 host (AMD EPYC) after `verify.sh` passed on the same host. Geometry is in git, the 328 PNGs in `goldens-7`. 299 of the 300 PNGs of the 75 fixtures that `goldens-3` held on 2026-12-01 are equal byte for byte, and the last one pixel for pixel. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
 - Comment pages: `tests/golden/page/comment`. 40 of the same posted comments, 30 from issues 3, 4 and 5 and 10 from pull request 10 of `stickerdaniel/sosie-canary`, captured whole with their avatars by `tools/oracle/capture-comments.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T00:00:00Z. Geometry is in git, the 160 PNGs in `goldens-4`, the avatar in `tests/fixtures/github/avatars`. The crop is the comment's border box, with the header's menu control and the copy buttons masked. A capture fails when the comment ids on the page differ from the ids that `GET /repos/{repo}/issues/{n}/comments` lists. The stamp records the harness hash the capture ran with; the 2026-12-02 capture ran before that check, and the API listed exactly the 10 fixture ids on each page that day.
 - Review pages: `tests/golden/page/review`. 54 review threads and 5 whole reviews with the `COMMENT` event from `tests/fixtures/github/review`, posted to pull request 14 of `stickerdaniel/sosie-canary`, captured logged out by `tools/oracle/capture-reviews.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T12:00:00Z. The capture waits until GitHub's page has highlighted every deferred diff row and records the line texts and widths of each diff row, body and suggested row. Geometry is in git, the 236 PNGs in `goldens-6`. The crop is the border box of each thread and of each whole review's timeline item, with the comment menu (`.timeline-comment-actions`) masked. The capture ran on a GitHub-hosted `ubuntu-latest` runner (Intel Xeon Platinum 8573C, x86_64, run 46890691869) after `verify.sh` passed on the same runner. Run 46902212168 (Intel Xeon 6973P-C) captured again to add the diff row lines; its 236 PNGs equal `goldens-6` byte for byte, and the stamp records that runner. `tests/fixtures/github/review/api/highlight.json` holds the answers of `POST /markdown` for every highlighted block, and `resolved/` the resolved thread and review of each fixture; `resolved_fixtures_equal_a_fresh_resolve` checks both against a fresh resolve.
 - `tests/golden/stamps.json` records the hashes of inputs, geometry, harness, fonts lock and bundle. `node tools/golden-stamp.mjs --check` fails on any drift.
@@ -219,14 +222,14 @@ The reference is Chromium 141.0.7390.37 in the container built from `tools/oracl
 
 ## Gates
 
-Every gate compares sosie with the Chromium reference of [Goldens](#goldens). The page captures come from comments and reviews posted to [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary), at 390 and 800 px, in light and dark. The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) were captured on 2026-12-01. `crates/sosie-core/tests/spec_claims.rs` checks the two tables below against the gate constants and the goldens.
+Every gate compares sosie with the Chromium reference of [Goldens](#goldens). The page captures come from comments and reviews posted to [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary), at 390 and 800 px, in light and dark. The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) were captured on 2026-12-04. `crates/sosie-core/tests/spec_claims.rs` checks the two tables below against the gate constants and the goldens.
 
 ### Suites
 
 | Suite | Chromium captures |
 | --- | --- |
 | Comments on issue and pull request pages | 160 |
-| Markdown bodies | 244 |
+| Markdown bodies | 276 |
 | Synthetic text and fills | 480 |
 | Review threads and whole reviews on a pull request page | 216 |
 
@@ -285,14 +288,14 @@ Text captures: 384. Fill captures: 96. 56 captures lie above B, none above 1.5 %
 
 ### Markdown pages
 
-The 61 parity fixtures in 4 variants give 244 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
+The 69 parity fixtures in 4 variants give 276 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 122 | 0.3358 / 1.2471 % | 1.1511 % (dark-800/m09-mention) |
-| light | 122 | 0.3211 / 1.6960 % | 1.0729 % (light-390/m11-emoji-codes) |
+| dark | 138 | 0.3246 / 1.1926 % | 1.1511 % (dark-800/m09-mention) |
+| light | 138 | 0.3133 / 1.6373 % | 1.0729 % (light-390/m11-emoji-codes) |
 
-All 244 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
+All 276 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
 ### Comment pages
 

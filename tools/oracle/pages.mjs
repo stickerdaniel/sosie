@@ -101,13 +101,13 @@ function measure({ id, masks }) {
   for (const el of body.querySelectorAll(BLOCK)) blocks.push({ tag: el.tagName.toLowerCase(), ...rel(el.getBoundingClientRect()) });
   const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const texts = [];
-  for (const el of body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,pre")) {
+  for (const el of body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,pre,th,td")) {
     const lines = [];
     let cur = null;
     let prev = null;
     const range = document.createRange();
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.parentElement.closest("p,h1,h2,h3,h4,h5,h6,li,pre") === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+      acceptNode: (n) => (n.parentElement.closest("p,h1,h2,h3,h4,h5,h6,li,pre,th,td") === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
     });
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       for (const { segment, index } of seg.segment(node.data)) {

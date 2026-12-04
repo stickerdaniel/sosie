@@ -1,0 +1,16 @@
+{
+  "key": "t07-table-quote",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 15,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/15"
+  },
+  "id": 7412650792,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412650792",
+  "createdAt": "2026-12-04T13:16:54Z",
+  "body": "> The gate limits:\n>\n> | Check | Limit |\n> | --- | --- |\n> | Line width | within 4/64 px |\n> | Block edges | within 0.5 px |\n\nA paragraph after the quote.",
+  "bodyHtml": "<blockquote>\n<p dir=\"auto\">The gate limits:</p>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Check</th>\n<th>Limit</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Line width</td>\n<td>within 4/64 px</td>\n</tr>\n<tr>\n<td>Block edges</td>\n<td>within 0.5 px</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</blockquote>\n<p dir=\"auto\">A paragraph after the quote.</p>",
+  "markdownHtml": "<blockquote>\n<p dir=\"auto\">The gate limits:</p>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Check</th>\n<th>Limit</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Line width</td>\n<td>within 4/64 px</td>\n</tr>\n<tr>\n<td>Block edges</td>\n<td>within 0.5 px</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</blockquote>\n<p dir=\"auto\">A paragraph after the quote.</p>"
+}

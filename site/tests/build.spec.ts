@@ -181,8 +181,10 @@ test("a generator input with a changed width fails the lock check", async () => 
 });
 
 test("a slot whose fixture is outside the parity suite fails the build", async () => {
-  const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", blocks: [["m55-release-notes", 0], ["f01-table", 0]] }));
-  expect(outcome).toContain("f01-table: fixture is not in the parity suite");
+  const fallback = "f03-task-list";
+  expect(JSON.parse(readFileSync(join(root, `tests/fixtures/github/markdown/${fallback}.json`), "utf8")).suite).toBe("fallback");
+  const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", blocks: [["m55-release-notes", 0], [fallback, 0]] }));
+  expect(outcome).toContain(`${fallback}: fixture is not in the parity suite`);
 });
 
 test("the Markdown slot splits a fixture into its top-level blocks and keeps a nested block whole", () => {

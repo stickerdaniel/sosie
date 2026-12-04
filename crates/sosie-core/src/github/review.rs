@@ -515,12 +515,19 @@ impl Ctx<'_> {
     }
 
     fn code_row(&mut self, p: &mut Painter<'_>, text: &Text, x: f32, top: f32, clip_right: f32) {
-        self.clipped += text
+        let clipped = text
             .laid
             .lines
             .iter()
             .filter(|l| l.segments.iter().any(|g| x + g.x1 > clip_right + 0.01))
             .count();
+        if clipped > 0 {
+            self.clipped += clipped;
+            self.warnings.push(Warning {
+                code: "overflow-clipped",
+                element: "diff".to_string(),
+            });
+        }
         let clip = Rect {
             x,
             y: top + p.origin,

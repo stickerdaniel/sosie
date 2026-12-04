@@ -842,6 +842,10 @@ impl<'a> Engine<'a> {
                 self.warn(id);
                 return self.fallback(id, &ctx, x, w, flow);
             }
+            "markdown-accessiblity-table" => {
+                return self.children(id, &ctx, x, w, flow, Edges::Plain);
+            }
+            "table" => return self.table(id, &ctx, x, w, flow, zero_bottom),
             _ => {
                 self.warn(id);
                 return self.fallback(id, &ctx, x, w, flow);
@@ -1142,7 +1146,7 @@ impl<'a> Engine<'a> {
             h: height,
         };
         let limit = rect.x + rect.w;
-        self.clipped += laid
+        let clipped = laid
             .lines
             .iter()
             .filter(|l| l.segments.iter().any(|g| x + pad + g.x1 > limit + 0.01))
@@ -1162,10 +1166,318 @@ impl<'a> Engine<'a> {
                 color: self.pal.pre_background,
             }],
         );
+        if clipped > 0 {
+            self.clipped += clipped;
+            self.warn_clipped("pre");
+        }
         self.geometry.blocks[index].rect.h = height;
         flow.y = top + height;
         flow.margin = margin_bottom;
         Ok(())
+    }
+
+    fn warn_clipped(&mut self, element: &str) {
+        self.warnings.insert(Warning {
+            code: "overflow-clipped",
+            element: element.to_string(),
+        });
+    }
+
+    fn table_rows(&mut self, id: NodeId) -> Vec<(NodeId, bool)> {
+        let mut rows = Vec::new();
+        for &k in self.tree.children(id) {
+            match self.tree.name(k) {
+                Some("thead" | "tbody" | "tfoot") => {
+                    let mut nth = 0;
+                    for &r in self.tree.children(k) {
+                        match self.tree.name(r) {
+                            Some("tr") => {
+                                nth += 1;
+                                rows.push((r, nth % 2 == 0));
+                            }
+                            Some(_) => {
+                                nth += 1;
+                                self.warn(r);
+                            }
+                            None => {}
+                        }
+                    }
+                }
+                Some("tr") => rows.push((k, false)),
+                Some(_) => self.warn(k),
+                None => {}
+            }
+        }
+        rows
+    }
+
+    fn cell_para(&mut self, id: NodeId, ctx: &Ctx) -> Para {
+        let mut para = Para::default();
+        for &k in self.tree.children(id) {
+            if self.is_block(k) {
+                self.warn(k);
+                self.note_unsupported(k);
+                let t = self.tree.text_content(k);
+                self.text(&t, ctx, &mut para);
+            } else {
+                self.inline(k, ctx, &mut para);
+            }
+        }
+        para
+    }
+
+    fn cell_align(&self, id: NodeId, header: bool) -> Align {
+        let declared = self
+            .tree
+            .attr(id, "style")
+            .and_then(|style| {
+                style.split(';').find_map(|decl| {
+                    let (prop, value) = decl.split_once(':')?;
+                    (prop.trim().eq_ignore_ascii_case("text-align")).then(|| value.trim())
+                })
+            })
+            .or_else(|| self.tree.attr(id, "align"))
+            .map(|v| v.trim().to_ascii_lowercase());
+        match declared.as_deref() {
+            Some("center") => Align::Center,
+            Some("right" | "end") => Align::Right,
+            Some("left" | "start" | "justify") => Align::Left,
+            _ if header => Align::Center,
+            _ => Align::Left,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn table(
+        &mut self,
+        id: NodeId,
+        parent: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+        zero_bottom: bool,
+    ) -> Result<(), MarkdownError> {
+        let s = self.scale;
+        let pad_y = rules::TABLE_CELL_PADDING_Y * s;
+        let pad_x = rules::TABLE_CELL_PADDING_X * s;
+        let border = rules::TABLE_BORDER * s;
+        let mut rows: Vec<Row> = Vec::new();
+        for (row, stripe) in self.table_rows(id) {
+            let mut cells = Vec::new();
+            for &c in self.tree.children(row) {
+                let header = match self.tree.name(c) {
+                    Some("th") => true,
+                    Some("td") => false,
+                    Some(_) => {
+                        self.warn(c);
+                        continue;
+                    }
+                    None => continue,
+                };
+                let mut ctx = parent.clone();
+                ctx.block = if header { "th" } else { "td" };
+                if header {
+                    ctx.weight = rules::TABLE_HEADER_WEIGHT;
+                }
+                let para = self.cell_para(c, &ctx);
+                let widest = self.lay(&para, &ctx, 1.0e6, OverflowWrap::Normal)?;
+                let narrowest = self.lay(&para, &ctx, 0.0, OverflowWrap::Normal)?;
+                let extent = |laid: &TextLayout| {
+                    laid.lines.iter().map(|l| l.advance).fold(0.0_f32, f32::max)
+                };
+                cells.push(Cell {
+                    align: self.cell_align(c, header),
+                    min: units(extent(&narrowest)),
+                    max: units(extent(&widest)),
+                    tag: ctx.block,
+                    ctx,
+                    para,
+                });
+            }
+            rows.push(Row { stripe, cells });
+        }
+        let columns = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
+        let frame = units(2.0 * pad_x + border);
+        let mut min = vec![0_i64; columns];
+        let mut max = vec![0_i64; columns];
+        for row in &rows {
+            for (j, cell) in row.cells.iter().enumerate() {
+                min[j] = min[j].max(cell.min + frame);
+                max[j] = max[j].max(cell.max + frame);
+            }
+        }
+        for j in 0..columns {
+            max[j] = max[j].max(min[j]);
+        }
+        let outer = units(border);
+        let avail = (w * 64.0).floor() as i64;
+        let widths = column_widths(&min, &max, avail - outer);
+        let inner: i64 = widths.iter().sum();
+        let table_w = (inner + outer) as f32 / 64.0;
+        let block_w = table_w.min(w);
+        let top = self.resolve(flow);
+        let index = self.open_box("table", x, block_w, top);
+        let paint_at = self.items.len();
+        let clip = (inner + outer > avail).then_some(Rect {
+            x,
+            y: top,
+            w,
+            h: 0.0,
+        });
+        let mut lefts = Vec::with_capacity(columns + 1);
+        let mut at = 0_i64;
+        lefts.push(x);
+        for &c in &widths {
+            at += c;
+            lefts.push(x + at as f32 / 64.0);
+        }
+        let mut y = top + border / 2.0;
+        let mut row_tops = vec![top];
+        let mut texts = Vec::new();
+        let mut row_boxes = Vec::new();
+        for row in &rows {
+            let mut laid_cells = Vec::new();
+            let mut content = 0.0_f32;
+            for (j, cell) in row.cells.iter().enumerate() {
+                let cw = ((widths[j] - frame) as f32 / 64.0).max(0.0);
+                let mut laid = self.lay(&cell.para, &cell.ctx, cw, OverflowWrap::Anywhere)?;
+                for i in 0..laid.lines.len() {
+                    let used = laid.lines[i].advance;
+                    let dx = match cell.align {
+                        Align::Left => 0.0,
+                        Align::Center => floor64(((cw - used) / 2.0).max(0.0)),
+                        Align::Right => (cw - used).max(0.0),
+                    };
+                    if dx != 0.0 {
+                        laid.shift_line(i, dx);
+                    }
+                }
+                let h = if laid.lines.is_empty() {
+                    0.0
+                } else {
+                    laid.height
+                };
+                content = content.max(h);
+                laid_cells.push((laid, h));
+            }
+            let row_h = content + 2.0 * pad_y + border;
+            row_boxes.push((y, row_h, row.stripe));
+            for (j, (laid, h)) in laid_cells.into_iter().enumerate() {
+                let cx = lefts[j] + border + pad_x;
+                let cy = y + border / 2.0 + pad_y + floor64((content - h) / 2.0);
+                texts.push((laid, cx, cy));
+            }
+            y += row_h;
+            row_tops.push(y - border / 2.0);
+        }
+        let height = y + border / 2.0 - top;
+        let mut under = Vec::new();
+        for &(ry, rh, stripe) in &row_boxes {
+            under.push(Item::Fill {
+                shape: Shape {
+                    rect: self.snapped(Rect {
+                        x: x + border / 2.0,
+                        y: ry,
+                        w: table_w - border,
+                        h: rh,
+                    }),
+                    radii: Radii::default(),
+                },
+                color: if stripe {
+                    self.pal.table_stripe
+                } else {
+                    self.pal.background
+                },
+            });
+        }
+        if !rows.is_empty() {
+            for &ry in &row_tops {
+                under.push(self.rule_fill(Rect {
+                    x,
+                    y: ry,
+                    w: table_w,
+                    h: border,
+                }));
+            }
+            for &lx in &lefts {
+                under.push(self.rule_fill(Rect {
+                    x: lx,
+                    y: top,
+                    w: border,
+                    h: height,
+                }));
+            }
+        }
+        let clip = clip.map(|r| Rect { h: height, ..r });
+        if let Some(c) = clip {
+            under = under.into_iter().map(|i| clip_fill(i, c)).collect();
+        }
+        if let Some(&(ry, rh, _)) = row_boxes.first() {
+            if !self.markers.is_empty() {
+                self.marker_on_baseline(parent, ry + rh - pad_y - border / 2.0);
+            }
+        }
+        let start = self.items.len();
+        if let Some(c) = clip {
+            self.items.push(Item::ClipText { rect: Some(c) });
+        }
+        let cells: Vec<&Cell> = rows.iter().flat_map(|r| &r.cells).collect();
+        let mut clipped = 0;
+        for ((laid, cx, cy), cell) in texts.into_iter().zip(cells) {
+            if let Some(c) = clip {
+                clipped += laid
+                    .lines
+                    .iter()
+                    .filter(|l| l.segments.iter().any(|g| cx + g.x1 > c.x + c.w + 0.01))
+                    .count();
+            }
+            self.paint(&laid, &cell.para, cx, cy);
+            if !line_boxes(&laid, cx).is_empty() {
+                self.record_lines(cell.tag, &laid, cx);
+            }
+        }
+        if let Some(c) = clip {
+            self.items.push(Item::ClipText { rect: None });
+            for item in &mut self.items[start..] {
+                *item = clip_fill(item.clone(), c);
+            }
+            self.clipped += clipped;
+            self.warn_clipped("table");
+        }
+        self.underlay(paint_at, under);
+        self.geometry.blocks[index].rect.h = height;
+        flow.y = top + height;
+        flow.margin = if zero_bottom {
+            0.0
+        } else {
+            rules::TABLE_MARGIN * s
+        };
+        Ok(())
+    }
+
+    fn marker_on_baseline(&mut self, ctx: &Ctx, baseline: f32) {
+        let face = self.fonts.face(self.fonts_primary(Font::Sans, ctx));
+        for m in std::mem::take(&mut self.markers) {
+            let raise = face.map_or(0.0, |f| {
+                f.rounded_metrics(m.size, false).0 - f.rounded_metrics(m.size, self.dpr > 1.0).0
+            });
+            self.draw_marker(m, baseline, self.snap(baseline) - raise, ctx);
+        }
+    }
+
+    fn rule_fill(&self, r: Rect) -> Item {
+        let snapped = self.snapped(r);
+        Item::Fill {
+            shape: Shape {
+                rect: Rect {
+                    w: r.w.round().max(1.0),
+                    h: r.h.round().max(1.0),
+                    ..snapped
+                },
+                radii: Radii::default(),
+            },
+            color: self.pal.table_border,
+        }
     }
 
     fn code_para(&self, row: &CodeRow, ctx: &Ctx, word: Rgba) -> Result<Para, LimitError> {
@@ -1822,6 +2134,68 @@ impl<'a> Engine<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+struct Cell {
+    align: Align,
+    min: i64,
+    max: i64,
+    tag: &'static str,
+    ctx: Ctx,
+    para: Para,
+}
+
+struct Row {
+    stripe: bool,
+    cells: Vec<Cell>,
+}
+
+fn units(v: f32) -> i64 {
+    (v * 64.0).ceil() as i64
+}
+
+fn column_widths(min: &[i64], max: &[i64], target: i64) -> Vec<i64> {
+    let total_min: i64 = min.iter().sum();
+    let total_max: i64 = max.iter().sum();
+    if target >= total_max {
+        return max.to_vec();
+    }
+    if target <= total_min {
+        return min.to_vec();
+    }
+    let distributable = target - total_min;
+    let growth = total_max - total_min;
+    let mut out: Vec<i64> = min
+        .iter()
+        .zip(max)
+        .map(|(&lo, &hi)| lo + distributable * (hi - lo) / growth)
+        .collect();
+    let rest = target - out.iter().sum::<i64>();
+    if let Some(last) = out.last_mut() {
+        *last += rest;
+    }
+    out
+}
+
+fn clip_fill(item: Item, clip: Rect) -> Item {
+    match item {
+        Item::Fill { shape, color } => Item::ClippedFill {
+            shape,
+            clip: Shape {
+                rect: clip,
+                radii: Radii::default(),
+            },
+            color,
+        },
+        other => other,
+    }
+}
+
 const HEADING_TAGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];
 const SUPPORTED_INLINE: &[&str] = &[
     "strong", "b", "em", "i", "del", "s", "strike", "code", "tt", "a", "g-emoji", "br", "span",
@@ -1840,6 +2214,14 @@ const SUPPORTED_BLOCK: &[&str] = &[
     "blockquote",
     "hr",
     "pre",
+    "markdown-accessiblity-table",
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
 ];
 
 fn roman(n: i64) -> String {

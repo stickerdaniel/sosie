@@ -147,7 +147,15 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
                 rasterize(&fonts, &gated.list, 2.0, &limits).unwrap().rgba,
                 "{at}"
             );
-            assert!(drawn.report.warnings.is_empty(), "{at}");
+            assert!(
+                drawn
+                    .report
+                    .warnings
+                    .iter()
+                    .all(|w| w.code == "overflow-clipped" && drawn.report.clipped_lines > 0),
+                "{at}: {:?}",
+                drawn.report.warnings
+            );
             assert!((drawn.report.width - frame.w).abs() <= BLOCK_EDGE, "{at}");
             assert!(
                 (drawn.report.height - frame.h).abs() <= SURFACE_HEIGHT,

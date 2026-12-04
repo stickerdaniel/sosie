@@ -1,0 +1,16 @@
+{
+  "key": "t04-table-wrap",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 15,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/15"
+  },
+  "id": 7412644803,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412644803",
+  "createdAt": "2026-12-04T13:16:39Z",
+  "body": "| Step | What happens |\n| --- | --- |\n| Parse | html5ever parses the body as a fragment and keeps the element names and attributes. |\n| Measure | Each column takes the widest word of its cells as its minimum and the longest line as its maximum, then the table shares the free width in proportion to the difference. |\n| Paint | Rows, borders and text. |",
+  "bodyHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Step</th>\n<th>What happens</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Parse</td>\n<td>html5ever parses the body as a fragment and keeps the element names and attributes.</td>\n</tr>\n<tr>\n<td>Measure</td>\n<td>Each column takes the widest word of its cells as its minimum and the longest line as its maximum, then the table shares the free width in proportion to the difference.</td>\n</tr>\n<tr>\n<td>Paint</td>\n<td>Rows, borders and text.</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+  "markdownHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>Step</th>\n<th>What happens</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Parse</td>\n<td>html5ever parses the body as a fragment and keeps the element names and attributes.</td>\n</tr>\n<tr>\n<td>Measure</td>\n<td>Each column takes the widest word of its cells as its minimum and the longest line as its maximum, then the table shares the free width in proportion to the difference.</td>\n</tr>\n<tr>\n<td>Paint</td>\n<td>Rows, borders and text.</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+}

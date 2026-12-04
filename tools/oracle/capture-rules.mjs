@@ -1,7 +1,7 @@
 export const PROPS = [
   "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "color", "backgroundColor",
   "marginTop", "marginBottom", "marginLeft", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
-  "borderTopWidth", "borderBottomWidth", "borderLeftWidth", "borderBottomColor", "borderLeftColor", "borderTopLeftRadius",
+  "borderTopWidth", "borderBottomWidth", "borderLeftWidth", "borderTopColor", "borderBottomColor", "borderLeftColor", "borderTopLeftRadius",
   "textDecorationLine", "textDecorationColor", "textDecorationThickness", "textUnderlineOffset",
   "listStyleType", "listStylePosition", "whiteSpace", "tabSize", "overflowWrap", "wordBreak", "verticalAlign", "height", "minHeight", "boxSizing",
 ];
@@ -20,6 +20,7 @@ export const RULES = {
   highlight: ":scope > div.highlight:not(:last-child)", "highlight pre": "div.highlight pre", pre: ":scope > pre", "pre code": "pre code",
   code: "p code, li code", "heading code": ":is(h1, h2, h3, h4, h5, h6) code", "heading with code": ":is(h1, h2, h3, h4, h5, h6):has(code)", a: "a:not(.user-mention):not(.issue-link)", "user-mention": "a.user-mention", "issue-link": "a.issue-link",
   strong: "strong", em: "em", del: "del", "g-emoji": "g-emoji", br: "br",
+  table: "table", th: "table th", td: "table td", tr: "table tr", "tr even": "table tbody tr:nth-child(2n)",
   ...Object.fromEntries(PL.map((c) => [c, `span.${c}`])),
 };
 

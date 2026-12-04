@@ -1,7 +1,7 @@
 {
   "key": "f01-table",
-  "suite": "fallback",
-  "element": "table",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 8,

@@ -1,0 +1,16 @@
+{
+  "key": "t01-table-align",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 15,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/15"
+  },
+  "id": 7412638812,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412638812",
+  "createdAt": "2026-12-04T13:16:24Z",
+  "body": "| Left | Center | Right | Default |\n| :--- | :---: | ---: | --- |\n| a | bb | ccc | dddd |\n| longer left text | mid | 12.5 | plain |\n| x | centered cell | 1,234.56 | y |",
+  "bodyHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th align=\"left\">Left</th>\n<th align=\"center\">Center</th>\n<th align=\"right\">Right</th>\n<th>Default</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">a</td>\n<td align=\"center\">bb</td>\n<td align=\"right\">ccc</td>\n<td>dddd</td>\n</tr>\n<tr>\n<td align=\"left\">longer left text</td>\n<td align=\"center\">mid</td>\n<td align=\"right\">12.5</td>\n<td>plain</td>\n</tr>\n<tr>\n<td align=\"left\">x</td>\n<td align=\"center\">centered cell</td>\n<td align=\"right\">1,234.56</td>\n<td>y</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+  "markdownHtml": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th align=\"left\">Left</th>\n<th align=\"center\">Center</th>\n<th align=\"right\">Right</th>\n<th>Default</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">a</td>\n<td align=\"center\">bb</td>\n<td align=\"right\">ccc</td>\n<td>dddd</td>\n</tr>\n<tr>\n<td align=\"left\">longer left text</td>\n<td align=\"center\">mid</td>\n<td align=\"right\">12.5</td>\n<td>plain</td>\n</tr>\n<tr>\n<td align=\"left\">x</td>\n<td align=\"center\">centered cell</td>\n<td align=\"right\">1,234.56</td>\n<td>y</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>"
+}

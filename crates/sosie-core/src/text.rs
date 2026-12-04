@@ -160,6 +160,26 @@ impl TextLayout {
         &self.text[line.range.clone()]
     }
 
+    pub fn shift_line(&mut self, index: usize, dx: f32) {
+        let Some(line) = self.lines.get_mut(index) else {
+            return;
+        };
+        for s in &mut line.segments {
+            s.x0 += dx;
+            s.x1 += dx;
+        }
+        for b in &mut line.boxes {
+            b.x += dx;
+        }
+        for b in &mut line.backgrounds {
+            b.x0 += dx;
+            b.x1 += dx;
+        }
+        for g in line.runs.iter_mut().flat_map(|r| &mut r.glyphs) {
+            g.x += dx;
+        }
+    }
+
     pub fn paint(&self, list: &mut DisplayList, x: f32, y: f32) {
         self.emit(list, x, y, |_| 0.0, None);
     }

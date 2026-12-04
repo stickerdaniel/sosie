@@ -14,20 +14,21 @@ while IFS= read -r name; do files+=("$dir/$name"); done < <(archive_names "$vers
 tagged="$(gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha)"
 [ "$tagged" = "$commit" ] || fail "tag $tag points at $tagged, not $commit; nothing changed"
 
-err="$(mktemp)"
-trap 'rm -f "$err"' EXIT
+err="$(mktemp)" notes="$(mktemp)"
+trap 'rm -f "$err" "$notes"' EXIT
+"$release_dir/notes.sh" "$version" > "$notes"
 if view="$(gh release view "$tag" --json isDraft,assets 2> "$err")"; then
   [ "$(jq -r .isDraft <<< "$view")" = true ] || fail "release $tag is published; nothing changed"
   while IFS= read -r asset; do
     [ -z "$asset" ] || gh release delete-asset "$tag" "$asset" --yes
   done < <(jq -r '.assets[].name' <<< "$view")
 elif grep -q 'release not found' "$err"; then
-  gh release create "$tag" --draft --verify-tag --title "$tag" --generate-notes
+  gh release create "$tag" --draft --verify-tag --title "$tag" --notes-file "$notes"
 else
   cat "$err" >&2
   fail "gh release view $tag failed"
 fi
 
 gh release upload "$tag" "${files[@]}"
-gh release edit "$tag" --draft=false --latest
+gh release edit "$tag" --draft=false --latest --notes-file "$notes"
 echo "published $tag at $commit"

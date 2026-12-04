@@ -11,6 +11,7 @@ on:
       - examples/**
       - Cargo.toml
       - Cargo.lock
+      - CHANGELOG.md
 
 permissions: {}
 
@@ -43,6 +44,12 @@ jobs:
             echo "targets=$(jq -c . tools/release/targets.json)"
             echo "commit=$COMMIT"
           } >> "$GITHUB_OUTPUT"
+      - name: Changelog section
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          tools/release/notes.test.sh
+          tools/release/notes.sh "$VERSION"
       - name: Tag, ancestry and ci
         if: github.event_name != 'pull_request'
         env:

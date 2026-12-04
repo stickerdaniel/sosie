@@ -109,11 +109,13 @@ The README shows the images in `docs/readme`, which a line of `examples/commands
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) builds and checks the `sosie` binary for linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64, each on a GitHub-hosted runner of that architecture. It runs on three events:
 
-- A pull request that changes the workflow, `tools/release/`, `examples/`, `Cargo.toml` or `Cargo.lock` starts a validation run.
+- A pull request that changes the workflow, `tools/release/`, `examples/`, `Cargo.toml`, `Cargo.lock` or `CHANGELOG.md` starts a validation run.
 - A manual dispatch on `main` starts a dry run. It requires a green `ci` run on that commit and keeps the archives and `SHA256SUMS` as workflow artifacts for 7 days.
 - A pushed tag `v<version>` on a commit of `main` starts the release. `<version>` must equal the workspace version in `Cargo.toml`.
 
 Every run builds and packs each target, unpacks each archive on its own runner, checks the binary's file format and architecture, and requires the hashes of `examples/expected.json`. It installs `sosie-cli` from the commit into an empty `CARGO_HOME`, checks `SHA256SUMS`, and plants five faults that the checks must catch. Only a tag runs `publish`, which attests each archive's build provenance and publishes the archives and `SHA256SUMS` as the latest GitHub Release.
+
+Before a release, a maintainer moves the entries under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) into a section `## [<version>] - YYYY-MM-DD`. The `gate` job fails without that section. The GitHub Release shows that section as its notes.
 
 A maintainer pushes a tag only after a green dry run on the same commit:
 

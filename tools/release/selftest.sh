@@ -76,9 +76,12 @@ mkdir "$work/stub"
 cat > "$work/stub/gh" <<'STUB'
 #!/usr/bin/env bash
 line="gh"
+previous=
 for arg in "$@"; do
   case "$arg" in "$STUB_DIR"/*) arg="${arg##*/}" ;; esac
+  if [ "$previous" = --notes-file ]; then cp "$arg" "$STUB_NOTES"; arg=NOTES; fi
   line+=" $arg"
+  previous=$arg
 done
 echo "$line" >> "$STUB_LOG"
 case "$1 $2" in
@@ -98,22 +101,29 @@ chmod +x "$work/stub/gh"
 tag="v$version"
 lookup="gh api repos/{owner}/{repo}/commits/$tag --jq .sha"
 view="gh release view $tag --json isDraft,assets"
-create="gh release create $tag --draft --verify-tag --title $tag --generate-notes"
+create="gh release create $tag --draft --verify-tag --title $tag --notes-file NOTES"
 upload="gh release upload $tag SHA256SUMS $(archive_names "$version" | tr '\n' ' ' | sed 's/ $//')"
-edit="gh release edit $tag --draft=false --latest"
+edit="gh release edit $tag --draft=false --latest --notes-file NOTES"
 deletes="gh release delete-asset $tag SHA256SUMS --yes
 gh release delete-asset $tag sosie-x.tar.gz --yes"
 
+notes_match() {
+  case "$1" in
+    *"--notes-file NOTES"*) [ -f "$work/notes.md" ] && [ "$(cat "$work/notes.md")" = "$("$release_dir/notes.sh" "$version")" ] ;;
+    *) [ ! -e "$work/notes.md" ] ;;
+  esac
+}
 publish_case() {
   local label=$1 state=$2 tagged=$3 want_status=$4 want_calls=$5 fail_upload=${6:-}
   : > "$work/calls.log"
+  rm -f "$work/notes.md"
   local status=0
-  PATH="$work/stub:$PATH" STUB_LOG="$work/calls.log" STUB_DIR="$work/set" STUB_STATE="$state" STUB_TAGGED="$tagged" STUB_FAIL_UPLOAD="$fail_upload" \
+  PATH="$work/stub:$PATH" STUB_LOG="$work/calls.log" STUB_NOTES="$work/notes.md" STUB_DIR="$work/set" STUB_STATE="$state" STUB_TAGGED="$tagged" STUB_FAIL_UPLOAD="$fail_upload" \
     "$release_dir/publish.sh" "$version" "$work/set" "$commit" > "$work/out.log" 2>&1 || status=$?
   local calls
   calls="$(cat "$work/calls.log")"
   if { [ "$want_status" = 0 ] && [ "$status" = 0 ]; } || { [ "$want_status" = fail ] && [ "$status" != 0 ]; }; then
-    if [ "$calls" = "$want_calls" ]; then echo "ok   publish: $label"; return; fi
+    if [ "$calls" = "$want_calls" ] && notes_match "$want_calls"; then echo "ok   publish: $label"; return; fi
   fi
   echo "FAIL publish: $label: status $status; calls:"
   echo "$calls"

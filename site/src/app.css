@@ -2,13 +2,117 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "Mona Sans";
+  src: url("/fonts/mona-sans-latin-wdth-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root,
+[data-render-theme="light"] {
+  --site-inset: #f6f8fa;
+  --site-raised: #ffffff;
+  --site-hairline: #1f23281a;
+  --site-guide: #1f232833;
+  --site-dot-line: #1f232857;
+  --site-dot: #1f23281a;
+  --site-string: #0a3069;
+  --site-shadow-card: 0 1px 0 1px #1f23280a, 0 1px 3px #1f232814;
+  --site-shadow-mini: 0 1px 0 #1f23281a;
+}
+
+:root.dark,
+[data-render-theme="dark"] {
+  --site-inset: #010409;
+  --site-raised: #212830;
+  --site-hairline: #f0f6fc1a;
+  --site-guide: #f0f6fc33;
+  --site-dot-line: #f0f6fc57;
+  --site-dot: #f0f6fc12;
+  --site-string: #a5d6ff;
+  --site-shadow-card: 0 2px 0 1px #0104098c;
+  --site-shadow-mini: 0 1px 0 1px #01040973;
+}
+
 @theme inline {
-  --font-sans: var(--primer-font-stack);
+  --font-sans: "Mona Sans", var(--primer-font-stack);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-canvas: var(--bgColor-default);
   --color-canvas-muted: var(--bgColor-muted);
+  --color-inset: var(--site-inset);
+  --color-raised: var(--site-raised);
+  --color-hairline: var(--site-hairline);
+  --color-guide: var(--site-guide);
+  --color-dot-line: var(--site-dot-line);
+  --color-dot: var(--site-dot);
+  --color-string: var(--site-string);
   --color-fg: var(--fgColor-default);
   --color-fg-muted: var(--fgColor-muted);
   --color-accent: var(--fgColor-accent);
+  --color-success: var(--fgColor-success);
+  --color-danger: var(--fgColor-danger);
+  --color-green: var(--bgColor-success-emphasis);
   --color-line: var(--borderColor-default);
   --color-line-muted: var(--borderColor-muted);
+  --shadow-card: var(--site-shadow-card);
+  --shadow-mini: var(--site-shadow-mini);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-stretch: 112%;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility guide-v {
+  width: 1px;
+  background: linear-gradient(var(--color-guide) 50%, transparent 0) 0 0 / 1px 10px;
+}
+
+@utility guide-h {
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-guide) 50%, transparent 0) 0 0 / 10px 1px;
+}
+
+@utility dot-grid {
+  background-image: radial-gradient(var(--color-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-position: 8px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }

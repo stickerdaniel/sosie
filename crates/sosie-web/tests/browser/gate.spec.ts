@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { resolved as galleryComment } from "../../../../tools/gallery.mjs";
+import { images as slotImages, LOCK, slots } from "../../../../tools/slots.mjs";
 import { ROOT, SOSIE } from "./paths.ts";
 import type { FormatName, Job, Outcome, ThemeName } from "./protocol.ts";
 
@@ -45,8 +46,8 @@ const comments = Map.groupBy(
   (e) => e.fixture,
 );
 
-function job(kind: Job["kind"], input: string, theme: ThemeName, format: FormatName, width: number): Job {
-  return kind === "chart" ? { kind, input, theme, format, width } : { kind, input, theme, format, width, packs: "load" };
+function job(kind: Job["kind"], input: string, theme: ThemeName, format: FormatName, width: number, packs: "load" | "skip" = "load"): Job {
+  return kind === "chart" ? { kind, input, theme, format, width } : { kind, input, theme, format, width, packs };
 }
 
 async function open(page: Page): Promise<string[]> {
@@ -114,6 +115,18 @@ for (const [fixture, entries] of comments) {
     expect(errors).toEqual([]);
   });
 }
+
+test(`the site slots render without packs to ${LOCK}`, async ({ page }) => {
+  const errors = await open(page);
+  const lock: Record<string, string> = JSON.parse(read(LOCK));
+  const images = slotImages(slots(ROOT));
+  expect(images.map((image) => image.file).sort()).toEqual(Object.keys(lock).sort());
+  for (const { slot, width, theme, file } of images) {
+    const outcome = await run(page, job(slot.export, slot.input, theme, "png", width, "skip"));
+    expect.soft(outcome, file).toMatchObject({ ok: true, sha256: lock[file] });
+  }
+  expect(errors).toEqual([]);
+});
 
 test("the canary reviews with ten threads are the pinned four", () => {
   const found = readdirSync(join(ROOT, CANARIES))

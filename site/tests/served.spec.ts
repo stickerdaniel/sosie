@@ -15,7 +15,7 @@ declare global {
 
 const headers = siteHeaders();
 
-for (const path of ["/", "/licences", "/favicon.svg"]) {
+for (const path of ["/", "/llms.txt", "/licences.txt", "/favicon.svg", "/fonts/mona-sans-latin-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
   test(`${path} carries every header of _headers`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
@@ -57,15 +57,16 @@ test("the pages hydrate under the CSP without a violation", async ({ page }) => 
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  const toggle = page.getByRole("button", { name: "Dark theme" });
+  const toggle = page.getByRole("switch", { name: "Dark theme" });
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-  await page.getByRole("link", { name: "Licences" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Licences");
+  await page.getByRole("radio", { name: "Light" }).click();
+  await page.getByRole("tab", { name: "Linux" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("linux-x64");
 
   expect(await page.evaluate(() => window.violations)).toEqual([]);
   expect(errors).toEqual([]);

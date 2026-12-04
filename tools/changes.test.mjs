@@ -31,15 +31,20 @@ const CASES = {
   "rust-toolchain.toml": ALL,
   "examples/comment/resolved.json": ALL,
   "examples/expected.json": ALL,
-  "tests/fixtures/github/markdown/m34-rust.json": RUST_WEB,
-  "tests/fixtures/github/avatars/u1.png": RUST_WEB,
-  "tests/fixtures/github/review/r1.json": RUST_WEB,
-  "tests/golden/page/comment/light-390/m34-rust.json": RUST_WEB,
+  "tests/fixtures/github/markdown/m34-rust.json": ALL,
+  "tests/fixtures/github/avatars/u1.png": ALL,
+  "tests/fixtures/github/review/r1.json": ALL,
+  "tests/golden/page/comment/light-390/m34-rust.json": ALL,
+  "tests/fixtures/github/review/resolved/r1-across-deleted.json": ALL,
+  "tests/fixtures/github/links/comment.json": RUST_WEB,
+  "tests/golden/page/markdown/light-390/m15-h3-h6.json": RUST_WEB,
   "tests/golden/stamps.json": RUST_WEB,
   "tests/canary.rs": RUST,
   "docs/gallery/manifest.json": ALL,
   "docs/gallery/m36-python-390-light-sosie.png": ALL,
   "tools/gallery.mjs": ALL,
+  "tools/slots.mjs": ALL,
+  "examples/chart/metrics.json": ALL,
   "tools/check-docs.mjs": ALL,
   "tools/changes.mjs": ALL,
   ".github/workflows/ci.yml": ALL,
@@ -48,6 +53,7 @@ const CASES = {
   "tools/oracle/capture.sh": RUST,
   "tools/canary/run.mjs": RUST,
   "tools/release/package.sh": RUST,
+  "tools/release/targets.json": RUST_SITE,
   "SPEC.md": RUST,
   "SECURITY.md": RUST,
   "bench-budgets.json": RUST,
@@ -58,6 +64,10 @@ const CASES = {
   "site/src/lib/sosie/worker.ts": SITE,
   "site/static/_headers": WEB_SITE,
   "site/package.json": SITE,
+  "site/renders.json": WEB_SITE,
+  "site/chart.json": WEB_SITE,
+  "site/renders.lock.json": WEB_SITE,
+  "site/scripts/renders.ts": WEB_SITE,
 };
 
 function repo(files) {
@@ -124,10 +134,24 @@ test("a deleted gallery entry file sets web", (t) => {
 });
 
 test("a deleted canary fixture sets rust and web", (t) => {
-  const r = repo({ "tests/fixtures/github/review/r1.json": content(40) });
+  const r = repo({ "tests/fixtures/github/links/r1.json": content(40) });
   t.after(() => rmSync(r.root, { recursive: true }));
-  const head = commit(r, () => r.run("rm", "-q", "tests/fixtures/github/review/r1.json"));
+  const head = commit(r, () => r.run("rm", "-q", "tests/fixtures/github/links/r1.json"));
   assert.deepEqual(flagsFor(r, r.base, head), RUST_WEB);
+});
+
+test("a deleted review fixture sets every flag, because the site renders it", (t) => {
+  const r = repo({ "tests/fixtures/github/review/resolved/r1.json": content(40) });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.run("rm", "-q", "tests/fixtures/github/review/resolved/r1.json"));
+  assert.deepEqual(flagsFor(r, r.base, head), ALL);
+});
+
+test("a change to the render prebuild alone sets web and site", (t) => {
+  const r = repo({ "site/scripts/renders.ts": "a" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const head = commit(r, () => r.write("site/scripts/renders.ts", "b"));
+  assert.deepEqual(flagsFor(r, r.base, head), WEB_SITE);
 });
 
 test("a path with spaces and non-ASCII characters keeps its class", (t) => {

@@ -1,12 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { installTabs } from "../plugins/repo.ts";
+import { defaults, generate, load, verify } from "../scripts/renders.ts";
+import { LOCK, SLOTS, slots } from "../../tools/slots.mjs";
 import { siteHeaders } from "./headers.ts";
 
 const site = resolve(".");
 const root = resolve("..");
+const lock: Record<string, string> = JSON.parse(readFileSync(join(root, LOCK), "utf8"));
+
+const scratch = () => mkdtempSync(join(tmpdir(), "sosie-site-"));
 
 test("_headers sets the planned policy on every path", () => {
   expect(siteHeaders()).toEqual({
@@ -25,30 +31,150 @@ test("_headers sets the planned policy on every path", () => {
   });
 });
 
-test("the build holds _headers and no test fixture", () => {
+test("the build holds _headers, one page, llms.txt, licences.txt and no test fixture", () => {
   expect(readFileSync("build/_headers", "utf8")).toBe(readFileSync("static/_headers", "utf8"));
   expect(existsSync("build/csp-check")).toBe(false);
   const html = readdirSync("build", { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".html"));
-  expect(html.sort()).toEqual(["index.html", "licences.html"]);
+  expect(html).toEqual(["index.html"]);
+  expect(readFileSync("build/llms.txt", "utf8")).toBe(readFileSync(join(root, "README.md"), "utf8"));
+  const licences = readFileSync("build/licences.txt", "utf8");
+  for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("static/fonts", file), "utf8").trimEnd());
   for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
 });
 
 test("a broken internal link fails the build", () => {
-  const copy = mkdtempSync(join(tmpdir(), "sosie-site-"));
+  const copy = scratch();
   try {
     for (const entry of readdirSync(root)) {
       if (![".git", "site", "target"].includes(entry)) symlinkSync(join(root, entry), join(copy, entry));
     }
-    for (const entry of ["src", "static", "plugins", "package.json", "tsconfig.json", "vite.config.ts"]) {
+    for (const entry of ["src", "static", "plugins", "scripts", "renders.json", "renders.lock.json", "chart.json", "package.json", "tsconfig.json", "vite.config.ts"]) {
       cpSync(join(site, entry), join(copy, "site", entry), { recursive: true });
     }
     symlinkSync(join(site, "node_modules"), join(copy, "site/node_modules"));
     mkdirSync(join(copy, "site/src/routes/broken"));
     writeFileSync(join(copy, "site/src/routes/broken/+page.svelte"), '<a href="/nowhere">gone</a>\n');
-    const build = spawnSync("bun", ["run", "build"], { cwd: join(copy, "site"), encoding: "utf8" });
+    const build = spawnSync("bun", ["run", "build"], {
+      cwd: join(copy, "site"),
+      encoding: "utf8",
+      env: { ...process.env, SOSIE_BUILD_SHA: "0".repeat(40) },
+    });
+    expect(build.stdout + build.stderr).toContain("renders: 16 PNGs match");
     expect(build.status).not.toBe(0);
     expect(build.stdout + build.stderr).toContain("/nowhere");
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }
+});
+
+test("every slot input parses as the planned kind and page", async () => {
+  const sosie = await load(defaults().wasm);
+  const kinds = Object.fromEntries(
+    slots(root).map((slot) => {
+      if (slot.export === "chart") return [slot.id, "chart"];
+      const bytes = new TextEncoder().encode(slot.input);
+      expect(sosie.text(bytes), slot.id).not.toBe("");
+      const surface = JSON.parse(slot.input);
+      return [slot.id, surface.page ? `${surface.kind}, ${surface.page}` : surface.kind];
+    }),
+  );
+  expect(kinds).toEqual({
+    hero: "review-comment",
+    "issue-comment": "comment, issue",
+    "pull-request-comment": "comment, pull",
+    "markdown-body": "markdown",
+    review: "review",
+    "review-comment": "review-comment",
+    "metric-chart": "chart",
+  });
+});
+
+test("the built renders equal their lock", () => {
+  expect(verify("build/renders", lock)).toEqual([]);
+  expect(Object.keys(lock)).toHaveLength(16);
+});
+
+test("a built PNG swapped for another decodable PNG of the same size fails the lock check", () => {
+  const copy = scratch();
+  try {
+    cpSync("build/renders", copy, { recursive: true });
+    copyFileSync(join(copy, "hero-390-dark.png"), join(copy, "hero-390-light.png"));
+    expect(verify(copy, lock)).toEqual([expect.stringContaining("hero-390-light.png: ")]);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+});
+
+async function generateWith(change: (slot: Record<string, unknown>) => Record<string, unknown>): Promise<string> {
+  const copy = scratch();
+  try {
+    const list = JSON.parse(readFileSync(join(root, SLOTS), "utf8"));
+    list.slots[1] = change(list.slots[1]);
+    const file = join(copy, "renders.json");
+    writeFileSync(file, JSON.stringify(list));
+    await generate({ ...defaults(), slots: file, out: join(copy, "out") });
+    return "built";
+  } catch (error) {
+    return String(error);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
+test("a generator input with a changed width fails the lock check", async () => {
+  const outcome = await generateWith((slot) => ({ ...slot, widths: [391] }));
+  expect(outcome).toContain("issue-comment-390-light.png: missing");
+  expect(outcome).toContain("issue-comment-391-light.png: not in site/renders.lock.json");
+});
+
+test("a slot whose text needs a font pack fails the build", async () => {
+  const outcome = await generateWith((slot) => ({ ...slot, fixture: "m55-release-notes" }));
+  expect(outcome).toContain("issue-comment: needs the font packs NotoColorEmoji.ttf");
+});
+
+test("a slot whose fixture is outside the parity suite fails the build", async () => {
+  const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", fixture: "f01-table" }));
+  expect(outcome).toContain("f01-table: fixture is not in the parity suite");
+});
+
+test("each archive tab puts an executable sosie on the PATH from an archive laid out like tools/release/package.sh", () => {
+  const tabs = installTabs(root).filter((tab) => tab.command.startsWith("curl "));
+  expect(tabs.map((tab) => tab.label)).toEqual(["macOS", "Linux"]);
+  for (const tab of tabs) {
+    const dir = scratch();
+    const name = tab.command.match(/\/(sosie-[^/\s]+)\.tar\.gz /)![1]!;
+    mkdirSync(join(dir, "stage", name), { recursive: true });
+    writeFileSync(join(dir, "stage", name, "sosie"), "#!/bin/sh\necho sosie\n", { mode: 0o755 });
+    expect(spawnSync("tar", ["-czf", join(dir, `${name}.tar.gz`), "-C", join(dir, "stage"), name]).status).toBe(0);
+    const bin = join(dir, "bin");
+    const command = tab.command.replace(/^curl -fsSL \S+/, `cat ${name}.tar.gz`).replaceAll("sudo ", "").replaceAll("/usr/local/bin", bin);
+    const run = spawnSync("sh", ["-c", command], { cwd: dir, encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(spawnSync(join(bin, "sosie"), { encoding: "utf8" }).stdout).toBe("sosie\n");
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a Cargo.toml version that the README's install commands or archive table do not match fails the install tabs", () => {
+  const copy = scratch();
+  mkdirSync(join(copy, "crates/sosie-cli"), { recursive: true });
+  copyFileSync(join(root, "README.md"), join(copy, "README.md"));
+  copyFileSync(join(root, "crates/sosie-cli/Cargo.toml"), join(copy, "crates/sosie-cli/Cargo.toml"));
+  mkdirSync(join(copy, "tools/release"), { recursive: true });
+  copyFileSync(join(root, "tools/release/targets.json"), join(copy, "tools/release/targets.json"));
+  const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const version = cargo.match(/^version = "(.+)"$/m)![1]!;
+  const next = version.replace(/^(\d+)\.(\d+)\.\d+$/, (_, major, minor) => `${major}.${Number(minor) + 1}.0`);
+  writeFileSync(join(copy, "Cargo.toml"), cargo);
+  expect(installTabs(copy).length).toBe(3);
+  writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
+  expect(() => installTabs(copy)).toThrow(`the Install section downloads v${version}, Cargo.toml is at v${next}`);
+  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`));
+  expect(() => installTabs(copy)).toThrow(`the Install section downloads sosie-${version}-darwin-arm64.tar.gz, the v${next} release packs sosie-${next}-darwin-arm64.tar.gz`);
+  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-darwin-arm64`, `sosie-${next}-darwin-arm64`));
+  expect(() => installTabs(copy)).toThrow(`the Install table lists sosie-${version}-linux-x64.tar.gz for "Linux x86-64, glibc 2.35 or newer", the v${next} release packs sosie-${next}-linux-x64.tar.gz`);
+  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-`, `sosie-${next}-`));
+  expect(installTabs(copy).length).toBe(3);
+  rmSync(copy, { recursive: true, force: true });
 });

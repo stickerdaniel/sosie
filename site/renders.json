@@ -1,0 +1,11 @@
+{
+  "slots": [
+    { "id": "hero", "build": "review", "fixture": "r1-across-deleted", "widths": [390, 1011] },
+    { "id": "issue-comment", "build": "comment", "fixture": "m36-python", "widths": [390] },
+    { "id": "pull-request-comment", "build": "comment", "fixture": "m57-bug-report", "widths": [390] },
+    { "id": "markdown-body", "build": "markdown", "fixture": "m15-h3-h6", "widths": [390] },
+    { "id": "review", "build": "review", "fixture": "review-6151527002", "widths": [390] },
+    { "id": "review-comment", "build": "review", "fixture": "r2-one-line-wrap", "widths": [390] },
+    { "id": "metric-chart", "build": "chart", "input": "site/chart.json", "widths": [814] }
+  ]
+}

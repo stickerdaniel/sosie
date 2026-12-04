@@ -22,6 +22,11 @@ const WEB = [
   ".github/actions/playwright/",
   "tools/changes.mjs",
   "site/static/_headers",
+  "site/renders.json",
+  "site/chart.json",
+  "site/renders.lock.json",
+  "site/scripts/renders.ts",
+  "tools/slots.mjs",
 ];
 
 const NOT_SITE = [
@@ -37,7 +42,15 @@ const NOT_SITE = [
   "bench-budgets.json",
 ];
 
-const SITE = ["crates/sosie-cli/Cargo.toml", "crates/sosie-cli/src/input.rs"];
+const SITE = [
+  "tools/release/targets.json",
+  "crates/sosie-cli/Cargo.toml",
+  "crates/sosie-cli/src/input.rs",
+  "tests/fixtures/github/markdown/",
+  "tests/fixtures/github/review/",
+  "tests/fixtures/github/avatars/",
+  "tests/golden/page/comment/",
+];
 
 export const GATES = { check: "rust", test: "rust", determinism: "rust", wasm: "web", site: "site" };
 

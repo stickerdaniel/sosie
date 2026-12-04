@@ -87,6 +87,8 @@ struct ChromeBox {
     inline: usize,
     x: f32,
     y: f32,
+    w: f32,
+    h: f32,
 }
 
 #[derive(Deserialize, Debug)]
@@ -246,12 +248,19 @@ fn compare(fonts: &Fonts, c: &Case, chrome: &Chrome, dpr: f32) -> Vec<String> {
     let boxes: Vec<_> = t.lines.iter().flat_map(|l| l.boxes.iter()).collect();
     let same = boxes.len() == chrome.boxes.len()
         && chrome.boxes.iter().all(|w| {
-            boxes
-                .iter()
-                .any(|b| b.inline == w.inline && near(b.x, w.x) && near(b.y, w.y))
+            boxes.iter().any(|b| {
+                b.inline == w.inline
+                    && near(b.x, w.x)
+                    && near(b.y, w.y)
+                    && near(b.width, w.w)
+                    && near(b.height, w.h)
+            })
         });
     if !same {
-        let mine: Vec<_> = boxes.iter().map(|b| (b.inline, b.x, b.y)).collect();
+        let mine: Vec<_> = boxes
+            .iter()
+            .map(|b| (b.inline, b.x, b.y, b.width, b.height))
+            .collect();
         errors.push(format!("boxes at {mine:?}, Chromium {:?}", chrome.boxes));
     }
 

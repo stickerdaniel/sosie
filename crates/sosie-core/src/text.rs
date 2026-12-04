@@ -983,7 +983,7 @@ impl<'a> Para<'a> {
                 && (t == r.t || r.safe[t - ls] || r.reshapes >= RESHAPES_PER_LINE)
         }) {
             if t == r.t {
-                return r.width;
+                return self.trimmed_width(r.width, ls, t, le);
             }
             let k = t - 1;
             let mut trim = self.last_trim(ls, k);
@@ -1010,7 +1010,7 @@ impl<'a> Para<'a> {
             self.step(&mut pen, &adv);
             pens.push(pen);
         }
-        let width = self.trimmed_width(pen.width(), ls, t, le);
+        let width = pen.width();
         let reshapes = memo.as_ref().map_or(0, |r| r.reshapes + 1);
         *memo = Some(Remeasure {
             t,
@@ -1021,7 +1021,7 @@ impl<'a> Para<'a> {
             safe,
             pens,
         });
-        width
+        self.trimmed_width(width, ls, t, le)
     }
 
     fn line_end_trim(&self, ls: usize, t: usize, le: usize) -> f32 {

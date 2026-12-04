@@ -158,6 +158,11 @@ pub(crate) fn parse_review_comment(
         ));
     }
     let spec: ReviewCommentSpec = strict(map).map_err(ResolveError::Spec)?;
+    check_review_comment(&spec)?;
+    Ok(spec)
+}
+
+pub(crate) fn check_review_comment(spec: &ReviewCommentSpec) -> Result<(), ResolveError> {
     check_common(&spec.repo, spec.pr, &spec.commit_id, &spec.preview)?;
     check_line("line", spec.line)?;
     check_line("start_line", spec.start_line)?;
@@ -177,7 +182,7 @@ pub(crate) fn parse_review_comment(
         }
         _ => {}
     }
-    Ok(spec)
+    Ok(())
 }
 
 pub(crate) enum Shape {
@@ -579,6 +584,7 @@ pub(crate) struct Highlighter<'s, 'a> {
     pub session: &'s Session<'a>,
     pub repo: &'s str,
     pub warnings: &'s mut Vec<Note>,
+    pub floor: u32,
 }
 
 impl Highlighter<'_, '_> {
@@ -594,6 +600,9 @@ impl Highlighter<'_, '_> {
         text.push(fence(&[SENTINEL.to_string()], "rust"));
         let text = text.join("\n\n");
         for _ in 0..2 {
+            if !self.session.fits(1 + self.floor) {
+                return Ok(None);
+            }
             let html = self.session.markdown(self.repo, &text)?;
             let answer =
                 code::highlighted_blocks(&html, Limits::default().max_nesting).unwrap_or_default();
@@ -740,10 +749,12 @@ pub(crate) fn files(
     session: &Session<'_>,
     repo: &str,
     pr: u64,
+    later: u32,
 ) -> Result<BTreeMap<String, File>, ResolveError> {
     let mut out = BTreeMap::new();
     for page in 1..=FILE_PAGES {
         let url = format!("{API}/repos/{repo}/pulls/{pr}/files?per_page={FILE_PAGE}&page={page}");
+        session.leaves(&url, later)?;
         let v = session.json(url.clone())?;
         let list = v.as_array().ok_or_else(|| ResolveError::Answer {
             url: url.clone(),
@@ -803,6 +814,7 @@ pub(crate) fn threads(
     pr: u64,
     commit_id: &str,
     comments: &[Comment<'_>],
+    tail: u32,
     warnings: &mut Vec<Note>,
 ) -> Result<(Pull, Vec<Thread>), ResolveError> {
     let pull = pull(session, repo, pr)?;
@@ -817,7 +829,8 @@ pub(crate) fn threads(
             ),
         ));
     }
-    let files = files(session, repo, pr)?;
+    let later = comments.len() as u32 + tail;
+    let files = files(session, repo, pr, later)?;
     let placed = comments
         .iter()
         .map(|c| {
@@ -850,7 +863,9 @@ pub(crate) fn threads(
             }
         }
     }
-    let base = if sides.keys().any(|(_, s)| *s == Side::Left) {
+    let left = sides.keys().any(|(_, s)| *s == Side::Left);
+    let highlight = session.fits(u32::from(left) + sides.len() as u32 + 1 + later);
+    let base = if highlight && left {
         Some(merge_base(session, repo, &pull)?)
     } else {
         None
@@ -858,6 +873,13 @@ pub(crate) fn threads(
     let mut blocks = Vec::new();
     let mut side_block: HashMap<(String, Side), usize> = HashMap::new();
     for ((path, side), numbers) in &sides {
+        if !highlight {
+            warnings.push(Note {
+                code: "highlight-unavailable".to_string(),
+                element: format!("{path} {}", side_name(*side)),
+            });
+            continue;
+        }
         let (name, sha) = match side {
             Side::Right => (path.as_str(), commit_id),
             Side::Left => (
@@ -926,12 +948,23 @@ pub(crate) fn threads(
         suggested.push(list);
     }
 
-    let highlighted = Highlighter {
-        session,
-        repo,
-        warnings,
-    }
-    .run(&blocks)?;
+    let highlighted = if highlight {
+        Highlighter {
+            session,
+            repo,
+            warnings,
+            floor: later,
+        }
+        .run(&blocks)?
+    } else {
+        if !blocks.is_empty() {
+            warnings.push(Note {
+                code: "highlight-unavailable".to_string(),
+                element: "pre".to_string(),
+            });
+        }
+        vec![None; blocks.len()]
+    };
 
     let guard: HashMap<(String, Side), bool> = side_block
         .iter()
@@ -974,7 +1007,9 @@ pub(crate) fn threads(
     };
 
     let mut out = Vec::with_capacity(placed.len());
+    let mut rest = placed.len() as u32;
     for (p, list) in placed.iter().zip(suggested) {
+        rest -= 1;
         let path = p.comment.target.path;
         let (rows, range) = match p.placement {
             Placement::File => (Vec::new(), None),
@@ -1058,7 +1093,7 @@ pub(crate) fn threads(
                 });
             }
         }
-        let html = body_html(session, repo, p.comment.body, warnings)?;
+        let html = body_html(session, repo, p.comment.body, warnings, rest + tail)?;
         out.push(Thread {
             path: path.to_string(),
             rows,
@@ -1081,6 +1116,7 @@ struct Who {
 }
 
 const COPILOT: &str = "Copilot";
+const WHO_CALLS: u32 = 2;
 
 fn who(
     session: &Session<'_>,
@@ -1157,22 +1193,24 @@ pub(crate) fn resolve_review(
             body: &c.body,
         })
         .collect();
+    let body = !spec.body.trim().is_empty();
     let (pull, threads) = threads(
         session,
         &spec.repo,
         spec.pr,
         &spec.commit_id,
         &comments,
+        WHO_CALLS + u32::from(body),
         &mut warnings,
     )?;
     let w = who(session, &spec.preview, &pull.author, clock, &mut warnings)?;
-    let body = if spec.body.trim().is_empty() {
-        None
-    } else {
+    let body = if body {
         Some(Html {
-            html: body_html(session, &spec.repo, &spec.body, &mut warnings)?,
+            html: body_html(session, &spec.repo, &spec.body, &mut warnings, 0)?,
             origin: Origin::MarkdownEndpoint,
         })
+    } else {
+        None
     };
     write_note(&mut warnings);
     Ok(ReviewSurface {
@@ -1187,13 +1225,22 @@ pub(crate) fn resolve_review(
     })
 }
 
+pub(crate) enum Source {
+    Spec,
+    Posted(Vec<Note>),
+}
+
 pub(crate) fn resolve_review_comment(
     spec: &ReviewCommentSpec,
     session: &Session<'_>,
     clock: &dyn crate::Clock,
     start: u64,
+    source: Source,
 ) -> Result<ReviewCommentSurface, ResolveError> {
-    let mut warnings = Vec::new();
+    let (mut warnings, drafted) = match source {
+        Source::Spec => (Vec::new(), true),
+        Source::Posted(notes) => (notes, false),
+    };
     let comment = Comment {
         target: Target {
             path: &spec.path,
@@ -1210,14 +1257,17 @@ pub(crate) fn resolve_review_comment(
         spec.pr,
         &spec.commit_id,
         std::slice::from_ref(&comment),
+        WHO_CALLS,
         &mut warnings,
     )?;
     let w = who(session, &spec.preview, &pull.author, clock, &mut warnings)?;
-    warnings.push(Note {
-        code: "review-comment-own-review".to_string(),
-        element: "review".to_string(),
-    });
-    write_note(&mut warnings);
+    if drafted {
+        warnings.push(Note {
+            code: "review-comment-own-review".to_string(),
+            element: "review".to_string(),
+        });
+        write_note(&mut warnings);
+    }
     Ok(ReviewCommentSurface {
         author: w.author,
         created_at: w.created_at,

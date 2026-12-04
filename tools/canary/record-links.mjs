@@ -2,10 +2,12 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 const API = "https://api.github.com";
 const CANARY = "stickerdaniel/sosie-canary";
 const REVIEW_COMMENT = 4767159577;
+const PULL = 14;
 const root = new URL("../..", import.meta.url).pathname;
 const fixtures = join(root, "tests/fixtures/github");
 const out = join(fixtures, "links");
@@ -37,13 +39,21 @@ for (const { id } of comments) {
 for (const n of issues) {
   writeFileSync(join(out, `issue-${n}.json`), await get(`${API}/repos/${CANARY}/issues/${n}`, html));
 }
-writeFileSync(
-  join(out, `review-comment-${REVIEW_COMMENT}.json`),
-  await get(`${API}/repos/${CANARY}/pulls/comments/${REVIEW_COMMENT}`, json),
-);
+const single = await get(`${API}/repos/${CANARY}/pulls/comments/${REVIEW_COMMENT}`, json);
+writeFileSync(join(out, `review-comment-${REVIEW_COMMENT}.json`), single);
+const list = await get(`${API}/repos/${CANARY}/pulls/${PULL}/comments?per_page=100`, json);
+const reviewComments = JSON.parse(list);
+if (reviewComments.length >= 100) throw new Error(`pull ${PULL} has 100 or more review comments; read the next page`);
+const listed = reviewComments.find((c) => c.id === REVIEW_COMMENT);
+if (!isDeepStrictEqual(listed, JSON.parse(single))) {
+  throw new Error(`review comment ${REVIEW_COMMENT} differs between the list and its own answer`);
+}
+writeFileSync(join(out, `pull-${PULL}-comments.json`), list);
 const first = JSON.parse(readFileSync(join(out, `comment-${comments[0].id}.json`), "utf8"));
 const avatar = await get(`${first.user.avatar_url}&size=48`, "*/*");
 const sha = createHash("sha256").update(avatar).digest("hex");
 const known = readdirSync(join(fixtures, "avatars")).map((name) => name.split(".")[0]);
 if (!known.includes(sha)) throw new Error(`avatar ${sha} is not in tests/fixtures/github/avatars`);
-console.log(`${comments.length} comments, ${issues.length} issues, 1 review comment, avatar ${sha}`);
+console.log(
+  `${comments.length} comments, ${issues.length} issues, ${reviewComments.length} review comments, avatar ${sha}`,
+);

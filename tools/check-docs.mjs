@@ -1,9 +1,12 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const DOCS = ["README.md", "docs/GALLERY.md", "CONTRIBUTING.md", "SECURITY.md"];
 export const COMMANDS = "examples/commands.sh";
+export const EXPECTED = "examples/expected.json";
+export const OUTPUTS = "docs/readme";
 
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -91,6 +94,11 @@ export function targets(markdown) {
   return found.filter(Boolean);
 }
 
+function destination(root, file, target) {
+  const path = decodeURIComponent(target.split("#", 1)[0].split("?")[0]);
+  return path === "" ? file : path.startsWith("/") ? join(root, path) : resolve(dirname(file), path);
+}
+
 export function check(root, docs = DOCS) {
   const errors = [];
   const slugCache = new Map();
@@ -106,9 +114,8 @@ export function check(root, docs = DOCS) {
     }
     for (const target of targets(readFileSync(file, "utf8"))) {
       if (EXTERNAL.test(target) || target.startsWith("//")) continue;
-      const [withQuery, fragment] = target.split("#", 2);
-      const path = decodeURIComponent(withQuery.split("?")[0]);
-      const dest = path === "" ? file : path.startsWith("/") ? join(root, path) : resolve(dirname(file), path);
+      const fragment = target.split("#", 2)[1];
+      const dest = destination(root, file, target);
       const shown = relative(root, dest) || ".";
       if (shown.startsWith("..")) {
         errors.push(`${doc}: ${target} leaves the repository`);
@@ -137,12 +144,52 @@ function fencedLines(markdown) {
 }
 
 export function commands(root, readme = "README.md") {
-  const wanted = readFileSync(join(root, COMMANDS), "utf8")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("#"));
-  const shown = fencedLines(stripComments(readFileSync(join(root, readme), "utf8")));
-  return wanted.filter((l) => !shown.has(l)).map((l) => `${readme}: lacks the command line "${l}" of ${COMMANDS}`);
+  const run = new Set(
+    readFileSync(join(root, COMMANDS), "utf8")
+      .split("\n")
+      .map((l) => l.trim()),
+  );
+  const shown = [...fencedLines(stripComments(readFileSync(join(root, readme), "utf8")))].filter((l) => /^sosie \S+ examples\//.test(l));
+  const errors = shown.filter((l) => !run.has(l)).map((l) => `${readme}: "${l}" is no command line of ${COMMANDS}`);
+  if (shown.length === 0) errors.push(`${readme}: shows no command line of ${COMMANDS}`);
+  return errors;
+}
+
+export function outputs(root, readme = "README.md") {
+  const expected = JSON.parse(readFileSync(join(root, EXPECTED), "utf8"));
+  const stale = readdirSync(join(root, OUTPUTS)).flatMap((name) => {
+    const path = `${OUTPUTS}/${name}`;
+    if (!Object.hasOwn(expected, name)) return [`${path}: ${EXPECTED} names no output ${name}`];
+    const hash = createHash("sha256").update(readFileSync(join(root, path))).digest("hex");
+    return hash === expected[name] ? [] : [`${path}: differs from the output ${name} in ${EXPECTED}`];
+  });
+  const file = join(root, readme);
+  const elsewhere = images(readFileSync(file, "utf8"))
+    .filter((src) => !EXTERNAL.test(src) && !src.startsWith("//"))
+    .filter((src) => dirname(relative(root, destination(root, file, src))) !== OUTPUTS)
+    .map((src) => `${readme}: ${src} is no output in ${OUTPUTS}`);
+  return [...stale, ...elsewhere];
+}
+
+function images(markdown) {
+  const text = stripCode(stripComments(markdown));
+  const found = [...text.matchAll(/!\[[^\]]*\]\(\s*(<[^>\n]*>|[^\s()]+)/g)].map(([, dest]) => unbracket(dest));
+  const label = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  const definitions = new Map();
+  for (const [, name, dest] of text.matchAll(/^ {0,3}\[([^\]]+)\]:\s*(<[^>\n]*>|\S+)/gm)) {
+    if (!definitions.has(label(name))) definitions.set(label(name), unbracket(dest));
+  }
+  for (const [, alt, ref] of text.matchAll(/!\[([^\]]*)\](?:\[([^\]]*)\]|(?!\())/g)) {
+    const dest = definitions.get(label(ref || alt));
+    if (dest) found.push(dest);
+  }
+  for (const [, name, tag] of text.matchAll(TAG)) {
+    if (name.toLowerCase() === "img") found.push(...attrs(tag, "src"));
+    if (name.toLowerCase() === "source") {
+      for (const set of attrs(tag, "srcset")) for (const entry of set.split(",")) found.push(entry.trim().split(/\s+/)[0]);
+    }
+  }
+  return found.filter(Boolean);
 }
 
 export function install(root, readme = "README.md") {
@@ -176,10 +223,10 @@ export function installLines(root, readme = "README.md") {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  const errors = [...check(root), ...commands(root), ...install(root)];
+  const errors = [...check(root), ...commands(root), ...outputs(root), ...install(root)];
   if (errors.length) {
     console.error(errors.join("\n"));
     process.exit(1);
   }
-  console.log(`docs ok: ${DOCS.join(", ")}; README.md holds every line of ${COMMANDS} and the install line`);
+  console.log(`docs ok: ${DOCS.join(", ")}; README.md runs only lines of ${COMMANDS}, ${OUTPUTS} matches ${EXPECTED}, and README.md holds the install line`);
 }

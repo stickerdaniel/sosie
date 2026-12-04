@@ -6,8 +6,11 @@ use common::gates::{
 use common::{all_fonts, json, read, root};
 use serde::Deserialize;
 use sosie_core::github::markdown::Options;
+use sosie_core::github::markup::{self, Expect};
 use sosie_core::github::review::VERIFIED_THREADS;
-use sosie_core::github::{render_markdown, render_review, Event, Instant, Person, Review};
+use sosie_core::github::{
+    render_markdown, render_review, Event, Instant, Person, Review, WarningCode,
+};
 use sosie_core::Theme;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -283,7 +286,7 @@ fn every_fallback_element_reports_its_warning_code() {
             )
             .unwrap_or_else(|e| panic!("{element}: {e}"));
             assert!(
-                out.report.warnings.iter().any(|w| w.code == code),
+                out.report.warnings.iter().any(|w| w.code.as_str() == code),
                 "{element}: warnings {:?} lack {code}",
                 out.report.warnings
             );
@@ -303,7 +306,7 @@ fn every_fallback_element_reports_its_warning_code() {
             out.report
                 .warnings
                 .iter()
-                .any(|w| w.code == code && w.element == element),
+                .any(|w| w.code.as_str() == code && w.element == element),
             "{}: warnings {:?} lack {code} {element}",
             fixture.key,
             out.report.warnings
@@ -497,4 +500,64 @@ fn selectors_match_tags_and_classes() {
         [percent(0.00815), percent(0.015), percent(0.05)],
         ["0.815", "1.5", "5"]
     );
+}
+
+fn outcome(expect: Expect) -> String {
+    match expect {
+        Expect::Drawn => "drawn".to_string(),
+        Expect::Consumed => "consumed".to_string(),
+        Expect::Fallback(code) => format!("`{code}`"),
+    }
+}
+
+#[test]
+fn the_markup_table_equals_the_registry() {
+    let text = spec();
+    let listed = rows(section(&text, "### Markup"));
+    let mut registry = BTreeMap::new();
+    for (selector, expect) in markup::entries() {
+        assert!(
+            registry
+                .insert(format!("`{selector}`"), outcome(expect))
+                .is_none(),
+            "the registry holds {selector} twice"
+        );
+    }
+    assert_eq!(listed, registry);
+}
+
+#[test]
+fn the_warning_table_equals_the_codes_and_their_impact() {
+    let text = spec();
+    let listed = rows(section(&text, "### Warnings"));
+    let codes: BTreeMap<String, String> = WarningCode::ALL
+        .iter()
+        .map(|c| (format!("`{c}`"), c.impact().to_string()))
+        .collect();
+    assert_eq!(listed, codes);
+}
+
+fn sources(dir: &std::path::Path, out: &mut String) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            sources(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("warning.rs") {
+            out.push_str(&std::fs::read_to_string(&path).unwrap());
+        }
+    }
+}
+
+#[test]
+fn every_warning_code_has_a_constructor() {
+    let mut text = String::new();
+    for dir in ["crates/sosie-core/src", "crates/sosie-resolve/src"] {
+        sources(&root().join(dir), &mut text);
+    }
+    for code in WarningCode::ALL {
+        assert!(
+            text.contains(&format!("WarningCode::{code:?}")),
+            "nothing in core or resolve emits {code}"
+        );
+    }
 }

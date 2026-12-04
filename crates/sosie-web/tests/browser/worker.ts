@@ -1,5 +1,5 @@
 import init, { chart, Format, packs, register_font, render, SosieError, Theme } from "/pkg/sosie_web.js";
-import type { FormatName, Job, Outcome, Reply, Request, ThemeName } from "./protocol.ts";
+import type { FormatName, Job, Outcome, Reply, Request, ThemeName, Warning } from "./protocol.ts";
 
 const THEMES: Record<ThemeName, Theme> = { light: Theme.Light, dark: Theme.Dark };
 const FORMATS: Record<FormatName, Format> = { png: Format.Png, webp: Format.Webp };
@@ -28,12 +28,18 @@ async function run(job: Job): Promise<Outcome> {
     const input = new TextEncoder().encode(job.input);
     if (job.kind === "render" && job.packs === "load") await load(input);
     const start = performance.now();
-    const image =
-      job.kind === "chart"
-        ? chart(input, THEMES[job.theme], FORMATS[job.format], job.width)
-        : render(input, THEMES[job.theme], FORMATS[job.format], job.width);
+    let image: Uint8Array;
+    let warnings: Warning[] = [];
+    if (job.kind === "chart") {
+      image = chart(input, THEMES[job.theme], FORMATS[job.format], job.width);
+    } else {
+      const rendered = render(input, THEMES[job.theme], FORMATS[job.format], job.width);
+      image = rendered.bytes;
+      warnings = rendered.warnings;
+      rendered.free();
+    }
     const ms = performance.now() - start;
-    return { ok: true, sha256: await sha256(image), bytes: image.length, ms };
+    return { ok: true, sha256: await sha256(image), bytes: image.length, ms, warnings };
   } catch (error) {
     if (error instanceof SosieError) {
       const outcome: Outcome = { ok: false, code: error.code, message: error.message, trapped: false };

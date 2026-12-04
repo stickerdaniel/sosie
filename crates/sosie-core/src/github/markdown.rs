@@ -1,7 +1,9 @@
 use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::html::{self, Node, NodeId, Tree};
+use super::markup::{self, Expect, Root};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
+use super::warning::WarningCode;
 use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
@@ -85,8 +87,22 @@ impl From<LayoutError> for MarkdownError {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Warning {
-    pub code: &'static str,
+    pub code: WarningCode,
     pub element: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Dispatch {
+    Drawn,
+    Consumed { parent: String },
+    Fallback(WarningCode),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outcome {
+    pub element: String,
+    pub dispatch: Dispatch,
+    pub losses: Vec<WarningCode>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -146,6 +162,7 @@ pub struct Rendered {
     pub list: DisplayList,
     pub report: Report,
     pub geometry: Geometry,
+    pub outcomes: Vec<Outcome>,
 }
 
 pub fn render_markdown(
@@ -202,7 +219,17 @@ pub fn render_markdown_with(
         waiting: Vec::new(),
         markers: Vec::new(),
         endpoint: opts.origin == Origin::MarkdownEndpoint,
+        outcomes: vec![None; tree.node_count()],
     };
+    for row in suggestions.iter().flat_map(|s| &s.rows) {
+        let found = markup::check(&row.html, Root::Row, limits.max_nesting).map_err(|depth| {
+            LimitError::Nesting {
+                depth,
+                max: limits.max_nesting,
+            }
+        })?;
+        engine.warnings.extend(found);
+    }
     let root = Ctx::root(pal, opts.font_scale);
     let origin = opts.page_y - lift;
     let mut flow = Flow {
@@ -212,6 +239,7 @@ pub fn render_markdown_with(
     engine.children(Tree::ROOT, &root, 0.0, opts.width, &mut flow, Edges::Root)?;
     let end = flow.y + flow.margin;
     engine.resolve_waiting(end);
+    let outcomes = engine.settle();
     for b in &mut engine.geometry.blocks {
         b.rect.y -= origin;
     }
@@ -232,6 +260,7 @@ pub fn render_markdown_with(
             clipped_lines,
         },
         geometry,
+        outcomes,
     })
 }
 
@@ -392,6 +421,7 @@ struct Engine<'a> {
     waiting: Vec<usize>,
     markers: Vec<Marker>,
     endpoint: bool,
+    outcomes: Vec<Option<Dispatch>>,
 }
 
 pub(crate) struct SyntaxLook {
@@ -413,25 +443,29 @@ pub(crate) fn syntax_class(pal: &Palette, class: &str) -> &'static str {
     }
 }
 
-pub(crate) fn syntax_look(pal: &Palette, stack: &[&'static str]) -> Option<SyntaxLook> {
-    let &last = stack.last()?;
-    let outer = &stack[..stack.len() - 1];
+pub(crate) fn effective_class<'a>(stack: &[&'a str]) -> (&'a str, bool) {
+    let Some((&last, outer)) = stack.split_last() else {
+        return ("", false);
+    };
     let inside_string = outer.contains(&"pl-s");
     let inside_escape = outer
         .iter()
         .position(|&s| s == "pl-s")
         .is_some_and(|i| outer[i..].contains(&"pl-pse"));
     let inside_regexp = outer.contains(&"pl-sr");
-    let class = match last {
-        "pl-v" if inside_string => "pl-c1",
-        "pl-en" if outer.contains(&"pl-mh") => "pl-mh",
-        "pl-s1" if inside_escape => "pl-s",
-        "pl-s1" if inside_string => "pl-smi",
-        "pl-cce" if inside_regexp => "pl-sr",
-        other => other,
-    };
+    match last {
+        "pl-v" if inside_string => ("pl-c1", false),
+        "pl-en" if outer.contains(&"pl-mh") => ("pl-mh", false),
+        "pl-s1" if inside_escape => ("pl-s", false),
+        "pl-s1" if inside_string => ("pl-smi", false),
+        "pl-cce" if inside_regexp => ("pl-sr", true),
+        other => (other, false),
+    }
+}
+
+pub(crate) fn syntax_look(pal: &Palette, stack: &[&str]) -> Option<SyntaxLook> {
+    let (class, bold) = effective_class(stack);
     let rule = pal.syntax.iter().find(|s| s.class == class)?;
-    let bold = last == "pl-cce" && inside_regexp;
     Some(SyntaxLook {
         color: rule.color,
         weight: if bold {
@@ -494,7 +528,7 @@ pub(crate) fn code_inlines(
     let mut out = Vec::new();
     for run in runs {
         let mut style = base.clone();
-        let stack: Vec<&'static str> = run.syntax.iter().map(|c| syntax_class(pal, c)).collect();
+        let stack: Vec<&str> = run.syntax.iter().map(|c| syntax_class(pal, c)).collect();
         if let Some(look) = syntax_look(pal, &stack) {
             style.color = look.color;
             if let Some(w) = look.weight {
@@ -554,49 +588,6 @@ const ALERT_ICON: f32 = 16.0;
 const ALERT_ICON_GAP: f32 = 8.0;
 const OCTICON_BOX: f32 = 16.0;
 
-const BLOCKS: &[&str] = &[
-    "address",
-    "article",
-    "aside",
-    "blockquote",
-    "details",
-    "dialog",
-    "dd",
-    "div",
-    "dl",
-    "dt",
-    "fieldset",
-    "figcaption",
-    "figure",
-    "footer",
-    "form",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "header",
-    "hr",
-    "li",
-    "main",
-    "nav",
-    "ol",
-    "p",
-    "pre",
-    "section",
-    "summary",
-    "table",
-    "tbody",
-    "td",
-    "tfoot",
-    "th",
-    "thead",
-    "tr",
-    "ul",
-    "markdown-accessiblity-table",
-];
-
 fn floor64(v: f32) -> f32 {
     (v * 64.0).floor() / 64.0
 }
@@ -617,10 +608,10 @@ impl<'a> Engine<'a> {
     }
 
     fn is_block(&self, id: NodeId) -> bool {
-        self.tree.name(id).is_some_and(|n| BLOCKS.contains(&n))
+        self.tree.name(id).is_some_and(markup::is_block)
     }
 
-    fn warn(&mut self, id: NodeId) {
+    fn warn(&mut self, id: NodeId, code: WarningCode) {
         let name = self.tree.name(id).unwrap_or("#text");
         let class = self
             .tree
@@ -631,10 +622,76 @@ impl<'a> Engine<'a> {
             Some(c) => format!("{name}.{c}"),
             None => name.to_string(),
         };
-        self.warnings.insert(Warning {
-            code: "unsupported-element",
-            element,
-        });
+        self.warnings.insert(Warning { code, element });
+    }
+
+    fn record(&mut self, id: NodeId, dispatch: Dispatch) {
+        if let Some(slot @ None) = self.outcomes.get_mut(id) {
+            *slot = Some(dispatch);
+        }
+    }
+
+    fn descendants(&self, id: NodeId) -> Vec<NodeId> {
+        let mut out = Vec::new();
+        let mut stack: Vec<NodeId> = self.tree.children(id).to_vec();
+        while let Some(k) = stack.pop() {
+            if self.tree.name(k).is_some() {
+                out.push(k);
+                stack.extend(self.tree.children(k));
+            }
+        }
+        out
+    }
+
+    fn consume(&mut self, id: NodeId, parent: NodeId) {
+        let parent = markup::element_key(self.tree, parent);
+        for k in std::iter::once(id).chain(self.descendants(id)) {
+            self.record(
+                k,
+                Dispatch::Consumed {
+                    parent: parent.clone(),
+                },
+            );
+        }
+    }
+
+    fn flatten(&mut self, id: NodeId, code: WarningCode) {
+        self.warn(id, code);
+        self.record(id, Dispatch::Fallback(code));
+        for k in self.descendants(id) {
+            if !self.tree.name(k).is_some_and(markup::drawn_tag) {
+                self.warn(k, code);
+            }
+            self.record(k, Dispatch::Fallback(code));
+        }
+    }
+
+    fn settle(&mut self) -> Vec<Outcome> {
+        let tree = self.tree;
+        let rtl = markup::directions(tree);
+        let mut out = Vec::new();
+        for id in tree.elements() {
+            let mut dispatch = match self.outcomes[id].take() {
+                Some(d) => d,
+                None => {
+                    self.warn(id, WarningCode::UnknownElement);
+                    Dispatch::Fallback(WarningCode::UnknownElement)
+                }
+            };
+            let decision = markup::decide(&markup::signature(tree, id, Root::Markdown, rtl[id]));
+            if let (Some(Expect::Fallback(code)), Dispatch::Drawn) = (decision.expect, &dispatch) {
+                self.warn(id, code);
+                dispatch = Dispatch::Fallback(code);
+            }
+            let losses = decision.losses.iter().map(|w| w.code).collect();
+            self.warnings.extend(decision.losses);
+            out.push(Outcome {
+                element: decision.key,
+                dispatch,
+                losses,
+            });
+        }
+        out
     }
 
     fn resolve(&mut self, flow: &mut Flow) -> f32 {
@@ -677,6 +734,7 @@ impl<'a> Engine<'a> {
         let mut para = Para::default();
         for &k in &kids {
             if self.tree.has_class(k, "zeroclipboard-container") {
+                self.consume(k, id);
                 continue;
             }
             if self.is_block(k) {
@@ -790,15 +848,26 @@ impl<'a> Engine<'a> {
             "pre" if self.endpoint && self.tree.attr(id, "lang") == Some("suggestion") => {
                 if let Some(sug) = self.suggestions.get(self.next_suggestion) {
                     self.next_suggestion += 1;
+                    for k in std::iter::once(id).chain(self.descendants(id)) {
+                        self.record(k, Dispatch::Drawn);
+                    }
                     return self.suggestion(&sug.rows, &ctx, x, w, flow, (zero_top, zero_bottom));
                 }
-                self.warnings.insert(Warning {
-                    code: "suggestion-unresolved",
-                    element: "pre".to_string(),
-                });
+                self.warn(id, WarningCode::SuggestionUnresolved);
+                self.record(id, Dispatch::Fallback(WarningCode::SuggestionUnresolved));
                 return self.pre(id, &ctx, x, w, flow, zero_bottom, true);
             }
             "div" if self.tree.has_class(id, "js-suggested-changes-blob") => {
+                self.record(id, Dispatch::Drawn);
+                let parent = markup::element_key(self.tree, id);
+                for k in self.descendants(id) {
+                    self.record(
+                        k,
+                        Dispatch::Consumed {
+                            parent: parent.clone(),
+                        },
+                    );
+                }
                 let sug = code::parse_blob(self.tree, id);
                 return self.suggestion(&sug.rows, &ctx, x, w, flow, (zero_top, zero_bottom));
             }
@@ -820,7 +889,6 @@ impl<'a> Engine<'a> {
             }
             "div" if self.tree.has_class(id, "markdown-alert") => {
                 let Some(alert) = self.alert(id) else {
-                    self.warn(id);
                     return self.fallback(id, &ctx, x, w, flow);
                 };
                 spec.tag = ALERT_TAG;
@@ -836,21 +904,22 @@ impl<'a> Engine<'a> {
             "div" if self.tree.has_class(id, "snippet-clipboard-content") => {
                 for &k in self.tree.children(id) {
                     if self.tree.name(k) == Some("pre") {
+                        self.record(id, Dispatch::Drawn);
                         return self.pre(k, &ctx, x, w, flow, false, true);
                     }
                 }
-                self.warn(id);
                 return self.fallback(id, &ctx, x, w, flow);
             }
             "markdown-accessiblity-table" => {
+                self.record(id, Dispatch::Drawn);
                 return self.children(id, &ctx, x, w, flow, Edges::Plain);
             }
             "table" => return self.table(id, &ctx, x, w, flow, zero_bottom),
             _ => {
-                self.warn(id);
                 return self.fallback(id, &ctx, x, w, flow);
             }
         }
+        self.record(id, Dispatch::Drawn);
         if zero_top {
             spec.margin_top = 0.0;
         }
@@ -903,9 +972,12 @@ impl<'a> Engine<'a> {
         ctx.weight = ALERT_TITLE_WEIGHT;
         ctx.line_height = ALERT_TITLE_LINE_HEIGHT;
         ctx.block = "p";
+        self.record(id, Dispatch::Drawn);
         let mut para = Para::default();
         for &k in self.tree.children(id) {
-            if self.tree.name(k) != Some("svg") {
+            if self.tree.name(k) == Some("svg") {
+                self.consume(k, id);
+            } else {
                 self.inline(k, &ctx, &mut para);
             }
         }
@@ -1076,25 +1148,13 @@ impl<'a> Engine<'a> {
         w: f32,
         flow: &mut Flow,
     ) -> Result<(), MarkdownError> {
-        self.note_unsupported(id);
+        self.flatten(id, WarningCode::UnsupportedElement);
         let text = self.tree.text_content(id);
         let mut para = Para::default();
         self.text(&text, ctx, &mut para);
         self.paragraph(para, ctx, x, w, flow)?;
         flow.margin = flow.margin.max(rules::PARAGRAPH_MARGIN * self.scale);
         Ok(())
-    }
-
-    fn note_unsupported(&mut self, id: NodeId) {
-        let mut stack: Vec<NodeId> = self.tree.children(id).to_vec();
-        while let Some(k) = stack.pop() {
-            if let Some(name) = self.tree.name(k) {
-                if !SUPPORTED_INLINE.contains(&name) && !SUPPORTED_BLOCK.contains(&name) {
-                    self.warn(k);
-                }
-                stack.extend(self.tree.children(k));
-            }
-        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1109,6 +1169,7 @@ impl<'a> Engine<'a> {
         own_margin: bool,
     ) -> Result<(), MarkdownError> {
         let s = self.scale;
+        self.record(id, Dispatch::Drawn);
         let mut ctx = parent.clone();
         ctx.font = Font::Mono;
         ctx.size = rules::PRE_SIZE * parent.size;
@@ -1178,7 +1239,7 @@ impl<'a> Engine<'a> {
 
     fn warn_clipped(&mut self, element: &str) {
         self.warnings.insert(Warning {
-            code: "overflow-clipped",
+            code: WarningCode::OverflowClipped,
             element: element.to_string(),
         });
     }
@@ -1188,23 +1249,28 @@ impl<'a> Engine<'a> {
         for &k in self.tree.children(id) {
             match self.tree.name(k) {
                 Some("thead" | "tbody" | "tfoot") => {
+                    self.record(k, Dispatch::Drawn);
                     let mut nth = 0;
                     for &r in self.tree.children(k) {
                         match self.tree.name(r) {
                             Some("tr") => {
                                 nth += 1;
+                                self.record(r, Dispatch::Drawn);
                                 rows.push((r, nth % 2 == 0));
                             }
                             Some(_) => {
                                 nth += 1;
-                                self.warn(r);
+                                self.flatten(r, WarningCode::UnsupportedElement);
                             }
                             None => {}
                         }
                     }
                 }
-                Some("tr") => rows.push((k, false)),
-                Some(_) => self.warn(k),
+                Some("tr") => {
+                    self.record(k, Dispatch::Drawn);
+                    rows.push((k, false));
+                }
+                Some(_) => self.flatten(k, WarningCode::UnsupportedElement),
                 None => {}
             }
         }
@@ -1215,8 +1281,7 @@ impl<'a> Engine<'a> {
         let mut para = Para::default();
         for &k in self.tree.children(id) {
             if self.is_block(k) {
-                self.warn(k);
-                self.note_unsupported(k);
+                self.flatten(k, WarningCode::UnsupportedElement);
                 let t = self.tree.text_content(k);
                 self.text(&t, ctx, &mut para);
             } else {
@@ -1231,13 +1296,15 @@ impl<'a> Engine<'a> {
             .tree
             .attr(id, "style")
             .and_then(|style| {
-                style.split(';').find_map(|decl| {
-                    let (prop, value) = decl.split_once(':')?;
-                    (prop.trim().eq_ignore_ascii_case("text-align")).then(|| value.trim())
-                })
+                markup::declarations(style)
+                    .into_iter()
+                    .find_map(|(prop, value)| (prop == "text-align").then_some(value))
             })
-            .or_else(|| self.tree.attr(id, "align"))
-            .map(|v| v.trim().to_ascii_lowercase());
+            .or_else(|| {
+                self.tree
+                    .attr(id, "align")
+                    .map(|v| v.trim().to_ascii_lowercase())
+            });
         match declared.as_deref() {
             Some("center") => Align::Center,
             Some("right" | "end") => Align::Right,
@@ -1261,6 +1328,7 @@ impl<'a> Engine<'a> {
         let pad_y = rules::TABLE_CELL_PADDING_Y * s;
         let pad_x = rules::TABLE_CELL_PADDING_X * s;
         let border = rules::TABLE_BORDER * s;
+        self.record(id, Dispatch::Drawn);
         let mut rows: Vec<Row> = Vec::new();
         for (row, stripe) in self.table_rows(id) {
             let mut cells = Vec::new();
@@ -1269,11 +1337,12 @@ impl<'a> Engine<'a> {
                     Some("th") => true,
                     Some("td") => false,
                     Some(_) => {
-                        self.warn(c);
+                        self.flatten(c, WarningCode::UnsupportedElement);
                         continue;
                     }
                     None => continue,
                 };
+                self.record(c, Dispatch::Drawn);
                 let mut ctx = parent.clone();
                 ctx.block = if header { "th" } else { "td" };
                 if header {
@@ -1686,8 +1755,11 @@ impl<'a> Engine<'a> {
                 self.text(&t, ctx, para);
             }
             Node::Element { .. } => {
-                if !matches!(self.tree.name(id), Some("span" | "code")) {
-                    self.warn(id);
+                if matches!(self.tree.name(id), Some("span" | "code")) {
+                    self.record(id, Dispatch::Drawn);
+                } else {
+                    self.warn(id, WarningCode::UnsupportedElement);
+                    self.record(id, Dispatch::Fallback(WarningCode::UnsupportedElement));
                 }
                 let mut c = ctx.clone();
                 if let Some(class) = self.tree.attr(id, "class") {
@@ -1769,6 +1841,24 @@ impl<'a> Engine<'a> {
             _ => return,
         };
         let mut c = ctx.clone();
+        if matches!(
+            name,
+            "strong"
+                | "b"
+                | "em"
+                | "i"
+                | "del"
+                | "s"
+                | "strike"
+                | "code"
+                | "tt"
+                | "a"
+                | "g-emoji"
+                | "br"
+                | "span"
+        ) {
+            self.record(id, Dispatch::Drawn);
+        }
         match name {
             "strong" | "b" => c.weight = rules::STRONG_WEIGHT,
             "em" | "i" => c.italic = true,
@@ -1797,12 +1887,13 @@ impl<'a> Engine<'a> {
                     radius: rules::CODE_RADIUS * self.scale,
                     color: self.pal.code_background,
                 });
-                let mut stack = self.tree.children(id).to_vec();
-                while let Some(k) = stack.pop() {
-                    if self.tree.name(k).is_some_and(|n| n != "span") {
-                        self.warn(k);
+                for k in self.descendants(id) {
+                    if self.tree.name(k) == Some("span") {
+                        self.record(k, Dispatch::Drawn);
+                    } else {
+                        self.warn(k, WarningCode::UnsupportedElement);
+                        self.record(k, Dispatch::Fallback(WarningCode::UnsupportedElement));
                     }
-                    stack.extend(self.tree.children(k));
                 }
                 let t = self.tree.text_content(id);
                 self.text(&t, &c, para);
@@ -1831,20 +1922,25 @@ impl<'a> Engine<'a> {
             }
             "span" => {}
             _ => {
-                self.warn(id);
-                if self.tree.children(id).is_empty() {
-                    return;
-                }
+                let media = matches!(name, "img" | "picture");
+                self.flatten(
+                    id,
+                    if media {
+                        WarningCode::MissingMedia
+                    } else {
+                        WarningCode::UnsupportedElement
+                    },
+                );
                 let t = self.tree.text_content(id);
-                self.note_unsupported(id);
-                self.text(&t, &c, para);
+                if !t.is_empty() || !self.tree.children(id).is_empty() {
+                    self.text(&t, &c, para);
+                }
                 return;
             }
         }
         for &k in self.tree.children(id) {
             if self.is_block(k) {
-                self.warn(k);
-                self.note_unsupported(k);
+                self.flatten(k, WarningCode::UnsupportedElement);
                 let t = self.tree.text_content(k);
                 self.text(&t, &c, para);
             } else {
@@ -2197,33 +2293,6 @@ fn clip_fill(item: Item, clip: Rect) -> Item {
 }
 
 const HEADING_TAGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];
-const SUPPORTED_INLINE: &[&str] = &[
-    "strong", "b", "em", "i", "del", "s", "strike", "code", "tt", "a", "g-emoji", "br", "span",
-];
-const SUPPORTED_BLOCK: &[&str] = &[
-    "p",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "ul",
-    "ol",
-    "li",
-    "blockquote",
-    "hr",
-    "pre",
-    "markdown-accessiblity-table",
-    "table",
-    "thead",
-    "tbody",
-    "tfoot",
-    "tr",
-    "th",
-    "td",
-];
-
 fn roman(n: i64) -> String {
     if !(1..4000).contains(&n) {
         return n.to_string();

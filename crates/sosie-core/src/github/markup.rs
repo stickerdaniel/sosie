@@ -1,0 +1,1428 @@
+use super::html::{self, Node, NodeId, Tree};
+use super::markdown::{effective_class, syntax_look, Warning};
+use super::octicon;
+use super::rules::{self, Palette};
+use super::warning::WarningCode;
+use std::fmt;
+use std::str::FromStr;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Expect {
+    Drawn,
+    Consumed,
+    Fallback(WarningCode),
+}
+
+#[derive(Clone, Copy)]
+enum Value {
+    Text,
+    Url,
+    Flag,
+    Integer,
+    LineNumber,
+    Dir,
+    Exact(&'static [&'static str]),
+    Style(&'static [(&'static str, &'static [&'static str])]),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    AlertTitle,
+    Wrapper,
+    Clipboard,
+    Blob,
+    Table,
+    Empty,
+    Label(&'static str),
+}
+
+#[derive(Clone, Copy)]
+struct Entry {
+    selector: &'static str,
+    parents: &'static [&'static str],
+    classes: &'static [&'static str],
+    attrs: &'static [(&'static str, Value)],
+    expect: Expect,
+    block: bool,
+    syntax: bool,
+    shape: Option<Shape>,
+}
+
+impl Entry {
+    const fn new(
+        selector: &'static str,
+        expect: Expect,
+        parents: &'static [&'static str],
+    ) -> Entry {
+        Entry {
+            selector,
+            parents,
+            classes: &[],
+            attrs: &[],
+            expect,
+            block: false,
+            syntax: false,
+            shape: None,
+        }
+    }
+
+    const fn classes(self, classes: &'static [&'static str]) -> Entry {
+        Entry { classes, ..self }
+    }
+
+    const fn attrs(self, attrs: &'static [(&'static str, Value)]) -> Entry {
+        Entry { attrs, ..self }
+    }
+
+    const fn block(self) -> Entry {
+        Entry {
+            block: true,
+            ..self
+        }
+    }
+
+    const fn shape(self, shape: Shape) -> Entry {
+        Entry {
+            shape: Some(shape),
+            ..self
+        }
+    }
+
+    fn tag(&self) -> &'static str {
+        self.selector.split('.').next().unwrap_or(self.selector)
+    }
+
+    fn class(&self) -> Option<&'static str> {
+        self.selector.split_once('.').map(|(_, c)| c)
+    }
+}
+
+const ROOT: &str = "#root";
+const ROW: &str = "#row";
+
+const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert"];
+const PROSE: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "details"];
+const INLINE: &[&str] = &[
+    "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "a",
+];
+const PHRASE: &[&str] = &[ROOT, "p"];
+const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
+const ALIGN: &[&str] = &["left", "center", "right"];
+const CELL: &[(&str, Value)] = &[
+    ("align", Value::Exact(ALIGN)),
+    ("style", Value::Style(&[("text-align", ALIGN)])),
+];
+const LINK: &[(&str, Value)] = &[
+    ("href", Value::Url),
+    ("rel", Value::Exact(&["noopener noreferrer nofollow"])),
+    ("target", Value::Exact(&["_blank"])),
+    ("id", Value::Text),
+    ("aria-describedby", Value::Exact(&["footnote-label"])),
+    ("data-footnote-ref", Value::Flag),
+    (
+        "data-hovercard-type",
+        Value::Exact(&["issue", "pull_request", "user"]),
+    ),
+    ("data-hovercard-url", Value::Url),
+];
+const HIGHLIGHT: &[&str] = &[
+    "notranslate",
+    "position-relative",
+    "overflow-auto",
+    "highlight-source-css",
+    "highlight-source-diff",
+    "highlight-source-go",
+    "highlight-source-js",
+    "highlight-source-json",
+    "highlight-source-makefile",
+    "highlight-source-python",
+    "highlight-source-rust",
+    "highlight-source-shell",
+    "highlight-source-ts",
+    "highlight-source-yaml",
+    "highlight-text-adblock",
+    "highlight-text-md",
+];
+const COPY: (&str, Value) = ("data-snippet-clipboard-copy-content", Value::Text);
+const OCTICON: &[(&str, Value)] = &[
+    ("viewBox", Value::Exact(&["0 0 16 16"])),
+    ("version", Value::Exact(&["1.1"])),
+    ("width", Value::Exact(&["16"])),
+    ("height", Value::Exact(&["16"])),
+    ("aria-hidden", Value::Exact(&["true"])),
+    ("data-component", Value::Exact(&["Octicon"])),
+    ("data-view-component", Value::Exact(&["true"])),
+];
+const BLOB: &str = "div.js-suggested-changes-blob";
+
+use Expect::{Consumed, Drawn};
+const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
+
+const REGISTRY: &[Entry] = &[
+    Entry::new("p", Drawn, PROSE).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("p.markdown-alert-title", Drawn, &["div.markdown-alert"])
+        .attrs(&[BLOCK_DIR])
+        .block()
+        .shape(Shape::AlertTitle),
+    Entry::new("h1", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("h2", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("h3", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("h4", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("h5", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("h6", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("ul", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("ul.contains-task-list", Drawn, FLOW)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new(
+        "ol",
+        Drawn,
+        &[
+            ROOT,
+            "li",
+            "blockquote",
+            "div.markdown-alert",
+            "section.footnotes",
+        ],
+    )
+    .attrs(&[BLOCK_DIR, ("start", Value::Integer)])
+    .block(),
+    Entry::new("li", Drawn, &["ul", "ol"])
+        .attrs(&[BLOCK_DIR, ("id", Value::Text)])
+        .block(),
+    Entry::new("li.task-list-item", Drawn, &["ul.contains-task-list"])
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("blockquote", Drawn, FLOW)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("hr", Drawn, FLOW).block(),
+    Entry::new(
+        "pre",
+        Drawn,
+        &[
+            ROOT,
+            "li",
+            "blockquote",
+            "div.markdown-alert",
+            "div.highlight",
+            "div.snippet-clipboard-content",
+        ],
+    )
+    .classes(&["notranslate"])
+    .attrs(&[("lang", Value::Exact(&["suggestion"]))])
+    .block(),
+    Entry::new("div.highlight", Drawn, FLOW)
+        .classes(HIGHLIGHT)
+        .attrs(&[BLOCK_DIR, COPY])
+        .block()
+        .shape(Shape::Wrapper),
+    Entry::new("div.snippet-clipboard-content", Drawn, FLOW)
+        .classes(&["notranslate", "position-relative", "overflow-auto"])
+        .attrs(&[COPY])
+        .block()
+        .shape(Shape::Wrapper),
+    Entry::new(
+        "div.zeroclipboard-container",
+        Consumed,
+        &["div.highlight", "div.snippet-clipboard-content"],
+    )
+    .classes(&["position-absolute", "right-0", "top-0"])
+    .block()
+    .shape(Shape::Clipboard),
+    Entry::new("clipboard-copy", Consumed, &["div.zeroclipboard-container"])
+        .classes(&[
+            "ClipboardButton",
+            "btn",
+            "btn-invisible",
+            "js-clipboard-copy",
+            "m-2",
+            "p-0",
+            "d-flex",
+            "flex-justify-center",
+            "flex-items-center",
+        ])
+        .attrs(&[
+            ("aria-label", Value::Text),
+            ("data-copy-feedback", Value::Text),
+            ("data-tooltip-direction", Value::Exact(&["w"])),
+            ("value", Value::Text),
+            ("tabindex", Value::Exact(&["0"])),
+            ("role", Value::Exact(&["button"])),
+        ]),
+    Entry::new(
+        "svg.octicon",
+        Consumed,
+        &["p.markdown-alert-title", "clipboard-copy"],
+    )
+    .classes(&[
+        "mr-2",
+        "octicon-info",
+        "octicon-light-bulb",
+        "octicon-report",
+        "octicon-alert",
+        "octicon-stop",
+        "octicon-copy",
+        "js-clipboard-copy-icon",
+        "octicon-check",
+        "js-clipboard-check-icon",
+        "color-fg-success",
+        "d-none",
+    ])
+    .attrs(OCTICON),
+    Entry::new("path", Consumed, &["svg.octicon"]).attrs(&[(
+        "d",
+        Value::Exact(&[
+            octicon::INFO,
+            octicon::LIGHT_BULB,
+            octicon::REPORT,
+            octicon::ALERT,
+            octicon::STOP,
+        ]),
+    )]),
+    Entry::new("div.markdown-alert", Drawn, FLOW)
+        .classes(&[
+            "markdown-alert-note",
+            "markdown-alert-tip",
+            "markdown-alert-important",
+            "markdown-alert-warning",
+            "markdown-alert-caution",
+        ])
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("markdown-accessiblity-table", Drawn, FLOW).block(),
+    Entry::new(
+        "table",
+        Drawn,
+        &[
+            ROOT,
+            "li",
+            "blockquote",
+            "div.markdown-alert",
+            "markdown-accessiblity-table",
+        ],
+    )
+    .attrs(&[("role", Value::Exact(&["table"]))])
+    .block()
+    .shape(Shape::Table),
+    Entry::new("thead", Drawn, &["table"]).block(),
+    Entry::new("tbody", Drawn, &["table", "table.d-table"]).block(),
+    Entry::new("tr", Drawn, &["thead", "tbody"]).block(),
+    Entry::new("th", Drawn, &["tr"]).attrs(CELL).block(),
+    Entry::new("td", Drawn, &["tr"]).attrs(CELL).block(),
+    Entry::new(BLOB, Drawn, FLOW)
+        .classes(&[
+            "my-2",
+            "border",
+            "rounded-2",
+            "diff-view",
+            "js-check-hidden-unicode",
+        ])
+        .attrs(&[("id", Value::Text)])
+        .block()
+        .shape(Shape::Blob),
+    Entry::new("div.f6", Consumed, &[BLOB])
+        .classes(&["p-2", "lh-condensed", "border-bottom", "d-flex"])
+        .block(),
+    Entry::new("div.flex-auto", Consumed, &["div.f6"])
+        .classes(&["flex-items-center", "color-fg-muted"])
+        .block()
+        .shape(Shape::Label("Suggested change")),
+    Entry::new("div.blob-wrapper", Consumed, &[BLOB])
+        .classes(&["data", "file", "rounded-0"])
+        .attrs(&[
+            ("itemprop", Value::Exact(&["text"])),
+            (
+                "style",
+                Value::Style(&[
+                    ("margin", &["0"]),
+                    ("border", &["none"]),
+                    ("overflow-y", &["visible"]),
+                    ("overflow-x", &["auto"]),
+                ]),
+            ),
+        ])
+        .block(),
+    Entry::new("div.js-apply-changes", Consumed, &[BLOB]).block(),
+    Entry::new("table.d-table", Consumed, &["div.blob-wrapper"])
+        .classes(&["tab-size", "mb-0", "width-full"])
+        .attrs(&[("data-paste-markdown-skip", Value::Flag)])
+        .block(),
+    Entry::new("tr.border-0", Consumed, &["tbody"]).block(),
+    Entry::new("td.blob-num", Drawn, &["tr.border-0"])
+        .classes(&[
+            "blob-num-addition",
+            "blob-num-deletion",
+            "blob-num-hidden",
+            "text-right",
+            "border-0",
+            "px-2",
+            "py-1",
+            "lh-default",
+        ])
+        .attrs(&[("data-line-number", Value::LineNumber)])
+        .block()
+        .shape(Shape::Empty),
+    Entry::new("td.blob-code-inner", Drawn, &["tr.border-0"])
+        .classes(&[
+            "border-0",
+            "px-2",
+            "py-1",
+            "blob-code-addition",
+            "blob-code-deletion",
+            "js-blob-code-addition",
+            "js-blob-code-deletion",
+            "blob-code-marker-addition",
+            "blob-code-marker-deletion",
+        ])
+        .block(),
+    Entry::new("strong", Drawn, INLINE),
+    Entry::new("em", Drawn, INLINE),
+    Entry::new("del", Drawn, INLINE),
+    Entry::new("br", Drawn, INLINE),
+    Entry::new(
+        "code",
+        Drawn,
+        &[
+            "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "a",
+            "pre",
+        ],
+    )
+    .classes(&["notranslate"]),
+    Entry::new(
+        "a",
+        Drawn,
+        &[
+            "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "sup",
+        ],
+    )
+    .attrs(LINK),
+    Entry::new("a.user-mention", Drawn, INLINE)
+        .classes(&["notranslate"])
+        .attrs(&[
+            ("href", Value::Url),
+            ("data-hovercard-type", Value::Exact(&["user"])),
+            ("data-hovercard-url", Value::Url),
+            ("data-octo-click", Value::Exact(&["hovercard-link-click"])),
+            ("data-octo-dimensions", Value::Exact(&["link_type:self"])),
+        ]),
+    Entry::new("a.issue-link", Drawn, INLINE)
+        .classes(&["js-issue-link"])
+        .attrs(&[
+            ("href", Value::Url),
+            ("data-error-text", Value::Text),
+            (
+                "data-hovercard-type",
+                Value::Exact(&["issue", "pull_request"]),
+            ),
+            ("data-hovercard-url", Value::Url),
+            ("data-id", Value::Text),
+            ("data-permission-text", Value::Text),
+            ("data-url", Value::Url),
+        ]),
+    Entry::new("g-emoji", Drawn, INLINE)
+        .classes(&["g-emoji"])
+        .attrs(&[("alias", Value::Text)]),
+    Entry {
+        syntax: true,
+        ..Entry::new(
+            "span",
+            Drawn,
+            &["pre", "code", "span", "td.blob-code-inner", ROW],
+        )
+        .classes(&["x", "x-first", "x-last"])
+    },
+    Entry::new("img", Expect::Fallback(WarningCode::MissingMedia), &["a"]).attrs(&[
+        ("alt", Value::Text),
+        ("src", Value::Url),
+        ("data-canonical-src", Value::Url),
+        ("width", Value::Integer),
+        ("height", Value::Integer),
+        ("style", Value::Style(&[("max-width", &["100%"])])),
+    ]),
+    Entry::new(
+        "input.task-list-item-checkbox",
+        UNSUPPORTED,
+        &["li.task-list-item"],
+    )
+    .attrs(&[
+        ("type", Value::Exact(&["checkbox"])),
+        ("checked", Value::Flag),
+        ("disabled", Value::Flag),
+        ("id", Value::Text),
+        ("aria-label", Value::Text),
+    ]),
+    Entry::new("details", UNSUPPORTED, FLOW).block(),
+    Entry::new("summary", UNSUPPORTED, &["details"]).block(),
+    Entry::new("kbd", UNSUPPORTED, PHRASE),
+    Entry::new("math-renderer.js-inline-math", UNSUPPORTED, &["p"]).attrs(&[
+        ("data-run-id", Value::Text),
+        ("style", Value::Style(&[("display", &["inline-block"])])),
+    ]),
+    Entry::new("math-renderer.js-display-math", UNSUPPORTED, &["p"]).attrs(&[
+        ("data-run-id", Value::Text),
+        ("style", Value::Style(&[("display", &["block"])])),
+    ]),
+    Entry::new("section.footnotes", UNSUPPORTED, &[ROOT])
+        .attrs(&[("data-footnotes", Value::Flag)])
+        .block(),
+    Entry::new("h2.sr-only", UNSUPPORTED, &["section.footnotes"])
+        .attrs(&[BLOCK_DIR, ("id", Value::Text)])
+        .block(),
+    Entry::new("a.data-footnote-backref", UNSUPPORTED, &["p"]).attrs(&[
+        ("href", Value::Url),
+        ("aria-label", Value::Text),
+        ("data-footnote-backref", Value::Flag),
+    ]),
+    Entry::new("sup", UNSUPPORTED, PHRASE),
+    Entry::new("sub", UNSUPPORTED, PHRASE),
+    Entry::new("ins", UNSUPPORTED, PHRASE),
+    Entry::new("samp", UNSUPPORTED, PHRASE),
+    Entry::new("var", UNSUPPORTED, PHRASE),
+    Entry::new("dl", UNSUPPORTED, FLOW).block(),
+    Entry::new("dt", UNSUPPORTED, &["dl"]).block(),
+    Entry::new("dd", UNSUPPORTED, &["dl"]).block(),
+];
+
+const STYLED: &[&str] = &[
+    "pl-c", "pl-c1", "pl-e", "pl-en", "pl-smi", "pl-ent", "pl-k", "pl-s", "pl-pds", "pl-sr",
+    "pl-v", "pl-smw", "pl-bu", "pl-ii", "pl-c2", "pl-ml", "pl-mh", "pl-ms", "pl-mi", "pl-mb",
+    "pl-md", "pl-mi1", "pl-mc", "pl-mi2", "pl-mdr", "pl-ba", "pl-sg", "pl-corl",
+];
+const UNSTYLED: &[&str] = &["pl-kos", "pl-s1", "pl-pse", "pl-cce"];
+const MARKS: &[&str] = &["x", "x-first", "x-last"];
+const SHAPE_DEPTH: usize = 256;
+const SHAPE_NAME: usize = 128;
+const LEAVES: &[&str] = &["pre", "th", "td", "td.blob-num", "td.blob-code-inner"];
+
+pub fn entries() -> impl Iterator<Item = (&'static str, Expect)> {
+    REGISTRY.iter().map(|e| (e.selector, e.expect))
+}
+
+fn entry(selector: &str) -> Option<&'static Entry> {
+    REGISTRY.iter().find(|e| e.selector == selector)
+}
+
+fn key(tag: &str, classes: &[String]) -> String {
+    REGISTRY
+        .iter()
+        .filter(|e| e.tag() == tag)
+        .find_map(|e| e.class().filter(|c| classes.iter().any(|k| k == c)))
+        .map_or_else(|| tag.to_string(), |c| format!("{tag}.{c}"))
+}
+
+fn classes_of(tree: &Tree, id: NodeId) -> (Vec<String>, Vec<String>) {
+    let mut plain = Vec::new();
+    let mut syntax = Vec::new();
+    for c in tree
+        .attr(id, "class")
+        .unwrap_or("")
+        .split_ascii_whitespace()
+    {
+        if c.starts_with("pl-") {
+            syntax.push(c.to_string());
+        } else {
+            plain.push(c.to_string());
+        }
+    }
+    plain.sort();
+    plain.dedup();
+    (plain, syntax)
+}
+
+pub(crate) fn element_key(tree: &Tree, id: NodeId) -> String {
+    let (plain, _) = classes_of(tree, id);
+    key(tree.name(id).unwrap_or_default(), &plain)
+}
+
+pub(crate) fn is_block(tag: &str) -> bool {
+    REGISTRY.iter().any(|e| e.block && e.tag() == tag)
+}
+
+pub(crate) fn drawn_tag(tag: &str) -> bool {
+    REGISTRY.iter().any(|e| e.expect == Drawn && e.tag() == tag)
+}
+
+fn every_declaration(style: &str) -> impl Iterator<Item = (String, String)> + '_ {
+    style
+        .split(';')
+        .filter(|d| !d.trim().is_empty())
+        .map(|decl| {
+            let (prop, value) = decl.split_once(':').unwrap_or(("", ""));
+            (
+                prop.trim().to_ascii_lowercase(),
+                value.trim().to_ascii_lowercase(),
+            )
+        })
+}
+
+pub(crate) fn declarations(style: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (prop, value) in every_declaration(style) {
+        out.retain(|(p, _)| *p != prop);
+        out.push((prop, value));
+    }
+    out
+}
+
+fn unreviewed(name: &str) -> String {
+    format!("unreviewed:{name}")
+}
+
+fn project(value: Option<Value>, name: &str, raw: &str) -> String {
+    match value {
+        None => unreviewed(name),
+        Some(Value::Text) => if raw.is_empty() { "empty" } else { "present" }.to_string(),
+        Some(Value::Url) => if raw.is_empty() {
+            "empty"
+        } else if raw.contains("://") || raw.starts_with("mailto:") {
+            "absolute"
+        } else {
+            "relative"
+        }
+        .to_string(),
+        Some(Value::Flag) => {
+            if raw.is_empty() {
+                "flag".to_string()
+            } else {
+                unreviewed(name)
+            }
+        }
+        Some(Value::Integer) => {
+            if raw.trim().parse::<i64>().is_ok() {
+                "integer".to_string()
+            } else {
+                unreviewed(name)
+            }
+        }
+        Some(Value::LineNumber) => match raw {
+            "\u{b7}" => "hidden".to_string(),
+            _ if raw.parse::<u32>().is_ok() => "integer".to_string(),
+            _ => unreviewed(name),
+        },
+        Some(Value::Dir) => match raw {
+            "auto" | "ltr" | "rtl" => raw.to_string(),
+            _ => unreviewed(name),
+        },
+        Some(Value::Exact(values)) => {
+            if values.contains(&raw) {
+                raw.to_string()
+            } else {
+                unreviewed(name)
+            }
+        }
+        Some(Value::Style(allowed)) => {
+            let reviewed = |p: &str, v: &str| {
+                allowed
+                    .iter()
+                    .any(|(q, values)| *q == p && values.contains(&v))
+            };
+            if let Some((p, _)) = every_declaration(raw).find(|(p, v)| !reviewed(p, v)) {
+                return unreviewed(if p.is_empty() { name } else { p.as_str() });
+            }
+            let decls = declarations(raw);
+            if decls.is_empty() {
+                return unreviewed(name);
+            }
+            decls
+                .iter()
+                .map(|(p, v)| format!("{p}:{v}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Root {
+    Markdown,
+    Row,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signature {
+    pub tag: String,
+    pub classes: Vec<String>,
+    pub stack: Vec<String>,
+    pub attrs: Vec<(String, String)>,
+    pub parent: String,
+    pub role: String,
+    pub rtl: bool,
+    pub shape: Option<String>,
+}
+
+fn parent_label(tree: &Tree, id: NodeId, root: Root) -> String {
+    match tree.parent(id).filter(|&p| tree.name(p).is_some()) {
+        Some(p) => {
+            let (plain, _) = classes_of(tree, p);
+            std::iter::once(tree.name(p).unwrap_or_default().to_string())
+                .chain(plain)
+                .collect::<Vec<_>>()
+                .join(".")
+        }
+        None => match root {
+            Root::Markdown => ROOT.to_string(),
+            Root::Row => ROW.to_string(),
+        },
+    }
+}
+
+fn ancestors(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+    std::iter::successors(tree.parent(id), |&p| tree.parent(p)).filter(|&p| tree.name(p).is_some())
+}
+
+fn container(tree: &Tree, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
+    let mut chain = Vec::new();
+    let in_pre = ancestors(tree, id).any(|b| tree.name(b) == Some("pre"));
+    for a in ancestors(tree, id) {
+        match element_key(tree, a).as_str() {
+            "pre" => return ("pre".to_string(), chain),
+            "td.blob-code-inner" => return ("blob".to_string(), chain),
+            "code" if !in_pre => return ("code".to_string(), chain),
+            _ => chain.push(a),
+        }
+    }
+    let role = if root == Root::Row { "row" } else { "" };
+    (role.to_string(), chain)
+}
+
+fn role(tree: &Tree, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
+    match tree.name(id) {
+        Some("th" | "td") => {
+            let section = tree
+                .parent(id)
+                .and_then(|r| tree.parent(r))
+                .and_then(|s| tree.name(s))
+                .unwrap_or_default();
+            (section.to_string(), Vec::new())
+        }
+        _ => container(tree, id, root),
+    }
+}
+
+fn stack(tree: &Tree, chain: &[NodeId], own: Vec<String>) -> Vec<String> {
+    if own.is_empty() {
+        return own;
+    }
+    let mut out: Vec<String> = Vec::new();
+    for &a in chain.iter().rev() {
+        out.extend(classes_of(tree, a).1);
+    }
+    out.extend(own);
+    out.dedup();
+    out
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Direction {
+    Ltr,
+    Rtl,
+    Auto,
+}
+
+fn direction(tree: &Tree, id: NodeId) -> Option<Direction> {
+    let keyword = |word: &str| {
+        tree.attr(id, "dir")
+            .is_some_and(|v| v.eq_ignore_ascii_case(word))
+    };
+    if keyword("rtl") {
+        Some(Direction::Rtl)
+    } else if keyword("ltr") {
+        Some(Direction::Ltr)
+    } else if keyword("auto") || tree.name(id) == Some("bdi") {
+        Some(Direction::Auto)
+    } else {
+        None
+    }
+}
+
+fn first_strong(tree: &Tree, id: NodeId) -> Option<bool> {
+    use unicode_bidi::BidiClass;
+    for &k in tree.children(id) {
+        match tree.node(k) {
+            Node::Text(t) => {
+                let strong = t.chars().find_map(|c| match unicode_bidi::bidi_class(c) {
+                    BidiClass::L => Some(false),
+                    BidiClass::R | BidiClass::AL => Some(true),
+                    _ => None,
+                });
+                if strong.is_some() {
+                    return strong;
+                }
+            }
+            Node::Element { .. } => {
+                let isolated = direction(tree, k).is_some()
+                    || matches!(
+                        tree.name(k),
+                        Some("script" | "style" | "textarea" | "template")
+                    );
+                if let Some(strong) = (!isolated).then(|| first_strong(tree, k)).flatten() {
+                    return Some(strong);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+pub(crate) fn directions(tree: &Tree) -> Vec<bool> {
+    let mut rtl = vec![false; tree.node_count()];
+    for id in tree.elements() {
+        let inherited = tree.parent(id).is_some_and(|p| rtl[p]);
+        rtl[id] = match direction(tree, id) {
+            Some(Direction::Rtl) => true,
+            Some(Direction::Ltr) => false,
+            Some(Direction::Auto) => first_strong(tree, id).unwrap_or(false),
+            None => inherited,
+        };
+    }
+    rtl
+}
+
+fn shape_name(key: &str) -> String {
+    if key.len() > SHAPE_NAME {
+        return "?".to_string();
+    }
+    let mut out = String::with_capacity(key.len());
+    for c in key.chars() {
+        match c {
+            '%' => out.push_str("%25"),
+            '(' => out.push_str("%28"),
+            ')' => out.push_str("%29"),
+            ' ' => out.push_str("%20"),
+            '=' => out.push_str("%3D"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn shape_print(shape: Shape, tree: &Tree, id: NodeId) -> String {
+    match shape {
+        Shape::Label(label) => {
+            let plain = tree
+                .children(id)
+                .iter()
+                .all(|&k| matches!(tree.node(k), Node::Text(_)));
+            let text = tree.text_content(id);
+            if plain && text.trim_matches(|c: char| c.is_ascii_whitespace()) == label {
+                "=".to_string()
+            } else {
+                fingerprint(tree, id)
+            }
+        }
+        _ => fingerprint(tree, id),
+    }
+}
+
+fn fingerprint(tree: &Tree, id: NodeId) -> String {
+    let mut parts = Vec::new();
+    for &k in tree.children(id) {
+        match tree.node(k) {
+            Node::Text(t) if !t.trim().is_empty() => parts.push("T".to_string()),
+            Node::Element { .. } => {
+                let key = element_key(tree, k);
+                if LEAVES.contains(&key.as_str()) {
+                    parts.push(key);
+                } else {
+                    parts.push(format!("{}({})", shape_name(&key), fingerprint(tree, k)));
+                }
+            }
+            _ => {}
+        }
+    }
+    parts.join(" ")
+}
+
+pub(crate) fn signature(tree: &Tree, id: NodeId, root: Root, rtl: bool) -> Signature {
+    let tag = tree.name(id).unwrap_or_default().to_string();
+    let (classes, own) = classes_of(tree, id);
+    let key = key(&tag, &classes);
+    let found = entry(&key);
+    let (role, chain) = role(tree, id, root);
+    let mut attrs: Vec<(String, String)> = match tree.node(id) {
+        Node::Element { attrs, .. } => attrs
+            .iter()
+            .filter(|(name, _)| name != "class")
+            .map(|(name, raw)| {
+                let value = found
+                    .and_then(|e| e.attrs.iter().find(|(n, _)| n == name))
+                    .map(|&(_, v)| v);
+                (name.clone(), project(value, name, raw))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    attrs.sort();
+    effective_align(&mut attrs);
+    Signature {
+        stack: stack(tree, &chain, own),
+        shape: found
+            .and_then(|e| e.shape)
+            .map(|shape| shape_print(shape, tree, id)),
+        parent: parent_label(tree, id, root),
+        rtl,
+        tag,
+        classes,
+        attrs,
+        role,
+    }
+}
+
+fn effective_align(attrs: &mut [(String, String)]) {
+    let styled = attrs
+        .iter()
+        .find(|(n, _)| n == "style")
+        .and_then(|(_, v)| v.split(' ').find_map(|d| d.strip_prefix("text-align:")))
+        .map(str::to_string);
+    let align = attrs
+        .iter_mut()
+        .find(|(n, v)| n == "align" && !v.starts_with("unreviewed:"));
+    if let (Some(value), Some(align)) = (styled, align) {
+        align.1 = value;
+    }
+}
+
+fn parse_shape(text: &str) -> Option<Vec<Item>> {
+    fn items(s: &mut &str, depth: usize) -> Option<Vec<Item>> {
+        if depth > SHAPE_DEPTH {
+            return None;
+        }
+        let mut out = Vec::new();
+        loop {
+            *s = s.trim_start_matches(' ');
+            if s.is_empty() || s.starts_with(')') {
+                return Some(out);
+            }
+            let end = s.find([' ', '(', ')']).unwrap_or(s.len());
+            let (word, rest) = s.split_at(end);
+            *s = rest;
+            if word == "T" {
+                out.push(Item::Text);
+                continue;
+            }
+            let kids = if let Some(rest) = s.strip_prefix('(') {
+                *s = rest;
+                let kids = items(s, depth + 1)?;
+                *s = s.strip_prefix(')')?;
+                Some(kids)
+            } else {
+                None
+            };
+            out.push(Item::Element(word.to_string(), kids));
+        }
+    }
+    let mut s = text;
+    let out = items(&mut s, 0)?;
+    s.is_empty().then_some(out)
+}
+
+#[derive(Debug, PartialEq)]
+enum Item {
+    Text,
+    Element(String, Option<Vec<Item>>),
+}
+
+fn el<'a>(item: &'a Item, key: &str) -> Option<&'a [Item]> {
+    match item {
+        Item::Element(k, Some(kids)) if k == key => Some(kids),
+        _ => None,
+    }
+}
+
+fn leaf(item: &Item, key: &str) -> bool {
+    matches!(item, Item::Element(k, None) if k == key)
+}
+
+fn clipboard(items: &[Item]) -> bool {
+    let [copy] = items else { return false };
+    el(copy, "clipboard-copy").is_some_and(|icons| {
+        !icons.is_empty()
+            && icons.iter().all(|icon| {
+                el(icon, "svg.octicon").is_some_and(|paths| {
+                    !paths.is_empty() && paths.iter().all(|p| el(p, "path") == Some(&[]))
+                })
+            })
+    })
+}
+
+fn table(items: &[Item]) -> bool {
+    let mut sections = items.iter().peekable();
+    let mut rows = Vec::new();
+    if let Some(head) = sections.peek().and_then(|s| el(s, "thead")) {
+        rows.extend(head);
+        sections.next();
+    }
+    for section in sections {
+        let Some(body) = el(section, "tbody") else {
+            return false;
+        };
+        rows.extend(body);
+    }
+    let mut width = None;
+    rows.iter().all(|row| {
+        el(row, "tr").is_some_and(|cells| {
+            cells.iter().all(|c| leaf(c, "th") || leaf(c, "td"))
+                && *width.get_or_insert(cells.len()) == cells.len()
+        })
+    })
+}
+
+fn blob(items: &[Item]) -> bool {
+    let [head, wrapper, apply] = items else {
+        return false;
+    };
+    let header = el(head, "div.f6")
+        .and_then(|h| match h {
+            [inner] => el(inner, "div.flex-auto"),
+            _ => None,
+        })
+        .is_some_and(|t| t == [Item::Text]);
+    let rows = el(wrapper, "div.blob-wrapper")
+        .and_then(|w| match w {
+            [t] => el(t, "table.d-table"),
+            _ => None,
+        })
+        .and_then(|t| match t {
+            [b] => el(b, "tbody"),
+            _ => None,
+        });
+    header
+        && el(apply, "div.js-apply-changes") == Some(&[])
+        && rows.is_some_and(|rows| {
+            !rows.is_empty()
+                && rows.iter().all(|r| {
+                    el(r, "tr.border-0").is_some_and(|cells| {
+                        matches!(cells, [n, c] if leaf(n, "td.blob-num") && leaf(c, "td.blob-code-inner"))
+                    })
+                })
+        })
+}
+
+fn shape_ok(shape: Shape, text: &str) -> bool {
+    if matches!(shape, Shape::Label(_)) {
+        return text == "=";
+    }
+    let Some(items) = parse_shape(text) else {
+        return false;
+    };
+    match shape {
+        Shape::AlertTitle => {
+            matches!(&items[..], [icon, Item::Text] if el(icon, "svg.octicon").is_some_and(|p| matches!(p, [path] if el(path, "path") == Some(&[]))))
+        }
+        Shape::Wrapper => match &items[..] {
+            [pre] => leaf(pre, "pre"),
+            [pre, copy] => {
+                leaf(pre, "pre") && el(copy, "div.zeroclipboard-container").is_some_and(clipboard)
+            }
+            _ => false,
+        },
+        Shape::Clipboard => clipboard(&items),
+        Shape::Blob => blob(&items),
+        Shape::Table => table(&items),
+        Shape::Empty => items.is_empty(),
+        Shape::Label(_) => false,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Look {
+    weight: u16,
+    italic: bool,
+    fill: bool,
+}
+
+const BASE: Look = Look {
+    weight: 400,
+    italic: false,
+    fill: false,
+};
+
+fn agrees(pal: &Palette, stack: &[&str]) -> bool {
+    let drawn = syntax_look(pal, stack).map_or(BASE, |l| Look {
+        weight: l.weight.unwrap_or(400),
+        italic: l.italic,
+        fill: l.background.is_some(),
+    });
+    let Some((&last, outer)) = stack.split_last() else {
+        return true;
+    };
+    let (mapped, _) = effective_class(stack);
+    let last = if mapped == last { last } else { mapped };
+    outer
+        .iter()
+        .copied()
+        .chain([last])
+        .filter_map(|t| pal.syntax.iter().find(|s| s.class == t))
+        .all(|s| {
+            Look {
+                weight: s.weight,
+                italic: s.italic,
+                fill: s.background.is_some(),
+            } == drawn
+        })
+}
+
+fn syntax_clean(stack: &[String]) -> bool {
+    let stack: Vec<&str> = stack.iter().map(String::as_str).collect();
+    stack
+        .iter()
+        .all(|t| STYLED.contains(t) || UNSTYLED.contains(t))
+        && [&rules::LIGHT, &rules::DARK]
+            .into_iter()
+            .all(|pal| agrees(pal, &stack))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Decision {
+    pub key: String,
+    pub expect: Option<Expect>,
+    pub losses: Vec<Warning>,
+}
+
+fn parent_key(label: &str) -> String {
+    if label.starts_with('#') {
+        return label.to_string();
+    }
+    let mut parts = label.split('.');
+    let tag = parts.next().unwrap_or_default();
+    let classes: Vec<String> = parts.map(str::to_string).collect();
+    key(tag, &classes)
+}
+
+pub fn decide(sig: &Signature) -> Decision {
+    let key = key(&sig.tag, &sig.classes);
+    let found = entry(&key);
+    let mut problem: Option<String> = None;
+    let mut flag = |detail: String| {
+        problem.get_or_insert(detail);
+    };
+    match found {
+        None => flag(
+            sig.classes
+                .first()
+                .map_or_else(|| sig.tag.clone(), |c| format!("{}.{c}", sig.tag)),
+        ),
+        Some(e) => {
+            let parent = parent_key(&sig.parent);
+            if !e.parents.contains(&parent.as_str()) {
+                flag(format!("{key} in {parent}"));
+            }
+            let code = matches!(sig.role.as_str(), "pre" | "row" | "blob");
+            let row = matches!(sig.role.as_str(), "row" | "blob");
+            for c in &sig.classes {
+                let c = c.as_str();
+                let listed = e.classes.contains(&c) && (row || !MARKS.contains(&c));
+                if e.class() != Some(c) && !listed {
+                    flag(format!("{key}.{c}"));
+                }
+            }
+            if !sig.stack.is_empty() && !(e.syntax && code && syntax_clean(&sig.stack)) {
+                flag(format!("{}.{}", sig.tag, sig.stack.join(".")));
+            }
+            for (name, value) in &sig.attrs {
+                if value.split(' ').any(|v| v.starts_with("unreviewed:")) {
+                    flag(format!("{key}[{name}]"));
+                }
+            }
+            if let Some(shape) = e.shape {
+                if !sig.shape.as_deref().is_some_and(|s| shape_ok(shape, s)) {
+                    flag(format!("{key}(shape)"));
+                }
+            }
+        }
+    }
+    let mut losses = Vec::new();
+    if let Some(element) = problem {
+        losses.push(Warning {
+            code: WarningCode::UnknownElement,
+            element,
+        });
+    }
+    if sig.rtl && is_block(&sig.tag) {
+        losses.push(Warning {
+            code: WarningCode::RtlUnsupported,
+            element: key.clone(),
+        });
+    }
+    Decision {
+        expect: found.map(|e| e.expect),
+        key,
+        losses,
+    }
+}
+
+pub fn signatures(html: &str, root: Root, max_depth: usize) -> Result<Vec<Signature>, usize> {
+    let tree = html::parse(html, max_depth)?;
+    let rtl = directions(&tree);
+    Ok(tree
+        .elements()
+        .map(|id| signature(&tree, id, root, rtl[id]))
+        .collect())
+}
+
+pub fn check(html: &str, root: Root, max_depth: usize) -> Result<Vec<Warning>, usize> {
+    let tree = html::parse(html, max_depth)?;
+    let rtl = directions(&tree);
+    let mut found = std::collections::BTreeSet::new();
+    for id in tree.elements() {
+        found.extend(decide(&signature(&tree, id, root, rtl[id])).losses);
+    }
+    Ok(found.into_iter().collect())
+}
+
+pub fn outside_code(html: &str, max_depth: usize) -> Result<Vec<Warning>, usize> {
+    let tree = html::parse(html, max_depth)?;
+    let mut out = Vec::new();
+    let mut stack = vec![Tree::ROOT];
+    while let Some(id) = stack.pop() {
+        let parent = if id == Tree::ROOT {
+            ROOT.to_string()
+        } else {
+            element_key(&tree, id)
+        };
+        for &k in tree.children(id) {
+            let element = match tree.node(k) {
+                Node::Text(t) if !t.trim().is_empty() => format!("text in {parent}"),
+                Node::Element { .. } => match element_key(&tree, k).as_str() {
+                    "pre" => continue,
+                    "div.highlight" if id == Tree::ROOT => {
+                        stack.push(k);
+                        continue;
+                    }
+                    key => format!("{key} in {parent}"),
+                },
+                _ => continue,
+            };
+            out.push(Warning {
+                code: WarningCode::UnknownElement,
+                element,
+            });
+        }
+    }
+    Ok(out)
+}
+
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '%' => out.push_str("%25"),
+            ' ' => out.push_str("%20"),
+            '\t' => out.push_str("%09"),
+            '\n' => out.push_str("%0A"),
+            ',' => out.push_str("%2C"),
+            '=' => out.push_str("%3D"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn unescape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('%') {
+        out.push_str(&rest[..i]);
+        let code = rest
+            .get(i + 1..i + 3)
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match code {
+            Some(b) => {
+                out.push(b as char);
+                rest = &rest[i + 3..];
+            }
+            None => {
+                out.push('%');
+                rest = &rest[i + 1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn list(items: &[String]) -> String {
+    items
+        .iter()
+        .map(|i| escape(i))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn unlist(text: &str) -> Vec<String> {
+    if text.is_empty() {
+        return Vec::new();
+    }
+    text.split(',').map(unescape).collect()
+}
+
+impl fmt::Display for Signature {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let attrs: Vec<String> = self
+            .attrs
+            .iter()
+            .map(|(n, v)| format!("{}={}", escape(n), escape(v)))
+            .collect();
+        write!(
+            f,
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            escape(&self.tag),
+            list(&self.classes),
+            list(&self.stack),
+            attrs.join(","),
+            escape(&self.parent),
+            escape(&self.role),
+            u8::from(self.rtl),
+            self.shape
+                .as_deref()
+                .map_or_else(|| "-".to_string(), |s| format!("={}", escape(s))),
+        )
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct SignatureError(pub String);
+
+impl fmt::Display for SignatureError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "invalid signature: {}", self.0)
+    }
+}
+
+impl std::error::Error for SignatureError {}
+
+impl FromStr for Signature {
+    type Err = SignatureError;
+
+    fn from_str(text: &str) -> Result<Signature, SignatureError> {
+        let fields: Vec<&str> = text.split('\t').collect();
+        let [tag, classes, stack, attrs, parent, role, rtl, shape] = fields[..] else {
+            return Err(SignatureError(format!(
+                "{} fields, expected 8",
+                fields.len()
+            )));
+        };
+        let attrs = attrs
+            .split(',')
+            .filter(|a| !a.is_empty())
+            .map(|a| {
+                a.split_once('=')
+                    .map(|(n, v)| (unescape(n), unescape(v)))
+                    .ok_or_else(|| SignatureError(format!("attribute {a:?}")))
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Signature {
+            tag: unescape(tag),
+            classes: unlist(classes),
+            stack: unlist(stack),
+            attrs,
+            parent: unescape(parent),
+            role: unescape(role),
+            rtl: match rtl {
+                "0" => false,
+                "1" => true,
+                _ => return Err(SignatureError(format!("rtl {rtl:?}"))),
+            },
+            shape: match shape {
+                "-" => None,
+                s => Some(unescape(
+                    s.strip_prefix('=')
+                        .ok_or_else(|| SignatureError(format!("shape {s:?}")))?,
+                )),
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    fn source(path: &str) -> String {
+        let file = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file}: {e}"))
+    }
+
+    fn quoted_after<'a>(text: &'a str, marker: &str) -> Vec<&'a str> {
+        text.match_indices(marker)
+            .filter_map(|(i, _)| {
+                let rest = &text[i + marker.len()..];
+                let start = rest.find('"')? + 1;
+                let end = rest[start..].find('"')?;
+                rest[..start - 1]
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || "_, .".contains(c))
+                    .then(|| &rest[start..start + end])
+            })
+            .collect()
+    }
+
+    #[test]
+    fn styled_tokens_equal_the_generator_and_both_palettes() {
+        let styled: BTreeSet<&str> = STYLED.iter().copied().collect();
+        let generator = source("tools/oracle/gen-rules.mjs");
+        let array = &generator[generator.find("const SYNTAX = [").expect("SYNTAX array")..];
+        let array = &array[..array.find("];").expect("end of SYNTAX")];
+        let generated: BTreeSet<&str> = quoted_after(array, "[").into_iter().collect();
+        assert_eq!(generated, styled);
+        for pal in [&rules::LIGHT, &rules::DARK] {
+            let palette: BTreeSet<&str> = pal.syntax.iter().map(|s| s.class).collect();
+            assert_eq!(palette, styled);
+        }
+        assert!(UNSTYLED.iter().all(|t| !styled.contains(t)));
+    }
+
+    #[test]
+    fn every_selector_is_registered_once() {
+        let mut seen = BTreeSet::new();
+        for e in REGISTRY {
+            assert!(
+                seen.insert(e.selector),
+                "{} is registered twice",
+                e.selector
+            );
+        }
+    }
+
+    #[test]
+    fn dispatch_names_come_from_the_registry() {
+        let classes: BTreeSet<&str> = REGISTRY
+            .iter()
+            .flat_map(|e| e.class().into_iter().chain(e.classes.iter().copied()))
+            .collect();
+        let attrs: BTreeSet<&str> = REGISTRY
+            .iter()
+            .flat_map(|e| e.attrs.iter().map(|(n, _)| *n))
+            .chain(["class"])
+            .collect();
+        for file in [
+            "crates/sosie-core/src/github/markdown.rs",
+            "crates/sosie-core/src/github/code.rs",
+        ] {
+            let text = source(file);
+            let used: Vec<&str> = quoted_after(&text, "has_class(");
+            assert!(!used.is_empty(), "{file} checks no class");
+            for class in used {
+                assert!(
+                    classes.contains(class),
+                    "{file} checks class {class:?}, the registry lacks it"
+                );
+            }
+            for attr in quoted_after(&text, ".attr(") {
+                assert!(
+                    attrs.contains(attr),
+                    "{file} reads attribute {attr:?}, the registry lacks it"
+                );
+            }
+            for c in quoted_after(&text, "c == ") {
+                assert!(
+                    classes.contains(c),
+                    "{file} compares class {c:?}, the registry lacks it"
+                );
+            }
+        }
+    }
+}

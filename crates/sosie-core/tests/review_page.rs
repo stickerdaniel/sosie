@@ -875,7 +875,7 @@ fn review_pages_within_the_gates() {
                             .resolve
                             .iter()
                             .flat_map(|r| &r.warnings)
-                            .any(|w| w.code == reason);
+                            .any(|w| w.code.as_str() == reason);
                         if !warned {
                             failures.push(format!(
                                 "{key}: no warning {reason:?} in the resolved thread"

@@ -540,7 +540,17 @@ fn a_comment_renders_at_the_narrowest_page_width() {
             comment_with(&[("page", page.into())]),
         )
         .unwrap();
-        let out = sosie(&dir, &["render", "narrow.json", "narrow", "--width", "200"]);
+        let out = sosie(
+            &dir,
+            &[
+                "render",
+                "narrow.json",
+                "narrow",
+                "--width",
+                "200",
+                "--allow-fallback",
+            ],
+        );
         assert_eq!(out.status.code(), Some(0), "{page}: {}", text(&out.stderr));
     }
 }

@@ -60,7 +60,7 @@ fn review<'a>(threads: &'a [Thread<'a>], badges: &'a [String], event: Event) -> 
 }
 
 fn codes(warnings: &[sosie_core::github::Warning]) -> Vec<&str> {
-    warnings.iter().map(|w| w.code).collect()
+    warnings.iter().map(|w| w.code.as_str()).collect()
 }
 
 #[test]

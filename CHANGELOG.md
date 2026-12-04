@@ -4,6 +4,11 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- `sosie render` exits 3 when it wrote both images but simplified content: a fallback element, markup sosie has not reviewed, a block that github.com lays out right to left, an image or a resolver note that loses content. Stderr names each warning with its impact (`loss` or `info`) and its origin (`resolve` or `render`), and `--allow-fallback` keeps exit 0. `sosie explain` lists the same records.
+- An image draws its alt text and warns `missing-media`, and the alt text selects the font pack.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

@@ -1,0 +1,434 @@
+use serde_json::{json, Value};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn fixture(rel: &str) -> Value {
+    let path = root().join("tests/fixtures/github").join(rel);
+    serde_json::from_slice(&fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
+        .unwrap()
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("fallback-{name}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn run(dir: &Path, args: &[&str], stdin: &[u8]) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sosie"))
+        .args(args)
+        .current_dir(dir)
+        .env_remove("GH_TOKEN")
+        .env_remove("GITHUB_TOKEN")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("run sosie");
+    child.stdin.take().unwrap().write_all(stdin).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn markdown(html: &str) -> Value {
+    json!({ "kind": "markdown", "body": { "html": html, "origin": "markdown-endpoint" } })
+}
+
+fn task_list() -> String {
+    fixture("markdown/f03-task-list.json")["bodyHtml"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn write(dir: &Path, name: &str, value: &Value) {
+    fs::write(dir.join(name), serde_json::to_vec(value).unwrap()).unwrap();
+}
+
+fn render(dir: &Path, input: &Value, extra: &[&str]) -> Output {
+    write(dir, "in.json", input);
+    let mut args = vec!["render", "in.json", "out"];
+    args.extend(extra);
+    run(dir, &args, b"")
+}
+
+fn explain(dir: &Path, input: &Value) -> Vec<Value> {
+    write(dir, "explain.json", input);
+    let out = run(dir, &["explain", "explain.json"], b"");
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    report["warnings"].as_array().unwrap().clone()
+}
+
+fn record(code: &str, element: &str, impact: &str, origin: &str) -> Value {
+    json!({ "code": code, "element": element, "impact": impact, "origin": origin })
+}
+
+fn stored(records: Vec<Value>) -> Vec<Value> {
+    records
+        .into_iter()
+        .filter(|r| r["origin"] == "resolve")
+        .collect()
+}
+
+fn losses(records: &[Value]) -> Vec<String> {
+    records
+        .iter()
+        .filter(|r| r["impact"] == "loss")
+        .map(|r| {
+            format!(
+                "{}: {}",
+                r["code"].as_str().unwrap(),
+                r["element"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn render_exits_3_with_both_images_when_content_was_simplified() {
+    let dir = scratch("status");
+    let clean = render(
+        &dir,
+        &markdown("<p dir=\"auto\">Hello <strong>world</strong></p>"),
+        &[],
+    );
+    assert_eq!(clean.status.code(), Some(0), "{}", text(&clean.stderr));
+    assert_eq!(text(&clean.stderr), "");
+
+    let lossy = markdown(&task_list());
+    for format in ["png", "webp"] {
+        let out = render(&dir, &lossy, &["--format", format]);
+        assert_eq!(
+            out.status.code(),
+            Some(3),
+            "{format}: {}",
+            text(&out.stderr)
+        );
+        assert_eq!(
+            text(&out.stdout),
+            format!("out-light.{format}\nout-dark.{format}\n")
+        );
+        assert!(
+            text(&out.stderr)
+                .contains("sosie: warning: unsupported-element: input (loss, render)\n"),
+            "{}",
+            text(&out.stderr)
+        );
+        for theme in ["light", "dark"] {
+            let bytes = fs::read(dir.join(format!("out-{theme}.{format}"))).unwrap();
+            if format == "png" {
+                sosie_core::decode_image(&bytes, &sosie_core::Limits::default())
+                    .unwrap_or_else(|e| panic!("{theme}: {e}"));
+            } else {
+                assert!(
+                    bytes.len() > 30 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
+                    "{theme}: not a WebP file"
+                );
+                let size = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+                assert_eq!(size + 8, bytes.len(), "{theme}: RIFF size");
+            }
+        }
+    }
+
+    let piped = run(
+        &dir,
+        &["render", "-", "piped"],
+        &serde_json::to_vec(&lossy).unwrap(),
+    );
+    assert_eq!(piped.status.code(), Some(3), "{}", text(&piped.stderr));
+    assert_eq!(text(&piped.stdout), "piped-light.webp\npiped-dark.webp\n");
+
+    let allowed = render(&dir, &lossy, &["--allow-fallback"]);
+    assert_eq!(allowed.status.code(), Some(0), "{}", text(&allowed.stderr));
+    assert!(text(&allowed.stderr).contains("unsupported-element: input (loss, render)"));
+}
+
+#[test]
+fn a_set_e_script_can_handle_status_3() {
+    let dir = scratch("set-e");
+    write(&dir, "in.json", &markdown(&task_list()));
+    let script = r#"set -e
+status=0
+"$SOSIE" render in.json out || status=$?
+if [ "$status" -eq 3 ]; then echo simplified; else exit 1; fi
+"#;
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg(script)
+        .env("SOSIE", env!("CARGO_BIN_EXE_sosie"))
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(
+        text(&out.stdout),
+        "out-light.webp\nout-dark.webp\nsimplified\n"
+    );
+}
+
+#[test]
+fn unreviewed_attributes_and_right_to_left_text_are_red_in_every_report() {
+    let dir = scratch("attributes");
+    for (html, expected) in [
+        ("<p>display <strong>none</strong></p>", vec![]),
+        ("<p dir=\"auto\">12 345</p>", vec![]),
+        (
+            "<p style=\"display:none\">hidden</p>",
+            vec!["unknown-element: p[style]"],
+        ),
+        ("<p dir=\"foo\">text</p>", vec!["unknown-element: p[dir]"]),
+        (
+            "<p dir=\"auto\"><span dir=\"ltr\">&#x0661;</span>-&#x0662;</p>",
+            vec!["unknown-element: span in p"],
+        ),
+        (
+            "<p><bdi>x</bdi></p>",
+            vec!["unknown-element: bdi", "unsupported-element: bdi"],
+        ),
+        (
+            "<p dir=\"auto\">\u{645}\u{631}\u{62d}\u{628}\u{627}</p>",
+            vec!["rtl-unsupported: p"],
+        ),
+    ] {
+        let input = markdown(html);
+        let out = render(&dir, &input, &[]);
+        let code = if expected.is_empty() { 0 } else { 3 };
+        assert_eq!(
+            out.status.code(),
+            Some(code),
+            "{html}: {}",
+            text(&out.stderr)
+        );
+        assert_eq!(losses(&explain(&dir, &input)), expected, "{html}");
+    }
+}
+
+fn review_comment() -> Value {
+    let mut v = fixture("review/resolved/r3-multi-line-py.json");
+    v["resolve"]["warnings"] = json!([]);
+    v
+}
+
+#[test]
+fn rows_given_straight_to_render_are_classified() {
+    let dir = scratch("rows");
+    let clean = review_comment();
+    let out = render(&dir, &clean, &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(losses(&explain(&dir, &clean)), Vec::<String>::new());
+
+    let row = clean["thread"]["rows"][0]["html"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let suggested = clean["thread"]["suggestions"][0][0]["html"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(row.contains("pl-s1") && suggested.contains("pl-s1"));
+    let wrapped = |html: &str| format!("<div class=\"newthing\">{html}</div>");
+    let renamed = |html: &str| html.replacen("pl-s1", "pl-zz", 1);
+    for (name, pointer, html, element) in [
+        (
+            "diff wrapper",
+            "/thread/rows/0/html",
+            wrapped(&row),
+            "div.newthing",
+        ),
+        (
+            "diff class",
+            "/thread/rows/0/html",
+            renamed(&row),
+            "span.pl-zz",
+        ),
+        (
+            "suggestion wrapper",
+            "/thread/suggestions/0/0/html",
+            wrapped(&suggested),
+            "div.newthing",
+        ),
+        (
+            "suggestion class",
+            "/thread/suggestions/0/0/html",
+            renamed(&suggested),
+            "span.pl-zz",
+        ),
+    ] {
+        let mut input = clean.clone();
+        *input.pointer_mut(pointer).unwrap() = Value::String(html);
+        let out = render(&dir, &input, &[]);
+        assert_eq!(out.status.code(), Some(3), "{name}: {}", text(&out.stderr));
+        let records = explain(&dir, &input);
+        assert!(
+            records.contains(&record("unknown-element", element, "loss", "render")),
+            "{name}: {records:?}"
+        );
+    }
+}
+
+#[test]
+fn a_stored_resolver_loss_makes_render_exit_3() {
+    let dir = scratch("notes");
+    let mut input = review_comment();
+    input["resolve"]["warnings"] = json!([{ "code": "highlight-unavailable", "element": "pre" }]);
+    let out = render(&dir, &input, &[]);
+    assert_eq!(out.status.code(), Some(3), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stderr).contains("sosie: warning: highlight-unavailable: pre (loss, resolve)\n")
+    );
+    let records = explain(&dir, &input);
+    assert_eq!(losses(&records), ["highlight-unavailable: pre"]);
+    assert_eq!(
+        stored(records),
+        [record("highlight-unavailable", "pre", "loss", "resolve")]
+    );
+}
+
+#[test]
+fn info_notes_round_trip_with_their_impact() {
+    let dir = scratch("info");
+    let codes = [
+        "review-size-unverified",
+        "write-unverified",
+        "review-comment-own-review",
+        "repository-renamed",
+    ];
+    let mut input = review_comment();
+    input["resolve"]["warnings"] = codes
+        .iter()
+        .map(|c| json!({ "code": c, "element": "review" }))
+        .collect();
+    let out = render(&dir, &input, &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let mut expected: Vec<Value> = codes
+        .iter()
+        .map(|c| record(c, "review", "info", "resolve"))
+        .collect();
+    expected.sort_by_key(|r| r["code"].as_str().unwrap().to_string());
+    assert_eq!(stored(explain(&dir, &input)), expected);
+    for code in codes {
+        assert!(
+            text(&out.stderr)
+                .contains(&format!("sosie: warning: {code}: review (info, resolve)\n")),
+            "{}",
+            text(&out.stderr)
+        );
+    }
+
+    input["resolve"]["warnings"] = json!([{ "code": "content-vanished", "element": "p" }]);
+    let unknown = render(&dir, &input, &[]);
+    assert_eq!(unknown.status.code(), Some(2), "{}", text(&unknown.stderr));
+    assert!(
+        text(&unknown.stderr).contains("unknown warning code"),
+        "{}",
+        text(&unknown.stderr)
+    );
+}
+
+#[test]
+fn every_recorded_resolved_fixture_parses() {
+    let dir = scratch("recorded");
+    let folder = root().join("tests/fixtures/github/review/resolved");
+    let mut seen = 0;
+    for entry in fs::read_dir(&folder).unwrap() {
+        let path = entry.unwrap().path();
+        let input: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let records = explain(&dir, &input);
+        for r in &records {
+            let keys: Vec<&str> = r.as_object().unwrap().keys().map(String::as_str).collect();
+            assert_eq!(
+                keys,
+                ["code", "element", "impact", "origin"],
+                "{}",
+                path.display()
+            );
+        }
+        for note in input["resolve"]["warnings"].as_array().unwrap() {
+            let keys: Vec<&str> = note
+                .as_object()
+                .unwrap()
+                .keys()
+                .map(String::as_str)
+                .collect();
+            assert_eq!(keys, ["code", "element"], "{}", path.display());
+        }
+        seen += 1;
+    }
+    assert!(seen >= 50, "{seen} resolved fixtures");
+}
+
+#[test]
+fn one_warning_from_both_origins_is_listed_twice() {
+    let dir = scratch("origins");
+    let mut input = review_comment();
+    input["thread"]["body"]["html"] = Value::String(task_list());
+    input["resolve"]["warnings"] = json!([{ "code": "unsupported-element", "element": "input" }]);
+    let records = explain(&dir, &input);
+    for origin in ["resolve", "render"] {
+        assert_eq!(
+            records
+                .iter()
+                .filter(|r| **r == record("unsupported-element", "input", "loss", origin))
+                .count(),
+            1,
+            "{origin}: {records:?}"
+        );
+    }
+    let out = render(&dir, &input, &[]);
+    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(
+        text(&out.stderr)
+            .lines()
+            .filter(|l| l.starts_with("sosie: warning: unsupported-element: input (loss, "))
+            .count(),
+        2,
+        "{}",
+        text(&out.stderr)
+    );
+}
+
+#[test]
+fn an_image_only_body_loads_the_pack_of_its_alt_text() {
+    let dir = scratch("alt");
+    let link = |inner: &str| {
+        format!(
+            "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com/a.png\">{inner}</a></p>"
+        )
+    };
+    let words = "\u{65e5}\u{672c}\u{8a9e}\u{306e}\u{8aac}\u{660e}";
+    let image = link(&format!(
+        "<img src=\"https://example.com/a.png\" alt=\"{words}\" style=\"max-width: 100%;\">"
+    ));
+    let out = render(&dir, &markdown(&image), &["--format", "png"]);
+    assert_eq!(out.status.code(), Some(3), "{}", text(&out.stderr));
+    assert_eq!(
+        text(&out.stderr),
+        "sosie: warning: missing-media: img (loss, render)\n"
+    );
+    fs::rename(dir.join("out-light.png"), dir.join("image-light.png")).unwrap();
+    let written = render(&dir, &markdown(&link(words)), &["--format", "png"]);
+    assert_eq!(written.status.code(), Some(0), "{}", text(&written.stderr));
+    let pixels = |name: &str| {
+        sosie_core::decode_image(
+            &fs::read(dir.join(name)).unwrap(),
+            &sosie_core::Limits::default(),
+        )
+        .unwrap()
+        .premultiplied
+    };
+    assert!(
+        pixels("image-light.png") == pixels("out-light.png"),
+        "the alt text draws other pixels than the same text"
+    );
+}

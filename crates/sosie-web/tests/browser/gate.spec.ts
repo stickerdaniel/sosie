@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { resolved as galleryComment } from "../../../../tools/gallery.mjs";
 import { images as slotImages, LOCK, slots } from "../../../../tools/slots.mjs";
 import { ROOT, SOSIE } from "./paths.ts";
-import type { FormatName, Job, Outcome, ThemeName } from "./protocol.ts";
+import type { FormatName, Job, Outcome, ThemeName, Warning } from "./protocol.ts";
 
 const THEMES: readonly ThemeName[] = ["light", "dark"];
 const FORMATS: readonly FormatName[] = ["png", "webp"];
@@ -67,7 +67,7 @@ async function run(page: Page, job: Job): Promise<Outcome> {
 
 function native(input: string, width: number): Record<ThemeName, string> {
   const prefix = test.info().outputPath(`native-${basename(input, ".json")}-${width}`);
-  execFileSync(SOSIE, ["render", input, prefix, "--width", String(width), "--format", "png"], {
+  execFileSync(SOSIE, ["render", input, prefix, "--width", String(width), "--format", "png", "--allow-fallback"], {
     stdio: ["ignore", "ignore", "inherit"],
   });
   return { light: sha256(readFileSync(`${prefix}-light.png`)), dark: sha256(readFileSync(`${prefix}-dark.png`)) };
@@ -181,5 +181,138 @@ test("a render without its pack returns a typed error and the next render matche
   expect(await run(page, skip)).toMatchObject({ ok: false, code: "pack-missing", trapped: false });
   expect(await run(page, { ...skip, input: "{" })).toMatchObject({ ok: false, code: "json-syntax", trapped: false });
   expect(await run(page, { ...skip, packs: "load" })).toMatchObject({ ok: true, sha256: expected["comment-light.png"] });
+  expect(errors).toEqual([]);
+});
+
+const markdown = (html: string): string =>
+  JSON.stringify({ kind: "markdown", body: { html, origin: "markdown-endpoint" } });
+const fixtureHtml = (key: string): string => JSON.parse(read(`tests/fixtures/github/markdown/${key}.json`)).bodyHtml;
+const order = (w: Warning): string => `${w.code} ${w.element} ${w.origin}`;
+
+function explain(file: string, width: number): Warning[] {
+  const out = execFileSync(SOSIE, ["explain", file, "--width", String(width)], { encoding: "utf8" });
+  return JSON.parse(out).warnings;
+}
+
+function withNote(code: string, element: string): string {
+  const surface = JSON.parse(read(`${CANARIES}/r3-multi-line-py.json`));
+  surface.thread.body.html = fixtureHtml("f03-task-list");
+  surface.resolve.warnings = [{ code, element }];
+  return JSON.stringify(surface);
+}
+
+function withRow(edit: (thread: { rows: { html: string }[]; suggestions: { html: string }[][] }) => void): string {
+  const surface = JSON.parse(read(`${CANARIES}/r3-multi-line-py.json`));
+  surface.resolve.warnings = [];
+  edit(surface.thread);
+  return JSON.stringify(surface);
+}
+
+const WARNED: readonly { name: string; input: string; loss: boolean }[] = [
+  { name: "clean-rows", input: withRow(() => {}), loss: false },
+  {
+    name: "diff-row-class",
+    input: withRow((t) => (t.rows[0]!.html = t.rows[0]!.html.replace("pl-s1", "pl-zz"))),
+    loss: true,
+  },
+  {
+    name: "suggestion-row-wrapper",
+    input: withRow((t) => (t.suggestions[0]![0]!.html = `<div class="newthing">${t.suggestions[0]![0]!.html}</div>`)),
+    loss: true,
+  },
+  { name: "plain-arabic-row", input: withRow((t) => (t.rows[0]!.html = "\u0645\u0631\u062d\u0628\u0627!")), loss: false },
+  { name: "f01-table", input: markdown(fixtureHtml("f01-table")), loss: false },
+  { name: "f02-alert", input: markdown(fixtureHtml("f02-alert")), loss: false },
+  { name: "f03-task-list", input: markdown(fixtureHtml("f03-task-list")), loss: true },
+  { name: "arabic", input: markdown('<p dir="auto">\u0645\u0631\u062d\u0628\u0627</p>'), loss: true },
+  { name: "style", input: markdown('<p style="display:none">hidden</p>'), loss: true },
+  { name: "inline-dir", input: markdown('<p dir="auto"><span dir="ltr">&#x0661;</span>-&#x0662;</p>'), loss: true },
+  { name: "both-origins", input: withNote("unsupported-element", "input"), loss: true },
+];
+
+for (const { name, input, loss } of WARNED) {
+  test(`the WASM warnings of ${name} equal the native explain, with the native bytes`, async ({ page }) => {
+    const errors = await open(page);
+    const file = test.info().outputPath(`${name}.json`);
+    writeFileSync(file, input);
+    const want = native(file, 800);
+    const listed = explain(file, 800);
+    const seen = new Map<string, Warning>();
+    for (const theme of THEMES) {
+      const outcome = await run(page, job("render", input, theme, "png", 800));
+      expect(outcome, theme).toMatchObject({ ok: true, sha256: want[theme] });
+      if (!outcome.ok) continue;
+      for (const w of outcome.warnings) {
+        expect(Object.keys(w).sort(), theme).toEqual(["code", "element", "impact", "origin"]);
+        seen.set(order(w), w);
+      }
+    }
+    expect([...seen.values()].sort((a, b) => order(a).localeCompare(order(b)))).toEqual(
+      [...listed].sort((a, b) => order(a).localeCompare(order(b))),
+    );
+    expect(listed.some((w) => w.impact === "loss")).toBe(loss);
+    if (name === "both-origins") {
+      const both = listed.filter((w) => w.code === "unsupported-element" && w.element === "input");
+      expect(both.map((w) => w.origin).sort()).toEqual(["render", "resolve"]);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a fresh worker loads the CJK pack for the alt text of an image", async ({ page }) => {
+  const errors = await open(page);
+  const input = markdown(
+    '<p dir="auto"><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com/a.png">' +
+      '<img src="https://example.com/a.png" alt="\u65e5\u672c\u8a9e\u306e\u8aac\u660e" style="max-width: 100%;"></a></p>',
+  );
+  const file = test.info().outputPath("alt.json");
+  writeFileSync(file, input);
+  const want = native(file, 800);
+  const outcome = await run(page, job("render", input, "light", "png", 800));
+  expect(outcome).toMatchObject({
+    ok: true,
+    sha256: want.light,
+    warnings: [{ code: "missing-media", element: "img", impact: "loss", origin: "render" }],
+  });
+  expect(errors).toEqual([]);
+});
+
+const ARABIC = "مرحبا";
+const DIRECTIONS: readonly string[] = [
+  JSON.parse(read("examples/comment/resolved.json")).body.html,
+  `<p dir="auto">Greetings in ${ARABIC} and more.</p>`,
+  '<p dir="auto">1234 5678</p>',
+  `<p dir="auto">${ARABIC} first</p>`,
+  '<ul dir="rtl"><li><p dir="auto">1234</p></li></ul>',
+  `<blockquote dir="auto"><p dir="auto">English first</p>${ARABIC}</blockquote>`,
+  `<p dir="auto"><strong>${ARABIC}</strong> first</p>`,
+  `<p dir="auto"><bdi>English</bdi> ${ARABIC}</p>`,
+  `<blockquote dir="auto"><p dir="LTR">English</p>${ARABIC}</blockquote>`,
+  fixtureHtml("f02-alert"),
+  fixtureHtml("f02-alert").replace(/<\/div>$/, `<p dir="auto">${ARABIC}</p></div>`),
+];
+
+test("each block that the browser lays out right to left is the block sosie reports", async ({ page }) => {
+  const errors = await open(page);
+  for (const [index, html] of DIRECTIONS.entries()) {
+    const file = test.info().outputPath(`direction-${index}.json`);
+    writeFileSync(file, markdown(html));
+    const reported = [...new Set(explain(file, 800).filter((w) => w.code === "rtl-unsupported").map((w) => w.element))].sort();
+    const laidOut = await page.evaluate((html) => {
+      const host = document.createElement("div");
+      host.innerHTML = html;
+      document.body.append(host);
+      const blocks = host.querySelectorAll("p, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, pre, div, table, thead, tbody, tr, th, td");
+      const keys = [...blocks]
+        .filter((el) => getComputedStyle(el).direction === "rtl")
+        .map((el) => {
+          const named = ["markdown-alert", "markdown-alert-title", "highlight"].find((c) => el.classList.contains(c));
+          return named ? `${el.localName}.${named}` : el.localName;
+        });
+      host.remove();
+      return [...new Set(keys)].sort();
+    }, html);
+    expect(laidOut, html).toEqual(reported);
+  }
   expect(errors).toEqual([]);
 });

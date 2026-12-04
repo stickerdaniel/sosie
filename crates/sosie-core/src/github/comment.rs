@@ -1,6 +1,7 @@
 use super::markdown::{render_markdown, Geometry, MarkdownError, Options, Report, Warning};
 use super::rules;
 use super::time::{micro_label, relative_label, Instant};
+use super::warning::WarningCode;
 use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
@@ -402,7 +403,7 @@ pub fn render_comment(
         Page::Pull => {
             if viewport >= LARGE {
                 warnings.push(Warning {
-                    code: "avatar-column-unsupported",
+                    code: WarningCode::AvatarColumnUnsupported,
                     element: "timeline-comment".to_string(),
                 });
             }
@@ -411,7 +412,7 @@ pub fn render_comment(
     };
     if avatar.is_none() && comment.page == Page::Issue {
         warnings.push(Warning {
-            code: "avatar-missing",
+            code: WarningCode::AvatarMissing,
             element: "img".to_string(),
         });
     }

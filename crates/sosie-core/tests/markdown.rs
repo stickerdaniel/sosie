@@ -8,9 +8,10 @@ use common::{all_fonts, decode_png, json, root, write_report};
 use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::markdown::Options;
-use sosie_core::github::{render_markdown, MarkdownError};
+use sosie_core::github::markup::{self, Expect};
+use sosie_core::github::{render_markdown, Impact, MarkdownError, WarningCode};
 use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Theme};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
@@ -178,25 +179,47 @@ fn fixture_suites_hold_69_parity_and_13_fallback_bodies() {
     );
 }
 
+fn declared(element: &str) -> WarningCode {
+    markup::entries()
+        .find_map(|(selector, expect)| match expect {
+            Expect::Fallback(code)
+                if selector == element || selector.starts_with(&format!("{element}.")) =>
+            {
+                Some(code)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the registry declares no fallback for {element}"))
+}
+
 #[test]
-fn fallback_fixtures_report_their_warning_code() {
+fn fallback_fixtures_report_exactly_their_declared_loss() {
     let fonts = all_fonts();
     for f in fixtures().iter().filter(|f| f.suite == "fallback") {
         let element = f
             .element
             .as_deref()
             .expect("fallback fixture names its element");
+        let code = declared(element);
         let out = render_markdown(&fonts, &f.body_html, &Options::new(454.0, Theme::Light))
             .unwrap_or_else(|e| panic!("{}: {e}", f.key));
         assert!(
             out.report
                 .warnings
                 .iter()
-                .any(|w| w.code == "unsupported-element" && w.element == element),
-            "{}: warnings {:?} lack unsupported-element {element}",
+                .any(|w| w.code == code && w.element == element),
+            "{}: warnings {:?} lack {code} {element}",
             f.key,
             out.report.warnings
         );
+        let lost: BTreeSet<WarningCode> = out
+            .report
+            .warnings
+            .iter()
+            .map(|w| w.code)
+            .filter(|c| c.impact() == Impact::Loss)
+            .collect();
+        assert_eq!(lost, BTreeSet::from([code]), "{}", f.key);
         assert!(
             out.report.height > 0.0 && out.report.height < 2_000.0,
             "{}",
@@ -217,7 +240,7 @@ fn parity_fixtures_render_without_warnings() {
             .report
             .warnings
             .iter()
-            .filter(|w| w.code != "overflow-clipped")
+            .filter(|w| w.code.as_str() != "overflow-clipped")
             .collect();
         assert!(others.is_empty(), "{}: {others:?}", f.key);
         assert_eq!(
@@ -225,7 +248,7 @@ fn parity_fixtures_render_without_warnings() {
             out.report
                 .warnings
                 .iter()
-                .any(|w| w.code == "overflow-clipped"),
+                .any(|w| w.code.as_str() == "overflow-clipped"),
             "{}: {} clipped lines, warnings {:?}",
             f.key,
             out.report.clipped_lines,
@@ -538,7 +561,7 @@ fn content_wider_than_the_body_is_clipped_and_reported() {
             .report
             .warnings
             .iter()
-            .filter(|w| w.code == "overflow-clipped")
+            .filter(|w| w.code.as_str() == "overflow-clipped")
             .map(|w| w.element.as_str())
             .collect();
         assert_eq!(
@@ -702,7 +725,7 @@ fn inline_code_stays_one_box_around_its_children() {
     assert_eq!(span.list, plain.list);
     assert!(warned(&span).is_empty(), "{:?}", warned(&span));
     assert_eq!(strong.list, plain.list);
-    assert_eq!(warned(&strong), ["strong"]);
+    assert_eq!(warned(&strong), ["strong in code", "strong"]);
 }
 
 #[test]

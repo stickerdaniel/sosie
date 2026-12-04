@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sosie_core::github::comment::badges;
 use sosie_core::github::Instant;
+use sosie_core::github::WarningCode;
 use sosie_core::{LimitError, Limits};
 use std::cell::Cell;
 use std::fmt;
@@ -588,7 +589,7 @@ pub(crate) fn body_html(
     }
     if !session.fits(1 + floor) {
         warnings.push(Note {
-            code: "highlight-unavailable".to_string(),
+            code: WarningCode::HighlightUnavailable,
             element: "pre".to_string(),
         });
         return Ok(first);
@@ -596,7 +597,7 @@ pub(crate) fn body_html(
     let second = session.markdown(repo, text)?;
     if !highlighted(&second) {
         warnings.push(Note {
-            code: "highlight-unavailable".to_string(),
+            code: WarningCode::HighlightUnavailable,
             element: "pre".to_string(),
         });
     }
@@ -752,7 +753,7 @@ fn surface(
     let association = spec.preview.author_association.clone();
     if association.is_none() {
         warnings.push(Note {
-            code: "author-association-unknown".to_string(),
+            code: WarningCode::AuthorAssociationUnknown,
             element: "badge".to_string(),
         });
     }

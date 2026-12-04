@@ -104,8 +104,9 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 - Code blocks: the `pl-*` classes of GitHub's highlighter map to the prettylights tokens of `assets/primer-tokens.json`, with the class map of github-markdown-css 5.9.0.
 - Tables: GitHub lays a table out as a block of `width: max-content; max-width: 100%` with collapsed 1 px borders. Each column's minimum is its widest unbreakable run plus padding and border, its maximum its widest unwrapped line. A table whose maximum fits takes the maximum widths; otherwise each column gets its minimum plus a share of the free width in proportion to its maximum minus its minimum, in 1/64 px, with the rest on the last column, as in Blink's `DistributeInlineSizeToComputedInlineSizeAuto`. `th` is bold and centered, cells take `align` or `style="text-align: …"`, cell text is vertically centered in its row, and every even body row takes the muted background. Row groups draw in source order, and every row draws borders for as many cells as the widest row holds; Chromium moves a `tfoot` below the body and draws no borders for missing cells. GitHub's pipe tables give every row the same cells and no `tfoot`. A list marker beside a table that starts its item takes the first row's bottom content edge as its baseline, and a disc, circle or square sits as many px higher as the subpixel ascent of its font is below the whole-pixel ascent, 1 px for Noto Sans at 14 px and a dpr above 1; `tests/fixtures/github/table-markers.json` holds the Chromium rows that `a_list_marker_sits_on_the_first_table_row_baseline` checks.
 - Overflow: GitHub scrolls a code block, a table or a diff row wider than its box, and the page shows the left part. sosie draws that view: the content is clipped at the box edge, each clipped line counts in `clipped_lines`, and the render adds the warning `overflow-clipped` with the element `pre`, `table` or `diff`.
-- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. The 13 fallback fixtures (task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
-- Layout runs left to right. The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left.
+- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. An `img` or `picture` draws its alt text and adds `missing-media`. The 13 fallback fixtures (task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
+- Every element of a drawn fragment ends in one recorded outcome: drawn, consumed by the parent that draws it, or a fallback with its warning. An element whose tag, class, attribute value, parent or child order is not in the [Markup](#markup) table adds `unknown-element`, also when sosie draws it. Diff and suggestion rows are checked before their spans are read, in `sosie resolve` and in `render`.
+- Layout runs left to right. The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left. A block whose resolved direction is right to left adds `rtl-unsupported`. The direction follows HTML: `dir="rtl"` and `dir="ltr"` set it, `dir="auto"` takes the first character of bidi class L, R or AL outside descendants with their own `dir` and is left to right without one, and an element without `dir` takes its parent's direction.
 - `page_y` is the fractional page y of the surface's top in CSS px. Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body. A standalone render uses 0.
 
 | Rule | Status | Evidence |
@@ -156,7 +157,7 @@ A spec with `pr` resolves a review (`event` and `comments`) or, with `path`, `li
 
 ## Coverage
 
-sosie draws the comment box with its header, avatar, author, relative time and badges on issue and pull request pages. On a pull request page it draws review threads with their path, diff rows and line numbers, and whole reviews from the summary line to the last thread. `crates/sosie-core/tests/spec_claims.rs` checks the three lists below against the fixtures and the warning codes.
+sosie draws the comment box with its header, avatar, author, relative time and badges on issue and pull request pages. On a pull request page it draws review threads with their path, diff rows and line numbers, and whole reviews from the summary line to the last thread. `crates/sosie-core/tests/spec_claims.rs` checks the lists and tables below against the fixtures, the markup registry and the warning codes.
 
 ### Drawn within the gates
 
@@ -185,7 +186,7 @@ A fallback element draws its text in the style around it, and the render reports
 | Element | Content | Warning |
 | --- | --- | --- |
 | `input` | task list checkboxes | `unsupported-element` |
-| `img` | images in the body | `unsupported-element` |
+| `img` | images in the body, drawn as their alt text | `missing-media` |
 | `details` | collapsed sections | `unsupported-element` |
 | `kbd` | keyboard keys | `unsupported-element` |
 | `math-renderer` | inline and block math | `unsupported-element` |
@@ -204,8 +205,107 @@ A fallback element draws its text in the style around it, and the render reports
 - Pending reviews and replies in a thread: `sosie resolve` refuses them with `pending-review-unsupported` and `reply-unsupported`
 - The frame of issue and pull request descriptions: a description link resolves to its body alone
 - README files
-- Right-to-left block layout: list markers, indents and quote borders stay on the left
+- Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - The avatar column beside a pull request comment on pages 1,012 px and wider, with the warning `avatar-column-unsupported`
+
+### Markup
+
+`crates/sosie-core/src/github/markup.rs` holds the markup sosie has reviewed against the fixtures: per selector the classes, attribute values and parents it accepts, and the outcome it records. A consumed element is drawn by its parent, such as the octicon of an alert title. `spec_claims.rs` checks this table against the registry in both directions.
+
+| Selector | Outcome |
+| --- | --- |
+| `p` | drawn |
+| `p.markdown-alert-title` | drawn |
+| `h1` | drawn |
+| `h2` | drawn |
+| `h3` | drawn |
+| `h4` | drawn |
+| `h5` | drawn |
+| `h6` | drawn |
+| `ul` | drawn |
+| `ul.contains-task-list` | drawn |
+| `ol` | drawn |
+| `li` | drawn |
+| `li.task-list-item` | drawn |
+| `blockquote` | drawn |
+| `hr` | drawn |
+| `pre` | drawn |
+| `div.highlight` | drawn |
+| `div.snippet-clipboard-content` | drawn |
+| `div.zeroclipboard-container` | consumed |
+| `clipboard-copy` | consumed |
+| `svg.octicon` | consumed |
+| `path` | consumed |
+| `div.markdown-alert` | drawn |
+| `markdown-accessiblity-table` | drawn |
+| `table` | drawn |
+| `thead` | drawn |
+| `tbody` | drawn |
+| `tr` | drawn |
+| `th` | drawn |
+| `td` | drawn |
+| `div.js-suggested-changes-blob` | drawn |
+| `div.f6` | consumed |
+| `div.flex-auto` | consumed |
+| `div.blob-wrapper` | consumed |
+| `div.js-apply-changes` | consumed |
+| `table.d-table` | consumed |
+| `tr.border-0` | consumed |
+| `td.blob-num` | drawn |
+| `td.blob-code-inner` | drawn |
+| `strong` | drawn |
+| `em` | drawn |
+| `del` | drawn |
+| `br` | drawn |
+| `code` | drawn |
+| `a` | drawn |
+| `a.user-mention` | drawn |
+| `a.issue-link` | drawn |
+| `g-emoji` | drawn |
+| `span` | drawn |
+| `img` | `missing-media` |
+| `input.task-list-item-checkbox` | `unsupported-element` |
+| `details` | `unsupported-element` |
+| `summary` | `unsupported-element` |
+| `kbd` | `unsupported-element` |
+| `math-renderer.js-inline-math` | `unsupported-element` |
+| `math-renderer.js-display-math` | `unsupported-element` |
+| `section.footnotes` | `unsupported-element` |
+| `h2.sr-only` | `unsupported-element` |
+| `a.data-footnote-backref` | `unsupported-element` |
+| `sup` | `unsupported-element` |
+| `sub` | `unsupported-element` |
+| `ins` | `unsupported-element` |
+| `samp` | `unsupported-element` |
+| `var` | `unsupported-element` |
+| `dl` | `unsupported-element` |
+| `dt` | `unsupported-element` |
+| `dd` | `unsupported-element` |
+
+### Warnings
+
+Each warning code has one impact. A `loss` warning means the image lost content or styling, and `sosie render` exits 3 unless `--allow-fallback` is set. An `info` warning describes the request or its target. `render` and `explain` report each warning with its origin: `resolve` for a note stored in the resolved file, `render` for one the layout found.
+
+| Code | Impact |
+| --- | --- |
+| `unsupported-element` | loss |
+| `unknown-element` | loss |
+| `rtl-unsupported` | loss |
+| `missing-media` | loss |
+| `suggestion-unresolved` | loss |
+| `suggestion-word-marks-approximate` | loss |
+| `suggestion-highlight-approximate` | loss |
+| `highlight-unavailable` | loss |
+| `avatar-missing` | loss |
+| `avatar-column-unsupported` | loss |
+| `author-association-unknown` | loss |
+| `header-special-unsupported` | loss |
+| `overflow-clipped` | info |
+| `review-summary-derived` | info |
+| `review-size-unverified` | info |
+| `write-unverified` | info |
+| `review-comment-own-review` | info |
+| `repository-renamed` | info |
 
 ## Goldens
 

@@ -15,6 +15,8 @@ use sosie_core::github::comment::badges;
 use sosie_core::github::marks::{
     diff_pairs, marks_approximate, suggestion_pairs, word_marks, Ranges,
 };
+use sosie_core::github::markup::{self, Root};
+use sosie_core::github::WarningCode;
 use sosie_core::Limits;
 use std::collections::{BTreeMap, HashMap};
 
@@ -590,7 +592,7 @@ pub(crate) struct Highlighter<'s, 'a> {
 impl Highlighter<'_, '_> {
     fn warn(&mut self, element: &str) {
         self.warnings.push(Note {
-            code: "highlight-unavailable".to_string(),
+            code: WarningCode::HighlightUnavailable,
             element: element.to_string(),
         });
     }
@@ -604,9 +606,17 @@ impl Highlighter<'_, '_> {
                 return Ok(None);
             }
             let html = self.session.markdown(self.repo, &text)?;
-            let answer =
-                code::highlighted_blocks(&html, Limits::default().max_nesting).unwrap_or_default();
+            let max = Limits::default().max_nesting;
+            let answer = code::highlighted_blocks(&html, max).unwrap_or_default();
             if answer.last().is_some_and(|s| spanned(s)) {
+                let checked = markup::check(&html, Root::Markdown, max).unwrap_or_default();
+                let outside = markup::outside_code(&html, max).unwrap_or_default();
+                for w in checked.into_iter().chain(outside) {
+                    self.warnings.push(Note {
+                        code: w.code,
+                        element: w.element,
+                    });
+                }
                 return Ok(Some(answer));
             }
         }
@@ -884,7 +894,7 @@ pub(crate) fn threads(
     for ((path, side), numbers) in &sides {
         if !highlight {
             warnings.push(Note {
-                code: "highlight-unavailable".to_string(),
+                code: WarningCode::HighlightUnavailable,
                 element: format!("{path} {}", side_name(*side)),
             });
             continue;
@@ -902,7 +912,7 @@ pub(crate) fn threads(
             .is_some_and(|lines| numbers.iter().all(|&n| lines.get(n as usize - 1).is_some()));
         let Some(lines) = lines.filter(|_| fits) else {
             warnings.push(Note {
-                code: "highlight-unavailable".to_string(),
+                code: WarningCode::HighlightUnavailable,
                 element: format!("{path} {}", side_name(*side)),
             });
             continue;
@@ -968,7 +978,7 @@ pub(crate) fn threads(
     } else {
         if !blocks.is_empty() {
             warnings.push(Note {
-                code: "highlight-unavailable".to_string(),
+                code: WarningCode::HighlightUnavailable,
                 element: "pre".to_string(),
             });
         }
@@ -1001,7 +1011,7 @@ pub(crate) fn threads(
     for (key, ok) in &guard {
         if !ok {
             warnings.push(Note {
-                code: "highlight-unavailable".to_string(),
+                code: WarningCode::HighlightUnavailable,
                 element: format!("{} {}", key.0, side_name(key.1)),
             });
         }
@@ -1092,12 +1102,18 @@ pub(crate) fn threads(
             })
             .collect();
         for (approximate, code) in [
-            (approximate_marks, "suggestion-word-marks-approximate"),
-            (approximate_highlight, "suggestion-highlight-approximate"),
+            (
+                approximate_marks,
+                WarningCode::SuggestionWordMarksApproximate,
+            ),
+            (
+                approximate_highlight,
+                WarningCode::SuggestionHighlightApproximate,
+            ),
         ] {
             if approximate {
                 warnings.push(Note {
-                    code: code.to_string(),
+                    code,
                     element: path.to_string(),
                 });
             }
@@ -1184,14 +1200,14 @@ fn who(
     let is_author = login.eq_ignore_ascii_case(pull_author);
     if association.is_none() {
         warnings.push(Note {
-            code: "author-association-unknown".to_string(),
+            code: WarningCode::AuthorAssociationUnknown,
             element: "badge".to_string(),
         });
     }
     let copilot = bot && login == COPILOT;
     if copilot {
         warnings.push(Note {
-            code: "header-special-unsupported".to_string(),
+            code: WarningCode::HeaderSpecialUnsupported,
             element: "header".to_string(),
         });
     }
@@ -1217,7 +1233,7 @@ fn who(
 
 fn write_note(warnings: &mut Vec<Note>) {
     warnings.push(Note {
-        code: "write-unverified".to_string(),
+        code: WarningCode::WriteUnverified,
         element: "review".to_string(),
     });
 }
@@ -1365,7 +1381,7 @@ pub(crate) fn resolve_review_comment(
     )?;
     if drafted {
         warnings.push(Note {
-            code: "review-comment-own-review".to_string(),
+            code: WarningCode::ReviewCommentOwnReview,
             element: "review".to_string(),
         });
         write_note(&mut warnings);

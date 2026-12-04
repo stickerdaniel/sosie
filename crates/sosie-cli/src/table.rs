@@ -47,6 +47,12 @@ const FONT_SCALE: Opt = Opt {
     default: "1",
     help: "factor on the body font sizes",
 };
+const ALLOW_FALLBACK: Opt = Opt {
+    name: "--allow-fallback",
+    value: "",
+    default: "off",
+    help: "exit 0 also when a loss warning simplified the images",
+};
 const PAGE_WIDTH: Opt = Opt {
     name: "--width",
     value: "<css px>",
@@ -54,9 +60,11 @@ const PAGE_WIDTH: Opt = Opt {
     help: "page width for a comment, body width for markdown",
 };
 
-pub const EXIT: &str = "Exit status: 0 on success, also with warnings; 2 when the input is wrong
-(usage, JSON, an unknown field or kind, a limit, a refusal); 1 for file,
-encoder, network and GitHub errors.";
+pub const EXIT: &str = "Exit status: 0 on success, also with warnings that lose nothing; 3 when
+render wrote both images but simplified content, as each loss warning on
+stderr names; 2 when the input is wrong (usage, JSON, an unknown field, kind
+or warning code, a limit, a refusal); 1 for file, encoder, network and
+GitHub errors.";
 
 pub const COMMANDS: [Command; 4] = [
     Command {
@@ -89,10 +97,10 @@ written. A single word wider than 250 px is a metrics.json error.
     Command {
         name: "render",
         positionals: &["<resolved.json>", "<out-prefix>"],
-        options: &[PAGE_WIDTH, DPR, FONT_SCALE, FORMAT, FAST],
+        options: &[PAGE_WIDTH, DPR, FONT_SCALE, FORMAT, FAST, ALLOW_FALLBACK],
         summary: "Render a resolved GitHub surface in light and dark",
         details: concat!(
-            "Draws the surface of resolved.json (kind markdown, comment, review-comment\nor review) without a network connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.\n\n",
+            "Draws the surface of resolved.json (kind markdown, comment, review-comment\nor review) without a network connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.\n\nstderr names each warning of both themes and of the resolve step once, as\n<code>: <element> (<impact>, <origin>). A loss warning means the images\nsimplify GitHub's content: render then exits 3 unless --allow-fallback.\n\n",
             png_receivers!()
         ),
     },
@@ -101,7 +109,7 @@ written. A single word wider than 250 px is a metrics.json error.
         positionals: &["<resolved.json>"],
         options: &[PAGE_WIDTH, DPR, FONT_SCALE],
         summary: "Print the layout report of a resolved surface as JSON",
-        details: "Lays out resolved.json in light and dark and prints the size per theme,\nthe warnings, the count of clipped lines and the resolve cost as JSON.\nDraws, encodes and fetches nothing. resolved.json of - reads stdin.",
+        details: "Lays out resolved.json in light and dark and prints the size per theme,\nthe warnings of both themes and of the resolve step as { code, element,\nimpact, origin }, the count of clipped lines and the resolve cost as JSON.\nDraws, encodes and fetches nothing. resolved.json of - reads stdin.",
     },
     Command {
         name: "resolve",

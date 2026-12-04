@@ -1,0 +1,739 @@
+mod common;
+
+use common::{all_fonts, root};
+use serde_json::Value;
+use sosie_core::github::code::{CodeRow, RowKind, Suggestion};
+use sosie_core::github::markdown::{render_markdown_with, Options};
+use sosie_core::github::markup::{self, Decision, Root, Signature};
+use sosie_core::github::{
+    body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
+    Warning, WarningCode,
+};
+use sosie_core::{Item, Theme};
+use std::path::Path;
+
+const DEPTH: usize = 128;
+const OCTICON: &str = r#"<svg data-component="Octicon" class="octicon octicon-info mr-2" viewBox="0 0 16 16" version="1.1" width="16" height="16" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>"#;
+const TABLE: &str = "<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></tbody></table>";
+
+fn opts() -> Options {
+    Options::new(454.0, Theme::Light)
+}
+
+fn fixture(key: &str) -> Value {
+    let path = root().join(format!("tests/fixtures/github/markdown/{key}.json"));
+    serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap()
+}
+
+fn warnings(html: &str) -> Vec<Warning> {
+    render_markdown(&all_fonts(), html, &opts())
+        .unwrap()
+        .report
+        .warnings
+}
+
+fn coded(warnings: &[Warning], code: WarningCode) -> Vec<String> {
+    warnings
+        .iter()
+        .filter(|w| w.code == code)
+        .map(|w| w.element.clone())
+        .collect()
+}
+
+fn unknown(html: &str) -> Vec<String> {
+    coded(&warnings(html), WarningCode::UnknownElement)
+}
+
+fn replayed(html: &str, root: Root) -> Vec<Decision> {
+    let stored: Vec<String> = markup::signatures(html, root, DEPTH)
+        .unwrap()
+        .iter()
+        .map(Signature::to_string)
+        .collect();
+    stored
+        .iter()
+        .map(|line| markup::decide(&line.parse::<Signature>().unwrap()))
+        .collect()
+}
+
+fn red_on_replay(html: &str, root: Root, code: WarningCode) -> Vec<String> {
+    let mut on_replay: Vec<String> = replayed(html, root)
+        .iter()
+        .flat_map(|d| &d.losses)
+        .filter(|w| w.code == code)
+        .map(|w| w.element.clone())
+        .collect();
+    on_replay.sort();
+    on_replay.dedup();
+    let at_runtime = coded(&markup::check(html, root, DEPTH).unwrap(), code);
+    assert_eq!(on_replay, at_runtime, "{html}");
+    on_replay
+}
+
+fn highlighted(spans: &str) -> String {
+    format!(
+        r#"<div class="highlight highlight-source-rust notranslate position-relative overflow-auto" dir="auto"><pre class="notranslate">{spans}</pre></div>"#
+    )
+}
+
+fn alert(body: &str) -> String {
+    format!(
+        r#"<div class="markdown-alert markdown-alert-note" dir="auto"><p class="markdown-alert-title" dir="auto">{OCTICON}Note</p>{body}</div>"#
+    )
+}
+
+fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
+    let fonts = all_fonts();
+    let at = Instant::parse("2026-12-02T12:00:00Z").unwrap();
+    let author = Person {
+        login: "octo",
+        avatar: None,
+        badges: &[],
+    };
+    let rows = [sosie_core::github::DiffRow {
+        kind: RowKind::Context,
+        left: Some(1),
+        right: Some(1),
+        html: html.to_string(),
+    }];
+    let suggestions = [Suggestion {
+        rows: vec![CodeRow {
+            kind: RowKind::Addition,
+            number: Some(1),
+            other: None,
+            html: html.to_string(),
+        }],
+    }];
+    let endpoint = Options {
+        origin: Origin::MarkdownEndpoint,
+        ..Options::new(800.0, Theme::Light)
+    };
+    let diff = Thread {
+        path: "src/lib.rs",
+        rows: &rows,
+        range: None,
+        body_html: "<p>See.</p>",
+        suggestions: &[],
+    };
+    let suggested = Thread {
+        path: "src/lib.rs",
+        rows: &[],
+        range: None,
+        body_html: r#"<pre lang="suggestion" class="notranslate"><code>x</code></pre>"#,
+        suggestions: &suggestions,
+    };
+    [diff, suggested].map(|t| {
+        let out = render_thread(&fonts, &author, at, at, &t, &endpoint).unwrap();
+        coded(&out.report.warnings, WarningCode::UnknownElement)
+    })
+}
+
+#[test]
+fn the_table_and_alert_fixtures_draw_every_element_without_loss() {
+    let fonts = all_fonts();
+    for key in ["f01-table", "t01-table-align", "f02-alert"] {
+        let html = fixture(key)["bodyHtml"].as_str().unwrap().to_string();
+        let out = render_markdown(&fonts, &html, &opts()).unwrap();
+        let lost: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .filter(|w| w.code.impact() == Impact::Loss)
+            .collect();
+        assert!(lost.is_empty(), "{key}: {lost:?}");
+        for o in &out.outcomes {
+            assert!(
+                matches!(o.dispatch, Dispatch::Drawn | Dispatch::Consumed { .. })
+                    && o.losses.is_empty(),
+                "{key}: {o:?}"
+            );
+        }
+    }
+    let html = fixture("f02-alert")["bodyHtml"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let out = render_markdown(&fonts, &html, &opts()).unwrap();
+    let svg = out
+        .outcomes
+        .iter()
+        .find(|o| o.element == "svg.octicon")
+        .unwrap();
+    assert_eq!(
+        svg.dispatch,
+        Dispatch::Consumed {
+            parent: "p.markdown-alert-title".to_string()
+        }
+    );
+    assert!(out
+        .list
+        .items
+        .iter()
+        .any(|i| matches!(i, Item::Polygons { .. })));
+}
+
+#[test]
+fn dispatch_and_review_are_independent_facts() {
+    let fonts = all_fonts();
+    let cases = [
+        (
+            r#"<p dir="auto"><a class="js-unreviewed-widget" href="/x">x</a></p>"#,
+            "a",
+            Dispatch::Drawn,
+            vec![WarningCode::UnknownElement],
+        ),
+        (
+            r#"<table><tbody><tr><td align="justify">x</td></tr></tbody></table>"#,
+            "td",
+            Dispatch::Drawn,
+            vec![WarningCode::UnknownElement],
+        ),
+        (
+            "<details><summary>s</summary><p>x</p></details>",
+            "details",
+            Dispatch::Fallback(WarningCode::UnsupportedElement),
+            vec![],
+        ),
+        (
+            r#"<p dir="auto"><code class="notranslate">x</code></p>"#,
+            "code",
+            Dispatch::Drawn,
+            vec![],
+        ),
+    ];
+    for (html, element, dispatch, lost) in cases {
+        let out = render_markdown(&fonts, html, &opts()).unwrap();
+        let o = out.outcomes.iter().find(|o| o.element == element).unwrap();
+        assert_eq!((&o.dispatch, &o.losses), (&dispatch, &lost), "{html}");
+    }
+}
+
+#[test]
+fn unreviewed_attributes_are_red_at_runtime_and_on_replay() {
+    for html in [
+        r#"<p style="display:none">x</p>"#,
+        "<table><thead><tr><th colspan=\"2\">a</th></tr></thead></table>",
+        r#"<p dir="foo">x</p>"#,
+        r#"<p dir="auto"><span dir="ltr">&#x0661;</span>-&#x0662;</p>"#,
+        "<p><bdi>x</bdi></p>",
+        r#"<table><tbody><tr><td style="text-align: right; color: red">x</td></tr></tbody></table>"#,
+        r#"<table><tbody><tr><td style="text-align:right !important;text-align:left">x</td></tr></tbody></table>"#,
+        r#"<table><tbody><tr><td align="justify" style="text-align:left">x</td></tr></tbody></table>"#,
+    ] {
+        assert!(!unknown(html).is_empty(), "{html}");
+        assert!(
+            !red_on_replay(html, Root::Markdown, WarningCode::UnknownElement).is_empty(),
+            "{html}"
+        );
+    }
+    for key in ["f04-image", "f07-math-inline", "f08-math-block"] {
+        let html = fixture(key)["bodyHtml"].as_str().unwrap().to_string();
+        assert!(unknown(&html).is_empty(), "{key}: {:?}", unknown(&html));
+    }
+}
+
+const RED_STACKS: [&str; 8] = [
+    "pl-k pl-mb",
+    "pl-mb pl-k",
+    "pl-ii pl-k",
+    "pl-k pl-ii",
+    "pl-mb pl-kos",
+    "pl-ii pl-kos",
+    "pl-en pl-mh",
+    "pl-sr pl-cce",
+];
+
+#[test]
+fn lossy_token_stacks_are_red_in_every_code_path() {
+    for stack in RED_STACKS.iter().copied().chain(["pl-newthing"]) {
+        let flat = format!(r#"<span class="{stack}">tok</span>"#);
+        let [row, suggested] = row_and_suggestion_warnings(&flat);
+        assert!(!row.is_empty(), "diff row {stack}");
+        assert!(!suggested.is_empty(), "suggestion row {stack}");
+        assert!(
+            !red_on_replay(&flat, Root::Row, WarningCode::UnknownElement).is_empty(),
+            "{stack}"
+        );
+        let html = highlighted(&flat);
+        assert!(!unknown(&html).is_empty(), "highlighter span {stack}");
+        assert!(
+            !red_on_replay(&html, Root::Markdown, WarningCode::UnknownElement).is_empty(),
+            "{stack}"
+        );
+    }
+    let nested = highlighted(r#"<span class="pl-k"><span class="pl-mb">tok</span></span>"#);
+    assert!(!unknown(&nested).is_empty());
+}
+
+#[test]
+fn reviewed_token_stacks_stay_clean_and_keep_their_look() {
+    let fonts = all_fonts();
+    let list = |spans: &str| {
+        render_markdown(&fonts, &highlighted(spans), &opts())
+            .unwrap()
+            .list
+    };
+    for stack in [
+        "pl-kos pl-mb",
+        "pl-kos pl-ii",
+        "pl-mh pl-en",
+        "pl-s pl-cce",
+        "pl-s pl-s1 pl-kos",
+        "pl-s1 pl-kos",
+        "pl-c1 pl-c1",
+    ] {
+        let flat = format!(r#"<span class="{stack}">tok</span>"#);
+        assert_eq!(
+            row_and_suggestion_warnings(&flat),
+            [Vec::<String>::new(), Vec::new()],
+            "{stack}"
+        );
+        assert!(unknown(&highlighted(&flat)).is_empty(), "{stack}");
+        assert!(red_on_replay(&flat, Root::Row, WarningCode::UnknownElement).is_empty());
+    }
+    let span = |class: &str| format!(r#"<span class="{class}">tok</span>"#);
+    assert_eq!(list(&span("pl-kos pl-mb")), list(&span("pl-mb")));
+    assert_ne!(list(&span("pl-mb")), list(&span("pl-kos")));
+    assert_eq!(list(&span("pl-kos pl-ii")), list(&span("pl-ii")));
+    assert_ne!(list(&span("pl-ii")), list(&span("pl-kos")));
+    assert_eq!(list(&span("pl-mh pl-en")), list(&span("pl-mh")));
+    let repeated = markup::signatures(&span("pl-s pl-s pl-cce"), Root::Row, DEPTH).unwrap();
+    let single = markup::signatures(&span("pl-s pl-cce"), Root::Row, DEPTH).unwrap();
+    assert_eq!(repeated, single);
+}
+
+#[test]
+fn a_block_that_resolves_right_to_left_is_red_and_others_stay_clean() {
+    let arabic = "\u{0645}\u{0631}\u{062d}\u{0628}\u{0627}";
+    let example: Value = serde_json::from_slice(
+        &std::fs::read(root().join("examples/comment/resolved.json")).unwrap(),
+    )
+    .unwrap();
+    let sorted = |mut v: Vec<String>| {
+        v.sort();
+        v
+    };
+    for html in [
+        r#"<p dir="auto">An English paragraph.</p>"#.to_string(),
+        format!(r#"<p dir="auto">Greetings in {arabic} and more.</p>"#),
+        r#"<p dir="auto">1234 5678</p>"#.to_string(),
+        format!("{arabic}!"),
+        example["body"]["html"].as_str().unwrap().to_string(),
+        fixture("f02-alert")["bodyHtml"]
+            .as_str()
+            .unwrap()
+            .to_string(),
+    ] {
+        assert!(
+            coded(&warnings(&html), WarningCode::RtlUnsupported).is_empty(),
+            "{html}"
+        );
+        assert!(red_on_replay(&html, Root::Markdown, WarningCode::RtlUnsupported).is_empty());
+        assert!(
+            coded(
+                &markup::check(&html, Root::Row, DEPTH).unwrap(),
+                WarningCode::RtlUnsupported
+            )
+            .is_empty(),
+            "{html}"
+        );
+    }
+    for (html, elements) in [
+        (format!(r#"<p dir="auto">{arabic} first</p>"#), vec!["p"]),
+        (
+            format!(r#"<p dir="auto"><strong>{arabic}</strong> first</p>"#),
+            vec!["p"],
+        ),
+        (
+            format!(r#"<p dir="auto"><bdi>English</bdi> {arabic}</p>"#),
+            vec!["p"],
+        ),
+        (
+            format!(r#"<blockquote dir="auto"><p dir="LTR">English</p>{arabic}</blockquote>"#),
+            vec!["blockquote"],
+        ),
+        (alert(&format!(r#"<p dir="auto">{arabic}</p>"#)), vec!["p"]),
+        (
+            r#"<ul dir="rtl"><li><p dir="auto">1234</p></li></ul>"#.to_string(),
+            vec!["li", "ul"],
+        ),
+        (
+            format!(
+                r#"<blockquote dir="auto"><p dir="auto">English first</p>{arabic}</blockquote>"#
+            ),
+            vec!["blockquote"],
+        ),
+    ] {
+        let elements: Vec<String> = elements.into_iter().map(String::from).collect();
+        assert_eq!(
+            sorted(coded(&warnings(&html), WarningCode::RtlUnsupported)),
+            elements,
+            "{html}"
+        );
+        assert_eq!(
+            sorted(coded(
+                &markup::check(&html, Root::Markdown, DEPTH).unwrap(),
+                WarningCode::RtlUnsupported
+            )),
+            elements,
+            "{html}"
+        );
+        assert_eq!(
+            sorted(red_on_replay(
+                &html,
+                Root::Markdown,
+                WarningCode::RtlUnsupported
+            )),
+            elements,
+            "{html}"
+        );
+    }
+}
+
+#[test]
+fn the_last_text_align_declaration_wins_over_the_align_attribute() {
+    let fonts = all_fonts();
+    let cell = |attrs: &str| {
+        let html = format!(
+            "<table><tbody><tr><td>wide wide wide wide</td></tr><tr><td {attrs}>x</td></tr></tbody></table>"
+        );
+        render_markdown(&fonts, &html, &opts())
+            .unwrap()
+            .geometry
+            .texts
+    };
+    let right = cell(r#"align="right""#);
+    let left = cell(r#"align="left""#);
+    assert_ne!(right, left);
+    assert_eq!(cell(r#"style="text-align:left;text-align:right""#), right);
+    assert_eq!(cell(r#"style="text-align:right;text-align:left""#), left);
+    assert_eq!(cell(r#"align="left" style="text-align:right""#), right);
+}
+
+fn blob() -> String {
+    let index: Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/fixtures/github/index.json")).unwrap(),
+    )
+    .unwrap();
+    let mut found = Vec::new();
+    collect(&index, &mut found);
+    found
+        .into_iter()
+        .find(|h| {
+            h.contains("js-suggested-changes-blob")
+                && h.matches("<tr class=\"border-0\">").count() >= 2
+        })
+        .expect("a posted blob with two rows")
+}
+
+fn collect(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Object(map) => {
+            for (k, x) in map {
+                match x {
+                    Value::String(s) if k == "body_html" => out.push(s.clone()),
+                    _ => collect(x, out),
+                }
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|x| collect(x, out)),
+        _ => {}
+    }
+}
+
+fn elements(html: &str) -> usize {
+    markup::signatures(html, Root::Markdown, DEPTH)
+        .unwrap()
+        .len()
+}
+
+fn shape_red(html: &str) -> bool {
+    unknown(html).iter().any(|e| e.ends_with("(shape)"))
+        && red_on_replay(html, Root::Markdown, WarningCode::UnknownElement)
+            .iter()
+            .any(|e| e.ends_with("(shape)"))
+}
+
+#[test]
+fn moved_children_of_a_consuming_parent_are_red_without_their_html() {
+    let original = alert("");
+    let swapped = original.replace(&format!("{OCTICON}Note"), &format!("Note{OCTICON}"));
+    let spaced = original.replace(
+        &format!(r#"dir="auto">{OCTICON}"#),
+        &format!(r#"dir="auto"> {OCTICON}"#),
+    );
+    assert_eq!(elements(&swapped), elements(&original));
+    assert!(unknown(&original).is_empty());
+    assert!(unknown(&spaced).is_empty(), "{:?}", unknown(&spaced));
+    assert!(shape_red(&swapped));
+
+    let original = blob();
+    let second = original
+        .match_indices("<tr class=\"border-0\">")
+        .nth(1)
+        .unwrap()
+        .0;
+    let cell_start = second + original[second..].find("<td").unwrap();
+    let cell_end = cell_start + original[cell_start..].find("</td>").unwrap() + "</td>".len();
+    let cell = original[cell_start..cell_end].to_string();
+    let mut moved = original.clone();
+    moved.replace_range(cell_start..cell_end, "");
+    let first_end = moved.find("</tr>").unwrap();
+    moved.insert_str(first_end, &cell);
+    let spaced = original.replacen(
+        r#"<div class="js-apply-changes">"#,
+        "<div class=\"js-apply-changes\">\n  ",
+        1,
+    );
+    assert_eq!(elements(&moved), elements(&original));
+    assert!(unknown(&original).is_empty(), "{:?}", unknown(&original));
+    assert!(unknown(&spaced).is_empty());
+    assert!(shape_red(&moved));
+}
+
+#[test]
+fn a_new_visible_child_of_a_consuming_parent_is_red() {
+    let copy = format!(
+        r#"<div class="zeroclipboard-container"><clipboard-copy aria-label="Copy" class="ClipboardButton btn" value="x" role="button">{}</clipboard-copy>CHILD</div>"#,
+        OCTICON.replace("octicon-info mr-2", "octicon-copy")
+    );
+    let wrapped = |child: &str| {
+        format!(
+            r#"<div class="highlight highlight-source-rust notranslate position-relative overflow-auto" dir="auto"><pre class="notranslate">x</pre>{}</div>"#,
+            copy.replace("CHILD", child)
+        )
+    };
+    assert!(
+        unknown(&wrapped("")).is_empty(),
+        "{:?}",
+        unknown(&wrapped(""))
+    );
+    assert!(!unknown(&wrapped("<span>visible</span>")).is_empty());
+    assert!(!unknown(&alert("").replace("Note</p>", "Note<em>x</em></p>")).is_empty());
+    let mut square = alert("");
+    let start = square.find(r#" d=""#).unwrap() + r#" d=""#.len();
+    let end = start + square[start..].find('"').unwrap();
+    square.replace_range(start..end, "M0 0H16V16H0Z");
+    assert_eq!(unknown(&square), ["path[d]"], "{square}");
+    assert_eq!(
+        red_on_replay(&square, Root::Markdown, WarningCode::UnknownElement),
+        ["path[d]"]
+    );
+    let blob = blob();
+    let inside = blob.replacen(r#"<div class="f6"#, r#"<p>visible</p><div class="f6"#, 1);
+    assert!(!unknown(&inside).is_empty());
+}
+
+#[test]
+fn visible_text_that_the_blob_does_not_draw_is_red() {
+    let attr = r#" data-line-number=""#;
+    let numbered = |h: &str| {
+        h.match_indices(attr)
+            .any(|(i, _)| h[i + attr.len()..].starts_with(|c: char| c.is_ascii_digit()))
+    };
+    let index: Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/fixtures/github/index.json")).unwrap(),
+    )
+    .unwrap();
+    let mut found = Vec::new();
+    collect(&index, &mut found);
+    let original = found
+        .into_iter()
+        .find(|h| h.contains("js-suggested-changes-blob") && numbered(h))
+        .expect("a posted blob with a numbered cell");
+    assert!(unknown(&original).is_empty(), "{:?}", unknown(&original));
+    let start = original
+        .match_indices(attr)
+        .map(|(i, _)| i)
+        .find(|&i| original[i + attr.len()..].starts_with(|c: char| c.is_ascii_digit()))
+        .expect("a numbered cell");
+    let end = start + attr.len() + original[start + attr.len()..].find('"').unwrap();
+    let number = original[start + attr.len()..end].to_string();
+    let closed = end + 1 + original[end + 1..].find("</td>").unwrap();
+    let mut literal = original.clone();
+    literal.replace_range(end + 1..closed, &format!(">{number}"));
+    literal.replace_range(start..end + 1, "");
+    let plural = original.replacen("Suggested change\n", "Suggested changes\n", 1);
+    assert_ne!(plural, original);
+    let spaced = original.replacen("Suggested change\n", "&nbsp;Suggested change\n", 1);
+    for (name, html, element) in [
+        ("number as text", literal, "td.blob-num(shape)"),
+        ("plural label", plural, "div.flex-auto(shape)"),
+        ("leading no-break space", spaced, "div.flex-auto(shape)"),
+    ] {
+        assert_eq!(unknown(&html), [element], "{name}");
+        assert_eq!(
+            red_on_replay(&html, Root::Markdown, WarningCode::UnknownElement),
+            [element],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_stored_shape_deeper_than_any_tree_is_red_on_replay() {
+    let html = highlighted("x");
+    let mut sig = markup::signatures(&html, Root::Markdown, DEPTH)
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap();
+    sig.shape = Some(format!("{}{}", "pre(".repeat(100_000), ")".repeat(100_000)));
+    let stored: Signature = sig.to_string().parse().unwrap();
+    assert_eq!(
+        markup::decide(&stored)
+            .losses
+            .iter()
+            .map(|w| w.element.as_str())
+            .collect::<Vec<_>>(),
+        ["div.highlight(shape)"]
+    );
+}
+
+#[test]
+fn a_tag_name_full_of_parentheses_stays_a_normal_result() {
+    let html = format!(
+        r#"<div class="highlight"><z{}>x</div>"#,
+        "(".repeat(900_000)
+    );
+    let lost = unknown(&html);
+    assert!(
+        lost.contains(&"div.highlight(shape)".to_string()),
+        "{lost:?}"
+    );
+    assert!(coded(
+        &markup::check(&html, Root::Markdown, DEPTH).unwrap(),
+        WarningCode::UnknownElement
+    )
+    .contains(&"div.highlight(shape)".to_string()));
+}
+
+#[test]
+fn a_table_outside_the_pipe_table_shape_is_red() {
+    assert!(unknown(TABLE).is_empty(), "{:?}", unknown(TABLE));
+    for mutant in [
+        TABLE.replace("</tbody>", "</tbody><tfoot><tr><td>5</td><td>6</td></tr></tfoot>"),
+        TABLE.replace("<table>", "<table><caption>c</caption>"),
+        TABLE.replace("<table>", "<table><colgroup><col></colgroup>"),
+        "<table><tbody><tr><td>1</td><td>2</td></tr></tbody><thead><tr><th>a</th><th>b</th></tr></thead></table>".to_string(),
+        TABLE.replace("<td>3</td><td>4</td>", "<td>3</td>"),
+        TABLE.replace("<td>3</td><td>4</td>", "<td>3</td><td>4</td><td>5</td>"),
+    ] {
+        assert!(unknown(&mutant).contains(&"table(shape)".to_string()), "{mutant}: {:?}", unknown(&mutant));
+        assert!(red_on_replay(&mutant, Root::Markdown, WarningCode::UnknownElement).contains(&"table(shape)".to_string()));
+    }
+}
+
+#[test]
+fn planted_unknown_markup_is_red_at_runtime() {
+    for html in [
+        r#"<p dir="auto"><span class="markdown-newthing">x</span></p>"#.to_string(),
+        alert("").replace("markdown-alert-note", "markdown-alert-newkind"),
+        r#"<pre lang="newlang" class="notranslate"><code>x</code></pre>"#.to_string(),
+        r#"<table><thead><tr><th style="text-align: justify">a</th></tr></thead></table>"#
+            .to_string(),
+        r#"<div class="markdown-newthing">x</div>"#.to_string(),
+    ] {
+        assert!(!unknown(&html).is_empty(), "{html}");
+    }
+    let [row, _] = row_and_suggestion_warnings(r#"<span class="pl-newthing">x</span>"#);
+    assert!(!row.is_empty());
+}
+
+#[test]
+fn an_image_draws_its_alt_text_and_reports_missing_media() {
+    let html = r#"<p dir="auto"><a target="_blank" rel="noopener noreferrer nofollow" href="https://x.test/a.png"><img src="https://x.test/a.png" alt="octocat" style="max-width: 100%;"></a></p>"#;
+    let out = render_markdown(&all_fonts(), html, &opts()).unwrap();
+    assert!(out
+        .geometry
+        .texts
+        .iter()
+        .flat_map(|t| &t.lines)
+        .any(|l| l.text.contains("octocat")));
+    assert_eq!(
+        coded(&out.report.warnings, WarningCode::MissingMedia),
+        ["img"]
+    );
+    assert!(coded(&out.report.warnings, WarningCode::UnknownElement).is_empty());
+    assert!(body_text(r#"<p><img alt="日本語"></p>"#, DEPTH).contains("日本語"));
+}
+
+fn html_fields(v: &Value, path: &str, out: &mut Vec<(String, String)>) {
+    match v {
+        Value::Object(map) => {
+            for (k, x) in map {
+                let here = format!("{path}/{k}");
+                match x {
+                    Value::String(s)
+                        if ["bodyHtml", "markdownHtml", "body_html", "html"]
+                            .contains(&k.as_str()) =>
+                    {
+                        out.push((here, s.clone()))
+                    }
+                    _ => html_fields(x, &here, out),
+                }
+            }
+        }
+        Value::Array(items) => {
+            for x in items {
+                html_fields(x, path, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn json_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            json_files(&path, out);
+        } else if path.extension().is_some_and(|x| x == "json") {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn every_github_fixture_holds_only_reviewed_markup() {
+    let fonts = all_fonts();
+    let mut files = Vec::new();
+    json_files(&root().join("tests/fixtures/github"), &mut files);
+    files.sort();
+    let mut checked = 0;
+    let mut found = Vec::new();
+    for file in files {
+        let value: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let mut fields = Vec::new();
+        html_fields(&value, "", &mut fields);
+        for (path, html) in fields {
+            checked += 1;
+            let row = path.contains("/rows") || path.contains("/suggestions");
+            let lost = if row {
+                markup::check(&html, Root::Row, DEPTH).unwrap()
+            } else {
+                let origin = if path.ends_with("markdownHtml") {
+                    Origin::MarkdownEndpoint
+                } else {
+                    Origin::Posted
+                };
+                let opts = Options {
+                    origin,
+                    ..Options::new(800.0, Theme::Light)
+                };
+                render_markdown_with(&fonts, &html, &opts, &[])
+                    .unwrap()
+                    .report
+                    .warnings
+            };
+            for w in lost
+                .into_iter()
+                .filter(|w| w.code == WarningCode::UnknownElement)
+            {
+                found.push(format!("{}{path}: {}", file.display(), w.element));
+            }
+        }
+    }
+    assert!(checked > 1_000, "{checked} HTML fields");
+    assert!(found.is_empty(), "{found:#?}");
+}

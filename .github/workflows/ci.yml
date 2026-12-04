@@ -181,8 +181,10 @@ jobs:
         working-directory: crates/sosie-web/tests/browser
         run: bun run check
       - name: Browsers
-        working-directory: crates/sosie-web/tests/browser
-        run: bunx playwright install --with-deps chromium firefox webkit
+        uses: ./.github/actions/playwright
+        timeout-minutes: 12
+        with:
+          working-directory: crates/sosie-web/tests/browser
       - name: Size and byte gate in Chromium, Firefox and WebKit
         working-directory: crates/sosie-web/tests/browser
         run: bun run test
@@ -226,7 +228,10 @@ jobs:
       - name: Build
         run: bun run build
       - name: Browsers
-        run: bunx playwright install --with-deps chromium firefox webkit
+        uses: ./.github/actions/playwright
+        timeout-minutes: 12
+        with:
+          working-directory: site
       - name: Tests on the built site
         run: bun run test
 

@@ -1,0 +1,56 @@
+name: Playwright browsers
+description: Installs Chromium, Firefox and WebKit with their system packages from a package cache, and retries a slow Ubuntu mirror.
+inputs:
+  working-directory:
+    description: Directory whose node_modules holds the pinned Playwright.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: key
+      name: Package cache key
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        version=$(node_modules/.bin/playwright --version)
+        echo "prefix=playwright-apt-${ImageOS:?}-" >> "$GITHUB_OUTPUT"
+        echo "key=playwright-apt-$ImageOS-${ImageVersion:?}-${version#Version }" >> "$GITHUB_OUTPUT"
+        sudo chown "$(id -u)" /var/cache/apt/archives
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: /var/cache/apt/archives/*.deb
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+    - name: System packages
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        config="$RUNNER_TEMP/playwright-apt.conf"
+        echo 'Dpkg::Use-Pty "false";' > "$config"
+        mirrors=/etc/apt/apt-mirrors.txt
+        for attempt in 1 2 3; do
+          if sudo env "PATH=$PATH" "APT_CONFIG=$config" timeout -k 10s 3m node_modules/.bin/playwright install-deps chromium firefox webkit; then
+            exit 0
+          fi
+          echo "::warning::Attempt $attempt to install the browser system packages failed or ran past 3 minutes"
+          sudo dpkg --configure -a || echo "::warning::dpkg --configure -a failed after attempt $attempt"
+          if [ -f "$mirrors" ] && ! sudo sed -i -E '/\/\/(azure|us-east-2\.ec2)\.archive\.ubuntu\.com\//d' "$mirrors"; then
+            echo "::warning::The cloud mirror stays in $mirrors"
+          fi
+        done
+        echo "::error::The browser system packages did not install in 3 attempts of 3 minutes"
+        exit 1
+    - name: Prune superseded packages
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: sudo apt-get autoclean
+    - if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: /var/cache/apt/archives/*.deb
+        key: ${{ steps.key.outputs.key }}
+    - name: Browsers
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: node_modules/.bin/playwright install chromium firefox webkit

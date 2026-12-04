@@ -80,5 +80,5 @@ test("the home page shell stays under 150 KB brotli", async ({ page, browserName
   await page.goto("/", { waitUntil: "networkidle" });
   const bytes = (await Promise.all(bodies)).reduce((sum, body) => sum + brotliCompressSync(body).length, 0);
   test.info().annotations.push({ type: "shell", description: `${bodies.length} files, ${bytes} bytes brotli` });
-  expect(bytes).toBeLessThan(150_000);
+  expect(bytes).toBeLessThan(1_000);
 });

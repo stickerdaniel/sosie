@@ -555,7 +555,6 @@ struct ReviewAuthor {
 
 #[derive(Deserialize)]
 struct PostedReview {
-    state: String,
     commit_id: String,
     body: Option<String>,
     #[serde(flatten)]
@@ -614,7 +613,7 @@ fn review_comments(
             "{API}/repos/{repo}/pulls/{}/comments?per_page={COMMENT_PAGE}&page={page}",
             target.number
         );
-        session.leaves(&url, 3 + out.len() as u32 + tail)?;
+        session.leaves(&url, 2 + out.len() as u32 + tail)?;
         let (list, _) = read(session, url.clone(), Accept::Json)?;
         let list = list.as_array().ok_or_else(|| ResolveError::Answer {
             url: url.clone(),
@@ -679,13 +678,12 @@ fn review(
         url: url.clone(),
         reason,
     };
+    let event = event(&string(&answer, &["state"], &url)?, &url)?;
     let PostedReview {
-        state,
         commit_id,
         body,
         author,
     } = PostedReview::deserialize(&answer).map_err(|e| malformed(e.to_string()))?;
-    let event = event(&state, &url)?;
     review::check_commit(&commit_id).map_err(|e| malformed(e.to_string()))?;
     let renamed_link = !repo.same(&target.repo);
     rate_limited(
@@ -700,11 +698,12 @@ fn review(
     let mut warnings = Vec::new();
     renamed(target, &repo, &mut warnings);
     let body = body.unwrap_or_default();
-    let tail = u32::from(!body.trim().is_empty());
+    let reviewer = Reviewer::Posted(author.into());
+    let tail = reviewer.calls() + u32::from(!body.trim().is_empty());
     let comments = review_comments(session, &repo, target, id, &commit_id, tail)?;
     let repo_name = repo.to_string();
     let pull_url = format!("{API}/repos/{repo_name}/pulls/{}", target.number);
-    session.leaves(&pull_url, 2 + comments.len() as u32 + tail)?;
+    session.leaves(&pull_url, 1 + comments.len() as u32 + tail)?;
     let ids: Vec<u64> = comments.iter().map(|(cid, _)| *cid).collect();
     let misplaced = |i: usize, e: ResolveError| match e {
         ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => outdated(format!(
@@ -733,7 +732,7 @@ fn review(
                     body: &c.body,
                 })
                 .collect(),
-            reviewer: Reviewer::Posted(author.into()),
+            reviewer,
         },
         Source::Posted(warnings),
         &misplaced,

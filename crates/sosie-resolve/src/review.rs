@@ -1141,7 +1141,7 @@ pub(crate) enum Reviewer<'a> {
 }
 
 impl Reviewer<'_> {
-    fn calls(&self) -> u32 {
+    pub(crate) fn calls(&self) -> u32 {
         match self {
             Reviewer::Preview(_) => WHO_CALLS,
             Reviewer::Posted(a) => u32::from(a.avatar_url.is_some()),

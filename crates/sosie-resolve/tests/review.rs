@@ -1731,9 +1731,20 @@ fn a_reply_or_a_dismissed_review_is_refused() {
     assert!(err.to_string().contains(&id.to_string()), "{err}");
     assert_eq!(canary.calls(), 2);
 
-    for state in ["DISMISSED", "PENDING"] {
+    type Edit = fn(&mut Value);
+    let pending: [(&str, Edit); 3] = [
+        ("DISMISSED", |_| {}),
+        ("PENDING", |r| {
+            r.as_object_mut().unwrap().remove("submitted_at");
+        }),
+        ("PENDING", |r| r["submitted_at"] = Value::Null),
+    ];
+    for (state, edit) in pending {
         let canary = Canary::new(Spans::Always);
-        canary.edit_review(6151527002, |r| r["state"] = json!(state));
+        canary.edit_review(6151527002, |r| {
+            r["state"] = json!(state);
+            edit(r);
+        });
         let err = refused_review(&canary, 6151527002);
         assert_eq!(err.code(), "url-unsupported", "{state}: {err}");
         assert!(err.to_string().contains(state), "{err}");
@@ -1827,5 +1838,32 @@ fn github_answers_on_the_review_classify_before_the_next_request() {
         if refused {
             assert_eq!(canary.calls(), 1);
         }
+    }
+}
+
+#[test]
+fn a_ghost_review_reserves_no_avatar_call() {
+    for (count, refused) in [(26, false), (27, true)] {
+        let canary = Canary::new(Spans::Always);
+        canary.new_review(SYNTHETIC, "");
+        canary.edit_review(SYNTHETIC, |r| r["user"] = Value::Null);
+        canary.add_comments(SYNTHETIC, 9_000_000_000, count);
+        let result = by_review_link(&canary, &review_link(SYNTHETIC));
+        assert!(canary.calls() <= REVIEW_CAP, "{count}");
+        if refused {
+            let err = result.unwrap_err();
+            assert_eq!(err.code(), "request-budget-exceeded", "{err}");
+            assert_eq!(canary.calls(), 2);
+            continue;
+        }
+        let r = result.unwrap_or_else(|e| panic!("{count}: {e}"));
+        assert_eq!(canary.calls(), REVIEW_CAP);
+        assert_eq!(
+            (r.author.login.as_str(), &r.author.avatar),
+            ("ghost", &None)
+        );
+        assert_eq!(r.threads.len(), count as usize);
+        let json = Resolved::Review(r).to_json();
+        assert!(Resolved::parse(json.as_bytes()).is_ok(), "{json}");
     }
 }

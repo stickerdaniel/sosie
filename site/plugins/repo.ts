@@ -1,9 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { install, installLines } from "../../tools/check-docs.mjs";
+import { HOME, ORIGIN } from "../src/lib/home.ts";
+import { TILES } from "../src/lib/surfaces.ts";
 import { build, release } from "./readme.ts";
-import { hero, slotData } from "./slots.ts";
+import { hero, ogImage, slotData } from "./slots.ts";
 
 type Licence = { title: string; path: string; text: string };
 
@@ -27,7 +29,7 @@ function installBlocks(root: string): string[][] {
 const SHELL = "curl -fsSL https://sosie.page/install | sh";
 const POWERSHELL = "irm https://sosie.page/install.ps1 | iex";
 
-type InstallTab = { label: string; command: string };
+type InstallTab = { label: string; command: string; shell: "sh" | "powershell" };
 
 export function installTabs(root: string): InstallTab[] {
   const { version } = release(root);
@@ -38,10 +40,10 @@ export function installTabs(root: string): InstallTab[] {
   const cargo = lines.find((line) => line.startsWith("cargo install "))!;
   if (!cargo.includes(` --tag ${version} `)) throw new Error(`README.md: "${cargo}" installs no ${version}`);
   return [
-    { label: "macOS", command: SHELL },
-    { label: "Linux", command: SHELL },
-    { label: "Windows", command: POWERSHELL },
-    { label: "Cargo", command: cargo },
+    { label: "macOS", command: SHELL, shell: "sh" },
+    { label: "Linux", command: SHELL, shell: "sh" },
+    { label: "Windows", command: POWERSHELL, shell: "powershell" },
+    { label: "Cargo", command: cargo, shell: "sh" },
   ];
 }
 
@@ -61,9 +63,71 @@ export function licenceText(root: string): string {
     .join(`\n${"=".repeat(72)}\n\n`);
 }
 
+const frontmatter = (entries: Record<string, string>) =>
+  ["---", ...Object.entries(entries).map(([key, value]) => `${key}: ${JSON.stringify(value)}`), "---"].join("\n");
+
+export function homeMarkdown(root: string): string {
+  const { version, url, repository } = release(root);
+  const { path, url: example } = hero(root);
+  return [
+    frontmatter({ title: HOME.title, description: HOME.description, canonical: `${ORIGIN}/` }),
+    `# ${HOME.headline}`,
+    HOME.lede,
+    `The example on the page is [a review comment on ${path}](${example}), drawn by sosie in GitHub's light and dark themes.`,
+    "## Install",
+    `[${version} is out](${url}).`,
+    ...installTabs(root).map((tab) => `### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``),
+    `## ${HOME.surfaces.heading}`,
+    HOME.surfaces.text,
+    TILES.map((tile) => `- **${tile.title}**: ${tile.text}`).join("\n"),
+    "## Links",
+    [
+      `- [README for agents](${ORIGIN}/llms.txt)`,
+      `- [Source on GitHub](${repository})`,
+      `- [Latest release](${repository}/releases/latest)`,
+      `- [Licences](${ORIGIN}/licences.txt)`,
+    ].join("\n"),
+  ].join("\n\n") + "\n";
+}
+
+export const robotsTxt = () => ["User-agent: *", "Allow: /", "", `Sitemap: ${ORIGIN}/sitemap.xml`, ""].join("\n");
+
+export const sitemapXml = () =>
+  [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    `  <url><loc>${ORIGIN}/</loc></url>`,
+    "</urlset>",
+    "",
+  ].join("\n");
+
+const RELATIVE = /^(?![a-z][a-z0-9+.-]*:|#|\/)/i;
+
+export function absoluteLinks(root: string, markdown: string): string {
+  const { repository } = release(root);
+  const file = (path: string) => `${repository.replace("https://github.com/", "https://raw.githubusercontent.com/")}/main/${path}`;
+  const page = (target: string) => {
+    const path = decodeURIComponent(target.split(/[?#]/)[0]!);
+    return `${repository}/${statSync(join(root, path)).isDirectory() ? "tree" : "blob"}/main/${target}`;
+  };
+  const relative = (target: string, absolute: (target: string) => string) => (RELATIVE.test(target) ? absolute(target) : target);
+  const rewrite = (prose: string) =>
+    prose
+      .replace(/(!\[[^\]]*\]\()([^)\s]+)\)/g, (_, head: string, target: string) => `${head}${relative(target, file)})`)
+      .replace(/\]\(([^)\s]+)\)/g, (_, target: string) => `](${relative(target, page)})`)
+      .replace(/\b(src|srcset)="([^"]+)"/g, (_, name: string, target: string) => `${name}="${relative(target, file)}"`);
+  return markdown
+    .split(/(^```[\s\S]*?^```)/m)
+    .map((part, index) => (index % 2 ? part : rewrite(part)))
+    .join("");
+}
+
 export const PUBLISHED = {
-  "llms.txt": (root: string) => readFileSync(join(root, "README.md"), "utf8"),
+  "llms.txt": (root: string) => absoluteLinks(root, readFileSync(join(root, "README.md"), "utf8")),
   "licences.txt": licenceText,
+  "index.md": homeMarkdown,
+  "robots.txt": robotsTxt,
+  "sitemap.xml": sitemapXml,
 } satisfies Record<string, (root: string) => string>;
 
 export function primerCss(root: string): string {
@@ -90,7 +154,7 @@ const modules = {
   "virtual:sosie/identity": (root: string) =>
     `export const release = ${JSON.stringify(release(root))}; export const build = ${JSON.stringify(build(root))}; export const year = ${new Date().getUTCFullYear()};`,
   "virtual:sosie/home": (root: string) =>
-    `export const hero = ${JSON.stringify(hero(root))}; export const slots = ${JSON.stringify(slotData(root, join(root, RENDERS)))};`,
+    `export const hero = ${JSON.stringify(hero(root))}; export const slots = ${JSON.stringify(slotData(root, join(root, RENDERS)))}; export const og = ${JSON.stringify(ogImage(join(root, RENDERS)))};`,
 } satisfies Record<string, (root: string) => string>;
 
 type Id = keyof typeof modules;

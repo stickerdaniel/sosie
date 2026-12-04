@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { hero, slots } from "virtual:sosie/home";
+  import { hero, og, slots } from "virtual:sosie/home";
   import { release } from "virtual:sosie/identity";
+  import { HOME, heroAlt } from "#lib/home.ts";
   import Icon from "#lib/icon.svelte";
   import InstallBox from "#lib/install-box.svelte";
   import LinkField from "#lib/link-field.svelte";
   import ResultCard from "#lib/result-card.svelte";
+  import SeoHead from "#lib/seo-head.svelte";
   import { TILES } from "#lib/surfaces.ts";
   import ThemedImage from "#lib/themed-image.svelte";
 
@@ -17,18 +19,21 @@
     { media: "(prefers-color-scheme: light) and (max-width: 899px)", href: heroImages[390]!.light.webp },
     { media: "(prefers-color-scheme: light) and (min-width: 900px)", href: heroImages[1011]!.light.webp },
   ];
-  const alt = {
-    dark: `A review comment on ${hero.path} with a suggested change that replaces a loop with one iterator, drawn by sosie in GitHub's dark theme`,
-    light: `A review comment on ${hero.path} with a suggested change that replaces a loop with one iterator, drawn by sosie in GitHub's light theme`,
-  };
+  const alt = { dark: heroAlt(hero.path, "dark"), light: heroAlt(hero.path, "light") };
 </script>
 
+<SeoHead
+  title={HOME.title}
+  description={HOME.description}
+  path="/"
+  image={{ ...og, alt: alt.light }}
+  alternates={[
+    { type: "text/markdown", path: "/index.md", title: "This page as Markdown" },
+    { type: "text/plain", path: "/llms.txt", title: "llms.txt" },
+  ]}
+/>
+
 <svelte:head>
-  <title>sosie: GitHub comments as images, without a browser</title>
-  <meta
-    name="description"
-    content="sosie draws GitHub comments, review threads and whole reviews as images, the way github.com draws them, without a browser."
-  />
   {#each preloads as preload (preload.href)}
     <link rel="preload" as="image" href={preload.href} media={preload.media} fetchpriority="high" />
   {/each}
@@ -45,10 +50,10 @@
     <h1
       class="mx-auto mt-[0.34em] mb-[0.36em] max-w-[15ch] text-[38px] leading-[1.03] font-[660] tracking-[-0.03em] min-[900px]:text-[68px]"
     >
-      GitHub comments as images, without a browser
+      {HOME.headline}
     </h1>
     <p class="mx-auto max-w-[31em] text-base leading-normal font-medium text-pretty text-fg-muted min-[900px]:text-lg">
-      One Rust binary draws what github.com draws, in light and dark. No Chromium, no screenshots.
+      {HOME.lede}
     </p>
     <InstallBox id="install" />
   </section>
@@ -71,8 +76,8 @@
 
 <section class="mx-auto max-w-[1068px] px-4 py-14 min-[900px]:py-[88px]">
   <div class="mb-7 max-w-[560px] min-[900px]:mb-10">
-    <h2 class="text-[27px] leading-[1.16] font-[650] tracking-[-0.022em] min-[900px]:text-[32px]">What can it draw?</h2>
-    <p class="mt-2.5 text-fg-muted">Five surfaces from GitHub's API, and one chart that needs no API at all.</p>
+    <h2 class="text-[27px] leading-[1.16] font-[650] tracking-[-0.022em] min-[900px]:text-[32px]">{HOME.surfaces.heading}</h2>
+    <p class="mt-2.5 text-fg-muted">{HOME.surfaces.text}</p>
   </div>
   <ul class="grid gap-3.5 min-[900px]:grid-cols-6 min-[900px]:gap-[15px]">
     {#each TILES as tile (tile.id)}

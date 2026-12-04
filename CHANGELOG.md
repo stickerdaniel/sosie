@@ -4,6 +4,8 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 
 - `sosie render` draws GitHub tables as github.com does: a bold header row, cell borders, striped rows, the column alignment and inline code, links, emphasis and emoji in cells, at github.com's column widths ([#68](https://github.com/stickerdaniel/sosie/pull/68)).
@@ -12,6 +14,11 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 - `sosie render --help` and `sosie chart --help` name the receivers that need `--format png`: Slack image blocks, Outlook for Windows, LinkedIn and Facebook `og:image`, and Gmail ([#59](https://github.com/stickerdaniel/sosie/pull/59)).
 - A code block, table or diff row wider than its box shows the part that github.com shows before a reader scrolls, and `sosie render` warns `overflow-clipped` for it. Code blocks and diff rows were already cut there without the warning ([#68](https://github.com/stickerdaniel/sosie/pull/68)).
+
+### Fixed
+
+- `sosie render` draws a GitHub alert (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]`) as github.com does: a 3 px left border in the alert color, a title row with the octicon of its kind, and the line breaks of its paragraphs. An alert was one flat paragraph before ([#63](https://github.com/stickerdaniel/sosie/pull/63)).
+- `sosie render --help` names all four kinds that `resolved.json` takes: `markdown`, `comment`, `review-comment` and `review` ([#70](https://github.com/stickerdaniel/sosie/pull/70)).
 
 ## [0.2.0] - 2026-12-04
 
@@ -45,6 +52,7 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 - `sosie render` compresses the pixel rows of a PNG in 256 KiB pieces on all cores: on three `ubuntu-latest` runners, the warm p50 of the benchmark comment with PNG is 6.01 to 11.39 ms, against 15.41 to 23.35 ms with the previous single-thread encoder ([#15](https://github.com/stickerdaniel/sosie/pull/15)).
 
-[Unreleased]: https://github.com/stickerdaniel/sosie/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/stickerdaniel/sosie/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/stickerdaniel/sosie/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/stickerdaniel/sosie/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/stickerdaniel/sosie/releases/tag/v0.1.0

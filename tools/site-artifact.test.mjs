@@ -287,7 +287,7 @@ test("a local header whose compression method differs from the central directory
 test("a data descriptor whose CRC differs from the central directory fails", () => {
   const zip = Buffer.from(artifact());
   const descriptor = zip.indexOf(Buffer.from([0x50, 0x4b, 0x07, 0x08]));
-  zip.writeUInt32LE(zip.readUInt32LE(descriptor + 4) ^ 1, descriptor + 4);
+  zip.writeUInt32LE((zip.readUInt32LE(descriptor + 4) ^ 1) >>> 0, descriptor + 4);
   rejects(zip, /data descriptor disagrees with the central directory/);
 });
 

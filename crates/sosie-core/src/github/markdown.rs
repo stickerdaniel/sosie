@@ -727,7 +727,7 @@ impl<'a> Engine<'a> {
                 if let Some(alert) =
                     alert.filter(|_| self.tree.has_class(id, "markdown-alert-title"))
                 {
-                    return self.alert_title(id, &ctx, x, w, flow, zero_bottom, alert.title);
+                    return self.alert_title(id, &ctx, x, w, flow, zero_bottom, alert);
                 }
                 spec.tag = "p";
                 spec.margin_bottom = rules::PARAGRAPH_MARGIN * s;
@@ -891,47 +891,36 @@ impl<'a> Engine<'a> {
         w: f32,
         flow: &mut Flow,
         zero_bottom: bool,
-        color: Rgba,
+        alert: &Alert,
     ) -> Result<(), MarkdownError> {
         let s = self.scale;
         let mut ctx = parent.clone();
-        ctx.color = color;
+        ctx.color = alert.title;
         ctx.weight = ALERT_TITLE_WEIGHT;
         ctx.line_height = ALERT_TITLE_LINE_HEIGHT;
         ctx.block = "p";
         let mut para = Para::default();
-        let mut icons: Vec<&'a str> = Vec::new();
         for &k in self.tree.children(id) {
-            if self.tree.name(k) == Some("svg") {
-                icons.extend(
-                    self.tree
-                        .children(k)
-                        .iter()
-                        .filter(|&&p| self.tree.name(p) == Some("path"))
-                        .filter_map(|&p| self.tree.attr(p, "d")),
-                );
-            } else {
+            if self.tree.name(k) != Some("svg") {
                 self.inline(k, &ctx, &mut para);
             }
         }
-        let (icon, text_x) = if icons.is_empty() {
-            (0.0, 0.0)
-        } else {
-            (ALERT_ICON * s, (ALERT_ICON + ALERT_ICON_GAP) * s)
-        };
+        let icon = ALERT_ICON * s;
+        let text_x = (ALERT_ICON + ALERT_ICON_GAP) * s;
         let laid = self.lay(&para, &ctx, (w - text_x).max(0.0), OverflowWrap::Anywhere)?;
         let top = self.resolve(flow);
         let index = self.open_box("p", x, w, top);
         let height = laid.height.max(icon);
-        for d in icons {
-            let polygons = octicon::polygons(
-                d,
-                icon / OCTICON_BOX,
-                x,
-                self.snap(top + (height - icon) / 2.0),
-            );
-            self.items.push(Item::Polygons { polygons, color });
-        }
+        let polygons = octicon::polygons(
+            alert.icon,
+            icon / OCTICON_BOX,
+            x,
+            self.snap(top + (height - icon) / 2.0),
+        );
+        self.items.push(Item::Polygons {
+            polygons,
+            color: alert.title,
+        });
         let text_top = top + (height - laid.height) / 2.0;
         self.marker_at(&laid, text_top, &ctx);
         self.paint(&laid, &para, x + text_x, text_top);

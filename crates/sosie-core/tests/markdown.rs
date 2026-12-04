@@ -433,6 +433,18 @@ fn alerts_draw_border_icon_and_title_in_githubs_colors() {
                 })
                 .count()
         };
+        let mask = |x0: f32, y0: f32, rgb: [u8; 3]| -> Vec<bool> {
+            let (x0, y0) = ((x0 * DPR) as u32, (y0 * DPR).round() as u32);
+            let side = (16.0 * DPR) as u32;
+            (y0..y0 + side)
+                .flat_map(|y| (x0..x0 + side).map(move |x| (x, y)))
+                .map(|(x, y)| {
+                    let i = ((y * pm.width + x) * 4) as usize;
+                    pm.rgba[i..i + 3] == rgb
+                })
+                .collect()
+        };
+        let mut icons = std::collections::BTreeSet::new();
         let geo = &out.geometry;
         assert_eq!(geo.blocks.len(), geo.texts.len(), "one text per paragraph");
         for (kind, label) in [
@@ -461,11 +473,13 @@ fn alerts_draw_border_icon_and_title_in_githubs_colors() {
                 count(19.0, 35.0, top, bottom, want.title) > 20,
                 "{variant} {kind}: no octicon in the title color"
             );
+            icons.insert(mask(19.0, top, want.title));
             assert!(
                 count(line.x, line.x + line.width, top, bottom, want.title) > 20,
                 "{variant} {kind}: no title text in the title color"
             );
         }
+        assert_eq!(icons.len(), 5, "{variant}: each kind has its own octicon");
         let note: Vec<String> = geo.texts[1]
             .lines
             .iter()

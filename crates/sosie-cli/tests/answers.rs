@@ -1,6 +1,9 @@
+use serde_json::{json, Value};
 use sosie_core::github::Instant;
-use sosie_resolve::{Clock, Fetch, FetchError, Rate, Request, Response};
+use sosie_resolve::{Clock, Fetch, FetchError, NoCache, Rate, Request, Response, Target};
+use std::collections::HashMap;
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 const API: &str = "https://api.github.com";
 const CANARY: &str = "stickerdaniel/sosie-canary";
@@ -32,7 +35,7 @@ impl Clock for Fixed {
     }
 }
 
-fn run(source: &str, stdin: &str, fetch: &Answering) -> (u8, String) {
+fn run(source: &str, stdin: &str, fetch: &dyn Fetch) -> (u8, String) {
     let args = ["resolve", source, "-"].map(OsString::from);
     let err = sosie_cli::run_with(args, &mut stdin.as_bytes(), &mut Vec::new(), fetch, &Fixed)
         .unwrap_err();
@@ -106,8 +109,8 @@ fn an_unsupported_link_is_an_input_error_before_any_request() {
         }
     }
     for link in [
-        "https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-3546101405",
-        "HTTPS://GitHub.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-3546101405",
+        "https://github.com/stickerdaniel/sosie-canary/issues/14#pullrequestreview-6151527002",
+        "HTTPS://GitHub.com/stickerdaniel/sosie-canary/issues/14#pullrequestreview-6151527002",
     ] {
         let args = ["resolve", link, "-"].map(OsString::from);
         let err =
@@ -119,4 +122,74 @@ fn an_unsupported_link_is_an_input_error_before_any_request() {
             "{err}"
         );
     }
+}
+
+const REVIEW: u64 = 6147757898;
+
+struct Reviewed(HashMap<String, Vec<u8>>);
+
+impl Reviewed {
+    fn new(state: &str) -> Reviewed {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/github");
+        let read = |name: &str| std::fs::read(root.join(name)).unwrap();
+        let mut review: Value =
+            serde_json::from_slice(&read(&format!("links/review-{REVIEW}.json"))).unwrap();
+        review["state"] = json!(state);
+        let pulls = format!("{API}/repos/{CANARY}/pulls/14");
+        Reviewed(HashMap::from([
+            (format!("{pulls}/reviews/{REVIEW}"), serde_json::to_vec(&review).unwrap()),
+            (format!("{pulls}/comments?per_page=100&page=1"), b"[]".to_vec()),
+            (pulls.clone(), read("review/api/pull-14.json")),
+            (format!("{pulls}/files?per_page=100&page=1"), b"[]".to_vec()),
+            (
+                "https://avatars.githubusercontent.com/u/63877413?u=2e7697d3e83360e057d55dab2eef43cbd7b0cc15&v=4&size=48".to_string(),
+                read("avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png"),
+            ),
+        ]))
+    }
+}
+
+impl Fetch for Reviewed {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        let (status, body) = match self.0.get(&request.url) {
+            Some(body) => (200, body.clone()),
+            None => (404, br#"{"message":"Not Found"}"#.to_vec()),
+        };
+        Ok(Response {
+            status,
+            body,
+            rate: Rate::default(),
+        })
+    }
+}
+
+#[test]
+fn a_review_link_writes_the_library_json_and_exits_with_its_error_class() {
+    let link = format!("https://github.com/{CANARY}/pull/14#pullrequestreview-{REVIEW}");
+    let fetch = Reviewed::new("COMMENTED");
+    let args = ["resolve", link.as_str(), "-"].map(OsString::from);
+    let mut stdout = Vec::new();
+    sosie_cli::run_with(args, &mut &b""[..], &mut stdout, &fetch, &Fixed).unwrap();
+    let library =
+        sosie_resolve::resolve_url(&Target::parse(&link).unwrap(), &fetch, &NoCache, &Fixed)
+            .unwrap()
+            .to_json();
+    assert_eq!(String::from_utf8(stdout).unwrap(), library);
+    let parsed: Value = serde_json::from_str(&library).unwrap();
+    assert_eq!(parsed["kind"], "review");
+
+    let (code, message) = run(&link, "", &Reviewed::new("DISMISSED"));
+    assert_eq!(code, 2);
+    assert!(
+        message.starts_with(&format!("sosie: {link}: url-unsupported: ")),
+        "{message}"
+    );
+
+    let missing = format!("https://github.com/{CANARY}/pull/14#pullrequestreview-1");
+    let (code, message) = run(&missing, "", &Reviewed::new("COMMENTED"));
+    assert_eq!(code, 1);
+    assert!(
+        message.starts_with(&format!("sosie: {missing}: not-found-or-private: ")),
+        "{message}"
+    );
 }

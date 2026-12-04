@@ -359,6 +359,10 @@ fn links_normalize_to_one_target() {
             "https://github.com/stickerdaniel/sosie-canary/pull/14/files#r4767159577",
             target(CANARY, 14, Item::ReviewComment(nz(REVIEW_COMMENT))),
         ),
+        (
+            "https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-6151527002",
+            target(CANARY, 14, Item::Review(nz(6151527002))),
+        ),
     ] {
         assert_eq!(Target::parse(url), Ok(want), "{url}");
     }
@@ -380,7 +384,9 @@ fn links_normalize_to_one_target() {
         "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-0",
         "https://github.com/stickerdaniel/sosie-canary/issues/3#event-123",
         "https://github.com/stickerdaniel/sosie-canary/issues/3#discussion_r1",
-        "https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-3546101405",
+        "https://github.com/stickerdaniel/sosie-canary/issues/14#pullrequestreview-6151527002",
+        "https://github.com/stickerdaniel/sosie-canary/pull/14#pullrequestreview-",
+        "https://github.com/stickerdaniel/sosie-canary/pull/14/files#pullrequestreview-6151527002",
         "https://github.com/stickerdaniel/sosie-canary/pull/14/files",
         "https://github.com/stickerdaniel/sosie-canary/pull/14/commits#r1",
         "https://github.com/stickerdaniel/sosie%2Fcanary/issues/3",
@@ -593,7 +599,7 @@ fn reply() -> Recorded {
 }
 
 #[test]
-fn replies_and_reviews_are_refused() {
+fn replies_and_review_links_off_the_pull_page_are_refused() {
     let url = format!("https://github.com/{CANARY}/pull/14#discussion_r{REVIEW_COMMENT}");
     let fetch = reply();
     let err = link(&url, &fetch).unwrap_err();
@@ -611,7 +617,7 @@ fn replies_and_reviews_are_refused() {
 
     let fetch = Recorded::new(Vec::new());
     let err = link(
-        &format!("https://github.com/{CANARY}/pull/14#pullrequestreview-3546101405"),
+        &format!("https://github.com/{CANARY}/issues/14#pullrequestreview-6151527002"),
         &fetch,
     )
     .unwrap_err();

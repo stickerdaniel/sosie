@@ -1,5 +1,9 @@
-use crate::model::{Author, CommentSurface, Cost, Html, MarkdownSurface, Note, Origin, Side};
-use crate::review::{self, ReviewCommentSpec, Source, SubjectType};
+use crate::model::{
+    Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, Side,
+};
+use crate::review::{
+    self, Comment, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source, SubjectType,
+};
 use crate::{
     avatar, checked, cost, field, parse_json, string, until, valid_part, Accept, Answer, Cache,
     Clock, Fetch, LinkRefusal, PageKind, Policy, Preview, ResolveError, Resolved, Response,
@@ -15,7 +19,17 @@ use std::num::NonZeroU64;
 const COMMENT: &str = "issuecomment-";
 const DISCUSSION: &str = "discussion_r";
 const FILES: &str = "r";
+const REVIEW: &str = "pullrequestreview-";
 const REVIEW_COMMENT_CORE_CALLS: u64 = 4;
+const REVIEW_CORE_CALLS: u64 = 3;
+const COMMENT_PAGE: usize = 100;
+const PLACEMENT: [&str; 5] = [
+    "path-outside-pull",
+    "file-without-patch",
+    "line-outside-diff",
+    "range-across-hunks",
+    "range-reversed",
+];
 const GHOST: &str = "ghost";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +62,7 @@ pub enum Item {
     Description,
     Comment(NonZeroU64),
     ReviewComment(NonZeroU64),
+    Review(NonZeroU64),
 }
 
 impl Item {
@@ -56,6 +71,7 @@ impl Item {
             Item::Description => 2,
             Item::Comment(_) => 3,
             Item::ReviewComment(_) => 10,
+            Item::Review(_) => 30,
         }
     }
 }
@@ -144,6 +160,7 @@ impl Target {
             ("pull", false) if fragment.starts_with(DISCUSSION) => {
                 Item::ReviewComment(tagged(DISCUSSION)??)
             }
+            ("pull", false) if fragment.starts_with(REVIEW) => Item::Review(tagged(REVIEW)??),
             ("pull", true) if fragment.starts_with(FILES) => Item::ReviewComment(tagged(FILES)??),
             _ => return None,
         };
@@ -250,6 +267,7 @@ pub fn resolve_url(
         Item::Description => description(target, &session, clock, start)?,
         Item::Comment(id) => comment(target, id, &session, clock, start)?,
         Item::ReviewComment(id) => review_comment(target, id, &session, clock, start)?,
+        Item::Review(id) => review(target, id, &session, clock, start)?,
     })
 }
 
@@ -361,7 +379,12 @@ fn outdated(reason: String) -> ResolveError {
     }
 }
 
-fn canonical(session: &Session<'_>, target: &Target, repo: &Repo) -> Result<(), ResolveError> {
+fn canonical(
+    session: &Session<'_>,
+    target: &Target,
+    repo: &Repo,
+    what: &str,
+) -> Result<(), ResolveError> {
     let url = format!("{API}/repos/{}", target.repo);
     let (answer, _) = read(session, url.clone(), Accept::Json)?;
     let name = string(&answer, &["full_name"], &url)?;
@@ -376,7 +399,7 @@ fn canonical(session: &Session<'_>, target: &Target, repo: &Repo) -> Result<(), 
         Ok(())
     } else {
         Err(link_mismatch(format!(
-            "the review comment belongs to {repo}#{}, and {} is {linked}",
+            "the {what} belongs to {repo}#{}, and {} is {linked}",
             target.number, target.repo
         )))
     }
@@ -466,18 +489,14 @@ fn review_comment(
         )));
     }
     let renamed_link = !repo.same(&target.repo);
-    let core = REVIEW_COMMENT_CORE_CALLS + u64::from(renamed_link);
-    if let Some(remaining) = response.rate.remaining.filter(|&r| r < core) {
-        return Err(ResolveError::Answered {
-            answer: Answer::RateLimited {
-                remaining,
-                wait_seconds: until(response.rate.reset, clock.now()),
-            },
-            url,
-        });
-    }
+    rate_limited(
+        &response,
+        REVIEW_COMMENT_CORE_CALLS + u64::from(renamed_link),
+        url.clone(),
+        clock,
+    )?;
     if renamed_link {
-        canonical(session, target, &repo)?;
+        canonical(session, target, &repo, "review comment")?;
     }
     let mut warnings = Vec::new();
     renamed(target, &repo, &mut warnings);
@@ -493,15 +512,244 @@ fn review_comment(
                 &spec.commit_id[..7],
                 target.number
             )),
-            ResolveError::Refused {
-                code:
-                    code @ ("path-outside-pull" | "file-without-patch" | "line-outside-diff"
-                    | "range-across-hunks" | "range-reversed"),
-                ..
-            } => outdated(format!(
+            ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => outdated(format!(
                 "{url} no longer sits in the current diff of pull request {} ({code})",
                 target.number
             )),
             other => other,
         })
+}
+
+fn rate_limited(
+    response: &Response,
+    core: u64,
+    url: String,
+    clock: &dyn Clock,
+) -> Result<(), ResolveError> {
+    match response.rate.remaining.filter(|&r| r < core) {
+        Some(remaining) => Err(ResolveError::Answered {
+            answer: Answer::RateLimited {
+                remaining,
+                wait_seconds: until(response.rate.reset, clock.now()),
+            },
+            url,
+        }),
+        None => Ok(()),
+    }
+}
+
+#[derive(Deserialize)]
+struct User {
+    login: String,
+    avatar_url: String,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ReviewAuthor {
+    user: Option<User>,
+    author_association: Option<String>,
+    submitted_at: String,
+}
+
+#[derive(Deserialize)]
+struct PostedReview {
+    commit_id: String,
+    body: Option<String>,
+    #[serde(flatten)]
+    author: ReviewAuthor,
+}
+
+impl From<ReviewAuthor> for PostedAuthor {
+    fn from(a: ReviewAuthor) -> PostedAuthor {
+        let (login, avatar_url, bot) = match a.user {
+            Some(u) => (
+                u.login,
+                Some(u.avatar_url),
+                u.kind.as_deref() == Some("Bot"),
+            ),
+            None => (GHOST.to_string(), None, false),
+        };
+        PostedAuthor {
+            login,
+            avatar_url,
+            bot,
+            association: a.author_association,
+            submitted_at: a.submitted_at,
+        }
+    }
+}
+
+fn event(state: &str, url: &str) -> Result<Event, ResolveError> {
+    match state {
+        "COMMENTED" => Ok(Event::Comment),
+        "APPROVED" => Ok(Event::Approve),
+        "CHANGES_REQUESTED" => Ok(Event::RequestChanges),
+        "DISMISSED" | "PENDING" => Err(ResolveError::Link {
+            refusal: LinkRefusal::UrlUnsupported,
+            reason: format!(
+                "{url} is a {state} review; sosie draws submitted reviews that still stand"
+            ),
+        }),
+        other => Err(ResolveError::Answer {
+            url: url.to_string(),
+            reason: format!("state {other:?} is no review state"),
+        }),
+    }
+}
+
+fn review_comments(
+    session: &Session<'_>,
+    repo: &Repo,
+    target: &Target,
+    id: NonZeroU64,
+    commit_id: &str,
+    tail: u32,
+) -> Result<Vec<(u64, ReviewCommentSpec)>, ResolveError> {
+    let mut out = Vec::new();
+    for page in 1.. {
+        let url = format!(
+            "{API}/repos/{repo}/pulls/{}/comments?per_page={COMMENT_PAGE}&page={page}",
+            target.number
+        );
+        session.leaves(&url, 2 + out.len() as u32 + tail)?;
+        let (list, _) = read(session, url.clone(), Accept::Json)?;
+        let list = list.as_array().ok_or_else(|| ResolveError::Answer {
+            url: url.clone(),
+            reason: "expected a JSON array".to_string(),
+        })?;
+        let mine = list.iter().filter(|c| {
+            field(c, &["pull_request_review_id"]).and_then(Value::as_u64) == Some(id.get())
+        });
+        for comment in mine {
+            let Some(cid) = field(comment, &["id"]).and_then(Value::as_u64) else {
+                return Err(ResolveError::Answer {
+                    url,
+                    reason: format!("a comment of review {id} has no id"),
+                });
+            };
+            if let Some(Value::Number(parent)) = field(comment, &["in_reply_to_id"]) {
+                return Err(ResolveError::Link {
+                    refusal: LinkRefusal::ReplyUnsupported,
+                    reason: format!(
+                        "review {id} holds comment {cid}, which answers review comment {parent}; sosie draws no replies"
+                    ),
+                });
+            }
+            if matches!(field(comment, &["position"]), None | Some(Value::Null)) {
+                return Err(outdated(format!(
+                    "comment {cid} of review {id} has no position in the current diff of pull request {}",
+                    target.number
+                )));
+            }
+            let spec = posted_spec(comment, repo, target.number, &url)?;
+            if spec.commit_id != commit_id {
+                return Err(outdated(format!(
+                    "comment {cid} of review {id} sits on commit {}, and the review on {}",
+                    &spec.commit_id[..7],
+                    &commit_id[..7]
+                )));
+            }
+            out.push((cid, spec));
+        }
+        if list.len() < COMMENT_PAGE {
+            break;
+        }
+    }
+    out.sort_by_key(|(cid, _)| *cid);
+    Ok(out)
+}
+
+fn review(
+    target: &Target,
+    id: NonZeroU64,
+    session: &Session<'_>,
+    clock: &dyn Clock,
+    start: u64,
+) -> Result<Resolved, ResolveError> {
+    let url = format!(
+        "{API}/repos/{}/pulls/{}/reviews/{id}",
+        target.repo, target.number
+    );
+    let (answer, response) = read(session, url.clone(), Accept::Json)?;
+    let repo = member(&answer, "pull_request_url", "pulls", target, &url)?;
+    let malformed = |reason: String| ResolveError::Answer {
+        url: url.clone(),
+        reason,
+    };
+    let event = event(&string(&answer, &["state"], &url)?, &url)?;
+    let PostedReview {
+        commit_id,
+        body,
+        author,
+    } = PostedReview::deserialize(&answer).map_err(|e| malformed(e.to_string()))?;
+    review::check_commit(&commit_id).map_err(|e| malformed(e.to_string()))?;
+    let renamed_link = !repo.same(&target.repo);
+    rate_limited(
+        &response,
+        REVIEW_CORE_CALLS + u64::from(renamed_link),
+        url.clone(),
+        clock,
+    )?;
+    if renamed_link {
+        canonical(session, target, &repo, "review")?;
+    }
+    let mut warnings = Vec::new();
+    renamed(target, &repo, &mut warnings);
+    let body = body.unwrap_or_default();
+    let reviewer = Reviewer::Posted(author.into());
+    let tail = reviewer.calls() + u32::from(!body.trim().is_empty());
+    let comments = review_comments(session, &repo, target, id, &commit_id, tail)?;
+    let repo_name = repo.to_string();
+    let pull_url = format!("{API}/repos/{repo_name}/pulls/{}", target.number);
+    session.leaves(&pull_url, 1 + comments.len() as u32 + tail)?;
+    let ids: Vec<u64> = comments.iter().map(|(cid, _)| *cid).collect();
+    let misplaced = |i: usize, e: ResolveError| match e {
+        ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => outdated(format!(
+            "comment {} of review {id} left the current diff of pull request {} ({code})",
+            ids[i], target.number
+        )),
+        other => other,
+    };
+    review::review_surface(
+        Review {
+            repo: &repo_name,
+            pr: target.number.get(),
+            commit_id: &commit_id,
+            event,
+            body: &body,
+            comments: comments
+                .iter()
+                .map(|(_, c)| Comment {
+                    target: review::Target {
+                        path: &c.path,
+                        line: c.line,
+                        side: c.side,
+                        start_line: c.start_line,
+                        start_side: c.start_side,
+                    },
+                    body: &c.body,
+                })
+                .collect(),
+            reviewer,
+        },
+        Source::Posted(warnings),
+        &misplaced,
+        session,
+        clock,
+        start,
+    )
+    .map(Resolved::Review)
+    .map_err(|e| match e {
+        ResolveError::Refused {
+            code: "stale-commit",
+            ..
+        } => outdated(format!(
+            "review {id} sits on commit {}, and pull request {} has moved past it",
+            &commit_id[..7],
+            target.number
+        )),
+        other => other,
+    })
 }

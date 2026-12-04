@@ -3,8 +3,8 @@ use crate::model::{
     ReviewCommentSurface, ReviewSurface, RowKind, Side, SuggestionRow, Thread,
 };
 use crate::{
-    body_html, check_preview, check_repo, cost, person, string, Preview, ResolveError, Session,
-    API, MAX_SPEC_BYTES,
+    body_html, check_preview, check_repo, cost, person, string, Person, Preview, ResolveError,
+    Session, API, MAX_SPEC_BYTES,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -93,7 +93,7 @@ fn invalid(why: impl Into<String>) -> ResolveError {
     ResolveError::Spec(ModelError::Invalid(why.into()))
 }
 
-fn check_commit(commit: &str) -> Result<(), ResolveError> {
+pub(crate) fn check_commit(commit: &str) -> Result<(), ResolveError> {
     let hex = commit.len() == 40
         && commit
             .bytes()
@@ -808,6 +808,13 @@ fn fill_html(runs: Option<&Vec<Run>>, text: &str, marks: Option<&Ranges>) -> Str
     }
 }
 
+pub(crate) type Misplaced<'f> = &'f dyn Fn(usize, ResolveError) -> ResolveError;
+
+pub(crate) fn as_placed(_: usize, e: ResolveError) -> ResolveError {
+    e
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn threads(
     session: &Session<'_>,
     repo: &str,
@@ -815,6 +822,7 @@ pub(crate) fn threads(
     commit_id: &str,
     comments: &[Comment<'_>],
     tail: u32,
+    misplaced: Misplaced<'_>,
     warnings: &mut Vec<Note>,
 ) -> Result<(Pull, Vec<Thread>), ResolveError> {
     let pull = pull(session, repo, pr)?;
@@ -833,8 +841,9 @@ pub(crate) fn threads(
     let files = files(session, repo, pr, later)?;
     let placed = comments
         .iter()
-        .map(|c| {
-            let (placement, hunks) = place(pr, &files, &c.target)?;
+        .enumerate()
+        .map(|(i, c)| {
+            let (placement, hunks) = place(pr, &files, &c.target).map_err(|e| misplaced(i, e))?;
             Ok(Placed {
                 comment: c,
                 placement,
@@ -1118,49 +1127,90 @@ struct Who {
 const COPILOT: &str = "Copilot";
 const WHO_CALLS: u32 = 2;
 
+pub(crate) struct PostedAuthor {
+    pub login: String,
+    pub avatar_url: Option<String>,
+    pub bot: bool,
+    pub association: Option<String>,
+    pub submitted_at: String,
+}
+
+pub(crate) enum Reviewer<'a> {
+    Preview(&'a Preview),
+    Posted(PostedAuthor),
+}
+
+impl Reviewer<'_> {
+    pub(crate) fn calls(&self) -> u32 {
+        match self {
+            Reviewer::Preview(_) => WHO_CALLS,
+            Reviewer::Posted(a) => u32::from(a.avatar_url.is_some()),
+        }
+    }
+}
+
 fn who(
     session: &Session<'_>,
-    preview: &Preview,
+    reviewer: Reviewer<'_>,
     pull_author: &str,
     clock: &dyn crate::Clock,
     warnings: &mut Vec<Note>,
 ) -> Result<Who, ResolveError> {
-    let p = person(session, preview)?;
-    let is_author = p.login.eq_ignore_ascii_case(pull_author);
-    if preview.author_association.is_none() {
+    let (login, avatar_url, bot, association, created_at, now) = match reviewer {
+        Reviewer::Preview(preview) => {
+            let Person {
+                login,
+                avatar_url,
+                bot,
+            } = person(session, preview)?;
+            (
+                login,
+                Some(avatar_url),
+                bot,
+                preview.author_association.clone(),
+                preview.created_at.clone(),
+                preview.now.clone(),
+            )
+        }
+        Reviewer::Posted(a) => (
+            a.login,
+            a.avatar_url,
+            a.bot,
+            a.association,
+            Some(a.submitted_at),
+            None,
+        ),
+    };
+    let is_author = login.eq_ignore_ascii_case(pull_author);
+    if association.is_none() {
         warnings.push(Note {
             code: "author-association-unknown".to_string(),
             element: "badge".to_string(),
         });
     }
-    let copilot = p.bot && p.login == COPILOT;
+    let copilot = bot && login == COPILOT;
     if copilot {
         warnings.push(Note {
             code: "header-special-unsupported".to_string(),
             element: "header".to_string(),
         });
     }
-    let avatar = crate::avatar(session, &p.avatar_url)?;
-    let now = preview
-        .now
-        .clone()
-        .unwrap_or_else(|| clock.now().to_string());
+    let avatar = avatar_url
+        .map(|url| crate::avatar(session, &url))
+        .transpose()?;
+    let now = now.unwrap_or_else(|| clock.now().to_string());
     Ok(Who {
         author: Author {
             badges: if copilot {
                 Vec::new()
             } else {
-                badges(
-                    preview.author_association.as_deref().unwrap_or("NONE"),
-                    p.bot,
-                    is_author,
-                )
+                badges(association.as_deref().unwrap_or("NONE"), bot, is_author)
             },
-            login: p.login,
-            avatar: Some(avatar),
+            login,
+            avatar,
         },
         reviewer_is_author: is_author,
-        created_at: preview.created_at.clone().unwrap_or_else(|| now.clone()),
+        created_at: created_at.unwrap_or_else(|| now.clone()),
         now,
     })
 }
@@ -1172,14 +1222,67 @@ fn write_note(warnings: &mut Vec<Note>) {
     });
 }
 
+pub(crate) struct Review<'a> {
+    pub repo: &'a str,
+    pub pr: u64,
+    pub commit_id: &'a str,
+    pub event: Event,
+    pub body: &'a str,
+    pub comments: Vec<Comment<'a>>,
+    pub reviewer: Reviewer<'a>,
+}
+
+pub(crate) fn review_surface(
+    review: Review<'_>,
+    source: Source,
+    misplaced: Misplaced<'_>,
+    session: &Session<'_>,
+    clock: &dyn crate::Clock,
+    start: u64,
+) -> Result<ReviewSurface, ResolveError> {
+    let (mut warnings, drafted) = source.warnings();
+    let body = !review.body.trim().is_empty();
+    let (pull, threads) = threads(
+        session,
+        review.repo,
+        review.pr,
+        review.commit_id,
+        &review.comments,
+        review.reviewer.calls() + u32::from(body),
+        misplaced,
+        &mut warnings,
+    )?;
+    let w = who(session, review.reviewer, &pull.author, clock, &mut warnings)?;
+    let body = if body {
+        Some(Html {
+            html: body_html(session, review.repo, review.body, &mut warnings, 0)?,
+            origin: Origin::MarkdownEndpoint,
+        })
+    } else {
+        None
+    };
+    if drafted {
+        write_note(&mut warnings);
+    }
+    Ok(ReviewSurface {
+        event: review.event,
+        author: w.author,
+        reviewer_is_author: w.reviewer_is_author,
+        created_at: w.created_at,
+        now: w.now,
+        body,
+        threads,
+        resolve: Some(cost(session, clock, start, review.repo, warnings)),
+    })
+}
+
 pub(crate) fn resolve_review(
     spec: &ReviewSpec,
     session: &Session<'_>,
     clock: &dyn crate::Clock,
     start: u64,
 ) -> Result<ReviewSurface, ResolveError> {
-    let mut warnings = Vec::new();
-    let comments: Vec<Comment<'_>> = spec
+    let comments = spec
         .comments
         .iter()
         .map(|c| Comment {
@@ -1193,41 +1296,36 @@ pub(crate) fn resolve_review(
             body: &c.body,
         })
         .collect();
-    let body = !spec.body.trim().is_empty();
-    let (pull, threads) = threads(
+    review_surface(
+        Review {
+            repo: &spec.repo,
+            pr: spec.pr,
+            commit_id: &spec.commit_id,
+            event: spec.event,
+            body: &spec.body,
+            comments,
+            reviewer: Reviewer::Preview(&spec.preview),
+        },
+        Source::Spec,
+        &as_placed,
         session,
-        &spec.repo,
-        spec.pr,
-        &spec.commit_id,
-        &comments,
-        WHO_CALLS + u32::from(body),
-        &mut warnings,
-    )?;
-    let w = who(session, &spec.preview, &pull.author, clock, &mut warnings)?;
-    let body = if body {
-        Some(Html {
-            html: body_html(session, &spec.repo, &spec.body, &mut warnings, 0)?,
-            origin: Origin::MarkdownEndpoint,
-        })
-    } else {
-        None
-    };
-    write_note(&mut warnings);
-    Ok(ReviewSurface {
-        event: spec.event,
-        author: w.author,
-        reviewer_is_author: w.reviewer_is_author,
-        created_at: w.created_at,
-        now: w.now,
-        body,
-        threads,
-        resolve: Some(cost(session, clock, start, &spec.repo, warnings)),
-    })
+        clock,
+        start,
+    )
 }
 
 pub(crate) enum Source {
     Spec,
     Posted(Vec<Note>),
+}
+
+impl Source {
+    fn warnings(self) -> (Vec<Note>, bool) {
+        match self {
+            Source::Spec => (Vec::new(), true),
+            Source::Posted(notes) => (notes, false),
+        }
+    }
 }
 
 pub(crate) fn resolve_review_comment(
@@ -1237,10 +1335,7 @@ pub(crate) fn resolve_review_comment(
     start: u64,
     source: Source,
 ) -> Result<ReviewCommentSurface, ResolveError> {
-    let (mut warnings, drafted) = match source {
-        Source::Spec => (Vec::new(), true),
-        Source::Posted(notes) => (notes, false),
-    };
+    let (mut warnings, drafted) = source.warnings();
     let comment = Comment {
         target: Target {
             path: &spec.path,
@@ -1258,9 +1353,16 @@ pub(crate) fn resolve_review_comment(
         &spec.commit_id,
         std::slice::from_ref(&comment),
         WHO_CALLS,
+        &as_placed,
         &mut warnings,
     )?;
-    let w = who(session, &spec.preview, &pull.author, clock, &mut warnings)?;
+    let w = who(
+        session,
+        Reviewer::Preview(&spec.preview),
+        &pull.author,
+        clock,
+        &mut warnings,
+    )?;
     if drafted {
         warnings.push(Note {
             code: "review-comment-own-review".to_string(),

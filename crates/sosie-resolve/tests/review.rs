@@ -3,7 +3,7 @@ use base64::Engine;
 use serde_json::{json, Value};
 use sosie_core::github::code::{posted_suggestions, text_of, RowKind as CoreKind};
 use sosie_core::github::Instant;
-use sosie_resolve::model::{ReviewCommentSurface, RowKind, Side, Thread};
+use sosie_resolve::model::{Event, ReviewCommentSurface, ReviewSurface, RowKind, Side, Thread};
 use sosie_resolve::{
     resolve_any, resolve_url, Accept, AnySpec, Clock, Fetch, FetchError, Method, NoCache, Rate,
     Request, ResolveError, Resolved, Response, Target,
@@ -16,6 +16,7 @@ const API: &str = "https://api.github.com";
 const CANARY: &str = "stickerdaniel/sosie-canary";
 const AVATAR: &str = "https://avatars.githubusercontent.com/u/63877413?v=4&size=48";
 const COPILOT_AVATAR: &str = "https://avatars.githubusercontent.com/in/946600?v=4&size=48";
+const REVIEW_AVATAR: &str = "https://avatars.githubusercontent.com/u/63877413?u=2e7697d3e83360e057d55dab2eef43cbd7b0cc15&v=4&size=48";
 const AVATAR_FILE: &str =
     "avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png";
 const DEPTH: usize = 128;
@@ -174,6 +175,9 @@ struct Canary {
     pull: RefCell<Value>,
     file_pages: RefCell<Option<Vec<Value>>>,
     repos: RefCell<HashMap<String, Value>>,
+    reviews: RefCell<HashMap<u64, Value>>,
+    comment_pages: RefCell<Option<Vec<Value>>>,
+    statuses: RefCell<HashMap<String, (u16, Rate)>>,
     rate: Cell<Rate>,
     seen: RefCell<Vec<(Method, String, Accept)>>,
 }
@@ -204,6 +208,9 @@ impl Canary {
             pull: RefCell::new(json_file("review/api/pull-14.json")),
             file_pages: RefCell::new(None),
             repos: RefCell::new(HashMap::new()),
+            reviews: RefCell::new(HashMap::new()),
+            comment_pages: RefCell::new(None),
+            statuses: RefCell::new(HashMap::new()),
             rate: Cell::new(Rate::default()),
             seen: RefCell::new(Vec::new()),
         }
@@ -211,6 +218,48 @@ impl Canary {
 
     fn edit_comment(&self, id: u64, edit: impl FnOnce(&mut Value)) {
         edit(self.comments.borrow_mut().get_mut(&id).unwrap());
+    }
+
+    fn edit_review(&self, id: u64, edit: impl FnOnce(&mut Value)) {
+        let mut reviews = self.reviews.borrow_mut();
+        let review = reviews
+            .entry(id)
+            .or_insert_with(|| json_file(&format!("links/review-{id}.json")));
+        edit(review);
+    }
+
+    fn new_review(&self, id: u64, body: &str) {
+        let mut review = json_file("links/review-6151527002.json");
+        review["id"] = json!(id);
+        review["body"] = json!(body);
+        self.reviews.borrow_mut().insert(id, review);
+    }
+
+    fn add_comments(&self, review: u64, first: u64, count: u64) -> Vec<Value> {
+        let base = self.comments.borrow()[&4770141084].clone();
+        let added: Vec<Value> = (first..first + count)
+            .map(|id| {
+                let mut c = base.clone();
+                c["id"] = json!(id);
+                c["pull_request_review_id"] = json!(review);
+                c["body"] = json!(format!("Note {id}."));
+                c
+            })
+            .collect();
+        let mut comments = self.comments.borrow_mut();
+        for c in &added {
+            comments.insert(c["id"].as_u64().unwrap(), c.clone());
+        }
+        added
+    }
+
+    fn comment_list(&self, page: usize) -> Value {
+        if let Some(pages) = self.comment_pages.borrow().as_ref() {
+            return pages.get(page - 1).cloned().unwrap_or_else(|| json!([]));
+        }
+        let mut all: Vec<Value> = self.comments.borrow().values().cloned().collect();
+        all.sort_by_key(|c| c["id"].as_u64());
+        json!(all.chunks(100).nth(page - 1).unwrap_or(&[]).to_vec())
     }
 
     fn calls(&self) -> usize {
@@ -260,6 +309,38 @@ impl Fetch for Canary {
         };
         let repo = format!("{API}/repos/{CANARY}");
         let url = request.url.as_str();
+        if let Some(&(status, rate)) = self.statuses.borrow().get(url) {
+            return Ok(Response {
+                status,
+                body: br#"{"message":"refused"}"#.to_vec(),
+                rate,
+            });
+        }
+        if let Some(id) = url
+            .strip_prefix(&format!("{API}/repos/"))
+            .and_then(|rest| rest.split_once("/reviews/"))
+            .filter(|(pull, _)| pull.contains("/pulls/"))
+            .and_then(|(_, id)| id.parse::<u64>().ok())
+        {
+            let answer = self.reviews.borrow().get(&id).cloned().or_else(|| {
+                std::fs::read(root().join(format!("links/review-{id}.json")))
+                    .ok()
+                    .map(|b| serde_json::from_slice(&b).unwrap())
+            });
+            return match answer {
+                Some(review) => ok(serde_json::to_vec(&review).unwrap()),
+                None => Ok(Response {
+                    status: 404,
+                    body: br#"{"message":"Not Found"}"#.to_vec(),
+                    rate: self.rate.get(),
+                }),
+            };
+        }
+        if let Some(page) =
+            url.strip_prefix(&format!("{repo}/pulls/14/comments?per_page=100&page="))
+        {
+            return ok(serde_json::to_vec(&self.comment_list(page.parse().unwrap())).unwrap());
+        }
         if let Some(id) = url
             .strip_prefix(&format!("{API}/repos/"))
             .and_then(|rest| rest.split_once("/pulls/comments/"))
@@ -315,7 +396,7 @@ impl Fetch for Canary {
         if url == format!("{API}/users/copilot-pull-request-reviewer%5Bbot%5D") {
             return ok(read("api/user-copilot.json"));
         }
-        if url == AVATAR || url == COPILOT_AVATAR {
+        if url == AVATAR || url == COPILOT_AVATAR || url == REVIEW_AVATAR {
             return ok(read(AVATAR_FILE));
         }
         if let Some(rest) = url.strip_prefix(&format!("{repo}/contents/")) {
@@ -1325,4 +1406,464 @@ fn a_fenced_body_without_spans_at_the_cap_is_not_asked_again() {
     spec.bodies.remove(&body);
     resolve_single(&spec, &single_spec(&f, &spec.head)).unwrap();
     assert_eq!(markdown(&spec.seen.borrow()), 3);
+}
+
+const REVIEW_CAP: usize = 30;
+const CANARY_REVIEWS: [u64; 5] = [6147756268, 6147757898, 6147764557, 6147768842, 6151527002];
+const MIXED: u64 = 6184509965;
+const SYNTHETIC: u64 = 6100000001;
+
+fn review_link(id: u64) -> String {
+    format!("https://github.com/{CANARY}/pull/14#pullrequestreview-{id}")
+}
+
+fn by_review_link(canary: &Canary, link: &str) -> Result<ReviewSurface, ResolveError> {
+    match resolve_url(&Target::parse(link)?, canary, &NoCache, &FixedClock)? {
+        Resolved::Review(r) => Ok(r),
+        other => panic!("not a review: {}", other.kind()),
+    }
+}
+
+fn resolved_review(id: u64) -> ReviewSurface {
+    match Resolved::parse(&read(&format!("review/resolved/review-{id}.json"))).unwrap() {
+        Resolved::Review(r) => r,
+        other => panic!("not a review: {}", other.kind()),
+    }
+}
+
+fn review_notes(r: &ReviewSurface, code: &str) -> Vec<String> {
+    r.resolve
+        .iter()
+        .flat_map(|c| &c.warnings)
+        .filter(|w| w.code == code)
+        .map(|w| w.element.clone())
+        .collect()
+}
+
+fn pull_url() -> String {
+    format!("{API}/repos/{CANARY}/pulls/14")
+}
+
+fn refused_review(canary: &Canary, id: u64) -> ResolveError {
+    let err = by_review_link(canary, &review_link(id)).unwrap_err();
+    assert!(canary.calls() <= REVIEW_CAP, "{err}");
+    err
+}
+
+#[test]
+fn each_canary_review_resolves_by_link_to_its_resolved_fixture() {
+    let mut calls = Vec::new();
+    for id in CANARY_REVIEWS {
+        let canary = Canary::new(Spans::Always);
+        let got = by_review_link(&canary, &review_link(id)).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let want = resolved_review(id);
+        assert_eq!(got.threads, want.threads, "{id}");
+        assert_eq!(got.event, want.event, "{id}");
+        assert_eq!(got.body, want.body, "{id}");
+        assert_eq!(got.author, want.author, "{id}");
+        assert_eq!(got.reviewer_is_author, want.reviewer_is_author, "{id}");
+        assert_eq!(
+            (&got.created_at, &got.now),
+            (&want.created_at, &want.now),
+            "{id}"
+        );
+        let (cost, recorded) = (got.resolve.unwrap(), want.resolve.unwrap());
+        let posted: Vec<_> = recorded
+            .warnings
+            .into_iter()
+            .filter(|w| w.code != "write-unverified")
+            .collect();
+        assert_eq!(cost.warnings, posted, "{id}");
+        assert_eq!(cost.calls, recorded.calls + 1, "{id}");
+        assert_eq!(cost.calls as usize, canary.calls(), "{id}");
+        assert_eq!(cost.context, CANARY, "{id}");
+        let seen = canary.seen.borrow();
+        assert_eq!(
+            seen[..2],
+            [
+                (
+                    Method::Get,
+                    format!("{API}/repos/{CANARY}/pulls/14/reviews/{id}"),
+                    Accept::Json
+                ),
+                (
+                    Method::Get,
+                    format!("{API}/repos/{CANARY}/pulls/14/comments?per_page=100&page=1"),
+                    Accept::Json
+                ),
+            ],
+            "{id}"
+        );
+        assert!(seen.iter().all(|(_, u, _)| !u.contains("/users/")), "{id}");
+        calls.push(cost.calls);
+    }
+    assert_eq!(calls, [20, 19, 26, 24, 18]);
+}
+
+#[test]
+fn a_review_with_a_file_comment_and_a_line_comment_draws_both_threads() {
+    let canary = Canary::new(Spans::Always);
+    let list = canary.comment_list(1);
+    let mine: Vec<&Value> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["pull_request_review_id"] == json!(MIXED))
+        .collect();
+    assert_eq!(
+        mine.iter()
+            .map(|c| (c["subject_type"].as_str(), c["position"].as_u64()))
+            .collect::<Vec<_>>(),
+        [(Some("file"), Some(1)), (Some("line"), Some(3))]
+    );
+    let r = by_review_link(&canary, &review_link(MIXED)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(r.threads.len(), 2);
+    let (file, line) = (&r.threads[0], &r.threads[1]);
+    assert_eq!(file.path, "data/lines.txt");
+    assert!(file.rows.is_empty());
+    assert_eq!(file.range, None);
+    assert_eq!(file.body.html, "<p>The whole file reads well.</p>");
+    let rows: Vec<(RowKind, Option<u32>, String)> = line
+        .rows
+        .iter()
+        .map(|r| (r.kind, r.right, text(&r.html)))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (RowKind::Hunk, None, "@@ -1,4 +1,4 @@".to_string()),
+            (RowKind::Context, Some(1), "alpha".to_string()),
+            (RowKind::Deletion, None, "beta".to_string()),
+            (RowKind::Addition, Some(2), "beta two".to_string()),
+        ]
+    );
+    assert_eq!(
+        r.body.unwrap().html,
+        "<p>Review fixtures, part 6: a file comment next to a line comment.</p>"
+    );
+    assert_eq!(r.event, Event::Comment);
+    assert!(canary.calls() <= REVIEW_CAP);
+}
+
+#[test]
+fn a_full_first_page_of_the_review_s_comments_ends_the_link_after_two_requests() {
+    let canary = Canary::new(Spans::Always);
+    canary.new_review(SYNTHETIC, "");
+    let page = canary.add_comments(SYNTHETIC, 9_000_000_000, 100);
+    *canary.comment_pages.borrow_mut() = Some(vec![json!(page), json!([])]);
+    let err = refused_review(&canary, SYNTHETIC);
+    assert_eq!(err.code(), "request-budget-exceeded", "{err}");
+    assert!(err.is_input());
+    assert_eq!(canary.calls(), 2);
+    assert!(!canary.sent(&pull_url()));
+}
+
+#[test]
+fn the_budget_check_before_the_pull_request_counts_one_body_call_per_comment() {
+    for (count, body) in [(26, ""), (25, "A body.")] {
+        let canary = Canary::new(Spans::Always);
+        canary.new_review(SYNTHETIC, body);
+        canary.add_comments(SYNTHETIC, 9_000_000_000, count);
+        let err = refused_review(&canary, SYNTHETIC);
+        assert_eq!(err.code(), "request-budget-exceeded", "{count}: {err}");
+        assert_eq!(canary.calls(), 2, "{count}");
+        assert!(!canary.sent(&pull_url()), "{count}");
+        assert!(err.to_string().contains(&pull_url()), "{err}");
+    }
+}
+
+#[test]
+fn twenty_five_comments_fit_the_cap_and_drop_highlighting() {
+    let canary = Canary::new(Spans::Always);
+    canary.new_review(SYNTHETIC, "");
+    canary.add_comments(SYNTHETIC, 9_000_000_000, 25);
+    let r = by_review_link(&canary, &review_link(SYNTHETIC)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(canary.calls(), REVIEW_CAP);
+    assert_eq!(r.resolve.as_ref().unwrap().calls as usize, REVIEW_CAP);
+    assert_eq!(r.threads.len(), 25);
+    assert!(r.threads.iter().all(|t| !rows_hold_spans(t)));
+    let path = r.threads[0].path.clone();
+    assert_eq!(
+        review_notes(&r, "highlight-unavailable"),
+        [format!("{path} LEFT"), format!("{path} RIGHT")]
+    );
+    let plain: Vec<String> = r.threads[0].rows.iter().map(|r| text(&r.html)).collect();
+    let want: Vec<String> = resolved("r5-one-line")
+        .thread
+        .rows
+        .iter()
+        .map(|r| text(&r.html))
+        .collect();
+    assert_eq!(plain, want);
+}
+
+#[test]
+fn a_review_that_passes_the_check_and_still_outgrows_the_cap_returns_nothing() {
+    let run = || {
+        let canary = Canary::new(Spans::Always);
+        canary.new_review(SYNTHETIC, "");
+        canary.add_comments(SYNTHETIC, 9_000_000_000, 25);
+        *canary.file_pages.borrow_mut() = Some(padded(7, 150));
+        let err = refused_review(&canary, SYNTHETIC);
+        let page2 = format!("{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=2");
+        assert!(canary.sent(&pull_url()));
+        assert!(!canary.sent(&page2));
+        assert!(err.to_string().contains(&page2), "{err}");
+        (err.to_string(), canary.calls())
+    };
+    let first = run();
+    assert!(
+        first.0.starts_with("request-budget-exceeded: "),
+        "{}",
+        first.0
+    );
+    assert_eq!(first.1, 4);
+    assert_eq!(run(), first);
+}
+
+#[test]
+fn the_second_comment_failing_placement_names_its_own_id_and_code() {
+    let canary = Canary::new(Spans::Always);
+    let (first, second) = (4796317830u64, 4796318036u64);
+    canary.edit_comment(second, |c| c["line"] = json!(900));
+    let err = refused_review(&canary, MIXED);
+    assert_eq!(err.code(), "review-outdated", "{err}");
+    let message = err.to_string();
+    assert!(message.contains(&format!("comment {second} ")), "{message}");
+    assert!(message.contains("(line-outside-diff)"), "{message}");
+    assert!(!message.contains(&first.to_string()), "{message}");
+}
+
+#[test]
+fn an_outdated_review_names_the_review_when_the_head_moved() {
+    let ids = |r: u64| -> Vec<u64> {
+        serde_json::from_slice::<Vec<Value>>(&read("links/pull-14-comments.json"))
+            .unwrap()
+            .into_iter()
+            .filter(|c| c["pull_request_review_id"] == json!(r))
+            .map(|c| c["id"].as_u64().unwrap())
+            .collect()
+    };
+    let canary = Canary::new(Spans::Always);
+    canary.pull.borrow_mut()["head"]["sha"] = json!("1".repeat(40));
+    let err = refused_review(&canary, MIXED);
+    assert_eq!(err.code(), "review-outdated", "{err}");
+    let message = err.to_string();
+    assert!(message.contains(&format!("review {MIXED} ")), "{message}");
+    for id in ids(MIXED) {
+        assert!(!message.contains(&id.to_string()), "{message}");
+    }
+    assert_eq!(canary.calls(), 3);
+
+    let canary = Canary::new(Spans::Always);
+    canary.new_review(SYNTHETIC, "");
+    let base = canary.base.clone();
+    canary.edit_review(SYNTHETIC, |r| r["commit_id"] = json!(base));
+    assert!(ids(SYNTHETIC).is_empty());
+    let err = refused_review(&canary, SYNTHETIC);
+    assert_eq!(err.code(), "review-outdated", "{err}");
+    let message = err.to_string();
+    assert!(
+        message.contains(&format!("review {SYNTHETIC} ")),
+        "{message}"
+    );
+    assert!(!message.contains("comment"), "{message}");
+}
+
+#[test]
+fn an_outdated_comment_names_its_exact_id() {
+    let review = 6151527002u64;
+    let id = comment_id(&fixture("r5-multi-line"));
+    type Edit = fn(&Canary, u64);
+    let cases: [(&str, Edit, Option<&str>, usize); 3] = [
+        (
+            "an older commit",
+            |c, id| {
+                let older = c.base.clone();
+                c.edit_comment(id, |c| c["commit_id"] = json!(older));
+            },
+            None,
+            2,
+        ),
+        (
+            "a null position",
+            |c, id| c.edit_comment(id, |c| c["position"] = Value::Null),
+            None,
+            2,
+        ),
+        (
+            "a line that left the patch",
+            |c, id| {
+                c.edit_comment(id, |c| {
+                    c["line"] = json!(900);
+                    c["start_line"] = Value::Null;
+                    c["start_side"] = Value::Null;
+                })
+            },
+            Some("(line-outside-diff)"),
+            4,
+        ),
+    ];
+    for (case, edit, code, calls) in cases {
+        let canary = Canary::new(Spans::Always);
+        edit(&canary, id);
+        let err = refused_review(&canary, review);
+        assert_eq!(err.code(), "review-outdated", "{case}: {err}");
+        let message = err.to_string();
+        assert!(
+            message.contains(&format!("comment {id} ")),
+            "{case}: {message}"
+        );
+        if let Some(code) = code {
+            assert!(message.contains(code), "{case}: {message}");
+        }
+        assert_eq!(canary.calls(), calls, "{case}");
+    }
+}
+
+#[test]
+fn a_reply_or_a_dismissed_review_is_refused() {
+    let canary = Canary::new(Spans::Always);
+    let id = comment_id(&fixture("r5-one-line"));
+    canary.edit_comment(id, |c| c["in_reply_to_id"] = json!(4767159000u64));
+    let err = refused_review(&canary, 6151527002);
+    assert_eq!(err.code(), "reply-unsupported", "{err}");
+    assert!(err.to_string().contains(&id.to_string()), "{err}");
+    assert_eq!(canary.calls(), 2);
+
+    type Edit = fn(&mut Value);
+    let pending: [(&str, Edit); 3] = [
+        ("DISMISSED", |_| {}),
+        ("PENDING", |r| {
+            r.as_object_mut().unwrap().remove("submitted_at");
+        }),
+        ("PENDING", |r| r["submitted_at"] = Value::Null),
+    ];
+    for (state, edit) in pending {
+        let canary = Canary::new(Spans::Always);
+        canary.edit_review(6151527002, |r| {
+            r["state"] = json!(state);
+            edit(r);
+        });
+        let err = refused_review(&canary, 6151527002);
+        assert_eq!(err.code(), "url-unsupported", "{state}: {err}");
+        assert!(err.to_string().contains(state), "{err}");
+        assert_eq!(canary.calls(), 1, "{state}");
+    }
+    for (state, event) in [
+        ("APPROVED", Event::Approve),
+        ("CHANGES_REQUESTED", Event::RequestChanges),
+    ] {
+        let canary = Canary::new(Spans::Always);
+        canary.edit_review(MIXED, |r| r["state"] = json!(state));
+        let r = by_review_link(&canary, &review_link(MIXED)).unwrap();
+        assert_eq!(r.event, event, "{state}");
+    }
+}
+
+#[test]
+fn a_review_of_another_repository_or_a_renamed_one() {
+    let other = "octocat/Hello-World";
+    let canary = Canary::new(Spans::Always);
+    let mut repo = json_file("api/repo.json");
+    repo["full_name"] = json!(other);
+    canary.repos.borrow_mut().insert(other.to_string(), repo);
+    let err = by_review_link(
+        &canary,
+        &format!("https://github.com/{other}/pull/14#pullrequestreview-{MIXED}"),
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "link-mismatch", "{err}");
+    assert_eq!(canary.calls(), 2);
+
+    let canary = Canary::new(Spans::Always);
+    let err = by_review_link(
+        &canary,
+        &format!("https://github.com/{CANARY}/pull/15#pullrequestreview-{MIXED}"),
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "link-mismatch", "{err}");
+    assert_eq!(canary.calls(), 1);
+
+    let canary = Canary::new(Spans::Always);
+    canary
+        .repos
+        .borrow_mut()
+        .insert(OLD_NAME.to_string(), json_file("api/repo.json"));
+    let r = by_review_link(
+        &canary,
+        &format!("https://github.com/{OLD_NAME}/pull/14#pullrequestreview-6151527002"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(review_notes(&r, "repository-renamed"), [CANARY]);
+    assert_eq!(r.threads, resolved_review(6151527002).threads);
+    assert_eq!(r.resolve.unwrap().calls, 19);
+}
+
+#[test]
+fn github_answers_on_the_review_classify_before_the_next_request() {
+    let url = format!("{API}/repos/{CANARY}/pulls/14/reviews/{MIXED}");
+    let canary = Canary::new(Spans::Always);
+    let err = refused_review(&canary, SYNTHETIC);
+    assert_eq!(err.code(), "not-found-or-private", "{err}");
+    assert_eq!(canary.calls(), 1);
+
+    let canary = Canary::new(Spans::Always);
+    let limited = Rate {
+        remaining: Some(0),
+        reset: None,
+        retry_after: None,
+    };
+    canary
+        .statuses
+        .borrow_mut()
+        .insert(url.clone(), (403, limited));
+    let err = refused_review(&canary, MIXED);
+    assert_eq!(err.code(), "rate-limited", "{err}");
+    assert_eq!(canary.calls(), 1);
+
+    for (remaining, refused) in [(2, true), (3, false)] {
+        let canary = Canary::new(Spans::Always);
+        canary.rate.set(Rate {
+            remaining: Some(remaining),
+            reset: None,
+            retry_after: None,
+        });
+        let result = by_review_link(&canary, &review_link(MIXED));
+        assert_eq!(
+            result.as_ref().err().map(|e| e.code()),
+            refused.then_some("rate-limited"),
+            "remaining {remaining}"
+        );
+        if refused {
+            assert_eq!(canary.calls(), 1);
+        }
+    }
+}
+
+#[test]
+fn a_ghost_review_reserves_no_avatar_call() {
+    for (count, refused) in [(26, false), (27, true)] {
+        let canary = Canary::new(Spans::Always);
+        canary.new_review(SYNTHETIC, "");
+        canary.edit_review(SYNTHETIC, |r| r["user"] = Value::Null);
+        canary.add_comments(SYNTHETIC, 9_000_000_000, count);
+        let result = by_review_link(&canary, &review_link(SYNTHETIC));
+        assert!(canary.calls() <= REVIEW_CAP, "{count}");
+        if refused {
+            let err = result.unwrap_err();
+            assert_eq!(err.code(), "request-budget-exceeded", "{err}");
+            assert_eq!(canary.calls(), 2);
+            continue;
+        }
+        let r = result.unwrap_or_else(|e| panic!("{count}: {e}"));
+        assert_eq!(canary.calls(), REVIEW_CAP);
+        assert_eq!(
+            (r.author.login.as_str(), &r.author.avatar),
+            ("ghost", &None)
+        );
+        assert_eq!(r.threads.len(), count as usize);
+        let json = Resolved::Review(r).to_json();
+        assert!(Resolved::parse(json.as_bytes()).is_ok(), "{json}");
+    }
 }

@@ -26,13 +26,18 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
+        config="$RUNNER_TEMP/playwright-apt.conf"
+        echo 'Dpkg::Use-Pty "false";' > "$config"
+        mirrors=/etc/apt/apt-mirrors.txt
         for attempt in 1 2 3; do
-          if sudo env "PATH=$PATH" timeout -k 10s 3m node_modules/.bin/playwright install-deps chromium firefox webkit; then
+          if sudo env "PATH=$PATH" "APT_CONFIG=$config" timeout -k 10s 3m node_modules/.bin/playwright install-deps chromium firefox webkit; then
             exit 0
           fi
-          echo "::warning::Attempt $attempt to install the browser system packages failed or ran past 3 minutes; the next attempt skips azure.archive.ubuntu.com"
-          sudo dpkg --configure -a
-          sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          echo "::warning::Attempt $attempt to install the browser system packages failed or ran past 3 minutes"
+          sudo dpkg --configure -a || echo "::warning::dpkg --configure -a failed after attempt $attempt"
+          if [ -f "$mirrors" ] && ! sudo sed -i -E '/\/\/(azure|us-east-2\.ec2)\.archive\.ubuntu\.com\//d' "$mirrors"; then
+            echo "::warning::The cloud mirror stays in $mirrors"
+          fi
         done
         echo "::error::The browser system packages did not install in 3 attempts of 3 minutes"
         exit 1

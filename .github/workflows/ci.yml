@@ -23,6 +23,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Fail the canonical ci run on purpose
+        run: exit 1
       - name: Path classifier and site artifact tests
         run: node --test tools/changes.test.mjs tools/site-artifact.test.mjs
       - id: paths

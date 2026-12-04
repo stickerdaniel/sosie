@@ -1,0 +1,18 @@
+name: ci
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p site-build/build/wasm
+          echo '<!doctype html><title>impostor</title>' > site-build/build/index.html
+          printf '/*\n  X-Impostor: 1\n' > site-build/build/_headers
+          printf '\0asm\1\0\0\0' > site-build/build/wasm/a.wasm
+          (cd site-build/build && sha256sum index.html _headers wasm/a.wasm) > site-build/manifest.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: site-build
+          path: site-build/

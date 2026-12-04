@@ -23,8 +23,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Path classifier tests
-        run: node --test tools/changes.test.mjs
+      - name: Path classifier and site artifact tests
+        run: node --test tools/changes.test.mjs tools/site-artifact.test.mjs
       - id: paths
         name: Changed paths
         env:
@@ -236,6 +236,26 @@ jobs:
           working-directory: site
       - name: Tests on the built site
         run: bun run test
+      - name: Stage the site artifact
+        working-directory: .
+        run: |
+          mkdir site-build
+          cp -R site/build site-build/build
+          (cd site-build/build && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sed 's|  \./|  |') > site-build/manifest.sha256
+      - name: Validate the staged artifact
+        working-directory: .
+        run: |
+          zip_file="$RUNNER_TEMP/site-build.zip"
+          (cd site-build && zip -qry "$zip_file" .)
+          node tools/site-artifact.mjs "$zip_file" "sha256:$(sha256sum "$zip_file" | cut -c1-64)" "$RUNNER_TEMP/site-check"
+      - name: Upload the site artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: site-build
+          path: site-build/
+          if-no-files-found: error
+          include-hidden-files: true
 
   ci:
     needs: [changes, check, test, determinism, wasm, site]

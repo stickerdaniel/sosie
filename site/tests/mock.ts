@@ -224,12 +224,15 @@ export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Prom
     { scope: "worker" },
   ],
   ignoreHTTPSErrors: true,
-  mock: async ({ server }, use) => {
-    for (const list of [server.refused, server.mismatches, server.preflights, server.requests, server.listenerHits, server.closed]) list.length = 0;
-    server.handle();
-    await use(server);
-    expect(server.refused, "requests the test proxy refused").toEqual([]);
-  },
+  mock: [
+    async ({ server }, use) => {
+      for (const list of [server.refused, server.mismatches, server.preflights, server.requests, server.listenerHits, server.closed]) list.length = 0;
+      server.handle();
+      await use(server);
+      expect(server.refused, "requests the test proxy refused").toEqual([]);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

@@ -6,7 +6,7 @@ import { createServer as https } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
-import { test as base } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 import { siteHeaders } from "./headers.ts";
 
 const MiB = 1 << 20;
@@ -228,7 +228,8 @@ export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Prom
     for (const list of [server.refused, server.mismatches, server.preflights, server.requests, server.listenerHits, server.closed]) list.length = 0;
     server.handle();
     await use(server);
+    expect(server.refused, "requests the test proxy refused").toEqual([]);
   },
 });
 
-export { expect } from "@playwright/test";
+export { expect };

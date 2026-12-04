@@ -5,6 +5,7 @@ declare module "virtual:sosie/install" {
 declare module "virtual:sosie/identity" {
   export const release: ReturnType<typeof import("../plugins/readme.ts").release>;
   export const build: string;
+  export const year: number;
 }
 
 declare module "virtual:sosie/home" {

@@ -176,6 +176,12 @@ for (const scheme of THEMES) {
   }
 }
 
+test("the footer shows the visitor's current year, also when the build is from an earlier year", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2031-01-02T12:00:00"));
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.getByRole("contentinfo")).toContainText("2031 Daniel Sticker");
+});
+
 test("Download PNG saves the render of the shown theme", async ({ page }) => {
   await visit(page, "/", "dark", 1440);
   for (const theme of ["light", "dark"] as const) {

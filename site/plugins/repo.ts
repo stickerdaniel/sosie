@@ -24,7 +24,7 @@ function installBlocks(root: string): string[][] {
   return blocks;
 }
 
-const DOWNLOAD = /^curl -fsSLO (?<base>https:\/\/\S+\/releases\/download\/[^/\s]+)\/\S+$/;
+const DOWNLOAD = /^curl -fsSLO (?<base>https:\/\/\S+\/releases\/download\/(?<tag>[^/\s]+))\/(?<archive>\S+\.tar\.gz)$/;
 const PLATFORMS = [
   { label: "macOS", platform: "macOS, Apple silicon" },
   { label: "Linux", platform: "Linux x86-64, glibc 2.35 or newer" },
@@ -32,18 +32,30 @@ const PLATFORMS = [
 
 type InstallTab = { label: string; command: string };
 
+const folder = (archive: string) => archive.replace(/\.tar\.gz$/, "");
+
 export function installTabs(root: string): InstallTab[] {
-  const lines = installBlocks(root).flat();
-  const base = lines.map((line) => line.match(DOWNLOAD)?.groups?.base).find(Boolean);
-  if (!base) throw new Error("README.md: the Install section downloads no release archive with curl -fsSLO");
-  const cargo = lines.find((line) => line.startsWith("cargo install "))!;
+  const { version } = release(root);
+  const block = installBlocks(root).find((lines) => lines.some((line) => DOWNLOAD.test(line)));
+  const download = block?.map((line) => line.match(DOWNLOAD)?.groups).find(Boolean);
+  if (!block || !download) throw new Error("README.md: the Install section downloads no release archive with curl -fsSLO");
+  if (download.tag !== version) throw new Error(`README.md: the Install section downloads ${download.tag}, Cargo.toml is at ${version}`);
+  const steps = block.filter((line) => line.startsWith("sudo "));
+  if (!steps.some((line) => line.startsWith(`sudo mv ${folder(download.archive!)}/sosie `))) {
+    throw new Error(`README.md: the Install section moves no ${folder(download.archive!)}/sosie onto the PATH`);
+  }
+  const cargo = installBlocks(root)
+    .flat()
+    .find((line) => line.startsWith("cargo install "))!;
+  if (!cargo.includes(` --tag ${version} `)) throw new Error(`README.md: "${cargo}" installs no ${version}`);
   const archives = new Map(
     table(readFileSync(join(root, "README.md"), "utf8"), "## Install").map(([platform, archive]) => [platform, archive!.replaceAll("`", "")]),
   );
   const archive = PLATFORMS.map(({ label, platform }) => {
     const name = archives.get(platform);
     if (!name?.endsWith(".tar.gz")) throw new Error(`README.md: the Install table lists no .tar.gz archive for "${platform}"`);
-    return { label, command: `curl -fsSL ${base}/${name} | tar -xz` };
+    const moves = steps.map((line) => line.replaceAll(folder(download.archive!), folder(name)));
+    return { label, command: [`curl -fsSL ${download.base}/${name} | tar -xz`, ...moves].join(" && ") };
   });
   return [...archive, { label: "Cargo", command: cargo }];
 }

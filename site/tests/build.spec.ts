@@ -3,6 +3,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { installTabs } from "../plugins/repo.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
 import { LOCK, SLOTS, slots } from "../../tools/slots.mjs";
 import { siteHeaders } from "./headers.ts";
@@ -134,4 +135,35 @@ test("a slot whose text needs a font pack fails the build", async () => {
 test("a slot whose fixture is outside the parity suite fails the build", async () => {
   const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", fixture: "f01-table" }));
   expect(outcome).toContain("f01-table: fixture is not in the parity suite");
+});
+
+test("each archive tab puts an executable sosie on the PATH from an archive laid out like tools/release/package.sh", () => {
+  const tabs = installTabs(root).filter((tab) => tab.command.startsWith("curl "));
+  expect(tabs.map((tab) => tab.label)).toEqual(["macOS", "Linux"]);
+  for (const tab of tabs) {
+    const dir = scratch();
+    const name = tab.command.match(/\/(sosie-[^/\s]+)\.tar\.gz /)![1]!;
+    mkdirSync(join(dir, "stage", name), { recursive: true });
+    writeFileSync(join(dir, "stage", name, "sosie"), "#!/bin/sh\necho sosie\n", { mode: 0o755 });
+    expect(spawnSync("tar", ["-czf", join(dir, `${name}.tar.gz`), "-C", join(dir, "stage"), name]).status).toBe(0);
+    const bin = join(dir, "bin");
+    const command = tab.command.replace(/^curl -fsSL \S+/, `cat ${name}.tar.gz`).replaceAll("sudo ", "").replaceAll("/usr/local/bin", bin);
+    const run = spawnSync("sh", ["-c", command], { cwd: dir, encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(spawnSync(join(bin, "sosie"), { encoding: "utf8" }).stdout).toBe("sosie\n");
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a Cargo.toml version that the README's install commands do not download fails the install tabs", () => {
+  const copy = scratch();
+  mkdirSync(join(copy, "crates/sosie-cli"), { recursive: true });
+  copyFileSync(join(root, "README.md"), join(copy, "README.md"));
+  copyFileSync(join(root, "crates/sosie-cli/Cargo.toml"), join(copy, "crates/sosie-cli/Cargo.toml"));
+  const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
+  writeFileSync(join(copy, "Cargo.toml"), cargo);
+  expect(installTabs(copy).length).toBe(3);
+  writeFileSync(join(copy, "Cargo.toml"), cargo.replace(/^version = "(\d+)\.(\d+)\.(\d+)"$/m, (_, major, minor) => `version = "${major}.${Number(minor) + 1}.0"`));
+  expect(() => installTabs(copy)).toThrow(/the Install section downloads v\S+, Cargo.toml is at v\S+/);
+  rmSync(copy, { recursive: true, force: true });
 });

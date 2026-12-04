@@ -10,6 +10,7 @@
   const NARROW = 390;
   const WIDE = 1011;
   const NAMES: Record<Theme, string> = { dark: "Dark", light: "Light" };
+  const FALLBACK: Theme = "light";
 
   let chosen = $state<Theme>();
   let mounted = $state(false);
@@ -31,10 +32,10 @@
         <source media="(max-width: 899px)" srcset={narrow.light.src} width={narrow.light.width} height={narrow.light.height} />
       {/if}
       <img
-        src={wide[theme ?? "light"].src}
+        src={wide[theme ?? FALLBACK].src}
         width={wide.light.width}
         height={wide.light.height}
-        alt={alt[theme ?? "light"]}
+        alt={alt[theme ?? FALLBACK]}
         fetchpriority="high"
         data-hero
         class="block h-auto max-w-full"
@@ -61,8 +62,8 @@
     </ToggleGroup.Root>
     {#each [{ images: narrow, only: "min-[900px]:hidden" }, { images: wide, only: "max-[899px]:hidden" }] as size (size.only)}
       <a
-        href={size.images[theme ?? "dark"].src}
-        download="thread-{theme ?? 'dark'}.png"
+        href={size.images[theme ?? FALLBACK].src}
+        download="thread-{theme ?? FALLBACK}.png"
         class={[
           "inline-flex h-8 items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg",
           size.only,

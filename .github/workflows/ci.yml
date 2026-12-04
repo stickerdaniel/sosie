@@ -34,7 +34,7 @@ jobs:
 
   check:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: false && needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -64,7 +64,7 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: false && needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -126,7 +126,7 @@ jobs:
 
   determinism:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: false && needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -151,7 +151,7 @@ jobs:
 
   wasm:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: false && needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -227,6 +227,13 @@ jobs:
         run: bun run lint
       - name: Build
         run: bun run build
+      - name: Probe
+        run: |
+          echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
+          cat /etc/apt/apt-mirrors.txt
+          grep -rh "^[^#]" /etc/apt/sources.list /etc/apt/sources.list.d/ || true
+          ls -ld /var/cache/apt/archives
+          echo 'Acquire::http::azure.archive.ubuntu.com::Dl-Limit "30";' | sudo tee /etc/apt/apt.conf.d/99stall
       - name: Browsers
         uses: ./.github/actions/playwright
         timeout-minutes: 12

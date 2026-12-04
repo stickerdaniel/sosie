@@ -9,6 +9,8 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasherDefault;
 use std::rc::Rc;
 
+const SEPARATORS: [char; 2] = ['\u{2028}', '\u{2029}'];
+
 #[derive(Clone, Copy, Debug)]
 pub struct ShapedGlyph {
     pub id: u32,
@@ -155,7 +157,14 @@ pub fn shape(
     }
     let mut buffer = BUFFER.with(|b| b.borrow_mut().take()).unwrap_or_default();
     buffer.clear();
-    buffer.push_str(text);
+    if text.contains(SEPARATORS) {
+        for (i, c) in text.char_indices() {
+            let c = if SEPARATORS.contains(&c) { ' ' } else { c };
+            buffer.push(c as u32, i as u32);
+        }
+    } else {
+        buffer.push_str(text);
+    }
     match script {
         Some(s) => buffer.set_script(Some(s)),
         None => buffer.guess_segment_properties(),

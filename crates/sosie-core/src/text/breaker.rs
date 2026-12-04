@@ -472,7 +472,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             }
         }
         if cand >= re {
-            return Some(self.shaped(start, kern, re, false, false));
+            return Some(self.shaped(start, None, re, false, false));
         }
         let g = &self.p.g;
         let every = self.every;
@@ -503,13 +503,13 @@ impl<'b, 'a> Breaker<'b, 'a> {
             if let Some(e) = bo.1 {
                 if e <= start {
                     let end = re.min(bo.0);
-                    return Some(self.shaped(start, kern, end, overflow, true));
+                    return Some(self.shaped(start, None, end, overflow, true));
                 }
             }
         }
         if bo.0 >= re {
             if overflow {
-                return Some(self.shaped(start, kern, re, true, false));
+                return Some(self.shaped(start, None, re, true, false));
             }
             bo.0 = re;
             if bo.1.is_some_and(|e| re < e) {
@@ -537,7 +537,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
                 if bo.0 <= start {
                     bo = self.with_hang(self.next_opp(cand.max(start + 1), re), rs);
                     if bo.0 >= re {
-                        return Some(self.shaped(start, kern, re, true, false));
+                        return Some(self.shaped(start, None, re, true, false));
                     }
                 }
                 break;

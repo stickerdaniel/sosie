@@ -29,6 +29,7 @@ function capture(logs) {
   const browsers = [...new Set(runs.map((r) => r.browser))];
   if (browsers.length !== 1) throw new Error(`captures used several browsers: ${browsers}`);
   const record = "target/oracle/verify-record";
+  const dprs = [...new Set(runs.map((r) => r.dpr ?? 2))];
   return {
     image: readFileSync("target/oracle/image-id", "utf8").trim(),
     ...(existsSync(record) ? { reference: verified(readFileSync(record, "utf8").trim()) } : {}),
@@ -37,7 +38,7 @@ function capture(logs) {
     clock: runs[0].clock,
     locale: "en-US",
     timezone: "UTC",
-    dpr: 2,
+    dpr: dprs.length === 1 ? dprs[0] : dprs,
     fonts: referenceFonts(),
     masks: [],
     date: new Date().toISOString().slice(0, 10),
@@ -120,6 +121,15 @@ function describe() {
       geometry: hashes(["tests/golden/synthetic/paint/boxes-1.json", "tests/golden/synthetic/paint/boxes-2.json"]),
       harness: hashes([...HARNESS, "tools/oracle/paint-cases.mjs"]),
       logs: ["target/oracle/paint-1.log", "target/oracle/paint-2.log"],
+    },
+    "synthetic-inline": {
+      class: "synthetic",
+      viewport: { width: 1000, height: 800 },
+      crop: "none: glyph, box and background geometry only",
+      inputs: hashes(["tests/golden/synthetic/inline/cases.json"]),
+      geometry: hashes(["tests/golden/synthetic/inline/chrome-d1.json", "tests/golden/synthetic/inline/chrome-d2.json"]),
+      harness: hashes(["tools/oracle/inline-parity.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-inline.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
+      logs: ["target/oracle/inline-d1.log", "target/oracle/inline-d2.log"],
     },
     "page-markdown": {
       class: "page",

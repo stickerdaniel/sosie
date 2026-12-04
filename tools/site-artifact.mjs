@@ -161,6 +161,10 @@ export function validate(zip, digest) {
     if (path.startsWith("build/") && ENTRYPOINT.test(path.slice("build/".length))) {
       throw new Error(`${path}: Pages runtime entrypoint`);
     }
+    if (/^build\/replay-test(\/|$)/.test(path)) throw new Error(`${path}: replay test build`);
+  }
+  if (/\b(spec|calls)\(/.test(files.get("wasm/sosie_web.d.ts")?.toString("utf8") ?? "")) {
+    throw new Error("build/wasm/sosie_web.d.ts: declares the replay test exports");
   }
   const listed = readManifest(manifest.toString("utf8"));
   for (const [path, hash] of listed) {

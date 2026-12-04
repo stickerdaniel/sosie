@@ -308,6 +308,19 @@ test("a Pages runtime entrypoint fails", () => {
   }
 });
 
+test("a replay test build fails", () => {
+  rejects(artifact({ files: { ...BUILD, "replay-test/wasm/sosie_web_bg.wasm": BUILD["wasm/sosie_web_bg.3f9a.wasm"] } }), /build\/replay-test(\/[^:]*)?: replay test build/);
+});
+
+test("a module declaring the replay test exports fails", () => {
+  const types = "export class Resolve {\n  free(): void;\n}\n";
+  const clean = artifact({ files: { ...BUILD, "wasm/sosie_web.d.ts": types } });
+  assert.ok(validate(clean, digest(clean)).files.has("wasm/sosie_web.d.ts"));
+  for (const method of ["spec(): string;", "calls(): number;"]) {
+    rejects(artifact({ files: { ...BUILD, "wasm/sosie_web.d.ts": types.replace("free", `${method}\n  free`) } }), /sosie_web\.d\.ts: declares the replay test exports/);
+  }
+});
+
 test("a build without _headers, index.html or a module fails", () => {
   for (const [path, message] of [["_headers", /build\/_headers is missing/], ["index.html", /build\/index\.html is missing/], ["wasm/sosie_web_bg.3f9a.wasm", /wasm\/\*\.wasm is missing/]]) {
     const files = { ...BUILD };

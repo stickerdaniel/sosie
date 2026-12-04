@@ -1,7 +1,7 @@
 {
   "key": "f02-alert",
-  "suite": "fallback",
-  "element": "div.markdown-alert",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 8,

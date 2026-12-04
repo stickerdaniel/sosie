@@ -62,7 +62,7 @@ async function write(key, method, path, body, pick) {
 
 function pages() {
   const onIssues = SUPPORTED.filter((c) => !ON_PULL.includes(c.key)).map((c) => ({ ...c, suite: "parity" }));
-  const fallback = FALLBACK.map((c) => ({ ...c, suite: "fallback" }));
+  const fallback = FALLBACK.map((c) => ({ suite: "fallback", ...c }));
   const supportedIssues = ISSUES.slice(0, Math.ceil(onIssues.length / PER_PAGE));
   const fallbackIssues = ISSUES.slice(supportedIssues.length);
   const out = [];

@@ -1,6 +1,7 @@
 use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::html::{self, Node, NodeId, Tree};
-use super::rules::{self, DiffPalette, Palette};
+use super::octicon;
+use super::rules::{self, Alert, DiffPalette, Palette};
 use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
@@ -217,6 +218,7 @@ pub fn render_markdown_with(
     let height = (end - origin).max(1.0 / opts.dpr);
     limits.output(opts.width, height, opts.dpr)?;
     let warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
+    engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
     let clipped_lines = engine.clipped;
     let mut list = DisplayList::new(opts.width, height, pal.background);
@@ -543,6 +545,15 @@ const SUGGESTION_MARKER_X: f32 = 8.0;
 const SUGGESTION_RADIUS: f32 = 6.0;
 const SUGGESTION_MARK_RADIUS: f32 = 3.0;
 
+const ALERT_TAG: &str = "div.markdown-alert";
+const ALERT_PADDING: [f32; 4] = [8.0, 16.0, 8.0, 16.0];
+const ALERT_MARGIN: f32 = 16.0;
+const ALERT_TITLE_WEIGHT: u16 = 500;
+const ALERT_TITLE_LINE_HEIGHT: f32 = 1.0;
+const ALERT_ICON: f32 = 16.0;
+const ALERT_ICON_GAP: f32 = 8.0;
+const OCTICON_BOX: f32 = 16.0;
+
 const BLOCKS: &[&str] = &[
     "address",
     "article",
@@ -712,6 +723,12 @@ impl<'a> Engine<'a> {
         let in_list = !parent.lists.is_empty();
         match name {
             "p" => {
+                let alert = self.tree.parent(id).and_then(|p| self.alert(p));
+                if let Some(alert) =
+                    alert.filter(|_| self.tree.has_class(id, "markdown-alert-title"))
+                {
+                    return self.alert_title(id, &ctx, x, w, flow, zero_bottom, alert);
+                }
                 spec.tag = "p";
                 spec.margin_bottom = rules::PARAGRAPH_MARGIN * s;
                 if self.parent_name(id) == Some("li") {
@@ -801,6 +818,17 @@ impl<'a> Engine<'a> {
                     own,
                 );
             }
+            "div" if self.tree.has_class(id, "markdown-alert") => {
+                let Some(alert) = self.alert(id) else {
+                    self.warn(id);
+                    return self.fallback(id, &ctx, x, w, flow);
+                };
+                spec.tag = ALERT_TAG;
+                spec.margin_bottom = ALERT_MARGIN * s;
+                spec.padding = ALERT_PADDING.map(|v| v * s);
+                spec.border_left = Some((rules::QUOTE_BORDER * s, alert.border));
+                edges = Edges::Quote;
+            }
             "div" if self.tree.has_class(id, "highlight") => {
                 spec.tag = "div";
                 spec.margin_bottom = rules::HIGHLIGHT_MARGIN * s;
@@ -841,6 +869,69 @@ impl<'a> Engine<'a> {
         ctx.block = spec.tag;
         self.boxed(id, &ctx, x, w, flow, spec, edges)?;
         self.markers.truncate(pending);
+        Ok(())
+    }
+
+    fn alert(&self, id: NodeId) -> Option<&'a Alert> {
+        if !self.tree.has_class(id, "markdown-alert") {
+            return None;
+        }
+        self.pal
+            .alerts
+            .iter()
+            .find(|a| self.tree.has_class(id, a.class))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn alert_title(
+        &mut self,
+        id: NodeId,
+        parent: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+        zero_bottom: bool,
+        alert: &Alert,
+    ) -> Result<(), MarkdownError> {
+        let s = self.scale;
+        let mut ctx = parent.clone();
+        ctx.color = alert.title;
+        ctx.weight = ALERT_TITLE_WEIGHT;
+        ctx.line_height = ALERT_TITLE_LINE_HEIGHT;
+        ctx.block = "p";
+        let mut para = Para::default();
+        for &k in self.tree.children(id) {
+            if self.tree.name(k) != Some("svg") {
+                self.inline(k, &ctx, &mut para);
+            }
+        }
+        let icon = ALERT_ICON * s;
+        let text_x = (ALERT_ICON + ALERT_ICON_GAP) * s;
+        let laid = self.lay(&para, &ctx, (w - text_x).max(0.0), OverflowWrap::Anywhere)?;
+        let top = self.resolve(flow);
+        let index = self.open_box("p", x, w, top);
+        let height = laid.height.max(icon);
+        let polygons = octicon::polygons(
+            alert.icon,
+            icon / OCTICON_BOX,
+            x,
+            self.snap(top + (height - icon) / 2.0),
+        );
+        self.items.push(Item::Polygons {
+            polygons,
+            color: alert.title,
+        });
+        let text_top = top + (height - laid.height) / 2.0;
+        self.marker_at(&laid, text_top, &ctx);
+        self.paint(&laid, &para, x + text_x, text_top);
+        self.record_lines("p", &laid, x + text_x);
+        self.geometry.blocks[index].rect.h = height;
+        flow.y = top + height;
+        flow.margin = if zero_bottom {
+            0.0
+        } else {
+            rules::PARAGRAPH_MARGIN * s
+        };
         Ok(())
     }
 

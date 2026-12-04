@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use sosie_resolve::{Fetch, FetchError, Method, Request, Response};
+use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -129,10 +129,12 @@ pub struct Raw {
     pub status: u16,
     pub location: Option<String>,
     pub body: Vec<u8>,
+    pub rate: Rate,
 }
 
 pub struct Hop<'a> {
     pub method: Method,
+    pub accept: Accept,
     pub url: &'a str,
     pub token: Option<&'a str>,
     pub body: Option<&'a [u8]>,
@@ -166,6 +168,7 @@ pub fn follow(
         }
         let raw = send(&Hop {
             method,
+            accept: request.accept,
             url: &url,
             token: token.filter(|_| host == API_HOST),
             body: body.as_deref(),
@@ -175,6 +178,7 @@ pub fn follow(
             return Ok(Response {
                 status: raw.status,
                 body: raw.body,
+                rate: raw.rate,
             });
         }
         if hop == MAX_REDIRECTS {
@@ -272,11 +276,7 @@ impl Net {
                 },
             }
         };
-        let accept = if hop.url.starts_with("https://api.github.com/") {
-            "application/vnd.github+json"
-        } else {
-            "*/*"
-        };
+        let accept = hop.accept.media_type();
         let mut response = match (hop.method, hop.body) {
             (Method::Post, body) => {
                 let mut b = self
@@ -311,11 +311,20 @@ impl Net {
             }
         };
         let status = response.status().as_u16();
-        let location = response
-            .headers()
-            .get("location")
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_string);
+        let header = |name: &str| {
+            response
+                .headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string)
+        };
+        let location = header("location");
+        let number = |name: &str| header(name).as_deref().and_then(Rate::header);
+        let rate = Rate {
+            remaining: number("x-ratelimit-remaining"),
+            reset: number("x-ratelimit-reset"),
+            retry_after: number("retry-after"),
+        };
         let body = response
             .body_mut()
             .with_config()
@@ -326,6 +335,7 @@ impl Net {
             status,
             location,
             body,
+            rate,
         })
     }
 }
@@ -382,6 +392,7 @@ mod tests {
                 method: Method::Get,
                 url: "https://localhost/".to_string(),
                 body: None,
+                accept: Accept::Json,
             })
             .unwrap_err();
         assert_eq!(err.code, "fetch-refused", "{err}");
@@ -395,6 +406,7 @@ mod tests {
                 method: Method::Get,
                 url: "http://api.github.com/".to_string(),
                 body: None,
+                accept: Accept::Json,
             })
             .unwrap_err();
         assert_eq!(err.code, "fetch-refused");
@@ -409,6 +421,7 @@ mod tests {
             method: Method::Post,
             url: "https://api.github.com/markdown".to_string(),
             body: Some(b"{}".to_vec()),
+            accept: Accept::Json,
         };
         let out = follow(
             &req,
@@ -425,6 +438,7 @@ mod tests {
                     status,
                     location: location.map(str::to_string),
                     body: b"ok".to_vec(),
+                    rate: Rate::default(),
                 })
             },
         );
@@ -457,6 +471,118 @@ mod tests {
         let (out, seen) = hops(vec![(301, Some("http://api.github.com/x"))]);
         assert_eq!(out.unwrap_err().code, "fetch-refused");
         assert_eq!(seen.len(), 1);
+    }
+
+    fn plain_http(allow: IpAddr) -> Net {
+        let refusal = Arc::new(Mutex::new(None));
+        let config = Agent::config_builder()
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .proxy(None)
+            .build();
+        Net {
+            agent: Agent::with_parts(
+                config,
+                DefaultConnector::new(),
+                PolicyResolver {
+                    allow: vec![allow],
+                    refusal: refusal.clone(),
+                },
+            ),
+            token: None,
+            deadline: Instant::now() + TOTAL_TIMEOUT,
+            refusal,
+            user_agent: "sosie/test".to_string(),
+        }
+    }
+
+    fn serve(answer: String) -> (String, std::thread::JoinHandle<String>) {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!(
+            "http://{}/u/63877413?v=4&size=48",
+            listener.local_addr().unwrap()
+        );
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut head = String::new();
+            while reader.read_line(&mut head).unwrap() > 2 && !head.ends_with("\r\n\r\n") {}
+            let mut stream = stream;
+            stream.write_all(answer.as_bytes()).unwrap();
+            head
+        });
+        (url, server)
+    }
+
+    fn accept_header(head: &str) -> Vec<&str> {
+        head.lines()
+            .filter_map(|l| l.split_once(':'))
+            .filter(|(name, _)| name.eq_ignore_ascii_case("accept"))
+            .map(|(_, value)| value.trim())
+            .collect()
+    }
+
+    #[test]
+    fn the_accept_header_on_the_wire_follows_the_request() {
+        for (accept, media_type) in [
+            (Accept::Json, "application/vnd.github+json"),
+            (Accept::Html, "application/vnd.github.html+json"),
+            (Accept::Any, "*/*"),
+        ] {
+            let (url, server) = serve(
+                "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_string(),
+            );
+            let net = plain_http(Ipv4Addr::LOCALHOST.into());
+            let raw = net
+                .send(&super::Hop {
+                    method: Method::Get,
+                    accept,
+                    url: &url,
+                    token: None,
+                    body: None,
+                    timeout: REQUEST_TIMEOUT,
+                })
+                .unwrap();
+            assert_eq!(raw.body, b"ok");
+            assert_eq!(accept_header(&server.join().unwrap()), [media_type]);
+        }
+    }
+
+    #[test]
+    fn rate_headers_reach_the_response_and_malformed_values_are_none() {
+        for (headers, rate) in [
+            (
+                "X-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: 1796357174\r\nRetry-After: 30\r\n",
+                Rate {
+                    remaining: Some(0),
+                    reset: Some(1796357174),
+                    retry_after: Some(30),
+                },
+            ),
+            (
+                "X-RateLimit-Remaining: -1\r\nX-RateLimit-Reset: soon\r\nRetry-After: Wed, 21 Oct 2026 07:28:00 GMT\r\n",
+                Rate::default(),
+            ),
+            ("", Rate::default()),
+        ] {
+            let answer = format!(
+                "HTTP/1.1 403 Forbidden\r\n{headers}Content-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+            );
+            let (url, server) = serve(answer);
+            let raw = plain_http(Ipv4Addr::LOCALHOST.into())
+                .send(&super::Hop {
+                    method: Method::Get,
+                    accept: Accept::Json,
+                    url: &url,
+                    token: None,
+                    body: None,
+                    timeout: REQUEST_TIMEOUT,
+                })
+                .unwrap();
+            server.join().unwrap();
+            assert_eq!((raw.status, raw.rate), (403, rate), "{headers}");
+        }
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use sosie_core::github::Instant;
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Note, Origin};
 use sosie_resolve::{
-    resolve, Clock, Fetch, FetchError, Method, NoCache, PageKind, Request, ResolveError, Resolved,
-    Response, Spec,
+    resolve, Accept, Clock, Fetch, FetchError, Method, NoCache, PageKind, Rate, Request,
+    ResolveError, Resolved, Response, Spec,
 };
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -26,6 +26,7 @@ fn ok(name: &str) -> Response {
     Response {
         status: 200,
         body: fixture(name),
+        rate: Rate::default(),
     }
 }
 
@@ -33,6 +34,7 @@ fn status(status: u16, name: &str) -> Response {
     Response {
         status,
         body: fixture(name),
+        rate: Rate::default(),
     }
 }
 
@@ -53,6 +55,7 @@ fn unhighlighted_rust() -> Response {
     Response {
         status: 200,
         body: plain.into_bytes(),
+        rate: Rate::default(),
     }
 }
 
@@ -65,13 +68,20 @@ fn markdown_request(text: &str, context: &str) -> Request {
                 .to_string()
                 .into_bytes(),
         ),
+        accept: Accept::Json,
     }
 }
 
 fn get(url: impl Into<String>) -> Request {
+    let url = url.into();
     Request {
         method: Method::Get,
-        url: url.into(),
+        accept: if url.starts_with(API) {
+            Accept::Json
+        } else {
+            Accept::Any
+        },
+        url,
         body: None,
     }
 }
@@ -450,7 +460,11 @@ fn markdown_body(body: &str, answers: Vec<Response>) -> (Resolved, usize) {
 fn with_prefix(prefix: &str, answer: Response) -> Response {
     let mut body = prefix.as_bytes().to_vec();
     body.extend(answer.body);
-    Response { status: 200, body }
+    Response {
+        status: 200,
+        body,
+        rate: Rate::default(),
+    }
 }
 
 #[test]
@@ -508,6 +522,7 @@ fn an_answer_above_the_render_limits_fails_before_any_output() {
             Response {
                 status: 200,
                 body: html.into_bytes(),
+                rate: Rate::default(),
             },
         ),
     ]);
@@ -535,6 +550,7 @@ fn an_answer_above_the_render_limits_fails_before_any_output() {
             Response {
                 status: 200,
                 body: vec![0; (5 << 20) + 1],
+                rate: Rate::default(),
             },
         ),
     ]);

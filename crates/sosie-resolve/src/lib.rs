@@ -3,6 +3,7 @@
 pub mod draw;
 pub mod model;
 pub mod review;
+pub mod url;
 
 use model::{object, strict, Author, CommentSurface, Cost, Html, MarkdownSurface, Note, Origin};
 pub use model::{ModelError, PageKind, Resolved};
@@ -14,6 +15,7 @@ use sosie_core::github::Instant;
 use sosie_core::{LimitError, Limits};
 use std::cell::Cell;
 use std::fmt;
+pub use url::{resolve_url, Item, Repo, Target};
 
 pub const API: &str = "https://api.github.com";
 pub const MAX_SPEC_BYTES: usize = 1 << 20;
@@ -26,17 +28,54 @@ pub enum Method {
     Post,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Accept {
+    Json,
+    Html,
+    Any,
+}
+
+impl Accept {
+    pub fn media_type(self) -> &'static str {
+        match self {
+            Accept::Json => "application/vnd.github+json",
+            Accept::Html => "application/vnd.github.html+json",
+            Accept::Any => "*/*",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
     pub method: Method,
     pub url: String,
     pub body: Option<Vec<u8>>,
+    pub accept: Accept,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rate {
+    pub remaining: Option<u64>,
+    pub reset: Option<u64>,
+    pub retry_after: Option<u64>,
+}
+
+impl Rate {
+    pub fn header(value: &str) -> Option<u64> {
+        let value = value.trim();
+        value
+            .bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| value.parse().ok())
+            .flatten()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Response {
     pub status: u16,
     pub body: Vec<u8>,
+    pub rate: Rate,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,7 +133,7 @@ pub struct Spec {
     pub preview: Preview,
 }
 
-fn valid_part(part: &str) -> bool {
+pub(crate) fn valid_part(part: &str) -> bool {
     !part.is_empty()
         && part
             .chars()
@@ -177,16 +216,125 @@ impl AnySpec {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    RateLimited { remaining: u64, wait_seconds: u64 },
+    RateLimitedSecondary { wait_seconds: u64 },
+    Forbidden,
+    NotFoundOrPrivate,
+}
+
+impl Answer {
+    pub fn code(self) -> &'static str {
+        match self {
+            Answer::RateLimited { .. } => "rate-limited",
+            Answer::RateLimitedSecondary { .. } => "rate-limited-secondary",
+            Answer::Forbidden => "forbidden",
+            Answer::NotFoundOrPrivate => "not-found-or-private",
+        }
+    }
+
+    pub fn wait_seconds(self) -> Option<u64> {
+        match self {
+            Answer::RateLimited { wait_seconds, .. }
+            | Answer::RateLimitedSecondary { wait_seconds } => Some(wait_seconds),
+            Answer::Forbidden | Answer::NotFoundOrPrivate => None,
+        }
+    }
+
+    fn classify(response: &Response, now: Instant) -> Option<Answer> {
+        let rate = response.rate;
+        if matches!(response.status, 403 | 429) {
+            if let Some(wait_seconds) = rate.retry_after {
+                return Some(Answer::RateLimitedSecondary { wait_seconds });
+            }
+            if rate.remaining == Some(0) {
+                return Some(Answer::RateLimited {
+                    remaining: 0,
+                    wait_seconds: until(rate.reset, now),
+                });
+            }
+            if secondary(&response.body) {
+                return Some(Answer::RateLimitedSecondary {
+                    wait_seconds: SECONDARY_WAIT,
+                });
+            }
+        }
+        match response.status {
+            429 => Some(Answer::RateLimitedSecondary {
+                wait_seconds: SECONDARY_WAIT,
+            }),
+            403 => Some(Answer::Forbidden),
+            404 => Some(Answer::NotFoundOrPrivate),
+            _ => None,
+        }
+    }
+}
+
+const SECONDARY_WAIT: u64 = 60;
+const PRIMARY_WAIT: u64 = 3600;
+
+pub(crate) fn until(reset: Option<u64>, now: Instant) -> u64 {
+    let now = u64::try_from(now.unix_ms() / 1000).unwrap_or(0);
+    reset.map_or(PRIMARY_WAIT, |reset| reset.saturating_sub(now))
+}
+
+fn secondary(body: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|v| v.get("message")?.as_str().map(str::to_ascii_lowercase))
+        .is_some_and(|m| m.contains("secondary rate limit"))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkRefusal {
+    UrlUnsupported,
+    ReplyUnsupported,
+    LinkMismatch,
+    RequestBudgetExceeded,
+}
+
+impl LinkRefusal {
+    pub fn code(self) -> &'static str {
+        match self {
+            LinkRefusal::UrlUnsupported => "url-unsupported",
+            LinkRefusal::ReplyUnsupported => "reply-unsupported",
+            LinkRefusal::LinkMismatch => "link-mismatch",
+            LinkRefusal::RequestBudgetExceeded => "request-budget-exceeded",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum ResolveError {
     Spec(ModelError),
     LoginRequired,
-    Status { status: u16, url: String },
+    Status {
+        status: u16,
+        url: String,
+    },
+    Answered {
+        answer: Answer,
+        url: String,
+    },
+    Link {
+        refusal: LinkRefusal,
+        reason: String,
+    },
     Fetch(FetchError),
-    Answer { url: String, reason: String },
+    Answer {
+        url: String,
+        reason: String,
+    },
     Limit(LimitError),
-    TooLarge { bytes: usize, max: usize },
-    Refused { code: &'static str, reason: String },
+    TooLarge {
+        bytes: usize,
+        max: usize,
+    },
+    Refused {
+        code: &'static str,
+        reason: String,
+    },
 }
 
 impl ResolveError {
@@ -195,6 +343,8 @@ impl ResolveError {
             ResolveError::Spec(e) => e.code(),
             ResolveError::LoginRequired => "login-required",
             ResolveError::Status { .. } => "github-status",
+            ResolveError::Answered { answer, .. } => answer.code(),
+            ResolveError::Link { refusal, .. } => refusal.code(),
             ResolveError::Fetch(e) => e.code,
             ResolveError::Answer { .. } => "github-answer",
             ResolveError::Limit(e) => e.code(),
@@ -211,6 +361,7 @@ impl ResolveError {
                 | ResolveError::Limit(_)
                 | ResolveError::TooLarge { .. }
                 | ResolveError::Refused { .. }
+                | ResolveError::Link { .. }
         )
     }
 }
@@ -227,6 +378,25 @@ impl fmt::Display for ResolveError {
             ResolveError::Status { status, url } => {
                 write!(f, "{code}: GitHub answered HTTP {status} for {url}")
             }
+            ResolveError::Answered { answer, url } => match answer {
+                Answer::RateLimited {
+                    remaining,
+                    wait_seconds,
+                } => write!(
+                    f,
+                    "{code}: GitHub allows {remaining} more API calls from this address before its limit resets in {wait_seconds} s, too few for {url}; GH_TOKEN raises the limit"
+                ),
+                Answer::RateLimitedSecondary { wait_seconds } => write!(
+                    f,
+                    "{code}: GitHub's secondary rate limit refused {url}; retry in {wait_seconds} s"
+                ),
+                Answer::Forbidden => write!(f, "{code}: GitHub answered HTTP 403 for {url}"),
+                Answer::NotFoundOrPrivate => write!(
+                    f,
+                    "{code}: GitHub answered HTTP 404 for {url}: private, deleted or missing"
+                ),
+            },
+            ResolveError::Link { reason, .. } => write!(f, "{code}: {reason}"),
             ResolveError::Fetch(e) => e.fmt(f),
             ResolveError::Answer { url, reason } => write!(f, "{code}: {url}: {reason}"),
             ResolveError::Limit(e) => write!(f, "{code}: {e}"),
@@ -241,39 +411,78 @@ impl fmt::Display for ResolveError {
 
 impl std::error::Error for ResolveError {}
 
+pub(crate) enum Policy<'a> {
+    Spec,
+    Link { cap: u32, clock: &'a dyn Clock },
+}
+
 pub(crate) struct Session<'a> {
     fetch: &'a dyn Fetch,
     cache: &'a dyn Cache,
     calls: Cell<u32>,
+    policy: Policy<'a>,
 }
 
-impl Session<'_> {
-    pub(crate) fn send(&self, request: Request) -> Result<Vec<u8>, ResolveError> {
-        self.calls.set(self.calls.get() + 1);
-        let response = self.fetch.fetch(&request).map_err(ResolveError::Fetch)?;
-        if !(200..300).contains(&response.status) {
-            return Err(ResolveError::Status {
-                status: response.status,
-                url: request.url,
-            });
+impl<'a> Session<'a> {
+    pub(crate) fn new(fetch: &'a dyn Fetch, cache: &'a dyn Cache, policy: Policy<'a>) -> Self {
+        Session {
+            fetch,
+            cache,
+            calls: Cell::new(0),
+            policy,
         }
-        Ok(response.body)
     }
 
-    pub(crate) fn get(&self, url: String) -> Result<Vec<u8>, ResolveError> {
+    pub(crate) fn send(&self, request: Request) -> Result<Response, ResolveError> {
+        let calls = self.calls.get() + 1;
+        if let Policy::Link { cap, .. } = self.policy {
+            if calls > cap {
+                return Err(ResolveError::Link {
+                    refusal: LinkRefusal::RequestBudgetExceeded,
+                    reason: format!(
+                        "{} would be request {calls}, past the {cap} requests this link may make",
+                        request.url
+                    ),
+                });
+            }
+        }
+        self.calls.set(calls);
+        let response = self.fetch.fetch(&request).map_err(ResolveError::Fetch)?;
+        if (200..300).contains(&response.status) {
+            return Ok(response);
+        }
+        let answer = match self.policy {
+            Policy::Spec => None,
+            Policy::Link { clock, .. } => Answer::classify(&response, clock.now()),
+        };
+        Err(match answer {
+            Some(answer) => ResolveError::Answered {
+                answer,
+                url: request.url,
+            },
+            None => ResolveError::Status {
+                status: response.status,
+                url: request.url,
+            },
+        })
+    }
+
+    pub(crate) fn fetch(&self, url: String, accept: Accept) -> Result<Response, ResolveError> {
         self.send(Request {
             method: Method::Get,
             url,
             body: None,
+            accept,
         })
+    }
+
+    pub(crate) fn get(&self, url: String) -> Result<Vec<u8>, ResolveError> {
+        self.fetch(url, Accept::Json).map(|r| r.body)
     }
 
     pub(crate) fn json(&self, url: String) -> Result<Value, ResolveError> {
         let body = self.get(url.clone())?;
-        serde_json::from_slice(&body).map_err(|e| ResolveError::Answer {
-            url,
-            reason: e.to_string(),
-        })
+        parse_json(&body, url)
     }
 
     pub(crate) fn cached(
@@ -292,11 +501,14 @@ impl Session<'_> {
     pub(crate) fn markdown(&self, repo: &str, text: &str) -> Result<String, ResolveError> {
         let url = format!("{API}/markdown");
         let body = serde_json::json!({ "text": text, "mode": "gfm", "context": repo });
-        let bytes = self.send(Request {
-            method: Method::Post,
-            url: url.clone(),
-            body: Some(body.to_string().into_bytes()),
-        })?;
+        let bytes = self
+            .send(Request {
+                method: Method::Post,
+                url: url.clone(),
+                body: Some(body.to_string().into_bytes()),
+                accept: Accept::Json,
+            })?
+            .body;
         let html = String::from_utf8(bytes).map_err(|e| ResolveError::Answer {
             url,
             reason: e.to_string(),
@@ -348,6 +560,13 @@ pub(crate) fn body_html(
     Ok(second)
 }
 
+pub(crate) fn parse_json(body: &[u8], url: String) -> Result<Value, ResolveError> {
+    serde_json::from_slice(body).map_err(|e| ResolveError::Answer {
+        url,
+        reason: e.to_string(),
+    })
+}
+
 pub(crate) fn field<'v>(v: &'v Value, path: &[&str]) -> Option<&'v Value> {
     path.iter().try_fold(v, |v, k| v.get(k))
 }
@@ -395,14 +614,16 @@ pub(crate) fn person(session: &Session<'_>, preview: &Preview) -> Result<Person,
 pub(crate) fn avatar(session: &Session<'_>, avatar_url: &str) -> Result<String, ResolveError> {
     let sep = if avatar_url.contains('?') { '&' } else { '?' };
     let url = format!("{avatar_url}{sep}size={AVATAR_SIZE}");
-    let bytes = session.cached(&format!("avatar:{url}"), || session.get(url.clone()))?;
+    let bytes = session.cached(&format!("avatar:{url}"), || {
+        session.fetch(url.clone(), Accept::Any).map(|r| r.body)
+    })?;
     Limits::default()
         .image_bytes(bytes.len())
         .map_err(ResolveError::Limit)?;
     Ok(Author::encode_avatar(&bytes))
 }
 
-fn checked(resolved: Resolved) -> Result<Resolved, ResolveError> {
+pub(crate) fn checked(resolved: Resolved) -> Result<Resolved, ResolveError> {
     let bytes = resolved.to_json().len();
     if bytes > model::MAX_INPUT_BYTES {
         return Err(ResolveError::TooLarge {
@@ -420,11 +641,7 @@ pub fn resolve_any(
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
-    let session = Session {
-        fetch,
-        cache,
-        calls: Cell::new(0),
-    };
+    let session = Session::new(fetch, cache, Policy::Spec);
     checked(match spec {
         AnySpec::Comment(s) => surface(s, fetch, cache, clock)?,
         AnySpec::Review(s) => Resolved::Review(review::resolve_review(s, &session, clock, start)?),
@@ -458,11 +675,7 @@ fn surface(
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
-    let session = Session {
-        fetch,
-        cache,
-        calls: Cell::new(0),
-    };
+    let session = Session::new(fetch, cache, Policy::Spec);
     let mut warnings = Vec::new();
     let Some(number) = spec.issue else {
         session.get(format!("{API}/repos/{}", spec.repo))?;
@@ -542,5 +755,61 @@ pub(crate) fn cost(
         context: repo.to_string(),
         origin: Origin::MarkdownEndpoint,
         warnings,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Counted(Cell<u32>);
+
+    impl Fetch for Counted {
+        fn fetch(&self, _: &Request) -> Result<Response, FetchError> {
+            self.0.set(self.0.get() + 1);
+            Ok(Response {
+                status: 200,
+                body: b"{}".to_vec(),
+                rate: Rate::default(),
+            })
+        }
+    }
+
+    struct Epoch;
+
+    impl Clock for Epoch {
+        fn now(&self) -> Instant {
+            Instant::from_unix_ms(0)
+        }
+
+        fn millis(&self) -> u64 {
+            0
+        }
+    }
+
+    #[test]
+    fn a_link_session_refuses_the_request_past_its_cap_before_sending_it() {
+        let fetch = Counted(Cell::new(0));
+        let session = Session::new(
+            &fetch,
+            &NoCache,
+            Policy::Link {
+                cap: 2,
+                clock: &Epoch,
+            },
+        );
+        for _ in 0..2 {
+            session.get(format!("{API}/user")).unwrap();
+        }
+        let err = session.get(format!("{API}/user")).unwrap_err();
+        assert_eq!(err.code(), "request-budget-exceeded", "{err}");
+        assert!(err.is_input());
+        assert_eq!(fetch.0.get(), 2);
+
+        let spec = Session::new(&fetch, &NoCache, Policy::Spec);
+        for _ in 0..40 {
+            spec.get(format!("{API}/user")).unwrap();
+        }
+        assert_eq!(fetch.0.get(), 42);
     }
 }

@@ -57,6 +57,8 @@ node tools/oracle/highlight.mjs target/blocks.jsonl tests/fixtures/github/review
 SOSIE_BLESS=1 cargo test -p sosie-resolve --test review resolved_fixtures_equal_a_fresh_resolve
 ```
 
+A link fixture under `tests/fixtures/github/links` is GitHub's answer for a canary comment, issue or review comment, read without a token. `node tools/canary/record-links.mjs` records them again and checks that the avatar still equals the one in `tests/fixtures/github/avatars`.
+
 ## Gallery
 
 [docs/GALLERY.md](docs/GALLERY.md) and the README show images from `docs/gallery`. [docs/gallery/manifest.json](docs/gallery/manifest.json) names each entry: a comment or review thread by its fixture and page width, a whole review by its id and page width, or a chart by its input and width. A comment or review entry holds the Chromium capture from the pinned bundle and sosie's render in light and dark, a chart entry the render alone.

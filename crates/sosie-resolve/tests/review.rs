@@ -5,7 +5,7 @@ use sosie_core::github::code::{posted_suggestions, text_of, RowKind as CoreKind}
 use sosie_core::github::Instant;
 use sosie_resolve::model::{ReviewCommentSurface, RowKind, Side, Thread};
 use sosie_resolve::{
-    resolve_any, AnySpec, Clock, Fetch, FetchError, Method, NoCache, Request, ResolveError,
+    resolve_any, AnySpec, Clock, Fetch, FetchError, Method, NoCache, Rate, Request, ResolveError,
     Resolved, Response,
 };
 use std::cell::{Cell, RefCell};
@@ -223,7 +223,13 @@ impl Fetch for Canary {
         self.seen
             .borrow_mut()
             .push((request.method, request.url.clone()));
-        let ok = |body: Vec<u8>| Ok(Response { status: 200, body });
+        let ok = |body: Vec<u8>| {
+            Ok(Response {
+                status: 200,
+                body,
+                rate: Rate::default(),
+            })
+        };
         let repo = format!("{API}/repos/{CANARY}");
         let url = request.url.as_str();
         if request.method == Method::Post {

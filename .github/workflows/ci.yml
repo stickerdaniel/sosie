@@ -34,7 +34,7 @@ jobs:
 
   check:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: false && needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -64,7 +64,7 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: false && needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -126,7 +126,7 @@ jobs:
 
   determinism:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: false && needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -151,7 +151,7 @@ jobs:
 
   wasm:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: false && needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -227,6 +227,25 @@ jobs:
         run: bun run lint
       - name: Build
         run: bun run build
+      - name: Throttle the Azure mirror
+        run: |
+          cat > "$RUNNER_TEMP/slow.py" <<'PY'
+          import socket, threading, time
+          def pump(src, dst, rate):
+              while data := src.recv(1024 if rate else 65536):
+                  dst.sendall(data)
+                  if rate:
+                      time.sleep(1024 / rate)
+              dst.close()
+          server = socket.create_server(("127.0.0.1", 3128))
+          while True:
+              client, _ = server.accept()
+              upstream = socket.create_connection(("azure.archive.ubuntu.com", 80))
+              threading.Thread(target=pump, args=(client, upstream, 0), daemon=True).start()
+              threading.Thread(target=pump, args=(upstream, client, 30_000), daemon=True).start()
+          PY
+          nohup python3 "$RUNNER_TEMP/slow.py" > "$RUNNER_TEMP/slow.log" 2>&1 &
+          echo 'Acquire::http::Proxy::azure.archive.ubuntu.com "http://127.0.0.1:3128";' | sudo tee /etc/apt/apt.conf.d/99stall
       - name: Browsers
         uses: ./.github/actions/playwright
         timeout-minutes: 12

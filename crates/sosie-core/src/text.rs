@@ -319,7 +319,6 @@ struct Para<'a> {
     adv: Vec<f32>,
     item_break: Vec<bool>,
     shape_break: Vec<bool>,
-    wrap: bool,
     strut_ws: WhiteSpace,
     anywhere: bool,
     avail: f32,
@@ -604,7 +603,8 @@ impl<'a> Para<'a> {
             let space = c == " ";
             let tab = c == "\t";
             let nl = c == "\n" || c == "\r\n";
-            let cr = c == "\r";
+            let cr = c == "\r" || c == "\u{c}" && st.ws != WhiteSpace::Normal;
+            let separator = matches!(c, "\u{2028}" | "\u{2029}");
             let atom = st.atom.is_some();
             let hang = match st.ws {
                 WhiteSpace::Normal => space,
@@ -616,7 +616,7 @@ impl<'a> Para<'a> {
                 start: a,
                 end: b,
                 span,
-                face: if space || tab || nl || cr || atom {
+                face: if space || tab || nl || cr || atom || separator {
                     st.primary
                 } else {
                     fonts.select(st.primary, &st.family, st.weight, st.italic, c)
@@ -695,7 +695,6 @@ impl<'a> Para<'a> {
             adv: Vec::new(),
             item_break,
             shape_break,
-            wrap: para.strut.white_space != WhiteSpace::Pre,
             strut_ws: para.strut.white_space,
             anywhere: para.overflow_wrap == OverflowWrap::Anywhere,
             avail: para.width,
@@ -991,7 +990,7 @@ impl<'a> Para<'a> {
             let a = clamp_trim(r.raw[k - ls], &mut trim);
             let mut pen = r.pens[k - ls];
             self.step_by(&mut pen, |_| a);
-            return self.trimmed_width(pen.width(), ls, t);
+            return self.trimmed_width(pen.width(), ls, t, le);
         }
         let mut safe = Vec::new();
         let mut raw = self.raw_range(ls, t, Some(&mut safe));
@@ -1011,7 +1010,7 @@ impl<'a> Para<'a> {
             self.step(&mut pen, &adv);
             pens.push(pen);
         }
-        let width = self.trimmed_width(pen.width(), ls, t);
+        let width = self.trimmed_width(pen.width(), ls, t, le);
         let reshapes = memo.as_ref().map_or(0, |r| r.reshapes + 1);
         *memo = Some(Remeasure {
             t,
@@ -1025,9 +1024,17 @@ impl<'a> Para<'a> {
         width
     }
 
-    fn trimmed_width(&self, w: f32, ls: usize, t: usize) -> f32 {
-        if w > self.avail && t > ls {
-            w - self.end_trim(t)
+    fn line_end_trim(&self, ls: usize, t: usize, le: usize) -> f32 {
+        if t > ls && t == le && le < self.g.len() && !self.item_break[le] {
+            self.end_trim(t)
+        } else {
+            0.0
+        }
+    }
+
+    fn trimmed_width(&self, w: f32, ls: usize, t: usize, le: usize) -> f32 {
+        if w > self.avail {
+            w - self.line_end_trim(ls, t, le)
         } else {
             w
         }
@@ -1093,9 +1100,8 @@ impl<'a> Para<'a> {
                             }))
                     && (t..le)
                         .any(|k| kept(k) && self.g[k].pad_after > 0.0 && self.g[k].level == base));
-        let soft = le < self.g.len() && !self.g[le].nl;
-        let trim = if (self.wrap || soft) && full > self.avail && t > ls {
-            self.end_trim(t)
+        let trim = if full > self.avail {
+            self.line_end_trim(ls, t, le)
         } else {
             0.0
         };

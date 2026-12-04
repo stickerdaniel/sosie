@@ -77,6 +77,7 @@ fn general_breaks(text: &str, out: &mut Vec<usize>) {
             if b != b' ' && b != b'\t' && text.is_char_boundary(i) {
                 out.push(i);
             }
+        } else if a < FIRST || b < FIRST {
         } else if in_table(a) && in_table(b) {
             if ascii_break(bytes, i) {
                 out.push(i);

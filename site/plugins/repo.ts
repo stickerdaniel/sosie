@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { install, installLines } from "../../tools/check-docs.mjs";
-import { build, release, table } from "./readme.ts";
+import { build, release } from "./readme.ts";
 import { hero, slotData } from "./slots.ts";
 
 type Licence = { title: string; path: string; text: string };
@@ -24,51 +24,25 @@ function installBlocks(root: string): string[][] {
   return blocks;
 }
 
-const DOWNLOAD = /^curl -fsSLO (?<base>https:\/\/\S+\/releases\/download\/(?<tag>[^/\s]+))\/(?<archive>\S+\.tar\.gz)$/;
-const PLATFORMS = [
-  { os: "macOS", platform: "macOS, Apple silicon", target: "darwin-arm64" },
-  { os: "Linux", platform: "Linux x86-64, glibc 2.35 or newer", target: "linux-x64" },
-] as const;
-
-type Target = { target: string; archive: string };
+const SHELL = "curl -fsSL https://sosie.page/install | sh";
+const POWERSHELL = "irm https://sosie.page/install.ps1 | iex";
 
 type InstallTab = { label: string; command: string };
 
-const folder = (archive: string) => archive.replace(/\.tar\.gz$/, "");
-
 export function installTabs(root: string): InstallTab[] {
   const { version } = release(root);
-  const block = installBlocks(root).find((lines) => lines.some((line) => DOWNLOAD.test(line)));
-  const download = block?.map((line) => line.match(DOWNLOAD)?.groups).find(Boolean);
-  if (!block || !download) throw new Error("README.md: the Install section downloads no release archive with curl -fsSLO");
-  if (download.tag !== version) throw new Error(`README.md: the Install section downloads ${download.tag}, Cargo.toml is at ${version}`);
-  const steps = block.filter((line) => line.startsWith("sudo "));
-  if (!steps.some((line) => line.startsWith(`sudo mv ${folder(download.archive!)}/sosie `))) {
-    throw new Error(`README.md: the Install section moves no ${folder(download.archive!)}/sosie onto the PATH`);
+  const lines = installBlocks(root).flat();
+  for (const line of [SHELL, POWERSHELL]) {
+    if (!lines.includes(line)) throw new Error(`README.md: the Install section lacks "${line}"`);
   }
-  const cargo = installBlocks(root)
-    .flat()
-    .find((line) => line.startsWith("cargo install "))!;
+  const cargo = lines.find((line) => line.startsWith("cargo install "))!;
   if (!cargo.includes(` --tag ${version} `)) throw new Error(`README.md: "${cargo}" installs no ${version}`);
-  const archives = new Map(
-    table(readFileSync(join(root, "README.md"), "utf8"), "## Install").map(([platform, archive]) => [platform, archive!.replaceAll("`", "")]),
-  );
-  const targets: Target[] = JSON.parse(readFileSync(join(root, "tools/release/targets.json"), "utf8"));
-  const packaged = (target: string) => {
-    const entry = targets.find((candidate) => candidate.target === target);
-    if (!entry) throw new Error(`tools/release/targets.json: no target ${target}`);
-    return `sosie-${version.slice(1)}-${target}.${entry.archive}`;
-  };
-  if (download.archive !== packaged(PLATFORMS[0].target)) {
-    throw new Error(`README.md: the Install section downloads ${download.archive}, the ${version} release packs ${packaged(PLATFORMS[0].target)}`);
-  }
-  const archive = PLATFORMS.map(({ os, platform, target }) => {
-    const name = archives.get(platform);
-    if (name !== packaged(target)) throw new Error(`README.md: the Install table lists ${name} for "${platform}", the ${version} release packs ${packaged(target)}`);
-    const moves = steps.map((line) => line.replaceAll(folder(download.archive!), folder(name)));
-    return { label: `${os} ${target.split("-")[1]}`, command: [`curl -fsSL ${download.base}/${name} | tar -xz`, ...moves].join(" && ") };
-  });
-  return [...archive, { label: "Cargo", command: cargo }];
+  return [
+    { label: "macOS", command: SHELL },
+    { label: "Linux", command: SHELL },
+    { label: "Windows", command: POWERSHELL },
+    { label: "Cargo", command: cargo },
+  ];
 }
 
 function licences(root: string): Licence[] {

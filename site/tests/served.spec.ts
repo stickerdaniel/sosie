@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { brotliCompressSync } from "node:zlib";
@@ -15,13 +16,22 @@ declare global {
 
 const headers = siteHeaders();
 
-for (const path of ["/", "/llms.txt", "/licences.txt", "/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", "/fonts/sosie-sans-ascii-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
+for (const path of ["/", "/install", "/install.ps1", "/llms.txt", "/licences.txt", "/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", "/fonts/sosie-sans-ascii-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
   test(`${path} carries every header of _headers`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(response.headers()).toMatchObject(headers);
   });
 }
+
+test("the install scripts serve as UTF-8 plain text with a five-minute cache", async ({ request }) => {
+  for (const path of ["/install", "/install.ps1"]) {
+    const response = await request.get(path);
+    expect(response.headers()["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(response.headers()["cache-control"]).toBe("public, max-age=300");
+    expect(await response.text()).toBe(readFileSync(`static${path}`, "utf8"));
+  }
+});
 
 test("each icon path serves its image type with the planned sizes", async ({ request }) => {
   const served = async (path: string) => {
@@ -90,8 +100,8 @@ test("the pages hydrate under the CSP without a violation", async ({ page }) => 
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await page.getByRole("radio", { name: "Light" }).click();
-  await page.getByRole("tab", { name: "Linux x64" }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("linux-x64");
+  await page.getByRole("tab", { name: "Windows" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("install.ps1");
 
   expect(await page.evaluate(() => window.violations)).toEqual([]);
   expect(errors).toEqual([]);

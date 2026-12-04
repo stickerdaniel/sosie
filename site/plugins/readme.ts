@@ -8,23 +8,6 @@ const field = (root: string, file: string, name: string): string => {
   return value;
 };
 
-export function table(text: string, heading: string): string[][] {
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) => line.trim() === heading);
-  if (start < 0) throw new Error(`README.md: no heading "${heading}"`);
-  const head = lines.slice(start + 1).findIndex((line) => line.startsWith("|"));
-  const after = lines.slice(start + 1 + head);
-  const next = after.findIndex((line) => !line.startsWith("|"));
-  const rows = (next < 0 ? after : after.slice(0, next)).map((line) =>
-    line
-      .slice(1, -1)
-      .split(" | ")
-      .map((cell) => cell.trim()),
-  );
-  if (head < 0 || rows.length < 3) throw new Error(`README.md: no table under "${heading}"`);
-  return rows.slice(2);
-}
-
 export function release(root: string) {
   const version = field(root, "Cargo.toml", "version");
   const repository = field(root, "Cargo.toml", "repository");

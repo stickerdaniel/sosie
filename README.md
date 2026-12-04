@@ -10,25 +10,42 @@ sosie draws GitHub comments, review threads and whole reviews as github.com show
 
 ## Install
 
-The [v0.3.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.3.0) holds one archive per platform. On an Apple silicon Mac:
+On macOS or Linux:
 
 ```sh
-curl -fsSLO https://github.com/stickerdaniel/sosie/releases/download/v0.3.0/sosie-0.3.0-darwin-arm64.tar.gz
-tar -xzf sosie-0.3.0-darwin-arm64.tar.gz
-sudo mkdir -p /usr/local/bin
-sudo mv sosie-0.3.0-darwin-arm64/sosie /usr/local/bin/
-sosie --version
+curl -fsSL https://sosie.page/install | sh
 ```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://sosie.page/install.ps1 | iex
+```
+
+The script installs the latest release into `~/.local/bin`, or `%LOCALAPPDATA%\sosie\bin` on Windows, and refuses an archive whose SHA-256 differs from the release's `SHA256SUMS`. `sh -s -- --version 0.2.0` or `SOSIE_VERSION=0.2.0` installs another release, and `SOSIE_INSTALL_DIR` sets the directory.
+
+To install by hand, download your platform's archive and `SHA256SUMS` from the [latest release](https://github.com/stickerdaniel/sosie/releases/latest):
 
 | Platform | Archive |
 | --- | --- |
-| macOS, Apple silicon | `sosie-0.3.0-darwin-arm64.tar.gz` |
-| macOS, Intel | `sosie-0.3.0-darwin-x64.tar.gz` |
-| Linux x86-64, glibc 2.35 or newer | `sosie-0.3.0-linux-x64.tar.gz` |
-| Linux arm64, glibc 2.35 or newer | `sosie-0.3.0-linux-arm64.tar.gz` |
-| Windows x86-64 | `sosie-0.3.0-win32-x64.zip` |
+| macOS, Apple silicon | `sosie-<version>-darwin-arm64.tar.gz` |
+| macOS, Intel | `sosie-<version>-darwin-x64.tar.gz` |
+| Linux x86-64, glibc 2.35 or newer | `sosie-<version>-linux-x64.tar.gz` |
+| Linux arm64, glibc 2.35 or newer | `sosie-<version>-linux-arm64.tar.gz` |
+| Windows x86-64 | `sosie-<version>-win32-x64.zip` |
 
-The release lists each archive's SHA-256 in `SHA256SUMS`, and GitHub attests each archive's build. To build from source with Rust and Cargo:
+Then, on an Apple silicon Mac:
+
+```sh
+archive="$(grep -o 'sosie-[^ ]*-darwin-arm64\.tar\.gz' SHA256SUMS)"
+grep "  $archive\$" SHA256SUMS | shasum -a 256 -c &&
+  tar -xzf "$archive" &&
+  mkdir -p ~/.local/bin &&
+  mv "${archive%.tar.gz}/sosie" ~/.local/bin/ &&
+  ~/.local/bin/sosie --version
+```
+
+GitHub attests each archive's build. To build the [v0.3.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.3.0) from source with Rust and Cargo:
 
 ```sh
 cargo install --git https://github.com/stickerdaniel/sosie --tag v0.3.0 --locked sosie-cli

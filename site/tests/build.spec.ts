@@ -196,44 +196,32 @@ test("the Markdown slot splits a fixture into its top-level blocks and keeps a n
   expect(topLevel(html("m04-hard-break"))).toEqual([html("m04-hard-break")]);
 });
 
-test("each archive tab puts an executable sosie on the PATH from an archive laid out like tools/release/package.sh", () => {
-  const tabs = installTabs(root).filter((tab) => tab.command.startsWith("curl "));
-  expect(tabs.map((tab) => tab.label)).toEqual(["macOS arm64", "Linux x64"]);
-  for (const tab of tabs) {
-    const dir = scratch();
-    const name = tab.command.match(/\/(sosie-[^/\s]+)\.tar\.gz /)![1]!;
-    mkdirSync(join(dir, "stage", name), { recursive: true });
-    writeFileSync(join(dir, "stage", name, "sosie"), "#!/bin/sh\necho sosie\n", { mode: 0o755 });
-    expect(spawnSync("tar", ["-czf", join(dir, `${name}.tar.gz`), "-C", join(dir, "stage"), name]).status).toBe(0);
-    const bin = join(dir, "bin");
-    const command = tab.command.replace(/^curl -fsSL \S+/, `cat ${name}.tar.gz`).replaceAll("sudo ", "").replaceAll("/usr/local/bin", bin);
-    const run = spawnSync("sh", ["-c", command], { cwd: dir, encoding: "utf8" });
-    expect(run.status, run.stderr).toBe(0);
-    expect(spawnSync(join(bin, "sosie"), { encoding: "utf8" }).stdout).toBe("sosie\n");
-    rmSync(dir, { recursive: true, force: true });
+test("each script tab pipes a script that the site serves into its shell", () => {
+  const tabs = installTabs(root);
+  expect(tabs.map((tab) => tab.label)).toEqual(["macOS", "Linux", "Windows", "Cargo"]);
+  for (const tab of tabs.slice(0, 3)) {
+    const path = tab.command.match(/https:\/\/sosie\.page\/(\S+)/)![1]!;
+    expect(readFileSync(join("build", path), "utf8")).toBe(readFileSync(join("static", path), "utf8"));
   }
 });
 
-test("a Cargo.toml version that the README's install commands or archive table do not match fails the install tabs", () => {
+test("a README without a script line, or a Cargo line off the Cargo.toml version, fails the install tabs", () => {
   const copy = scratch();
   mkdirSync(join(copy, "crates/sosie-cli"), { recursive: true });
-  copyFileSync(join(root, "README.md"), join(copy, "README.md"));
   copyFileSync(join(root, "crates/sosie-cli/Cargo.toml"), join(copy, "crates/sosie-cli/Cargo.toml"));
-  mkdirSync(join(copy, "tools/release"), { recursive: true });
-  copyFileSync(join(root, "tools/release/targets.json"), join(copy, "tools/release/targets.json"));
   const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
   const readme = readFileSync(join(root, "README.md"), "utf8");
   const version = cargo.match(/^version = "(.+)"$/m)![1]!;
   const next = version.replace(/^(\d+)\.(\d+)\.\d+$/, (_, major, minor) => `${major}.${Number(minor) + 1}.0`);
   writeFileSync(join(copy, "Cargo.toml"), cargo);
-  expect(installTabs(copy).length).toBe(3);
+  writeFileSync(join(copy, "README.md"), readme);
+  expect(installTabs(copy).length).toBe(4);
+  writeFileSync(join(copy, "README.md"), readme.replace("irm https://sosie.page/install.ps1 | iex", "irm https://example.com/install.ps1 | iex"));
+  expect(() => installTabs(copy)).toThrow(`the Install section lacks "irm https://sosie.page/install.ps1 | iex"`);
+  writeFileSync(join(copy, "README.md"), readme);
   writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
-  expect(() => installTabs(copy)).toThrow(`the Install section downloads v${version}, Cargo.toml is at v${next}`);
+  expect(() => installTabs(copy)).toThrow(`installs no v${next}`);
   writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`));
-  expect(() => installTabs(copy)).toThrow(`the Install section downloads sosie-${version}-darwin-arm64.tar.gz, the v${next} release packs sosie-${next}-darwin-arm64.tar.gz`);
-  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-darwin-arm64`, `sosie-${next}-darwin-arm64`));
-  expect(() => installTabs(copy)).toThrow(`the Install table lists sosie-${version}-linux-x64.tar.gz for "Linux x86-64, glibc 2.35 or newer", the v${next} release packs sosie-${next}-linux-x64.tar.gz`);
-  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-`, `sosie-${next}-`));
-  expect(installTabs(copy).length).toBe(3);
+  expect(installTabs(copy).length).toBe(4);
   rmSync(copy, { recursive: true, force: true });
 });

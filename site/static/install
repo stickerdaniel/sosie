@@ -1,0 +1,171 @@
+#!/bin/sh
+set -eu
+
+releases="${SOSIE_RELEASES_URL:-https://github.com/stickerdaniel/sosie/releases}"
+glibc_floor=2.35
+tmp=
+stage=
+
+say() { printf 'sosie install: %s\n' "$*"; }
+die() {
+  printf 'sosie install: %s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+usage: curl -fsSL https://sosie.page/install | sh -s -- [--version <version>]
+
+Installs the latest sosie release, or the release that --version or SOSIE_VERSION names,
+into SOSIE_INSTALL_DIR (default: $HOME/.local/bin).
+EOF
+}
+
+fetch() {
+  curl -q --proto "$proto" --tlsv1.2 -fsSL --retry 3 -o "$2" "$1" || die "could not download $1"
+}
+
+latest() {
+  location="$(curl -q --proto "$proto" --tlsv1.2 -fsS -o /dev/null -w '%{redirect_url}' "$releases/latest")" ||
+    die "could not reach $releases/latest"
+  tag="${location##*/}"
+  if [ -z "$location" ] || [ "$tag" = "$location" ]; then
+    die "$releases/latest names no release"
+  fi
+  printf '%s\n' "${tag#v}"
+}
+
+valid_version() {
+  case "$1" in
+    "" | *[!0-9A-Za-z.+-]* | [!0-9]*) return 1 ;;
+  esac
+}
+
+target() {
+  os="$(uname -s)"
+  arch="$(uname -m)"
+  case "$arch" in
+    arm64 | aarch64) arch=arm64 ;;
+    x86_64 | amd64) arch=x64 ;;
+    *) die "sosie has no build for the $arch CPU; build from source: cargo install --git https://github.com/stickerdaniel/sosie --locked sosie-cli" ;;
+  esac
+  case "$os" in
+    Darwin)
+      if [ "$arch" = x64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = 1 ]; then
+        arch=arm64
+      fi
+      printf 'darwin-%s\n' "$arch"
+      ;;
+    Linux)
+      check_glibc
+      printf 'linux-%s\n' "$arch"
+      ;;
+    *) die "sosie has no build for $os; on Windows run: irm https://sosie.page/install.ps1 | iex" ;;
+  esac
+}
+
+check_glibc() {
+  found="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
+  case "$found" in
+    "glibc "[0-9]*) found="${found#glibc }" ;;
+    *) die "the Linux build of sosie needs glibc $glibc_floor or newer, and this system has no glibc (musl or another libc)" ;;
+  esac
+  major="${found%%.*}"
+  minor="${found#*.}"
+  minor="${minor%%[!0-9]*}"
+  case "$major$minor" in
+    "" | *[!0-9]*) die "could not read the glibc version from \"$found\"" ;;
+  esac
+  if [ "$major" -lt 2 ] || { [ "$major" -eq 2 ] && [ "$minor" -lt 35 ]; }; then
+    die "the Linux build of sosie needs glibc $glibc_floor or newer, and this system has glibc $found"
+  fi
+}
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d ' ' -f 1
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d ' ' -f 1
+  else
+    die "found neither sha256sum nor shasum to check the download"
+  fi
+}
+
+path_hint() {
+  case ":${PATH}:" in
+    *":$1:"*) return ;;
+  esac
+  case "${SHELL:-}" in
+    */zsh) rc="$HOME/.zshrc" ;;
+    */bash) rc="$HOME/.bashrc" ;;
+    */fish) rc= ;;
+    *) rc="$HOME/.profile" ;;
+  esac
+  say "$1 is not on your PATH. To add it, run:"
+  if [ -n "$rc" ]; then
+    printf "  echo 'export PATH=\"%s:\$PATH\"' >> \"%s\"\n" "$1" "$rc"
+  else
+    printf '  fish_add_path "%s"\n' "$1"
+  fi
+}
+
+main() {
+  version="${SOSIE_VERSION:-}"
+  dir="${SOSIE_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift 2 ;;
+      --version=*) version="${1#*=}"; shift ;;
+      -h | --help) usage; return ;;
+      *) usage >&2; die "unknown option $1" ;;
+    esac
+  done
+
+  command -v curl >/dev/null 2>&1 || die "needs curl"
+  command -v tar >/dev/null 2>&1 || die "needs tar"
+  case "$releases" in
+    https://*) proto='=https' ;;
+    *) proto='=http,https' ;;
+  esac
+
+  platform="$(target)"
+  if [ -z "$version" ]; then
+    version="$(latest)"
+  fi
+  version="${version#v}"
+  valid_version "$version" || die "\"$version\" is no sosie version"
+
+  name="sosie-$version-$platform"
+  archive="$name.tar.gz"
+  base="$releases/download/v$version"
+
+  tmp="$(mktemp -d 2>/dev/null || mktemp -d -t sosie)"
+  trap 'rm -rf "$tmp" ${stage:+"$stage"}' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  say "downloading $archive"
+  fetch "$base/$archive" "$tmp/$archive"
+  fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"
+
+  want="$(awk -v file="$archive" 'NF == 2 && ($2 == file || $2 == "*" file) { print $1; exit }' "$tmp/SHA256SUMS")"
+  [ -n "$want" ] || die "SHA256SUMS of v$version lists no $archive"
+  got="$(sha256 "$tmp/$archive")"
+  [ "$got" = "$want" ] || die "$archive has SHA-256 $got, SHA256SUMS lists $want; nothing was installed"
+
+  tar -xzf "$tmp/$archive" -C "$tmp"
+  [ -f "$tmp/$name/sosie" ] || die "$archive holds no $name/sosie"
+
+  mkdir -p "$dir"
+  stage="$(mktemp "$dir/.sosie.XXXXXX")"
+  cp "$tmp/$name/sosie" "$stage"
+  chmod 755 "$stage"
+  mv -f "$stage" "$dir/sosie"
+  stage=
+
+  say "installed $dir/sosie"
+  "$dir/sosie" --version
+  path_hint "$dir"
+}
+
+{ main "$@"; }

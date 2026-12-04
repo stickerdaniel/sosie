@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: { baseURL: `http://127.0.0.1:${port}` },
   projects: [
-    { name: "build", testMatch: "build.spec.ts" },
+    { name: "build", testMatch: ["build.spec.ts", "install.spec.ts"] },
     { name: "chromium", testMatch: SERVED, use: devices["Desktop Chrome"] },
     { name: "firefox", testMatch: SERVED, use: devices["Desktop Firefox"] },
     { name: "webkit", testMatch: SERVED, use: devices["Desktop Safari"] },

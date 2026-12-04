@@ -17,7 +17,7 @@
 </script>
 
 <Tabs.Root {id} bind:value={active} class="mx-auto mt-[30px] max-w-[640px] scroll-mt-6 text-left min-[900px]:mt-10">
-  <div class="mb-2 flex items-center gap-0.5">
+  <div class="mb-2 flex flex-wrap items-center gap-0.5">
     <Tabs.List aria-label="Install" class="flex gap-0.5">
       {#each tabs as tab (tab.label)}
         <Tabs.Trigger
@@ -27,7 +27,7 @@
         >
       {/each}
     </Tabs.List>
-    <a href={release.url} class="ml-auto inline-flex items-center gap-1 px-0.5 py-1.5 text-[13px] leading-[1.2] font-medium text-fg-muted hover:text-fg"
+    <a href="{release.repository}/releases/latest" class="ml-auto inline-flex items-center gap-1 px-0.5 py-1.5 text-[13px] leading-[1.2] font-medium text-fg-muted hover:text-fg"
       >All archives<Icon name="chev" size={12} /></a
     >
   </div>

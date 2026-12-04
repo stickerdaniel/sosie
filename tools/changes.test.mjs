@@ -14,6 +14,7 @@ const RUST = { rust: true, web: false, site: false };
 const RUST_SITE = { rust: true, web: false, site: true };
 const RUST_WEB = { rust: true, web: true, site: false };
 const SITE = { rust: false, web: false, site: true };
+const WEB_SITE = { rust: false, web: true, site: true };
 
 const CASES = {
   "crates/sosie-core/src/lib.rs": ALL,
@@ -22,6 +23,7 @@ const CASES = {
   "crates/sosie-web/tests/traces/comment.json": ALL,
   "crates/sosie-cli/src/main.rs": RUST_WEB,
   "crates/sosie-cli/Cargo.toml": ALL,
+  "crates/sosie-cli/src/input.rs": ALL,
   "crates/sosie-resolve-net/src/lib.rs": RUST,
   "assets/fonts/fonts.lock.json": ALL,
   "Cargo.toml": ALL,
@@ -53,7 +55,7 @@ const CASES = {
   "tools/golden-stamp.mjs": RUST_SITE,
   "unknown/new.txt": RUST_SITE,
   "site/src/lib/sosie/worker.ts": SITE,
-  "site/static/_headers": SITE,
+  "site/static/_headers": WEB_SITE,
   "site/package.json": SITE,
 };
 
@@ -153,57 +155,67 @@ test("a missing or zero base sets every flag", (t) => {
   assert.deepEqual(flagsFor(r, "1".repeat(40), head), ALL);
 });
 
-const needs = ({ rust, site }, results) => ({
-  changes: { result: "success", outputs: { rust: String(rust), web: "false", site: String(site) } },
+const needs = ({ rust, web, site }, results) => ({
+  changes: { result: "success", outputs: { rust: String(rust), web: String(web), site: String(site) } },
   ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])),
 });
 
+const ON = { rust: true, web: true, site: true };
+
 const rust = (result) => ({ check: result, test: result, determinism: result });
 
-const done = (result) => ({ ...rust(result), site: result });
+const done = (result) => ({ ...rust(result), wasm: result, site: result });
 
 test("ci passes when every job succeeded", () => {
-  assert.deepEqual(verdict(needs({ rust: true, site: true }, done("success"))), []);
+  assert.deepEqual(verdict(needs(ON, done("success"))), []);
 });
 
 test("ci passes when the Rust jobs skipped while rust is false", () => {
-  assert.deepEqual(verdict(needs({ rust: false, site: true }, { ...rust("skipped"), site: "success" })), []);
+  assert.deepEqual(verdict(needs({ ...ON, rust: false }, { ...done("success"), ...rust("skipped") })), []);
+});
+
+test("ci passes when wasm skipped while web is false", () => {
+  assert.deepEqual(verdict(needs({ ...ON, web: false }, { ...done("success"), wasm: "skipped" })), []);
 });
 
 test("ci passes when site skipped while site is false", () => {
-  assert.deepEqual(verdict(needs({ rust: true, site: false }, { ...rust("success"), site: "skipped" })), []);
+  assert.deepEqual(verdict(needs({ ...ON, site: false }, { ...done("success"), site: "skipped" })), []);
 });
 
 test("ci fails when a job skipped while its flag is true", () => {
-  assert.deepEqual(verdict(needs({ rust: true, site: true }, { ...done("success"), test: "skipped" })), ["test: skipped while rust is true"]);
-  assert.deepEqual(verdict(needs({ rust: true, site: true }, { ...done("success"), site: "skipped" })), ["site: skipped while site is true"]);
+  assert.deepEqual(verdict(needs(ON, { ...done("success"), test: "skipped" })), ["test: skipped while rust is true"]);
+  assert.deepEqual(verdict(needs(ON, { ...done("success"), wasm: "skipped" })), ["wasm: skipped while web is true"]);
+  assert.deepEqual(verdict(needs(ON, { ...done("success"), site: "skipped" })), ["site: skipped while site is true"]);
 });
 
 test("ci fails on a failed or cancelled job", () => {
-  assert.deepEqual(verdict(needs({ rust: true, site: true }, { ...done("success"), check: "failure", determinism: "cancelled" })), [
+  assert.deepEqual(verdict(needs(ON, { ...done("success"), check: "failure", determinism: "cancelled" })), [
     "check: failure while rust is true",
     "determinism: cancelled while rust is true",
   ]);
-  assert.deepEqual(verdict(needs({ rust: false, site: true }, { ...rust("skipped"), test: "failure", site: "success" })), ["test: failure while rust is false"]);
-  assert.deepEqual(verdict(needs({ rust: true, site: true }, { ...done("success"), site: "failure" })), ["site: failure while site is true"]);
-  assert.deepEqual(verdict(needs({ rust: true, site: false }, { ...rust("success"), site: "cancelled" })), ["site: cancelled while site is false"]);
+  assert.deepEqual(verdict(needs({ ...ON, rust: false }, { ...done("success"), ...rust("skipped"), test: "failure" })), ["test: failure while rust is false"]);
+  assert.deepEqual(verdict(needs(ON, { ...done("success"), wasm: "failure" })), ["wasm: failure while web is true"]);
+  assert.deepEqual(verdict(needs({ ...ON, web: false }, { ...done("success"), wasm: "cancelled" })), ["wasm: cancelled while web is false"]);
+  assert.deepEqual(verdict(needs(ON, { ...done("success"), site: "failure" })), ["site: failure while site is true"]);
+  assert.deepEqual(verdict(needs({ ...ON, site: false }, { ...done("success"), site: "cancelled" })), ["site: cancelled while site is false"]);
 });
 
 test("ci fails when changes did not succeed", () => {
-  const failed = { ...needs({ rust: false, site: false }, done("skipped")), changes: { result: "failure", outputs: {} } };
+  const failed = { ...needs({ rust: false, web: false, site: false }, done("skipped")), changes: { result: "failure", outputs: {} } };
   assert.deepEqual(verdict(failed), [
     "changes: failure",
     "check: skipped while rust is unset",
     "test: skipped while rust is unset",
     "determinism: skipped while rust is unset",
+    "wasm: skipped while web is unset",
     "site: skipped while site is unset",
   ]);
 });
 
 test("ci fails on a missing job and on a job without a rule", () => {
   const { determinism, site, ...rest } = done("success");
-  assert.deepEqual(verdict(needs({ rust: true, site: true }, { ...rest, wasm: "success" })), [
-    "wasm: no rule",
+  assert.deepEqual(verdict(needs(ON, { ...rest, deploy: "success" })), [
+    "deploy: no rule",
     "determinism: missing while rust is true",
     "site: missing while site is true",
   ]);

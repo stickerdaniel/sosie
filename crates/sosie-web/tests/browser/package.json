@@ -1,0 +1,19 @@
+{
+  "name": "sosie-web-browser",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22.18",
+    "bun": ">=1.4.5"
+  },
+  "scripts": {
+    "check": "tsc",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3"
+  }
+}

@@ -20,6 +20,7 @@ const WEB = [
   "tools/check-docs.mjs",
   ".github/workflows/ci.yml",
   "tools/changes.mjs",
+  "site/static/_headers",
 ];
 
 const NOT_SITE = [
@@ -35,9 +36,9 @@ const NOT_SITE = [
   "bench-budgets.json",
 ];
 
-const SITE = ["crates/sosie-cli/Cargo.toml"];
+const SITE = ["crates/sosie-cli/Cargo.toml", "crates/sosie-cli/src/input.rs"];
 
-export const GATES = { check: "rust", test: "rust", determinism: "rust", site: "site" };
+export const GATES = { check: "rust", test: "rust", determinism: "rust", wasm: "web", site: "site" };
 
 const matches = (path, patterns) => patterns.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p));
 

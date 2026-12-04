@@ -28,7 +28,7 @@ function capture(root, entry, theme) {
   return readJson(root, `tests/golden/page/comment/${theme}-${entry.width}/${entry.fixture}.json`);
 }
 
-function resolved(root, entry) {
+export function resolved(root, entry) {
   const fixture = readJson(root, `tests/fixtures/github/markdown/${entry.fixture}.json`);
   if (fixture.suite !== "parity") throw new Error(`${entry.id}: fixture ${entry.fixture} is not in the parity suite`);
   const cap = capture(root, entry, "light");

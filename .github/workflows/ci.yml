@@ -44,14 +44,15 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: forbid(unsafe_code) in every crate
         run: tools/check-forbid-unsafe.sh
-      - name: No C build in sosie-core
+      - name: No C build in sosie-core and sosie-web
         run: |
           cargo tree -p sosie-core --locked -e normal,build --prefix none --format '{p}' > core-tree.txt
-          if grep -E '^(cc|ring|aws-lc-sys|aws-lc-rs|openssl-sys|cmake) ' core-tree.txt; then
-            echo "sosie-core depends on a C build" >&2
+          cargo tree -p sosie-web --target wasm32-unknown-unknown --locked -e normal,build --prefix none --format '{p}' > web-tree.txt
+          if grep -E '^(cc|ring|aws-lc-sys|aws-lc-rs|openssl-sys|cmake) ' core-tree.txt web-tree.txt; then
+            echo "sosie-core or sosie-web depends on a C build" >&2
             exit 1
           fi
-          wc -l < core-tree.txt
+          wc -l core-tree.txt web-tree.txt
       - name: Golden stamps
         run: node tools/golden-stamp.mjs --check
       - name: Generated GitHub rules
@@ -148,6 +149,44 @@ jobs:
       - name: Determinism
         run: cargo test -p sosie-core --release --locked --test determinism
 
+  wasm:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: crates/sosie-web/tests/browser/package.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: target/wasm-bindgen-cli
+          key: wasm-bindgen-cli-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: WebAssembly module
+        run: crates/sosie-web/scripts/build-wasm.sh target/sosie-web-pkg
+      - name: Clippy for wasm32
+        run: cargo clippy -p sosie-web --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: Native binary
+        run: cargo build --release --locked -p sosie-cli
+      - name: Install
+        working-directory: crates/sosie-web/tests/browser
+        run: bun install --frozen-lockfile
+      - name: Types
+        working-directory: crates/sosie-web/tests/browser
+        run: bun run check
+      - name: Browsers
+        working-directory: crates/sosie-web/tests/browser
+        run: bunx playwright install --with-deps chromium firefox webkit
+      - name: Size and byte gate in Chromium, Firefox and WebKit
+        working-directory: crates/sosie-web/tests/browser
+        run: bun run test
+
   site:
     needs: changes
     if: needs.changes.outputs.site == 'true'
@@ -188,7 +227,7 @@ jobs:
         run: bun run test
 
   ci:
-    needs: [changes, check, test, determinism, site]
+    needs: [changes, check, test, determinism, wasm, site]
     if: always()
     runs-on: ubuntu-latest
     steps:

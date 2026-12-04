@@ -15,8 +15,8 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 60;
-const FALLBACK_FIXTURES: usize = 15;
+const PARITY_FIXTURES: usize = 61;
+const FALLBACK_FIXTURES: usize = 14;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -164,7 +164,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_sixty_parity_and_fifteen_fallback_bodies() {
+fn fixture_suites_hold_61_parity_and_14_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -399,6 +399,87 @@ fn page_fixtures_within_the_gates() {
         })
         .collect();
     assert!(above.is_empty(), "pools above budget B: {above:#?}");
+}
+
+#[derive(Deserialize)]
+struct AlertColors {
+    border: [u8; 3],
+    title: [u8; 3],
+}
+
+#[derive(Deserialize)]
+struct Alerts {
+    #[serde(rename = "bodyHtml")]
+    body_html: String,
+    github: BTreeMap<String, BTreeMap<String, AlertColors>>,
+}
+
+#[test]
+fn alerts_draw_border_icon_and_title_in_githubs_colors() {
+    let fonts = all_fonts();
+    let alerts: Alerts = json("tests/fixtures/github/alerts.json");
+    for (variant, theme) in [("light", Theme::Light), ("dark", Theme::Dark)] {
+        let out = render_markdown(&fonts, &alerts.body_html, &Options::new(800.0, theme))
+            .unwrap_or_else(|e| panic!("{variant}: {e}"));
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).expect("rasterize");
+        let count = |x0: f32, x1: f32, y0: f32, y1: f32, rgb: [u8; 3]| {
+            let px = |v: f32| (v * DPR).round() as u32;
+            (px(y0)..px(y1))
+                .flat_map(|y| (px(x0)..px(x1)).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let i = ((y * pm.width + x) * 4) as usize;
+                    pm.rgba[i..i + 4] == [rgb[0], rgb[1], rgb[2], 255]
+                })
+                .count()
+        };
+        let geo = &out.geometry;
+        assert_eq!(geo.blocks.len(), geo.texts.len(), "one text per paragraph");
+        for (kind, label) in [
+            ("note", "Note"),
+            ("tip", "Tip"),
+            ("important", "Important"),
+            ("warning", "Warning"),
+            ("caution", "Caution"),
+        ] {
+            let want = &alerts.github[variant][kind];
+            let i = geo
+                .texts
+                .iter()
+                .position(|t| t.lines.len() == 1 && t.lines[0].text == label)
+                .unwrap_or_else(|| panic!("{variant} {kind}: no title line"));
+            let row = geo.blocks[i].rect;
+            let line = &geo.texts[i].lines[0];
+            let (top, bottom) = (row.y, row.y + row.h);
+            let border = count(0.0, 3.0, top, bottom, want.border);
+            assert_eq!(
+                border,
+                (3.0 * DPR * row.h * DPR) as usize,
+                "{variant} {kind}: border pixels"
+            );
+            assert!(
+                count(19.0, 35.0, top, bottom, want.title) > 20,
+                "{variant} {kind}: no octicon in the title color"
+            );
+            assert!(
+                count(line.x, line.x + line.width, top, bottom, want.title) > 20,
+                "{variant} {kind}: no title text in the title color"
+            );
+        }
+        let note: Vec<String> = geo.texts[1]
+            .lines
+            .iter()
+            .map(|l| normalize(&l.text))
+            .collect();
+        assert_eq!(
+            note,
+            [
+                "Useful information that users should know.",
+                "A second line after a soft break."
+            ],
+            "{variant}: the br inside the alert breaks the line"
+        );
+    }
 }
 
 fn body() -> &'static str {

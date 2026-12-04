@@ -19,6 +19,12 @@ pub(crate) struct Syntax {
     pub italic: bool,
 }
 
+pub(crate) struct Alert {
+    pub class: &'static str,
+    pub border: Rgba,
+    pub title: Rgba,
+}
+
 pub(crate) struct Palette {
     pub background: Rgba,
     pub fg: Rgba,
@@ -31,6 +37,7 @@ pub(crate) struct Palette {
     pub pre_background: Rgba,
     pub h6: Rgba,
     pub syntax: &'static [Syntax],
+    pub alerts: [Alert; 5],
 }
 
 pub(crate) struct DiffPalette {
@@ -141,6 +148,13 @@ pub(crate) const LIGHT: Palette = Palette {
         Syntax { class: "pl-sg", color: Rgba { r: 129, g: 139, b: 152, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-corl", color: Rgba { r: 10, g: 48, b: 105, a: 255 }, background: None, weight: 400, italic: false },
     ],
+    alerts: [
+        Alert { class: "markdown-alert-note", border: Rgba { r: 9, g: 105, b: 218, a: 255 }, title: Rgba { r: 9, g: 105, b: 218, a: 255 } },
+        Alert { class: "markdown-alert-tip", border: Rgba { r: 26, g: 127, b: 55, a: 255 }, title: Rgba { r: 26, g: 127, b: 55, a: 255 } },
+        Alert { class: "markdown-alert-important", border: Rgba { r: 130, g: 80, b: 223, a: 255 }, title: Rgba { r: 130, g: 80, b: 223, a: 255 } },
+        Alert { class: "markdown-alert-warning", border: Rgba { r: 154, g: 103, b: 0, a: 255 }, title: Rgba { r: 154, g: 103, b: 0, a: 255 } },
+        Alert { class: "markdown-alert-caution", border: Rgba { r: 207, g: 34, b: 46, a: 255 }, title: Rgba { r: 209, g: 36, b: 47, a: 255 } },
+    ],
 };
 
 pub(crate) const DARK: Palette = Palette {
@@ -183,6 +197,13 @@ pub(crate) const DARK: Palette = Palette {
         Syntax { class: "pl-ba", color: Rgba { r: 145, g: 152, b: 161, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-sg", color: Rgba { r: 61, g: 68, b: 77, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-corl", color: Rgba { r: 165, g: 214, b: 255, a: 255 }, background: None, weight: 400, italic: false },
+    ],
+    alerts: [
+        Alert { class: "markdown-alert-note", border: Rgba { r: 31, g: 111, b: 235, a: 255 }, title: Rgba { r: 68, g: 147, b: 248, a: 255 } },
+        Alert { class: "markdown-alert-tip", border: Rgba { r: 35, g: 134, b: 54, a: 255 }, title: Rgba { r: 63, g: 185, b: 80, a: 255 } },
+        Alert { class: "markdown-alert-important", border: Rgba { r: 137, g: 87, b: 229, a: 255 }, title: Rgba { r: 171, g: 125, b: 248, a: 255 } },
+        Alert { class: "markdown-alert-warning", border: Rgba { r: 158, g: 106, b: 3, a: 255 }, title: Rgba { r: 210, g: 153, b: 34, a: 255 } },
+        Alert { class: "markdown-alert-caution", border: Rgba { r: 218, g: 54, b: 51, a: 255 }, title: Rgba { r: 248, g: 81, b: 73, a: 255 } },
     ],
 };
 

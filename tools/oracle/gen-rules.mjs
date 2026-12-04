@@ -132,6 +132,14 @@ function diffPalette(theme) {
 };`;
 }
 
+const ALERTS = [
+  ["note", "accent"],
+  ["tip", "success"],
+  ["important", "done"],
+  ["warning", "attention"],
+  ["caution", "danger"],
+];
+
 function palette(theme) {
   const t = tokens[theme];
   const v = `${theme}-800`;
@@ -142,6 +150,7 @@ function palette(theme) {
     const back = bg ? `Some(${rgba(hex(t[`color-prettylights-syntax-${bg}`]))})` : "None";
     return `        Syntax { class: "${cls}", color: ${rgba(fg)}, background: ${back}, weight: ${weight ?? 400}, italic: ${italic ?? false} },`;
   });
+  const alerts = ALERTS.map(([kind, token]) => `        Alert { class: "markdown-alert-${kind}", border: ${rgba(hex(t[`borderColor-${token}-emphasis`]))}, title: ${rgba(hex(t[`fgColor-${token}`]))} },`).join("\n");
   return `pub(crate) const ${theme.toUpperCase()}: Palette = Palette {
     background: ${rgba(hex(t["bgColor-default"]))},
     fg: ${c("body")},
@@ -155,6 +164,9 @@ function palette(theme) {
     h6: ${c("h6")},
     syntax: &[
 ${syntax.join("\n")}
+    ],
+    alerts: [
+${alerts}
     ],
 };`;
 }
@@ -195,6 +207,12 @@ pub(crate) struct Syntax {
     pub italic: bool,
 }
 
+pub(crate) struct Alert {
+    pub class: &'static str,
+    pub border: Rgba,
+    pub title: Rgba,
+}
+
 pub(crate) struct Palette {
     pub background: Rgba,
     pub fg: Rgba,
@@ -207,6 +225,7 @@ pub(crate) struct Palette {
     pub pre_background: Rgba,
     pub h6: Rgba,
     pub syntax: &'static [Syntax],
+    pub alerts: [Alert; ${ALERTS.length}],
 }
 
 pub(crate) struct DiffPalette {

@@ -87,7 +87,7 @@ export const SUPPORTED = [
 
 export const FALLBACK = [
   { key: "f01-table", element: "table", body: "| Gate | Limit |\n| --- | --- |\n| pixel | 0.815 % |\n| height | 1 px |" },
-  { key: "f02-alert", element: "div.markdown-alert", body: "> [!NOTE]\n> An alert draws an octicon and a colored bar." },
+  { key: "f02-alert", suite: "parity", body: "> [!NOTE]\n> An alert draws an octicon and a colored bar." },
   { key: "f03-task-list", element: "input", body: "- [x] seed the fixtures\n- [ ] capture them" },
   { key: "f04-image", element: "img", body: "An image: ![octocat](https://github.githubassets.com/images/icons/emoji/octocat.png)" },
   { key: "f05-details", element: "details", body: "<details>\n<summary>Closed details</summary>\n\nHidden text.\n\n</details>" },

@@ -158,7 +158,7 @@
       "crop": "content box of the comment's innermost .markdown-body",
       "inputs": {
         "tests/fixtures/github/markdown/f01-table.json": "b814f5786ce929b256eec3de489c2ca695f1a8026597b551afa899014fbb38ed",
-        "tests/fixtures/github/markdown/f02-alert.json": "fcb0f8b0b94ff154deb290573bc6c45e9b4129b461a65544e79c6c08e24cfe5b",
+        "tests/fixtures/github/markdown/f02-alert.json": "c36cb019bea7d15d37bb62976c9cbef13d21b5bf3184fe65be428d9a2171942f",
         "tests/fixtures/github/markdown/f03-task-list.json": "a0809b3b6c5a3b1ece53100df3e3d253404220b4418c590f0f96abed89b9a0f9",
         "tests/fixtures/github/markdown/f04-image.json": "8c37cf0a3edfd16b2f6d2ef07f57c11e93c73409606c8e866fbe40923fe34a79",
         "tests/fixtures/github/markdown/f05-details.json": "bd5492f9778ba464ecad8dbc5958c0f875a7c950529399497c18c8b5a8bde8d4",
@@ -544,7 +544,7 @@
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
-        "tools/canary/seed.mjs": "032aed7f1d751fdf9aea002e6d49bc97d6ed9d5758f8d1328225d19e536a55cc"
+        "tools/canary/seed.mjs": "71673e58c83a3f4b93d4c4c1b34dc1c9b7d62ad1548739fe0de55e96b985ff07"
       },
       "capture": {
         "reference": {
@@ -599,7 +599,7 @@
       "inputs": {
         "tests/fixtures/github/avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png": "46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d",
         "tests/fixtures/github/markdown/f01-table.json": "b814f5786ce929b256eec3de489c2ca695f1a8026597b551afa899014fbb38ed",
-        "tests/fixtures/github/markdown/f02-alert.json": "fcb0f8b0b94ff154deb290573bc6c45e9b4129b461a65544e79c6c08e24cfe5b",
+        "tests/fixtures/github/markdown/f02-alert.json": "c36cb019bea7d15d37bb62976c9cbef13d21b5bf3184fe65be428d9a2171942f",
         "tests/fixtures/github/markdown/f03-task-list.json": "a0809b3b6c5a3b1ece53100df3e3d253404220b4418c590f0f96abed89b9a0f9",
         "tests/fixtures/github/markdown/f04-image.json": "8c37cf0a3edfd16b2f6d2ef07f57c11e93c73409606c8e866fbe40923fe34a79",
         "tests/fixtures/github/markdown/f05-details.json": "bd5492f9778ba464ecad8dbc5958c0f875a7c950529399497c18c8b5a8bde8d4",
@@ -844,7 +844,7 @@
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
-        "tools/canary/seed.mjs": "032aed7f1d751fdf9aea002e6d49bc97d6ed9d5758f8d1328225d19e536a55cc"
+        "tools/canary/seed.mjs": "71673e58c83a3f4b93d4c4c1b34dc1c9b7d62ad1548739fe0de55e96b985ff07"
       },
       "capture": {
         "reference": {

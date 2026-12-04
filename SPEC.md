@@ -100,9 +100,9 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 
 - Options: width 200 to 2,000 CSS px, dpr 1 to 4, font scale 0.5 to 2, theme light or dark, `page_y` from 0 to below 1. Each value outside its range fails with its code: `width-out-of-range`, `dpr-out-of-range`, `font-scale-out-of-range`, `page-y-out-of-range`.
 - Input limits: at most 1 MiB of HTML (`html-too-large`, checked before parsing) and an element depth of at most 128 (`nesting-too-deep`, checked after every 512 bytes of parsing, so a deeper body stops the parse early). The output limits of Limits apply to the drawn surface (`output-too-large`).
-- Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`. Inline: `strong`, `b`, `em`, `i`, `del`, `s`, `strike`, `code`, `tt`, `a`, `g-emoji`, `br`, `span`. Top-level lists draw disc and decimal markers, a list inside a list circle and lower roman, deeper lists square and lower alpha.
+- Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`, `div.markdown-alert`. Inline: `strong`, `b`, `em`, `i`, `del`, `s`, `strike`, `code`, `tt`, `a`, `g-emoji`, `br`, `span`. Top-level lists draw disc and decimal markers, a list inside a list circle and lower roman, deeper lists square and lower alpha.
 - Code blocks: the `pl-*` classes of GitHub's highlighter map to the prettylights tokens of `assets/primer-tokens.json`, with the class map of github-markdown-css 5.9.0. A line wider than the block is clipped at its edge and counted in `clipped_lines`.
-- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. The 15 fallback fixtures (table, alert, task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
+- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. The 14 fallback fixtures (table, task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
 - Layout runs left to right. The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left.
 - `page_y` is the fractional page y of the surface's top in CSS px. Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body. A standalone render uses 0.
 
@@ -110,6 +110,7 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 | --- | --- | --- |
 | Fonts, sizes, line heights, margins, paddings, borders, radii and colors of each element | captured | `crates/sosie-core/rules/github-web.json`, computed styles from 8 github.com pages in 4 variants by `tools/oracle/capture-rules.mjs`; `tools/oracle/gen-rules.mjs` writes `src/github/rules.rs`, CI checks it is current. Every captured `h6` is a last child, so h6 takes the bottom margin that h1 to h5 share |
 | `pl-*` class to token | source | github-markdown-css 5.9.0, `github-markdown.css` |
+| Alerts: padding 8 px by 16 px, the quote border width, a 16 px bottom margin, a title row of weight 500 and line height 1 with the 16 px octicon 8 px before the text, both centered on the row; border and title colors are the `borderColor-*-emphasis` and `fgColor-*` tokens of `assets/primer-tokens.json` for accent (note), success (tip), done (important), attention (warning) and danger (caution) | source, captured | github-markdown-css 5.9.0, `.markdown-alert`; computed styles on github.com on 2026-12-04 in `tests/fixtures/github/alerts.json`; the `f02-alert` page captures |
 | Text y: the top of the text's parent box, the line box or a `code` box, rounds to whole CSS px on the page, then the integer ascent is added | source, probe | Blink `PhysicalBoxRect`, `core/paint/text_fragment_painter.cc:60` to 87, parent offset `core/paint/box_fragment_painter.cc:735` to 747 and 2096 to 2108; reference probe: 16 of 16 predicted glyph rows |
 | Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
 | Each inline item starts at the sum of the earlier items' widths, each rounded up to 1/64 px, with FreeType advances | source, probe | Blink `ShapeResult::SnappedWidth`, `platform/fonts/shaping/shape_result.h:173`, `core/layout/inline/line_breaker.cc:1437` to 1454; reference probe: `del` starts at 84.671875 and 203.296875 px |
@@ -164,6 +165,7 @@ sosie draws the comment box with its header, avatar, author, relative time and b
 - `g-emoji`: emoji
 - `ul`, `ol` and `li`: bulleted and numbered lists, also nested
 - `blockquote`: quotes, also nested
+- `div.markdown-alert`: alerts of the five kinds, each with its octicon, border color and title color
 - `hr`: horizontal rules
 - `pre` and `div.highlight`: code blocks with GitHub's syntax colors
 - `one-line`, `multi-line` and `across-deleted`: suggested changes on one line, on several lines and across a deleted line
@@ -179,7 +181,6 @@ A fallback element draws its text in the style around it, and the render reports
 | Element | Content | Warning |
 | --- | --- | --- |
 | `table` | tables | `unsupported-element` |
-| `div.markdown-alert` | alerts | `unsupported-element` |
 | `input` | task list checkboxes | `unsupported-element` |
 | `img` | images in the body | `unsupported-element` |
 | `details` | collapsed sections | `unsupported-element` |
@@ -225,7 +226,7 @@ Every gate compares sosie with the Chromium reference of [Goldens](#goldens). Th
 | Suite | Chromium captures |
 | --- | --- |
 | Comments on issue and pull request pages | 160 |
-| Markdown bodies | 240 |
+| Markdown bodies | 244 |
 | Synthetic text and fills | 480 |
 | Review threads and whole reviews on a pull request page | 216 |
 
@@ -284,14 +285,14 @@ Text captures: 384. Fill captures: 96. 56 captures lie above B, none above 1.5 %
 
 ### Markdown pages
 
-The 60 parity fixtures in 4 variants give 240 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
+The 61 parity fixtures in 4 variants give 244 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 120 | 0.3355 / 1.2470 % | 1.1511 % (dark-800/m09-mention) |
-| light | 120 | 0.3210 / 1.6965 % | 1.0729 % (light-390/m11-emoji-codes) |
+| dark | 122 | 0.3358 / 1.2471 % | 1.1511 % (dark-800/m09-mention) |
+| light | 122 | 0.3211 / 1.6960 % | 1.0729 % (light-390/m11-emoji-codes) |
 
-All 240 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
+All 244 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
 ### Comment pages
 

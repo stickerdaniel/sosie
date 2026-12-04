@@ -92,7 +92,7 @@ written. A single word wider than 250 px is a metrics.json error.
         options: &[PAGE_WIDTH, DPR, FONT_SCALE, FORMAT, FAST],
         summary: "Render a resolved GitHub surface in light and dark",
         details: concat!(
-            "Draws the surface of resolved.json (kind markdown or comment) without a\nnetwork connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.\n\n",
+            "Draws the surface of resolved.json (kind markdown, comment, review-comment\nor review) without a network connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.\n\n",
             png_receivers!()
         ),
     },

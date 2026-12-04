@@ -148,7 +148,10 @@ fn global_help_lists_every_command_and_version_prints_the_version() {
     for flag in ["--version", "-V"] {
         let out = sosie(&dir, &[flag]);
         assert_eq!(out.status.code(), Some(0));
-        assert_eq!(text(&out.stdout), "sosie 0.1.0\n");
+        assert_eq!(
+            text(&out.stdout),
+            concat!("sosie ", env!("CARGO_PKG_VERSION"), "\n")
+        );
     }
     fails(
         &sosie(&dir, &[]),

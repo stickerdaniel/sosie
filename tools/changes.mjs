@@ -35,7 +35,9 @@ const NOT_SITE = [
   "bench-budgets.json",
 ];
 
-export const GATES = { check: "rust", test: "rust", determinism: "rust" };
+const SITE = ["crates/sosie-cli/Cargo.toml"];
+
+export const GATES = { check: "rust", test: "rust", determinism: "rust", site: "site" };
 
 const matches = (path, patterns) => patterns.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p));
 
@@ -43,7 +45,7 @@ export function classify(path) {
   return {
     rust: !path.startsWith("site/"),
     web: matches(path, WEB),
-    site: !matches(path, NOT_SITE),
+    site: matches(path, SITE) || !matches(path, NOT_SITE),
   };
 }
 

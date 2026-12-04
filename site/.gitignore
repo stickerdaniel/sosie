@@ -1,0 +1,8 @@
+/node_modules/
+/.svelte-kit/
+/build/
+/.pages/
+/static/wasm/
+/test-results/
+/playwright-report/
+/.wrangler/

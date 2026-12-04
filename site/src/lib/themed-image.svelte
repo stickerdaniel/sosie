@@ -29,6 +29,23 @@
       class={["block h-auto max-w-full", shown[image.theme]]}
     />
   {:else}
-    <svg aria-hidden="true" viewBox="0 0 {image.width} {image.height}" width={image.width} height={image.height} class={["block h-auto max-w-full", shown[image.theme]]}></svg>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 {image.width} {image.height}"
+      width={image.width}
+      height={image.height}
+      class={["block h-auto max-w-full [@media(scripting:none)]:hidden", shown[image.theme]]}
+    ></svg>
+    <noscript
+      ><img
+        src={image.src}
+        width={image.width}
+        height={image.height}
+        {alt}
+        decoding="async"
+        data-theme-image={image.theme}
+        class={["block h-auto max-w-full", shown[image.theme]]}
+      /></noscript
+    >
   {/if}
 {/each}

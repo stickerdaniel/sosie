@@ -5,7 +5,7 @@ use serde::Deserialize;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Dispatch, Rendered, WarningCode};
-use sosie_core::{decode_media, Fonts, Item, Limits, Rect, Theme};
+use sosie_core::{decode_media, Fonts, ImageError, Item, Limits, Rect, Theme};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -288,6 +288,13 @@ fn an_svg_image_shows_its_alt_text_and_other_markup_the_icon() {
     let page = answer(b"<!DOCTYPE html><html><body><svg viewBox=\"0 0 1 1\"/></body></html>");
     let out = render(&fonts, &f, Theme::Light, page);
     assert_eq!(drawn(&out).len(), 1);
+    for bytes in [
+        &b"<?xml version=\"1.0\"?><svgError>Access denied</svgError>"[..],
+        &b"<svg"[..],
+    ] {
+        let out = render(&fonts, &f, Theme::Light, answer(bytes));
+        assert_eq!(drawn(&out).len(), 1);
+    }
 }
 
 #[test]
@@ -342,4 +349,123 @@ fn a_repeated_image_decodes_once_within_the_decode_budget() {
     let none = render_with(0);
     assert!(drawn(&none).is_empty());
     assert!(missing(&none), "{:?}", none.report.warnings);
+}
+
+fn linked(urls: &[String]) -> String {
+    urls.iter()
+        .map(|u| {
+            format!(
+                "<p><a href=\"{u}\"><img src=\"{u}\" alt=\"g\" style=\"max-width: 100%;\"></a></p>"
+            )
+        })
+        .collect()
+}
+
+fn gif(screen: (u16, u16), frame: (u16, u16)) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut encoder =
+            gif::Encoder::new(&mut out, screen.0, screen.1, &[0, 0, 0, 255, 255, 255]).unwrap();
+        let pixels = vec![1u8; usize::from(frame.0) * usize::from(frame.1)];
+        let frame = gif::Frame {
+            width: frame.0,
+            height: frame.1,
+            buffer: pixels.into(),
+            ..gif::Frame::default()
+        };
+        encoder.write_frame(&frame).unwrap();
+    }
+    out
+}
+
+#[test]
+fn a_gif_frame_counts_its_own_size_against_the_limits() {
+    let wide = gif((1, 1), (5000, 1));
+    assert!(matches!(
+        decode_media(&wide, &Limits::default()),
+        Err(ImageError::Limit(_))
+    ));
+    let fonts = all_fonts();
+    let big = Arc::<[u8]>::from(gif((1, 1), (1000, 1000)));
+    let urls: Vec<String> = (0..5)
+        .map(|i| format!("https://camo.githubusercontent.com/g{i}"))
+        .collect();
+    let opts = Options {
+        media: Media::new(
+            urls.iter()
+                .map(|u| (u.clone(), Fetched::Loaded(big.clone()))),
+        ),
+        limits: Limits {
+            max_media_decoded: 10_000_000,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &linked(&urls), &opts).unwrap();
+    assert_eq!(out.media.decoded, 2 * 4_000_004);
+    assert_eq!(drawn(&out).len(), 2);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+}
+
+#[test]
+fn a_failed_decode_keeps_its_cost_charged() {
+    let mut corrupt = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut corrupt, 1000, 1000);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer
+            .write_image_data(&vec![7u8; 1000 * 1000 * 4])
+            .unwrap();
+        writer.finish().unwrap();
+    }
+    let crc = corrupt.len() - 13;
+    corrupt[crc] ^= 0xff;
+    let fonts = all_fonts();
+    let card = fixture("i01-image-in-text");
+    let urls: Vec<String> = (0..2)
+        .map(|i| format!("https://camo.githubusercontent.com/c{i}"))
+        .collect();
+    let corrupt = Arc::<[u8]>::from(corrupt);
+    let media = Media::new(
+        urls.iter()
+            .map(|u| (u.clone(), Fetched::Loaded(corrupt.clone())))
+            .chain(
+                card.media
+                    .iter()
+                    .map(|(u, file)| (u.clone(), Fetched::Loaded(pinned(file).into()))),
+            ),
+    );
+    let card_bytes = 240 * 160 * 4;
+    let opts = Options {
+        media,
+        limits: Limits {
+            max_media_decoded: 2 * 4_000_000 + card_bytes - 4,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let html = format!("{}{}", linked(&urls), card.body_html);
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert_eq!(out.media.decoded, 2 * 4_000_000);
+    let sizes: Vec<(u32, u32)> = drawn(&out).iter().map(|b| (b.width, b.height)).collect();
+    assert_eq!(sizes, [(32, 32), (32, 32)]);
+}
+
+#[test]
+fn an_image_wider_than_any_output_shows_its_alt_text() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let (url, file) = f.media.iter().next().unwrap();
+    let html = format!(
+        "<table><tbody><tr><td><a href=\"{url}\"><img src=\"{url}\" width=\"1000000000000000000\" alt=\"a\"></a></td></tr></tbody></table>"
+    );
+    let opts = Options {
+        media: Media::new([(url.clone(), Fetched::Loaded(pinned(file).into()))]),
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(drawn(&out).is_empty());
+    assert!(missing(&out), "{:?}", out.report.warnings);
 }

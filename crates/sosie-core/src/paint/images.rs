@@ -88,27 +88,72 @@ pub fn decode_media(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError>
     })
 }
 
-fn gif_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
-    let corrupt = |e: gif::DecodingError| ImageError::Corrupt(e.to_string());
+type GifFrame = (u32, u32, usize, usize, usize, usize);
+
+pub fn media_cost(bytes: &[u8], limits: &Limits) -> Result<u64, ImageError> {
+    let limits = limits.media();
+    limits.image_bytes(bytes.len())?;
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        let (_, (width, height, _, _, fw, fh)) = gif_header(bytes, &limits)?;
+        Ok((u64::from(width) * u64::from(height) + fw as u64 * fh as u64) * 4)
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        let decoder = webp::WebPDecoder::new(Cursor::new(bytes))
+            .map_err(|e| ImageError::Corrupt(e.to_string()))?;
+        let (width, height) = decoder.dimensions();
+        Ok(limits.image_size(width, height)?)
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Ok(png_plan(bytes, &limits)?.rgba)
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        let (_, width, height) = jpeg_header(bytes, &limits)?;
+        Ok(limits.image_size(width, height)?)
+    } else {
+        Err(ImageError::Unsupported)
+    }
+}
+
+fn gif_corrupt(e: gif::DecodingError) -> ImageError {
+    ImageError::Corrupt(e.to_string())
+}
+
+fn gif_header<'b>(
+    bytes: &'b [u8],
+    limits: &Limits,
+) -> Result<(gif::Decoder<Cursor<&'b [u8]>>, GifFrame), ImageError> {
     let mut options = gif::DecodeOptions::new();
     options.set_color_output(gif::ColorOutput::RGBA);
     let budget = std::num::NonZeroU64::new(limits.max_image_pixels.saturating_mul(4).max(1))
         .unwrap_or(std::num::NonZeroU64::MIN);
     options.set_memory_limit(gif::MemoryLimit::Bytes(budget));
-    let mut decoder = options.read_info(Cursor::new(bytes)).map_err(corrupt)?;
+    let mut decoder = options.read_info(Cursor::new(bytes)).map_err(gif_corrupt)?;
     let (width, height) = (u32::from(decoder.width()), u32::from(decoder.height()));
     limits.image_size(width, height)?;
-    let mut canvas = vec![0u8; width as usize * height as usize * 4];
     let frame = decoder
-        .read_next_frame()
-        .map_err(corrupt)?
+        .next_frame_info()
+        .map_err(gif_corrupt)?
         .ok_or_else(|| ImageError::Corrupt("GIF without a frame".to_string()))?;
     let (left, top) = (usize::from(frame.left), usize::from(frame.top));
-    let fw = usize::from(frame.width);
-    if fw == 0 || frame.height == 0 || frame.buffer.len() != fw * usize::from(frame.height) * 4 {
+    let (fw, fh) = (frame.width, frame.height);
+    if fw == 0 || fh == 0 {
         return Err(ImageError::Corrupt("GIF frame without pixels".to_string()));
     }
-    for (y, row) in frame.buffer.chunks_exact(fw * 4).enumerate() {
+    limits.image_size(u32::from(fw), u32::from(fh))?;
+    Ok((
+        decoder,
+        (width, height, left, top, usize::from(fw), usize::from(fh)),
+    ))
+}
+
+fn gif_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let (mut decoder, (width, height, left, top, fw, fh)) = gif_header(bytes, limits)?;
+    if decoder.buffer_size() != fw * fh * 4 {
+        return Err(ImageError::Corrupt(
+            "GIF frame buffer of another size".to_string(),
+        ));
+    }
+    let mut buffer = vec![0u8; fw * fh * 4];
+    decoder.read_into_buffer(&mut buffer).map_err(gif_corrupt)?;
+    let mut canvas = vec![0u8; width as usize * height as usize * 4];
+    for (y, row) in buffer.chunks_exact(fw * 4).enumerate() {
         let cy = top + y;
         if cy >= height as usize || left >= width as usize {
             continue;
@@ -276,20 +321,31 @@ fn png_error(e: png::DecodingError, budget: u64) -> ImageError {
     }
 }
 
-fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
-    let corrupt = |e: zune_jpeg::errors::DecodeErrors| ImageError::Corrupt(format!("{e:?}"));
+fn jpeg_corrupt(e: zune_jpeg::errors::DecodeErrors) -> ImageError {
+    ImageError::Corrupt(format!("{e:?}"))
+}
+
+fn jpeg_header<'b>(
+    bytes: &'b [u8],
+    limits: &Limits,
+) -> Result<(JpegDecoder<Cursor<&'b [u8]>>, u32, u32), ImageError> {
     let options = DecoderOptions::default()
         .set_max_width(usize::from(u16::MAX))
         .set_max_height(usize::from(u16::MAX))
         .jpeg_set_out_colorspace(ColorSpace::RGBA);
     let mut decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
-    decoder.decode_headers().map_err(corrupt)?;
+    decoder.decode_headers().map_err(jpeg_corrupt)?;
     let info = decoder
         .info()
         .ok_or_else(|| ImageError::Corrupt("JPEG header without a frame".to_string()))?;
     let (width, height) = (u32::from(info.width), u32::from(info.height));
     limits.image_size(width, height)?;
-    let rgba = decoder.decode().map_err(corrupt)?;
+    Ok((decoder, width, height))
+}
+
+fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
+    let rgba = decoder.decode().map_err(jpeg_corrupt)?;
     if rgba.len() != width as usize * height as usize * 4 {
         return Err(ImageError::Corrupt(format!(
             "JPEG decoded to {} bytes for {width} by {height} px",

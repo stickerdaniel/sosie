@@ -11,7 +11,7 @@ use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
-use crate::paint::{decode_image, decode_media, mip, Bitmap, ImageError};
+use crate::paint::{decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 use crate::text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
     Paragraph, TextLayout, TextStyle, WhiteSpace,
@@ -2263,22 +2263,18 @@ impl<'a> Engine<'a> {
     }
 
     fn decode(&mut self, bytes: &[u8]) -> Result<Bitmap, Failed> {
-        let left = self
-            .limits
-            .max_media_decoded
-            .saturating_sub(self.spent.decoded)
-            / 4;
-        let limits = Limits {
-            max_media_pixels: self.limits.max_media_pixels.min(left),
-            ..*self.limits
-        };
-        let bitmap = decode_media(bytes, &limits).map_err(|e| match e {
+        let failed = |e: ImageError| match e {
             ImageError::Corrupt(_) => Failed::Broken,
             ImageError::Unsupported if !is_svg(bytes) => Failed::Broken,
             _ => Failed::Absent,
-        })?;
-        self.spent.decoded += bitmap.premultiplied.len() as u64;
-        Ok(bitmap)
+        };
+        let cost = media_cost(bytes, self.limits).map_err(failed)?;
+        let spent = self.spent.decoded.saturating_add(cost);
+        if spent > self.limits.max_media_decoded {
+            return Err(Failed::Absent);
+        }
+        self.spent.decoded = spent;
+        decode_media(bytes, self.limits).map_err(failed)
     }
 
     fn image(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> Shown {
@@ -2310,6 +2306,10 @@ impl<'a> Engine<'a> {
             Err(Failed::Absent) => return Shown::Absent,
         };
         let (w, h) = self.image_size(id, ctx, (width, height));
+        let most = self.limits.max_height_px as f32;
+        if !(w * self.dpr <= most && h * self.dpr <= most) {
+            return Shown::Absent;
+        }
         let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
         let at = (url.to_string(), target.0, target.1);
         let bitmap = match self.drawn.get(&at) {
@@ -3106,7 +3106,9 @@ fn is_svg(bytes: &[u8]) -> bool {
         } else if rest.starts_with(b"<!") {
             end(b">")
         } else {
-            return rest.len() >= 4 && rest[..4].eq_ignore_ascii_case(b"<svg");
+            return rest.len() > 4
+                && rest[..4].eq_ignore_ascii_case(b"<svg")
+                && matches!(rest[4], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r');
         };
         match skip {
             Some(n) => rest = &rest[n..],

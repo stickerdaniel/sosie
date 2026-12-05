@@ -229,6 +229,8 @@ jobs:
         run: bun run lint
       - name: Install script
         run: shellcheck -s sh static/install
+      - name: Wrangler refuses imports in an unbundled _worker.js
+        run: node --test ../tools/pages-no-bundle.test.mjs
       - name: Build
         run: bun run build
       - name: Replay test module

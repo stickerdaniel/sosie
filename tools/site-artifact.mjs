@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -6,7 +7,9 @@ import { crc32, inflateRawSync } from "node:zlib";
 
 const MAX_BYTES = 1 << 30;
 const SEGMENT = /^[A-Za-z0-9._@+~-]+$/;
-const ENTRYPOINT = /^(_worker\.js|_routes\.json|functions)(\/|$)/;
+const RESERVED = /^(functions|_worker\.js|_routes\.json)(\/|$)/;
+const RUNTIME_FILES = new Set(["_worker.js", "_routes.json"]);
+export const ROUTES = '{"version":1,"include":["/auth/*"],"exclude":[]}';
 const MANIFEST_LINE = /^([0-9a-f]{64}) {2}(.+)$/;
 const ALLOWED_FLAGS = 0x080e;
 const UNIX = 3;
@@ -157,8 +160,9 @@ export function validate(zip, digest) {
   }
   if (!manifest) throw new Error("manifest.sha256 is missing");
 
-  for (const path of entries.keys()) {
-    if (path.startsWith("build/") && ENTRYPOINT.test(path.slice("build/".length))) {
+  for (const [path, bytes] of entries) {
+    const inner = path.slice("build/".length);
+    if (path.startsWith("build/") && RESERVED.test(inner) && !(RUNTIME_FILES.has(inner) && bytes !== null)) {
       throw new Error(`${path}: Pages runtime entrypoint`);
     }
     if (/^build\/replay-test(\/|$)/.test(path)) throw new Error(`${path}: replay test build`);
@@ -178,6 +182,10 @@ export function validate(zip, digest) {
   for (const path of ["_headers", "index.html"]) {
     if (!files.has(path)) throw new Error(`build/${path} is missing`);
   }
+  if (files.has("_worker.js") !== files.has("_routes.json")) throw new Error("build/_worker.js and build/_routes.json ship only together");
+  const worker = files.get("_worker.js");
+  if (worker && !(worker.length && isUtf8(worker))) throw new Error("build/_worker.js: empty or not UTF-8");
+  if (files.has("_routes.json") && files.get("_routes.json").toString("latin1") !== ROUTES) throw new Error(`build/_routes.json: differs from ${ROUTES}`);
   if (![...files.keys()].some((path) => /^wasm\/[^/]+\.wasm$/.test(path))) throw new Error("build/wasm/*.wasm is missing");
   return { files, manifest };
 }

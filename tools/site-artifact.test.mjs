@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { extract, missingHeaders, validate } from "./site-artifact.mjs";
+import { extract, missingHeaders, ROUTES, validate } from "./site-artifact.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
@@ -310,6 +310,29 @@ test("the preview deploy publishes the deployment URL and its build version", ()
   assert.equal(output, "url=https://0123abcd.sosie-2zn.pages.dev\nversion=7\n");
 });
 
+function productionDeploy() {
+  const step = steps(deploy).find((candidate) => candidate.id === "deploy");
+  const deployed = JSON.stringify({
+    type: "pages-deploy-detailed",
+    environment: "production",
+    deployment_trigger: { metadata: { commit_hash: "a".repeat(40) } },
+    url: "https://0123abcd.sosie-2zn.pages.dev",
+  });
+  return runStep(step, { HEAD_SHA: "a".repeat(40), CLOUDFLARE_API_TOKEN: "fake-token-for-test", CLOUDFLARE_ACCOUNT_ID: "acct" }, "exit 9", {
+    npx: `echo '${deployed}' > "$WRANGLER_OUTPUT_FILE_PATH"`,
+  });
+}
+
+test("the preview and production deploys upload _worker.js as built, without Wrangler bundling it", () => {
+  for (const result of [previewDeploy("feature/x"), productionDeploy()]) {
+    assert.equal(result.status, 0);
+    const wrangler = result.calls.filter((call) => call.startsWith("npx "));
+    assert.equal(wrangler.length, 1, result.calls.join("\n"));
+    assert.match(wrangler[0], /^npx --yes wrangler@4\.171\.0 pages deploy \S+ .*(^|\s)--no-bundle(\s|$)/);
+    assert.doesNotMatch(wrangler[0], /(^|\s)--bundle(\s|=|$)/);
+  }
+});
+
 test("the preview deploy refuses a version that is not a decimal timestamp before Wrangler runs", () => {
   const { status, calls } = previewDeploy("feature/x", "7\nurl=https://evil.example");
   assert.notEqual(status, 0);
@@ -412,10 +435,37 @@ test("a symlink fails", () => {
   rejects(artifact({ after: (dir) => symlinkSync("index.html", join(dir, "build/link.html")), stream: false }), /link\.html: mode 120[0-7]{3} is not a regular file/);
 });
 
-test("a Pages runtime entrypoint fails", () => {
-  for (const path of ["_worker.js", "_worker.js/index.js", "_routes.json", "functions/api.js"]) {
-    const top = path.split("/")[0].replaceAll(".", "\\.");
-    rejects(artifact({ files: { ...BUILD, [path]: "export default {}" } }), new RegExp(`build/${top}(/.*)?: Pages runtime entrypoint`));
+const AUTH = { "_worker.js": "export default { fetch: () => new Response() };\n", "_routes.json": ROUTES };
+
+test("a build with the /auth worker and its fixed routes passes", () => {
+  const zip = artifact({ files: { ...BUILD, ...AUTH } });
+  assert.equal(validate(zip, digest(zip)).files.size, Object.keys(BUILD).length + 2);
+});
+
+test("a functions directory or a _worker.js directory fails", () => {
+  rejects(artifact({ files: { ...BUILD, "functions/api.js": "export default {}" } }), /build\/functions\/?: Pages runtime entrypoint/);
+  rejects(artifact({ files: { ...BUILD, "functions/api.js": "export default {}" }, directories: false }), /build\/functions\/api\.js: Pages runtime entrypoint/);
+  rejects(artifact({ files: { ...BUILD, "_worker.js/index.js": "export default {}", "_routes.json": ROUTES }, directories: false }), /build\/_worker\.js\/index\.js: Pages runtime entrypoint/);
+});
+
+test("a directory at _worker.js or _routes.json fails, explicit and empty or implied by a child", () => {
+  for (const name of ["_worker.js", "_routes.json"]) {
+    rejects(artifact({ after: (dir) => mkdirSync(join(dir, "build", name)) }), new RegExp(`build/${name.replace(".", "\\.")}: Pages runtime entrypoint`));
+    rejects(artifact({ files: { ...BUILD, [`${name}/probe.txt`]: "fixture" }, directories: false }), new RegExp(`build/${name.replace(".", "\\.")}/probe\\.txt: Pages runtime entrypoint`));
+  }
+});
+
+test("_worker.js and _routes.json ship only together, and _routes.json must equal the fixed /auth/* routes", () => {
+  rejects(artifact({ files: { ...BUILD, "_worker.js": AUTH["_worker.js"] } }), /ship only together/);
+  rejects(artifact({ files: { ...BUILD, "_routes.json": ROUTES } }), /ship only together/);
+  for (const routes of ['{"version":1,"include":["/*"],"exclude":[]}', `${ROUTES}\n`, '{"version":1,"include":["/auth/*","/"],"exclude":[]}']) {
+    rejects(artifact({ files: { ...BUILD, ...AUTH, "_routes.json": routes } }), /build\/_routes\.json: differs from/);
+  }
+});
+
+test("_worker.js must be nonempty UTF-8, so Wrangler uploads the hashed bytes", () => {
+  for (const worker of ["", Buffer.concat([Buffer.from(AUTH["_worker.js"]), Buffer.from([0xff, 0x0a])])]) {
+    rejects(artifact({ files: { ...BUILD, ...AUTH, "_worker.js": worker } }), /build\/_worker\.js: empty or not UTF-8/);
   }
 });
 

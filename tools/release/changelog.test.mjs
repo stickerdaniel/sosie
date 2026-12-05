@@ -228,7 +228,6 @@ function repo() {
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" }).trim();
   git("init", "-q", "-b", "main");
   mkdirSync(join(dir, "changelog.d"));
-  mkdirSync(join(dir, "docs"));
   writeFileSync(join(dir, "changelog.d", "README.md"), "# Fragments\n");
   writeFileSync(join(dir, "lib.rs"), "fn a() {}\n");
   writeFileSync(join(dir, "Cargo.toml"), 'version = "0.4.0"\n');

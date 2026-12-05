@@ -10,7 +10,7 @@ Include the input that triggers the problem, the commit you tested, and what hap
 
 The core takes untrusted input. In scope:
 
-- Input that gets past the limits in [SPEC.md](SPEC.md#limits): a size, a pixel count or a cache budget that the core exceeds, or an allocation before the limit check.
+- Input that gets past the limits in [SPEC.md](../SPEC.md#limits): a size, a pixel count or a cache budget that the core exceeds, or an allocation before the limit check.
 - Input that makes the core panic or run without end.
 - Input that makes the core open a file, make a network call or read the clock.
 

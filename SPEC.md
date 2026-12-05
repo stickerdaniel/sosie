@@ -477,7 +477,7 @@ One hash set holds on linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32
 
 `cargo run --release --example bench_text` renders a 10-line comment at 800 px and dpr 2 (1,600 by 500 px) and reports p50 and p95 over 200 warm runs. See the PR that last changed the numbers for the measuring machine.
 
-`cargo run --release --example bench_comment` renders a whole issue comment with avatar and badges and a 10-line body at 800 px and dpr 2, and reports cold and warm p50 and p95 for layout, raster, PNG and WebP encoding. It also reports the warm total with `Format::PngFast`. With `--check bench-budgets.json` it fails when the warm p50 of layout, raster and PNG exceeds the regression budget in `bench-budgets.json`: twice the slowest p50 measurement on GitHub `ubuntu-latest` runners, whose speed differs by up to 1.9 times between runs.
+`cargo run --release --example bench_comment` renders a whole issue comment with avatar and badges and a 10-line body at 800 px and dpr 2, and reports cold and warm p50 and p95 for layout, raster, PNG and WebP encoding. It also reports the warm total with `Format::PngFast`. With `--check tools/bench-budgets.json` it fails when the warm p50 of layout, raster and PNG exceeds the regression budget in `tools/bench-budgets.json`: twice the slowest p50 measurement on GitHub `ubuntu-latest` runners, whose speed differs by up to 1.9 times between runs.
 
 A comment renders with PNG encoding in at most 10 ms warm p50 on GitHub `ubuntu-latest` with `--fast`. Three runners of run 46830097206 at commit aa9a324975 measured, as warm p50 of layout, raster and PNG:
 
@@ -489,4 +489,4 @@ A comment renders with PNG encoding in at most 10 ms warm p50 on GitHub `ubuntu-
 
 The default PNG meets 10 ms on two of the three runners.
 
-`cargo run --release --example bench_review` renders a review of 3 threads with suggested changes and a body at 800 px and dpr 2 (832 by 3,184 px) and reports cold and warm p50 and p95 of layout, raster and PNG. With `--check bench-budgets.json` it fails when the warm p50 exceeds the review budget of `bench-budgets.json`, 117 ms. Run 46878645329 measured a warm p50 of 49.412 ms and a p95 of 51.185 ms on GitHub `ubuntu-latest`.
+`cargo run --release --example bench_review` renders a review of 3 threads with suggested changes and a body at 800 px and dpr 2 (832 by 3,184 px) and reports cold and warm p50 and p95 of layout, raster and PNG. With `--check tools/bench-budgets.json` it fails when the warm p50 exceeds the review budget of `tools/bench-budgets.json`, 117 ms. Run 46878645329 measured a warm p50 of 49.412 ms and a p95 of 51.185 ms on GitHub `ubuntu-latest`.

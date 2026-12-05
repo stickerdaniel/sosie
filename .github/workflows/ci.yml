@@ -105,11 +105,11 @@ jobs:
       - name: Text bench
         run: cargo run --release --locked --example bench_text
       - name: Comment bench
-        run: cargo run --release --locked --example bench_comment -- --check bench-budgets.json
+        run: cargo run --release --locked --example bench_comment -- --check tools/bench-budgets.json
       - name: Review bench
         run: |
           if [ -r /proc/cpuinfo ]; then grep -m1 'model name' /proc/cpuinfo; fi
-          cargo run --release --locked --example bench_review -- --check bench-budgets.json
+          cargo run --release --locked --example bench_review -- --check tools/bench-budgets.json
       - name: Examples
         run: |
           cargo build --release --locked -p sosie-cli

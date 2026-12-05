@@ -76,7 +76,7 @@ export const CONTACT = {
       paragraphs: [
         [
           "Report a vulnerability through GitHub's private vulnerability reporting, as ",
-          { text: "SECURITY.md", href: `${REPOSITORY}/blob/main/SECURITY.md` },
+          { text: "SECURITY.md", href: `${REPOSITORY}/blob/main/.github/SECURITY.md` },
           " describes. Please keep it out of public issues.",
         ],
       ],
@@ -86,7 +86,7 @@ export const CONTACT = {
       paragraphs: [
         [
           "Pull requests are welcome. ",
-          { text: "CONTRIBUTING.md", href: `${REPOSITORY}/blob/main/CONTRIBUTING.md` },
+          { text: "CONTRIBUTING.md", href: `${REPOSITORY}/blob/main/.github/CONTRIBUTING.md` },
           " lists the toolchain and the checks. sosie measures its output against Chromium, so most debates end in a pixel diff.",
         ],
       ],

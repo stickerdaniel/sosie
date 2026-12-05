@@ -3,9 +3,9 @@ set -euo pipefail
 # shellcheck source=tools/release/lib.sh
 . "$(dirname "$0")/lib.sh"
 
-[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/release/notes.sh <version> [CHANGELOG.md]" >&2; exit 2; }
+[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/release/notes.sh <version> [docs/CHANGELOG.md]" >&2; exit 2; }
 version=$1
-changelog=${2:-$repo_root/CHANGELOG.md}
+changelog=${2:-$repo_root/docs/CHANGELOG.md}
 [ -f "$changelog" ] || fail "$changelog: missing"
 
 status=0

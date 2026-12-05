@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const DOCS = ["README.md", "docs/GALLERY.md", "CONTRIBUTING.md", "SECURITY.md"];
+export const DOCS = ["README.md", "docs/GALLERY.md", ".github/CONTRIBUTING.md", ".github/SECURITY.md"];
 export const COMMANDS = "examples/commands.sh";
 export const EXPECTED = "examples/expected.json";
 export const OUTPUTS = "docs/readme";

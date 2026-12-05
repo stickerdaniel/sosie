@@ -39,8 +39,8 @@ const NOT_SITE = [
   "crates/sosie-cli/",
   "crates/sosie-resolve-net/",
   "SPEC.md",
-  "SECURITY.md",
-  "bench-budgets.json",
+  ".github/SECURITY.md",
+  "tools/bench-budgets.json",
 ];
 
 const SITE = [

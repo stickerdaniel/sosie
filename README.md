@@ -37,9 +37,10 @@ To install by hand, download your platform's archive and `SHA256SUMS` from the [
 Then, on an Apple silicon Mac, in the folder with both files:
 
 ```sh
-shasum -a 256 -c --ignore-missing SHA256SUMS
-tar -xzf sosie-*-darwin-arm64.tar.gz
-mkdir -p ~/.local/bin && mv sosie-*-darwin-arm64/sosie ~/.local/bin/
+shasum -a 256 -c --ignore-missing SHA256SUMS &&
+  tar -xzf sosie-0.4.0-darwin-arm64.tar.gz &&
+  mkdir -p ~/.local/bin &&
+  mv sosie-0.4.0-darwin-arm64/sosie ~/.local/bin/
 ```
 
 GitHub attests each archive's build. To build the [v0.4.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.4.0) from source with Rust and Cargo:

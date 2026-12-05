@@ -180,6 +180,7 @@ const HIGHLIGHT: &[&str] = &[
     "highlight-source-yaml",
     "highlight-text-adblock",
     "highlight-text-md",
+    "highlight-text-restructuredtext",
 ];
 const COPY: (&str, Value) = ("data-snippet-clipboard-copy-content", Value::Text);
 const OCTICON: &[(&str, Value)] = &[

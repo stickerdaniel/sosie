@@ -30,6 +30,8 @@ fn fonts() -> Fonts {
         "NotoSansCJK-Regular.ttc",
         "NotoSansArabic-Regular.ttf",
         "NotoSansHebrew-Regular.ttf",
+        "LiberationMono-Italic.ttf",
+        "LiberationMono-BoldItalic.ttf",
     ] {
         fonts
             .register(read(&format!("assets/fonts/{f}")))

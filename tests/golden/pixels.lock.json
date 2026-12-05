@@ -22,15 +22,15 @@
       "sha256": "3439df672cd7f6ab29020528210f0889b01a06cf01c3ddb85ecc52999b775ba8",
       "bytes": 9201084
     },
-    "goldens-16": {
-      "asset": "page-markdown-7.tar.gz",
-      "sha256": "21b53706979bf1202c2dd74e834fa595ae3464b1b1c8e9a17d3c7503addd0ebc",
-      "bytes": 11452987
+    "goldens-18": {
+      "asset": "page-markdown-9.tar.gz",
+      "sha256": "be324d346bb106454cc6d16abb32228453b34e106d8f529adf546cad9f4d35d3",
+      "bytes": 11810259
     }
   },
   "goldens": {
     "synthetic-paint": "goldens-2",
-    "page-markdown": "goldens-16",
+    "page-markdown": "goldens-18",
     "page-comment": "goldens-14",
     "page-review": "goldens-6",
     "page-review-tasks": "goldens-10"

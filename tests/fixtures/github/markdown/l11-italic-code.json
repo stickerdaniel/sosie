@@ -1,0 +1,16 @@
+{
+  "key": "l11-italic-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7441391760,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7441391760",
+  "createdAt": "2026-12-05T16:32:32Z",
+  "body": "*Emphasis with `code` inside*, _`code` as the whole emphasis_, <em><tt>tt in em</tt></em>, <i><tt>tt in i</tt></i>, <em>em around <i><code>code in i</code></i></em> and *a [link with `code`](https://example.com/docs) in emphasis*.\n\n```rst\nA line with *italic* and **bold** text.\n```",
+  "bodyHtml": "<p dir=\"auto\"><em>Emphasis with <code class=\"notranslate\">code</code> inside</em>, <em><code class=\"notranslate\">code</code> as the whole emphasis</em>, <em><tt>tt in em</tt></em>, <i><tt>tt in i</tt></i>, <em>em around <i><code class=\"notranslate\">code in i</code></i></em> and <em>a <a href=\"https://example.com/docs\" rel=\"nofollow\">link with <code class=\"notranslate\">code</code></a> in emphasis</em>.</p>\n<div class=\"highlight highlight-text-restructuredtext notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"A line with *italic* and **bold** text.\"><pre class=\"notranslate\">A line with *<span class=\"pl-mi\">italic</span>* and **<span class=\"pl-mb\">bold</span>** text.</pre></div>",
+  "markdownHtml": "<p dir=\"auto\"><em>Emphasis with <code class=\"notranslate\">code</code> inside</em>, <em><code class=\"notranslate\">code</code> as the whole emphasis</em>, <em><tt>tt in em</tt></em>, <i><tt>tt in i</tt></i>, <em>em around <i><code class=\"notranslate\">code in i</code></i></em> and <em>a <a href=\"https://example.com/docs\" rel=\"nofollow\">link with <code class=\"notranslate\">code</code></a> in emphasis</em>.</p>\n<div class=\"highlight highlight-text-restructuredtext\" dir=\"auto\"><pre class=\"notranslate\">A line with *<span class=\"pl-mi\">italic</span>* and **<span class=\"pl-mb\">bold</span>** text.</pre></div>"
+}

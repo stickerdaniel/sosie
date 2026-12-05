@@ -444,8 +444,8 @@ fn drawn(e: DrawError, name: &str) -> Error {
 fn surface(path: &OsStr, stdin: &mut dyn Read) -> Result<Surface, Error> {
     let (bytes, name) = read_input(path, stdin, Some(model::MAX_INPUT_BYTES))?;
     let resolved = Resolved::parse(&bytes).map_err(|e| input(&name, e))?;
-    let text = draw::text(&resolved, &Limits::default()).map_err(|e| drawn(e, &name))?;
-    let fonts = packs::fonts_for(&text).map_err(|e| failure("fonts", e))?;
+    let needed = draw::packs(&resolved, &Limits::default()).map_err(|e| drawn(e, &name))?;
+    let fonts = packs::fonts_for(needed).map_err(|e| failure("fonts", e))?;
     Ok(Surface {
         resolved,
         fonts,

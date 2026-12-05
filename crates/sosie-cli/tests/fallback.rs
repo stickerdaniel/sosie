@@ -165,6 +165,8 @@ fn legacy_inline_tags_render_with_status_0() {
         "l06-tt-heading",
         "l07-mixed",
         "l08-link-in-b",
+        "l11-italic-code",
+        "l12-bold-italic-code",
     ] {
         let html = fixture(&format!("markdown/{key}.json"))["bodyHtml"]
             .as_str()
@@ -173,6 +175,27 @@ fn legacy_inline_tags_render_with_status_0() {
         let out = render(&dir, &markdown(&html), &[]);
         assert_eq!(out.status.code(), Some(0), "{key}: {}", text(&out.stderr));
         assert_eq!(text(&out.stderr), "", "{key}");
+    }
+}
+
+#[test]
+fn render_draws_code_in_emphasis_italic() {
+    let dir = scratch("italic-code");
+    let image = |inner: &str| {
+        let html = format!(r#"<p dir="auto">{inner}</p>"#);
+        let out = render(&dir, &markdown(&html), &[]);
+        assert_eq!(out.status.code(), Some(0), "{html}: {}", text(&out.stderr));
+        fs::read(dir.join("out-light.webp")).unwrap()
+    };
+    let code = r#"<code class="notranslate">fn main()</code>"#;
+    for (italic, upright) in [
+        (format!("<em>{code}</em>"), code.to_string()),
+        (
+            format!("<em><strong>{code}</strong></em>"),
+            format!("<strong>{code}</strong>"),
+        ),
+    ] {
+        assert_ne!(image(&italic), image(&upright), "{italic}");
     }
 }
 

@@ -111,6 +111,8 @@ fn file(pack: Pack) -> Option<&'static str> {
         Pack::Cjk => Some("NotoSansCJK-Regular.ttc"),
         Pack::Arabic => Some("NotoSansArabic-Regular.ttf"),
         Pack::Hebrew => Some("NotoSansHebrew-Regular.ttf"),
+        Pack::MonoItalic => Some("LiberationMono-Italic.ttf"),
+        Pack::MonoBoldItalic => Some("LiberationMono-BoldItalic.ttf"),
     }
 }
 
@@ -190,8 +192,7 @@ fn fonts_for(packs: Vec<Pack>) -> Result<Rc<Fonts>, SosieError> {
 }
 
 fn needed(resolved: &Resolved) -> Result<Vec<Pack>, SosieError> {
-    let text = draw::text(resolved, &Limits::web()).map_err(drawn)?;
-    Ok(Pack::needed_by(&text))
+    draw::packs(resolved, &Limits::web()).map_err(drawn)
 }
 
 #[wasm_bindgen]

@@ -21,7 +21,9 @@
     { "file": "NotoColorEmoji.ttf", "postscript": "NotoColorEmoji", "pack": "emoji", "package": "fonts-noto-color-emoji", "licence": "OFL-1.1", "bytes": 10788068, "sha256": "93cdc4ee9aa40e2afceecc63da0ca05ec7aab4bec991ece51a6b52389f48a477" },
     { "file": "NotoSansCJK-Regular.ttc", "postscript": "NotoSansCJKjp-Regular", "pack": "cjk", "package": "fonts-noto-cjk", "licence": "OFL-1.1", "bytes": 19484784, "sha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a" },
     { "file": "NotoSansArabic-Regular.ttf", "postscript": "NotoSansArabic-Regular", "pack": "arabic", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 244072, "sha256": "504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e" },
-    { "file": "NotoSansHebrew-Regular.ttf", "postscript": "NotoSansHebrew-Regular", "pack": "hebrew", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 26892, "sha256": "436900d5ad77d33e4234247f3076eaecd25b92b9bea0519514f684140e3566a7" }
+    { "file": "NotoSansHebrew-Regular.ttf", "postscript": "NotoSansHebrew-Regular", "pack": "hebrew", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 26892, "sha256": "436900d5ad77d33e4234247f3076eaecd25b92b9bea0519514f684140e3566a7" },
+    { "file": "LiberationMono-Italic.ttf", "postscript": "LiberationMono-Italic", "pack": "monoitalic", "package": "fonts-liberation", "licence": "OFL-1.1", "bytes": 281608, "sha256": "a71b2c25c89da05cf0e7c4dbba8d473fdead0b181ae56165217747d2c1f39215" },
+    { "file": "LiberationMono-BoldItalic.ttf", "postscript": "LiberationMono-BoldItalic", "pack": "monobolditalic", "package": "fonts-liberation", "licence": "OFL-1.1", "bytes": 284184, "sha256": "15eb161953e3ecc7fc05a3fec8a59e0f4e0a54a4e375736adf8e98d65981f813" }
   ],
   "reference": {
     "use": "installed in the reference image only, never shipped; tools/oracle/ref/verify.sh requires exactly these files",

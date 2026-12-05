@@ -1,0 +1,16 @@
+{
+  "key": "l12-bold-italic-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7441393003,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7441393003",
+  "createdAt": "2026-12-05T16:32:37Z",
+  "body": "### *A heading with `code` in emphasis*\n\n***`code` in strong emphasis***, <b><i><code>code in b and i</code></i></b>, <strong><em><tt>tt in strong and em</tt></em></strong> and <i><b><tt>tt in i and b</tt></b></i>.",
+  "bodyHtml": "<h3 dir=\"auto\"><em>A heading with <code class=\"notranslate\">code</code> in emphasis</em></h3>\n<p dir=\"auto\"><em><strong><code class=\"notranslate\">code</code> in strong emphasis</strong></em>, <b><i><code class=\"notranslate\">code in b and i</code></i></b>, <strong><em><tt>tt in strong and em</tt></em></strong> and <i><b><tt>tt in i and b</tt></b></i>.</p>",
+  "markdownHtml": "<h3 dir=\"auto\"><em>A heading with <code class=\"notranslate\">code</code> in emphasis</em></h3>\n<p dir=\"auto\"><em><strong><code class=\"notranslate\">code</code> in strong emphasis</strong></em>, <b><i><code class=\"notranslate\">code in b and i</code></i></b>, <strong><em><tt>tt in strong and em</tt></em></strong> and <i><b><tt>tt in i and b</tt></b></i>.</p>"
+}

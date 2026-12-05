@@ -13,11 +13,13 @@ use std::path::{Path, PathBuf};
 pub const SANS: &str = r#""Mona Sans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji""#;
 pub const MONO: &str =
     r#"ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace"#;
-pub const LAZY_FONTS: [&str; 4] = [
+pub const LAZY_FONTS: [&str; 6] = [
     "NotoColorEmoji.ttf",
     "NotoSansCJK-Regular.ttc",
     "NotoSansArabic-Regular.ttf",
     "NotoSansHebrew-Regular.ttf",
+    "LiberationMono-Italic.ttf",
+    "LiberationMono-BoldItalic.ttf",
 ];
 
 pub fn root() -> PathBuf {

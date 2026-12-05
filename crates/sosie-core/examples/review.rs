@@ -80,15 +80,17 @@ fn side(s: &str) -> Side {
     }
 }
 
-fn fonts_for(text: &str) -> Result<Fonts, Box<dyn Error>> {
+fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, Box<dyn Error>> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
     let mut fonts = Fonts::new();
-    for pack in Pack::needed_by(text) {
+    for pack in packs {
         let file = match pack {
             Pack::Emoji => "NotoColorEmoji.ttf",
             Pack::Cjk => "NotoSansCJK-Regular.ttc",
             Pack::Arabic => "NotoSansArabic-Regular.ttf",
             Pack::Hebrew => "NotoSansHebrew-Regular.ttf",
+            Pack::MonoItalic => "LiberationMono-Italic.ttf",
+            Pack::MonoBoldItalic => "LiberationMono-BoldItalic.ttf",
             Pack::Core => continue,
         };
         fonts.register(std::fs::read(dir.join(file))?)?;
@@ -123,7 +125,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         text.push(' ');
         text.push_str(&github::body_text(&b.html, depth));
     }
-    let fonts = fonts_for(&text)?;
+    let mut packs = Pack::needed_by(&text);
+    let bodies = r.body.iter().chain(r.threads.iter().map(|t| &t.body));
+    let rows = r
+        .threads
+        .iter()
+        .flat_map(|t| t.rows.iter().chain(t.suggestions.iter().flatten()));
+    let styled = bodies
+        .map(|b| &b.html)
+        .chain(rows.map(|row| &row.html))
+        .flat_map(|html| github::style_packs(html, depth));
+    for pack in styled {
+        if !packs.contains(pack) {
+            packs.push(*pack);
+        }
+    }
+    let fonts = fonts_for(packs)?;
     let avatar = r
         .author
         .avatar

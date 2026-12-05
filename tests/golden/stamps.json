@@ -208,6 +208,8 @@
         "tests/fixtures/github/markdown/l06-tt-heading.json": "d5d9cc587ca558218504e2b47f6cdb876e22838ce6fe58dfa49e8596ab76270f",
         "tests/fixtures/github/markdown/l07-mixed.json": "b034825eda0a8b11b766bdeff433c1639981698c9677de03342d73308056586a",
         "tests/fixtures/github/markdown/l08-link-in-b.json": "c6c62c9bda6ff34d2fa11b9a67048e21f9b7ce15dbfd2e581fd46940ae615571",
+        "tests/fixtures/github/markdown/l11-italic-code.json": "a5b5aa7faf2175d625dcd0c4aef7768d035e107ec5620e474bdcf99098ede7c4",
+        "tests/fixtures/github/markdown/l12-bold-italic-code.json": "5846708fa43c3dc67bc9d35c22f80f148b4f271f6401a66ff1fdd09ea778b045",
         "tests/fixtures/github/markdown/m01-prose-short.json": "19a3d3e09305b6637da1cd216c34c282dc7503366531dcf5f8d5468214b31e92",
         "tests/fixtures/github/markdown/m02-prose-wrap.json": "92a97683005c70d0a4b8fdbd078e8464816d2819d2d5738a2fe56ecb32617057",
         "tests/fixtures/github/markdown/m03-paragraphs.json": "0ccc12678c4f82044776b237312ddadedff0df866bc2120fd49da2ba4ec25372",
@@ -337,6 +339,8 @@
         "tests/golden/page/markdown/dark-390/l06-tt-heading.json": "07ddd9696a88201bdc96ec152cb94fd499d597c450c848c18e5e9d8ea63c911a",
         "tests/golden/page/markdown/dark-390/l07-mixed.json": "e255912f4b7273728f017a62b862ffb28d8c5a876a4d91ec294b4325685c189d",
         "tests/golden/page/markdown/dark-390/l08-link-in-b.json": "685168e734b4d99a1499fe966a55f4370e35b6e8de7e4e214c9bf337affbdde8",
+        "tests/golden/page/markdown/dark-390/l11-italic-code.json": "f4b87b60c0d7b18b4332f9a3bac5137374e65c7bd423d4961c030b6faa20639d",
+        "tests/golden/page/markdown/dark-390/l12-bold-italic-code.json": "3b8ce5bfaa1a8f41ea48cff24057e010f401579bfa5d894167b39b6572424011",
         "tests/golden/page/markdown/dark-390/m01-prose-short.json": "ab87631362e04b6b9e24d89dbeafb0614677ab6e5799baa0f7f6c3de4649d0d2",
         "tests/golden/page/markdown/dark-390/m02-prose-wrap.json": "23d1b4cea201707bbdb5db4fca0cc4d0e3530576fcd49ddd5ea5bf5dd14399cc",
         "tests/golden/page/markdown/dark-390/m03-paragraphs.json": "53a32e90c603d91803a4ac98a60594c5a4b97e4223badb55ac4ba41ac80dd699",
@@ -455,6 +459,8 @@
         "tests/golden/page/markdown/dark-800/l06-tt-heading.json": "5876e181f779f9430599232e212aec9fca8b52213c81d27a3f5d8ed3a6724a2b",
         "tests/golden/page/markdown/dark-800/l07-mixed.json": "9f7e6f8219732859f827f929c7a3e555aed5f7e9ee7098b3836bc6e54505aae3",
         "tests/golden/page/markdown/dark-800/l08-link-in-b.json": "96d05b5e7e3887ca562ef2620fd7a6bd28a5946c13577e61a6ae44a897965179",
+        "tests/golden/page/markdown/dark-800/l11-italic-code.json": "42a413a94c936d630d05e56cddefbf9337ebc72e416f6b24785bcc1b93227aff",
+        "tests/golden/page/markdown/dark-800/l12-bold-italic-code.json": "55a017bca20b742caead028aa501c4a24dfcefefdb4f29afc80c2287644b93c1",
         "tests/golden/page/markdown/dark-800/m01-prose-short.json": "cea7073bc0805cca199556f414b035af3bcac426cda133a780543a31fd5ebf6e",
         "tests/golden/page/markdown/dark-800/m02-prose-wrap.json": "c0f0db02d2fd8e704bb2122b80de8372021deb528b761afda69404bd38cd996d",
         "tests/golden/page/markdown/dark-800/m03-paragraphs.json": "766726cde518b1c0a34da913cd81e90de139747f189f06113bd080027ca05741",
@@ -573,6 +579,8 @@
         "tests/golden/page/markdown/light-390/l06-tt-heading.json": "a08b398dfc8126fa642adaef9457f18f54b515074d73410005a0ea6dc01e2c92",
         "tests/golden/page/markdown/light-390/l07-mixed.json": "77a4a3ed4e8b34ec061c1c65c9f7f18dfa3f374b15361973f1d3ff14dcb86d9d",
         "tests/golden/page/markdown/light-390/l08-link-in-b.json": "96f7d2676df99dd207c8aef74d0ab87ddc103e9cf2f4afccd32ebe83a8d3b441",
+        "tests/golden/page/markdown/light-390/l11-italic-code.json": "821bf0d2712aba1364611e618c4e2d1751c5249969b17f443a722f7a95d29fd7",
+        "tests/golden/page/markdown/light-390/l12-bold-italic-code.json": "e47a762b7c5ee773b6630c44590ee15fd2d52d094ab039cd5ff1d298d5ff5c60",
         "tests/golden/page/markdown/light-390/m01-prose-short.json": "b791aea6321490c961364234aa99b6997252e3d6f8b5c1f89569109dd28212a0",
         "tests/golden/page/markdown/light-390/m02-prose-wrap.json": "41bdd2cd3e5406751576940c49294b005e2a7dd0744f0362317048598a8b78a4",
         "tests/golden/page/markdown/light-390/m03-paragraphs.json": "e33061b28fa922cd1f6751f696a9c127f1ba3ff4b941ed4dafd222a9ce41df71",
@@ -691,6 +699,8 @@
         "tests/golden/page/markdown/light-800/l06-tt-heading.json": "ad36c5eb13933d9df1622eed910a88d31231ca42c6962630efbe0acd88dc644c",
         "tests/golden/page/markdown/light-800/l07-mixed.json": "55ebbca89b78e4f62cc62898b362c81dd65f3919cd1c95968097912f6f49e90f",
         "tests/golden/page/markdown/light-800/l08-link-in-b.json": "06c3848b361007c024c54d2c4c20d8dc3064aea90e0d5a5cbd98c437cc7fc94c",
+        "tests/golden/page/markdown/light-800/l11-italic-code.json": "fd60fd546d47892b1bbe464d14d35bd0f96e9bd1c6def7a4a0c8e5c4ffee0151",
+        "tests/golden/page/markdown/light-800/l12-bold-italic-code.json": "f1deed82c1b9f38f3485538e3aa2a936acb35a3b0890d6644687d3beed486bf1",
         "tests/golden/page/markdown/light-800/m01-prose-short.json": "9e8d6369305f47dd56e30834ebce2f7f159dcc673c45734c9f8f40471ca7246f",
         "tests/golden/page/markdown/light-800/m02-prose-wrap.json": "ff9a8ffcee37748339e9873b177ae9b247a31149403ee4e1f566b5c8b8505e3e",
         "tests/golden/page/markdown/light-800/m03-paragraphs.json": "38c7b42d9bea11b0c2d1ad695cfe72c38ffc40cb94d2fac1d59d4923cd5cf002",
@@ -775,12 +785,12 @@
       },
       "capture": {
         "reference": {
-          "image": "sha256:941a3cc2717cd0fe35e09084268d7f3aee9e3d01becb85ab2262f7b1c1e681b0",
-          "host": "box-node-3f1794e7354c6446",
+          "image": "sha256:667fac5e7f9ba991cdfefaafbb2abd85af88edfda7afc629b0d441a7a634be81",
+          "host": "box-node-01f15aa7be71fb58",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-05T14:50:47.859Z"
+          "date": "2026-12-05T16:36:02.941Z"
         },
         "browser": "141.0.7390.37",
         "harness": "f4d6319462760117032f1713fb03ea05fb5331e04c5b6ab6dcfc39c1a374ad41",
@@ -805,10 +815,10 @@
         "date": "2026-12-05"
       },
       "bundle": {
-        "tag": "goldens-16",
-        "asset": "page-markdown-7.tar.gz",
-        "sha256": "21b53706979bf1202c2dd74e834fa595ae3464b1b1c8e9a17d3c7503addd0ebc",
-        "bytes": 11452987
+        "tag": "goldens-18",
+        "asset": "page-markdown-9.tar.gz",
+        "sha256": "be324d346bb106454cc6d16abb32228453b34e106d8f529adf546cad9f4d35d3",
+        "bytes": 11810259
       }
     },
     "page-comment": {
@@ -881,6 +891,8 @@
         "tests/fixtures/github/markdown/l06-tt-heading.json": "d5d9cc587ca558218504e2b47f6cdb876e22838ce6fe58dfa49e8596ab76270f",
         "tests/fixtures/github/markdown/l07-mixed.json": "b034825eda0a8b11b766bdeff433c1639981698c9677de03342d73308056586a",
         "tests/fixtures/github/markdown/l08-link-in-b.json": "c6c62c9bda6ff34d2fa11b9a67048e21f9b7ce15dbfd2e581fd46940ae615571",
+        "tests/fixtures/github/markdown/l11-italic-code.json": "a5b5aa7faf2175d625dcd0c4aef7768d035e107ec5620e474bdcf99098ede7c4",
+        "tests/fixtures/github/markdown/l12-bold-italic-code.json": "5846708fa43c3dc67bc9d35c22f80f148b4f271f6401a66ff1fdd09ea778b045",
         "tests/fixtures/github/markdown/m01-prose-short.json": "19a3d3e09305b6637da1cd216c34c282dc7503366531dcf5f8d5468214b31e92",
         "tests/fixtures/github/markdown/m02-prose-wrap.json": "92a97683005c70d0a4b8fdbd078e8464816d2819d2d5738a2fe56ecb32617057",
         "tests/fixtures/github/markdown/m03-paragraphs.json": "0ccc12678c4f82044776b237312ddadedff0df866bc2120fd49da2ba4ec25372",

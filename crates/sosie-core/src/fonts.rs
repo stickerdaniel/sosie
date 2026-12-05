@@ -15,16 +15,26 @@ pub enum Pack {
     Cjk,
     Arabic,
     Hebrew,
+    MonoItalic,
+    MonoBoldItalic,
 }
 
 impl Pack {
-    pub const LAZY: [Pack; 4] = [Pack::Emoji, Pack::Cjk, Pack::Arabic, Pack::Hebrew];
+    pub const LAZY: [Pack; 6] = [
+        Pack::Emoji,
+        Pack::Cjk,
+        Pack::Arabic,
+        Pack::Hebrew,
+        Pack::MonoItalic,
+        Pack::MonoBoldItalic,
+    ];
+    pub const MONO_ITALIC: [Pack; 2] = [Pack::MonoItalic, Pack::MonoBoldItalic];
 
     pub fn needed_by(text: &str) -> Vec<Pack> {
         use icu_properties::props::Script;
         use icu_properties::CodePointMapData;
         let scripts = CodePointMapData::<Script>::new();
-        let mut found = [false; 4];
+        let mut found = [false; Pack::LAZY.len()];
         for c in text.chars() {
             let pack = match scripts.get(c) {
                 Script::Han
@@ -94,19 +104,22 @@ macro_rules! core_face {
 
 macro_rules! lazy_face {
     ($file:literal, $sha:literal, $pack:expr, $family:expr) => {
+        lazy_face!($file, $sha, $pack, $family, 400, false)
+    };
+    ($file:literal, $sha:literal, $pack:expr, $family:expr, $weight:literal, $italic:literal) => {
         Spec {
             file: $file,
             sha256: $sha,
             pack: $pack,
             family: $family,
-            weight: 400,
-            italic: false,
+            weight: $weight,
+            italic: $italic,
             embedded: None,
         }
     };
 }
 
-pub(crate) static SPECS: [Spec; 10] = [
+pub(crate) static SPECS: [Spec; 12] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -172,6 +185,22 @@ pub(crate) static SPECS: [Spec; 10] = [
         "436900d5ad77d33e4234247f3076eaecd25b92b9bea0519514f684140e3566a7",
         Pack::Hebrew,
         Family::NotoSansHebrew
+    ),
+    lazy_face!(
+        "LiberationMono-Italic.ttf",
+        "a71b2c25c89da05cf0e7c4dbba8d473fdead0b181ae56165217747d2c1f39215",
+        Pack::MonoItalic,
+        Family::LiberationMono,
+        400,
+        true
+    ),
+    lazy_face!(
+        "LiberationMono-BoldItalic.ttf",
+        "15eb161953e3ecc7fc05a3fec8a59e0f4e0a54a4e375736adf8e98d65981f813",
+        Pack::MonoBoldItalic,
+        Family::LiberationMono,
+        700,
+        true
     ),
 ];
 
@@ -295,6 +324,10 @@ impl Face {
 
     pub fn weight(&self) -> u16 {
         SPECS[self.id as usize].weight
+    }
+
+    pub fn pack(&self) -> Pack {
+        SPECS[self.id as usize].pack
     }
 
     pub fn is_emoji(&self) -> bool {

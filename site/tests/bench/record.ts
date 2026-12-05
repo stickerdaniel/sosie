@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { extract } from "../../../tools/site-artifact.mjs";
 import { PACK_FILES, type Asset, type Assets } from "../../src/lib/sosie/assets.ts";
+import { BUILDS } from "../../plugins/demo.ts";
 import { brotli, RECORD, RECORDED, type Observed, type Record, type Served } from "../pace.ts";
 
 const REPO = "stickerdaniel/sosie";
@@ -28,7 +29,7 @@ const fileOf = (url: string) => url.slice("/demo/".length);
 
 const hashed = (assets: Assets): Array<[string, Asset]> => [["wasm", assets.wasm], ...PACK_FILES.map((file): [string, Asset] => [file, assets.packs[file]])];
 
-export function check(extracted: string, local: string, assets: Assets): void {
+export function check(extracted: string, local: string, assets: Assets, roots: string[] = []): void {
   const urls = [assets.worker, ...hashed(assets).map(([, asset]) => asset.url)];
   const want = inventory(local);
   const listed = want.split("\n").filter(Boolean).map((line) => line.split(" ")[0]);
@@ -43,6 +44,10 @@ export function check(extracted: string, local: string, assets: Assets): void {
   if (!assets.worker.includes(`.${worker.slice(0, 16)}.`)) throw new Error(`${assets.worker} does not carry the hash of its bundle, ${worker.slice(0, 16)}`);
   const got = inventory(join(extracted, "build", "demo"));
   if (got !== want) throw new Error(`the artifact's build/demo differs from the local build:\nartifact\n${got}local\n${want}`);
+  for (const root of roots) {
+    const built = inventory(join(root, "demo"));
+    if (built !== want) throw new Error(`${root}/demo differs from ${local}:\n${root}\n${built}local\n${want}`);
+  }
 }
 
 export type Fetched = { status: number; headers: { [name: string]: string }; body: Buffer };
@@ -56,15 +61,14 @@ function decoded(encoding: string, body: Buffer): Buffer {
 
 export type Meta = { run: number; digest: string; head: string; merge: string };
 
-export type Adoption = { extracted: string; local: string; assets: Assets; target: string; recorded: string; fetch: (url: string) => Promise<Fetched>; meta: Meta };
+export type Adoption = { extracted: string; local: string; assets: Assets; target: string; recorded: string; fetch: (url: string) => Promise<Fetched>; meta: Meta; roots?: string[] };
 
-export async function adopt({ extracted, local, assets, target, recorded, fetch, meta }: Adoption): Promise<Record> {
-  check(extracted, local, assets);
+export async function adopt({ extracted, local, assets, target, recorded, fetch, meta, roots = [] }: Adoption): Promise<Record> {
+  check(extracted, local, assets, roots);
   const staged = mkdtempSync(join(tmpdir(), "sosie-staged-"));
   try {
     const files: { [path: string]: Served } = {};
     const observed: Observed[] = [];
-    const bench = new Set([assets.worker, assets.wasm.url, assets.packs["NotoColorEmoji.ttf"].url]);
     for (const url of [assets.worker, ...hashed(assets).map(([, asset]) => asset.url)]) {
       const answer = await fetch(url);
       if (answer.status !== 200) throw new Error(`${url}: HTTP ${answer.status}`);
@@ -74,7 +78,6 @@ export async function adopt({ extracted, local, assets, target, recorded, fetch,
       if (plain.length !== want.length || sha256(plain) !== sha256(want)) throw new Error(`${url}: the preview differs from the artifact`);
       const type = answer.headers["content-type"] ?? "";
       observed.push({ url, status: answer.status, type, encoding, cacheControl: answer.headers["cache-control"] ?? "", csp: answer.headers["content-security-policy"] ?? "", wire: answer.body.length, decoded: plain.length, sha256: sha256(plain) });
-      if (!bench.has(url)) continue;
       const body = `${fileOf(url)}.${encoding}`;
       writeFileSync(join(staged, body), answer.body);
       files[url] = { encoding, type, body };
@@ -144,11 +147,18 @@ function artifact(run: number): { dir: string; digest: string; head: string } {
   return { dir, digest: list[0].digest, head: meta.head_sha };
 }
 
-async function preview(run: number, origin: string, assets: Assets): Promise<Record> {
+export type FetchedRun = Meta & { origin: string; extracted: string };
+
+async function fetchRun(run: number, origin: string): Promise<FetchedRun> {
   const { dir, digest, head } = artifact(run);
   const merge = baked(readFileSync(join(dir, "build", "_worker.js"), "utf8"));
   if ((await health(origin)) !== merge) throw new Error(`${origin}/auth/health does not report ${merge}`);
-  return adopt({ extracted: dir, local: "static/demo", assets, target: "build", recorded: RECORDED, fetch: (url) => raw(`${origin}${url}`), meta: { run, digest, head, merge } });
+  return { run, digest, head, merge, origin, extracted: dir };
+}
+
+function adoptRun({ origin, extracted, ...meta }: FetchedRun, assets: Assets): Promise<Record> {
+  const roots = [BUILDS.flag.dir, BUILDS.other.dir].filter((root) => existsSync(root));
+  return adopt({ extracted, local: "static/demo", assets, target: BUILDS.flag.dir, recorded: RECORDED, fetch: (url) => raw(`${origin}${url}`), meta, roots });
 }
 
 async function calibrate(origin: string, base: string): Promise<Record> {
@@ -178,16 +188,31 @@ async function calibrate(origin: string, base: string): Promise<Record> {
   return record;
 }
 
+const FETCHED = "tests/bench/fetched.json";
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, first, second] = process.argv.slice(2);
-  const { ASSETS } = await import("../../src/lib/sosie/assets.gen.ts");
-  if (!existsSync("static/demo")) throw new Error("run bun run build in site/ first");
-  const sha = /^[0-9a-f]{40}$/;
-  const record =
-    mode === "--run" && first && second ? await preview(Number(first), second, ASSETS) : mode === "--calibrate" && first && second && sha.test(second) ? await calibrate(first, second) : undefined;
-  if (!record) {
-    console.error("usage: bun tests/bench/record.ts --run <ci.yml run id> <preview origin> | --calibrate <origin> <base sha>");
-    process.exit(2);
+  const usage = "usage: bun tests/bench/record.ts --fetch <ci.yml run id> <preview origin> | --adopt <fetched.json> | --run <ci.yml run id> <preview origin> | --calibrate <origin> <base sha>";
+  if (mode === "--fetch" && first && second) {
+    const fetched = await fetchRun(Number(first), second);
+    writeFileSync(FETCHED, `${JSON.stringify(fetched, null, 2)}\n`);
+    console.log(`${FETCHED}: ${JSON.stringify(fetched)}`);
+  } else {
+    const { ASSETS } = await import("../../src/lib/sosie/assets.gen.ts");
+    if (!existsSync("static/demo")) throw new Error("run bun run build in site/ first");
+    const sha = /^[0-9a-f]{40}$/;
+    const record =
+      mode === "--adopt" && first
+        ? await adoptRun(JSON.parse(readFileSync(first, "utf8")), ASSETS)
+        : mode === "--run" && first && second
+          ? await adoptRun(await fetchRun(Number(first), second), ASSETS)
+          : mode === "--calibrate" && first && second && sha.test(second)
+            ? await calibrate(first, second)
+            : undefined;
+    if (!record) {
+      console.error(usage);
+      process.exit(2);
+    }
+    console.log(`${RECORD}: ${JSON.stringify(record)}`);
   }
-  console.log(`${RECORD}: ${JSON.stringify(record)}`);
 }

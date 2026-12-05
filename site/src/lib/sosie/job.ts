@@ -22,11 +22,13 @@ export type Draw = { view: View; assets: Assets; moduleMs?: number | undefined }
 
 export type Job = { jobId: number; link: string; nowMs: number; partial: boolean; frozen?: boolean; draw?: Draw };
 
+export type Warm = Pick<Draw, "assets" | "moduleMs">;
+
 export type Decision =
   | { jobId: number; decision: "go" }
   | { jobId: number; decision: "stop"; code: "rate-limited"; remaining: number; reset: number; waitSeconds: number };
 
-export type ToWorker = Job | Decision | { jobId: number; op: number; redraw: View } | { jobId: number; stopPacks: true };
+export type ToWorker = Job | Decision | { jobId: number; op: number; redraw: View } | { jobId: number; stopPacks: true } | { warm: Warm };
 
 export type Progress =
   | { stage: "start" }
@@ -46,7 +48,7 @@ export type FromWorker =
   | { jobId: number; budget: number }
   | { jobId: number; result: Result }
   | { jobId: number; progress: Progress }
-  | { jobId: number; op: number; drawn: Drawn };
+  | { jobId: number; op: number; drawn: Drawn; at: number };
 
 export interface Port {
   postMessage(message: FromWorker, transfer?: Transferable[]): void;
@@ -58,7 +60,7 @@ export const workerPort = (): Port => ({
   addEventListener: (type, listener) => self.addEventListener(type, listener),
 });
 
-export type Source = { glue(): Promise<Sosie>; wasm(job: Job): string };
+export type Source = { glue(): Promise<Sosie>; wasm(draw: Warm | undefined): string };
 
 export const fromBase = (base: string): Source => ({
   glue: () => import(/* @vite-ignore */ `${base}/sosie_web.js`),
@@ -90,28 +92,43 @@ type Drawing = { jobId: number; painter: Painter; resolved: Uint8Array; stop: Ab
 export function serve(port: Port, source: Source): void {
   let loaded: Promise<Loaded> | undefined;
   let drawing: Drawing | undefined;
+  let waiting: number | undefined;
+  let bytes: { loaded: number; total: number } | undefined;
   const decisions = new Map<number, (decision: Decision) => void>();
 
-  function module(job: Job): Promise<Loaded> {
+  const moduleProgress = (jobId: number, { loaded, total }: { loaded: number; total: number }) => port.postMessage({ jobId, progress: { stage: "module", loaded, total } });
+
+  function module(draw: Warm | undefined): Promise<Loaded> {
     if (loaded) return loaded;
-    const { draw, jobId } = job;
+    const total = draw?.assets.wasm.bytes ?? 0;
     const attempt = draw
-      ? loadModule(source.glue, source.wasm(job), {
-          onBytes: stepped(draw.assets.wasm.bytes, (loaded) => port.postMessage({ jobId, progress: { stage: "module", loaded, total: draw.assets.wasm.bytes } })),
+      ? loadModule(source.glue, source.wasm(draw), {
+          onBytes: stepped(total, (count) => {
+            bytes = { loaded: count, total };
+            if (waiting !== undefined) moduleProgress(waiting, bytes);
+          }),
           deadlineMs: moduleMs(draw.moduleMs),
         })
-      : loadModule(source.glue, source.wasm(job));
+      : loadModule(source.glue, source.wasm(draw));
     loaded = attempt;
-    attempt.catch(() => {
-      if (draw && loaded === attempt) loaded = undefined;
-    });
+    attempt.then(
+      () => (bytes = undefined),
+      () => {
+        bytes = undefined;
+        if (draw && loaded === attempt) loaded = undefined;
+      },
+    );
     return attempt;
   }
 
   async function run({ jobId, link, nowMs, partial, frozen, draw }: Job): Promise<{ result: Result; loaded?: Loaded }> {
     let ready: Loaded;
     try {
-      ready = await module({ jobId, link, nowMs, partial, frozen, draw });
+      if (draw) {
+        waiting = jobId;
+        if (bytes) moduleProgress(jobId, bytes);
+      }
+      ready = await module(draw);
     } catch (error) {
       return { result: { ...empty, error: { code: "module-failed", message: String(error), sosieError: false } } };
     }
@@ -157,10 +174,14 @@ export function serve(port: Port, source: Source): void {
   }
 
   function post(jobId: number, op: number, drawn: Drawn): void {
-    port.postMessage({ jobId, op, drawn }, drawn.kind === "image" ? [drawn.png] : []);
+    port.postMessage({ jobId, op, drawn, at: performance.timeOrigin + performance.now() }, drawn.kind === "image" ? [drawn.png] : []);
   }
 
   port.addEventListener("message", ({ data }) => {
+    if ("warm" in data) {
+      module(data.warm).catch(() => undefined);
+      return;
+    }
     if ("decision" in data) {
       decisions.get(data.jobId)?.(data);
       decisions.delete(data.jobId);

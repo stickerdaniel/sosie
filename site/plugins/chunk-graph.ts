@@ -1,0 +1,82 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import type { Adapter } from "@sveltejs/kit";
+import type { Plugin } from "vite";
+import type { Variant } from "./demo.ts";
+
+export type Chunk = { imports: string[]; dynamicImports: string[]; modules: string[] };
+
+export type Graph = {
+  out: string;
+  chunks: Record<string, Chunk>;
+  scripts: Record<string, string[]>;
+  roots: string[];
+  app: Record<string, string>;
+  published: Record<string, string>;
+};
+
+export const GRAPHS = ".chunk-graph";
+export const SCRIPTS = "_app/immutable/scripts/";
+export const PUBLISHED_JS = [/^demo\/worker\.[0-9a-f]+\.js$/, /^wasm\/sosie_web\.js$/, /^_worker\.js$/];
+
+const IMPORT = /(?:import\(\s*|from\s*|import\s*)"([^"]+)"/g;
+const ROOT = /<script[^>]*\ssrc="([^"]+)"|<link[^>]*rel="modulepreload"[^>]*href="([^"]+)"|<link[^>]*href="([^"]+)"[^>]*rel="modulepreload"/g;
+
+const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
+const files = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((path) => path.split("\\").join("/"));
+const local = (url: string) => (url.startsWith("/") ? url.slice(1) : url);
+
+export function bootstrapImports(code: string): string[] {
+  return [...code.matchAll(IMPORT)].map((match) => local(match[1]!));
+}
+
+export function documentRoots(html: string): string[] {
+  return [...html.matchAll(ROOT)].map((match) => local((match[1] ?? match[2] ?? match[3])!));
+}
+
+let chunks: Record<string, Chunk> = {};
+
+export function chunkGraph(): Plugin {
+  return {
+    name: "sosie-chunk-graph",
+    applyToEnvironment: (environment) => environment.name === "client",
+    generateBundle(_, bundle) {
+      chunks = {};
+      for (const output of Object.values(bundle)) {
+        if (output.type !== "chunk") continue;
+        chunks[output.fileName] = { imports: [...output.imports], dynamicImports: [...output.dynamicImports], modules: [...output.moduleIds] };
+      }
+    },
+  };
+}
+
+export function graphOf(out: string): Graph {
+  const all = files(out);
+  const scripts = Object.fromEntries(all.filter((path) => path.startsWith(SCRIPTS) && path.endsWith(".js")).map((path) => [path, bootstrapImports(readFileSync(join(out, path), "utf8"))]));
+  const roots = [...new Set(all.filter((path) => path.endsWith(".html")).flatMap((path) => documentRoots(readFileSync(join(out, path), "utf8"))))].sort();
+  const app = Object.fromEntries(all.filter((path) => path.startsWith("_app/") && path.endsWith(".js")).map((path) => [path, sha256(join(out, path))]));
+  const published = Object.fromEntries(all.filter((path) => PUBLISHED_JS.some((rule) => rule.test(path))).map((path) => [path, sha256(join(out, path))]));
+  return { out, chunks, scripts, roots, app, published };
+}
+
+export function writeGraph(site: string, out: string, which: Variant): string {
+  const dir = join(site, GRAPHS);
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${which}.json`);
+  writeFileSync(file, `${JSON.stringify({ ...graphOf(out), out: relative(site, out) }, null, 2)}\n`);
+  return file;
+}
+
+export function chunkGraphAdapter(adapter: Adapter, site: string, out: string, which: Variant): Adapter {
+  return {
+    ...adapter,
+    name: `${adapter.name}+chunk-graph`,
+    async adapt(builder) {
+      await adapter.adapt(builder);
+      const root = join(site, out);
+      if (!existsSync(root)) throw new Error(`${root} is missing after the adapter ran`);
+      builder.log.minor(`Wrote the ${which} chunk graph to ${relative(site, writeGraph(site, root, which))}`);
+    },
+  };
+}

@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { variant } from "../plugins/demo.ts";
+
+const OFF = `http://127.0.0.1:${variant(process.cwd(), "off").port}`;
 
 type Theme = "light" | "dark";
 
@@ -108,40 +111,44 @@ test("the footer leads to each trust page, and Contact and Privacy name the oper
   }
 });
 
-test("Tab walks the home page in DOM order with a visible focus ring, and arrows move inside the switch and the tabs", async ({ page, browserName }) => {
-  test.skip(browserName === "webkit", "WebKit skips links on Tab unless the system setting is on");
-  await visit(page, "/", "dark", 1440);
-  const seen: string[] = [];
-  for (let step = 0; step < 40; step += 1) {
-    await page.keyboard.press("Tab");
-    const focused = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement;
-      if (el === document.body) return { name: "body", ring: true };
-      const style = getComputedStyle(el);
-      const ring = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
-      const name = el.getAttribute("aria-label") ?? el.textContent?.trim().replace(/\s+/g, " ").slice(0, 80) ?? "";
-      return { name, ring };
-    });
-    expect(focused.ring, `focus ring on ${focused.name}`).toBe(true);
-    seen.push(focused.name);
-    if (focused.name === "Releases") break;
-  }
-  const order = ["sosie home", "sosie on GitHub", "Dark theme", /^v\d+\.\d+\.\d+ is out$/, "macOS", "All archives", "Copy", "github.com/stickerdaniel/sosie/blob/main/examples/review-comment/resolved.json", "Dark", "Download PNG", "LLMs", "GitHub", "Releases"];
-  const at: number[] = [];
-  for (const name of order) at.push(seen.findIndex((s, index) => index > (at.at(-1) ?? -1) && (typeof name === "string" ? s === name : name.test(s))));
-  expect(at.every((index) => index >= 0), seen.join(" | ")).toBe(true);
+test.describe(() => {
+  test.use({ baseURL: OFF });
 
-  const dark = page.getByRole("radio", { name: "Dark" });
-  await dark.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Light" })).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect.poll(() => page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\/hero-1011-light\.webp$/);
+  test("Tab walks the home page in DOM order with a visible focus ring, and arrows move inside the switch and the tabs", async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "WebKit skips links on Tab unless the system setting is on");
+    await visit(page, "/", "dark", 1440);
+    const seen: string[] = [];
+    for (let step = 0; step < 40; step += 1) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        if (el === document.body) return { name: "body", ring: true };
+        const style = getComputedStyle(el);
+        const ring = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+        const name = el.getAttribute("aria-label") ?? el.textContent?.trim().replace(/\s+/g, " ").slice(0, 80) ?? "";
+        return { name, ring };
+      });
+      expect(focused.ring, `focus ring on ${focused.name}`).toBe(true);
+      seen.push(focused.name);
+      if (focused.name === "Releases") break;
+    }
+    const order = ["sosie home", "sosie on GitHub", "Dark theme", /^v\d+\.\d+\.\d+ is out$/, "macOS", "All archives", "Copy", "github.com/stickerdaniel/sosie/blob/main/examples/review-comment/resolved.json", "Dark", "Download PNG", "LLMs", "GitHub", "Releases"];
+    const at: number[] = [];
+    for (const name of order) at.push(seen.findIndex((s, index) => index > (at.at(-1) ?? -1) && (typeof name === "string" ? s === name : name.test(s))));
+    expect(at.every((index) => index >= 0), seen.join(" | ")).toBe(true);
 
-  await page.getByRole("tab", { name: "Linux" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Windows" })).toBeFocused();
-  await expect(page.getByRole("tabpanel")).toContainText("irm https://sosie.page/install.ps1 | iex");
+    const dark = page.getByRole("radio", { name: "Dark" });
+    await dark.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Light" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect.poll(() => page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/\/hero-1011-light\.webp$/);
+
+    await page.getByRole("tab", { name: "Linux" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Windows" })).toBeFocused();
+    await expect(page.getByRole("tabpanel")).toContainText("irm https://sosie.page/install.ps1 | iex");
+  });
 });
 
 test("the install box keeps its width on every tab and leaves a gap between the widest command and the copy button", async ({ page }) => {
@@ -307,36 +314,44 @@ test("the footer shows the visitor's current year, also when the build is from a
   await expect(page.getByRole("contentinfo")).toContainText("2031 Daniel Sticker");
 });
 
-test("Download PNG saves the render of the shown theme", async ({ page }) => {
-  await visit(page, "/", "dark", 1440);
-  for (const theme of ["light", "dark"] as const) {
-    await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark" }).click();
-    const download = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Download PNG" }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toBe(`thread-${theme}.png`);
-    expect(readFileSync(await file.path())).toEqual(readFileSync(`build/renders/hero-1011-${theme}.png`));
-  }
+test.describe(() => {
+  test.use({ baseURL: OFF });
+
+  test("Download PNG saves the render of the shown theme", async ({ page }) => {
+    await visit(page, "/", "dark", 1440);
+    for (const theme of ["light", "dark"] as const) {
+      await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark" }).click();
+      const download = page.waitForEvent("download");
+      await page.getByRole("link", { name: "Download PNG" }).click();
+      const file = await download;
+      expect(file.suggestedFilename()).toBe(`thread-${theme}.png`);
+      expect(readFileSync(await file.path())).toEqual(readFileSync(`build/renders/hero-1011-${theme}.png`));
+    }
+  });
 });
 
-test("the home page runs no demo: no input, no Render button, no module request, no Worker", async ({ page }) => {
-  const requests: string[] = [];
-  page.on("request", (request) => requests.push(new URL(request.url()).pathname));
-  await page.addInitScript(() => {
-    const Original = window.Worker;
-    (window as unknown as { workers: number }).workers = 0;
-    window.Worker = class extends Original {
-      constructor(...args: ConstructorParameters<typeof Worker>) {
-        (window as unknown as { workers: number }).workers += 1;
-        super(...args);
-      }
-    };
+test.describe(() => {
+  test.use({ baseURL: OFF });
+
+  test("the home page runs no demo: no input, no Render button, no module request, no Worker", async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+    await page.addInitScript(() => {
+      const Original = window.Worker;
+      (window as unknown as { workers: number }).workers = 0;
+      window.Worker = class extends Original {
+        constructor(...args: ConstructorParameters<typeof Worker>) {
+          (window as unknown as { workers: number }).workers += 1;
+          super(...args);
+        }
+      };
+    });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.locator("input")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Render" })).toHaveCount(0);
+    expect(requests.filter((path) => path.startsWith("/wasm/"))).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { workers: number }).workers)).toBe(0);
   });
-  await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.locator("input")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Render" })).toHaveCount(0);
-  expect(requests.filter((path) => path.startsWith("/wasm/"))).toEqual([]);
-  expect(await page.evaluate(() => (window as unknown as { workers: number }).workers)).toBe(0);
 });
 
 for (const theme of THEMES) {

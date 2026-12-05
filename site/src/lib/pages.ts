@@ -98,7 +98,16 @@ export const CONTACT = {
   ],
 } as const satisfies Page;
 
-export const PRIVACY = {
+const browserOff: Inline[] = ["Apart from those error reports, the pages load fonts, images and scripts from sosie.page only. They send no request to GitHub or to any other host."];
+
+const browserOn: Inline[] = [
+  "Apart from those error reports, the pages load fonts, images and scripts from sosie.page only. After the home page loads, it also loads the renderer from sosie.page. When you render a link in the demo, your browser asks api.github.com and avatars.githubusercontent.com for that comment or review, under ",
+  { text: "GitHub's privacy statement", href: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" },
+  ", and loads fonts from sosie.page when the text needs them. Your browser draws the image itself. sosie.page never receives the link or the image and stores nothing.",
+];
+
+export const privacyPage = (demo: boolean) =>
+  ({
   path: "/privacy",
   title: "Privacy: sosie",
   description: "sosie.page sets no cookies and runs no analytics. What the host sees and what stays in your browser.",
@@ -125,7 +134,7 @@ export const PRIVACY = {
     {
       heading: "In your browser",
       paragraphs: [
-        ["Apart from those error reports, the pages load fonts, images and scripts from sosie.page only. They send no request to GitHub or to any other host."],
+        demo ? browserOn : browserOff,
         ["The site keeps your light or dark theme in your browser's local storage. Your browser then loads the images for that theme from sosie.page."],
         ["The install scripts download sosie from GitHub's release servers, so GitHub sees that download under its own privacy statement."],
       ],
@@ -139,6 +148,10 @@ export const PRIVACY = {
       ],
     },
   ],
-} as const satisfies Page;
+}) as const satisfies Page;
 
-export const PAGES = [ABOUT, CONTACT, PRIVACY] as const;
+export const PRIVACY = privacyPage(false);
+
+export const pagesFor = (demo: boolean) => [ABOUT, CONTACT, privacyPage(demo)] as const;
+
+export const PAGES = pagesFor(false);

@@ -4,7 +4,7 @@ import type { Plugin } from "vite";
 import { install, installLines } from "../../tools/check-docs.mjs";
 import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { HOME, ORIGIN } from "../src/lib/home.ts";
-import { PAGES, type Inline, type Page } from "../src/lib/pages.ts";
+import { PAGES, pagesFor, type Inline, type Page } from "../src/lib/pages.ts";
 import { TILES } from "../src/lib/surfaces.ts";
 import { build, release } from "./readme.ts";
 import { hero, ogImage, slotData } from "./slots.ts";
@@ -139,14 +139,15 @@ export function absoluteLinks(root: string, markdown: string): string {
     .join("");
 }
 
-export const PUBLISHED = {
-  "llms.txt": llmsTxt,
-  "licences.txt": licenceText,
-  "index.md": homeMarkdown,
-  ...Object.fromEntries(PAGES.map((page) => [`${page.path.slice(1)}.md`, () => pageMarkdown(page)])),
-  "robots.txt": robotsTxt,
-  "sitemap.xml": sitemapXml,
-} satisfies Record<string, (root: string) => string>;
+export const publishedFor = (demo: boolean) =>
+  ({
+    "llms.txt": llmsTxt,
+    "licences.txt": licenceText,
+    "index.md": homeMarkdown,
+    ...Object.fromEntries(pagesFor(demo).map((page) => [`${page.path.slice(1)}.md`, () => pageMarkdown(page)])),
+    "robots.txt": robotsTxt,
+    "sitemap.xml": sitemapXml,
+  }) satisfies Record<string, (root: string) => string>;
 
 export function primerCss(root: string): string {
   const tokens: { fontStack: string; themes: Record<"light" | "dark", Record<string, string>> } = JSON.parse(
@@ -179,12 +180,12 @@ type Id = keyof typeof modules;
 
 const isId = (id: string): id is Id => Object.hasOwn(modules, id);
 
-export function publish(root: string): Plugin {
+export function publish(root: string, demo: boolean): Plugin {
   return {
     name: "sosie-publish",
     applyToEnvironment: (environment) => environment.name === "client",
     generateBundle() {
-      for (const [fileName, text] of Object.entries(PUBLISHED)) this.emitFile({ type: "asset", fileName, source: text(root) });
+      for (const [fileName, text] of Object.entries(publishedFor(demo))) this.emitFile({ type: "asset", fileName, source: text(root) });
     },
   };
 }

@@ -1,11 +1,14 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BUILDS } from "../plugins/demo.ts";
 
 declare const Bun: {
   build(options: { entrypoints: string[]; outdir: string; naming: string; target: "browser"; format: "esm" }): Promise<{ success: boolean; logs: unknown[] }>;
 };
 
-const SERVED = ".pages";
+const SERVED = BUILDS.flag.staged;
+const OTHER = BUILDS.other.staged;
+const OTHER_BUILD = BUILDS.other.dir;
 const CSP_CHECK = "csp-check";
 const REPLAY = join(SERVED, "replay-test");
 const TEST_MODULE = "../target/sosie-web-test";
@@ -15,8 +18,11 @@ if (!existsSync(join(TEST_MODULE, "sosie_web_bg.wasm"))) {
   throw new Error(`${TEST_MODULE}/sosie_web_bg.wasm is missing; run crates/sosie-web/scripts/build-wasm.sh target/sosie-web-test replay-test`);
 }
 
+if (!existsSync(OTHER_BUILD)) throw new Error(`${OTHER_BUILD} is missing; run bun run build:other after bun run build`);
 rmSync(SERVED, { recursive: true, force: true });
 cpSync("build", SERVED, { recursive: true });
+rmSync(OTHER, { recursive: true, force: true });
+cpSync(OTHER_BUILD, OTHER, { recursive: true });
 mkdirSync(join(SERVED, CSP_CHECK));
 for (const file of ["index.html", "page.js", "worker.js"]) cpSync(join("tests/csp", file), join(SERVED, CSP_CHECK, file));
 writeFileSync(join(SERVED, CSP_CHECK, "empty.wasm"), EMPTY_MODULE);

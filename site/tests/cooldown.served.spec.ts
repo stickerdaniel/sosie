@@ -236,3 +236,50 @@ test("a full block after a partial one blocks every link", async ({ page, mock }
   }
   expect(await spawned(page)).toBe(workers);
 });
+
+const warm = (page: Page) =>
+  page.evaluate(() =>
+    window.sosie.harness.jobs.warm({
+      assets: { worker: "/demo/none.js", wasm: { url: "/demo/unused.wasm", bytes: 1, sha256: "" }, packs: {} as never },
+    }),
+  );
+
+test("a warm worker serves the next submit, and only that one", async ({ page, mock }) => {
+  const workers = await spawned(page);
+  await warm(page);
+  expect(await spawned(page)).toBe(workers + 1);
+  await warm(page);
+  expect(await spawned(page)).toBe(workers + 1);
+  expect(mock.requests).toEqual([]);
+
+  mock.handle(answering(DESCRIPTION, DESCRIPTION));
+  done(await submit(page, DESCRIPTION), DESCRIPTION);
+  expect(await spawned(page)).toBe(workers + 1);
+  done(await submit(page, DESCRIPTION), DESCRIPTION);
+  expect(await spawned(page)).toBe(workers + 2);
+});
+
+test("warming while a job runs spawns no worker", async ({ page, mock }) => {
+  await hold(page, true);
+  mock.handle(answering(DESCRIPTION));
+  const a = await start(page, DESCRIPTION);
+  const workers = await spawned(page);
+  await warm(page);
+  expect(await spawned(page)).toBe(workers);
+  await hold(page, false);
+  await release(page);
+  done(await result(page, a), DESCRIPTION);
+});
+
+test("a full block leaves the warm worker for the submit after the reset", async ({ page, mock }) => {
+  mock.handle(sequence([limited(DESCRIPTION, 403, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(S0 + 60) }, '{"message":"API rate limit exceeded"}')]));
+  expect(error(await submit(page, DESCRIPTION))).toMatchObject({ code: "rate-limited" });
+  await page.evaluate(() => window.sosie.harness.jobs.cancel());
+  await warm(page);
+  const workers = await spawned(page);
+  expect(error(await submit(page, DESCRIPTION))).toMatchObject({ code: "rate-limited", fetches: 0 });
+  await at(page, T0 + 60_000);
+  mock.handle(answering(DESCRIPTION));
+  done(await submit(page, DESCRIPTION), DESCRIPTION);
+  expect(await spawned(page)).toBe(workers);
+});

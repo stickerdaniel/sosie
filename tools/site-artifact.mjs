@@ -167,6 +167,7 @@ export function validate(zip, digest) {
     }
     if (/^build\/replay-test(\/|$)/.test(path)) throw new Error(`${path}: replay test build`);
     if (/^build\/(demo-test|demo\/faults)(\/|$)/.test(path)) throw new Error(`${path}: demo test fixture`);
+    if (/^build\/(build-other|\.pages|\.pages-other)(\/|$)|^build\/bench-overlay\.js$/.test(path)) throw new Error(`${path}: test build of the other variant or a bench file`);
   }
   if (/\b(spec|calls)\(/.test(files.get("wasm/sosie_web.d.ts")?.toString("utf8") ?? "")) {
     throw new Error("build/wasm/sosie_web.d.ts: declares the replay test exports");

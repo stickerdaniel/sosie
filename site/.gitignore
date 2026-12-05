@@ -1,7 +1,10 @@
 /node_modules/
 /.svelte-kit/
 /build/
+/build-other/
+/.chunk-graph/
 /.pages/
+/.pages-other/
 /static/wasm/
 /test-results/
 /playwright-report/

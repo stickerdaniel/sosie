@@ -1,0 +1,266 @@
+import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { ERROR_COPY } from "../src/lib/demo/on/copy.ts";
+import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
+import { expect, sequence, stream, test, type Mock } from "./mock.ts";
+import { RECORD, RECORDED, type Wire } from "./pace.ts";
+import { trace, TRACES, type Trace } from "./traces.ts";
+
+const RUNS = 5;
+const COLD_MS = 5_000;
+const WARM_MS = 2_000;
+const MiB = 1 << 20;
+const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
+const COMMENT = trace("issue-comment");
+
+type Pace = { mbps: number; rtt: number };
+type Sample = { label: string; gated: number | null; complete: boolean; missing: string[]; enterAfterLoad: number | null; spans: number[]; wire: Wire; memory?: number };
+type Results = { project: string; record: unknown; samples: Sample[]; gates: Record<string, { median: number | null; complete: number; limit?: number }> };
+
+declare global {
+  interface Window {
+    spans: { render: Map<string, number>; spans: number[] };
+  }
+}
+
+const median = (values: number[]) => (values.length ? values.toSorted((a, b) => a - b)[values.length >> 1]! : null);
+const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
+const lockRow = (t: Trace, width: number) => LOCK[`${t.name}-${width}-light.png`];
+const results = (): Results => {
+  const file = join(RECORDED, `device-${test.info().project.name}.json`);
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { project: test.info().project.name, record: existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, "utf8")) : null, samples: [], gates: {} };
+};
+const save = (data: Results) => {
+  mkdirSync(RECORDED, { recursive: true });
+  writeFileSync(join(RECORDED, `device-${test.info().project.name}.json`), `${JSON.stringify(data, null, 2)}\n`);
+};
+
+async function fresh(browser: Browser, throttle: boolean): Promise<{ context: BrowserContext; page: Page }> {
+  const { browserName: _browser, defaultBrowserType: _default, ...use } = test.info().project.use as Record<string, unknown>;
+  const context = await browser.newContext(use);
+  const page = await context.newPage();
+  if (throttle) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.addInitScript(() => {
+    const spans = { render: new Map<string, number>(), spans: [] as number[] };
+    window.spans = spans;
+    const Original = window.Worker;
+    let workers = 0;
+    window.Worker = class extends Original {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args);
+        const id = workers++;
+        this.addEventListener("message", ({ data }: MessageEvent) => {
+          if (data?.progress?.stage === "render") spans.render.set(`${id}:${data.jobId}`, data.progress.at);
+          if (data?.drawn && data.op === 0 && spans.render.has(`${id}:${data.jobId}`)) spans.spans.push(data.at - spans.render.get(`${id}:${data.jobId}`)!);
+        });
+      }
+    };
+  });
+  return { context, page };
+}
+
+function armed(mock: Mock, t: Trace, pace: Pace) {
+  const strict = sequence(t.exchanges);
+  mock.mismatches.length = 0;
+  mock.handle((request, response, mismatch) => setTimeout(() => strict(request, response, mismatch), pace.rtt));
+  return strict;
+}
+
+const submit = (page: Page, link: string) =>
+  page.evaluate(async (link) => {
+    if (document.readyState !== "complete") await new Promise((resolve) => addEventListener("load", resolve, { once: true }));
+    const loaded = performance.now();
+    while (!document.querySelector("[data-demo-ready]")) await new Promise((resolve) => requestAnimationFrame(resolve));
+    const input = document.querySelector<HTMLInputElement>("#demo-url")!;
+    input.value = link;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.form!.requestSubmit();
+    return performance.now() - loaded;
+  }, link);
+
+async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => performance.getEntriesByName("sosie-image").length > 0 || document.querySelector('[role="alert"]'), undefined, { timeout: 120_000 });
+}
+
+async function judge(page: Page, request: APIRequestContext, mock: Mock, strict: ReturnType<typeof sequence>, t: Trace, width: number, label: string, wire: Wire): Promise<Sample> {
+  const missing: string[] = [];
+  const marks = await page.evaluate(() => ({ enter: performance.getEntriesByName("sosie-enter").at(-1)?.startTime, image: performance.getEntriesByName("sosie-image").at(-1)?.startTime }));
+  if (marks.enter === undefined || marks.image === undefined) missing.push("marks");
+  if (strict.next() !== t.exchanges.length || mock.mismatches.length) missing.push(`sequence ${strict.next()}/${t.exchanges.length}, ${mock.mismatches.join("; ")}`);
+  const view = await page.evaluate(() => {
+    const img = document.querySelector<HTMLImageElement>("[data-demo-image]");
+    return { natural: img ? [img.naturalWidth, img.naturalHeight] : null, overflow: document.documentElement.scrollWidth > innerWidth };
+  });
+  if (view.overflow) missing.push("overflow");
+  if (view.natural) {
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download PNG" }).click();
+    const bytes = readFileSync(await (await download).path());
+    const pixels = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+    if (pixels.join("x") !== view.natural.join("x")) missing.push(`natural ${view.natural.join("x")} != pixels ${pixels.join("x")}`);
+    if (createHash("sha256").update(bytes).digest("hex") !== lockRow(t, width)) missing.push("png differs from the lock");
+  } else missing.push("no image");
+  void request;
+  const spans = await page.evaluate(() => window.spans.spans);
+  const gated = marks.enter !== undefined && marks.image !== undefined ? marks.image - marks.enter : null;
+  return { label, gated, complete: missing.length === 0, missing, enterAfterLoad: null, spans, wire };
+}
+
+async function profile(page: Page): Promise<void> {
+  const use = test.info().project.use;
+  const seen = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio, touch: navigator.maxTouchPoints > 0 }));
+  expect(seen.width).toBe(use.viewport!.width);
+  expect(seen.dpr).toBe(use.deviceScaleFactor ?? 1);
+  expect(seen.touch).toBe(Boolean(use.hasTouch));
+}
+
+async function cold(browser: Browser, request: APIRequestContext, mock: Mock, t: Trace, { throttle = false, pace = { mbps: 10, rtt: 40 }, warmUp = false, label = "cold" } = {}): Promise<Sample> {
+  await request.get(`/__pace?mbps=${pace.mbps}&rtt=${pace.rtt}`);
+  const { context, page } = await fresh(browser, throttle);
+  try {
+    await page.clock.setFixedTime(t.now);
+    await request.get("/__pace/reset");
+    const strict = armed(mock, t, pace);
+    await page.goto("/", { waitUntil: "commit" });
+    await profile(page);
+    if (warmUp) {
+      await expect.poll(async () => ((await (await request.get("/__pace/wire?peek=1")).json()) as Wire)[ASSETS.wasm.url]?.done, { timeout: 120_000 }).toBe(true);
+      await page.waitForTimeout(500);
+    }
+    const enterAfterLoad = await submit(page, linkOf(t));
+    await settled(page);
+    const wire: Wire = await (await request.get("/__pace/wire")).json();
+    const width = test.info().project.use.viewport!.width < 900 ? 390 : 1011;
+    const sample = await judge(page, request, mock, strict, t, width, label, wire);
+    const recorded = existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, "utf8")).files?.[ASSETS.wasm.url] : undefined;
+    const module = wire[ASSETS.wasm.url];
+    if (!module?.done || (recorded && module.bytes !== readFileSync(join(RECORDED, recorded.body)).length)) sample.missing.push(`module transfer ${JSON.stringify(module)}`);
+    sample.complete = sample.missing.length === 0;
+    return { ...sample, enterAfterLoad };
+  } finally {
+    await context.close();
+  }
+}
+
+function gate(data: Results, name: string, samples: Sample[], limit?: number): void {
+  data.samples.push(...samples);
+  data.gates[name] = { median: median(samples.map((s) => s.gated ?? Number.POSITIVE_INFINITY)), complete: samples.filter((s) => s.complete).length, ...(limit ? { limit } : {}) };
+  save(data);
+  console.log(name, JSON.stringify(data.gates[name]), samples.map((s) => `${s.gated?.toFixed(0)}${s.complete ? "" : ` incomplete: ${s.missing.join(", ")}`}`).join(" | "));
+}
+
+test.describe("mobile", () => {
+  test.beforeEach(() => test.skip(!test.info().project.name.endsWith("-mobile"), "mobile profiles only"));
+
+  test("cold: Enter right after load, issue-comment", async ({ browser, request, mock }) => {
+    const data = results();
+    const samples: Sample[] = [];
+    for (let i = 0; i < RUNS; i += 1) samples.push(await cold(browser, request, mock, COMMENT, { label: "cold" }));
+    gate(data, "cold", samples, COLD_MS);
+    expect(samples.filter((s) => s.complete)).toHaveLength(RUNS);
+    expect(data.gates.cold!.median).toBeLessThanOrEqual(COLD_MS);
+  });
+
+  test("cold with page CDP 4x: main thread 4x, worker unthrottled", async ({ browser, request, mock }) => {
+    test.skip(test.info().project.name !== "chromium-mobile", "CDP throttling exists in Chromium only");
+    const data = results();
+    const samples: Sample[] = [];
+    for (let i = 0; i < RUNS; i += 1) samples.push(await cold(browser, request, mock, COMMENT, { throttle: true, label: "cold-4x" }));
+    gate(data, "cold-4x", samples, COLD_MS);
+    expect(samples.filter((s) => s.complete)).toHaveLength(RUNS);
+    expect(data.gates["cold-4x"]!.median).toBeLessThanOrEqual(COLD_MS);
+  });
+
+  test("recorded: Enter after warm-up, the slow link, the emoji and whole-review chips", async ({ browser, request, mock }) => {
+    const data = results();
+    const warm: Sample[] = [];
+    for (let i = 0; i < RUNS; i += 1) warm.push(await cold(browser, request, mock, COMMENT, { warmUp: true, label: "warm-up" }));
+    gate(data, "warm-up", warm);
+    gate(data, "slow", [await cold(browser, request, mock, COMMENT, { pace: { mbps: 1.6, rtt: 150 }, label: "slow" })]);
+    gate(data, "emoji", [await cold(browser, request, mock, trace("issue-comment-emoji"), { label: "emoji" })]);
+    gate(data, "review", [await cold(browser, request, mock, trace("review-6151527002"), { label: "review" })]);
+  });
+
+  test("oversized: a new submit and the driver bound both end the answer, and the next submit renders", async ({ browser, request, mock }) => {
+    const data = results();
+    const samples: Sample[] = [];
+    for (const kind of ["a", "a", "a", "b", "b", "b"] as const) {
+      await request.get("/__pace?mbps=10&rtt=40");
+      const { context, page } = await fresh(browser, false);
+      try {
+        await page.clock.setFixedTime(COMMENT.now);
+        await page.goto("/", { waitUntil: "load" });
+        mock.closed.length = 0;
+        let first = false;
+        mock.handle((_request, response) => {
+          first = true;
+          stream(response, 256 * MiB, 10e6);
+        });
+        await submit(page, linkOf(COMMENT));
+        await expect.poll(() => first, { timeout: 60_000 }).toBe(true);
+        const evidence: string[] = [];
+        if (kind === "a") await page.waitForTimeout(3_000);
+        else {
+          const copy = await page.getByRole("alert").textContent({ timeout: 30_000 });
+          if (!copy?.includes(ERROR_COPY["fetch-timeout"]!) && !copy?.includes(ERROR_COPY["response-too-large"]!)) evidence.push(`bound copy: ${copy}`);
+        }
+        await request.get("/__pace/reset");
+        const strict = armed(mock, COMMENT, { mbps: 10, rtt: 40 });
+        await page.evaluate(() => performance.clearMarks());
+        await submit(page, linkOf(COMMENT));
+        await settled(page);
+        const memory = await page.evaluate(() => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize);
+        await expect.poll(() => mock.closed.length, { timeout: 10_000 }).toBeGreaterThan(0).catch(() => evidence.push("stream not closed"));
+        const sample = await judge(page, request, mock, strict, COMMENT, 390, `oversized-${kind}`, {});
+        sample.missing.push(...evidence);
+        sample.complete = sample.missing.length === 0;
+        samples.push({ ...sample, ...(memory ? { memory } : {}) });
+      } finally {
+        await context.close();
+      }
+    }
+    gate(data, "oversized", samples);
+    expect(samples.filter((s) => s.complete)).toHaveLength(6);
+  });
+});
+
+test.describe("desktop", () => {
+  test.beforeEach(() => test.skip(!test.info().project.name.endsWith("-desktop"), "desktop profiles only"));
+
+  test("warm: the second Enter loads no module or worker", async ({ browser, request, mock }) => {
+    const data = results();
+    const samples: Sample[] = [];
+    for (let i = 0; i < RUNS; i += 1) {
+      await request.get("/__pace?mbps=10&rtt=40");
+      const { context, page } = await fresh(browser, false);
+      try {
+        await page.clock.setFixedTime(COMMENT.now);
+        await request.get("/__pace/reset");
+        let strict = armed(mock, COMMENT, { mbps: 10, rtt: 40 });
+        await page.goto("/", { waitUntil: "commit" });
+        await profile(page);
+        await submit(page, linkOf(COMMENT));
+        await settled(page);
+        const first = await judge(page, request, mock, strict, COMMENT, 1011, "warm-first", {});
+        await page.evaluate(() => performance.clearMarks());
+        strict = armed(mock, COMMENT, { mbps: 10, rtt: 40 });
+        await request.get("/__pace/reset");
+        await submit(page, linkOf(COMMENT));
+        await settled(page);
+        const wire: Wire = await (await request.get("/__pace/wire")).json();
+        const second = await judge(page, request, mock, strict, COMMENT, 1011, "warm", wire);
+        if (!first.complete) second.missing.push(`first Enter: ${first.missing.join(", ")}`);
+        if (wire[ASSETS.wasm.url] || wire[ASSETS.worker]) second.missing.push("the second Enter requested the module or the worker");
+        second.complete = second.missing.length === 0;
+        samples.push(second);
+      } finally {
+        await context.close();
+      }
+    }
+    gate(data, "warm", samples, WARM_MS);
+    expect(samples.filter((s) => s.complete)).toHaveLength(RUNS);
+    expect(data.gates.warm!.median).toBeLessThanOrEqual(WARM_MS);
+  });
+});

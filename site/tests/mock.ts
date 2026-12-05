@@ -7,7 +7,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { test as base, expect } from "@playwright/test";
-import { headersFor, siteHeaders } from "./headers.ts";
+import { variant } from "../plugins/demo.ts";
+import { headersFor, siteHeaders, typeOf, TYPES } from "./headers.ts";
 
 const MiB = 1 << 20;
 
@@ -97,6 +98,9 @@ export type Mock = {
   listenerHits: string[];
   closed: string[];
   handle(handler?: Handler): void;
+  hold(path: string, options: { firstBytes: number }): Hold;
+  fail(path: string): void;
+  forget(): void;
 };
 
 function listen(server: Server): Promise<number> {
@@ -129,12 +133,21 @@ function received(request: IncomingMessage): Promise<Seen> {
   });
 }
 
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".ts": "text/plain", ".ttf": "font/ttf", ".ttc": "font/collection" };
+export type Hold = { reached: Promise<void>; closed: Promise<void>; release(): void };
 
 export const HELD = { pack: "/demo/faults/held.ttf", long: "/demo/faults/held-long.ttf", module: "/demo/faults/held.wasm" } as const;
 const HELD_BYTES = 65_536;
 
-export async function startMock(pages: string): Promise<Mock & { close(): Promise<void> }> {
+function pageFile(root: string, path: string): string | undefined {
+  const resolved = normalize(join(root, path));
+  if (!resolved.startsWith(root)) return undefined;
+  for (const file of [path.endsWith("/") ? join(resolved, "index.html") : resolved, `${resolved}.html`]) {
+    if (existsSync(file) && statSync(file).isFile()) return file;
+  }
+  return undefined;
+}
+
+export async function startMock(pages: string, on = pages): Promise<Mock & { close(): Promise<void> }> {
   const dir = mkdtempSync(join(tmpdir(), "sosie-mock-"));
   const tls = certificate(dir);
   const unhandled: Handler = (request, _response, mismatch) => mismatch(`${request.method} ${request.url} with no handler`);
@@ -155,7 +168,28 @@ export async function startMock(pages: string): Promise<Mock & { close(): Promis
     handle: (next) => {
       handler = next ?? unhandled;
     },
+    hold: (path, { firstBytes }) => {
+      let reached = () => undefined as void;
+      let closed = () => undefined as void;
+      let rest: (() => void) | undefined;
+      let released = false;
+      const release = () => {
+        released = true;
+        rest?.();
+      };
+      holds.set(path, { firstBytes, reached: () => reached(), closed: () => closed(), held: (finish) => (released ? finish() : (rest = finish)) });
+      return { reached: new Promise((resolve) => (reached = resolve)), closed: new Promise((resolve) => (closed = resolve)), release };
+    },
+    fail: (path) => {
+      failing.add(path);
+    },
+    forget: () => {
+      holds.clear();
+      failing.clear();
+    },
   };
+  const holds = new Map<string, { firstBytes: number; reached(): void; closed(): void; held(finish: () => void): void }>();
+  const failing = new Set<string>();
   const github = https(tls, (request, response) => {
     if (request.method === "OPTIONS" && request.headers["access-control-request-method"]) {
       mock.preflights.push(`https://${request.headers.host}${request.url}`);
@@ -214,18 +248,33 @@ export async function startMock(pages: string): Promise<Mock & { close(): Promis
       const source = readFileSync(join(dir, name));
       response.on("close", () => mock.heldClosed.push(path));
       const long = path === HELD.long;
-      response.writeHead(200, { ...headersFor(path), "content-type": TYPES[extname(name)] ?? "application/octet-stream", "content-length": String(source.length + (long ? HELD_BYTES : 0)) });
+      response.writeHead(200, { ...headersFor(path), "content-type": typeOf(path, name), "content-length": String(source.length + (long ? HELD_BYTES : 0)) });
       response.write(long ? Buffer.concat([source, Buffer.alloc(64)]) : source.subarray(0, HELD_BYTES));
       return;
     }
-    const resolved = normalize(join(pages, path));
-    const file = path.endsWith("/") ? join(resolved, "index.html") : resolved;
-    const allowed = [join(pages, "demo-test"), join(pages, "demo")].some((root) => file.startsWith(root));
-    if (!allowed || !existsSync(file) || statSync(file).isDirectory()) {
+    const fixture = path.startsWith("/demo-test/") || path.startsWith("/demo/faults/");
+    const file = pageFile(fixture ? pages : on, path);
+    if (!file) {
       response.writeHead(404).end();
       return;
     }
-    response.writeHead(200, { ...headersFor(path), "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+    if (failing.delete(path)) {
+      response.writeHead(404).end();
+      return;
+    }
+    const body = readFileSync(file);
+    const hold = holds.get(path);
+    if (hold) {
+      holds.delete(path);
+      response.on("close", () => hold.closed());
+      response.writeHead(200, { ...headersFor(path), "content-type": typeOf(path, file), "content-length": String(body.length) });
+      response.write(body.subarray(0, hold.firstBytes), () => {
+        hold.reached();
+        hold.held(() => response.end(body.subarray(hold.firstBytes)));
+      });
+      return;
+    }
+    response.writeHead(200, { ...headersFor(path), "content-type": typeOf(path, file) }).end(body);
   });
   mock.demo = `http://127.0.0.1:${await listen(demo)}`;
   mock.proxy = `http://127.0.0.1:${await listen(proxy)}`;
@@ -244,7 +293,7 @@ export async function startMock(pages: string): Promise<Mock & { close(): Promis
 export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Promise<void> } }>({
   server: [
     async ({}, use) => {
-      const server = await startMock(join(process.cwd(), ".pages"));
+      const server = await startMock(join(process.cwd(), ".pages"), join(process.cwd(), variant(process.cwd(), "on").staged));
       await use(server);
       await server.close();
     },
@@ -263,6 +312,7 @@ export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Prom
     async ({ server }, use) => {
       for (const list of [server.refused, server.mismatches, server.preflights, server.requests, server.listenerHits, server.closed, server.demoHits, server.heldClosed]) list.length = 0;
       server.handle();
+      server.forget();
       await use(server);
       expect(server.refused, "requests the test proxy refused").toEqual([]);
     },

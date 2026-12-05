@@ -135,6 +135,7 @@ function runStep(step, env, gh, bins = {}, setup = () => {}) {
     return {
       status: result.status,
       stdout: result.stdout,
+      stderr: result.stderr,
       calls: readFileSync(calls, "utf8").split("\n").filter(Boolean),
       output: readFileSync(join(dir, "output"), "utf8"),
     };
@@ -352,6 +353,8 @@ const BUILD = {
   "favicon.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>\n",
   "_app/immutable/entry/start.Bx1-z_9.js": "export {};\n",
   "wasm/sosie_web_bg.3f9a.wasm": Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+  "_worker.js": "export default { fetch: () => new Response() };\n",
+  "_routes.json": ROUTES,
 };
 
 const stageRun = steps(ci).find((step) => step.name === "Stage the site artifact").run;
@@ -435,38 +438,37 @@ test("a symlink fails", () => {
   rejects(artifact({ after: (dir) => symlinkSync("index.html", join(dir, "build/link.html")), stream: false }), /link\.html: mode 120[0-7]{3} is not a regular file/);
 });
 
-const AUTH = { "_worker.js": "export default { fetch: () => new Response() };\n", "_routes.json": ROUTES };
-
-test("a build with the /auth worker and its fixed routes passes", () => {
-  const zip = artifact({ files: { ...BUILD, ...AUTH } });
-  assert.equal(validate(zip, digest(zip)).files.size, Object.keys(BUILD).length + 2);
-});
-
 test("a functions directory or a _worker.js directory fails", () => {
   rejects(artifact({ files: { ...BUILD, "functions/api.js": "export default {}" } }), /build\/functions\/?: Pages runtime entrypoint/);
   rejects(artifact({ files: { ...BUILD, "functions/api.js": "export default {}" }, directories: false }), /build\/functions\/api\.js: Pages runtime entrypoint/);
-  rejects(artifact({ files: { ...BUILD, "_worker.js/index.js": "export default {}", "_routes.json": ROUTES }, directories: false }), /build\/_worker\.js\/index\.js: Pages runtime entrypoint/);
+  const files = { ...BUILD, "_worker.js/index.js": "export default {}" };
+  delete files["_worker.js"];
+  rejects(artifact({ files, directories: false }), /build\/_worker\.js\/index\.js: Pages runtime entrypoint/);
 });
 
 test("a directory at _worker.js or _routes.json fails, explicit and empty or implied by a child", () => {
   for (const name of ["_worker.js", "_routes.json"]) {
-    rejects(artifact({ after: (dir) => mkdirSync(join(dir, "build", name)) }), new RegExp(`build/${name.replace(".", "\\.")}: Pages runtime entrypoint`));
-    rejects(artifact({ files: { ...BUILD, [`${name}/probe.txt`]: "fixture" }, directories: false }), new RegExp(`build/${name.replace(".", "\\.")}/probe\\.txt: Pages runtime entrypoint`));
+    const files = { ...BUILD };
+    delete files[name];
+    rejects(artifact({ files, after: (dir) => mkdirSync(join(dir, "build", name)) }), new RegExp(`build/${name.replace(".", "\\.")}: Pages runtime entrypoint`));
+    rejects(artifact({ files: { ...files, [`${name}/probe.txt`]: "fixture" }, directories: false }), new RegExp(`build/${name.replace(".", "\\.")}/probe\\.txt: Pages runtime entrypoint`));
   }
 });
 
-test("_worker.js and _routes.json ship only together, and _routes.json must equal the fixed /auth/* routes", () => {
-  rejects(artifact({ files: { ...BUILD, "_worker.js": AUTH["_worker.js"] } }), /ship only together/);
-  rejects(artifact({ files: { ...BUILD, "_routes.json": ROUTES } }), /ship only together/);
-  for (const routes of ['{"version":1,"include":["/*"],"exclude":[]}', `${ROUTES}\n`, '{"version":1,"include":["/auth/*","/"],"exclude":[]}']) {
-    rejects(artifact({ files: { ...BUILD, ...AUTH, "_routes.json": routes } }), /build\/_routes\.json: differs from/);
+test("_routes.json must equal the fixed /auth/* routes", () => {
+  for (const routes of ['{"version":1,"include":["/*"],"exclude":[]}', '{"version":1,"include":["/auth/*"],"exclude":[]}\n', '{"version":1,"include":["/auth/*","/"],"exclude":[]}']) {
+    rejects(artifact({ files: { ...BUILD, "_routes.json": routes } }), /build\/_routes\.json: differs from/);
   }
 });
 
 test("_worker.js must be nonempty UTF-8, so Wrangler uploads the hashed bytes", () => {
-  for (const worker of ["", Buffer.concat([Buffer.from(AUTH["_worker.js"]), Buffer.from([0xff, 0x0a])])]) {
-    rejects(artifact({ files: { ...BUILD, ...AUTH, "_worker.js": worker } }), /build\/_worker\.js: empty or not UTF-8/);
+  for (const worker of ["", Buffer.concat([Buffer.from(BUILD["_worker.js"]), Buffer.from([0xff, 0x0a])])]) {
+    rejects(artifact({ files: { ...BUILD, "_worker.js": worker } }), /build\/_worker\.js: empty or not UTF-8/);
   }
+});
+
+test("a _worker.js that differs from the manifest fails", () => {
+  rejects(artifact({ after: (dir) => writeFileSync(join(dir, "build/_worker.js"), "export default {};\n") }), /build\/_worker\.js: differs from manifest\.sha256/);
 });
 
 test("a replay test build fails", () => {
@@ -484,8 +486,14 @@ test("a module declaring the replay test exports fails", () => {
   }
 });
 
-test("a build without _headers, index.html or a module fails", () => {
-  for (const [path, message] of [["_headers", /build\/_headers is missing/], ["index.html", /build\/index\.html is missing/], ["wasm/sosie_web_bg.3f9a.wasm", /wasm\/\*\.wasm is missing/]]) {
+test("a build without _headers, index.html, the auth worker, its routes or a module fails", () => {
+  for (const [path, message] of [
+    ["_headers", /build\/_headers is missing/],
+    ["index.html", /build\/index\.html is missing/],
+    ["_worker.js", /build\/_worker\.js is missing/],
+    ["_routes.json", /build\/_routes\.json is missing/],
+    ["wasm/sosie_web_bg.3f9a.wasm", /wasm\/\*\.wasm is missing/],
+  ]) {
     const files = { ...BUILD };
     delete files[path];
     rejects(artifact({ files }), message);
@@ -504,4 +512,94 @@ test("a served response missing a _headers value is reported", () => {
     "/wasm/a.wasm: expected referrer-policy: no-referrer, served origin",
     "/wasm/a.wasm: expected cache-control: max-age=60, served nothing",
   ]);
+});
+
+const FAKE_CURL = `import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expectedHeaders } from ${JSON.stringify(join(root, "tools/site-artifact.mjs"))};
+const args = process.argv.slice(2);
+const takes = new Set(["-o", "-D", "-w", "-H", "--retry"]);
+let out, dump, format, head = false, url;
+for (let i = 0; i < args.length; i++) {
+  if (takes.has(args[i])) {
+    const value = args[++i];
+    if (args[i - 1] === "-o") out = value;
+    if (args[i - 1] === "-D") dump = value;
+    if (args[i - 1] === "-w") format = value;
+  } else if (/^-[a-zA-Z]+$/.test(args[i]) && args[i].includes("I")) head = true;
+  else if (/^https?:\\/\\//.test(args[i])) url = new URL(args[i]);
+}
+const env = process.env;
+const site = join(env.RUNNER_TEMP, "site/build");
+let status = 200, headers = "", body;
+if (head) {
+  process.stdout.write("HTTP/2 200\\r\\n" + [...expectedHeaders(readFileSync(join(site, "_headers"), "utf8"), url.pathname)].map(([k, v]) => k + ": " + v + "\\r\\n").join(""));
+  process.exit(0);
+}
+if (url.pathname === "/auth/health") body = env.FAKE_HEALTH;
+else if (url.pathname === "/auth/nope") [status, headers, body] = [Number(env.FAKE_NOPE_STATUS), env.FAKE_NOPE_HEADERS, '{"error":"not found"}'];
+else {
+  const file = join(env.RUNNER_TEMP, "origin", url.pathname === "/" ? "index.html" : url.pathname.slice(1));
+  if (!existsSync(file)) process.exit(22);
+  body = readFileSync(file);
+}
+if (dump) writeFileSync(dump, "HTTP/2 " + status + "\\r\\n" + headers);
+if (out) writeFileSync(out, body);
+else process.stdout.write(body);
+if (format) process.stdout.write(format.replace("%{http_code}", String(status)));
+`;
+
+function deployCheck(name, { origin = {}, health, nopeStatus = 404, nopeHeaders = "cache-control: no-store\r\ncontent-type: application/json; charset=utf-8\r\n" } = {}) {
+  const step = steps(deploy).find((candidate) => candidate.name === name);
+  const sha = "a".repeat(40);
+  const files = { ...BUILD, "_worker.js": "export default {};\n" };
+  return runStep(
+    step,
+    {
+      URL: "https://0123abcd.sosie-2zn.pages.dev",
+      HEAD_SHA: sha,
+      FAKE_HEALTH: health ?? JSON.stringify({ sha, defaults: true, origins: {}, secrets: true }),
+      FAKE_NOPE_STATUS: String(nopeStatus),
+      FAKE_NOPE_HEADERS: nopeHeaders,
+    },
+    "exit 9",
+    { curl: 'exec node "$RUNNER_TEMP/fake-curl.mjs" "$@"' },
+    (dir) => {
+      writeFileSync(join(dir, "fake-curl.mjs"), FAKE_CURL);
+      const manifest = [];
+      for (const [path, bytes] of Object.entries(files)) {
+        for (const base of ["site/build", "origin"]) {
+          mkdirSync(join(dir, base, dirname(path)), { recursive: true });
+          writeFileSync(join(dir, base, path), (base === "origin" && origin[path]) || bytes);
+        }
+        if (origin[path] === null) rmSync(join(dir, "origin", path));
+        manifest.push(`${createHash("sha256").update(files[path]).digest("hex")}  ${path}`);
+      }
+      writeFileSync(join(dir, "site/manifest.sha256"), manifest.sort((a, b) => a.slice(66).localeCompare(b.slice(66))).join("\n") + "\n");
+    },
+  );
+}
+
+test("the served-bytes loop skips exactly _headers, _worker.js and _routes.json and fetches every other manifest file", () => {
+  const ok = deployCheck("Served bytes and headers");
+  assert.equal(ok.status, 0, ok.stderr);
+  const fetched = ok.calls.filter((call) => call.startsWith("curl ") && !/ -fsSI /.test(call)).map((call) => new URL(call.split(" ").at(-1)).pathname.slice(1));
+  assert.deepEqual(fetched.sort(), Object.keys(BUILD).filter((path) => !["_headers", "_worker.js", "_routes.json"].includes(path)).sort());
+  assert.notEqual(deployCheck("Served bytes and headers", { origin: { "llms.txt": null } }).status, 0);
+  assert.notEqual(deployCheck("Served bytes and headers", { origin: { "llms.txt": "changed\n" } }).status, 0);
+});
+
+test("the auth probe needs this commit's SHA, the worker's 404 and the built index.html at /", () => {
+  const ok = deployCheck("Auth worker of this commit");
+  assert.equal(ok.status, 0, ok.stderr);
+  const wrong = [
+    { health: JSON.stringify({ sha: "b".repeat(40), defaults: true, secrets: true }) },
+    { health: JSON.stringify({ sha: "a".repeat(40), defaults: false, secrets: true }) },
+    { health: JSON.stringify({ sha: "a".repeat(40), defaults: true, secrets: false }) },
+    { health: "<!doctype html>" },
+    { nopeStatus: 200 },
+    { nopeHeaders: "cache-control: public, max-age=0\r\n" },
+    { origin: { "index.html": "<!doctype html><title>other</title>\n" } },
+  ];
+  for (const options of wrong) assert.notEqual(deployCheck("Auth worker of this commit", options).status, 0, JSON.stringify(options));
 });

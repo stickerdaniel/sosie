@@ -183,7 +183,7 @@ jobs:
         run: |
           site="$RUNNER_TEMP/site"
           served="$RUNNER_TEMP/served"
-          grep -v '  _headers$' "$site/manifest.sha256" > "$RUNNER_TEMP/served.sha256"
+          grep -Ev '  (_headers|_worker\.js|_routes\.json)$' "$site/manifest.sha256" > "$RUNNER_TEMP/served.sha256"
           while read -r _ path; do
             mkdir -p "$served/$(dirname "$path")"
             curl --compressed -fsSL --retry 5 --retry-all-errors -o "$served/$path" "$URL/$path"
@@ -195,3 +195,22 @@ jobs:
               node tools/site-artifact.mjs headers "$site/build/_headers" "$path"
           done
           echo "Every _headers value is served on /, /index.md, the install scripts, the module and a hashed script"
+
+      - if: steps.fresh.outputs.deploy == 'true'
+        name: Auth worker of this commit
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          health=$(curl -fsS --retry 5 --retry-all-errors "$URL/auth/health")
+          if ! jq -e --arg sha "$HEAD_SHA" '.sha == $sha and .defaults == true and .secrets == true' <<< "$health" > /dev/null; then
+            echo "::error::/auth/health answers $health, expected sha $HEAD_SHA with production defaults and both secrets"
+            exit 1
+          fi
+          status=$(curl -sS --retry 5 -o /dev/null -D "$RUNNER_TEMP/nope.headers" -w '%{http_code}' "$URL/auth/nope")
+          if [ "$status" != 404 ] || ! grep -qix 'cache-control: no-store'$'\r' "$RUNNER_TEMP/nope.headers"; then
+            echo "::error::/auth/nope answers $status without the worker's Cache-Control: no-store"
+            exit 1
+          fi
+          curl --compressed -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/root.html" "$URL/"
+          cmp "$RUNNER_TEMP/root.html" "$RUNNER_TEMP/site/build/index.html"
+          echo "/auth/health names $HEAD_SHA, /auth/nope is the worker's 404 and / serves the built index.html"

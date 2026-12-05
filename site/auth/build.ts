@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expectedHeaders } from "../../tools/site-artifact.mjs";
+import { expectedHeaders, ROUTES } from "../../tools/site-artifact.mjs";
 import { build as commit } from "../plugins/readme.ts";
 
 type Plugin = {
@@ -23,7 +23,6 @@ declare const Bun: {
   }): Promise<{ success: boolean; logs: unknown[] }>;
 };
 
-export const ROUTES = '{"version":1,"include":["/auth/*"],"exclude":[]}';
 const CLIENT_ID = /^[A-Za-z0-9.]{16,40}$/;
 
 export async function writeWorker(site: string, out: string): Promise<void> {
@@ -45,7 +44,7 @@ export async function writeWorker(site: string, out: string): Promise<void> {
   };
   const built = await Bun.build({ entrypoints: [join(site, "auth/worker.ts")], outdir: out, naming: "_worker.js", target: "browser", format: "esm", plugins: [virtual] });
   if (!built.success) throw new Error(`auth/worker.ts: ${built.logs.map(String).join("\n")}`);
-  writeFileSync(join(out, "_routes.json"), ROUTES);
+  writeFileSync(join(out, "_routes.json"), ROUTES as string);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

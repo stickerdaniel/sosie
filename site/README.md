@@ -55,3 +55,7 @@ Two Transform Rules of the zone `sosie.page` serve Markdown at the page URLs. A 
 ```
 
 The token can edit only the Transform Rules of `sosie.page`. It stays out of CI.
+
+## Sign-in worker
+
+`bun run build` bundles `auth/worker.ts` into `build/_worker.js` and writes `build/_routes.json`, which sends only `/auth/*` to the worker. Every other path stays a static file. The bundle carries the commit SHA, the OAuth client id from `auth.json` and the `/*` headers of `static/_headers`. The worker reads the Pages secrets `GITHUB_CLIENT_SECRET` of the GitHub OAuth App `sosie.page` and `AUTH_COOKIE_KEY`, 32 random bytes in base64. Rotating `AUTH_COOKIE_KEY` signs every visitor out. `bun run test:auth` runs the worker tests against a stub GitHub. `tools/site-artifact.mjs` accepts `_worker.js` and the fixed `_routes.json` and rejects `functions/`. After a deploy, the served-bytes check skips `_headers`, `_worker.js` and `_routes.json`, and `/auth/health` on the deployment URL must name the deployed commit.

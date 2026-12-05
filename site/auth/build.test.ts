@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "bun:test";
-import { expectedHeaders } from "../../tools/site-artifact.mjs";
+import { expectedHeaders, ROUTES } from "../../tools/site-artifact.mjs";
 import type { Context, Env } from "./app.ts";
-import { ROUTES, writeWorker } from "./build.ts";
+import { writeWorker } from "./build.ts";
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 

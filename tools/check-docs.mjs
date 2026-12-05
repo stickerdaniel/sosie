@@ -199,7 +199,7 @@ export function install(root, readme = "README.md") {
   const release = `${repository}/releases/tag/`;
   const tag = targets(text).find((target) => target.startsWith(release))?.slice(release.length);
   if (!tag) return [`${readme}: lacks a link to a release of ${repository}`];
-  const want = `cargo install --git ${repository} --tag ${tag} --locked ${field("crates/sosie-cli/Cargo.toml", "name")}`;
+  const want = `cargo install --git https://sosie.page/git --tag ${tag} --locked`;
   const shown = [...fencedLines(text)].filter((l) => l.startsWith("cargo install"));
   const errors = shown.filter((l) => l !== want).map((l) => `${readme}: "${l}" differs from "${want}"`);
   if (!shown.includes(want)) errors.push(`${readme}: lacks the install line "${want}"`);

@@ -344,8 +344,7 @@ struct Ctx {
     ws: WhiteSpace,
     tab: u32,
     background: Option<InlineBackground>,
-    underline: bool,
-    strike: bool,
+    decorations: Decorations,
     shift: f32,
     lists: Vec<ListKind>,
     syntax: Vec<&'static str>,
@@ -372,8 +371,7 @@ impl Ctx {
             ws: WhiteSpace::Normal,
             tab: 8,
             background: None,
-            underline: false,
-            strike: false,
+            decorations: Decorations::default(),
             shift: 0.0,
             lists: Vec::new(),
             syntax: Vec::new(),
@@ -391,9 +389,22 @@ impl Ctx {
 }
 
 #[derive(Clone, Copy)]
+struct Line {
+    color: Rgba,
+    size: f32,
+    ascent: f32,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Decorations {
+    underline: Option<Rgba>,
+    strike: Option<Line>,
+    code_strike: Option<Line>,
+}
+
+#[derive(Clone, Copy)]
 struct Deco {
-    underline: bool,
-    strike: bool,
+    decorations: Decorations,
     shift: f32,
 }
 
@@ -1706,8 +1717,7 @@ impl<'a> Engine<'a> {
         let deco = inlines
             .iter()
             .map(|_| Deco {
-                underline: false,
-                strike: false,
+                decorations: Decorations::default(),
                 shift: 0.0,
             })
             .collect();
@@ -1782,8 +1792,7 @@ impl<'a> Engine<'a> {
         ctx.tab = SUGGESTION_TAB;
         ctx.syntax.clear();
         ctx.background = None;
-        ctx.underline = false;
-        ctx.strike = false;
+        ctx.decorations = Decorations::default();
         ctx.block = "td";
         let num_w = SUGGESTION_NUMBER_WIDTH * s;
         let [cpt, cpr, cpb, cpl] = SUGGESTION_CODE_PADDING.map(|v| v * s);
@@ -1955,10 +1964,26 @@ impl<'a> Engine<'a> {
             style: self.style(ctx),
         });
         para.deco.push(Deco {
-            underline: ctx.underline,
-            strike: ctx.strike,
+            decorations: ctx.decorations,
             shift: ctx.shift,
         });
+    }
+
+    fn line(&self, ctx: &Ctx) -> Line {
+        let style = self.style(ctx);
+        let face = self
+            .fonts
+            .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
+        Line {
+            color: ctx.color,
+            size: ctx.size,
+            ascent: face.rounded_metrics(ctx.size, self.dpr > 1.0).0,
+        }
+    }
+
+    fn within(&self, id: NodeId, tag: &str) -> bool {
+        std::iter::successors(self.tree.parent(id), |&p| self.tree.parent(p))
+            .any(|p| self.tree.name(p) == Some(tag))
     }
 
     fn style(&self, ctx: &Ctx) -> TextStyle {
@@ -2011,7 +2036,7 @@ impl<'a> Engine<'a> {
         match name {
             "strong" | "b" => c.weight = rules::STRONG_WEIGHT,
             "em" | "i" => c.italic = true,
-            "del" | "s" | "strike" => c.strike = true,
+            "del" | "s" | "strike" => c.decorations.strike = Some(self.line(ctx)),
             "code" | "tt" => {
                 let (size, padding_x, padding_y) = if HEADING_TAGS.contains(&ctx.block) {
                     (
@@ -2044,17 +2069,23 @@ impl<'a> Engine<'a> {
                         self.record(k, Dispatch::Fallback(WarningCode::UnsupportedElement));
                     }
                 }
+                if name == "code"
+                    && matches!(self.parent_name(id), Some("del" | "s" | "strike"))
+                    && self.within(id, "del")
+                {
+                    c.decorations.code_strike = Some(self.line(&c));
+                }
                 let t = self.tree.text_content(id);
                 self.text(&t, &c, para);
                 return;
             }
             "a" => {
-                c.underline = true;
                 c.color = self.pal.accent;
                 if self.tree.has_class(id, "user-mention") {
                     c.color = ctx.color;
                     c.weight = rules::MENTION_WEIGHT;
                 }
+                c.decorations.underline = Some(c.color);
             }
             "g-emoji" => {
                 c.font = Font::Emoji;
@@ -2091,8 +2122,7 @@ impl<'a> Engine<'a> {
                     rise: margin_bottom - shift,
                 }));
                 para.deco.push(Deco {
-                    underline: false,
-                    strike: false,
+                    decorations: Decorations::default(),
                     shift: 0.0,
                 });
                 return;
@@ -2256,8 +2286,7 @@ impl<'a> Engine<'a> {
             ..InlineBox::default()
         }));
         para.deco.push(Deco {
-            underline: false,
-            strike: false,
+            decorations: Decorations::default(),
             shift: 0.0,
         });
     }
@@ -2351,8 +2380,7 @@ impl<'a> Engine<'a> {
             ..InlineBox::default()
         }));
         para.deco.push(Deco {
-            underline: false,
-            strike: false,
+            decorations: Decorations::default(),
             shift: 0.0,
         });
         Shown::Drawn
@@ -2505,7 +2533,12 @@ impl<'a> Engine<'a> {
                 let Some(d) = para.deco.get(seg.inline) else {
                     continue;
                 };
-                if !(d.underline || d.strike) {
+                let Decorations {
+                    underline,
+                    strike,
+                    code_strike,
+                } = d.decorations;
+                if underline.is_none() && strike.is_none() && code_strike.is_none() {
                     continue;
                 }
                 let Inline::Text { style, .. } = &para.inlines[seg.inline] else {
@@ -2513,14 +2546,11 @@ impl<'a> Engine<'a> {
                 };
                 let face = self.fonts.face(seg.face);
                 let Some(face) = face else { continue };
-                let size = style.size;
-                let thickness = size / 10.0;
-                let height = thickness.floor().max(1.0);
-                let ascent = face.rounded_metrics(size, self.dpr > 1.0).0;
+                let ascent = face.rounded_metrics(style.size, self.dpr > 1.0).0;
                 let origin = self.snap(baseline + seg.parent) - seg.parent;
                 let text_top = origin - ascent;
-                let underline = ascent + (rules::UNDERLINE_OFFSET * self.scale).round();
-                let mut line = |offset: f32| {
+                let underline_offset = (rules::UNDERLINE_OFFSET * self.scale).round();
+                let mut line = |l: Line, offset: f32| {
                     let top = self.snap(text_top + offset);
                     self.items.push(Item::Fill {
                         shape: Shape {
@@ -2528,18 +2558,25 @@ impl<'a> Engine<'a> {
                                 x: x + seg.x0,
                                 y: top,
                                 w: seg.x1 - seg.x0,
-                                h: height,
+                                h: (l.size / 10.0).floor().max(1.0),
                             },
                             radii: Radii::default(),
                         },
-                        color: style.color,
+                        color: l.color,
                     });
                 };
-                if d.underline {
-                    line(underline);
+                if let Some(color) = underline {
+                    line(
+                        Line {
+                            color,
+                            size: style.size,
+                            ascent,
+                        },
+                        ascent + underline_offset,
+                    );
                 }
-                if d.strike {
-                    line(2.0 * ascent / 3.0 - thickness / 2.0);
+                for l in [strike, code_strike].into_iter().flatten() {
+                    line(l, 2.0 * l.ascent / 3.0 - l.size / 20.0);
                 }
             }
         }
@@ -2561,8 +2598,7 @@ impl<'a> Engine<'a> {
                 style: self.style(&c),
             }],
             deco: vec![Deco {
-                underline: false,
-                strike: false,
+                decorations: Decorations::default(),
                 shift: 0.0,
             }],
             ..Para::default()
@@ -2656,8 +2692,7 @@ impl<'a> Engine<'a> {
                         style: self.style(&c),
                     }],
                     deco: vec![Deco {
-                        underline: false,
-                        strike: false,
+                        decorations: Decorations::default(),
                         shift: 0.0,
                     }],
                     ..Para::default()

@@ -219,16 +219,16 @@ test("build/demo holds exactly the files ASSETS names, each named by its own has
   }
 });
 
-test("demo.ts writes the same files twice and removes a stale one", () => {
+test("demo.ts writes the same files from the site and the repository root, and removes a stale one", () => {
   const snapshot = () => Object.fromEntries([...readdirSync("static/demo").toSorted().map((file) => [file, sha256(readFileSync(join("static/demo", file)))]), ["assets.gen.ts", sha256(readFileSync("src/lib/sosie/assets.gen.ts"))]]);
-  const demo = () => {
-    const run = spawnSync("bun", ["scripts/demo.ts"], { encoding: "utf8" });
+  const demo = (cwd = site) => {
+    const run = spawnSync("bun", [join(site, "scripts/demo.ts")], { encoding: "utf8", cwd });
     expect(run.status, run.stderr).toBe(0);
   };
   demo();
   const first = snapshot();
   writeFileSync("static/demo/worker.0000000000000000.js", "stale");
-  demo();
+  demo(root);
   expect(snapshot()).toEqual(first);
 });
 

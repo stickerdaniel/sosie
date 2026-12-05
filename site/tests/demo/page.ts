@@ -166,8 +166,10 @@ function legacy(link: string, nowMs: number, partial: boolean): Promise<FromWork
       seen.push(data);
       if ("budget" in data) worker.postMessage({ jobId: 1, decision: "go" } satisfies ToWorker);
       if ("result" in data) {
-        worker.terminate();
-        resolve(seen);
+        setTimeout(() => {
+          worker.terminate();
+          resolve(seen);
+        }, 250);
       }
     });
     worker.postMessage({ jobId: 1, link, nowMs, partial, frozen: true } satisfies ToWorker);
@@ -176,20 +178,22 @@ function legacy(link: string, nowMs: number, partial: boolean): Promise<FromWork
 
 let session: Session | undefined;
 
-function frames(): { stop(): number } {
+function frames(): { stop(): Promise<number> } {
   let last = performance.now();
   let worst = 0;
   let running = true;
-  const tick = (at: number) => {
+  const tick = () => {
+    const at = performance.now();
     worst = Math.max(worst, at - last);
     last = at;
     if (running) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
   return {
-    stop() {
+    async stop() {
       running = false;
-      return worst;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return Math.max(worst, performance.now() - last);
     },
   };
 }
@@ -336,8 +340,13 @@ function armEnter(): void {
         if (!bench.firstProgress) bench.firstProgress = performance.now();
       })
       .then(async (shown) => {
+        if (shown.kind === "image") {
+          const img = new Image();
+          img.src = URL.createObjectURL(shown.image.png);
+          await img.decode();
+          bench.image = performance.now();
+        }
         bench.outcome = await summary(shown);
-        bench.image = shown.kind === "image" ? performance.now() : 0;
       });
   });
 }
@@ -365,12 +374,11 @@ const harness = {
   cancel: () => harness.session.demo.cancel(),
   async framed(link: string, view: View): Promise<{ summary: Summary; renderGap: number; wholeGap: number }> {
     const whole = frames();
-    let render: { stop(): number } | undefined;
+    let render: { stop(): Promise<number> } | undefined;
     const shown = await harness.session.demo.submit(link, view, (progress) => {
       if (progress.stage === "render") render = frames();
     });
-    const renderGap = render?.stop() ?? Number.NaN;
-    const wholeGap = whole.stop();
+    const [renderGap, wholeGap] = await Promise.all([render?.stop() ?? Number.NaN, whole.stop()]);
     return { summary: await summary(shown), renderGap, wholeGap };
   },
   seams,

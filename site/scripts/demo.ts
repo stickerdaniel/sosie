@@ -52,7 +52,8 @@ async function bundle(entry: string, wasm: string): Promise<Uint8Array> {
   };
   const built = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm", plugins: [glue] });
   if (!built.success || built.outputs.length !== 1) throw new Error(`${entry}: ${built.logs.map(String).join("\n")}`);
-  return new TextEncoder().encode(await built.outputs[0]!.text());
+  const source = (await built.outputs[0]!.text()).replace(/^\/\/ .*\n/gm, "");
+  return new TextEncoder().encode(source);
 }
 
 export async function plan(input: Input): Promise<Planned> {

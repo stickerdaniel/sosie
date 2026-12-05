@@ -264,10 +264,13 @@ test.describe("held pack", () => {
 test.describe("worker failures", () => {
   const t = trace("issue-comment");
 
-  test("a missing worker script settles worker-failed", async ({ page, mock }) => {
-    await open(page, { now: t.now, frozen: true, worker: "/demo/worker.missing.js" });
+  test("a missing worker script settles worker-failed through the error event, before the first-message bound", async ({ page, mock }) => {
+    await open(page, { now: t.now, frozen: true, worker: "/demo/worker.missing.js", firstMessageMs: 30_000 });
+    const began = Date.now();
     const shown = await submit(page, t);
     expect(shown.error?.code).toBe("worker-failed");
+    expect(shown.error?.message).not.toContain("sent no message");
+    expect(Date.now() - began).toBeLessThan(10_000);
     expect(mock.requests).toEqual([]);
   });
 

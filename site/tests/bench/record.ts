@@ -87,7 +87,7 @@ function artifact(run: number): Artifact {
   writeFileSync(zip, execFileSync("gh", ["api", `repos/${REPO}/actions/artifacts/${list[0].id}/zip`], { maxBuffer: 1 << 28 }));
   const dir = join(work, "extracted");
   mkdirSync(dir);
-  extract(zip, list[0].digest, dir);
+  extract(readFileSync(zip), list[0].digest, dir);
   return { dir, digest: list[0].digest, head: meta.head_sha };
 }
 

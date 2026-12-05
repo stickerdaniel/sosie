@@ -86,10 +86,18 @@ export function serve(pages: string, port = PACE_PORT): void {
     const accepts = String(request.headers["accept-encoding"] ?? "");
     const ext = extname(file);
     const recorded = record?.mode === "preview" ? record.files[url.pathname] : undefined;
+    if (record?.mode === "preview" && url.pathname.startsWith("/demo/") && !recorded) {
+      response.writeHead(500).end(`${url.pathname} has no recorded preview payload in ${RECORD}`);
+      return;
+    }
     let body: Uint8Array = readFileSync(file);
     let encoding = "identity";
     let type = TYPES[ext] ?? "application/octet-stream";
-    if (recorded && (recorded.encoding === "identity" || accepts.includes(recorded.encoding))) {
+    if (recorded) {
+      if (recorded.encoding !== "identity" && !accepts.includes(recorded.encoding)) {
+        response.writeHead(500).end(`${url.pathname} was recorded as ${recorded.encoding}, and the request accepts ${accepts}`);
+        return;
+      }
       body = readFileSync(join(RECORDED, recorded.body));
       encoding = recorded.encoding;
       type = recorded.type;

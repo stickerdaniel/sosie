@@ -33,4 +33,29 @@ case "$status" in
   *) fail "awk failed with status $status" ;;
 esac
 grep -Eq '^[-*][[:space:]]+[^[:space:]]' <<< "$body" || fail "$changelog: the section ## [$version] lists no entry"
-printf '%s\n' "$body"
+awk '
+  /^### / { head[++groups] = $0; next }
+  { if (groups) row[groups, ++rows[groups]] = $0; else print }
+  END {
+    for (g = 1; g <= groups; g++) if (head[g] == "### Fixed") fixed = g
+    fold = groups > 1 ? fixed : 0
+    for (g = 1; g <= groups; g++) {
+      if (g != fold) {
+        print head[g]
+        for (i = 1; i <= rows[g]; i++) print row[g, i]
+        continue
+      }
+      first = 1; last = rows[g]; count = 0
+      while (first <= last && row[g, first] == "") first++
+      while (last >= first && row[g, last] == "") last--
+      for (i = first; i <= last; i++) if (row[g, i] ~ /^[-*][ \t]+[^ \t]/) count++
+      print "<details>"
+      print "<summary><b>Fixed (" count ")</b></summary>"
+      print ""
+      for (i = first; i <= last; i++) print row[g, i]
+      print ""
+      print "</details>"
+      if (g < groups) print ""
+    }
+  }
+' <<< "$body"

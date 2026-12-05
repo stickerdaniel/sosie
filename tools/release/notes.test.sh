@@ -63,9 +63,12 @@ expect "a middle section" "### Added
 - \`sosie resolve\` takes a link.
 
 
-### Fixed
+<details>
+<summary><b>Fixed (1)</b></summary>
 
-- \`sosie render\` lays out a form feed." "$notes" 0.2.0 "$released"
+- \`sosie render\` lays out a form feed.
+
+</details>" "$notes" 0.2.0 "$released"
 expect "the last section stops at the link definitions" "### Added
 
 - \`sosie render\` draws a comment." "$notes" 0.1.0 "$released"
@@ -108,6 +111,50 @@ refuse "two sections of one version" "$notes" 0.2.0 "$(changelog twice.md <<'EOF
 ## [0.2.0] - 2026-12-05
 
 - `sosie render` lays out a form feed.
+EOF
+)"
+
+expect "a lone Fixed group stays a heading" "### Fixed
+
+- \`sosie render\` lays out a form feed." "$notes" 0.2.0 "$(changelog fixed-only.md <<'EOF'
+## [0.2.0] - 2026-12-04
+
+### Fixed
+
+- `sosie render` lays out a form feed.
+EOF
+)"
+expect "a Fixed group beside others folds with its count" "### Added
+
+- \`sosie resolve\` takes a link.
+
+<details>
+<summary><b>Fixed (2)</b></summary>
+
+- \`sosie render\` lays out a form feed.
+- \`sosie render\` keeps a quote
+  across a line break.
+
+</details>
+
+### Performance
+
+- \`sosie render\` packs PNG rows on all cores." "$notes" 0.2.0 "$(changelog folded.md <<'EOF'
+## [0.2.0] - 2026-12-04
+
+### Added
+
+- `sosie resolve` takes a link.
+
+### Fixed
+
+- `sosie render` lays out a form feed.
+- `sosie render` keeps a quote
+  across a line break.
+
+### Performance
+
+- `sosie render` packs PNG rows on all cores.
 EOF
 )"
 

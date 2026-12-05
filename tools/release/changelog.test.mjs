@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { ChangelogError, check, fold, parseName, readFragments } from "./changelog.mjs";
+import { bulletSentences, ChangelogError, check, fold, MAX_CHARS, parseName, readFragments } from "./changelog.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, "changelog.mjs");
@@ -109,7 +109,25 @@ test("the release notes of a folded version list every fragment and nothing olde
   const dir = dirOf({});
   writeFileSync(join(dir, "folded.md"), FOLDED);
   const body = execFileSync(notes, ["0.5.0", join(dir, "folded.md")], { encoding: "utf8" });
-  assert.equal(body, FOLDED.split("## [0.5.0] - 2026-12-20\n\n")[1].split("\n\n## [0.4.0]")[0] + "\n");
+  assert.equal(
+    body,
+    `### Breaking changes
+
+- \`sosie resolve\` reads \`SOSIE_TOKEN\` only. ([#84](https://github.com/stickerdaniel/sosie/pull/84) by @stickerdaniel)
+
+### Added
+
+- \`sosie chart\` takes \`--title\`. ([#81](https://github.com/stickerdaniel/sosie/pull/81) by @stickerdaniel)
+- \`sosie render\` draws task lists. ([#90](https://github.com/stickerdaniel/sosie/pull/90) by @octocat)
+
+<details>
+<summary><b>Fixed (1)</b></summary>
+
+- \`sosie render\` keeps the last line of a quote. ([#82](https://github.com/stickerdaniel/sosie/pull/82) by @stickerdaniel)
+
+</details>
+`,
+  );
 });
 
 test("fold refuses a release it cannot describe", () => {
@@ -297,4 +315,31 @@ test("the CI check reads a symlinked fragment as a link, not as its target", () 
 test("every fragment in the repository passes the fragment rules", () => {
   assert.ok(existsSync(join(root, "changelog.d", "README.md")));
   readFragments(root);
+});
+
+test("a bullet counts its sentence without the PR links and the author", () => {
+  const link = (number) => `[#${number}](https://github.com/stickerdaniel/sosie/pull/${number})`;
+  const foreign = " ([#84](https://example.com/pull/84))";
+  const changelog = `## [0.5.0] - 2026-12-20
+
+### Added
+
+- ${"a".repeat(90)} (${link(81)} by @stickerdaniel)
+- ${"b".repeat(45)}
+  ${"c".repeat(45)} (${link(82)}, ${link(83)} by @renovate[bot])
+- ${"d".repeat(80)}${foreign}
+
+[0.5.0]: https://github.com/stickerdaniel/sosie/compare/v0.4.0...v0.5.0
+`;
+  assert.deepEqual(
+    bulletSentences(changelog).map((sentence) => [...sentence].length),
+    [90, 91, 80 + foreign.length],
+  );
+});
+
+test("every bullet in CHANGELOG.md fits one line of the release page", () => {
+  const sentences = bulletSentences(readFileSync(join(root, "CHANGELOG.md"), "utf8"));
+  assert.ok(sentences.length > 0);
+  const long = sentences.filter((sentence) => [...sentence].length > MAX_CHARS);
+  assert.deepEqual(long, [], `bullets over ${MAX_CHARS} characters without their PR link and author`);
 });

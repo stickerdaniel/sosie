@@ -6,7 +6,7 @@ The build writes `/favicon.ico` (16, 32 and 48 px) and `/apple-touch-icon.png` (
 
 ## Renders
 
-`renders.json` lists the slots the page shows: the hero render and one render per tile. Each slot names a parity fixture or, for the chart, `chart.json`, plus its widths. The Markdown slot instead joins top-level blocks of parity fixtures, each named by fixture and index. `tools/slots.mjs` builds each slot's input. `scripts/renders.ts` draws every slot in both themes through the sosie-web module in `static/wasm/` and writes a PNG and a lossless WebP of each to `static/renders/`. It loads the font packs a slot needs from `assets/fonts/`. It stops when a file's SHA-256 differs from `renders.lock.json`. The page shows the WebP files, and the Download PNG link points at the PNG.
+`renders.json` lists the slots the page shows: the hero render and one render per tile. Each slot names a parity fixture or an input file, plus its widths. The hero draws `examples/review-comment/resolved.json`, and its link field names that file. The chart draws `chart.json`. The Markdown slot instead joins top-level blocks of parity fixtures, each named by fixture and index. `tools/slots.mjs` builds each slot's input. `scripts/renders.ts` draws every slot in both themes through the sosie-web module in `static/wasm/` and writes a PNG and a lossless WebP of each to `static/renders/`. It loads the font packs a slot needs from `assets/fonts/`. It stops when a file's SHA-256 differs from `renders.lock.json`. The page shows the WebP files, and the Download PNG link points at the PNG.
 
 `renders.lock.json` holds the hashes of the native renders. After a change to a slot or to the renderer, write it again from the repository root:
 

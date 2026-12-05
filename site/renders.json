@@ -1,6 +1,6 @@
 {
   "slots": [
-    { "id": "hero", "build": "review", "fixture": "r1-across-deleted", "widths": [390, 1011] },
+    { "id": "hero", "build": "example", "input": "examples/review-comment/resolved.json", "widths": [390, 1011] },
     { "id": "issue-comment", "build": "comment", "fixture": "m36-python", "widths": [390] },
     { "id": "pull-request-comment", "build": "comment", "fixture": "m57-bug-report", "widths": [390] },
     { "id": "markdown-body", "build": "markdown", "blocks": [["m55-release-notes", 0], ["m55-release-notes", 1], ["m55-release-notes", 4], ["m54-quote-code", 1]], "widths": [390] },

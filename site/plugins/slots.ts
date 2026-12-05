@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FORMATS, name, slots } from "../../tools/slots.mjs";
+import { release } from "./readme.ts";
 
 export type Theme = "light" | "dark";
 export type Image = { theme: Theme; png: string; webp: string; width: number; height: number };
@@ -32,7 +33,7 @@ export function ogImage(renders: string) {
 
 export function hero(root: string) {
   const slot = slots(root).find((s) => s.id === "hero");
-  if (!slot?.fixture) throw new Error("site/renders.json: no hero slot with a fixture");
-  const { comment } = JSON.parse(readFileSync(join(root, "tests/fixtures/github/review", `${slot.fixture}.json`), "utf8"));
-  return { url: comment.url as string, path: comment.path as string };
+  if (!slot?.source) throw new Error("site/renders.json: no hero slot with an input file");
+  const { thread }: { thread: { path: string } } = JSON.parse(slot.input);
+  return { url: `${release(root).repository}/blob/main/${slot.source}`, path: thread.path };
 }

@@ -46,22 +46,25 @@ function review(root, fixture) {
   return readJson(root, `tests/fixtures/github/review/resolved/${fixture}.json`);
 }
 
+const fromFile = (root, slot) => readFileSync(join(root, slot.input), "utf8");
+
 const BUILDERS = {
   comment: (root, slot) => JSON.stringify(resolved(root, { id: slot.id, fixture: slot.fixture, width: 390 })),
   markdown: (root, slot) => JSON.stringify(markdown(root, slot.blocks)),
   review: (root, slot) => JSON.stringify(review(root, slot.fixture)),
-  chart: (root, slot) => readFileSync(join(root, slot.input), "utf8"),
+  example: fromFile,
+  chart: fromFile,
 };
 
 /** @typedef {"light" | "dark"} Theme */
-/** @typedef {{ id: string, fixture?: string, export: "render" | "chart", widths: number[], input: string }} Slot */
+/** @typedef {{ id: string, fixture?: string, source?: string, export: "render" | "chart", widths: number[], input: string }} Slot */
 
 /** @returns {Slot[]} */
 export function slots(root, file = SLOTS) {
   return JSON.parse(readFileSync(resolve(root, file), "utf8")).slots.map((slot) => {
     const build = BUILDERS[slot.build];
     if (!build) throw new Error(`${slot.id}: unknown builder ${slot.build}`);
-    return { id: slot.id, fixture: slot.fixture, export: slot.build === "chart" ? "chart" : "render", widths: slot.widths, input: build(root, slot) };
+    return { id: slot.id, fixture: slot.fixture, source: slot.input, export: slot.build === "chart" ? "chart" : "render", widths: slot.widths, input: build(root, slot) };
   });
 }
 

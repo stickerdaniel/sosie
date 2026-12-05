@@ -142,7 +142,7 @@ function describe() {
       crop: "content box of the comment's innermost .markdown-body",
       inputs: hashes(files(PAGE_FIXTURES).sort()),
       geometry: hashes(files(PAGE_GEOMETRY).sort()),
-      harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+      harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/moved.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
     },
     "page-comment": {
       class: "page",
@@ -152,7 +152,7 @@ function describe() {
       crop: "border box of the whole timeline comment, header and body",
       inputs: hashes([...files(PAGE_FIXTURES), ...files(AVATARS)].sort()),
       geometry: hashes(files(COMMENT_GEOMETRY).sort()),
-      harness: hashes(["tools/oracle/comments.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-comments.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+      harness: hashes(["tools/oracle/comments.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/moved.mjs", "tools/oracle/capture-comments.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
     },
     "page-review": {
       class: "page",

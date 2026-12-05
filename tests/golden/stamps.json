@@ -656,10 +656,11 @@
         "tests/golden/page/markdown/light-800/t07-table-quote.json": "a357517d23a5b2c9d431c1f94c613e4c00701714c455d2306d369a1f46708ae3"
       },
       "harness": {
-        "tools/oracle/pages.mjs": "b88fd9334ce867fcc133427b493579f628c88c9d830a39aa9330d9e8d9713f17",
+        "tools/oracle/pages.mjs": "574c1708fc1a0e18325b4387b0864b345d4e64a80b1d9c9b62280204cc7c91fe",
         "tools/oracle/capture-rules.mjs": "46632f41c1c840c660d7e5d5b5666b9b12f85126acda92eafd41ea7a7f8e3f2e",
         "tools/oracle/tasks.mjs": "9c3f4c9029052136a5cdf44a33157f904ad1870f184a541c22bd41011f7ebfcf",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
+        "tools/oracle/moved.mjs": "929ff450b6dcf52a019bd60b19fe9782d4039afaf0b0cee9c7afba7a428d604c",
         "tools/oracle/capture-pages.sh": "2335550352ea4e35c6ab970dfff0fc452609f5846f6d40b9e164852a1c57727f",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
@@ -1039,9 +1040,10 @@
         "tests/golden/page/comment/light-800/m57-bug-report.json": "2bc320c047d7dc651ad4da4029e3427308e6812e162e9d1a3667e0ef786ac7b6"
       },
       "harness": {
-        "tools/oracle/comments.mjs": "47d8478cc447b7d964d94499d9850a5d092f3062cb7fc94b8138f6eb69dd6c66",
+        "tools/oracle/comments.mjs": "7b51863672972f3bac90c28de7c76546eb33fc447a1c8be43b82f6480636661f",
         "tools/oracle/tasks.mjs": "9c3f4c9029052136a5cdf44a33157f904ad1870f184a541c22bd41011f7ebfcf",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
+        "tools/oracle/moved.mjs": "929ff450b6dcf52a019bd60b19fe9782d4039afaf0b0cee9c7afba7a428d604c",
         "tools/oracle/capture-comments.sh": "b36a6a93c5b5c8ef466fdd22f2ad67a223cb768cf977ef28a1039fc9221a7297",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",

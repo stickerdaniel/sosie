@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { BLOCKED_URLS, LAUNCH_ARGS, launch, clipScrollers, visit } from "./lib.mjs";
+import { moved } from "./moved.mjs";
 import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
@@ -280,9 +281,18 @@ async function capture(theme, width, page) {
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { ids, ok: false });
     if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);
+    const geos = [];
+    for (const f of page.fixtures) geos.push([f, await tab.evaluate(measure, { id: f.id, kind: page.kind })]);
+    const shifts = geos.map(([f, geo]) => moved(`tests/golden/page/comment/${variant}`, f.key, "frame", geo.frame)).filter(Boolean);
+    if (shifts.length) {
+      await context.close();
+      if (attempt === ATTEMPTS) throw new Error(`page moved against git after ${ATTEMPTS} loads in ${variant} ${page.url}: ${shifts.join("; ")}`);
+      console.error(`${variant} ${page.url}: page moved, ${shifts[0]}, reload ${attempt}`);
+      await new Promise((r) => setTimeout(r, RETRY_MS));
+      continue;
+    }
     stamp.pages.push({ variant, url: page.url, kind: page.kind, clock: page.clock.toISOString(), status: resp.status(), forms: rule.forms, fixtures: ids.length, apiIds: page.api.length, stylesheets: css });
-    for (const f of page.fixtures) {
-      const geo = await tab.evaluate(measure, { id: f.id, kind: page.kind });
+    for (const [f, geo] of geos) {
       const png = crop(shot, geo.frame);
       const { html, avatarUrl, ...geometry } = geo;
       let avatar = null;

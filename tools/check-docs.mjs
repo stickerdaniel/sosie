@@ -200,8 +200,12 @@ export function install(root, readme = "README.md") {
   const tag = targets(text).find((target) => target.startsWith(release))?.slice(release.length);
   if (!tag) return [`${readme}: lacks a link to a release of ${repository}`];
   const want = `cargo install --git https://sosie.page/git --tag ${tag} --locked`;
-  const shown = [...fencedLines(text)].filter((l) => l.startsWith("cargo install"));
+  const lines = [...fencedLines(text)];
+  const shown = lines.filter((l) => l.startsWith("cargo install"));
   const errors = shown.filter((l) => l !== want).map((l) => `${readme}: "${l}" differs from "${want}"`);
+  const archive = `sosie-${tag.replace(/^v/, "")}-`;
+  const stale = lines.flatMap((l) => (l.match(/sosie-\d+\.\d+\.\d+-/g) ?? []).filter((name) => name !== archive).map((name) => [l, name]));
+  errors.push(...stale.map(([l, name]) => `${readme}: "${l}" names ${name} instead of ${archive}`));
   if (!shown.includes(want)) errors.push(`${readme}: lacks the install line "${want}"`);
   return errors;
 }

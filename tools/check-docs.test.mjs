@@ -226,6 +226,14 @@ test("reports a missing or changed install line", () => {
   assert.deepEqual(install(hidden), ['README.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"']);
 });
 
+test("reports an archive name of another release", () => {
+  const block = (version) => `[release](https://github.com/o/r/releases/tag/v1.2.3)\n\`\`\`sh\ntar -xzf sosie-${version}-darwin-arm64.tar.gz &&\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n\`\`\`\n`;
+  assert.deepEqual(install(repo({ ...crates, "README.md": block("1.2.3") })), []);
+  assert.deepEqual(install(repo({ ...crates, "README.md": block("1.2.2") })), [
+    'README.md: "tar -xzf sosie-1.2.2-darwin-arm64.tar.gz &&" names sosie-1.2.2- instead of sosie-1.2.3-',
+  ]);
+});
+
 test("reads code blocks as shown: comment markers inside a fence stay, an unclosed comment hides the rest", () => {
   const literal = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie<!-- x -->-cli\n```\n" });
   assert.deepEqual(install(literal), [

@@ -382,7 +382,7 @@ impl Ctx {
 
     fn line_px(&self) -> f32 {
         match self.line_height {
-            LineHeight::Factor(f) => floor64(self.size * f),
+            LineHeight::Factor(f) => floor64(round64(self.size) * f),
             LineHeight::Px(px) => px,
         }
     }
@@ -715,6 +715,10 @@ const OCTICON_BOX: f32 = 16.0;
 
 fn floor64(v: f32) -> f32 {
     (v * 64.0).floor() / 64.0
+}
+
+fn round64(v: f32) -> f32 {
+    (v * 64.0).round() / 64.0
 }
 
 impl<'a> Engine<'a> {

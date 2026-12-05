@@ -91,10 +91,12 @@ fn lock_file_pins_every_shipped_face() {
         Pack::Cjk,
         Pack::Arabic,
         Pack::Hebrew,
+        Pack::MonoItalic,
+        Pack::MonoBoldItalic,
     ] {
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.fonts.len(), 10);
+    assert_eq!(lock.fonts.len(), 12);
 }
 
 #[test]
@@ -113,10 +115,10 @@ fn a_file_outside_the_lock_is_refused() {
 fn lazy_packs_start_unloaded() {
     let fonts = Fonts::new();
     assert!(fonts.loaded(Pack::Core));
-    for pack in [Pack::Emoji, Pack::Cjk, Pack::Arabic, Pack::Hebrew] {
+    for pack in Pack::LAZY {
         assert!(!fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(LAZY_FONTS.len(), 4);
+    assert_eq!(LAZY_FONTS.len(), Pack::LAZY.len());
 }
 
 #[test]
@@ -148,6 +150,19 @@ fn weight_and_style_select_the_css_matching_face() {
     );
     assert_eq!(
         faces(&fonts, "fn main()", style(MONO, 400, true)),
+        ["LiberationMono-Regular.ttf"]
+    );
+    let fonts = with_packs(&Pack::MONO_ITALIC);
+    assert_eq!(
+        faces(&fonts, "fn main()", style(MONO, 400, true)),
+        ["LiberationMono-Italic.ttf"]
+    );
+    assert_eq!(
+        faces(&fonts, "fn main()", style(MONO, 600, true)),
+        ["LiberationMono-BoldItalic.ttf"]
+    );
+    assert_eq!(
+        faces(&fonts, "fn main()", style(MONO, 400, false)),
         ["LiberationMono-Regular.ttf"]
     );
 }
@@ -227,6 +242,6 @@ fn the_packs_a_text_needs_draw_it_like_all_fonts() {
     assert_eq!(Pack::needed_by("plain ASCII, Привет"), Vec::<Pack>::new());
     assert_eq!(
         Pack::needed_by("mixed 漢字 مرحبا שלום 👍"),
-        Pack::LAZY.to_vec()
+        [Pack::Emoji, Pack::Cjk, Pack::Arabic, Pack::Hebrew]
     );
 }

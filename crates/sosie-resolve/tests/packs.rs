@@ -1,0 +1,154 @@
+use serde_json::Value;
+use sosie_core::github::{Options, Origin as CoreOrigin};
+use sosie_core::{Fonts, Item, Limits, Pack, Theme};
+use sosie_resolve::model::{Html, MarkdownSurface, Origin};
+use sosie_resolve::{draw, Resolved};
+use std::collections::HashSet;
+
+mod common;
+use common::recorded::{read, root};
+
+const LAZY_FONTS: [&str; 6] = [
+    "NotoColorEmoji.ttf",
+    "NotoSansCJK-Regular.ttc",
+    "NotoSansArabic-Regular.ttf",
+    "NotoSansHebrew-Regular.ttf",
+    "LiberationMono-Italic.ttf",
+    "LiberationMono-BoldItalic.ttf",
+];
+
+fn all_fonts() -> Fonts {
+    let mut fonts = Fonts::new();
+    for f in LAZY_FONTS {
+        fonts
+            .register(read(&format!("assets/fonts/{f}")))
+            .unwrap_or_else(|e| panic!("{f}: {e}"));
+    }
+    fonts
+}
+
+fn markdown(html: &str) -> Resolved {
+    Resolved::Markdown(MarkdownSurface {
+        page: None,
+        body: Html {
+            html: html.to_string(),
+            origin: Origin::MarkdownEndpoint,
+        },
+        resolve: None,
+        media: Default::default(),
+    })
+}
+
+fn json_files(dir: &str) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(root().join(dir))
+        .unwrap_or_else(|e| panic!("{dir}: {e}"))
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.ends_with(".json"))
+        .map(|n| format!("{dir}/{n}"))
+        .collect();
+    names.sort();
+    names
+}
+
+fn surfaces() -> Vec<(String, Resolved)> {
+    let mut out = Vec::new();
+    for path in json_files("tests/fixtures/github/markdown") {
+        let v: Value = serde_json::from_slice(&read(&path)).unwrap();
+        out.push((path, markdown(v["markdownHtml"].as_str().unwrap())));
+    }
+    for dir in [
+        "tests/fixtures/github/review/resolved",
+        "tests/fixtures/github/review-tasks/resolved",
+    ] {
+        for path in json_files(dir) {
+            let resolved = Resolved::parse(&read(&path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+            out.push((path, resolved));
+        }
+    }
+    out
+}
+
+fn drawn_italic_packs(resolved: &Resolved, fonts: &Fonts) -> HashSet<Pack> {
+    let opts = Options {
+        origin: CoreOrigin::MarkdownEndpoint,
+        ..Options::new(454.0, Theme::Light)
+    };
+    let drawn = draw::layout(resolved, fonts, &opts).unwrap();
+    drawn
+        .list
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Glyphs { face, .. } => fonts.face(*face).map(|f| f.pack()),
+            _ => None,
+        })
+        .filter(|pack| Pack::MONO_ITALIC.contains(pack))
+        .collect()
+}
+
+#[test]
+fn the_packs_of_a_surface_hold_the_italic_mono_faces_it_draws() {
+    let fonts = all_fonts();
+    let mut seen = HashSet::new();
+    for (path, resolved) in surfaces() {
+        let needed: HashSet<Pack> = draw::packs(&resolved, &Limits::default())
+            .unwrap()
+            .into_iter()
+            .collect();
+        let drawn = drawn_italic_packs(&resolved, &fonts);
+        assert!(
+            drawn.is_subset(&needed),
+            "{path}: draws {drawn:?}, packs {needed:?}"
+        );
+        seen.extend(drawn);
+    }
+    assert_eq!(seen, HashSet::from(Pack::MONO_ITALIC));
+}
+
+#[test]
+fn an_italic_diff_row_needs_the_italic_mono_packs() {
+    let mut v: Value = serde_json::from_slice(&read(
+        "tests/fixtures/github/review/resolved/r1-context.json",
+    ))
+    .unwrap();
+    let packs = |v: &Value| {
+        let resolved = Resolved::parse(&serde_json::to_vec(v).unwrap()).unwrap();
+        draw::packs(&resolved, &Limits::default()).unwrap()
+    };
+    assert_eq!(packs(&v), []);
+    v["thread"]["rows"][1]["html"] = Value::from(r#"*<span class="pl-mi">x</span>*"#);
+    assert_eq!(packs(&v), Pack::MONO_ITALIC);
+}
+
+#[test]
+fn italic_code_needs_the_italic_mono_packs() {
+    let italic = Pack::MONO_ITALIC.to_vec();
+    for (html, want) in [
+        ("<p><em><code>x</code></em></p>", &italic),
+        ("<p><i><tt>x</tt></i></p>", &italic),
+        (
+            "<p><strong><em>a <a href=\"https://x.y\"><code>x</code></a></em></strong></p>",
+            &italic,
+        ),
+        ("<h3><em><code>x</code></em></h3>", &italic),
+        (
+            "<div class=\"highlight\"><pre><span class=\"pl-mi\">*x*</span></pre></div>",
+            &italic,
+        ),
+        (
+            "<table><tr><td class=\"blob-code-inner\"><span class=\"pl-mi\">x</span></td></tr></table>",
+            &italic,
+        ),
+        ("<p><code>x</code> and <em>y</em></p>", &Vec::new()),
+        (
+            "<div class=\"highlight\"><pre><span class=\"pl-mb\">**x**</span></pre></div>",
+            &Vec::new(),
+        ),
+    ] {
+        assert_eq!(
+            &draw::packs(&markdown(html), &Limits::default()).unwrap(),
+            want,
+            "{html}"
+        );
+    }
+}

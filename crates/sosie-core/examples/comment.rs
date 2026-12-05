@@ -32,15 +32,17 @@ struct Body {
 
 const WIDTH: f32 = 800.0;
 
-fn fonts_for(text: &str) -> Result<Fonts, Box<dyn Error>> {
+fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, Box<dyn Error>> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
     let mut fonts = Fonts::new();
-    for pack in Pack::needed_by(text) {
+    for pack in packs {
         let file = match pack {
             Pack::Emoji => "NotoColorEmoji.ttf",
             Pack::Cjk => "NotoSansCJK-Regular.ttc",
             Pack::Arabic => "NotoSansArabic-Regular.ttf",
             Pack::Hebrew => "NotoSansHebrew-Regular.ttf",
+            Pack::MonoItalic => "LiberationMono-Italic.ttf",
+            Pack::MonoBoldItalic => "LiberationMono-BoldItalic.ttf",
             Pack::Core => continue,
         };
         fonts.register(std::fs::read(dir.join(file))?)?;
@@ -65,7 +67,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         r.author.badges.join(" "),
         github::body_text(&r.body.html, limits.max_nesting)
     );
-    let fonts = fonts_for(&text)?;
+    let mut packs = Pack::needed_by(&text);
+    packs.extend(github::style_packs(&r.body.html, limits.max_nesting));
+    let fonts = fonts_for(packs)?;
     let avatar = r.author.avatar.map(|a| STANDARD.decode(a)).transpose()?;
     let comment = Comment {
         page: if r.page == "pull" {

@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 106;
+const PARITY_FIXTURES: usize = 108;
 const FALLBACK_FIXTURES: usize = 12;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
@@ -235,7 +235,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_106_parity_and_12_fallback_bodies() {
+fn fixture_suites_hold_108_parity_and_12_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -1004,6 +1004,49 @@ fn legacy_inline_tags_draw_like_their_standard_twins() {
             );
         }
     }
+}
+
+#[test]
+fn code_in_emphasis_draws_in_the_italic_mono_faces() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let mono = |body: &str| -> BTreeSet<&'static str> {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        out.list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Glyphs { face, .. } => fonts.face(*face).map(|f| f.file()),
+                _ => None,
+            })
+            .filter(|file| file.starts_with("LiberationMono"))
+            .collect()
+    };
+    for (body, want) in [
+        (
+            "<p><em><code>x</code></em></p>",
+            "LiberationMono-Italic.ttf",
+        ),
+        ("<p><i><tt>x</tt></i></p>", "LiberationMono-Italic.ttf"),
+        (
+            "<p><em><strong><code>x</code></strong></em></p>",
+            "LiberationMono-BoldItalic.ttf",
+        ),
+        (
+            "<h3><em><code>x</code></em></h3>",
+            "LiberationMono-BoldItalic.ttf",
+        ),
+        (
+            r#"<div class="highlight highlight-text-restructuredtext"><pre>*<span class="pl-mi">x</span>*</pre></div>"#,
+            "LiberationMono-Italic.ttf",
+        ),
+    ] {
+        assert!(mono(body).contains(want), "{body}: {:?}", mono(body));
+    }
+    assert_eq!(
+        mono("<p><code>x</code></p>"),
+        BTreeSet::from(["LiberationMono-Regular.ttf"])
+    );
 }
 
 #[test]

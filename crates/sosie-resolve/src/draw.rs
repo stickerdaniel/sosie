@@ -2,12 +2,13 @@ use crate::model::{self, Author, CommentSurface, PageKind, Resolved};
 use crate::ModelError;
 use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{DiffRow, Event, Side, Thread};
+use sosie_core::github::style_packs;
 use sosie_core::github::{
     render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Impact,
     Instant, MarkdownError, Options, Origin, Page, Person, Report, Review, Surface, TimeError,
     WarningCode,
 };
-use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits};
+use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits, Pack};
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -163,6 +164,27 @@ pub fn text(resolved: &Resolved, limits: &Limits) -> Result<String, DrawError> {
     };
     avatar(author(resolved))?;
     Ok(text)
+}
+
+pub fn packs(resolved: &Resolved, limits: &Limits) -> Result<Vec<Pack>, DrawError> {
+    let mut packs = Pack::needed_by(&text(resolved, limits)?);
+    let threads: Vec<&model::Thread> = match resolved {
+        Resolved::Review(r) => r.threads.iter().collect(),
+        Resolved::ReviewComment(c) => vec![&c.thread],
+        Resolved::Markdown(_) | Resolved::Comment(_) => Vec::new(),
+    };
+    let rows = threads.into_iter().flat_map(|t| {
+        let rows = t.rows.iter().map(|r| r.html.as_str());
+        rows.chain(t.suggestions.iter().flatten().map(|r| r.html.as_str()))
+    });
+    for html in resolved.bodies().into_iter().chain(rows) {
+        for pack in style_packs(html, limits.max_nesting) {
+            if !packs.contains(pack) {
+                packs.push(*pack);
+            }
+        }
+    }
+    Ok(packs)
 }
 
 pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layout, DrawError> {

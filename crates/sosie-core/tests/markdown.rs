@@ -24,6 +24,7 @@ const MIN_CHECKBOXES: usize = 200;
 const IMAGE_PAINT: f64 = 0.02;
 const MIN_IMAGES: usize = 48;
 const STRIKE_LIMIT: f64 = 0.008;
+const LINE_HEIGHT_EDGE: f32 = 1.0 / 128.0;
 
 #[derive(Deserialize)]
 struct FixturePage {
@@ -323,6 +324,54 @@ fn parity_fixtures_render_without_warnings() {
             out.report.clipped_lines,
             out.report.warnings
         );
+    }
+}
+
+#[test]
+fn lines_with_inline_code_have_chromiums_line_height() {
+    let fonts = all_fonts();
+    let all = fixtures();
+    for key in [
+        "m07-inline-code",
+        "l05-tt",
+        "l12-bold-italic-code",
+        "m32-pre-plain",
+        "m33-pre-indented",
+    ] {
+        let [f] = &all.iter().filter(|f| f.key == key).collect::<Vec<_>>()[..] else {
+            panic!("{key}: not exactly one fixture");
+        };
+        for variant in ["light-390", "light-800"] {
+            let cap: Capture = json(&format!("tests/golden/page/markdown/{variant}/{key}.json"));
+            let opts = Options {
+                page_y: cap.frame.y.rem_euclid(1.0),
+                ..f.options(cap.frame.w, theme(variant))
+            };
+            let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+            let ours: Vec<(&str, f32, f32)> = out
+                .geometry
+                .blocks
+                .iter()
+                .map(|b| (b.tag, b.rect.y, b.rect.h))
+                .collect();
+            let theirs: Vec<(&str, f32, f32)> = cap
+                .blocks
+                .iter()
+                .map(|b| (b.tag.as_str(), b.rect.y, b.rect.h))
+                .collect();
+            let near = |a: f32, b: f32| (a - b).abs() <= LINE_HEIGHT_EDGE;
+            assert!(
+                ours.len() == theirs.len()
+                    && ours
+                        .iter()
+                        .zip(&theirs)
+                        .all(|(a, b)| a.0 == b.0 && near(a.1, b.1) && near(a.2, b.2))
+                    && near(out.report.height, cap.frame.h),
+                "{variant}/{key}: blocks {ours:?} height {} against {theirs:?} height {}",
+                out.report.height,
+                cap.frame.h
+            );
+        }
     }
 }
 

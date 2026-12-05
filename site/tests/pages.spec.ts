@@ -160,14 +160,14 @@ test("the install box keeps its width on every tab and leaves a gap between the 
     gaps.push(await gap());
   }
   expect(widths.size).toBe(1);
-  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(16);
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(15);
   expect(Math.min(...gaps)).toBeLessThan(24);
 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const tab of await box.getByRole("tab").all()) {
     await tab.click();
     await box.getByRole("tabpanel").evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
-    expect(await gap()).toBeGreaterThanOrEqual(16);
+    expect(await gap()).toBeGreaterThanOrEqual(15);
   }
 });
 

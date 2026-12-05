@@ -1,0 +1,18 @@
+{
+  "name": "release.md",
+  "path": "docs/release.md",
+  "sha": "edea810fa6cdf8ff766cc8050ae54e1c5011ca5b",
+  "size": 65,
+  "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/contents/docs/release.md?ref=9a4170ff25785e4541de09b2e9a22264ab112934",
+  "html_url": "https://github.com/stickerdaniel/sosie-canary/blob/9a4170ff25785e4541de09b2e9a22264ab112934/docs/release.md",
+  "git_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs/edea810fa6cdf8ff766cc8050ae54e1c5011ca5b",
+  "download_url": "https://raw.githubusercontent.com/stickerdaniel/sosie-canary/9a4170ff25785e4541de09b2e9a22264ab112934/docs/release.md",
+  "type": "file",
+  "content": "IyBSZWxlYXNlCgpUaGUgcmVsZWFzZSBoYXMgdGhyZWUgc3RlcHMuCgpFYWNo\nIHN0ZXAgcnVucyBvbiBtYWluLgo=\n",
+  "encoding": "base64",
+  "_links": {
+    "self": "https://api.github.com/repos/stickerdaniel/sosie-canary/contents/docs/release.md?ref=9a4170ff25785e4541de09b2e9a22264ab112934",
+    "git": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs/edea810fa6cdf8ff766cc8050ae54e1c5011ca5b",
+    "html": "https://github.com/stickerdaniel/sosie-canary/blob/9a4170ff25785e4541de09b2e9a22264ab112934/docs/release.md"
+  }
+}

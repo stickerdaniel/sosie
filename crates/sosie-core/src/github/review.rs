@@ -476,6 +476,7 @@ impl Ctx<'_> {
                     min_width: width.min(self.opts.limits.min_width),
                     ..self.opts.limits
                 },
+                surface: super::markdown::Surface::PullRequest,
                 ..self.opts.clone()
             },
             suggestions,

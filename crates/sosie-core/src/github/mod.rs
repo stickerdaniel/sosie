@@ -1,3 +1,4 @@
+mod checkbox;
 pub mod code;
 pub mod comment;
 mod html;
@@ -13,8 +14,8 @@ pub mod warning;
 
 pub use comment::{render_comment, Comment, CommentError, CommentGeometry, Page, Part, Role};
 pub use markdown::{
-    render_markdown, BlockBox, Dispatch, Geometry, LineBox, MarkdownError, Options, Origin,
-    Outcome, Rendered, Report, TextLines, Warning,
+    render_markdown, BlockBox, Checkbox, Dispatch, Geometry, LineBox, MarkdownError, Options,
+    Origin, Outcome, Rendered, Report, Surface, TextLines, Warning,
 };
 pub use review::{
     render_review, render_thread, DiffRow, Event, Person, Review, ReviewGeometry, Side, Thread,

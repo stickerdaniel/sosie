@@ -462,6 +462,7 @@ fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
         theme,
         limits: Limits::default(),
         origin: Origin::Posted,
+        surface: sosie_core::github::Surface::Issue,
     })
 }
 

@@ -53,10 +53,14 @@ pub struct TextStyle {
     pub background: Option<InlineBackground>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct InlineBox {
     pub width: f32,
     pub height: f32,
+    pub margin_left: f32,
+    pub margin_right: f32,
+    pub margin_bottom: f32,
+    pub rise: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +88,7 @@ pub enum Advances {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedBox {
     pub inline: usize,
+    pub at: usize,
     pub x: f32,
     pub y: f32,
     pub width: f32,
@@ -759,11 +764,19 @@ impl<'a> Para<'a> {
         );
     }
 
+    fn trimmed_advance(&self, k: usize, a: f32, trim: &mut (f32, f32)) -> f32 {
+        if self.g[k].atom {
+            a
+        } else {
+            clamp_trim(a, trim)
+        }
+    }
+
     fn shape_range(&self, ls: usize, le: usize) -> (Vec<f32>, Vec<(f32, f32)>) {
         let mut adv = self.raw_range(ls, le, None);
         let mut trims = self.han_trim(ls, le);
-        for (a, trim) in adv.iter_mut().zip(&mut trims) {
-            *a = clamp_trim(*a, trim);
+        for (k, (a, trim)) in adv.iter_mut().zip(&mut trims).enumerate() {
+            *a = self.trimmed_advance(ls + k, *a, trim);
         }
         (adv, trims)
     }
@@ -780,7 +793,7 @@ impl<'a> Para<'a> {
                 continue;
             }
             if let Some((_, bx)) = self.styles[first.span].atom {
-                adv[a - ls] = bx.width;
+                adv[a - ls] = bx.width + bx.margin_left + bx.margin_right;
                 continue;
             }
             let (ta, tb) = (first.start, self.g[b - 1].end);
@@ -1007,7 +1020,7 @@ impl<'a> Para<'a> {
             }
             let k = t - 1;
             let mut trim = self.last_trim(ls, k);
-            let a = clamp_trim(r.raw[k - ls], &mut trim);
+            let a = self.trimmed_advance(k, r.raw[k - ls], &mut trim);
             let mut pen = r.pens[k - ls];
             self.step_by(&mut pen, |_| a);
             return self.trimmed_width(pen.width(), ls, t, le);
@@ -1021,7 +1034,8 @@ impl<'a> Para<'a> {
         let adv: Vec<f32> = raw
             .iter()
             .zip(&mut trims)
-            .map(|(&a, trim)| clamp_trim(a, trim))
+            .enumerate()
+            .map(|(i, (&a, trim))| self.trimmed_advance(ls + i, a, trim))
             .collect();
         let mut pen = start;
         let mut pens = Vec::with_capacity(t - ls + 1);
@@ -1130,7 +1144,7 @@ impl<'a> Para<'a> {
         }
         let vpos = self.visual(ls, t, le, (hang_pad, hang_run), (skip, &b.collapsed), &pos);
         let ink: Vec<usize> = (ls..t)
-            .filter(|&k| !self.g[k].space && !self.g[k].tab && !self.g[k].cr)
+            .filter(|&k| !self.g[k].space && !self.g[k].tab && !self.g[k].cr && !self.g[k].atom)
             .collect();
         let ink_width = match (ink.first(), ink.last()) {
             (Some(&a), Some(&b)) => pos[b - ls].1 - pos[a - ls].0,
@@ -1151,7 +1165,7 @@ impl<'a> Para<'a> {
             prev = Some(span);
             let st = &self.styles[span];
             let (a, b) = match st.atom {
-                Some((_, bx)) => (bx.height, 0.0),
+                Some((_, bx)) => (bx.height + bx.rise, (bx.margin_bottom - bx.rise).max(0.0)),
                 None => half_leading(
                     self.fonts,
                     st.primary,
@@ -1193,8 +1207,9 @@ impl<'a> Para<'a> {
             if let Some((inline, bx)) = st.atom {
                 boxes.push(PlacedBox {
                     inline,
-                    x: shift + vpos[a - ls].0,
-                    y: top + above - bx.height,
+                    at: first.start,
+                    x: shift + vpos[a - ls].0 + bx.margin_left,
+                    y: top + above - bx.rise - bx.height,
                     width: bx.width,
                     height: bx.height,
                 });

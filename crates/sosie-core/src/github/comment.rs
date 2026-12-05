@@ -1,4 +1,6 @@
-use super::markdown::{render_markdown, Geometry, MarkdownError, Options, Report, Warning};
+use super::markdown::{
+    render_markdown, Geometry, MarkdownError, Options, Report, Surface, Warning,
+};
 use super::rules;
 use super::time::{micro_label, relative_label, Instant};
 use super::warning::WarningCode;
@@ -426,6 +428,10 @@ pub fn render_comment(
             limits: Limits {
                 min_width: body_width.min(opts.limits.min_width),
                 ..opts.limits
+            },
+            surface: match comment.page {
+                Page::Issue => Surface::Issue,
+                Page::Pull => Surface::PullRequest,
             },
             ..opts.clone()
         },

@@ -40,6 +40,10 @@ pub(crate) struct Palette {
     pub h6: Rgba,
     pub table_border: Rgba,
     pub table_stripe: Rgba,
+    pub task_checked: Rgba,
+    pub task_check: Rgba,
+    pub task_unchecked: Rgba,
+    pub task_unchecked_border: Rgba,
     pub syntax: &'static [Syntax],
     pub alerts: [Alert; 5],
 }
@@ -115,6 +119,30 @@ pub(crate) const TABLE_CELL_PADDING_X: f32 = 13.0;
 pub(crate) const TABLE_BORDER: f32 = 1.0;
 pub(crate) const TABLE_HEADER_WEIGHT: u16 = 600;
 pub(crate) const EMOJI_FAMILY: &str = "\"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\"";
+pub(crate) const TASK_NATIVE_CHECKBOX: f32 = 13.0;
+pub(crate) const TASK_NATIVE_MARGIN_LEFT: f32 = -1.4;
+pub(crate) const TASK_NATIVE_MARGIN_RIGHT: f32 = 0.2;
+pub(crate) const TASK_NATIVE_MARGIN_BOTTOM: f32 = 0.25;
+pub(crate) const TASK_NATIVE_GAP: f32 = 4.0;
+pub(crate) const TASK_CONTAINER_TOP: f32 = 1.0;
+pub(crate) const TASK_ROW_GAP: f32 = 2.0;
+pub(crate) const TASK_ROW_SHIFT: f32 = -8.0;
+pub(crate) const TASK_ROW_OVERHANG: f32 = 8.0;
+pub(crate) const TASK_ACTIONS_GAP: f32 = 12.0;
+pub(crate) const TASK_HANDLE: f32 = 20.0;
+pub(crate) const TASK_HANDLE_GAP: f32 = 2.0;
+pub(crate) const TASK_CHECKBOX: f32 = 14.0;
+pub(crate) const TASK_CHECKBOX_TOP: f32 = 7.0;
+pub(crate) const TASK_CHECKBOX_RADIUS: f32 = 3.0;
+pub(crate) const TASK_CHECKBOX_BORDER: f32 = 1.0;
+pub(crate) const TASK_CHECK_HEIGHT: f32 = 16.0;
+pub(crate) const TASK_CHECK_MASK: f32 = 0.75;
+pub(crate) const TASK_TEXT_GAP: f32 = 8.0;
+pub(crate) const TASK_TEXT_PADDING: f32 = 4.0;
+pub(crate) const TASK_TEXT_LINE_HEIGHT: f32 = 20.0;
+pub(crate) const TASK_ACTIONS: f32 = 28.0;
+pub(crate) const TASK_NESTED_INDENT: f32 = 12.0;
+pub(crate) const TASK_BULLET_END: f32 = 40.0;
 
 pub(crate) const LIGHT: Palette = Palette {
     background: Rgba { r: 255, g: 255, b: 255, a: 255 },
@@ -129,6 +157,10 @@ pub(crate) const LIGHT: Palette = Palette {
     h6: Rgba { r: 89, g: 99, b: 110, a: 255 },
     table_border: Rgba { r: 209, g: 217, b: 224, a: 255 },
     table_stripe: Rgba { r: 246, g: 248, b: 250, a: 255 },
+    task_checked: Rgba { r: 129, g: 139, b: 152, a: 255 },
+    task_check: Rgba { r: 255, g: 255, b: 255, a: 255 },
+    task_unchecked: Rgba { r: 239, g: 242, b: 245, a: 255 },
+    task_unchecked_border: Rgba { r: 129, g: 139, b: 152, a: 26 },
     syntax: &[
         Syntax { class: "pl-c", color: Rgba { r: 89, g: 99, b: 110, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-c1", color: Rgba { r: 5, g: 80, b: 174, a: 255 }, background: None, weight: 400, italic: false },
@@ -181,6 +213,10 @@ pub(crate) const DARK: Palette = Palette {
     h6: Rgba { r: 145, g: 152, b: 161, a: 255 },
     table_border: Rgba { r: 61, g: 68, b: 77, a: 255 },
     table_stripe: Rgba { r: 21, g: 27, b: 35, a: 255 },
+    task_checked: Rgba { r: 101, g: 108, b: 118, a: 255 },
+    task_check: Rgba { r: 1, g: 4, b: 9, a: 255 },
+    task_unchecked: Rgba { r: 33, g: 40, b: 48, a: 255 },
+    task_unchecked_border: Rgba { r: 101, g: 108, b: 118, a: 26 },
     syntax: &[
         Syntax { class: "pl-c", color: Rgba { r: 145, g: 152, b: 161, a: 255 }, background: None, weight: 400, italic: false },
         Syntax { class: "pl-c1", color: Rgba { r: 121, g: 192, b: 255, a: 255 }, background: None, weight: 400, italic: false },

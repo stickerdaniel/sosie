@@ -15,7 +15,7 @@ fn single_spec(f: &Fixture, commit: &str) -> Value {
     let c = &f.comment;
     let mut spec = json!({
         "repo": CANARY,
-        "pr": 14,
+        "pr": f.corpus.pull,
         "commit_id": commit,
         "path": c["path"],
         "body": f.spec["body"],
@@ -23,7 +23,7 @@ fn single_spec(f: &Fixture, commit: &str) -> Value {
             "login": "stickerdaniel",
             "author_association": "OWNER",
             "created_at": c["created_at"],
-            "now": "2026-12-02T12:00:00Z"
+            "now": f.corpus.clock
         }
     });
     if c["subject_type"] == "file" {
@@ -40,7 +40,7 @@ fn single_spec(f: &Fixture, commit: &str) -> Value {
 
 fn resolve_single(canary: &Canary, spec: &Value) -> Result<ReviewCommentSurface, ResolveError> {
     let spec = AnySpec::parse(spec.to_string().as_bytes())?;
-    match resolve_any(&spec, canary, &NoCache, &FixedClock)? {
+    match resolve_any(&spec, canary, &NoCache, &CorpusClock(canary.corpus))? {
         Resolved::ReviewComment(c) => Ok(c),
         other => panic!("not a review comment: {}", other.kind()),
     }
@@ -344,7 +344,7 @@ fn review_spec(canary: &Canary, review: &Value, picked: &[Fixture]) -> Value {
     assert!(!comments.is_empty(), "review {id} has no fixture comments");
     json!({
         "repo": CANARY,
-        "pr": 14,
+        "pr": canary.corpus.pull,
         "commit_id": canary.head,
         "event": "COMMENT",
         "body": review["body"],
@@ -353,25 +353,34 @@ fn review_spec(canary: &Canary, review: &Value, picked: &[Fixture]) -> Value {
             "login": "stickerdaniel",
             "author_association": "OWNER",
             "created_at": review["submitted_at"],
-            "now": "2026-12-02T12:00:00Z"
+            "now": canary.corpus.clock
         }
     })
 }
 
 #[test]
 fn resolved_fixtures_equal_a_fresh_resolve() {
-    let canary = Canary::new(Spans::Always);
+    assert!(fresh_resolve(&PULL_14) >= 53);
+}
+
+#[test]
+fn resolved_task_fixtures_equal_a_fresh_resolve() {
+    assert_eq!(fresh_resolve(&PULL_18), 3);
+}
+
+fn fresh_resolve(corpus: &'static Corpus) -> usize {
+    let canary = Canary::of(corpus, Spans::Always);
     let mut fresh: Vec<(String, Value)> = Vec::new();
-    for f in fixtures() {
+    for f in fixtures_of(corpus) {
         let c = resolve_single(&canary, &single_spec(&f, &canary.head))
             .unwrap_or_else(|e| panic!("{}: {e}", f.key));
         let value = serde_json::from_str(&Resolved::ReviewComment(c).to_json()).unwrap();
         fresh.push((f.key.clone(), value));
     }
-    let pull = json_file("review/pull.json");
+    let pull = json_file(&format!("{}/pull.json", corpus.dir));
     for r in pull["reviews"].as_array().unwrap() {
         let id = r["id"].as_u64().unwrap();
-        let mut picked: Vec<Fixture> = fixtures()
+        let mut picked: Vec<Fixture> = fixtures_of(corpus)
             .into_iter()
             .filter(|f| {
                 f.review
@@ -385,15 +394,14 @@ fn resolved_fixtures_equal_a_fresh_resolve() {
         picked.sort_by_key(|f| f.comment["id"].as_u64());
         let spec = review_spec(&canary, r, &picked);
         let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
-        let resolved = resolve_any(&spec, &canary, &NoCache, &FixedClock)
+        let resolved = resolve_any(&spec, &canary, &NoCache, &CorpusClock(corpus))
             .unwrap_or_else(|e| panic!("review {id}: {e}"));
         fresh.push((
             format!("review-{id}"),
             serde_json::from_str(&resolved.to_json()).unwrap(),
         ));
     }
-    assert!(fresh.len() >= 53, "{} resolved fixtures", fresh.len());
-    let dir = root().join("review/resolved");
+    let dir = root().join(corpus.dir).join("resolved");
     let bless = std::env::var_os("SOSIE_BLESS").is_some();
     if bless {
         std::fs::create_dir_all(&dir).unwrap();
@@ -419,6 +427,7 @@ fn resolved_fixtures_equal_a_fresh_resolve() {
         stale.is_empty(),
         "resolved fixtures differ from a fresh resolve: {stale:?}"
     );
+    fresh.len()
 }
 
 #[test]
@@ -494,7 +503,12 @@ fn each_suggested_line_takes_the_classes_of_its_own_block() {
 }
 
 fn by_link(canary: &Canary, link: &str) -> Result<ReviewCommentSurface, ResolveError> {
-    match resolve_url(&Target::parse(link)?, canary, &NoCache, &FixedClock)? {
+    match resolve_url(
+        &Target::parse(link)?,
+        canary,
+        &NoCache,
+        &CorpusClock(canary.corpus),
+    )? {
         Resolved::ReviewComment(c) => Ok(c),
         other => panic!("not a review comment: {}", other.kind()),
     }
@@ -504,13 +518,25 @@ const DRAFT_ONLY: [&str; 2] = ["review-comment-own-review", "write-unverified"];
 
 #[test]
 fn each_canary_review_comment_resolves_by_link_to_its_resolved_thread() {
+    let (count, most) = comments_by_link(&PULL_14);
+    assert_eq!(count, 54);
+    assert_eq!(most, CAP);
+}
+
+#[test]
+fn each_task_review_comment_resolves_by_link_to_its_resolved_thread() {
+    assert_eq!(comments_by_link(&PULL_18).0, 2);
+}
+
+fn comments_by_link(corpus: &'static Corpus) -> (usize, usize) {
     let mut most = 0;
-    let all = fixtures();
+    let all = fixtures_of(corpus);
     for f in &all {
-        let canary = Canary::new(Spans::Always);
+        let canary = Canary::of(corpus, Spans::Always);
         let id = comment_id(f);
-        let got = by_link(&canary, &link_of(id)).unwrap_or_else(|e| panic!("{}: {e}", f.key));
-        let want = resolved(&f.key);
+        let got =
+            by_link(&canary, &link_in(corpus, id)).unwrap_or_else(|e| panic!("{}: {e}", f.key));
+        let want = resolved_in(corpus, &f.key);
         assert_eq!(got.thread, want.thread, "{}", f.key);
         assert_eq!(
             (&got.author, &got.created_at, &got.now),
@@ -540,8 +566,7 @@ fn each_canary_review_comment_resolves_by_link_to_its_resolved_thread() {
         );
         most = most.max(canary.calls());
     }
-    assert_eq!(all.len(), 54);
-    assert_eq!(most, CAP);
+    (all.len(), most)
 }
 
 #[test]
@@ -970,14 +995,19 @@ fn a_fenced_body_without_spans_at_the_cap_is_not_asked_again() {
 }
 
 fn by_review_link(canary: &Canary, link: &str) -> Result<ReviewSurface, ResolveError> {
-    match resolve_url(&Target::parse(link)?, canary, &NoCache, &FixedClock)? {
+    match resolve_url(
+        &Target::parse(link)?,
+        canary,
+        &NoCache,
+        &CorpusClock(canary.corpus),
+    )? {
         Resolved::Review(r) => Ok(r),
         other => panic!("not a review: {}", other.kind()),
     }
 }
 
-fn resolved_review(id: u64) -> ReviewSurface {
-    match Resolved::parse(&read(&format!("review/resolved/review-{id}.json"))).unwrap() {
+fn resolved_review(corpus: &Corpus, id: u64) -> ReviewSurface {
+    match Resolved::parse(&read(&format!("{}/resolved/review-{id}.json", corpus.dir))).unwrap() {
         Resolved::Review(r) => r,
         other => panic!("not a review: {}", other.kind()),
     }
@@ -1004,11 +1034,25 @@ fn refused_review(canary: &Canary, id: u64) -> ResolveError {
 
 #[test]
 fn each_canary_review_resolves_by_link_to_its_resolved_fixture() {
+    assert_eq!(
+        reviews_by_link(&PULL_14, &CANARY_REVIEWS),
+        [20, 19, 26, 24, 18]
+    );
+}
+
+#[test]
+fn the_task_review_resolves_by_link_to_its_resolved_fixture() {
+    assert_eq!(reviews_by_link(&PULL_18, &[TASK_REVIEW]), [9]);
+}
+
+fn reviews_by_link(corpus: &'static Corpus, ids: &[u64]) -> Vec<u32> {
+    let n = corpus.pull;
     let mut calls = Vec::new();
-    for id in CANARY_REVIEWS {
-        let canary = Canary::new(Spans::Always);
-        let got = by_review_link(&canary, &review_link(id)).unwrap_or_else(|e| panic!("{id}: {e}"));
-        let want = resolved_review(id);
+    for &id in ids {
+        let canary = Canary::of(corpus, Spans::Always);
+        let got = by_review_link(&canary, &review_link_in(corpus, id))
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
+        let want = resolved_review(corpus, id);
         assert_eq!(got.threads, want.threads, "{id}");
         assert_eq!(got.event, want.event, "{id}");
         assert_eq!(got.body, want.body, "{id}");
@@ -1035,12 +1079,12 @@ fn each_canary_review_resolves_by_link_to_its_resolved_fixture() {
             [
                 (
                     Method::Get,
-                    format!("{API}/repos/{CANARY}/pulls/14/reviews/{id}"),
+                    format!("{API}/repos/{CANARY}/pulls/{n}/reviews/{id}"),
                     Accept::Json
                 ),
                 (
                     Method::Get,
-                    format!("{API}/repos/{CANARY}/pulls/14/comments?per_page=100&page=1"),
+                    format!("{API}/repos/{CANARY}/pulls/{n}/comments?per_page=100&page=1"),
                     Accept::Json
                 ),
             ],
@@ -1049,7 +1093,7 @@ fn each_canary_review_resolves_by_link_to_its_resolved_fixture() {
         assert!(seen.iter().all(|(_, u, _)| !u.contains("/users/")), "{id}");
         calls.push(cost.calls);
     }
-    assert_eq!(calls, [20, 19, 26, 24, 18]);
+    calls
 }
 
 #[test]
@@ -1348,7 +1392,7 @@ fn a_review_of_another_repository_or_a_renamed_one() {
     )
     .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(review_notes(&r, "repository-renamed"), [CANARY]);
-    assert_eq!(r.threads, resolved_review(6151527002).threads);
+    assert_eq!(r.threads, resolved_review(&PULL_14, 6151527002).threads);
     assert_eq!(r.resolve.unwrap().calls, 19);
 }
 

@@ -1,0 +1,16 @@
+{
+  "key": "k05-task-loose",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 16,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/16"
+  },
+  "id": 7429802836,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429802836",
+  "createdAt": "2026-12-05T01:58:55Z",
+  "body": "- [x] A loose finished task.\n\n  A second paragraph inside the same task.\n\n- [ ] A loose open task.",
+  "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> A loose finished task.</p>\n<p dir=\"auto\">A second paragraph inside the same task.</p>\n</li>\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> A loose open task.</p>\n</li>\n</ul>",
+  "markdownHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> A loose finished task.</p>\n<p dir=\"auto\">A second paragraph inside the same task.</p>\n</li>\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> A loose open task.</p>\n</li>\n</ul>"
+}

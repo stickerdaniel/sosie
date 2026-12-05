@@ -1,0 +1,16 @@
+{
+  "key": "k11-task-tight-pull",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 17,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/17"
+  },
+  "id": 7429804194,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429804194",
+  "createdAt": "2026-12-05T01:59:01Z",
+  "body": "- [x] seed the fixtures\n- [ ] capture them on every surface\n- [ ] compare each checkbox with its capture at both widths and in both themes",
+  "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> seed the fixtures</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> capture them on every surface</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> compare each checkbox with its capture at both widths and in both themes</li>\n</ul>",
+  "markdownHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> seed the fixtures</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> capture them on every surface</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> compare each checkbox with its capture at both widths and in both themes</li>\n</ul>"
+}

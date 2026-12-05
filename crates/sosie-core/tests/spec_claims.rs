@@ -81,23 +81,28 @@ fn fixtures() -> Vec<Fixture> {
 }
 
 const REVIEWS: &str = "tests/fixtures/github/review";
+const REVIEW_CORPORA: [&str; 2] = ["review", "review-tasks"];
 
 fn review_fixtures() -> Vec<ReviewFixture> {
-    let dir = root().join(REVIEWS);
-    let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
-        .map(|e| {
-            e.expect("dir entry")
-                .file_name()
-                .into_string()
-                .expect("utf-8")
-        })
-        .filter(|n| n.ends_with(".json") && n != "pull.json")
-        .collect();
-    names.sort();
-    names
+    REVIEW_CORPORA
         .iter()
-        .map(|n| json(&format!("{REVIEWS}/{n}")))
+        .flat_map(|corpus| {
+            let dir = root().join("tests/fixtures/github").join(corpus);
+            let mut names: Vec<String> = std::fs::read_dir(&dir)
+                .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+                .map(|e| {
+                    e.expect("dir entry")
+                        .file_name()
+                        .into_string()
+                        .expect("utf-8")
+                })
+                .filter(|n| n.ends_with(".json") && n != "pull.json")
+                .collect();
+            names.sort();
+            names
+                .into_iter()
+                .map(move |n| json(&format!("tests/fixtures/github/{corpus}/{n}")))
+        })
         .collect()
 }
 
@@ -427,8 +432,9 @@ fn spec_counts_equal_the_golden_captures() {
         ("Synthetic text and fills", synthetic),
         (
             "Review threads and whole reviews on a pull request page",
-            json_files("tests/golden/page/review")
+            REVIEW_CORPORA
                 .iter()
+                .flat_map(|c| json_files(&format!("tests/golden/page/{c}")))
                 .filter(|k| in_parity(k))
                 .count(),
         ),

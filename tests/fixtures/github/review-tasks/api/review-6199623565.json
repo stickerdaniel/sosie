@@ -1,0 +1,42 @@
+{
+  "id": 6199623565,
+  "node_id": "PRR_kwDOV5juQ88AAAABcYa_jQ",
+  "user": {
+    "login": "stickerdaniel",
+    "id": 63877413,
+    "node_id": "MDQ6VXNlcjYzODc3NDEz",
+    "avatar_url": "https://avatars.githubusercontent.com/u/63877413?u=2e7697d3e83360e057d55dab2eef43cbd7b0cc15&v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/stickerdaniel",
+    "html_url": "https://github.com/stickerdaniel",
+    "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+    "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+    "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+    "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+    "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+    "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "body": "Task list fixtures in a whole review:\n\n- [x] read the diff\n- [ ] run the release steps\n  - [ ] tag the commit\n- [ ] approve the change once every step has run on main",
+  "state": "COMMENTED",
+  "html_url": "https://github.com/stickerdaniel/sosie-canary/pull/18#pullrequestreview-6199623565",
+  "pull_request_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18",
+  "author_association": "OWNER",
+  "is_copilot_code_review": false,
+  "copilot_code_review_effort": null,
+  "_links": {
+    "html": {
+      "href": "https://github.com/stickerdaniel/sosie-canary/pull/18#pullrequestreview-6199623565"
+    },
+    "pull_request": {
+      "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18"
+    }
+  },
+  "submitted_at": "2026-12-05T02:00:00Z",
+  "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4"
+}

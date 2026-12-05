@@ -90,7 +90,7 @@ export const SUPPORTED = [
 export const FALLBACK = [
   { key: "f01-table", suite: "parity", body: "| Gate | Limit |\n| --- | --- |\n| pixel | 0.815 % |\n| height | 1 px |" },
   { key: "f02-alert", suite: "parity", body: "> [!NOTE]\n> An alert draws an octicon and a colored bar." },
-  { key: "f03-task-list", element: "input", body: "- [x] seed the fixtures\n- [ ] capture them" },
+  { key: "f03-task-list", suite: "parity", body: "- [x] seed the fixtures\n- [ ] capture them" },
   { key: "f04-image", element: "img", body: "An image: ![octocat](https://github.githubassets.com/images/icons/emoji/octocat.png)" },
   { key: "f05-details", element: "details", body: "<details>\n<summary>Closed details</summary>\n\nHidden text.\n\n</details>" },
   { key: "f06-kbd", element: "kbd", body: "Press <kbd>Ctrl</kbd> to continue." },
@@ -113,4 +113,43 @@ export const TABLES = [
   { key: "t05-table-overflow", body: "| Path | Owner | Status | Lines | Changed |\n| --- | --- | --- | ---: | --- |\n| crates/sosie-core/src/github/markdown.rs | renderer | modified | 1797 | 2026-12-04 |\n| crates/sosie-core/tests/markdown.rs | gates | modified | 520 | 2026-12-04 |\n| tools/oracle/pages.mjs | capture | modified | 190 | 2026-12-04 |" },
   { key: "t06-table-list", body: "1. First item with a table:\n\n   | Key | Value |\n   | --- | --- |\n   | width | 800 |\n   | theme | dark |\n\n2. Second item after the table." },
   { key: "t07-table-quote", body: "> The gate limits:\n>\n> | Check | Limit |\n> | --- | --- |\n> | Line width | within 4/64 px |\n> | Block edges | within 0.5 px |\n\nA paragraph after the quote." },
+];
+
+const TIGHT = "- [x] seed the fixtures\n- [ ] capture them on every surface\n- [ ] compare each checkbox with its capture at both widths and in both themes";
+const NESTED = "- [ ] release the build\n  - [x] bump the version\n  - [ ] tag the commit\n    - [ ] sign the tag\n- [x] write the notes";
+const MIXED = "- [x] a finished task\n- a plain item between two tasks\n- [ ] an open task";
+const ORDERED = "5. [ ] fifth step\n6. [x] sixth step\n7. [ ] seventh step";
+const LOOSE = "- [x] A loose finished task.\n\n  A second paragraph inside the same task.\n\n- [ ] A loose open task.";
+
+export const TASK_ISSUE = { key: "md-issue-i", title: "Task list fixtures", body: `The comments on this issue are task list fixtures for sosie. Each one is test data.\n\n${TIGHT}` };
+
+export const TASK_PULL = {
+  key: "md-pull-tasks",
+  title: "Task list fixtures on a pull request timeline",
+  branch: "fixture-task-lists",
+  path: "fixtures/task-lists.md",
+  content: "This file exists so that the task list pull request has a change.\n",
+  message: "Add the task list fixture file",
+  body: `The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.\n\n${TIGHT}`,
+};
+
+export const DESCRIPTIONS = [
+  { key: "k00-task-issue-body", page: TASK_ISSUE.key },
+  { key: "k10-task-pull-body", page: TASK_PULL.key },
+];
+
+export const TASKS_ISSUE = [
+  { key: "k01-task-tight", body: TIGHT },
+  { key: "k02-task-nested", body: NESTED },
+  { key: "k03-task-mixed", body: MIXED },
+  { key: "k04-task-ordered", body: ORDERED },
+  { key: "k05-task-loose", body: LOOSE },
+];
+
+export const TASKS_PULL = [
+  { key: "k11-task-tight-pull", body: TIGHT },
+  { key: "k12-task-nested-pull", body: NESTED },
+  { key: "k13-task-mixed-pull", body: MIXED },
+  { key: "k14-task-ordered-pull", body: ORDERED },
+  { key: "k15-task-loose-pull", body: LOOSE },
 ];

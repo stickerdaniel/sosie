@@ -1,0 +1,32 @@
+{
+  "key": "t1-task-thread",
+  "class": "plain-context",
+  "review": {
+    "key": "rv-t1",
+    "id": 6199623565
+  },
+  "spec": {
+    "path": "docs/release.md",
+    "line": 7,
+    "side": "RIGHT",
+    "body": "Before the merge:\n\n- [x] name the owners\n- [ ] link each step to its owner\n  - [ ] sign the tag\n- a plain item between tasks\n- [ ] check the step count once the fourth step lands on main"
+  },
+  "comment": {
+    "id": 4808339463,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/18#discussion_r4808339463",
+    "path": "docs/release.md",
+    "line": 7,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -1,5 +1,7 @@\n # Release\n \n-The release has three steps.\n+The release has four steps.\n \n Each step runs on main.\n+\n+Each step has an owner.",
+    "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+    "created_at": "2026-12-05T02:00:00Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "Before the merge:\n\n- [x] name the owners\n- [ ] link each step to its owner\n  - [ ] sign the tag\n- a plain item between tasks\n- [ ] check the step count once the fourth step lands on main",
+    "body_html": "<p dir=\"auto\">Before the merge:</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> name the owners</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> link each step to its owner\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> sign the tag</li>\n</ul>\n</li>\n<li>a plain item between tasks</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> check the step count once the fourth step lands on main</li>\n</ul>"
+  },
+  "markdownHtml": "<p dir=\"auto\">Before the merge:</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> name the owners</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> link each step to its owner\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> sign the tag</li>\n</ul>\n</li>\n<li>a plain item between tasks</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> check the step count once the fourth step lands on main</li>\n</ul>"
+}

@@ -1,5 +1,5 @@
 use crate::replay::{Refusal, Replay, Step as Next};
-use sosie_core::github::{MarkdownError, Options, Origin};
+use sosie_core::github::{MarkdownError, Options};
 use sosie_core::{
     chart as bars, encode, rasterize, Chart, ChartError, EncodeError, FontError, Fonts, Limits,
     Pack, RenderError,
@@ -288,13 +288,9 @@ pub fn render(
     let resolved = parse(resolved)?;
     let fonts = fonts_for(needed(&resolved)?)?;
     let opts = Options {
-        width,
         dpr: DPR,
-        font_scale: 1.0,
-        page_y: 0.0,
-        theme: theme.into(),
         limits: limits(),
-        origin: Origin::Posted,
+        ..Options::new(width, theme.into())
     };
     let layout = draw::layout(&resolved, &fonts, &opts).map_err(drawn)?;
     let pixmap = rasterize(&fonts, &layout.list, DPR, &opts.limits).map_err(rastered)?;

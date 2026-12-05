@@ -4,7 +4,8 @@ use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{DiffRow, Event, Side, Thread};
 use sosie_core::github::{
     render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Impact,
-    Instant, MarkdownError, Options, Origin, Page, Person, Report, Review, TimeError, WarningCode,
+    Instant, MarkdownError, Options, Origin, Page, Person, Report, Review, Surface, TimeError,
+    WarningCode,
 };
 use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits};
 use std::fmt;
@@ -176,7 +177,14 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
     let dialect = |body: &model::Html| with_origin(body.origin);
     let (list, report) = match resolved {
         Resolved::Markdown(m) => {
-            let out = render_markdown(fonts, &m.body.html, &dialect(&m.body))?;
+            let opts = Options {
+                surface: match m.page {
+                    Some(PageKind::Pull) => Surface::PullRequestDescription,
+                    Some(PageKind::Issue) | None => Surface::Issue,
+                },
+                ..dialect(&m.body)
+            };
+            let out = render_markdown(fonts, &m.body.html, &opts)?;
             (out.list, out.report)
         }
         Resolved::Comment(c) => {

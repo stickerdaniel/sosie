@@ -284,6 +284,7 @@ fn description(
     let mut warnings = Vec::new();
     renamed(target, &repo, &mut warnings);
     Ok(Resolved::Markdown(MarkdownSurface {
+        page: Some(page_kind(&issue)),
         body: Html {
             html: html(&issue, &url)?,
             origin: Origin::Posted,
@@ -325,10 +326,7 @@ fn comment(
     }
     let mut warnings = Vec::new();
     renamed(target, &repo, &mut warnings);
-    let page = match field(&issue, &["pull_request"]) {
-        None | Some(Value::Null) => PageKind::Issue,
-        Some(_) => PageKind::Pull,
-    };
+    let page = page_kind(&issue);
     let issue_author = field(&issue, &["user", "login"]).and_then(Value::as_str);
     let (login, avatar_url, bot) = match field(&comment, &["user"]) {
         None | Some(Value::Null) => ("ghost".to_string(), None, false),
@@ -364,6 +362,13 @@ fn comment(
         },
         resolve: Some(posted(session, clock, start, &repo, warnings)),
     }))
+}
+
+fn page_kind(issue: &Value) -> PageKind {
+    match field(issue, &["pull_request"]) {
+        None | Some(Value::Null) => PageKind::Issue,
+        Some(_) => PageKind::Pull,
+    }
 }
 
 fn link_mismatch(reason: String) -> ResolveError {

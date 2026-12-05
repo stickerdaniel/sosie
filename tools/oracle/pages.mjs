@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { FIXED_CLOCK, LAUNCH_ARGS, launch, newPage } from "./lib.mjs";
 import { PROPS, RULES, readRules } from "./capture-rules.mjs";
+import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
 const [outDir, rulesOut] = process.argv.slice(2);
@@ -59,35 +60,33 @@ function pageRule(ids) {
   return { forms, onPage: [...new Set(onPage)], missing: ids.filter((id) => !onPage.includes(String(id))) };
 }
 
+function bodyOf({ id, surface }) {
+  if (surface === "description") {
+    const root = document.getElementById(`issue-${id}`) ?? document.querySelector('[data-testid="issue-body"]');
+    return [...root.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
+  }
+  const anchor = document.getElementById(`issuecomment-${id}`);
+  const box = anchor.closest(".react-issue-comment, .timeline-comment, .js-timeline-item") ?? anchor;
+  return [...box.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
+}
+
 function stale(fixtures) {
-  const shape = (root) => {
-    const out = [];
-    const walk = (n) => {
-      for (const c of n.children) {
-        if (c.classList.contains("zeroclipboard-container")) continue;
-        out.push(c.tagName.toLowerCase());
-        walk(c);
-      }
-    };
-    walk(root);
-    return out.join(" ");
-  };
-  return fixtures
-    .filter(({ id, html }) => {
-      const anchor = document.getElementById(`issuecomment-${id}`);
-      const box = anchor.closest(".react-issue-comment, .timeline-comment, .js-timeline-item") ?? anchor;
-      const body = [...box.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
+  const bodyOf = new Function(`return ${fixtures.bodyOf}`)();
+  const T = window.sosieTasks;
+  return fixtures.list
+    .filter((f) => {
+      const body = bodyOf(f);
       const want = document.createElement("template");
-      want.innerHTML = html;
-      return shape(body) !== shape(want.content);
+      want.innerHTML = f.html;
+      const unhydrated = fixtures.kind === "issue" && body.querySelector(".contains-task-list") && !body.querySelector(".base-task-list-item");
+      return unhydrated || T.shape(body) !== T.shape(want.content) || T.identity(body) !== T.identity(want.content);
     })
     .map(({ id }) => id);
 }
 
-function measure({ id, masks }) {
-  const anchor = document.getElementById(`issuecomment-${id}`);
-  const box = anchor.closest(".react-issue-comment, .timeline-comment, .js-timeline-item") ?? anchor;
-  let body = [...box.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
+function measure({ id, surface, masks, bodyOf: src }) {
+  const T = window.sosieTasks;
+  let body = new Function(`return ${src}`)()({ id, surface });
   const cs = getComputedStyle(body);
   const r = body.getBoundingClientRect();
   const px = (v) => parseFloat(v) || 0;
@@ -97,17 +96,21 @@ function measure({ id, masks }) {
   const height = r.height - px(cs.borderTopWidth) - px(cs.paddingTop) - px(cs.borderBottomWidth) - px(cs.paddingBottom);
   const rel = (q) => ({ x: +(q.left - left).toFixed(3), y: +(q.top - top).toFixed(3), w: +q.width.toFixed(3), h: +q.height.toFixed(3) });
   const blocks = [];
-  const BLOCK = "p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,hr,pre,div.highlight,table,details,dl,section";
-  for (const el of body.querySelectorAll(BLOCK)) blocks.push({ tag: el.tagName.toLowerCase(), ...rel(el.getBoundingClientRect()) });
+  const BLOCK = `p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,hr,pre,div.highlight,table,details,dl,section,${T.ROW}`;
+  for (const el of body.querySelectorAll(BLOCK)) {
+    const tag = T.blockTag(el);
+    if (tag) blocks.push({ tag, ...rel(el.getBoundingClientRect()) });
+  }
   const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const texts = [];
-  for (const el of body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,pre,th,td")) {
+  const OWNERS = `p,h1,h2,h3,h4,h5,h6,li,pre,th,td,${T.TEXT}`;
+  for (const el of body.querySelectorAll(OWNERS)) {
     const lines = [];
     let cur = null;
     let prev = null;
     const range = document.createRange();
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.parentElement.closest("p,h1,h2,h3,h4,h5,h6,li,pre,th,td") === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+      acceptNode: (n) => (n.parentElement.closest(OWNERS) === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
     });
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       for (const { segment, index } of seg.segment(node.data)) {
@@ -136,7 +139,7 @@ function measure({ id, masks }) {
         }
       }
     }
-    if (lines.length) texts.push({ tag: el.tagName.toLowerCase(), lines: lines.map((l) => ({ text: l.text, x: Number.isFinite(l.left) ? +(l.left - left).toFixed(3) : 0, w: Number.isFinite(l.left) ? +(l.right - l.left).toFixed(3) : 0 })) });
+    if (lines.length) texts.push({ tag: T.textTag(el), lines: lines.map((l) => ({ text: l.text, x: Number.isFinite(l.left) ? +(l.left - left).toFixed(3) : 0, w: Number.isFinite(l.left) ? +(l.right - l.left).toFixed(3) : 0 })) });
   }
   const maskRects = [];
   for (const sel of masks)
@@ -145,7 +148,7 @@ function measure({ id, masks }) {
       const style = getComputedStyle(m);
       if (q.width && q.height && style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0") maskRects.push({ sel, ...rel(q) });
     }
-  return { box: { x: left + scrollX, y: top + scrollY, w: width, h: height }, blocks, texts, maskRects, html: body.innerHTML };
+  return { box: { x: left + scrollX, y: top + scrollY, w: width, h: height }, blocks, texts, tasks: T.boxes(body, rel), maskRects, html: body.innerHTML };
 }
 
 function crop(png, box) {
@@ -166,16 +169,21 @@ for (const [theme, width] of VARIANTS) {
   const variant = `${theme}-${width}`;
   mkdirSync(join(outDir, variant), { recursive: true });
   for (const page of pages) {
-    const ids = page.fixtures.map((f) => f.id);
-    const parity = page.fixtures.filter((f) => f.suite === "parity").map((f) => ({ id: f.id, html: f.bodyHtml }));
+    const ids = page.fixtures.filter((f) => f.surface !== "description").map((f) => f.id);
+    const parity = { kind: page.kind, bodyOf: bodyOf.toString(), list: page.fixtures.filter((f) => f.suite === "parity").map((f) => ({ id: f.id, surface: f.surface, html: f.bodyHtml })) };
     for (let attempt = 1; ; attempt++) {
       const { context, page: tab } = await newPage(browser, { width, height: 900, dpr: DPR, theme });
       const css = [];
       tab.on("response", async (r) => {
-        if (r.request().resourceType() === "stylesheet" && r.ok()) css.push({ url: r.url(), sha256: sha(await r.body()) });
+        try {
+          if (r.request().resourceType() === "stylesheet" && r.ok()) css.push({ url: r.url(), sha256: sha(await r.body()) });
+        } catch (e) {
+          if (!tab.isClosed()) throw e;
+        }
       });
       const resp = await tab.goto(page.url, { waitUntil: "networkidle" });
       await tab.evaluate(() => document.fonts.ready);
+      await tab.evaluate(installTasks);
       await tab.mouse.move(0, 0);
       try {
         await tab.waitForFunction(hydration, { ids, ok: true }, { timeout: HYDRATION_TIMEOUT, polling: 100 });
@@ -198,7 +206,7 @@ for (const [theme, width] of VARIANTS) {
       if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);
       stamp.pages.push({ variant, url: page.url, kind: page.kind, status: resp.status(), forms: rule.forms, fixtures: ids.length, stylesheets: css });
       for (const f of page.fixtures) {
-        const geo = await tab.evaluate(measure, { id: f.id, masks: MASKS });
+        const geo = await tab.evaluate(measure, { id: f.id, surface: f.surface, masks: MASKS, bodyOf: bodyOf.toString() });
         const png = crop(shot, geo.box);
         const { html, ...geometry } = geo;
         writeFileSync(join(outDir, variant, `${f.key}.png`), png);
@@ -208,7 +216,7 @@ for (const [theme, width] of VARIANTS) {
         stamp.fixtures.push({ key: f.key, variant, page: page.url, suite: f.suite, crop: geometry.box, maskedShare: +(masked / (geometry.box.w * geometry.box.h)).toFixed(4), png: sha(png) });
       }
       if (rulesOut) {
-        const found = await tab.evaluate(readRules, { rules: RULES, props: PROPS, ids: page.fixtures.filter((f) => f.suite === "parity").map((f) => f.id) });
+        const found = await tab.evaluate(readRules, { rules: RULES, props: PROPS, ids: page.fixtures.filter((f) => f.suite === "parity" && f.surface !== "description").map((f) => f.id) });
         const into = ((rules[variant] ??= {})[page.kind] ??= {});
         for (const [k, v] of Object.entries(found)) into[k] ??= v;
       }

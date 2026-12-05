@@ -157,6 +157,7 @@ fn lay_out(fonts: &Fonts, c: &Case, dpr: f32) -> TextLayout {
             } => Inline::Box(InlineBox {
                 width: *width,
                 height: *height,
+                ..InlineBox::default()
             }),
         })
         .collect();

@@ -1,1 +1,1 @@
-{"key":"f14-samp","variant":"light-390","box":{"x":33,"y":986.5,"w":324,"h":21.859375},"blocks":[{"tag":"p","x":0,"y":0,"w":324,"h":21.859}],"texts":[{"tag":"p","lines":[{"text":"The tool printed ok: 3 checks and exited.","x":0,"w":271.063}]}],"maskRects":[]}
+{"key":"f14-samp","variant":"light-390","box":{"x":33,"y":986.5,"w":324,"h":21.859375},"blocks":[{"tag":"p","x":0,"y":0,"w":324,"h":21.859}],"texts":[{"tag":"p","lines":[{"text":"The tool printed ok: 3 checks and exited.","x":0,"w":271.063}]}],"tasks":[],"maskRects":[]}

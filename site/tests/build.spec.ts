@@ -289,7 +289,7 @@ test("a generator input with a changed width fails the lock check", async () => 
 });
 
 test("a slot whose fixture is outside the parity suite fails the build", async () => {
-  const fallback = "f03-task-list";
+  const fallback = "f06-kbd";
   expect(JSON.parse(readFileSync(join(root, `tests/fixtures/github/markdown/${fallback}.json`), "utf8")).suite).toBe("fallback");
   const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", blocks: [["m55-release-notes", 0], [fallback, 0]] }));
   expect(outcome).toContain(`${fallback}: fixture is not in the parity suite`);
@@ -297,13 +297,13 @@ test("a slot whose fixture is outside the parity suite fails the build", async (
 
 test("a slot whose render loses content fails the build before the lock check", async () => {
   const list = slots(root);
-  const html = JSON.parse(readFileSync(join(root, "tests/fixtures/github/markdown/f03-task-list.json"), "utf8")).markdownHtml;
+  const html = JSON.parse(readFileSync(join(root, "tests/fixtures/github/markdown/f06-kbd.json"), "utf8")).markdownHtml;
   list[1] = { ...list[1]!, input: JSON.stringify({ kind: "markdown", body: { html, origin: "markdown-endpoint" } }) };
   const first = images(list).find((image) => image.slot === list[1])!;
   const copy = scratch();
   try {
     await expect(generate({ ...defaults(), list, out: copy })).rejects.toThrow(
-      new Error(`${first.file}: unsupported-element: input (render) simplifies the render`),
+      new Error(`${first.file}: unsupported-element: kbd (render) simplifies the render`),
     );
   } finally {
     rmSync(copy, { recursive: true, force: true });

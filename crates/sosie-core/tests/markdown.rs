@@ -9,21 +9,30 @@ use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::markup::{self, Expect};
-use sosie_core::github::{render_markdown, Impact, MarkdownError, WarningCode};
+use sosie_core::github::{render_markdown, Impact, MarkdownError, Surface, WarningCode};
 use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 69;
-const FALLBACK_FIXTURES: usize = 13;
+const PARITY_FIXTURES: usize = 82;
+const FALLBACK_FIXTURES: usize = 12;
+const CHECKBOX_PAINT: f64 = 0.2;
+const MIN_CHECKBOXES: usize = 152;
+
+#[derive(Deserialize)]
+struct FixturePage {
+    kind: String,
+}
 
 #[derive(Deserialize)]
 struct Fixture {
     key: String,
     suite: String,
     element: Option<String>,
+    surface: Option<String>,
+    page: FixturePage,
     #[serde(rename = "bodyHtml")]
     body_html: String,
 }
@@ -63,11 +72,20 @@ struct Mask {
 }
 
 #[derive(Deserialize)]
+struct TaskBox {
+    checked: bool,
+    #[serde(flatten)]
+    rect: Rect,
+}
+
+#[derive(Deserialize)]
 struct Capture {
     #[serde(rename = "box")]
     frame: Rect,
     blocks: Vec<Block>,
     texts: Vec<Text>,
+    #[serde(default)]
+    tasks: Vec<TaskBox>,
     #[serde(rename = "maskRects")]
     masks: Vec<Mask>,
 }
@@ -86,6 +104,34 @@ fn fixtures() -> Vec<Fixture> {
             let rel = p.strip_prefix(root()).expect("fixture under root");
             json(rel.to_str().expect("utf-8 path"))
         })
+        .collect()
+}
+
+impl Fixture {
+    fn surface(&self) -> Surface {
+        match (self.page.kind.as_str(), self.surface.as_deref()) {
+            ("issue", _) => Surface::Issue,
+            ("pull", Some("description")) => Surface::PullRequestDescription,
+            ("pull", None) => Surface::PullRequest,
+            (kind, surface) => panic!("{}: page {kind} surface {surface:?}", self.key),
+        }
+    }
+
+    fn options(&self, width: f32, theme: Theme) -> Options {
+        Options {
+            surface: self.surface(),
+            ..Options::new(width, theme)
+        }
+    }
+}
+
+fn outside(r: &Rect, w: u32, h: u32) -> Vec<bool> {
+    let x0 = ((r.x - 1.0) * DPR).floor().max(0.0) as u32;
+    let y0 = ((r.y - 1.0) * DPR).floor().max(0.0) as u32;
+    let x1 = (((r.x + r.w + 1.0) * DPR).ceil() as u32).min(w);
+    let y1 = (((r.y + r.h + 1.0) * DPR).ceil() as u32).min(h);
+    (0..h)
+        .flat_map(|y| (0..w).map(move |x| !(x0..x1).contains(&x) || !(y0..y1).contains(&y)))
         .collect()
 }
 
@@ -167,7 +213,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_69_parity_and_13_fallback_bodies() {
+fn fixture_suites_hold_82_parity_and_12_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -234,7 +280,7 @@ fn fallback_fixtures_report_exactly_their_declared_loss() {
 fn parity_fixtures_render_without_warnings() {
     let fonts = all_fonts();
     for f in fixtures().iter().filter(|f| f.suite == "parity") {
-        let out = render_markdown(&fonts, &f.body_html, &Options::new(454.0, Theme::Light))
+        let out = render_markdown(&fonts, &f.body_html, &f.options(454.0, Theme::Light))
             .unwrap_or_else(|e| panic!("{}: {e}", f.key));
         let others: Vec<_> = out
             .report
@@ -269,6 +315,7 @@ fn page_fixtures_within_the_gates() {
     let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
     let mut failures: Vec<String> = Vec::new();
     let mut captures = Vec::new();
+    let mut checkbox_paint: Vec<(String, f64)> = Vec::new();
     for f in fixtures().iter().filter(|f| f.suite == "parity") {
         for variant in VARIANTS {
             let key = format!("{variant}/{}", f.key);
@@ -282,7 +329,7 @@ fn page_fixtures_within_the_gates() {
             }
             let opts = Options {
                 page_y: cap.frame.y.rem_euclid(1.0),
-                ..Options::new(cap.frame.w, theme(variant))
+                ..f.options(cap.frame.w, theme(variant))
             };
             let out = render_markdown(&fonts, &f.body_html, &opts)
                 .unwrap_or_else(|e| panic!("{key}: {e}"));
@@ -313,6 +360,28 @@ fn page_fixtures_within_the_gates() {
                             a.tag, a.rect, b.tag, b.rect.x, b.rect.y, b.rect.w, b.rect.h
                         ));
                     }
+                }
+            }
+            let boxes = &out.geometry.checkboxes;
+            if boxes.len() != cap.tasks.len() {
+                failures.push(format!(
+                    "{key}: {} checkboxes against {}",
+                    boxes.len(),
+                    cap.tasks.len()
+                ));
+            }
+            for (a, b) in boxes.iter().zip(&cap.tasks) {
+                let edges = [
+                    (a.rect.x, b.rect.x),
+                    (a.rect.y, b.rect.y),
+                    (a.rect.x + a.rect.w, b.rect.x + b.rect.w),
+                    (a.rect.y + a.rect.h, b.rect.y + b.rect.h),
+                ];
+                if a.checked != b.checked || edges.iter().any(|(p, q)| (p - q).abs() > BLOCK_EDGE) {
+                    failures.push(format!(
+                        "{key}: checkbox {} {:?} against {} ({}, {}, {}, {})",
+                        a.checked, a.rect, b.checked, b.rect.x, b.rect.y, b.rect.w, b.rect.h
+                    ));
                 }
             }
             if out.geometry.texts.len() != cap.texts.len() {
@@ -373,6 +442,13 @@ fn page_fixtures_within_the_gates() {
             let (strict, _) = masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
             let ratio = gate as f64 / pixels.max(1) as f64;
             captures.push((key.clone(), ratio));
+            for (i, t) in cap.tasks.iter().enumerate() {
+                let outside = outside(&t.rect, w, h);
+                let (diff, area) =
+                    masked_diff(&pm.rgba, &expected, w, h, &outside, STRICT_TOLERANCE, 0);
+                let share = diff as f64 / area.max(1) as f64;
+                checkbox_paint.push((format!("{key}#{i}"), share));
+            }
             let pool = pools
                 .entry(format!(
                     "markdown/{}",
@@ -421,6 +497,24 @@ fn page_fixtures_within_the_gates() {
         println!("  {k}: {:.4} %", 100.0 * r);
     }
     assert_eq!(captures.len(), PARITY_FIXTURES * VARIANTS.len());
+    let blotted: Vec<&(String, f64)> = checkbox_paint
+        .iter()
+        .filter(|(_, share)| *share > CHECKBOX_PAINT)
+        .collect();
+    println!(
+        "checkbox paint: {} boxes, worst {:?}",
+        checkbox_paint.len(),
+        checkbox_paint.iter().max_by(|a, b| a.1.total_cmp(&b.1))
+    );
+    assert!(
+        checkbox_paint.len() >= MIN_CHECKBOXES,
+        "{} checkboxes",
+        checkbox_paint.len()
+    );
+    assert!(
+        blotted.is_empty(),
+        "checkboxes above {CHECKBOX_PAINT}: {blotted:#?}"
+    );
     assert!(
         failures.is_empty(),
         "{} geometry failures: {failures:#?}",

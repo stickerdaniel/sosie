@@ -564,6 +564,90 @@
       "id": 7412650792,
       "url": "https://github.com/stickerdaniel/sosie-canary/issues/15#issuecomment-7412650792",
       "createdAt": "2026-12-04T13:16:54Z"
+    },
+    "md-issue-i": {
+      "kind": "issue",
+      "number": 16,
+      "id": 6805168192,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/16",
+      "createdAt": "2026-12-05T01:58:20Z"
+    },
+    "md-pull-tasks-branch": {
+      "ref": "refs/heads/fixture-task-lists",
+      "sha": "25b3584b769d753f5f15b4d366f9df0134b93605",
+      "createdAt": null
+    },
+    "md-pull-tasks-file": {
+      "sha": "a02538e28f64264db6e3796fe99bc579ebb1eea5",
+      "createdAt": null
+    },
+    "md-pull-tasks": {
+      "kind": "pull",
+      "number": 17,
+      "id": 5657563615,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/17",
+      "head": "a02538e28f64264db6e3796fe99bc579ebb1eea5",
+      "createdAt": "2026-12-05T01:58:32Z"
+    },
+    "k01-task-tight": {
+      "page": "md-issue-i",
+      "id": 7429798165,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+      "createdAt": "2026-12-05T01:58:38Z"
+    },
+    "k02-task-nested": {
+      "page": "md-issue-i",
+      "id": 7429799507,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429799507",
+      "createdAt": "2026-12-05T01:58:42Z"
+    },
+    "k03-task-mixed": {
+      "page": "md-issue-i",
+      "id": 7429800610,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429800610",
+      "createdAt": "2026-12-05T01:58:47Z"
+    },
+    "k04-task-ordered": {
+      "page": "md-issue-i",
+      "id": 7429801705,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429801705",
+      "createdAt": "2026-12-05T01:58:51Z"
+    },
+    "k05-task-loose": {
+      "page": "md-issue-i",
+      "id": 7429802836,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429802836",
+      "createdAt": "2026-12-05T01:58:55Z"
+    },
+    "k11-task-tight-pull": {
+      "page": "md-pull-tasks",
+      "id": 7429804194,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429804194",
+      "createdAt": "2026-12-05T01:59:01Z"
+    },
+    "k12-task-nested-pull": {
+      "page": "md-pull-tasks",
+      "id": 7429805290,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429805290",
+      "createdAt": "2026-12-05T01:59:05Z"
+    },
+    "k13-task-mixed-pull": {
+      "page": "md-pull-tasks",
+      "id": 7429806541,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429806541",
+      "createdAt": "2026-12-05T01:59:10Z"
+    },
+    "k14-task-ordered-pull": {
+      "page": "md-pull-tasks",
+      "id": 7429807572,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429807572",
+      "createdAt": "2026-12-05T01:59:14Z"
+    },
+    "k15-task-loose-pull": {
+      "page": "md-pull-tasks",
+      "id": 7429808589,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429808589",
+      "createdAt": "2026-12-05T01:59:19Z"
     }
   },
   "review": {
@@ -2617,6 +2701,738 @@
         "body_text": "Review fixtures, part 5: a whole review of parity classes.",
         "submitted_at": "2026-12-02T13:19:11Z",
         "commit_id": "ef607305ee621ea0c7da5cbee2193ec12b8cbb0a"
+      }
+    },
+    "rv-tasks-base-tree": {
+      "status": 201,
+      "request": {
+        "base_tree": "712ae08f7513acd1128e14317ae417d2fe6e63d1",
+        "tree": [
+          {
+            "path": "docs/release.md",
+            "mode": "100644",
+            "type": "blob",
+            "content": "# Release\n\nThe release has three steps.\n\nEach step runs on main.\n"
+          }
+        ]
+      },
+      "answer": {
+        "sha": "7c7f40b9ca9e78e6378a2b7ab31365745248eb7d",
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/7c7f40b9ca9e78e6378a2b7ab31365745248eb7d",
+        "tree": [
+          {
+            "path": ".gitattributes",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "fa1385d99a319b43c06f5309d1aae9fdd3adea46",
+            "size": 8,
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs/fa1385d99a319b43c06f5309d1aae9fdd3adea46"
+          },
+          {
+            "path": "README.md",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "159058f24e23799b9b2b2000997349bbef4b0fac",
+            "size": 148,
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs/159058f24e23799b9b2b2000997349bbef4b0fac"
+          },
+          {
+            "path": "docs",
+            "mode": "040000",
+            "type": "tree",
+            "sha": "8ff70a4a15a6cb09a236db2dbb03572bb5bb9509",
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/8ff70a4a15a6cb09a236db2dbb03572bb5bb9509"
+          },
+          {
+            "path": "src",
+            "mode": "040000",
+            "type": "tree",
+            "sha": "736699fb74ccded2e40697bf6b1dfac2a358d8a0",
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/736699fb74ccded2e40697bf6b1dfac2a358d8a0"
+          }
+        ],
+        "truncated": false
+      }
+    },
+    "rv-tasks-base-commit": {
+      "status": 201,
+      "request": {
+        "message": "Add the base file of the task list review fixtures",
+        "tree": "7c7f40b9ca9e78e6378a2b7ab31365745248eb7d",
+        "parents": [
+          "25b3584b769d753f5f15b4d366f9df0134b93605"
+        ]
+      },
+      "answer": {
+        "sha": "9a4170ff25785e4541de09b2e9a22264ab112934",
+        "node_id": "C_kwDOV5juQ9oAKDlhNDE3MGZmMjU3ODVlNDU0MWRlMDliMmU5YTIyMjY0YWIxMTI5MzQ",
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits/9a4170ff25785e4541de09b2e9a22264ab112934",
+        "html_url": "https://github.com/stickerdaniel/sosie-canary/commit/9a4170ff25785e4541de09b2e9a22264ab112934",
+        "author": {
+          "name": "Daniel Sticker",
+          "email": "63877413+stickerdaniel@users.noreply.github.com",
+          "date": "2026-12-05T01:59:30Z"
+        },
+        "committer": {
+          "name": "Daniel Sticker",
+          "email": "63877413+stickerdaniel@users.noreply.github.com",
+          "date": "2026-12-05T01:59:30Z"
+        },
+        "tree": {
+          "sha": "7c7f40b9ca9e78e6378a2b7ab31365745248eb7d",
+          "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/7c7f40b9ca9e78e6378a2b7ab31365745248eb7d"
+        },
+        "message": "Add the base file of the task list review fixtures",
+        "parents": [
+          {
+            "sha": "25b3584b769d753f5f15b4d366f9df0134b93605",
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits/25b3584b769d753f5f15b4d366f9df0134b93605",
+            "html_url": "https://github.com/stickerdaniel/sosie-canary/commit/25b3584b769d753f5f15b4d366f9df0134b93605"
+          }
+        ],
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      }
+    },
+    "rv-tasks-base-ref": {
+      "status": 201,
+      "request": {
+        "ref": "refs/heads/fixture-task-review-base",
+        "sha": "9a4170ff25785e4541de09b2e9a22264ab112934"
+      },
+      "answer": {
+        "ref": "refs/heads/fixture-task-review-base",
+        "node_id": "REF_kwDOV5juQ9oAI3JlZnMvaGVhZHMvZml4dHVyZS10YXNrLXJldmlldy1iYXNl",
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/refs/heads/fixture-task-review-base",
+        "object": {
+          "sha": "9a4170ff25785e4541de09b2e9a22264ab112934",
+          "type": "commit",
+          "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits/9a4170ff25785e4541de09b2e9a22264ab112934"
+        }
+      }
+    },
+    "rv-tasks-head-tree": {
+      "status": 201,
+      "request": {
+        "base_tree": "7c7f40b9ca9e78e6378a2b7ab31365745248eb7d",
+        "tree": [
+          {
+            "path": "docs/release.md",
+            "mode": "100644",
+            "type": "blob",
+            "content": "# Release\n\nThe release has four steps.\n\nEach step runs on main.\n\nEach step has an owner.\n"
+          }
+        ]
+      },
+      "answer": {
+        "sha": "759424b2421b4df3d014bb7a3a3daaaae9bb1edf",
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/759424b2421b4df3d014bb7a3a3daaaae9bb1edf",
+        "tree": [
+          {
+            "path": ".gitattributes",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "fa1385d99a319b43c06f5309d1aae9fdd3adea46",
+            "size": 8,
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs/fa1385d99a319b43c06f5309d1aae9fdd3adea46"
+          },
+          {
+            "path": "README.md",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "159058f24e23799b9b2b2000997349bbef4b0fac",
+            "size": 148,
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs/159058f24e23799b9b2b2000997349bbef4b0fac"
+          },
+          {
+            "path": "docs",
+            "mode": "040000",
+            "type": "tree",
+            "sha": "07aa503e175a91de7b3d98e5a73c7e73e66c602c",
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/07aa503e175a91de7b3d98e5a73c7e73e66c602c"
+          },
+          {
+            "path": "src",
+            "mode": "040000",
+            "type": "tree",
+            "sha": "736699fb74ccded2e40697bf6b1dfac2a358d8a0",
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/736699fb74ccded2e40697bf6b1dfac2a358d8a0"
+          }
+        ],
+        "truncated": false
+      }
+    },
+    "rv-tasks-head-commit": {
+      "status": 201,
+      "request": {
+        "message": "Change the file that the task list review fixtures comment on",
+        "tree": "759424b2421b4df3d014bb7a3a3daaaae9bb1edf",
+        "parents": [
+          "9a4170ff25785e4541de09b2e9a22264ab112934"
+        ]
+      },
+      "answer": {
+        "sha": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "node_id": "C_kwDOV5juQ9oAKDk2Y2RmODk0OGQ0M2UyNDQ4ODkwYTg3YTYyNDNlMmMyN2Y4OGYzYjQ",
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits/96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "html_url": "https://github.com/stickerdaniel/sosie-canary/commit/96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "author": {
+          "name": "Daniel Sticker",
+          "email": "63877413+stickerdaniel@users.noreply.github.com",
+          "date": "2026-12-05T01:59:45Z"
+        },
+        "committer": {
+          "name": "Daniel Sticker",
+          "email": "63877413+stickerdaniel@users.noreply.github.com",
+          "date": "2026-12-05T01:59:45Z"
+        },
+        "tree": {
+          "sha": "759424b2421b4df3d014bb7a3a3daaaae9bb1edf",
+          "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees/759424b2421b4df3d014bb7a3a3daaaae9bb1edf"
+        },
+        "message": "Change the file that the task list review fixtures comment on",
+        "parents": [
+          {
+            "sha": "9a4170ff25785e4541de09b2e9a22264ab112934",
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits/9a4170ff25785e4541de09b2e9a22264ab112934",
+            "html_url": "https://github.com/stickerdaniel/sosie-canary/commit/9a4170ff25785e4541de09b2e9a22264ab112934"
+          }
+        ],
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      }
+    },
+    "rv-tasks-head-ref": {
+      "status": 201,
+      "request": {
+        "ref": "refs/heads/fixture-task-reviews",
+        "sha": "96cdf8948d43e2448890a87a6243e2c27f88f3b4"
+      },
+      "answer": {
+        "ref": "refs/heads/fixture-task-reviews",
+        "node_id": "REF_kwDOV5juQ79yZWZzL2hlYWRzL2ZpeHR1cmUtdGFzay1yZXZpZXdz",
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/refs/heads/fixture-task-reviews",
+        "object": {
+          "sha": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+          "type": "commit",
+          "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits/96cdf8948d43e2448890a87a6243e2c27f88f3b4"
+        }
+      }
+    },
+    "rv-pull-tasks": {
+      "status": 201,
+      "request": {
+        "title": "Task list review fixtures",
+        "head": "fixture-task-reviews",
+        "base": "fixture-task-review-base",
+        "body": "Reviews on this pull request are task list fixtures for sosie. It stays open and is never merged."
+      },
+      "answer": {
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18",
+        "id": 5657575556,
+        "node_id": "PR_kwDOV5juQ88AAAABUTfAhA",
+        "html_url": "https://github.com/stickerdaniel/sosie-canary/pull/18",
+        "diff_url": "https://github.com/stickerdaniel/sosie-canary/pull/18.diff",
+        "patch_url": "https://github.com/stickerdaniel/sosie-canary/pull/18.patch",
+        "issue_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/18",
+        "number": 18,
+        "state": "open",
+        "locked": false,
+        "title": "Task list review fixtures",
+        "user": {
+          "login": "stickerdaniel",
+          "id": 63877413,
+          "node_id": "MDQ6VXNlcjYzODc3NDEz",
+          "avatar_url": "https://avatars.githubusercontent.com/u/63877413?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/stickerdaniel",
+          "html_url": "https://github.com/stickerdaniel",
+          "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+          "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+          "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+          "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+          "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+          "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "body": "Reviews on this pull request are task list fixtures for sosie. It stays open and is never merged.",
+        "created_at": "2026-12-05T01:59:55Z",
+        "updated_at": "2026-12-05T01:59:55Z",
+        "closed_at": null,
+        "merged_at": null,
+        "merge_commit_sha": null,
+        "assignees": [],
+        "requested_reviewers": [],
+        "requested_teams": [],
+        "labels": [],
+        "milestone": null,
+        "draft": false,
+        "commits_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18/commits",
+        "review_comments_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18/comments",
+        "review_comment_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments{/number}",
+        "comments_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/18/comments",
+        "statuses_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/statuses/96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "head": {
+          "label": "stickerdaniel:fixture-task-reviews",
+          "ref": "fixture-task-reviews",
+          "sha": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+          "user": {
+            "login": "stickerdaniel",
+            "id": 63877413,
+            "node_id": "MDQ6VXNlcjYzODc3NDEz",
+            "avatar_url": "https://avatars.githubusercontent.com/u/63877413?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/stickerdaniel",
+            "html_url": "https://github.com/stickerdaniel",
+            "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+            "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+            "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+            "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+            "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+            "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "repo": {
+            "id": 1469640259,
+            "node_id": "R_kgDOV5juQw",
+            "name": "sosie-canary",
+            "full_name": "stickerdaniel/sosie-canary",
+            "private": false,
+            "owner": {
+              "login": "stickerdaniel",
+              "id": 63877413,
+              "node_id": "MDQ6VXNlcjYzODc3NDEz",
+              "avatar_url": "https://avatars.githubusercontent.com/u/63877413?v=4",
+              "gravatar_id": "",
+              "url": "https://api.github.com/users/stickerdaniel",
+              "html_url": "https://github.com/stickerdaniel",
+              "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+              "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+              "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+              "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+              "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+              "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+              "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+              "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+              "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+              "type": "User",
+              "user_view_type": "public",
+              "site_admin": false
+            },
+            "html_url": "https://github.com/stickerdaniel/sosie-canary",
+            "description": "Test fixtures for sosie. Every comment and review here is test data.",
+            "fork": false,
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary",
+            "forks_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/forks",
+            "keys_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/keys{/key_id}",
+            "collaborators_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/collaborators{/collaborator}",
+            "teams_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/teams",
+            "hooks_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/hooks",
+            "issue_events_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/events{/number}",
+            "events_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/events",
+            "assignees_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/assignees{/user}",
+            "branches_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/branches{/branch}",
+            "tags_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/tags",
+            "blobs_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs{/sha}",
+            "git_tags_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/tags{/sha}",
+            "git_refs_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/refs{/sha}",
+            "trees_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees{/sha}",
+            "statuses_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/statuses/{sha}",
+            "languages_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/languages",
+            "stargazers_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/stargazers",
+            "contributors_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/contributors",
+            "subscribers_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/subscribers",
+            "subscription_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/subscription",
+            "commits_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/commits{/sha}",
+            "git_commits_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits{/sha}",
+            "comments_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/comments{/number}",
+            "issue_comment_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/comments{/number}",
+            "contents_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/contents/{+path}",
+            "compare_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/compare/{base}...{head}",
+            "merges_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/merges",
+            "archive_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/{archive_format}{/ref}",
+            "downloads_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/downloads",
+            "issues_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues{/number}",
+            "pulls_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls{/number}",
+            "milestones_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/milestones{/number}",
+            "notifications_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/notifications{?since,all,participating}",
+            "labels_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/labels{/name}",
+            "releases_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/releases{/id}",
+            "deployments_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/deployments",
+            "created_at": "2026-11-24T04:18:59Z",
+            "updated_at": "2026-11-24T04:19:09Z",
+            "pushed_at": "2026-12-05T01:59:50Z",
+            "git_url": "git://github.com/stickerdaniel/sosie-canary.git",
+            "ssh_url": "git@github.com:stickerdaniel/sosie-canary.git",
+            "clone_url": "https://github.com/stickerdaniel/sosie-canary.git",
+            "svn_url": "https://github.com/stickerdaniel/sosie-canary",
+            "homepage": null,
+            "size": 9,
+            "stargazers_count": 0,
+            "watchers_count": 0,
+            "language": "Rust",
+            "has_issues": true,
+            "has_projects": true,
+            "has_downloads": false,
+            "has_wiki": false,
+            "has_pages": false,
+            "has_discussions": false,
+            "forks_count": 0,
+            "mirror_url": null,
+            "archived": false,
+            "disabled": false,
+            "open_issues_count": 18,
+            "license": null,
+            "allow_forking": true,
+            "is_template": false,
+            "web_commit_signoff_required": false,
+            "has_pull_requests": true,
+            "pull_request_creation_policy": "all",
+            "topics": [],
+            "visibility": "public",
+            "forks": 0,
+            "open_issues": 18,
+            "watchers": 0,
+            "default_branch": "main"
+          }
+        },
+        "base": {
+          "label": "stickerdaniel:fixture-task-review-base",
+          "ref": "fixture-task-review-base",
+          "sha": "9a4170ff25785e4541de09b2e9a22264ab112934",
+          "user": {
+            "login": "stickerdaniel",
+            "id": 63877413,
+            "node_id": "MDQ6VXNlcjYzODc3NDEz",
+            "avatar_url": "https://avatars.githubusercontent.com/u/63877413?v=4",
+            "gravatar_id": "",
+            "url": "https://api.github.com/users/stickerdaniel",
+            "html_url": "https://github.com/stickerdaniel",
+            "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+            "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+            "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+            "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+            "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+            "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+            "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+            "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+            "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+            "type": "User",
+            "user_view_type": "public",
+            "site_admin": false
+          },
+          "repo": {
+            "id": 1469640259,
+            "node_id": "R_kgDOV5juQw",
+            "name": "sosie-canary",
+            "full_name": "stickerdaniel/sosie-canary",
+            "private": false,
+            "owner": {
+              "login": "stickerdaniel",
+              "id": 63877413,
+              "node_id": "MDQ6VXNlcjYzODc3NDEz",
+              "avatar_url": "https://avatars.githubusercontent.com/u/63877413?v=4",
+              "gravatar_id": "",
+              "url": "https://api.github.com/users/stickerdaniel",
+              "html_url": "https://github.com/stickerdaniel",
+              "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+              "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+              "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+              "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+              "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+              "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+              "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+              "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+              "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+              "type": "User",
+              "user_view_type": "public",
+              "site_admin": false
+            },
+            "html_url": "https://github.com/stickerdaniel/sosie-canary",
+            "description": "Test fixtures for sosie. Every comment and review here is test data.",
+            "fork": false,
+            "url": "https://api.github.com/repos/stickerdaniel/sosie-canary",
+            "forks_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/forks",
+            "keys_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/keys{/key_id}",
+            "collaborators_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/collaborators{/collaborator}",
+            "teams_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/teams",
+            "hooks_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/hooks",
+            "issue_events_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/events{/number}",
+            "events_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/events",
+            "assignees_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/assignees{/user}",
+            "branches_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/branches{/branch}",
+            "tags_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/tags",
+            "blobs_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/blobs{/sha}",
+            "git_tags_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/tags{/sha}",
+            "git_refs_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/refs{/sha}",
+            "trees_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/trees{/sha}",
+            "statuses_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/statuses/{sha}",
+            "languages_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/languages",
+            "stargazers_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/stargazers",
+            "contributors_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/contributors",
+            "subscribers_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/subscribers",
+            "subscription_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/subscription",
+            "commits_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/commits{/sha}",
+            "git_commits_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/git/commits{/sha}",
+            "comments_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/comments{/number}",
+            "issue_comment_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/comments{/number}",
+            "contents_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/contents/{+path}",
+            "compare_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/compare/{base}...{head}",
+            "merges_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/merges",
+            "archive_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/{archive_format}{/ref}",
+            "downloads_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/downloads",
+            "issues_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues{/number}",
+            "pulls_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls{/number}",
+            "milestones_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/milestones{/number}",
+            "notifications_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/notifications{?since,all,participating}",
+            "labels_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/labels{/name}",
+            "releases_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/releases{/id}",
+            "deployments_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/deployments",
+            "created_at": "2026-11-24T04:18:59Z",
+            "updated_at": "2026-11-24T04:19:09Z",
+            "pushed_at": "2026-12-05T01:59:50Z",
+            "git_url": "git://github.com/stickerdaniel/sosie-canary.git",
+            "ssh_url": "git@github.com:stickerdaniel/sosie-canary.git",
+            "clone_url": "https://github.com/stickerdaniel/sosie-canary.git",
+            "svn_url": "https://github.com/stickerdaniel/sosie-canary",
+            "homepage": null,
+            "size": 9,
+            "stargazers_count": 0,
+            "watchers_count": 0,
+            "language": "Rust",
+            "has_issues": true,
+            "has_projects": true,
+            "has_downloads": false,
+            "has_wiki": false,
+            "has_pages": false,
+            "has_discussions": false,
+            "forks_count": 0,
+            "mirror_url": null,
+            "archived": false,
+            "disabled": false,
+            "open_issues_count": 18,
+            "license": null,
+            "allow_forking": true,
+            "is_template": false,
+            "web_commit_signoff_required": false,
+            "has_pull_requests": true,
+            "pull_request_creation_policy": "all",
+            "topics": [],
+            "visibility": "public",
+            "forks": 0,
+            "open_issues": 18,
+            "watchers": 0,
+            "default_branch": "main"
+          }
+        },
+        "_links": {
+          "self": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18"
+          },
+          "html": {
+            "href": "https://github.com/stickerdaniel/sosie-canary/pull/18"
+          },
+          "issue": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/18"
+          },
+          "comments": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/issues/18/comments"
+          },
+          "review_comments": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18/comments"
+          },
+          "review_comment": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments{/number}"
+          },
+          "commits": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18/commits"
+          },
+          "statuses": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/statuses/96cdf8948d43e2448890a87a6243e2c27f88f3b4"
+          }
+        },
+        "author_association": "OWNER",
+        "auto_merge": null,
+        "body_html": "<p dir=\"auto\">Reviews on this pull request are task list fixtures for sosie. It stays open and is never merged.</p>",
+        "body_text": "Reviews on this pull request are task list fixtures for sosie. It stays open and is never merged.",
+        "assignee": null,
+        "active_lock_reason": null,
+        "merged": false,
+        "mergeable": null,
+        "rebaseable": null,
+        "mergeable_state": "unknown",
+        "merged_by": null,
+        "comments": 0,
+        "review_comments": 0,
+        "maintainer_can_modify": false,
+        "commits": 1,
+        "additions": 3,
+        "deletions": 1,
+        "changed_files": 1
+      }
+    },
+    "rv-t1": {
+      "status": 200,
+      "request": {
+        "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "event": "COMMENT",
+        "body": "Task list fixtures in a whole review:\n\n- [x] read the diff\n- [ ] run the release steps\n  - [ ] tag the commit\n- [ ] approve the change once every step has run on main",
+        "comments": [
+          {
+            "path": "docs/release.md",
+            "line": 7,
+            "side": "RIGHT",
+            "body": "Before the merge:\n\n- [x] name the owners\n- [ ] link each step to its owner\n  - [ ] sign the tag\n- a plain item between tasks\n- [ ] check the step count once the fourth step lands on main"
+          }
+        ]
+      },
+      "answer": {
+        "id": 6199623565,
+        "node_id": "PRR_kwDOV5juQ88AAAABcYa_jQ",
+        "user": {
+          "login": "stickerdaniel",
+          "id": 63877413,
+          "node_id": "MDQ6VXNlcjYzODc3NDEz",
+          "avatar_url": "https://avatars.githubusercontent.com/u/63877413?u=2e7697d3e83360e057d55dab2eef43cbd7b0cc15&v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/stickerdaniel",
+          "html_url": "https://github.com/stickerdaniel",
+          "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+          "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+          "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+          "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+          "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+          "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "body": "Task list fixtures in a whole review:\n\n- [x] read the diff\n- [ ] run the release steps\n  - [ ] tag the commit\n- [ ] approve the change once every step has run on main",
+        "state": "COMMENTED",
+        "html_url": "https://github.com/stickerdaniel/sosie-canary/pull/18#pullrequestreview-6199623565",
+        "pull_request_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18",
+        "author_association": "OWNER",
+        "is_copilot_code_review": false,
+        "copilot_code_review_effort": null,
+        "_links": {
+          "html": {
+            "href": "https://github.com/stickerdaniel/sosie-canary/pull/18#pullrequestreview-6199623565"
+          },
+          "pull_request": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18"
+          }
+        },
+        "body_html": "<p dir=\"auto\">Task list fixtures in a whole review:</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> read the diff</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> run the release steps\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> tag the commit</li>\n</ul>\n</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> approve the change once every step has run on main</li>\n</ul>",
+        "body_text": "Task list fixtures in a whole review:\n\n read the diff\n run the release steps\n\n tag the commit\n\n\n approve the change once every step has run on main",
+        "submitted_at": "2026-12-05T02:00:00Z",
+        "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4"
+      }
+    },
+    "t2-task-loose": {
+      "status": 201,
+      "request": {
+        "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "path": "docs/release.md",
+        "line": 3,
+        "side": "RIGHT",
+        "body": "4. [x] A loose finished task.\n\n   A second paragraph inside the same task.\n\n5. [ ] A loose open task."
+      },
+      "answer": {
+        "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments/4808340209",
+        "pull_request_review_id": 6199624397,
+        "id": 4808340209,
+        "node_id": "PRRC_kwDOV5juQ88AAAABHply8Q",
+        "diff_hunk": "@@ -1,5 +1,7 @@\n # Release\n \n-The release has three steps.\n+The release has four steps.",
+        "path": "docs/release.md",
+        "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "original_commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+        "user": {
+          "login": "stickerdaniel",
+          "id": 63877413,
+          "node_id": "MDQ6VXNlcjYzODc3NDEz",
+          "avatar_url": "https://avatars.githubusercontent.com/u/63877413?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/stickerdaniel",
+          "html_url": "https://github.com/stickerdaniel",
+          "followers_url": "https://api.github.com/users/stickerdaniel/followers",
+          "following_url": "https://api.github.com/users/stickerdaniel/following{/other_user}",
+          "gists_url": "https://api.github.com/users/stickerdaniel/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/stickerdaniel/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/stickerdaniel/subscriptions",
+          "organizations_url": "https://api.github.com/users/stickerdaniel/orgs",
+          "repos_url": "https://api.github.com/users/stickerdaniel/repos",
+          "events_url": "https://api.github.com/users/stickerdaniel/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/stickerdaniel/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "body": "4. [x] A loose finished task.\n\n   A second paragraph inside the same task.\n\n5. [ ] A loose open task.",
+        "created_at": "2026-12-05T02:00:05Z",
+        "updated_at": "2026-12-05T02:00:05Z",
+        "html_url": "https://github.com/stickerdaniel/sosie-canary/pull/18#discussion_r4808340209",
+        "pull_request_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18",
+        "_links": {
+          "self": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments/4808340209"
+          },
+          "html": {
+            "href": "https://github.com/stickerdaniel/sosie-canary/pull/18#discussion_r4808340209"
+          },
+          "pull_request": {
+            "href": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/18"
+          }
+        },
+        "body_html": "<ol start=\"4\" class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> A loose finished task.</p>\n<p dir=\"auto\">A second paragraph inside the same task.</p>\n</li>\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> A loose open task.</p>\n</li>\n</ol>",
+        "body_text": "A loose finished task.\nA second paragraph inside the same task.\n\n\n A loose open task.",
+        "reactions": {
+          "url": "https://api.github.com/repos/stickerdaniel/sosie-canary/pulls/comments/4808340209/reactions",
+          "total_count": 0,
+          "+1": 0,
+          "-1": 0,
+          "laugh": 0,
+          "hooray": 0,
+          "confused": 0,
+          "heart": 0,
+          "rocket": 0,
+          "eyes": 0
+        },
+        "start_line": null,
+        "original_start_line": null,
+        "start_side": null,
+        "line": 3,
+        "original_line": 3,
+        "side": "RIGHT",
+        "author_association": "OWNER",
+        "original_position": 4,
+        "position": 4,
+        "subject_type": "line",
+        "is_copilot_code_review": false,
+        "copilot_code_review_severity": null,
+        "copilot_code_review_sources": []
       }
     }
   }

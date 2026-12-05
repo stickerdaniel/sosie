@@ -2,7 +2,7 @@
   import SeoHead from "#lib/seo-head.svelte";
 </script>
 
-<SeoHead title="Page not found: sosie" description="This address holds no page. The sosie home page draws GitHub comments as images." path="/404" noindex />
+<SeoHead title="Page not found: sosie" description="This address holds no page. The home page shows what sosie draws from GitHub." path="/404" noindex />
 
 <section class="mx-auto max-w-[560px] px-4 py-[88px] text-center min-[900px]:py-[140px]">
   <p class="text-sm font-medium text-fg-muted tabular-nums">404</p>

@@ -20,11 +20,13 @@ const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "rende
 const COMMENT = trace("issue-comment");
 
 type Pace = { mbps: number; rtt: number };
-type Sample = { label: string; gated: number | null; complete: boolean; missing: string[]; enterAfterLoad: number | null; spans: number[]; wire: Wire; memory?: number };
+type Timing = { profiled: number; started: number; load: number; ready: number | null; enter: number };
+type Sample = { label: string; gated: number | null; complete: boolean; missing: string[]; enterAfterLoad: number | null; timing?: Timing; spans: number[]; wire: Wire; memory?: number };
 type Results = { project: string; record: unknown; samples: Sample[]; gates: Record<string, { median: number | null; complete: number; limit?: number }> };
 
 declare global {
   interface Window {
+    readyAt?: number;
     spans: { render: Map<string, number>; spans: number[] };
   }
 }
@@ -56,6 +58,11 @@ async function fresh(browserType: BrowserType, mock: Mock, throttle: boolean): P
   const page = context.pages()[0] ?? (await context.newPage());
   if (throttle) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector("[data-demo-ready]")) return;
+      window.readyAt = performance.now();
+      observer.disconnect();
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-demo-ready"] });
     const spans = { render: new Map<string, number>(), spans: [] as number[] };
     window.spans = spans;
     const Original = window.Worker;
@@ -88,14 +95,16 @@ function armed(mock: Mock, t: Trace, pace: Pace) {
 
 const submit = (page: Page, link: string) =>
   page.evaluate(async (link) => {
+    const started = performance.now();
     if (document.readyState !== "complete") await new Promise((resolve) => addEventListener("load", resolve, { once: true }));
     while (!document.querySelector("[data-demo-ready]")) await new Promise((resolve) => requestAnimationFrame(resolve));
     const input = document.querySelector<HTMLInputElement>("#demo-url")!;
     input.value = link;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.form!.requestSubmit();
-    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
-    return performance.getEntriesByName("sosie-enter").at(-1)!.startTime - navigation.loadEventEnd;
+    const load = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventEnd;
+    const enter = performance.getEntriesByName("sosie-enter").at(-1)!.startTime;
+    return { enterAfterLoad: enter - load, timing: { started, load, ready: window.readyAt ?? null, enter } };
   }, link);
 
 const LOAD_TO_ENTER_MS = 1_000;
@@ -130,12 +139,13 @@ async function judge(page: Page, request: APIRequestContext, mock: Mock, strict:
   return { label, gated, complete: missing.length === 0, missing, enterAfterLoad: null, spans, wire };
 }
 
-async function profile(page: Page): Promise<void> {
+async function profile(page: Page): Promise<number> {
   const use = test.info().project.use;
-  const seen = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio, touch: "ontouchstart" in window }));
+  const seen = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio, touch: "ontouchstart" in window, at: performance.now() }));
   expect(seen.width).toBe(use.viewport!.width);
   expect(seen.dpr).toBe(use.deviceScaleFactor ?? 1);
   expect(seen.touch).toBe(Boolean(use.hasTouch));
+  return seen.at;
 }
 
 async function cold(browserType: BrowserType, request: APIRequestContext, mock: Mock, t: Trace, { throttle = false, pace = { mbps: 10, rtt: 40 }, warmUp = false, label = "cold" } = {}): Promise<Sample> {
@@ -146,12 +156,12 @@ async function cold(browserType: BrowserType, request: APIRequestContext, mock: 
     await request.get("/__pace/reset");
     const strict = armed(mock, t, pace);
     await page.goto("/", { waitUntil: "commit" });
-    await profile(page);
+    const profiled = await profile(page);
     if (warmUp) {
       await expect.poll(async () => ((await (await request.get("/__pace/wire?peek=1")).json()) as Wire)[ASSETS.wasm.url]?.done, { timeout: 120_000 }).toBe(true);
       await page.waitForTimeout(500);
     }
-    const enterAfterLoad = await submit(page, linkOf(t));
+    const { enterAfterLoad, timing } = await submit(page, linkOf(t));
     const atEnter: Wire = await (await request.get("/__pace/wire?peek=1")).json();
     await settled(page);
     const wire: Wire = await (await request.get("/__pace/wire")).json();
@@ -162,7 +172,7 @@ async function cold(browserType: BrowserType, request: APIRequestContext, mock: 
     if (!warmUp && atEnter[ASSETS.wasm.url]?.done) sample.missing.push("the module transfer ended before Enter");
     if (!warmUp && enterAfterLoad > LOAD_TO_ENTER_MS) sample.missing.push(`Enter ${enterAfterLoad.toFixed(0)} ms after load`);
     sample.complete = sample.missing.length === 0;
-    return { ...sample, enterAfterLoad };
+    return { ...sample, enterAfterLoad, timing: { profiled, ...timing } };
   } finally {
     await context.close();
   }

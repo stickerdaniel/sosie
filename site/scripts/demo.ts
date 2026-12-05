@@ -13,7 +13,7 @@ type Plugin = {
 };
 
 declare const Bun: {
-  build(options: { entrypoints: string[]; target: "browser"; format: "esm"; plugins: Plugin[] }): Promise<{ success: boolean; logs: unknown[]; outputs: Array<{ text(): Promise<string> }> }>;
+  build(options: { entrypoints: string[]; target: "browser"; format: "esm"; minify: { whitespace: boolean }; plugins: Plugin[] }): Promise<{ success: boolean; logs: unknown[]; outputs: Array<{ text(): Promise<string> }> }>;
 };
 
 type Lock = { fonts: Array<{ file: string; pack: string; bytes: number; sha256: string }> };
@@ -50,10 +50,9 @@ async function bundle(entry: string, wasm: string): Promise<Uint8Array> {
       build.onLoad({ filter: /.*/, namespace: "sosie-glue" }, () => ({ contents: readFileSync(join(wasm, "sosie_web.js"), "utf8"), loader: "js" }));
     },
   };
-  const built = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm", plugins: [glue] });
+  const built = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm", minify: { whitespace: true }, plugins: [glue] });
   if (!built.success || built.outputs.length !== 1) throw new Error(`${entry}: ${built.logs.map(String).join("\n")}`);
-  const source = (await built.outputs[0]!.text()).replace(/^\/\/ .*\n/gm, "");
-  return new TextEncoder().encode(source);
+  return new TextEncoder().encode(await built.outputs[0]!.text());
 }
 
 export async function plan(input: Input): Promise<Planned> {

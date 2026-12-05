@@ -192,11 +192,15 @@ for (const [formFactor, viewport] of [["desktop", { width: 1350, height: 940 }],
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     release();
-    const shift = await page.evaluate(async () => {
+    const { loaded, shift } = await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      return (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0);
+      return {
+        loaded: [...document.fonts].some((face) => face.family.replaceAll('"', "") === "Sosie Sans" && face.status === "loaded"),
+        shift: (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0),
+      };
     });
+    expect(loaded).toBe(true);
     expect(shift).toBeLessThan(0.002);
   });
 }

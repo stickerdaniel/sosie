@@ -1,0 +1,1 @@
+{"key":"l02-i","variant":"light-800","box":{"x":41,"y":633,"w":454,"h":42},"blocks":[{"tag":"p","x":0,"y":0,"w":454,"h":42}],"texts":[{"tag":"p","lines":[{"text":"Text with italic words from the i tag in the middle, long enough to ","x":0,"w":420.547},{"text":"wrap onto more lines at the narrow width of the page.","x":0,"w":355.5}]}],"tasks":[],"maskRects":[]}

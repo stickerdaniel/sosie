@@ -1,0 +1,1 @@
+{"key":"l08-link-in-b","variant":"light-390","box":{"x":33,"y":1708.8125,"w":324,"h":42},"blocks":[{"tag":"p","x":0,"y":0,"w":324,"h":42}],"texts":[{"tag":"p","lines":[{"text":"an external link in b, a Markdown link in b and ","x":0,"w":322.75},{"text":"https://example.com/plain in i.","x":0,"w":191.125}]}],"tasks":[],"maskRects":[]}

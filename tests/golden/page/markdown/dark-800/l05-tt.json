@@ -1,0 +1,1 @@
+{"key":"l05-tt","variant":"dark-800","box":{"x":41,"y":1056,"w":454,"h":43.71875},"blocks":[{"tag":"p","x":0,"y":0,"w":454,"h":43.719}],"texts":[{"tag":"p","lines":[{"text":"Run cargo test --workspace before you push, and sosie render ","x":0,"w":433.672},{"text":"in.json out to see one comment.","x":0,"w":225.578}]}],"tasks":[],"maskRects":[]}

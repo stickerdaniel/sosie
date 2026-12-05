@@ -1,0 +1,1 @@
+{"key":"l05-tt","variant":"light-390","box":{"x":33,"y":1221.5,"w":324,"h":64.71875},"blocks":[{"tag":"p","x":0,"y":0,"w":324,"h":64.719}],"texts":[{"tag":"p","lines":[{"text":"Run cargo test --workspace before you push, ","x":0,"w":310.891},{"text":"and sosie render in.json out to see one ","x":0,"w":281.5},{"text":"comment.","x":0,"w":66.734}]}],"tasks":[],"maskRects":[]}

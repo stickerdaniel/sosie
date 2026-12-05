@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { ERROR_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test as mocked, type Mock } from "./mock.ts";
-import { variant } from "../plugins/demo.ts";
-import { RECORD, RECORDED, type Record as PaceRecord, type Wire } from "./pace.ts";
+import { deviceRecord, type Preview } from "./bench/record.ts";
+import { RECORDED, type Wire } from "./pace.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
 
 const test = mocked.extend<{ browserType: BrowserType }>({ browserType: async ({ playwright, browserName }, use) => use(playwright[browserName]) });
@@ -32,26 +32,9 @@ declare global {
 const median = (values: number[]) => (values.length ? values.toSorted((a, b) => a - b)[values.length >> 1]! : null);
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
 const lockRow = (t: Trace, width: number) => LOCK[`${t.name}-${width}-light.png`];
-type Preview = Extract<PaceRecord, { mode: "preview" }>;
-
-function verified(): Preview {
-  if (!existsSync(RECORD)) throw new Error(`${RECORD} is missing; run bun tests/bench/record.ts --run <ci.yml run id> <preview origin> first`);
-  const record: PaceRecord = JSON.parse(readFileSync(RECORD, "utf8"));
-  if (record.mode !== "preview") throw new Error(`${RECORD} is a ${record.mode} record, and the device gates need a preview record`);
-  const sha = /^[0-9a-f]{40}$/;
-  if (!Number.isInteger(record.run) || !/^sha256:[0-9a-f]{64}$/.test(record.digest) || !sha.test(record.head) || !sha.test(record.merge)) throw new Error(`${RECORD} lacks the run, digest, head or merge`);
-  for (const url of [ASSETS.wasm.url, ASSETS.worker]) {
-    const served = record.files[url];
-    if (!served || !existsSync(join(RECORDED, served.body))) throw new Error(`${RECORD} has no recorded payload for ${url}`);
-  }
-  const on = variant(process.cwd(), "on").dir;
-  if (!record.roots?.includes(on)) throw new Error(`${RECORD} did not check the on root ${on} against the artifact`);
-  return record;
-}
-
 let record: Preview;
 test.beforeAll(() => {
-  record = verified();
+  record = deviceRecord(ASSETS);
 });
 
 const recordedBytes = (url: string) => readFileSync(join(RECORDED, record.files[url]!.body)).length;

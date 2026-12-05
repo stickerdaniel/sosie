@@ -16,7 +16,7 @@ import { headerRules } from "./headers.ts";
 import { createHash } from "node:crypto";
 import { PACK_FILES, type Assets } from "../src/lib/sosie/assets.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
-import { adopt, baked, type Fetched } from "./bench/record.ts";
+import { adopt, baked, deviceRecord, type Fetched } from "./bench/record.ts";
 
 const site = resolve(".");
 const root = resolve("..");
@@ -541,6 +541,20 @@ test("the bench adopts a verified artifact, records and observes every demo file
   expect(record.mode === "preview" && Object.keys(record.files).toSorted()).toEqual(readdirSync("static/demo").map((file) => `/demo/${file}`).toSorted());
   expect(record.mode === "preview" && record.observed.map((o) => o.url).toSorted()).toEqual(readdirSync("static/demo").map((file) => `/demo/${file}`).toSorted());
   expect(JSON.parse(readFileSync(join(recorded, "record.json"), "utf8"))).toEqual(record);
+});
+
+test("the device gates refuse a preview record that checked only one variant root", () => {
+  const recorded = join(scratch(), "recorded");
+  mkdirSync(recorded);
+  const name = (url: string) => url.slice("/demo/".length);
+  const files = Object.fromEntries([ASSETS.wasm.url, ASSETS.worker].map((url) => [url, { encoding: "br", type: "application/octet-stream", body: name(url) }]));
+  for (const url of Object.keys(files)) writeFileSync(join(recorded, name(url)), "payload");
+  const file = join(recorded, "record.json");
+  const write = (roots: string[]) => writeFileSync(file, JSON.stringify({ mode: "preview", ...META, roots, files, observed: [] }));
+  write([BUILDS.flag.dir]);
+  expect(() => deviceRecord(ASSETS, file)).toThrow(`did not check ${BUILDS.other.dir}`);
+  write([BUILDS.flag.dir, BUILDS.other.dir]);
+  expect(deviceRecord(ASSETS, file).roots).toEqual([BUILDS.flag.dir, BUILDS.other.dir]);
 });
 
 test("the bench reads M only from the single sha binding of _worker.js", () => {

@@ -97,6 +97,23 @@ export async function adopt({ extracted, local, assets, target, recorded, fetch,
 
 const BINDING = /^var sha = "([0-9a-f]{40})";$/gm;
 
+export type Preview = Extract<Record, { mode: "preview" }>;
+
+export function deviceRecord(assets: Assets, file = RECORD): Preview {
+  if (!existsSync(file)) throw new Error(`${file} is missing; run bun tests/bench/record.ts --run <ci.yml run id> <preview origin> first`);
+  const record: Record = JSON.parse(readFileSync(file, "utf8"));
+  if (record.mode !== "preview") throw new Error(`${file} is a ${record.mode} record, and the device gates need a preview record`);
+  const sha = /^[0-9a-f]{40}$/;
+  if (!Number.isInteger(record.run) || !/^sha256:[0-9a-f]{64}$/.test(record.digest) || !sha.test(record.head) || !sha.test(record.merge)) throw new Error(`${file} lacks the run, digest, head or merge`);
+  for (const url of [assets.wasm.url, assets.worker]) {
+    const served = record.files[url];
+    if (!served || !existsSync(join(dirname(file), served.body))) throw new Error(`${file} has no recorded payload for ${url}`);
+  }
+  const missing = [BUILDS.flag.dir, BUILDS.other.dir].filter((root) => !record.roots?.includes(root));
+  if (missing.length) throw new Error(`${file} did not check ${missing.join(" and ")} against the artifact; build both variants, then adopt the run again`);
+  return record;
+}
+
 export function baked(worker: string): string {
   const bindings = [...worker.matchAll(BINDING)];
   if (bindings.length !== 1) throw new Error(`build/_worker.js holds ${bindings.length} sha bindings, want 1`);

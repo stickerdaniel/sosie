@@ -89,6 +89,8 @@ pub fn decode_media(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError>
 }
 
 type GifFrame = (u32, u32, usize, usize, usize, usize);
+type GifHeader<'b> = (gif::Decoder<Cursor<&'b [u8]>>, GifFrame);
+type JpegHeader<'b> = (JpegDecoder<Cursor<&'b [u8]>>, u32, u32);
 
 pub fn media_cost(bytes: &[u8], limits: &Limits) -> Result<u64, ImageError> {
     let limits = limits.media();
@@ -115,10 +117,7 @@ fn gif_corrupt(e: gif::DecodingError) -> ImageError {
     ImageError::Corrupt(e.to_string())
 }
 
-fn gif_header<'b>(
-    bytes: &'b [u8],
-    limits: &Limits,
-) -> Result<(gif::Decoder<Cursor<&'b [u8]>>, GifFrame), ImageError> {
+fn gif_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<GifHeader<'b>, ImageError> {
     let mut options = gif::DecodeOptions::new();
     options.set_color_output(gif::ColorOutput::RGBA);
     let budget = std::num::NonZeroU64::new(limits.max_image_pixels.saturating_mul(4).max(1))
@@ -325,10 +324,7 @@ fn jpeg_corrupt(e: zune_jpeg::errors::DecodeErrors) -> ImageError {
     ImageError::Corrupt(format!("{e:?}"))
 }
 
-fn jpeg_header<'b>(
-    bytes: &'b [u8],
-    limits: &Limits,
-) -> Result<(JpegDecoder<Cursor<&'b [u8]>>, u32, u32), ImageError> {
+fn jpeg_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<JpegHeader<'b>, ImageError> {
     let options = DecoderOptions::default()
         .set_max_width(usize::from(u16::MAX))
         .set_max_height(usize::from(u16::MAX))

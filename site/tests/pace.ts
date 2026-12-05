@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createHash, X509Certificate } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { createServer } from "node:https";
-import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
@@ -28,17 +28,21 @@ const COMPRESSED = new Set([".html", ".js", ".wasm", ".ttf", ".ttc"]);
 export const brotli = (bytes: Uint8Array, quality: number) =>
   brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
 
-function certificate(): { key: Buffer; cert: Buffer } {
-  const dir = mkdtempSync(join(tmpdir(), "sosie-pace-"));
-  try {
+export const PACE_TLS = ".pace-tls";
+
+export function certificate(dir = PACE_TLS): { key: Buffer; cert: Buffer; spki: string } {
+  const [key, cert] = [join(dir, "key.pem"), join(dir, "cert.pem")];
+  const valid = existsSync(cert) && Date.parse(new X509Certificate(readFileSync(cert)).validTo) > Date.now() + 3_600_000;
+  if (!valid) {
+    mkdirSync(dir, { recursive: true });
     execFileSync("openssl", [
-      "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=sosie pace",
-      "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem"),
+      "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=sosie pace",
+      "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert,
     ], { stdio: "ignore" });
-    return { key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
   }
+  const pem = readFileSync(cert);
+  const spki = createHash("sha256").update(new X509Certificate(pem).publicKey.export({ type: "spki", format: "der" })).digest("base64");
+  return { key: readFileSync(key), cert: pem, spki };
 }
 
 async function paced(response: ServerResponse, body: Uint8Array, mbps: number, done: () => void): Promise<void> {

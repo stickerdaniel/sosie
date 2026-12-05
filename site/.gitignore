@@ -14,3 +14,4 @@
 /src/lib/sosie/assets.gen.ts
 /tests/bench/recorded/
 /tests/bench/fetched.json
+/.pace-tls/

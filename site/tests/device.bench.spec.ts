@@ -1,12 +1,14 @@
-import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwright/test";
+import type { APIRequestContext, BrowserContext, BrowserType, LaunchOptions, Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ERROR_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
-import { expect, sequence, stream, test, type Mock } from "./mock.ts";
+import { expect, sequence, stream, test as mocked, type Mock } from "./mock.ts";
 import { RECORD, RECORDED, type Wire } from "./pace.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
+
+const test = mocked.extend<{ browserType: BrowserType }>({ browserType: async ({ playwright, browserName }, use) => use(playwright[browserName]) });
 
 const RUNS = 5;
 const COLD_MS = 5_000;
@@ -37,10 +39,12 @@ const save = (data: Results) => {
   writeFileSync(join(RECORDED, `device-${test.info().project.name}.json`), `${JSON.stringify(data, null, 2)}\n`);
 };
 
-async function fresh(browser: Browser, throttle: boolean): Promise<{ context: BrowserContext; page: Page }> {
-  const { browserName: _browser, defaultBrowserType: _default, ...use } = test.info().project.use as Record<string, unknown>;
-  const context = await browser.newContext(use);
-  const page = await context.newPage();
+async function fresh(browserType: BrowserType, mock: Mock, throttle: boolean): Promise<{ context: BrowserContext; page: Page }> {
+  const { browserName: _browser, defaultBrowserType: _default, launchOptions, ...use } = test.info().project.use as Record<string, unknown>;
+  const profiles = test.info().outputPath("profiles");
+  mkdirSync(profiles, { recursive: true });
+  const context = await browserType.launchPersistentContext(mkdtempSync(join(profiles, "p-")), { ...use, ...(launchOptions as LaunchOptions | undefined), proxy: { server: mock.proxy, bypass: "127.0.0.1" } });
+  const page = context.pages()[0] ?? (await context.newPage());
   if (throttle) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.addInitScript(() => {
     const spans = { render: new Map<string, number>(), spans: [] as number[] };
@@ -101,14 +105,16 @@ async function judge(page: Page, request: APIRequestContext, mock: Mock, strict:
     return { natural: img ? [img.naturalWidth, img.naturalHeight] : null, overflow: document.documentElement.scrollWidth > innerWidth };
   });
   if (view.overflow) missing.push("overflow");
-  if (view.natural) {
-    const download = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Download PNG" }).click();
-    const bytes = readFileSync(await (await download).path());
+  const bytes = view.natural
+    ? await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), page.getByRole("link", { name: "Download PNG" }).click({ timeout: 60_000 })])
+        .then(async ([download]) => readFileSync(await download.path()))
+        .catch((error: Error) => void missing.push(`download: ${error.message.split("\n")[0]}`))
+    : undefined;
+  if (view.natural && bytes) {
     const pixels = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
     if (pixels.join("x") !== view.natural.join("x")) missing.push(`natural ${view.natural.join("x")} != pixels ${pixels.join("x")}`);
     if (createHash("sha256").update(bytes).digest("hex") !== lockRow(t, width)) missing.push("png differs from the lock");
-  } else missing.push("no image");
+  } else if (!view.natural) missing.push("no image");
   void request;
   const spans = await page.evaluate(() => window.spans.spans);
   const gated = marks.enter !== undefined && marks.image !== undefined ? marks.image - marks.enter : null;
@@ -117,15 +123,15 @@ async function judge(page: Page, request: APIRequestContext, mock: Mock, strict:
 
 async function profile(page: Page): Promise<void> {
   const use = test.info().project.use;
-  const seen = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio, touch: navigator.maxTouchPoints > 0 }));
+  const seen = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio, touch: "ontouchstart" in window }));
   expect(seen.width).toBe(use.viewport!.width);
   expect(seen.dpr).toBe(use.deviceScaleFactor ?? 1);
   expect(seen.touch).toBe(Boolean(use.hasTouch));
 }
 
-async function cold(browser: Browser, request: APIRequestContext, mock: Mock, t: Trace, { throttle = false, pace = { mbps: 10, rtt: 40 }, warmUp = false, label = "cold" } = {}): Promise<Sample> {
+async function cold(browserType: BrowserType, request: APIRequestContext, mock: Mock, t: Trace, { throttle = false, pace = { mbps: 10, rtt: 40 }, warmUp = false, label = "cold" } = {}): Promise<Sample> {
   await request.get(`/__pace?mbps=${pace.mbps}&rtt=${pace.rtt}`);
-  const { context, page } = await fresh(browser, throttle);
+  const { context, page } = await fresh(browserType, mock, throttle);
   try {
     await fixNow(page, t.now);
     await request.get("/__pace/reset");
@@ -164,43 +170,43 @@ function gate(data: Results, name: string, samples: Sample[], limit?: number): v
 test.describe("mobile", () => {
   test.beforeEach(() => test.skip(!test.info().project.name.endsWith("-mobile"), "mobile profiles only"));
 
-  test("cold: Enter right after load, issue-comment", async ({ browser, request, mock }) => {
+  test("cold: Enter right after load, issue-comment", async ({ browserType, request, mock }) => {
     const data = results();
     const samples: Sample[] = [];
-    for (let i = 0; i < RUNS; i += 1) samples.push(await cold(browser, request, mock, COMMENT, { label: "cold" }));
+    for (let i = 0; i < RUNS; i += 1) samples.push(await cold(browserType, request, mock, COMMENT, { label: "cold" }));
     gate(data, "cold", samples, COLD_MS);
     expect(samples.filter((s) => s.complete)).toHaveLength(RUNS);
     expect(data.gates.cold!.median).toBeLessThanOrEqual(COLD_MS);
   });
 
-  test("cold with page CDP 4x: main thread 4x, worker unthrottled", async ({ browser, request, mock }) => {
+  test("cold with page CDP 4x: main thread 4x, worker unthrottled", async ({ browserType, request, mock }) => {
     test.skip(test.info().project.name !== "chromium-mobile", "CDP throttling exists in Chromium only");
     const data = results();
     const samples: Sample[] = [];
-    for (let i = 0; i < RUNS; i += 1) samples.push(await cold(browser, request, mock, COMMENT, { throttle: true, label: "cold-4x" }));
+    for (let i = 0; i < RUNS; i += 1) samples.push(await cold(browserType, request, mock, COMMENT, { throttle: true, label: "cold-4x" }));
     gate(data, "cold-4x", samples, COLD_MS);
     expect(samples.filter((s) => s.complete)).toHaveLength(RUNS);
     expect(data.gates["cold-4x"]!.median).toBeLessThanOrEqual(COLD_MS);
   });
 
-  test("recorded: Enter after warm-up, the slow link, the emoji and whole-review chips", async ({ browser, request, mock }) => {
+  test("recorded: Enter after warm-up, the slow link, the emoji and whole-review chips", async ({ browserType, request, mock }) => {
     const data = results();
     const warm: Sample[] = [];
-    for (let i = 0; i < RUNS; i += 1) warm.push(await cold(browser, request, mock, COMMENT, { warmUp: true, label: "warm-up" }));
+    for (let i = 0; i < RUNS; i += 1) warm.push(await cold(browserType, request, mock, COMMENT, { warmUp: true, label: "warm-up" }));
     gate(data, "warm-up", warm);
-    gate(data, "slow", [await cold(browser, request, mock, COMMENT, { pace: { mbps: 1.6, rtt: 150 }, label: "slow" })]);
-    gate(data, "emoji", [await cold(browser, request, mock, trace("issue-comment-emoji"), { label: "emoji" })]);
-    gate(data, "review", [await cold(browser, request, mock, trace("review-6151527002"), { label: "review" })]);
+    gate(data, "slow", [await cold(browserType, request, mock, COMMENT, { pace: { mbps: 1.6, rtt: 150 }, label: "slow" })]);
+    gate(data, "emoji", [await cold(browserType, request, mock, trace("issue-comment-emoji"), { label: "emoji" })]);
+    gate(data, "review", [await cold(browserType, request, mock, trace("review-6151527002"), { label: "review" })]);
   });
 
-  test("oversized: a new submit and the driver bound both end the answer, and the next submit renders", async ({ browser, request, mock }) => {
+  test("oversized: a new submit and the driver bound both end the answer, and the next submit renders", async ({ browserType, request, mock }) => {
     const data = results();
     const samples: Sample[] = [];
     const throttles = test.info().project.name === "chromium-mobile" ? [false, true] : [false];
     for (const throttle of throttles) {
       for (const kind of ["a", "a", "a", "b", "b", "b"] as const) {
         await request.get("/__pace?mbps=10&rtt=40");
-        const { context, page } = await fresh(browser, throttle);
+        const { context, page } = await fresh(browserType, mock, throttle);
         try {
           await fixNow(page, COMMENT.now);
           await page.goto("/", { waitUntil: "load" });
@@ -250,12 +256,12 @@ test.describe("mobile", () => {
 test.describe("desktop", () => {
   test.beforeEach(() => test.skip(!test.info().project.name.endsWith("-desktop"), "desktop profiles only"));
 
-  test("warm: the second Enter loads no module or worker", async ({ browser, request, mock }) => {
+  test("warm: the second Enter loads no module or worker", async ({ browserType, request, mock }) => {
     const data = results();
     const samples: Sample[] = [];
     for (let i = 0; i < RUNS; i += 1) {
       await request.get("/__pace?mbps=10&rtt=40");
-      const { context, page } = await fresh(browser, false);
+      const { context, page } = await fresh(browserType, mock, false);
       try {
         await fixNow(page, COMMENT.now);
         await request.get("/__pace/reset");

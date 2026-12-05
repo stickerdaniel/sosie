@@ -124,8 +124,14 @@ jobs:
             echo "::error::the deployed commit is not 40 hex digits"
             exit 1
           fi
+          url=$(jq -r '.result.canonical_deployment.url // ""' "$project")
+          if [ "$deployed" != none ] && ! [[ "$url" =~ ^https://[0-9a-f]{8}\.sosie-2zn\.pages\.dev$ ]]; then
+            echo "::error::unexpected canonical deployment URL $url"
+            exit 1
+          fi
           echo "Production serves $deployed"
           echo "commit=$deployed" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - id: fresh
         if: steps.artifact.outputs.found == 'true'
@@ -136,16 +142,20 @@ jobs:
           DEPLOYED: ${{ steps.deployed.outputs.commit }}
         run: |
           if [ "$DEPLOYED" = none ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            printf 'deploy=true\nverify=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           [[ "$DEPLOYED" =~ ^[0-9a-f]{40}$ ]]
           status=$(gh api "repos/$REPO/compare/$DEPLOYED...$HEAD_SHA" --jq .status)
           case "$status" in
-            ahead) echo "deploy=true" >> "$GITHUB_OUTPUT" ;;
-            behind | identical)
-              echo "superseded: production serves $DEPLOYED, $HEAD_SHA is $status"
-              echo "deploy=false" >> "$GITHUB_OUTPUT"
+            ahead) printf 'deploy=true\nverify=true\n' >> "$GITHUB_OUTPUT" ;;
+            identical)
+              echo "production already serves $HEAD_SHA: no upload, the checks run against that deployment"
+              printf 'deploy=false\nverify=true\n' >> "$GITHUB_OUTPUT"
+              ;;
+            behind)
+              echo "superseded: production serves $DEPLOYED, $HEAD_SHA is behind"
+              printf 'deploy=false\nverify=false\n' >> "$GITHUB_OUTPUT"
               ;;
             *)
               echo "::error::$HEAD_SHA is $status relative to the deployed $DEPLOYED"
@@ -176,11 +186,13 @@ jobs:
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
-      - if: steps.fresh.outputs.deploy == 'true'
+      - if: steps.fresh.outputs.verify == 'true'
         name: Served bytes and headers
         env:
-          URL: ${{ steps.deploy.outputs.url }}
+          DEPLOYED_URL: ${{ steps.deploy.outputs.url }}
+          CANONICAL_URL: ${{ steps.deployed.outputs.url }}
         run: |
+          URL=${DEPLOYED_URL:-$CANONICAL_URL}
           site="$RUNNER_TEMP/site"
           served="$RUNNER_TEMP/served"
           grep -Ev '  (_headers|_worker\.js|_routes\.json)$' "$site/manifest.sha256" > "$RUNNER_TEMP/served.sha256"
@@ -196,11 +208,13 @@ jobs:
           done
           echo "Every _headers value is served on /, /index.md, the install scripts, the module and a hashed script"
 
-      - if: steps.fresh.outputs.deploy == 'true'
+      - if: steps.fresh.outputs.verify == 'true'
         name: Auth worker of this commit
         env:
-          URL: ${{ steps.deploy.outputs.url }}
+          DEPLOYED_URL: ${{ steps.deploy.outputs.url }}
+          CANONICAL_URL: ${{ steps.deployed.outputs.url }}
         run: |
+          URL=${DEPLOYED_URL:-$CANONICAL_URL}
           health=$(curl -fsS --retry 5 --retry-all-errors "$URL/auth/health")
           if ! jq -e --arg sha "$HEAD_SHA" '.sha == $sha and .defaults == true and .secrets == true' <<< "$health" > /dev/null; then
             echo "::error::/auth/health answers $health, expected sha $HEAD_SHA with production defaults and both secrets"

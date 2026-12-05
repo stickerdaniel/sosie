@@ -536,7 +536,8 @@ if (head) {
   process.stdout.write("HTTP/2 200\\r\\n" + [...expectedHeaders(readFileSync(join(site, "_headers"), "utf8"), url.pathname)].map(([k, v]) => k + ": " + v + "\\r\\n").join(""));
   process.exit(0);
 }
-if (url.pathname === "/auth/health") {
+if (url.hostname === "api.cloudflare.com") body = env.FAKE_PROJECT;
+else if (url.pathname === "/auth/health") {
   body = env.FAKE_HEALTH;
   headers = [...expectedHeaders(readFileSync(join(site, "_headers"), "utf8"), "/auth/health")].filter(([k]) => k !== env.FAKE_HEALTH_DROP).map(([k, v]) => k + ": " + v + "\\r\\n").join("");
 }
@@ -553,23 +554,20 @@ else process.stdout.write(body);
 if (format) process.stdout.write(format.replace("%{http_code}", String(status)));
 `;
 
-function deployCheck(name, { origin = {}, health, healthDrop = "", nopeStatus = 404, nopeHeaders = "cache-control: no-store\r\ncontent-type: application/json; charset=utf-8\r\n" } = {}) {
-  const step = steps(deploy).find((candidate) => candidate.name === name);
-  const sha = "a".repeat(40);
+const SHA = "a".repeat(40);
+const UPLOADED = "https://0123abcd.sosie-2zn.pages.dev";
+
+function served({ origin = {}, health, healthDrop = "", nopeStatus = 404, nopeHeaders = "cache-control: no-store\r\ncontent-type: application/json; charset=utf-8\r\n" } = {}) {
   const files = { ...BUILD, "_worker.js": "export default {};\n" };
-  return runStep(
-    step,
-    {
-      URL: "https://0123abcd.sosie-2zn.pages.dev",
-      HEAD_SHA: sha,
-      FAKE_HEALTH: health ?? JSON.stringify({ sha, defaults: true, origins: {}, secrets: true }),
+  return {
+    env: {
+      FAKE_HEALTH: health ?? JSON.stringify({ sha: SHA, defaults: true, origins: {}, secrets: true }),
       FAKE_HEALTH_DROP: healthDrop,
       FAKE_NOPE_STATUS: String(nopeStatus),
       FAKE_NOPE_HEADERS: nopeHeaders,
     },
-    "exit 9",
-    { curl: 'exec node "$RUNNER_TEMP/fake-curl.mjs" "$@"' },
-    (dir) => {
+    bins: { curl: 'exec node "$RUNNER_TEMP/fake-curl.mjs" "$@"' },
+    setup(dir) {
       writeFileSync(join(dir, "fake-curl.mjs"), FAKE_CURL);
       const manifest = [];
       for (const [path, bytes] of Object.entries(files)) {
@@ -582,8 +580,71 @@ function deployCheck(name, { origin = {}, health, healthDrop = "", nopeStatus = 
       }
       writeFileSync(join(dir, "site/manifest.sha256"), manifest.sort((a, b) => a.slice(66).localeCompare(b.slice(66))).join("\n") + "\n");
     },
-  );
+  };
 }
+
+function deployCheck(name, options) {
+  const step = steps(deploy).find((candidate) => candidate.name === name);
+  const site = served(options);
+  return runStep(step, { DEPLOYED_URL: UPLOADED, HEAD_SHA: SHA, ...site.env }, "exit 9", site.bins, site.setup);
+}
+
+const RELEASE = ["deployed", "fresh", "deploy", "Served bytes and headers", "Auth worker of this commit"];
+
+function release({ production, compare = "ahead", ...options }) {
+  const site = served(options);
+  const project = {
+    success: true,
+    result: {
+      name: "sosie",
+      canonical_deployment: production && { environment: "production", url: production.url, deployment_trigger: { metadata: { commit_hash: production.commit } } },
+    },
+  };
+  const upload = JSON.stringify({ type: "pages-deploy-detailed", environment: "production", deployment_trigger: { metadata: { commit_hash: SHA } }, url: UPLOADED });
+  const ctx = {
+    github: { token: "ghs_test", repository: "stickerdaniel/sosie" },
+    secrets: { CLOUDFLARE_API_TOKEN: "fake-token-for-test" },
+    vars: { CLOUDFLARE_ACCOUNT_ID: "acct" },
+    steps: { artifact: { outputs: { found: "true" } } },
+  };
+  const ran = [];
+  const calls = [];
+  for (const step of steps(deploy).filter((candidate) => RELEASE.includes(candidate.id ?? candidate.name))) {
+    if (step.if && !evaluate(step.if, ctx)) continue;
+    const env = Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, resolve(v, ctx).replace(/^undefined$/, "")]));
+    const result = runStep(step, { HEAD_SHA: SHA, ...site.env, FAKE_PROJECT: JSON.stringify(project), ...env }, `echo ${compare}`, { ...site.bins, npx: `echo '${upload}' > "$WRANGLER_OUTPUT_FILE_PATH"` }, site.setup);
+    ran.push(step.id ?? step.name);
+    calls.push(...result.calls);
+    if (result.status !== 0) return { failed: step.id ?? step.name, ran, calls };
+    if (step.id) ctx.steps[step.id] = { outputs: Object.fromEntries(result.output.split("\n").filter(Boolean).map((line) => line.split(/=(.*)/s).slice(0, 2))) };
+  }
+  return { failed: null, ran, calls };
+}
+
+test("a retry of the commit production already serves uploads nothing and runs every check against that deployment", () => {
+  const checks = ["Served bytes and headers", "Auth worker of this commit"];
+  const uploads = (run) => run.calls.filter((call) => call.startsWith("npx ")).length;
+  const broken = { health: JSON.stringify({ sha: SHA, defaults: true, origins: {}, secrets: false }) };
+
+  const first = release({ production: null, ...broken });
+  assert.equal(first.failed, "Auth worker of this commit", JSON.stringify(first));
+  assert.equal(uploads(first), 1);
+
+  const live = { commit: SHA, url: UPLOADED };
+  const retry = release({ production: live, compare: "identical", ...broken });
+  assert.equal(retry.failed, "Auth worker of this commit", JSON.stringify(retry));
+  assert.equal(uploads(retry), 0);
+
+  const healed = release({ production: live, compare: "identical" });
+  assert.equal(healed.failed, null, JSON.stringify(healed));
+  assert.equal(uploads(healed), 0);
+  assert.deepEqual(healed.ran, ["deployed", "fresh", ...checks]);
+  assert.ok(healed.calls.some((call) => call.startsWith("curl ") && call.includes(`${UPLOADED}/auth/health`)));
+
+  const superseded = release({ production: { commit: "b".repeat(40), url: "https://89abcdef.sosie-2zn.pages.dev" }, compare: "behind" });
+  assert.deepEqual(superseded, { failed: null, ran: ["deployed", "fresh"], calls: superseded.calls });
+  assert.equal(uploads(superseded), 0);
+});
 
 test("the served-bytes loop skips exactly _headers, _worker.js and _routes.json and fetches every other manifest file", () => {
   const ok = deployCheck("Served bytes and headers");

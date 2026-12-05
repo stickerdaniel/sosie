@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -182,6 +183,8 @@ export function validate(zip, digest) {
     if (!files.has(path)) throw new Error(`build/${path} is missing`);
   }
   if (files.has("_worker.js") !== files.has("_routes.json")) throw new Error("build/_worker.js and build/_routes.json ship only together");
+  const worker = files.get("_worker.js");
+  if (worker && !(worker.length && isUtf8(worker))) throw new Error("build/_worker.js: empty or not UTF-8");
   if (files.has("_routes.json") && files.get("_routes.json").toString("latin1") !== ROUTES) throw new Error(`build/_routes.json: differs from ${ROUTES}`);
   if (![...files.keys()].some((path) => /^wasm\/[^/]+\.wasm$/.test(path))) throw new Error("build/wasm/*.wasm is missing");
   return { files, manifest };

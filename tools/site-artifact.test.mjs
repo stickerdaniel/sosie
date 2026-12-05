@@ -463,6 +463,12 @@ test("_worker.js and _routes.json ship only together, and _routes.json must equa
   }
 });
 
+test("_worker.js must be nonempty UTF-8, so Wrangler uploads the hashed bytes", () => {
+  for (const worker of ["", Buffer.concat([Buffer.from(AUTH["_worker.js"]), Buffer.from([0xff, 0x0a])])]) {
+    rejects(artifact({ files: { ...BUILD, ...AUTH, "_worker.js": worker } }), /build\/_worker\.js: empty or not UTF-8/);
+  }
+});
+
 test("a replay test build fails", () => {
   const files = { ...BUILD, "replay-test/wasm/sosie_web_bg.wasm": BUILD["wasm/sosie_web_bg.3f9a.wasm"] };
   rejects(artifact({ files }), /build\/replay-test\/?: replay test build/);

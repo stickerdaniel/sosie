@@ -40,7 +40,7 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 ### Fixed
 
-- `sosie render` lays out form feeds, U+2028, U+2029 and brackets as Chromium 141 does. ([#18](https://github.com/stickerdaniel/sosie/pull/18) by @stickerdaniel)
+- `sosie render` lays out form feeds, U+2028, U+2029 and closing brackets like Chromium 141. ([#18](https://github.com/stickerdaniel/sosie/pull/18) by @stickerdaniel)
 
 ## [0.1.0] - 2026-12-02
 
@@ -55,12 +55,12 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 - `sosie chart` draws one bar per metric with `before → after` and the change in percent. ([#7](https://github.com/stickerdaniel/sosie/pull/7), [#8](https://github.com/stickerdaniel/sosie/pull/8), [#9](https://github.com/stickerdaniel/sosie/pull/9) by @stickerdaniel)
 - `render` and `chart` write lossless WebP by default, and `--format png` writes PNG. ([#8](https://github.com/stickerdaniel/sosie/pull/8) by @stickerdaniel)
 - `sosie render --format png --fast` trades PNG size for render speed. ([#15](https://github.com/stickerdaniel/sosie/pull/15) by @stickerdaniel)
-- `--fast` draws the benchmark comment in 7.58 against 11.39 ms, at 210 against 113 KB. ([#15](https://github.com/stickerdaniel/sosie/pull/15) by @stickerdaniel)
+- `--fast` renders the benchmark comment in 7.58 against 11.39 ms, at 210 against 113 KB. ([#15](https://github.com/stickerdaniel/sosie/pull/15) by @stickerdaniel)
 - Each release holds five archives, `SHA256SUMS` and a provenance attestation per archive. ([#11](https://github.com/stickerdaniel/sosie/pull/11) by @stickerdaniel)
 
 ### Performance
 
-- PNG rows compress on all cores: a benchmark p50 of 6 to 11 ms, against 15 to 23 ms before. ([#15](https://github.com/stickerdaniel/sosie/pull/15) by @stickerdaniel)
+- PNG rows compress on all cores: a render p50 of 6 to 11 ms, against 15 to 23 ms before. ([#15](https://github.com/stickerdaniel/sosie/pull/15) by @stickerdaniel)
 
 [0.4.0]: https://github.com/stickerdaniel/sosie/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stickerdaniel/sosie/compare/v0.2.0...v0.3.0

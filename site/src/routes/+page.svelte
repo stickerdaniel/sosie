@@ -48,7 +48,7 @@
       <Icon name="tag" size={15} /><span class="border-l border-line pl-2.5">{release.version} is out</span>
     </a>
     <h1
-      class="mx-auto mt-[0.34em] mb-[0.36em] max-w-[15ch] text-[38px] leading-[1.03] font-[660] tracking-[-0.03em] min-[900px]:text-[68px]"
+      class="mx-auto mt-[0.34em] mb-[0.36em] max-w-[10.4em] text-[38px] leading-[1.03] font-[660] tracking-[-0.03em] min-[900px]:text-[68px]"
     >
       {HOME.headline}
     </h1>

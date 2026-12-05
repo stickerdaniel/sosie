@@ -171,6 +171,40 @@ test("the install box keeps its width on every tab and leaves a gap between the 
   }
 });
 
+for (const [formFactor, viewport] of [["desktop", { width: 1350, height: 940 }], ["mobile", { width: 412, height: 823 }]] as const) {
+  test(`the ${formFactor} home page shifts by less than 0.002 when its web fonts replace the fallback`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium reports layout shifts");
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => {
+      const shifts: number[] = [];
+      Object.assign(window, { shifts });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) if ("value" in entry && typeof entry.value === "number") shifts.push(entry.value);
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\.woff2$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    release();
+    const { loaded, shift } = await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return {
+        loaded: [...document.fonts].some((face) => face.family.replaceAll('"', "") === "Sosie Sans" && face.status === "loaded"),
+        shift: (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0),
+      };
+    });
+    expect(loaded).toBe(true);
+    expect(shift).toBeLessThan(0.002);
+  });
+}
+
 test("the install command fades at the right edge only while more of it is hidden", async ({ page }) => {
   await visit(page, "/", "light", 1440);
   const panel = page.locator("#install").getByRole("tabpanel");

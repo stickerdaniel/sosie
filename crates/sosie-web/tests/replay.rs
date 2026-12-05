@@ -190,7 +190,7 @@ fn replayed(t: &Trace) -> (Vec<Request>, String) {
 #[test]
 fn every_trace_replays_its_requests_in_order_to_the_output_of_its_native_oracle() {
     let traces = all();
-    assert_eq!(traces.len(), 27);
+    assert_eq!(traces.len(), 28);
     for t in &traces {
         if let Some(native) = oracle(t) {
             assert_eq!(native, t.expected, "{}: native oracle", t.name);

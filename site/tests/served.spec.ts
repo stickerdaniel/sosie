@@ -4,6 +4,8 @@ import type { AddressInfo } from "node:net";
 import { brotliCompressSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { siteHeaders } from "./headers.ts";
+import { PACK_FILES } from "../src/lib/sosie/assets.ts";
+import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 
 type CspCheck = { wasm: string; fetch: string };
 
@@ -23,6 +25,14 @@ for (const path of ["/", "/install", "/install.ps1", "/llms.txt", "/licences.txt
     expect(response.headers()).toMatchObject(headers);
   });
 }
+
+test("every demo file carries the site headers and the immutable cache rule", async ({ request }) => {
+  for (const path of [ASSETS.worker, ASSETS.wasm.url, ...PACK_FILES.map((file) => ASSETS.packs[file].url)]) {
+    const response = await request.head(path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers(), path).toMatchObject({ ...headers, "cache-control": "public, max-age=31536000, immutable" });
+  }
+});
 
 test("the install scripts serve as UTF-8 plain text with a five-minute cache", async ({ request }) => {
   for (const path of ["/install", "/install.ps1"]) {

@@ -1,5 +1,7 @@
+import type { Assets, PackFile } from "./assets.ts";
+import { drawFirst, painter, stepped, type Painter } from "./draw.ts";
 import { drive, type Clock, type Counts } from "./driver.ts";
-import { load, type Loaded, type Sosie } from "./load.ts";
+import { loadModule, type Loaded, type Sosie, type Warning } from "./load.ts";
 
 export type ErrorFields = {
   code: string;
@@ -12,22 +14,65 @@ export type ErrorFields = {
 
 export type Result = Counts & ({ done: string } | { error: ErrorFields });
 
-export type Job = { jobId: number; link: string; nowMs: number; partial: boolean; frozen?: boolean };
+export type Theme = "light" | "dark";
+
+export type View = { theme: Theme; width: number };
+
+export type Draw = { view: View; assets: Assets; moduleMs?: number | undefined };
+
+export type Job = { jobId: number; link: string; nowMs: number; partial: boolean; frozen?: boolean; draw?: Draw };
 
 export type Decision =
   | { jobId: number; decision: "go" }
   | { jobId: number; decision: "stop"; code: "rate-limited"; remaining: number; reset: number; waitSeconds: number };
 
-export type FromWorker = { jobId: number; budget: number } | { jobId: number; result: Result };
+export type ToWorker = Job | Decision | { jobId: number; op: number; redraw: View } | { jobId: number; stopPacks: true };
+
+export type Progress =
+  | { stage: "start" }
+  | { stage: "module"; loaded: number; total: number }
+  | { stage: "resolve"; fetches: number }
+  | { stage: "text"; text: string; pending: PackFile[] }
+  | { stage: "pack"; file: PackFile; loaded: number; total: number }
+  | { stage: "render"; view: View; at: number };
+
+export type Fallback = { text: string; file: PackFile; reason: "pack-failed" | "pack-invalid" | "pack-stopped"; code: string };
+
+export type Image = { png: ArrayBuffer; pixels: { width: number; height: number }; view: View; warnings: Warning[]; wasmBytes: number };
+
+export type Drawn = ({ kind: "image" } & Image) | { kind: "text"; fallback: Fallback } | { kind: "error"; error: ErrorFields };
+
+export type FromWorker =
+  | { jobId: number; budget: number }
+  | { jobId: number; result: Result }
+  | { jobId: number; progress: Progress }
+  | { jobId: number; op: number; drawn: Drawn };
 
 export interface Port {
-  postMessage(message: FromWorker): void;
-  addEventListener(type: "message", listener: (event: MessageEvent) => void): void;
+  postMessage(message: FromWorker, transfer?: Transferable[]): void;
+  addEventListener(type: "message", listener: (event: MessageEvent<ToWorker>) => void): void;
 }
+
+export const workerPort = (): Port => ({
+  postMessage: (message, transfer = []) => self.postMessage(message, { transfer }),
+  addEventListener: (type, listener) => self.addEventListener(type, listener),
+});
+
+export type Source = { glue(): Promise<Sosie>; wasm(job: Job): string };
+
+export const fromBase = (base: string): Source => ({
+  glue: () => import(/* @vite-ignore */ `${base}/sosie_web.js`),
+  wasm: () => `${base}/sosie_web_bg.wasm`,
+});
+
+export const MODULE_MS = 60_000;
+
+export const moduleMs = (value: unknown): number => (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 600_000 ? (value as number) : MODULE_MS);
 
 export function fields(error: unknown, sosie: Sosie): ErrorFields {
   if (error instanceof sosie.SosieError) {
     const { code, message, waitSeconds, remaining, reset } = error;
+    error.free();
     return { code, message, waitSeconds, remaining, reset, sosieError: true };
   }
   return { code: "worker-failed", message: String(error), sosieError: false };
@@ -40,17 +85,37 @@ export function clock(nowMs: number, frozen = false): Clock {
 
 const empty = { fetches: 0, answers: 0, delivered: 0, read: 0 };
 
-export function serve(port: Port, base: string): void {
+type Drawing = { jobId: number; painter: Painter; resolved: Uint8Array; stop: AbortController; phase: { value: "packs" | "rendering" | "image" | "ended" } };
+
+export function serve(port: Port, source: Source): void {
   let loaded: Promise<Loaded> | undefined;
+  let drawing: Drawing | undefined;
   const decisions = new Map<number, (decision: Decision) => void>();
 
-  async function run({ jobId, link, nowMs, partial, frozen }: Job): Promise<Result> {
-    let sosie: Sosie;
+  function module(job: Job): Promise<Loaded> {
+    if (loaded) return loaded;
+    const { draw, jobId } = job;
+    const attempt = draw
+      ? loadModule(source.glue, source.wasm(job), {
+          onBytes: stepped(draw.assets.wasm.bytes, (loaded) => port.postMessage({ jobId, progress: { stage: "module", loaded, total: draw.assets.wasm.bytes } })),
+          deadlineMs: moduleMs(draw.moduleMs),
+        })
+      : loadModule(source.glue, source.wasm(job));
+    loaded = attempt;
+    attempt.catch(() => {
+      if (draw && loaded === attempt) loaded = undefined;
+    });
+    return attempt;
+  }
+
+  async function run({ jobId, link, nowMs, partial, frozen, draw }: Job): Promise<{ result: Result; loaded?: Loaded }> {
+    let ready: Loaded;
     try {
-      ({ sosie } = await (loaded ??= load(base)));
+      ready = await module({ jobId, link, nowMs, partial, frozen, draw });
     } catch (error) {
-      return { ...empty, error: { code: "module-failed", message: String(error), sosieError: false } };
+      return { result: { ...empty, error: { code: "module-failed", message: String(error), sosieError: false } } };
     }
+    const { sosie } = ready;
     try {
       const time = clock(nowMs, frozen);
       const resolve = sosie.Resolve.link(link, nowMs);
@@ -61,21 +126,59 @@ export function serve(port: Port, base: string): void {
         });
         if (decision.decision === "stop") throw sosie.SosieError.rateLimited(decision.remaining, decision.reset, decision.waitSeconds);
       }
-      const outcome = await drive(resolve, time);
-      if ("done" in outcome) return outcome;
+      const onAnswer = draw ? ({ fetches }: Counts) => port.postMessage({ jobId, progress: { stage: "resolve", fetches } }) : undefined;
+      const outcome = await drive(resolve, time, onAnswer);
+      if ("done" in outcome) return { result: outcome, loaded: ready };
       const { error, ...counts } = outcome;
-      return { ...counts, error: fields(error, sosie) };
+      return { result: { ...counts, error: fields(error, sosie) } };
     } catch (error) {
-      return { ...empty, error: fields(error, sosie) };
+      return { result: { ...empty, error: fields(error, sosie) } };
     }
   }
 
-  port.addEventListener("message", ({ data }: MessageEvent<Job | Decision>) => {
+  async function first(jobId: number, draw: Draw, done: string, ready: Loaded): Promise<void> {
+    const state: Drawing = {
+      jobId,
+      painter: painter(ready.sosie, ready.memory, (error) => fields(error, ready.sosie)),
+      resolved: new TextEncoder().encode(done),
+      stop: new AbortController(),
+      phase: { value: "packs" },
+    };
+    drawing = state;
+    const drawn = await drawFirst(state.painter, state.resolved, draw, {
+      fetch: (url, init) => fetch(url, init),
+      digest: (bytes) => crypto.subtle.digest("SHA-256", bytes),
+      signal: state.stop.signal,
+      phase: state.phase,
+      progress: (progress) => port.postMessage({ jobId, progress }),
+    });
+    state.phase.value = drawn.kind === "image" ? "image" : "ended";
+    post(jobId, 0, drawn);
+  }
+
+  function post(jobId: number, op: number, drawn: Drawn): void {
+    port.postMessage({ jobId, op, drawn }, drawn.kind === "image" ? [drawn.png] : []);
+  }
+
+  port.addEventListener("message", ({ data }) => {
     if ("decision" in data) {
       decisions.get(data.jobId)?.(data);
       decisions.delete(data.jobId);
       return;
     }
-    void run(data).then((result) => port.postMessage({ jobId: data.jobId, result }));
+    if ("redraw" in data) {
+      if (drawing?.jobId === data.jobId && drawing.phase.value === "image") post(data.jobId, data.op, drawing.painter.render(drawing.resolved, data.redraw));
+      return;
+    }
+    if ("stopPacks" in data) {
+      if (drawing?.jobId === data.jobId && drawing.phase.value === "packs") drawing.stop.abort();
+      return;
+    }
+    const job = data;
+    if (job.draw) port.postMessage({ jobId: job.jobId, progress: { stage: "start" } });
+    void run(job).then(async ({ result, loaded: ready }) => {
+      port.postMessage({ jobId: job.jobId, result });
+      if (job.draw && ready && "done" in result) await first(job.jobId, job.draw, result.done, ready);
+    });
   });
 }

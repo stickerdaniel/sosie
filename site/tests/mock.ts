@@ -1,13 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer as http, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as https } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { test as base, expect } from "@playwright/test";
-import { siteHeaders } from "./headers.ts";
+import { headersFor, siteHeaders } from "./headers.ts";
 
 const MiB = 1 << 20;
 
@@ -87,6 +87,9 @@ export type Mock = {
   proxy: string;
   listener: string;
   control: string;
+  demo: string;
+  demoHits: string[];
+  heldClosed: string[];
   refused: string[];
   mismatches: string[];
   preflights: string[];
@@ -126,7 +129,10 @@ function received(request: IncomingMessage): Promise<Seen> {
   });
 }
 
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".ts": "text/plain" };
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".ts": "text/plain", ".ttf": "font/ttf", ".ttc": "font/collection" };
+
+export const HELD = { pack: "/demo/faults/held.ttf", long: "/demo/faults/held-long.ttf", module: "/demo/faults/held.wasm" } as const;
+const HELD_BYTES = 65_536;
 
 export async function startMock(pages: string): Promise<Mock & { close(): Promise<void> }> {
   const dir = mkdtempSync(join(tmpdir(), "sosie-mock-"));
@@ -137,6 +143,9 @@ export async function startMock(pages: string): Promise<Mock & { close(): Promis
     proxy: "",
     listener: "",
     control: "",
+    demo: "",
+    demoHits: [],
+    heldClosed: [],
     refused: [],
     mismatches: [],
     preflights: [],
@@ -193,10 +202,36 @@ export async function startMock(pages: string): Promise<Mock & { close(): Promis
     }
     response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "content-security-policy": csp }).end(readFileSync(file));
   });
+  const held: Record<string, string> = { [HELD.pack]: "demo/NotoColorEmoji", [HELD.long]: "demo/NotoColorEmoji", [HELD.module]: "demo/sosie_web_bg" };
+  const demo = http((request, response) => {
+    const path = new URL(request.url ?? "/", "http://x").pathname;
+    mock.demoHits.push(path);
+    const prefix = held[path];
+    if (prefix) {
+      const dir = join(pages, "demo");
+      const name = readdirSync(dir).find((file) => `demo/${file}`.startsWith(`${prefix}.`));
+      if (!name) throw new Error(`no ${prefix}.* in ${dir}`);
+      const source = readFileSync(join(dir, name));
+      response.on("close", () => mock.heldClosed.push(path));
+      const long = path === HELD.long;
+      response.writeHead(200, { ...headersFor(path), "content-type": TYPES[extname(name)] ?? "application/octet-stream", "content-length": String(source.length + (long ? HELD_BYTES : 0)) });
+      response.write(long ? Buffer.concat([source, Buffer.alloc(64)]) : source.subarray(0, HELD_BYTES));
+      return;
+    }
+    const resolved = normalize(join(pages, path));
+    const file = path.endsWith("/") ? join(resolved, "index.html") : resolved;
+    const allowed = [join(pages, "demo-test"), join(pages, "demo")].some((root) => file.startsWith(root));
+    if (!allowed || !existsSync(file) || statSync(file).isDirectory()) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { ...headersFor(path), "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+  });
+  mock.demo = `http://127.0.0.1:${await listen(demo)}`;
   mock.proxy = `http://127.0.0.1:${await listen(proxy)}`;
   mock.control = `http://127.0.0.1:${await listen(control)}`;
   await listen(github);
-  const servers = [github, proxy, listener, control];
+  const servers = [github, proxy, listener, control, demo];
   return Object.assign(mock, {
     close: async () => {
       for (const server of servers) server.closeAllConnections();
@@ -226,7 +261,7 @@ export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Prom
   ignoreHTTPSErrors: true,
   mock: [
     async ({ server }, use) => {
-      for (const list of [server.refused, server.mismatches, server.preflights, server.requests, server.listenerHits, server.closed]) list.length = 0;
+      for (const list of [server.refused, server.mismatches, server.preflights, server.requests, server.listenerHits, server.closed, server.demoHits, server.heldClosed]) list.length = 0;
       server.handle();
       await use(server);
       expect(server.refused, "requests the test proxy refused").toEqual([]);

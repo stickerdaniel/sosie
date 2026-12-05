@@ -15,6 +15,9 @@
 /_app/immutable/*
   Cache-Control: public, max-age=31536000, immutable
 
+/demo/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /index.md
   Content-Type: text/markdown; charset=utf-8
   Link: <https://sosie.page/>; rel="canonical"

@@ -124,7 +124,7 @@ async function send(need: Need, counts: Counts, link: AbortSignal): Promise<Rece
   }
 }
 
-export async function drive(stepper: Stepper, clock: Clock): Promise<Outcome> {
+export async function drive(stepper: Stepper, clock: Clock, onAnswer?: (counts: Counts) => void): Promise<Outcome> {
   const counts: Counts = { fetches: 0, answers: 0, delivered: 0, read: 0 };
   const link = new AbortController();
   const deadline = setTimeout(() => link.abort(timeout(`the link took longer than ${LINK_MS} ms`)), LINK_MS);
@@ -139,6 +139,7 @@ export async function drive(stepper: Stepper, clock: Clock): Promise<Outcome> {
         stepper.answer({ ...result, ms });
         counts.answers += 1;
         counts.delivered += result.body.length;
+        onAnswer?.({ ...counts });
       } else {
         stepper.fail({ ...result, ms });
       }

@@ -37,8 +37,18 @@ bun run test
 
 ## Headers
 
-`static/_headers` sets the Content Security Policy, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and HSTS on every path. Files under `/_app/immutable/` carry a content hash in their name and cache for a year as `immutable`. `/index.md` is served as `text/markdown` with a canonical `Link` to the home page. `style-src` allows one inline style by hash: the style attribute of SvelteKit's route announcer.
+`static/_headers` sets the Content Security Policy, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and HSTS on every path. Files under `/_app/immutable/` carry a content hash in their name and cache for a year as `immutable`. `/index.md` is served as `text/markdown` with a canonical `Link` to the home page. Files under `/_md/` are served as `text/markdown`: the build copies every Markdown twin there under its page's name, `/index.md` to `/_md/index.html`, and writes `/_md/404.html`, a Markdown not-found page that links `/index.md`, `/llms.txt` and `/sitemap.xml`. Cloudflare Pages answers an unknown path under `/_md/` with that page and status 404. `style-src` allows one inline style by hash: the style attribute of SvelteKit's route announcer.
 
 ## Deploy
 
 A push to `main` that runs the `site` job uploads `build/` and its `manifest.sha256` as the artifact `site-build`. After that `ci` run succeeds, `.github/workflows/site-deploy.yml` deploys the artifact to the Pages project `sosie`. It first checks the run, the artifact digest and the manifest, and it deploys only a commit ahead of the one in production. It then compares the served bytes and headers with the manifest. The Cloudflare token lives in the `production` environment, which only `main` can use.
+
+## Markdown negotiation
+
+Two Transform Rules of the zone `sosie.page` serve Markdown at the page URLs. A URL rewrite sends a request whose `Accept` contains `text/markdown` and not `text/html`, for a path without a dot other than `/install`, to `/_md` plus the path: `/` gets `/_md/`, the home page's Markdown, and an unknown path gets the Markdown 404 with status 404. A response header rule adds `Vary: Accept` on those paths. The Free plan has no regular expressions in rules, so the rewrite matches `Accept` with `contains` and ignores q-values: `text/html;q=0.5, text/markdown` gets HTML. The rules belong to the zone, so `pages.dev` previews serve HTML only. `tools/zone-rules.mjs` holds both rules. It prints the change against the zone, and `--apply` writes it:
+
+```sh
+CLOUDFLARE_API_TOKEN=<token> node tools/zone-rules.mjs [--apply]
+```
+
+The token can edit only the Transform Rules of `sosie.page`. It stays out of CI.

@@ -23,8 +23,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Path classifier and site artifact tests
-        run: node --test tools/changes.test.mjs tools/site-artifact.test.mjs
+      - name: Path classifier, site artifact and zone rule tests
+        run: node --test tools/changes.test.mjs tools/site-artifact.test.mjs tools/zone-rules.test.mjs
       - id: paths
         name: Changed paths
         env:

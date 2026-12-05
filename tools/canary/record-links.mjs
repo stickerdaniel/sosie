@@ -34,7 +34,7 @@ async function get(url, accept) {
     },
   });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return recorded(Buffer.from(await res.arrayBuffer()));
+  return recorded(Buffer.from(await res.arrayBuffer()), res.headers.get("content-type"));
 }
 
 const html = "application/vnd.github.html+json";

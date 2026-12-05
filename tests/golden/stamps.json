@@ -725,7 +725,7 @@
         "tools/oracle/tasks.mjs": "9c3f4c9029052136a5cdf44a33157f904ad1870f184a541c22bd41011f7ebfcf",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/moved.mjs": "929ff450b6dcf52a019bd60b19fe9782d4039afaf0b0cee9c7afba7a428d604c",
-        "tools/oracle/media.mjs": "17e2ca2fba7920fbab1c590f34080c814a8e39314c3025b5e8fc7ab7e20ca094",
+        "tools/oracle/media.mjs": "4d7912a27bcfaa133be0d240ded59da9f9584659e047ad67698f40a7b01e516e",
         "tools/oracle/capture-pages.sh": "2335550352ea4e35c6ab970dfff0fc452609f5846f6d40b9e164852a1c57727f",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",

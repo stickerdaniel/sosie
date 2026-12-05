@@ -15,7 +15,7 @@ export function redact(text) {
   return text.replace(URL_IN_TEXT, (url) => (isMedia(url) ? key(url) : url));
 }
 
-export const recorded = (bytes) => Buffer.from(redact(bytes.toString("utf8")));
+export const recorded = (bytes, type) => (type?.includes("json") ? Buffer.from(redact(bytes.toString("utf8"))) : bytes);
 
 export function sources(html) {
   const out = [];

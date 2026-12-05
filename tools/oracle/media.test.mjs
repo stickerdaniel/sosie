@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { download, MAX_MEDIA_BYTES, recorded, redact, sources, unready } from "./media.mjs";
 
 const SIGNED = "https://private-user-images.githubusercontent.com/1/2-a.png?jwt=eyJ.synthetic.token&amp;x=1";
@@ -19,9 +20,16 @@ test("sources lists image and picture sources in body order", () => {
 
 test("recorded API answers keep valid JSON without the signed query", () => {
   const answer = JSON.stringify({ body_html: `<img src="${SIGNED}" alt="a">` });
-  const out = recorded(Buffer.from(answer)).toString("utf8");
+  const out = recorded(Buffer.from(answer), "application/json; charset=utf-8").toString("utf8");
   assert.ok(!out.includes("eyJ"), out);
   assert.equal(JSON.parse(out).body_html, '<img src="https://private-user-images.githubusercontent.com/1/2-a.png" alt="a">');
+});
+
+test("recorded binary answers keep their bytes", () => {
+  const avatar = readFileSync(
+    new URL("../../tests/fixtures/github/avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png", import.meta.url),
+  );
+  assert.ok(recorded(avatar, "image/png").equals(avatar));
 });
 
 const CAMO = "https://camo.githubusercontent.com/a";

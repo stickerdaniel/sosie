@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { GRAPHS, PUBLISHED_JS, SCRIPTS, type Graph } from "../plugins/chunk-graph.ts";
+import { GRAPHS, PUBLISHED_JS, SCRIPTS, sealGraph, writeGraph, type Graph } from "../plugins/chunk-graph.ts";
 import { demoFlag, variant, type Variant } from "../plugins/demo.ts";
 import { MIRROR } from "../plugins/markdown-mirror.ts";
 import { ERROR_COPY, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
@@ -111,6 +111,33 @@ test("F5: the flag refuses a missing file and any shape but a boolean", () => {
   }
   writeFileSync(join(dir, "demo.json"), '{ "enabled": true }');
   expect(demoFlag(dir)).toBe(true);
+  rmSync(dir, { recursive: true });
+});
+
+test("F4: a true build, then a false build in the same checkout seals the graph of each fresh variant", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sosie-seal-"));
+  const worker = (out: string, text?: string) => {
+    mkdirSync(join(dir, out), { recursive: true });
+    if (text === undefined) rmSync(join(dir, out, "_worker.js"), { force: true });
+    else writeFileSync(join(dir, out, "_worker.js"), text);
+  };
+  const build = (flag: boolean, version: string) => {
+    writeFileSync(join(dir, "demo.json"), JSON.stringify({ enabled: flag }));
+    for (const which of VARIANTS) {
+      const out = variant(dir, which).dir;
+      worker(out);
+      writeGraph(dir, join(dir, out), which);
+      worker(out, version);
+      expect(sealGraph(dir, out)).toBe(join(dir, GRAPHS, `${which}.json`));
+    }
+  };
+  build(true, "first");
+  build(false, "second");
+  for (const which of VARIANTS) {
+    const graph: Graph = JSON.parse(readFileSync(join(dir, GRAPHS, `${which}.json`), "utf8"));
+    expect(graph.out).toBe(variant(dir, which).dir);
+    expect(graph.published["_worker.js"], which).toBe(sha256(join(dir, graph.out, "_worker.js")));
+  }
   rmSync(dir, { recursive: true });
 });
 

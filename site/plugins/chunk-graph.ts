@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Adapter } from "@sveltejs/kit";
 import type { Plugin } from "vite";
-import type { Variant } from "./demo.ts";
+import { BUILDS, variant, type Variant } from "./demo.ts";
 
 export type Chunk = { imports: string[]; dynamicImports: string[]; modules: string[] };
 
@@ -83,17 +83,16 @@ export function chunkGraphAdapter(adapter: Adapter, site: string, out: string, w
 }
 
 export function sealGraph(site: string, out: string): string {
-  for (const which of ["on", "off"] as const) {
-    const file = join(site, GRAPHS, `${which}.json`);
-    if (!existsSync(file)) continue;
-    const graph: Graph = JSON.parse(readFileSync(file, "utf8"));
-    if (graph.out !== out) continue;
-    const root = join(site, out);
-    if (!existsSync(join(root, "_worker.js"))) throw new Error(`${root}/_worker.js is missing, seal the graph after the auth worker is written`);
-    writeFileSync(file, `${JSON.stringify({ ...graph, published: graphOf(root).published }, null, 2)}\n`);
-    return file;
-  }
-  throw new Error(`no chunk graph in ${GRAPHS} names ${out}`);
+  const which = (["on", "off"] as const).find((candidate) => variant(site, candidate).dir === out);
+  if (!which) throw new Error(`${out} is neither ${BUILDS.flag.dir} nor ${BUILDS.other.dir}`);
+  const file = join(site, GRAPHS, `${which}.json`);
+  if (!existsSync(file)) throw new Error(`${file} is missing, build ${out} first`);
+  const graph: Graph = JSON.parse(readFileSync(file, "utf8"));
+  if (graph.out !== out) throw new Error(`${file} names ${graph.out}, and the ${which} variant builds into ${out}`);
+  const root = join(site, out);
+  if (!existsSync(join(root, "_worker.js"))) throw new Error(`${root}/_worker.js is missing, seal the graph after the auth worker is written`);
+  writeFileSync(file, `${JSON.stringify({ ...graph, published: graphOf(root).published }, null, 2)}\n`);
+  return file;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -1,8 +1,6 @@
 # Changelog
 
-This file lists the changes in each release of the `sosie` CLI. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
+This file lists the changes in each release of the `sosie` CLI. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each pull request adds its entry to [`changelog.d/`](changelog.d/README.md), and the version bump folds the entries into a new section.
 
 ## [0.4.0] - 2026-12-05
 
@@ -59,7 +57,6 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 - `sosie render` compresses the pixel rows of a PNG in 256 KiB pieces on all cores: on three `ubuntu-latest` runners, the warm p50 of the benchmark comment with PNG is 6.01 to 11.39 ms, against 15.41 to 23.35 ms with the previous single-thread encoder ([#15](https://github.com/stickerdaniel/sosie/pull/15)).
 
-[Unreleased]: https://github.com/stickerdaniel/sosie/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/stickerdaniel/sosie/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stickerdaniel/sosie/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/stickerdaniel/sosie/compare/v0.1.0...v0.2.0

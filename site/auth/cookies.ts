@@ -4,7 +4,7 @@ export const TRY = "sosie_try";
 export const OUT = "sosie_out";
 
 const SCOPES = {
-  [SESSION]: "Path=/auth; Secure; HttpOnly; SameSite=Strict",
+  [SESSION]: "Path=/auth/; Secure; HttpOnly; SameSite=Strict",
   [MARKER]: "Path=/; Secure; SameSite=Lax",
   [TRY]: "Path=/; Secure; SameSite=Lax",
   [OUT]: "Path=/; Secure; SameSite=Lax",

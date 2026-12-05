@@ -1,3 +1,4 @@
+import { readObject } from "./body.ts";
 import { TOKEN } from "./seal.ts";
 
 export type Grant = { access_token: string; refresh_token: string; expires_in: number; refresh_token_expires_in: number };
@@ -21,6 +22,7 @@ export type GitHubConfig = {
 };
 
 const USER_AGENT = "sosie.page";
+const MAX_ANSWER = 65_536;
 const ACCESS_LIFE = [120, 28_800] as const;
 const REFRESH_LIFE = [86_400, 15_897_600] as const;
 
@@ -55,24 +57,24 @@ export function gitHub(config: GitHubConfig) {
 
   async function token(fields: Record<string, string>): Promise<TokenAnswer> {
     let response: Response;
-    let body: unknown;
+    let body: Record<string, unknown> | undefined;
     try {
       response = await config.fetch(config.tokenUrl, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
         body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, ...fields }),
+        redirect: "manual",
         signal: AbortSignal.timeout(config.timeoutMs),
       });
       if (response.status === 403 || response.status === 429) return { kind: "busy", retryAfter: retryAfter(response) };
       if (response.status !== 200) return { kind: "down" };
-      body = await response.json();
+      body = await readObject(response, MAX_ANSWER);
     } catch {
       return { kind: "down" };
     }
-    if (typeof body !== "object" || body === null || Array.isArray(body)) return { kind: "down" };
-    const answer = body as Record<string, unknown>;
-    if ("error" in answer) return typeof answer.error === "string" ? { kind: "refused", error: answer.error } : { kind: "down" };
-    return fitGrant(answer);
+    if (!body) return { kind: "down" };
+    if ("error" in body) return typeof body.error === "string" ? { kind: "refused", error: body.error } : { kind: "down" };
+    return fitGrant(body);
   }
 
   return {
@@ -90,12 +92,16 @@ export function gitHub(config: GitHubConfig) {
             "User-Agent": USER_AGENT,
             "X-GitHub-Api-Version": "2022-11-28",
           },
+          redirect: "manual",
           signal: AbortSignal.timeout(config.timeoutMs),
         });
-        if (response.status !== 200) return undefined;
-        const body: unknown = await response.json();
-        if (typeof body !== "object" || body === null) return undefined;
-        const { id, login } = body as Record<string, unknown>;
+        if (response.status !== 200) {
+          await response.body?.cancel();
+          return undefined;
+        }
+        const body = await readObject(response, MAX_ANSWER);
+        if (!body) return undefined;
+        const { id, login } = body;
         return Number.isSafeInteger(id) && (id as number) > 0 && typeof login === "string" && login.length > 0 ? { id: id as number, login } : undefined;
       } catch {
         return undefined;
@@ -114,6 +120,7 @@ export function gitHub(config: GitHubConfig) {
             "X-GitHub-Api-Version": "2022-11-28",
           },
           body: JSON.stringify({ access_token: accessToken }),
+          redirect: "manual",
           signal: AbortSignal.timeout(config.timeoutMs),
         });
         await response.body?.cancel();

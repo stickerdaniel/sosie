@@ -1,4 +1,5 @@
 import { clearCookie, Jar, MARKER, OUT, SESSION, setCookie, TRY } from "./cookies.ts";
+import { readObject } from "./body.ts";
 import { type GitHub, gitHub, type TokenAnswer } from "./github.ts";
 import { ATTEMPT, HASH, open, rootKey, seal, type Session, tokenHash } from "./seal.ts";
 
@@ -55,33 +56,6 @@ async function cacheCounter(now: number): Promise<boolean> {
 const PRODUCTION: Deps = { fetch: (input, init) => fetch(input, init), now: () => Date.now(), admit: cacheCounter, timeoutMs: 10_000 };
 
 const jsonMedia = (value: string | null) => value?.split(";")[0]?.trim().toLowerCase() === "application/json";
-
-async function readCapped(request: Request): Promise<Uint8Array | undefined> {
-  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return undefined;
-  const body = new Uint8Array(MAX_BODY);
-  let size = 0;
-  const reader = request.body?.getReader();
-  for (let chunk = await reader?.read(); chunk && !chunk.done; chunk = await reader?.read()) {
-    if (size + chunk.value.byteLength > MAX_BODY) {
-      await reader?.cancel();
-      return undefined;
-    }
-    body.set(chunk.value, size);
-    size += chunk.value.byteLength;
-  }
-  return body.subarray(0, size);
-}
-
-async function readObject(request: Request): Promise<Record<string, unknown> | undefined> {
-  const bytes = await readCapped(request);
-  if (!bytes) return undefined;
-  try {
-    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
   const deps: Deps = { ...PRODUCTION, ...overrides };
@@ -187,7 +161,8 @@ export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
     const current = await open(secrets.root, held);
     const now = deps.now();
     if (!current || current.refresh_exp <= Math.floor(now / 1000)) return expired();
-    if (rejected !== current.h && current.access_exp - Math.floor(now / 1000) > FRESH) return json(200, granted(current));
+    const left = current.access_exp - Math.floor(now / 1000);
+    if (rejected === undefined ? left > FRESH : rejected !== current.h && left > 0) return json(200, granted(current));
 
     const unavailable = (retryAfter = RETRY) => json(503, { retryAfter }, [], [["Retry-After", String(retryAfter)]]);
     if (!(await deps.admit(now))) return unavailable();
@@ -236,7 +211,7 @@ export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
     }
     if (request.method !== "POST") return only("POST");
     if (request.headers.get("Origin") !== config.origin || !jsonMedia(request.headers.get("Content-Type"))) return json(403, { error: "forbidden" });
-    const body = await readObject(request);
+    const body = await readObject(request, MAX_BODY);
     if (!body) return json(403, { error: "forbidden" });
     const jar = new Jar(request.headers.get("Cookie"));
     if (path === "/auth/exchange") return exchange(body, jar, config, ctx);

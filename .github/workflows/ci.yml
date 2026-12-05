@@ -235,7 +235,7 @@ jobs:
         run: |
           bun test ./auth/ --reporter=junit --reporter-outfile="$RUNNER_TEMP/auth.xml"
           ran=$(grep -o '<testsuite name="[^"]*\.test\.ts"' "$RUNNER_TEMP/auth.xml" | cut -d'"' -f2 | LC_ALL=C sort | tr '\n' ' ')
-          expected="auth/build.test.ts auth/seal.test.ts auth/worker.test.ts "
+          expected="auth/build.test.ts auth/jar.test.ts auth/seal.test.ts auth/worker.test.ts "
           if [ "$ran" != "$expected" ]; then
             echo "::error::the auth step ran [$ran], expected [$expected]"
             exit 1

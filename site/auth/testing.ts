@@ -86,15 +86,24 @@ export class StubGitHub {
     const request = new Request(input, init);
     const call: Call = { url: new URL(request.url), method: request.method, headers: request.headers, body: await request.text() };
     this.calls.push(call);
-    const signal = init?.signal;
-    if (request.url === TOKEN_URL && call.method === "POST") return (this.token ?? this.#defaultToken)(call, signal);
-    if (request.url === `${API}/user` && call.method === "GET") return (this.user ?? this.#defaultUser)(call, signal);
-    if (request.url === `${API}/applications/${CLIENT_ID}/token` && call.method === "DELETE") {
+    const response = await this.#answer(call, init?.signal);
+    const location = response.headers.get("Location");
+    if (response.status >= 300 && response.status < 400 && location && request.redirect !== "manual") {
+      return this.fetch(new URL(location, request.url), { method: call.method, headers: call.headers, body: call.body || undefined, signal: init?.signal });
+    }
+    return response;
+  };
+
+  #answer(call: Call, signal?: AbortSignal | null): Response | Promise<Response> {
+    const url = call.url.href;
+    if (url === TOKEN_URL && call.method === "POST") return (this.token ?? this.#defaultToken)(call, signal);
+    if (url === `${API}/user` && call.method === "GET") return (this.user ?? this.#defaultUser)(call, signal);
+    if (url === `${API}/applications/${CLIENT_ID}/token` && call.method === "DELETE") {
       return (this.revoke ?? (() => new Response(null, { status: 204 })))(call, signal);
     }
-    this.unlisted.push(`${call.method} ${request.url}`);
-    throw new Error(`unlisted request ${call.method} ${request.url}`);
-  };
+    this.unlisted.push(`${call.method} ${url}`);
+    throw new Error(`unlisted request ${call.method} ${url}`);
+  }
 
   get tokenCalls() {
     return this.calls.filter((call) => call.url.href === TOKEN_URL);
@@ -117,6 +126,8 @@ export function harness(options: { now?: number; admit?: () => Promise<boolean>;
   const auth = createAuth(BUILD, { fetch: github.fetch, now: () => clock.now, admit: options.admit ?? (async () => true), timeoutMs: 50 });
   const env: Env = { ...ENV, ...options.env };
 
+  const serve = (request: Request) => auth.fetch(request, env, { waitUntil: (promise) => void waits.push(promise) });
+
   async function send(
     path: string,
     init: { method?: string; body?: unknown; cookies?: Record<string, string>; origin?: string | null; contentType?: string; host?: string; raw?: string; stream?: ReadableStream<Uint8Array> } = {},
@@ -130,7 +141,7 @@ export function harness(options: { now?: number; admit?: () => Promise<boolean>;
     if (jar.length) headers.set("Cookie", jar.map(([name, value]) => `${name}=${value}`).join("; "));
     const body = method === "GET" || method === "HEAD" ? undefined : (init.stream ?? init.raw ?? JSON.stringify(init.body ?? {}));
     const request = new Request(`${init.host ?? ORIGIN}${path}`, { method, headers, body, duplex: "half" } as RequestInit);
-    const response = await auth.fetch(request, env, { waitUntil: (promise) => void waits.push(promise) });
+    const response = await serve(request);
     const text = await response.clone().text();
     if (path.startsWith("/auth/")) {
       assert.equal(response.headers.get("cache-control"), "no-store");
@@ -143,7 +154,7 @@ export function harness(options: { now?: number; admit?: () => Promise<boolean>;
     return { response, status: response.status, body: text && path.startsWith("/auth/") ? JSON.parse(text) : {}, cookies: response.headers.getSetCookie() };
   }
 
-  return { github, waits, clock, env, send, settle: () => Promise.allSettled(waits) };
+  return { github, waits, clock, env, send, serve, settle: () => Promise.allSettled(waits) };
 }
 
 export async function sessionFor(overrides: Partial<Session> = {}, github?: StubGitHub): Promise<{ session: Session; cookie: string }> {
@@ -176,12 +187,12 @@ export const openCookie = async (cookies: string[]) => {
 };
 
 export const SET = {
-  session: (value: string, maxAge: number) => `${SESSION}=${value}; Max-Age=${maxAge}; Path=/auth; Secure; HttpOnly; SameSite=Strict`,
+  session: (value: string, maxAge: number) => `${SESSION}=${value}; Max-Age=${maxAge}; Path=/auth/; Secure; HttpOnly; SameSite=Strict`,
   marker: (sid: string, maxAge: number) => `${MARKER}=${sid}; Max-Age=${maxAge}; Path=/; Secure; SameSite=Lax`,
 };
 
 export const CLEAR = {
-  session: `${SESSION}=; Max-Age=0; Path=/auth; Secure; HttpOnly; SameSite=Strict`,
+  session: `${SESSION}=; Max-Age=0; Path=/auth/; Secure; HttpOnly; SameSite=Strict`,
   marker: `${MARKER}=; Max-Age=0; Path=/; Secure; SameSite=Lax`,
   try: `${TRY}=; Max-Age=0; Path=/; Secure; SameSite=Lax`,
   out: `${OUT}=; Max-Age=0; Path=/; Secure; SameSite=Lax`,

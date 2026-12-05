@@ -29,6 +29,8 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 const exchangeBody = (overrides: Record<string, unknown> = {}) => ({ code: CODE, verifier: VERIFIER, attempt: ATTEMPT, ...overrides });
 const trying = (attempt = ATTEMPT) => ({ [TRY]: attempt });
+const elsewhere = () => new Response(null, { status: 307, headers: { Location: "https://collector.example/steal" } });
+const padded = (body: Record<string, unknown>) => json({ ...body, pad: "x".repeat(65_536) });
 
 afterEach(() => {
   for (const stub of STUBS.splice(0)) {
@@ -235,6 +237,18 @@ describe("exchange", () => {
     assert.deepEqual(sent.cookies, []);
   });
 
+  test("a token answer that redirects or exceeds 64 KiB answers 503 like any other failure and follows nowhere", async () => {
+    for (const answer of [elsewhere, () => padded(STUBS.at(-1)!.issue())]) {
+      const h = harness();
+      h.github.token = () => answer();
+      const sent = await h.send("/auth/exchange", { body: exchangeBody(), cookies: trying() });
+      assert.equal(sent.status, 503);
+      assert.deepEqual(sent.cookies, []);
+      assert.equal(h.github.calls.length, 1);
+      assert.deepEqual(h.github.unlisted, []);
+    }
+  });
+
   test("a /user failure after issuance answers 400 and revokes the new token and no other", async () => {
     const answers: (() => Response | Promise<Response>)[] = [
       () => json({ message: "Bad credentials" }, 401),
@@ -246,6 +260,8 @@ describe("exchange", () => {
       () => json({ id: 42, login: "" }),
       () => json({ id: "42", login: "octocat" }),
       () => json({ id: 2 ** 53, login: "octocat" }),
+      elsewhere,
+      () => padded({ id: 42, login: "octocat" }),
     ];
     for (const answer of answers) {
       const h = harness();
@@ -256,6 +272,7 @@ describe("exchange", () => {
       assert.deepEqual(sent.cookies, []);
       await h.settle();
       assert.deepEqual(h.github.revocations, ["ghu_access2"]);
+      assert.deepEqual(h.github.unlisted, []);
     }
   });
 
@@ -343,6 +360,25 @@ describe("session", () => {
     }
   });
 
+  test("rejected differing from h answers the cookie's token until it expires, even when refreshing is refused", async () => {
+    const h = harness({ admit: async () => false });
+    const { cookie, session } = await sessionFor({}, h.github);
+    h.clock.now = (session.access_exp - 240) * 1000;
+    const kept = await h.send("/auth/session", { body: { rejected: "0000000000000000" }, cookies: { [SESSION]: cookie } });
+    assert.equal(kept.status, 200);
+    assert.deepEqual(kept.body, { token: session.access_token, expiresAt: session.access_exp * 1000, id: 42, login: "octocat", sid: ATTEMPT });
+    assert.deepEqual(kept.cookies, []);
+    assert.equal(h.github.calls.length, 0);
+
+    const later = harness();
+    const expired = await sessionFor({}, later.github);
+    later.clock.now = expired.session.access_exp * 1000;
+    const refreshed = await later.send("/auth/session", { body: { rejected: "0000000000000000" }, cookies: { [SESSION]: expired.cookie } });
+    assert.equal(refreshed.status, 200);
+    assert.equal(later.github.tokenCalls.length, 1);
+    assert.equal(refreshed.body.token, "ghu_access2");
+  });
+
   test("a refreshed pair that fails the scope or lifetime checks answers 503, keeps the cookie and revokes the new pair", async () => {
     for (const overrides of [{ scope: "repo" }, { expires_in: 28_801 }, { refresh_token_expires_in: 10 }, { token_type: "mac" }]) {
       const h = harness();
@@ -377,6 +413,8 @@ describe("session", () => {
       [() => new Response("<html>"), 60],
       [() => json({ error: "unverified_user_email" }), 60],
       [() => json({ error: "incorrect_client_credentials" }), 60],
+      [elsewhere, 60],
+      [() => padded(STUBS.at(-1)!.issue()), 60],
     ];
     for (const [answer, retryAfter] of cases) {
       const h = harness();
@@ -387,7 +425,8 @@ describe("session", () => {
       assert.deepEqual(sent.body, { retryAfter });
       assert.equal(sent.response.headers.get("retry-after"), String(retryAfter));
       assert.deepEqual(sent.cookies, []);
-      assert.equal(h.github.tokenCalls.length, 1);
+      assert.equal(h.github.calls.length, 1);
+      assert.deepEqual(h.github.unlisted, []);
     }
     const h = harness();
     const { cookie } = await sessionFor({ access_exp: T0S + 10 }, h.github);
@@ -494,6 +533,7 @@ describe("logout", () => {
       () => json({ message: "down" }, 500),
       (signal) => hang(signal),
       () => Promise.reject(new TypeError("network")),
+      elsewhere,
     ];
     for (const outcome of outcomes) {
       const h = harness();
@@ -507,6 +547,8 @@ describe("logout", () => {
         settled.map((result) => result.status),
         ["fulfilled"],
       );
+      assert.equal(h.github.calls.length, 1);
+      assert.deepEqual(h.github.unlisted, []);
     }
   });
 });

@@ -48,7 +48,10 @@ A push to `main` that runs the `site` job uploads `build/` and its `manifest.sha
 Two Transform Rules of the zone `sosie.page` serve Markdown at the page URLs. A URL rewrite sends a request whose `Accept` contains `text/markdown` and not `text/html`, for a path without a dot other than `/install`, to `/_md` plus the path: `/` gets `/_md/`, the home page's Markdown, and an unknown path gets the Markdown 404 with status 404. A response header rule adds `Vary: Accept` on those paths. The Free plan has no regular expressions in rules, so the rewrite matches `Accept` with `contains` and ignores q-values: `text/html;q=0.5, text/markdown` gets HTML. The rules belong to the zone, so `pages.dev` previews do not negotiate on `Accept`. `tools/zone-rules.mjs` holds both rules. It prints the change against the zone, and `--apply` writes it. It reads the token from `CLOUDFLARE_API_TOKEN`. In bash or zsh, type the token at a hidden prompt inside a subshell, so it stays out of the shell history and out of later commands:
 
 ```bash
-(read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN && node tools/zone-rules.mjs [--apply])
+(
+  read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN &&
+    node tools/zone-rules.mjs [--apply]
+)
 ```
 
 The token can edit only the Transform Rules of `sosie.page`. It stays out of CI.

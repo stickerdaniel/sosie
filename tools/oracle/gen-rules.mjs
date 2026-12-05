@@ -140,7 +140,7 @@ const percent = (v) => {
   return Number(m[1]) / 100;
 };
 
-const box = (r) => `Block { size: ${num(px(r.fontSize))}, line_height: ${num(px(r.lineHeight))}, weight: ${Number(r.fontWeight)}, margin_bottom: ${num(px(r.marginBottom))}, padding_bottom: ${num(px(r.paddingBottom))}, border_bottom: ${num(px(r.borderBottomWidth))} }`;
+const box = (r) => `Block { size: ${num(px(r.fontSize))}, line_height: ${num(px(r.lineHeight))}, weight: ${Number(r.fontWeight)}, margin_bottom: ${num(px(r.marginBottom))}, padding_bottom_em: ${num(px(r.paddingBottom) / px(r.fontSize))}, border_bottom: ${num(px(r.borderBottomWidth))} }`;
 
 function diffPalette(theme) {
   const t = tokens[theme];
@@ -238,7 +238,7 @@ pub(crate) struct Block {
     pub line_height: f32,
     pub weight: u16,
     pub margin_bottom: f32,
-    pub padding_bottom: f32,
+    pub padding_bottom_em: f64,
     pub border_bottom: f32,
 }
 

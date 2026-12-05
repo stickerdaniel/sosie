@@ -370,6 +370,12 @@ test.describe("T5", () => {
     expect(mock.requests).toHaveLength(sent);
   });
 
+  test("a plain visit starts with an empty link field under the hero render", async ({ page, mock }) => {
+    await open(page, mock);
+    await expect(page.getByLabel("GitHub link")).toHaveValue("");
+    await expect(page.locator("[data-hero]")).toBeVisible();
+  });
+
   test("a query in the pasted link reaches neither the address, a request nor the worker, and the comment still renders", async ({ page, mock }) => {
     const marker = "SOSIE_TEST_MARKER";
     const pasted = new URL(linkOf(COMMENT));

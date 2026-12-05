@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ToggleGroup } from "bits-ui";
   import { mode, systemPrefersMode } from "mode-watcher";
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import type { PackFile } from "#lib/sosie/assets.ts";
@@ -16,7 +16,7 @@
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
   import Stop from "./stop.svelte";
 
-  let { renders, alt, hero }: HeroProps = $props();
+  let { renders, alt }: HeroProps = $props();
 
   const NARROW = 390;
   const WIDE = 1011;
@@ -35,7 +35,7 @@
   type Stage = { kind: "hero" } | { kind: "busy" } | { kind: "empty" } | { kind: "text"; text: string } | ({ kind: "image" } & Rendered);
   type Banner = { kind: "error"; error: ErrorFields } | { kind: "warnings"; codes: string[] } | { kind: "fallback"; fallback: Fallback };
 
-  let input = $state(untrack(() => hero.url));
+  let input = $state("");
   let strip = $state<{ line: string; percent: number }>();
   let said = $state("");
   let banner = $state<Banner>();

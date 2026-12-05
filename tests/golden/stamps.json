@@ -212,6 +212,7 @@
         "tests/fixtures/github/markdown/l10-strike-code.json": "029176c9a43b475cd4f180bbe829419e7193de14ee5c7e5b5cf2babd8e71ad35",
         "tests/fixtures/github/markdown/l11-italic-code.json": "a5b5aa7faf2175d625dcd0c4aef7768d035e107ec5620e474bdcf99098ede7c4",
         "tests/fixtures/github/markdown/l12-bold-italic-code.json": "5846708fa43c3dc67bc9d35c22f80f148b4f271f6401a66ff1fdd09ea778b045",
+        "tests/fixtures/github/markdown/l13-strike-emoji.json": "7fd4b55cb6442d473a1e9e3880da7855f23db61da88af49d7a3b89ba694928b0",
         "tests/fixtures/github/markdown/m01-prose-short.json": "19a3d3e09305b6637da1cd216c34c282dc7503366531dcf5f8d5468214b31e92",
         "tests/fixtures/github/markdown/m02-prose-wrap.json": "92a97683005c70d0a4b8fdbd078e8464816d2819d2d5738a2fe56ecb32617057",
         "tests/fixtures/github/markdown/m03-paragraphs.json": "0ccc12678c4f82044776b237312ddadedff0df866bc2120fd49da2ba4ec25372",
@@ -345,6 +346,7 @@
         "tests/golden/page/markdown/dark-390/l10-strike-code.json": "bf39bb0ccfd084e070a0abc6b8092067bad513e8d2619493f23810c1781ad86b",
         "tests/golden/page/markdown/dark-390/l11-italic-code.json": "1cc3a1768d4efb4eb35a8ef557e7779bc0c639f229a89cc7c08e82df2ebdbe1e",
         "tests/golden/page/markdown/dark-390/l12-bold-italic-code.json": "5f406bfd4c066b6db3579964ed9c53d910da0b884f7ac2d5987d286a0a112355",
+        "tests/golden/page/markdown/dark-390/l13-strike-emoji.json": "c137f9b2f53c4e6e53b5aced3f3f484eaddb1acf01400ff6459fddbe9bddc99f",
         "tests/golden/page/markdown/dark-390/m01-prose-short.json": "ab87631362e04b6b9e24d89dbeafb0614677ab6e5799baa0f7f6c3de4649d0d2",
         "tests/golden/page/markdown/dark-390/m02-prose-wrap.json": "23d1b4cea201707bbdb5db4fca0cc4d0e3530576fcd49ddd5ea5bf5dd14399cc",
         "tests/golden/page/markdown/dark-390/m03-paragraphs.json": "53a32e90c603d91803a4ac98a60594c5a4b97e4223badb55ac4ba41ac80dd699",
@@ -467,6 +469,7 @@
         "tests/golden/page/markdown/dark-800/l10-strike-code.json": "dc063164d975ac2c9013b3df5630f99f08c1c357da14581161ab9f43f3e5d8d2",
         "tests/golden/page/markdown/dark-800/l11-italic-code.json": "2b194523a9fe03e5ede6b8f2fc6914a7e6e5cce78ea8a62a5ca00a0020f3b523",
         "tests/golden/page/markdown/dark-800/l12-bold-italic-code.json": "5c71bc48db395eb651d99fd01622bf999cc7939b1a6ff43dd99fbc92d4006baa",
+        "tests/golden/page/markdown/dark-800/l13-strike-emoji.json": "9613b8a5577632c150d6d2968689c9d0fd7936c4941d0ad08ea45e4300b39c3b",
         "tests/golden/page/markdown/dark-800/m01-prose-short.json": "cea7073bc0805cca199556f414b035af3bcac426cda133a780543a31fd5ebf6e",
         "tests/golden/page/markdown/dark-800/m02-prose-wrap.json": "c0f0db02d2fd8e704bb2122b80de8372021deb528b761afda69404bd38cd996d",
         "tests/golden/page/markdown/dark-800/m03-paragraphs.json": "766726cde518b1c0a34da913cd81e90de139747f189f06113bd080027ca05741",
@@ -589,6 +592,7 @@
         "tests/golden/page/markdown/light-390/l10-strike-code.json": "20e8a7e08ad219688064fb1ab370415b9cbb68fed7658cfe8aa9e781fd5873f6",
         "tests/golden/page/markdown/light-390/l11-italic-code.json": "f6bd4a21bac25483d63a5a404e33defe87a1e66aa21e256758d2c6f61c844775",
         "tests/golden/page/markdown/light-390/l12-bold-italic-code.json": "2961d6e9a85c7e468bc60f2b5eead74ba7c40d85019e3da487c8b8ab836ae437",
+        "tests/golden/page/markdown/light-390/l13-strike-emoji.json": "fb940d725db76a5faac466eb68b32c0187efa3e53e0981525bfe2eaa3b7a325d",
         "tests/golden/page/markdown/light-390/m01-prose-short.json": "b791aea6321490c961364234aa99b6997252e3d6f8b5c1f89569109dd28212a0",
         "tests/golden/page/markdown/light-390/m02-prose-wrap.json": "41bdd2cd3e5406751576940c49294b005e2a7dd0744f0362317048598a8b78a4",
         "tests/golden/page/markdown/light-390/m03-paragraphs.json": "e33061b28fa922cd1f6751f696a9c127f1ba3ff4b941ed4dafd222a9ce41df71",
@@ -711,6 +715,7 @@
         "tests/golden/page/markdown/light-800/l10-strike-code.json": "b17e8cb54d2ec5250d59b0b4197068654020bffb04ec63558cc5bbd6b618983b",
         "tests/golden/page/markdown/light-800/l11-italic-code.json": "e46d1013d28cada9869fe79f91e8a1c1fbfa491b7f9907f41217695c5e2d2fe6",
         "tests/golden/page/markdown/light-800/l12-bold-italic-code.json": "c60f44042aa16b618bcb1d0c8299e5735b9efc89eed5f565eafc81571727c6d1",
+        "tests/golden/page/markdown/light-800/l13-strike-emoji.json": "75b30dee253e6f12a8a384d16bb4ec1e1f3d7887e4f881ad3af491cd6539f15d",
         "tests/golden/page/markdown/light-800/m01-prose-short.json": "9e8d6369305f47dd56e30834ebce2f7f159dcc673c45734c9f8f40471ca7246f",
         "tests/golden/page/markdown/light-800/m02-prose-wrap.json": "ff9a8ffcee37748339e9873b177ae9b247a31149403ee4e1f566b5c8b8505e3e",
         "tests/golden/page/markdown/light-800/m03-paragraphs.json": "38c7b42d9bea11b0c2d1ad695cfe72c38ffc40cb94d2fac1d59d4923cd5cf002",
@@ -795,12 +800,12 @@
       },
       "capture": {
         "reference": {
-          "image": "sha256:355a4d961aced7702ce4a2d9b5f77376d7ef9baf775ac7d1f393e83602c896cd",
-          "host": "box-node-83f5a9f711fd5aa3",
+          "image": "sha256:d1a4765fb47a53cc675332deff38415fbba19c26ee450f7631366b14675de150",
+          "host": "box-node-75f7b9af9e935321",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-05T18:12:52.046Z"
+          "date": "2026-12-05T21:13:18.878Z"
         },
         "browser": "141.0.7390.37",
         "harness": "f4d6319462760117032f1713fb03ea05fb5331e04c5b6ab6dcfc39c1a374ad41",
@@ -825,10 +830,10 @@
         "date": "2026-12-05"
       },
       "bundle": {
-        "tag": "goldens-19",
-        "asset": "page-markdown-10.tar.gz",
-        "sha256": "2f2e751533f764306d3b6c768f8a88634e3f5722816a9eb1bacc3f10f768843e",
-        "bytes": 12008178
+        "tag": "goldens-20",
+        "asset": "page-markdown-11.tar.gz",
+        "sha256": "d723876a83e41a178d58f0ad862f270b5e5e5fbb87590bdf88318ea268a39cb5",
+        "bytes": 12079839
       }
     },
     "page-comment": {
@@ -905,6 +910,7 @@
         "tests/fixtures/github/markdown/l10-strike-code.json": "029176c9a43b475cd4f180bbe829419e7193de14ee5c7e5b5cf2babd8e71ad35",
         "tests/fixtures/github/markdown/l11-italic-code.json": "a5b5aa7faf2175d625dcd0c4aef7768d035e107ec5620e474bdcf99098ede7c4",
         "tests/fixtures/github/markdown/l12-bold-italic-code.json": "5846708fa43c3dc67bc9d35c22f80f148b4f271f6401a66ff1fdd09ea778b045",
+        "tests/fixtures/github/markdown/l13-strike-emoji.json": "7fd4b55cb6442d473a1e9e3880da7855f23db61da88af49d7a3b89ba694928b0",
         "tests/fixtures/github/markdown/m01-prose-short.json": "19a3d3e09305b6637da1cd216c34c282dc7503366531dcf5f8d5468214b31e92",
         "tests/fixtures/github/markdown/m02-prose-wrap.json": "92a97683005c70d0a4b8fdbd078e8464816d2819d2d5738a2fe56ecb32617057",
         "tests/fixtures/github/markdown/m03-paragraphs.json": "0ccc12678c4f82044776b237312ddadedff0df866bc2120fd49da2ba4ec25372",

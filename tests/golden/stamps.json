@@ -720,18 +720,18 @@
         "tests/golden/page/markdown/light-800/t07-table-quote.json": "a357517d23a5b2c9d431c1f94c613e4c00701714c455d2306d369a1f46708ae3"
       },
       "harness": {
-        "tools/oracle/pages.mjs": "d17a65ed29ac337243911dd5751de82e4586795032eef639932dc9fdfebec9be",
+        "tools/oracle/pages.mjs": "f4d6319462760117032f1713fb03ea05fb5331e04c5b6ab6dcfc39c1a374ad41",
         "tools/oracle/capture-rules.mjs": "46632f41c1c840c660d7e5d5b5666b9b12f85126acda92eafd41ea7a7f8e3f2e",
         "tools/oracle/tasks.mjs": "9c3f4c9029052136a5cdf44a33157f904ad1870f184a541c22bd41011f7ebfcf",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/moved.mjs": "929ff450b6dcf52a019bd60b19fe9782d4039afaf0b0cee9c7afba7a428d604c",
-        "tools/oracle/media.mjs": "85dde678ef611ce0622b59bc66c0adcc7054bef510f27d44ab1ed27895afa3ce",
+        "tools/oracle/media.mjs": "17e2ca2fba7920fbab1c590f34080c814a8e39314c3025b5e8fc7ab7e20ca094",
         "tools/oracle/capture-pages.sh": "2335550352ea4e35c6ab970dfff0fc452609f5846f6d40b9e164852a1c57727f",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
-        "tools/canary/seed.mjs": "886c48ef8a2183639215557cdec155e748900d4d347fb0967b4dd8845bed5cb0"
+        "tools/canary/seed.mjs": "04550326bd8ea11522bc5813d1afac6739b94a166b2424b893b768222e90ee8a"
       },
       "capture": {
         "reference": {
@@ -1129,7 +1129,7 @@
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
-        "tools/canary/seed.mjs": "886c48ef8a2183639215557cdec155e748900d4d347fb0967b4dd8845bed5cb0"
+        "tools/canary/seed.mjs": "04550326bd8ea11522bc5813d1afac6739b94a166b2424b893b768222e90ee8a"
       },
       "capture": {
         "reference": {

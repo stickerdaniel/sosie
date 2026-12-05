@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B, IMAGE_ISSUE, IMAGES } from "./fixtures/markdown.mjs";
-import { isMedia, key, redact, sources } from "../oracle/media.mjs";
+import { download, isMedia, key, redact, sources } from "../oracle/media.mjs";
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
 const API = "https://api.github.com";
@@ -115,12 +115,11 @@ async function pin(html) {
   const media = {};
   for (const url of sources(html).filter(isMedia)) {
     if (key(url) in media) continue;
-    const res = await fetch(url, { headers: { "user-agent": "sosie-seed" } });
-    if (!res.ok) {
-      media[key(url)] = res.status >= 400 ? "broken" : "unfetched";
+    const bytes = await download(url);
+    if (typeof bytes === "string") {
+      media[key(url)] = bytes;
       continue;
     }
-    const bytes = Buffer.from(await res.arrayBuffer());
     const ext = MAGIC.find(([, m]) => m.every((b, i) => bytes[i] === b))?.[0] ?? "bin";
     const name = `${createHash("sha256").update(bytes).digest("hex")}.${ext}`;
     mkdirSync(MEDIA, { recursive: true });

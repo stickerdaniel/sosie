@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { recorded } from "../oracle/media.mjs";
 
 const API = "https://api.github.com";
 const CANARY = "stickerdaniel/sosie-canary";
@@ -33,7 +34,7 @@ async function get(url, accept) {
     },
   });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
+  return recorded(Buffer.from(await res.arrayBuffer()));
 }
 
 const html = "application/vnd.github.html+json";

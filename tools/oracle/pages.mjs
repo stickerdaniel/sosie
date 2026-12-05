@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { BLOCKED_URLS, FIXED_CLOCK, LAUNCH_ARGS, launch, newPage, clipScrollers, visit } from "./lib.mjs";
 import { moved } from "./moved.mjs";
-import { key, redact } from "./media.mjs";
+import { redact, unready } from "./media.mjs";
 import { PROPS, RULES, readRules } from "./capture-rules.mjs";
 import { installTasks } from "./tasks.mjs";
 
@@ -158,13 +158,6 @@ function measure({ id, surface, masks, bodyOf: src }) {
 
 function settled() {
   return [...document.querySelectorAll(".markdown-body img")].every((img) => img.complete);
-}
-
-function unready(f, images) {
-  return images
-    .filter((img) => f.media?.[key(img.src)])
-    .filter((img) => !img.complete || (f.media[key(img.src)] === "broken") !== (img.natural[0] === 0))
-    .map((img) => `${f.key}: ${key(img.src)} ${img.natural[0] === 0 ? "broken" : "loaded"}, fixture ${f.media[key(img.src)]}`);
 }
 
 function crop(png, box) {

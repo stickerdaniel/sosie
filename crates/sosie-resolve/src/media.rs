@@ -37,7 +37,7 @@ pub fn redact_html(html: &str) -> String {
         let (head, tail) = rest.split_at(start);
         out.push_str(head);
         let end = tail
-            .find(|c: char| matches!(c, '"' | '\'' | '<' | '>') || c.is_whitespace())
+            .find(|c: char| matches!(c, '"' | '\'' | '<' | '>' | '\\') || c.is_whitespace())
             .unwrap_or(tail.len());
         out.push_str(key(&tail[..end]));
         rest = &tail[end..];

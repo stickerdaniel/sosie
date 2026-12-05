@@ -159,13 +159,13 @@ pub fn follow(
     let mut method = request.method;
     let mut body = request.body.clone();
     for hop in 0..=MAX_REDIRECTS {
-        let host = check_url(&url).map_err(refused)?;
         if media && !is_media(&url) {
             return Err(refused(Refusal(format!(
                 "{} redirects outside the image hosts",
                 redact(&request.url)
             ))));
         }
+        let host = check_url(&url).map_err(refused)?;
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(FetchError {
@@ -463,7 +463,24 @@ mod tests {
             })
         })
         .unwrap_err();
-        for err in [refused, failed, relative] {
+        let redirected = [
+            "https://outside.example/a.png?jwt=eyJ.redirect.synthetic",
+            "http://outside.example/a.png?jwt=eyJ.redirect.synthetic",
+            "https://[outside?jwt=eyJ.redirect.synthetic",
+            "http://private-user-images.githubusercontent.com/1/b.png?jwt=eyJ.redirect.synthetic",
+        ]
+        .map(|location| {
+            follow(&req, None, Instant::now() + TOTAL_TIMEOUT, |hop| {
+                Ok(Raw {
+                    status: if hop.url == req.url { 302 } else { 200 },
+                    location: Some(location.to_string()),
+                    body: Vec::new(),
+                    rate: Rate::default(),
+                })
+            })
+            .unwrap_err()
+        });
+        for err in [refused, failed, relative].into_iter().chain(redirected) {
             assert!(err.reason.contains("2-a.png"), "{err}");
             assert!(!err.reason.contains("eyJ"), "{err}");
         }

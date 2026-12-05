@@ -19,5 +19,17 @@
   Content-Type: text/markdown; charset=utf-8
   Link: <https://sosie.page/>; rel="canonical"
 
+/about.md
+  Content-Type: text/markdown; charset=utf-8
+  Link: <https://sosie.page/about>; rel="canonical"
+
+/contact.md
+  Content-Type: text/markdown; charset=utf-8
+  Link: <https://sosie.page/contact>; rel="canonical"
+
+/privacy.md
+  Content-Type: text/markdown; charset=utf-8
+  Link: <https://sosie.page/privacy>; rel="canonical"
+
 /_md/*
   Content-Type: text/markdown; charset=utf-8

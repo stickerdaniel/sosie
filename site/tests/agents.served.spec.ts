@@ -9,6 +9,10 @@ const SURFACES = [
   { path: "/llms.txt", type: "text/plain; charset=utf-8" },
   { path: "/robots.txt", type: "text/plain; charset=utf-8" },
   { path: "/sitemap.xml", type: "application/xml" },
+  ...["/about", "/contact", "/privacy"].flatMap((path) => [
+    { path, type: "text/html; charset=utf-8" },
+    { path: `${path}.md`, type: "text/markdown; charset=utf-8" },
+  ]),
 ];
 
 for (const { path, type } of SURFACES) {
@@ -38,21 +42,21 @@ test("the home page links resolve: canonical, Markdown twin, llms.txt and social
   expect((await request.get(local(image))).headers()["content-type"]).toBe("image/png");
 });
 
-for (const path of ["/llms.txt", "/index.md"]) {
+for (const path of ["/llms.txt", "/index.md", "/about.md", "/contact.md", "/privacy.md"]) {
   test(`${path} links and embeds only absolute URLs`, async ({ request }) => {
     const text = await (await request.get(path)).text();
     const targets = [...text.matchAll(/\]\(([^)\s]+)\)|\b(?:src|srcset)="([^"]+)"/g)].map((match) => match[1] ?? match[2]!);
-    expect(targets.length).toBeGreaterThan(3);
+    expect(targets.length).toBeGreaterThan(0);
     expect(targets.filter((target) => !/^(https:\/\/|#)/.test(target))).toEqual([]);
   });
 }
 
-test("robots.txt names the sitemap, and the sitemap lists the canonical home page", async ({ request }) => {
+test("robots.txt names the sitemap, and the sitemap lists the canonical pages", async ({ request }) => {
   const robots = await (await request.get("/robots.txt")).text();
   const sitemap = robots.match(/^Sitemap: (\S+)$/m)?.[1];
   expect(sitemap).toBe("https://sosie.page/sitemap.xml");
   const xml = await (await request.get(new URL(sitemap!).pathname)).text();
-  expect([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual(["https://sosie.page/"]);
+  expect([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual(["/", "/about", "/contact", "/privacy"].map((path) => `https://sosie.page${path}`));
 });
 
 test("hashed assets cache for a year and the pages revalidate", async ({ request }) => {

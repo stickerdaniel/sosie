@@ -30,13 +30,8 @@
     viewBox="0 0 16 16"
     width={size}
     height={size}
-    fill={icon.fill ? "currentColor" : "none"}
-    stroke={icon.fill ? undefined : "currentColor"}
-    stroke-width="1.5"
-    stroke-linecap="round"
-    stroke-linejoin="round"
     aria-hidden="true"
-    class="shrink-0"
+    class={icon.fill ? "icon-fill" : "icon-line"}
   >
     <path d={icon.d} />
   </svg>

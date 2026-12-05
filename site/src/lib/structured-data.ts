@@ -1,4 +1,5 @@
 import { HOME, ORIGIN } from "./home.ts";
+import { OPERATOR } from "./legal.ts";
 
 type Release = { version: string; url: string; repository: string };
 
@@ -27,6 +28,7 @@ export function homeStructuredData(release: Release) {
         inLanguage: "en",
         sameAs: [release.repository],
         about: { "@id": `${root}#software` },
+        publisher: { "@id": `${root}#organization` },
       },
       {
         "@type": "SoftwareApplication",
@@ -41,6 +43,16 @@ export function homeStructuredData(release: Release) {
         license: "https://www.apache.org/licenses/LICENSE-2.0",
         isAccessibleForFree: true,
         sameAs: [release.repository],
+        publisher: { "@id": `${root}#organization` },
+      },
+      {
+        "@type": "Organization",
+        "@id": `${root}#organization`,
+        name: OPERATOR.name,
+        url: root,
+        description: `${OPERATOR.name} builds and maintains sosie.`,
+        contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: OPERATOR.email, url: `${root}contact` },
+        address: { "@type": "PostalAddress", ...OPERATOR.address },
       },
     ],
   };

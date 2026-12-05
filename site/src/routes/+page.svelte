@@ -82,20 +82,13 @@
   <ul class="grid gap-3.5 min-[900px]:grid-cols-6 min-[900px]:gap-[15px]">
     {#each TILES as tile (tile.id)}
       <li data-tile={tile.id} class={["min-[900px]:col-span-2", tile.span === "half" && "min-[900px]:col-span-3", tile.span === "full" && "min-[900px]:col-span-full"]}>
-        <figure class="flex h-full flex-col overflow-hidden rounded-[20px] border border-hairline bg-canvas shadow-card">
-          <div
-            class={[
-              "dot-grid relative flex justify-center overflow-hidden",
-              tile.span === "full"
-                ? "p-[22px] min-[900px]:px-7 min-[900px]:pt-9 min-[900px]:pb-[34px]"
-                : "h-[236px] items-start px-[22px] pt-[22px] after:absolute after:inset-x-0 after:bottom-0 after:h-16 after:bg-linear-to-b after:from-transparent after:to-canvas after:to-90%",
-            ]}
-          >
+        <figure class="tile">
+          <div class={["tile-art", tile.span === "full" ? "tile-full" : "tile-crop"]}>
             <ThemedImage images={tileImages(tile.id)} alt={tile.alt} />
           </div>
-          <figcaption class="flex-1 border-t border-hairline bg-canvas-muted px-[18px] pt-[15px] pb-[18px]">
-            <h3 class="text-base leading-[1.3] font-[620] tracking-[-0.01em]">{tile.title}</h3>
-            <p class="mt-1 text-sm leading-normal text-fg-muted">{tile.text}</p>
+          <figcaption class="tile-caption">
+            <h3>{tile.title}</h3>
+            <p>{tile.text}</p>
           </figcaption>
         </figure>
       </li>

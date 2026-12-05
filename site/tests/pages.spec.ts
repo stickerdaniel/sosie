@@ -15,6 +15,8 @@ const rgb = (hex: string) => {
   return `rgb(${r}, ${g}, ${b})`;
 };
 
+const TRUST = ["/about", "/contact", "/privacy"];
+
 async function visit(page: Page, path: string, theme: Theme, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await page.addInitScript((mode) => localStorage.setItem("mode-watcher-mode", mode), theme);
@@ -42,9 +44,9 @@ for (const theme of THEMES) {
   }
 }
 
-for (const width of [360, 390]) {
-  test(`the home page at ${width} px scrolls only vertically and keeps every box inside the viewport`, async ({ page }) => {
-      await visit(page, "/", "dark", width);
+for (const [path, width] of [["/", 360], ["/", 390], ...TRUST.map((path) => [path, 360] as const)] as const) {
+  test(`${path} at ${width} px scrolls only vertically and keeps every box inside the viewport`, async ({ page }) => {
+      await visit(page, path, "dark", width);
       const outside = await page.evaluate(() => {
         const scrolls = (el: Element) => ["auto", "scroll"].includes(getComputedStyle(el).overflowX);
         const found: string[] = [];
@@ -62,16 +64,49 @@ for (const width of [360, 390]) {
   });
 }
 
-for (const theme of THEMES) {
-  for (const width of WIDTHS) {
-    test(`axe finds no serious or critical violation in ${theme} at ${width} px`, async ({ page }) => {
-      await visit(page, "/", theme, width);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      const severe = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-      expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-    });
+for (const path of ["/", ...TRUST]) {
+  for (const theme of THEMES) {
+    for (const width of WIDTHS) {
+      test(`axe finds no serious or critical violation on ${path} in ${theme} at ${width} px`, async ({ page }) => {
+        await visit(page, path, theme, width);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        const severe = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+        expect(severe.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      });
+    }
   }
 }
+
+test("each trust page draws its text in Sosie Sans only, the ü of the address included", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium reports the platform font of a node");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  for (const path of TRUST) {
+    await visit(page, path, "light", 1440);
+    await page.evaluate(() => document.fonts.ready);
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+    const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "article :is(h1, h2, p, a)" });
+    const families = new Set<string>();
+    for (const nodeId of nodeIds) for (const font of (await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts) families.add(font.familyName);
+    expect(families.size, path).toBeGreaterThan(0);
+    expect([...families].filter((family) => !family.startsWith("Sosie Sans ")), path).toEqual([]);
+  }
+});
+
+test("the footer leads to each trust page, and Contact and Privacy name the operator's address", async ({ page }) => {
+  await visit(page, "/", "light", 1440);
+  for (const [label, path] of [["About", "/about"], ["Contact", "/contact"], ["Privacy", "/privacy"]] as const) {
+    await page.getByRole("contentinfo").getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goBack();
+  }
+  for (const path of ["/contact", "/privacy"]) {
+    await page.goto(path);
+    await expect(page.locator("article")).toContainText("Daniel Sticker, Jülicher Str. 209q/s, 52070 Aachen, Germany.");
+  }
+});
 
 test("Tab walks the home page in DOM order with a visible focus ring, and arrows move inside the switch and the tabs", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "WebKit skips links on Tab unless the system setting is on");

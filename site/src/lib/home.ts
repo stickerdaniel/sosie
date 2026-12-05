@@ -2,9 +2,9 @@ export const ORIGIN = "https://sosie.page";
 
 export const HOME = {
   title: "sosie: GitHub → Image",
-  description: "sosie draws GitHub comments, review threads and whole reviews as images, the way github.com draws them, without a browser.",
-  headline: "GitHub comments as images, without a browser",
-  lede: "One Rust binary draws what github.com draws, in light and dark. No Chromium, no screenshots.",
+  description: "sosie draws GitHub comments, reviews and metric charts as images in one Rust binary. No browser, no screenshots. Preview what your agent posts before it goes live.",
+  headline: "GitHub → Image",
+  lede: "One Rust binary draws comments, reviews and charts, in light and dark. No browser, no screenshots. Preview what your agent posts before it goes live.",
   surfaces: { heading: "What can it draw?", text: "Five surfaces from GitHub's API, and one chart that needs no API at all." },
 } as const;
 

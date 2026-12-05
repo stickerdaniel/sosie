@@ -36,6 +36,37 @@
   unicode-range: U+00A0-00FF;
 }
 
+@font-face {
+  font-family: "Sosie Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans-Regular"), local("Arimo"), local("Arimo-Regular");
+  font-weight: 100 599;
+  size-adjust: 105.5%;
+  ascent-override: 103.32%;
+  descent-override: 30.33%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2026;
+}
+
+@font-face {
+  font-family: "Sosie Sans Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold"), local("Arimo Bold"), local("Arimo-Bold");
+  font-weight: 600 900;
+  size-adjust: 107%;
+  ascent-override: 101.87%;
+  descent-override: 29.91%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2026;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Menlo Regular"), local("Menlo-Regular"), local("DejaVu Sans Mono"), local("DejaVuSansMono"), local("Liberation Mono"), local("LiberationMono-Regular"), local("Cousine"), local("Cousine-Regular");
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2026;
+}
+
 :root,
 [data-render-theme="light"] {
   --site-inset: #f6f8fa;
@@ -63,8 +94,8 @@
 }
 
 @theme inline {
-  --font-sans: "Sosie Sans", var(--primer-font-stack);
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Sosie Sans", "Sosie Sans Fallback", var(--primer-font-stack);
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-canvas: var(--bgColor-default);
   --color-canvas-muted: var(--bgColor-muted);
   --color-inset: var(--site-inset);

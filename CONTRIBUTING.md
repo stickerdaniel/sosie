@@ -62,12 +62,12 @@ Every golden comes from Chromium in the reference container. sosie output never 
 
 - `tools/oracle/ref/Dockerfile` defines the reference image. `tools/oracle/ref/verify.sh <image>` checks an image by content and records the run. `tools/oracle/capture.sh`, `tools/oracle/capture-pages.sh` and `tools/oracle/capture-reviews.sh` run on a Docker host and refuse an image without a passing record from that host. A GitHub-hosted `ubuntu-latest` runner is such a host; the stamp then records the runner's CPU and run URL.
 - Captures run on linux/amd64. [SPEC.md](SPEC.md#goldens) names the browser, the fonts, the locale, the clock and the dpr.
-- Geometry goldens live in `tests/golden/synthetic`. The PNG goldens live in a release asset, which `tests/golden/pixels.lock.json` pins by SHA-256.
+- Geometry goldens live in `tests/golden/synthetic`. The PNG goldens live in release assets of [stickerdaniel/sosie-goldens](https://github.com/stickerdaniel/sosie-goldens), which `tests/golden/pixels.lock.json` pins by SHA-256.
 
 To change a golden:
 
 1. On a Docker host, run `tools/oracle/ref/verify.sh <image>` until it passes. Then run `tools/oracle/capture.sh <image>` for the synthetic text and paint goldens and `tools/oracle/capture-inline.sh <image>` for the inline geometry goldens. For the Markdown pages, run `tools/oracle/capture-pages.sh <image> target/pages` and copy each `<variant>/<key>.json` to `tests/golden/page/markdown`. For the review pages, run `tools/oracle/capture-reviews.sh <image> target/reviews` and copy each `<variant>/<key>.json` to `tests/golden/page/review`.
-2. For new PNGs, pack them with `python3 tools/oracle/mkbundle.py target/oracle <asset>.tar.gz`, or `target/pages` for the pages, publish the asset as a new prerelease `goldens-<n>`, and pin its tag, name and SHA-256 in `tests/golden/pixels.lock.json`.
+2. For new PNGs, pack them with `python3 tools/oracle/mkbundle.py target/oracle <asset>.tar.gz`, or `target/pages` for the pages, publish the asset as a new release `goldens-<n>` in `stickerdaniel/sosie-goldens`, and pin its tag, name and SHA-256 in `tests/golden/pixels.lock.json`.
 3. Run `node tools/golden-stamp.mjs --write`, with `--pages target/pages` after a page capture or `--reviews target/reviews` after a review capture. `tests/golden/stamps.json` then records the hashes of the inputs, the geometry, the harness, the fonts lock and the pixel bundle.
 4. Commit the goldens, the stamps and the lock in one pull request.
 

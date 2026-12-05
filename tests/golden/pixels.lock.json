@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "repository": "stickerdaniel/sosie-goldens",
   "bundles": {
     "goldens-2": {
       "asset": "synthetic-paint-2.tar.gz",

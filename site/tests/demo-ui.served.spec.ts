@@ -395,6 +395,30 @@ test.describe("T5", () => {
     expect([...requested, ...mock.requests.map((request) => request.url)].filter((url) => url.includes(marker))).toEqual([]);
   });
 
+  test("a link outside the resolver grammar is refused before the address, a request or the worker sees it", async ({ page, mock }) => {
+    const marker = "SOSIE_TEST_MARKER";
+    const issue = linkOf(COMMENT).split("#")[0]!;
+    const refused = [
+      issue.replace("https://", `https://user:${marker}@`),
+      `https://github.com/password_reset/${marker}`,
+      `${issue}/${marker}`,
+      `${issue}%2F${marker}`,
+      `${issue}#access_token=${marker}`,
+      `${issue}#issuecomment-7323763965&access_token=${marker}`,
+      `${issue}#%61ccess_token%3D${marker}`,
+      `${issue}#issuecomment-7323763965%26access_token%3D${marker}`,
+    ];
+    await open(page, mock);
+    const address = page.url();
+    for (const text of refused) {
+      await enter(page, text);
+      await expect(alert(page)).toHaveText(ERROR_COPY["url-unsupported"]!);
+      expect(page.url(), text).toBe(address);
+    }
+    expect(await page.evaluate(() => window.probe.links)).toEqual([]);
+    expect([...requested, ...mock.requests.map((request) => request.url)].filter((url) => url.includes(marker))).toEqual([]);
+  });
+
   for (const query of [`?url=${encodeURIComponent(linkOf(COMMENT))}&url=${encodeURIComponent(linkOf(COMMENT))}`, "?url=not%20a%20link", "?url="]) {
     test(`${query.slice(0, 30)} submits nothing`, async ({ page, mock }) => {
       await page.goto(`${mock.demo}/${query}`, { waitUntil: "load" });

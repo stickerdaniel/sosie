@@ -165,11 +165,10 @@ test("the install command fades at the right edge only while more of it is hidde
   const panel = page.locator("#install").getByRole("tabpanel");
   const masked = () => panel.evaluate((node) => (getComputedStyle(node).maskImage || getComputedStyle(node).webkitMaskImage) !== "none");
   const toEnd = () => panel.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
-  expect(await masked()).toBe(false);
-  await page.locator("#install").getByRole("tab", { name: "Cargo" }).click();
-  await expect.poll(masked).toBe(true);
-  await toEnd();
-  await expect.poll(masked).toBe(false);
+  for (const tab of await page.locator("#install").getByRole("tab").all()) {
+    await tab.click();
+    await expect.poll(masked).toBe(false);
+  }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#install").getByRole("tab", { name: "macOS" }).click();

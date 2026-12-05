@@ -101,7 +101,8 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
                 "{key}"
             );
             assert_eq!(c.now, CLOCK, "{key}");
-            assert_eq!(fetch.calls(), if issue == 10 { 2 } else { 3 }, "{key}");
+            let pull = fixture["page"]["kind"] == "pull";
+            assert_eq!(fetch.calls(), if pull { 2 } else { 3 }, "{key}");
             let cost = c.resolve.as_ref().unwrap();
             assert_eq!(
                 (cost.calls as usize, cost.origin, cost.context.as_str()),
@@ -171,12 +172,19 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 160);
+    assert_eq!(checked, 216);
 }
 
 #[test]
 fn a_description_link_resolves_to_the_posted_body_in_one_call() {
-    for (n, page) in [(3, "issues"), (4, "issues"), (5, "issues"), (10, "pull")] {
+    for (n, page) in [
+        (3, "issues"),
+        (4, "issues"),
+        (5, "issues"),
+        (10, "pull"),
+        (16, "issues"),
+        (17, "pull"),
+    ] {
         let answer = recorded(&format!("links/issue-{n}.json"));
         let html = serde_json::from_slice::<Value>(&answer).unwrap()["body_html"]
             .as_str()
@@ -185,9 +193,20 @@ fn a_description_link_resolves_to_the_posted_body_in_one_call() {
         let fetch = Recorded::new(vec![(get(issue_url(CANARY, n), Accept::Html), ok(answer))]);
         let resolved = link(&format!("https://github.com/{CANARY}/{page}/{n}"), &fetch)
             .unwrap_or_else(|e| panic!("{e}"));
-        let Resolved::Markdown(MarkdownSurface { body, resolve }) = resolved else {
+        let Resolved::Markdown(MarkdownSurface {
+            body,
+            resolve,
+            page: kind,
+        }) = resolved
+        else {
             panic!("not markdown")
         };
+        let want = if page == "pull" {
+            PageKind::Pull
+        } else {
+            PageKind::Issue
+        };
+        assert_eq!(kind, Some(want), "{n}");
         assert_eq!(
             body,
             Html {

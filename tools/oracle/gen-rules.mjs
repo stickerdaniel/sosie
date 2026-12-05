@@ -109,6 +109,37 @@ const td = layout("td", ["height", "listStyleType", "verticalAlign"]);
 for (const p of ["paddingTop", "paddingLeft", "borderLeftWidth"])
   if (th[p] !== td[p]) throw new Error(`th.${p} ${th[p]} differs from td.${p} ${td[p]}`);
 
+const taskInput = layout("task input", ["height", "listStyleType"]);
+const taskGap = layout("task + task", ["height", "listStyleType"]);
+const taskContainer = layout("task container", ["height", "listStyleType"]);
+const taskRow = layout("task row", ["height", "listStyleType"]);
+const taskInner = layout("task row inner", ["height", "listStyleType"]);
+const taskFlex = layout("task flex", ["height", "listStyleType"]);
+const taskHandleBox = layout("task handle box", ["height", "listStyleType"]);
+const taskHandle = layout("task handle", ["height", "listStyleType"]);
+const taskItems = layout("task items", ["height", "listStyleType"]);
+const taskChecked = layout("task checked", ["listStyleType"]);
+const taskCheck = layout("task check::before", ["listStyleType"]);
+const taskText = layout("task text", ["height", "listStyleType"]);
+const taskActions = layout("task actions", ["listStyleType"]);
+const taskNested = layout("task nested", ["height", "listStyleType"]);
+const taskBullet = layout("task bullet", ["height", "listStyleType"]);
+const exact = (name, r, prop, want) => {
+  for (const s of rule(name)) if (s.r[prop] !== want) throw new Error(`${name}.${prop} is ${s.r[prop]} in ${s.where}, the renderer draws ${want}`);
+  return r;
+};
+exact("task checked", taskChecked, "width", taskChecked.height);
+exact("task input", taskInput, "verticalAlign", "middle");
+exact("task input", taskInput, "marginTop", "0px");
+exact("task check::before", taskCheck, "maskSize", "75%");
+exact("task actions", taskActions, "height", taskActions.width);
+exact("task text", taskText, "paddingBottom", taskText.paddingTop);
+const percent = (v) => {
+  const m = String(v).match(/^([0-9.]+)%$/);
+  if (!m) throw new Error(`not a percentage: ${v}`);
+  return Number(m[1]) / 100;
+};
+
 const box = (r) => `Block { size: ${num(px(r.fontSize))}, line_height: ${num(px(r.lineHeight))}, weight: ${Number(r.fontWeight)}, margin_bottom: ${num(px(r.marginBottom))}, padding_bottom: ${num(px(r.paddingBottom))}, border_bottom: ${num(px(r.borderBottomWidth))} }`;
 
 function diffPalette(theme) {
@@ -169,6 +200,10 @@ function palette(theme) {
     h6: ${c("h6")},
     table_border: ${c("td", "borderLeftColor")},
     table_stripe: ${c("tr even", "backgroundColor")},
+    task_checked: ${c("task checked", "backgroundColor")},
+    task_check: ${c("task check::before", "backgroundColor")},
+    task_unchecked: ${c("task unchecked", "backgroundColor")},
+    task_unchecked_border: ${c("task unchecked", "borderTopColor")},
     syntax: &[
 ${syntax.join("\n")}
     ],
@@ -235,6 +270,10 @@ pub(crate) struct Palette {
     pub h6: Rgba,
     pub table_border: Rgba,
     pub table_stripe: Rgba,
+    pub task_checked: Rgba,
+    pub task_check: Rgba,
+    pub task_unchecked: Rgba,
+    pub task_unchecked_border: Rgba,
     pub syntax: &'static [Syntax],
     pub alerts: [Alert; ${ALERTS.length}],
 }
@@ -305,6 +344,30 @@ pub(crate) const TABLE_CELL_PADDING_X: f32 = ${num(px(td.paddingLeft))};
 pub(crate) const TABLE_BORDER: f32 = ${num(px(td.borderLeftWidth))};
 pub(crate) const TABLE_HEADER_WEIGHT: u16 = ${Number(th.fontWeight)};
 pub(crate) const EMOJI_FAMILY: &str = ${JSON.stringify(emoji.fontFamily)};
+pub(crate) const TASK_NATIVE_CHECKBOX: f32 = ${num(px(taskInput.width))};
+pub(crate) const TASK_NATIVE_MARGIN_LEFT: f32 = ${num(px(taskInput.marginLeft) / px(taskInput.fontSize))};
+pub(crate) const TASK_NATIVE_MARGIN_RIGHT: f32 = ${num(px(taskInput.marginRight) / px(taskInput.fontSize))};
+pub(crate) const TASK_NATIVE_MARGIN_BOTTOM: f32 = ${num(px(taskInput.marginBottom) / px(taskInput.fontSize))};
+pub(crate) const TASK_NATIVE_GAP: f32 = ${num(px(taskGap.marginTop))};
+pub(crate) const TASK_CONTAINER_TOP: f32 = ${num(px(taskContainer.marginTop))};
+pub(crate) const TASK_ROW_GAP: f32 = ${num(px(taskRow.marginTop))};
+pub(crate) const TASK_ROW_SHIFT: f32 = ${num(px(taskRow.marginLeft))};
+pub(crate) const TASK_ROW_OVERHANG: f32 = ${num(-px(taskInner.marginRight))};
+pub(crate) const TASK_ACTIONS_GAP: f32 = ${num(px(taskFlex.columnGap))};
+pub(crate) const TASK_HANDLE: f32 = ${num(px(taskHandle.width))};
+pub(crate) const TASK_HANDLE_GAP: f32 = ${num(px(taskHandleBox.columnGap))};
+pub(crate) const TASK_CHECKBOX: f32 = ${num(px(taskChecked.width))};
+pub(crate) const TASK_CHECKBOX_TOP: f32 = ${num(px(taskChecked.marginTop))};
+pub(crate) const TASK_CHECKBOX_RADIUS: f32 = ${num(px(taskChecked.borderTopLeftRadius))};
+pub(crate) const TASK_CHECKBOX_BORDER: f32 = ${num(px(taskChecked.borderTopWidth))};
+pub(crate) const TASK_CHECK_HEIGHT: f32 = ${num(px(taskCheck.height))};
+pub(crate) const TASK_CHECK_MASK: f32 = ${num(percent(taskCheck.maskSize))};
+pub(crate) const TASK_TEXT_GAP: f32 = ${num(px(taskItems.columnGap))};
+pub(crate) const TASK_TEXT_PADDING: f32 = ${num(px(taskText.paddingTop))};
+pub(crate) const TASK_TEXT_LINE_HEIGHT: f32 = ${num(px(taskText.lineHeight))};
+pub(crate) const TASK_ACTIONS: f32 = ${num(px(taskActions.width))};
+pub(crate) const TASK_NESTED_INDENT: f32 = ${num(px(taskNested.marginLeft))};
+pub(crate) const TASK_BULLET_END: f32 = ${num(px(taskBullet.marginRight))};
 
 ${palette("light")}
 

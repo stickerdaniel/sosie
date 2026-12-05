@@ -25,6 +25,7 @@ const LAUNCH: [&str; 3] = ["r1-one-line", "r1-multi-line", "r1-across-deleted"];
 const MIN_THREADS: usize = 40;
 const MIN_REVIEWS: usize = 3;
 const MIN_WRAPPED: usize = 10;
+const CORPORA: [&str; 2] = ["review", "review-tasks"];
 
 #[derive(Deserialize, Clone, Copy, Debug)]
 struct Area {
@@ -76,9 +77,18 @@ struct TextIn {
 }
 
 #[derive(Deserialize)]
+struct TaskIn {
+    checked: bool,
+    #[serde(flatten)]
+    rect: Area,
+}
+
+#[derive(Deserialize)]
 struct MarkdownIn {
     blocks: Vec<BlockIn>,
     texts: Vec<TextIn>,
+    #[serde(default)]
+    tasks: Vec<TaskIn>,
 }
 
 #[derive(Deserialize)]
@@ -113,6 +123,8 @@ struct MaskIn {
 
 #[derive(Deserialize)]
 struct Capture {
+    #[serde(skip)]
+    corpus: &'static str,
     key: String,
     kind: String,
     viewport: f32,
@@ -266,7 +278,14 @@ fn thread<'a>(o: &'a Owned, origin: Origin) -> Thread<'a> {
 }
 
 fn captures(variant: &str) -> Vec<Capture> {
-    let dir = root().join("tests/golden/page/review").join(variant);
+    CORPORA
+        .into_iter()
+        .flat_map(|corpus| captures_of(corpus, variant))
+        .collect()
+}
+
+fn captures_of(corpus: &'static str, variant: &str) -> Vec<Capture> {
+    let dir = root().join("tests/golden/page").join(corpus).join(variant);
     let mut names: Vec<PathBuf> = std::fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
         .map(|e| e.expect("dir entry").path())
@@ -277,24 +296,27 @@ fn captures(variant: &str) -> Vec<Capture> {
         .iter()
         .map(|p| {
             let rel = p.strip_prefix(root()).expect("capture under root");
-            json(rel.to_str().expect("utf-8 path"))
+            Capture {
+                corpus,
+                ..json(rel.to_str().expect("utf-8 path"))
+            }
         })
         .collect()
 }
 
-fn fixture(key: &str) -> Value {
-    json(&format!("tests/fixtures/github/review/{key}.json"))
+fn fixture(corpus: &str, key: &str) -> Value {
+    json(&format!("tests/fixtures/github/{corpus}/{key}.json"))
 }
 
-fn posted_body(key: &str) -> String {
-    fixture(key)["comment"]["body_html"]
+fn posted_body(corpus: &str, key: &str) -> String {
+    fixture(corpus, key)["comment"]["body_html"]
         .as_str()
         .unwrap_or_else(|| panic!("{key}: no body_html"))
         .to_string()
 }
 
-fn suite(key: &str) -> String {
-    fixture(key)["suite"]
+fn suite(corpus: &str, key: &str) -> String {
+    fixture(corpus, key)["suite"]
         .as_str()
         .unwrap_or("parity")
         .to_string()
@@ -312,7 +334,10 @@ fn bundle() -> Option<PathBuf> {
     let dir = std::env::var_os("SOSIE_GOLDENS")
         .map_or_else(|| root().join("target/goldens"), PathBuf::from)
         .join("page-review");
-    if dir.is_dir() {
+    if CORPORA
+        .iter()
+        .all(|c| dir.with_file_name(format!("page-{c}")).is_dir())
+    {
         return Some(dir);
     }
     assert!(
@@ -343,6 +368,21 @@ fn normalize(s: &str) -> String {
 }
 
 fn markdown_gates(name: &str, ours: &Geometry, page: &MarkdownIn, out: &mut Vec<String>) {
+    if ours.checkboxes.len() != page.tasks.len() {
+        out.push(format!(
+            "{name}: {} checkboxes against {}",
+            ours.checkboxes.len(),
+            page.tasks.len()
+        ));
+    }
+    for (a, b) in ours.checkboxes.iter().zip(&page.tasks) {
+        if a.checked != b.checked || !edges_near(a.rect, b.rect) {
+            out.push(format!(
+                "{name}: checkbox {} {:?} against {} {:?}",
+                a.checked, a.rect, b.checked, b.rect
+            ));
+        }
+    }
     if ours.blocks.len() != page.blocks.len() {
         out.push(format!(
             "{name}: {} blocks against {}",
@@ -490,6 +530,45 @@ struct Pool {
     worst_case: String,
 }
 
+struct Measured<'a> {
+    corpus: &'a str,
+    origin: &'a str,
+    kind: &'a str,
+    variant: &'a str,
+    key: &'a str,
+    gate: u64,
+    strict: u64,
+    pixels: u64,
+}
+
+fn pool_in(pools: &mut BTreeMap<String, Pool>, m: Measured) {
+    let theme = &m.variant[..m.variant.find('-').unwrap_or(0)];
+    let pool = pools
+        .entry(format!("{}/{}/{}/{theme}", m.corpus, m.origin, m.kind))
+        .or_default();
+    let ratio = m.gate as f64 / m.pixels.max(1) as f64;
+    pool.diff += m.gate;
+    pool.strict += m.strict;
+    pool.pixels += m.pixels;
+    if ratio > pool.worst {
+        pool.worst = ratio;
+        pool.worst_case = m.key.to_string();
+    }
+}
+
+fn above_budget(pools: &BTreeMap<String, Pool>) -> Vec<String> {
+    pools
+        .iter()
+        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
+        .map(|(k, p)| {
+            format!(
+                "{k}: {:.4} %",
+                100.0 * p.diff as f64 / p.pixels.max(1) as f64
+            )
+        })
+        .collect()
+}
+
 fn masked_diff(
     ours: &[u8],
     theirs: &[u8],
@@ -542,11 +621,12 @@ struct Case {
 }
 
 fn case(cap: &Capture) -> Case {
+    let corpus = cap.corpus;
     let resolved: Resolved = json(&format!(
-        "tests/fixtures/github/review/resolved/{}.json",
+        "tests/fixtures/github/{corpus}/resolved/{}.json",
         cap.key
     ));
-    let pull = fixture("pull");
+    let pull = fixture(corpus, "pull");
     let (threads, review_body, suite) = if cap.kind == "review" {
         let id: u64 = cap.key.trim_start_matches("review-").parse().unwrap();
         let review = pull["reviews"]
@@ -556,7 +636,7 @@ fn case(cap: &Capture) -> Case {
             .find(|r| r["id"].as_u64() == Some(id))
             .unwrap();
         let mut keys: Vec<(u64, String)> =
-            std::fs::read_dir(root().join("tests/fixtures/github/review"))
+            std::fs::read_dir(root().join("tests/fixtures/github").join(corpus))
                 .unwrap()
                 .filter_map(|e| {
                     let name = e.ok()?.file_name().into_string().ok()?;
@@ -564,28 +644,32 @@ fn case(cap: &Capture) -> Case {
                     if key == "pull" {
                         return None;
                     }
-                    let f = fixture(&key);
+                    let f = fixture(corpus, &key);
                     (f["review"]["id"].as_u64() == Some(id))
                         .then(|| (f["comment"]["id"].as_u64().unwrap(), key))
                 })
                 .collect();
         keys.sort();
         let body = review["body_html"].as_str().filter(|b| !b.is_empty());
-        let mut resolved_threads = resolved_threads(&cap.key);
+        let mut resolved_threads = resolved_threads(corpus, &cap.key);
         assert_eq!(resolved_threads.len(), keys.len(), "{}", cap.key);
         let threads = keys
             .iter()
-            .map(|(_, k)| owned(resolved_threads.remove(0), posted_body(k)))
+            .map(|(_, k)| owned(resolved_threads.remove(0), posted_body(corpus, k)))
             .collect();
-        let suite = if keys.iter().all(|(_, k)| suite(k) == "parity") {
+        let suite = if keys.iter().all(|(_, k)| suite(corpus, k) == "parity") {
             "parity"
         } else {
             "fallback"
         };
         (threads, body.map(str::to_string), suite.to_string())
     } else {
-        let t = resolved_thread(&cap.key);
-        (vec![owned(t, posted_body(&cap.key))], None, suite(&cap.key))
+        let t = resolved_thread(corpus, &cap.key);
+        (
+            vec![owned(t, posted_body(corpus, &cap.key))],
+            None,
+            suite(corpus, &cap.key),
+        )
     };
     let avatar = resolved
         .author
@@ -603,26 +687,31 @@ fn case(cap: &Capture) -> Case {
     }
 }
 
-fn resolved_threads(key: &str) -> Vec<ResolvedThread> {
-    json::<Resolved>(&format!("tests/fixtures/github/review/resolved/{key}.json")).threads
+fn resolved_threads(corpus: &str, key: &str) -> Vec<ResolvedThread> {
+    json::<Resolved>(&format!(
+        "tests/fixtures/github/{corpus}/resolved/{key}.json"
+    ))
+    .threads
 }
 
-fn resolved_thread(key: &str) -> ResolvedThread {
-    json::<Resolved>(&format!("tests/fixtures/github/review/resolved/{key}.json"))
-        .thread
-        .unwrap_or_else(|| panic!("{key}: no thread"))
+fn resolved_thread(corpus: &str, key: &str) -> ResolvedThread {
+    json::<Resolved>(&format!(
+        "tests/fixtures/github/{corpus}/resolved/{key}.json"
+    ))
+    .thread
+    .unwrap_or_else(|| panic!("{key}: no thread"))
 }
 
 #[test]
 fn review_suite_holds_the_launch_classes_and_enough_captures() {
-    let caps = captures("light-800");
+    let caps = captures_of("review", "light-800");
     let threads = caps
         .iter()
-        .filter(|c| c.kind == "thread" && suite(&c.key) == "parity")
+        .filter(|c| c.kind == "thread" && suite(c.corpus, &c.key) == "parity")
         .count();
-    let wrapped = captures("light-390")
+    let wrapped = captures_of("review", "light-390")
         .iter()
-        .filter(|c| c.kind == "thread" && suite(&c.key) == "parity")
+        .filter(|c| c.kind == "thread" && suite(c.corpus, &c.key) == "parity")
         .filter(|c| {
             c.threads
                 .iter()
@@ -643,10 +732,13 @@ fn review_suite_holds_the_launch_classes_and_enough_captures() {
     assert!(threads >= MIN_THREADS, "{threads} threads");
     assert!(reviews >= MIN_REVIEWS, "{reviews} whole reviews");
     for variant in VARIANTS {
-        let keys: Vec<String> = captures(variant).into_iter().map(|c| c.key).collect();
+        let keys: Vec<String> = captures_of("review", variant)
+            .into_iter()
+            .map(|c| c.key)
+            .collect();
         for key in LAUNCH {
             assert!(keys.iter().any(|k| k == key), "{variant}: {key} missing");
-            assert_eq!(suite(key), "parity", "{key}");
+            assert_eq!(suite("review", key), "parity", "{key}");
         }
     }
 }
@@ -664,6 +756,7 @@ fn review_pages_within_the_gates() {
     let mut failures: Vec<String> = Vec::new();
     let mut fallback: Vec<String> = Vec::new();
     let mut seen: Vec<(String, f64)> = Vec::new();
+    let mut pr14 = 0;
     let mut classes = Classes::default();
     for variant in VARIANTS {
         for cap in captures(variant) {
@@ -831,8 +924,12 @@ fn review_pages_within_the_gates() {
                         }
                     }
                 }
-                let png = std::fs::read(dir.join(variant).join(format!("{}.png", c.key)))
-                    .unwrap_or_else(|e| panic!("{key}: {e}"));
+                let png = std::fs::read(
+                    dir.with_file_name(format!("page-{}", cap.corpus))
+                        .join(variant)
+                        .join(format!("{}.png", c.key)),
+                )
+                .unwrap_or_else(|e| panic!("{key}: {e}"));
                 let (w, h, expected) = decode_png(&png);
                 let mut list = out.list.clone();
                 list.width = w as f32 / DPR;
@@ -869,7 +966,10 @@ fn review_pages_within_the_gates() {
                 if c.suite != "parity" {
                     fallback.push(format!("{key}: {:.4} %", 100.0 * ratio));
                     if c.kind == "thread" {
-                        let reason = fixture(&c.key)["reason"].as_str().unwrap_or("").to_string();
+                        let reason = fixture(cap.corpus, &c.key)["reason"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
                         let warned = c
                             .resolved
                             .resolve
@@ -886,20 +986,22 @@ fn review_pages_within_the_gates() {
                 }
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
                 seen.push((key.clone(), ratio));
-                let pool = pools
-                    .entry(format!(
-                        "{origin}/{}/{}",
-                        c.kind,
-                        &variant[..variant.find('-').unwrap_or(0)]
-                    ))
-                    .or_default();
-                pool.diff += gate;
-                pool.strict += strict;
-                pool.pixels += pixels;
-                if ratio > pool.worst {
-                    pool.worst = ratio;
-                    pool.worst_case = key.clone();
+                if cap.corpus == "review" {
+                    pr14 += 1;
                 }
+                pool_in(
+                    &mut pools,
+                    Measured {
+                        corpus: cap.corpus,
+                        origin,
+                        kind: &c.kind,
+                        variant,
+                        key: &key,
+                        gate,
+                        strict,
+                        pixels,
+                    },
+                );
             }
         }
     }
@@ -940,7 +1042,7 @@ fn review_pages_within_the_gates() {
         .filter(|(_, r)| *r > CAPTURE_LIMIT)
         .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
         .collect();
-    assert!(seen.len() >= 2 * MIN_THREADS * VARIANTS.len());
+    assert!(pr14 >= 2 * MIN_THREADS * VARIANTS.len());
     assert_eq!(
         classes.syntax, classes.rows,
         "rows whose pl-* classes differ from the page"
@@ -955,15 +1057,38 @@ fn review_pages_within_the_gates() {
         "captures above {:.1} %: {over:#?}",
         100.0 * CAPTURE_LIMIT
     );
-    let above: Vec<String> = pools
-        .iter()
-        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
-        .map(|(k, p)| {
-            format!(
-                "{k}: {:.4} %",
-                100.0 * p.diff as f64 / p.pixels.max(1) as f64
-            )
-        })
-        .collect();
+    let above = above_budget(&pools);
     assert!(above.is_empty(), "pools above budget B: {above:#?}");
+}
+
+#[test]
+fn a_pull_request_14_pool_above_budget_fails_whatever_pull_request_18_adds() {
+    let mut pools = BTreeMap::new();
+    let over = (BUDGET_B * 1.01 * 1_000_000.0) as u64;
+    let under = (BUDGET_B * 0.5 * 1_000_000.0) as u64;
+    for (corpus, gate) in [
+        ("review", over),
+        ("review-tasks", under),
+        ("review-tasks", under),
+    ] {
+        pool_in(
+            &mut pools,
+            Measured {
+                corpus,
+                origin: "posted",
+                kind: "review",
+                variant: "dark-800",
+                key: corpus,
+                gate,
+                strict: gate,
+                pixels: 1_000_000,
+            },
+        );
+    }
+    let above = above_budget(&pools);
+    assert_eq!(above.len(), 1, "{above:?}");
+    assert!(
+        above[0].starts_with("review/posted/review/dark"),
+        "{above:?}"
+    );
 }

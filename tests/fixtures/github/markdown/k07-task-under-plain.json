@@ -1,0 +1,16 @@
+{
+  "key": "k07-task-under-plain",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 19,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/19"
+  },
+  "id": 7431368090,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/19#issuecomment-7431368090",
+  "createdAt": "2026-12-05T03:49:32Z",
+  "body": "- Parent without a checkbox\n  - [ ] Nested action\n- [x] Another action",
+  "bodyHtml": "<ul class=\"contains-task-list\">\n<li>Parent without a checkbox\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Nested action</li>\n</ul>\n</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> Another action</li>\n</ul>",
+  "markdownHtml": "<ul class=\"contains-task-list\">\n<li>Parent without a checkbox\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Nested action</li>\n</ul>\n</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> Another action</li>\n</ul>"
+}

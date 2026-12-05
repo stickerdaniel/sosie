@@ -4,6 +4,7 @@
     "origin": "posted"
   },
   "kind": "markdown",
+  "page": "issue",
   "resolve": {
     "calls": 1,
     "context": "stickerdaniel/sosie-canary",

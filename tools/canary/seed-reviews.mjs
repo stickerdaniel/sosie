@@ -3,12 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { FILES, PULL, REVIEWS, SINGLES, U16_PROBE } from "./fixtures/reviews.mjs";
+
+const SET = process.argv.includes("--set") ? process.argv[process.argv.indexOf("--set") + 1] : "";
+const { FILES, PULL, REVIEWS, SINGLES, U16_PROBE } = await import(SET ? `./fixtures/reviews-${SET}.mjs` : "./fixtures/reviews.mjs");
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
 const API = "https://api.github.com";
 const INDEX = "tests/fixtures/github/index.json";
-const OUT = "tests/fixtures/github/review";
+const OUT = SET ? `tests/fixtures/github/review-${SET}` : "tests/fixtures/github/review";
 const MAX_WRITES = 30;
 const GAP_MS = 5000;
 const MAX_THREADS_PER_REVIEW = 10;
@@ -177,8 +179,8 @@ async function main() {
 
   const main = await read(`/repos/${REPO}/git/ref/heads/main`);
   const mainCommit = await read(`/repos/${REPO}/git/commits/${main.object.sha}`);
-  const base = await commitFiles("rv-base", PULL.base, main.object.sha, mainCommit.tree.sha, "base", PULL.baseMessage);
-  const head = await commitFiles("rv-head", PULL.head, base.commit, base.tree, "head", PULL.headMessage);
+  const base = await commitFiles(PULL.baseKey ?? "rv-base", PULL.base, main.object.sha, mainCommit.tree.sha, "base", PULL.baseMessage);
+  const head = await commitFiles(PULL.headKey ?? "rv-head", PULL.head, base.commit, base.tree, "head", PULL.headMessage);
   const pr = await write(PULL.key, "POST", `/repos/${REPO}/pulls`, { title: PULL.title, head: PULL.head, base: PULL.base, body: PULL.body });
   if (!pr) return;
   const number = pr.answer.number;
@@ -204,6 +206,7 @@ async function main() {
     await write(c.key, "POST", `/repos/${REPO}/pulls/${number}/comments`, { commit_id: headSha, ...place(c) });
   }
   await pageCheck(number, await threadIds(number));
+  if (!U16_PROBE) return;
   const pull2 = await read(`/repos/${REPO}/pulls/${U16_PROBE.pull}`);
   await write(U16_PROBE.key, "POST", `/repos/${REPO}/pulls/${U16_PROBE.pull}/reviews`, { commit_id: pull2.head.sha, event: "COMMENT", body: U16_PROBE.body, comments: [U16_PROBE.comment] }, { tolerate: true });
 }
@@ -247,6 +250,7 @@ async function record() {
       2,
     ) + "\n",
   );
+  if (SET) await recordAnswers(number, compare.merge_base_commit.sha, pull.head.sha, reviews);
   const byBody = new Map();
   for (const r of REVIEWS) for (const c of r.comments) byBody.set(c.key, { ...c, review: r.key });
   for (const c of SINGLES) byBody.set(c.key, { ...c, review: c.key });
@@ -294,6 +298,19 @@ async function record() {
     );
   }
   console.log(`recorded ${byBody.size} fixtures of pull ${number}`);
+}
+
+async function recordAnswers(number, base, head, reviews) {
+  const JSON_TYPE = "application/vnd.github+json";
+  const save = async (name, path) => writeFileSync(`${OUT}/api/${name}`, JSON.stringify(await read(path, JSON_TYPE), null, 2) + "\n");
+  await save(`pull-${number}.json`, `/repos/${REPO}/pulls/${number}`);
+  await save(`pull-${number}-files.json`, `/repos/${REPO}/pulls/${number}/files?per_page=100&page=1`);
+  await save(`pull-${number}-comments.json`, `/repos/${REPO}/pulls/${number}/comments?per_page=100&page=1`);
+  await save("compare.json", `/repos/${REPO}/compare/${base}...${head}`);
+  for (const r of reviews) await save(`review-${r.id}.json`, `/repos/${REPO}/pulls/${number}/reviews/${r.id}`);
+  for (const path of Object.keys(FILES)) {
+    for (const [side, sha] of [["base", base], ["head", head]]) await save(`content-${side}-${path.replaceAll("/", "_")}.json`, `/repos/${REPO}/contents/${path}?ref=${sha}`);
+  }
 }
 
 try {

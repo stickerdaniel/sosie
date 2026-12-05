@@ -13,7 +13,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 `encode(&pixmap, Format)` writes WebP or PNG. Both are lossless and decode to the pixmap byte for byte, checked by `encoded_images_decode_to_the_pixmap`.
 
 - WebP: VP8L lossless from image-webp 0.2.4, a Rust port of libwebp 1.6.0's lossless encoder (`github.com/marcbachmann/image-webp`, commit `f99a7c20abce962bfcc7950792fe27e1d1a9b6bc`, fetched from the fork `github.com/stickerdaniel/image-webp`). Settings: method 4, quality 75, `exact` on, so fully transparent pixels keep their RGB, near-lossless 100, fast mode off. Each side is at most 16,383 px, else `EncodeError::TooLarge`.
-- PNG: 8-bit RGBA. Each row takes the filter whose bytes, read as signed, have the smallest sum of absolute values, tried in the order Up, Sub, Average, Paeth. The first filter with a sum of 0 wins at once; otherwise the later filter wins a tie. zlib-rs 0.6.9, pure Rust, compresses the filtered rows. Filtered rows of at most 256 KiB form one zlib stream at level 9. Larger ones split into 256 KiB pieces: each piece is a raw deflate stream at level 6, primed with the 32 KiB before it and ended by a sync flush, the last piece by a finish, and the pieces join into one zlib stream with the combined Adler-32. The pieces depend only on the image, so the bytes are the same for every thread count; `encode_png` uses one thread per available core. On the 320 comment page renders and the Determinism set, no PNG is more than 1 % larger than png 0.18's `Balanced` level with `Adaptive` filters, and each set is smaller in total, checked by `png_is_no_larger_than_png_balanced_on_the_page_renders` and `png_is_no_larger_than_png_balanced_on_the_determinism_set`: 12,008,268 against 12,227,838 bytes and 202,437 against 205,174 bytes. `encode_png` returns the same bytes as `Format::Png`.
+- PNG: 8-bit RGBA. Each row takes the filter whose bytes, read as signed, have the smallest sum of absolute values, tried in the order Up, Sub, Average, Paeth. The first filter with a sum of 0 wins at once; otherwise the later filter wins a tie. zlib-rs 0.6.9, pure Rust, compresses the filtered rows. Filtered rows of at most 256 KiB form one zlib stream at level 9. Larger ones split into 256 KiB pieces: each piece is a raw deflate stream at level 6, primed with the 32 KiB before it and ended by a sync flush, the last piece by a finish, and the pieces join into one zlib stream with the combined Adler-32. The pieces depend only on the image, so the bytes are the same for every thread count; `encode_png` uses one thread per available core. On the 432 comment page renders and the Determinism set, no PNG is more than 1 % larger than png 0.18's `Balanced` level with `Adaptive` filters, and each set is smaller in total, checked by `png_is_no_larger_than_png_balanced_on_the_page_renders` and `png_is_no_larger_than_png_balanced_on_the_determinism_set`: 15,900,002 against 16,172,466 bytes and 202,437 against 205,174 bytes. `encode_png` returns the same bytes as `Format::Png`.
 - PNG fast (`Format::PngFast`, `sosie render --format png --fast`): png 0.18's `Fast` level (fdeflate) with the `Paeth` filter on every row. The 10-line bench comment is 210,027 bytes, against 112,744 bytes from `Format::Png`.
 - `encode` checks the pixmap before it calls an encoder: a zero side is `EncodeError::Empty`, an RGBA length other than width × height × 4 is `EncodeError::Buffer`. An encoder failure or empty output is `EncodeError::Encoder`.
 - The port computes some entropy estimates with `f64::ln`, a system libm call, for histogram counts of 65,536 and more. The raster rule that no float library call reaches the output therefore does not cover WebP bytes. The cross-platform hash gate in Determinism covers them.
@@ -104,7 +104,7 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 - Code blocks: the `pl-*` classes of GitHub's highlighter map to the prettylights tokens of `assets/primer-tokens.json`, with the class map of github-markdown-css 5.9.0.
 - Tables: GitHub lays a table out as a block of `width: max-content; max-width: 100%` with collapsed 1 px borders. Each column's minimum is its widest unbreakable run plus padding and border, its maximum its widest unwrapped line. A table whose maximum fits takes the maximum widths; otherwise each column gets its minimum plus a share of the free width in proportion to its maximum minus its minimum, in 1/64 px, with the rest on the last column, as in Blink's `DistributeInlineSizeToComputedInlineSizeAuto`. `th` is bold and centered, cells take `align` or `style="text-align: …"`, cell text is vertically centered in its row, and every even body row takes the muted background. Row groups draw in source order, and every row draws borders for as many cells as the widest row holds; Chromium moves a `tfoot` below the body and draws no borders for missing cells. GitHub's pipe tables give every row the same cells and no `tfoot`. A list marker beside a table that starts its item takes the first row's bottom content edge as its baseline, and a disc, circle or square sits as many px higher as the subpixel ascent of its font is below the whole-pixel ascent, 1 px for Noto Sans at 14 px and a dpr above 1; `tests/fixtures/github/table-markers.json` holds the Chromium rows that `a_list_marker_sits_on_the_first_table_row_baseline` checks.
 - Overflow: GitHub scrolls a code block, a table or a diff row wider than its box, and the page shows the left part. sosie draws that view: the content is clipped at the box edge, each clipped line counts in `clipped_lines`, and the render adds the warning `overflow-clipped` with the element `pre`, `table` or `diff`.
-- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. An `img` or `picture` draws its alt text and adds `missing-media`. The 13 fallback fixtures (task list, image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
+- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. An `img` or `picture` draws its alt text and adds `missing-media`. The 12 fallback fixtures (image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
 - Every element of a drawn fragment ends in one recorded outcome: drawn, consumed by the parent that draws it, or a fallback with its warning. An element whose tag, class, attribute value, parent or child order is not in the [Markup](#markup) table adds `unknown-element`, also when sosie draws it. Diff and suggestion rows are checked before their spans are read, in `sosie resolve` and in `render`.
 - Layout runs left to right. The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left. A block whose resolved direction is right to left adds `rtl-unsupported`. The direction follows HTML: `dir="rtl"` and `dir="ltr"` set it, `dir="auto"` takes the first character of bidi class L, R or AL outside descendants with their own `dir` and is left to right without one, and an element without `dir` takes its parent's direction.
 - `page_y` is the fractional page y of the surface's top in CSS px. Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body. A standalone render uses 0.
@@ -168,6 +168,7 @@ sosie draws the comment box with its header, avatar, author, relative time and b
 - `a`, `a.user-mention` and `a.issue-link`: links, mentions and issue references
 - `g-emoji`: emoji
 - `ul`, `ol` and `li`: bulleted and numbered lists, also nested
+- `ul.contains-task-list`, `ol.contains-task-list`, `li.task-list-item` and `input`: task lists, checked and unchecked, with inline formatting, nested under a task or a plain item, mixed with other items, numbered and loose; issue pages and standalone Markdown draw GitHub's Primer checkbox rows, pull request pages, review threads and whole reviews draw Chromium's native checkbox. A pull request description also takes GitHub's rules for reorderable task lists: a task item reaches 15 px past both sides of its list with padding 2 px 15 px 2 px 42 px and no gap to the next task item, a plain item starts 24 px right of its list, and its lists have no padding
 - `blockquote`: quotes, also nested
 - `div.markdown-alert`: alerts; the page captures cover the note kind, and a raster test checks the border color, octicon and title color of all five kinds against github.com
 - `table`, `th` and `td`: tables with aligned columns, inline content in cells, wrapped and clipped columns, also inside lists and quotes
@@ -185,7 +186,6 @@ A fallback element draws its text in the style around it, and the render reports
 
 | Element | Content | Warning |
 | --- | --- | --- |
-| `input` | task list checkboxes | `unsupported-element` |
 | `img` | images in the body, drawn as their alt text | `missing-media` |
 | `details` | collapsed sections | `unsupported-element` |
 | `kbd` | keyboard keys | `unsupported-element` |
@@ -224,6 +224,7 @@ A fallback element draws its text in the style around it, and the render reports
 | `h6` | drawn |
 | `ul` | drawn |
 | `ul.contains-task-list` | drawn |
+| `ol.contains-task-list` | drawn |
 | `ol` | drawn |
 | `li` | drawn |
 | `li.task-list-item` | drawn |
@@ -264,7 +265,7 @@ A fallback element draws its text in the style around it, and the render reports
 | `g-emoji` | drawn |
 | `span` | drawn |
 | `img` | `missing-media` |
-| `input.task-list-item-checkbox` | `unsupported-element` |
+| `input.task-list-item-checkbox` | drawn |
 | `details` | `unsupported-element` |
 | `summary` | `unsupported-element` |
 | `kbd` | `unsupported-element` |
@@ -314,24 +315,25 @@ The reference is Chromium 141.0.7390.37 in the container built from `tools/oracl
 - Text geometry: `tests/golden/synthetic/text`. Two seeded corpora, 4,224 layouts, block heights, line texts and line widths from Chromium. 192 of them, in `pre-tabs` and `mono-wrap`, end in one to three LF or consist of LF only.
 - Paint: `tests/golden/synthetic/paint`. Two seeded case sets of 240 cases each, border boxes from Chromium. The PNGs are in a release asset of `stickerdaniel/sosie-goldens`, pinned by `tests/golden/pixels.lock.json`; `tools/fetch-goldens.sh` downloads and verifies it.
 - Inline geometry: `tests/golden/synthetic/inline`. 32 cases in `cases.json`, from the ten sections of issue 4: spans of 10 px Liberation Mono or 14 px Noto Sans with a line height of 80 and a tab size of 1, inline boxes, both directions, `overflow-wrap` `normal` and `anywhere`. `tools/oracle/capture-inline.sh` captures each case at dpr 1 and dpr 2: the block height, the x and baseline of each painted grapheme wider than 1/64 px, the inline box positions and the span background extents. `crates/sosie-core/tests/inline_parity.rs` requires the height exactly and every other value within 1/64 px.
-- Markdown pages: `tests/golden/page/markdown`. 82 fixtures from `tests/fixtures/github/markdown`, posted as comments to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh` on 2026-12-04, on a linux/amd64 host (AMD EPYC) after `verify.sh` passed on the same host. Geometry is in git, the 328 PNGs in `goldens-7`. 299 of the 300 PNGs of the 75 fixtures that `goldens-3` held on 2026-12-01 are equal byte for byte, and the last one pixel for pixel. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
-- Comment pages: `tests/golden/page/comment`. 40 of the same posted comments, 30 from issues 3, 4 and 5 and 10 from pull request 10 of `stickerdaniel/sosie-canary`, captured whole with their avatars by `tools/oracle/capture-comments.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T00:00:00Z. Geometry is in git, the 160 PNGs in `goldens-4`, the avatar in `tests/fixtures/github/avatars`. The crop is the comment's border box, with the header's menu control and the copy buttons masked. A capture fails when the comment ids on the page differ from the ids that `GET /repos/{repo}/issues/{n}/comments` lists. The stamp records the harness hash the capture ran with; the 2026-12-02 capture ran before that check, and the API listed exactly the 10 fixture ids on each page that day.
+- Markdown pages: `tests/golden/page/markdown`. 99 fixtures from `tests/fixtures/github/markdown`, posted as comments and descriptions to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh` on 2026-12-05, on a linux/amd64 Boat VM after `verify.sh` passed on the same host. Geometry is in git, the 396 PNGs in `goldens-11`. The bottom CSS px row of a horizontally scrolling code block varies between captures with the same stylesheets and geometry: it holds the code block background or the page background. Across `goldens-7`, `goldens-8` and `goldens-11`, this row is the only difference in `m43-pre-long-line` at 390 px; the other PNGs of the 82 fixtures `goldens-7` holds are equal byte for byte. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
+- Comment pages: `tests/golden/page/comment`. 54 of the same posted comments, 30 from issues 3, 4 and 5, 10 from pull request 10, 5 task lists from issue 16, 5 from pull request 17, 2 from issue 19 and 2 from pull request 20 of `stickerdaniel/sosie-canary`, captured whole with their avatars by `tools/oracle/capture-comments.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T00:00:00Z, and 2026-12-06T00:00:00Z for issues 16 and 19 and pull requests 17 and 20. Geometry is in git, the 216 PNGs in `goldens-12`, the avatar in `tests/fixtures/github/avatars`. The crop is the comment's border box, with the header's menu control and the copy buttons masked. Across `goldens-4`, `goldens-9` and `goldens-12`, the bottom code block row of `m34-rust` at 800 px is the only difference; the other PNGs of the 40 comments `goldens-4` holds are equal byte for byte. A capture fails when the comment ids on the page differ from the ids that `GET /repos/{repo}/issues/{n}/comments` lists. The stamp records the harness hash the capture ran with; the 2026-12-02 capture ran before that check, and the API listed exactly the 10 fixture ids on each page that day.
 - Review pages: `tests/golden/page/review`. 54 review threads and 5 whole reviews with the `COMMENT` event from `tests/fixtures/github/review`, posted to pull request 14 of `stickerdaniel/sosie-canary`, captured logged out by `tools/oracle/capture-reviews.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T12:00:00Z. The capture waits until GitHub's page has highlighted every deferred diff row and records the line texts and widths of each diff row, body and suggested row. Geometry is in git, the 236 PNGs in `goldens-6`. The crop is the border box of each thread and of each whole review's timeline item, with the comment menu (`.timeline-comment-actions`) masked. The capture ran on a GitHub-hosted `ubuntu-latest` runner (Intel Xeon Platinum 8573C, x86_64, run 46890691869) after `verify.sh` passed on the same runner. Run 46902212168 (Intel Xeon 6973P-C) captured again to add the diff row lines; its 236 PNGs equal `goldens-6` byte for byte, and the stamp records that runner. `tests/fixtures/github/review/api/highlight.json` holds the answers of `POST /markdown` for every highlighted block, and `resolved/` the resolved thread and review of each fixture; `resolved_fixtures_equal_a_fresh_resolve` checks both against a fresh resolve.
+- Task list review pages: `tests/golden/page/review-tasks`. 2 review threads and 1 whole review from `tests/fixtures/github/review-tasks`, posted to pull request 18 of `stickerdaniel/sosie-canary`, captured logged out by `tools/oracle/capture-reviews.sh <image> <out> tasks` at 390 and 800 px in light and dark, at the clock 2026-12-06T12:00:00Z, on a linux/amd64 Boat VM after `verify.sh` passed on the same host. Geometry is in git, the 12 PNGs in `goldens-10`. `resolved/` and `api/` hold the resolve of each fixture as for pull request 14.
 - `tests/golden/stamps.json` records the hashes of inputs, geometry, harness, fonts lock and bundle. `node tools/golden-stamp.mjs --check` fails on any drift.
 - `tools/oracle/capture.sh <image>` recaptures the synthetic text and paint goldens in the container, `tools/oracle/capture-inline.sh <image>` the inline geometry, `tools/oracle/capture-pages.sh <image> <out>` the Markdown pages.
 
 ## Gates
 
-Every gate compares sosie with the Chromium reference of [Goldens](#goldens). The page captures come from comments and reviews posted to [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary), at 390 and 800 px, in light and dark. The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) were captured on 2026-12-04. `crates/sosie-core/tests/spec_claims.rs` checks the two tables below against the gate constants and the goldens.
+Every gate compares sosie with the Chromium reference of [Goldens](#goldens). The page captures come from comments and reviews posted to [stickerdaniel/sosie-canary](https://github.com/stickerdaniel/sosie-canary), at 390 and 800 px, in light and dark. The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) were captured on 2026-12-05. `crates/sosie-core/tests/spec_claims.rs` checks the two tables below against the gate constants and the goldens.
 
 ### Suites
 
 | Suite | Chromium captures |
 | --- | --- |
-| Comments on issue and pull request pages | 160 |
-| Markdown bodies | 276 |
+| Comments on issue and pull request pages | 216 |
+| Markdown bodies | 348 |
 | Synthetic text and fills | 480 |
-| Review threads and whole reviews on a pull request page | 216 |
+| Review threads and whole reviews on a pull request page | 228 |
 
 ### Gate limits
 
@@ -388,27 +390,29 @@ Text captures: 384. Fill captures: 96. 56 captures lie above B, none above 1.5 %
 
 ### Markdown pages
 
-The 69 parity fixtures in 4 variants give 276 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
+The 87 parity fixtures in 4 variants give 348 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 138 | 0.3246 / 1.1926 % | 1.1511 % (dark-800/m09-mention) |
-| light | 138 | 0.3133 / 1.6373 % | 1.0729 % (light-390/m11-emoji-codes) |
+| dark | 174 | 0.3357 / 1.2519 % | 1.1511 % (dark-800/m09-mention) |
+| light | 174 | 0.3195 / 1.7023 % | 1.0729 % (light-390/m11-emoji-codes) |
 
-All 276 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
+All 348 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
+
+The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 20 % of the device pixels differ by more than 2 levels; the worst is 18.28 % (dark-800/k20-task-mixed-pull-body#0), on Chromium's native checkbox.
 
 ### Comment pages
 
-The 40 comments in 4 variants give 160 captures. Each runs twice, once with the posted body (`posted`) and once with the body marked as `POST /markdown` output (`markdown-endpoint`): 320 captures. A capture passes when the surface width and the header and body edges are within 0.5 px, the surface height within 1 px, the author and time label x within 0.5 px and their widths within 4/64 px, the body's line breaks, line widths and block edges pass the Markdown page gates, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. A pool is one origin in one theme over both pages and widths, with budget B.
+The 54 comments in 4 variants give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body marked as `POST /markdown` output (`markdown-endpoint`): 432 captures. A capture passes when the surface width and the header and body edges are within 0.5 px, the surface height within 1 px, the author and time label x within 0.5 px and their widths within 4/64 px, the body's line breaks, line widths and block edges pass the Markdown page gates, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. A pool is one origin in one theme over both pages and widths, with budget B.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 80 | 0.2360 / 0.9934 % | 0.4908 % (dark-390/m02-prose-wrap) |
-| posted light | 80 | 0.2283 / 1.2730 % | 0.4606 % (light-390/m05-strong-em) |
-| markdown-endpoint dark | 80 | 0.2360 / 0.9934 % | 0.4908 % (dark-390/m02-prose-wrap) |
-| markdown-endpoint light | 80 | 0.2283 / 1.2730 % | 0.4606 % (light-390/m05-strong-em) |
+| posted dark | 108 | 0.2352 / 0.9999 % | 0.4908 % (dark-390/m02-prose-wrap) |
+| posted light | 108 | 0.2247 / 1.2661 % | 0.4606 % (light-390/m05-strong-em) |
+| markdown-endpoint dark | 108 | 0.2352 / 0.9999 % | 0.4908 % (dark-390/m02-prose-wrap) |
+| markdown-endpoint light | 108 | 0.2247 / 1.2661 % | 0.4606 % (light-390/m05-strong-em) |
 
-All 320 captures pass every geometry gate. The largest masked share is 3.02 %.
+All 432 captures pass every geometry gate. The largest masked share is 3.02 %.
 
 ### Review pages
 
@@ -425,7 +429,22 @@ The 51 parity threads and the 3 whole reviews whose threads are all in the parit
 | markdown-endpoint review dark | 6 | 0.3304 / 1.1631 % | 0.3829 % (dark-390/review-6147768842) |
 | markdown-endpoint review light | 6 | 0.2903 / 1.2539 % | 0.3108 % (light-390/review-6151527002) |
 
-Run 46894223329 measured the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.34 to 0.98 % (`r1-deletion`), 0.56 to 3.13 % (`r1-wrap`) and 0.60 to 3.34 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.32 to 0.66 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
+Run 46894223329 measured the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.34 to 0.98 % (`r1-deletion`), 0.56 to 3.13 % (`r1-wrap`) and 0.60 to 3.34 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.32 to 0.66 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
+
+Pull request 18 has its own pools, so its captures leave the pools of pull request 14 unchanged. Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 gate runs.
+
+| Pool | Captures | Gate / strict | Worst capture |
+| --- | --- | --- | --- |
+| posted thread dark | 4 | 0.2846 / 1.2257 % | 0.3309 % (dark-390/t1-task-thread) |
+| posted thread light | 4 | 0.2646 / 1.5177 % | 0.3086 % (light-390/t1-task-thread) |
+| posted review dark | 2 | 0.5450 / 1.6143 % | 0.5464 % (dark-800/review-6199623565) |
+| posted review light | 2 | 0.5033 / 1.9258 % | 0.5039 % (light-800/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.2846 / 1.2257 % | 0.3309 % (dark-390/t1-task-thread) |
+| markdown-endpoint thread light | 4 | 0.2646 / 1.5177 % | 0.3086 % (light-390/t1-task-thread) |
+| markdown-endpoint review dark | 2 | 0.5450 / 1.6143 % | 0.5464 % (dark-800/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.5033 / 1.9258 % | 0.5039 % (light-800/review-6199623565) |
+
+All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 
 ### Determinism
 

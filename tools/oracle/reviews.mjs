@@ -3,15 +3,17 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { LAUNCH_ARGS, launch } from "./lib.mjs";
+import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
-const [outDir] = process.argv.slice(2);
-if (!outDir || outDir.startsWith("tests/golden")) {
-  console.error("usage: reviews.mjs <scratch-dir>");
+const [outDir, set = ""] = process.argv.slice(2);
+const CLOCKS = { "": "2026-12-02T12:00:00Z", tasks: "2026-12-06T12:00:00Z" };
+if (!outDir || outDir.startsWith("tests/golden") || !(set in CLOCKS)) {
+  console.error(`usage: reviews.mjs <scratch-dir> [${Object.keys(CLOCKS).filter(Boolean).join("|")}]`);
   process.exit(2);
 }
 
-export const CLOCK = new Date("2026-12-02T12:00:00Z");
+export const CLOCK = new Date(CLOCKS[set]);
 const DPR = 2;
 const VARIANTS = [
   ["light", 390],
@@ -19,7 +21,7 @@ const VARIANTS = [
   ["dark", 390],
   ["dark", 800],
 ];
-const DIR = "tests/fixtures/github/review";
+const DIR = set ? `tests/fixtures/github/review-${set}` : "tests/fixtures/github/review";
 const HYDRATION_TIMEOUT = 60000;
 const ATTEMPTS = 4;
 const RETRY_MS = 20000;
@@ -164,7 +166,7 @@ function measure({ sel, up, masks }) {
       const lines = textLines(el, (n) => n.parentElement.closest(TEXT) === el, left);
       if (lines.length) texts.push({ tag: el.matches(".blob-code-inner") ? "td" : el.tagName.toLowerCase(), lines });
     }
-    return { blocks, texts };
+    return { blocks, texts, tasks: window.sosieTasks.boxes(body, inBody) };
   };
   const threads = [...frame.matches("review-thread-collapsible") ? [frame] : frame.querySelectorAll("review-thread-collapsible")].map((t) => {
     const header = t.querySelector(":scope > div");
@@ -228,7 +230,7 @@ function crop(png, box) {
 const api = await apiThreadIds();
 const want = fixtures.map((f) => String(f.comment.id)).sort();
 const browser = await launch();
-const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), url: URL_, pages: [], fixtures: [], avatars: {} };
+const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), set, url: URL_, pages: [], fixtures: [], avatars: {} };
 mkdirSync(join(outDir, "avatars"), { recursive: true });
 
 async function capture(theme, width) {
@@ -247,6 +249,7 @@ async function capture(theme, width) {
     });
     const resp = await tab.goto(URL_, { waitUntil: "networkidle" });
     await tab.evaluate(() => document.fonts.ready);
+    await tab.evaluate(installTasks);
     await tab.mouse.move(0, 0);
     try {
       await tab.waitForFunction(hydration, { items: slim, ok: true }, { timeout: HYDRATION_TIMEOUT, polling: 100 });

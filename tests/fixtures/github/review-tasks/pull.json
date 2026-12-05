@@ -1,0 +1,37 @@
+{
+  "repo": "stickerdaniel/sosie-canary",
+  "number": 18,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/18",
+  "author": "stickerdaniel",
+  "base": "9a4170ff25785e4541de09b2e9a22264ab112934",
+  "head": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+  "mergeBase": "9a4170ff25785e4541de09b2e9a22264ab112934",
+  "files": [
+    {
+      "filename": "docs/release.md",
+      "status": "modified",
+      "previous_filename": null,
+      "patch": "@@ -1,5 +1,7 @@\n # Release\n \n-The release has three steps.\n+The release has four steps.\n \n Each step runs on main.\n+\n+Each step has an owner."
+    }
+  ],
+  "reviews": [
+    {
+      "id": 6199623565,
+      "state": "COMMENTED",
+      "body": "Task list fixtures in a whole review:\n\n- [x] read the diff\n- [ ] run the release steps\n  - [ ] tag the commit\n- [ ] approve the change once every step has run on main",
+      "body_html": "<p dir=\"auto\">Task list fixtures in a whole review:</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> read the diff</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> run the release steps\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> tag the commit</li>\n</ul>\n</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> approve the change once every step has run on main</li>\n</ul>",
+      "submitted_at": "2026-12-05T02:00:00Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    },
+    {
+      "id": 6199624397,
+      "state": "COMMENTED",
+      "body": "",
+      "body_html": "",
+      "submitted_at": "2026-12-05T02:00:05Z",
+      "user": "stickerdaniel",
+      "author_association": "OWNER"
+    }
+  ]
+}

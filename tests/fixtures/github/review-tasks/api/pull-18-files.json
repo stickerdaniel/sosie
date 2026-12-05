@@ -1,0 +1,14 @@
+[
+  {
+    "sha": "27e9ec99344a94c55699bf50d0b8122486c37d0d",
+    "filename": "docs/release.md",
+    "status": "modified",
+    "additions": 3,
+    "deletions": 1,
+    "changes": 4,
+    "blob_url": "https://github.com/stickerdaniel/sosie-canary/blob/96cdf8948d43e2448890a87a6243e2c27f88f3b4/docs%2Frelease.md",
+    "raw_url": "https://github.com/stickerdaniel/sosie-canary/raw/96cdf8948d43e2448890a87a6243e2c27f88f3b4/docs%2Frelease.md",
+    "contents_url": "https://api.github.com/repos/stickerdaniel/sosie-canary/contents/docs%2Frelease.md?ref=96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+    "patch": "@@ -1,5 +1,7 @@\n # Release\n \n-The release has three steps.\n+The release has four steps.\n \n Each step runs on main.\n+\n+Each step has an owner."
+  }
+]

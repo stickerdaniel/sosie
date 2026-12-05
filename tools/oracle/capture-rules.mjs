@@ -4,6 +4,7 @@ export const PROPS = [
   "borderTopWidth", "borderBottomWidth", "borderLeftWidth", "borderTopColor", "borderBottomColor", "borderLeftColor", "borderTopLeftRadius",
   "textDecorationLine", "textDecorationColor", "textDecorationThickness", "textUnderlineOffset",
   "listStyleType", "listStylePosition", "whiteSpace", "tabSize", "overflowWrap", "wordBreak", "verticalAlign", "height", "minHeight", "boxSizing",
+  "marginRight", "width", "columnGap", "gridTemplateRows", "maskSize",
 ];
 
 const PL = ["pl-c", "pl-c1", "pl-e", "pl-en", "pl-ent", "pl-k", "pl-kos", "pl-s", "pl-pds", "pl-smi", "pl-s1", "pl-v", "pl-sr", "pl-cce", "pl-mi", "pl-mb", "pl-md", "pl-mi1", "pl-mdr", "pl-mh", "pl-ms", "pl-ba", "pl-sg", "pl-corl", "pl-bu", "pl-ii", "pl-c2", "pl-sre", "pl-smw", "pl-mc", "pl-mi2", "pl-token", "pl-pse", "pl-v"];
@@ -22,6 +23,22 @@ export const RULES = {
   strong: "strong", em: "em", del: "del", "g-emoji": "g-emoji", br: "br",
   table: "table", th: "table th", td: "table td", tr: "table tr", "tr even": "table tbody tr:nth-child(2n)",
   ...Object.fromEntries(PL.map((c) => [c, `span.${c}`])),
+  "task input": "li.task-list-item > input.task-list-item-checkbox",
+  "task + task": ".task-list-item + .task-list-item",
+  "task container": ".base-task-list-item > [class*=container__]",
+  "task row": "div.position-relative[class*=task-list-item__]",
+  "task row inner": "div.position-relative[class*=task-list-item__] > .position-relative",
+  "task flex": "div[class*=task-list-item__]:not(.position-relative)",
+  "task handle box": "[class*=left-aligned-content__]",
+  "task handle": "[class*=drag-drop-container__]",
+  "task items": "[class*=checkbox-items__]",
+  "task checked": "[class*=taskStatusCheckbox]:checked",
+  "task check::before": "[class*=taskStatusCheckbox]:checked",
+  "task unchecked": "[class*=taskStatusCheckbox]:not(:checked)",
+  "task text": "[class*=task-list-html__]",
+  "task actions": "[class*=TaskListItemActionsContainer]",
+  "task nested": "[class*=container__] [class*=container__] > ul.base-list-item",
+  "task bullet": "[class*=ListItemContent__]",
 };
 
 export function readRules({ rules, props, ids }) {
@@ -29,12 +46,15 @@ export function readRules({ rules, props, ids }) {
     const box = document.getElementById(`issuecomment-${id}`).closest(".react-issue-comment, .timeline-comment, .js-timeline-item");
     return [...box.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
   });
+  const TASKS = ".contains-task-list, .base-task-list-item";
   const out = {};
   for (const [name, sel] of Object.entries(rules)) {
+    const task = name.startsWith("task ");
     for (const body of bodies) {
+      if (!task && body.querySelector(TASKS)) continue;
       const el = sel === "" ? body : body.querySelector(sel);
       if (!el) continue;
-      const cs = getComputedStyle(el);
+      const cs = getComputedStyle(el, name.endsWith("::before") ? "::before" : null);
       out[name] = Object.fromEntries(props.map((p) => [p, cs[p]]));
       break;
     }

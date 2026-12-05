@@ -1,9 +1,11 @@
 {
   "version": 1,
-  "captured": "2026-12-04T13:39:09.110Z",
+  "captured": "2026-12-05T03:56:43.947Z",
   "browser": "141.0.7390.37",
   "pages": [
     "https://github.com/stickerdaniel/sosie-canary/issues/15",
+    "https://github.com/stickerdaniel/sosie-canary/issues/16",
+    "https://github.com/stickerdaniel/sosie-canary/issues/19",
     "https://github.com/stickerdaniel/sosie-canary/issues/3",
     "https://github.com/stickerdaniel/sosie-canary/issues/4",
     "https://github.com/stickerdaniel/sosie-canary/issues/5",
@@ -11,112 +13,142 @@
     "https://github.com/stickerdaniel/sosie-canary/issues/7",
     "https://github.com/stickerdaniel/sosie-canary/issues/8",
     "https://github.com/stickerdaniel/sosie-canary/issues/9",
-    "https://github.com/stickerdaniel/sosie-canary/pull/10"
+    "https://github.com/stickerdaniel/sosie-canary/pull/10",
+    "https://github.com/stickerdaniel/sosie-canary/pull/17",
+    "https://github.com/stickerdaniel/sosie-canary/pull/20"
   ],
   "stylesheets": [
     {
-      "url": "https://github.githubassets.com/assets/10229.365f74ec0b496212.module.css",
-      "sha256": "d0989c44088b92a7ade4405e535e6830a782f5335b821dd4f4f68e97b7b2a4e6"
+      "url": "https://github.githubassets.com/assets/10005.4959da64324bca8d.module.css",
+      "sha256": "9c4df526a3797632e6d728baf3d647af1ac73e7bee7b413b5e596bea6273c1b5"
     },
     {
-      "url": "https://github.githubassets.com/assets/10713.ee937ae1260fc4f3.module.css",
-      "sha256": "1abba8f41993d9c1837be029e66b5fdcfc08ae9f9098576c0e64135d2348cadb"
+      "url": "https://github.githubassets.com/assets/10583.e79f5e327d1edf4d.module.css",
+      "sha256": "8dcef698651b6d97d344ae09a05eb7b63bb14943e648bcdec98c3d412781d2a8"
     },
     {
-      "url": "https://github.githubassets.com/assets/11679.be542168be92b9d7.module.css",
-      "sha256": "b7ad938643a6c056e1e7c4846fc368c52f0c55066f082a6b80d413755fdcd2aa"
+      "url": "https://github.githubassets.com/assets/11679.ea3ea4365dcb570a.module.css",
+      "sha256": "c7ac09e9a7b073981cbae5b8b320235b5a113fc4ccd8bc372d8b65e634cc5ad4"
     },
     {
-      "url": "https://github.githubassets.com/assets/13772.ace470e0b88e587d.module.css",
-      "sha256": "2d9770f0a65e061389d3f0102c830656ba2e792bd971316d0be680dbaf8226f4"
+      "url": "https://github.githubassets.com/assets/21458.9f7758b3754d6b18.module.css",
+      "sha256": "fd29996f295e0c980ab6775c46dad54387bccc9a9a89a0ba073ac00605849ada"
     },
     {
-      "url": "https://github.githubassets.com/assets/28108.d13f8c0f2122fcbf.module.css",
-      "sha256": "ad2478a4ba34a6db82b576d9b3554cd43bcaccccb8aab47eefb03325702de77e"
+      "url": "https://github.githubassets.com/assets/25854.f6e60bb902bbf94a.module.css",
+      "sha256": "1a2d8ae644a8e6e68a8e166523b14a86adbf9eda8873dc116a63a0a60e650617"
     },
     {
-      "url": "https://github.githubassets.com/assets/298.a455d7295a80aeb1.module.css",
-      "sha256": "a3007f9e26022a23bc425d8994d5f53a312ae3f4a8db342f782cb797f27f5887"
+      "url": "https://github.githubassets.com/assets/30615.e7309f80e298b67b.module.css",
+      "sha256": "3afde42910eb423c688c6537f8bdf442362412a30b1de3a556d687f632461344"
     },
     {
       "url": "https://github.githubassets.com/assets/34019.bfb8914ff80c6fc3.module.css",
       "sha256": "ae1392eeb5b83f4e7f86eebb87776208f9332d77dc26f4bb960d19a648db3e1d"
     },
     {
-      "url": "https://github.githubassets.com/assets/36448.88bae9af4329eb01.module.css",
-      "sha256": "f864098c44a90a77409d4e504959e1c8e08d8a242bd1cadde3140576c74cd221"
+      "url": "https://github.githubassets.com/assets/35744.f118cb3cebaf8d7b.module.css",
+      "sha256": "d82497f5adfa8b3bd49cb3bbe81c043f99cdede7c56a0c89f235f83f19d45535"
     },
     {
-      "url": "https://github.githubassets.com/assets/38884.30a378acae6d9f4d.module.css",
-      "sha256": "a3c28a3b9364ca6aa790c4c55cdb7c2b58cfb5bb623db1c8a532cf42f7351e2a"
+      "url": "https://github.githubassets.com/assets/38884.6dab658a465d5862.module.css",
+      "sha256": "ab039837f621b7dcb42e569178a39c6b82ebf890256e4c4990e023b9638efbe8"
     },
     {
-      "url": "https://github.githubassets.com/assets/38963.42a648ecf33b9bb4.module.css",
-      "sha256": "8d1b303cfe45bba138845cfe435ecd7a1f986880a6f8746c982168a92c039534"
+      "url": "https://github.githubassets.com/assets/38963.fbb08df8fa516c61.module.css",
+      "sha256": "2348a6ac36efc0648dfbf633497eb2602338ac3cd132f09207122ec0395705eb"
     },
     {
-      "url": "https://github.githubassets.com/assets/40544.7617274c466d479d.module.css",
-      "sha256": "557b5d4c332b0f07ecdeef20c18cffcc6c38118f6eb9aa2b46005b2a6ab3e36b"
+      "url": "https://github.githubassets.com/assets/40544.11554a5a20464282.module.css",
+      "sha256": "6c6c97085bf1ac834e63d16a73f770b2fa6df9dc5f0775a95e63cd5c2a05ae46"
     },
     {
-      "url": "https://github.githubassets.com/assets/43691.1902308e3122b963.module.css",
-      "sha256": "86426a7e3f641e3a072253b68fa513fb45f83bdccda6abf12d71cdf0eb662b53"
+      "url": "https://github.githubassets.com/assets/41196.e2561499842852a1.module.css",
+      "sha256": "9db34fea6a4a78d3de047585902085fd7c78d2a9eeb24ada330ad526b03c6829"
     },
     {
-      "url": "https://github.githubassets.com/assets/44406.1d7467fd286d0ff3.module.css",
-      "sha256": "3de695c8c33089806d1be211dc307a2436663d163667981dff2bd500f6dec9fe"
+      "url": "https://github.githubassets.com/assets/41907.00bbb8b5d0c0f635.module.css",
+      "sha256": "0992a3bfa137a03471bdfb6418a7a42691acf405cfb5dde2f557fb1dd999fc6e"
     },
     {
-      "url": "https://github.githubassets.com/assets/53531.89013958f6db45aa.module.css",
-      "sha256": "f086b00c291aab4da6518d091aa2e344e86a6d9f554db6e46cead03c49097e3a"
+      "url": "https://github.githubassets.com/assets/43691.59edaabbbf96abed.module.css",
+      "sha256": "15fcd17fc58c1e919b82953bbcab74987f64f03e94ffa50bbac3b7a136eaed66"
     },
     {
-      "url": "https://github.githubassets.com/assets/53551.012edb0da1e421bc.module.css",
-      "sha256": "0ba547ba0a111f472ca8cbbdcbccf794623d42f521d8e0b42dabb15f60df0a9f"
+      "url": "https://github.githubassets.com/assets/48398.4f98617e18dfb9d9.module.css",
+      "sha256": "71005ce6ab0e0a74d3ca11fd1d0df3e74af14cbe591b6b1adcaf62539f37888c"
     },
     {
-      "url": "https://github.githubassets.com/assets/60677.9dcd089b9c465481.module.css",
-      "sha256": "ec24454504cce35fb752889301d8795ebc4328d4a95293615797891f711faaef"
+      "url": "https://github.githubassets.com/assets/4971.96ba6380f826e48f.module.css",
+      "sha256": "26604c4bdbf41a4816f56b17654b1563c1b414f9c0b53caff873d4d814fb8ef8"
     },
     {
-      "url": "https://github.githubassets.com/assets/64392.5f578e4bf53b8cc1.module.css",
-      "sha256": "cc0dacccf95791e822e209a42beb465267e4ab275b452890e1e38651b4c9485c"
+      "url": "https://github.githubassets.com/assets/51873.10ed0b428f1b74e8.module.css",
+      "sha256": "4a8d57290b350b77db70073977a2b3d6e8c59420d4a89c3c8db06ee64b0b4fb9"
     },
     {
-      "url": "https://github.githubassets.com/assets/71142.5b8f6a97c0dee40e.module.css",
-      "sha256": "e0e59df583acc61aa8216dbbfdb8afb6fa9210c9d0e1e682b27686f626a20948"
+      "url": "https://github.githubassets.com/assets/53551.c7e70f365c02cd95.module.css",
+      "sha256": "056ddf350acb490ec41464f976486fa9386c309bef54ef52e2fe12f19875e919"
     },
     {
-      "url": "https://github.githubassets.com/assets/7207.995e09956777dc62.module.css",
-      "sha256": "a3ac0cf2293e9fc619a47fbe6347895dac7b9f41aa9053c95e75cd3792fbf69f"
+      "url": "https://github.githubassets.com/assets/60677.3b95eed8f7a14ac9.module.css",
+      "sha256": "a0f5e344c70967354d9eee91a2608c753e2d3d5e531b40e963fd1cf05a9b48dc"
     },
     {
-      "url": "https://github.githubassets.com/assets/78097.ce83aa40cd4d3dac.module.css",
-      "sha256": "325b5a94a688956488366d96fc5a7b911fde3f2ef8010447678f8e80993058d3"
+      "url": "https://github.githubassets.com/assets/64392.1237cce358ba34a7.module.css",
+      "sha256": "9d928b581187e7424a05a13f6e375337b53071cf03752e87a318f48871fb9315"
     },
     {
-      "url": "https://github.githubassets.com/assets/81758.9529050949488b5c.module.css",
-      "sha256": "3686bcf9356911db112e2e10ede0fc06b95bd88607b8dff096531bfa7f105179"
+      "url": "https://github.githubassets.com/assets/64471.1040a2be1cf58f77.module.css",
+      "sha256": "1a5f39c61737f00155baa52a8f2998c905d02156bfeec6e76bfc2a24399fd79e"
     },
     {
-      "url": "https://github.githubassets.com/assets/94363.0ca6a6aee4423d12.module.css",
-      "sha256": "5f9e12e36c80162e67e94b3e55a81125e592b1ab222dd927fa8ca2ec700930c1"
+      "url": "https://github.githubassets.com/assets/64975.fae75b24b3817daa.module.css",
+      "sha256": "1bb0f2a198bb31a755396d03b0f7631a96b733295bd25967165f2c3b8f2a6bfb"
     },
     {
-      "url": "https://github.githubassets.com/assets/97366.98a614d2d5184ac6.module.css",
-      "sha256": "51ad045925267fec647168e904ee8f51ac4b537620f4c01811f258ac1ebe8649"
+      "url": "https://github.githubassets.com/assets/6578.440a012ee895b59d.module.css",
+      "sha256": "42c70c6120cca687f3d1f11775ff1ef4c95de6f070b4500b1aced177e05f8fff"
     },
     {
-      "url": "https://github.githubassets.com/assets/98806.84b3cfa23fa142f8.module.css",
-      "sha256": "82d6fdfe14b39eeeccd7f46152715734f13cc9e71cd41bf92bb3ed8422c3c32d"
+      "url": "https://github.githubassets.com/assets/71875.ea2738f437501015.module.css",
+      "sha256": "0acfec69d7c7b0ed897cc231497d13621900da124258f9b911582955f802a7d8"
+    },
+    {
+      "url": "https://github.githubassets.com/assets/7207.1e16fa1f3ea97b4f.module.css",
+      "sha256": "dd8675ef474180f13c3b48c444fa2d0d5eea93a5ec52c7fbadb2876eae90ee01"
+    },
+    {
+      "url": "https://github.githubassets.com/assets/75075.f2ea0781c8316695.module.css",
+      "sha256": "2edd6cc4c13214a2c40894c312082293fb4f18e964553566b5c28ba747d6ad1c"
+    },
+    {
+      "url": "https://github.githubassets.com/assets/81758.4901742c71d4de58.module.css",
+      "sha256": "6a9972f159384d944636a38f6371cc7518e406ab07724289843532d907038f42"
+    },
+    {
+      "url": "https://github.githubassets.com/assets/92857.29f2787b1a266088.module.css",
+      "sha256": "9f74c41cbfff8414da04938a8a08233cf9852897a378e11a6761e9f742d52459"
+    },
+    {
+      "url": "https://github.githubassets.com/assets/94363.83ec15585ad56a92.module.css",
+      "sha256": "98863bd203099b9d4f9572627ccf104dcc9c7a71232e6727e196dd13ccd1209e"
+    },
+    {
+      "url": "https://github.githubassets.com/assets/94519.aff99ccb65cdcc34.module.css",
+      "sha256": "8c7b8022a814e9617798cf373543d5365d03e370730cd407ba4d2a085279b852"
+    },
+    {
+      "url": "https://github.githubassets.com/assets/97366.b762c9423c746c3a.module.css",
+      "sha256": "3a3eb034b3ff2b4591561c5d4178f2ceb62f42738aaf233276f829444c19ab04"
     },
     {
       "url": "https://github.githubassets.com/assets/actions-812c5f76c57dce11.css",
       "sha256": "1c0fa63ca02fac563891996f1e8ff6712c8faa89c55d33478ace384ebf78419c"
     },
     {
-      "url": "https://github.githubassets.com/assets/app-runtime.831384b7150c9495.module.css",
-      "sha256": "18d34c696c9ab598905426e1fcbd6643baed1fcced8bb1a12ee9d7e709dd8fa9"
+      "url": "https://github.githubassets.com/assets/app-runtime.ab82c7019c867706.module.css",
+      "sha256": "384aa3b1794235edda616a4968efc91c74c9f8e5689320577e6e26f6e13a6f1c"
     },
     {
       "url": "https://github.githubassets.com/assets/code-5fc5d14af880ef6c.css",
@@ -139,8 +171,8 @@
       "sha256": "5e810a71bed045c39bfe5663e4e96aed6f6ff419a1515285149183ecb3c23ea9"
     },
     {
-      "url": "https://github.githubassets.com/assets/global-0205e15f8e92a107.css",
-      "sha256": "c7c140cc6157f4ec7d9c5146d5e9e9736abb3dcd8b8ac15eaef2ee7bf07cabe1"
+      "url": "https://github.githubassets.com/assets/global-007b689e12d361d7.css",
+      "sha256": "a5e30f06c7689674d7cbc0ae04d12e810c22e076cb273783cb5de575bf2a955a"
     },
     {
       "url": "https://github.githubassets.com/assets/light_high_contrast-bb77a780db30c175.css",
@@ -171,20 +203,16 @@
       "sha256": "22c65418eae3cc12bc152cf04dbc4cce6ec7a80981eaa2ddfb97436dd07a4137"
     },
     {
-      "url": "https://github.githubassets.com/assets/pull-requests.da2235a1c6c2107c.module.css",
-      "sha256": "fc1c2dcdbc738c79bdf09adbc36f81d3e30ff4ec7ce16be6591e7cec914dfd22"
+      "url": "https://github.githubassets.com/assets/pull-requests.c0a6f7715065cfa6.module.css",
+      "sha256": "f4b5e857c548cfd9391d58692babe41caf51a25a4ce6a1523c0b80117674401f"
     },
     {
-      "url": "https://github.githubassets.com/assets/react-core.8d53e50a06720861.module.css",
-      "sha256": "cff577e560603bd41204c365fd3da6fce2c9415fb3c922e930996fecfaee9163"
+      "url": "https://github.githubassets.com/assets/react-core.10107776413acc8b.module.css",
+      "sha256": "bd783405aedac826c2e6de09e3caa12c3fa4362aa3d657c658ba08f002d3aeb3"
     },
     {
-      "url": "https://github.githubassets.com/assets/repo.5c5eff1c05e52a80.module.css",
-      "sha256": "977410fa7f7950bd5d09df2905ad99fd40e154fdfd2f8b4dd0708237331404c2"
-    },
-    {
-      "url": "https://github.githubassets.com/assets/repo.ea3e2da5a4856b73.module.css",
-      "sha256": "173c3514ca631a44d58916e07af0b984ebf427c7d593cb3ce89e88ce6bfad78e"
+      "url": "https://github.githubassets.com/assets/repo.a76b663edbe6bead.module.css",
+      "sha256": "a439d769cd7622a6f46a8b0909e1293314a5a6b534e55885baff702d7f13179b"
     },
     {
       "url": "https://github.githubassets.com/assets/repository-ac5b3585576793ca.css",

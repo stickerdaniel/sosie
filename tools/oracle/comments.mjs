@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { LAUNCH_ARGS, launch } from "./lib.mjs";
+import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
 const [outDir] = process.argv.slice(2);
@@ -12,6 +13,7 @@ if (!outDir || outDir.startsWith("tests/golden")) {
 }
 
 export const CLOCK = new Date("2026-12-02T00:00:00Z");
+const TASK_CLOCK = new Date("2026-12-06T00:00:00Z");
 const DPR = 2;
 const VARIANTS = [
   ["light", 390],
@@ -20,11 +22,16 @@ const VARIANTS = [
   ["dark", 800],
 ];
 const PAGES = [
-  "https://github.com/stickerdaniel/sosie-canary/issues/3",
-  "https://github.com/stickerdaniel/sosie-canary/issues/4",
-  "https://github.com/stickerdaniel/sosie-canary/issues/5",
-  "https://github.com/stickerdaniel/sosie-canary/pull/10",
+  ["https://github.com/stickerdaniel/sosie-canary/issues/3", CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/issues/4", CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/issues/5", CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/pull/10", CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/issues/16", TASK_CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/pull/17", TASK_CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/issues/19", TASK_CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/pull/20", TASK_CLOCK],
 ];
+const URLS = PAGES.map(([url]) => url);
 const HYDRATION_TIMEOUT = 60000;
 const ATTEMPTS = 4;
 const RETRY_MS = 20000;
@@ -33,8 +40,8 @@ const sha = (b) => createHash("sha256").update(b).digest("hex");
 const fixtures = readdirSync("tests/fixtures/github/markdown")
   .filter((n) => n.endsWith(".json"))
   .map((n) => JSON.parse(readFileSync(`tests/fixtures/github/markdown/${n}`, "utf8")))
-  .filter((f) => f.suite === "parity" && PAGES.includes(f.page.url));
-const pages = PAGES.map((url) => ({ url, kind: fixtures.find((f) => f.page.url === url).page.kind, fixtures: fixtures.filter((f) => f.page.url === url) }));
+  .filter((f) => f.suite === "parity" && f.surface !== "description" && URLS.includes(f.page.url));
+const pages = PAGES.map(([url, clock]) => ({ url, clock, kind: fixtures.find((f) => f.page.url === url).page.kind, fixtures: fixtures.filter((f) => f.page.url === url) }));
 
 async function apiIds(url) {
   const [, owner, repo, , number] = new URL(url).pathname.split("/");
@@ -77,32 +84,23 @@ function pageRule(ids) {
   return { forms, onPage: [...new Set(onPage)], missing: ids.filter((id) => !onPage.includes(String(id))) };
 }
 
-function stale(fixtures) {
-  const shape = (root) => {
-    const out = [];
-    const walk = (n) => {
-      for (const c of n.children) {
-        if (c.classList.contains("zeroclipboard-container")) continue;
-        out.push(c.tagName.toLowerCase());
-        walk(c);
-      }
-    };
-    walk(root);
-    return out.join(" ");
-  };
-  return fixtures
+function stale({ kind, list }) {
+  const T = window.sosieTasks;
+  return list
     .filter(({ id, html }) => {
       const anchor = document.getElementById(`issuecomment-${id}`);
       const box = anchor.closest('[data-testid^="timeline-row-border-"]') ?? anchor.closest(".timeline-comment") ?? anchor.querySelector(".timeline-comment");
       const body = [...box.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
       const want = document.createElement("template");
       want.innerHTML = html;
-      return shape(body) !== shape(want.content);
+      const unhydrated = kind === "issue" && body.querySelector(".contains-task-list") && !body.querySelector(".base-task-list-item");
+      return unhydrated || T.shape(body) !== T.shape(want.content) || T.identity(body) !== T.identity(want.content);
     })
     .map(({ id }) => id);
 }
 
 function measure({ id, kind }) {
+  const T = window.sosieTasks;
   const anchor = document.getElementById(`issuecomment-${id}`);
   const frame = anchor.closest('[data-testid^="timeline-row-border-"]') ?? anchor.closest(".timeline-comment") ?? anchor.querySelector(".timeline-comment");
   const f = frame.getBoundingClientRect();
@@ -127,17 +125,21 @@ function measure({ id, kind }) {
   };
   const inBody = (q) => ({ x: r3(q.left - bodyBox.left), y: r3(q.top - bodyBox.top), w: r3(q.width), h: r3(q.height) });
   const blocks = [];
-  const BLOCK = "p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,hr,pre,div.highlight,table,details,dl,section";
-  for (const el of body.querySelectorAll(BLOCK)) blocks.push({ tag: el.tagName.toLowerCase(), ...inBody(el.getBoundingClientRect()) });
+  const BLOCK = `p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,hr,pre,div.highlight,table,details,dl,section,${T.ROW}`;
+  for (const el of body.querySelectorAll(BLOCK)) {
+    const tag = T.blockTag(el);
+    if (tag) blocks.push({ tag, ...inBody(el.getBoundingClientRect()) });
+  }
   const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const texts = [];
-  for (const el of body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,pre")) {
+  const OWNERS = `p,h1,h2,h3,h4,h5,h6,li,pre,${T.TEXT}`;
+  for (const el of body.querySelectorAll(OWNERS)) {
     const lines = [];
     let cur = null;
     let prev = null;
     const range = document.createRange();
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.parentElement.closest("p,h1,h2,h3,h4,h5,h6,li,pre") === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+      acceptNode: (n) => (n.parentElement.closest(OWNERS) === el ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
     });
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       for (const { segment, index } of seg.segment(node.data)) {
@@ -164,7 +166,7 @@ function measure({ id, kind }) {
         }
       }
     }
-    if (lines.length) texts.push({ tag: el.tagName.toLowerCase(), lines: lines.map((l) => ({ text: l.text, x: Number.isFinite(l.left) ? r3(l.left - bodyBox.left) : 0, w: Number.isFinite(l.left) ? r3(l.right - l.left) : 0 })) });
+    if (lines.length) texts.push({ tag: T.textTag(el), lines: lines.map((l) => ({ text: l.text, x: Number.isFinite(l.left) ? r3(l.left - bodyBox.left) : 0, w: Number.isFinite(l.left) ? r3(l.right - l.left) : 0 })) });
   }
   const parts = [];
   const textRect = (el) => {
@@ -208,6 +210,7 @@ function measure({ id, kind }) {
     body: rel({ left: bodyBox.left, top: bodyBox.top, width: bodyBox.width, height: bodyBox.height }),
     blocks,
     texts,
+    tasks: T.boxes(body, inBody),
     parts,
     masks,
     label,
@@ -237,17 +240,22 @@ async function capture(theme, width, page) {
   const parity = page.fixtures.map((f) => ({ id: f.id, html: f.bodyHtml }));
   for (let attempt = 1; ; attempt++) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: DPR, colorScheme: theme, locale: "en-US", timezoneId: "UTC" });
-    await context.clock.setFixedTime(CLOCK);
+    await context.clock.setFixedTime(page.clock);
     const tab = await context.newPage();
     const css = [];
     const avatars = new Map();
     tab.on("response", async (r) => {
       const type = r.request().resourceType();
-      if (type === "stylesheet" && r.ok()) css.push({ url: r.url(), sha256: sha(await r.body()) });
-      if (type === "image" && r.url().startsWith("https://avatars.githubusercontent.com/") && r.ok()) avatars.set(r.url(), { body: await r.body(), type: r.headers()["content-type"] });
+      try {
+        if (type === "stylesheet" && r.ok()) css.push({ url: r.url(), sha256: sha(await r.body()) });
+        if (type === "image" && r.url().startsWith("https://avatars.githubusercontent.com/") && r.ok()) avatars.set(r.url(), { body: await r.body(), type: r.headers()["content-type"] });
+      } catch (e) {
+        if (!tab.isClosed()) throw e;
+      }
     });
     const resp = await tab.goto(page.url, { waitUntil: "networkidle" });
     await tab.evaluate(() => document.fonts.ready);
+    await tab.evaluate(installTasks);
     await tab.mouse.move(0, 0);
     try {
       await tab.waitForFunction(hydration, { ids, ok: true }, { timeout: HYDRATION_TIMEOUT, polling: 100 });
@@ -255,7 +263,7 @@ async function capture(theme, width, page) {
     const before = await tab.evaluate(hydration, { ids, ok: false });
     if (before.problems.length) throw new Error(`hydration incomplete after ${HYDRATION_TIMEOUT / 1000} s in ${variant} ${page.url}: ${before.problems.join("; ")}`);
     await tab.waitForTimeout(1000);
-    const old = await tab.evaluate(stale, parity);
+    const old = await tab.evaluate(stale, { kind: page.kind, list: parity });
     if (old.length) {
       await context.close();
       if (attempt === ATTEMPTS) throw new Error(`page HTML differs from the fixture HTML after ${ATTEMPTS} loads in ${variant} ${page.url}: ${old.join(", ")}`);
@@ -270,7 +278,7 @@ async function capture(theme, width, page) {
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { ids, ok: false });
     if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);
-    stamp.pages.push({ variant, url: page.url, kind: page.kind, status: resp.status(), forms: rule.forms, fixtures: ids.length, apiIds: page.api.length, stylesheets: css });
+    stamp.pages.push({ variant, url: page.url, kind: page.kind, clock: page.clock.toISOString(), status: resp.status(), forms: rule.forms, fixtures: ids.length, apiIds: page.api.length, stylesheets: css });
     for (const f of page.fixtures) {
       const geo = await tab.evaluate(measure, { id: f.id, kind: page.kind });
       const png = crop(shot, geo.frame);
@@ -285,7 +293,7 @@ async function capture(theme, width, page) {
         stamp.avatars[avatar] = { url: avatarUrl, type: a.type, bytes: a.body.length };
       }
       writeFileSync(join(outDir, variant, `${f.key}.png`), png);
-      writeFileSync(join(outDir, variant, `${f.key}.json`), JSON.stringify({ key: f.key, variant, viewport: width, kind: page.kind, avatar, ...geometry }) + "\n");
+      writeFileSync(join(outDir, variant, `${f.key}.json`), JSON.stringify({ key: f.key, variant, viewport: width, kind: page.kind, clock: page.clock.toISOString(), avatar, ...geometry }) + "\n");
       writeFileSync(join(outDir, variant, `${f.key}.html`), html);
       const masked = geometry.masks.reduce((s, m) => s + m.w * m.h, 0);
       stamp.fixtures.push({ key: f.key, variant, page: page.url, crop: geometry.frame, label: geometry.label, maskedShare: +(masked / (geometry.frame.w * geometry.frame.h)).toFixed(4), avatar, png: sha(png) });

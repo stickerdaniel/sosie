@@ -566,6 +566,7 @@ impl Row {
                 Inline::Box(InlineBox {
                     width: 2.0 * ARROW_GAP + ARROW_LENGTH,
                     height: ARROW_RAISE + ARROW_HEAD,
+                    ..InlineBox::default()
                 }),
                 Inline::Text {
                     text: collapse_white_space(&format_value(metric.after, &metric.unit)),

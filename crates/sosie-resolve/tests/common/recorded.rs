@@ -110,17 +110,19 @@ pub fn link(url: &str, fetch: &Recorded) -> Result<Resolved, ResolveError> {
 }
 
 pub fn canary_comment(id: u64, issue: u64) -> Vec<(Request, Response)> {
+    let page = recorded(&format!("links/issue-{issue}.json"));
+    let pull = serde_json::from_slice::<Value>(&page)
+        .unwrap()
+        .get("pull_request")
+        .is_some();
     let mut answers = vec![
         (
             get(comment_url(CANARY, id), Accept::Html),
             ok(recorded(&format!("links/comment-{id}.json"))),
         ),
-        (
-            get(issue_url(CANARY, issue), Accept::Html),
-            ok(recorded(&format!("links/issue-{issue}.json"))),
-        ),
+        (get(issue_url(CANARY, issue), Accept::Html), ok(page)),
     ];
-    if issue != 10 {
+    if !pull {
         answers.push((get(AVATAR, Accept::Any), ok(recorded(AVATAR_FILE))));
     }
     answers

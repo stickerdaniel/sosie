@@ -179,6 +179,7 @@ fn an_inline_box_sits_on_the_baseline_and_raises_the_line() {
             Inline::Box(InlineBox {
                 width: 20.0,
                 height: 40.0,
+                ..InlineBox::default()
             }),
             text(" name", WhiteSpace::Normal),
         ],
@@ -2142,7 +2143,11 @@ fn padded(
 }
 
 fn inline_box(width: f32, height: f32) -> Inline {
-    Inline::Box(InlineBox { width, height })
+    Inline::Box(InlineBox {
+        width,
+        height,
+        ..InlineBox::default()
+    })
 }
 
 fn assert_chromium_rows(rows: impl IntoIterator<Item = ChromiumRow>) {
@@ -2634,6 +2639,7 @@ fn an_inline_box_before_a_break_spaces_space_keeps_its_line() {
             Inline::Box(InlineBox {
                 width: 6.0,
                 height: 20.0,
+                ..InlineBox::default()
             }),
             text(B, " ", 16.0),
             text(W, "\n", 80.0),
@@ -2672,6 +2678,7 @@ fn an_inline_box_before_pre_whitespace_breaks_like_chromium() {
         Inline::Box(InlineBox {
             width: side,
             height: side,
+            ..InlineBox::default()
         })
     };
     let text = |white_space, t: &str| Inline::Text {

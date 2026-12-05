@@ -729,6 +729,7 @@ fn surface(
         session.get(format!("{API}/repos/{}", spec.repo))?;
         let html = body_html(&session, &spec.repo, &spec.body, &mut warnings, 0)?;
         return Ok(Resolved::Markdown(MarkdownSurface {
+            page: None,
             body: Html {
                 html,
                 origin: Origin::MarkdownEndpoint,

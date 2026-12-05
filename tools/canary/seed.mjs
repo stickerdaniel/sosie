@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES } from "./fixtures/markdown.mjs";
+import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B } from "./fixtures/markdown.mjs";
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
 const API = "https://api.github.com";
@@ -70,8 +70,12 @@ function pages() {
   fallbackIssues.forEach((issue, i) => out.push({ page: issue.key, comments: fallback.slice(i * PER_PAGE, (i + 1) * PER_PAGE) }));
   out.push({ page: TABLE_ISSUE.key, comments: TABLES.map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: PULL.key, comments: SUPPORTED.filter((c) => ON_PULL.includes(c.key)).map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: TASK_ISSUE.key, comments: TASKS_ISSUE.map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: TASK_PULL.key, comments: TASKS_PULL.map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: TASK_ISSUE_B.key, comments: TASKS_ISSUE_B.map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: TASK_PULL_B.key, comments: TASKS_PULL_B.map((c) => ({ ...c, suite: "parity" })) });
   const placed = out.flatMap((p) => p.comments).length;
-  const total = SUPPORTED.length + FALLBACK.length + TABLES.length;
+  const total = SUPPORTED.length + FALLBACK.length + TABLES.length + TASKS_ISSUE.length + TASKS_PULL.length + TASKS_ISSUE_B.length + TASKS_PULL_B.length;
   if (placed !== total) throw new Error(`placed ${placed} of ${total} fixtures`);
   if (out.some((p) => p.comments.length > PER_PAGE)) throw new Error(`a page holds more than ${PER_PAGE} fixtures`);
   return out;
@@ -112,7 +116,7 @@ async function record(c, page, comment, again = false) {
     key: c.key,
     suite: c.suite,
     element: c.element ?? null,
-    page: { kind: page.key === PULL.key ? "pull" : "issue", number: page.number, url: page.url },
+    page: { kind: page.kind, number: page.number, url: page.url },
     id: comment.id,
     url: comment.url,
     createdAt: posted.created_at,
@@ -123,16 +127,44 @@ async function record(c, page, comment, again = false) {
   writeFileSync(file, JSON.stringify(fixture, null, 2) + "\n");
 }
 
+async function describe(d) {
+  const file = `${FIXTURES}/${d.key}.json`;
+  const page = { key: d.page, ...index.markdown[d.page] };
+  if (dry || (existsSync(file) && !refresh)) return;
+  const posted = await call("GET", `/repos/${REPO}/issues/${page.number}`);
+  const rendered = await call("POST", "/markdown", { text: posted.body, mode: "gfm", context: REPO }, "text/html");
+  const fixture = {
+    key: d.key,
+    suite: "parity",
+    element: null,
+    surface: "description",
+    page: { kind: page.kind, number: page.number, url: page.url },
+    id: posted.id,
+    url: page.url,
+    createdAt: posted.created_at,
+    body: posted.body,
+    bodyHtml: posted.body_html,
+    markdownHtml: rendered,
+  };
+  writeFileSync(file, JSON.stringify(fixture, null, 2) + "\n");
+}
+
+async function pull(p) {
+  if (index.markdown[p.key]) return;
+  const main = dry ? null : await call("GET", `/repos/${REPO}/git/ref/heads/main`);
+  await write(`${p.key}-branch`, "POST", `/repos/${REPO}/git/refs`, { ref: `refs/heads/${p.branch}`, sha: main?.object.sha }, (j) => ({ ref: j.ref, sha: j.object.sha }));
+  await write(`${p.key}-file`, "PUT", `/repos/${REPO}/contents/${p.path}`, { message: p.message, content: Buffer.from(p.content).toString("base64"), branch: p.branch }, (j) => ({ sha: j.commit.sha }));
+  await write(p.key, "POST", `/repos/${REPO}/pulls`, { title: p.title, head: p.branch, base: "main", body: p.body }, (j) => ({ kind: "pull", number: j.number, id: j.id, url: j.html_url, head: j.head.sha }));
+}
+
 async function main() {
-  for (const issue of [...ISSUES, TABLE_ISSUE]) {
+  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B]) {
     await write(issue.key, "POST", `/repos/${REPO}/issues`, { title: issue.title, body: issue.body }, (j) => ({ kind: "issue", number: j.number, id: j.id, url: j.html_url }));
   }
-  if (!index.markdown[PULL.key]) {
-    const main = dry ? null : await call("GET", `/repos/${REPO}/git/ref/heads/main`);
-    await write(`${PULL.key}-branch`, "POST", `/repos/${REPO}/git/refs`, { ref: `refs/heads/${PULL.branch}`, sha: main?.object.sha }, (j) => ({ ref: j.ref, sha: j.object.sha }));
-    await write(`${PULL.key}-file`, "PUT", `/repos/${REPO}/contents/${PULL.path}`, { message: PULL.message, content: Buffer.from(PULL.content).toString("base64"), branch: PULL.branch }, (j) => ({ sha: j.commit.sha }));
-    await write(PULL.key, "POST", `/repos/${REPO}/pulls`, { title: PULL.title, head: PULL.branch, base: "main", body: PULL.body }, (j) => ({ kind: "pull", number: j.number, id: j.id, url: j.html_url, head: j.head.sha }));
-  }
+  await pull(PULL);
+  await pull(TASK_PULL);
+  await pull(TASK_PULL_B);
+  for (const d of DESCRIPTIONS) await describe(d);
   for (const { page: key, comments } of pages()) {
     const page = { key, ...index.markdown[key] };
     let posted = 0;
@@ -150,7 +182,7 @@ async function main() {
 
 try {
   await main();
-  console.log(`writes this run: ${writes}; fixtures in the index: ${Object.keys(index.markdown).filter((k) => /^[mft]\d\d-/.test(k)).length}`);
+  console.log(`writes this run: ${writes}; fixtures in the index: ${Object.keys(index.markdown).filter((k) => /^[mftk]\d\d-/.test(k)).length}`);
 } catch (e) {
   save();
   console.error(`seed.mjs: ${e.message}`);

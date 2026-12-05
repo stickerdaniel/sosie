@@ -12,6 +12,8 @@ const PAGE_GEOMETRY = "tests/golden/page/markdown";
 const COMMENT_GEOMETRY = "tests/golden/page/comment";
 const REVIEW_FIXTURES = "tests/fixtures/github/review";
 const REVIEW_GEOMETRY = "tests/golden/page/review";
+const TASK_REVIEW_FIXTURES = "tests/fixtures/github/review-tasks";
+const TASK_REVIEW_GEOMETRY = "tests/golden/page/review-tasks";
 const AVATARS = "tests/fixtures/github/avatars";
 
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -139,7 +141,7 @@ function describe() {
       crop: "content box of the comment's innermost .markdown-body",
       inputs: hashes(files(PAGE_FIXTURES).sort()),
       geometry: hashes(files(PAGE_GEOMETRY).sort()),
-      harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+      harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
     },
     "page-comment": {
       class: "page",
@@ -149,7 +151,7 @@ function describe() {
       crop: "border box of the whole timeline comment, header and body",
       inputs: hashes([...files(PAGE_FIXTURES), ...files(AVATARS)].sort()),
       geometry: hashes(files(COMMENT_GEOMETRY).sort()),
-      harness: hashes(["tools/oracle/comments.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-comments.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+      harness: hashes(["tools/oracle/comments.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-comments.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
     },
     "page-review": {
       class: "page",
@@ -160,6 +162,16 @@ function describe() {
       inputs: hashes([...files(REVIEW_FIXTURES), ...files(AVATARS)].sort()),
       geometry: hashes(files(REVIEW_GEOMETRY).sort()),
       harness: hashes(["tools/oracle/reviews.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-reviews.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
+    },
+    "page-review-tasks": {
+      class: "page",
+      source: "--review-tasks",
+      masks: ["control"],
+      viewport: { widths: [390, 800], themes: ["light", "dark"], pages: ["pull"] },
+      crop: "border box of each review thread, and of each whole review timeline item",
+      inputs: hashes([...files(TASK_REVIEW_FIXTURES), ...files(AVATARS)].sort()),
+      geometry: hashes(files(TASK_REVIEW_GEOMETRY).sort()),
+      harness: hashes(["tools/oracle/reviews.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-reviews.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
     },
   };
 }

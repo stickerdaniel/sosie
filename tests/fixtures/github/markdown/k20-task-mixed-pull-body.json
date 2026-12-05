@@ -1,0 +1,17 @@
+{
+  "key": "k20-task-mixed-pull-body",
+  "suite": "parity",
+  "element": null,
+  "surface": "description",
+  "page": {
+    "kind": "pull",
+    "number": 20,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/20"
+  },
+  "id": 6806278720,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/20",
+  "createdAt": "2026-12-05T03:49:22Z",
+  "body": "The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.\n\n- [x] a finished task\n- a plain item between two tasks\n- [ ] an open task\n\nA plain list follows the task list:\n\n- first plain item\n- second plain item",
+  "bodyHtml": "<p dir=\"auto\">The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> a finished task</li>\n<li>a plain item between two tasks</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> an open task</li>\n</ul>\n<p dir=\"auto\">A plain list follows the task list:</p>\n<ul dir=\"auto\">\n<li>first plain item</li>\n<li>second plain item</li>\n</ul>",
+  "markdownHtml": "<p dir=\"auto\">The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> a finished task</li>\n<li>a plain item between two tasks</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> an open task</li>\n</ul>\n<p dir=\"auto\">A plain list follows the task list:</p>\n<ul dir=\"auto\">\n<li>first plain item</li>\n<li>second plain item</li>\n</ul>"
+}

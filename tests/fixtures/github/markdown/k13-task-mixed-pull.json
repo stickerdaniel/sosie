@@ -1,0 +1,16 @@
+{
+  "key": "k13-task-mixed-pull",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "pull",
+    "number": 17,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/17"
+  },
+  "id": 7429806541,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429806541",
+  "createdAt": "2026-12-05T01:59:10Z",
+  "body": "- [x] a finished task\n- a plain item between two tasks\n- [ ] an open task",
+  "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> a finished task</li>\n<li>a plain item between two tasks</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> an open task</li>\n</ul>",
+  "markdownHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> a finished task</li>\n<li>a plain item between two tasks</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> an open task</li>\n</ul>"
+}

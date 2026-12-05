@@ -244,6 +244,7 @@ pub struct Face {
     pub upem: f32,
     pub ascent: f32,
     pub descent: f32,
+    pub x_height: f32,
     pub(crate) strike_ppem: Option<f32>,
 }
 
@@ -259,6 +260,11 @@ impl Face {
         let sk = FontRef::from_index(bytes.as_ref(), 0).map_err(|_| invalid())?;
         let head = sk.head().map_err(|_| invalid())?;
         let hhea = sk.hhea().map_err(|_| invalid())?;
+        let x_height = sk
+            .os2()
+            .ok()
+            .and_then(|o| o.sx_height())
+            .ok_or_else(invalid)?;
         let strike_ppem = BitmapStrikes::new(&sk).iter().next().map(|s| s.ppem());
         Ok(Face {
             id,
@@ -266,6 +272,7 @@ impl Face {
             upem: head.units_per_em() as f32,
             ascent: hhea.ascender().to_i16() as f32,
             descent: -(hhea.descender().to_i16() as f32),
+            x_height: x_height as f32,
             strike_ppem,
             bytes,
         })

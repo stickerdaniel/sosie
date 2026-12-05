@@ -1,3 +1,4 @@
+use super::checkbox;
 use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::html::{self, Node, NodeId, Tree};
 use super::markup::{self, Expect, Root};
@@ -10,8 +11,8 @@ use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
 use crate::text::{
-    layout, Advances, Direction, Inline, InlineBackground, LayoutError, OverflowWrap, Paragraph,
-    TextLayout, TextStyle, WhiteSpace,
+    layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
+    Paragraph, TextLayout, TextStyle, WhiteSpace,
 };
 use std::collections::BTreeSet;
 use std::fmt;
@@ -20,6 +21,14 @@ use std::fmt;
 pub enum Origin {
     Posted,
     MarkdownEndpoint,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Surface {
+    #[default]
+    Issue,
+    PullRequest,
+    PullRequestDescription,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -31,6 +40,7 @@ pub struct Options {
     pub theme: Theme,
     pub limits: Limits,
     pub origin: Origin,
+    pub surface: Surface,
 }
 
 impl Options {
@@ -43,6 +53,7 @@ impl Options {
             theme,
             limits: Limits::default(),
             origin: Origin::Posted,
+            surface: Surface::Issue,
         }
     }
 }
@@ -129,15 +140,25 @@ pub struct LineBox {
 pub(crate) fn line_boxes(laid: &TextLayout, x: f32) -> Vec<LineBox> {
     laid.lines
         .iter()
-        .filter(|l| !laid.line_text(l).trim_end_matches(['\n', '\r']).is_empty())
         .map(|l| {
+            let start = l.range.start;
+            let text: String = laid
+                .line_text(l)
+                .char_indices()
+                .filter(|&(i, _)| !l.boxes.iter().any(|b| b.at == start + i))
+                .map(|(_, c)| c)
+                .collect();
+            (l, text)
+        })
+        .filter(|(_, text)| !text.trim_end_matches(['\n', '\r']).is_empty())
+        .map(|(l, text)| {
             let a = l
                 .segments
                 .iter()
                 .map(|s| s.x0)
                 .fold(f32::INFINITY, f32::min);
             LineBox {
-                text: laid.line_text(l).to_string(),
+                text,
                 x: if a.is_finite() { x + a } else { x },
                 width: l.ink_width,
             }
@@ -151,10 +172,17 @@ pub struct TextLines {
     pub lines: Vec<LineBox>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Checkbox {
+    pub rect: Rect,
+    pub checked: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Geometry {
     pub blocks: Vec<BlockBox>,
     pub texts: Vec<TextLines>,
+    pub checkboxes: Vec<Checkbox>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -220,6 +248,8 @@ pub fn render_markdown_with(
         markers: Vec::new(),
         endpoint: opts.origin == Origin::MarkdownEndpoint,
         outcomes: vec![None; tree.node_count()],
+        theme: opts.theme,
+        surface: opts.surface,
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
         let found = markup::check(&row.html, Root::Row, limits.max_nesting).map_err(|depth| {
@@ -242,6 +272,9 @@ pub fn render_markdown_with(
     let outcomes = engine.settle();
     for b in &mut engine.geometry.blocks {
         b.rect.y -= origin;
+    }
+    for c in &mut engine.geometry.checkboxes {
+        c.rect.y -= origin;
     }
     let height = (end - origin).max(1.0 / opts.dpr);
     limits.output(opts.width, height, opts.dpr)?;
@@ -271,11 +304,17 @@ enum Font {
     Emoji,
 }
 
+#[derive(Clone, Copy)]
+enum LineHeight {
+    Factor(f32),
+    Px(f32),
+}
+
 #[derive(Clone)]
 struct Ctx {
     font: Font,
     size: f32,
-    line_height: f32,
+    line_height: LineHeight,
     weight: u16,
     italic: bool,
     color: Rgba,
@@ -302,7 +341,7 @@ impl Ctx {
         Ctx {
             font: Font::Sans,
             size,
-            line_height: rules::BASE_LINE_HEIGHT,
+            line_height: LineHeight::Factor(rules::BASE_LINE_HEIGHT),
             weight: 400,
             italic: false,
             color: pal.fg,
@@ -319,7 +358,10 @@ impl Ctx {
     }
 
     fn line_px(&self) -> f32 {
-        floor64(self.size * self.line_height)
+        match self.line_height {
+            LineHeight::Factor(f) => floor64(self.size * f),
+            LineHeight::Px(px) => px,
+        }
     }
 }
 
@@ -334,6 +376,7 @@ struct Deco {
 struct Para {
     inlines: Vec<Inline>,
     deco: Vec<Deco>,
+    checks: Vec<(usize, bool)>,
 }
 
 impl Para {
@@ -422,6 +465,21 @@ struct Engine<'a> {
     markers: Vec<Marker>,
     endpoint: bool,
     outcomes: Vec<Option<Dispatch>>,
+    theme: Theme,
+    surface: Surface,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Base {
+    Plain,
+    Mixed,
+    Ordered,
+}
+
+struct Level {
+    row: f32,
+    right: f32,
+    depth: usize,
 }
 
 pub(crate) struct SyntaxLook {
@@ -578,6 +636,11 @@ const SUGGESTION_NUMBER_PADDING_RIGHT: f32 = 8.0;
 const SUGGESTION_MARKER_X: f32 = 8.0;
 const SUGGESTION_RADIUS: f32 = 6.0;
 const SUGGESTION_MARK_RADIUS: f32 = 3.0;
+
+const TASK_MIXED_INDENT: f32 = 5.0;
+const REORDER_TASK_OVERHANG: f32 = 15.0;
+const REORDER_TASK_PADDING: [f32; 4] = [2.0, 15.0, 2.0, 42.0];
+const REORDER_ITEM_INDENT: f32 = 24.0;
 
 const ALERT_TAG: &str = "div.markdown-alert";
 const ALERT_PADDING: [f32; 4] = [8.0, 16.0, 8.0, 16.0];
@@ -767,14 +830,15 @@ impl<'a> Engine<'a> {
         &mut self,
         id: NodeId,
         parent: &Ctx,
-        x: f32,
-        w: f32,
+        mut x: f32,
+        mut w: f32,
         flow: &mut Flow,
         (zero_top, zero_bottom): (bool, bool),
         (after_li, number): (bool, i64),
     ) -> Result<(), MarkdownError> {
         let name = self.tree.name(id).unwrap_or("div");
         let s = self.scale;
+        let reorder = self.surface == Surface::PullRequestDescription;
         let mut ctx = parent.clone();
         let mut spec = Spec::new("div");
         let mut edges = Edges::Plain;
@@ -804,15 +868,23 @@ impl<'a> Engine<'a> {
                     spec.border_bottom = Some((r.border_bottom * s, self.pal.heading_border));
                 }
                 ctx.size = r.size * s;
-                ctx.line_height = r.line_height / r.size;
+                ctx.line_height = LineHeight::Factor(r.line_height / r.size);
                 ctx.weight = r.weight;
                 if level == 5 {
                     ctx.color = self.pal.h6;
                 }
             }
+            "ul" | "ol"
+                if self.surface == Surface::Issue
+                    && self.tree.has_class(id, "contains-task-list") =>
+            {
+                return self.task_list(id, &ctx, x, w, flow, zero_bottom);
+            }
             "ul" | "ol" => {
                 spec.tag = if name == "ul" { "ul" } else { "ol" };
-                spec.padding[3] = rules::LIST_INDENT * s;
+                if !reorder {
+                    spec.padding[3] = rules::LIST_INDENT * s;
+                }
                 if !in_list {
                     spec.margin_bottom = rules::LIST_MARGIN * s;
                 }
@@ -825,8 +897,26 @@ impl<'a> Engine<'a> {
             }
             "li" => {
                 spec.tag = "li";
+                let task = self.is_task(id);
                 if after_li {
-                    spec.margin_top = rules::LIST_ITEM_GAP * ctx.size;
+                    let tasks = task && self.previous_element(id).is_some_and(|p| self.is_task(p));
+                    spec.margin_top = match (tasks, reorder) {
+                        (true, true) => 0.0,
+                        (true, false) => rules::TASK_NATIVE_GAP * s,
+                        (false, _) => rules::LIST_ITEM_GAP * ctx.size,
+                    };
+                }
+                match (reorder, task) {
+                    (true, true) => {
+                        x -= REORDER_TASK_OVERHANG * s;
+                        w += 2.0 * REORDER_TASK_OVERHANG * s;
+                        spec.padding = REORDER_TASK_PADDING.map(|v| v * s);
+                    }
+                    (true, false) => {
+                        x += REORDER_ITEM_INDENT * s;
+                        w -= REORDER_ITEM_INDENT * s;
+                    }
+                    (false, _) => {}
                 }
             }
             "blockquote" => {
@@ -926,7 +1016,7 @@ impl<'a> Engine<'a> {
         if zero_bottom {
             spec.margin_bottom = 0.0;
         }
-        let marker = (name == "li").then(|| Marker {
+        let marker = (name == "li" && !self.is_task(id)).then(|| Marker {
             kind: *parent.lists.last().unwrap_or(&ListKind::Unordered),
             depth: parent.lists.len(),
             number,
@@ -970,7 +1060,7 @@ impl<'a> Engine<'a> {
         let mut ctx = parent.clone();
         ctx.color = alert.title;
         ctx.weight = ALERT_TITLE_WEIGHT;
-        ctx.line_height = ALERT_TITLE_LINE_HEIGHT;
+        ctx.line_height = LineHeight::Factor(ALERT_TITLE_LINE_HEIGHT);
         ctx.block = "p";
         self.record(id, Dispatch::Drawn);
         let mut para = Para::default();
@@ -1173,7 +1263,7 @@ impl<'a> Engine<'a> {
         let mut ctx = parent.clone();
         ctx.font = Font::Mono;
         ctx.size = rules::PRE_SIZE * parent.size;
-        ctx.line_height = rules::PRE_LINE_HEIGHT;
+        ctx.line_height = LineHeight::Factor(rules::PRE_LINE_HEIGHT);
         ctx.ws = WhiteSpace::Pre;
         ctx.tab = rules::PRE_TAB;
         ctx.color = self.pal.fg;
@@ -1566,7 +1656,11 @@ impl<'a> Engine<'a> {
                 shift: 0.0,
             })
             .collect();
-        Ok(Para { inlines, deco })
+        Ok(Para {
+            inlines,
+            deco,
+            checks: Vec::new(),
+        })
     }
 
     fn suggestion(
@@ -1589,7 +1683,7 @@ impl<'a> Engine<'a> {
         let mut head = parent.clone();
         head.font = Font::Sans;
         head.size = SUGGESTION_HEADER_SIZE * s;
-        head.line_height = SUGGESTION_HEADER_LINE / SUGGESTION_HEADER_SIZE;
+        head.line_height = LineHeight::Factor(SUGGESTION_HEADER_LINE / SUGGESTION_HEADER_SIZE);
         head.weight = 400;
         head.italic = false;
         head.color = self.diff.muted;
@@ -1625,7 +1719,7 @@ impl<'a> Engine<'a> {
         let mut ctx = parent.clone();
         ctx.font = Font::Mono;
         ctx.size = SUGGESTION_CODE_SIZE * s;
-        ctx.line_height = SUGGESTION_CODE_LINE / SUGGESTION_CODE_SIZE;
+        ctx.line_height = LineHeight::Factor(SUGGESTION_CODE_LINE / SUGGESTION_CODE_SIZE);
         ctx.weight = 400;
         ctx.italic = false;
         ctx.color = self.diff.fg;
@@ -1910,7 +2004,7 @@ impl<'a> Engine<'a> {
             "g-emoji" => {
                 c.font = Font::Emoji;
                 c.size = ctx.size * rules::EMOJI_SIZE;
-                c.line_height = 1.0;
+                c.line_height = LineHeight::Factor(1.0);
                 c.shift = ctx.shift - rules::EMOJI_VERTICAL_ALIGN * c.size;
             }
             "br" => {
@@ -1921,6 +2015,33 @@ impl<'a> Engine<'a> {
                 return;
             }
             "span" => {}
+            "input" if self.surface != Surface::Issue && self.is_checkbox(id) => {
+                self.record(id, Dispatch::Drawn);
+                let side = rules::TASK_NATIVE_CHECKBOX * self.scale;
+                let margin_bottom = rules::TASK_NATIVE_MARGIN_BOTTOM * ctx.size;
+                let style = self.style(ctx);
+                let face =
+                    self.fonts
+                        .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
+                let half_x = (face.x_height * ctx.size / face.upem * 32.0).round() / 64.0;
+                let shift = (side + margin_bottom) / 2.0 - half_x;
+                para.checks
+                    .push((para.inlines.len(), self.tree.attr(id, "checked").is_some()));
+                para.inlines.push(Inline::Box(InlineBox {
+                    width: side,
+                    height: side,
+                    margin_left: rules::TASK_NATIVE_MARGIN_LEFT * ctx.size,
+                    margin_right: rules::TASK_NATIVE_MARGIN_RIGHT * ctx.size,
+                    margin_bottom,
+                    rise: margin_bottom - shift,
+                }));
+                para.deco.push(Deco {
+                    underline: false,
+                    strike: false,
+                    shift: 0.0,
+                });
+                return;
+            }
             _ => {
                 let media = matches!(name, "img" | "picture");
                 self.flatten(
@@ -1995,10 +2116,10 @@ impl<'a> Engine<'a> {
     }
 
     fn record_lines(&mut self, tag: &'static str, laid: &TextLayout, x: f32) {
-        self.geometry.texts.push(TextLines {
-            tag,
-            lines: line_boxes(laid, x),
-        });
+        let lines = line_boxes(laid, x);
+        if !lines.is_empty() {
+            self.geometry.texts.push(TextLines { tag, lines });
+        }
     }
 
     fn paint(&mut self, laid: &TextLayout, para: &Para, x: f32, y: f32) {
@@ -2049,6 +2170,25 @@ impl<'a> Engine<'a> {
             self.items.push(item);
         }
         for line in &laid.lines {
+            for b in &line.boxes {
+                let Some(&(_, checked)) = para.checks.iter().find(|c| c.0 == b.inline) else {
+                    continue;
+                };
+                let rect = Rect {
+                    x: x + b.x,
+                    y: y + b.y,
+                    w: b.width,
+                    h: b.height,
+                };
+                let painted = Rect {
+                    x: self.device(rect.x),
+                    y: self.snap(rect.y),
+                    ..rect
+                };
+                self.items
+                    .extend(checkbox::native(painted, checked, self.theme));
+                self.geometry.checkboxes.push(Checkbox { rect, checked });
+            }
             let baseline = y + line.baseline;
             for seg in &line.segments {
                 let Some(d) = para.deco.get(seg.inline) else {
@@ -2114,6 +2254,7 @@ impl<'a> Engine<'a> {
                 strike: false,
                 shift: 0.0,
             }],
+            checks: Vec::new(),
         };
         let laid = self.lay(&para, &c, w, OverflowWrap::Anywhere)?;
         let resolved = self.geometry.blocks[index].rect.y;
@@ -2208,6 +2349,7 @@ impl<'a> Engine<'a> {
                         strike: false,
                         shift: 0.0,
                     }],
+                    checks: Vec::new(),
                 };
                 if let Ok(text) = self.lay(&para, &c, 10_000.0, OverflowWrap::Normal) {
                     if let Some(l) = text.lines.first() {
@@ -2219,6 +2361,304 @@ impl<'a> Engine<'a> {
                 }
             }
         }
+    }
+
+    fn device(&self, v: f32) -> f32 {
+        (v * self.dpr).round() / self.dpr
+    }
+
+    fn elements(&self, id: NodeId) -> Vec<NodeId> {
+        self.tree
+            .children(id)
+            .iter()
+            .copied()
+            .filter(|&k| self.tree.name(k).is_some())
+            .collect()
+    }
+
+    fn previous_element(&self, id: NodeId) -> Option<NodeId> {
+        let parent = self.tree.parent(id)?;
+        let kids = self.elements(parent);
+        let at = kids.iter().position(|&k| k == id)?;
+        at.checked_sub(1).map(|i| kids[i])
+    }
+
+    fn is_task(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("li") && self.tree.has_class(id, "task-list-item")
+    }
+
+    fn is_task_list(&self, id: NodeId) -> bool {
+        matches!(self.tree.name(id), Some("ul" | "ol"))
+            && self.tree.has_class(id, "contains-task-list")
+    }
+
+    fn is_checkbox(&self, id: NodeId) -> bool {
+        let first = |p: NodeId| self.elements(p).first() == Some(&id);
+        self.tree.name(id) == Some("input")
+            && self.tree.has_class(id, "task-list-item-checkbox")
+            && self.tree.attr(id, "type") == Some("checkbox")
+            && self.tree.parent(id).is_some_and(|p| {
+                first(p)
+                    && (self.is_task(p)
+                        || (self.tree.name(p) == Some("p")
+                            && self.tree.parent(p).is_some_and(|li| {
+                                self.is_task(li) && self.elements(li).first() == Some(&p)
+                            })))
+            })
+    }
+
+    fn checkbox_of(&self, li: NodeId) -> Option<NodeId> {
+        let first = *self.elements(li).first()?;
+        if self.is_checkbox(first) {
+            return Some(first);
+        }
+        let inner = *self.elements(first).first()?;
+        self.is_checkbox(inner).then_some(inner)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn task_list(
+        &mut self,
+        id: NodeId,
+        parent: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+        zero_bottom: bool,
+    ) -> Result<(), MarkdownError> {
+        let s = self.scale;
+        let ordered = self.tree.name(id) == Some("ol");
+        let items = self.elements(id);
+        let base = if ordered {
+            Base::Ordered
+        } else if items.iter().any(|&li| !self.is_task(li)) {
+            Base::Mixed
+        } else {
+            Base::Plain
+        };
+        let indent = match base {
+            Base::Plain => 0.0,
+            Base::Mixed => TASK_MIXED_INDENT * s + rules::LIST_INDENT * s,
+            Base::Ordered => rules::LIST_INDENT * s,
+        };
+        let first_gap = if items.first().is_some_and(|&li| self.is_task(li)) {
+            rules::TASK_ROW_GAP * s
+        } else {
+            rules::TASK_CONTAINER_TOP * s
+        };
+        flow.margin = flow.margin.max(first_gap);
+        let top = self.resolve(flow);
+        let tag = if ordered { "ol" } else { "ul" };
+        let index = self.open_box(tag, x, w, top);
+        self.record(id, Dispatch::Drawn);
+        let mut ctx = parent.clone();
+        ctx.lists.push(if ordered {
+            ListKind::Ordered
+        } else {
+            ListKind::Unordered
+        });
+        let level = Level {
+            row: x + indent + rules::TASK_ROW_SHIFT * s,
+            right: x
+                + w
+                + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS - rules::TASK_ACTIONS_GAP) * s,
+            depth: 0,
+        };
+        let mut y = top;
+        let mut prev_li = None;
+        for li in items {
+            y = self.task_item(li, &ctx, &level, base, x + w, y, &mut prev_li)?;
+        }
+        self.geometry.blocks[index].rect.h = y - top;
+        flow.y = y;
+        flow.margin = if zero_bottom || !parent.lists.is_empty() {
+            0.0
+        } else {
+            rules::LIST_MARGIN * s
+        };
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn task_item(
+        &mut self,
+        li: NodeId,
+        ctx: &Ctx,
+        level: &Level,
+        base: Base,
+        edge: f32,
+        y: f32,
+        prev_li: &mut Option<bool>,
+    ) -> Result<f32, MarkdownError> {
+        let s = self.scale;
+        self.record(li, Dispatch::Drawn);
+        let nested: Vec<NodeId> = self
+            .elements(li)
+            .into_iter()
+            .filter(|&k| self.is_task_list(k))
+            .collect();
+        let Some(input) = self.checkbox_of(li) else {
+            return self.task_bullet(li, ctx, level, (base, edge), y, prev_li, nested);
+        };
+        let as_li = level.depth > 0 || base == Base::Mixed || !nested.is_empty();
+        let gap = match *prev_li {
+            None => 0.0,
+            Some(true) if as_li => rules::LIST_ITEM_GAP * ctx.size,
+            Some(_) => rules::TASK_ROW_GAP * s,
+        };
+        *prev_li = Some(as_li);
+        let top = y + gap;
+        let pull = if base == Base::Mixed && level.depth == 0 {
+            rules::LIST_INDENT * s
+        } else {
+            0.0
+        };
+        let check_x = level.row - pull + (rules::TASK_HANDLE + rules::TASK_HANDLE_GAP) * s;
+        let text_x = check_x + (rules::TASK_CHECKBOX + rules::TASK_TEXT_GAP) * s;
+        let width = (level.right - text_x).max(0.0);
+        self.record(input, Dispatch::Drawn);
+        let mut c = ctx.clone();
+        c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
+        let pad = rules::TASK_TEXT_PADDING * s;
+        let row = self.open_box("task", check_x, level.right - check_x, top);
+        let mut text_y = top + pad;
+        let loose = self.tree.parent(input) != Some(li);
+        if loose {
+            for p in self.elements(li) {
+                if self.tree.name(p) != Some("p") {
+                    continue;
+                }
+                self.record(p, Dispatch::Drawn);
+                c.block = "p";
+                let para = self.task_text(p, &c);
+                let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+                let at = self.open_box("p", text_x, width, text_y);
+                self.geometry.blocks[at].rect.h = laid.height;
+                self.paint(&laid, &para, text_x, text_y);
+                self.record_lines("p", &laid, text_x);
+                text_y += laid.height + rules::PARAGRAPH_MARGIN * s;
+            }
+        } else {
+            c.block = "task";
+            let para = self.task_text(li, &c);
+            let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+            self.paint(&laid, &para, text_x, text_y);
+            self.record_lines("task", &laid, text_x);
+            text_y += laid.height;
+        }
+        let height = (text_y + pad - top).max(rules::TASK_ACTIONS * s);
+        self.geometry.blocks[row].rect.h = height;
+        let side = rules::TASK_CHECKBOX * s;
+        let rect = Rect {
+            x: self.device(check_x),
+            y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
+            w: side,
+            h: side,
+        };
+        let checked = self.tree.attr(input, "checked").is_some();
+        self.items.extend(checkbox::primer(rect, checked, self.pal));
+        self.geometry.checkboxes.push(Checkbox { rect, checked });
+        let row = level.row
+            + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
+        self.task_nested(
+            &nested,
+            ctx,
+            (row, level.depth + 1),
+            (base, edge),
+            top + height,
+        )
+    }
+
+    fn task_nested(
+        &mut self,
+        lists: &[NodeId],
+        ctx: &Ctx,
+        (row, depth): (f32, usize),
+        (base, edge): (Base, f32),
+        mut bottom: f32,
+    ) -> Result<f32, MarkdownError> {
+        let s = self.scale;
+        let inner = Level {
+            row,
+            right: edge + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS) * s,
+            depth,
+        };
+        for &list in lists {
+            self.record(list, Dispatch::Drawn);
+            let mut prev = None;
+            let mut cursor = bottom + rules::TASK_ROW_GAP * s;
+            for k in self.elements(list) {
+                cursor = self.task_item(k, ctx, &inner, base, edge, cursor, &mut prev)?;
+            }
+            bottom = cursor;
+        }
+        Ok(bottom)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn task_bullet(
+        &mut self,
+        li: NodeId,
+        ctx: &Ctx,
+        level: &Level,
+        (base, edge): (Base, f32),
+        y: f32,
+        prev_li: &mut Option<bool>,
+        nested: Vec<NodeId>,
+    ) -> Result<f32, MarkdownError> {
+        let s = self.scale;
+        let gap = match *prev_li {
+            Some(true) => rules::LIST_ITEM_GAP * ctx.size,
+            _ => 0.0,
+        };
+        *prev_li = Some(true);
+        let top = y + gap;
+        let x = level.row - rules::TASK_ROW_SHIFT * s;
+        let width = (edge + (rules::TASK_ROW_OVERHANG - rules::TASK_BULLET_END) * s - x).max(0.0);
+        let mut c = ctx.clone();
+        c.block = "li";
+        let at = self.open_box("li", x, edge - x, top);
+        let para = self.task_text(li, &c);
+        let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+        self.markers.push(Marker {
+            kind: ListKind::Unordered,
+            depth: level.depth + 1,
+            number: 0,
+            x,
+            color: c.color,
+            size: c.size,
+        });
+        self.marker_at(&laid, top, &c);
+        self.paint(&laid, &para, x, top);
+        self.record_lines("li", &laid, x);
+        let bottom = self.task_nested(
+            &nested,
+            ctx,
+            (level.row, level.depth + 1),
+            (base, edge),
+            top + laid.height,
+        )?;
+        self.geometry.blocks[at].rect.h = bottom - top;
+        Ok(bottom)
+    }
+
+    fn task_text(&mut self, node: NodeId, ctx: &Ctx) -> Para {
+        let mut para = Para::default();
+        for &k in self.tree.children(node) {
+            if self.is_checkbox(k) {
+                self.record(k, Dispatch::Drawn);
+            } else if self.is_task_list(k) || (self.tree.name(k) == Some("p") && self.is_task(node))
+            {
+                continue;
+            } else if self.is_block(k) {
+                self.flatten(k, WarningCode::UnsupportedElement);
+                let t = self.tree.text_content(k);
+                self.text(&t, ctx, &mut para);
+            } else {
+                self.inline(k, ctx, &mut para);
+            }
+        }
+        para
     }
 
     fn fonts_primary(&self, font: Font, ctx: &Ctx) -> u16 {

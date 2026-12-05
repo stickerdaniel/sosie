@@ -32,6 +32,7 @@ enum Shape {
     Clipboard,
     Blob,
     Table,
+    Task,
     Empty,
     Label(&'static str),
 }
@@ -101,9 +102,38 @@ const ROOT: &str = "#root";
 const ROW: &str = "#row";
 
 const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert"];
-const PROSE: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "details"];
+const PROSE: &[&str] = &[
+    ROOT,
+    "li",
+    "li.task-list-item",
+    "blockquote",
+    "div.markdown-alert",
+    "details",
+];
+const TASK_LIST_PARENTS: &[&str] = &[
+    ROOT,
+    "li",
+    "li.task-list-item",
+    "blockquote",
+    "div.markdown-alert",
+];
+const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
-    "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "a",
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "em",
+    "del",
+    "a",
 ];
 const PHRASE: &[&str] = &[ROOT, "p"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
@@ -171,8 +201,11 @@ const REGISTRY: &[Entry] = &[
     Entry::new("h5", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("h6", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("ul", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("ul.contains-task-list", Drawn, FLOW)
+    Entry::new("ul.contains-task-list", Drawn, TASK_LIST_PARENTS)
         .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("ol.contains-task-list", Drawn, TASK_LIST_PARENTS)
+        .attrs(&[BLOCK_DIR, ("start", Value::Integer)])
         .block(),
     Entry::new(
         "ol",
@@ -187,12 +220,17 @@ const REGISTRY: &[Entry] = &[
     )
     .attrs(&[BLOCK_DIR, ("start", Value::Integer)])
     .block(),
-    Entry::new("li", Drawn, &["ul", "ol"])
-        .attrs(&[BLOCK_DIR, ("id", Value::Text)])
-        .block(),
-    Entry::new("li.task-list-item", Drawn, &["ul.contains-task-list"])
+    Entry::new(
+        "li",
+        Drawn,
+        &["ul", "ol", "ul.contains-task-list", "ol.contains-task-list"],
+    )
+    .attrs(&[BLOCK_DIR, ("id", Value::Text)])
+    .block(),
+    Entry::new(TASK_ITEM, Drawn, TASK_LISTS)
         .attrs(&[BLOCK_DIR])
-        .block(),
+        .block()
+        .shape(Shape::Task),
     Entry::new("blockquote", Drawn, FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
@@ -384,7 +422,21 @@ const REGISTRY: &[Entry] = &[
         "code",
         Drawn,
         &[
-            "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "a",
+            "p",
+            "li",
+            "li.task-list-item",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "th",
+            "td",
+            "strong",
+            "em",
+            "del",
+            "a",
             "pre",
         ],
     )
@@ -393,7 +445,21 @@ const REGISTRY: &[Entry] = &[
         "a",
         Drawn,
         &[
-            "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "sup",
+            "p",
+            "li",
+            "li.task-list-item",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "th",
+            "td",
+            "strong",
+            "em",
+            "del",
+            "sup",
         ],
     )
     .attrs(LINK),
@@ -440,12 +506,7 @@ const REGISTRY: &[Entry] = &[
         ("height", Value::Integer),
         ("style", Value::Style(&[("max-width", &["100%"])])),
     ]),
-    Entry::new(
-        "input.task-list-item-checkbox",
-        UNSUPPORTED,
-        &["li.task-list-item"],
-    )
-    .attrs(&[
+    Entry::new(TASK_CHECKBOX, Drawn, &[TASK_ITEM, "p"]).attrs(&[
         ("type", Value::Exact(&["checkbox"])),
         ("checked", Value::Flag),
         ("disabled", Value::Flag),
@@ -695,6 +756,17 @@ fn role(tree: &Tree, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
                 .and_then(|s| tree.name(s))
                 .unwrap_or_default();
             (section.to_string(), Vec::new())
+        }
+        Some("input") => {
+            let (role, chain) = container(tree, id, root);
+            let holder = tree
+                .parent(id)
+                .filter(|&p| tree.name(p) == Some("p"))
+                .map(|p| tree.parent(p).filter(|&g| tree.name(g).is_some()));
+            match holder {
+                Some(g) => (g.map(|g| element_key(tree, g)).unwrap_or_default(), chain),
+                None => (role, chain),
+            }
         }
         _ => container(tree, id, root),
     }
@@ -969,6 +1041,34 @@ fn table(items: &[Item]) -> bool {
     })
 }
 
+const TASK_ITEM: &str = "li.task-list-item";
+const TASK_CHECKBOX: &str = "input.task-list-item-checkbox";
+
+fn task(items: &[Item]) -> bool {
+    let checkbox = |item: &Item| el(item, TASK_CHECKBOX) == Some(&[]);
+    let plain = |kids: &[Item]| {
+        !kids
+            .iter()
+            .any(|k| matches!(k, Item::Element(key, _) if key == TASK_CHECKBOX))
+    };
+    let list = |item: &Item| TASK_LISTS.iter().any(|&k| el(item, k).is_some());
+    let (head, rest) = match items {
+        [first, rest @ ..] if checkbox(first) => (!rest.is_empty(), rest),
+        [first, rest @ ..] => (
+            el(first, "p").is_some_and(
+                |p| matches!(p, [c, tail @ ..] if checkbox(c) && !tail.is_empty() && plain(tail)),
+            ),
+            rest,
+        ),
+        [] => (false, items),
+    };
+    head && rest.iter().all(|item| match item {
+        Item::Text => true,
+        Item::Element(key, Some(kids)) if key == "p" => plain(kids),
+        Item::Element(key, _) => key != TASK_CHECKBOX && (list(item) || key != "p"),
+    })
+}
+
 fn blob(items: &[Item]) -> bool {
     let [head, wrapper, apply] = items else {
         return false;
@@ -1021,6 +1121,7 @@ fn shape_ok(shape: Shape, text: &str) -> bool {
         Shape::Clipboard => clipboard(&items),
         Shape::Blob => blob(&items),
         Shape::Table => table(&items),
+        Shape::Task => task(&items),
         Shape::Empty => items.is_empty(),
         Shape::Label(_) => false,
     }
@@ -1108,6 +1209,9 @@ pub fn decide(sig: &Signature) -> Decision {
             let parent = parent_key(&sig.parent);
             if !e.parents.contains(&parent.as_str()) {
                 flag(format!("{key} in {parent}"));
+            }
+            if key == TASK_CHECKBOX && parent == "p" && sig.role != TASK_ITEM {
+                flag(format!("{key} in p outside {TASK_ITEM}"));
             }
             let code = matches!(sig.role.as_str(), "pre" | "row" | "blob");
             let row = matches!(sig.role.as_str(), "row" | "blob");

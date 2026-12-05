@@ -17,12 +17,29 @@ const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const MIN_COMMENTS: usize = 30;
 const MIN_PULL_COMMENTS: usize = 8;
-const CLOCK: &str = "2026-12-02T00:00:00Z";
+const PAGES: [&str; 8] = [
+    "https://github.com/stickerdaniel/sosie-canary/issues/3",
+    "https://github.com/stickerdaniel/sosie-canary/issues/4",
+    "https://github.com/stickerdaniel/sosie-canary/issues/5",
+    "https://github.com/stickerdaniel/sosie-canary/pull/10",
+    "https://github.com/stickerdaniel/sosie-canary/issues/16",
+    "https://github.com/stickerdaniel/sosie-canary/pull/17",
+    "https://github.com/stickerdaniel/sosie-canary/issues/19",
+    "https://github.com/stickerdaniel/sosie-canary/pull/20",
+];
 const LOGIN: &str = "stickerdaniel";
 
 #[derive(Deserialize)]
+struct FixturePage {
+    url: String,
+}
+
+#[derive(Deserialize)]
 struct Fixture {
+    key: String,
     suite: String,
+    surface: Option<String>,
+    page: FixturePage,
     #[serde(rename = "createdAt")]
     created_at: String,
     #[serde(rename = "bodyHtml")]
@@ -67,6 +84,13 @@ struct Part {
 }
 
 #[derive(Deserialize)]
+struct TaskBox {
+    checked: bool,
+    #[serde(flatten)]
+    rect: Rect,
+}
+
+#[derive(Deserialize)]
 struct Mask {
     #[serde(flatten)]
     rect: Rect,
@@ -77,12 +101,15 @@ struct Capture {
     key: String,
     viewport: f32,
     kind: String,
+    clock: String,
     avatar: Option<String>,
     frame: Rect,
     header: Rect,
     body: Rect,
     blocks: Vec<Block>,
     texts: Vec<Text>,
+    #[serde(default)]
+    tasks: Vec<TaskBox>,
     parts: Vec<Part>,
     masks: Vec<Mask>,
     label: String,
@@ -107,6 +134,24 @@ fn captures(variant: &str) -> Vec<Capture> {
 
 fn fixture(key: &str) -> Fixture {
     json(&format!("tests/fixtures/github/markdown/{key}.json"))
+}
+
+fn listed() -> Vec<String> {
+    let dir = root().join("tests/fixtures/github/markdown");
+    let mut keys: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|e| e.expect("dir entry").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .map(|p| fixture(p.file_stem().and_then(|s| s.to_str()).expect("utf-8 key")))
+        .filter(|f| {
+            f.suite == "parity"
+                && f.surface.as_deref() != Some("description")
+                && PAGES.contains(&f.page.url.as_str())
+        })
+        .map(|f| f.key)
+        .collect();
+    keys.sort();
+    keys
 }
 
 fn avatar(sha: &str) -> Vec<u8> {
@@ -227,6 +272,26 @@ fn role(r: Role) -> &'static str {
 }
 
 #[test]
+fn comment_pages_are_the_pages_the_capture_lists() {
+    let src = String::from_utf8(common::read("tools/oracle/comments.mjs")).expect("utf-8");
+    let block = &src[src.find("const PAGES = [").expect("PAGES")..];
+    let block = &block[..block.find("];").expect("end of PAGES")];
+    let urls: Vec<&str> = block
+        .split('"')
+        .filter(|s| s.starts_with("https://"))
+        .collect();
+    assert_eq!(urls, PAGES);
+}
+
+#[test]
+fn comment_captures_are_the_listed_fixtures() {
+    for variant in VARIANTS {
+        let keys: Vec<String> = captures(variant).into_iter().map(|c| c.key).collect();
+        assert_eq!(keys, listed(), "{variant}");
+    }
+}
+
+#[test]
 fn comment_suite_holds_enough_issue_and_pull_comments() {
     let caps = captures("light-800");
     assert!(caps.len() >= MIN_COMMENTS, "{} comments", caps.len());
@@ -260,13 +325,13 @@ fn page_comments_within_the_gates() {
     let dump = std::env::var_os("SOSIE_DUMP").map(PathBuf::from);
     let fonts = all_fonts();
     let limits = Limits::default();
-    let now = Instant::parse(CLOCK).unwrap();
     let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
     let mut failures: Vec<String> = Vec::new();
     let mut captures_seen = Vec::new();
     for variant in VARIANTS {
         for cap in captures(variant) {
             let f = fixture(&cap.key);
+            let now = Instant::parse(&cap.clock).unwrap();
             let kind = page(&cap.kind);
             let avatar_bytes = cap.avatar.as_deref().map(avatar);
             let labels = badges("OWNER", false, true);
@@ -365,6 +430,21 @@ fn page_comments_within_the_gates() {
                     }
                 }
                 let md = &g.markdown;
+                if md.checkboxes.len() != cap.tasks.len() {
+                    failures.push(format!(
+                        "{key}: {} checkboxes against {}",
+                        md.checkboxes.len(),
+                        cap.tasks.len()
+                    ));
+                }
+                for (a, b) in md.checkboxes.iter().zip(&cap.tasks) {
+                    if a.checked != b.checked || !edges_near(a.rect, b.rect) {
+                        failures.push(format!(
+                            "{key}: checkbox {} {:?} against {} {:?}",
+                            a.checked, a.rect, b.checked, b.rect
+                        ));
+                    }
+                }
                 if md.blocks.len() != cap.blocks.len() {
                     failures.push(format!(
                         "{key}: {} blocks against {}",
@@ -521,11 +601,11 @@ fn out_label(parts: &[sosie_core::github::Part]) -> String {
 fn png_is_no_larger_than_png_balanced_on_the_page_renders() {
     let fonts = all_fonts();
     let limits = Limits::default();
-    let now = Instant::parse(CLOCK).unwrap();
     let mut pixmaps = Vec::new();
     for variant in VARIANTS {
         for cap in captures(variant) {
             let f = fixture(&cap.key);
+            let now = Instant::parse(&cap.clock).unwrap();
             let avatar_bytes = cap.avatar.as_deref().map(avatar);
             let labels = badges("OWNER", false, true);
             for (origin, html, dialect) in [
@@ -556,6 +636,6 @@ fn png_is_no_larger_than_png_balanced_on_the_page_renders() {
             }
         }
     }
-    assert_eq!(pixmaps.len(), 320);
+    assert_eq!(pixmaps.len(), listed().len() * VARIANTS.len() * 2);
     common::assert_png_no_larger_than_png_crate("pages", &pixmaps);
 }

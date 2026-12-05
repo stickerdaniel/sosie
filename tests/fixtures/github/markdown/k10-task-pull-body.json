@@ -1,0 +1,17 @@
+{
+  "key": "k10-task-pull-body",
+  "suite": "parity",
+  "element": null,
+  "surface": "description",
+  "page": {
+    "kind": "pull",
+    "number": 17,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/17"
+  },
+  "id": 6805170584,
+  "url": "https://github.com/stickerdaniel/sosie-canary/pull/17",
+  "createdAt": "2026-12-05T01:58:32Z",
+  "body": "The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.\n\n- [x] seed the fixtures\n- [ ] capture them on every surface\n- [ ] compare each checkbox with its capture at both widths and in both themes",
+  "bodyHtml": "<p dir=\"auto\">The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> seed the fixtures</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> capture them on every surface</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> compare each checkbox with its capture at both widths and in both themes</li>\n</ul>",
+  "markdownHtml": "<p dir=\"auto\">The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.</p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> seed the fixtures</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> capture them on every surface</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> compare each checkbox with its capture at both widths and in both themes</li>\n</ul>"
+}

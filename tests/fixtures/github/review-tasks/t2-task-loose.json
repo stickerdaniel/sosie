@@ -1,0 +1,33 @@
+{
+  "key": "t2-task-loose",
+  "class": "plain-context",
+  "review": {
+    "key": "t2-task-loose",
+    "id": 6199624397
+  },
+  "spec": {
+    "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+    "path": "docs/release.md",
+    "line": 3,
+    "side": "RIGHT",
+    "body": "4. [x] A loose finished task.\n\n   A second paragraph inside the same task.\n\n5. [ ] A loose open task."
+  },
+  "comment": {
+    "id": 4808340209,
+    "url": "https://github.com/stickerdaniel/sosie-canary/pull/18#discussion_r4808340209",
+    "path": "docs/release.md",
+    "line": 3,
+    "side": "RIGHT",
+    "start_line": null,
+    "start_side": null,
+    "subject_type": "line",
+    "diff_hunk": "@@ -1,5 +1,7 @@\n # Release\n \n-The release has three steps.\n+The release has four steps.",
+    "commit_id": "96cdf8948d43e2448890a87a6243e2c27f88f3b4",
+    "created_at": "2026-12-05T02:00:05Z",
+    "author_association": "OWNER",
+    "user": "stickerdaniel",
+    "body": "4. [x] A loose finished task.\n\n   A second paragraph inside the same task.\n\n5. [ ] A loose open task.",
+    "body_html": "<ol start=\"4\" class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> A loose finished task.</p>\n<p dir=\"auto\">A second paragraph inside the same task.</p>\n</li>\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> A loose open task.</p>\n</li>\n</ol>"
+  },
+  "markdownHtml": "<ol start=\"4\" class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> A loose finished task.</p>\n<p dir=\"auto\">A second paragraph inside the same task.</p>\n</li>\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> A loose open task.</p>\n</li>\n</ol>"
+}

@@ -352,6 +352,27 @@ fn review_comment_traces_match_their_files() {
 }
 
 #[test]
+fn task_review_traces_match_their_files() {
+    use canary::*;
+    let clock = CorpusClock(&PULL_18);
+    let thread = fixtures_of(&PULL_18)
+        .into_iter()
+        .find(|f| f.key == "t1-task-thread")
+        .unwrap();
+    for (name, link) in [
+        (
+            "review-comment-tasks",
+            link_in(&PULL_18, comment_id(&thread)),
+        ),
+        ("review-tasks", review_link_in(&PULL_18, TASK_REVIEW)),
+    ] {
+        let t = link_trace(&link, &Canary::of(&PULL_18, Spans::Always), &clock);
+        assert!(t.outcome.is_ok(), "{name}: {:?}", t.outcome);
+        t.check(name);
+    }
+}
+
+#[test]
 fn review_traces_match_their_files() {
     use canary::*;
     let mut calls = Vec::new();

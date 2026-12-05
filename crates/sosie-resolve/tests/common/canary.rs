@@ -20,7 +20,29 @@ pub const CAP: usize = 10;
 pub const REVIEW_CAP: usize = 30;
 pub const CANARY_REVIEWS: [u64; 5] = [6147756268, 6147757898, 6147764557, 6147768842, 6151527002];
 pub const MIXED: u64 = 6184509965;
+pub const TASK_REVIEW: u64 = 6199623565;
 pub const SYNTHETIC: u64 = 6100000001;
+
+pub struct Corpus {
+    pub dir: &'static str,
+    pub pull: u64,
+    pub answers: &'static str,
+    pub clock: &'static str,
+}
+
+pub const PULL_14: Corpus = Corpus {
+    dir: "review",
+    pull: 14,
+    answers: "links",
+    clock: "2026-12-02T12:00:00Z",
+};
+
+pub const PULL_18: Corpus = Corpus {
+    dir: "review-tasks",
+    pull: 18,
+    answers: "review-tasks/api",
+    clock: "2026-12-06T12:00:00Z",
+};
 
 pub fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/github")
@@ -36,6 +58,7 @@ pub fn json_file(name: &str) -> Value {
 }
 
 pub struct Fixture {
+    pub corpus: &'static Corpus,
     pub key: String,
     pub spec: Value,
     pub comment: Value,
@@ -45,16 +68,21 @@ pub struct Fixture {
 }
 
 pub fn fixtures() -> Vec<Fixture> {
-    let mut out: Vec<Fixture> = std::fs::read_dir(root().join("review"))
+    fixtures_of(&PULL_14)
+}
+
+pub fn fixtures_of(corpus: &'static Corpus) -> Vec<Fixture> {
+    let mut out: Vec<Fixture> = std::fs::read_dir(root().join(corpus.dir))
         .unwrap()
         .filter_map(|e| {
             let name = e.unwrap().file_name().into_string().unwrap();
             let v = name
                 .strip_suffix(".json")
                 .filter(|n| *n != "pull")
-                .map(|_| json_file(&format!("review/{name}")))?;
+                .map(|_| json_file(&format!("{}/{name}", corpus.dir)))?;
             let comment = v.get("comment").filter(|c| c.is_object())?.clone();
             Some(Fixture {
+                corpus,
                 key: v["key"].as_str()?.to_string(),
                 spec: v["spec"].clone(),
                 markdown: v["markdownHtml"].as_str()?.to_string(),
@@ -101,8 +129,11 @@ pub fn keyword(line: &str) -> String {
     )
 }
 
-pub fn recorded_highlight() -> HashMap<String, String> {
-    let blocks: Vec<Value> = serde_json::from_slice(&read("review/api/highlight.json")).unwrap();
+pub fn recorded_highlight(corpus: &Corpus) -> HashMap<String, String> {
+    let Ok(bytes) = std::fs::read(root().join(corpus.dir).join("api/highlight.json")) else {
+        return HashMap::new();
+    };
+    let blocks: Vec<Value> = serde_json::from_slice(&bytes).unwrap();
     blocks
         .into_iter()
         .map(|b| {
@@ -164,6 +195,7 @@ pub fn highlight(
 }
 
 pub struct Canary {
+    pub corpus: &'static Corpus,
     pub head: String,
     pub base: String,
     pub spans: Spans,
@@ -185,28 +217,37 @@ pub struct Canary {
 
 impl Canary {
     pub fn new(spans: Spans) -> Canary {
-        let pull = json_file("review/pull.json");
-        let bodies = fixtures()
+        Canary::of(&PULL_14, spans)
+    }
+
+    pub fn of(corpus: &'static Corpus, spans: Spans) -> Canary {
+        let pull = json_file(&format!("{}/pull.json", corpus.dir));
+        let n = corpus.pull;
+        let bodies = fixtures_of(corpus)
             .into_iter()
             .map(|f| (f.spec["body"].as_str().unwrap().to_string(), f.markdown))
             .collect();
         Canary {
+            corpus,
             head: pull["head"].as_str().unwrap().to_string(),
             base: pull["mergeBase"].as_str().unwrap().to_string(),
             spans,
-            recorded: recorded_highlight(),
+            recorded: recorded_highlight(corpus),
             misses: Cell::new(0),
             answers: Cell::new(0),
             bodies,
             contents: RefCell::new(HashMap::new()),
             comments: RefCell::new(
-                serde_json::from_slice::<Vec<Value>>(&read("links/pull-14-comments.json"))
-                    .unwrap()
-                    .into_iter()
-                    .map(|c| (c["id"].as_u64().unwrap(), c))
-                    .collect(),
+                serde_json::from_slice::<Vec<Value>>(&read(&format!(
+                    "{}/pull-{n}-comments.json",
+                    corpus.answers
+                )))
+                .unwrap()
+                .into_iter()
+                .map(|c| (c["id"].as_u64().unwrap(), c))
+                .collect(),
             ),
-            pull: RefCell::new(json_file("review/api/pull-14.json")),
+            pull: RefCell::new(json_file(&format!("{}/api/pull-{n}.json", corpus.dir))),
             file_pages: RefCell::new(None),
             repos: RefCell::new(HashMap::new()),
             reviews: RefCell::new(HashMap::new()),
@@ -225,7 +266,7 @@ impl Canary {
         let mut reviews = self.reviews.borrow_mut();
         let review = reviews
             .entry(id)
-            .or_insert_with(|| json_file(&format!("links/review-{id}.json")));
+            .or_insert_with(|| json_file(&format!("{}/review-{id}.json", self.corpus.answers)));
         edit(review);
     }
 
@@ -290,7 +331,8 @@ impl Canary {
         let side = if sha == self.head { "head" } else { "base" };
         assert!(sha == self.head || sha == self.base, "unknown ref {sha}");
         read(&format!(
-            "review/api/content-{side}-{}.json",
+            "{}/api/content-{side}-{}.json",
+            self.corpus.dir,
             path.replace('/', "_")
         ))
     }
@@ -309,6 +351,7 @@ impl Fetch for Canary {
             })
         };
         let repo = format!("{API}/repos/{CANARY}");
+        let (dir, n) = (self.corpus.dir, self.corpus.pull);
         let url = request.url.as_str();
         if let Some(&(status, rate)) = self.statuses.borrow().get(url) {
             return Ok(Response {
@@ -324,7 +367,7 @@ impl Fetch for Canary {
             .and_then(|(_, id)| id.parse::<u64>().ok())
         {
             let answer = self.reviews.borrow().get(&id).cloned().or_else(|| {
-                std::fs::read(root().join(format!("links/review-{id}.json")))
+                std::fs::read(root().join(format!("{}/review-{id}.json", self.corpus.answers)))
                     .ok()
                     .map(|b| serde_json::from_slice(&b).unwrap())
             });
@@ -338,7 +381,7 @@ impl Fetch for Canary {
             };
         }
         if let Some(page) =
-            url.strip_prefix(&format!("{repo}/pulls/14/comments?per_page=100&page="))
+            url.strip_prefix(&format!("{repo}/pulls/{n}/comments?per_page=100&page="))
         {
             return ok(serde_json::to_vec(&self.comment_list(page.parse().unwrap())).unwrap());
         }
@@ -356,7 +399,8 @@ impl Fetch for Canary {
         {
             return ok(serde_json::to_vec(&answer).unwrap());
         }
-        if let Some(page) = url.strip_prefix(&format!("{repo}/pulls/14/files?per_page=100&page=")) {
+        if let Some(page) = url.strip_prefix(&format!("{repo}/pulls/{n}/files?per_page=100&page="))
+        {
             if let Some(pages) = self.file_pages.borrow().as_ref() {
                 let page: usize = page.parse().unwrap();
                 return ok(serde_json::to_vec(&pages[page - 1]).unwrap());
@@ -382,14 +426,14 @@ impl Fetch for Canary {
                 .unwrap_or_else(|| format!("<p>{}</p>", escape(text)));
             return ok(html.into_bytes());
         }
-        if url == format!("{repo}/pulls/14") {
+        if url == format!("{repo}/pulls/{n}") {
             return ok(serde_json::to_vec(&*self.pull.borrow()).unwrap());
         }
-        if url == format!("{repo}/pulls/14/files?per_page=100&page=1") {
-            return ok(read("review/api/pull-14-files.json"));
+        if url == format!("{repo}/pulls/{n}/files?per_page=100&page=1") {
+            return ok(read(&format!("{dir}/api/pull-{n}-files.json")));
         }
         if url == format!("{repo}/compare/{}...{}", self.base, self.head) {
-            return ok(read("review/api/compare.json"));
+            return ok(read(&format!("{dir}/api/compare.json")));
         }
         if url == format!("{API}/users/stickerdaniel") {
             return ok(read("api/user-stickerdaniel.json"));
@@ -412,7 +456,19 @@ pub struct FixedClock;
 
 impl Clock for FixedClock {
     fn now(&self) -> Instant {
-        Instant::parse("2026-12-02T12:00:00Z").unwrap()
+        Instant::parse(PULL_14.clock).unwrap()
+    }
+
+    fn millis(&self) -> u64 {
+        0
+    }
+}
+
+pub struct CorpusClock(pub &'static Corpus);
+
+impl Clock for CorpusClock {
+    fn now(&self) -> Instant {
+        Instant::parse(self.0.clock).unwrap()
     }
 
     fn millis(&self) -> u64 {
@@ -425,7 +481,14 @@ pub fn fixture(key: &str) -> Fixture {
 }
 
 pub fn link_of(id: u64) -> String {
-    format!("https://github.com/{CANARY}/pull/14#discussion_r{id}")
+    link_in(&PULL_14, id)
+}
+
+pub fn link_in(corpus: &Corpus, id: u64) -> String {
+    format!(
+        "https://github.com/{CANARY}/pull/{}#discussion_r{id}",
+        corpus.pull
+    )
 }
 
 pub fn comment_id(f: &Fixture) -> u64 {
@@ -433,7 +496,11 @@ pub fn comment_id(f: &Fixture) -> u64 {
 }
 
 pub fn resolved(key: &str) -> ReviewCommentSurface {
-    match Resolved::parse(&read(&format!("review/resolved/{key}.json"))).unwrap() {
+    resolved_in(&PULL_14, key)
+}
+
+pub fn resolved_in(corpus: &Corpus, key: &str) -> ReviewCommentSurface {
+    match Resolved::parse(&read(&format!("{}/resolved/{key}.json", corpus.dir))).unwrap() {
         Resolved::ReviewComment(c) => c,
         other => panic!("not a review comment: {}", other.kind()),
     }
@@ -450,5 +517,12 @@ pub fn padded(real: usize, total: usize) -> Vec<Value> {
 }
 
 pub fn review_link(id: u64) -> String {
-    format!("https://github.com/{CANARY}/pull/14#pullrequestreview-{id}")
+    review_link_in(&PULL_14, id)
+}
+
+pub fn review_link_in(corpus: &Corpus, id: u64) -> String {
+    format!(
+        "https://github.com/{CANARY}/pull/{}#pullrequestreview-{id}",
+        corpus.pull
+    )
 }

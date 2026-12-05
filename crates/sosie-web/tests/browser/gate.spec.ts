@@ -196,7 +196,7 @@ function explain(file: string, width: number): Warning[] {
 
 function withNote(code: string, element: string): string {
   const surface = JSON.parse(read(`${CANARIES}/r3-multi-line-py.json`));
-  surface.thread.body.html = fixtureHtml("f03-task-list");
+  surface.thread.body.html = fixtureHtml("f06-kbd");
   surface.resolve.warnings = [{ code, element }];
   return JSON.stringify(surface);
 }
@@ -223,11 +223,12 @@ const WARNED: readonly { name: string; input: string; loss: boolean }[] = [
   { name: "plain-arabic-row", input: withRow((t) => (t.rows[0]!.html = "\u0645\u0631\u062d\u0628\u0627!")), loss: false },
   { name: "f01-table", input: markdown(fixtureHtml("f01-table")), loss: false },
   { name: "f02-alert", input: markdown(fixtureHtml("f02-alert")), loss: false },
-  { name: "f03-task-list", input: markdown(fixtureHtml("f03-task-list")), loss: true },
+  { name: "f03-task-list", input: markdown(fixtureHtml("f03-task-list")), loss: false },
+  { name: "f06-kbd", input: markdown(fixtureHtml("f06-kbd")), loss: true },
   { name: "arabic", input: markdown('<p dir="auto">\u0645\u0631\u062d\u0628\u0627</p>'), loss: true },
   { name: "style", input: markdown('<p style="display:none">hidden</p>'), loss: true },
   { name: "inline-dir", input: markdown('<p dir="auto"><span dir="ltr">&#x0661;</span>-&#x0662;</p>'), loss: true },
-  { name: "both-origins", input: withNote("unsupported-element", "input"), loss: true },
+  { name: "both-origins", input: withNote("unsupported-element", "kbd"), loss: true },
 ];
 
 for (const { name, input, loss } of WARNED) {
@@ -252,7 +253,7 @@ for (const { name, input, loss } of WARNED) {
     );
     expect(listed.some((w) => w.impact === "loss")).toBe(loss);
     if (name === "both-origins") {
-      const both = listed.filter((w) => w.code === "unsupported-element" && w.element === "input");
+      const both = listed.filter((w) => w.code === "unsupported-element" && w.element === "kbd");
       expect(both.map((w) => w.origin).sort()).toEqual(["render", "resolve"]);
     }
     expect(errors).toEqual([]);

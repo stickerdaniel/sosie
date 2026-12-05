@@ -20,13 +20,14 @@ const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "rende
 const COMMENT = trace("issue-comment");
 
 type Pace = { mbps: number; rtt: number };
-type Timing = { profiled: number; started: number; load: number; ready: number | null; enter: number };
+type Timing = { profiled: number; started: number; load: number; ready: number | null; woke: number; enter: number };
 type Sample = { label: string; gated: number | null; complete: boolean; missing: string[]; enterAfterLoad: number | null; timing?: Timing; spans: number[]; wire: Wire; memory?: number };
 type Results = { project: string; record: unknown; samples: Sample[]; gates: Record<string, { median: number | null; complete: number; limit?: number }> };
 
 declare global {
   interface Window {
     readyAt?: number;
+    demoReady: Promise<void>;
     spans: { render: Map<string, number>; spans: number[] };
   }
 }
@@ -58,9 +59,12 @@ async function fresh(browserType: BrowserType, mock: Mock, throttle: boolean): P
   const page = context.pages()[0] ?? (await context.newPage());
   if (throttle) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.addInitScript(() => {
+    let markReady!: () => void;
+    window.demoReady = new Promise((resolve) => (markReady = resolve));
     new MutationObserver((_, observer) => {
       if (!document.querySelector("[data-demo-ready]")) return;
       window.readyAt = performance.now();
+      markReady();
       observer.disconnect();
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-demo-ready"] });
     const spans = { render: new Map<string, number>(), spans: [] as number[] };
@@ -97,14 +101,15 @@ const submit = (page: Page, link: string) =>
   page.evaluate(async (link) => {
     const started = performance.now();
     if (document.readyState !== "complete") await new Promise((resolve) => addEventListener("load", resolve, { once: true }));
-    while (!document.querySelector("[data-demo-ready]")) await new Promise((resolve) => requestAnimationFrame(resolve));
+    await window.demoReady;
+    const woke = performance.now();
     const input = document.querySelector<HTMLInputElement>("#demo-url")!;
     input.value = link;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.form!.requestSubmit();
-    const load = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventEnd;
+    const load = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventStart;
     const enter = performance.getEntriesByName("sosie-enter").at(-1)!.startTime;
-    return { enterAfterLoad: enter - load, timing: { started, load, ready: window.readyAt ?? null, enter } };
+    return { enterAfterLoad: enter - load, timing: { started, load, ready: window.readyAt ?? null, woke, enter } };
   }, link);
 
 const LOAD_TO_ENTER_MS = 1_000;

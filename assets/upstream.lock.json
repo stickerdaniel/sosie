@@ -1,10 +1,11 @@
 {
   "version": 1,
-  "captured": "2026-12-05T02:48:52.423Z",
+  "captured": "2026-12-05T03:56:43.947Z",
   "browser": "141.0.7390.37",
   "pages": [
     "https://github.com/stickerdaniel/sosie-canary/issues/15",
     "https://github.com/stickerdaniel/sosie-canary/issues/16",
+    "https://github.com/stickerdaniel/sosie-canary/issues/19",
     "https://github.com/stickerdaniel/sosie-canary/issues/3",
     "https://github.com/stickerdaniel/sosie-canary/issues/4",
     "https://github.com/stickerdaniel/sosie-canary/issues/5",
@@ -13,7 +14,8 @@
     "https://github.com/stickerdaniel/sosie-canary/issues/8",
     "https://github.com/stickerdaniel/sosie-canary/issues/9",
     "https://github.com/stickerdaniel/sosie-canary/pull/10",
-    "https://github.com/stickerdaniel/sosie-canary/pull/17"
+    "https://github.com/stickerdaniel/sosie-canary/pull/17",
+    "https://github.com/stickerdaniel/sosie-canary/pull/20"
   ],
   "stylesheets": [
     {

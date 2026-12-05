@@ -304,11 +304,17 @@ enum Font {
     Emoji,
 }
 
+#[derive(Clone, Copy)]
+enum LineHeight {
+    Factor(f32),
+    Px(f32),
+}
+
 #[derive(Clone)]
 struct Ctx {
     font: Font,
     size: f32,
-    line_height: f32,
+    line_height: LineHeight,
     weight: u16,
     italic: bool,
     color: Rgba,
@@ -335,7 +341,7 @@ impl Ctx {
         Ctx {
             font: Font::Sans,
             size,
-            line_height: rules::BASE_LINE_HEIGHT,
+            line_height: LineHeight::Factor(rules::BASE_LINE_HEIGHT),
             weight: 400,
             italic: false,
             color: pal.fg,
@@ -352,7 +358,10 @@ impl Ctx {
     }
 
     fn line_px(&self) -> f32 {
-        floor64(self.size * self.line_height)
+        match self.line_height {
+            LineHeight::Factor(f) => floor64(self.size * f),
+            LineHeight::Px(px) => px,
+        }
     }
 }
 
@@ -859,7 +868,7 @@ impl<'a> Engine<'a> {
                     spec.border_bottom = Some((r.border_bottom * s, self.pal.heading_border));
                 }
                 ctx.size = r.size * s;
-                ctx.line_height = r.line_height / r.size;
+                ctx.line_height = LineHeight::Factor(r.line_height / r.size);
                 ctx.weight = r.weight;
                 if level == 5 {
                     ctx.color = self.pal.h6;
@@ -1051,7 +1060,7 @@ impl<'a> Engine<'a> {
         let mut ctx = parent.clone();
         ctx.color = alert.title;
         ctx.weight = ALERT_TITLE_WEIGHT;
-        ctx.line_height = ALERT_TITLE_LINE_HEIGHT;
+        ctx.line_height = LineHeight::Factor(ALERT_TITLE_LINE_HEIGHT);
         ctx.block = "p";
         self.record(id, Dispatch::Drawn);
         let mut para = Para::default();
@@ -1254,7 +1263,7 @@ impl<'a> Engine<'a> {
         let mut ctx = parent.clone();
         ctx.font = Font::Mono;
         ctx.size = rules::PRE_SIZE * parent.size;
-        ctx.line_height = rules::PRE_LINE_HEIGHT;
+        ctx.line_height = LineHeight::Factor(rules::PRE_LINE_HEIGHT);
         ctx.ws = WhiteSpace::Pre;
         ctx.tab = rules::PRE_TAB;
         ctx.color = self.pal.fg;
@@ -1674,7 +1683,7 @@ impl<'a> Engine<'a> {
         let mut head = parent.clone();
         head.font = Font::Sans;
         head.size = SUGGESTION_HEADER_SIZE * s;
-        head.line_height = SUGGESTION_HEADER_LINE / SUGGESTION_HEADER_SIZE;
+        head.line_height = LineHeight::Factor(SUGGESTION_HEADER_LINE / SUGGESTION_HEADER_SIZE);
         head.weight = 400;
         head.italic = false;
         head.color = self.diff.muted;
@@ -1710,7 +1719,7 @@ impl<'a> Engine<'a> {
         let mut ctx = parent.clone();
         ctx.font = Font::Mono;
         ctx.size = SUGGESTION_CODE_SIZE * s;
-        ctx.line_height = SUGGESTION_CODE_LINE / SUGGESTION_CODE_SIZE;
+        ctx.line_height = LineHeight::Factor(SUGGESTION_CODE_LINE / SUGGESTION_CODE_SIZE);
         ctx.weight = 400;
         ctx.italic = false;
         ctx.color = self.diff.fg;
@@ -1995,7 +2004,7 @@ impl<'a> Engine<'a> {
             "g-emoji" => {
                 c.font = Font::Emoji;
                 c.size = ctx.size * rules::EMOJI_SIZE;
-                c.line_height = 1.0;
+                c.line_height = LineHeight::Factor(1.0);
                 c.shift = ctx.shift - rules::EMOJI_VERTICAL_ALIGN * c.size;
             }
             "br" => {
@@ -2489,7 +2498,7 @@ impl<'a> Engine<'a> {
             .filter(|&k| self.is_task_list(k))
             .collect();
         let Some(input) = self.checkbox_of(li) else {
-            return self.task_bullet(li, ctx, level, edge, y, prev_li);
+            return self.task_bullet(li, ctx, level, (base, edge), y, prev_li, nested);
         };
         let as_li = level.depth > 0 || base == Base::Mixed || !nested.is_empty();
         let gap = match *prev_li {
@@ -2509,7 +2518,7 @@ impl<'a> Engine<'a> {
         let width = (level.right - text_x).max(0.0);
         self.record(input, Dispatch::Drawn);
         let mut c = ctx.clone();
-        c.line_height = rules::TASK_TEXT_LINE_HEIGHT / rules::BASE_SIZE;
+        c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
         let pad = rules::TASK_TEXT_PADDING * s;
         let row = self.open_box("task", check_x, level.right - check_x, top);
         let mut text_y = top + pad;
@@ -2549,16 +2558,33 @@ impl<'a> Engine<'a> {
         let checked = self.tree.attr(input, "checked").is_some();
         self.items.extend(checkbox::primer(rect, checked, self.pal));
         self.geometry.checkboxes.push(Checkbox { rect, checked });
-        let mut bottom = top + height;
-        for list in nested {
+        let row = level.row
+            + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
+        self.task_nested(
+            &nested,
+            ctx,
+            (row, level.depth + 1),
+            (base, edge),
+            top + height,
+        )
+    }
+
+    fn task_nested(
+        &mut self,
+        lists: &[NodeId],
+        ctx: &Ctx,
+        (row, depth): (f32, usize),
+        (base, edge): (Base, f32),
+        mut bottom: f32,
+    ) -> Result<f32, MarkdownError> {
+        let s = self.scale;
+        let inner = Level {
+            row,
+            right: edge + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS) * s,
+            depth,
+        };
+        for &list in lists {
             self.record(list, Dispatch::Drawn);
-            let row = level.row
-                + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
-            let inner = Level {
-                row,
-                right: edge + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS) * s,
-                depth: level.depth + 1,
-            };
             let mut prev = None;
             let mut cursor = bottom + rules::TASK_ROW_GAP * s;
             for k in self.elements(list) {
@@ -2569,14 +2595,16 @@ impl<'a> Engine<'a> {
         Ok(bottom)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn task_bullet(
         &mut self,
         li: NodeId,
         ctx: &Ctx,
         level: &Level,
-        edge: f32,
+        (base, edge): (Base, f32),
         y: f32,
         prev_li: &mut Option<bool>,
+        nested: Vec<NodeId>,
     ) -> Result<f32, MarkdownError> {
         let s = self.scale;
         let gap = match *prev_li {
@@ -2603,8 +2631,15 @@ impl<'a> Engine<'a> {
         self.marker_at(&laid, top, &c);
         self.paint(&laid, &para, x, top);
         self.record_lines("li", &laid, x);
-        self.geometry.blocks[at].rect.h = laid.height;
-        Ok(top + laid.height)
+        let bottom = self.task_nested(
+            &nested,
+            ctx,
+            (level.row, level.depth + 1),
+            (base, edge),
+            top + laid.height,
+        )?;
+        self.geometry.blocks[at].rect.h = bottom - top;
+        Ok(bottom)
     }
 
     fn task_text(&mut self, node: NodeId, ctx: &Ctx) -> Para {

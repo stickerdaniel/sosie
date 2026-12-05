@@ -31,15 +31,31 @@ const INVENTORY: &[(&str, &[&str])] = &[
     ("k03-task-mixed", &["comment/issue", "markdown/issue"]),
     ("k04-task-ordered", &["comment/issue", "markdown/issue"]),
     ("k05-task-loose", &["comment/issue", "markdown/issue"]),
+    ("k06-task-formatted", &["comment/issue", "markdown/issue"]),
+    ("k07-task-under-plain", &["comment/issue", "markdown/issue"]),
     ("k10-task-pull-body", &["description/pull"]),
     ("k11-task-tight-pull", &["comment/pull", "markdown/pull"]),
     ("k12-task-nested-pull", &["comment/pull", "markdown/pull"]),
     ("k13-task-mixed-pull", &["comment/pull", "markdown/pull"]),
     ("k14-task-ordered-pull", &["comment/pull", "markdown/pull"]),
     ("k15-task-loose-pull", &["comment/pull", "markdown/pull"]),
+    (
+        "k16-task-formatted-pull",
+        &["comment/pull", "markdown/pull"],
+    ),
+    (
+        "k17-task-under-plain-pull",
+        &["comment/pull", "markdown/pull"],
+    ),
+    ("k20-task-mixed-pull-body", &["description/pull"]),
     ("review-6199623565", &["review/review"]),
     ("t1-task-thread", &["review/thread"]),
     ("t2-task-loose", &["review/thread"]),
+];
+const SURFACE_VALUES: [Surface; 3] = [
+    Surface::Issue,
+    Surface::PullRequest,
+    Surface::PullRequestDescription,
 ];
 const ISSUE_PAIR: (&str, &str) = ("k00-task-issue-body", "k01-task-tight");
 const PULL_PAIR: (&str, &str) = ("k10-task-pull-body", "k11-task-tight-pull");
@@ -466,9 +482,18 @@ fn task_list_markup_outside_githubs_shapes_is_a_loss() {
         task_list(&format!(
             r#"<li class="task-list-item"><p dir="auto">{CHECKBOX} a</p><p dir="auto">b</p></li>"#
         )),
+        task_list(&format!(
+            r#"<li class="task-list-item">{CHECKBOX} <strong>Deploy</strong></li>"#
+        )),
+        task_list(&format!(
+            r#"<li class="task-list-item"><p dir="auto">{CHECKBOX} <em>Deploy</em> now</p></li>"#
+        )),
+        body("k06-task-formatted"),
+        body("k16-task-formatted-pull"),
+        body("k07-task-under-plain"),
     ];
     for html in &clean {
-        for surface in [Surface::Issue, Surface::PullRequest] {
+        for surface in SURFACE_VALUES {
             assert!(
                 losses(html, surface).is_empty(),
                 "{html}: {:?}",
@@ -481,6 +506,12 @@ fn task_list_markup_outside_githubs_shapes_is_a_loss() {
                 .is_empty(),
             "{html}"
         );
+        let replayed: Vec<_> = markup::signatures(html, Root::Markdown, DEPTH)
+            .unwrap()
+            .iter()
+            .flat_map(|s| markup::decide(&s.to_string().parse().unwrap()).losses)
+            .collect();
+        assert!(replayed.is_empty(), "{html}: {replayed:?} on replay");
     }
     let mutants = [
         task_list(&format!(r#"<li class="task-list-item">a {CHECKBOX}</li>"#)),
@@ -496,6 +527,16 @@ fn task_list_markup_outside_githubs_shapes_is_a_loss() {
             CHECKBOX.replace("checkbox\"", "text\"")
         )),
         format!(r#"<p dir="auto">{CHECKBOX} a</p>"#),
+        task_list(&format!(
+            r#"<li class="task-list-item"><strong>a</strong> {CHECKBOX}</li>"#
+        )),
+        task_list(&format!(
+            r#"<li class="task-list-item">{CHECKBOX} <strong>a</strong> {CHECKBOX}</li>"#
+        )),
+        task_list(&format!(
+            r#"<li class="task-list-item"><strong>{CHECKBOX} a</strong></li>"#
+        )),
+        task_list(&format!(r#"<li class="task-list-item">{CHECKBOX}</li>"#)),
     ];
     for html in &mutants {
         let at_runtime = markup::check(html, Root::Markdown, DEPTH).unwrap();
@@ -509,7 +550,7 @@ fn task_list_markup_outside_githubs_shapes_is_a_loss() {
             .map(|s| markup::decide(&s.to_string().parse().unwrap()))
             .any(|d| !d.losses.is_empty());
         assert!(replayed, "{html}: clean on replay");
-        for surface in [Surface::Issue, Surface::PullRequest] {
+        for surface in SURFACE_VALUES {
             assert!(
                 !losses(html, surface).is_empty(),
                 "{html}: no loss on {surface:?}"
@@ -587,4 +628,48 @@ fn a_pull_request_description_indents_plain_items_24_px_and_its_lists_not_at_all
             ("li", 28.0, 426.0),
         ]
     );
+}
+
+#[test]
+fn a_pull_request_description_keeps_githubs_item_gaps_in_mixed_and_plain_lists() {
+    const KEY: &str = "k20-task-mixed-pull-body";
+    const GAP: f32 = 3.5;
+    for variant in VARIANTS {
+        let cap = capture(variant, KEY);
+        let theme = if variant.starts_with("dark") {
+            Theme::Dark
+        } else {
+            Theme::Light
+        };
+        let ours = drawn(KEY, Surface::PullRequestDescription, cap.frame.w, theme);
+        let theirs = rows(cap.blocks.iter().map(|b| (b.tag.as_str(), b.rect)));
+        assert_eq!(ours.len(), 5, "{variant}");
+        assert_eq!(theirs.len(), 5, "{variant}");
+        let gaps = |r: &[(Area, Area)]| -> Vec<f32> {
+            r.windows(2)
+                .filter(|w| w[0].0.y == w[1].0.y)
+                .map(|w| w[1].1.y - (w[0].1.y + w[0].1.h))
+                .collect()
+        };
+        for (name, r) in [("github.com", &theirs), ("sosie", &ours)] {
+            let g = gaps(r);
+            assert_eq!(g.len(), 3, "{variant} {name}");
+            assert!(
+                g.iter().all(|g| (g - GAP).abs() <= BLOCK_EDGE),
+                "{variant} {name}: gaps {g:?}"
+            );
+        }
+        for (i, ((ol, o), (tl, t))) in ours.iter().zip(&theirs).enumerate() {
+            let edges = [
+                (o.x - ol.x, t.x - tl.x),
+                (o.y - ol.y, t.y - tl.y),
+                (o.w, t.w),
+                (o.h, t.h),
+            ];
+            assert!(
+                edges.iter().all(|(a, b)| (a - b).abs() <= BLOCK_EDGE),
+                "{variant} item {i}: {edges:?}"
+            );
+        }
+    }
 }

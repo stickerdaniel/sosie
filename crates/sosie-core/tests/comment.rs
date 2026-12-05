@@ -17,13 +17,15 @@ const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const MIN_COMMENTS: usize = 30;
 const MIN_PULL_COMMENTS: usize = 8;
-const PAGES: [&str; 6] = [
+const PAGES: [&str; 8] = [
     "https://github.com/stickerdaniel/sosie-canary/issues/3",
     "https://github.com/stickerdaniel/sosie-canary/issues/4",
     "https://github.com/stickerdaniel/sosie-canary/issues/5",
     "https://github.com/stickerdaniel/sosie-canary/pull/10",
     "https://github.com/stickerdaniel/sosie-canary/issues/16",
     "https://github.com/stickerdaniel/sosie-canary/pull/17",
+    "https://github.com/stickerdaniel/sosie-canary/issues/19",
+    "https://github.com/stickerdaniel/sosie-canary/pull/20",
 ];
 const LOGIN: &str = "stickerdaniel";
 

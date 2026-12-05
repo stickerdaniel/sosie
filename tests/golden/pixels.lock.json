@@ -12,26 +12,26 @@
       "sha256": "ed58f0cbe403f73cc31335c5ecb3fcec70fdc58830507ee9342a71aa7b93a1d0",
       "bytes": 34261992
     },
-    "goldens-8": {
-      "asset": "page-markdown-3.tar.gz",
-      "sha256": "86f00ac0f51d1816530c3a8d34736e931059029b8be1fd007b327c39c6741425",
-      "bytes": 9395983
-    },
-    "goldens-9": {
-      "asset": "page-comment-2.tar.gz",
-      "sha256": "bbc9e99cfb0f11f72a07d777705004f89211f95603265f2bbd0fe89f8c1404f6",
-      "bytes": 8577577
-    },
     "goldens-10": {
       "asset": "page-review-tasks-1.tar.gz",
       "sha256": "a60e4248d13dbf715dd099d72555a0f4ce69f48595f76b075559be5906664a8c",
       "bytes": 1221443
+    },
+    "goldens-11": {
+      "asset": "page-markdown-4.tar.gz",
+      "sha256": "f1f7dbc15f1536f83c9a1c5fa28210d8610e0802d50f2eebef016bdd172e9b17",
+      "bytes": 9972969
+    },
+    "goldens-12": {
+      "asset": "page-comment-3.tar.gz",
+      "sha256": "9765695497c20d52eb3ff3659f4c343110d96d32f3538ce7bd17d36d851b7c08",
+      "bytes": 9201557
     }
   },
   "goldens": {
     "synthetic-paint": "goldens-2",
-    "page-markdown": "goldens-8",
-    "page-comment": "goldens-9",
+    "page-markdown": "goldens-11",
+    "page-comment": "goldens-12",
     "page-review": "goldens-6",
     "page-review-tasks": "goldens-10"
   }

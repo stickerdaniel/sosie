@@ -16,10 +16,10 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 82;
+const PARITY_FIXTURES: usize = 87;
 const FALLBACK_FIXTURES: usize = 12;
 const CHECKBOX_PAINT: f64 = 0.2;
-const MIN_CHECKBOXES: usize = 152;
+const MIN_CHECKBOXES: usize = 200;
 
 #[derive(Deserialize)]
 struct FixturePage {
@@ -213,7 +213,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_82_parity_and_12_fallback_bodies() {
+fn fixture_suites_hold_87_parity_and_12_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),

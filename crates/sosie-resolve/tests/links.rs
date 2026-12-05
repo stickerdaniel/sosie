@@ -172,7 +172,7 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 200);
+    assert_eq!(checked, 216);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_PULL, TASKS_ISSUE, TASKS_PULL } from "./fixtures/markdown.mjs";
+import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B } from "./fixtures/markdown.mjs";
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
 const API = "https://api.github.com";
@@ -72,8 +72,10 @@ function pages() {
   out.push({ page: PULL.key, comments: SUPPORTED.filter((c) => ON_PULL.includes(c.key)).map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: TASK_ISSUE.key, comments: TASKS_ISSUE.map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: TASK_PULL.key, comments: TASKS_PULL.map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: TASK_ISSUE_B.key, comments: TASKS_ISSUE_B.map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: TASK_PULL_B.key, comments: TASKS_PULL_B.map((c) => ({ ...c, suite: "parity" })) });
   const placed = out.flatMap((p) => p.comments).length;
-  const total = SUPPORTED.length + FALLBACK.length + TABLES.length + TASKS_ISSUE.length + TASKS_PULL.length;
+  const total = SUPPORTED.length + FALLBACK.length + TABLES.length + TASKS_ISSUE.length + TASKS_PULL.length + TASKS_ISSUE_B.length + TASKS_PULL_B.length;
   if (placed !== total) throw new Error(`placed ${placed} of ${total} fixtures`);
   if (out.some((p) => p.comments.length > PER_PAGE)) throw new Error(`a page holds more than ${PER_PAGE} fixtures`);
   return out;
@@ -156,11 +158,12 @@ async function pull(p) {
 }
 
 async function main() {
-  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE]) {
+  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B]) {
     await write(issue.key, "POST", `/repos/${REPO}/issues`, { title: issue.title, body: issue.body }, (j) => ({ kind: "issue", number: j.number, id: j.id, url: j.html_url }));
   }
   await pull(PULL);
   await pull(TASK_PULL);
+  await pull(TASK_PULL_B);
   for (const d of DESCRIPTIONS) await describe(d);
   for (const { page: key, comments } of pages()) {
     const page = { key, ...index.markdown[key] };

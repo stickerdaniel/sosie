@@ -530,6 +530,45 @@ struct Pool {
     worst_case: String,
 }
 
+struct Measured<'a> {
+    corpus: &'a str,
+    origin: &'a str,
+    kind: &'a str,
+    variant: &'a str,
+    key: &'a str,
+    gate: u64,
+    strict: u64,
+    pixels: u64,
+}
+
+fn pool_in(pools: &mut BTreeMap<String, Pool>, m: Measured) {
+    let theme = &m.variant[..m.variant.find('-').unwrap_or(0)];
+    let pool = pools
+        .entry(format!("{}/{}/{}/{theme}", m.corpus, m.origin, m.kind))
+        .or_default();
+    let ratio = m.gate as f64 / m.pixels.max(1) as f64;
+    pool.diff += m.gate;
+    pool.strict += m.strict;
+    pool.pixels += m.pixels;
+    if ratio > pool.worst {
+        pool.worst = ratio;
+        pool.worst_case = m.key.to_string();
+    }
+}
+
+fn above_budget(pools: &BTreeMap<String, Pool>) -> Vec<String> {
+    pools
+        .iter()
+        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
+        .map(|(k, p)| {
+            format!(
+                "{k}: {:.4} %",
+                100.0 * p.diff as f64 / p.pixels.max(1) as f64
+            )
+        })
+        .collect()
+}
+
 fn masked_diff(
     ours: &[u8],
     theirs: &[u8],
@@ -665,12 +704,12 @@ fn resolved_thread(corpus: &str, key: &str) -> ResolvedThread {
 
 #[test]
 fn review_suite_holds_the_launch_classes_and_enough_captures() {
-    let caps = captures("light-800");
+    let caps = captures_of("review", "light-800");
     let threads = caps
         .iter()
         .filter(|c| c.kind == "thread" && suite(c.corpus, &c.key) == "parity")
         .count();
-    let wrapped = captures("light-390")
+    let wrapped = captures_of("review", "light-390")
         .iter()
         .filter(|c| c.kind == "thread" && suite(c.corpus, &c.key) == "parity")
         .filter(|c| {
@@ -693,7 +732,10 @@ fn review_suite_holds_the_launch_classes_and_enough_captures() {
     assert!(threads >= MIN_THREADS, "{threads} threads");
     assert!(reviews >= MIN_REVIEWS, "{reviews} whole reviews");
     for variant in VARIANTS {
-        let keys: Vec<String> = captures(variant).into_iter().map(|c| c.key).collect();
+        let keys: Vec<String> = captures_of("review", variant)
+            .into_iter()
+            .map(|c| c.key)
+            .collect();
         for key in LAUNCH {
             assert!(keys.iter().any(|k| k == key), "{variant}: {key} missing");
             assert_eq!(suite("review", key), "parity", "{key}");
@@ -714,6 +756,7 @@ fn review_pages_within_the_gates() {
     let mut failures: Vec<String> = Vec::new();
     let mut fallback: Vec<String> = Vec::new();
     let mut seen: Vec<(String, f64)> = Vec::new();
+    let mut pr14 = 0;
     let mut classes = Classes::default();
     for variant in VARIANTS {
         for cap in captures(variant) {
@@ -943,20 +986,22 @@ fn review_pages_within_the_gates() {
                 }
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
                 seen.push((key.clone(), ratio));
-                let pool = pools
-                    .entry(format!(
-                        "{origin}/{}/{}",
-                        c.kind,
-                        &variant[..variant.find('-').unwrap_or(0)]
-                    ))
-                    .or_default();
-                pool.diff += gate;
-                pool.strict += strict;
-                pool.pixels += pixels;
-                if ratio > pool.worst {
-                    pool.worst = ratio;
-                    pool.worst_case = key.clone();
+                if cap.corpus == "review" {
+                    pr14 += 1;
                 }
+                pool_in(
+                    &mut pools,
+                    Measured {
+                        corpus: cap.corpus,
+                        origin,
+                        kind: &c.kind,
+                        variant,
+                        key: &key,
+                        gate,
+                        strict,
+                        pixels,
+                    },
+                );
             }
         }
     }
@@ -997,7 +1042,7 @@ fn review_pages_within_the_gates() {
         .filter(|(_, r)| *r > CAPTURE_LIMIT)
         .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
         .collect();
-    assert!(seen.len() >= 2 * MIN_THREADS * VARIANTS.len());
+    assert!(pr14 >= 2 * MIN_THREADS * VARIANTS.len());
     assert_eq!(
         classes.syntax, classes.rows,
         "rows whose pl-* classes differ from the page"
@@ -1012,15 +1057,38 @@ fn review_pages_within_the_gates() {
         "captures above {:.1} %: {over:#?}",
         100.0 * CAPTURE_LIMIT
     );
-    let above: Vec<String> = pools
-        .iter()
-        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
-        .map(|(k, p)| {
-            format!(
-                "{k}: {:.4} %",
-                100.0 * p.diff as f64 / p.pixels.max(1) as f64
-            )
-        })
-        .collect();
+    let above = above_budget(&pools);
     assert!(above.is_empty(), "pools above budget B: {above:#?}");
+}
+
+#[test]
+fn a_pull_request_14_pool_above_budget_fails_whatever_pull_request_18_adds() {
+    let mut pools = BTreeMap::new();
+    let over = (BUDGET_B * 1.01 * 1_000_000.0) as u64;
+    let under = (BUDGET_B * 0.5 * 1_000_000.0) as u64;
+    for (corpus, gate) in [
+        ("review", over),
+        ("review-tasks", under),
+        ("review-tasks", under),
+    ] {
+        pool_in(
+            &mut pools,
+            Measured {
+                corpus,
+                origin: "posted",
+                kind: "review",
+                variant: "dark-800",
+                key: corpus,
+                gate,
+                strict: gate,
+                pixels: 1_000_000,
+            },
+        );
+    }
+    let above = above_budget(&pools);
+    assert_eq!(above.len(), 1, "{above:?}");
+    assert!(
+        above[0].starts_with("review/posted/review/dark"),
+        "{above:?}"
+    );
 }

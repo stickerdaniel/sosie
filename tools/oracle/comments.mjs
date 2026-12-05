@@ -28,6 +28,8 @@ const PAGES = [
   ["https://github.com/stickerdaniel/sosie-canary/pull/10", CLOCK],
   ["https://github.com/stickerdaniel/sosie-canary/issues/16", TASK_CLOCK],
   ["https://github.com/stickerdaniel/sosie-canary/pull/17", TASK_CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/issues/19", TASK_CLOCK],
+  ["https://github.com/stickerdaniel/sosie-canary/pull/20", TASK_CLOCK],
 ];
 const URLS = PAGES.map(([url]) => url);
 const HYDRATION_TIMEOUT = 60000;

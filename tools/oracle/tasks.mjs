@@ -3,6 +3,7 @@ export function installTasks() {
   const ROW = "[class*=checkbox-items__]";
   const BULLET = "li[class*=bullet-task-item__]";
   const TEXT = "[class*=task-list-html__]";
+  const CONTENT = "[class*=ListItemContent__]";
   const LISTS = "ul.contains-task-list, ol.contains-task-list";
   const norm = (s) => s.replace(/\s+/g, " ").trim();
   const ownText = (li) => {
@@ -38,7 +39,7 @@ export function installTasks() {
         if (list.querySelector(HYDRATED)) {
           for (const el of list.querySelectorAll(`${ROW}, ${BULLET}`)) {
             const input = el.matches(ROW) ? el.querySelector("input[type=checkbox]") : null;
-            const text = el.matches(ROW) ? el.querySelector(TEXT).textContent : el.textContent;
+            const text = el.matches(ROW) ? el.querySelector(TEXT).textContent : (el.querySelector(CONTENT) ?? el).textContent;
             out.push({ text: norm(text), checked: input ? input.checked : null });
           }
         } else {

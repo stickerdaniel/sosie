@@ -648,6 +648,54 @@
       "id": 7429808589,
       "url": "https://github.com/stickerdaniel/sosie-canary/pull/17#issuecomment-7429808589",
       "createdAt": "2026-12-05T01:59:19Z"
+    },
+    "md-issue-j": {
+      "kind": "issue",
+      "number": 19,
+      "id": 6806276383,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/19",
+      "createdAt": "2026-12-05T03:49:10Z"
+    },
+    "md-pull-tasks-b-branch": {
+      "ref": "refs/heads/fixture-task-lists-b",
+      "sha": "25b3584b769d753f5f15b4d366f9df0134b93605",
+      "createdAt": null
+    },
+    "md-pull-tasks-b-file": {
+      "sha": "2fae0d173fa1f197f2aeee9345ba9a6ef875205b",
+      "createdAt": null
+    },
+    "md-pull-tasks-b": {
+      "kind": "pull",
+      "number": 20,
+      "id": 5658485662,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/20",
+      "head": "2fae0d173fa1f197f2aeee9345ba9a6ef875205b",
+      "createdAt": "2026-12-05T03:49:22Z"
+    },
+    "k06-task-formatted": {
+      "page": "md-issue-j",
+      "id": 7431367026,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/19#issuecomment-7431367026",
+      "createdAt": "2026-12-05T03:49:27Z"
+    },
+    "k07-task-under-plain": {
+      "page": "md-issue-j",
+      "id": 7431368090,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/19#issuecomment-7431368090",
+      "createdAt": "2026-12-05T03:49:32Z"
+    },
+    "k16-task-formatted-pull": {
+      "page": "md-pull-tasks-b",
+      "id": 7431369324,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/20#issuecomment-7431369324",
+      "createdAt": "2026-12-05T03:49:37Z"
+    },
+    "k17-task-under-plain-pull": {
+      "page": "md-pull-tasks-b",
+      "id": 7431370416,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/20#issuecomment-7431370416",
+      "createdAt": "2026-12-05T03:49:42Z"
     }
   },
   "review": {

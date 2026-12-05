@@ -120,6 +120,8 @@ const NESTED = "- [ ] release the build\n  - [x] bump the version\n  - [ ] tag t
 const MIXED = "- [x] a finished task\n- a plain item between two tasks\n- [ ] an open task";
 const ORDERED = "5. [ ] fifth step\n6. [x] sixth step\n7. [ ] seventh step";
 const LOOSE = "- [x] A loose finished task.\n\n  A second paragraph inside the same task.\n\n- [ ] A loose open task.";
+const FORMATTED = "- [ ] Run **tests** and `cargo fmt`\n- [x] **Deploy**\n- [ ] Read [the canary README](https://github.com/stickerdaniel/sosie-canary/blob/main/README.md), *then* drop the ~~old~~ step";
+const UNDER_PLAIN = "- Parent without a checkbox\n  - [ ] Nested action\n- [x] Another action";
 
 export const TASK_ISSUE = { key: "md-issue-i", title: "Task list fixtures", body: `The comments on this issue are task list fixtures for sosie. Each one is test data.\n\n${TIGHT}` };
 
@@ -133,9 +135,22 @@ export const TASK_PULL = {
   body: `The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.\n\n${TIGHT}`,
 };
 
+export const TASK_ISSUE_B = { key: "md-issue-j", title: "Task list fixtures B", body: "The comments on this issue are task list fixtures for sosie. Each one is test data." };
+
+export const TASK_PULL_B = {
+  key: "md-pull-tasks-b",
+  title: "Task list fixtures B on a pull request timeline",
+  branch: "fixture-task-lists-b",
+  path: "fixtures/task-lists-b.md",
+  content: "This file exists so that the second task list pull request has a change.\n",
+  message: "Add the second task list fixture file",
+  body: `The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.\n\n${MIXED}\n\nA plain list follows the task list:\n\n- first plain item\n- second plain item`,
+};
+
 export const DESCRIPTIONS = [
   { key: "k00-task-issue-body", page: TASK_ISSUE.key },
   { key: "k10-task-pull-body", page: TASK_PULL.key },
+  { key: "k20-task-mixed-pull-body", page: TASK_PULL_B.key },
 ];
 
 export const TASKS_ISSUE = [
@@ -144,6 +159,16 @@ export const TASKS_ISSUE = [
   { key: "k03-task-mixed", body: MIXED },
   { key: "k04-task-ordered", body: ORDERED },
   { key: "k05-task-loose", body: LOOSE },
+];
+
+export const TASKS_ISSUE_B = [
+  { key: "k06-task-formatted", body: FORMATTED },
+  { key: "k07-task-under-plain", body: UNDER_PLAIN },
+];
+
+export const TASKS_PULL_B = [
+  { key: "k16-task-formatted-pull", body: FORMATTED },
+  { key: "k17-task-under-plain-pull", body: UNDER_PLAIN },
 ];
 
 export const TASKS_PULL = [

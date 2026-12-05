@@ -1,0 +1,16 @@
+{
+  "key": "k06-task-formatted",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 19,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/19"
+  },
+  "id": 7431367026,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/19#issuecomment-7431367026",
+  "createdAt": "2026-12-05T03:49:27Z",
+  "body": "- [ ] Run **tests** and `cargo fmt`\n- [x] **Deploy**\n- [ ] Read [the canary README](https://github.com/stickerdaniel/sosie-canary/blob/main/README.md), *then* drop the ~~old~~ step",
+  "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Run <strong>tests</strong> and <code class=\"notranslate\">cargo fmt</code></li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> <strong>Deploy</strong></li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Read <a href=\"https://github.com/stickerdaniel/sosie-canary/blob/main/README.md\">the canary README</a>, <em>then</em> drop the <del>old</del> step</li>\n</ul>",
+  "markdownHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Run <strong>tests</strong> and <code class=\"notranslate\">cargo fmt</code></li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> <strong>Deploy</strong></li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Read <a href=\"https://github.com/stickerdaniel/sosie-canary/blob/main/README.md\">the canary README</a>, <em>then</em> drop the <del>old</del> step</li>\n</ul>"
+}

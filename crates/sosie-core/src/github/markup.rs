@@ -119,7 +119,21 @@ const TASK_LIST_PARENTS: &[&str] = &[
 ];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
-    "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "a",
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "em",
+    "del",
+    "a",
 ];
 const PHRASE: &[&str] = &[ROOT, "p"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
@@ -408,7 +422,21 @@ const REGISTRY: &[Entry] = &[
         "code",
         Drawn,
         &[
-            "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "a",
+            "p",
+            "li",
+            "li.task-list-item",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "th",
+            "td",
+            "strong",
+            "em",
+            "del",
+            "a",
             "pre",
         ],
     )
@@ -417,7 +445,21 @@ const REGISTRY: &[Entry] = &[
         "a",
         Drawn,
         &[
-            "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "th", "td", "strong", "em", "del", "sup",
+            "p",
+            "li",
+            "li.task-list-item",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "th",
+            "td",
+            "strong",
+            "em",
+            "del",
+            "sup",
         ],
     )
     .attrs(LINK),
@@ -1011,10 +1053,10 @@ fn task(items: &[Item]) -> bool {
     };
     let list = |item: &Item| TASK_LISTS.iter().any(|&k| el(item, k).is_some());
     let (head, rest) = match items {
-        [first, Item::Text, rest @ ..] if checkbox(first) => (true, rest),
+        [first, rest @ ..] if checkbox(first) => (!rest.is_empty(), rest),
         [first, rest @ ..] => (
             el(first, "p").is_some_and(
-                |p| matches!(p, [c, Item::Text, tail @ ..] if checkbox(c) && plain(tail)),
+                |p| matches!(p, [c, tail @ ..] if checkbox(c) && !tail.is_empty() && plain(tail)),
             ),
             rest,
         ),

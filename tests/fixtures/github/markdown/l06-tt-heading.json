@@ -1,0 +1,16 @@
+{
+  "key": "l06-tt-heading",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439873022,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439873022",
+  "createdAt": "2026-12-05T14:47:49Z",
+  "body": "### A heading with <tt>tt</tt> and <code>code</code>\n\nA paragraph with <tt>tt</tt> and <code>code</code> side by side.",
+  "bodyHtml": "<h3 dir=\"auto\">A heading with <tt>tt</tt> and <code class=\"notranslate\">code</code></h3>\n<p dir=\"auto\">A paragraph with <tt>tt</tt> and <code class=\"notranslate\">code</code> side by side.</p>",
+  "markdownHtml": "<h3 dir=\"auto\">A heading with <tt>tt</tt> and <code class=\"notranslate\">code</code></h3>\n<p dir=\"auto\">A paragraph with <tt>tt</tt> and <code class=\"notranslate\">code</code> side by side.</p>"
+}

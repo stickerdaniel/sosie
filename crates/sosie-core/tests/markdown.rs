@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 98;
+const PARITY_FIXTURES: usize = 106;
 const FALLBACK_FIXTURES: usize = 12;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
@@ -235,7 +235,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_98_parity_and_12_fallback_bodies() {
+fn fixture_suites_hold_106_parity_and_12_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -965,6 +965,60 @@ fn inline_code_stays_one_box_around_its_children() {
     assert!(warned(&span).is_empty(), "{:?}", warned(&span));
     assert_eq!(strong.list, plain.list);
     assert_eq!(warned(&strong), ["strong in code", "strong"]);
+}
+
+#[test]
+fn legacy_inline_tags_draw_like_their_standard_twins() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let pixels = |body: &str| {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        assert!(warned(&out).is_empty(), "{body}: {:?}", warned(&out));
+        rasterize(&fonts, &out.list, DPR, &Limits::default())
+            .unwrap()
+            .rgba
+    };
+    let link = r#"<a href="https://example.com/a" rel="nofollow">link</a>"#;
+    for (legacy, standard) in [
+        ("<b>bold text</b>", "<strong>bold text</strong>"),
+        ("<i>italic text</i>", "<em>italic text</em>"),
+        ("<s>struck text</s>", "<del>struck text</del>"),
+        ("<strike>struck text</strike>", "<del>struck text</del>"),
+        ("<tt>mono text</tt>", "<code>mono text</code>"),
+        (
+            "<b>a <i>b <s>c</s></i></b> <i><tt>d</tt></i>",
+            "<strong>a <em>b <del>c</del></em></strong> <em><code>d</code></em>",
+        ),
+        (
+            &format!("<b>{link}</b> <i>{link}</i>"),
+            &format!("<strong>{link}</strong> <em>{link}</em>"),
+        ),
+    ] {
+        for block in ["p", "h3"] {
+            let wrap = |inner: &str| {
+                format!(r#"<{block} dir="auto">Text with {inner} after it.</{block}>"#)
+            };
+            assert!(
+                pixels(&wrap(legacy)) == pixels(&wrap(standard)),
+                "{block}: {legacy}"
+            );
+        }
+    }
+}
+
+#[test]
+fn tt_with_element_children_stays_unknown() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let out = render_markdown(&fonts, r#"<p dir="auto"><tt><b>x</b></tt></p>"#, &opts).unwrap();
+    assert!(
+        out.report
+            .warnings
+            .iter()
+            .any(|w| w.code == WarningCode::UnknownElement && w.element == "b in tt"),
+        "{:?}",
+        out.report.warnings
+    );
 }
 
 #[test]

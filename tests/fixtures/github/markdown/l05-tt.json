@@ -1,0 +1,16 @@
+{
+  "key": "l05-tt",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439871945,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439871945",
+  "createdAt": "2026-12-05T14:47:44Z",
+  "body": "Run <tt>cargo test --workspace</tt> before you push, and <tt>sosie render in.json out</tt> to see one comment.",
+  "bodyHtml": "<p dir=\"auto\">Run <tt>cargo test --workspace</tt> before you push, and <tt>sosie render in.json out</tt> to see one comment.</p>",
+  "markdownHtml": "<p dir=\"auto\">Run <tt>cargo test --workspace</tt> before you push, and <tt>sosie render in.json out</tt> to see one comment.</p>"
+}

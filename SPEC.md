@@ -260,8 +260,13 @@ A fallback element draws its text in the style around it, and the render reports
 | `td.blob-num` | drawn |
 | `td.blob-code-inner` | drawn |
 | `strong` | drawn |
+| `b` | drawn |
 | `em` | drawn |
+| `i` | drawn |
 | `del` | drawn |
+| `s` | drawn |
+| `strike` | drawn |
+| `tt` | drawn |
 | `br` | drawn |
 | `code` | drawn |
 | `a` | drawn |
@@ -324,7 +329,7 @@ The reference is Chromium 141.0.7390.37 in the container built from `tools/oracl
 - Text geometry: `tests/golden/synthetic/text`. Two seeded corpora, 4,224 layouts, block heights, line texts and line widths from Chromium. 192 of them, in `pre-tabs` and `mono-wrap`, end in one to three LF or consist of LF only.
 - Paint: `tests/golden/synthetic/paint`. Two seeded case sets of 240 cases each, border boxes from Chromium. The PNGs are in a release asset of `stickerdaniel/sosie-goldens`, pinned by `tests/golden/pixels.lock.json`; `tools/fetch-goldens.sh` downloads and verifies it.
 - Inline geometry: `tests/golden/synthetic/inline`. 32 cases in `cases.json`, from the ten sections of issue 4: spans of 10 px Liberation Mono or 14 px Noto Sans with a line height of 80 and a tab size of 1, inline boxes, both directions, `overflow-wrap` `normal` and `anywhere`. `tools/oracle/capture-inline.sh` captures each case at dpr 1 and dpr 2: the block height, the x and baseline of each painted grapheme wider than 1/64 px, the inline box positions and the span background extents. `crates/sosie-core/tests/inline_parity.rs` requires the height exactly and every other value within 1/64 px.
-- Markdown pages: `tests/golden/page/markdown`. 110 fixtures from `tests/fixtures/github/markdown`, posted as comments and descriptions to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh` on 2026-12-05, on a linux/amd64 Boat VM after `verify.sh` passed on the same host. Geometry is in git, the 440 PNGs in `goldens-15`. The 396 PNGs of `goldens-13` are equal byte for byte in `goldens-15`; the 44 new PNGs show the image fixtures `f16-image-broken` and `i01` to `i10`. The seeder pins each image's bytes under `tests/fixtures/github/media`, named by SHA-256, and the capture records each visible image's box. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
+- Markdown pages: `tests/golden/page/markdown`. 118 fixtures from `tests/fixtures/github/markdown`, posted as comments and descriptions to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh` on 2026-12-05, on a linux/amd64 Boat VM after `verify.sh` passed on the same host. Geometry is in git, the 472 PNGs in `goldens-16`. The 440 PNGs of `goldens-15` are equal byte for byte in `goldens-16`; the 32 new PNGs show the legacy inline tag fixtures `l01` to `l08`. Two captures on two Boat VMs gave the same 32 PNGs byte for byte. The seeder pins each image's bytes under `tests/fixtures/github/media`, named by SHA-256, and the capture records each visible image's box. The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked. `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
 - Comment pages: `tests/golden/page/comment`. 54 of the same posted comments, 30 from issues 3, 4 and 5, 10 from pull request 10, 5 task lists from issue 16, 5 from pull request 17, 2 from issue 19 and 2 from pull request 20 of `stickerdaniel/sosie-canary`, captured whole with their avatars by `tools/oracle/capture-comments.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T00:00:00Z, and 2026-12-06T00:00:00Z for issues 16 and 19 and pull requests 17 and 20. Geometry is in git, the 216 PNGs in `goldens-14`, the avatar in `tests/fixtures/github/avatars`. The crop is the comment's border box, with the header's menu control and the copy buttons masked. Three captures on three Boat VMs gave the same 216 PNGs byte for byte. Against `goldens-12`, 22 PNGs differ with the same geometry: `m34-rust` to `m37-go` at code block and copy button edges, `m45-mixed-inline` and `m55-release-notes` in the header row. A capture fails when the comment ids on the page differ from the ids that `GET /repos/{repo}/issues/{n}/comments` lists. The stamp records the harness hash the capture ran with; the 2026-12-02 capture ran before that check, and the API listed exactly the 10 fixture ids on each page that day.
 - Review pages: `tests/golden/page/review`. 54 review threads and 5 whole reviews with the `COMMENT` event from `tests/fixtures/github/review`, posted to pull request 14 of `stickerdaniel/sosie-canary`, captured logged out by `tools/oracle/capture-reviews.sh` at 390 and 800 px in light and dark, at the clock 2026-12-02T12:00:00Z. The capture waits until GitHub's page has highlighted every deferred diff row and records the line texts and widths of each diff row, body and suggested row. Geometry is in git, the 236 PNGs in `goldens-6`. The crop is the border box of each thread and of each whole review's timeline item, with the comment menu (`.timeline-comment-actions`) masked. The capture ran on a GitHub-hosted `ubuntu-latest` runner (Intel Xeon Platinum 8573C, x86_64, run 46890691869) after `verify.sh` passed on the same runner. Run 46902212168 (Intel Xeon 6973P-C) captured again to add the diff row lines; its 236 PNGs equal `goldens-6` byte for byte. Two captures with the clip on two linux/amd64 Boat VMs on 2026-12-05 also equal `goldens-6` byte for byte, and the stamp records one of them. Pull request 14 also holds review 6184509965 for the link resolver tests; the capture compares the fixture ids with the threads of the reviews that `pull.json` lists. `tests/fixtures/github/review/api/highlight.json` holds the answers of `POST /markdown` for every highlighted block, and `resolved/` the resolved thread and review of each fixture; `resolved_fixtures_equal_a_fresh_resolve` checks both against a fresh resolve.
 - Task list review pages: `tests/golden/page/review-tasks`. 2 review threads and 1 whole review from `tests/fixtures/github/review-tasks`, posted to pull request 18 of `stickerdaniel/sosie-canary`, captured logged out by `tools/oracle/capture-reviews.sh <image> <out> tasks` at 390 and 800 px in light and dark, at the clock 2026-12-06T12:00:00Z, on a linux/amd64 Boat VM after `verify.sh` passed on the same host. Geometry is in git, the 12 PNGs in `goldens-10`. Three captures with the clip equal `goldens-10` byte for byte. `resolved/` and `api/` hold the resolve of each fixture as for pull request 14.
@@ -340,7 +345,7 @@ Every gate compares sosie with the Chromium reference of [Goldens](#goldens). Th
 | Suite | Chromium captures |
 | --- | --- |
 | Comments on issue and pull request pages | 216 |
-| Markdown bodies | 392 |
+| Markdown bodies | 424 |
 | Synthetic text and fills | 480 |
 | Review threads and whole reviews on a pull request page | 228 |
 
@@ -399,14 +404,14 @@ Text captures: 384. Fill captures: 96. 56 captures lie above B, none above 1.5 %
 
 ### Markdown pages
 
-The 98 parity fixtures in 4 variants give 392 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
+The 106 parity fixtures in 4 variants give 424 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 196 | 0.3062 / 1.1519 % | 1.1511 % (dark-800/m09-mention) |
-| light | 196 | 0.2915 / 1.5616 % | 1.0729 % (light-390/m11-emoji-codes) |
+| dark | 212 | 0.3209 / 1.2120 % | 1.1511 % (dark-800/m09-mention) |
+| light | 212 | 0.3051 / 1.6486 % | 1.0729 % (light-390/m11-emoji-codes) |
 
-All 392 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
+All 424 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
 The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 20 % of the device pixels differ by more than 2 levels; the worst is 18.28 % (dark-800/k20-task-mixed-pull-body#0), on Chromium's native checkbox.
 

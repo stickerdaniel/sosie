@@ -1,0 +1,16 @@
+{
+  "key": "l07-mixed",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439874253,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439874253",
+  "createdAt": "2026-12-05T14:47:54Z",
+  "body": "<b>bold <i>bold italic <s>bold italic struck</s></i></b>, <strong><b>strong around b</b></strong>, <em><i>em around i</i></em>, <b><tt>tt in b</tt></b>, <i><code>code in i</code></i> and <del><strike>strike in del</strike></del>.",
+  "bodyHtml": "<p dir=\"auto\"><b>bold <i>bold italic <s>bold italic struck</s></i></b>, <strong><b>strong around b</b></strong>, <em><i>em around i</i></em>, <b><tt>tt in b</tt></b>, <i><code class=\"notranslate\">code in i</code></i> and <del><strike>strike in del</strike></del>.</p>",
+  "markdownHtml": "<p dir=\"auto\"><b>bold <i>bold italic <s>bold italic struck</s></i></b>, <strong><b>strong around b</b></strong>, <em><i>em around i</i></em>, <b><tt>tt in b</tt></b>, <i><code class=\"notranslate\">code in i</code></i> and <del><strike>strike in del</strike></del>.</p>"
+}

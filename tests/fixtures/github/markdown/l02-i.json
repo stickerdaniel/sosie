@@ -1,0 +1,16 @@
+{
+  "key": "l02-i",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439868466,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439868466",
+  "createdAt": "2026-12-05T14:47:30Z",
+  "body": "Text with <i>italic words from the i tag</i> in the middle, long enough to wrap onto more lines at the narrow width of the page.",
+  "bodyHtml": "<p dir=\"auto\">Text with <i>italic words from the i tag</i> in the middle, long enough to wrap onto more lines at the narrow width of the page.</p>",
+  "markdownHtml": "<p dir=\"auto\">Text with <i>italic words from the i tag</i> in the middle, long enough to wrap onto more lines at the narrow width of the page.</p>"
+}

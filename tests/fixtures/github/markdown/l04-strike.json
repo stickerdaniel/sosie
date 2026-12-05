@@ -1,0 +1,16 @@
+{
+  "key": "l04-strike",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439870772,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439870772",
+  "createdAt": "2026-12-05T14:47:40Z",
+  "body": "Text with <strike>struck words from the strike tag</strike> in the middle, long enough to wrap onto more lines at the narrow width.",
+  "bodyHtml": "<p dir=\"auto\">Text with <strike>struck words from the strike tag</strike> in the middle, long enough to wrap onto more lines at the narrow width.</p>",
+  "markdownHtml": "<p dir=\"auto\">Text with <strike>struck words from the strike tag</strike> in the middle, long enough to wrap onto more lines at the narrow width.</p>"
+}

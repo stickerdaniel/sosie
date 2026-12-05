@@ -154,6 +154,29 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
 }
 
 #[test]
+fn legacy_inline_tags_render_with_status_0() {
+    let dir = scratch("legacy");
+    for key in [
+        "l01-b",
+        "l02-i",
+        "l03-s",
+        "l04-strike",
+        "l05-tt",
+        "l06-tt-heading",
+        "l07-mixed",
+        "l08-link-in-b",
+    ] {
+        let html = fixture(&format!("markdown/{key}.json"))["bodyHtml"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let out = render(&dir, &markdown(&html), &[]);
+        assert_eq!(out.status.code(), Some(0), "{key}: {}", text(&out.stderr));
+        assert_eq!(text(&out.stderr), "", "{key}");
+    }
+}
+
+#[test]
 fn a_set_e_script_can_handle_status_3() {
     let dir = scratch("set-e");
     write(&dir, "in.json", &markdown(&keyboard_keys()));

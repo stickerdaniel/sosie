@@ -122,6 +122,19 @@ export const IMAGES = [
   { key: "i10-emoji-image", body: "Custom emoji :octocat: and :shipit: sit inline with text." },
 ];
 
+export const LEGACY_ISSUE = { key: "md-issue-l", title: "Legacy inline tag fixtures", body: "Comments on this issue are legacy inline tag fixtures for sosie. Each one is test data." };
+
+export const LEGACY = [
+  { key: "l01-b", body: "Text with <b>bold words from the b tag</b> in the middle, long enough to wrap onto more lines at the narrow width of the page." },
+  { key: "l02-i", body: "Text with <i>italic words from the i tag</i> in the middle, long enough to wrap onto more lines at the narrow width of the page." },
+  { key: "l03-s", body: "Text with <s>struck words from the s tag</s> in the middle, long enough to wrap onto more lines at the narrow width of the page." },
+  { key: "l04-strike", body: "Text with <strike>struck words from the strike tag</strike> in the middle, long enough to wrap onto more lines at the narrow width." },
+  { key: "l05-tt", body: "Run <tt>cargo test --workspace</tt> before you push, and <tt>sosie render in.json out</tt> to see one comment." },
+  { key: "l06-tt-heading", body: "### A heading with <tt>tt</tt> and <code>code</code>\n\nA paragraph with <tt>tt</tt> and <code>code</code> side by side." },
+  { key: "l07-mixed", body: "<b>bold <i>bold italic <s>bold italic struck</s></i></b>, <strong><b>strong around b</b></strong>, <em><i>em around i</i></em>, <b><tt>tt in b</tt></b>, <i><code>code in i</code></i> and <del><strike>strike in del</strike></del>." },
+  { key: "l08-link-in-b", body: "<b><a href=\"https://example.com/docs\">an external link in b</a></b>, <b>[a Markdown link in b](https://example.com/guide)</b> and <i>https://example.com/plain</i> in i." },
+];
+
 export const TABLES = [
   { key: "t01-table-align", body: "| Left | Center | Right | Default |\n| :--- | :---: | ---: | --- |\n| a | bb | ccc | dddd |\n| longer left text | mid | 12.5 | plain |\n| x | centered cell | 1,234.56 | y |" },
   { key: "t02-table-inline", body: "| Cell | Content |\n| --- | --- |\n| code | `render_markdown` and `Options` |\n| link | [the canary](https://github.com/stickerdaniel/sosie-canary) |\n| emphasis | **bold**, *italic* and ~~struck~~ |\n| emoji | :rocket: :white_check_mark: |\n| break | first line<br>second line |\n| empty |  |" },

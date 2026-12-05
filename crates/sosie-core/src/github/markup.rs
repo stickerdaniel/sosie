@@ -132,8 +132,12 @@ const INLINE: &[&str] = &[
     "th",
     "td",
     "strong",
+    "b",
     "em",
+    "i",
     "del",
+    "s",
+    "strike",
     "a",
 ];
 const PHRASE: &[&str] = &[ROOT, "p"];
@@ -145,7 +149,10 @@ const CELL: &[(&str, Value)] = &[
 ];
 const LINK: &[(&str, Value)] = &[
     ("href", Value::Url),
-    ("rel", Value::Exact(&["noopener noreferrer nofollow"])),
+    (
+        "rel",
+        Value::Exact(&["noopener noreferrer nofollow", "nofollow"]),
+    ),
     ("target", Value::Exact(&["_blank"])),
     ("id", Value::Text),
     ("aria-describedby", Value::Exact(&["footnote-label"])),
@@ -435,8 +442,13 @@ const REGISTRY: &[Entry] = &[
         ])
         .block(),
     Entry::new("strong", Drawn, INLINE),
+    Entry::new("b", Drawn, INLINE),
     Entry::new("em", Drawn, INLINE),
+    Entry::new("i", Drawn, INLINE),
     Entry::new("del", Drawn, INLINE),
+    Entry::new("s", Drawn, INLINE),
+    Entry::new("strike", Drawn, INLINE),
+    Entry::new("tt", Drawn, INLINE),
     Entry::new("br", Drawn, INLINE),
     Entry::new(
         "code",
@@ -454,8 +466,12 @@ const REGISTRY: &[Entry] = &[
             "th",
             "td",
             "strong",
+            "b",
             "em",
+            "i",
             "del",
+            "s",
+            "strike",
             "a",
             "pre",
         ],
@@ -477,8 +493,12 @@ const REGISTRY: &[Entry] = &[
             "th",
             "td",
             "strong",
+            "b",
             "em",
+            "i",
             "del",
+            "s",
+            "strike",
             "sup",
         ],
     )

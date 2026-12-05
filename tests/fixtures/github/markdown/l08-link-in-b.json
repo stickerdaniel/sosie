@@ -1,0 +1,16 @@
+{
+  "key": "l08-link-in-b",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439875336,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439875336",
+  "createdAt": "2026-12-05T14:47:58Z",
+  "body": "<b><a href=\"https://example.com/docs\">an external link in b</a></b>, <b>[a Markdown link in b](https://example.com/guide)</b> and <i>https://example.com/plain</i> in i.",
+  "bodyHtml": "<p dir=\"auto\"><b><a href=\"https://example.com/docs\" rel=\"nofollow\">an external link in b</a></b>, <b><a href=\"https://example.com/guide\" rel=\"nofollow\">a Markdown link in b</a></b> and <i><a href=\"https://example.com/plain\" rel=\"nofollow\">https://example.com/plain</a></i> in i.</p>",
+  "markdownHtml": "<p dir=\"auto\"><b><a href=\"https://example.com/docs\" rel=\"nofollow\">an external link in b</a></b>, <b><a href=\"https://example.com/guide\" rel=\"nofollow\">a Markdown link in b</a></b> and <i><a href=\"https://example.com/plain\" rel=\"nofollow\">https://example.com/plain</a></i> in i.</p>"
+}

@@ -1,0 +1,16 @@
+{
+  "key": "l03-s",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439869650,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439869650",
+  "createdAt": "2026-12-05T14:47:35Z",
+  "body": "Text with <s>struck words from the s tag</s> in the middle, long enough to wrap onto more lines at the narrow width of the page.",
+  "bodyHtml": "<p dir=\"auto\">Text with <s>struck words from the s tag</s> in the middle, long enough to wrap onto more lines at the narrow width of the page.</p>",
+  "markdownHtml": "<p dir=\"auto\">Text with <s>struck words from the s tag</s> in the middle, long enough to wrap onto more lines at the narrow width of the page.</p>"
+}

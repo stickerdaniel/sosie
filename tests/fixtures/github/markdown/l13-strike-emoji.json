@@ -1,0 +1,16 @@
+{
+  "key": "l13-strike-emoji",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 23,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/23"
+  },
+  "id": 7445435540,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/23#issuecomment-7445435540",
+  "createdAt": "2026-12-05T21:11:25Z",
+  "body": "~~a :warning: shortcode~~, ~~typed 🎉 emoji~~ and [a link with :warning: inside](https://example.com/docs).",
+  "bodyHtml": "<p dir=\"auto\"><del>a <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> shortcode</del>, <del>typed 🎉 emoji</del> and <a href=\"https://example.com/docs\" rel=\"nofollow\">a link with <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> inside</a>.</p>",
+  "markdownHtml": "<p dir=\"auto\"><del>a <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> shortcode</del>, <del>typed 🎉 emoji</del> and <a href=\"https://example.com/docs\" rel=\"nofollow\">a link with <g-emoji class=\"g-emoji\" alias=\"warning\">⚠️</g-emoji> inside</a>.</p>"
+}

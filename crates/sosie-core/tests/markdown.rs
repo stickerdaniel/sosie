@@ -11,13 +11,13 @@ use sosie_core::github::markdown::Options;
 use sosie_core::github::markup::{self, Expect};
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Impact, MarkdownError, Surface, WarningCode};
-use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Theme};
+use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Rgba, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 110;
+const PARITY_FIXTURES: usize = 111;
 const FALLBACK_FIXTURES: usize = 12;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
@@ -1054,6 +1054,116 @@ fn legacy_inline_tags_draw_like_their_standard_twins() {
             );
         }
     }
+}
+
+#[test]
+fn decorations_stop_at_a_g_emoji() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let render = |inner: &str| {
+        let body = format!(r#"<p dir="auto">{inner}</p>"#);
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        assert!(warned(&out).is_empty(), "{body}: {:?}", warned(&out));
+        out.list.items
+    };
+    let emoji = r#"<g-emoji class="g-emoji" alias="warning">⚠️</g-emoji>"#;
+    let plain = format!("a{emoji}b");
+    let fg = Rgba::hex(0x1f2328);
+    let accent = Rgba::hex(0x0969da);
+    for (inner, color) in [
+        (format!("<del>a{emoji}b</del>"), fg),
+        (
+            format!(r#"<a href="https://example.com/docs" rel="nofollow">a{emoji}b</a>"#),
+            accent,
+        ),
+    ] {
+        let items = render(&inner);
+        assert_eq!(
+            glyph_layout(&items),
+            glyph_layout(&render(&plain)),
+            "{inner}"
+        );
+        let [left, right] = decoration_fills(&items, color)[..] else {
+            panic!("{inner}: {:?}", decoration_fills(&items, color));
+        };
+        let emoji_x = glyph_xs(&items, |size| size > 14.0);
+        let [start] = emoji_x[..] else {
+            panic!("{inner}: emoji glyphs at {emoji_x:?}");
+        };
+        let after = glyph_xs(&items, |size| size == 14.0)
+            .into_iter()
+            .filter(|&x| x > start)
+            .fold(f32::INFINITY, f32::min);
+        assert!(
+            left.y == right.y
+                && (left.x + left.w - start).abs() <= 0.5
+                && (right.x - after).abs() <= 0.5,
+            "{inner}: decoration {left:?} and {right:?} around the emoji at {start} before {after}"
+        );
+    }
+    let items = render("<del>a⚠️b</del>");
+    let mut fills = decoration_fills(&items, fg);
+    fills.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let xs = glyph_xs(&items, |_| true);
+    let (first, last) = (
+        xs.iter().copied().fold(f32::INFINITY, f32::min),
+        xs.iter().copied().fold(f32::NEG_INFINITY, f32::max),
+    );
+    let end = fills.last().map_or(f32::NEG_INFINITY, |f| f.x + f.w);
+    assert!(
+        fills.first().is_some_and(|f| f.x <= first + 0.5)
+            && end > last
+            && fills
+                .windows(2)
+                .all(|w| w[0].y == w[1].y && (w[0].x + w[0].w - w[1].x).abs() <= 0.01),
+        "literal emoji: {fills:?} over glyphs from {first} to {last}"
+    );
+}
+
+type GlyphRun = (sosie_core::FaceId, f32, f32, f32, Vec<sosie_core::GlyphPos>);
+
+fn glyph_layout(items: &[Item]) -> Vec<GlyphRun> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Glyphs {
+                face,
+                size,
+                x,
+                baseline,
+                glyphs,
+                ..
+            } => Some((*face, *size, *x, *baseline, glyphs.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+fn decoration_fills(items: &[Item], want: Rgba) -> Vec<sosie_core::Rect> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fill { shape, color }
+                if *color == want && shape.rect.w > 0.0 && shape.rect.h > 0.0 =>
+            {
+                Some(shape.rect)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn glyph_xs(items: &[Item], size_ok: impl Fn(f32) -> bool) -> Vec<f32> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Glyphs {
+                size, x, glyphs, ..
+            } if size_ok(*size) => Some(glyphs.iter().map(move |g| x + g.x)),
+            _ => None,
+        })
+        .flatten()
+        .collect()
 }
 
 fn pixels_of(rgba: &[u8], want: [u8; 4]) -> usize {

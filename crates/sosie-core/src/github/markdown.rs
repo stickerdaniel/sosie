@@ -2096,6 +2096,7 @@ impl<'a> Engine<'a> {
                 c.size = ctx.size * rules::EMOJI_SIZE;
                 c.line_height = LineHeight::Factor(1.0);
                 c.shift = ctx.shift - rules::EMOJI_VERTICAL_ALIGN * c.size;
+                c.decorations = Decorations::default();
             }
             "br" => {
                 let mut b = ctx.clone();

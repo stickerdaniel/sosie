@@ -142,6 +142,7 @@ export const STRIKE_ISSUE = { key: "md-issue-s", title: "Strike line fixtures", 
 export const STRIKE = [
   { key: "l09-strike-link", body: "<s>Struck text with <a href=\"https://example.com/docs\">an external link</a> inside</s>, <del>a [Markdown link](https://example.com/guide) in del</del> and ~~a GFM strike over [a link](https://example.com/plain)~~." },
   { key: "l10-strike-code", body: "<del>Struck text with <code>inline code</code> inside</del>, <s>an s tag with <tt>tt text</tt> inside</s>, <strike><code>code</code> at the start</strike> and ~~a GFM strike with `code` too~~." },
+  { key: "l13-strike-emoji", body: "~~a :warning: shortcode~~, ~~typed 🎉 emoji~~ and [a link with :warning: inside](https://example.com/docs)." },
 ];
 
 export const TABLES = [

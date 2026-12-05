@@ -442,7 +442,7 @@ test("a README without a script line, or a Cargo line off the Cargo.toml version
   writeFileSync(join(copy, "README.md"), readme);
   writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
   expect(() => installTabs(copy)).toThrow(`installs no v${next}`);
-  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`));
+  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-`, `sosie-${next}-`));
   expect(installTabs(copy).length).toBe(3);
   rmSync(copy, { recursive: true, force: true });
 });

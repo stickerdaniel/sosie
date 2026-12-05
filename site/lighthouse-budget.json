@@ -12,7 +12,7 @@
 	"mobile": {
 		"minScore": 100,
 		"max": {
-			"first-contentful-paint": 2500,
+			"first-contentful-paint": 1050,
 			"largest-contentful-paint": 2800,
 			"total-blocking-time": 700,
 			"cumulative-layout-shift": 0.01,

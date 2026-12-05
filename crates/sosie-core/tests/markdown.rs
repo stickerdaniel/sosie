@@ -24,7 +24,7 @@ const MIN_CHECKBOXES: usize = 200;
 const IMAGE_PAINT: f64 = 0.02;
 const MIN_IMAGES: usize = 48;
 const STRIKE_LIMIT: f64 = 0.008;
-const LINE_HEIGHT_EDGE: f32 = 1.0 / 128.0;
+const CAPTURE_EDGE: f32 = 1.0 / 128.0;
 
 #[derive(Deserialize)]
 struct FixturePage {
@@ -329,15 +329,29 @@ fn parity_fixtures_render_without_warnings() {
 
 #[test]
 fn lines_with_inline_code_have_chromiums_line_height() {
-    let fonts = all_fonts();
-    let all = fixtures();
-    for key in [
+    blocks_match_the_captures(&[
         "m07-inline-code",
         "l05-tt",
         "l12-bold-italic-code",
         "m32-pre-plain",
         "m33-pre-indented",
-    ] {
+    ]);
+}
+
+#[test]
+fn headings_have_chromiums_bottom_padding() {
+    blocks_match_the_captures(&[
+        "m13-h1",
+        "m16-heading-wrap",
+        "m57-bug-report",
+        "m59-h-and-hr",
+    ]);
+}
+
+fn blocks_match_the_captures(keys: &[&str]) {
+    let fonts = all_fonts();
+    let all = fixtures();
+    for &key in keys {
         let [f] = &all.iter().filter(|f| f.key == key).collect::<Vec<_>>()[..] else {
             panic!("{key}: not exactly one fixture");
         };
@@ -359,7 +373,7 @@ fn lines_with_inline_code_have_chromiums_line_height() {
                 .iter()
                 .map(|b| (b.tag.as_str(), b.rect.y, b.rect.h))
                 .collect();
-            let near = |a: f32, b: f32| (a - b).abs() <= LINE_HEIGHT_EDGE;
+            let near = |a: f32, b: f32| (a - b).abs() <= CAPTURE_EDGE;
             assert!(
                 ours.len() == theirs.len()
                     && ours

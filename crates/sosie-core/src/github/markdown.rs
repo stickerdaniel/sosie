@@ -933,7 +933,7 @@ impl<'a> Engine<'a> {
                 spec.tag = HEADING_TAGS[level];
                 spec.margin_top = rules::HEADING_MARGIN_TOP * s;
                 spec.margin_bottom = r.margin_bottom * s;
-                spec.padding[2] = r.padding_bottom * s;
+                spec.padding[2] = floor64(r.padding_bottom * s);
                 if r.border_bottom > 0.0 {
                     spec.border_bottom = Some((r.border_bottom * s, self.pal.heading_border));
                 }

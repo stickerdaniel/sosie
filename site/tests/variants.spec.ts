@@ -31,7 +31,9 @@ function graphFailures(graph: Graph, which: Variant, base = site): string[] {
       if (!known(file)) failures.push(`${file}: an application script that is no client chunk, bootstrap script or _app/env.js`);
       if (!(file in graph.app)) failures.push(`${file}: missing from the graph's application inventory`);
     } else if (!PUBLISHED_JS.some((rule) => rule.test(file))) failures.push(`${file}: a script outside _app/ that is not published`);
+    else if (!(file in graph.published)) failures.push(`${file}: missing from the graph's published inventory`);
   }
+  if (!("_worker.js" in graph.published)) failures.push("_worker.js: the graph was not sealed after the auth worker was written");
   const edges = (file: string) => (graph.chunks[file] ? [...graph.chunks[file].imports, ...graph.chunks[file].dynamicImports] : (graph.scripts[file] ?? []));
   for (const rootFile of graph.roots) if (!known(rootFile)) failures.push(`${rootFile}: a document loads it, and the graph has no entry`);
   for (const file of [...Object.keys(graph.chunks), ...Object.keys(graph.scripts)]) {

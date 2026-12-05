@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Adapter } from "@sveltejs/kit";
 import type { Plugin } from "vite";
 import type { Variant } from "./demo.ts";
@@ -79,4 +80,24 @@ export function chunkGraphAdapter(adapter: Adapter, site: string, out: string, w
       builder.log.minor(`Wrote the ${which} chunk graph to ${relative(site, writeGraph(site, root, which))}`);
     },
   };
+}
+
+export function sealGraph(site: string, out: string): string {
+  for (const which of ["on", "off"] as const) {
+    const file = join(site, GRAPHS, `${which}.json`);
+    if (!existsSync(file)) continue;
+    const graph: Graph = JSON.parse(readFileSync(file, "utf8"));
+    if (graph.out !== out) continue;
+    const root = join(site, out);
+    if (!existsSync(join(root, "_worker.js"))) throw new Error(`${root}/_worker.js is missing, seal the graph after the auth worker is written`);
+    writeFileSync(file, `${JSON.stringify({ ...graph, published: graphOf(root).published }, null, 2)}\n`);
+    return file;
+  }
+  throw new Error(`no chunk graph in ${GRAPHS} names ${out}`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [command, out] = process.argv.slice(2);
+  if (command !== "seal" || !out) throw new Error("usage: bun plugins/chunk-graph.ts seal <build dir>");
+  console.log(`Sealed ${relative(process.cwd(), sealGraph(process.cwd(), out))} with the published scripts of ${out}`);
 }

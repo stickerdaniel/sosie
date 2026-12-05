@@ -48,7 +48,7 @@
   </div>
   <div class="relative flex items-center rounded-xl border border-line-muted bg-canvas-muted shadow-card">
     <div class="min-w-0 flex-1">
-      <span aria-hidden="true" class="invisible block h-0 overflow-hidden pl-4 font-mono text-[13px] font-medium whitespace-pre">$ {widest}</span>
+      <span aria-hidden="true" class="invisible block h-0 overflow-hidden pr-3 pl-4 font-mono text-[13px] font-medium whitespace-pre">$ {widest}</span>
       {#each tabs as tab (tab.label)}
         <Tabs.Content
           value={tab.label}

@@ -163,7 +163,7 @@
 }
 
 @utility install-code {
-  @apply py-[13px] pl-4 font-mono text-[13px] leading-normal font-medium whitespace-pre text-fg;
+  @apply w-max min-w-full py-[13px] pr-3 pl-4 font-mono text-[13px] leading-normal font-medium whitespace-pre text-fg;
 }
 
 @utility render {

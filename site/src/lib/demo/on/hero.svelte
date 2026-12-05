@@ -28,6 +28,8 @@
     "NotoSansCJK-Regular.ttc": "the CJK font",
     "NotoSansArabic-Regular.ttf": "the Arabic font",
     "NotoSansHebrew-Regular.ttf": "the Hebrew font",
+    "LiberationMono-Italic.ttf": "the italic code font",
+    "LiberationMono-BoldItalic.ttf": "the bold italic code font",
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
 

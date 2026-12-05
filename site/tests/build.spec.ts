@@ -527,7 +527,7 @@ for (const [name, refusal, error] of REFUSALS) {
   });
 }
 
-test("the bench adopts a verified artifact, records and observes all six demo files", async () => {
+test("the bench adopts a verified artifact, records and observes every demo file", async () => {
   const work = scratch();
   const { target, recorded } = candidate(work);
   const extracted = artifactOf(work);

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { LAUNCH_ARGS, launch, clipScrollers } from "./lib.mjs";
+import { BLOCKED_URLS, LAUNCH_ARGS, launch, clipScrollers, visit } from "./lib.mjs";
 import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
@@ -232,7 +232,7 @@ function crop(png, box) {
 
 for (const page of pages) page.api = await apiIds(page.url);
 const browser = await launch();
-const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), pages: [], fixtures: [], avatars: {} };
+const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, blockedUrls: BLOCKED_URLS, harness: sha(readFileSync(new URL(import.meta.url))), pages: [], fixtures: [], avatars: {} };
 mkdirSync(join(outDir, "avatars"), { recursive: true });
 
 async function capture(theme, width, page) {
@@ -254,7 +254,7 @@ async function capture(theme, width, page) {
         if (!tab.isClosed()) throw e;
       }
     });
-    const resp = await tab.goto(page.url, { waitUntil: "networkidle" });
+    const resp = await visit(tab, page.url);
     await tab.evaluate(() => document.fonts.ready);
     await tab.evaluate(installTasks);
     await tab.mouse.move(0, 0);

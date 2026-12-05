@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { LAUNCH_ARGS, launch, clipScrollers } from "./lib.mjs";
+import { BLOCKED_URLS, LAUNCH_ARGS, launch, clipScrollers, visit } from "./lib.mjs";
 import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
@@ -232,7 +232,7 @@ const api = threads.map((t) => t.id).sort();
 const listed = threads.filter((t) => pull.reviews.some((r) => r.id === t.review)).map((t) => t.id).sort();
 const want = fixtures.map((f) => String(f.comment.id)).sort();
 const browser = await launch();
-const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), set, url: URL_, pages: [], fixtures: [], avatars: {} };
+const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, blockedUrls: BLOCKED_URLS, harness: sha(readFileSync(new URL(import.meta.url))), set, url: URL_, pages: [], fixtures: [], avatars: {} };
 mkdirSync(join(outDir, "avatars"), { recursive: true });
 
 async function capture(theme, width) {
@@ -249,7 +249,7 @@ async function capture(theme, width) {
       if (type === "stylesheet" && r.ok()) css.push({ url: r.url(), sha256: sha(await r.body()) });
       if (type === "image" && r.url().startsWith("https://avatars.githubusercontent.com/") && r.ok()) avatars.set(r.url(), { body: await r.body(), type: r.headers()["content-type"] });
     });
-    const resp = await tab.goto(URL_, { waitUntil: "networkidle" });
+    const resp = await visit(tab, URL_);
     await tab.evaluate(() => document.fonts.ready);
     await tab.evaluate(installTasks);
     await tab.mouse.move(0, 0);

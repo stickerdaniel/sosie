@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { FIXED_CLOCK, LAUNCH_ARGS, launch, newPage, clipScrollers } from "./lib.mjs";
+import { BLOCKED_URLS, FIXED_CLOCK, LAUNCH_ARGS, launch, newPage, clipScrollers, visit } from "./lib.mjs";
 import { PROPS, RULES, readRules } from "./capture-rules.mjs";
 import { installTasks } from "./tasks.mjs";
 
@@ -162,7 +162,7 @@ function crop(png, box) {
 }
 
 const browser = await launch();
-const stamp = { browser: browser.version(), clock: FIXED_CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), pages: [], fixtures: [] };
+const stamp = { browser: browser.version(), clock: FIXED_CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, blockedUrls: BLOCKED_URLS, harness: sha(readFileSync(new URL(import.meta.url))), pages: [], fixtures: [] };
 const rules = {};
 
 for (const [theme, width] of VARIANTS) {
@@ -181,7 +181,7 @@ for (const [theme, width] of VARIANTS) {
           if (!tab.isClosed()) throw e;
         }
       });
-      const resp = await tab.goto(page.url, { waitUntil: "networkidle" });
+      const resp = await visit(tab, page.url);
       await tab.evaluate(() => document.fonts.ready);
       await tab.evaluate(installTasks);
       await tab.mouse.move(0, 0);

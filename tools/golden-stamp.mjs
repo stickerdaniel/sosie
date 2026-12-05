@@ -72,6 +72,7 @@ function pageCapture(dir, masks) {
     browser: stamp.browser,
     ...(stamp.harness ? { harness: stamp.harness } : {}),
     launchArgs: stamp.launchArgs,
+    ...(stamp.blockedUrls ? { blockedUrls: stamp.blockedUrls } : {}),
     clock: stamp.clock,
     locale: "en-US",
     timezone: "UTC",

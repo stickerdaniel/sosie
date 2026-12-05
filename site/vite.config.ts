@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { externalScripts } from "./plugins/external-scripts.ts";
 import { siteIcons } from "./plugins/icons.ts";
+import { markdownMirror } from "./plugins/markdown-mirror.ts";
 import { publish, repo } from "./plugins/repo.ts";
 
 const out = "build";
@@ -18,7 +19,7 @@ export default defineConfig({
     publish(root),
     siteIcons(site),
     sveltekit({
-      adapter: externalScripts(adapter({ pages: out, assets: out, strict: true }), out),
+      adapter: markdownMirror(externalScripts(adapter({ pages: out, assets: out, strict: true }), out), out),
       paths: { relative: false },
       prerender: { handleHttpError: "fail", handleMissingId: "fail" },
     }),

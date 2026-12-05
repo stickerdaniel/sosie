@@ -7,6 +7,7 @@ import { release } from "../plugins/readme.ts";
 import { installTabs } from "../plugins/repo.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
+import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
 import { headerRules } from "./headers.ts";
 
 const site = resolve(".");
@@ -36,13 +37,14 @@ test("_headers sets the planned policy on every path, caches hashed assets for a
     "/install.ps1": { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
     "/_app/immutable/*": { "cache-control": "public, max-age=31536000, immutable" },
     "/index.md": { "content-type": "text/markdown; charset=utf-8", link: '<https://sosie.page/>; rel="canonical"' },
+    "/_md/*": { "content-type": "text/markdown; charset=utf-8" },
   });
 });
 
 test("the build holds _headers, the home and 404 pages, the agent files and no test fixture", () => {
   expect(readFileSync("build/_headers", "utf8")).toBe(readFileSync("static/_headers", "utf8"));
   expect(existsSync("build/csp-check")).toBe(false);
-  const html = readdirSync("build", { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".html"));
+  const html = readdirSync("build", { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".html") && !path.startsWith(`${MIRROR}/`));
   expect(html.toSorted()).toEqual(["404.html", "index.html"]);
   const repository = /https:\/\/(github\.com\/stickerdaniel\/sosie\/(blob|tree)|raw\.githubusercontent\.com\/stickerdaniel\/sosie)\/main\//g;
   expect(readFileSync("build/llms.txt", "utf8").replace(repository, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
@@ -51,6 +53,27 @@ test("the build holds _headers, the home and 404 pages, the agent files and no t
   for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\b(src=|type="application\/ld\+json"))[^>]*>/);
   expect(readFileSync("build/robots.txt", "utf8")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://sosie.page/sitemap.xml\n");
   expect(readFileSync("build/sitemap.xml", "utf8")).toContain("<loc>https://sosie.page/</loc>");
+});
+
+test("_md holds every Markdown twin under its page name and a Markdown 404 that links the page index", () => {
+  const twins = readdirSync("build", { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".md"));
+  expect(twins).toContain("index.md");
+  for (const twin of twins) expect(readFileSync(join("build", MIRROR, twin.replace(/\.md$/, ".html")), "utf8"), twin).toBe(readFileSync(join("build", twin), "utf8"));
+  const notFound = readFileSync(join("build", MIRROR, "404.html"), "utf8");
+  expect(notFound).toMatch(/^# 404 Not Found\n/);
+  expect(notFound).toContain("(https://sosie.page/llms.txt)");
+});
+
+test("the mirror step takes any twin a new page adds, nested ones included", () => {
+  const out = scratch();
+  for (const [path, text] of [["about.md", "# About\n"], ["docs/usage.md", "# Usage\n"], ["index.md", "# Home\n"], ["llms.txt", "index\n"]]) {
+    mkdirSync(join(out, path, ".."), { recursive: true });
+    writeFileSync(join(out, path), text!);
+  }
+  mirrorTwins(out);
+  expect(readdirSync(join(out, MIRROR), { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".html")).toSorted()).toEqual(["404.html", "about.html", "docs/usage.html", "index.html"]);
+  expect(readFileSync(join(out, MIRROR, "docs/usage.html"), "utf8")).toBe("# Usage\n");
+  rmSync(out, { recursive: true });
 });
 
 test("index.md carries the home page's headings, lede, tiles and every install command", async ({ page }) => {

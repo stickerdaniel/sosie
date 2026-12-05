@@ -79,8 +79,9 @@ const AUTHORS = new Map([[81, "stickerdaniel"], [82, "stickerdaniel"], [84, "sti
 function checkout(files, cargoVersion = "0.4.0") {
   const dir = mkdtempSync(join(tmpdir(), "sosie-changelog-"));
   mkdirSync(join(dir, "changelog.d"));
+  mkdirSync(join(dir, "docs"));
   writeFileSync(join(dir, "changelog.d", "README.md"), "# Changelog fragments\n");
-  writeFileSync(join(dir, "CHANGELOG.md"), CHANGELOG);
+  writeFileSync(join(dir, "docs", "CHANGELOG.md"), CHANGELOG);
   writeFileSync(join(dir, "Cargo.toml"), `[workspace.package]\nversion = "${cargoVersion}"\n`);
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, "changelog.d", name), text);
   const bin = join(dir, "bin");
@@ -146,7 +147,7 @@ test("fold writes nothing until Cargo.toml holds the version", () => {
   const result = runFold(dir, "0.5.0", "--date", "2026-12-20");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /bump it to 0\.5\.0 first/);
-  assert.equal(readFileSync(join(dir, "CHANGELOG.md"), "utf8"), CHANGELOG);
+  assert.equal(readFileSync(join(dir, "docs", "CHANGELOG.md"), "utf8"), CHANGELOG);
   assert.equal(readdirSync(join(dir, "changelog.d")).length, 5);
 });
 
@@ -155,7 +156,7 @@ test("a dry run prints the folded changelog and keeps the fragments", () => {
   const result = runFold(dir, "0.5.0", "--dry-run", "--date", "2026-12-20");
   assert.equal(result.stderr, "");
   assert.equal(result.stdout, FOLDED);
-  assert.equal(readFileSync(join(dir, "CHANGELOG.md"), "utf8"), CHANGELOG);
+  assert.equal(readFileSync(join(dir, "docs", "CHANGELOG.md"), "utf8"), CHANGELOG);
   assert.equal(readdirSync(join(dir, "changelog.d")).length, 5);
 });
 
@@ -164,7 +165,7 @@ test("fold after the bump writes CHANGELOG.md and removes the fragments", () => 
   writeFileSync(join(dir, "Cargo.toml"), `[workspace.package]\nversion = "0.5.0"\n`);
   const result = runFold(dir, "0.5.0", "--date", "2026-12-20");
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(dir, "CHANGELOG.md"), "utf8"), FOLDED);
+  assert.equal(readFileSync(join(dir, "docs", "CHANGELOG.md"), "utf8"), FOLDED);
   assert.deepEqual(readdirSync(join(dir, "changelog.d")), ["README.md"]);
 });
 
@@ -174,7 +175,7 @@ test("fold refuses a malformed fragment before it writes", () => {
   const result = runFold(dir, "0.5.0");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /83\.docs\.md: name it/);
-  assert.equal(readFileSync(join(dir, "CHANGELOG.md"), "utf8"), CHANGELOG);
+  assert.equal(readFileSync(join(dir, "docs", "CHANGELOG.md"), "utf8"), CHANGELOG);
 });
 
 const added = (name, text) => ({ path: `changelog.d/${name}`, status: "A", mode: "100644", text });
@@ -339,7 +340,7 @@ test("a bullet counts its sentence without the PR links and the author", () => {
 });
 
 test("every bullet in CHANGELOG.md fits one line of the release page", () => {
-  const sentences = bulletSentences(readFileSync(join(root, "CHANGELOG.md"), "utf8"));
+  const sentences = bulletSentences(readFileSync(join(root, "docs", "CHANGELOG.md"), "utf8"));
   assert.ok(sentences.length > 0);
   const long = sentences.filter((sentence) => [...sentence].length > MAX_CHARS);
   assert.deepEqual(long, [], `bullets over ${MAX_CHARS} characters without their PR link and author`);

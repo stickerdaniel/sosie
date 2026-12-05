@@ -1,6 +1,6 @@
 # Contributing to sosie
 
-sosie measures its output against Chromium. A change is done when the gates in [SPEC.md](SPEC.md) hold at its commit.
+sosie measures its output against Chromium. A change is done when the gates in [SPEC.md](../SPEC.md) hold at its commit.
 
 ## Toolchain
 
@@ -11,7 +11,7 @@ sosie measures its output against Chromium. A change is done when the gates in [
 
 ## Checks
 
-CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set, the job `wasm` only when `web` is set, the job `site` only when `site` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
+CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set, the job `wasm` only when `web` is set, the job `site` only when `site` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
 
 ```sh
 node --test tools/changes.test.mjs
@@ -54,14 +54,14 @@ bun run test
 
 ## Site
 
-`site/` holds the project site, a SvelteKit app that prerenders to static files. [site/README.md](site/README.md) lists its commands. The `site` job runs them on a clean runner. It builds the WebAssembly module first when `crates/sosie-web/scripts/build-wasm.sh` exists.
+`site/` holds the project site, a SvelteKit app that prerenders to static files. [site/README.md](../site/README.md) lists its commands. The `site` job runs them on a clean runner. It builds the WebAssembly module first when `crates/sosie-web/scripts/build-wasm.sh` exists.
 
 ## Goldens
 
 Every golden comes from Chromium in the reference container. sosie output never becomes a golden.
 
 - `tools/oracle/ref/Dockerfile` defines the reference image. `tools/oracle/ref/verify.sh <image>` checks an image by content and records the run. `tools/oracle/capture.sh`, `tools/oracle/capture-pages.sh` and `tools/oracle/capture-reviews.sh` run on a Docker host and refuse an image without a passing record from that host. A GitHub-hosted `ubuntu-latest` runner is such a host; the stamp then records the runner's CPU and run URL.
-- Captures run on linux/amd64. [SPEC.md](SPEC.md#goldens) names the browser, the fonts, the locale, the clock and the dpr.
+- Captures run on linux/amd64. [SPEC.md](../SPEC.md#goldens) names the browser, the fonts, the locale, the clock and the dpr.
 - Geometry goldens live in `tests/golden/synthetic`. The PNG goldens live in release assets of [stickerdaniel/sosie-goldens](https://github.com/stickerdaniel/sosie-goldens), which `tests/golden/pixels.lock.json` pins by SHA-256.
 
 To change a golden:
@@ -85,11 +85,11 @@ A link fixture under `tests/fixtures/github/links` is GitHub's answer for a cana
 
 ## Gallery
 
-[docs/GALLERY.md](docs/GALLERY.md) shows the images from `docs/gallery`. [docs/gallery/manifest.json](docs/gallery/manifest.json) names each entry: a comment or review thread by its fixture and page width, a whole review by its id and page width, or a chart by its input and width. A comment or review entry holds the Chromium capture from the pinned bundle and sosie's render in light and dark, a chart entry the render alone.
+[docs/GALLERY.md](../docs/GALLERY.md) shows the images from `docs/gallery`. [docs/gallery/manifest.json](../docs/gallery/manifest.json) names each entry: a comment or review thread by its fixture and page width, a whole review by its id and page width, or a chart by its input and width. A comment or review entry holds the Chromium capture from the pinned bundle and sosie's render in light and dark, a chart entry the render alone.
 
 To add an entry, add it to the manifest, run `node tools/gallery.mjs --write target/release/sosie` after `tools/fetch-goldens.sh`, and show its images in `docs/GALLERY.md`. `--check` fails when a file differs from a fresh render or from the bundle, when a document shows an image the manifest lacks, or when `docs/GALLERY.md` misses an entry.
 
-[SPEC.md](SPEC.md) states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/spec_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request.
+[SPEC.md](../SPEC.md) states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/spec_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request.
 
 The README shows the images in `docs/readme`, which a line of `examples/commands.sh` writes. `node tools/check-docs.mjs` fails when the README runs a command on an example that `examples/commands.sh` lacks, or when an image in `docs/readme` differs from its hash in `examples/expected.json`. `tools/check-examples.sh --write <sosie binary>` rewrites both.
 
@@ -107,7 +107,7 @@ The README shows the images in `docs/readme`, which a line of `examples/commands
 
 ## Changelog fragments
 
-[`CHANGELOG.md`](CHANGELOG.md) describes the `sosie` CLI and library. A pull request adds its entry as a fragment, and the version bump folds the fragments into a section.
+[`docs/CHANGELOG.md`](../docs/CHANGELOG.md) describes the `sosie` CLI and library. A pull request adds its entry as a fragment, and the version bump folds the fragments into a section.
 
 1. A pull request whose title has the type `feat`, `fix` or `perf`, or a `!` before the colon, adds `changelog.d/<PR number>.<type>.md`. The type is `breaking` for a `!` title and the title's type otherwise. A title with the scope `site`, `ci` or `deps` needs no fragment.
 2. The file holds one line of at most 90 characters, ending in a newline, that says what changes for a user. The fold adds the PR link and the author. At 90 characters an entry and its link fit one line of the GitHub release page at desktop width, so details go in the PR description.
@@ -115,13 +115,13 @@ The README shows the images in `docs/readme`, which a line of `examples/commands
 
 The `changelog` workflow fails until the fragment is there. It checks every fragment a pull request adds, whatever its title, and fails a bump whose merge with `main` still holds a fragment.
 
-Its tests also hold every bullet in `CHANGELOG.md` to 90 characters, without the PR links and the author, so a hand edit in a bump stays within the limit too.
+Its tests also hold every bullet in `docs/CHANGELOG.md` to 90 characters, without the PR links and the author, so a hand edit in a bump stays within the limit too.
 
 ## Releasing
 
-[`.github/workflows/release.yml`](.github/workflows/release.yml) builds and checks the `sosie` binary for linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64, each on a GitHub-hosted runner of that architecture. It runs on three events:
+[`.github/workflows/release.yml`](workflows/release.yml) builds and checks the `sosie` binary for linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64, each on a GitHub-hosted runner of that architecture. It runs on three events:
 
-- A pull request that changes the workflow, `tools/release/`, `examples/`, `Cargo.toml`, `Cargo.lock` or `CHANGELOG.md` starts a validation run.
+- A pull request that changes the workflow, `tools/release/`, `examples/`, `Cargo.toml`, `Cargo.lock` or `docs/CHANGELOG.md` starts a validation run.
 - A manual dispatch on `main` starts a dry run. It requires a green `ci` run on that commit and keeps the archives and `SHA256SUMS` as workflow artifacts for 7 days.
 - A pushed tag `v<version>` on a commit of `main` starts the release. `<version>` must equal the workspace version in `Cargo.toml`.
 

@@ -78,7 +78,7 @@ The command writes `comment-light.webp` and `comment-dark.webp`:
 - Exit status 0 means success, also with warnings that lose nothing. 3 means `render` wrote both images but simplified content, and stderr names each loss; `--allow-fallback` turns 3 into 0. 2 means the input is wrong. 1 means a file, encoder, network or GitHub error.
 - `sosie <command> --help` lists the arguments, the options and their ranges. [`examples`](examples) holds a sample of each input file.
 
-[SPEC.md](SPEC.md#coverage) lists the elements sosie draws, and [CONTRIBUTING.md](CONTRIBUTING.md) the checks. Report a bug with an [issue form](https://github.com/stickerdaniel/sosie/issues/new/choose) and a vulnerability as [SECURITY.md](SECURITY.md) describes.
+[SPEC.md](SPEC.md#coverage) lists the elements sosie draws, and [CONTRIBUTING.md](.github/CONTRIBUTING.md) the checks. Report a bug with an [issue form](https://github.com/stickerdaniel/sosie/issues/new/choose) and a vulnerability as [SECURITY.md](.github/SECURITY.md) describes.
 
 ## License
 

@@ -149,7 +149,7 @@ export function foldCommand(root, args) {
     throw new ChangelogError(`Cargo.toml holds version ${workspace}; bump it to ${version} first, or pass --dry-run`);
   }
   const fragments = readFragments(root);
-  const path = join(root, "CHANGELOG.md");
+  const path = join(root, "docs", "CHANGELOG.md");
   const folded = fold({
     changelog: readFileSync(path, "utf8"),
     fragments,
@@ -190,7 +190,7 @@ export function checkCommand(root, [base, head]) {
   const version = (text) => /^version = "(.*)"$/m.exec(text)?.[1];
   if (version(run("git", ["show", `${base}:Cargo.toml`], root)) !== version(readFileSync(join(root, "Cargo.toml"), "utf8"))) {
     const pending = readdirSync(join(root, DIR)).filter((name) => name !== "README.md");
-    if (pending.length) errors.push(`this bump leaves ${pending.join(", ")} in ${DIR} after merging main; merge main, restore CHANGELOG.md and fold again`);
+    if (pending.length) errors.push(`this bump leaves ${pending.join(", ")} in ${DIR} after merging main; merge main, restore docs/CHANGELOG.md and fold again`);
   }
   for (const error of errors) console.error(error);
   if (errors.length) process.exit(1);

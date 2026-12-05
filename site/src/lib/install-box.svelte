@@ -42,9 +42,8 @@
     </Tabs.List>
     <a
       href="{release.repository}/releases/latest"
-      aria-label="All archives"
       class="ml-auto inline-flex items-center gap-1 px-0.5 py-1.5 text-[13px] leading-[1.2] font-medium text-fg-muted hover:text-fg"
-      >All<span class="max-[399px]:hidden"> archives</span><Icon name="chev" size={12} /></a
+      >All<span class="max-[399px]:sr-only">{" "}archives</span><Icon name="chev" size={12} /></a
     >
   </div>
   <div class="relative flex items-center rounded-xl border border-line-muted bg-canvas-muted shadow-card">

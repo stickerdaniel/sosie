@@ -454,6 +454,27 @@ fn a_failed_decode_keeps_its_cost_charged() {
 }
 
 #[test]
+fn a_wide_image_in_a_short_output_draws_the_same_on_native_and_web() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let (url, file) = f.media.iter().next().unwrap();
+    let html = format!(
+        "<p><a href=\"{url}\"><img src=\"{url}\" width=\"9000\" height=\"1\" alt=\"a\"></a></p>"
+    );
+    for limits in [Limits::default(), Limits::web()] {
+        let opts = Options {
+            dpr: 2.0,
+            limits,
+            media: Media::new([(url.clone(), Fetched::Loaded(pinned(file).into()))]),
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(drawn(&out).len(), 1, "{limits:?}");
+        assert!(!missing(&out), "{:?}", out.report.warnings);
+    }
+}
+
+#[test]
 fn an_image_wider_than_any_output_shows_its_alt_text() {
     let fonts = all_fonts();
     let f = fixture("f04-image");

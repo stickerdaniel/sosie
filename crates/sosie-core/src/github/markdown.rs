@@ -10,7 +10,7 @@ use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
-use crate::limits::{LimitError, Limits};
+use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 use crate::text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
@@ -2306,8 +2306,7 @@ impl<'a> Engine<'a> {
             Err(Failed::Absent) => return Shown::Absent,
         };
         let (w, h) = self.image_size(id, ctx, (width, height));
-        let most = self.limits.max_height_px as f32;
-        if !(w * self.dpr <= most && h * self.dpr <= most) {
+        if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
         let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);

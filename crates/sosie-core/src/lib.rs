@@ -19,7 +19,7 @@ pub use chart::{
 pub use color::Rgba;
 pub use display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
 pub use fonts::{FaceId, Family, FamilyList, FontError, Fonts, Pack};
-pub use limits::{LimitError, Limits};
+pub use limits::{LimitError, Limits, MAX_ATOM_PX};
 pub use paint::{
     decode_image, decode_media, encode, encode_png, rasterize, rasterize_png, Bitmap, EncodeError,
     Format, ImageError, Pixmap, RenderError, WEBP_MAX_SIDE,

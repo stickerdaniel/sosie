@@ -286,13 +286,7 @@ fn the_emoji_comment_trace_needs_only_the_emoji_pack() {
     );
     t.check("issue-comment-emoji");
     let resolved = Resolved::parse(t.outcome.as_ref().unwrap().as_bytes()).unwrap();
-    let site = Limits {
-        max_height_px: 16_384,
-        max_pixels: 24_000_000,
-        max_image_side: 1_024,
-        ..Limits::default()
-    };
-    let text = sosie_resolve::draw::text(&resolved, &site).unwrap();
+    let text = sosie_resolve::draw::text(&resolved, &Limits::web()).unwrap();
     assert!(text.contains('\u{1f600}'), "{text}");
     assert_eq!(Pack::needed_by(&text), vec![Pack::Emoji]);
     check_text("issue-comment-emoji", &text);

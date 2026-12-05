@@ -1,5 +1,7 @@
 use std::fmt;
 
+pub const MAX_ATOM_PX: f32 = 32_768.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Limits {
     pub min_dpr: f32,
@@ -146,6 +148,15 @@ impl fmt::Display for LimitError {
 impl std::error::Error for LimitError {}
 
 impl Limits {
+    pub fn web() -> Self {
+        Limits {
+            max_height_px: 16_384,
+            max_pixels: 24_000_000,
+            max_image_side: 1_024,
+            ..Limits::default()
+        }
+    }
+
     pub fn html(&self, html: &str) -> Result<(), LimitError> {
         if html.len() > self.max_html_bytes {
             return Err(LimitError::Html {

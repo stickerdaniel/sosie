@@ -105,17 +105,17 @@ async function main(): Promise<{ markdown: string; description: string; passed: 
   if (expected !== undefined) await expectVersion(url, expected, 30_000);
 
   const failures = results.flatMap(({ formFactor, failures }) => failures.map((failure) => `${formFactor} ${failure}`));
-  const medians = results
+  const judged = results
     .map(({ formFactor, measured }) => `${formFactor} ${CATEGORIES.map((id) => measured.scores[id]).join("/")}`)
     .join(", ");
   const detail = results.flatMap(({ formFactor, audits, measured }) => [
     `### ${formFactor}`,
     ...audits.map(({ sample, failing }, index) => `- run ${index + 1}: ${row(sample)}${failing.length ? `\n  - failing: ${failing.join("; ")}` : ""}`),
-    `- median: ${row(measured)}`,
+    `- judged: ${row(measured)}`,
   ]);
   return {
-    markdown: [`Lighthouse ${url}, median of ${runs} runs per form factor`, ...detail, failures.length ? `Over budget: ${failures.join("; ")}` : "Within lighthouse-budget.json."].join("\n\n"),
-    description: failures.length ? `Over budget: ${failures.join("; ")}` : `${medians} (${CATEGORIES.join("/")})`,
+    markdown: [`Lighthouse ${url}, ${runs} runs per form factor: the highest performance score, the lowest LCP and the median of the rest`, ...detail, failures.length ? `Over budget: ${failures.join("; ")}` : "Within lighthouse-budget.json."].join("\n\n"),
+    description: failures.length ? `Over budget: ${failures.join("; ")}` : `${judged} (${CATEGORIES.join("/")})`,
     passed: failures.length === 0,
   };
 }

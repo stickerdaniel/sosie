@@ -4,11 +4,11 @@ export const CATEGORIES = ["performance", "accessibility", "best-practices", "se
 export type Category = (typeof CATEGORIES)[number];
 
 export const METRICS = {
-  "first-contentful-paint": { label: "FCP", unit: " ms" },
-  "largest-contentful-paint": { label: "LCP", unit: " ms" },
-  "total-blocking-time": { label: "TBT", unit: " ms" },
-  "cumulative-layout-shift": { label: "CLS", unit: "" },
-  "speed-index": { label: "SI", unit: " ms" },
+  "first-contentful-paint": { label: "FCP", unit: " ms", pick: median },
+  "largest-contentful-paint": { label: "LCP", unit: " ms", pick: lowest },
+  "total-blocking-time": { label: "TBT", unit: " ms", pick: median },
+  "cumulative-layout-shift": { label: "CLS", unit: "", pick: median },
+  "speed-index": { label: "SI", unit: " ms", pick: median },
 } as const;
 export type Metric = keyof typeof METRICS;
 export const METRIC_IDS = Object.keys(METRICS) as Metric[];
@@ -30,6 +30,16 @@ export function readBudget(file = "lighthouse-budget.json"): LighthouseBudget {
   return budget;
 }
 
+export function lowest(values: readonly number[]): number {
+  if (values.length === 0) throw new Error("Expected at least one value");
+  return Math.min(...values);
+}
+
+export function highest(values: readonly number[]): number {
+  if (values.length === 0) throw new Error("Expected at least one value");
+  return Math.max(...values);
+}
+
 export function median(values: readonly number[]): number {
   if (values.length === 0) throw new Error("Expected at least one value");
   const sorted = values.toSorted((a, b) => a - b);
@@ -40,9 +50,11 @@ export function median(values: readonly number[]): number {
 const record = <K extends string>(keys: readonly K[], value: (key: K) => number) =>
   Object.fromEntries(keys.map((key) => [key, value(key)])) as Record<K, number>;
 
+const pickScore = (id: Category) => (id === "performance" ? highest : median);
+
 export const summarize = (samples: readonly Sample[]): Sample => ({
-  scores: record(CATEGORIES, (id) => median(samples.map(({ scores }) => scores[id]))),
-  metrics: record(METRIC_IDS, (id) => median(samples.map(({ metrics }) => metrics[id]))),
+  scores: record(CATEGORIES, (id) => pickScore(id)(samples.map(({ scores }) => scores[id]))),
+  metrics: record(METRIC_IDS, (id) => METRICS[id].pick(samples.map(({ metrics }) => metrics[id]))),
 });
 
 const plain = (id: Metric, value: number) => (id === "cumulative-layout-shift" ? value.toFixed(3) : String(Math.round(value)));

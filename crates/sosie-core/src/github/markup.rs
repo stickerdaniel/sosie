@@ -518,9 +518,7 @@ const REGISTRY: &[Entry] = &[
         )
         .classes(&["x", "x-first", "x-last"])
     },
-    Entry::new("img", MEDIA, &["a", "picture"])
-        .classes(&["js-gh-image-fallback"])
-        .attrs(IMAGE),
+    Entry::new("img", MEDIA, &["a", "picture"]).attrs(IMAGE),
     Entry::new("img.emoji", MEDIA, INLINE).attrs(&[
         ("title", Value::Text),
         ("alt", Value::Text),

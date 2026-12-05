@@ -21,6 +21,7 @@ pub struct Limits {
     pub max_media_side: u32,
     pub max_media_pixels: u64,
     pub max_media_retained: u64,
+    pub max_media_decoded: u64,
 }
 
 impl Default for Limits {
@@ -45,6 +46,7 @@ impl Default for Limits {
             max_media_side: 4_096,
             max_media_pixels: 16_000_000,
             max_media_retained: 64 << 20,
+            max_media_decoded: 256 << 20,
         }
     }
 }

@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use sosie_resolve::media::redact;
+use sosie_resolve::media::{is_media, redact};
 use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -153,11 +153,19 @@ pub fn follow(
         code: "fetch-refused",
         reason: r.0,
     };
+    let media = is_media(&request.url);
+    let api = check_url(&request.url).is_ok_and(|host| host == API_HOST);
     let mut url = request.url.clone();
     let mut method = request.method;
     let mut body = request.body.clone();
     for hop in 0..=MAX_REDIRECTS {
         let host = check_url(&url).map_err(refused)?;
+        if media && !is_media(&url) {
+            return Err(refused(Refusal(format!(
+                "{} redirects outside the image hosts",
+                redact(&request.url)
+            ))));
+        }
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(FetchError {
@@ -173,7 +181,7 @@ pub fn follow(
             method,
             accept: request.accept,
             url: &url,
-            token: token.filter(|_| host == API_HOST),
+            token: token.filter(|_| api && host == API_HOST),
             body: body.as_deref(),
             timeout: left.min(REQUEST_TIMEOUT),
         })?;
@@ -222,9 +230,8 @@ fn resolve_location(base: &str, location: &str) -> Result<String, Refusal> {
         return Ok(format!("https://{authority}{location}"));
     }
     Err(Refusal(format!(
-        "{} redirects to the relative location {:?}",
-        redact(base),
-        redact(location)
+        "{} redirects to a relative location",
+        redact(base)
     )))
 }
 
@@ -447,10 +454,57 @@ mod tests {
             })
         })
         .unwrap_err();
-        for err in [refused, failed] {
+        let relative = follow(&req, None, Instant::now() + TOTAL_TIMEOUT, |_| {
+            Ok(Raw {
+                status: 302,
+                location: Some("?jwt=eyJ.fresh.token".to_string()),
+                body: Vec::new(),
+                rate: Rate::default(),
+            })
+        })
+        .unwrap_err();
+        for err in [refused, failed, relative] {
             assert!(err.reason.contains("2-a.png"), "{err}");
             assert!(!err.reason.contains("eyJ"), "{err}");
         }
+    }
+
+    #[test]
+    fn an_image_request_stays_on_the_image_hosts_without_the_token() {
+        let run = |url: &str| {
+            let req = Request {
+                method: Method::Get,
+                url: url.to_string(),
+                body: None,
+                accept: Accept::Json,
+            };
+            let mut seen = Vec::new();
+            let out = follow(
+                &req,
+                Some("secret"),
+                Instant::now() + TOTAL_TIMEOUT,
+                |hop| {
+                    seen.push((hop.url.to_string(), hop.token.map(str::to_string)));
+                    let api = hop.url.starts_with("https://api.github.com/");
+                    Ok(Raw {
+                        status: if api { 200 } else { 302 },
+                        location: Some("https://api.github.com/user".to_string()),
+                        body: Vec::new(),
+                        rate: Rate::default(),
+                    })
+                },
+            );
+            (out.map(|r| r.status), seen)
+        };
+        let (image, seen) = run("https://camo.githubusercontent.com/a");
+        assert_eq!(image.unwrap_err().code, "fetch-refused");
+        assert_eq!(
+            seen,
+            [("https://camo.githubusercontent.com/a".to_string(), None)]
+        );
+        let (avatar, seen) = run("https://avatars.githubusercontent.com/u/1");
+        assert_eq!(avatar.unwrap(), 200);
+        assert!(seen.iter().all(|(_, token)| token.is_none()), "{seen:?}");
     }
 
     type Hop = (String, Option<String>, Method);

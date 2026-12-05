@@ -4,7 +4,8 @@ use super::comment::{
     LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
 };
 use super::markdown::{
-    code_inlines, line_boxes, render_markdown_with, Geometry, LineBox, Options, Report, Warning,
+    code_inlines, line_boxes, render_markdown_with, Geometry, LineBox, MediaSpent, Options, Report,
+    Warning,
 };
 use super::markup::{self, Root};
 use super::octicon;
@@ -173,6 +174,7 @@ struct Ctx<'a> {
     viewport: f32,
     warnings: Vec<Warning>,
     clipped: usize,
+    media: MediaSpent,
 }
 
 fn palettes(theme: Theme) -> (&'static Chrome, &'static DiffPalette, &'static Palette) {
@@ -466,6 +468,7 @@ impl Ctx<'_> {
         width: f32,
         page_y: f32,
     ) -> Result<super::markdown::Rendered, CommentError> {
+        let limits = &self.opts.limits;
         let md = render_markdown_with(
             self.fonts,
             html,
@@ -474,7 +477,11 @@ impl Ctx<'_> {
                 page_y: page_y.rem_euclid(1.0),
                 limits: crate::limits::Limits {
                     min_width: width.min(self.opts.limits.min_width),
-                    ..self.opts.limits
+                    max_media_retained: limits
+                        .max_media_retained
+                        .saturating_sub(self.media.retained),
+                    max_media_decoded: limits.max_media_decoded.saturating_sub(self.media.decoded),
+                    ..*limits
                 },
                 surface: super::markdown::Surface::PullRequest,
                 ..self.opts.clone()
@@ -483,6 +490,8 @@ impl Ctx<'_> {
         )?;
         self.warnings.extend(md.report.warnings.iter().cloned());
         self.clipped += md.report.clipped_lines;
+        self.media.retained += md.media.retained;
+        self.media.decoded += md.media.decoded;
         Ok(md)
     }
 
@@ -956,6 +965,7 @@ fn context<'a>(fonts: &'a Fonts, opts: &'a Options) -> Result<Ctx<'a>, CommentEr
         viewport: opts.width,
         warnings: Vec::new(),
         clipped: 0,
+        media: MediaSpent::default(),
     })
 }
 

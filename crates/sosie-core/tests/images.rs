@@ -106,7 +106,10 @@ fn a_broken_image_draws_the_icon_unless_it_has_a_size_attribute() {
             &b"\x89PNG\r\n\x1a\nnot a png"[..],
         )))
     });
-    for media in [with(&f, |_| Some(Fetched::Broken)), corrupt] {
+    let text = with(&f, |_| {
+        Some(Fetched::Loaded(Arc::from(&b"not an image"[..])))
+    });
+    for media in [with(&f, |_| Some(Fetched::Broken)), corrupt, text] {
         let out = render(&fonts, &f, Theme::Light, media.clone());
         assert!(missing(&out), "{:?}", out.report.warnings);
         let icon = drawn(&out);
@@ -242,11 +245,18 @@ fn an_image_past_the_media_limits_is_absent() {
 #[test]
 fn images_past_the_retained_budget_are_absent_in_body_order() {
     let fonts = all_fonts();
-    let f = fixture("i01-image-in-text");
+    let first = fixture("i01-image-in-text");
+    let second = fixture("i02-image-alone");
     let one = 240 * 160 * 4;
-    let html = format!("{}{}", f.body_html, f.body_html);
+    let html = format!("{}{}", first.body_html, second.body_html);
+    let media = Media::new(
+        [&first, &second]
+            .into_iter()
+            .flat_map(|f| &f.media)
+            .map(|(url, file)| (url.clone(), Fetched::Loaded(pinned(file).into()))),
+    );
     let opts = Options {
-        media: loaded(&f),
+        media,
         limits: Limits {
             max_media_retained: one,
             ..Limits::default()
@@ -255,7 +265,49 @@ fn images_past_the_retained_budget_are_absent_in_body_order() {
     };
     let out = render_markdown(&fonts, &html, &opts).unwrap();
     assert_eq!(drawn(&out).len(), 1);
+    assert_eq!(out.media.retained, one);
     assert!(missing(&out), "{:?}", out.report.warnings);
     let lines = texts(&out).join(" ");
-    assert!(lines.contains("card in text"), "{lines:?}");
+    assert!(lines.contains("card alone"), "{lines:?}");
+    assert!(!lines.contains("card in text"), "{lines:?}");
+}
+
+#[test]
+fn an_svg_image_shows_its_alt_text_without_the_icon() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let svg = with(&f, |_| {
+        Some(Fetched::Loaded(Arc::from(
+            &b"<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>"[..],
+        )))
+    });
+    let out = render(&fonts, &f, Theme::Light, svg);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    assert!(drawn(&out).is_empty());
+    assert_eq!(texts(&out), ["An image: octocat"]);
+}
+
+#[test]
+fn a_repeated_image_decodes_once_within_the_decode_budget() {
+    let fonts = all_fonts();
+    let f = fixture("i01-image-in-text");
+    let html = format!("{}{}{}", f.body_html, f.body_html, f.body_html);
+    let render_with = |decoded: u64| {
+        let opts = Options {
+            media: loaded(&f),
+            limits: Limits {
+                max_media_decoded: decoded,
+                ..Limits::default()
+            },
+            ..Options::new(454.0, Theme::Light)
+        };
+        render_markdown(&fonts, &html, &opts).unwrap()
+    };
+    let one = 240 * 160 * 4;
+    let out = render_with(one);
+    assert_eq!(drawn(&out).len(), 3);
+    assert_eq!(out.media.decoded, one);
+    let none = render_with(0);
+    assert!(drawn(&none).is_empty());
+    assert!(missing(&none), "{:?}", none.report.warnings);
 }

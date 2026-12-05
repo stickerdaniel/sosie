@@ -1,5 +1,5 @@
 use sosie_core::github::Options;
-use sosie_core::{Fonts, Item, Theme};
+use sosie_core::{Fonts, Item, Limits, Theme};
 use sosie_resolve::model::{
     Author, Event, Html, Image, MarkdownSurface, Origin, ReviewSurface, Thread, MAX_INPUT_BYTES,
 };
@@ -230,4 +230,40 @@ fn a_signed_image_url_reaches_the_resolved_file_without_its_query() {
         m.body.html,
         format!("<p><a href=\"{SIGNED}\"><img src=\"{SIGNED}\" alt=\"a\"></a> https://github.com/o/r?tab=1</p>")
     );
+}
+
+#[test]
+fn a_review_s_body_and_threads_share_one_retained_budget() {
+    let fonts = Fonts::new();
+    let out = with_media(
+        review(
+            img(&format!("{CAMO}a")),
+            &[img(&format!("{CAMO}b")), img(&format!("{CAMO}c"))],
+        ),
+        &Fake::new(png),
+        &NoCache,
+    );
+    let retained = |limits: Limits| -> Vec<u64> {
+        let opts = Options {
+            limits,
+            ..Options::new(800.0, Theme::Light)
+        };
+        draw::layout(&out, &fonts, &opts)
+            .unwrap()
+            .list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Image { bitmap, .. } => Some(bitmap.premultiplied.len() as u64),
+                _ => None,
+            })
+            .collect()
+    };
+    let all = retained(Limits::default());
+    assert_eq!(all.len(), 3);
+    let two = retained(Limits {
+        max_media_retained: all[0] + all[1],
+        ..Limits::default()
+    });
+    assert_eq!(two.len(), 2);
 }

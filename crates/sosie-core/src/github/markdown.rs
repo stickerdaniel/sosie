@@ -16,7 +16,7 @@ use crate::text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
     Paragraph, TextLayout, TextStyle, WhiteSpace,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
@@ -197,6 +197,13 @@ pub struct Rendered {
     pub report: Report,
     pub geometry: Geometry,
     pub outcomes: Vec<Outcome>,
+    pub media: MediaSpent,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MediaSpent {
+    pub retained: u64,
+    pub decoded: u64,
 }
 
 pub fn render_markdown(
@@ -258,7 +265,9 @@ pub fn render_markdown_with(
         surface: opts.surface,
         media: &opts.media,
         limits,
-        retained: 0,
+        spent: MediaSpent::default(),
+        natural: HashMap::new(),
+        drawn: HashMap::new(),
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
         let found = markup::check(&row.html, Root::Row, limits.max_nesting).map_err(|depth| {
@@ -294,6 +303,7 @@ pub fn render_markdown_with(
     engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
     let clipped_lines = engine.clipped;
+    let media = engine.spent;
     let mut list = DisplayList::new(opts.width, height, pal.background);
     list.items = engine.merge();
     Ok(Rendered {
@@ -306,6 +316,7 @@ pub fn render_markdown_with(
         },
         geometry,
         outcomes,
+        media,
     })
 }
 
@@ -498,7 +509,15 @@ struct Engine<'a> {
     surface: Surface,
     media: &'a Media,
     limits: &'a Limits,
-    retained: u64,
+    spent: MediaSpent,
+    natural: HashMap<String, Result<(u32, u32), Failed>>,
+    drawn: HashMap<(String, u32, u32), Arc<Bitmap>>,
+}
+
+#[derive(Clone, Copy)]
+enum Failed {
+    Broken,
+    Absent,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -2243,29 +2262,67 @@ impl<'a> Engine<'a> {
         });
     }
 
+    fn decode(&mut self, bytes: &[u8]) -> Result<Bitmap, Failed> {
+        if self.spent.decoded >= self.limits.max_media_decoded {
+            return Err(Failed::Absent);
+        }
+        let bitmap = decode_media(bytes, self.limits).map_err(|e| match e {
+            ImageError::Corrupt(_) => Failed::Broken,
+            ImageError::Unsupported if !is_svg(bytes) => Failed::Broken,
+            _ => Failed::Absent,
+        })?;
+        self.spent.decoded += bitmap.premultiplied.len() as u64;
+        Ok(bitmap)
+    }
+
     fn image(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> Shown {
         let media = self.media;
-        let bytes = match self.source(id).and_then(|url| media.get(url)) {
+        let Some(url) = self.source(id) else {
+            return Shown::Absent;
+        };
+        let bytes = match media.get(url) {
             Some(Fetched::Loaded(bytes)) => bytes,
             Some(Fetched::Broken) => return self.broken(id),
             None => return Shown::Absent,
         };
-        let bitmap = match decode_media(bytes, self.limits) {
-            Ok(bitmap) => bitmap,
-            Err(ImageError::Corrupt(_)) => return self.broken(id),
-            Err(_) => return Shown::Absent,
+        let mut decoded = None;
+        let natural = match self.natural.get(url) {
+            Some(&known) => known,
+            None => {
+                let found = self.decode(bytes).map(|bitmap| {
+                    let size = (bitmap.width, bitmap.height);
+                    decoded = Some(bitmap);
+                    size
+                });
+                self.natural.insert(url.to_string(), found);
+                found
+            }
         };
-        let (w, h) = self.image_size(id, ctx, (bitmap.width, bitmap.height));
-        let bitmap = mip(
-            bitmap,
-            (w * self.dpr).round() as u32,
-            (h * self.dpr).round() as u32,
-        );
-        let retained = self.retained + bitmap.premultiplied.len() as u64;
-        if retained > self.limits.max_media_retained {
-            return Shown::Absent;
-        }
-        self.retained = retained;
+        let (width, height) = match natural {
+            Ok(size) => size,
+            Err(Failed::Broken) => return self.broken(id),
+            Err(Failed::Absent) => return Shown::Absent,
+        };
+        let (w, h) = self.image_size(id, ctx, (width, height));
+        let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
+        let at = (url.to_string(), target.0, target.1);
+        let bitmap = match self.drawn.get(&at) {
+            Some(bitmap) => bitmap.clone(),
+            None => {
+                let Some(full) = decoded.or_else(|| self.decode(bytes).ok()) else {
+                    return Shown::Absent;
+                };
+                let bitmap = mip(full, target.0, target.1);
+                let retained = self.spent.retained + bitmap.premultiplied.len() as u64;
+                if retained > self.limits.max_media_retained {
+                    return Shown::Absent;
+                }
+                self.spent.retained = retained;
+                let bitmap = Arc::new(bitmap);
+                self.drawn.insert(at, bitmap.clone());
+                bitmap
+            }
+        };
         self.record(id, Dispatch::Drawn);
         let rise = if self.tree.has_class(id, "emoji") {
             let style = self.style(ctx);
@@ -2278,7 +2335,7 @@ impl<'a> Engine<'a> {
         };
         para.images.push(Picture {
             at: para.inlines.len(),
-            bitmap: Arc::new(bitmap),
+            bitmap,
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: w,
@@ -3023,4 +3080,14 @@ fn alpha(n: i64) -> String {
     }
     out.reverse();
     String::from_utf8(out).unwrap_or_default()
+}
+
+fn is_svg(bytes: &[u8]) -> bool {
+    let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let start = text
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(text.len());
+    let head = &text[start..text.len().min(start + 5)];
+    head.eq_ignore_ascii_case(b"<?xml") || head[..head.len().min(4)].eq_ignore_ascii_case(b"<svg")
 }

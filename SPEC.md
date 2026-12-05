@@ -408,10 +408,10 @@ The 106 parity fixtures in 4 variants give 424 captures. A capture passes when i
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 196 | 0.3062 / 1.1519 % | 1.1511 % (dark-800/m09-mention) |
-| light | 196 | 0.2915 / 1.5616 % | 1.0729 % (light-390/m11-emoji-codes) |
+| dark | 212 | 0.3209 / 1.2120 % | 1.1511 % (dark-800/m09-mention) |
+| light | 212 | 0.3051 / 1.6486 % | 1.0729 % (light-390/m11-emoji-codes) |
 
-All 392 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
+All 424 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
 The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 20 % of the device pixels differ by more than 2 levels; the worst is 18.28 % (dark-800/k20-task-mixed-pull-body#0), on Chromium's native checkbox.
 

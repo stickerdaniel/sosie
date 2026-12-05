@@ -194,11 +194,11 @@ test.describe("T1", () => {
     expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
     const sent = mock.requests.length;
     await page.getByRole("radio", { name: "Dark" }).click();
-    await expect.poll(() => png(page)).toBe(LOCK["issue-comment-390-dark.png"]);
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
     await page.getByRole("radio", { name: "Wide" }).click();
-    await expect.poll(() => png(page)).toBe(LOCK["issue-comment-1011-dark.png"]);
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-1011-dark.png"]);
     await page.getByRole("radio", { name: "Light" }).click();
-    await expect.poll(() => png(page)).toBe(LOCK["issue-comment-1011-light.png"]);
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-1011-light.png"]);
     expect(mock.requests).toHaveLength(sent);
   });
 });

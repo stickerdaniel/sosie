@@ -195,7 +195,7 @@ jobs:
           URL=${DEPLOYED_URL:-$CANONICAL_URL}
           site="$RUNNER_TEMP/site"
           served="$RUNNER_TEMP/served"
-          grep -Ev '  (_headers|_worker\.js|_routes\.json)$' "$site/manifest.sha256" > "$RUNNER_TEMP/served.sha256"
+          grep -Ev '  (_headers|_redirects|_worker\.js|_routes\.json)$' "$site/manifest.sha256" > "$RUNNER_TEMP/served.sha256"
           while read -r _ path; do
             mkdir -p "$served/$(dirname "$path")"
             curl --compressed -fsSL --retry 5 --retry-all-errors -o "$served/$path" "$URL/$path"

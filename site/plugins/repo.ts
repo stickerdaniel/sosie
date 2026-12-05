@@ -39,13 +39,12 @@ export function installTabs(root: string): InstallTab[] {
   for (const line of [SHELL, POWERSHELL]) {
     if (!lines.includes(line)) throw new Error(`README.md: the Install section lacks "${line}"`);
   }
-  const cargo = lines.find((line) => line.startsWith("cargo install "))!;
-  if (!cargo.includes(` --tag ${version} `)) throw new Error(`README.md: "${cargo}" installs no ${version}`);
+  const cargo = lines.find((line) => line.startsWith("cargo install "));
+  if (!cargo?.includes(` --tag ${version} `)) throw new Error(`README.md: "${cargo}" installs no ${version}`);
   return [
     { label: "macOS", command: SHELL, shell: "sh" },
     { label: "Linux", command: SHELL, shell: "sh" },
     { label: "Windows", command: POWERSHELL, shell: "powershell" },
-    { label: "Cargo", command: cargo, shell: "sh" },
   ];
 }
 

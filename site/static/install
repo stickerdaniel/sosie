@@ -47,7 +47,7 @@ target() {
   case "$arch" in
     arm64 | aarch64) arch=arm64 ;;
     x86_64 | amd64) arch=x64 ;;
-    *) die "sosie has no build for the $arch CPU; build from source: cargo install --git https://github.com/stickerdaniel/sosie --locked sosie-cli" ;;
+    *) die "sosie has no build for the $arch CPU; build from source: cargo install --git https://sosie.page/git --locked" ;;
   esac
   case "$os" in
     Darwin)

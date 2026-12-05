@@ -43,6 +43,18 @@ test("the install scripts serve as UTF-8 plain text with a five-minute cache", a
   }
 });
 
+test("/git sends git clients to the GitHub repository with their path and query", async ({ request }) => {
+  const repository = "https://github.com/stickerdaniel/sosie";
+  for (const [path, location] of [
+    ["/git", repository],
+    ["/git/info/refs?service=git-upload-pack", `${repository}/info/refs?service=git-upload-pack`],
+  ] as const) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status()).toBe(301);
+    expect(response.headers().location).toBe(location);
+  }
+});
+
 test("each icon path serves its image type with the planned sizes", async ({ request }) => {
   const served = async (path: string) => {
     const response = await request.get(path);

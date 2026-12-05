@@ -419,8 +419,8 @@ test("the Markdown slot splits a fixture into its top-level blocks and keeps a n
 
 test("each script tab pipes a script that the site serves into its shell", () => {
   const tabs = installTabs(root);
-  expect(tabs.map((tab) => tab.label)).toEqual(["macOS", "Linux", "Windows", "Cargo"]);
-  for (const tab of tabs.slice(0, 3)) {
+  expect(tabs.map((tab) => tab.label)).toEqual(["macOS", "Linux", "Windows"]);
+  for (const tab of tabs) {
     const path = tab.command.match(/https:\/\/sosie\.page\/(\S+)/)![1]!;
     expect(readFileSync(join("build", path), "utf8")).toBe(readFileSync(join("static", path), "utf8"));
   }
@@ -436,14 +436,14 @@ test("a README without a script line, or a Cargo line off the Cargo.toml version
   const next = version.replace(/^(\d+)\.(\d+)\.\d+$/, (_, major, minor) => `${major}.${Number(minor) + 1}.0`);
   writeFileSync(join(copy, "Cargo.toml"), cargo);
   writeFileSync(join(copy, "README.md"), readme);
-  expect(installTabs(copy).length).toBe(4);
+  expect(installTabs(copy).length).toBe(3);
   writeFileSync(join(copy, "README.md"), readme.replace("irm https://sosie.page/install.ps1 | iex", "irm https://example.com/install.ps1 | iex"));
   expect(() => installTabs(copy)).toThrow(`the Install section lacks "irm https://sosie.page/install.ps1 | iex"`);
   writeFileSync(join(copy, "README.md"), readme);
   writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
   expect(() => installTabs(copy)).toThrow(`installs no v${next}`);
   writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`));
-  expect(installTabs(copy).length).toBe(4);
+  expect(installTabs(copy).length).toBe(3);
   rmSync(copy, { recursive: true, force: true });
 });
 

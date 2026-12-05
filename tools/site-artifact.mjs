@@ -6,7 +6,8 @@ import { crc32, inflateRawSync } from "node:zlib";
 
 const MAX_BYTES = 1 << 30;
 const SEGMENT = /^[A-Za-z0-9._@+~-]+$/;
-const ENTRYPOINT = /^(_worker\.js|_routes\.json|functions)(\/|$)/;
+const ENTRYPOINT = /^(_worker\.js\/|functions(\/|$))/;
+export const ROUTES = '{"version":1,"include":["/auth/*"],"exclude":[]}';
 const MANIFEST_LINE = /^([0-9a-f]{64}) {2}(.+)$/;
 const ALLOWED_FLAGS = 0x080e;
 const UNIX = 3;
@@ -178,6 +179,8 @@ export function validate(zip, digest) {
   for (const path of ["_headers", "index.html"]) {
     if (!files.has(path)) throw new Error(`build/${path} is missing`);
   }
+  if (files.has("_worker.js") !== files.has("_routes.json")) throw new Error("build/_worker.js and build/_routes.json ship only together");
+  if (files.has("_routes.json") && files.get("_routes.json").toString("latin1") !== ROUTES) throw new Error(`build/_routes.json: differs from ${ROUTES}`);
   if (![...files.keys()].some((path) => /^wasm\/[^/]+\.wasm$/.test(path))) throw new Error("build/wasm/*.wasm is missing");
   return { files, manifest };
 }

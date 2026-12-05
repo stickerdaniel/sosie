@@ -18,7 +18,7 @@
       },
       "harness": {
         "tools/oracle/text-parity.mjs": "f250864af4f6b3aa3bb1c6d252af8fff02db6e36fa2ab0ac73331efa05b96028",
-        "tools/oracle/lib.mjs": "b4fda69a33a7c4a65457ead57b267a495170ccb8d6d9fb8c5c376a0839c53162",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/themes.mjs": "ba57d89a05021ef174ec627f41ac8292a88fad48fe3621c0a91f4d3bb3b7f14b",
         "tools/oracle/capture.sh": "90b7928aca2abd64a71b13eca78f2def46092f050a72369dd88e847c9e64feeb",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
@@ -61,7 +61,7 @@
       },
       "harness": {
         "tools/oracle/text-parity.mjs": "f250864af4f6b3aa3bb1c6d252af8fff02db6e36fa2ab0ac73331efa05b96028",
-        "tools/oracle/lib.mjs": "b4fda69a33a7c4a65457ead57b267a495170ccb8d6d9fb8c5c376a0839c53162",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/themes.mjs": "ba57d89a05021ef174ec627f41ac8292a88fad48fe3621c0a91f4d3bb3b7f14b",
         "tools/oracle/capture.sh": "90b7928aca2abd64a71b13eca78f2def46092f050a72369dd88e847c9e64feeb",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
@@ -108,7 +108,7 @@
       },
       "harness": {
         "tools/oracle/inline-parity.mjs": "4f2c218636fe496983a6d1e18dacc9ffd21fb09e08ab12271c42bca8da2becf6",
-        "tools/oracle/lib.mjs": "b4fda69a33a7c4a65457ead57b267a495170ccb8d6d9fb8c5c376a0839c53162",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/capture-inline.sh": "f1e224ad37051ed4b25091a0d52c6fd0185fe1f5213a6edff41c9c0f315787ac",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
@@ -656,10 +656,11 @@
         "tests/golden/page/markdown/light-800/t07-table-quote.json": "a357517d23a5b2c9d431c1f94c613e4c00701714c455d2306d369a1f46708ae3"
       },
       "harness": {
-        "tools/oracle/pages.mjs": "40377ed20d47e2c09a0ea8d7a330a10de297d27e654bd3afe26c519258ba9f99",
+        "tools/oracle/pages.mjs": "574c1708fc1a0e18325b4387b0864b345d4e64a80b1d9c9b62280204cc7c91fe",
         "tools/oracle/capture-rules.mjs": "46632f41c1c840c660d7e5d5b5666b9b12f85126acda92eafd41ea7a7f8e3f2e",
         "tools/oracle/tasks.mjs": "9c3f4c9029052136a5cdf44a33157f904ad1870f184a541c22bd41011f7ebfcf",
-        "tools/oracle/lib.mjs": "b4fda69a33a7c4a65457ead57b267a495170ccb8d6d9fb8c5c376a0839c53162",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
+        "tools/oracle/moved.mjs": "929ff450b6dcf52a019bd60b19fe9782d4039afaf0b0cee9c7afba7a428d604c",
         "tools/oracle/capture-pages.sh": "2335550352ea4e35c6ab970dfff0fc452609f5846f6d40b9e164852a1c57727f",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
@@ -1039,9 +1040,10 @@
         "tests/golden/page/comment/light-800/m57-bug-report.json": "2bc320c047d7dc651ad4da4029e3427308e6812e162e9d1a3667e0ef786ac7b6"
       },
       "harness": {
-        "tools/oracle/comments.mjs": "3e86aa841826b03d3e0396c3693533c0035d2c3381ca07292f570f08bc4cc3ac",
+        "tools/oracle/comments.mjs": "7b51863672972f3bac90c28de7c76546eb33fc447a1c8be43b82f6480636661f",
         "tools/oracle/tasks.mjs": "9c3f4c9029052136a5cdf44a33157f904ad1870f184a541c22bd41011f7ebfcf",
-        "tools/oracle/lib.mjs": "b4fda69a33a7c4a65457ead57b267a495170ccb8d6d9fb8c5c376a0839c53162",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
+        "tools/oracle/moved.mjs": "929ff450b6dcf52a019bd60b19fe9782d4039afaf0b0cee9c7afba7a428d604c",
         "tools/oracle/capture-comments.sh": "b36a6a93c5b5c8ef466fdd22f2ad67a223cb768cf977ef28a1039fc9221a7297",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
@@ -1474,8 +1476,8 @@
         "tests/golden/page/review/light-800/u15-right-to-left.json": "88044079816dbbb9a3170140ed02889b7f50c32b05b4b23a5b05637dcd5929d1"
       },
       "harness": {
-        "tools/oracle/reviews.mjs": "5561076217204f6be74f4a5d425dee37518aba63c805c6f285efdb7a8fe35d16",
-        "tools/oracle/lib.mjs": "b4fda69a33a7c4a65457ead57b267a495170ccb8d6d9fb8c5c376a0839c53162",
+        "tools/oracle/reviews.mjs": "72475fc5b62513194793fb4c63422b9436e5319d22c041177ce9a3d4a5e83c96",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/capture-reviews.sh": "48d7c96600b84f0bd053ad30a5dee240aa70238b1c3b8f39e971dbfd211849a5",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
@@ -1565,9 +1567,9 @@
         "tests/golden/page/review-tasks/light-800/t2-task-loose.json": "110b54a8341cedd0681af156a226e44c0dc43366c76a51c99c479240650e3e94"
       },
       "harness": {
-        "tools/oracle/reviews.mjs": "5561076217204f6be74f4a5d425dee37518aba63c805c6f285efdb7a8fe35d16",
+        "tools/oracle/reviews.mjs": "72475fc5b62513194793fb4c63422b9436e5319d22c041177ce9a3d4a5e83c96",
         "tools/oracle/tasks.mjs": "9c3f4c9029052136a5cdf44a33157f904ad1870f184a541c22bd41011f7ebfcf",
-        "tools/oracle/lib.mjs": "b4fda69a33a7c4a65457ead57b267a495170ccb8d6d9fb8c5c376a0839c53162",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/capture-reviews.sh": "48d7c96600b84f0bd053ad30a5dee240aa70238b1c3b8f39e971dbfd211849a5",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",

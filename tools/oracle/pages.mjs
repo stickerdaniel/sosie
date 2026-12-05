@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { FIXED_CLOCK, LAUNCH_ARGS, launch, newPage, clipScrollers } from "./lib.mjs";
+import { BLOCKED_URLS, FIXED_CLOCK, LAUNCH_ARGS, launch, newPage, clipScrollers, visit } from "./lib.mjs";
+import { moved } from "./moved.mjs";
 import { PROPS, RULES, readRules } from "./capture-rules.mjs";
 import { installTasks } from "./tasks.mjs";
 
@@ -162,7 +163,7 @@ function crop(png, box) {
 }
 
 const browser = await launch();
-const stamp = { browser: browser.version(), clock: FIXED_CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), pages: [], fixtures: [] };
+const stamp = { browser: browser.version(), clock: FIXED_CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, blockedUrls: BLOCKED_URLS, harness: sha(readFileSync(new URL(import.meta.url))), pages: [], fixtures: [] };
 const rules = {};
 
 for (const [theme, width] of VARIANTS) {
@@ -181,7 +182,7 @@ for (const [theme, width] of VARIANTS) {
           if (!tab.isClosed()) throw e;
         }
       });
-      const resp = await tab.goto(page.url, { waitUntil: "networkidle" });
+      const resp = await visit(tab, page.url);
       await tab.evaluate(() => document.fonts.ready);
       await tab.evaluate(installTasks);
       await tab.mouse.move(0, 0);
@@ -205,9 +206,18 @@ for (const [theme, width] of VARIANTS) {
       const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
       const after = await tab.evaluate(hydration, { ids, ok: false });
       if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);
+      const geos = [];
+      for (const f of page.fixtures) geos.push([f, await tab.evaluate(measure, { id: f.id, surface: f.surface, masks: MASKS, bodyOf: bodyOf.toString() })]);
+      const shifts = geos.map(([f, geo]) => moved(`tests/golden/page/markdown/${variant}`, f.key, "box", geo.box)).filter(Boolean);
+      if (shifts.length) {
+        await context.close();
+        if (attempt === ATTEMPTS) throw new Error(`page moved against git after ${ATTEMPTS} loads in ${variant} ${page.url}: ${shifts.join("; ")}`);
+        console.error(`${variant} ${page.url}: page moved, ${shifts[0]}, reload ${attempt}`);
+        await new Promise((r) => setTimeout(r, RETRY_MS));
+        continue;
+      }
       stamp.pages.push({ variant, url: page.url, kind: page.kind, status: resp.status(), forms: rule.forms, fixtures: ids.length, stylesheets: css });
-      for (const f of page.fixtures) {
-        const geo = await tab.evaluate(measure, { id: f.id, surface: f.surface, masks: MASKS, bodyOf: bodyOf.toString() });
+      for (const [f, geo] of geos) {
         const png = crop(shot, geo.box);
         const { html, ...geometry } = geo;
         writeFileSync(join(outDir, variant, `${f.key}.png`), png);

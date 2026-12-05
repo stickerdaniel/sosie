@@ -59,7 +59,7 @@ jobs:
         run: node tools/oracle/gen-rules.mjs --check
       - name: Document links
         run: |
-          node --test tools/check-docs.test.mjs tools/gallery.test.mjs
+          node --test tools/check-docs.test.mjs tools/gallery.test.mjs tools/oracle/moved.test.mjs
           node tools/check-docs.mjs
 
   test:

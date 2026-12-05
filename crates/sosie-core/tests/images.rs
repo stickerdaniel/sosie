@@ -285,6 +285,9 @@ fn an_svg_image_shows_its_alt_text_and_other_markup_the_icon() {
     let error = answer(b"<?xml version=\"1.0\"?><Error><Code>AccessDenied</Code></Error>");
     let out = render(&fonts, &f, Theme::Light, error);
     assert_eq!(drawn(&out).len(), 1);
+    let page = answer(b"<!DOCTYPE html><html><body><svg viewBox=\"0 0 1 1\"/></body></html>");
+    let out = render(&fonts, &f, Theme::Light, page);
+    assert_eq!(drawn(&out).len(), 1);
 }
 
 #[test]

@@ -3091,8 +3091,26 @@ fn alpha(n: i64) -> String {
 }
 
 fn is_svg(bytes: &[u8]) -> bool {
-    let head = &bytes[..bytes.len().min(4096)];
-    let text = head.strip_prefix(b"\xef\xbb\xbf").unwrap_or(head);
-    text.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'<')
-        && text.windows(4).any(|w| w.eq_ignore_ascii_case(b"<svg"))
+    let mut rest = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    loop {
+        rest = rest.trim_ascii_start();
+        let end = |close: &[u8]| {
+            rest.windows(close.len())
+                .position(|w| w == close)
+                .map(|i| i + close.len())
+        };
+        let skip = if rest.starts_with(b"<?") {
+            end(b"?>")
+        } else if rest.starts_with(b"<!--") {
+            end(b"-->")
+        } else if rest.starts_with(b"<!") {
+            end(b">")
+        } else {
+            return rest.len() >= 4 && rest[..4].eq_ignore_ascii_case(b"<svg");
+        };
+        match skip {
+            Some(n) => rest = &rest[n..],
+            None => return false,
+        }
+    }
 }

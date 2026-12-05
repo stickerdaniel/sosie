@@ -105,6 +105,16 @@ The README shows the images in `docs/readme`, which a line of `examples/commands
 - One pull request covers one change. Its description states the problem, the solution and what you verified beyond CI.
 - A pull request that changes rendered output shows the images before and after.
 
+## Changelog fragments
+
+[`CHANGELOG.md`](CHANGELOG.md) describes the `sosie` CLI and library. A pull request adds its entry as a fragment, and the version bump folds the fragments into a section.
+
+1. A pull request whose title has the type `feat`, `fix` or `perf`, or a `!` before the colon, adds `changelog.d/<PR number>.<type>.md`. The type is `breaking` for a `!` title and the title's type otherwise. A title with the scope `site`, `ci` or `deps` needs no fragment.
+2. The file holds one line of at most 90 characters, ending in a newline, that says what changes for a user. The fold adds the PR link and the author.
+3. Another pull request, such as `docs(cli)` for `--help` text, may add a fragment when users see the change.
+
+The `changelog` workflow fails until the fragment is there. It checks every fragment a pull request adds, whatever its title, and fails a bump whose merge with `main` still holds a fragment.
+
 ## Releasing
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) builds and checks the `sosie` binary for linux-x64, linux-arm64, darwin-arm64, darwin-x64 and win32-x64, each on a GitHub-hosted runner of that architecture. It runs on three events:
@@ -115,7 +125,14 @@ The README shows the images in `docs/readme`, which a line of `examples/commands
 
 Every run builds and packs each target, unpacks each archive on its own runner, checks the binary's file format and architecture, and requires the hashes of `examples/expected.json`. It installs `sosie-cli` from the commit into an empty `CARGO_HOME`, checks `SHA256SUMS`, and plants five faults that the checks must catch. Only a tag runs `publish`, which attests each archive's build provenance and publishes the archives and `SHA256SUMS` as the latest GitHub Release.
 
-Before a release, a maintainer moves the entries under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) into a section `## [<version>] - YYYY-MM-DD`. The `gate` job fails without that section. The GitHub Release shows that section as its notes.
+A release starts with a bump pull request, `chore(release): Bump the version to <version>`. After the version in `Cargo.toml` changes, the maintainer folds the fragments:
+
+```sh
+node tools/release/changelog.mjs fold <version> --dry-run
+node tools/release/changelog.mjs fold <version>
+```
+
+The fold writes a section `## [<version>] - YYYY-MM-DD` with the groups Breaking changes, Added, Fixed and Performance, links each pull request and its author, and deletes the fragments. It refuses a version that differs from `Cargo.toml`, except with `--dry-run`, which prints the result and changes no file. The maintainer may add a `### Highlights` group at the top of the section by hand. The `gate` job fails without the section, and a tag or a dry run fails while `changelog.d/` still holds a fragment. The GitHub Release shows the section as its notes.
 
 A maintainer pushes a tag only after a green dry run on the same commit:
 

@@ -29,7 +29,7 @@ case "$status" in
   0) ;;
   3) fail "$changelog: the heading of $version lacks the form ## [$version] - YYYY-MM-DD" ;;
   4) fail "$changelog: more than one section ## [$version]" ;;
-  5) fail "$changelog: no section ## [$version]; move Unreleased into it before the release" ;;
+  5) fail "$changelog: no section ## [$version]; run node tools/release/changelog.mjs fold $version in the bump" ;;
   *) fail "awk failed with status $status" ;;
 esac
 grep -Eq '^[-*][[:space:]]+[^[:space:]]' <<< "$body" || fail "$changelog: the section ## [$version] lists no entry"

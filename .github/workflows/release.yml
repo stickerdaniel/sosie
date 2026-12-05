@@ -64,6 +64,11 @@ jobs:
             echo "a dry run runs on main, not on $REF" >&2
             exit 1
           fi
+          pending="$(find changelog.d -type f ! -name README.md)"
+          if [ -n "$pending" ]; then
+            echo "changelog.d holds fragments that no section lists; fold them in a bump: $pending" >&2
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
             echo "$COMMIT is not on main" >&2
             exit 1

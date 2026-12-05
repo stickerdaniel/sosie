@@ -16,7 +16,23 @@ const TITLE = /^([a-z]+)(?:\(([^()\s]+)\))?(!)?: \S/;
 const RELEASE = /^## \[(\d+)\.(\d+)\.(\d+)\] - \d{4}-\d{2}-\d{2}$/m;
 const PR_LINK = /(?<![\w&])#\d+\b|\/pull\/\d/;
 
+const PR = String.raw`\[#\d+\]\(https://github\.com/${REPO}/pull/\d+\)`;
+const CREDIT = new RegExp(String.raw` \(${PR}(?:, ${PR})*(?: by @[A-Za-z0-9-]+(?:\[bot\])?)?\)$`);
+
 export class ChangelogError extends Error {}
+
+export function bulletSentences(changelog) {
+  const bullets = [];
+  let open = false;
+  for (const row of changelog.split("\n")) {
+    const bullet = /^[-*] /.test(row);
+    const continued = open && /^\s+\S/.test(row);
+    if (bullet) bullets.push(row.slice(2).trim());
+    else if (continued) bullets[bullets.length - 1] += ` ${row.trim()}`;
+    open = bullet || continued;
+  }
+  return bullets.map((bullet) => bullet.replace(CREDIT, ""));
+}
 
 export function requiredType(title) {
   const match = TITLE.exec(title);

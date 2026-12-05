@@ -110,10 +110,12 @@ The README shows the images in `docs/readme`, which a line of `examples/commands
 [`CHANGELOG.md`](CHANGELOG.md) describes the `sosie` CLI and library. A pull request adds its entry as a fragment, and the version bump folds the fragments into a section.
 
 1. A pull request whose title has the type `feat`, `fix` or `perf`, or a `!` before the colon, adds `changelog.d/<PR number>.<type>.md`. The type is `breaking` for a `!` title and the title's type otherwise. A title with the scope `site`, `ci` or `deps` needs no fragment.
-2. The file holds one line of at most 90 characters, ending in a newline, that says what changes for a user. The fold adds the PR link and the author.
+2. The file holds one line of at most 90 characters, ending in a newline, that says what changes for a user. The fold adds the PR link and the author. At 90 characters an entry and its link fit one line of the GitHub release page at desktop width, so details go in the PR description.
 3. Another pull request, such as `docs(cli)` for `--help` text, may add a fragment when users see the change.
 
 The `changelog` workflow fails until the fragment is there. It checks every fragment a pull request adds, whatever its title, and fails a bump whose merge with `main` still holds a fragment.
+
+Its tests also hold every bullet in `CHANGELOG.md` to 90 characters, without the PR links and the author, so a hand edit in a bump stays within the limit too.
 
 ## Releasing
 
@@ -132,7 +134,7 @@ node tools/release/changelog.mjs fold <version> --dry-run
 node tools/release/changelog.mjs fold <version>
 ```
 
-The fold writes a section `## [<version>] - YYYY-MM-DD` with the groups Breaking changes, Added, Fixed and Performance, links each pull request and its author, and deletes the fragments. It refuses a version that differs from `Cargo.toml`, except with `--dry-run`, which prints the result and changes no file. The maintainer may add a `### Highlights` group at the top of the section by hand. The `gate` job fails without the section, and a tag or a dry run fails while `changelog.d/` still holds a fragment. The GitHub Release shows the section as its notes.
+The fold writes a section `## [<version>] - YYYY-MM-DD` with the groups Breaking changes, Added, Fixed and Performance, links each pull request and its author, and deletes the fragments. It refuses a version that differs from `Cargo.toml`, except with `--dry-run`, which prints the result and changes no file. The maintainer may add a `### Highlights` group at the top of the section by hand: at most three bullets of the form `- **Lead-in.** Sentence. ([#N](<PR URL>) by @<login>)`, each within 90 characters without the link. The `gate` job fails without the section, and a tag or a dry run fails while `changelog.d/` still holds a fragment. The GitHub Release shows the section as its notes, built by `tools/release/notes.sh`, which folds the Fixed group into a `<details>` block with its count when another group sits beside it.
 
 A maintainer pushes a tag only after a green dry run on the same commit:
 

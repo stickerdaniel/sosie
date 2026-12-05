@@ -15,6 +15,7 @@ pub enum DrawError {
     Limit(LimitError),
     Layout(LayoutError),
     AvatarEncoding(ModelError),
+    MediaEncoding(ModelError),
     AvatarImage(ImageError),
     Time {
         field: &'static str,
@@ -28,7 +29,7 @@ impl fmt::Display for DrawError {
         match self {
             DrawError::Limit(e) => write!(f, "{}: {e}", e.code()),
             DrawError::Layout(e) => write!(f, "{}", MarkdownError::Layout(*e)),
-            DrawError::AvatarEncoding(e) => write!(f, "{e}"),
+            DrawError::AvatarEncoding(e) | DrawError::MediaEncoding(e) => write!(f, "{e}"),
             DrawError::AvatarImage(e) => write!(f, "{e}"),
             DrawError::Time { field, error } => write!(f, "invalid-input: {field}: {error}"),
             DrawError::MixedOrigins => write!(
@@ -166,6 +167,10 @@ pub fn text(resolved: &Resolved, limits: &Limits) -> Result<String, DrawError> {
 
 pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layout, DrawError> {
     let avatar = avatar(author(resolved))?;
+    let opts = &Options {
+        media: model::media(resolved.images()).map_err(DrawError::MediaEncoding)?,
+        ..opts.clone()
+    };
     let avatar = avatar.as_deref();
     let with_origin = |origin: model::Origin| Options {
         origin: match origin {

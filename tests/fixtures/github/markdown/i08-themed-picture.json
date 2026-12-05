@@ -1,0 +1,20 @@
+{
+  "key": "i08-themed-picture",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 21,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/21"
+  },
+  "id": 7436365275,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/21#issuecomment-7436365275",
+  "createdAt": "2026-12-05T10:19:34Z",
+  "body": "<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"https://stickerdaniel.github.io/sosie-canary/media/theme-dark.png\">\n  <source media=\"(prefers-color-scheme: light)\" srcset=\"https://stickerdaniel.github.io/sosie-canary/media/theme-light.png\">\n  <img alt=\"themed card\" src=\"https://stickerdaniel.github.io/sosie-canary/media/theme-light.png\">\n</picture>",
+  "bodyHtml": "<themed-picture data-catalyst-inline=\"true\"><picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"https://camo.githubusercontent.com/adc76257106d3c01601aa683919f29f3554a7b30f18c10e701f2cc4870bbe300/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6461726b2e706e67\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/theme-dark.png\">\n  <source media=\"(prefers-color-scheme: light)\" srcset=\"https://camo.githubusercontent.com/de034355a42235d7f8d33baaf6e90ffdf704fda66ac31710d15d720cdd6ef1fc/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6c696768742e706e67\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/theme-light.png\">\n  <img alt=\"themed card\" src=\"https://camo.githubusercontent.com/de034355a42235d7f8d33baaf6e90ffdf704fda66ac31710d15d720cdd6ef1fc/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6c696768742e706e67\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/theme-light.png\">\n</picture></themed-picture>",
+  "markdownHtml": "<themed-picture data-catalyst-inline=\"true\"><picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"https://camo.githubusercontent.com/adc76257106d3c01601aa683919f29f3554a7b30f18c10e701f2cc4870bbe300/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6461726b2e706e67\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/theme-dark.png\">\n  <source media=\"(prefers-color-scheme: light)\" srcset=\"https://camo.githubusercontent.com/de034355a42235d7f8d33baaf6e90ffdf704fda66ac31710d15d720cdd6ef1fc/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6c696768742e706e67\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/theme-light.png\">\n  <img alt=\"themed card\" src=\"https://camo.githubusercontent.com/de034355a42235d7f8d33baaf6e90ffdf704fda66ac31710d15d720cdd6ef1fc/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6c696768742e706e67\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/theme-light.png\">\n</picture></themed-picture>",
+  "media": {
+    "https://camo.githubusercontent.com/adc76257106d3c01601aa683919f29f3554a7b30f18c10e701f2cc4870bbe300/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6461726b2e706e67": "2f3b2a07352d367f282dec854dace5d9ee7fc5c5aa8b87efe1148dbdb61df6ca.png",
+    "https://camo.githubusercontent.com/de034355a42235d7f8d33baaf6e90ffdf704fda66ac31710d15d720cdd6ef1fc/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f7468656d652d6c696768742e706e67": "0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f.png"
+  }
+}

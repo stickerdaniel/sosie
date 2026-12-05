@@ -522,11 +522,11 @@ fn comment_errors_name_their_code_first() {
         "sosie: time.json: invalid-input: createdAt: \"2026-12-01T19:57:0\u{e9}Z\" is not a UTC time of the form 2026-12-01T19:57:33Z",
         "time",
     );
-    fs::write(dir.join("big.json"), vec![b' '; (8 << 20) + 1]).unwrap();
+    fs::write(dir.join("big.json"), vec![b' '; (32 << 20) + 1]).unwrap();
     fails(
         &sosie(&dir, &["explain", "big.json"]),
         2,
-        "sosie: big.json: input-too-large: more than 8388608 bytes",
+        "sosie: big.json: input-too-large: more than 33554432 bytes",
         "size",
     );
 }

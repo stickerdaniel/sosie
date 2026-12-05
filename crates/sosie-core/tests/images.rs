@@ -1,0 +1,261 @@
+mod common;
+
+use common::{all_fonts, json, read};
+use serde::Deserialize;
+use sosie_core::github::markdown::Options;
+use sosie_core::github::media::{Fetched, Media};
+use sosie_core::github::{render_markdown, Dispatch, Rendered, WarningCode};
+use sosie_core::{decode_media, Fonts, Item, Limits, Rect, Theme};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+#[derive(Deserialize)]
+struct Fixture {
+    #[serde(rename = "bodyHtml")]
+    body_html: String,
+    media: BTreeMap<String, String>,
+}
+
+fn fixture(key: &str) -> Fixture {
+    json(&format!("tests/fixtures/github/markdown/{key}.json"))
+}
+
+fn pinned(file: &str) -> Vec<u8> {
+    read(&format!("tests/fixtures/github/media/{file}"))
+}
+
+fn loaded(f: &Fixture) -> Media {
+    Media::new(
+        f.media
+            .iter()
+            .map(|(url, file)| (url.clone(), Fetched::Loaded(pinned(file).into()))),
+    )
+}
+
+fn with(f: &Fixture, fetched: impl Fn(&str) -> Option<Fetched>) -> Media {
+    Media::new(
+        f.media
+            .iter()
+            .filter_map(|(url, file)| fetched(file).map(|b| (url.clone(), b))),
+    )
+}
+
+fn render(fonts: &Fonts, f: &Fixture, theme: Theme, media: Media) -> Rendered {
+    let opts = Options {
+        media,
+        ..Options::new(454.0, theme)
+    };
+    render_markdown(fonts, &f.body_html, &opts).unwrap()
+}
+
+fn drawn(out: &Rendered) -> Vec<Arc<sosie_core::Bitmap>> {
+    out.list
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Image { bitmap, .. } => Some(bitmap.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn missing(out: &Rendered) -> bool {
+    out.report
+        .warnings
+        .iter()
+        .any(|w| w.code == WarningCode::MissingMedia)
+}
+
+fn texts(out: &Rendered) -> Vec<String> {
+    out.geometry
+        .texts
+        .iter()
+        .flat_map(|t| t.lines.iter().map(|l| l.text.clone()))
+        .collect()
+}
+
+#[test]
+fn an_image_draws_with_its_bytes_and_falls_back_to_its_alt_text_without() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let present = render(&fonts, &f, Theme::Light, loaded(&f));
+    assert!(
+        present.report.warnings.is_empty(),
+        "{:?}",
+        present.report.warnings
+    );
+    assert_eq!(drawn(&present).len(), 1);
+    assert!(present
+        .outcomes
+        .iter()
+        .any(|o| o.element == "img" && o.dispatch == Dispatch::Drawn));
+    assert_eq!(texts(&present), ["An image: "]);
+
+    let absent = render(&fonts, &f, Theme::Light, Media::default());
+    assert!(missing(&absent), "{:?}", absent.report.warnings);
+    assert!(drawn(&absent).is_empty());
+    assert_eq!(texts(&absent), ["An image: octocat"]);
+}
+
+#[test]
+fn a_broken_image_draws_the_icon_unless_it_has_a_size_attribute() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let corrupt = with(&f, |_| {
+        Some(Fetched::Loaded(Arc::from(
+            &b"\x89PNG\r\n\x1a\nnot a png"[..],
+        )))
+    });
+    for media in [with(&f, |_| Some(Fetched::Broken)), corrupt] {
+        let out = render(&fonts, &f, Theme::Light, media.clone());
+        assert!(missing(&out), "{:?}", out.report.warnings);
+        let icon = drawn(&out);
+        assert_eq!(icon.len(), 1);
+        assert_eq!((icon[0].width, icon[0].height), (32, 32));
+        assert_eq!(texts(&out), ["An image: octocat"]);
+
+        let sized = Fixture {
+            body_html: f.body_html.replace("<img ", "<img width=\"40\" "),
+            media: f.media.clone(),
+        };
+        let out = render(&fonts, &sized, Theme::Light, media);
+        assert!(missing(&out), "{:?}", out.report.warnings);
+        assert!(drawn(&out).is_empty());
+        assert_eq!(texts(&out), ["An image: octocat"]);
+    }
+}
+
+#[test]
+fn a_themed_picture_draws_the_source_of_the_theme_being_drawn() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let light = pinned("0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f.png");
+    let dark = pinned("2f3b2a07352d367f282dec854dace5d9ee7fc5c5aa8b87efe1148dbdb61df6ca.png");
+    let limits = Limits::default();
+    for (theme, bytes) in [(Theme::Light, &light), (Theme::Dark, &dark)] {
+        let out = render(&fonts, &f, theme, loaded(&f));
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(*drawn(&out)[0], decode_media(bytes, &limits).unwrap());
+    }
+    let only_light = with(&f, |file| {
+        (file == "0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f.png")
+            .then(|| Fetched::Loaded(light.clone().into()))
+    });
+    let out = render(&fonts, &f, Theme::Dark, only_light);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    assert!(drawn(&out).is_empty());
+}
+
+fn image_rect(key: &str, width: f32) -> Rect {
+    let fonts = all_fonts();
+    let f = fixture(key);
+    let opts = Options {
+        media: loaded(&f),
+        ..Options::new(width, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+    assert!(
+        out.report.warnings.is_empty(),
+        "{key}: {:?}",
+        out.report.warnings
+    );
+    out.geometry.images[0]
+}
+
+#[test]
+fn an_image_takes_its_attribute_size_and_stays_inside_the_container() {
+    let wide = image_rect("i05-wide", 358.0);
+    assert_eq!((wide.w, wide.h), (358.0, 358.0 / 5.0));
+    let natural = image_rect("i02-image-alone", 358.0);
+    assert_eq!((natural.w, natural.h), (240.0, 160.0));
+    let width = image_rect("i06-raw-width", 358.0);
+    assert_eq!((width.w, width.h), (200.0, 200.0 * 160.0 / 240.0));
+    let height = image_rect("i07-raw-height", 358.0);
+    assert_eq!((height.w, height.h), (75.0, 50.0));
+}
+
+#[test]
+fn an_emoji_image_centers_on_the_middle_of_the_x_height() {
+    let fonts = all_fonts();
+    let f = fixture("i10-emoji-image");
+    let out = render(&fonts, &f, Theme::Light, loaded(&f));
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let [a, b] = out.geometry.images[..] else {
+        panic!("two emoji images expected: {:?}", out.geometry.images)
+    };
+    assert_eq!((a.w, a.h, b.w, b.h), (20.0, 20.0, 20.0, 20.0));
+    assert_eq!(a.y, b.y);
+    assert!(
+        a.y > 0.0 && a.y + a.h <= out.report.height,
+        "{a:?} in {}",
+        out.report.height
+    );
+}
+
+#[test]
+fn text_beside_an_image_keeps_its_words_and_no_replacement_character() {
+    let fonts = all_fonts();
+    let f = fixture("i01-image-in-text");
+    let out = render(&fonts, &f, Theme::Light, loaded(&f));
+    let joined = texts(&out)
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(!joined.contains('\u{fffc}'), "{joined:?}");
+    assert!(joined.starts_with("Text before the image"), "{joined:?}");
+    assert!(joined.contains("and text after it"), "{joined:?}");
+    let literal = Fixture {
+        body_html: f.body_html.replace("Text before", "Text \u{fffc} before"),
+        media: f.media.clone(),
+    };
+    let kept = texts(&render(&fonts, &literal, Theme::Light, loaded(&f))).join(" ");
+    assert!(kept.contains('\u{fffc}'), "{kept:?}");
+}
+
+#[test]
+fn a_two_frame_gif_draws_its_first_frame() {
+    let gif = read("tests/fixtures/images/two-frames.gif");
+    let bitmap = decode_media(&gif, &Limits::default()).unwrap();
+    assert_eq!((bitmap.width, bitmap.height), (120, 80));
+    assert_eq!(&bitmap.premultiplied[..4], &[246, 248, 250, 255]);
+}
+
+#[test]
+fn an_image_past_the_media_limits_is_absent() {
+    let fonts = all_fonts();
+    let f = fixture("i02-image-alone");
+    let small = Limits {
+        max_media_side: 200,
+        ..Limits::default()
+    };
+    let opts = Options {
+        media: loaded(&f),
+        limits: small,
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    assert!(drawn(&out).is_empty());
+}
+
+#[test]
+fn images_past_the_retained_budget_are_absent_in_body_order() {
+    let fonts = all_fonts();
+    let f = fixture("i01-image-in-text");
+    let one = 240 * 160 * 4;
+    let html = format!("{}{}", f.body_html, f.body_html);
+    let opts = Options {
+        media: loaded(&f),
+        limits: Limits {
+            max_media_retained: one,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert_eq!(drawn(&out).len(), 1);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    let lines = texts(&out).join(" ");
+    assert!(lines.contains("card in text"), "{lines:?}");
+}

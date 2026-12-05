@@ -1,4 +1,5 @@
 const f = "```";
+const MEDIA = "https://stickerdaniel.github.io/sosie-canary/media";
 
 export const ISSUES = [
   { key: "md-issue-a", title: "Markdown fixtures A", body: "Comments on this issue are Markdown fixtures for sosie. Each one is test data." },
@@ -91,7 +92,7 @@ export const FALLBACK = [
   { key: "f01-table", suite: "parity", body: "| Gate | Limit |\n| --- | --- |\n| pixel | 0.815 % |\n| height | 1 px |" },
   { key: "f02-alert", suite: "parity", body: "> [!NOTE]\n> An alert draws an octicon and a colored bar." },
   { key: "f03-task-list", suite: "parity", body: "- [x] seed the fixtures\n- [ ] capture them" },
-  { key: "f04-image", element: "img", body: "An image: ![octocat](https://github.githubassets.com/images/icons/emoji/octocat.png)" },
+  { key: "f04-image", suite: "parity", body: "An image: ![octocat](https://github.githubassets.com/images/icons/emoji/octocat.png)" },
   { key: "f05-details", element: "details", body: "<details>\n<summary>Closed details</summary>\n\nHidden text.\n\n</details>" },
   { key: "f06-kbd", element: "kbd", body: "Press <kbd>Ctrl</kbd> to continue." },
   { key: "f07-math-inline", element: "math-renderer", body: "Inline math $a^2 + b^2 = c^2$ in a sentence." },
@@ -103,6 +104,22 @@ export const FALLBACK = [
   { key: "f13-ins", element: "ins", body: "Text with <ins>inserted words</ins> in it." },
   { key: "f14-samp", element: "samp", body: "The tool printed <samp>ok: 3 checks</samp> and exited." },
   { key: "f15-var", element: "var", body: "Set <var>width</var> to a number of pixels." },
+  { key: "f16-image-broken", element: "img", body: `A broken image: ![missing card](${MEDIA}/missing.png)` },
+];
+
+export const IMAGE_ISSUE = { key: "md-issue-k", title: "Image fixtures", body: "Comments on this issue are image fixtures for sosie. Each one is test data." };
+
+export const IMAGES = [
+  { key: "i01-image-in-text", body: `Text before the image ![card in text](${MEDIA}/card.png) and text after it, long enough to wrap onto more lines at the narrow width.` },
+  { key: "i02-image-alone", body: `![card alone](${MEDIA}/card.jpg)` },
+  { key: "i03-gif", body: `A single-frame GIF: ![card gif](${MEDIA}/card.gif)` },
+  { key: "i04-webp", body: `A WebP image: ![card webp](${MEDIA}/card.webp)` },
+  { key: "i05-wide", body: `A wide image is capped at the container:\n\n![wide banner](${MEDIA}/wide.png)` },
+  { key: "i06-raw-width", body: `<img width="200" src="${MEDIA}/card.png" alt="card at width 200">` },
+  { key: "i07-raw-height", body: `<img height="50" src="${MEDIA}/card.png" alt="card at height 50">` },
+  { key: "i08-themed-picture", body: `<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${MEDIA}/theme-dark.png">\n  <source media="(prefers-color-scheme: light)" srcset="${MEDIA}/theme-light.png">\n  <img alt="themed card" src="${MEDIA}/theme-light.png">\n</picture>` },
+  { key: "i09-linked-image", body: `[![linked card](${MEDIA}/card.png)](https://github.com/stickerdaniel/sosie-canary)` },
+  { key: "i10-emoji-image", body: "Custom emoji :octocat: and :shipit: sit inline with text." },
 ];
 
 export const TABLES = [

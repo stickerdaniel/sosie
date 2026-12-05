@@ -1,3 +1,4 @@
+use crate::media::{redacted, with_media};
 use crate::model::{
     Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, Side,
 };
@@ -255,6 +256,24 @@ pub fn resolve_url(
     cache: &dyn Cache,
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
+    checked(redacted(link(target, fetch, cache, clock)?))
+}
+
+pub fn resolve_url_with_media(
+    target: &Target,
+    fetch: &dyn Fetch,
+    cache: &dyn Cache,
+    clock: &dyn Clock,
+) -> Result<Resolved, ResolveError> {
+    checked(with_media(link(target, fetch, cache, clock)?, fetch, cache))
+}
+
+fn link(
+    target: &Target,
+    fetch: &dyn Fetch,
+    cache: &dyn Cache,
+    clock: &dyn Clock,
+) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
     let session = Session::new(
         fetch,
@@ -264,12 +283,12 @@ pub fn resolve_url(
             clock,
         },
     );
-    checked(match target.item {
-        Item::Description => description(target, &session, clock, start)?,
-        Item::Comment(id) => comment(target, id, &session, clock, start)?,
-        Item::ReviewComment(id) => review_comment(target, id, &session, clock, start)?,
-        Item::Review(id) => review(target, id, &session, clock, start)?,
-    })
+    match target.item {
+        Item::Description => description(target, &session, clock, start),
+        Item::Comment(id) => comment(target, id, &session, clock, start),
+        Item::ReviewComment(id) => review_comment(target, id, &session, clock, start),
+        Item::Review(id) => review(target, id, &session, clock, start),
+    }
 }
 
 fn description(
@@ -290,6 +309,7 @@ fn description(
             origin: Origin::Posted,
         },
         resolve: Some(posted(session, clock, start, &repo, warnings)),
+        media: Default::default(),
     }))
 }
 
@@ -361,6 +381,7 @@ fn comment(
             origin: Origin::Posted,
         },
         resolve: Some(posted(session, clock, start, &repo, warnings)),
+        media: Default::default(),
     }))
 }
 

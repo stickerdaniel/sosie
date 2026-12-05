@@ -1,0 +1,19 @@
+{
+  "key": "i04-webp",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 21,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/21"
+  },
+  "id": 7436361262,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/21#issuecomment-7436361262",
+  "createdAt": "2026-12-05T10:19:15Z",
+  "body": "A WebP image: ![card webp](https://stickerdaniel.github.io/sosie-canary/media/card.webp)",
+  "bodyHtml": "<p dir=\"auto\">A WebP image: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/b7a39e2f5f11a92178e8c64612ed160fded77095208571054a06e47046f5ad18/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e77656270\"><img src=\"https://camo.githubusercontent.com/b7a39e2f5f11a92178e8c64612ed160fded77095208571054a06e47046f5ad18/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e77656270\" alt=\"card webp\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.webp\" style=\"max-width: 100%;\"></a></p>",
+  "markdownHtml": "<p dir=\"auto\">A WebP image: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/b7a39e2f5f11a92178e8c64612ed160fded77095208571054a06e47046f5ad18/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e77656270\"><img src=\"https://camo.githubusercontent.com/b7a39e2f5f11a92178e8c64612ed160fded77095208571054a06e47046f5ad18/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e77656270\" alt=\"card webp\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.webp\" style=\"max-width: 100%;\"></a></p>",
+  "media": {
+    "https://camo.githubusercontent.com/b7a39e2f5f11a92178e8c64612ed160fded77095208571054a06e47046f5ad18/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e77656270": "043be512f49c67806411e15a6215cbf53c1f6c378f5f848174311913f59f91bf.webp"
+  }
+}

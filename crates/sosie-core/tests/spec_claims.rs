@@ -513,6 +513,7 @@ fn outcome(expect: Expect) -> String {
         Expect::Drawn => "drawn".to_string(),
         Expect::Consumed => "consumed".to_string(),
         Expect::Fallback(code) => format!("`{code}`"),
+        Expect::Conditional(code) => format!("drawn with its bytes, else `{code}`"),
     }
 }
 

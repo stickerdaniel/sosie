@@ -1,7 +1,7 @@
 {
   "key": "f04-image",
-  "suite": "fallback",
-  "element": "img",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 8,
@@ -12,5 +12,8 @@
   "createdAt": "2026-12-01T20:01:43Z",
   "body": "An image: ![octocat](https://github.githubassets.com/images/icons/emoji/octocat.png)",
   "bodyHtml": "<p dir=\"auto\">An image: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/4769df790ca78fe63df12c2863c6e2e50c17b2500cd719ee5ec65424b6ef55e7/68747470733a2f2f6769746875622e6769746875626173736574732e636f6d2f696d616765732f69636f6e732f656d6f6a692f6f63746f6361742e706e67\"><img src=\"https://camo.githubusercontent.com/4769df790ca78fe63df12c2863c6e2e50c17b2500cd719ee5ec65424b6ef55e7/68747470733a2f2f6769746875622e6769746875626173736574732e636f6d2f696d616765732f69636f6e732f656d6f6a692f6f63746f6361742e706e67\" alt=\"octocat\" data-canonical-src=\"https://github.githubassets.com/images/icons/emoji/octocat.png\" style=\"max-width: 100%;\"></a></p>",
-  "markdownHtml": "<p dir=\"auto\">An image: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/4769df790ca78fe63df12c2863c6e2e50c17b2500cd719ee5ec65424b6ef55e7/68747470733a2f2f6769746875622e6769746875626173736574732e636f6d2f696d616765732f69636f6e732f656d6f6a692f6f63746f6361742e706e67\"><img src=\"https://camo.githubusercontent.com/4769df790ca78fe63df12c2863c6e2e50c17b2500cd719ee5ec65424b6ef55e7/68747470733a2f2f6769746875622e6769746875626173736574732e636f6d2f696d616765732f69636f6e732f656d6f6a692f6f63746f6361742e706e67\" alt=\"octocat\" data-canonical-src=\"https://github.githubassets.com/images/icons/emoji/octocat.png\" style=\"max-width: 100%;\"></a></p>"
+  "markdownHtml": "<p dir=\"auto\">An image: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/4769df790ca78fe63df12c2863c6e2e50c17b2500cd719ee5ec65424b6ef55e7/68747470733a2f2f6769746875622e6769746875626173736574732e636f6d2f696d616765732f69636f6e732f656d6f6a692f6f63746f6361742e706e67\"><img src=\"https://camo.githubusercontent.com/4769df790ca78fe63df12c2863c6e2e50c17b2500cd719ee5ec65424b6ef55e7/68747470733a2f2f6769746875622e6769746875626173736574732e636f6d2f696d616765732f69636f6e732f656d6f6a692f6f63746f6361742e706e67\" alt=\"octocat\" data-canonical-src=\"https://github.githubassets.com/images/icons/emoji/octocat.png\" style=\"max-width: 100%;\"></a></p>",
+  "media": {
+    "https://camo.githubusercontent.com/4769df790ca78fe63df12c2863c6e2e50c17b2500cd719ee5ec65424b6ef55e7/68747470733a2f2f6769746875622e6769746875626173736574732e636f6d2f696d616765732f69636f6e732f656d6f6a692f6f63746f6361742e706e67": "45bebdb2ae403a054b2b9bc3f689f5db2d4e1047c85bfcbe8f556880813e7745.png"
+  }
 }

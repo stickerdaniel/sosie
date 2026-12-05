@@ -21,8 +21,8 @@ pub use display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
 pub use fonts::{FaceId, Family, FamilyList, FontError, Fonts, Pack};
 pub use limits::{LimitError, Limits};
 pub use paint::{
-    decode_image, encode, encode_png, rasterize, rasterize_png, Bitmap, EncodeError, Format,
-    ImageError, Pixmap, RenderError, WEBP_MAX_SIDE,
+    decode_image, decode_media, encode, encode_png, rasterize, rasterize_png, Bitmap, EncodeError,
+    Format, ImageError, Pixmap, RenderError, WEBP_MAX_SIDE,
 };
 pub use text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, Line,

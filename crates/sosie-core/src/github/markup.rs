@@ -11,6 +11,7 @@ pub enum Expect {
     Drawn,
     Consumed,
     Fallback(WarningCode),
+    Conditional(WarningCode),
 }
 
 #[derive(Clone, Copy)]
@@ -187,6 +188,25 @@ const BLOB: &str = "div.js-suggested-changes-blob";
 
 use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
+const MEDIA: Expect = Expect::Conditional(WarningCode::MissingMedia);
+const PX: &str = "<px>";
+const IMAGE: &[(&str, Value)] = &[
+    ("alt", Value::Text),
+    ("src", Value::Url),
+    ("title", Value::Text),
+    ("data-canonical-src", Value::Url),
+    ("data-animated-image", Value::Flag),
+    ("width", Value::Integer),
+    ("height", Value::Integer),
+    (
+        "style",
+        Value::Style(&[
+            ("max-width", &["100%"]),
+            ("height", &["auto"]),
+            ("max-height", &[PX]),
+        ]),
+    ),
+];
 
 const REGISTRY: &[Entry] = &[
     Entry::new("p", Drawn, PROSE).attrs(&[BLOCK_DIR]).block(),
@@ -498,13 +518,30 @@ const REGISTRY: &[Entry] = &[
         )
         .classes(&["x", "x-first", "x-last"])
     },
-    Entry::new("img", Expect::Fallback(WarningCode::MissingMedia), &["a"]).attrs(&[
+    Entry::new("img", MEDIA, &["a", "picture"])
+        .classes(&["js-gh-image-fallback"])
+        .attrs(IMAGE),
+    Entry::new("img.emoji", MEDIA, INLINE).attrs(&[
+        ("title", Value::Text),
         ("alt", Value::Text),
         ("src", Value::Url),
-        ("data-canonical-src", Value::Url),
         ("width", Value::Integer),
         ("height", Value::Integer),
-        ("style", Value::Style(&[("max-width", &["100%"])])),
+        ("align", Value::Exact(&["absmiddle"])),
+    ]),
+    Entry::new("themed-picture", MEDIA, &[ROOT, "p"])
+        .attrs(&[("data-catalyst-inline", Value::Exact(&["true"]))]),
+    Entry::new("picture", MEDIA, &["themed-picture"]),
+    Entry::new("source", MEDIA, &["picture"]).attrs(&[
+        (
+            "media",
+            Value::Exact(&[
+                "(prefers-color-scheme: dark)",
+                "(prefers-color-scheme: light)",
+            ]),
+        ),
+        ("srcset", Value::Url),
+        ("data-canonical-src", Value::Url),
     ]),
     Entry::new(TASK_CHECKBOX, Drawn, &[TASK_ITEM, "p"]).attrs(&[
         ("type", Value::Exact(&["checkbox"])),
@@ -626,6 +663,12 @@ pub(crate) fn declarations(style: &str) -> Vec<(String, String)> {
     out
 }
 
+fn is_px(v: &str) -> bool {
+    v.strip_suffix("px")
+        .and_then(|n| n.parse::<f32>().ok())
+        .is_some_and(|n| n.is_finite() && n >= 0.0)
+}
+
 fn unreviewed(name: &str) -> String {
     format!("unreviewed:{name}")
 }
@@ -674,9 +717,9 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
         }
         Some(Value::Style(allowed)) => {
             let reviewed = |p: &str, v: &str| {
-                allowed
-                    .iter()
-                    .any(|(q, values)| *q == p && values.contains(&v))
+                allowed.iter().any(|(q, values)| {
+                    *q == p && (values.contains(&v) || (values.contains(&PX) && is_px(v)))
+                })
             };
             if let Some((p, _)) = every_declaration(raw).find(|(p, v)| !reviewed(p, v)) {
                 return unreviewed(if p.is_empty() { name } else { p.as_str() });
@@ -687,7 +730,13 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
             }
             decls
                 .iter()
-                .map(|(p, v)| format!("{p}:{v}"))
+                .map(|(p, v)| {
+                    if is_px(v) {
+                        format!("{p}:{PX}")
+                    } else {
+                        format!("{p}:{v}")
+                    }
+                })
                 .collect::<Vec<_>>()
                 .join(" ")
         }

@@ -17,6 +17,10 @@ pub struct Limits {
     pub max_image_side: u32,
     pub max_image_pixels: u64,
     pub max_decoded_bytes: u64,
+    pub max_media_bytes: usize,
+    pub max_media_side: u32,
+    pub max_media_pixels: u64,
+    pub max_media_retained: u64,
 }
 
 impl Default for Limits {
@@ -37,6 +41,10 @@ impl Default for Limits {
             max_image_side: 8_192,
             max_image_pixels: 16_000_000,
             max_decoded_bytes: 256 << 20,
+            max_media_bytes: 10 << 20,
+            max_media_side: 4_096,
+            max_media_pixels: 16_000_000,
+            max_media_retained: 64 << 20,
         }
     }
 }
@@ -144,6 +152,15 @@ impl Limits {
             });
         }
         Ok(())
+    }
+
+    pub fn media(&self) -> Limits {
+        Limits {
+            max_image_bytes: self.max_media_bytes,
+            max_image_side: self.max_media_side,
+            max_image_pixels: self.max_media_pixels,
+            ..*self
+        }
     }
 
     pub fn image_bytes(&self, bytes: usize) -> Result<(), LimitError> {

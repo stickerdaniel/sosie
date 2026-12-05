@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use sosie_resolve::media::redact;
 use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -81,17 +82,18 @@ pub fn check_addresses(host: &str, addrs: &[SocketAddr], allow: &[IpAddr]) -> Re
 }
 
 pub fn check_url(url: &str) -> Result<String, Refusal> {
+    let shown = redact(url);
     let uri: Uri = url
         .parse()
-        .map_err(|_| Refusal(format!("{url} is not a URL")))?;
+        .map_err(|_| Refusal(format!("{shown} is not a URL")))?;
     if uri.scheme_str() != Some("https") {
-        return Err(Refusal(format!("{url} is not an https URL")));
+        return Err(Refusal(format!("{shown} is not an https URL")));
     }
     let host = uri
         .host()
-        .ok_or_else(|| Refusal(format!("{url} names no host")))?;
+        .ok_or_else(|| Refusal(format!("{shown} names no host")))?;
     if uri.authority().is_some_and(|a| a.as_str().contains('@')) {
-        return Err(Refusal(format!("{url} carries credentials")));
+        return Err(Refusal(format!("{shown} carries credentials")));
     }
     Ok(host.to_ascii_lowercase())
 }
@@ -161,7 +163,8 @@ pub fn follow(
             return Err(FetchError {
                 code: "fetch-timeout",
                 reason: format!(
-                    "{url}: the resolve took longer than {} s",
+                    "{}: the resolve took longer than {} s",
+                    redact(&url),
                     TOTAL_TIMEOUT.as_secs()
                 ),
             });
@@ -186,7 +189,7 @@ pub fn follow(
         }
         let location = raw.location.ok_or_else(|| FetchError {
             code: "fetch-redirect",
-            reason: format!("{url}: HTTP {} without a Location", raw.status),
+            reason: format!("{}: HTTP {} without a Location", redact(&url), raw.status),
         })?;
         let next = resolve_location(&url, &location).map_err(refused)?;
         if raw.status == 303 || (method == Method::Post && matches!(raw.status, 301 | 302)) {
@@ -197,7 +200,10 @@ pub fn follow(
     }
     Err(FetchError {
         code: "fetch-redirect",
-        reason: format!("{} redirects more than {MAX_REDIRECTS} times", request.url),
+        reason: format!(
+            "{} redirects more than {MAX_REDIRECTS} times",
+            redact(&request.url)
+        ),
     })
 }
 
@@ -207,7 +213,7 @@ fn resolve_location(base: &str, location: &str) -> Result<String, Refusal> {
     }
     let uri: Uri = base
         .parse()
-        .map_err(|_| Refusal(format!("{base} is not a URL")))?;
+        .map_err(|_| Refusal(format!("{} is not a URL", redact(base))))?;
     let authority = uri.authority().map(|a| a.as_str()).unwrap_or_default();
     if let Some(rest) = location.strip_prefix("//") {
         return Ok(format!("https://{rest}"));
@@ -216,7 +222,9 @@ fn resolve_location(base: &str, location: &str) -> Result<String, Refusal> {
         return Ok(format!("https://{authority}{location}"));
     }
     Err(Refusal(format!(
-        "{base} redirects to the relative location {location:?}"
+        "{} redirects to the relative location {:?}",
+        redact(base),
+        redact(location)
     )))
 }
 
@@ -272,7 +280,7 @@ impl Net {
                 },
                 None => FetchError {
                     code: "fetch-failed",
-                    reason: format!("{}: {e}", hop.url),
+                    reason: format!("{}: {e}", redact(hop.url)),
                 },
             }
         };
@@ -410,6 +418,39 @@ mod tests {
             })
             .unwrap_err();
         assert_eq!(err.code, "fetch-refused");
+    }
+
+    #[test]
+    fn errors_for_a_signed_image_name_it_without_its_query() {
+        let signed = "private-user-images.githubusercontent.com/1/2-a.png?jwt=eyJ.synthetic.token";
+        let net = Net::new(None, Vec::new());
+        let refused = net
+            .fetch(&Request {
+                method: Method::Get,
+                url: format!("http://{signed}"),
+                body: None,
+                accept: Accept::Json,
+            })
+            .unwrap_err();
+        let req = Request {
+            method: Method::Get,
+            url: format!("https://{signed}"),
+            body: None,
+            accept: Accept::Json,
+        };
+        let failed = follow(&req, None, Instant::now() + TOTAL_TIMEOUT, |_| {
+            Ok(Raw {
+                status: 302,
+                location: None,
+                body: Vec::new(),
+                rate: Rate::default(),
+            })
+        })
+        .unwrap_err();
+        for err in [refused, failed] {
+            assert!(err.reason.contains("2-a.png"), "{err}");
+            assert!(!err.reason.contains("eyJ"), "{err}");
+        }
     }
 
     type Hop = (String, Option<String>, Method);

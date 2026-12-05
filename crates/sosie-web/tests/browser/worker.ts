@@ -39,7 +39,8 @@ async function run(job: Job): Promise<Outcome> {
       rendered.free();
     }
     const ms = performance.now() - start;
-    return { ok: true, sha256: await sha256(image), bytes: image.length, ms, warnings };
+    const memory = (await ready).memory.buffer.byteLength;
+    return { ok: true, sha256: await sha256(image), bytes: image.length, ms, memory, warnings };
   } catch (error) {
     if (error instanceof SosieError) {
       const outcome: Outcome = { ok: false, code: error.code, message: error.message, trapped: false };

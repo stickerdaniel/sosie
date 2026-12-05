@@ -18,7 +18,7 @@ export interface Warning {
 }
 
 export type Outcome =
-  | { ok: true; sha256: string; bytes: number; ms: number; warnings: Warning[] }
+  | { ok: true; sha256: string; bytes: number; ms: number; memory: number; warnings: Warning[] }
   | { ok: false; code: string; message: string; trapped: boolean };
 
 export interface Request {

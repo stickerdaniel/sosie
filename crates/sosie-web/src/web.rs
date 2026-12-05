@@ -131,7 +131,7 @@ fn drawn(e: DrawError) -> SosieError {
     let code = match &e {
         DrawError::Limit(l) => l.code(),
         DrawError::Layout(l) => MarkdownError::Layout(*l).code(),
-        DrawError::AvatarEncoding(m) => m.code(),
+        DrawError::AvatarEncoding(m) | DrawError::MediaEncoding(m) => m.code(),
         DrawError::AvatarImage(i) => i.code(),
         DrawError::Time { .. } | DrawError::MixedOrigins => "invalid-input",
     };

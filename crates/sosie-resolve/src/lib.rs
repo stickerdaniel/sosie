@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
 
 pub mod draw;
+pub mod media;
 pub mod model;
 pub mod review;
 pub mod url;
 
+pub use media::{redacted, with_media, MEDIA_HOSTS};
 use model::{object, strict, Author, CommentSurface, Cost, Html, MarkdownSurface, Note, Origin};
 pub use model::{ModelError, PageKind, Resolved};
 pub use review::{LineComment, ReviewCommentSpec, ReviewSpec, SubjectType};
@@ -16,7 +18,7 @@ use sosie_core::github::WarningCode;
 use sosie_core::{LimitError, Limits};
 use std::cell::Cell;
 use std::fmt;
-pub use url::{resolve_url, Item, Repo, Target};
+pub use url::{resolve_url, resolve_url_with_media, Item, Repo, Target};
 
 pub const API: &str = "https://api.github.com";
 pub const LINK_HOSTS: [&str; 2] = [
@@ -684,9 +686,27 @@ pub fn resolve_any(
     cache: &dyn Cache,
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
+    checked(redacted(any(spec, fetch, cache, clock)?))
+}
+
+pub fn resolve_any_with_media(
+    spec: &AnySpec,
+    fetch: &dyn Fetch,
+    cache: &dyn Cache,
+    clock: &dyn Clock,
+) -> Result<Resolved, ResolveError> {
+    checked(with_media(any(spec, fetch, cache, clock)?, fetch, cache))
+}
+
+fn any(
+    spec: &AnySpec,
+    fetch: &dyn Fetch,
+    cache: &dyn Cache,
+    clock: &dyn Clock,
+) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
     let session = Session::new(fetch, cache, Policy::Spec);
-    checked(match spec {
+    Ok(match spec {
         AnySpec::Comment(s) => surface(s, fetch, cache, clock)?,
         AnySpec::Review(s) => Resolved::Review(review::resolve_review(s, &session, clock, start)?),
         AnySpec::ReviewComment(s) => Resolved::ReviewComment(review::resolve_review_comment(
@@ -705,15 +725,7 @@ pub fn resolve(
     cache: &dyn Cache,
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
-    let resolved = surface(spec, fetch, cache, clock)?;
-    let bytes = resolved.to_json().len();
-    if bytes > model::MAX_INPUT_BYTES {
-        return Err(ResolveError::TooLarge {
-            bytes,
-            max: model::MAX_INPUT_BYTES,
-        });
-    }
-    Ok(resolved)
+    checked(redacted(surface(spec, fetch, cache, clock)?))
 }
 
 fn surface(
@@ -735,6 +747,7 @@ fn surface(
                 origin: Origin::MarkdownEndpoint,
             },
             resolve: Some(cost(&session, clock, start, &spec.repo, warnings)),
+            media: Default::default(),
         }));
     };
     let issue_url = format!("{API}/repos/{}/issues/{number}", spec.repo);
@@ -786,6 +799,7 @@ fn surface(
             origin: Origin::MarkdownEndpoint,
         },
         resolve: Some(cost(&session, clock, start, &spec.repo, warnings)),
+        media: Default::default(),
     }))
 }
 

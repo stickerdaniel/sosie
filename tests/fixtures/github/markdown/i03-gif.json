@@ -1,0 +1,19 @@
+{
+  "key": "i03-gif",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 21,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/21"
+  },
+  "id": 7436360211,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/21#issuecomment-7436360211",
+  "createdAt": "2026-12-05T10:19:10Z",
+  "body": "A single-frame GIF: ![card gif](https://stickerdaniel.github.io/sosie-canary/media/card.gif)",
+  "bodyHtml": "<p dir=\"auto\">A single-frame GIF: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/cb574ba378b8d99e30df10378534337f2355c6f2087d353e84d3f2981a5bae8d/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e676966\"><img src=\"https://camo.githubusercontent.com/cb574ba378b8d99e30df10378534337f2355c6f2087d353e84d3f2981a5bae8d/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e676966\" alt=\"card gif\" data-animated-image=\"\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.gif\" style=\"max-width: 100%;\"></a></p>",
+  "markdownHtml": "<p dir=\"auto\">A single-frame GIF: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/cb574ba378b8d99e30df10378534337f2355c6f2087d353e84d3f2981a5bae8d/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e676966\"><img src=\"https://camo.githubusercontent.com/cb574ba378b8d99e30df10378534337f2355c6f2087d353e84d3f2981a5bae8d/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e676966\" alt=\"card gif\" data-animated-image=\"\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.gif\" style=\"max-width: 100%;\"></a></p>",
+  "media": {
+    "https://camo.githubusercontent.com/cb574ba378b8d99e30df10378534337f2355c6f2087d353e84d3f2981a5bae8d/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e676966": "2e021cf517c7c24f0e94e7927d922d06edec4bd7ae859e8d84660a0f8d784d2b.gif"
+  }
+}

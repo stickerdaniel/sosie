@@ -35,6 +35,7 @@ fn a_resolved_body_draws_the_task_list_of_its_page_like_the_direct_render() {
                 origin: Origin::MarkdownEndpoint,
             },
             resolve: None,
+            media: Default::default(),
         });
         let drawn = draw::layout(&resolved, &fonts, &opts).unwrap();
         let direct = render_markdown(

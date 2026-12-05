@@ -1,0 +1,16 @@
+{
+  "key": "l01-b",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7439867294,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439867294",
+  "createdAt": "2026-12-05T14:47:25Z",
+  "body": "Text with <b>bold words from the b tag</b> in the middle, long enough to wrap onto more lines at the narrow width of the page.",
+  "bodyHtml": "<p dir=\"auto\">Text with <b>bold words from the b tag</b> in the middle, long enough to wrap onto more lines at the narrow width of the page.</p>",
+  "markdownHtml": "<p dir=\"auto\">Text with <b>bold words from the b tag</b> in the middle, long enough to wrap onto more lines at the narrow width of the page.</p>"
+}

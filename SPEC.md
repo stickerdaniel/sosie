@@ -260,8 +260,13 @@ A fallback element draws its text in the style around it, and the render reports
 | `td.blob-num` | drawn |
 | `td.blob-code-inner` | drawn |
 | `strong` | drawn |
+| `b` | drawn |
 | `em` | drawn |
+| `i` | drawn |
 | `del` | drawn |
+| `s` | drawn |
+| `strike` | drawn |
+| `tt` | drawn |
 | `br` | drawn |
 | `code` | drawn |
 | `a` | drawn |

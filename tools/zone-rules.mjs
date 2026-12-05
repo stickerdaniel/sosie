@@ -43,6 +43,8 @@ async function call(token, method, phase, body) {
     method,
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: body && JSON.stringify(body),
+  }).catch(() => {
+    throw new Error(`${method} ${phase}: the request failed before Cloudflare answered`);
   });
   if (method === "GET" && response.status === 404) return [];
   const json = await response.json();

@@ -35,7 +35,7 @@
       {#each tabs as tab (tab.label)}
         <Tabs.Trigger
           value={tab.label}
-          class="cursor-pointer rounded-full px-[11px] py-1.5 max-[359px]:px-2 text-[13px] leading-[1.2] font-[550] text-fg-muted hover:text-fg data-[state=active]:bg-hairline data-[state=active]:text-fg"
+          class="cursor-pointer rounded-full px-[11px] py-1.5 max-[360px]:px-2 text-[13px] leading-[1.2] font-[550] text-fg-muted hover:text-fg data-[state=active]:bg-hairline data-[state=active]:text-fg"
           >{tab.label}</Tabs.Trigger
         >
       {/each}
@@ -43,7 +43,7 @@
     <a
       href="{release.repository}/releases/latest"
       class="ml-auto inline-flex items-center gap-1 px-0.5 py-1.5 text-[13px] leading-[1.2] font-medium text-fg-muted hover:text-fg"
-      >All<span class="max-[399px]:sr-only">{" "}archives</span><Icon name="chev" size={12} /></a
+      >All<span class="max-[400px]:sr-only">{" "}archives</span><Icon name="chev" size={12} /></a
     >
   </div>
   <div class="relative flex items-center rounded-xl border border-line-muted bg-canvas-muted shadow-card">

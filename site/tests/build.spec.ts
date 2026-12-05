@@ -113,6 +113,20 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
 });
 
+test("the hero link names the repository file that draws the hero", async ({ page }) => {
+  await page.setContent(readFileSync("build/index.html", "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
+  const href = await page.locator("img[data-hero]").locator("xpath=ancestor::div[.//a][1]//a").first().getAttribute("href");
+  const prefix = `${release(root).repository}/blob/main/`;
+  expect(href?.startsWith(prefix), href ?? "no link").toBe(true);
+  const input = readFileSync(join(root, href!.slice(prefix.length)));
+  const sosie = await load(defaults().wasm);
+  for (const pack of sosie.packs(input)) sosie.register_font(readFileSync(join(root, "assets/fonts", pack)));
+  const rendered = sosie.render(input, sosie.Theme.Light, sosie.Format.Png, 1011);
+  const bytes = Buffer.from(rendered.bytes);
+  rendered.free();
+  expect(sha256(bytes)).toBe(sha256(readFileSync("build/renders/hero-1011-light.png")));
+});
+
 test("the home page head names its canonical URL, Markdown twin, social image and JSON-LD", async ({ page }) => {
   const html = readFileSync("build/index.html", "utf8");
   await page.setContent(html.replace(/<script(?![^>]*type="application\/ld\+json")\b[\s\S]*?<\/script>/g, ""));

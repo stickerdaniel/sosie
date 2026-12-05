@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
-import { ERROR_COPY } from "../src/lib/demo/on/copy.ts";
+import { ERROR_COPY, FALLBACK_COPY, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
@@ -21,10 +21,11 @@ type Probe = { made: number; terminated: number; live: string[]; status: string[
 
 declare global {
   interface Window {
-    probe: { made: number; terminated: number; live: Set<string>; status: string[]; gate: { holding: boolean; held: Array<() => void> } };
+    probe: { made: number; terminated: number; live: Set<string>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
   }
 }
 
+const IMAGE_HTML = '<p dir="auto"><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.invalid/a.png"><img src="https://example.invalid/a.png" alt="example" style="max-width: 100%;"></a></p>';
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
 const requested: string[] = [];
 const authorized: string[] = [];
@@ -37,7 +38,7 @@ test.beforeEach(async ({ page }) => {
     if ("authorization" in request.headers()) authorized.push(request.url());
   });
   await page.addInitScript(() => {
-    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), status: [], gate: { holding: false, held: [] } };
+    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), status: [], links: [], gate: { holding: false, held: [] } };
     window.probe = probe;
     const Original = window.Worker;
     window.Worker = class extends Original {
@@ -49,6 +50,12 @@ test.beforeEach(async ({ page }) => {
         probe.terminated += 1;
         super.terminate();
       }
+    };
+    const post = Original.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;
+    Original.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+      const [message] = args;
+      if (message && typeof message === "object" && "link" in message) probe.links.push(String(message.link));
+      post.apply(this, args);
     };
     const create = URL.createObjectURL.bind(URL);
     const revoke = URL.revokeObjectURL.bind(URL);
@@ -256,20 +263,41 @@ test.describe("T3", () => {
     });
   }
 
-  const rows: Array<[string, number, Record<string, string>, string]> = [
-    ["rate-limited", 403, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 1380) }, "Try again in 23 min."],
-    ["rate-limited-secondary", 429, { "Retry-After": "60" }, "Try again in 1 min."],
-    ["not-found-or-private", 404, {}, ERROR_COPY["not-found-or-private"]!],
-    ["forbidden", 403, {}, ERROR_COPY.forbidden!],
+  const PRIMARY = '{"message":"API rate limit exceeded for 203.0.113.7."}';
+  const SECONDARY = '{"message":"You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}';
+  const HOURLY = "GitHub allows 60 requests an hour per network address without sign-in, shared by everyone on your network.";
+  const PAUSE = "GitHub asked for a pause after too many requests in a short time.";
+  const second = COMMENT.now / 1000;
+  const rows: Array<[string, number, string, Record<string, string>, string]> = [
+    ["403 with no calls left and a reset 120 s ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 120) }, `Try again in 2 min. ${HOURLY}`],
+    ["403 with no calls left and a reset 23 min ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 1380) }, `Try again in 23 min. ${HOURLY}`],
+    ["403 with no calls left and an unreadable reset", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "soon" }, `Try again in 60 min. ${HOURLY}`],
+    ["429 with Retry-After 30", 429, "{}", { "Retry-After": "30" }, `Try again in 1 min. ${PAUSE}`],
+    ["429 with Retry-After 60", 429, "{}", { "Retry-After": "60" }, `Try again in 1 min. ${PAUSE}`],
+    ["403 with Retry-After 30 and no calls left", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "Retry-After": "30" }, `Try again in 1 min. ${PAUSE}`],
+    ["403 with a secondary limit message", 403, SECONDARY, {}, `Try again in 1 min. ${PAUSE}`],
+    ["429 with no headers", 429, "{}", {}, `Try again in 1 min. ${PAUSE}`],
+    ["429 with 5 calls left", 429, "{}", { "X-RateLimit-Remaining": "5" }, `Try again in 1 min. ${PAUSE}`],
+    ["429 with an empty body", 429, "", {}, `Try again in 1 min. ${PAUSE}`],
+    ["403 for a permission", 403, '{"message":"Resource not accessible by integration"}', {}, ERROR_COPY.forbidden!],
+    ["404", 404, '{"message":"Not Found"}', {}, ERROR_COPY["not-found-or-private"]!],
   ];
-  for (const [code, status, headers, copy] of rows) {
-    test(`a ${status} answer shows the ${code} copy`, async ({ page, mock }) => {
+  for (const [name, status, body, headers, copy] of rows) {
+    test(`${name} shows its copy`, async ({ page, mock }) => {
       await open(page, mock);
-      mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status, headers, body: { text: '{"message":"no"}' } }]));
+      mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status, headers, body: { text: body } }]));
       await enter(page, linkOf(COMMENT));
       await expect(alert(page)).toContainText(copy);
     });
   }
+
+  test("an image in the comment shows the missing-media warning above the drawn comment", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
+    await enter(page, linkOf(COMMENT));
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([WARNING_COPY["missing-media"]!]);
+  });
 
   test("a full block refuses the next link without a worker or a request", async ({ page, mock }) => {
     await open(page, mock);
@@ -342,6 +370,25 @@ test.describe("T5", () => {
     expect(mock.requests).toHaveLength(sent);
   });
 
+  test("a query in the pasted link reaches neither the address, a request nor the worker, and the comment still renders", async ({ page, mock }) => {
+    const marker = "SOSIE_TEST_MARKER";
+    const pasted = new URL(linkOf(COMMENT));
+    pasted.search = `?access_token=${marker}`;
+    mock.handle(answering(COMMENT));
+    await open(page, mock);
+    await enter(page, pasted.href);
+    expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+    expect(new URL(page.url()).searchParams.get("url")).toBe(linkOf(COMMENT));
+    await expect(page.getByLabel("GitHub link")).toHaveValue(linkOf(COMMENT));
+    const links = await page.evaluate(() => window.probe.links);
+    mock.handle(answering(COMMENT));
+    await page.reload({ waitUntil: "load" });
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    links.push(...(await page.evaluate(() => window.probe.links)));
+    expect(links).toEqual([linkOf(COMMENT), linkOf(COMMENT)]);
+    expect([...requested, ...mock.requests.map((request) => request.url)].filter((url) => url.includes(marker))).toEqual([]);
+  });
+
   for (const query of [`?url=${encodeURIComponent(linkOf(COMMENT))}&url=${encodeURIComponent(linkOf(COMMENT))}`, "?url=not%20a%20link", "?url="]) {
     test(`${query.slice(0, 30)} submits nothing`, async ({ page, mock }) => {
       await page.goto(`${mock.demo}/${query}`, { waitUntil: "load" });
@@ -363,17 +410,40 @@ test.describe("T6", () => {
           const { violations } = await new AxeBuilder({ page }).include("main").analyze();
           expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${state}: ${v.id}`)).toEqual([]);
         };
-        const pack = mock.hold(EMOJI_PACK, { firstBytes: 4096 });
+        const module = mock.hold(ASSETS.wasm.url, { firstBytes: 65_536 });
         await page.clock.setFixedTime(EMOJI.now);
         await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+        await module.reached;
         await scan("idle");
+        mock.handle(answering(COMMENT));
+        await enter(page, linkOf(COMMENT));
+        await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+        await scan("module");
+        module.release();
+        await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+        await scan("image");
+        mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
+        await enter(page, linkOf(COMMENT));
+        await expect(page.locator('[data-demo-banner="warnings"]')).toBeVisible({ timeout: 30_000 });
+        await scan("warnings");
+        mock.fail(EMOJI_PACK);
+        mock.handle(answering(EMOJI));
+        await enter(page, linkOf(EMOJI));
+        await expect(page.locator('[data-demo-banner="fallback"]')).toContainText(FALLBACK_COPY["pack-failed"], { timeout: 30_000 });
+        await scan("fallback");
+        const pack = mock.hold(EMOJI_PACK, { firstBytes: 4096 });
         mock.handle(answering(EMOJI));
         await enter(page, linkOf(EMOJI));
         await pack.reached;
+        await expect(page.locator("[data-demo-text]")).toBeVisible();
         await scan("text");
         pack.release();
+        await expect(page.locator('[data-demo-banner="fallback"]')).toHaveCount(0, { timeout: 30_000 });
         await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
-        await scan("image");
+        mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(EMOJI.now / 1000 + 600) }, body: { text: "{}" } }]));
+        await enter(page, linkOf(COMMENT));
+        await expect(alert(page)).toContainText("Try again in 10 min.");
+        await scan("rate limit");
         await enter(page, "not a link");
         await scan("error");
       });
@@ -481,8 +551,14 @@ test.describe("T12", () => {
     mock.handle(sequence([...COMMENT.exchanges, ...trace("pull-comment").exchanges]));
     await enter(page, linkOf(COMMENT));
     await expect.poll(async () => (await probe(page)).held).toBe(1);
-    await hold(page, false);
     await page.getByRole("button", { name: "Pull request comment", exact: true }).click();
+    await expect.poll(async () => (await probe(page)).held).toBe(2);
+    await page.evaluate(() => window.probe.gate.held.shift()?.());
+    await page.waitForTimeout(300);
+    await expect(page.locator("[data-demo-image]")).toHaveCount(0);
+    expect(await page.evaluate(() => performance.getEntriesByName("sosie-image").length)).toBe(0);
+    expect((await probe(page)).live).toHaveLength(1);
+    await hold(page, false);
     await releaseAll(page);
     expect(await png(page)).toBe(LOCK["pull-comment-390-light.png"]);
     expect((await probe(page)).live).toHaveLength(1);
@@ -563,6 +639,30 @@ test("T13: a route change during resolve terminates the worker once, and a full 
 });
 
 test.describe("T16", () => {
+  test("the warm-up waits for the load event, then starts one worker", async ({ page, mock }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = 0;
+    await page.route(/\/renders\/hero-[^/]*\.webp$/, async (route) => {
+      held += 1;
+      await gate;
+      await route.continue();
+    });
+    await page.clock.setFixedTime(COMMENT.now);
+    await page.goto(`${mock.demo}/`, { waitUntil: "commit" });
+    await expect(page.locator("[data-demo-ready]")).toBeVisible();
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.readyState)).not.toBe("complete");
+    expect((await probe(page)).made).toBe(0);
+    expect(mock.demoHits.filter((path) => path === ASSETS.worker || path === ASSETS.wasm.url)).toEqual([]);
+    release();
+    await page.waitForFunction(() => document.readyState === "complete");
+    await warmed(mock);
+    expect((await probe(page)).made).toBe(1);
+    expect(mock.demoHits.filter((path) => path === ASSETS.worker)).toHaveLength(1);
+  });
+
   test("the page warms one worker and the module after load, without GitHub", async ({ page, mock }) => {
     await open(page, mock);
     await warmed(mock);

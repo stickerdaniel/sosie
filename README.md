@@ -1,16 +1,23 @@
 # sosie
 
-[![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)
+GitHub comments as images, without a browser.
+
 [![release](https://img.shields.io/github/v/release/stickerdaniel/sosie?sort=semver)](https://github.com/stickerdaniel/sosie/releases/latest)
+[![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-sosie draws GitHub comments, review threads and whole reviews as github.com shows them, in light and dark, without a browser. An agent can check its comment as an image before it posts it, or send you the image and post only after your OK.
+sosie draws issue comments, review threads and whole reviews the way github.com draws them, in light and dark. One binary does it, with no Chromium and no screenshots. An agent can check its comment as an image before it posts it, or send you the image and post after your OK.
 
-[sosie.page](https://sosie.page) shows each kind of render that sosie draws.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp">
+    <img src="docs/readme/hero-light.webp" width="587" alt="A review comment with a suggested change, drawn by sosie">
+  </picture>
+</p>
 
 ## Install
 
-On macOS or Linux:
+On macOS and Linux:
 
 ```sh
 curl -fsSL https://sosie.page/install | sh
@@ -22,64 +29,55 @@ On Windows, in PowerShell:
 irm https://sosie.page/install.ps1 | iex
 ```
 
-The script installs the latest release into `~/.local/bin`, or `%LOCALAPPDATA%\sosie\bin` on Windows, and refuses an archive whose SHA-256 differs from the release's `SHA256SUMS`. `sh -s -- --version 0.2.0` or `SOSIE_VERSION=0.2.0` installs another release, and `SOSIE_INSTALL_DIR` sets the directory.
+Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest).
 
-To install by hand, download your platform's archive and `SHA256SUMS` from the [latest release](https://github.com/stickerdaniel/sosie/releases/latest):
+## Quick start
 
-| Platform | Archive |
-| --- | --- |
-| macOS, Apple silicon | `sosie-<version>-darwin-arm64.tar.gz` |
-| macOS, Intel | `sosie-<version>-darwin-x64.tar.gz` |
-| Linux x86-64, glibc 2.35 or newer | `sosie-<version>-linux-x64.tar.gz` |
-| Linux arm64, glibc 2.35 or newer | `sosie-<version>-linux-arm64.tar.gz` |
-| Windows x86-64 | `sosie-<version>-win32-x64.zip` |
-
-Then, on an Apple silicon Mac, in the folder with both files:
+Draw a posted review comment from its link:
 
 ```sh
-grep sosie-0.4.0-darwin-arm64.tar.gz SHA256SUMS | shasum -a 256 -c &&
-  tar -xzf sosie-0.4.0-darwin-arm64.tar.gz &&
-  mkdir -p ~/.local/bin &&
-  mv sosie-0.4.0-darwin-arm64/sosie ~/.local/bin/
+export GH_TOKEN=$(gh auth token)
+sosie resolve \
+  "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159498" \
+  thread.json
+sosie render thread.json thread --width 1011
 ```
 
-GitHub attests each archive's build. To build the [v0.4.0 release](https://github.com/stickerdaniel/sosie/releases/tag/v0.4.0) from source with Rust and Cargo:
+`render` writes `thread-light.webp` and `thread-dark.webp`.
+
+To see a comment before you post it, write it as a spec:
+
+```json
+{
+  "repo": "owner/name",
+  "issue": 1,
+  "body": "Looks good to me :rocket:",
+  "preview": { "author_association": "OWNER" }
+}
+```
 
 ```sh
-cargo install --git https://sosie.page/git --tag v0.4.0 --locked
+sosie resolve spec.json comment.json
+sosie render comment.json comment
 ```
-
-## Example
-
-In a clone of this repository:
-
-```sh
-sosie render examples/comment/resolved.json comment
-```
-
-The command writes `comment-light.webp` and `comment-dark.webp`:
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/comment-dark.webp"><img src="docs/readme/comment-light.webp" width="488" alt="An issue comment with typed emoji and greetings in Chinese, Arabic and Hebrew, drawn by sosie"></picture>
 
 ## Commands
 
-| Command | Arguments | Options and defaults | Prints |
-| --- | --- | --- | --- |
-| `sosie render` | `<resolved.json> <out-prefix>` | `--width 800`, `--dpr 2`, `--font-scale 1`, `--format webp`, `--fast` off and PNG only | the two image paths |
-| `sosie explain` | `<resolved.json>` | `--width 800`, `--dpr 2`, `--font-scale 1` | the layout report as JSON |
-| `sosie resolve` | `<spec.json> <resolved.json>`, or a GitHub link in place of `<spec.json>` | none | the path of the resolved file |
-| `sosie chart` | `<metrics.json> <out-prefix>` | `--width 978`, `--format webp` | the two image paths |
+| Command | Does |
+| --- | --- |
+| `sosie resolve <spec.json or link> <resolved.json>` | Gets GitHub's HTML for a draft or a posted comment |
+| `sosie render <resolved.json> <out-prefix>` | Draws the light and dark image, offline |
+| `sosie chart <metrics.json> <out-prefix>` | Draws before and after numbers as bars |
+| `sosie explain <resolved.json>` | Prints the layout and its warnings as JSON |
 
-- `resolve` sends the Markdown of a spec through GitHub's Markdown API. From a link, it reads the posted HTML of a description or a comment, and rebuilds a review comment or a whole review at the pull request's head. It creates nothing on GitHub.
-- `render` draws a resolved file offline: a comment, a Markdown body, a review comment or a whole review. `chart` draws before and after numbers as bars.
-- `render` and `chart` write `<out-prefix>-light.webp` and `<out-prefix>-dark.webp`, lossless WebP. `--format png` writes PNG for a receiver without WebP support, such as Slack image blocks, Outlook for Windows or a LinkedIn or Facebook `og:image`.
-- An input path of `-` reads stdin. With `-` as its output, `resolve` prints the JSON, so `resolve` can pipe into `render`.
-- `resolve` reads a token from `GH_TOKEN`, then `GITHUB_TOKEN`, and sends it to `api.github.com` only.
-- Exit status 0 means success, also with warnings that lose nothing. 3 means `render` wrote both images but simplified content, and stderr names each loss; `--allow-fallback` turns 3 into 0. 2 means the input is wrong. 1 means a file, encoder, network or GitHub error.
-- `sosie <command> --help` lists the arguments, the options and their ranges. [`examples`](examples) holds a sample of each input file.
+`sosie <command> --help` lists the options and exit codes. [`examples`](examples) holds a sample input for each command.
 
-[SPEC.md](SPEC.md#coverage) lists the elements sosie draws, and [CONTRIBUTING.md](CONTRIBUTING.md) the checks. Report a bug with an [issue form](https://github.com/stickerdaniel/sosie/issues/new/choose) and a vulnerability as [SECURITY.md](SECURITY.md) describes.
+## Learn more
+
+- [sosie.page](https://sosie.page) shows each kind of render.
+- [SPEC.md](SPEC.md#coverage) lists every element sosie draws.
+- [CONTRIBUTING.md](CONTRIBUTING.md) explains the checks. [SECURITY.md](SECURITY.md) explains how to report a vulnerability.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The fonts in [`assets/fonts`](assets/fonts) are under the SIL Open Font License 1.1.
+[Apache-2.0](LICENSE)

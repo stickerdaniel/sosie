@@ -112,7 +112,7 @@ test.describe("images", () => {
     const packs = seen.flatMap((p) => (p.stage === "pack" ? [p] : []));
     expect(packs.every((p, i) => p.file === EMOJI && p.total === EMOJI_BYTES && (i === 0 || p.loaded > packs[i - 1]!.loaded))).toBe(true);
     expect(packs.at(-1)!.loaded).toBe(EMOJI_BYTES);
-    expect(seen.at(-1)).toEqual({ stage: "render", view: LIGHT });
+    expect(seen.at(-1)).toEqual({ stage: "render", view: LIGHT, at: expect.any(Number) });
     test.info().annotations.push({ type: "wasmBytes", description: `${browserName}: ${shown.wasmBytes}` });
     expect(shown.wasmBytes).toBeGreaterThan(0);
   });
@@ -135,9 +135,11 @@ test.describe("images", () => {
       const t = trace(name);
       await open(page, { now: t.now, frozen: true });
       mock.handle(sequence(t.exchanges));
-      const { summary, renderGap, wholeGap } = await page.evaluate(([link, view]) => window.demoTest.framed(link, view), [linkOf(t), LIGHT] as const);
+      const { summary, renderGap, wholeGap, renderMs } = await page.evaluate(([link, view]) => window.demoTest.framed(link, view), [linkOf(t), LIGHT] as const);
       expect(summary.kind).toBe("image");
-      test.info().annotations.push({ type: "worst frame gap", description: `${renderGap.toFixed(1)} ms during the render, ${wholeGap.toFixed(1)} ms from submit to image` });
+      test.info().annotations.push({ type: "worst frame gap", description: `${renderGap.toFixed(1)} ms from the worker's render start to the image, which took ${renderMs.toFixed(1)} ms; ${wholeGap.toFixed(1)} ms from submit to image` });
+      expect(renderMs).toBeGreaterThan(0);
+      expect(renderGap).toBeGreaterThan(0);
       expect(renderGap).toBeLessThanOrEqual(50);
     });
   }
@@ -244,6 +246,13 @@ test.describe("held pack", () => {
     expect(seen.filter((p) => p.stage === "resolve")).toHaveLength(comment.exchanges.length);
   });
 
+  test("64 bytes past the pack size on a held stream end with pack-mismatch and close the connection", async ({ page, mock }) => {
+    await open(page, { now: t.now, frozen: true, packs: { [EMOJI]: HELD.long } }, mock.demo);
+    const index = await start(page, linkOf(t));
+    expect(await result(page, index)).toMatchObject({ kind: "text", fallback: { text: EMOJI_TEXT, file: EMOJI, reason: "pack-invalid", code: "pack-mismatch" } });
+    await expect.poll(() => mock.heldClosed).toEqual([HELD.long]);
+  });
+
   test("a redraw during the held pack returns not-ready and leaves the draw running", async ({ page, mock }) => {
     const index = await held(page, mock);
     expect((await result(page, await redraw(page, LIGHT))).kind).toBe("not-ready");
@@ -273,6 +282,20 @@ test.describe("worker failures", () => {
     expect(Date.now() - began).toBeLessThan(10_000);
     expect(mock.requests).toEqual([]);
   });
+
+  for (const breaks of ["spawn", "post"] as const) {
+    test(`a ${breaks === "spawn" ? "Worker constructor" : "postMessage"} that throws settles worker-failed, and a later redraw is not-ready`, async ({ page, mock }) => {
+      await open(page, { now: t.now, frozen: true, breaks, firstMessageMs: 60_000 });
+      const began = Date.now();
+      const shown = await submit(page, t);
+      expect(shown.kind).toBe("error");
+      expect(shown.error?.code).toBe("worker-failed");
+      expect(shown.error?.message).not.toContain("sent no message");
+      expect(Date.now() - began).toBeLessThan(10_000);
+      expect((await result(page, await redraw(page, LIGHT))).kind).toBe("not-ready");
+      expect(mock.requests).toEqual([]);
+    });
+  }
 
   test("a worker that never posts settles worker-failed after the first-message bound", async ({ page, mock }) => {
     await open(page, { now: t.now, frozen: true, worker: "/demo/faults/silent.js", firstMessageMs: 1_000 });

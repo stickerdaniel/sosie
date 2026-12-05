@@ -131,7 +131,7 @@ function received(request: IncomingMessage): Promise<Seen> {
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".ts": "text/plain", ".ttf": "font/ttf", ".ttc": "font/collection" };
 
-export const HELD = { pack: "/demo/faults/held.ttf", module: "/demo/faults/held.wasm" } as const;
+export const HELD = { pack: "/demo/faults/held.ttf", long: "/demo/faults/held-long.ttf", module: "/demo/faults/held.wasm" } as const;
 const HELD_BYTES = 65_536;
 
 export async function startMock(pages: string): Promise<Mock & { close(): Promise<void> }> {
@@ -202,7 +202,7 @@ export async function startMock(pages: string): Promise<Mock & { close(): Promis
     }
     response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "content-security-policy": csp }).end(readFileSync(file));
   });
-  const held: Record<string, string> = { [HELD.pack]: "demo/NotoColorEmoji", [HELD.module]: "demo/sosie_web_bg" };
+  const held: Record<string, string> = { [HELD.pack]: "demo/NotoColorEmoji", [HELD.long]: "demo/NotoColorEmoji", [HELD.module]: "demo/sosie_web_bg" };
   const demo = http((request, response) => {
     const path = new URL(request.url ?? "/", "http://x").pathname;
     mock.demoHits.push(path);
@@ -213,8 +213,9 @@ export async function startMock(pages: string): Promise<Mock & { close(): Promis
       if (!name) throw new Error(`no ${prefix}.* in ${dir}`);
       const source = readFileSync(join(dir, name));
       response.on("close", () => mock.heldClosed.push(path));
-      response.writeHead(200, { ...headersFor(path), "content-type": TYPES[extname(name)] ?? "application/octet-stream", "content-length": String(source.length) });
-      response.write(source.subarray(0, HELD_BYTES));
+      const long = path === HELD.long;
+      response.writeHead(200, { ...headersFor(path), "content-type": TYPES[extname(name)] ?? "application/octet-stream", "content-length": String(source.length + (long ? HELD_BYTES : 0)) });
+      response.write(long ? Buffer.concat([source, Buffer.alloc(64)]) : source.subarray(0, HELD_BYTES));
       return;
     }
     const resolved = normalize(join(pages, path));

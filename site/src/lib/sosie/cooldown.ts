@@ -85,7 +85,14 @@ export class Jobs {
       return Promise.resolve({ ...none, error });
     }
     const jobId = this.next++;
-    const worker = this.spawn();
+    let worker: JobWorker;
+    try {
+      worker = this.spawn();
+    } catch (error) {
+      const message = `the worker could not start: ${String(error)}`;
+      listener?.ended({ kind: "worker-failed", message });
+      return Promise.resolve({ ...none, error: { code: "worker-failed", message, sosieError: false } });
+    }
     return new Promise((settle) => {
       const live: Live = { jobId, worker, settle, done: false, listener, timer: undefined };
       this.current = live;
@@ -94,13 +101,21 @@ export class Jobs {
       worker.addEventListener("messageerror", () => this.failed(live, "a worker message could not be read"));
       if (draw) live.timer = setTimeout(() => this.failed(live, `the worker sent no message within ${this.firstMessageMs} ms`), this.firstMessageMs);
       const partial = block?.kind === "partial";
-      worker.postMessage(draw ? { jobId, link, nowMs, partial, frozen, draw } : { jobId, link, nowMs, partial, frozen });
+      this.post(live, draw ? { jobId, link, nowMs, partial, frozen, draw } : { jobId, link, nowMs, partial, frozen });
     });
+  }
+
+  private post(live: Live, message: ToWorker): void {
+    try {
+      live.worker.postMessage(message);
+    } catch (error) {
+      this.failed(live, `a message could not reach the worker: ${String(error)}`);
+    }
   }
 
   send(message: { op: number; redraw: View } | { stopPacks: true }): void {
     const live = this.current;
-    if (live) live.worker.postMessage({ jobId: live.jobId, ...message });
+    if (live) this.post(live, { jobId: live.jobId, ...message });
   }
 
   cancel(): void {
@@ -150,15 +165,16 @@ export class Jobs {
     settle?.(data.result);
   }
 
-  private decide({ jobId, worker }: Live, budget: number): void {
+  private decide(live: Live, budget: number): void {
+    const { jobId } = live;
     const nowMs = this.clock.now();
     if (admits(this.state, budget, nowMs)) {
       this.state = reserve(active(this.state, nowMs), budget);
-      worker.postMessage({ jobId, decision: "go" });
+      this.post(live, { jobId, decision: "go" });
       return;
     }
     const block = active(this.state, nowMs)!;
     const remaining = block.kind === "partial" ? block.remaining : 0;
-    worker.postMessage({ jobId, decision: "stop", code: "rate-limited", remaining, reset: block.reset, waitSeconds: waitSeconds(block, nowMs) });
+    this.post(live, { jobId, decision: "stop", code: "rate-limited", remaining, reset: block.reset, waitSeconds: waitSeconds(block, nowMs) });
   }
 }

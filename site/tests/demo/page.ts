@@ -16,6 +16,7 @@ export type Setup = {
   wasm?: DemoUrl;
   packs?: Partial<Record<PackFile, DemoUrl>>;
   holdBudget?: boolean;
+  breaks?: "spawn" | "post";
 };
 
 export type Summary = {
@@ -108,6 +109,24 @@ class BudgetHeld implements JobWorker {
   }
 }
 
+class PostThrows implements JobWorker {
+  constructor(private readonly worker: Worker) {}
+
+  postMessage(): void {
+    throw new DOMException("the message could not be cloned", "DataCloneError");
+  }
+
+  addEventListener(type: "message", listener: (event: MessageEvent<FromWorker>) => void): void;
+  addEventListener(type: "error" | "messageerror", listener: (event: Event) => void): void;
+  addEventListener(type: "message" | "error" | "messageerror", listener: (event: MessageEvent<FromWorker>) => void): void {
+    this.worker.addEventListener(type, listener as (event: Event) => void);
+  }
+
+  terminate(): void {
+    this.worker.terminate();
+  }
+}
+
 class Session {
   holding = false;
   held: Array<() => void> = [];
@@ -128,7 +147,9 @@ class Session {
       ...(setup.moduleMs === undefined ? {} : { moduleMs: setup.moduleMs }),
       spawn: () => {
         this.spawned += 1;
+        if (setup.breaks === "spawn") throw new DOMException("worker blocked", "SecurityError");
         const worker = new Worker(chosen.worker, { type: "module" });
+        if (setup.breaks === "post") return new PostThrows(worker);
         return setup.holdBudget ? new BudgetHeld(worker, this) : worker;
       },
     });
@@ -178,14 +199,13 @@ function legacy(link: string, nowMs: number, partial: boolean): Promise<FromWork
 
 let session: Session | undefined;
 
-function frames(): { stop(): Promise<number> } {
-  let last = performance.now();
-  let worst = 0;
+const epoch = () => performance.timeOrigin + performance.now();
+
+function frames(): { stop(): Promise<number[]> } {
+  const times = [epoch()];
   let running = true;
   const tick = () => {
-    const at = performance.now();
-    worst = Math.max(worst, at - last);
-    last = at;
+    times.push(epoch());
     if (running) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -193,9 +213,19 @@ function frames(): { stop(): Promise<number> } {
     async stop() {
       running = false;
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      return Math.max(worst, performance.now() - last);
+      times.push(epoch());
+      return times;
     },
   };
+}
+
+function worstGap(times: number[], from = -Infinity, to = Infinity): number {
+  let worst = 0;
+  for (let i = 1; i < times.length; i += 1) {
+    const [before, after] = [times[i - 1]!, times[i]!];
+    if (before < to && after > from) worst = Math.max(worst, after - before);
+  }
+  return worst;
 }
 
 function held<T>(): { promise: Promise<T>; release(value: T): void } {
@@ -372,14 +402,15 @@ const harness = {
   release: () => harness.session.release(),
   legacy,
   cancel: () => harness.session.demo.cancel(),
-  async framed(link: string, view: View): Promise<{ summary: Summary; renderGap: number; wholeGap: number }> {
-    const whole = frames();
-    let render: { stop(): Promise<number> } | undefined;
+  async framed(link: string, view: View): Promise<{ summary: Summary; renderGap: number; wholeGap: number; renderMs: number }> {
+    const watch = frames();
+    let start = Number.NaN;
     const shown = await harness.session.demo.submit(link, view, (progress) => {
-      if (progress.stage === "render") render = frames();
+      if (progress.stage === "render") start = progress.at;
     });
-    const [renderGap, wholeGap] = await Promise.all([render?.stop() ?? Number.NaN, whole.stop()]);
-    return { summary: await summary(shown), renderGap, wholeGap };
+    const end = epoch();
+    const times = await watch.stop();
+    return { summary: await summary(shown), renderGap: worstGap(times, start, end), wholeGap: worstGap(times), renderMs: end - start };
   },
   seams,
   bench,

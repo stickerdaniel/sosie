@@ -14,8 +14,10 @@ export const RECORD = join(RECORDED, "record.json");
 
 export type Served = { encoding: string; type: string; body: string };
 
+export type Observed = { url: string; status: number; type: string; encoding: string; cacheControl: string; csp: string; wire: number; decoded: number; sha256: string };
+
 export type Record =
-  | { mode: "preview"; run: number; digest: string; head: string; merge: string; files: { [path: string]: Served } }
+  | { mode: "preview"; run: number; digest: string; head: string; merge: string; files: { [path: string]: Served }; observed: Observed[] }
   | { mode: "calibrate"; base: string; quality: number; live: number; chosen: number; difference: number };
 
 export type Wire = { [path: string]: { encoding: string; bytes: number } };

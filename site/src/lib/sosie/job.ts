@@ -34,7 +34,7 @@ export type Progress =
   | { stage: "resolve"; fetches: number }
   | { stage: "text"; text: string; pending: PackFile[] }
   | { stage: "pack"; file: PackFile; loaded: number; total: number }
-  | { stage: "render"; view: View };
+  | { stage: "render"; view: View; at: number };
 
 export type Fallback = { text: string; file: PackFile; reason: "pack-failed" | "pack-invalid" | "pack-stopped"; code: string };
 

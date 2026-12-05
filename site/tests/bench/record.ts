@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:https";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { extract } from "../../../tools/site-artifact.mjs";
-import { PACK_FILES, type Assets } from "../../src/lib/sosie/assets.ts";
-import { brotli, RECORD, RECORDED, type Record, type Served } from "../pace.ts";
+import { PACK_FILES, type Asset, type Assets } from "../../src/lib/sosie/assets.ts";
+import { brotli, RECORD, RECORDED, type Observed, type Record, type Served } from "../pace.ts";
 
 const REPO = "stickerdaniel/sosie";
 
@@ -24,55 +24,108 @@ export function inventory(dir: string): string {
     .join("");
 }
 
-const names = (assets: Assets) => [assets.worker, assets.wasm.url, ...PACK_FILES.map((file) => assets.packs[file].url)].map((url) => url.slice("/demo/".length)).toSorted();
+const fileOf = (url: string) => url.slice("/demo/".length);
 
-export function adopt(extracted: string, local: string, assets: Assets, target: string): void {
+const hashed = (assets: Assets): Array<[string, Asset]> => [["wasm", assets.wasm], ...PACK_FILES.map((file): [string, Asset] => [file, assets.packs[file]])];
+
+export function check(extracted: string, local: string, assets: Assets): void {
+  const urls = [assets.worker, ...hashed(assets).map(([, asset]) => asset.url)];
   const want = inventory(local);
   const listed = want.split("\n").filter(Boolean).map((line) => line.split(" ")[0]);
-  if (JSON.stringify(listed) !== JSON.stringify(names(assets))) throw new Error(`${local} does not hold the files assets.gen.ts names; run bun run build`);
+  if (JSON.stringify(listed) !== JSON.stringify(urls.map(fileOf).toSorted())) throw new Error(`${local} does not hold the files assets.gen.ts names; run bun run build`);
+  for (const [name, asset] of hashed(assets)) {
+    const bytes = readFileSync(join(local, fileOf(asset.url)));
+    const actual = { bytes: bytes.length, sha256: sha256(bytes) };
+    if (actual.bytes !== asset.bytes || actual.sha256 !== asset.sha256) throw new Error(`assets.gen.ts names ${name} with ${asset.bytes} bytes and ${asset.sha256}; ${asset.url} has ${actual.bytes} bytes and ${actual.sha256}`);
+    if (!asset.url.includes(`.${asset.sha256.slice(0, 16)}.`)) throw new Error(`${asset.url} does not carry its hash ${asset.sha256.slice(0, 16)}`);
+  }
+  const worker = sha256(readFileSync(join(local, fileOf(assets.worker))));
+  if (!assets.worker.includes(`.${worker.slice(0, 16)}.`)) throw new Error(`${assets.worker} does not carry the hash of its bundle, ${worker.slice(0, 16)}`);
   const got = inventory(join(extracted, "build", "demo"));
   if (got !== want) throw new Error(`the artifact's build/demo differs from the local build:\nartifact\n${got}local\n${want}`);
-  rmSync(target, { recursive: true, force: true });
-  cpSync(join(extracted, "build"), target, { recursive: true });
 }
 
-const gh = (path: string) => JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 1 << 26 }));
+export type Fetched = { status: number; headers: { [name: string]: string }; body: Buffer };
 
-type Raw = { status: number; encoding: string; type: string; body: Buffer };
-
-function raw(url: string): Promise<Raw> {
-  return new Promise((resolve, reject) => {
-    get(url, { headers: { "accept-encoding": "br, gzip" } }, (response) => {
-      const parts: Buffer[] = [];
-      response.on("data", (part: Buffer) => parts.push(part));
-      response.on("end", () =>
-        resolve({
-          status: response.statusCode ?? 0,
-          encoding: String(response.headers["content-encoding"] ?? "identity"),
-          type: String(response.headers["content-type"] ?? ""),
-          body: Buffer.concat(parts),
-        }),
-      );
-    }).on("error", reject);
-  });
-}
-
-function decoded({ encoding, body }: Raw): Buffer {
+function decoded(encoding: string, body: Buffer): Buffer {
   if (encoding === "br") return brotliDecompressSync(body);
   if (encoding === "gzip") return gunzipSync(body);
   if (encoding === "identity") return body;
   throw new Error(`unknown Content-Encoding ${encoding}`);
 }
 
+export type Meta = { run: number; digest: string; head: string; merge: string };
+
+export type Adoption = { extracted: string; local: string; assets: Assets; target: string; recorded: string; fetch: (url: string) => Promise<Fetched>; meta: Meta };
+
+export async function adopt({ extracted, local, assets, target, recorded, fetch, meta }: Adoption): Promise<Record> {
+  check(extracted, local, assets);
+  const staged = mkdtempSync(join(tmpdir(), "sosie-staged-"));
+  try {
+    const files: { [path: string]: Served } = {};
+    const observed: Observed[] = [];
+    const bench = new Set([assets.worker, assets.wasm.url, assets.packs["NotoColorEmoji.ttf"].url]);
+    for (const url of [assets.worker, ...hashed(assets).map(([, asset]) => asset.url)]) {
+      const answer = await fetch(url);
+      if (answer.status !== 200) throw new Error(`${url}: HTTP ${answer.status}`);
+      const encoding = answer.headers["content-encoding"] ?? "identity";
+      const plain = decoded(encoding, answer.body);
+      const want = readFileSync(join(extracted, "build", url));
+      if (plain.length !== want.length || sha256(plain) !== sha256(want)) throw new Error(`${url}: the preview differs from the artifact`);
+      const type = answer.headers["content-type"] ?? "";
+      observed.push({ url, status: answer.status, type, encoding, cacheControl: answer.headers["cache-control"] ?? "", csp: answer.headers["content-security-policy"] ?? "", wire: answer.body.length, decoded: plain.length, sha256: sha256(plain) });
+      if (!bench.has(url)) continue;
+      const body = `${fileOf(url)}.${encoding}`;
+      writeFileSync(join(staged, body), answer.body);
+      files[url] = { encoding, type, body };
+    }
+    const record: Record = { mode: "preview", ...meta, files, observed };
+    writeFileSync(join(staged, "record.json"), `${JSON.stringify(record, null, 2)}\n`);
+    rmSync(target, { recursive: true, force: true });
+    cpSync(join(extracted, "build"), target, { recursive: true });
+    rmSync(recorded, { recursive: true, force: true });
+    mkdirSync(dirname(recorded), { recursive: true });
+    cpSync(staged, recorded, { recursive: true });
+    return record;
+  } finally {
+    rmSync(staged, { recursive: true, force: true });
+  }
+}
+
+const BINDING = /^var sha = "([0-9a-f]{40})";$/gm;
+
+export function baked(worker: string): string {
+  const bindings = [...worker.matchAll(BINDING)];
+  if (bindings.length !== 1) throw new Error(`build/_worker.js holds ${bindings.length} sha bindings, want 1`);
+  const sha = bindings[0]![1]!;
+  const occurrences = worker.split(sha).length - 1;
+  if (occurrences !== 1) throw new Error(`build/_worker.js names ${sha} ${occurrences} times, want 1`);
+  return sha;
+}
+
+const gh = (path: string) => JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 1 << 26 }));
+
+function raw(url: string): Promise<Fetched> {
+  return new Promise((resolve, reject) => {
+    get(url, { headers: { "accept-encoding": "br, gzip" } }, (response) => {
+      const parts: Buffer[] = [];
+      response.on("data", (part: Buffer) => parts.push(part));
+      response.on("end", () => {
+        const headers = Object.fromEntries(Object.entries(response.headers).map(([name, value]) => [name, String(value)]));
+        resolve({ status: response.statusCode ?? 0, headers, body: Buffer.concat(parts) });
+      });
+    }).on("error", reject);
+  });
+}
+
 async function health(origin: string): Promise<string> {
   const response = await fetch(`${origin}/auth/health`);
+  if (response.status !== 200) throw new Error(`${origin}/auth/health: HTTP ${response.status}`);
   const { sha } = (await response.json()) as { sha: string };
   return sha;
 }
 
-type Artifact = { dir: string; digest: string; head: string };
-
-function artifact(run: number): Artifact {
+function artifact(run: number): { dir: string; digest: string; head: string } {
   const canonical = gh(`repos/${REPO}/actions/workflows/ci.yml`).id;
   const meta = gh(`repos/${REPO}/actions/runs/${run}`);
   if (meta.workflow_id !== canonical || meta.path !== ".github/workflows/ci.yml") throw new Error(`run ${run} is not a ci.yml run`);
@@ -91,59 +144,50 @@ function artifact(run: number): Artifact {
   return { dir, digest: list[0].digest, head: meta.head_sha };
 }
 
-function baked(dir: string): string {
-  const found = [...new Set(readFileSync(join(dir, "build", "_worker.js"), "utf8").match(/\b[0-9a-f]{40}\b/g) ?? [])];
-  if (found.length !== 1) throw new Error(`build/_worker.js holds ${found.length} 40-hex SHAs, want 1`);
-  return found[0]!;
-}
-
 async function preview(run: number, origin: string, assets: Assets): Promise<Record> {
   const { dir, digest, head } = artifact(run);
-  const merge = baked(dir);
+  const merge = baked(readFileSync(join(dir, "build", "_worker.js"), "utf8"));
   if ((await health(origin)) !== merge) throw new Error(`${origin}/auth/health does not report ${merge}`);
-  adopt(dir, "static/demo", assets, "build");
-  rmSync(RECORDED, { recursive: true, force: true });
-  mkdirSync(RECORDED, { recursive: true });
-  const files: { [path: string]: Served } = {};
-  for (const url of [assets.worker, assets.wasm.url, assets.packs["NotoColorEmoji.ttf"].url]) {
-    const answer = await raw(`${origin}${url}`);
-    if (answer.status !== 200) throw new Error(`${url}: HTTP ${answer.status}`);
-    if (sha256(decoded(answer)) !== sha256(readFileSync(join(dir, "build", url)))) throw new Error(`${url}: the preview differs from the artifact`);
-    const body = `${url.slice("/demo/".length)}.${answer.encoding}`;
-    writeFileSync(join(RECORDED, body), answer.body);
-    files[url] = { encoding: answer.encoding, type: answer.type, body };
-  }
-  return { mode: "preview", run, digest, head, merge, files };
+  return adopt({ extracted: dir, local: "static/demo", assets, target: "build", recorded: RECORDED, fetch: (url) => raw(`${origin}${url}`), meta: { run, digest, head, merge } });
 }
 
-async function calibrate(origin: string): Promise<Record> {
-  const base = await health(origin);
+async function calibrate(origin: string, base: string): Promise<Record> {
+  const live = await health(origin);
+  if (live !== base) throw new Error(`${origin}/auth/health reports ${live}, want the base ${base}`);
   const runs = gh(`repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${base}&status=success&per_page=20`).workflow_runs as Array<{ id: number; event: string }>;
   const run = runs.find((r) => r.event === "push");
   if (!run) throw new Error(`no successful ci.yml push run for ${base}`);
   const { dir } = artifact(run.id);
   const answer = await raw(`${origin}/wasm/sosie_web_bg.wasm`);
-  if (answer.encoding !== "br") throw new Error(`the live module came as ${answer.encoding}`);
+  if (answer.status !== 200) throw new Error(`${origin}/wasm/sosie_web_bg.wasm: HTTP ${answer.status}`);
+  const encoding = answer.headers["content-encoding"] ?? "identity";
+  if (encoding !== "br") throw new Error(`the live module came as ${encoding}`);
   const module = readFileSync(join(dir, "build", "wasm", "sosie_web_bg.wasm"));
-  if (sha256(decoded(answer)) !== sha256(module)) throw new Error("the live module differs from the base artifact");
-  const live = answer.body.length;
+  if (sha256(decoded(encoding, answer.body)) !== sha256(module)) throw new Error("the live module differs from the base artifact");
+  const wire = answer.body.length;
   const sizes = Array.from({ length: 12 }, (_, quality) => ({ quality, size: brotli(module, quality).length }));
-  const fit = sizes.filter((s) => s.size >= live).toSorted((a, b) => a.size - b.size)[0];
-  if (!fit) throw new Error(`no quality reaches the live size ${live}`);
+  const fit = sizes.filter((s) => s.size >= wire).toSorted((a, b) => a.size - b.size)[0];
+  if (!fit) throw new Error(`no quality reaches the live size ${wire}`);
+  const record: Record = { mode: "calibrate", base, quality: fit.quality, live: wire, chosen: fit.size, difference: fit.size - wire };
+  const staged = `${RECORDED}.staged`;
+  rmSync(staged, { recursive: true, force: true });
+  mkdirSync(staged, { recursive: true });
+  writeFileSync(join(staged, "record.json"), `${JSON.stringify(record, null, 2)}\n`);
   rmSync(RECORDED, { recursive: true, force: true });
-  mkdirSync(RECORDED, { recursive: true });
-  return { mode: "calibrate", base, quality: fit.quality, live, chosen: fit.size, difference: fit.size - live };
+  renameSync(staged, RECORDED);
+  return record;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, first, second] = process.argv.slice(2);
   const { ASSETS } = await import("../../src/lib/sosie/assets.gen.ts");
   if (!existsSync("static/demo")) throw new Error("run bun run build in site/ first");
-  const record = mode === "--run" && first && second ? await preview(Number(first), second, ASSETS) : mode === "--calibrate" && first ? await calibrate(first) : undefined;
+  const sha = /^[0-9a-f]{40}$/;
+  const record =
+    mode === "--run" && first && second ? await preview(Number(first), second, ASSETS) : mode === "--calibrate" && first && second && sha.test(second) ? await calibrate(first, second) : undefined;
   if (!record) {
-    console.error("usage: bun tests/bench/record.ts --run <ci.yml run id> <preview origin> | --calibrate <origin>");
+    console.error("usage: bun tests/bench/record.ts --run <ci.yml run id> <preview origin> | --calibrate <origin> <base sha>");
     process.exit(2);
   }
-  writeFileSync(RECORD, `${JSON.stringify(record, null, 2)}\n`);
-  console.log(JSON.stringify(record));
+  console.log(`${RECORD}: ${JSON.stringify(record)}`);
 }

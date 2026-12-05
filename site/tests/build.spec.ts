@@ -15,7 +15,7 @@ import { headerRules } from "./headers.ts";
 import { createHash } from "node:crypto";
 import { PACK_FILES, type Assets } from "../src/lib/sosie/assets.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
-import { adopt } from "./bench/record.ts";
+import { adopt, baked, type Fetched } from "./bench/record.ts";
 
 const site = resolve(".");
 const root = resolve("..");
@@ -447,25 +447,74 @@ test("a README without a script line, or a Cargo line off the Cargo.toml version
   rmSync(copy, { recursive: true, force: true });
 });
 
-test("the bench adopts an artifact only when its demo files equal the local build, and leaves build untouched otherwise", () => {
-  const work = scratch();
+const META = { run: 1, digest: `sha256:${"0".repeat(64)}`, head: "a".repeat(40), merge: "b".repeat(40) };
+
+function candidate(work: string): { target: string; recorded: string } {
   const target = join(work, "build");
+  const recorded = join(work, "recorded");
   mkdirSync(target);
-  writeFileSync(join(target, "index.html"), "local");
-  const artifact = (rename: boolean) => {
-    const dir = join(work, rename ? "renamed" : "same");
-    cpSync("static/demo", join(dir, "build", "demo"), { recursive: true });
-    if (rename) {
-      const worker = join(dir, "build", ASSETS.worker);
-      writeFileSync(worker.replace(/worker\.[0-9a-f]{16}\.js$/, "worker.ffffffffffffffff.js"), readFileSync(worker));
-      rmSync(worker);
-    }
-    return dir;
-  };
-  expect(() => adopt(artifact(true), "static/demo", ASSETS, target)).toThrow(/differs from the local build/);
-  expect(readdirSync(target)).toEqual(["index.html"]);
-  expect(readFileSync(join(target, "index.html"), "utf8")).toBe("local");
-  adopt(artifact(false), "static/demo", ASSETS, target);
+  writeFileSync(join(target, "index.html"), "candidate");
+  mkdirSync(recorded);
+  writeFileSync(join(recorded, "record.json"), "old record");
+  return { target, recorded };
+}
+
+function artifactOf(work: string, rename = false): string {
+  const dir = join(work, "artifact");
+  cpSync("static/demo", join(dir, "build", "demo"), { recursive: true });
+  if (rename) {
+    const worker = join(dir, "build", ASSETS.worker);
+    writeFileSync(worker.replace(/worker\.[0-9a-f]{16}\.js$/, "worker.ffffffffffffffff.js"), readFileSync(worker));
+    rmSync(worker);
+  }
+  return dir;
+}
+
+const servedFrom =
+  (extracted: string, change: (url: string, answer: Fetched) => Fetched = (_url, answer) => answer) =>
+  async (url: string): Promise<Fetched> =>
+    change(url, { status: 200, headers: { "content-type": "application/octet-stream", "cache-control": "public, max-age=31536000, immutable" }, body: readFileSync(join(extracted, "build", url)) });
+
+const staleModule: Assets = { ...ASSETS, wasm: { ...ASSETS.wasm, bytes: ASSETS.wasm.bytes + 1, sha256: "0".repeat(64) } };
+const stalePack: Assets = { ...ASSETS, packs: { ...ASSETS.packs, "NotoColorEmoji.ttf": { ...ASSETS.packs["NotoColorEmoji.ttf"], sha256: "0".repeat(64) } } };
+
+const REFUSALS: Array<[string, { rename?: boolean; assets?: Assets; change?: (url: string, answer: Fetched) => Fetched }, RegExp]> = [
+  ["a renamed worker", { rename: true }, /differs from the local build/],
+  ["a manifest whose module size and hash are stale under the same names", { assets: staleModule }, /assets\.gen\.ts names wasm/],
+  ["a manifest whose emoji pack hash is stale under the same name", { assets: stalePack }, /assets\.gen\.ts names NotoColorEmoji/],
+  ["a late HTTP 503 for the module", { change: (url, answer) => (url === ASSETS.wasm.url ? { ...answer, status: 503 } : answer) }, /HTTP 503/],
+  ["preview bytes of the emoji pack that differ from the artifact", { change: (url, answer) => (url === ASSETS.packs["NotoColorEmoji.ttf"].url ? { ...answer, body: answer.body.subarray(1) } : answer) }, /differs from the artifact/],
+];
+
+for (const [name, refusal, error] of REFUSALS) {
+  test(`the bench refuses ${name} and keeps the candidate build and the old record`, async () => {
+    const work = scratch();
+    const { target, recorded } = candidate(work);
+    const extracted = artifactOf(work, refusal.rename);
+    await expect(adopt({ extracted, local: "static/demo", assets: refusal.assets ?? ASSETS, target, recorded, fetch: servedFrom(extracted, refusal.change), meta: META })).rejects.toThrow(error);
+    expect(readdirSync(target)).toEqual(["index.html"]);
+    expect(readFileSync(join(target, "index.html"), "utf8")).toBe("candidate");
+    expect(readdirSync(recorded)).toEqual(["record.json"]);
+    expect(readFileSync(join(recorded, "record.json"), "utf8")).toBe("old record");
+  });
+}
+
+test("the bench adopts a verified artifact, records the three bench payloads and observes all six demo files", async () => {
+  const work = scratch();
+  const { target, recorded } = candidate(work);
+  const extracted = artifactOf(work);
+  const record = await adopt({ extracted, local: "static/demo", assets: ASSETS, target, recorded, fetch: servedFrom(extracted), meta: META });
   expect(readdirSync(join(target, "demo")).toSorted()).toEqual(readdirSync("static/demo").toSorted());
   expect(existsSync(join(target, "index.html"))).toBe(false);
+  expect(record.mode === "preview" && Object.keys(record.files).toSorted()).toEqual([ASSETS.worker, ASSETS.wasm.url, ASSETS.packs["NotoColorEmoji.ttf"].url].toSorted());
+  expect(record.mode === "preview" && record.observed.map((o) => o.url).toSorted()).toEqual(readdirSync("static/demo").map((file) => `/demo/${file}`).toSorted());
+  expect(JSON.parse(readFileSync(join(recorded, "record.json"), "utf8"))).toEqual(record);
+});
+
+test("the bench reads M only from the single sha binding of _worker.js", () => {
+  const sha = "618607cc20c5c73fdb2677edd9070cf4b4d8c2df";
+  expect(baked(`import x from "y";\nvar sha = "${sha}";\nuse(sha);\n`)).toBe(sha);
+  expect(() => baked(`var other = "${sha}";\n`)).toThrow(/0 sha bindings/);
+  expect(() => baked(`var sha = "${sha}";\nvar copy = "${sha}";\n`)).toThrow(/2 times/);
+  expect(() => baked(`var sha = "${sha}";\nvar sha = "${"c".repeat(40)}";\n`)).toThrow(/2 sha bindings/);
 });

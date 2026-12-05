@@ -82,6 +82,6 @@ export async function drawFirst(painter: Painter, resolved: Uint8Array, draw: Dr
     if (!ended.ok) return { kind: "text", fallback: { text, file: ended.file, reason: ended.reason, code: ended.code } };
   }
   io.phase.value = "rendering";
-  io.progress({ stage: "render", view: draw.view });
+  io.progress({ stage: "render", view: draw.view, at: performance.timeOrigin + performance.now() });
   return painter.render(resolved, draw.view);
 }

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { FIXED_CLOCK, LAUNCH_ARGS, launch, newPage } from "./lib.mjs";
+import { FIXED_CLOCK, LAUNCH_ARGS, launch, newPage, clipScrollers } from "./lib.mjs";
 import { PROPS, RULES, readRules } from "./capture-rules.mjs";
 import { installTasks } from "./tasks.mjs";
 
@@ -201,6 +201,7 @@ for (const [theme, width] of VARIANTS) {
       }
       const rule = await tab.evaluate(pageRule, ids);
       if (rule.forms || rule.missing.length) throw new Error(`capture rule fails on ${page.url} in ${variant}: ${rule.forms} forms, missing ${rule.missing.join(", ")}`);
+      await clipScrollers(tab);
       const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
       const after = await tab.evaluate(hydration, { ids, ok: false });
       if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);

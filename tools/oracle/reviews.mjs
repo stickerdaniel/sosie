@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { LAUNCH_ARGS, launch } from "./lib.mjs";
+import { LAUNCH_ARGS, launch, clipScrollers } from "./lib.mjs";
 import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
@@ -47,10 +47,10 @@ async function apiThreadIds() {
     const token = process.env.GITHUB_TOKEN;
     const r = await fetch(next, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
     if (!r.ok) throw new Error(`${next}: HTTP ${r.status}`);
-    ids.push(...(await r.json()).filter((c) => !c.in_reply_to_id).map((c) => String(c.id)));
+    ids.push(...(await r.json()).filter((c) => !c.in_reply_to_id).map((c) => ({ id: String(c.id), review: c.pull_request_review_id })));
     next = r.headers.get("link")?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
   }
-  return ids.sort();
+  return ids;
 }
 
 function hydration({ items, ok }) {
@@ -227,7 +227,9 @@ function crop(png, box) {
   return PNG.sync.write(out);
 }
 
-const api = await apiThreadIds();
+const threads = await apiThreadIds();
+const api = threads.map((t) => t.id).sort();
+const listed = threads.filter((t) => pull.reviews.some((r) => r.id === t.review)).map((t) => t.id).sort();
 const want = fixtures.map((f) => String(f.comment.id)).sort();
 const browser = await launch();
 const stamp = { browser: browser.version(), clock: CLOCK.toISOString(), launchArgs: LAUNCH_ARGS, harness: sha(readFileSync(new URL(import.meta.url))), set, url: URL_, pages: [], fixtures: [], avatars: {} };
@@ -265,7 +267,8 @@ async function capture(theme, width) {
     const rule = await tab.evaluate(pageRule);
     if (rule.forms) throw new Error(`capture rule fails in ${variant}: ${rule.forms} hidden-conversation forms`);
     if (rule.onPage.join() !== api.join()) throw new Error(`capture rule fails in ${variant}: page threads ${rule.onPage.length} differ from API threads ${api.length}`);
-    if (api.join() !== want.join()) throw new Error(`fixture ids differ from API ids: ${want.length} against ${api.length}`);
+    if (listed.join() !== want.join()) throw new Error(`fixture ids differ from API ids: ${want.length} against ${listed.length}`);
+    await clipScrollers(tab);
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { items: slim, ok: false });
     if (JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant}`);

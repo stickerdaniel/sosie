@@ -21,3 +21,8 @@ export async function newPage(browser, { width = 800, height = 1200, dpr = 2, th
   const page = await context.newPage();
   return { context, page };
 }
+
+export async function clipScrollers(page) {
+  await page.addStyleTag({ content: ".markdown-body :is(pre, table) { overflow: clip !important; }" });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}

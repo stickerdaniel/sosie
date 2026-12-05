@@ -82,7 +82,7 @@ export async function adopt({ extracted, local, assets, target, recorded, fetch,
       writeFileSync(join(staged, body), answer.body);
       files[url] = { encoding, type, body };
     }
-    const record: Record = { mode: "preview", ...meta, files, observed };
+    const record: Record = { mode: "preview", ...meta, roots, files, observed };
     writeFileSync(join(staged, "record.json"), `${JSON.stringify(record, null, 2)}\n`);
     rmSync(target, { recursive: true, force: true });
     cpSync(join(extracted, "build"), target, { recursive: true });
@@ -158,6 +158,7 @@ async function fetchRun(run: number, origin: string): Promise<FetchedRun> {
 
 function adoptRun({ origin, extracted, ...meta }: FetchedRun, assets: Assets): Promise<Record> {
   const roots = [BUILDS.flag.dir, BUILDS.other.dir].filter((root) => existsSync(root));
+  console.log(`checking ${roots.join(" and ")} against static/demo${roots.length < 2 ? `; ${BUILDS.other.dir} is missing, so the record serves no device gate` : ""}`);
   return adopt({ extracted, local: "static/demo", assets, target: BUILDS.flag.dir, recorded: RECORDED, fetch: (url) => raw(`${origin}${url}`), meta, roots });
 }
 

@@ -537,6 +537,7 @@ test("the bench adopts a verified artifact, records and observes all six demo fi
   expect(readdirSync(join(other, "demo")).toSorted()).toEqual(readdirSync("static/demo").toSorted());
   expect(readdirSync(join(target, "demo")).toSorted()).toEqual(readdirSync("static/demo").toSorted());
   expect(existsSync(join(target, "index.html"))).toBe(false);
+  expect(record.mode === "preview" && record.roots).toEqual([other]);
   expect(record.mode === "preview" && Object.keys(record.files).toSorted()).toEqual(readdirSync("static/demo").map((file) => `/demo/${file}`).toSorted());
   expect(record.mode === "preview" && record.observed.map((o) => o.url).toSorted()).toEqual(readdirSync("static/demo").map((file) => `/demo/${file}`).toSorted());
   expect(JSON.parse(readFileSync(join(recorded, "record.json"), "utf8"))).toEqual(record);

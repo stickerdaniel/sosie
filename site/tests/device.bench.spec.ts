@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { ERROR_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test as mocked, type Mock } from "./mock.ts";
-import { RECORD, RECORDED, type Wire } from "./pace.ts";
+import { variant } from "../plugins/demo.ts";
+import { RECORD, RECORDED, type Record as PaceRecord, type Wire } from "./pace.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
 
 const test = mocked.extend<{ browserType: BrowserType }>({ browserType: async ({ playwright, browserName }, use) => use(playwright[browserName]) });
@@ -13,6 +14,7 @@ const test = mocked.extend<{ browserType: BrowserType }>({ browserType: async ({
 const RUNS = 5;
 const COLD_MS = 5_000;
 const WARM_MS = 2_000;
+const RECOVERY_MS = 30_000;
 const MiB = 1 << 20;
 const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
 const COMMENT = trace("issue-comment");
@@ -30,9 +32,33 @@ declare global {
 const median = (values: number[]) => (values.length ? values.toSorted((a, b) => a - b)[values.length >> 1]! : null);
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
 const lockRow = (t: Trace, width: number) => LOCK[`${t.name}-${width}-light.png`];
+type Preview = Extract<PaceRecord, { mode: "preview" }>;
+
+function verified(): Preview {
+  if (!existsSync(RECORD)) throw new Error(`${RECORD} is missing; run bun tests/bench/record.ts --run <ci.yml run id> <preview origin> first`);
+  const record: PaceRecord = JSON.parse(readFileSync(RECORD, "utf8"));
+  if (record.mode !== "preview") throw new Error(`${RECORD} is a ${record.mode} record, and the device gates need a preview record`);
+  const sha = /^[0-9a-f]{40}$/;
+  if (!Number.isInteger(record.run) || !/^sha256:[0-9a-f]{64}$/.test(record.digest) || !sha.test(record.head) || !sha.test(record.merge)) throw new Error(`${RECORD} lacks the run, digest, head or merge`);
+  for (const url of [ASSETS.wasm.url, ASSETS.worker]) {
+    const served = record.files[url];
+    if (!served || !existsSync(join(RECORDED, served.body))) throw new Error(`${RECORD} has no recorded payload for ${url}`);
+  }
+  const on = variant(process.cwd(), "on").dir;
+  if (!record.roots?.includes(on)) throw new Error(`${RECORD} did not check the on root ${on} against the artifact`);
+  return record;
+}
+
+let record: Preview;
+test.beforeAll(() => {
+  record = verified();
+});
+
+const recordedBytes = (url: string) => readFileSync(join(RECORDED, record.files[url]!.body)).length;
+
 const results = (): Results => {
   const file = join(RECORDED, `device-${test.info().project.name}.json`);
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { project: test.info().project.name, record: existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, "utf8")) : null, samples: [], gates: {} };
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { project: test.info().project.name, record, samples: [], gates: {} };
 };
 const save = (data: Results) => {
   mkdirSync(RECORDED, { recursive: true });
@@ -148,9 +174,8 @@ async function cold(browserType: BrowserType, request: APIRequestContext, mock: 
     const wire: Wire = await (await request.get("/__pace/wire")).json();
     const width = test.info().project.use.viewport!.width < 900 ? 390 : 1011;
     const sample = await judge(page, request, mock, strict, t, width, label, wire);
-    const recorded = existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, "utf8")).files?.[ASSETS.wasm.url] : undefined;
     const module = wire[ASSETS.wasm.url];
-    if (!module?.done || (recorded && module.bytes !== readFileSync(join(RECORDED, recorded.body)).length)) sample.missing.push(`module transfer ${JSON.stringify(module)}`);
+    if (!module?.done || module.bytes !== recordedBytes(ASSETS.wasm.url)) sample.missing.push(`module transfer ${JSON.stringify(module)}`);
     if (!warmUp && atEnter[ASSETS.wasm.url]?.done) sample.missing.push("the module transfer ended before Enter");
     if (!warmUp && enterAfterLoad > LOAD_TO_ENTER_MS) sample.missing.push(`Enter ${enterAfterLoad.toFixed(0)} ms after load`);
     sample.complete = sample.missing.length === 0;
@@ -210,6 +235,7 @@ test.describe("mobile", () => {
         try {
           await fixNow(page, COMMENT.now);
           await page.goto("/", { waitUntil: "load" });
+          await profile(page);
           const answer = { wrote: 0, closed: false };
           mock.handle((_request, response) => {
             response.on("close", () => (answer.closed = true));
@@ -239,7 +265,9 @@ test.describe("mobile", () => {
           await settled(page);
           const memory = await page.evaluate(() => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize);
           if (kind === "a") await expect.poll(() => answer.closed, { timeout: 10_000 }).toBe(true).catch(() => evidence.push("the superseded answer stayed open"));
-          const sample = await judge(page, request, mock, strict, COMMENT, 390, `oversized-${kind}${throttle ? "-4x" : ""}`, {});
+          const wire: Wire = await (await request.get("/__pace/wire")).json();
+          const sample = await judge(page, request, mock, strict, COMMENT, 390, `oversized-${kind}${throttle ? "-4x" : ""}`, wire);
+          if (sample.gated === null || sample.gated > RECOVERY_MS) evidence.push(`recovery ${sample.gated?.toFixed(0)} ms, over ${RECOVERY_MS} ms`);
           sample.missing.push(...evidence);
           sample.complete = sample.missing.length === 0;
           samples.push({ ...sample, ...(memory ? { memory } : {}) });

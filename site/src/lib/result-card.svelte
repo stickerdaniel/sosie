@@ -39,7 +39,7 @@
         alt={alt[theme ?? FALLBACK]}
         fetchpriority="high"
         data-hero
-        class="block h-auto max-w-full"
+        class="render"
       />
     </picture>
   </div>
@@ -56,7 +56,7 @@
       {#each ["dark", "light"] as const as item (item)}
         <ToggleGroup.Item
           value={item}
-          class="cursor-pointer rounded-md px-3 py-[5px] text-[13px] leading-[1.2] font-[550] text-fg-muted data-[state=on]:bg-raised data-[state=on]:text-fg data-[state=on]:shadow-mini"
+          class="render-toggle"
           >{NAMES[item]}</ToggleGroup.Item
         >
       {/each}
@@ -65,10 +65,7 @@
       <a
         href={size.images[theme ?? FALLBACK].png}
         download="thread-{theme ?? FALLBACK}.png"
-        class={[
-          "inline-flex h-8 items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg",
-          size.only,
-        ]}><Icon name="download" size={14} />Download PNG</a
+        class={["render-download", size.only]}><Icon name="download" size={14} />Download PNG</a
       >
     {/each}
   </div>

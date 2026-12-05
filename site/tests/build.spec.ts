@@ -5,6 +5,9 @@ import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { release } from "../plugins/readme.ts";
 import { installTabs } from "../plugins/repo.ts";
+import { WHEN_TO_USE } from "../src/lib/agents.ts";
+import { OPERATOR } from "../src/lib/legal.ts";
+import { PAGES } from "../src/lib/pages.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
@@ -16,7 +19,7 @@ const lock: Record<string, string> = JSON.parse(readFileSync(join(root, LOCK), "
 
 const scratch = () => mkdtempSync(join(tmpdir(), "sosie-site-"));
 
-test("_headers sets the planned policy on every path, caches hashed assets for a year and types the Markdown twin", () => {
+test("_headers sets the planned policy on every path, caches hashed assets for a year and types the Markdown twins", () => {
   expect(headerRules()).toEqual({
     "/*": {
       "content-security-policy": [
@@ -38,6 +41,9 @@ test("_headers sets the planned policy on every path, caches hashed assets for a
     "/_app/immutable/*": { "cache-control": "public, max-age=31536000, immutable" },
     "/index.md": { "content-type": "text/markdown; charset=utf-8", link: '<https://sosie.page/>; rel="canonical"' },
     "/_md/*": { "content-type": "text/markdown; charset=utf-8" },
+    ...Object.fromEntries(
+      PAGES.map((page) => [`${page.path}.md`, { "content-type": "text/markdown; charset=utf-8", link: `<https://sosie.page${page.path}>; rel="canonical"` }]),
+    ),
   });
 });
 
@@ -45,14 +51,17 @@ test("the build holds _headers, the home and 404 pages, the agent files and no t
   expect(readFileSync("build/_headers", "utf8")).toBe(readFileSync("static/_headers", "utf8"));
   expect(existsSync("build/csp-check")).toBe(false);
   const html = readdirSync("build", { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".html") && !path.startsWith(`${MIRROR}/`));
-  expect(html.toSorted()).toEqual(["404.html", "index.html"]);
+  expect(html.toSorted()).toEqual(["404.html", "about.html", "contact.html", "index.html", "privacy.html"]);
   const repository = /https:\/\/(github\.com\/stickerdaniel\/sosie\/(blob|tree)|raw\.githubusercontent\.com\/stickerdaniel\/sosie)\/main\//g;
-  expect(readFileSync("build/llms.txt", "utf8").replace(repository, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
+  const llms = readFileSync("build/llms.txt", "utf8").replace(repository, "");
+  expect(llms).toContain(`${WHEN_TO_USE}## Install`);
+  expect(llms.replace(WHEN_TO_USE, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
   const licences = readFileSync("build/licences.txt", "utf8");
   for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("static/fonts", file), "utf8").trimEnd());
   for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\b(src=|type="application\/ld\+json"))[^>]*>/);
   expect(readFileSync("build/robots.txt", "utf8")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://sosie.page/sitemap.xml\n");
-  expect(readFileSync("build/sitemap.xml", "utf8")).toContain("<loc>https://sosie.page/</loc>");
+  const sitemap = readFileSync("build/sitemap.xml", "utf8");
+  for (const path of ["/", ...PAGES.map((page) => page.path)]) expect(sitemap).toContain(`<loc>https://sosie.page${path}</loc>`);
 });
 
 test("_md holds every Markdown twin under its page name and a Markdown 404 that links the page index", () => {
@@ -75,6 +84,18 @@ test("the mirror step takes any twin a new page adds, nested ones included", () 
   expect(readFileSync(join(out, MIRROR, "docs/usage.html"), "utf8")).toBe("# Usage\n");
   rmSync(out, { recursive: true });
 });
+
+for (const { path } of PAGES) {
+  test(`${path}.md carries the headings and paragraphs of ${path}`, async ({ page }) => {
+    await page.setContent(readFileSync(`build${path}.html`, "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
+    const markdown = readFileSync(`build${path}.md`, "utf8");
+    const texts = await page.locator("article :is(h1, h2, p)").allTextContents();
+    const prose = (await page.locator("article").textContent())!.replace(/\s+/g, " ").trim();
+    expect(prose.length, "a trust page holds at least 500 characters of its own text").toBeGreaterThanOrEqual(500);
+    for (const text of texts) expect(markdown.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")).toContain(text.trim());
+    await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute("href", `https://sosie.page${path}.md`);
+  });
+}
 
 test("index.md carries the home page's headings, lede, tiles and every install command", async ({ page }) => {
   await page.setContent(readFileSync("build/index.html", "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
@@ -109,9 +130,14 @@ test("the home page head names its canonical URL, Markdown twin, social image an
   const png = readFileSync("build/renders/hero-1011-light.png");
   expect([og["og:image:width"], og["og:image:height"]]).toEqual([String(png.readUInt32BE(16)), String(png.readUInt32BE(20))]);
   const graph = JSON.parse(await head.locator('script[type="application/ld+json"]').textContent() ?? "")["@graph"];
-  expect(graph.map((node: { "@type": string }) => node["@type"])).toEqual(["WebSite", "SoftwareApplication"]);
+  expect(graph.map((node: { "@type": string }) => node["@type"])).toEqual(["WebSite", "SoftwareApplication", "Organization"]);
   expect(graph[0].url).toBe("https://sosie.page/");
   expect(graph[1].softwareVersion).toBe(release(root).version.slice(1));
+  expect(graph[2]).toMatchObject({
+    "@id": graph[0].publisher["@id"],
+    contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: OPERATOR.email },
+    address: { "@type": "PostalAddress", streetAddress: "Jülicher Str. 209q/s", postalCode: "52070", addressLocality: "Aachen", addressCountry: "DE" },
+  });
 });
 
 test("the 404 page keeps crawlers out and links home", () => {

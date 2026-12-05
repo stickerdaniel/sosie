@@ -2,7 +2,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { install, installLines } from "../../tools/check-docs.mjs";
+import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { HOME, ORIGIN } from "../src/lib/home.ts";
+import { PAGES, type Inline, type Page } from "../src/lib/pages.ts";
 import { TILES } from "../src/lib/surfaces.ts";
 import { build, release } from "./readme.ts";
 import { hero, ogImage, slotData } from "./slots.ts";
@@ -90,13 +92,29 @@ export function homeMarkdown(root: string): string {
   ].join("\n\n") + "\n";
 }
 
+const inline = (part: Inline) => (typeof part === "string" ? part : `[${part.text}](${part.href})`);
+
+export const pageMarkdown = (page: Page) =>
+  [
+    frontmatter({ title: page.title, description: page.description, canonical: `${ORIGIN}${page.path}` }),
+    `# ${page.headline}`,
+    ...page.blocks.flatMap((block) => [`## ${block.heading}`, ...block.paragraphs.map((paragraph) => paragraph.map(inline).join(""))]),
+  ].join("\n\n") + "\n";
+
+export function llmsTxt(root: string): string {
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const at = readme.indexOf("\n## ") + 1;
+  if (at === 0) throw new Error("README.md: no second-level heading to put the agent guidance before");
+  return absoluteLinks(root, readme.slice(0, at) + WHEN_TO_USE + readme.slice(at));
+}
+
 export const robotsTxt = () => ["User-agent: *", "Allow: /", "", `Sitemap: ${ORIGIN}/sitemap.xml`, ""].join("\n");
 
 export const sitemapXml = () =>
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    `  <url><loc>${ORIGIN}/</loc></url>`,
+    ...["/", ...PAGES.map((page) => page.path)].map((path) => `  <url><loc>${ORIGIN}${path}</loc></url>`),
     "</urlset>",
     "",
   ].join("\n");
@@ -123,9 +141,10 @@ export function absoluteLinks(root: string, markdown: string): string {
 }
 
 export const PUBLISHED = {
-  "llms.txt": (root: string) => absoluteLinks(root, readFileSync(join(root, "README.md"), "utf8")),
+  "llms.txt": llmsTxt,
   "licences.txt": licenceText,
   "index.md": homeMarkdown,
+  ...Object.fromEntries(PAGES.map((page) => [`${page.path.slice(1)}.md`, () => pageMarkdown(page)])),
   "robots.txt": robotsTxt,
   "sitemap.xml": sitemapXml,
 } satisfies Record<string, (root: string) => string>;

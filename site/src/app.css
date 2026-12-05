@@ -109,6 +109,74 @@
   background-position: 8px 8px;
 }
 
+@utility tile {
+  @apply flex h-full flex-col overflow-hidden rounded-[20px] border border-hairline bg-canvas shadow-card;
+}
+
+@utility tile-art {
+  @apply dot-grid relative flex justify-center overflow-hidden;
+}
+
+@utility tile-full {
+  @apply p-[22px] min-[900px]:px-7 min-[900px]:pt-9 min-[900px]:pb-[34px];
+}
+
+@utility tile-crop {
+  @apply h-[236px] items-start px-[22px] pt-[22px] after:absolute after:inset-x-0 after:bottom-0 after:h-16 after:bg-linear-to-b after:from-transparent after:to-canvas after:to-90%;
+}
+
+@utility tile-caption {
+  @apply flex-1 border-t border-hairline bg-canvas-muted px-[18px] pt-[15px] pb-[18px];
+
+  & h3 {
+    @apply text-base leading-[1.3] font-[620] tracking-[-0.01em];
+  }
+
+  & p {
+    @apply mt-1 text-sm leading-normal text-fg-muted;
+  }
+}
+
+@utility install-tab {
+  @apply cursor-pointer rounded-full px-[11px] py-1.5 max-[360px]:px-2 text-[13px] leading-[1.2] font-[550] text-fg-muted hover:text-fg data-[state=active]:bg-hairline data-[state=active]:text-fg;
+}
+
+@utility install-pane {
+  @apply w-0 min-w-full overflow-x-auto rounded-l-xl [scrollbar-width:none] data-more:not-focus-visible:mask-r-from-[calc(100%-40px)];
+}
+
+@utility install-code {
+  @apply py-[13px] pl-4 font-mono text-[13px] leading-normal font-medium whitespace-pre text-fg;
+}
+
+@utility render {
+  @apply block h-auto max-w-full;
+}
+
+@utility render-wait {
+  @media (scripting: none) {
+    display: none;
+  }
+}
+
+@utility render-toggle {
+  @apply cursor-pointer rounded-md px-3 py-[5px] text-[13px] leading-[1.2] font-[550] text-fg-muted data-[state=on]:bg-raised data-[state=on]:text-fg data-[state=on]:shadow-mini;
+}
+
+@utility render-download {
+  @apply inline-flex h-8 items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg;
+}
+
+@utility icon-line {
+  @apply shrink-0 fill-none stroke-current stroke-[1.5];
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@utility icon-fill {
+  @apply shrink-0 fill-current;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

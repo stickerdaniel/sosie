@@ -26,7 +26,7 @@
       fetchpriority="low"
       decoding="async"
       data-theme-image={image.theme}
-      class={["block h-auto max-w-full", shown[image.theme]]}
+      class={["render", shown[image.theme]]}
     />
   {:else}
     <svg
@@ -34,7 +34,7 @@
       viewBox="0 0 {image.width} {image.height}"
       width={image.width}
       height={image.height}
-      class={["block h-auto max-w-full [@media(scripting:none)]:hidden", shown[image.theme]]}
+      class={["render render-wait", shown[image.theme]]}
     ></svg>
     {#if image.theme === "light"}
       <noscript
@@ -45,7 +45,7 @@
           {alt}
           decoding="async"
           data-theme-image={image.theme}
-          class="block h-auto max-w-full"
+          class="render"
         /></noscript
       >
     {/if}

@@ -35,7 +35,7 @@
       {#each tabs as tab (tab.label)}
         <Tabs.Trigger
           value={tab.label}
-          class="cursor-pointer rounded-full px-[11px] py-1.5 max-[360px]:px-2 text-[13px] leading-[1.2] font-[550] text-fg-muted hover:text-fg data-[state=active]:bg-hairline data-[state=active]:text-fg"
+          class="install-tab"
           >{tab.label}</Tabs.Trigger
         >
       {/each}
@@ -52,12 +52,12 @@
       {#each tabs as tab (tab.label)}
         <Tabs.Content
           value={tab.label}
-          class="w-0 min-w-full overflow-x-auto rounded-l-xl [scrollbar-width:none] data-more:not-focus-visible:mask-r-from-[calc(100%-40px)]"
+          class="install-pane"
         >
           {#snippet child({ props })}
             <div {...props} use:fade>
               <pre
-            class="py-[13px] pl-4 font-mono text-[13px] leading-normal font-medium whitespace-pre text-fg"><code
+            class="install-code"><code
               ><span class="text-fg-muted select-none">$ </span>{#each parts(tab.command) as part, index (index)}{#if part.startsWith("https://")}<span
                     class="text-string">{part}</span
                   >{:else}{part}{/if}{/each}</code

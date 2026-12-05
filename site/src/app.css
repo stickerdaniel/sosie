@@ -21,6 +21,15 @@
 }
 
 @font-face {
+  font-family: "Sosie Sans";
+  src: url("/fonts/sosie-sans-arrow-wdth-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+2192;
+}
+
+@font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/jetbrains-mono-ascii-wght-normal.woff2") format("woff2");
   font-weight: 100 800;

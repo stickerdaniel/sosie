@@ -288,7 +288,7 @@ for (const file of ["index.html", "404.html", ...PAGES.map((page) => `${page.pat
   test(`the text of ${file}, hidden panels included, stays in the range of the subset site fonts`, async ({ page }) => {
     await page.setContent(readFileSync(join("build", file), "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
     const text = await page.evaluate(() => document.body.textContent ?? "");
-    expect([...new Set(text)].filter((char) => !/[\x20-\x7E\u00A0-\u00FF\u2026\n\t]/.test(char))).toEqual([]);
+    expect([...new Set(text)].filter((char) => !/[\x20-\x7E\u00A0-\u00FF\u2026\u2192\n\t]/.test(char))).toEqual([]);
   });
 }
 

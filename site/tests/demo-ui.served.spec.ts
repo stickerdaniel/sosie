@@ -423,15 +423,22 @@ test("T8: the status region reads each stage once with the module held until Ent
 });
 
 test.describe("T9", () => {
-  async function oversized(page: Page, mock: Mock): Promise<void> {
-    let first = false;
-    mock.handle((request, response) => {
-      first = true;
+  type Answer = { wrote: number; closed: boolean };
+
+  async function oversized(page: Page, mock: Mock): Promise<Answer> {
+    const answer: Answer = { wrote: 0, closed: false };
+    mock.handle((_request, response) => {
+      response.on("close", () => (answer.closed = true));
+      const write = response.write.bind(response) as (chunk: Buffer, ...rest: unknown[]) => boolean;
+      response.write = ((chunk: Buffer, ...rest: unknown[]) => {
+        answer.wrote += chunk.length;
+        return write(chunk, ...rest);
+      }) as typeof response.write;
       stream(response, 256 * MiB, 10e6);
-      void request;
     });
     await enter(page, linkOf(COMMENT));
-    await expect.poll(() => first, { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => answer.wrote, { timeout: 10_000 }).toBeGreaterThan(0);
+    return answer;
   }
 
   async function recovers(page: Page, mock: Mock): Promise<void> {
@@ -444,18 +451,20 @@ test.describe("T9", () => {
   test("case a: a new submit supersedes the oversized answer", async ({ page, mock }) => {
     test.setTimeout(60_000);
     await open(page, mock);
-    await oversized(page, mock);
+    const answer = await oversized(page, mock);
     await page.waitForTimeout(3_000);
+    expect(answer.closed, "the answer is still streaming when the new submit starts").toBe(false);
     await recovers(page, mock);
-    await expect.poll(() => mock.closed.length).toBeGreaterThan(0);
+    await expect.poll(() => answer.closed).toBe(true);
   });
 
   test("case b: the driver ends the oversized answer at its bound", async ({ page, mock }) => {
     test.setTimeout(60_000);
     await open(page, mock);
-    await oversized(page, mock);
+    const answer = await oversized(page, mock);
     await expect(alert(page)).toHaveText(new RegExp(`(${ERROR_COPY["fetch-timeout"]}|${ERROR_COPY["response-too-large"]})$`), { timeout: 20_000 });
-    await expect.poll(() => mock.closed.length).toBeGreaterThan(0);
+    await expect.poll(() => answer.closed).toBe(true);
+    expect(answer.wrote).toBeLessThanOrEqual(16 * MiB + 16_384);
     await recovers(page, mock);
   });
 });
@@ -490,6 +499,7 @@ test.describe("T12", () => {
     await expect.poll(async () => (await probe(page)).held).toBe(1);
     await page.getByRole("radio", { name: "Light" }).click();
     await expect.poll(async () => (await probe(page)).held).toBe(2);
+    expect((await probe(page)).live.length).toBeLessThanOrEqual(2);
     await releaseLast(page);
     await hold(page, false);
     await releaseAll(page);
@@ -575,4 +585,34 @@ test.describe("T16", () => {
     expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
     expect((await probe(page)).made).toBe(2);
   });
+});
+
+test("without JavaScript the form cannot submit the link to the host", async ({ browser, mock }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${mock.demo}/`);
+  await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
+  await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
+  await page.getByLabel("GitHub link").press("Enter");
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).search).toBe("");
+  await context.close();
+});
+
+test("the toolbar follows the viewport before a render and the shown image after it", async ({ page, mock }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.clock.setFixedTime(COMMENT.now);
+  await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+  await expect(page.getByRole("radio", { name: "Narrow" })).toHaveAttribute("data-state", "on");
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(page.getByRole("radio", { name: "Wide" })).toHaveAttribute("data-state", "on");
+  await expect(page.getByRole("link", { name: "Download PNG" })).toHaveAttribute("href", /-1011-/);
+  await page.getByRole("radio", { name: "Light" }).click();
+  await page.getByRole("radio", { name: "Narrow" }).click();
+  mock.handle(answering(COMMENT));
+  await enter(page, linkOf(COMMENT));
+  expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+  await page.getByRole("switch", { name: "Dark theme" }).click();
+  await expect(page.getByRole("radio", { name: "Light" })).toHaveAttribute("data-state", "on");
+  expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
 });

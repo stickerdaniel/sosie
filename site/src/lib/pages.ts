@@ -103,7 +103,7 @@ const browserOff: Inline[] = ["Apart from those error reports, the pages load fo
 const browserOn: Inline[] = [
   "Apart from those error reports, the pages load fonts, images and scripts from sosie.page only. After the home page loads, it also loads the renderer from sosie.page. When you render a link in the demo, your browser asks api.github.com and avatars.githubusercontent.com for that comment or review, under ",
   { text: "GitHub's privacy statement", href: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" },
-  ", and loads fonts from sosie.page when the text needs them. Your browser draws the image itself. sosie.page never receives the link or the image and stores nothing.",
+  ", and loads fonts from sosie.page when the text needs them. Your browser draws the image itself, and sosie.page stores neither the link nor the image. The page puts the link into its address as ?url=, so a reload or a shared address sends the link to sosie.page like any other address.",
 ];
 
 export const privacyPage = (demo: boolean) =>

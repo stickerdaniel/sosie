@@ -71,14 +71,16 @@ function armed(mock: Mock, t: Trace, pace: Pace) {
 const submit = (page: Page, link: string) =>
   page.evaluate(async (link) => {
     if (document.readyState !== "complete") await new Promise((resolve) => addEventListener("load", resolve, { once: true }));
-    const loaded = performance.now();
     while (!document.querySelector("[data-demo-ready]")) await new Promise((resolve) => requestAnimationFrame(resolve));
     const input = document.querySelector<HTMLInputElement>("#demo-url")!;
     input.value = link;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.form!.requestSubmit();
-    return performance.now() - loaded;
+    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+    return performance.getEntriesByName("sosie-enter").at(-1)!.startTime - navigation.loadEventEnd;
   }, link);
+
+const LOAD_TO_ENTER_MS = 1_000;
 
 async function settled(page: Page): Promise<void> {
   await page.waitForFunction(() => performance.getEntriesByName("sosie-image").length > 0 || document.querySelector('[role="alert"]'), undefined, { timeout: 120_000 });
@@ -130,6 +132,7 @@ async function cold(browser: Browser, request: APIRequestContext, mock: Mock, t:
       await page.waitForTimeout(500);
     }
     const enterAfterLoad = await submit(page, linkOf(t));
+    const atEnter: Wire = await (await request.get("/__pace/wire?peek=1")).json();
     await settled(page);
     const wire: Wire = await (await request.get("/__pace/wire")).json();
     const width = test.info().project.use.viewport!.width < 900 ? 390 : 1011;
@@ -137,6 +140,8 @@ async function cold(browser: Browser, request: APIRequestContext, mock: Mock, t:
     const recorded = existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, "utf8")).files?.[ASSETS.wasm.url] : undefined;
     const module = wire[ASSETS.wasm.url];
     if (!module?.done || (recorded && module.bytes !== readFileSync(join(RECORDED, recorded.body)).length)) sample.missing.push(`module transfer ${JSON.stringify(module)}`);
+    if (!warmUp && atEnter[ASSETS.wasm.url]?.done) sample.missing.push("the module transfer ended before Enter");
+    if (!warmUp && enterAfterLoad > LOAD_TO_ENTER_MS) sample.missing.push(`Enter ${enterAfterLoad.toFixed(0)} ms after load`);
     sample.complete = sample.missing.length === 0;
     return { ...sample, enterAfterLoad };
   } finally {
@@ -186,43 +191,54 @@ test.describe("mobile", () => {
   test("oversized: a new submit and the driver bound both end the answer, and the next submit renders", async ({ browser, request, mock }) => {
     const data = results();
     const samples: Sample[] = [];
-    for (const kind of ["a", "a", "a", "b", "b", "b"] as const) {
-      await request.get("/__pace?mbps=10&rtt=40");
-      const { context, page } = await fresh(browser, false);
-      try {
-        await page.clock.setFixedTime(COMMENT.now);
-        await page.goto("/", { waitUntil: "load" });
-        mock.closed.length = 0;
-        let first = false;
-        mock.handle((_request, response) => {
-          first = true;
-          stream(response, 256 * MiB, 10e6);
-        });
-        await submit(page, linkOf(COMMENT));
-        await expect.poll(() => first, { timeout: 60_000 }).toBe(true);
-        const evidence: string[] = [];
-        if (kind === "a") await page.waitForTimeout(3_000);
-        else {
-          const copy = await page.getByRole("alert").textContent({ timeout: 30_000 });
-          if (!copy?.includes(ERROR_COPY["fetch-timeout"]!) && !copy?.includes(ERROR_COPY["response-too-large"]!)) evidence.push(`bound copy: ${copy}`);
+    const throttles = test.info().project.name === "chromium-mobile" ? [false, true] : [false];
+    for (const throttle of throttles) {
+      for (const kind of ["a", "a", "a", "b", "b", "b"] as const) {
+        await request.get("/__pace?mbps=10&rtt=40");
+        const { context, page } = await fresh(browser, throttle);
+        try {
+          await page.clock.setFixedTime(COMMENT.now);
+          await page.goto("/", { waitUntil: "load" });
+          const answer = { wrote: 0, closed: false };
+          mock.handle((_request, response) => {
+            response.on("close", () => (answer.closed = true));
+            const write = response.write.bind(response) as (chunk: Buffer, ...rest: unknown[]) => boolean;
+            response.write = ((chunk: Buffer, ...rest: unknown[]) => {
+              answer.wrote += chunk.length;
+              return write(chunk, ...rest);
+            }) as typeof response.write;
+            stream(response, 256 * MiB, 10e6);
+          });
+          await submit(page, linkOf(COMMENT));
+          await expect.poll(() => answer.wrote, { timeout: 60_000 }).toBeGreaterThan(0);
+          const evidence: string[] = [];
+          if (kind === "a") {
+            await page.waitForTimeout(3_000);
+            if (answer.closed) evidence.push("the answer closed before the new submit");
+          } else {
+            const copy = await page.getByRole("alert").textContent({ timeout: 30_000 });
+            if (!copy?.includes(ERROR_COPY["fetch-timeout"]!) && !copy?.includes(ERROR_COPY["response-too-large"]!)) evidence.push(`bound copy: ${copy}`);
+            if (!answer.closed) evidence.push("the answer stayed open after the bound");
+            if (answer.wrote > 16 * MiB + 16_384) evidence.push(`${answer.wrote} bytes written`);
+          }
+          await request.get("/__pace/reset");
+          const strict = armed(mock, COMMENT, { mbps: 10, rtt: 40 });
+          await page.evaluate(() => performance.clearMarks());
+          await submit(page, linkOf(COMMENT));
+          await settled(page);
+          const memory = await page.evaluate(() => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize);
+          if (kind === "a") await expect.poll(() => answer.closed, { timeout: 10_000 }).toBe(true).catch(() => evidence.push("the superseded answer stayed open"));
+          const sample = await judge(page, request, mock, strict, COMMENT, 390, `oversized-${kind}${throttle ? "-4x" : ""}`, {});
+          sample.missing.push(...evidence);
+          sample.complete = sample.missing.length === 0;
+          samples.push({ ...sample, ...(memory ? { memory } : {}) });
+        } finally {
+          await context.close();
         }
-        await request.get("/__pace/reset");
-        const strict = armed(mock, COMMENT, { mbps: 10, rtt: 40 });
-        await page.evaluate(() => performance.clearMarks());
-        await submit(page, linkOf(COMMENT));
-        await settled(page);
-        const memory = await page.evaluate(() => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize);
-        await expect.poll(() => mock.closed.length, { timeout: 10_000 }).toBeGreaterThan(0).catch(() => evidence.push("stream not closed"));
-        const sample = await judge(page, request, mock, strict, COMMENT, 390, `oversized-${kind}`, {});
-        sample.missing.push(...evidence);
-        sample.complete = sample.missing.length === 0;
-        samples.push({ ...sample, ...(memory ? { memory } : {}) });
-      } finally {
-        await context.close();
       }
     }
     gate(data, "oversized", samples);
-    expect(samples.filter((s) => s.complete)).toHaveLength(6);
+    expect(samples.filter((s) => s.complete)).toHaveLength(samples.length);
   });
 });
 

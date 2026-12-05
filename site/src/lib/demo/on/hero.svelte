@@ -48,10 +48,13 @@
   let current = 0;
   let alive = true;
   let owned: string | undefined;
+  let pending: string | undefined;
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
   const width = $derived(chosenWidth ?? auto);
   const view = (): View => ({ theme: theme ?? "light", width: width ?? NARROW });
+  const shownTheme = $derived(stage.kind === "image" ? stage.view.theme : theme);
+  const shownWidth = $derived(stage.kind === "image" ? stage.view.width : width);
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
   const prebuilt = $derived(renders.images[width ?? WIDE]![theme ?? "light"]);
   const narrow = $derived(renders.images[NARROW]!);
@@ -62,6 +65,11 @@
   function revoke(): void {
     if (owned) URL.revokeObjectURL(owned);
     owned = undefined;
+  }
+
+  function dropPending(): void {
+    if (pending) URL.revokeObjectURL(pending);
+    pending = undefined;
   }
 
   function writeAddress(next: string): void {
@@ -99,7 +107,9 @@
   }
 
   async function show(token: number, drawn: Extract<Redrawn, { kind: "image" }>): Promise<void> {
+    dropPending();
     const url = URL.createObjectURL(drawn.image.png);
+    pending = url;
     const probe = new Image();
     probe.src = url;
     let decoded = true;
@@ -108,6 +118,7 @@
     } catch {
       decoded = false;
     }
+    if (pending === url) pending = undefined;
     if (token !== current || !alive) {
       URL.revokeObjectURL(url);
       return;
@@ -140,6 +151,7 @@
     performance.mark("sosie-enter");
     strip = { line: "Loading the renderer", percent: 0 };
     said = "Loading the renderer";
+    dropPending();
     revoke();
     stage = { kind: "busy" };
     banner = undefined;
@@ -163,29 +175,37 @@
     } else if (shown.kind === "error") failed(shown.error);
   }
 
-  async function changeView(): Promise<void> {
+  async function changeView(next: Partial<View>): Promise<void> {
     if (stage.kind !== "image") return;
     const token = ++current;
-    const drawn = await redraw(view());
+    dropPending();
+    const drawn = await redraw({ ...stage.view, ...next });
     if (token !== current || !alive) return;
     if (drawn.kind === "image") await show(token, drawn);
     else if (drawn.kind === "error") failed(drawn.error);
   }
 
   onMount(() => {
-    auto = innerWidth < 900 ? NARROW : WIDE;
+    const narrowViewport = matchMedia("(max-width: 899px)");
+    const follow = () => (auto = narrowViewport.matches ? NARROW : WIDE);
+    follow();
+    narrowViewport.addEventListener("change", follow);
     mounted = true;
     warm();
-    if (!takeAddress()) return;
-    const values = new URL(location.href).searchParams.getAll("url");
-    if (values.length !== 1 || !accepted(values[0]!)) return;
-    input = values[0]!;
-    void start(values[0]!);
+    if (takeAddress()) {
+      const values = new URL(location.href).searchParams.getAll("url");
+      if (values.length === 1 && accepted(values[0]!)) {
+        input = values[0]!;
+        void start(values[0]!);
+      }
+    }
+    return () => narrowViewport.removeEventListener("change", follow);
   });
 
   onDestroy(() => {
     alive = false;
     cancel();
+    dropPending();
     revoke();
   });
 </script>
@@ -196,6 +216,7 @@
     <button
       type="button"
       class="demo-chip"
+      disabled={!mounted}
       onclick={() => {
         input = chip.link;
         void start(chip.link);
@@ -228,7 +249,7 @@
           bind:value={input}
           class="h-full min-w-0 flex-1 rounded-md bg-transparent text-sm font-medium text-fg placeholder:text-fg-muted focus-visible:outline-offset-0 min-[900px]:text-[14.5px]"
         />
-        <button type="submit" class="demo-render">Render</button>
+        <button type="submit" class="demo-render" disabled={!mounted}>Render</button>
       </div>
     </form>
 
@@ -271,11 +292,11 @@
       <div class="flex flex-wrap items-center gap-2 border-b border-hairline p-2">
         <ToggleGroup.Root
           type="single"
-          value={theme}
+          value={shownTheme}
           onValueChange={(value) => {
             if (value !== "light" && value !== "dark") return;
             chosenTheme = value;
-            void changeView();
+            void changeView({ theme: value });
           }}
           aria-label="Render theme"
           class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px]"
@@ -286,11 +307,11 @@
         </ToggleGroup.Root>
         <ToggleGroup.Root
           type="single"
-          value={width === undefined ? undefined : String(width)}
+          value={shownWidth === undefined ? undefined : String(shownWidth)}
           onValueChange={(value) => {
             if (value !== String(NARROW) && value !== String(WIDE)) return;
             chosenWidth = Number(value);
-            void changeView();
+            void changeView({ width: chosenWidth });
           }}
           aria-label="Render width"
           class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px]"

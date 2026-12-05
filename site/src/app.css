@@ -231,11 +231,11 @@
 }
 
 @utility demo-chip {
-  @apply cursor-pointer rounded-lg bg-canvas-muted px-2.5 py-1.5 text-[12.5px] leading-none font-[550] text-fg shadow-[inset_0_0_0_1px_var(--color-hairline)] hover:bg-hairline;
+  @apply cursor-pointer disabled:cursor-default rounded-lg bg-canvas-muted px-2.5 py-1.5 text-[12.5px] leading-none font-[550] text-fg shadow-[inset_0_0_0_1px_var(--color-hairline)] hover:bg-hairline;
 }
 
 @utility demo-render {
-  @apply inline-flex h-[34px] cursor-pointer items-center rounded-lg bg-fg px-[13px] text-[13.5px] leading-none font-semibold whitespace-nowrap text-canvas shadow-mini;
+  @apply inline-flex h-[34px] cursor-pointer disabled:cursor-default items-center rounded-lg bg-fg px-[13px] text-[13.5px] leading-none font-semibold whitespace-nowrap text-canvas shadow-mini;
 }
 
 @utility demo-banner {

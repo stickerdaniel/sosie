@@ -144,7 +144,7 @@ jobs:
           mkdir "$RUNNER_TEMP/wrangler"
           cd "$RUNNER_TEMP/wrangler"
           WRANGLER_OUTPUT_FILE_PATH="$output" npx --yes wrangler@4.171.0 pages deploy "$RUNNER_TEMP/site/build" \
-            --project-name=sosie --branch="$HEAD_BRANCH" --commit-hash="$HEAD_SHA" --commit-dirty=false
+            --project-name=sosie --branch="$HEAD_BRANCH" --commit-hash="$HEAD_SHA" --commit-dirty=false --no-bundle
           url=$(jq -er --arg sha "$HEAD_SHA" '
             select(.type == "pages-deploy-detailed" and .environment == "preview" and
               .deployment_trigger.metadata.commit_hash == $sha) | .url' "$output")

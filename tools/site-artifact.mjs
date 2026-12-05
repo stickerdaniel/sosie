@@ -6,7 +6,8 @@ import { crc32, inflateRawSync } from "node:zlib";
 
 const MAX_BYTES = 1 << 30;
 const SEGMENT = /^[A-Za-z0-9._@+~-]+$/;
-const ENTRYPOINT = /^(_worker\.js\/|functions(\/|$))/;
+const RESERVED = /^(functions|_worker\.js|_routes\.json)(\/|$)/;
+const RUNTIME_FILES = new Set(["_worker.js", "_routes.json"]);
 export const ROUTES = '{"version":1,"include":["/auth/*"],"exclude":[]}';
 const MANIFEST_LINE = /^([0-9a-f]{64}) {2}(.+)$/;
 const ALLOWED_FLAGS = 0x080e;
@@ -158,8 +159,9 @@ export function validate(zip, digest) {
   }
   if (!manifest) throw new Error("manifest.sha256 is missing");
 
-  for (const path of entries.keys()) {
-    if (path.startsWith("build/") && ENTRYPOINT.test(path.slice("build/".length))) {
+  for (const [path, bytes] of entries) {
+    const inner = path.slice("build/".length);
+    if (path.startsWith("build/") && RESERVED.test(inner) && !(RUNTIME_FILES.has(inner) && bytes !== null)) {
       throw new Error(`${path}: Pages runtime entrypoint`);
     }
     if (/^build\/replay-test(\/|$)/.test(path)) throw new Error(`${path}: replay test build`);

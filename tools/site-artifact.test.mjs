@@ -310,6 +310,29 @@ test("the preview deploy publishes the deployment URL and its build version", ()
   assert.equal(output, "url=https://0123abcd.sosie-2zn.pages.dev\nversion=7\n");
 });
 
+function productionDeploy() {
+  const step = steps(deploy).find((candidate) => candidate.id === "deploy");
+  const deployed = JSON.stringify({
+    type: "pages-deploy-detailed",
+    environment: "production",
+    deployment_trigger: { metadata: { commit_hash: "a".repeat(40) } },
+    url: "https://0123abcd.sosie-2zn.pages.dev",
+  });
+  return runStep(step, { HEAD_SHA: "a".repeat(40), CLOUDFLARE_API_TOKEN: "fake-token-for-test", CLOUDFLARE_ACCOUNT_ID: "acct" }, "exit 9", {
+    npx: `echo '${deployed}' > "$WRANGLER_OUTPUT_FILE_PATH"`,
+  });
+}
+
+test("the preview and production deploys upload _worker.js as built, without Wrangler bundling it", () => {
+  for (const result of [previewDeploy("feature/x"), productionDeploy()]) {
+    assert.equal(result.status, 0);
+    const wrangler = result.calls.filter((call) => call.startsWith("npx "));
+    assert.equal(wrangler.length, 1, result.calls.join("\n"));
+    assert.match(wrangler[0], /^npx --yes wrangler@4\.171\.0 pages deploy \S+ .*(^|\s)--no-bundle(\s|$)/);
+    assert.doesNotMatch(wrangler[0], /(^|\s)--bundle(\s|=|$)/);
+  }
+});
+
 test("the preview deploy refuses a version that is not a decimal timestamp before Wrangler runs", () => {
   const { status, calls } = previewDeploy("feature/x", "7\nurl=https://evil.example");
   assert.notEqual(status, 0);
@@ -423,6 +446,13 @@ test("a functions directory or a _worker.js directory fails", () => {
   rejects(artifact({ files: { ...BUILD, "functions/api.js": "export default {}" } }), /build\/functions\/?: Pages runtime entrypoint/);
   rejects(artifact({ files: { ...BUILD, "functions/api.js": "export default {}" }, directories: false }), /build\/functions\/api\.js: Pages runtime entrypoint/);
   rejects(artifact({ files: { ...BUILD, "_worker.js/index.js": "export default {}", "_routes.json": ROUTES }, directories: false }), /build\/_worker\.js\/index\.js: Pages runtime entrypoint/);
+});
+
+test("a directory at _worker.js or _routes.json fails, explicit and empty or implied by a child", () => {
+  for (const name of ["_worker.js", "_routes.json"]) {
+    rejects(artifact({ after: (dir) => mkdirSync(join(dir, "build", name)) }), new RegExp(`build/${name.replace(".", "\\.")}: Pages runtime entrypoint`));
+    rejects(artifact({ files: { ...BUILD, [`${name}/probe.txt`]: "fixture" }, directories: false }), new RegExp(`build/${name.replace(".", "\\.")}/probe\\.txt: Pages runtime entrypoint`));
+  }
 });
 
 test("_worker.js and _routes.json ship only together, and _routes.json must equal the fixed /auth/* routes", () => {

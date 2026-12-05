@@ -19,8 +19,11 @@ test("the build writes exactly _worker.js and the fixed _routes.json, with the S
     assert.deepEqual(readdirSync(out).sort(), ["_routes.json", "_worker.js"]);
     assert.equal(readFileSync(join(out, "_routes.json"), "utf8"), '{"version":1,"include":["/auth/*"],"exclude":[]}');
     assert.equal(ROUTES, readFileSync(join(out, "_routes.json"), "utf8"));
-    const source = readFileSync(join(out, "_worker.js"), "utf8");
+    const bytes = readFileSync(join(out, "_worker.js"));
+    assert.ok(bytes.length > 0);
+    const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     assert.equal(/process\.env|\bconsole\./.test(source), false);
+    assert.equal(/^\s*(import|export\s+\*|export\s*\{[^}]*\}\s*from)\b|\bimport\s*\(|\brequire\s*\(/m.test(source), false);
 
     const worker = (await import(pathToFileURL(join(out, "_worker.js")).href)).default as {
       fetch(request: Request, env: Env, ctx: Context): Promise<Response>;

@@ -77,6 +77,23 @@ for (const path of ["/", ...TRUST]) {
   }
 }
 
+test("each trust page draws its text in Sosie Sans only, the ü of the address included", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium reports the platform font of a node");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  for (const path of TRUST) {
+    await visit(page, path, "light", 1440);
+    await page.evaluate(() => document.fonts.ready);
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+    const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "article :is(h1, h2, p, a)" });
+    const families = new Set<string>();
+    for (const nodeId of nodeIds) for (const font of (await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts) families.add(font.familyName);
+    expect(families.size, path).toBeGreaterThan(0);
+    expect([...families].filter((family) => !family.startsWith("Sosie Sans ")), path).toEqual([]);
+  }
+});
+
 test("the footer leads to each trust page, and Contact and Privacy name the operator's address", async ({ page }) => {
   await visit(page, "/", "light", 1440);
   for (const [label, path] of [["About", "/about"], ["Contact", "/contact"], ["Privacy", "/privacy"]] as const) {

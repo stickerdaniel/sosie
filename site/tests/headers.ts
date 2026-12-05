@@ -21,3 +21,11 @@ export function siteHeaders(file = "static/_headers"): Record<string, string> {
   if (!every) throw new Error(`${file}: no rule for /*`);
   return every;
 }
+
+export function headersFor(path: string, file = "static/_headers"): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const [rule, values] of Object.entries(headerRules(file))) {
+    if (rule.endsWith("*") ? path.startsWith(rule.slice(0, -1)) : path === rule) Object.assign(headers, values);
+  }
+  return headers;
+}

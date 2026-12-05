@@ -2,6 +2,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::{json, Map, Value};
 use sosie_core::github::Instant;
+use sosie_core::{Limits, Pack};
 use sosie_resolve::{
     resolve_any, resolve_url, Accept, Answer, AnySpec, Clock, Fetch, FetchError, Method, NoCache,
     Rate, Request, ResolveError, Resolved, Response, Target,
@@ -255,6 +256,45 @@ fn issue_and_pull_comment_description_and_reply_traces_match_their_files() {
         Err("{\"code\":\"reply-unsupported\"}".to_string())
     );
     t.check("reply");
+}
+
+const EMOJI_COMMENT: u64 = 7323788103;
+
+fn check_text(name: &str, text: &str) {
+    let path = traces().join(format!("{name}.text.txt"));
+    if std::env::var_os("SOSIE_WRITE_TRACES").is_some() {
+        std::fs::write(&path, text).unwrap();
+        return;
+    }
+    let recorded = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}; SOSIE_WRITE_TRACES=1 writes it", path.display()));
+    assert_eq!(
+        recorded,
+        text,
+        "{name}: the text differs from {}",
+        path.display()
+    );
+}
+
+#[test]
+fn the_emoji_comment_trace_needs_only_the_emoji_pack() {
+    use recorded::*;
+    let t = recorded_trace(
+        &format!("{}#issuecomment-{EMOJI_COMMENT}", issue_link(3)),
+        &Recorded::new(canary_comment(EMOJI_COMMENT, 3)),
+    );
+    t.check("issue-comment-emoji");
+    let resolved = Resolved::parse(t.outcome.as_ref().unwrap().as_bytes()).unwrap();
+    let site = Limits {
+        max_height_px: 16_384,
+        max_pixels: 24_000_000,
+        max_image_side: 1_024,
+        ..Limits::default()
+    };
+    let text = sosie_resolve::draw::text(&resolved, &site).unwrap();
+    assert!(text.contains('\u{1f600}'), "{text}");
+    assert_eq!(Pack::needed_by(&text), vec![Pack::Emoji]);
+    check_text("issue-comment-emoji", &text);
 }
 
 fn limited(remaining: u64) -> Rate {

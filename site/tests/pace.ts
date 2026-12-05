@@ -1,0 +1,121 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import type { ServerResponse } from "node:http";
+import { createServer } from "node:https";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+import { pathToFileURL } from "node:url";
+import { brotliCompressSync, constants } from "node:zlib";
+import { headersFor } from "./headers.ts";
+
+export const PACE_PORT = 8790;
+export const RECORDED = "tests/bench/recorded";
+export const RECORD = join(RECORDED, "record.json");
+
+export type Served = { encoding: string; type: string; body: string };
+
+export type Observed = { url: string; status: number; type: string; encoding: string; cacheControl: string; csp: string; wire: number; decoded: number; sha256: string };
+
+export type Record =
+  | { mode: "preview"; run: number; digest: string; head: string; merge: string; files: { [path: string]: Served }; observed: Observed[] }
+  | { mode: "calibrate"; base: string; quality: number; live: number; chosen: number; difference: number };
+
+export type Wire = { [path: string]: { encoding: string; bytes: number } };
+
+const TYPES: { [ext: string]: string } = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".wasm": "application/wasm",
+  ".ttf": "font/ttf",
+  ".ttc": "font/collection",
+};
+
+const COMPRESSED = new Set([".html", ".js", ".wasm", ".ttf", ".ttc"]);
+
+export const brotli = (bytes: Uint8Array, quality: number) =>
+  brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
+
+function certificate(): { key: Buffer; cert: Buffer } {
+  const dir = mkdtempSync(join(tmpdir(), "sosie-pace-"));
+  try {
+    execFileSync("openssl", [
+      "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=sosie pace",
+      "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem"),
+    ], { stdio: "ignore" });
+    return { key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function paced(response: ServerResponse, body: Uint8Array, mbps: number): Promise<void> {
+  const chunk = 16_384;
+  const start = Date.now();
+  for (let at = 0; at < body.length; at += chunk) {
+    const due = start + ((at + chunk) * 8) / (mbps * 1000) - Date.now();
+    if (due > 0) await new Promise((resolve) => setTimeout(resolve, due));
+    if (response.destroyed) return;
+    response.write(body.subarray(at, at + chunk));
+  }
+  response.end();
+}
+
+export function serve(pages: string, port = PACE_PORT): void {
+  const record: Record | undefined = existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, "utf8")) : undefined;
+  const compressed = new Map<string, Uint8Array>();
+  const pace = { mbps: 10, rttMs: 40 };
+  let wire: Wire = {};
+
+  createServer(certificate(), (request, response) => {
+    const url = new URL(request.url ?? "/", "https://127.0.0.1");
+    if (url.pathname === "/__pace") {
+      pace.mbps = Number(url.searchParams.get("mbps") ?? pace.mbps);
+      pace.rttMs = Number(url.searchParams.get("rtt") ?? pace.rttMs);
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(pace));
+      return;
+    }
+    if (url.pathname === "/__pace/wire") {
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(wire));
+      wire = {};
+      return;
+    }
+    const resolved = normalize(join(pages, url.pathname));
+    const file = url.pathname.endsWith("/") ? join(resolved, "index.html") : resolved;
+    if (!file.startsWith(pages) || !existsSync(file) || statSync(file).isDirectory()) {
+      response.writeHead(404).end();
+      return;
+    }
+    const accepts = String(request.headers["accept-encoding"] ?? "");
+    const ext = extname(file);
+    const recorded = record?.mode === "preview" ? record.files[url.pathname] : undefined;
+    if (record?.mode === "preview" && url.pathname.startsWith("/demo/") && !recorded) {
+      response.writeHead(500).end(`${url.pathname} has no recorded preview payload in ${RECORD}`);
+      return;
+    }
+    let body: Uint8Array = readFileSync(file);
+    let encoding = "identity";
+    let type = TYPES[ext] ?? "application/octet-stream";
+    if (recorded) {
+      if (recorded.encoding !== "identity" && !accepts.includes(recorded.encoding)) {
+        response.writeHead(500).end(`${url.pathname} was recorded as ${recorded.encoding}, and the request accepts ${accepts}`);
+        return;
+      }
+      body = readFileSync(join(RECORDED, recorded.body));
+      encoding = recorded.encoding;
+      type = recorded.type;
+    } else if (record?.mode === "calibrate" && COMPRESSED.has(ext) && accepts.includes("br")) {
+      const cached = compressed.get(file) ?? brotli(body, record.quality);
+      compressed.set(file, cached);
+      body = cached;
+      encoding = "br";
+    }
+    wire[url.pathname] = { encoding, bytes: body.length };
+    const headers = { ...headersFor(url.pathname), "content-type": type, "content-length": String(body.length), ...(encoding === "identity" ? {} : { "content-encoding": encoding }) };
+    setTimeout(() => {
+      response.writeHead(200, headers);
+      void paced(response, body, pace.mbps);
+    }, pace.rttMs);
+  }).listen(port, "127.0.0.1", () => console.log(`pace: https://127.0.0.1:${port}, ${record?.mode ?? "no record, identity"}`));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) serve(join(process.cwd(), ".pages"));

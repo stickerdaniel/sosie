@@ -7,3 +7,6 @@
 /playwright-report/
 /.wrangler/
 /static/renders/
+/static/demo/
+/src/lib/sosie/assets.gen.ts
+/tests/bench/recorded/

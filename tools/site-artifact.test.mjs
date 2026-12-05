@@ -477,6 +477,13 @@ test("a replay test build fails", () => {
   rejects(artifact({ files, directories: false }), /build\/replay-test\/wasm\/sosie_web_bg\.wasm: replay test build/);
 });
 
+test("a demo test page or fault fixture fails", () => {
+  for (const path of ["demo-test/page.js", "demo/faults/flipped.ttf"]) {
+    const files = { ...BUILD, [path]: BUILD["index.html"] };
+    rejects(artifact({ files, directories: false }), new RegExp(`build/${path.replaceAll(".", "\\.")}: demo test fixture`));
+  }
+});
+
 test("a module declaring the replay test exports fails", () => {
   const types = "export class Resolve {\n  free(): void;\n}\n";
   const clean = artifact({ files: { ...BUILD, "wasm/sosie_web.d.ts": types } });

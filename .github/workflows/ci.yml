@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Path classifier, site artifact and zone rule tests
-        run: node --test tools/changes.test.mjs tools/site-artifact.test.mjs tools/zone-rules.test.mjs
+        run: node --test tools/changes.test.mjs tools/site-artifact.test.mjs tools/zone-rules.test.mjs tools/trace-renders.test.mjs
       - id: paths
         name: Changed paths
         env:
@@ -176,6 +176,8 @@ jobs:
         run: cargo build --release --locked -p sosie-cli
       - name: Site slots against their lock, natively
         run: node tools/slots.mjs --check target/release/sosie
+      - name: Trace renders against their lock, natively
+        run: node tools/trace-renders.mjs --check target/release/sosie
       - name: Install
         working-directory: crates/sosie-web/tests/browser
         run: bun install --frozen-lockfile
@@ -223,6 +225,8 @@ jobs:
           fi
       - name: Install
         run: bun install --frozen-lockfile
+      - name: Demo assets
+        run: bun run demo
       - name: Types
         run: bun run check
       - name: Lint

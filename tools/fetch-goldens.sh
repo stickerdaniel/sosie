@@ -3,7 +3,7 @@ set -euo pipefail
 
 lock="tests/golden/pixels.lock.json"
 dest="${GOLDENS_DIR:-target/goldens}"
-repo="${GOLDENS_REPO:-${GITHUB_REPOSITORY:-stickerdaniel/sosie}}"
+repo="${GOLDENS_REPO:-$(jq -r .repository "$lock")}"
 mkdir -p "$dest"
 
 sha256() {

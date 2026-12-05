@@ -25,10 +25,11 @@ export function bulletSentences(changelog) {
   const bullets = [];
   let open = false;
   for (const row of changelog.split("\n")) {
-    if (row.startsWith("- ")) bullets.push(row.slice(2).trim());
-    else if (open && /^\s+\S/.test(row)) bullets[bullets.length - 1] += ` ${row.trim()}`;
-    else open = false;
-    open ||= row.startsWith("- ");
+    const bullet = /^[-*] /.test(row);
+    const continued = open && /^\s+\S/.test(row);
+    if (bullet) bullets.push(row.slice(2).trim());
+    else if (continued) bullets[bullets.length - 1] += ` ${row.trim()}`;
+    open = bullet || continued;
   }
   return bullets.map((bullet) => bullet.replace(CREDIT, ""));
 }

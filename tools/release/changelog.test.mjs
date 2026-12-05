@@ -328,12 +328,13 @@ test("a bullet counts its sentence without the PR links and the author", () => {
 - ${"b".repeat(45)}
   ${"c".repeat(45)} (${link(82)}, ${link(83)} by @renovate[bot])
 - ${"d".repeat(80)}${foreign}
+* ${"e".repeat(91)}
 
 [0.5.0]: https://github.com/stickerdaniel/sosie/compare/v0.4.0...v0.5.0
 `;
   assert.deepEqual(
     bulletSentences(changelog).map((sentence) => [...sentence].length),
-    [90, 91, 80 + foreign.length],
+    [90, 91, 80 + foreign.length, 91],
   );
 });
 

@@ -4,12 +4,12 @@
   "element": null,
   "page": {
     "kind": "issue",
-    "number": 22,
-    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+    "number": 23,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/23"
   },
-  "id": 7441144963,
-  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7441144963",
-  "createdAt": "2026-12-05T16:14:52Z",
+  "id": 7442897463,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/23#issuecomment-7442897463",
+  "createdAt": "2026-12-05T18:10:44Z",
   "body": "<s>Struck text with <a href=\"https://example.com/docs\">an external link</a> inside</s>, <del>a [Markdown link](https://example.com/guide) in del</del> and ~~a GFM strike over [a link](https://example.com/plain)~~.",
   "bodyHtml": "<p dir=\"auto\"><s>Struck text with <a href=\"https://example.com/docs\" rel=\"nofollow\">an external link</a> inside</s>, <del>a <a href=\"https://example.com/guide\" rel=\"nofollow\">Markdown link</a> in del</del> and <del>a GFM strike over <a href=\"https://example.com/plain\" rel=\"nofollow\">a link</a></del>.</p>",
   "markdownHtml": "<p dir=\"auto\"><s>Struck text with <a href=\"https://example.com/docs\" rel=\"nofollow\">an external link</a> inside</s>, <del>a <a href=\"https://example.com/guide\" rel=\"nofollow\">Markdown link</a> in del</del> and <del>a GFM strike over <a href=\"https://example.com/plain\" rel=\"nofollow\">a link</a></del>.</p>"

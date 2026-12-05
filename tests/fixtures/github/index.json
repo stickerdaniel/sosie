@@ -825,18 +825,6 @@
       "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7439875336",
       "createdAt": "2026-12-05T14:47:58Z"
     },
-    "l09-strike-link": {
-      "page": "md-issue-l",
-      "id": 7441144963,
-      "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7441144963",
-      "createdAt": "2026-12-05T16:14:52Z"
-    },
-    "l10-strike-code": {
-      "page": "md-issue-l",
-      "id": 7441146010,
-      "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7441146010",
-      "createdAt": "2026-12-05T16:14:56Z"
-    },
     "l11-italic-code": {
       "page": "md-issue-l",
       "id": 7441391760,
@@ -848,6 +836,25 @@
       "id": 7441393003,
       "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7441393003",
       "createdAt": "2026-12-05T16:32:37Z"
+    },
+    "md-issue-s": {
+      "kind": "issue",
+      "number": 23,
+      "id": 6815576139,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/23",
+      "createdAt": "2026-12-05T18:10:40Z"
+    },
+    "l09-strike-link": {
+      "page": "md-issue-s",
+      "id": 7442897463,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/23#issuecomment-7442897463",
+      "createdAt": "2026-12-05T18:10:44Z"
+    },
+    "l10-strike-code": {
+      "page": "md-issue-s",
+      "id": 7442898714,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/23#issuecomment-7442898714",
+      "createdAt": "2026-12-05T18:10:48Z"
     }
   },
   "review": {

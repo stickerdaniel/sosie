@@ -133,10 +133,15 @@ export const LEGACY = [
   { key: "l06-tt-heading", body: "### A heading with <tt>tt</tt> and <code>code</code>\n\nA paragraph with <tt>tt</tt> and <code>code</code> side by side." },
   { key: "l07-mixed", body: "<b>bold <i>bold italic <s>bold italic struck</s></i></b>, <strong><b>strong around b</b></strong>, <em><i>em around i</i></em>, <b><tt>tt in b</tt></b>, <i><code>code in i</code></i> and <del><strike>strike in del</strike></del>." },
   { key: "l08-link-in-b", body: "<b><a href=\"https://example.com/docs\">an external link in b</a></b>, <b>[a Markdown link in b](https://example.com/guide)</b> and <i>https://example.com/plain</i> in i." },
-  { key: "l09-strike-link", body: "<s>Struck text with <a href=\"https://example.com/docs\">an external link</a> inside</s>, <del>a [Markdown link](https://example.com/guide) in del</del> and ~~a GFM strike over [a link](https://example.com/plain)~~." },
-  { key: "l10-strike-code", body: "<del>Struck text with <code>inline code</code> inside</del>, <s>an s tag with <tt>tt text</tt> inside</s>, <strike><code>code</code> at the start</strike> and ~~a GFM strike with `code` too~~." },
   { key: "l11-italic-code", body: `*Emphasis with \`code\` inside*, _\`code\` as the whole emphasis_, <em><tt>tt in em</tt></em>, <i><tt>tt in i</tt></i>, <em>em around <i><code>code in i</code></i></em> and *a [link with \`code\`](https://example.com/docs) in emphasis*.\n\n${f}rst\nA line with *italic* and **bold** text.\n${f}` },
   { key: "l12-bold-italic-code", body: "### *A heading with `code` in emphasis*\n\n***`code` in strong emphasis***, <b><i><code>code in b and i</code></i></b>, <strong><em><tt>tt in strong and em</tt></em></strong> and <i><b><tt>tt in i and b</tt></b></i>." },
+];
+
+export const STRIKE_ISSUE = { key: "md-issue-s", title: "Strike line fixtures", body: "Comments on this issue are strike line fixtures for sosie. Each one is test data." };
+
+export const STRIKE = [
+  { key: "l09-strike-link", body: "<s>Struck text with <a href=\"https://example.com/docs\">an external link</a> inside</s>, <del>a [Markdown link](https://example.com/guide) in del</del> and ~~a GFM strike over [a link](https://example.com/plain)~~." },
+  { key: "l10-strike-code", body: "<del>Struck text with <code>inline code</code> inside</del>, <s>an s tag with <tt>tt text</tt> inside</s>, <strike><code>code</code> at the start</strike> and ~~a GFM strike with `code` too~~." },
 ];
 
 export const TABLES = [

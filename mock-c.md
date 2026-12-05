@@ -8,8 +8,10 @@ GitHub comments as images, without a browser.
 
 sosie draws issue comments, review threads and whole reviews the way github.com draws them, in light and dark. One binary does it, with no Chromium and no screenshots. An agent can check its comment as an image before it posts it, or send you the image and post after your OK.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp"><img src="docs/readme/hero-light.webp" width="100%" alt="A review comment with a suggested change, drawn by sosie"></picture></p>
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://sosie.page/renders/issue-comment-390-dark.webp"><img align="top" src="https://sosie.page/renders/issue-comment-390-light.webp" width="32%" alt="An issue comment"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://sosie.page/renders/pull-request-comment-390-dark.webp"><img align="top" src="https://sosie.page/renders/pull-request-comment-390-light.webp" width="32%" alt="A pull request comment"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://sosie.page/renders/review-comment-390-dark.webp"><img align="top" src="https://sosie.page/renders/review-comment-390-light.webp" width="32%" alt="A review comment"></picture></p>
+<table>
+<tr><td colspan="3"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp"><img src="docs/readme/hero-light.webp" width="100%" alt="A review comment with a suggested change, drawn by sosie"></picture></td></tr>
+<tr><td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://sosie.page/renders/issue-comment-390-dark.webp"><img src="https://sosie.page/renders/issue-comment-390-light.webp" width="100%" alt="An issue comment"></picture></td><td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://sosie.page/renders/pull-request-comment-390-dark.webp"><img src="https://sosie.page/renders/pull-request-comment-390-light.webp" width="100%" alt="A pull request comment"></picture></td><td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://sosie.page/renders/review-comment-390-dark.webp"><img src="https://sosie.page/renders/review-comment-390-light.webp" width="100%" alt="A review comment"></picture></td></tr>
+</table>
 
 ## Install
 

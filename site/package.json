@@ -11,10 +11,11 @@
     "bun": ">=1.4.5"
   },
   "scripts": {
-    "build": "bun scripts/renders.ts && vite build",
+    "build": "bun scripts/renders.ts && vite build && bun auth/build.ts",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint --max-warnings 0 .",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:auth": "bun test ./auth/"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

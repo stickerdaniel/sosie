@@ -179,13 +179,12 @@ export function validate(zip, digest) {
   for (const path of files.keys()) {
     if (!listed.has(path)) throw new Error(`build/${path}: not listed in manifest.sha256`);
   }
-  for (const path of ["_headers", "index.html"]) {
+  for (const path of ["_headers", "index.html", "_worker.js", "_routes.json"]) {
     if (!files.has(path)) throw new Error(`build/${path} is missing`);
   }
-  if (files.has("_worker.js") !== files.has("_routes.json")) throw new Error("build/_worker.js and build/_routes.json ship only together");
   const worker = files.get("_worker.js");
-  if (worker && !(worker.length && isUtf8(worker))) throw new Error("build/_worker.js: empty or not UTF-8");
-  if (files.has("_routes.json") && files.get("_routes.json").toString("latin1") !== ROUTES) throw new Error(`build/_routes.json: differs from ${ROUTES}`);
+  if (!(worker.length && isUtf8(worker))) throw new Error("build/_worker.js: empty or not UTF-8");
+  if (files.get("_routes.json").toString("latin1") !== ROUTES) throw new Error(`build/_routes.json: differs from ${ROUTES}`);
   if (![...files.keys()].some((path) => /^wasm\/[^/]+\.wasm$/.test(path))) throw new Error("build/wasm/*.wasm is missing");
   return { files, manifest };
 }

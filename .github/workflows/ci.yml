@@ -231,6 +231,15 @@ jobs:
         run: shellcheck -s sh static/install
       - name: Wrangler refuses imports in an unbundled _worker.js
         run: node --test ../tools/pages-no-bundle.test.mjs
+      - name: Auth worker tests
+        run: |
+          bun test ./auth/ --reporter=junit --reporter-outfile="$RUNNER_TEMP/auth.xml"
+          ran=$(grep -o '<testsuite name="[^"]*\.test\.ts"' "$RUNNER_TEMP/auth.xml" | cut -d'"' -f2 | LC_ALL=C sort | tr '\n' ' ')
+          expected="auth/build.test.ts auth/jar.test.ts auth/seal.test.ts auth/worker.test.ts "
+          if [ "$ran" != "$expected" ]; then
+            echo "::error::the auth step ran [$ran], expected [$expected]"
+            exit 1
+          fi
       - name: Build
         run: bun run build
       - name: Replay test module

@@ -192,7 +192,7 @@ test("check refuses malformed fragments whatever the title", () => {
   assert.deepEqual(errorsFor(added("90.feat.md", `${"ä".repeat(90)}\n`)), []);
   assert.match(errorsFor(added("90.feat.md", "Tables render (#68).\n"))[0], /PR link/);
   assert.match(errorsFor(added("90.feat.md", "Tables render, see /pull/68.\n"))[0], /PR link/);
-  assert.deepEqual(errorsFor(added("90.feat.md", "`sosie chart` draws bars in `#1f883d`.\n")), []);
+  assert.deepEqual(errorsFor(added("90.feat.md", "`sosie chart` draws bars in #1f883d and `#238636`.\n")), []);
   assert.match(errorsFor({ ...added("90.feat.md", ""), mode: "120000" })[0], /regular file/);
   assert.match(errorsFor({ path: "changelog.d", status: "A", mode: "100644", text: "x\n" })[0], /stay a directory/);
   assert.deepEqual(errorsFor({ path: "changelog.d/75.feat.md", status: "D" }), []);
@@ -264,6 +264,23 @@ test("the CI check fails a bump whose merge with main still holds a fragment", (
   const result = runCheck(dir, title, main, bump);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /leaves 90\.fix\.md in changelog\.d/);
+});
+
+test("the CI check treats a feature merged after a release as a feature, not a bump", () => {
+  const { dir, git } = repo();
+  git("checkout", "-qb", "feature");
+  writeFileSync(join(dir, "changelog.d", "90.feat.md"), "`sosie render` draws task lists.\n");
+  git("add", ".");
+  git("commit", "-qm", "feat(render): Draw task lists");
+  const feature = git("rev-parse", "HEAD");
+  git("checkout", "-q", "main");
+  writeFileSync(join(dir, "Cargo.toml"), 'version = "0.5.0"\n');
+  git("commit", "-qam", "chore(release): Bump the version to 0.5.0");
+  const main = git("rev-parse", "HEAD");
+  git("checkout", "-q", "--detach", feature);
+  git("merge", "-q", "--no-edit", main);
+  const result = runCheck(dir, "feat(render): Draw task lists", main, feature);
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test("the CI check reads a symlinked fragment as a link, not as its target", () => {

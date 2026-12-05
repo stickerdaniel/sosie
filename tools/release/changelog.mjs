@@ -39,7 +39,7 @@ export function fragmentError(name, text) {
   if (!line) return `${DIR}/${name}: write one sentence that says what changes for users`;
   const length = [...line].length;
   if (length > MAX_CHARS) return `${DIR}/${name}: ${length} characters, the limit is ${MAX_CHARS}; put details in the PR description`;
-  if (PR_LINK.test(line)) return `${DIR}/${name}: leave out the PR link, the release bump adds it`;
+  if (PR_LINK.test(line.replace(/`[^`]*`/g, ""))) return `${DIR}/${name}: leave out the PR link, the release bump adds it`;
   return null;
 }
 
@@ -171,8 +171,8 @@ export function checkCommand(root, [base, head]) {
     throw new ChangelogError("usage: PR_NUMBER=<n> PR_TITLE=<title> node tools/release/changelog.mjs check <base> <head>");
   }
   const errors = check({ number, title, files: changedFiles(root, base, head) });
-  const version = (rev) => /^version = "(.*)"$/m.exec(run("git", ["show", `${rev}:Cargo.toml`], root))?.[1];
-  if (version(base) !== version(head)) {
+  const version = (text) => /^version = "(.*)"$/m.exec(text)?.[1];
+  if (version(run("git", ["show", `${base}:Cargo.toml`], root)) !== version(readFileSync(join(root, "Cargo.toml"), "utf8"))) {
     const pending = readdirSync(join(root, DIR)).filter((name) => name !== "README.md");
     if (pending.length) errors.push(`this bump leaves ${pending.join(", ")} in ${DIR} after merging main; merge main, restore CHANGELOG.md and fold again`);
   }

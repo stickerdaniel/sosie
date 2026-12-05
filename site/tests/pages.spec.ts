@@ -77,7 +77,7 @@ for (const path of ["/", ...TRUST]) {
   }
 }
 
-test("the footer leads to each trust page, and each page names its operator", async ({ page }) => {
+test("the footer leads to each trust page, and Contact and Privacy name the operator's address", async ({ page }) => {
   await visit(page, "/", "light", 1440);
   for (const [label, path] of [["About", "/about"], ["Contact", "/contact"], ["Privacy", "/privacy"]] as const) {
     await page.getByRole("contentinfo").getByRole("link", { name: label, exact: true }).click();
@@ -85,8 +85,10 @@ test("the footer leads to each trust page, and each page names its operator", as
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.goBack();
   }
-  await page.goto("/contact");
-  await expect(page.locator("article")).toContainText("Daniel Sticker, Jülicher Str. 209q/s, 52070 Aachen, Germany.");
+  for (const path of ["/contact", "/privacy"]) {
+    await page.goto(path);
+    await expect(page.locator("article")).toContainText("Daniel Sticker, Jülicher Str. 209q/s, 52070 Aachen, Germany.");
+  }
 });
 
 test("Tab walks the home page in DOM order with a visible focus ring, and arrows move inside the switch and the tabs", async ({ page, browserName }) => {

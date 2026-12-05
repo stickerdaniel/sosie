@@ -103,8 +103,8 @@ export const pageMarkdown = (page: Page) =>
 
 export function llmsTxt(root: string): string {
   const readme = readFileSync(join(root, "README.md"), "utf8");
-  const at = readme.indexOf("\n## ") + 1;
-  if (at === 0) throw new Error("README.md: no second-level heading to put the agent guidance before");
+  const at = readme.indexOf("\n## Install\n") + 1;
+  if (at === 0) throw new Error("README.md: no Install section to put the agent guidance before");
   return absoluteLinks(root, readme.slice(0, at) + WHEN_TO_USE + readme.slice(at));
 }
 

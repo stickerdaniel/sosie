@@ -65,7 +65,7 @@ export const CONTACT = {
         [
           "Open an issue with the ",
           { text: "issue form", href: `${REPOSITORY}/issues/new/choose` },
-          ". Add the GitHub link or the JSON file you rendered, and the sosie version. With those I can draw the same image and compare it with github.com.",
+          ". Add the public GitHub link, or a small example that holds nothing private, and the sosie version. With those I can draw the same image and compare it with github.com.",
         ],
       ],
     },
@@ -123,8 +123,8 @@ export const PRIVACY = {
     {
       heading: "In your browser",
       paragraphs: [
-        ["The pages load fonts, images and scripts from sosie.page only. They send no request to GitHub or to any other host."],
-        ["The site stores your light or dark theme in your browser's local storage. That choice never leaves your browser."],
+        ["Apart from those error reports, the pages load fonts, images and scripts from sosie.page only. They send no request to GitHub or to any other host."],
+        ["The site keeps your light or dark theme in your browser's local storage. Your browser then loads the images for that theme from sosie.page."],
         ["The install scripts download sosie from GitHub's release servers, so GitHub sees that download under its own privacy statement."],
       ],
     },

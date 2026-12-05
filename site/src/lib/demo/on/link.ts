@@ -6,5 +6,6 @@ export function accepted(text: string): string | undefined {
   if (link.length > MAX_LINK || !URL.canParse(link)) return undefined;
   const url = new URL(link);
   if (url.protocol !== "https:" || url.hostname !== "github.com" || url.username || url.password || url.port) return undefined;
-  return link;
+  url.search = "";
+  return url.href;
 }

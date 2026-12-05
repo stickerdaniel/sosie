@@ -105,7 +105,7 @@ fn gif_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
         .ok_or_else(|| ImageError::Corrupt("GIF without a frame".to_string()))?;
     let (left, top) = (usize::from(frame.left), usize::from(frame.top));
     let fw = usize::from(frame.width);
-    if fw == 0 || frame.buffer.len() != fw * usize::from(frame.height) * 4 {
+    if fw == 0 || frame.height == 0 || frame.buffer.len() != fw * usize::from(frame.height) * 4 {
         return Err(ImageError::Corrupt("GIF frame without pixels".to_string()));
     }
     for (y, row) in frame.buffer.chunks_exact(fw * 4).enumerate() {
@@ -408,20 +408,24 @@ mod tests {
 
     #[test]
     fn a_gif_frame_without_pixels_is_corrupt() {
-        let mut bytes = Vec::new();
-        {
-            let mut encoder =
-                gif::Encoder::new(&mut bytes, 2, 2, &[0, 0, 0, 255, 255, 255]).unwrap();
-            let frame = gif::Frame {
-                interlaced: true,
-                ..gif::Frame::default()
-            };
-            encoder.write_frame(&frame).unwrap();
+        for (width, height) in [(0, 0), (2, 0)] {
+            let mut bytes = Vec::new();
+            {
+                let mut encoder =
+                    gif::Encoder::new(&mut bytes, 2, 2, &[0, 0, 0, 255, 255, 255]).unwrap();
+                let frame = gif::Frame {
+                    width,
+                    height,
+                    interlaced: true,
+                    ..gif::Frame::default()
+                };
+                encoder.write_frame(&frame).unwrap();
+            }
+            assert!(matches!(
+                decode_media(&bytes, &Limits::default()),
+                Err(ImageError::Corrupt(_))
+            ));
         }
-        assert!(matches!(
-            decode_media(&bytes, &Limits::default()),
-            Err(ImageError::Corrupt(_))
-        ));
     }
 
     #[test]

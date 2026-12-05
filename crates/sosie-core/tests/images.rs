@@ -273,18 +273,46 @@ fn images_past_the_retained_budget_are_absent_in_body_order() {
 }
 
 #[test]
-fn an_svg_image_shows_its_alt_text_without_the_icon() {
+fn an_svg_image_shows_its_alt_text_and_other_markup_the_icon() {
     let fonts = all_fonts();
     let f = fixture("f04-image");
-    let svg = with(&f, |_| {
-        Some(Fetched::Loaded(Arc::from(
-            &b"<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>"[..],
-        )))
-    });
+    let answer = |body: &'static [u8]| with(&f, move |_| Some(Fetched::Loaded(Arc::from(body))));
+    let svg = answer(b"<!-- logo -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
     let out = render(&fonts, &f, Theme::Light, svg);
     assert!(missing(&out), "{:?}", out.report.warnings);
     assert!(drawn(&out).is_empty());
     assert_eq!(texts(&out), ["An image: octocat"]);
+    let error = answer(b"<?xml version=\"1.0\"?><Error><Code>AccessDenied</Code></Error>");
+    let out = render(&fonts, &f, Theme::Light, error);
+    assert_eq!(drawn(&out).len(), 1);
+}
+
+#[test]
+fn a_refused_image_repeated_spends_no_further_decode() {
+    let fonts = all_fonts();
+    let card = fixture("i01-image-in-text");
+    let octocat = fixture("f04-image");
+    let html = format!("{}{}{}", card.body_html, card.body_html, octocat.body_html);
+    let media = Media::new(
+        [&card, &octocat]
+            .into_iter()
+            .flat_map(|f| &f.media)
+            .map(|(url, file)| (url.clone(), Fetched::Loaded(pinned(file).into()))),
+    );
+    let (card_bytes, octocat_bytes) = (240 * 160 * 4, 64 * 64 * 4);
+    let opts = Options {
+        media,
+        limits: Limits {
+            max_media_retained: octocat_bytes,
+            max_media_decoded: 2 * card_bytes + octocat_bytes - 4,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let images = drawn(&out);
+    assert_eq!(images.len(), 1);
+    assert_eq!((images[0].width, images[0].height), (64, 64));
 }
 
 #[test]
@@ -307,6 +335,7 @@ fn a_repeated_image_decodes_once_within_the_decode_budget() {
     let out = render_with(one);
     assert_eq!(drawn(&out).len(), 3);
     assert_eq!(out.media.decoded, one);
+    assert!(drawn(&render_with(one - 4)).is_empty());
     let none = render_with(0);
     assert!(drawn(&none).is_empty());
     assert!(missing(&none), "{:?}", none.report.warnings);

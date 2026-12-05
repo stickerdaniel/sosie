@@ -511,7 +511,7 @@ struct Engine<'a> {
     limits: &'a Limits,
     spent: MediaSpent,
     natural: HashMap<String, Result<(u32, u32), Failed>>,
-    drawn: HashMap<(String, u32, u32), Arc<Bitmap>>,
+    drawn: HashMap<(String, u32, u32), Option<Arc<Bitmap>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -2263,10 +2263,16 @@ impl<'a> Engine<'a> {
     }
 
     fn decode(&mut self, bytes: &[u8]) -> Result<Bitmap, Failed> {
-        if self.spent.decoded >= self.limits.max_media_decoded {
-            return Err(Failed::Absent);
-        }
-        let bitmap = decode_media(bytes, self.limits).map_err(|e| match e {
+        let left = self
+            .limits
+            .max_media_decoded
+            .saturating_sub(self.spent.decoded)
+            / 4;
+        let limits = Limits {
+            max_media_pixels: self.limits.max_media_pixels.min(left),
+            ..*self.limits
+        };
+        let bitmap = decode_media(bytes, &limits).map_err(|e| match e {
             ImageError::Corrupt(_) => Failed::Broken,
             ImageError::Unsupported if !is_svg(bytes) => Failed::Broken,
             _ => Failed::Absent,
@@ -2307,7 +2313,8 @@ impl<'a> Engine<'a> {
         let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
         let at = (url.to_string(), target.0, target.1);
         let bitmap = match self.drawn.get(&at) {
-            Some(bitmap) => bitmap.clone(),
+            Some(Some(bitmap)) => bitmap.clone(),
+            Some(None) => return Shown::Absent,
             None => {
                 let Some(full) = decoded.or_else(|| self.decode(bytes).ok()) else {
                     return Shown::Absent;
@@ -2315,11 +2322,12 @@ impl<'a> Engine<'a> {
                 let bitmap = mip(full, target.0, target.1);
                 let retained = self.spent.retained + bitmap.premultiplied.len() as u64;
                 if retained > self.limits.max_media_retained {
+                    self.drawn.insert(at, None);
                     return Shown::Absent;
                 }
                 self.spent.retained = retained;
                 let bitmap = Arc::new(bitmap);
-                self.drawn.insert(at, bitmap.clone());
+                self.drawn.insert(at, Some(bitmap.clone()));
                 bitmap
             }
         };
@@ -3083,11 +3091,8 @@ fn alpha(n: i64) -> String {
 }
 
 fn is_svg(bytes: &[u8]) -> bool {
-    let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let start = text
-        .iter()
-        .position(|b| !b.is_ascii_whitespace())
-        .unwrap_or(text.len());
-    let head = &text[start..text.len().min(start + 5)];
-    head.eq_ignore_ascii_case(b"<?xml") || head[..head.len().min(4)].eq_ignore_ascii_case(b"<svg")
+    let head = &bytes[..bytes.len().min(4096)];
+    let text = head.strip_prefix(b"\xef\xbb\xbf").unwrap_or(head);
+    text.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'<')
+        && text.windows(4).any(|w| w.eq_ignore_ascii_case(b"<svg"))
 }

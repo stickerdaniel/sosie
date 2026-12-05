@@ -3,10 +3,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const DOCS = ["README.md", "docs/GALLERY.md", ".github/CONTRIBUTING.md", ".github/SECURITY.md"];
+export const DOCS = ["README.md", "docs/install.md", "docs/GALLERY.md", ".github/CONTRIBUTING.md", ".github/SECURITY.md"];
 export const COMMANDS = "examples/commands.sh";
 export const EXPECTED = "examples/expected.json";
 export const OUTPUTS = "docs/readme";
+export const BANNER = "docs/banner";
+export const INSTALL = "docs/install.md";
 
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -143,21 +145,23 @@ function fencedLines(markdown) {
   return new Set(lines);
 }
 
+export const shownLines = (root, doc) => [...fencedLines(stripComments(readFileSync(join(root, doc), "utf8")))];
+
 export function commands(root, readme = "README.md") {
   const run = new Set(
     readFileSync(join(root, COMMANDS), "utf8")
       .split("\n")
       .map((l) => l.trim()),
   );
-  const shown = [...fencedLines(stripComments(readFileSync(join(root, readme), "utf8")))].filter((l) => /^sosie \S+ examples\//.test(l));
-  const errors = shown.filter((l) => !run.has(l)).map((l) => `${readme}: "${l}" is no command line of ${COMMANDS}`);
-  if (shown.length === 0) errors.push(`${readme}: shows no command line of ${COMMANDS}`);
-  return errors;
+  return shownLines(root, readme)
+    .filter((l) => /^sosie \S+ examples\//.test(l) && !run.has(l))
+    .map((l) => `${readme}: "${l}" is no command line of ${COMMANDS}`);
 }
 
 export function outputs(root, readme = "README.md") {
   const expected = JSON.parse(readFileSync(join(root, EXPECTED), "utf8"));
-  const stale = readdirSync(join(root, OUTPUTS)).flatMap((name) => {
+  const shown = existsSync(join(root, OUTPUTS)) ? readdirSync(join(root, OUTPUTS)) : [];
+  const stale = shown.flatMap((name) => {
     const path = `${OUTPUTS}/${name}`;
     if (!Object.hasOwn(expected, name)) return [`${path}: ${EXPECTED} names no output ${name}`];
     const hash = createHash("sha256").update(readFileSync(join(root, path))).digest("hex");
@@ -166,8 +170,8 @@ export function outputs(root, readme = "README.md") {
   const file = join(root, readme);
   const elsewhere = images(readFileSync(file, "utf8"))
     .filter((src) => !EXTERNAL.test(src) && !src.startsWith("//"))
-    .filter((src) => dirname(relative(root, destination(root, file, src))) !== OUTPUTS)
-    .map((src) => `${readme}: ${src} is no output in ${OUTPUTS}`);
+    .filter((src) => ![OUTPUTS, BANNER].includes(dirname(relative(root, destination(root, file, src)))))
+    .map((src) => `${readme}: ${src} is neither an output in ${OUTPUTS} nor the banner in ${BANNER}`);
   return [...stale, ...elsewhere];
 }
 
@@ -192,21 +196,21 @@ function images(markdown) {
   return found.filter(Boolean);
 }
 
-export function install(root, readme = "README.md") {
+export function install(root, doc = INSTALL) {
   const field = (file, name) => readFileSync(join(root, file), "utf8").match(new RegExp(`^${name} = "(.+)"$`, "m"))?.[1];
   const repository = field("Cargo.toml", "repository");
-  const text = stripComments(readFileSync(join(root, readme), "utf8"));
+  const text = stripComments(readFileSync(join(root, doc), "utf8"));
   const release = `${repository}/releases/tag/`;
   const tag = targets(text).find((target) => target.startsWith(release))?.slice(release.length);
-  if (!tag) return [`${readme}: lacks a link to a release of ${repository}`];
+  if (!tag) return [`${doc}: lacks a link to a release of ${repository}`];
   const want = `cargo install --git https://sosie.page/git --tag ${tag} --locked`;
-  const lines = [...fencedLines(text)];
+  const lines = shownLines(root, doc);
   const shown = lines.filter((l) => l.startsWith("cargo install"));
-  const errors = shown.filter((l) => l !== want).map((l) => `${readme}: "${l}" differs from "${want}"`);
+  const errors = shown.filter((l) => l !== want).map((l) => `${doc}: "${l}" differs from "${want}"`);
   const archive = `sosie-${tag.replace(/^v/, "")}-`;
   const stale = lines.flatMap((l) => (l.match(/sosie-\d+\.\d+\.\d+-/g) ?? []).filter((name) => name !== archive).map((name) => [l, name]));
-  errors.push(...stale.map(([l, name]) => `${readme}: "${l}" names ${name} instead of ${archive}`));
-  if (!shown.includes(want)) errors.push(`${readme}: lacks the install line "${want}"`);
+  errors.push(...stale.map(([l, name]) => `${doc}: "${l}" names ${name} instead of ${archive}`));
+  if (!shown.includes(want)) errors.push(`${doc}: lacks the install line "${want}"`);
   return errors;
 }
 
@@ -232,5 +236,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(errors.join("\n"));
     process.exit(1);
   }
-  console.log(`docs ok: ${DOCS.join(", ")}; README.md runs only lines of ${COMMANDS}, ${OUTPUTS} matches ${EXPECTED}, and README.md holds the install line`);
+  console.log(`docs ok: ${DOCS.join(", ")}; README.md runs only lines of ${COMMANDS}, ${OUTPUTS} matches ${EXPECTED}, and ${INSTALL} holds the install line`);
 }

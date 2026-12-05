@@ -83,6 +83,7 @@ pub const COMMANDS: [Command; 4] = [
         details: concat!(
             r#"Renders metric bars in light and dark at dpr 2, writes
 <out-prefix>-light.<ext> and <out-prefix>-dark.<ext> and prints both paths.
+metrics.json of - reads stdin.
 
 metrics.json: { "title"?: string, "metrics": [{ "name": string, "unit": string, "before": number, "after": number, "lowerIsBetter": boolean }] }
 
@@ -117,7 +118,8 @@ written. A single word wider than 250 px is a metrics.json error.
         options: &[],
         summary: "Resolve a spec through GitHub's API into resolved JSON",
         details: r#"Renders the body of spec.json with POST /markdown in the context of its
-repository and writes resolved.json. A resolved.json of - prints the JSON to
+repository and writes resolved.json. It creates nothing on GitHub. A
+spec.json of - reads stdin, and a resolved.json of - prints the JSON to
 stdout instead of the path.
 
 spec.json: { "repo": "owner/name", "issue"?: number, "body": string,

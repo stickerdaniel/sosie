@@ -137,6 +137,13 @@ export const LEGACY = [
   { key: "l12-bold-italic-code", body: "### *A heading with `code` in emphasis*\n\n***`code` in strong emphasis***, <b><i><code>code in b and i</code></i></b>, <strong><em><tt>tt in strong and em</tt></em></strong> and <i><b><tt>tt in i and b</tt></b></i>." },
 ];
 
+export const STRIKE_ISSUE = { key: "md-issue-s", title: "Strike line fixtures", body: "Comments on this issue are strike line fixtures for sosie. Each one is test data." };
+
+export const STRIKE = [
+  { key: "l09-strike-link", body: "<s>Struck text with <a href=\"https://example.com/docs\">an external link</a> inside</s>, <del>a [Markdown link](https://example.com/guide) in del</del> and ~~a GFM strike over [a link](https://example.com/plain)~~." },
+  { key: "l10-strike-code", body: "<del>Struck text with <code>inline code</code> inside</del>, <s>an s tag with <tt>tt text</tt> inside</s>, <strike><code>code</code> at the start</strike> and ~~a GFM strike with `code` too~~." },
+];
+
 export const TABLES = [
   { key: "t01-table-align", body: "| Left | Center | Right | Default |\n| :--- | :---: | ---: | --- |\n| a | bb | ccc | dddd |\n| longer left text | mid | 12.5 | plain |\n| x | centered cell | 1,234.56 | y |" },
   { key: "t02-table-inline", body: "| Cell | Content |\n| --- | --- |\n| code | `render_markdown` and `Options` |\n| link | [the canary](https://github.com/stickerdaniel/sosie-canary) |\n| emphasis | **bold**, *italic* and ~~struck~~ |\n| emoji | :rocket: :white_check_mark: |\n| break | first line<br>second line |\n| empty |  |" },

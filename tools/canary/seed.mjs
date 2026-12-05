@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B, IMAGE_ISSUE, IMAGES, LEGACY_ISSUE, LEGACY } from "./fixtures/markdown.mjs";
+import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B, IMAGE_ISSUE, IMAGES, LEGACY_ISSUE, LEGACY, STRIKE_ISSUE, STRIKE } from "./fixtures/markdown.mjs";
 import { download, isMedia, key, redact, sources } from "../oracle/media.mjs";
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
@@ -80,8 +80,9 @@ function pages() {
   out.push({ page: TASK_PULL_B.key, comments: TASKS_PULL_B.map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: IMAGE_ISSUE.key, comments: IMAGES.map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: LEGACY_ISSUE.key, comments: LEGACY.map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: STRIKE_ISSUE.key, comments: STRIKE.map((c) => ({ ...c, suite: "parity" })) });
   const placed = out.flatMap((p) => p.comments).length;
-  const total = SUPPORTED.length + FALLBACK.length + TABLES.length + TASKS_ISSUE.length + TASKS_PULL.length + TASKS_ISSUE_B.length + TASKS_PULL_B.length + IMAGES.length + LEGACY.length;
+  const total = SUPPORTED.length + FALLBACK.length + TABLES.length + TASKS_ISSUE.length + TASKS_PULL.length + TASKS_ISSUE_B.length + TASKS_PULL_B.length + IMAGES.length + LEGACY.length + STRIKE.length;
   if (placed !== total) throw new Error(`placed ${placed} of ${total} fixtures`);
   if (out.some((p) => p.comments.length > PER_PAGE)) throw new Error(`a page holds more than ${PER_PAGE} fixtures`);
   return out;
@@ -195,7 +196,7 @@ async function pull(p) {
 }
 
 async function main() {
-  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B, IMAGE_ISSUE, LEGACY_ISSUE]) {
+  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B, IMAGE_ISSUE, LEGACY_ISSUE, STRIKE_ISSUE]) {
     await write(issue.key, "POST", `/repos/${REPO}/issues`, { title: issue.title, body: issue.body }, (j) => ({ kind: "issue", number: j.number, id: j.id, url: j.html_url }));
   }
   await pull(PULL);

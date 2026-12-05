@@ -1,0 +1,1 @@
+{"key":"l09-strike-link","variant":"light-390","box":{"x":33,"y":541,"w":324,"h":63},"blocks":[{"tag":"p","x":0,"y":0,"w":324,"h":63}],"texts":[{"tag":"p","lines":[{"text":"Struck text with an external link inside, a ","x":0,"w":264.766},{"text":"Markdown link in del and a GFM strike over a ","x":0,"w":295.281},{"text":"link.","x":0,"w":27.125}]}],"tasks":[],"maskRects":[]}

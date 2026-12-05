@@ -1,0 +1,1 @@
+{"key":"l10-strike-code","variant":"dark-800","box":{"x":41,"y":633,"w":454,"h":43.71875},"blocks":[{"tag":"p","x":0,"y":0,"w":454,"h":43.719}],"texts":[{"tag":"p","lines":[{"text":"Struck text with inline code inside, an s tag with tt text inside, ","x":0,"w":437.469},{"text":"code at the start and a GFM strike with code too.","x":4.75,"w":326.469}]}],"tasks":[],"maskRects":[]}

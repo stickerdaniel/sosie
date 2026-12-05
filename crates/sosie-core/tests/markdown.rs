@@ -17,12 +17,13 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 108;
+const PARITY_FIXTURES: usize = 110;
 const FALLBACK_FIXTURES: usize = 12;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
 const IMAGE_PAINT: f64 = 0.02;
 const MIN_IMAGES: usize = 48;
+const STRIKE_LIMIT: f64 = 0.008;
 
 #[derive(Deserialize)]
 struct FixturePage {
@@ -235,7 +236,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_108_parity_and_12_fallback_bodies() {
+fn fixture_suites_hold_110_parity_and_12_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -1001,6 +1002,119 @@ fn legacy_inline_tags_draw_like_their_standard_twins() {
             assert!(
                 pixels(&wrap(legacy)) == pixels(&wrap(standard)),
                 "{block}: {legacy}"
+            );
+        }
+    }
+}
+
+fn pixels_of(rgba: &[u8], want: [u8; 4]) -> usize {
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| **p == want)
+        .count()
+}
+
+#[test]
+fn a_strike_line_keeps_its_color_over_a_link() {
+    let fonts = all_fonts();
+    for (theme, fg, accent) in [
+        (Theme::Light, [31, 35, 40, 255], [9, 105, 218, 255]),
+        (Theme::Dark, [240, 246, 252, 255], [68, 147, 248, 255]),
+    ] {
+        for tag in ["del", "s", "strike"] {
+            let body = format!(
+                r#"<p dir="auto"><{tag}><a href="https://example.com/docs" rel="nofollow">an external link</a></{tag}></p>"#
+            );
+            let out = render_markdown(&fonts, &body, &Options::new(454.0, theme)).unwrap();
+            assert!(warned(&out).is_empty(), "{body}: {:?}", warned(&out));
+            let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+            let count = |rgba: [u8; 4]| pixels_of(&pm.rgba, rgba);
+            assert!(
+                count(fg) > 100,
+                "{theme:?} {tag}: no strike line in the text color"
+            );
+            assert!(
+                count(accent) > 100,
+                "{theme:?} {tag}: no link in the accent color"
+            );
+        }
+    }
+}
+
+#[test]
+fn del_adds_its_own_strike_line_on_inline_code() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let fg = |inner: &str| {
+        let body = format!(r#"<p dir="auto">{inner}</p>"#);
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+        pixels_of(&pm.rgba, [31, 35, 40, 255])
+    };
+    for (del, s, own) in [
+        (
+            "<del>a <code>c d</code> b</del>",
+            "<s>a <code>c d</code> b</s>",
+            true,
+        ),
+        (
+            "<del><s>a <code>c d</code></s></del>",
+            "<s><s>a <code>c d</code></s></s>",
+            true,
+        ),
+        (
+            "<del>a <tt>c d</tt> b</del>",
+            "<s>a <tt>c d</tt> b</s>",
+            false,
+        ),
+        (
+            "<del>a <em><code>c d</code></em></del>",
+            "<s>a <em><code>c d</code></em></s>",
+            false,
+        ),
+        (
+            "<strike>a <code>c d</code> b</strike>",
+            "<s>a <code>c d</code> b</s>",
+            false,
+        ),
+    ] {
+        let (with, without) = (fg(del), fg(s));
+        assert_eq!(with > without + 50, own, "{del}: {with} against {without}");
+    }
+}
+
+#[test]
+fn strike_lines_over_links_and_code_match_their_captures() {
+    let Some(dir) = bundle() else {
+        println!("strike captures skipped: no bundle at target/goldens");
+        return;
+    };
+    let fonts = all_fonts();
+    let all = fixtures();
+    for key in ["l09-strike-link", "l10-strike-code"] {
+        let f = all.iter().find(|f| f.key == key).expect("strike fixture");
+        for variant in VARIANTS {
+            let cap: Capture = json(&format!("tests/golden/page/markdown/{variant}/{key}.json"));
+            let opts = Options {
+                page_y: cap.frame.y.rem_euclid(1.0),
+                ..f.options(cap.frame.w, theme(variant))
+            };
+            let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+            let (w, h, expected) =
+                decode_png(&std::fs::read(dir.join(format!("{variant}/{key}.png"))).unwrap());
+            let mut list = out.list.clone();
+            list.height = h as f32 / DPR;
+            list.width = w as f32 / DPR;
+            let pm = rasterize(&fonts, &list, DPR, &Limits::default()).unwrap();
+            let mask = vec![false; (w * h) as usize];
+            let (diff, pixels) = masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
+            let ratio = diff as f64 / pixels as f64;
+            println!("{variant}/{key}: {:.4} %", 100.0 * ratio);
+            assert!(
+                ratio <= STRIKE_LIMIT,
+                "{variant}/{key}: {:.4} %",
+                100.0 * ratio
             );
         }
     }

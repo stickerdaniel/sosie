@@ -27,6 +27,7 @@ const WEB = [
   "site/renders.lock.json",
   "site/scripts/renders.ts",
   "tools/slots.mjs",
+  "tools/trace-renders.mjs",
 ];
 
 const NOT_SITE = [

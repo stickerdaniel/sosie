@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 declare const Bun: {
@@ -30,4 +30,28 @@ for (const [entry, naming] of [
 ]) {
   const built = await Bun.build({ entrypoints: [entry!], outdir: REPLAY, naming: naming!, target: "browser", format: "esm" });
   if (!built.success) throw new Error(`${entry}: ${built.logs.map(String).join("\n")}`);
+}
+
+const DEMO = join(SERVED, "demo-test");
+const FAULTS = join(SERVED, "demo", "faults");
+const FONTS = "../assets/fonts";
+
+mkdirSync(DEMO, { recursive: true });
+cpSync("tests/demo/index.html", join(DEMO, "index.html"));
+const page = await Bun.build({ entrypoints: ["tests/demo/page.ts"], outdir: DEMO, naming: "page.js", target: "browser", format: "esm" });
+if (!page.success) throw new Error(`tests/demo/page.ts: ${page.logs.map(String).join("\n")}`);
+
+const emoji = readFileSync(join(FONTS, "NotoColorEmoji.ttf"));
+const flipped = Buffer.from(emoji);
+const middle = flipped.length >> 1;
+flipped[middle] = flipped[middle]! ^ 0xff;
+mkdirSync(FAULTS, { recursive: true });
+for (const [name, bytes] of [
+  ["flipped.ttf", flipped],
+  ["long.ttf", Buffer.concat([emoji, Buffer.alloc(64)])],
+  ["short.ttf", emoji.subarray(0, emoji.length >> 1)],
+  ["wrong.ttf", readFileSync(join(FONTS, "NotoSansArabic-Regular.ttf"))],
+  ["silent.js", Buffer.from("addEventListener(\"message\", () => undefined);\n")],
+] as const) {
+  writeFileSync(join(FAULTS, name), bytes);
 }

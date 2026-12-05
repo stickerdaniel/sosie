@@ -12,6 +12,10 @@ import { defaults, generate, load, verify } from "../scripts/renders.ts";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
 import { headerRules } from "./headers.ts";
+import { createHash } from "node:crypto";
+import { PACK_FILES, type Assets } from "../src/lib/sosie/assets.ts";
+import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
+import { adopt } from "./bench/record.ts";
 
 const site = resolve(".");
 const root = resolve("..");
@@ -39,6 +43,7 @@ test("_headers sets the planned policy on every path, caches hashed assets for a
     "/install": { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
     "/install.ps1": { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
     "/_app/immutable/*": { "cache-control": "public, max-age=31536000, immutable" },
+    "/demo/*": { "cache-control": "public, max-age=31536000, immutable" },
     "/index.md": { "content-type": "text/markdown; charset=utf-8", link: '<https://sosie.page/>; rel="canonical"' },
     "/_md/*": { "content-type": "text/markdown; charset=utf-8" },
     ...Object.fromEntries(
@@ -155,8 +160,8 @@ test("the build holds no replay-test path and the shipped module declares Resolv
   expect(types).not.toMatch(/\b(spec|calls)\(/);
 });
 
-test("each engine project lists the four transport spec files", () => {
-  const list = spawnSync("node_modules/.bin/playwright", ["test", "--list", "--reporter=json"], { encoding: "utf8", maxBuffer: 1 << 26 });
+function listed(config?: string): Map<string, Set<string>> {
+  const list = spawnSync("node_modules/.bin/playwright", ["test", "--list", "--reporter=json", ...(config ? ["--config", config] : [])], { encoding: "utf8", maxBuffer: 1 << 26 });
   expect(list.status, list.stderr).toBe(0);
   type Suite = { file: string; specs: Array<{ tests: Array<{ projectName: string }> }>; suites?: Suite[] };
   const listed = new Map<string, Set<string>>();
@@ -165,11 +170,104 @@ test("each engine project lists the four transport spec files", () => {
     for (const inner of suite.suites ?? []) walk({ ...inner, file: suite.file });
   };
   for (const suite of JSON.parse(list.stdout).suites as Suite[]) walk(suite);
+  return listed;
+}
+
+test("each engine project lists the served spec files, and only the bench config lists the bench", () => {
+  const served = listed();
   for (const project of ["chromium", "firefox", "webkit"]) {
-    for (const file of ["transport.served.spec.ts", "replay.served.spec.ts", "cooldown.served.spec.ts", "memory.served.spec.ts"]) {
-      expect(listed.get(project), `${project} ${file}`).toContain(file);
+    for (const file of ["transport.served.spec.ts", "replay.served.spec.ts", "cooldown.served.spec.ts", "memory.served.spec.ts", "demo.served.spec.ts"]) {
+      expect(served.get(project), `${project} ${file}`).toContain(file);
     }
   }
+  for (const files of served.values()) expect(files).not.toContain("demo.bench.spec.ts");
+  const bench = listed("playwright.bench.config.ts");
+  expect([...bench.keys()].toSorted()).toEqual(["chromium", "firefox", "webkit"]);
+  for (const files of bench.values()) expect([...files]).toEqual(["demo.bench.spec.ts"]);
+});
+
+const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+const fontLock: { fonts: Array<{ file: string; bytes: number; sha256: string }> } = JSON.parse(readFileSync(join(root, "assets/fonts.lock.json"), "utf8"));
+
+function planned(wasm: string): Assets {
+  const script = `import { defaults, plan } from "./scripts/demo.ts"; const p = await plan({ ...defaults(), wasm: ${JSON.stringify(wasm)} }); console.log(JSON.stringify(p.assets));`;
+  const run = spawnSync("bun", ["-e", script], { encoding: "utf8" });
+  expect(run.status, run.stderr).toBe(0);
+  return JSON.parse(run.stdout);
+}
+
+function glueCopy(): string {
+  const dir = scratch();
+  cpSync("static/wasm", dir, { recursive: true });
+  return dir;
+}
+
+test("build/demo holds exactly the files ASSETS names, each named by its own hash or its font lock row", () => {
+  const files = readdirSync("build/demo").toSorted();
+  const named = [ASSETS.worker, ASSETS.wasm.url, ...PACK_FILES.map((file) => ASSETS.packs[file].url)].map((url) => url.slice("/demo/".length));
+  expect(files).toEqual(named.toSorted());
+  for (const url of [ASSETS.worker, ASSETS.wasm.url]) {
+    const bytes = readFileSync(join("build", url));
+    expect(url, url).toContain(`.${sha256(bytes).slice(0, 16)}.`);
+  }
+  expect(sha256(readFileSync(join("build", ASSETS.wasm.url)))).toBe(ASSETS.wasm.sha256);
+  for (const file of PACK_FILES) {
+    const row = fontLock.fonts.find((font) => font.file === file)!;
+    const bytes = readFileSync(join("build", ASSETS.packs[file].url));
+    expect({ bytes: bytes.length, sha256: sha256(bytes) }, file).toEqual({ bytes: row.bytes, sha256: row.sha256 });
+    expect(ASSETS.packs[file]).toMatchObject({ bytes: row.bytes, sha256: row.sha256 });
+  }
+});
+
+test("demo.ts writes the same files twice and removes a stale one", () => {
+  const snapshot = () => Object.fromEntries([...readdirSync("static/demo").toSorted().map((file) => [file, sha256(readFileSync(join("static/demo", file)))]), ["assets.gen.ts", sha256(readFileSync("src/lib/sosie/assets.gen.ts"))]]);
+  const demo = () => {
+    const run = spawnSync("bun", ["scripts/demo.ts"], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+  };
+  demo();
+  const first = snapshot();
+  writeFileSync("static/demo/worker.0000000000000000.js", "stale");
+  demo();
+  expect(snapshot()).toEqual(first);
+});
+
+test("a module with an extra custom section gets a new name and leaves the worker name unchanged", () => {
+  const before = planned(resolve("static/wasm"));
+  const dir = glueCopy();
+  const module = join(dir, "sosie_web_bg.wasm");
+  writeFileSync(module, Buffer.concat([readFileSync(module), Buffer.from([0x00, 0x05, 0x04, 0x74, 0x65, 0x73, 0x74])]));
+  const after = planned(dir);
+  expect(after.wasm.url).not.toBe(before.wasm.url);
+  expect(after.wasm.sha256).toBe(sha256(readFileSync(module)));
+  expect(after.wasm.url).toContain(`.${after.wasm.sha256.slice(0, 16)}.`);
+  expect(after.worker).toBe(before.worker);
+});
+
+test("a glue change inside __wbg_init changes the worker bundle and its name", () => {
+  const before = planned(resolve("static/wasm"));
+  const dir = glueCopy();
+  const glue = join(dir, "sosie_web.js");
+  const source = readFileSync(glue, "utf8");
+  const head = "async function __wbg_init(module_or_path) {";
+  expect(source).toContain(head);
+  writeFileSync(glue, source.replace(head, `${head}\n    globalThis.__sosieGlueTest = 1;`));
+  const after = planned(dir);
+  const bundle = (assets: Assets, wasm: string) => {
+    const script = `import { defaults, plan } from "./scripts/demo.ts"; const p = await plan({ ...defaults(), wasm: ${JSON.stringify(wasm)} }); process.stdout.write(Buffer.from(p.files.get(${JSON.stringify(assets.worker.slice("/demo/".length))})));`;
+    return spawnSync("bun", ["-e", script], { maxBuffer: 1 << 26 }).stdout;
+  };
+  const one = bundle(before, resolve("static/wasm"));
+  const two = bundle(after, dir);
+  expect(one.equals(two)).toBe(false);
+  expect(before.worker).toContain(`.${sha256(one).slice(0, 16)}.`);
+  expect(after.worker).toContain(`.${sha256(two).slice(0, 16)}.`);
+});
+
+test("the build holds no demo test fixture, and the home page names no demo URL", () => {
+  const paths = readdirSync("build", { recursive: true, encoding: "utf8" });
+  expect(paths.filter((path) => path.startsWith("demo-test") || path.startsWith(join("demo", "faults")))).toEqual([]);
+  expect(readFileSync("build/index.html", "utf8")).not.toContain("/demo/");
 });
 
 for (const file of ["index.html", "404.html", ...PAGES.map((page) => `${page.path.slice(1)}.html`)]) {
@@ -347,4 +445,27 @@ test("a README without a script line, or a Cargo line off the Cargo.toml version
   writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`));
   expect(installTabs(copy).length).toBe(4);
   rmSync(copy, { recursive: true, force: true });
+});
+
+test("the bench adopts an artifact only when its demo files equal the local build, and leaves build untouched otherwise", () => {
+  const work = scratch();
+  const target = join(work, "build");
+  mkdirSync(target);
+  writeFileSync(join(target, "index.html"), "local");
+  const artifact = (rename: boolean) => {
+    const dir = join(work, rename ? "renamed" : "same");
+    cpSync("static/demo", join(dir, "build", "demo"), { recursive: true });
+    if (rename) {
+      const worker = join(dir, "build", ASSETS.worker);
+      writeFileSync(worker.replace(/worker\.[0-9a-f]{16}\.js$/, "worker.ffffffffffffffff.js"), readFileSync(worker));
+      rmSync(worker);
+    }
+    return dir;
+  };
+  expect(() => adopt(artifact(true), "static/demo", ASSETS, target)).toThrow(/differs from the local build/);
+  expect(readdirSync(target)).toEqual(["index.html"]);
+  expect(readFileSync(join(target, "index.html"), "utf8")).toBe("local");
+  adopt(artifact(false), "static/demo", ASSETS, target);
+  expect(readdirSync(join(target, "demo")).toSorted()).toEqual(readdirSync("static/demo").toSorted());
+  expect(existsSync(join(target, "index.html"))).toBe(false);
 });

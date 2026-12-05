@@ -1,5 +1,5 @@
 import { Jobs, record, type Block, type JobWorker, type RateError, type Submitted } from "../../src/lib/sosie/cooldown.ts";
-import type { Decision, FromWorker, Job, Result } from "../../src/lib/sosie/job.ts";
+import type { Decision, FromWorker, Job, Result, ToWorker } from "../../src/lib/sosie/job.ts";
 import type { Direct, Ran, Run } from "./worker.ts";
 
 const LINK_WORKER = "/replay-test/link-worker.js";
@@ -20,13 +20,16 @@ class Held implements JobWorker {
     for (const listener of this.listeners) listener(event);
   }
 
-  postMessage(message: Job | Decision): void {
-    this.harness.posted.push(message);
+  postMessage(message: ToWorker): void {
+    if (!("redraw" in message) && !("stopPacks" in message)) this.harness.posted.push(message);
     this.worker.postMessage(message);
   }
 
-  addEventListener(_type: "message", listener: (event: MessageEvent<FromWorker>) => void): void {
-    this.listeners.push(listener);
+  addEventListener(type: "message", listener: (event: MessageEvent<FromWorker>) => void): void;
+  addEventListener(type: "error" | "messageerror", listener: (event: Event) => void): void;
+  addEventListener(type: "message" | "error" | "messageerror", listener: (event: MessageEvent<FromWorker>) => void): void {
+    if (type === "message") this.listeners.push(listener);
+    else this.worker.addEventListener(type, listener as (event: Event) => void);
   }
 
   terminate(): void {

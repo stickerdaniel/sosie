@@ -47,6 +47,8 @@ const CASES = {
   "docs/gallery/m36-python-390-light-sosie.png": ALL,
   "tools/gallery.mjs": ALL,
   "tools/slots.mjs": ALL,
+  "tools/trace-renders.mjs": ALL,
+  "site/scripts/demo.ts": { rust: false, web: false, site: true },
   "examples/chart/metrics.json": ALL,
   "tools/check-docs.mjs": ALL,
   "tools/changes.mjs": ALL,

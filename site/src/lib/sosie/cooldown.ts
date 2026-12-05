@@ -1,4 +1,4 @@
-import type { Decision, ErrorFields, FromWorker, Job, Result } from "./job.ts";
+import type { Draw, Drawn, ErrorFields, FromWorker, Progress, Result, ToWorker, View } from "./job.ts";
 
 export type Block =
   | { kind: "full"; code: "rate-limited" | "rate-limited-secondary"; reset: number }
@@ -35,14 +35,32 @@ export function waitSeconds(block: Block, nowMs: number): number {
 }
 
 export interface JobWorker {
-  postMessage(message: Job | Decision): void;
+  postMessage(message: ToWorker): void;
   addEventListener(type: "message", listener: (event: MessageEvent<FromWorker>) => void): void;
+  addEventListener(type: "error" | "messageerror", listener: (event: Event) => void): void;
   terminate(): void;
 }
 
 export type Submitted = Result | { cancelled: true };
 
-type Live = { jobId: number; worker: JobWorker; settle: (result: Submitted) => void; done: boolean };
+export type Ended = { kind: "cancelled" } | { kind: "worker-failed"; message: string };
+
+export type Listener = {
+  progress(progress: Progress): void;
+  drawn(op: number, drawn: Drawn): void;
+  ended(ended: Ended): void;
+};
+
+type Live = {
+  jobId: number;
+  worker: JobWorker;
+  settle: ((result: Submitted) => void) | undefined;
+  done: boolean;
+  listener: Listener | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined;
+};
+
+export const FIRST_MESSAGE_MS = 15_000;
 
 const none = { fetches: 0, answers: 0, delivered: 0, read: 0 };
 
@@ -54,9 +72,10 @@ export class Jobs {
   constructor(
     private readonly spawn: () => JobWorker,
     private readonly clock: Clock = { now: () => Date.now() },
+    private readonly firstMessageMs = FIRST_MESSAGE_MS,
   ) {}
 
-  submit(link: string, frozen = false): Promise<Submitted> {
+  submit(link: string, frozen = false, draw?: Draw, listener?: Listener): Promise<Submitted> {
     this.cancel();
     const nowMs = this.clock.now();
     const block = active(this.state, nowMs);
@@ -68,30 +87,67 @@ export class Jobs {
     const jobId = this.next++;
     const worker = this.spawn();
     return new Promise((settle) => {
-      const live: Live = { jobId, worker, settle, done: false };
+      const live: Live = { jobId, worker, settle, done: false, listener, timer: undefined };
       this.current = live;
       worker.addEventListener("message", ({ data }) => this.receive(live, worker, data));
-      worker.postMessage({ jobId, link, nowMs, partial: block?.kind === "partial", frozen });
+      worker.addEventListener("error", () => this.failed(live, "the worker failed to load or threw"));
+      worker.addEventListener("messageerror", () => this.failed(live, "a worker message could not be read"));
+      if (draw) live.timer = setTimeout(() => this.failed(live, `the worker sent no message within ${this.firstMessageMs} ms`), this.firstMessageMs);
+      const partial = block?.kind === "partial";
+      worker.postMessage(draw ? { jobId, link, nowMs, partial, frozen, draw } : { jobId, link, nowMs, partial, frozen });
     });
   }
 
-  cancel(): void {
+  send(message: { op: number; redraw: View } | { stopPacks: true }): void {
     const live = this.current;
+    if (live) live.worker.postMessage({ jobId: live.jobId, ...message });
+  }
+
+  cancel(): void {
+    const live = this.end();
     if (!live) return;
+    live.settle?.({ cancelled: true });
+    live.listener?.ended({ kind: "cancelled" });
+  }
+
+  private end(): Live | undefined {
+    const live = this.current;
+    if (!live) return undefined;
     this.current = undefined;
+    clearTimeout(live.timer);
     live.worker.terminate();
-    if (!live.done) live.settle({ cancelled: true });
+    return live;
+  }
+
+  private failed(live: Live, message: string): void {
+    if (live !== this.current) return;
+    this.end();
+    live.settle?.({ ...none, error: { code: "worker-failed", message, sosieError: false } });
+    live.settle = undefined;
+    live.listener?.ended({ kind: "worker-failed", message });
   }
 
   private receive(live: Live, worker: JobWorker, data: FromWorker): void {
-    if (live !== this.current || live.done || data.jobId !== live.jobId || worker !== live.worker) return;
+    if (live !== this.current || data.jobId !== live.jobId || worker !== live.worker) return;
+    clearTimeout(live.timer);
+    if ("progress" in data) {
+      live.listener?.progress(data.progress);
+      return;
+    }
+    if ("drawn" in data) {
+      live.listener?.drawn(data.op, data.drawn);
+      return;
+    }
+    if (live.done) return;
     if ("budget" in data) {
       this.decide(live, data.budget);
       return;
     }
     live.done = true;
     if ("error" in data.result) this.state = record(this.state, data.result.error);
-    live.settle(data.result);
+    const settle = live.settle;
+    live.settle = undefined;
+    settle?.(data.result);
   }
 
   private decide({ jobId, worker }: Live, budget: number): void {

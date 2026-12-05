@@ -1,3 +1,4 @@
+import type { SosieError as GeneratedError } from "../../../static/wasm/sosie_web.js";
 import type { Step } from "./driver.ts";
 
 export interface Resolve {
@@ -7,12 +8,19 @@ export interface Resolve {
   fail(init: unknown): void;
 }
 
-export interface SosieError {
-  readonly code: string;
-  readonly message: string;
-  readonly waitSeconds: number | undefined;
-  readonly remaining: number | undefined;
-  readonly reset: number | undefined;
+export type SosieError = GeneratedError;
+
+export interface Warning {
+  code: string;
+  element: string;
+  impact: "loss" | "info";
+  origin: "resolve" | "render";
+}
+
+export interface Rendered {
+  readonly bytes: Uint8Array;
+  readonly warnings: Warning[];
+  free(): void;
 }
 
 export interface Sosie {
@@ -22,29 +30,65 @@ export interface Sosie {
     spec?(bytes: Uint8Array, nowMs: number): Resolve;
     calls?(count: number, nowMs: number): Resolve;
   };
-  SosieError: {
-    new (...args: never[]): SosieError;
-    rateLimited(remaining: number, reset: number, waitSeconds: number): SosieError;
-  };
+  SosieError: typeof GeneratedError;
+  text(resolved: Uint8Array): string;
+  packs(resolved: Uint8Array): string[];
+  register_font(bytes: Uint8Array): void;
+  render(resolved: Uint8Array, theme: number, format: number, width: number): Rendered;
+  Theme: { readonly Light: number; readonly Dark: number };
+  Format: { readonly Png: number; readonly Webp: number };
 }
 
 export type Loaded = { sosie: Sosie; memory: WebAssembly.Memory; bytes: number };
 
-export async function load(base: string, onBytes?: (loaded: number) => void): Promise<Loaded> {
-  const response = await fetch(`${base}/sosie_web_bg.wasm`);
-  if (!response.ok || !response.body) throw new Error(`${base}/sosie_web_bg.wasm answered HTTP ${response.status}`);
-  let bytes = 0;
-  const counted = response.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        bytes += chunk.length;
-        onBytes?.(bytes);
-        controller.enqueue(chunk);
-      },
-    }),
-  );
-  const module = await WebAssembly.compileStreaming(new Response(counted, { headers: { "content-type": "application/wasm" } }));
-  const sosie: Sosie = await import(/* @vite-ignore */ `${base}/sosie_web.js`);
-  const { memory } = await sosie.default({ module_or_path: module });
-  return { sosie, memory, bytes };
+export type ModuleOptions = {
+  onBytes?: (loaded: number) => void;
+  deadlineMs?: number;
+  compile?: (source: Response) => Promise<WebAssembly.Module>;
+};
+
+export class ModuleFailed extends Error {}
+
+export async function loadModule(glue: () => Promise<Sosie>, wasmUrl: string, options: ModuleOptions = {}): Promise<Loaded> {
+  const { onBytes, deadlineMs, compile = (source) => WebAssembly.compileStreaming(source) } = options;
+  const request = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline =
+    deadlineMs === undefined
+      ? undefined
+      : new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            request.abort();
+            reject(new ModuleFailed(`${wasmUrl} was not ready within ${deadlineMs} ms`));
+          }, deadlineMs);
+        });
+  const loading = (async () => {
+    const response = await fetch(wasmUrl, { signal: request.signal });
+    if (!response.ok || !response.body) throw new ModuleFailed(`${wasmUrl} answered HTTP ${response.status}`);
+    let bytes = 0;
+    const counted = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          bytes += chunk.length;
+          onBytes?.(bytes);
+          controller.enqueue(chunk);
+        },
+      }),
+    );
+    const module = await compile(new Response(counted, { headers: { "content-type": "application/wasm" } }));
+    if (request.signal.aborted) throw new ModuleFailed(`${wasmUrl} compiled after its deadline`);
+    const sosie = await glue();
+    const { memory } = await sosie.default({ module_or_path: module });
+    return { sosie, memory, bytes };
+  })();
+  loading.catch(() => undefined);
+  try {
+    return await (deadline ? Promise.race([loading, deadline]) : loading);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function load(base: string, onBytes?: (loaded: number) => void): Promise<Loaded> {
+  return loadModule(() => import(/* @vite-ignore */ `${base}/sosie_web.js`), `${base}/sosie_web_bg.wasm`, { onBytes });
 }

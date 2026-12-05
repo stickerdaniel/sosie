@@ -1,3 +1,3 @@
-import { serve } from "./job.ts";
+import { fromBase, serve, workerPort } from "./job.ts";
 
-serve(self, "/wasm");
+serve(workerPort(), fromBase("/wasm"));

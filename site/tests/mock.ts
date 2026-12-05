@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer as http, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as https } from "node:https";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { test as base, expect } from "@playwright/test";
@@ -281,9 +281,17 @@ export async function startMock(pages: string, on = pages): Promise<Mock & { clo
   mock.control = `http://127.0.0.1:${await listen(control)}`;
   await listen(github);
   const servers = [github, proxy, listener, control, demo];
+  const sockets = new Set<Socket>();
+  for (const server of servers) {
+    server.on("connection", (socket: Socket) => {
+      sockets.add(socket);
+      socket.on("close", () => sockets.delete(socket));
+    });
+  }
   return Object.assign(mock, {
     close: async () => {
       for (const server of servers) server.closeAllConnections();
+      for (const socket of sockets) socket.destroy();
       await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
       rmSync(dir, { recursive: true, force: true });
     },

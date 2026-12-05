@@ -1,11 +1,15 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B } from "./fixtures/markdown.mjs";
+import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B, IMAGE_ISSUE, IMAGES } from "./fixtures/markdown.mjs";
+import { download, isMedia, key, redact, sources } from "../oracle/media.mjs";
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
 const API = "https://api.github.com";
 const INDEX = "tests/fixtures/github/index.json";
 const FIXTURES = "tests/fixtures/github/markdown";
+const MEDIA = "tests/fixtures/github/media";
+const MAGIC = [["png", [0x89, 0x50, 0x4e, 0x47]], ["jpg", [0xff, 0xd8, 0xff]], ["gif", [0x47, 0x49, 0x46, 0x38]], ["webp", [0x52, 0x49, 0x46, 0x46]]];
 const MAX_WRITES = 30;
 const PER_PAGE = 10;
 const GAP_MS = 3000;
@@ -74,8 +78,9 @@ function pages() {
   out.push({ page: TASK_PULL.key, comments: TASKS_PULL.map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: TASK_ISSUE_B.key, comments: TASKS_ISSUE_B.map((c) => ({ ...c, suite: "parity" })) });
   out.push({ page: TASK_PULL_B.key, comments: TASKS_PULL_B.map((c) => ({ ...c, suite: "parity" })) });
+  out.push({ page: IMAGE_ISSUE.key, comments: IMAGES.map((c) => ({ ...c, suite: "parity" })) });
   const placed = out.flatMap((p) => p.comments).length;
-  const total = SUPPORTED.length + FALLBACK.length + TABLES.length + TASKS_ISSUE.length + TASKS_PULL.length + TASKS_ISSUE_B.length + TASKS_PULL_B.length;
+  const total = SUPPORTED.length + FALLBACK.length + TABLES.length + TASKS_ISSUE.length + TASKS_PULL.length + TASKS_ISSUE_B.length + TASKS_PULL_B.length + IMAGES.length;
   if (placed !== total) throw new Error(`placed ${placed} of ${total} fixtures`);
   if (out.some((p) => p.comments.length > PER_PAGE)) throw new Error(`a page holds more than ${PER_PAGE} fixtures`);
   return out;
@@ -106,6 +111,35 @@ async function edit(c, comment) {
   return true;
 }
 
+async function pin(html) {
+  const media = {};
+  for (const url of sources(html).filter(isMedia)) {
+    if (key(url) in media) continue;
+    const bytes = await download(url);
+    if (typeof bytes === "string") {
+      media[key(url)] = bytes;
+      continue;
+    }
+    const ext = MAGIC.find(([, m]) => m.every((b, i) => bytes[i] === b))?.[0] ?? "bin";
+    const name = `${createHash("sha256").update(bytes).digest("hex")}.${ext}`;
+    mkdirSync(MEDIA, { recursive: true });
+    writeFileSync(`${MEDIA}/${name}`, bytes);
+    media[key(url)] = name;
+  }
+  return media;
+}
+
+async function pinAll() {
+  for (const name of readdirSync(FIXTURES).filter((n) => n.endsWith(".json"))) {
+    const file = `${FIXTURES}/${name}`;
+    const fixture = JSON.parse(readFileSync(file, "utf8"));
+    if (fixture.media || !sources(fixture.bodyHtml).some(isMedia)) continue;
+    fixture.media = await pin(fixture.bodyHtml);
+    writeFileSync(file, JSON.stringify(fixture, null, 2) + "\n");
+    console.log(`${fixture.key}: pinned ${Object.keys(fixture.media).length} images`);
+  }
+}
+
 async function record(c, page, comment, again = false) {
   const file = `${FIXTURES}/${c.key}.json`;
   if (existsSync(file) && !again) return;
@@ -121,9 +155,11 @@ async function record(c, page, comment, again = false) {
     url: comment.url,
     createdAt: posted.created_at,
     body: c.body,
-    bodyHtml: posted.body_html,
-    markdownHtml: rendered,
+    bodyHtml: redact(posted.body_html),
+    markdownHtml: redact(rendered),
   };
+  const media = await pin(posted.body_html);
+  if (Object.keys(media).length) fixture.media = media;
   writeFileSync(file, JSON.stringify(fixture, null, 2) + "\n");
 }
 
@@ -143,8 +179,8 @@ async function describe(d) {
     url: page.url,
     createdAt: posted.created_at,
     body: posted.body,
-    bodyHtml: posted.body_html,
-    markdownHtml: rendered,
+    bodyHtml: redact(posted.body_html),
+    markdownHtml: redact(rendered),
   };
   writeFileSync(file, JSON.stringify(fixture, null, 2) + "\n");
 }
@@ -158,7 +194,7 @@ async function pull(p) {
 }
 
 async function main() {
-  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B]) {
+  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B, IMAGE_ISSUE]) {
     await write(issue.key, "POST", `/repos/${REPO}/issues`, { title: issue.title, body: issue.body }, (j) => ({ kind: "issue", number: j.number, id: j.id, url: j.html_url }));
   }
   await pull(PULL);
@@ -178,11 +214,12 @@ async function main() {
     }
     if (!dry && (posted || process.argv.includes("--check"))) await pageRule(page);
   }
+  if (!dry) await pinAll();
 }
 
 try {
   await main();
-  console.log(`writes this run: ${writes}; fixtures in the index: ${Object.keys(index.markdown).filter((k) => /^[mftk]\d\d-/.test(k)).length}`);
+  console.log(`writes this run: ${writes}; fixtures in the index: ${Object.keys(index.markdown).filter((k) => /^[mftki]\d\d-/.test(k)).length}`);
 } catch (e) {
   save();
   console.error(`seed.mjs: ${e.message}`);

@@ -197,6 +197,7 @@ fn a_description_link_resolves_to_the_posted_body_in_one_call() {
             body,
             resolve,
             page: kind,
+            ..
         }) = resolved
         else {
             panic!("not markdown")

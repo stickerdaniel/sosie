@@ -1,0 +1,19 @@
+{
+  "key": "i02-image-alone",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 21,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/21"
+  },
+  "id": 7436359135,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/21#issuecomment-7436359135",
+  "createdAt": "2026-12-05T10:19:05Z",
+  "body": "![card alone](https://stickerdaniel.github.io/sosie-canary/media/card.jpg)",
+  "bodyHtml": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/574eb48bed2524d85de23ec1ca0798fdabac9d098f26009759a344746272968a/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e6a7067\"><img src=\"https://camo.githubusercontent.com/574eb48bed2524d85de23ec1ca0798fdabac9d098f26009759a344746272968a/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e6a7067\" alt=\"card alone\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.jpg\" style=\"max-width: 100%;\"></a></p>",
+  "markdownHtml": "<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/574eb48bed2524d85de23ec1ca0798fdabac9d098f26009759a344746272968a/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e6a7067\"><img src=\"https://camo.githubusercontent.com/574eb48bed2524d85de23ec1ca0798fdabac9d098f26009759a344746272968a/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e6a7067\" alt=\"card alone\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.jpg\" style=\"max-width: 100%;\"></a></p>",
+  "media": {
+    "https://camo.githubusercontent.com/574eb48bed2524d85de23ec1ca0798fdabac9d098f26009759a344746272968a/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e6a7067": "303afb623c6abe404727c33531c874a91f2de459f628cb686ffda44e751aba72.jpg"
+  }
+}

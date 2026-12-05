@@ -3,6 +3,7 @@ use base64::Engine;
 use serde_json::{json, Map, Value};
 use sosie_core::github::Instant;
 use sosie_core::{Limits, Pack};
+use sosie_resolve::media::{redact, redact_html};
 use sosie_resolve::{
     resolve_any, resolve_url, Accept, Answer, AnySpec, Clock, Fetch, FetchError, Method, NoCache,
     Rate, Request, ResolveError, Resolved, Response, Target,
@@ -73,7 +74,7 @@ fn headers(rate: Rate) -> Value {
 
 fn body(bytes: &[u8]) -> Value {
     match std::str::from_utf8(bytes) {
-        Ok(text) => json!({ "text": text }),
+        Ok(text) => json!({ "text": redact_html(text) }),
         Err(_) => json!({ "base64": STANDARD.encode(bytes) }),
     }
 }
@@ -81,7 +82,7 @@ fn body(bytes: &[u8]) -> Value {
 fn exchange(request: &Request, response: &Response) -> Value {
     json!({
         "method": method(request.method),
-        "url": request.url,
+        "url": redact(&request.url),
         "accept": request.accept.media_type(),
         "requestBody": request.body.as_deref().map(|b| String::from_utf8(b.to_vec()).unwrap()),
         "status": response.status,
@@ -285,13 +286,7 @@ fn the_emoji_comment_trace_needs_only_the_emoji_pack() {
     );
     t.check("issue-comment-emoji");
     let resolved = Resolved::parse(t.outcome.as_ref().unwrap().as_bytes()).unwrap();
-    let site = Limits {
-        max_height_px: 16_384,
-        max_pixels: 24_000_000,
-        max_image_side: 1_024,
-        ..Limits::default()
-    };
-    let text = sosie_resolve::draw::text(&resolved, &site).unwrap();
+    let text = sosie_resolve::draw::text(&resolved, &Limits::web()).unwrap();
     assert!(text.contains('\u{1f600}'), "{text}");
     assert_eq!(Pack::needed_by(&text), vec![Pack::Emoji]);
     check_text("issue-comment-emoji", &text);
@@ -640,4 +635,31 @@ fn the_review_spec_trace_replays_to_its_file() {
     let t = spec_trace(REVIEW_SPEC, &Strict(RefCell::new(queue)), &Fixed(now));
     assert_eq!(t.calls(), 12);
     t.check("review-spec");
+}
+
+#[test]
+fn a_recorded_exchange_keeps_no_signed_query() {
+    let signed =
+        "https://private-user-images.githubusercontent.com/1/2-a.png?jwt=eyJ.record.synthetic";
+    let answer = json!({ "body_html": format!("<p><img src=\"{signed}\" alt=\"a\"></p>") });
+    let recorded = exchange(
+        &Request {
+            method: Method::Get,
+            url: signed.to_string(),
+            body: None,
+            accept: Accept::Json,
+        },
+        &Response {
+            status: 200,
+            body: answer.to_string().into_bytes(),
+            rate: Rate::default(),
+        },
+    );
+    let text = serde_json::to_string_pretty(&recorded).unwrap();
+    assert!(!text.contains("eyJ"), "{text}");
+    let replayed: Value = serde_json::from_str(recorded["body"]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        replayed["body_html"],
+        "<p><img src=\"https://private-user-images.githubusercontent.com/1/2-a.png\" alt=\"a\"></p>"
+    );
 }

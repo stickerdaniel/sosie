@@ -3,10 +3,12 @@ use base64::Engine;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::WarningCode;
+use std::collections::BTreeMap;
 use std::fmt;
 
-pub const MAX_INPUT_BYTES: usize = 8 << 20;
+pub const MAX_INPUT_BYTES: usize = 32 << 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -92,6 +94,34 @@ impl Author {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Image {
+    Loaded { bytes: String },
+    Broken,
+    Unfetched,
+}
+
+pub type Images = BTreeMap<String, Image>;
+
+pub fn media(images: &Images) -> Result<Media, ModelError> {
+    let mut out = Vec::new();
+    for (url, image) in images {
+        let fetched = match image {
+            Image::Loaded { bytes } => Fetched::Loaded(
+                STANDARD
+                    .decode(bytes)
+                    .map_err(|e| ModelError::Invalid(format!("media: {e}")))?
+                    .into(),
+            ),
+            Image::Broken => Fetched::Broken,
+            Image::Unfetched => continue,
+        };
+        out.push((url.clone(), fetched));
+    }
+    Ok(Media::new(out))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MarkdownSurface {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -99,6 +129,8 @@ pub struct MarkdownSurface {
     pub body: Html,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub media: Images,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +144,8 @@ pub struct CommentSurface {
     pub body: Html,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub media: Images,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,6 +227,8 @@ pub struct ReviewSurface {
     pub threads: Vec<Thread>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub media: Images,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -205,6 +241,8 @@ pub struct ReviewCommentSurface {
     pub thread: Thread,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub media: Images,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -326,6 +364,51 @@ impl Resolved {
             Resolved::Comment(c) => c.resolve.as_ref(),
             Resolved::Review(r) => r.resolve.as_ref(),
             Resolved::ReviewComment(r) => r.resolve.as_ref(),
+        }
+    }
+
+    pub fn images(&self) -> &Images {
+        match self {
+            Resolved::Markdown(m) => &m.media,
+            Resolved::Comment(c) => &c.media,
+            Resolved::Review(r) => &r.media,
+            Resolved::ReviewComment(r) => &r.media,
+        }
+    }
+
+    pub fn images_mut(&mut self) -> &mut Images {
+        match self {
+            Resolved::Markdown(m) => &mut m.media,
+            Resolved::Comment(c) => &mut c.media,
+            Resolved::Review(r) => &mut r.media,
+            Resolved::ReviewComment(r) => &mut r.media,
+        }
+    }
+
+    pub fn bodies_mut(&mut self) -> Vec<&mut Html> {
+        match self {
+            Resolved::Markdown(m) => vec![&mut m.body],
+            Resolved::Comment(c) => vec![&mut c.body],
+            Resolved::Review(r) => r
+                .body
+                .iter_mut()
+                .chain(r.threads.iter_mut().map(|t| &mut t.body))
+                .collect(),
+            Resolved::ReviewComment(r) => vec![&mut r.thread.body],
+        }
+    }
+
+    pub fn bodies(&self) -> Vec<&str> {
+        match self {
+            Resolved::Markdown(m) => vec![m.body.html.as_str()],
+            Resolved::Comment(c) => vec![c.body.html.as_str()],
+            Resolved::Review(r) => r
+                .body
+                .iter()
+                .chain(r.threads.iter().map(|t| &t.body))
+                .map(|b| b.html.as_str())
+                .collect(),
+            Resolved::ReviewComment(r) => vec![r.thread.body.html.as_str()],
         }
     }
 

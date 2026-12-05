@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use sosie_resolve::media::{is_media, redact};
 use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -81,17 +82,18 @@ pub fn check_addresses(host: &str, addrs: &[SocketAddr], allow: &[IpAddr]) -> Re
 }
 
 pub fn check_url(url: &str) -> Result<String, Refusal> {
+    let shown = redact(url);
     let uri: Uri = url
         .parse()
-        .map_err(|_| Refusal(format!("{url} is not a URL")))?;
+        .map_err(|_| Refusal(format!("{shown} is not a URL")))?;
     if uri.scheme_str() != Some("https") {
-        return Err(Refusal(format!("{url} is not an https URL")));
+        return Err(Refusal(format!("{shown} is not an https URL")));
     }
     let host = uri
         .host()
-        .ok_or_else(|| Refusal(format!("{url} names no host")))?;
+        .ok_or_else(|| Refusal(format!("{shown} names no host")))?;
     if uri.authority().is_some_and(|a| a.as_str().contains('@')) {
-        return Err(Refusal(format!("{url} carries credentials")));
+        return Err(Refusal(format!("{shown} carries credentials")));
     }
     Ok(host.to_ascii_lowercase())
 }
@@ -151,17 +153,26 @@ pub fn follow(
         code: "fetch-refused",
         reason: r.0,
     };
+    let media = is_media(&request.url);
+    let api = check_url(&request.url).is_ok_and(|host| host == API_HOST);
     let mut url = request.url.clone();
     let mut method = request.method;
     let mut body = request.body.clone();
     for hop in 0..=MAX_REDIRECTS {
+        if media && !is_media(&url) {
+            return Err(refused(Refusal(format!(
+                "{} redirects outside the image hosts",
+                redact(&request.url)
+            ))));
+        }
         let host = check_url(&url).map_err(refused)?;
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(FetchError {
                 code: "fetch-timeout",
                 reason: format!(
-                    "{url}: the resolve took longer than {} s",
+                    "{}: the resolve took longer than {} s",
+                    redact(&url),
                     TOTAL_TIMEOUT.as_secs()
                 ),
             });
@@ -170,7 +181,7 @@ pub fn follow(
             method,
             accept: request.accept,
             url: &url,
-            token: token.filter(|_| host == API_HOST),
+            token: token.filter(|_| api && host == API_HOST),
             body: body.as_deref(),
             timeout: left.min(REQUEST_TIMEOUT),
         })?;
@@ -186,7 +197,7 @@ pub fn follow(
         }
         let location = raw.location.ok_or_else(|| FetchError {
             code: "fetch-redirect",
-            reason: format!("{url}: HTTP {} without a Location", raw.status),
+            reason: format!("{}: HTTP {} without a Location", redact(&url), raw.status),
         })?;
         let next = resolve_location(&url, &location).map_err(refused)?;
         if raw.status == 303 || (method == Method::Post && matches!(raw.status, 301 | 302)) {
@@ -197,7 +208,10 @@ pub fn follow(
     }
     Err(FetchError {
         code: "fetch-redirect",
-        reason: format!("{} redirects more than {MAX_REDIRECTS} times", request.url),
+        reason: format!(
+            "{} redirects more than {MAX_REDIRECTS} times",
+            redact(&request.url)
+        ),
     })
 }
 
@@ -207,7 +221,7 @@ fn resolve_location(base: &str, location: &str) -> Result<String, Refusal> {
     }
     let uri: Uri = base
         .parse()
-        .map_err(|_| Refusal(format!("{base} is not a URL")))?;
+        .map_err(|_| Refusal(format!("{} is not a URL", redact(base))))?;
     let authority = uri.authority().map(|a| a.as_str()).unwrap_or_default();
     if let Some(rest) = location.strip_prefix("//") {
         return Ok(format!("https://{rest}"));
@@ -216,7 +230,8 @@ fn resolve_location(base: &str, location: &str) -> Result<String, Refusal> {
         return Ok(format!("https://{authority}{location}"));
     }
     Err(Refusal(format!(
-        "{base} redirects to the relative location {location:?}"
+        "{} redirects to a relative location",
+        redact(base)
     )))
 }
 
@@ -272,7 +287,7 @@ impl Net {
                 },
                 None => FetchError {
                     code: "fetch-failed",
-                    reason: format!("{}: {e}", hop.url),
+                    reason: format!("{}: {e}", redact(hop.url)),
                 },
             }
         };
@@ -410,6 +425,103 @@ mod tests {
             })
             .unwrap_err();
         assert_eq!(err.code, "fetch-refused");
+    }
+
+    #[test]
+    fn errors_for_a_signed_image_name_it_without_its_query() {
+        let signed = "private-user-images.githubusercontent.com/1/2-a.png?jwt=eyJ.synthetic.token";
+        let net = Net::new(None, Vec::new());
+        let refused = net
+            .fetch(&Request {
+                method: Method::Get,
+                url: format!("http://{signed}"),
+                body: None,
+                accept: Accept::Json,
+            })
+            .unwrap_err();
+        let req = Request {
+            method: Method::Get,
+            url: format!("https://{signed}"),
+            body: None,
+            accept: Accept::Json,
+        };
+        let failed = follow(&req, None, Instant::now() + TOTAL_TIMEOUT, |_| {
+            Ok(Raw {
+                status: 302,
+                location: None,
+                body: Vec::new(),
+                rate: Rate::default(),
+            })
+        })
+        .unwrap_err();
+        let relative = follow(&req, None, Instant::now() + TOTAL_TIMEOUT, |_| {
+            Ok(Raw {
+                status: 302,
+                location: Some("?jwt=eyJ.fresh.token".to_string()),
+                body: Vec::new(),
+                rate: Rate::default(),
+            })
+        })
+        .unwrap_err();
+        let redirected = [
+            "https://outside.example/a.png?jwt=eyJ.redirect.synthetic",
+            "http://outside.example/a.png?jwt=eyJ.redirect.synthetic",
+            "https://[outside?jwt=eyJ.redirect.synthetic",
+            "http://private-user-images.githubusercontent.com/1/b.png?jwt=eyJ.redirect.synthetic",
+        ]
+        .map(|location| {
+            follow(&req, None, Instant::now() + TOTAL_TIMEOUT, |hop| {
+                Ok(Raw {
+                    status: if hop.url == req.url { 302 } else { 200 },
+                    location: Some(location.to_string()),
+                    body: Vec::new(),
+                    rate: Rate::default(),
+                })
+            })
+            .unwrap_err()
+        });
+        for err in [refused, failed, relative].into_iter().chain(redirected) {
+            assert!(err.reason.contains("2-a.png"), "{err}");
+            assert!(!err.reason.contains("eyJ"), "{err}");
+        }
+    }
+
+    #[test]
+    fn an_image_request_stays_on_the_image_hosts_without_the_token() {
+        let run = |url: &str| {
+            let req = Request {
+                method: Method::Get,
+                url: url.to_string(),
+                body: None,
+                accept: Accept::Json,
+            };
+            let mut seen = Vec::new();
+            let out = follow(
+                &req,
+                Some("secret"),
+                Instant::now() + TOTAL_TIMEOUT,
+                |hop| {
+                    seen.push((hop.url.to_string(), hop.token.map(str::to_string)));
+                    let api = hop.url.starts_with("https://api.github.com/");
+                    Ok(Raw {
+                        status: if api { 200 } else { 302 },
+                        location: Some("https://api.github.com/user".to_string()),
+                        body: Vec::new(),
+                        rate: Rate::default(),
+                    })
+                },
+            );
+            (out.map(|r| r.status), seen)
+        };
+        let (image, seen) = run("https://camo.githubusercontent.com/a");
+        assert_eq!(image.unwrap_err().code, "fetch-refused");
+        assert_eq!(
+            seen,
+            [("https://camo.githubusercontent.com/a".to_string(), None)]
+        );
+        let (avatar, seen) = run("https://avatars.githubusercontent.com/u/1");
+        assert_eq!(avatar.unwrap(), 200);
+        assert!(seen.iter().all(|(_, token)| token.is_none()), "{seen:?}");
     }
 
     type Hop = (String, Option<String>, Method);

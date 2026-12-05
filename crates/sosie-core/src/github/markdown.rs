@@ -2,6 +2,7 @@ use super::checkbox;
 use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::html::{self, Node, NodeId, Tree};
 use super::markup::{self, Expect, Root};
+use super::media::{Fetched, Media};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
 use super::warning::WarningCode;
@@ -9,13 +10,15 @@ use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
-use crate::limits::{LimitError, Limits};
+use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
+use crate::paint::{decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 use crate::text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
     Paragraph, TextLayout, TextStyle, WhiteSpace,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Origin {
@@ -41,6 +44,7 @@ pub struct Options {
     pub limits: Limits,
     pub origin: Origin,
     pub surface: Surface,
+    pub media: Media,
 }
 
 impl Options {
@@ -54,6 +58,7 @@ impl Options {
             limits: Limits::default(),
             origin: Origin::Posted,
             surface: Surface::Issue,
+            media: Media::default(),
         }
     }
 }
@@ -183,6 +188,7 @@ pub struct Geometry {
     pub blocks: Vec<BlockBox>,
     pub texts: Vec<TextLines>,
     pub checkboxes: Vec<Checkbox>,
+    pub images: Vec<Rect>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -191,6 +197,13 @@ pub struct Rendered {
     pub report: Report,
     pub geometry: Geometry,
     pub outcomes: Vec<Outcome>,
+    pub media: MediaSpent,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MediaSpent {
+    pub retained: u64,
+    pub decoded: u64,
 }
 
 pub fn render_markdown(
@@ -250,6 +263,11 @@ pub fn render_markdown_with(
         outcomes: vec![None; tree.node_count()],
         theme: opts.theme,
         surface: opts.surface,
+        media: &opts.media,
+        limits,
+        spent: MediaSpent::default(),
+        natural: HashMap::new(),
+        drawn: HashMap::new(),
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
         let found = markup::check(&row.html, Root::Row, limits.max_nesting).map_err(|depth| {
@@ -276,12 +294,16 @@ pub fn render_markdown_with(
     for c in &mut engine.geometry.checkboxes {
         c.rect.y -= origin;
     }
+    for r in &mut engine.geometry.images {
+        r.y -= origin;
+    }
     let height = (end - origin).max(1.0 / opts.dpr);
     limits.output(opts.width, height, opts.dpr)?;
     let warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
     engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
     let clipped_lines = engine.clipped;
+    let media = engine.spent;
     let mut list = DisplayList::new(opts.width, height, pal.background);
     list.items = engine.merge();
     Ok(Rendered {
@@ -294,6 +316,7 @@ pub fn render_markdown_with(
         },
         geometry,
         outcomes,
+        media,
     })
 }
 
@@ -327,6 +350,7 @@ struct Ctx {
     lists: Vec<ListKind>,
     syntax: Vec<&'static str>,
     block: &'static str,
+    avail: f32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -354,6 +378,7 @@ impl Ctx {
             lists: Vec::new(),
             syntax: Vec::new(),
             block: "div",
+            avail: f32::INFINITY,
         }
     }
 
@@ -372,11 +397,26 @@ struct Deco {
     shift: f32,
 }
 
+const BROKEN_IMAGE_ICON: f32 = 16.0;
+
+struct Picture {
+    at: usize,
+    bitmap: Arc<Bitmap>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Shown {
+    Drawn,
+    Broken,
+    Absent,
+}
+
 #[derive(Default)]
 struct Para {
     inlines: Vec<Inline>,
     deco: Vec<Deco>,
     checks: Vec<(usize, bool)>,
+    images: Vec<Picture>,
 }
 
 impl Para {
@@ -467,6 +507,17 @@ struct Engine<'a> {
     outcomes: Vec<Option<Dispatch>>,
     theme: Theme,
     surface: Surface,
+    media: &'a Media,
+    limits: &'a Limits,
+    spent: MediaSpent,
+    natural: HashMap<String, Result<(u32, u32), Failed>>,
+    drawn: HashMap<(String, u32, u32), Option<Arc<Bitmap>>>,
+}
+
+#[derive(Clone, Copy)]
+enum Failed {
+    Broken,
+    Absent,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -780,6 +831,10 @@ impl<'a> Engine<'a> {
         flow: &mut Flow,
         edges: Edges,
     ) -> Result<(), MarkdownError> {
+        let ctx = &Ctx {
+            avail: w,
+            ..ctx.clone()
+        };
         let kids: Vec<NodeId> = self.tree.children(id).to_vec();
         let elements: Vec<NodeId> = kids
             .iter()
@@ -1659,7 +1714,7 @@ impl<'a> Engine<'a> {
         Ok(Para {
             inlines,
             deco,
-            checks: Vec::new(),
+            ..Para::default()
         })
     }
 
@@ -2042,6 +2097,42 @@ impl<'a> Engine<'a> {
                 });
                 return;
             }
+            "img" => {
+                let shown = self.image(id, ctx, para);
+                if shown != Shown::Drawn {
+                    self.flatten(id, WarningCode::MissingMedia);
+                    if shown == Shown::Broken {
+                        self.icon(&c, para);
+                    }
+                    let t = self.tree.text_content(id);
+                    self.text(&t, &c, para);
+                }
+                return;
+            }
+            "themed-picture" | "picture" => {
+                let img = self
+                    .descendants(id)
+                    .into_iter()
+                    .rev()
+                    .find(|&k| self.tree.name(k) == Some("img"));
+                let shown = img.map_or(Shown::Absent, |img| self.image(img, ctx, para));
+                if shown != Shown::Drawn {
+                    self.flatten(id, WarningCode::MissingMedia);
+                    if shown == Shown::Broken {
+                        self.icon(&c, para);
+                    }
+                    let t = self.tree.text_content(id);
+                    if !t.is_empty() {
+                        self.text(&t, &c, para);
+                    }
+                    return;
+                }
+                for k in self.descendants(id) {
+                    self.record(k, Dispatch::Drawn);
+                }
+                self.record(id, Dispatch::Drawn);
+                return;
+            }
             _ => {
                 let media = matches!(name, "img" | "picture");
                 self.flatten(
@@ -2068,6 +2159,203 @@ impl<'a> Engine<'a> {
                 self.inline(k, &c, para);
             }
         }
+    }
+
+    fn source(&self, img: NodeId) -> Option<&'a str> {
+        let tree = self.tree;
+        let want = match self.theme {
+            Theme::Light => "(prefers-color-scheme: light)",
+            Theme::Dark => "(prefers-color-scheme: dark)",
+        };
+        tree.parent(img)
+            .filter(|&p| tree.name(p) == Some("picture"))
+            .and_then(|p| {
+                tree.children(p).iter().copied().find(|&k| {
+                    tree.name(k) == Some("source")
+                        && tree.attr(k, "media").map(str::trim) == Some(want)
+                })
+            })
+            .and_then(|k| tree.attr(k, "srcset"))
+            .and_then(|s| s.split_ascii_whitespace().next())
+            .or_else(|| tree.attr(img, "src"))
+    }
+
+    fn image_size(&self, id: NodeId, ctx: &Ctx, natural: (u32, u32)) -> (f32, f32) {
+        let tree = self.tree;
+        let length = |name: &str| {
+            tree.attr(id, name)
+                .and_then(|v| v.trim().parse::<f32>().ok())
+                .filter(|v| v.is_finite() && *v >= 0.0)
+        };
+        let style = markup::declarations(tree.attr(id, "style").unwrap_or_default());
+        let decl = |prop: &str| {
+            style
+                .iter()
+                .find(|(p, _)| p == prop)
+                .map(|(_, v)| v.as_str())
+        };
+        let max_height = decl("max-height")
+            .and_then(|v| v.strip_suffix("px"))
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .map(|v| v * self.scale);
+        let ratio = natural.0 as f32 / natural.1 as f32;
+        let width = length("width").map(|v| v * self.scale);
+        let height = length("height")
+            .filter(|_| decl("height") != Some("auto"))
+            .map(|v| v * self.scale);
+        let (mut w, mut h) = match (width, height) {
+            (Some(w), Some(h)) => (w, h),
+            (Some(w), None) => (w, w / ratio),
+            (None, Some(h)) => (h * ratio, h),
+            (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
+        };
+        if decl("max-width") == Some("100%") && w > ctx.avail {
+            w = ctx.avail;
+            if height.is_none() {
+                h = w / ratio;
+            }
+        }
+        if let Some(m) = max_height.filter(|&m| h > m) {
+            h = m;
+            if width.is_none() {
+                w = h * ratio;
+            }
+        }
+        (w, h)
+    }
+
+    fn broken(&self, id: NodeId) -> Shown {
+        if self.tree.attr(id, "width").is_some() || self.tree.attr(id, "height").is_some() {
+            Shown::Absent
+        } else {
+            Shown::Broken
+        }
+    }
+
+    fn icon(&mut self, ctx: &Ctx, para: &mut Para) {
+        static ICON: OnceLock<Arc<Bitmap>> = OnceLock::new();
+        let bitmap = ICON.get_or_init(|| {
+            let png = include_bytes!("../../../../assets/chromium/broken-image.png");
+            Arc::new(decode_image(png, &Limits::default()).expect("the broken-image icon decodes"))
+        });
+        let side = BROKEN_IMAGE_ICON * self.scale;
+        let style = self.style(ctx);
+        let face = self
+            .fonts
+            .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
+        let (ascent, descent) = face.rounded_metrics(ctx.size, self.dpr > 1.0);
+        let above = ascent + ((ctx.line_px() - ascent - descent) / 2.0).floor();
+        para.images.push(Picture {
+            at: para.inlines.len(),
+            bitmap: bitmap.clone(),
+        });
+        para.inlines.push(Inline::Box(InlineBox {
+            width: side,
+            height: side,
+            rise: above - side,
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            underline: false,
+            strike: false,
+            shift: 0.0,
+        });
+    }
+
+    fn decode(&mut self, bytes: &[u8]) -> Result<Bitmap, Failed> {
+        let failed = |e: ImageError| match e {
+            ImageError::Corrupt(_) => Failed::Broken,
+            ImageError::Unsupported if !is_svg(bytes) => Failed::Broken,
+            _ => Failed::Absent,
+        };
+        let cost = media_cost(bytes, self.limits).map_err(failed)?;
+        let spent = self.spent.decoded.saturating_add(cost);
+        if spent > self.limits.max_media_decoded {
+            return Err(Failed::Absent);
+        }
+        self.spent.decoded = spent;
+        decode_media(bytes, self.limits).map_err(failed)
+    }
+
+    fn image(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> Shown {
+        let media = self.media;
+        let Some(url) = self.source(id) else {
+            return Shown::Absent;
+        };
+        let bytes = match media.get(url) {
+            Some(Fetched::Loaded(bytes)) => bytes,
+            Some(Fetched::Broken) => return self.broken(id),
+            None => return Shown::Absent,
+        };
+        let mut decoded = None;
+        let natural = match self.natural.get(url) {
+            Some(&known) => known,
+            None => {
+                let found = self.decode(bytes).map(|bitmap| {
+                    let size = (bitmap.width, bitmap.height);
+                    decoded = Some(bitmap);
+                    size
+                });
+                self.natural.insert(url.to_string(), found);
+                found
+            }
+        };
+        let (width, height) = match natural {
+            Ok(size) => size,
+            Err(Failed::Broken) => return self.broken(id),
+            Err(Failed::Absent) => return Shown::Absent,
+        };
+        let (w, h) = self.image_size(id, ctx, (width, height));
+        if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
+            return Shown::Absent;
+        }
+        let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
+        let at = (url.to_string(), target.0, target.1);
+        let bitmap = match self.drawn.get(&at) {
+            Some(Some(bitmap)) => bitmap.clone(),
+            Some(None) => return Shown::Absent,
+            None => {
+                let Some(full) = decoded.or_else(|| self.decode(bytes).ok()) else {
+                    return Shown::Absent;
+                };
+                let bitmap = mip(full, target.0, target.1);
+                let retained = self.spent.retained + bitmap.premultiplied.len() as u64;
+                if retained > self.limits.max_media_retained {
+                    self.drawn.insert(at, None);
+                    return Shown::Absent;
+                }
+                self.spent.retained = retained;
+                let bitmap = Arc::new(bitmap);
+                self.drawn.insert(at, Some(bitmap.clone()));
+                bitmap
+            }
+        };
+        self.record(id, Dispatch::Drawn);
+        let rise = if self.tree.has_class(id, "emoji") {
+            let style = self.style(ctx);
+            let face = self
+                .fonts
+                .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
+            face.rounded_metrics(ctx.size, self.dpr > 1.0).0 - h
+        } else {
+            0.0
+        };
+        para.images.push(Picture {
+            at: para.inlines.len(),
+            bitmap,
+        });
+        para.inlines.push(Inline::Box(InlineBox {
+            width: w,
+            height: h,
+            rise,
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            underline: false,
+            strike: false,
+            shift: 0.0,
+        });
+        Shown::Drawn
     }
 
     fn lay(
@@ -2171,6 +2459,29 @@ impl<'a> Engine<'a> {
         }
         for line in &laid.lines {
             for b in &line.boxes {
+                if let Some(picture) = para.images.iter().find(|p| p.at == b.inline) {
+                    self.geometry.images.push(Rect {
+                        x: x + b.x,
+                        y: y + b.y,
+                        w: b.width,
+                        h: b.height,
+                    });
+                    let rect = self.snapped(Rect {
+                        x: x + b.x,
+                        y: y + b.y,
+                        w: b.width,
+                        h: b.height,
+                    });
+                    self.items.push(Item::Image {
+                        rect,
+                        clip: Shape {
+                            rect,
+                            radii: Radii::default(),
+                        },
+                        bitmap: picture.bitmap.clone(),
+                    });
+                    continue;
+                }
                 let Some(&(_, checked)) = para.checks.iter().find(|c| c.0 == b.inline) else {
                     continue;
                 };
@@ -2254,7 +2565,7 @@ impl<'a> Engine<'a> {
                 strike: false,
                 shift: 0.0,
             }],
-            checks: Vec::new(),
+            ..Para::default()
         };
         let laid = self.lay(&para, &c, w, OverflowWrap::Anywhere)?;
         let resolved = self.geometry.blocks[index].rect.y;
@@ -2349,7 +2660,7 @@ impl<'a> Engine<'a> {
                         strike: false,
                         shift: 0.0,
                     }],
-                    checks: Vec::new(),
+                    ..Para::default()
                 };
                 if let Ok(text) = self.lay(&para, &c, 10_000.0, OverflowWrap::Normal) {
                     if let Some(l) = text.lines.first() {
@@ -2776,4 +3087,31 @@ fn alpha(n: i64) -> String {
     }
     out.reverse();
     String::from_utf8(out).unwrap_or_default()
+}
+
+fn is_svg(bytes: &[u8]) -> bool {
+    let mut rest = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    loop {
+        rest = rest.trim_ascii_start();
+        let end = |close: &[u8]| {
+            rest.windows(close.len())
+                .position(|w| w == close)
+                .map(|i| i + close.len())
+        };
+        let skip = if rest.starts_with(b"<?") {
+            end(b"?>")
+        } else if rest.starts_with(b"<!--") {
+            end(b"-->")
+        } else if rest.starts_with(b"<!") {
+            end(b">")
+        } else {
+            return rest.len() > 4
+                && rest[..4].eq_ignore_ascii_case(b"<svg")
+                && matches!(rest[4], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r');
+        };
+        match skip {
+            Some(n) => rest = &rest[n..],
+            None => return false,
+        }
+    }
 }

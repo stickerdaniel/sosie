@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::markup::{self, Expect};
+use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Impact, MarkdownError, Surface, WarningCode};
 use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Theme};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,10 +17,12 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 87;
+const PARITY_FIXTURES: usize = 98;
 const FALLBACK_FIXTURES: usize = 12;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
+const IMAGE_PAINT: f64 = 0.02;
+const MIN_IMAGES: usize = 48;
 
 #[derive(Deserialize)]
 struct FixturePage {
@@ -35,9 +38,11 @@ struct Fixture {
     page: FixturePage,
     #[serde(rename = "bodyHtml")]
     body_html: String,
+    #[serde(default)]
+    media: BTreeMap<String, String>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug)]
 struct Rect {
     x: f32,
     y: f32,
@@ -86,6 +91,8 @@ struct Capture {
     texts: Vec<Text>,
     #[serde(default)]
     tasks: Vec<TaskBox>,
+    #[serde(default)]
+    images: Vec<Rect>,
     #[serde(rename = "maskRects")]
     masks: Vec<Mask>,
 }
@@ -120,8 +127,23 @@ impl Fixture {
     fn options(&self, width: f32, theme: Theme) -> Options {
         Options {
             surface: self.surface(),
+            media: self.media(),
             ..Options::new(width, theme)
         }
+    }
+
+    fn media(&self) -> Media {
+        Media::new(self.media.iter().map(|(url, file)| {
+            let fetched = match file.as_str() {
+                "broken" => Fetched::Broken,
+                _ => Fetched::Loaded(
+                    std::fs::read(root().join("tests/fixtures/github/media").join(file))
+                        .unwrap_or_else(|e| panic!("{}: {file}: {e}", self.key))
+                        .into(),
+                ),
+            };
+            (url.clone(), fetched)
+        }))
     }
 }
 
@@ -213,7 +235,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_87_parity_and_12_fallback_bodies() {
+fn fixture_suites_hold_98_parity_and_12_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -228,7 +250,7 @@ fn fixture_suites_hold_87_parity_and_12_fallback_bodies() {
 fn declared(element: &str) -> WarningCode {
     markup::entries()
         .find_map(|(selector, expect)| match expect {
-            Expect::Fallback(code)
+            Expect::Fallback(code) | Expect::Conditional(code)
                 if selector == element || selector.starts_with(&format!("{element}.")) =>
             {
                 Some(code)
@@ -247,7 +269,7 @@ fn fallback_fixtures_report_exactly_their_declared_loss() {
             .as_deref()
             .expect("fallback fixture names its element");
         let code = declared(element);
-        let out = render_markdown(&fonts, &f.body_html, &Options::new(454.0, Theme::Light))
+        let out = render_markdown(&fonts, &f.body_html, &f.options(454.0, Theme::Light))
             .unwrap_or_else(|e| panic!("{}: {e}", f.key));
         assert!(
             out.report
@@ -303,6 +325,83 @@ fn parity_fixtures_render_without_warnings() {
     }
 }
 
+const BROKEN_ICON: f32 = 16.0;
+const BROKEN_PAINT: f64 = 0.02;
+
+#[test]
+fn the_broken_image_draws_chromium_s_icon_before_its_alt_text() {
+    let Some(dir) = bundle() else {
+        println!("broken image check skipped: no bundle at target/goldens");
+        return;
+    };
+    let fonts = all_fonts();
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.key == "f16-image-broken")
+        .expect("the broken image fixture");
+    for variant in VARIANTS {
+        let key = format!("{variant}/{}", f.key);
+        let cap: Capture = json(&format!("tests/golden/page/markdown/{key}.json"));
+        let opts = Options {
+            page_y: cap.frame.y.rem_euclid(1.0),
+            ..f.options(cap.frame.w, theme(variant))
+        };
+        let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+        assert!(
+            out.report
+                .warnings
+                .iter()
+                .any(|w| w.code == WarningCode::MissingMedia && w.element == "img"),
+            "{key}: {:?}",
+            out.report.warnings
+        );
+        assert!(
+            (out.report.height - cap.frame.h).abs() <= SURFACE_HEIGHT,
+            "{key}"
+        );
+        let (box_, icon) = (cap.images[0], out.geometry.images[0]);
+        let want = Rect {
+            w: BROKEN_ICON,
+            h: BROKEN_ICON,
+            ..box_
+        };
+        let edges = [
+            (icon.x, want.x),
+            (icon.y, want.y),
+            (icon.x + icon.w, want.x + want.w),
+            (icon.y + icon.h, want.y + want.h),
+        ];
+        assert!(
+            edges.iter().all(|(p, q)| (p - q).abs() <= BLOCK_EDGE),
+            "{key}: icon {icon:?} against {want:?}"
+        );
+        let png = std::fs::read(dir.join(format!("{key}.png"))).unwrap();
+        let (w, h, expected) = decode_png(&png);
+        let mut list = out.list.clone();
+        list.height = h as f32 / DPR;
+        list.width = w as f32 / DPR;
+        let pm = rasterize(&fonts, &list, DPR, &Limits::default()).unwrap();
+        if let Some(d) = std::env::var_os("SOSIE_DUMP").map(PathBuf::from) {
+            std::fs::create_dir_all(d.join(variant)).unwrap();
+            std::fs::write(d.join(format!("{key}.png")), pm.to_png()).unwrap();
+        }
+        for (name, r, slack) in [("icon", want, 0), ("box", box_, SLACK)] {
+            let (diff, area) = masked_diff(
+                &pm.rgba,
+                &expected,
+                w,
+                h,
+                &outside(&r, w, h),
+                TOLERANCE,
+                slack,
+            );
+            let share = diff as f64 / area.max(1) as f64;
+            println!("{key}: {name} {share:.4}");
+            assert!(share <= BROKEN_PAINT, "{key}: {name} {share}");
+        }
+    }
+}
+
 #[test]
 fn page_fixtures_within_the_gates() {
     let Some(dir) = bundle() else {
@@ -316,6 +415,7 @@ fn page_fixtures_within_the_gates() {
     let mut failures: Vec<String> = Vec::new();
     let mut captures = Vec::new();
     let mut checkbox_paint: Vec<(String, f64)> = Vec::new();
+    let mut image_paint: Vec<(String, f64)> = Vec::new();
     for f in fixtures().iter().filter(|f| f.suite == "parity") {
         for variant in VARIANTS {
             let key = format!("{variant}/{}", f.key);
@@ -384,6 +484,28 @@ fn page_fixtures_within_the_gates() {
                     ));
                 }
             }
+            let images = &out.geometry.images;
+            if images.len() != cap.images.len() {
+                failures.push(format!(
+                    "{key}: {} images against {}",
+                    images.len(),
+                    cap.images.len()
+                ));
+            }
+            for (a, b) in images.iter().zip(&cap.images) {
+                let edges = [
+                    (a.x, b.x),
+                    (a.y, b.y),
+                    (a.x + a.w, b.x + b.w),
+                    (a.y + a.h, b.y + b.h),
+                ];
+                if edges.iter().any(|(p, q)| (p - q).abs() > BLOCK_EDGE) {
+                    failures.push(format!(
+                        "{key}: image {a:?} against ({}, {}, {}, {})",
+                        b.x, b.y, b.w, b.h
+                    ));
+                }
+            }
             if out.geometry.texts.len() != cap.texts.len() {
                 failures.push(format!(
                     "{key}: {} text blocks against {}",
@@ -448,6 +570,11 @@ fn page_fixtures_within_the_gates() {
                     masked_diff(&pm.rgba, &expected, w, h, &outside, STRICT_TOLERANCE, 0);
                 let share = diff as f64 / area.max(1) as f64;
                 checkbox_paint.push((format!("{key}#{i}"), share));
+            }
+            for (i, r) in cap.images.iter().enumerate() {
+                let outside = outside(r, w, h);
+                let (diff, area) = masked_diff(&pm.rgba, &expected, w, h, &outside, TOLERANCE, 0);
+                image_paint.push((format!("{key}#{i}"), diff as f64 / area.max(1) as f64));
             }
             let pool = pools
                 .entry(format!(
@@ -514,6 +641,24 @@ fn page_fixtures_within_the_gates() {
     assert!(
         blotted.is_empty(),
         "checkboxes above {CHECKBOX_PAINT}: {blotted:#?}"
+    );
+    let smeared: Vec<&(String, f64)> = image_paint
+        .iter()
+        .filter(|(_, share)| *share > IMAGE_PAINT)
+        .collect();
+    println!(
+        "image paint: {} images, worst {:?}",
+        image_paint.len(),
+        image_paint.iter().max_by(|a, b| a.1.total_cmp(&b.1))
+    );
+    assert!(
+        image_paint.len() >= MIN_IMAGES,
+        "{} images",
+        image_paint.len()
+    );
+    assert!(
+        smeared.is_empty(),
+        "images above {IMAGE_PAINT}: {smeared:#?}"
     );
     assert!(
         failures.is_empty(),

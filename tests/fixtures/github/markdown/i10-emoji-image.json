@@ -1,0 +1,20 @@
+{
+  "key": "i10-emoji-image",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 21,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/21"
+  },
+  "id": 7436367422,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/21#issuecomment-7436367422",
+  "createdAt": "2026-12-05T10:19:44Z",
+  "body": "Custom emoji :octocat: and :shipit: sit inline with text.",
+  "bodyHtml": "<p dir=\"auto\">Custom emoji <img class=\"emoji\" title=\":octocat:\" alt=\":octocat:\" src=\"https://github.githubassets.com/images/icons/emoji/octocat.png\" height=\"20\" width=\"20\" align=\"absmiddle\"> and <img class=\"emoji\" title=\":shipit:\" alt=\":shipit:\" src=\"https://github.githubassets.com/images/icons/emoji/shipit.png\" height=\"20\" width=\"20\" align=\"absmiddle\"> sit inline with text.</p>",
+  "markdownHtml": "<p dir=\"auto\">Custom emoji <img class=\"emoji\" title=\":octocat:\" alt=\":octocat:\" src=\"https://github.githubassets.com/images/icons/emoji/octocat.png\" height=\"20\" width=\"20\" align=\"absmiddle\"> and <img class=\"emoji\" title=\":shipit:\" alt=\":shipit:\" src=\"https://github.githubassets.com/images/icons/emoji/shipit.png\" height=\"20\" width=\"20\" align=\"absmiddle\"> sit inline with text.</p>",
+  "media": {
+    "https://github.githubassets.com/images/icons/emoji/octocat.png": "45bebdb2ae403a054b2b9bc3f689f5db2d4e1047c85bfcbe8f556880813e7745.png",
+    "https://github.githubassets.com/images/icons/emoji/shipit.png": "bf200b2dc53a78cb1683b57b0fa9bce3834d97c33282fd174a5bb22a9bdc28e7.png"
+  }
+}

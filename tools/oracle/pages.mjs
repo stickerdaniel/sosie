@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { BLOCKED_URLS, FIXED_CLOCK, LAUNCH_ARGS, launch, newPage, clipScrollers, visit } from "./lib.mjs";
 import { moved } from "./moved.mjs";
+import { redact, unready } from "./media.mjs";
 import { PROPS, RULES, readRules } from "./capture-rules.mjs";
 import { installTasks } from "./tasks.mjs";
 
@@ -76,7 +77,9 @@ function stale(fixtures) {
   const T = window.sosieTasks;
   return fixtures.list
     .filter((f) => {
-      const body = bodyOf(f);
+      const page = bodyOf(f);
+      const body = page.querySelector("animated-image") ? page.cloneNode(true) : page;
+      for (const player of body === page ? [] : body.querySelectorAll("animated-image")) player.replaceWith(player.querySelector('[data-target="animated-image.originalLink"]'));
       const want = document.createElement("template");
       want.innerHTML = f.html;
       const unhydrated = fixtures.kind === "issue" && body.querySelector(".contains-task-list") && !body.querySelector(".base-task-list-item");
@@ -149,7 +152,12 @@ function measure({ id, surface, masks, bodyOf: src }) {
       const style = getComputedStyle(m);
       if (q.width && q.height && style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0") maskRects.push({ sel, ...rel(q) });
     }
-  return { box: { x: left + scrollX, y: top + scrollY, w: width, h: height }, blocks, texts, tasks: T.boxes(body, rel), maskRects, html: body.innerHTML };
+  const images = [...body.querySelectorAll("img")].filter((img) => img.getClientRects().length).map((img) => ({ src: img.currentSrc, natural: [img.naturalWidth, img.naturalHeight], complete: img.complete, ...rel(img.getBoundingClientRect()) }));
+  return { box: { x: left + scrollX, y: top + scrollY, w: width, h: height }, blocks, texts, tasks: T.boxes(body, rel), images, maskRects, html: body.innerHTML };
+}
+
+function settled() {
+  return [...document.querySelectorAll(".markdown-body img")].every((img) => img.complete);
 }
 
 function crop(png, box) {
@@ -202,12 +210,21 @@ for (const [theme, width] of VARIANTS) {
       }
       const rule = await tab.evaluate(pageRule, ids);
       if (rule.forms || rule.missing.length) throw new Error(`capture rule fails on ${page.url} in ${variant}: ${rule.forms} forms, missing ${rule.missing.join(", ")}`);
+      await tab.waitForFunction(settled, null, { timeout: HYDRATION_TIMEOUT, polling: 100 });
       await clipScrollers(tab);
       const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
       const after = await tab.evaluate(hydration, { ids, ok: false });
       if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);
       const geos = [];
       for (const f of page.fixtures) geos.push([f, await tab.evaluate(measure, { id: f.id, surface: f.surface, masks: MASKS, bodyOf: bodyOf.toString() })]);
+      const pending = geos.flatMap(([f, geo]) => unready(f, geo.images));
+      if (pending.length) {
+        await context.close();
+        if (attempt === ATTEMPTS) throw new Error(`images not as pinned after ${ATTEMPTS} loads in ${variant} ${page.url}: ${pending.join("; ")}`);
+        console.error(`${variant} ${page.url}: ${pending[0]}, reload ${attempt}`);
+        await new Promise((r) => setTimeout(r, RETRY_MS));
+        continue;
+      }
       const shifts = geos.map(([f, geo]) => moved(`tests/golden/page/markdown/${variant}`, f.key, "box", geo.box)).filter(Boolean);
       if (shifts.length) {
         await context.close();
@@ -219,10 +236,11 @@ for (const [theme, width] of VARIANTS) {
       stamp.pages.push({ variant, url: page.url, kind: page.kind, status: resp.status(), forms: rule.forms, fixtures: ids.length, stylesheets: css });
       for (const [f, geo] of geos) {
         const png = crop(shot, geo.box);
-        const { html, ...geometry } = geo;
+        const { html, images, ...measured } = geo;
+        const geometry = { ...measured, ...(images.length ? { images: images.map(({ src, complete, ...img }) => ({ src: redact(src), ...img })) } : {}) };
         writeFileSync(join(outDir, variant, `${f.key}.png`), png);
         writeFileSync(join(outDir, variant, `${f.key}.json`), JSON.stringify({ key: f.key, variant, ...geometry }) + "\n");
-        writeFileSync(join(outDir, variant, `${f.key}.html`), html);
+        writeFileSync(join(outDir, variant, `${f.key}.html`), redact(html));
         const masked = geometry.maskRects.reduce((s, m) => s + m.w * m.h, 0);
         stamp.fixtures.push({ key: f.key, variant, page: page.url, suite: f.suite, crop: geometry.box, maskedShare: +(masked / (geometry.box.w * geometry.box.h)).toFixed(4), png: sha(png) });
       }

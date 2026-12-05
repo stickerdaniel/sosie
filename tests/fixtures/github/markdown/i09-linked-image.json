@@ -1,0 +1,19 @@
+{
+  "key": "i09-linked-image",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 21,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/21"
+  },
+  "id": 7436366382,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/21#issuecomment-7436366382",
+  "createdAt": "2026-12-05T10:19:39Z",
+  "body": "[![linked card](https://stickerdaniel.github.io/sosie-canary/media/card.png)](https://github.com/stickerdaniel/sosie-canary)",
+  "bodyHtml": "<p dir=\"auto\"><a href=\"https://github.com/stickerdaniel/sosie-canary\"><img src=\"https://camo.githubusercontent.com/43116f9e4a4d0fc816f8b58d4e9bd82513e27214aa3eebc89446f194b8120289/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e706e67\" alt=\"linked card\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.png\" style=\"max-width: 100%;\"></a></p>",
+  "markdownHtml": "<p dir=\"auto\"><a href=\"https://github.com/stickerdaniel/sosie-canary\"><img src=\"https://camo.githubusercontent.com/43116f9e4a4d0fc816f8b58d4e9bd82513e27214aa3eebc89446f194b8120289/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e706e67\" alt=\"linked card\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/card.png\" style=\"max-width: 100%;\"></a></p>",
+  "media": {
+    "https://camo.githubusercontent.com/43116f9e4a4d0fc816f8b58d4e9bd82513e27214aa3eebc89446f194b8120289/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e706e67": "c99f7efe6f3babb7552a6772e514452b678d3f82d9f49230e0940802e92817b5.png"
+  }
+}

@@ -71,6 +71,120 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
     })
 }
 
+pub fn decode_media(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
+    let limits = limits.media();
+    limits.image_bytes(bytes.len())?;
+    let (width, height, rgba) = if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        gif_rgba(bytes, &limits)?
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        webp_rgba(bytes, &limits)?
+    } else {
+        return decode(bytes, &limits);
+    };
+    Ok(Bitmap {
+        width,
+        height,
+        premultiplied: premultiply(rgba),
+    })
+}
+
+type GifFrame = (u32, u32, usize, usize, usize, usize);
+type GifHeader<'b> = (gif::Decoder<Cursor<&'b [u8]>>, GifFrame);
+type JpegHeader<'b> = (JpegDecoder<Cursor<&'b [u8]>>, u32, u32);
+
+pub fn media_cost(bytes: &[u8], limits: &Limits) -> Result<u64, ImageError> {
+    let limits = limits.media();
+    limits.image_bytes(bytes.len())?;
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        let (_, (width, height, _, _, fw, fh)) = gif_header(bytes, &limits)?;
+        Ok((u64::from(width) * u64::from(height) + fw as u64 * fh as u64) * 4)
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        let decoder = webp::WebPDecoder::new(Cursor::new(bytes))
+            .map_err(|e| ImageError::Corrupt(e.to_string()))?;
+        let (width, height) = decoder.dimensions();
+        Ok(limits.image_size(width, height)?)
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Ok(png_plan(bytes, &limits)?.rgba)
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        let (_, width, height) = jpeg_header(bytes, &limits)?;
+        Ok(limits.image_size(width, height)?)
+    } else {
+        Err(ImageError::Unsupported)
+    }
+}
+
+fn gif_corrupt(e: gif::DecodingError) -> ImageError {
+    ImageError::Corrupt(e.to_string())
+}
+
+fn gif_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<GifHeader<'b>, ImageError> {
+    let mut options = gif::DecodeOptions::new();
+    options.set_color_output(gif::ColorOutput::RGBA);
+    let budget = std::num::NonZeroU64::new(limits.max_image_pixels.saturating_mul(4).max(1))
+        .unwrap_or(std::num::NonZeroU64::MIN);
+    options.set_memory_limit(gif::MemoryLimit::Bytes(budget));
+    let mut decoder = options.read_info(Cursor::new(bytes)).map_err(gif_corrupt)?;
+    let (width, height) = (u32::from(decoder.width()), u32::from(decoder.height()));
+    limits.image_size(width, height)?;
+    let frame = decoder
+        .next_frame_info()
+        .map_err(gif_corrupt)?
+        .ok_or_else(|| ImageError::Corrupt("GIF without a frame".to_string()))?;
+    let (left, top) = (usize::from(frame.left), usize::from(frame.top));
+    let (fw, fh) = (frame.width, frame.height);
+    if fw == 0 || fh == 0 {
+        return Err(ImageError::Corrupt("GIF frame without pixels".to_string()));
+    }
+    limits.image_size(u32::from(fw), u32::from(fh))?;
+    Ok((
+        decoder,
+        (width, height, left, top, usize::from(fw), usize::from(fh)),
+    ))
+}
+
+fn gif_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let (mut decoder, (width, height, left, top, fw, fh)) = gif_header(bytes, limits)?;
+    if decoder.buffer_size() != fw * fh * 4 {
+        return Err(ImageError::Corrupt(
+            "GIF frame buffer of another size".to_string(),
+        ));
+    }
+    let mut buffer = vec![0u8; fw * fh * 4];
+    decoder.read_into_buffer(&mut buffer).map_err(gif_corrupt)?;
+    let mut canvas = vec![0u8; width as usize * height as usize * 4];
+    for (y, row) in buffer.chunks_exact(fw * 4).enumerate() {
+        let cy = top + y;
+        if cy >= height as usize || left >= width as usize {
+            continue;
+        }
+        let n = fw.min(width as usize - left);
+        let at = (cy * width as usize + left) * 4;
+        canvas[at..at + n * 4].copy_from_slice(&row[..n * 4]);
+    }
+    Ok((width, height, canvas))
+}
+
+fn webp_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let corrupt = |e: webp::DecodingError| ImageError::Corrupt(e.to_string());
+    let mut decoder = webp::WebPDecoder::new(Cursor::new(bytes)).map_err(corrupt)?;
+    let (width, height) = decoder.dimensions();
+    let rgba = limits.image_size(width, height)?;
+    decoder.set_memory_limit(usize::try_from(rgba.saturating_mul(2)).unwrap_or(usize::MAX));
+    let size = decoder
+        .output_buffer_size()
+        .ok_or(ImageError::Limit(LimitError::ImageSize { width, height }))?;
+    let mut buf = vec![0u8; size];
+    decoder.read_image(&mut buf).map_err(corrupt)?;
+    if decoder.has_alpha() {
+        return Ok((width, height, buf));
+    }
+    let mut out = Vec::with_capacity(width as usize * height as usize * 4);
+    for [r, g, b] in buf.as_chunks::<3>().0 {
+        out.extend_from_slice(&[*r, *g, *b, 255]);
+    }
+    Ok((width, height, out))
+}
+
 const PNG_SETUP_BYTES: u64 = 64 * 1024;
 
 fn png_working_bytes(row: u64) -> u64 {
@@ -206,21 +320,28 @@ fn png_error(e: png::DecodingError, budget: u64) -> ImageError {
     }
 }
 
-fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
-    let corrupt = |e: zune_jpeg::errors::DecodeErrors| ImageError::Corrupt(format!("{e:?}"));
-    let side = limits.max_image_side as usize;
+fn jpeg_corrupt(e: zune_jpeg::errors::DecodeErrors) -> ImageError {
+    ImageError::Corrupt(format!("{e:?}"))
+}
+
+fn jpeg_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<JpegHeader<'b>, ImageError> {
     let options = DecoderOptions::default()
-        .set_max_width(side)
-        .set_max_height(side)
+        .set_max_width(usize::from(u16::MAX))
+        .set_max_height(usize::from(u16::MAX))
         .jpeg_set_out_colorspace(ColorSpace::RGBA);
     let mut decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
-    decoder.decode_headers().map_err(corrupt)?;
+    decoder.decode_headers().map_err(jpeg_corrupt)?;
     let info = decoder
         .info()
         .ok_or_else(|| ImageError::Corrupt("JPEG header without a frame".to_string()))?;
     let (width, height) = (u32::from(info.width), u32::from(info.height));
     limits.image_size(width, height)?;
-    let rgba = decoder.decode().map_err(corrupt)?;
+    Ok((decoder, width, height))
+}
+
+fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
+    let rgba = decoder.decode().map_err(jpeg_corrupt)?;
     if rgba.len() != width as usize * height as usize * 4 {
         return Err(ImageError::Corrupt(format!(
             "JPEG decoded to {} bytes for {width} by {height} px",
@@ -242,6 +363,49 @@ fn premultiply(mut rgba: Vec<u8>) -> Vec<u8> {
         }
     }
     rgba
+}
+
+pub fn mip(mut bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
+    while bitmap.width / 2 >= width.max(1) && bitmap.height / 2 >= height.max(1) {
+        bitmap = half(&bitmap);
+    }
+    bitmap
+}
+
+fn taps(n: u32) -> &'static [(u32, u32)] {
+    match n {
+        1 => &[(0, 1)],
+        _ if n.is_multiple_of(2) => &[(0, 1), (1, 1)],
+        _ => &[(0, 1), (1, 2), (2, 1)],
+    }
+}
+
+fn half(bitmap: &Bitmap) -> Bitmap {
+    let (w, h) = (bitmap.width, bitmap.height);
+    let (width, height) = ((w / 2).max(1), (h / 2).max(1));
+    let mut out = Vec::with_capacity(width as usize * height as usize * 4);
+    let (ty, tx) = (taps(h), taps(w));
+    for y in 0..height {
+        for x in 0..width {
+            let mut acc = [0u32; 4];
+            let mut total = 0;
+            for &(dy, wy) in ty {
+                for &(dx, wx) in tx {
+                    let i = (((2 * y + dy).min(h - 1) * w + (2 * x + dx).min(w - 1)) * 4) as usize;
+                    for (a, &c) in acc.iter_mut().zip(&bitmap.premultiplied[i..i + 4]) {
+                        *a += c as u32 * wy * wx;
+                    }
+                    total += wy * wx;
+                }
+            }
+            out.extend(acc.map(|a| (a / total) as u8));
+        }
+    }
+    Bitmap {
+        width,
+        height,
+        premultiplied: out,
+    }
 }
 
 pub(crate) fn sample(bitmap: &Bitmap, x: f32, y: f32) -> [u32; 4] {
@@ -271,6 +435,63 @@ pub(crate) fn sample(bitmap: &Bitmap, x: f32, y: f32) -> [u32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn flat(width: u32, height: u32, row: impl Fn(u32) -> [u8; 4]) -> Bitmap {
+        Bitmap {
+            width,
+            height,
+            premultiplied: (0..height)
+                .flat_map(|_| (0..width).flat_map(&row))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn mip_keeps_the_smallest_half_level_that_still_covers_the_drawn_size() {
+        let sizes = |w, h, dw, dh| {
+            let m = mip(flat(w, h, |_| [9, 9, 9, 255]), dw, dh);
+            (m.width, m.height)
+        };
+        assert_eq!(sizes(64, 64, 40, 40), (64, 64));
+        assert_eq!(sizes(4000, 4000, 1520, 1520), (2000, 2000));
+        assert_eq!(sizes(4000, 4000, 900, 900), (1000, 1000));
+        assert_eq!(sizes(1200, 240, 908, 182), (1200, 240));
+    }
+
+    #[test]
+    fn a_gif_frame_without_pixels_is_corrupt() {
+        for (width, height) in [(0, 0), (2, 0)] {
+            let mut bytes = Vec::new();
+            {
+                let mut encoder =
+                    gif::Encoder::new(&mut bytes, 2, 2, &[0, 0, 0, 255, 255, 255]).unwrap();
+                let frame = gif::Frame {
+                    width,
+                    height,
+                    interlaced: true,
+                    ..gif::Frame::default()
+                };
+                encoder.write_frame(&frame).unwrap();
+            }
+            assert!(matches!(
+                decode_media(&bytes, &Limits::default()),
+                Err(ImageError::Corrupt(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn an_odd_side_halves_with_weights_one_two_one() {
+        let m = mip(flat(3, 2, |x| [[0, 40, 0][x as usize], 0, 0, 255]), 1, 1);
+        assert_eq!((m.width, m.height), (1, 1));
+        assert_eq!(m.premultiplied, [20, 0, 0, 255]);
+        let even = mip(
+            flat(4, 2, |x| [[0, 10, 21, 30][x as usize], 0, 0, 255]),
+            2,
+            1,
+        );
+        assert_eq!(even.premultiplied, [5, 0, 0, 255, 25, 0, 0, 255]);
+    }
 
     fn png(w: u32, h: u32, color: png::ColorType, data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();

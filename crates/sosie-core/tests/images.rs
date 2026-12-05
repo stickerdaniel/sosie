@@ -1,0 +1,492 @@
+mod common;
+
+use common::{all_fonts, json, read};
+use serde::Deserialize;
+use sosie_core::github::markdown::Options;
+use sosie_core::github::media::{Fetched, Media};
+use sosie_core::github::{render_markdown, Dispatch, Rendered, WarningCode};
+use sosie_core::{decode_media, Fonts, ImageError, Item, Limits, Rect, Theme};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+#[derive(Deserialize)]
+struct Fixture {
+    #[serde(rename = "bodyHtml")]
+    body_html: String,
+    media: BTreeMap<String, String>,
+}
+
+fn fixture(key: &str) -> Fixture {
+    json(&format!("tests/fixtures/github/markdown/{key}.json"))
+}
+
+fn pinned(file: &str) -> Vec<u8> {
+    read(&format!("tests/fixtures/github/media/{file}"))
+}
+
+fn loaded(f: &Fixture) -> Media {
+    Media::new(
+        f.media
+            .iter()
+            .map(|(url, file)| (url.clone(), Fetched::Loaded(pinned(file).into()))),
+    )
+}
+
+fn with(f: &Fixture, fetched: impl Fn(&str) -> Option<Fetched>) -> Media {
+    Media::new(
+        f.media
+            .iter()
+            .filter_map(|(url, file)| fetched(file).map(|b| (url.clone(), b))),
+    )
+}
+
+fn render(fonts: &Fonts, f: &Fixture, theme: Theme, media: Media) -> Rendered {
+    let opts = Options {
+        media,
+        ..Options::new(454.0, theme)
+    };
+    render_markdown(fonts, &f.body_html, &opts).unwrap()
+}
+
+fn drawn(out: &Rendered) -> Vec<Arc<sosie_core::Bitmap>> {
+    out.list
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Image { bitmap, .. } => Some(bitmap.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn missing(out: &Rendered) -> bool {
+    out.report
+        .warnings
+        .iter()
+        .any(|w| w.code == WarningCode::MissingMedia)
+}
+
+fn texts(out: &Rendered) -> Vec<String> {
+    out.geometry
+        .texts
+        .iter()
+        .flat_map(|t| t.lines.iter().map(|l| l.text.clone()))
+        .collect()
+}
+
+#[test]
+fn an_image_draws_with_its_bytes_and_falls_back_to_its_alt_text_without() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let present = render(&fonts, &f, Theme::Light, loaded(&f));
+    assert!(
+        present.report.warnings.is_empty(),
+        "{:?}",
+        present.report.warnings
+    );
+    assert_eq!(drawn(&present).len(), 1);
+    assert!(present
+        .outcomes
+        .iter()
+        .any(|o| o.element == "img" && o.dispatch == Dispatch::Drawn));
+    assert_eq!(texts(&present), ["An image: "]);
+
+    let absent = render(&fonts, &f, Theme::Light, Media::default());
+    assert!(missing(&absent), "{:?}", absent.report.warnings);
+    assert!(drawn(&absent).is_empty());
+    assert_eq!(texts(&absent), ["An image: octocat"]);
+}
+
+#[test]
+fn a_broken_image_draws_the_icon_unless_it_has_a_size_attribute() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let corrupt = with(&f, |_| {
+        Some(Fetched::Loaded(Arc::from(
+            &b"\x89PNG\r\n\x1a\nnot a png"[..],
+        )))
+    });
+    let text = with(&f, |_| {
+        Some(Fetched::Loaded(Arc::from(&b"not an image"[..])))
+    });
+    for media in [with(&f, |_| Some(Fetched::Broken)), corrupt, text] {
+        let out = render(&fonts, &f, Theme::Light, media.clone());
+        assert!(missing(&out), "{:?}", out.report.warnings);
+        let icon = drawn(&out);
+        assert_eq!(icon.len(), 1);
+        assert_eq!((icon[0].width, icon[0].height), (32, 32));
+        assert_eq!(texts(&out), ["An image: octocat"]);
+
+        let sized = Fixture {
+            body_html: f.body_html.replace("<img ", "<img width=\"40\" "),
+            media: f.media.clone(),
+        };
+        let out = render(&fonts, &sized, Theme::Light, media);
+        assert!(missing(&out), "{:?}", out.report.warnings);
+        assert!(drawn(&out).is_empty());
+        assert_eq!(texts(&out), ["An image: octocat"]);
+    }
+}
+
+#[test]
+fn a_themed_picture_draws_the_source_of_the_theme_being_drawn() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let light = pinned("0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f.png");
+    let dark = pinned("2f3b2a07352d367f282dec854dace5d9ee7fc5c5aa8b87efe1148dbdb61df6ca.png");
+    let limits = Limits::default();
+    for (theme, bytes) in [(Theme::Light, &light), (Theme::Dark, &dark)] {
+        let out = render(&fonts, &f, theme, loaded(&f));
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(*drawn(&out)[0], decode_media(bytes, &limits).unwrap());
+    }
+    let only_light = with(&f, |file| {
+        (file == "0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f.png")
+            .then(|| Fetched::Loaded(light.clone().into()))
+    });
+    let out = render(&fonts, &f, Theme::Dark, only_light);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    assert!(drawn(&out).is_empty());
+}
+
+fn image_rect(key: &str, width: f32) -> Rect {
+    let fonts = all_fonts();
+    let f = fixture(key);
+    let opts = Options {
+        media: loaded(&f),
+        ..Options::new(width, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+    assert!(
+        out.report.warnings.is_empty(),
+        "{key}: {:?}",
+        out.report.warnings
+    );
+    out.geometry.images[0]
+}
+
+#[test]
+fn an_image_takes_its_attribute_size_and_stays_inside_the_container() {
+    let wide = image_rect("i05-wide", 358.0);
+    assert_eq!((wide.w, wide.h), (358.0, 358.0 / 5.0));
+    let natural = image_rect("i02-image-alone", 358.0);
+    assert_eq!((natural.w, natural.h), (240.0, 160.0));
+    let width = image_rect("i06-raw-width", 358.0);
+    assert_eq!((width.w, width.h), (200.0, 200.0 * 160.0 / 240.0));
+    let height = image_rect("i07-raw-height", 358.0);
+    assert_eq!((height.w, height.h), (75.0, 50.0));
+}
+
+#[test]
+fn an_emoji_image_centers_on_the_middle_of_the_x_height() {
+    let fonts = all_fonts();
+    let f = fixture("i10-emoji-image");
+    let out = render(&fonts, &f, Theme::Light, loaded(&f));
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let [a, b] = out.geometry.images[..] else {
+        panic!("two emoji images expected: {:?}", out.geometry.images)
+    };
+    assert_eq!((a.w, a.h, b.w, b.h), (20.0, 20.0, 20.0, 20.0));
+    assert_eq!(a.y, b.y);
+    assert!(
+        a.y > 0.0 && a.y + a.h <= out.report.height,
+        "{a:?} in {}",
+        out.report.height
+    );
+}
+
+#[test]
+fn text_beside_an_image_keeps_its_words_and_no_replacement_character() {
+    let fonts = all_fonts();
+    let f = fixture("i01-image-in-text");
+    let out = render(&fonts, &f, Theme::Light, loaded(&f));
+    let joined = texts(&out)
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(!joined.contains('\u{fffc}'), "{joined:?}");
+    assert!(joined.starts_with("Text before the image"), "{joined:?}");
+    assert!(joined.contains("and text after it"), "{joined:?}");
+    let literal = Fixture {
+        body_html: f.body_html.replace("Text before", "Text \u{fffc} before"),
+        media: f.media.clone(),
+    };
+    let kept = texts(&render(&fonts, &literal, Theme::Light, loaded(&f))).join(" ");
+    assert!(kept.contains('\u{fffc}'), "{kept:?}");
+}
+
+#[test]
+fn a_two_frame_gif_draws_its_first_frame() {
+    let gif = read("tests/fixtures/images/two-frames.gif");
+    let bitmap = decode_media(&gif, &Limits::default()).unwrap();
+    assert_eq!((bitmap.width, bitmap.height), (120, 80));
+    assert_eq!(&bitmap.premultiplied[..4], &[246, 248, 250, 255]);
+}
+
+#[test]
+fn an_image_past_the_media_limits_is_absent() {
+    let fonts = all_fonts();
+    let f = fixture("i02-image-alone");
+    let small = Limits {
+        max_media_side: 200,
+        ..Limits::default()
+    };
+    let opts = Options {
+        media: loaded(&f),
+        limits: small,
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    assert!(drawn(&out).is_empty());
+}
+
+#[test]
+fn images_past_the_retained_budget_are_absent_in_body_order() {
+    let fonts = all_fonts();
+    let first = fixture("i01-image-in-text");
+    let second = fixture("i02-image-alone");
+    let one = 240 * 160 * 4;
+    let html = format!("{}{}", first.body_html, second.body_html);
+    let media = Media::new(
+        [&first, &second]
+            .into_iter()
+            .flat_map(|f| &f.media)
+            .map(|(url, file)| (url.clone(), Fetched::Loaded(pinned(file).into()))),
+    );
+    let opts = Options {
+        media,
+        limits: Limits {
+            max_media_retained: one,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert_eq!(drawn(&out).len(), 1);
+    assert_eq!(out.media.retained, one);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    let lines = texts(&out).join(" ");
+    assert!(lines.contains("card alone"), "{lines:?}");
+    assert!(!lines.contains("card in text"), "{lines:?}");
+}
+
+#[test]
+fn an_svg_image_shows_its_alt_text_and_other_markup_the_icon() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let answer = |body: &'static [u8]| with(&f, move |_| Some(Fetched::Loaded(Arc::from(body))));
+    let svg = answer(b"<!-- logo -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    let out = render(&fonts, &f, Theme::Light, svg);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+    assert!(drawn(&out).is_empty());
+    assert_eq!(texts(&out), ["An image: octocat"]);
+    let error = answer(b"<?xml version=\"1.0\"?><Error><Code>AccessDenied</Code></Error>");
+    let out = render(&fonts, &f, Theme::Light, error);
+    assert_eq!(drawn(&out).len(), 1);
+    let page = answer(b"<!DOCTYPE html><html><body><svg viewBox=\"0 0 1 1\"/></body></html>");
+    let out = render(&fonts, &f, Theme::Light, page);
+    assert_eq!(drawn(&out).len(), 1);
+    for bytes in [
+        &b"<?xml version=\"1.0\"?><svgError>Access denied</svgError>"[..],
+        &b"<svg"[..],
+    ] {
+        let out = render(&fonts, &f, Theme::Light, answer(bytes));
+        assert_eq!(drawn(&out).len(), 1);
+    }
+}
+
+#[test]
+fn a_refused_image_repeated_spends_no_further_decode() {
+    let fonts = all_fonts();
+    let card = fixture("i01-image-in-text");
+    let octocat = fixture("f04-image");
+    let html = format!("{}{}{}", card.body_html, card.body_html, octocat.body_html);
+    let media = Media::new(
+        [&card, &octocat]
+            .into_iter()
+            .flat_map(|f| &f.media)
+            .map(|(url, file)| (url.clone(), Fetched::Loaded(pinned(file).into()))),
+    );
+    let (card_bytes, octocat_bytes) = (240 * 160 * 4, 64 * 64 * 4);
+    let opts = Options {
+        media,
+        limits: Limits {
+            max_media_retained: octocat_bytes,
+            max_media_decoded: 2 * card_bytes + octocat_bytes - 4,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let images = drawn(&out);
+    assert_eq!(images.len(), 1);
+    assert_eq!((images[0].width, images[0].height), (64, 64));
+}
+
+#[test]
+fn a_repeated_image_decodes_once_within_the_decode_budget() {
+    let fonts = all_fonts();
+    let f = fixture("i01-image-in-text");
+    let html = format!("{}{}{}", f.body_html, f.body_html, f.body_html);
+    let render_with = |decoded: u64| {
+        let opts = Options {
+            media: loaded(&f),
+            limits: Limits {
+                max_media_decoded: decoded,
+                ..Limits::default()
+            },
+            ..Options::new(454.0, Theme::Light)
+        };
+        render_markdown(&fonts, &html, &opts).unwrap()
+    };
+    let one = 240 * 160 * 4;
+    let out = render_with(one);
+    assert_eq!(drawn(&out).len(), 3);
+    assert_eq!(out.media.decoded, one);
+    assert!(drawn(&render_with(one - 4)).is_empty());
+    let none = render_with(0);
+    assert!(drawn(&none).is_empty());
+    assert!(missing(&none), "{:?}", none.report.warnings);
+}
+
+fn linked(urls: &[String]) -> String {
+    urls.iter()
+        .map(|u| {
+            format!(
+                "<p><a href=\"{u}\"><img src=\"{u}\" alt=\"g\" style=\"max-width: 100%;\"></a></p>"
+            )
+        })
+        .collect()
+}
+
+fn gif(screen: (u16, u16), frame: (u16, u16)) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut encoder =
+            gif::Encoder::new(&mut out, screen.0, screen.1, &[0, 0, 0, 255, 255, 255]).unwrap();
+        let pixels = vec![1u8; usize::from(frame.0) * usize::from(frame.1)];
+        let frame = gif::Frame {
+            width: frame.0,
+            height: frame.1,
+            buffer: pixels.into(),
+            ..gif::Frame::default()
+        };
+        encoder.write_frame(&frame).unwrap();
+    }
+    out
+}
+
+#[test]
+fn a_gif_frame_counts_its_own_size_against_the_limits() {
+    let wide = gif((1, 1), (5000, 1));
+    assert!(matches!(
+        decode_media(&wide, &Limits::default()),
+        Err(ImageError::Limit(_))
+    ));
+    let fonts = all_fonts();
+    let big = Arc::<[u8]>::from(gif((1, 1), (1000, 1000)));
+    let urls: Vec<String> = (0..5)
+        .map(|i| format!("https://camo.githubusercontent.com/g{i}"))
+        .collect();
+    let opts = Options {
+        media: Media::new(
+            urls.iter()
+                .map(|u| (u.clone(), Fetched::Loaded(big.clone()))),
+        ),
+        limits: Limits {
+            max_media_decoded: 10_000_000,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &linked(&urls), &opts).unwrap();
+    assert_eq!(out.media.decoded, 2 * 4_000_004);
+    assert_eq!(drawn(&out).len(), 2);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+}
+
+#[test]
+fn a_failed_decode_keeps_its_cost_charged() {
+    let mut corrupt = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut corrupt, 1000, 1000);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer
+            .write_image_data(&vec![7u8; 1000 * 1000 * 4])
+            .unwrap();
+        writer.finish().unwrap();
+    }
+    let crc = corrupt.len() - 13;
+    corrupt[crc] ^= 0xff;
+    let fonts = all_fonts();
+    let card = fixture("i01-image-in-text");
+    let urls: Vec<String> = (0..2)
+        .map(|i| format!("https://camo.githubusercontent.com/c{i}"))
+        .collect();
+    let corrupt = Arc::<[u8]>::from(corrupt);
+    let media = Media::new(
+        urls.iter()
+            .map(|u| (u.clone(), Fetched::Loaded(corrupt.clone())))
+            .chain(
+                card.media
+                    .iter()
+                    .map(|(u, file)| (u.clone(), Fetched::Loaded(pinned(file).into()))),
+            ),
+    );
+    let card_bytes = 240 * 160 * 4;
+    let opts = Options {
+        media,
+        limits: Limits {
+            max_media_decoded: 2 * 4_000_000 + card_bytes - 4,
+            ..Limits::default()
+        },
+        ..Options::new(454.0, Theme::Light)
+    };
+    let html = format!("{}{}", linked(&urls), card.body_html);
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert_eq!(out.media.decoded, 2 * 4_000_000);
+    let sizes: Vec<(u32, u32)> = drawn(&out).iter().map(|b| (b.width, b.height)).collect();
+    assert_eq!(sizes, [(32, 32), (32, 32)]);
+}
+
+#[test]
+fn a_wide_image_in_a_short_output_draws_the_same_on_native_and_web() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let (url, file) = f.media.iter().next().unwrap();
+    let html = format!(
+        "<p><a href=\"{url}\"><img src=\"{url}\" width=\"9000\" height=\"1\" alt=\"a\"></a></p>"
+    );
+    for limits in [Limits::default(), Limits::web()] {
+        let opts = Options {
+            dpr: 2.0,
+            limits,
+            media: Media::new([(url.clone(), Fetched::Loaded(pinned(file).into()))]),
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(drawn(&out).len(), 1, "{limits:?}");
+        assert!(!missing(&out), "{:?}", out.report.warnings);
+    }
+}
+
+#[test]
+fn an_image_wider_than_any_output_shows_its_alt_text() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let (url, file) = f.media.iter().next().unwrap();
+    let html = format!(
+        "<table><tbody><tr><td><a href=\"{url}\"><img src=\"{url}\" width=\"1000000000000000000\" alt=\"a\"></a></td></tr></tbody></table>"
+    );
+    let opts = Options {
+        media: Media::new([(url.clone(), Fetched::Loaded(pinned(file).into()))]),
+        ..Options::new(454.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(drawn(&out).is_empty());
+    assert!(missing(&out), "{:?}", out.report.warnings);
+}

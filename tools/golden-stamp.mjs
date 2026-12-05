@@ -15,6 +15,7 @@ const REVIEW_GEOMETRY = "tests/golden/page/review";
 const TASK_REVIEW_FIXTURES = "tests/fixtures/github/review-tasks";
 const TASK_REVIEW_GEOMETRY = "tests/golden/page/review-tasks";
 const AVATARS = "tests/fixtures/github/avatars";
+const MEDIA = "tests/fixtures/github/media";
 
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const hashes = (paths) => Object.fromEntries(paths.map((p) => [p, sha(p)]));
@@ -140,9 +141,9 @@ function describe() {
       masks: ["clipboard-copy"],
       viewport: { widths: [390, 800], themes: ["light", "dark"] },
       crop: "content box of the comment's innermost .markdown-body",
-      inputs: hashes(files(PAGE_FIXTURES).sort()),
+      inputs: hashes([...files(PAGE_FIXTURES), ...files(MEDIA)].sort()),
       geometry: hashes(files(PAGE_GEOMETRY).sort()),
-      harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/moved.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
+      harness: hashes(["tools/oracle/pages.mjs", "tools/oracle/capture-rules.mjs", "tools/oracle/tasks.mjs", "tools/oracle/lib.mjs", "tools/oracle/moved.mjs", "tools/oracle/media.mjs", "tools/oracle/capture-pages.sh", "tools/oracle/ref/verify.mjs", "tools/oracle/ref/verify.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf", "tools/canary/seed.mjs"]),
     },
     "page-comment": {
       class: "page",

@@ -104,15 +104,6 @@ thread_local! {
     static SETS: RefCell<HashMap<Vec<Pack>, Rc<Fonts>>> = RefCell::new(HashMap::new());
 }
 
-fn limits() -> Limits {
-    Limits {
-        max_height_px: 16_384,
-        max_pixels: 24_000_000,
-        max_image_side: 1_024,
-        ..Limits::default()
-    }
-}
-
 fn file(pack: Pack) -> Option<&'static str> {
     match pack {
         Pack::Core => None,
@@ -131,7 +122,7 @@ fn drawn(e: DrawError) -> SosieError {
     let code = match &e {
         DrawError::Limit(l) => l.code(),
         DrawError::Layout(l) => MarkdownError::Layout(*l).code(),
-        DrawError::AvatarEncoding(m) => m.code(),
+        DrawError::AvatarEncoding(m) | DrawError::MediaEncoding(m) => m.code(),
         DrawError::AvatarImage(i) => i.code(),
         DrawError::Time { .. } | DrawError::MixedOrigins => "invalid-input",
     };
@@ -199,13 +190,13 @@ fn fonts_for(packs: Vec<Pack>) -> Result<Rc<Fonts>, SosieError> {
 }
 
 fn needed(resolved: &Resolved) -> Result<Vec<Pack>, SosieError> {
-    let text = draw::text(resolved, &limits()).map_err(drawn)?;
+    let text = draw::text(resolved, &Limits::web()).map_err(drawn)?;
     Ok(Pack::needed_by(&text))
 }
 
 #[wasm_bindgen]
 pub fn text(resolved: &[u8]) -> Result<String, SosieError> {
-    draw::text(&parse(resolved)?, &limits()).map_err(drawn)
+    draw::text(&parse(resolved)?, &Limits::web()).map_err(drawn)
 }
 
 #[wasm_bindgen]
@@ -289,7 +280,7 @@ pub fn render(
     let fonts = fonts_for(needed(&resolved)?)?;
     let opts = Options {
         dpr: DPR,
-        limits: limits(),
+        limits: Limits::web(),
         ..Options::new(width, theme.into())
     };
     let layout = draw::layout(&resolved, &fonts, &opts).map_err(drawn)?;
@@ -311,7 +302,7 @@ pub fn chart(
     let chart = Chart::new(input.title, input.metrics).map_err(charted)?;
     let fonts = Fonts::new();
     let drawn = bars::render(&fonts, &chart, theme.into(), width).map_err(charted)?;
-    let pixmap = rasterize(&fonts, &drawn.list, DPR, &limits()).map_err(rastered)?;
+    let pixmap = rasterize(&fonts, &drawn.list, DPR, &Limits::web()).map_err(rastered)?;
     encode(&pixmap, format.into()).map_err(encoded)
 }
 

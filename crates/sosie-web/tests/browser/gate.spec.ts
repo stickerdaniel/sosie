@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { resolved as galleryComment } from "../../../../tools/gallery.mjs";
@@ -187,6 +188,18 @@ test("a render without its pack returns a typed error and the next render matche
 const markdown = (html: string): string =>
   JSON.stringify({ kind: "markdown", body: { html, origin: "markdown-endpoint" } });
 const fixtureHtml = (key: string): string => JSON.parse(read(`tests/fixtures/github/markdown/${key}.json`)).bodyHtml;
+const pinned = (file: string): string => readFileSync(join(ROOT, "tests/fixtures/github/media", file)).toString("base64");
+
+function withMedia(key: string, bytes: (file: string) => string = pinned): string {
+  const fixture = JSON.parse(read(`tests/fixtures/github/markdown/${key}.json`));
+  const media = Object.fromEntries(
+    Object.entries(fixture.media as Record<string, string>).map(([url, file]) => [
+      url,
+      file === "broken" ? { state: "broken" } : { state: "loaded", bytes: bytes(file) },
+    ]),
+  );
+  return JSON.stringify({ kind: "markdown", body: { html: fixture.bodyHtml, origin: "posted" }, media });
+}
 const order = (w: Warning): string => `${w.code} ${w.element} ${w.origin}`;
 
 function explain(file: string, width: number): Warning[] {
@@ -229,6 +242,15 @@ const WARNED: readonly { name: string; input: string; loss: boolean }[] = [
   { name: "style", input: markdown('<p style="display:none">hidden</p>'), loss: true },
   { name: "inline-dir", input: markdown('<p dir="auto"><span dir="ltr">&#x0661;</span>-&#x0662;</p>'), loss: true },
   { name: "both-origins", input: withNote("unsupported-element", "kbd"), loss: true },
+  { name: "f04-image", input: withMedia("f04-image"), loss: false },
+  { name: "i02-image-alone", input: withMedia("i02-image-alone"), loss: false },
+  { name: "i03-gif", input: withMedia("i03-gif"), loss: false },
+  { name: "i04-webp", input: withMedia("i04-webp"), loss: false },
+  { name: "i08-themed-picture", input: withMedia("i08-themed-picture"), loss: false },
+  { name: "i10-emoji-image", input: withMedia("i10-emoji-image"), loss: false },
+  { name: "f16-image-broken", input: withMedia("f16-image-broken"), loss: true },
+  { name: "corrupt-image", input: withMedia("f04-image", () => Buffer.from("not an image").toString("base64")), loss: true },
+  { name: "over-limit-image", input: withMedia("f04-image", () => png(4097).toString("base64")), loss: true },
 ];
 
 for (const { name, input, loss } of WARNED) {
@@ -259,6 +281,54 @@ for (const { name, input, loss } of WARNED) {
     expect(errors).toEqual([]);
   });
 }
+
+function png(side: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length);
+    head.write(type, 4, "latin1");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])));
+    return Buffer.concat([head, data, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(side, 0);
+  header.writeUInt32BE(side, 4);
+  header.set([8, 6, 0, 0, 0], 8);
+  const row = Buffer.alloc(1 + side * 4, 0x80);
+  row[0] = 0;
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: side }, () => row)));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", pixels), chunk("IEND", Buffer.alloc(0))]);
+}
+
+const LARGE = 4000;
+const MODULE_MEMORY = 512 << 20;
+
+test(`twenty ${LARGE} px images keep the module memory within ${MODULE_MEMORY >> 20} MiB and match the native binary`, async ({ page }) => {
+  const errors = await open(page);
+  const bytes = png(LARGE).toString("base64");
+  const urls = Array.from({ length: 20 }, (_, i) => `https://camo.githubusercontent.com/large-${i}`);
+  const html = urls
+    .map((u) => `<p dir="auto"><a target="_blank" rel="noopener noreferrer nofollow" href="${u}"><img src="${u}" alt="large ${u.slice(-2)}" style="max-width: 100%;"></a></p>`)
+    .join("");
+  const input = JSON.stringify({
+    kind: "markdown",
+    body: { html, origin: "posted" },
+    media: Object.fromEntries(urls.map((u) => [u, { state: "loaded", bytes }])),
+  });
+  const file = test.info().outputPath("large.json");
+  writeFileSync(file, input);
+  const want = native(file, 800);
+  const outcome = await run(page, job("render", input, "light", "png", 800));
+  expect(outcome).toMatchObject({ ok: true, sha256: want.light });
+  if (outcome.ok) {
+    test.info().annotations.push({ type: "module-memory", description: `${outcome.memory} bytes` });
+    console.log(`module memory after twenty ${LARGE} px images: ${outcome.memory} bytes`);
+    expect(outcome.memory).toBeLessThanOrEqual(MODULE_MEMORY);
+    expect(outcome.warnings).toContainEqual({ code: "missing-media", element: "img", impact: "loss", origin: "render" });
+  }
+  expect(errors).toEqual([]);
+});
 
 test("a fresh worker loads the CJK pack for the alt text of an image", async ({ page }) => {
   const errors = await open(page);

@@ -1,0 +1,19 @@
+{
+  "key": "i05-wide",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 21,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/21"
+  },
+  "id": 7436362257,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/21#issuecomment-7436362257",
+  "createdAt": "2026-12-05T10:19:20Z",
+  "body": "A wide image is capped at the container:\n\n![wide banner](https://stickerdaniel.github.io/sosie-canary/media/wide.png)",
+  "bodyHtml": "<p dir=\"auto\">A wide image is capped at the container:</p>\n<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/df83bd1b6642fbbb3bd78bb42f4e7d5b3a4dac12e084ce06939d2c6ae9adb78e/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f776964652e706e67\"><img src=\"https://camo.githubusercontent.com/df83bd1b6642fbbb3bd78bb42f4e7d5b3a4dac12e084ce06939d2c6ae9adb78e/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f776964652e706e67\" alt=\"wide banner\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/wide.png\" style=\"max-width: 100%;\"></a></p>",
+  "markdownHtml": "<p dir=\"auto\">A wide image is capped at the container:</p>\n<p dir=\"auto\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/df83bd1b6642fbbb3bd78bb42f4e7d5b3a4dac12e084ce06939d2c6ae9adb78e/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f776964652e706e67\"><img src=\"https://camo.githubusercontent.com/df83bd1b6642fbbb3bd78bb42f4e7d5b3a4dac12e084ce06939d2c6ae9adb78e/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f776964652e706e67\" alt=\"wide banner\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/wide.png\" style=\"max-width: 100%;\"></a></p>",
+  "media": {
+    "https://camo.githubusercontent.com/df83bd1b6642fbbb3bd78bb42f4e7d5b3a4dac12e084ce06939d2c6ae9adb78e/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f776964652e706e67": "b49017d0c2357892feb15e91ddf9a1d99b800e30f61f9d715f165b5290aa67b1.png"
+  }
+}

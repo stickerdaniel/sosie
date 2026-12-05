@@ -5,6 +5,7 @@ mod html;
 pub mod markdown;
 pub mod marks;
 pub mod markup;
+pub mod media;
 mod octicon;
 pub mod review;
 #[rustfmt::skip]

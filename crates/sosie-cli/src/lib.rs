@@ -463,6 +463,7 @@ fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
         limits: Limits::default(),
         origin: Origin::Posted,
         surface: sosie_core::github::Surface::Issue,
+        media: Default::default(),
     })
 }
 
@@ -618,8 +619,10 @@ fn resolve_command(
         Some(Targets::check([PathBuf::from(target)])?)
     };
     let resolved = match &request {
-        Source::Spec(spec) => sosie_resolve::resolve_any(spec, fetch, &NoCache, clock),
-        Source::Link(target) => sosie_resolve::resolve_url(target, fetch, &NoCache, clock),
+        Source::Spec(spec) => sosie_resolve::resolve_any_with_media(spec, fetch, &NoCache, clock),
+        Source::Link(target) => {
+            sosie_resolve::resolve_url_with_media(target, fetch, &NoCache, clock)
+        }
     }
     .map_err(|e| {
         if e.is_input() {

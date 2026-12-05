@@ -1,0 +1,19 @@
+{
+  "key": "f16-image-broken",
+  "suite": "fallback",
+  "element": "img",
+  "page": {
+    "kind": "issue",
+    "number": 9,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/9"
+  },
+  "id": 7436356755,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/9#issuecomment-7436356755",
+  "createdAt": "2026-12-05T10:18:54Z",
+  "body": "A broken image: ![missing card](https://stickerdaniel.github.io/sosie-canary/media/missing.png)",
+  "bodyHtml": "<p dir=\"auto\">A broken image: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/1810bc13bc8ffdb67a99f2b5679ee15d964128bc146b612683b38d11391df250/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f6d697373696e672e706e67\"><img src=\"https://camo.githubusercontent.com/1810bc13bc8ffdb67a99f2b5679ee15d964128bc146b612683b38d11391df250/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f6d697373696e672e706e67\" alt=\"missing card\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/missing.png\" style=\"max-width: 100%;\"></a></p>",
+  "markdownHtml": "<p dir=\"auto\">A broken image: <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://camo.githubusercontent.com/1810bc13bc8ffdb67a99f2b5679ee15d964128bc146b612683b38d11391df250/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f6d697373696e672e706e67\"><img src=\"https://camo.githubusercontent.com/1810bc13bc8ffdb67a99f2b5679ee15d964128bc146b612683b38d11391df250/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f6d697373696e672e706e67\" alt=\"missing card\" data-canonical-src=\"https://stickerdaniel.github.io/sosie-canary/media/missing.png\" style=\"max-width: 100%;\"></a></p>",
+  "media": {
+    "https://camo.githubusercontent.com/1810bc13bc8ffdb67a99f2b5679ee15d964128bc146b612683b38d11391df250/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f6d697373696e672e706e67": "broken"
+  }
+}

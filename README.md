@@ -37,7 +37,7 @@ To install by hand, download your platform's archive and `SHA256SUMS` from the [
 Then, on an Apple silicon Mac, in the folder with both files:
 
 ```sh
-shasum -a 256 -c --ignore-missing SHA256SUMS &&
+grep sosie-0.4.0-darwin-arm64.tar.gz SHA256SUMS | shasum -a 256 -c &&
   tar -xzf sosie-0.4.0-darwin-arm64.tar.gz &&
   mkdir -p ~/.local/bin &&
   mv sosie-0.4.0-darwin-arm64/sosie ~/.local/bin/

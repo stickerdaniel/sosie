@@ -21,7 +21,7 @@ class Held implements JobWorker {
   }
 
   postMessage(message: ToWorker): void {
-    if (!("redraw" in message) && !("stopPacks" in message)) this.harness.posted.push(message);
+    if (!("redraw" in message) && !("stopPacks" in message) && !("warm" in message)) this.harness.posted.push(message);
     this.worker.postMessage(message);
   }
 

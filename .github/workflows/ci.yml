@@ -245,7 +245,7 @@ jobs:
             exit 1
           fi
       - name: Build
-        run: bun run build
+        run: bun run build && bun run build:other
       - name: Replay test module
         working-directory: .
         run: crates/sosie-web/scripts/build-wasm.sh target/sosie-web-test replay-test

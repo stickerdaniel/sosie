@@ -1,0 +1,91 @@
+import type { Fallback } from "#lib/sosie/job.ts";
+import type { Failure } from "#lib/sosie/driver.ts";
+
+export const WARNING_COPY = {
+  "unsupported-element": "Part of the comment uses markup the renderer does not draw yet.",
+  "unknown-element": "Part of the comment uses markup the renderer does not know.",
+  "rtl-unsupported": "Right-to-left text is drawn left to right.",
+  "missing-media": "Images are not drawn in the browser demo. The CLI draws them.",
+  "suggestion-unresolved": "A suggested change could not be matched to the file and shows without its diff.",
+  "suggestion-word-marks-approximate": "The word marks in a suggested change are approximate.",
+  "suggestion-highlight-approximate": "The syntax colours in a suggested change are approximate.",
+  "highlight-unavailable": "A code block has no syntax colours.",
+  "avatar-missing": "An avatar could not be loaded and shows as a placeholder.",
+  "avatar-column-unsupported": "The avatar column is not drawn at this width.",
+  "author-association-unknown": "GitHub sent no author role, so the role label is missing.",
+  "header-special-unsupported": "A special header line is drawn as plain text.",
+  "overflow-clipped": "Some content was wider than the image and is clipped.",
+  "review-summary-derived": "The review summary is rebuilt from its comments.",
+  "review-size-unverified": "The review's size could not be checked against GitHub.",
+  "write-unverified": "The image was not checked after it was written.",
+  "review-comment-own-review": "This review comment is drawn inside its own review.",
+  "repository-renamed": "The repository has a new name; the image uses it.",
+} as const;
+
+const FETCH_COPY = {
+  "fetch-refused": "The demo only talks to api.github.com and avatars.githubusercontent.com, and GitHub pointed elsewhere.",
+  "fetch-timeout": "GitHub took more than 10 seconds to answer one request.",
+  "response-too-large": "GitHub's answer was larger than 16 MiB.",
+  "budget-exceeded": "The link needs more GitHub requests than the demo allows.",
+  "fetch-failed": "The request to GitHub failed. Check your connection and try again.",
+} as const satisfies Record<Failure, string>;
+
+export const ERROR_COPY: Record<string, string> = {
+  ...FETCH_COPY,
+  "url-unsupported": "Paste a link to a GitHub issue comment, pull request comment, review comment or review.",
+  "reply-unsupported": "Replies in a review thread are not supported yet. Link the thread's first comment.",
+  "link-mismatch": "The link's parts do not belong together on GitHub.",
+  "request-budget-exceeded": "This link needs more than 30 GitHub requests, which is more than the demo allows.",
+  "review-outdated": "The review comment is on an outdated diff. The demo draws comments at the pull request's current head.",
+  "rate-limited": "GitHub's hourly limit for your network is used up.",
+  "rate-limited-secondary": "GitHub asked for a pause after too many requests in a short time.",
+  forbidden: "GitHub refused access to this link.",
+  "not-found-or-private": "GitHub found nothing public at this link. Private repositories need sign-in, which the demo does not offer.",
+  "login-required": "GitHub only shows this to signed-in users.",
+  "github-status": "GitHub answered with an error.",
+  "github-answer": "GitHub's answer did not have the expected shape.",
+  "resolved-too-large": "The comment is too large for the demo.",
+  "stale-commit": "The pull request moved on since this comment, so its code is no longer at the head.",
+  "file-without-patch": "GitHub sent no diff for the file this comment is on.",
+  "input-too-large": "The comment is too large for the demo.",
+  "json-syntax": "The comment data could not be read.",
+  "unknown-kind": "The comment data could not be read.",
+  "unknown-field": "The comment data could not be read.",
+  "invalid-input": "The comment data could not be read.",
+  "dpr-out-of-range": "The image size is out of range.",
+  "size-invalid": "The image size is out of range.",
+  "output-too-large": "The image would be too large to draw.",
+  "html-too-large": "The comment is too large to draw.",
+  "nesting-too-deep": "The comment nests too deeply to draw.",
+  "width-out-of-range": "The image width is out of range.",
+  "font-scale-out-of-range": "The font size is out of range.",
+  "font-size-out-of-range": "The font size is out of range.",
+  "page-y-out-of-range": "The comment is too long to draw.",
+  "image-too-large": "An image in the comment is too large.",
+  "image-unsupported": "An image in the comment has a format the renderer does not read.",
+  "image-corrupt": "An image in the comment could not be read.",
+  "synthetic-bold-unsupported": "A font lacks a bold style the comment needs.",
+  "encode-failed": "The image could not be encoded.",
+  "font-unknown": "A font file could not be read.",
+  "font-invalid": "A font file could not be read.",
+  "module-failed": "The renderer could not load. Check your connection and try again.",
+  "worker-failed": "The renderer stopped. Try again.",
+  "png-invalid": "The image could not be shown.",
+  "pack-unknown": "The comment needs a font the site does not publish.",
+  "pack-missing": "The comment needs a font that did not load. Try again.",
+};
+
+export const FALLBACK_COPY = {
+  "pack-failed": "The font for these characters could not be loaded, so the comment shows as text.",
+  "pack-invalid": "The font for these characters did not match its checksum, so the comment shows as text.",
+  "pack-stopped": "The font for these characters was not loaded, so the comment shows as text.",
+} as const satisfies Record<Fallback["reason"], string>;
+
+export const warningCopy = (code: string): string => (Object.hasOwn(WARNING_COPY, code) ? WARNING_COPY[code as keyof typeof WARNING_COPY] : `Something went wrong (${code})`);
+
+export const errorCopy = (code: string): string => ERROR_COPY[code] ?? `Something went wrong (${code})`;
+
+export const minutes = (seconds: number): string => {
+  const whole = Math.max(1, Math.ceil(seconds / 60));
+  return `${whole} min`;
+};

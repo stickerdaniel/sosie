@@ -11,11 +11,12 @@ import { PAGES } from "../src/lib/pages.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
+import { BUILDS } from "../plugins/demo.ts";
 import { headerRules } from "./headers.ts";
 import { createHash } from "node:crypto";
 import { PACK_FILES, type Assets } from "../src/lib/sosie/assets.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
-import { adopt, baked, type Fetched } from "./bench/record.ts";
+import { adopt, baked, deviceRecord, type Fetched } from "./bench/record.ts";
 
 const site = resolve(".");
 const root = resolve("..");
@@ -90,10 +91,10 @@ test("the mirror step takes any twin a new page adds, nested ones included", () 
   rmSync(out, { recursive: true });
 });
 
-for (const { path } of PAGES) {
-  test(`${path}.md carries the headings and paragraphs of ${path}`, async ({ page }) => {
-    await page.setContent(readFileSync(`build${path}.html`, "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
-    const markdown = readFileSync(`build${path}.md`, "utf8");
+for (const { path } of PAGES) for (const dir of [BUILDS.flag.dir, BUILDS.other.dir]) {
+  test(`${dir}${path}.md carries the headings and paragraphs of ${path}`, async ({ page }) => {
+    await page.setContent(readFileSync(`${dir}${path}.html`, "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
+    const markdown = readFileSync(`${dir}${path}.md`, "utf8");
     const texts = await page.locator("article :is(h1, h2, p)").allTextContents();
     const prose = (await page.locator("article").textContent())!.replace(/\s+/g, " ").trim();
     expect(prose.length, "a trust page holds at least 500 characters of its own text").toBeGreaterThanOrEqual(500);
@@ -190,14 +191,21 @@ function listed(config?: string): Map<string, Set<string>> {
 test("each engine project lists the served spec files, and only the bench config lists the bench", () => {
   const served = listed();
   for (const project of ["chromium", "firefox", "webkit"]) {
-    for (const file of ["transport.served.spec.ts", "replay.served.spec.ts", "cooldown.served.spec.ts", "memory.served.spec.ts", "demo.served.spec.ts"]) {
+    for (const file of ["transport.served.spec.ts", "replay.served.spec.ts", "cooldown.served.spec.ts", "memory.served.spec.ts", "demo.served.spec.ts", "demo-ui.served.spec.ts", "flag-off.served.spec.ts"]) {
       expect(served.get(project), `${project} ${file}`).toContain(file);
     }
   }
-  for (const files of served.values()) expect(files).not.toContain("demo.bench.spec.ts");
+  expect(served.get("build")).toEqual(new Set(["build.spec.ts", "install.spec.ts", "variants.spec.ts"]));
+  for (const files of served.values()) {
+    expect(files).not.toContain("demo.bench.spec.ts");
+    expect(files).not.toContain("device.bench.spec.ts");
+  }
   const bench = listed("playwright.bench.config.ts");
   expect([...bench.keys()].toSorted()).toEqual(["chromium", "firefox", "webkit"]);
   for (const files of bench.values()) expect([...files]).toEqual(["demo.bench.spec.ts"]);
+  const device = listed("playwright.device.config.ts");
+  expect([...device.keys()].toSorted()).toEqual(["chromium-desktop", "chromium-mobile", "firefox-desktop", "firefox-mobile", "webkit-desktop", "webkit-mobile"]);
+  for (const files of device.values()) expect([...files]).toEqual(["device.bench.spec.ts"]);
 });
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -298,7 +306,7 @@ test("a broken internal link fails the build", () => {
     for (const entry of readdirSync(root)) {
       if (![".git", "site", "target"].includes(entry)) symlinkSync(join(root, entry), join(copy, entry));
     }
-    for (const entry of ["src", "static", "plugins", "scripts", "renders.json", "renders.lock.json", "chart.json", "package.json", "tsconfig.json", "vite.config.ts"]) {
+    for (const entry of ["src", "static", "plugins", "scripts", "demo.json", "renders.json", "renders.lock.json", "chart.json", "package.json", "tsconfig.json", "vite.config.ts"]) {
       cpSync(join(site, entry), join(copy, "site", entry), { recursive: true });
     }
     symlinkSync(join(site, "node_modules"), join(copy, "site/node_modules"));
@@ -492,8 +500,9 @@ const servedFrom =
 const staleModule: Assets = { ...ASSETS, wasm: { ...ASSETS.wasm, bytes: ASSETS.wasm.bytes + 1, sha256: "0".repeat(64) } };
 const stalePack: Assets = { ...ASSETS, packs: { ...ASSETS.packs, "NotoColorEmoji.ttf": { ...ASSETS.packs["NotoColorEmoji.ttf"], sha256: "0".repeat(64) } } };
 
-const REFUSALS: Array<[string, { rename?: boolean; assets?: Assets; change?: (url: string, answer: Fetched) => Fetched }, RegExp]> = [
+const REFUSALS: Array<[string, { rename?: boolean; roots?: boolean; assets?: Assets; change?: (url: string, answer: Fetched) => Fetched }, RegExp]> = [
   ["a renamed worker", { rename: true }, /differs from the local build/],
+  ["a local root whose demo files differ", { roots: true }, /demo differs from static\/demo/],
   ["a manifest whose module size and hash are stale under the same names", { assets: staleModule }, /assets\.gen\.ts names wasm/],
   ["a manifest whose emoji pack hash is stale under the same name", { assets: stalePack }, /assets\.gen\.ts names NotoColorEmoji/],
   ["a late HTTP 503 for the module", { change: (url, answer) => (url === ASSETS.wasm.url ? { ...answer, status: 503 } : answer) }, /HTTP 503/],
@@ -505,7 +514,12 @@ for (const [name, refusal, error] of REFUSALS) {
     const work = scratch();
     const { target, recorded } = candidate(work);
     const extracted = artifactOf(work, refusal.rename);
-    await expect(adopt({ extracted, local: "static/demo", assets: refusal.assets ?? ASSETS, target, recorded, fetch: servedFrom(extracted, refusal.change), meta: META })).rejects.toThrow(error);
+    const roots: string[] = [];
+    if (refusal.roots) {
+      roots.push(join(work, "build-other"));
+      mkdirSync(join(roots[0]!, "demo"), { recursive: true });
+    }
+    await expect(adopt({ extracted, local: "static/demo", assets: refusal.assets ?? ASSETS, target, recorded, fetch: servedFrom(extracted, refusal.change), meta: META, roots })).rejects.toThrow(error);
     expect(readdirSync(target)).toEqual(["index.html"]);
     expect(readFileSync(join(target, "index.html"), "utf8")).toBe("candidate");
     expect(readdirSync(recorded)).toEqual(["record.json"]);
@@ -513,16 +527,34 @@ for (const [name, refusal, error] of REFUSALS) {
   });
 }
 
-test("the bench adopts a verified artifact, records the three bench payloads and observes all six demo files", async () => {
+test("the bench adopts a verified artifact, records and observes every demo file", async () => {
   const work = scratch();
   const { target, recorded } = candidate(work);
   const extracted = artifactOf(work);
-  const record = await adopt({ extracted, local: "static/demo", assets: ASSETS, target, recorded, fetch: servedFrom(extracted), meta: META });
+  const other = join(work, "build-other");
+  cpSync("static/demo", join(other, "demo"), { recursive: true });
+  const record = await adopt({ extracted, local: "static/demo", assets: ASSETS, target, recorded, fetch: servedFrom(extracted), meta: META, roots: [other] });
+  expect(readdirSync(join(other, "demo")).toSorted()).toEqual(readdirSync("static/demo").toSorted());
   expect(readdirSync(join(target, "demo")).toSorted()).toEqual(readdirSync("static/demo").toSorted());
   expect(existsSync(join(target, "index.html"))).toBe(false);
-  expect(record.mode === "preview" && Object.keys(record.files).toSorted()).toEqual([ASSETS.worker, ASSETS.wasm.url, ASSETS.packs["NotoColorEmoji.ttf"].url].toSorted());
+  expect(record.mode === "preview" && record.roots).toEqual([other]);
+  expect(record.mode === "preview" && Object.keys(record.files).toSorted()).toEqual(readdirSync("static/demo").map((file) => `/demo/${file}`).toSorted());
   expect(record.mode === "preview" && record.observed.map((o) => o.url).toSorted()).toEqual(readdirSync("static/demo").map((file) => `/demo/${file}`).toSorted());
   expect(JSON.parse(readFileSync(join(recorded, "record.json"), "utf8"))).toEqual(record);
+});
+
+test("the device gates refuse a preview record that checked only one variant root", () => {
+  const recorded = join(scratch(), "recorded");
+  mkdirSync(recorded);
+  const name = (url: string) => url.slice("/demo/".length);
+  const files = Object.fromEntries([ASSETS.wasm.url, ASSETS.worker].map((url) => [url, { encoding: "br", type: "application/octet-stream", body: name(url) }]));
+  for (const url of Object.keys(files)) writeFileSync(join(recorded, name(url)), "payload");
+  const file = join(recorded, "record.json");
+  const write = (roots: string[]) => writeFileSync(file, JSON.stringify({ mode: "preview", ...META, roots, files, observed: [] }));
+  write([BUILDS.flag.dir]);
+  expect(() => deviceRecord(ASSETS, file)).toThrow(`did not check ${BUILDS.other.dir}`);
+  write([BUILDS.flag.dir, BUILDS.other.dir]);
+  expect(deviceRecord(ASSETS, file).roots).toEqual([BUILDS.flag.dir, BUILDS.other.dir]);
 });
 
 test("the bench reads M only from the single sha binding of _worker.js", () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { variant } from "../plugins/demo.ts";
 import { brotliCompressSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { siteHeaders } from "./headers.ts";
@@ -129,14 +130,17 @@ test("the pages hydrate under the CSP without a violation", async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
-test("the home page shell stays under 150 KB brotli", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "one engine measures the bytes");
-  const bodies: Promise<Buffer>[] = [];
-  page.on("response", (response) => {
-    if (["document", "script", "stylesheet"].includes(response.request().resourceType())) bodies.push(response.body());
+for (const which of ["off", "on"] as const) {
+  test(`the ${which} home page shell stays under 150 KB brotli`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "one engine measures the bytes");
+    const bodies: Promise<Buffer>[] = [];
+    page.on("response", (response) => {
+      if (["document", "script", "stylesheet"].includes(response.request().resourceType())) bodies.push(response.body());
+    });
+    await page.goto(`http://127.0.0.1:${variant(process.cwd(), which).port}/`, { waitUntil: "networkidle" });
+    await expect(page.locator('meta[name="sosie-demo"]')).toHaveAttribute("content", which);
+    const bytes = (await Promise.all(bodies)).reduce((sum, body) => sum + brotliCompressSync(body).length, 0);
+    test.info().annotations.push({ type: "shell", description: `${which}: ${bodies.length} files, ${bytes} bytes brotli` });
+    expect(bytes).toBeLessThan(150_000);
   });
-  await page.goto("/", { waitUntil: "networkidle" });
-  const bytes = (await Promise.all(bodies)).reduce((sum, body) => sum + brotliCompressSync(body).length, 0);
-  test.info().annotations.push({ type: "shell", description: `${bodies.length} files, ${bytes} bytes brotli` });
-  expect(bytes).toBeLessThan(150_000);
-});
+}

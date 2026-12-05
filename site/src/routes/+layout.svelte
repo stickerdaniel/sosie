@@ -5,6 +5,7 @@
   import type { Snippet } from "svelte";
   import SiteFooter from "#lib/site-footer.svelte";
   import SiteHeader from "#lib/site-header.svelte";
+  import { enabled } from "virtual:sosie/demo";
   import { build, release } from "virtual:sosie/identity";
 
   let { children }: { children: Snippet } = $props();
@@ -13,6 +14,7 @@
 <svelte:head>
   <meta name="sosie-release" content={release.version} />
   <meta name="sosie-build" content={build} />
+  <meta name="sosie-demo" content={enabled ? "on" : "off"} />
 </svelte:head>
 
 <ModeWatcher disableTransitions={false} />

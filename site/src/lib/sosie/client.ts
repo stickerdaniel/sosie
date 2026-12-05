@@ -18,6 +18,7 @@ export interface Demo {
   redraw(view: View): Promise<Redrawn>;
   stopPacks(): void;
   cancel(): void;
+  warm(): void;
 }
 
 export type DemoOptions = {
@@ -130,6 +131,9 @@ export function demo(options: DemoOptions = {}): Demo {
     },
     cancel() {
       jobs.cancel();
+    },
+    warm() {
+      jobs.warm({ assets, ...(options.moduleMs === undefined ? {} : { moduleMs: options.moduleMs }) });
     },
   };
 }

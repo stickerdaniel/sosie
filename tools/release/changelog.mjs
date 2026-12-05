@@ -14,7 +14,7 @@ const TYPES = Object.keys(HEADINGS);
 const NAME = new RegExp(`^([1-9][0-9]*)\\.(${TYPES.join("|")})\\.md$`);
 const TITLE = /^([a-z]+)(?:\(([^()\s]+)\))?(!)?: \S/;
 const RELEASE = /^## \[(\d+)\.(\d+)\.(\d+)\] - \d{4}-\d{2}-\d{2}$/m;
-const PR_LINK = /#\d|\/pull\/\d/;
+const PR_LINK = /(?<![\w&])#\d+\b|\/pull\/\d/;
 
 export class ChangelogError extends Error {}
 
@@ -171,6 +171,11 @@ export function checkCommand(root, [base, head]) {
     throw new ChangelogError("usage: PR_NUMBER=<n> PR_TITLE=<title> node tools/release/changelog.mjs check <base> <head>");
   }
   const errors = check({ number, title, files: changedFiles(root, base, head) });
+  const version = (rev) => /^version = "(.*)"$/m.exec(run("git", ["show", `${rev}:Cargo.toml`], root))?.[1];
+  if (version(base) !== version(head)) {
+    const pending = readdirSync(join(root, DIR)).filter((name) => name !== "README.md");
+    if (pending.length) errors.push(`this bump leaves ${pending.join(", ")} in ${DIR} after merging main; merge main, restore CHANGELOG.md and fold again`);
+  }
   for (const error of errors) console.error(error);
   if (errors.length) process.exit(1);
   console.log(`changelog ok: ${requiredType(title) ? `${DIR}/${number}.${requiredType(title)}.md` : "no fragment needed"}`);

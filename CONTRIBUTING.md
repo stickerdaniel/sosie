@@ -110,10 +110,10 @@ The README shows the images in `docs/readme`, which a line of `examples/commands
 [`CHANGELOG.md`](CHANGELOG.md) describes the `sosie` CLI and library. A pull request adds its entry as a fragment, and the version bump folds the fragments into a section.
 
 1. A pull request whose title has the type `feat`, `fix` or `perf`, or a `!` before the colon, adds `changelog.d/<PR number>.<type>.md`. The type is `breaking` for a `!` title and the title's type otherwise. A title with the scope `site`, `ci` or `deps` needs no fragment.
-2. The file holds one line of at most 90 characters that says what changes for a user. The fold adds the PR link and the author.
+2. The file holds one line of at most 90 characters, ending in a newline, that says what changes for a user. The fold adds the PR link and the author.
 3. Another pull request, such as `docs(cli)` for `--help` text, may add a fragment when users see the change.
 
-The `changelog` workflow fails until the fragment is there. It checks every fragment a pull request adds, whatever its title.
+The `changelog` workflow fails until the fragment is there. It checks every fragment a pull request adds, whatever its title, and fails a bump whose merge with `main` still holds a fragment.
 
 ## Releasing
 

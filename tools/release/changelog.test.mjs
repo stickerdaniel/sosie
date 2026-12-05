@@ -191,6 +191,8 @@ test("check refuses malformed fragments whatever the title", () => {
   assert.match(errorsFor(added("90.feat.md", `${"x".repeat(91)}\n`))[0], /91 characters/);
   assert.deepEqual(errorsFor(added("90.feat.md", `${"ä".repeat(90)}\n`)), []);
   assert.match(errorsFor(added("90.feat.md", "Tables render (#68).\n"))[0], /PR link/);
+  assert.match(errorsFor(added("90.feat.md", "Tables render, see /pull/68.\n"))[0], /PR link/);
+  assert.deepEqual(errorsFor(added("90.feat.md", "`sosie chart` draws bars in `#1f883d`.\n")), []);
   assert.match(errorsFor({ ...added("90.feat.md", ""), mode: "120000" })[0], /regular file/);
   assert.match(errorsFor({ path: "changelog.d", status: "A", mode: "100644", text: "x\n" })[0], /stay a directory/);
   assert.deepEqual(errorsFor({ path: "changelog.d/75.feat.md", status: "D" }), []);
@@ -209,6 +211,7 @@ function repo() {
   mkdirSync(join(dir, "changelog.d"));
   writeFileSync(join(dir, "changelog.d", "README.md"), "# Fragments\n");
   writeFileSync(join(dir, "lib.rs"), "fn a() {}\n");
+  writeFileSync(join(dir, "Cargo.toml"), 'version = "0.4.0"\n');
   git("add", ".");
   git("commit", "-qm", "base");
   return { dir, git };
@@ -236,6 +239,31 @@ test("the CI check fails a feat pull request without a fragment and passes it wi
   assert.match(passed.stdout, /changelog\.d\/90\.feat\.md/);
 
   assert.equal(runCheck(dir, "fix(site): Fit the tabs", base, bare).status, 0);
+});
+
+test("the CI check fails a bump whose merge with main still holds a fragment", () => {
+  const { dir, git } = repo();
+  writeFileSync(join(dir, "changelog.d", "81.feat.md"), "`sosie chart` takes `--title`.\n");
+  git("add", ".");
+  git("commit", "-qm", "feat(chart): Take a title");
+  git("checkout", "-qb", "bump");
+  writeFileSync(join(dir, "Cargo.toml"), 'version = "0.5.0"\n');
+  rmSync(join(dir, "changelog.d", "81.feat.md"));
+  git("commit", "-qam", "chore(release): Bump the version to 0.5.0");
+  const bump = git("rev-parse", "HEAD");
+  const title = "chore(release): Bump the version to 0.5.0";
+  assert.equal(runCheck(dir, title, git("rev-parse", "main"), bump).status, 0);
+
+  git("checkout", "-q", "main");
+  writeFileSync(join(dir, "changelog.d", "90.fix.md"), "`sosie render` keeps the last line of a quote.\n");
+  git("add", ".");
+  git("commit", "-qm", "fix(render): Keep the last line");
+  const main = git("rev-parse", "HEAD");
+  git("checkout", "-q", "--detach", bump);
+  git("merge", "-q", "--no-edit", main);
+  const result = runCheck(dir, title, main, bump);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /leaves 90\.fix\.md in changelog\.d/);
 });
 
 test("the CI check reads a symlinked fragment as a link, not as its target", () => {

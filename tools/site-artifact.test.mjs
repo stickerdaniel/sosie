@@ -536,20 +536,24 @@ if (head) {
   process.stdout.write("HTTP/2 200\\r\\n" + [...expectedHeaders(readFileSync(join(site, "_headers"), "utf8"), url.pathname)].map(([k, v]) => k + ": " + v + "\\r\\n").join(""));
   process.exit(0);
 }
-if (url.pathname === "/auth/health") body = env.FAKE_HEALTH;
+if (url.pathname === "/auth/health") {
+  body = env.FAKE_HEALTH;
+  headers = [...expectedHeaders(readFileSync(join(site, "_headers"), "utf8"), "/auth/health")].filter(([k]) => k !== env.FAKE_HEALTH_DROP).map(([k, v]) => k + ": " + v + "\\r\\n").join("");
+}
 else if (url.pathname === "/auth/nope") [status, headers, body] = [Number(env.FAKE_NOPE_STATUS), env.FAKE_NOPE_HEADERS, '{"error":"not found"}'];
 else {
   const file = join(env.RUNNER_TEMP, "origin", url.pathname === "/" ? "index.html" : url.pathname.slice(1));
   if (!existsSync(file)) process.exit(22);
   body = readFileSync(file);
 }
-if (dump) writeFileSync(dump, "HTTP/2 " + status + "\\r\\n" + headers);
+if (dump === "-") process.stdout.write("HTTP/2 " + status + "\\r\\n" + headers + "\\r\\n");
+else if (dump) writeFileSync(dump, "HTTP/2 " + status + "\\r\\n" + headers);
 if (out) writeFileSync(out, body);
 else process.stdout.write(body);
 if (format) process.stdout.write(format.replace("%{http_code}", String(status)));
 `;
 
-function deployCheck(name, { origin = {}, health, nopeStatus = 404, nopeHeaders = "cache-control: no-store\r\ncontent-type: application/json; charset=utf-8\r\n" } = {}) {
+function deployCheck(name, { origin = {}, health, healthDrop = "", nopeStatus = 404, nopeHeaders = "cache-control: no-store\r\ncontent-type: application/json; charset=utf-8\r\n" } = {}) {
   const step = steps(deploy).find((candidate) => candidate.name === name);
   const sha = "a".repeat(40);
   const files = { ...BUILD, "_worker.js": "export default {};\n" };
@@ -559,6 +563,7 @@ function deployCheck(name, { origin = {}, health, nopeStatus = 404, nopeHeaders 
       URL: "https://0123abcd.sosie-2zn.pages.dev",
       HEAD_SHA: sha,
       FAKE_HEALTH: health ?? JSON.stringify({ sha, defaults: true, origins: {}, secrets: true }),
+      FAKE_HEALTH_DROP: healthDrop,
       FAKE_NOPE_STATUS: String(nopeStatus),
       FAKE_NOPE_HEADERS: nopeHeaders,
     },
@@ -589,7 +594,7 @@ test("the served-bytes loop skips exactly _headers, _worker.js and _routes.json 
   assert.notEqual(deployCheck("Served bytes and headers", { origin: { "llms.txt": "changed\n" } }).status, 0);
 });
 
-test("the auth probe needs this commit's SHA, the worker's 404 and the built index.html at /", () => {
+test("the auth probe needs this commit's SHA, the _headers values on /auth/health, the worker's 404 and the built index.html at /", () => {
   const ok = deployCheck("Auth worker of this commit");
   assert.equal(ok.status, 0, ok.stderr);
   const wrong = [
@@ -597,6 +602,8 @@ test("the auth probe needs this commit's SHA, the worker's 404 and the built ind
     { health: JSON.stringify({ sha: "a".repeat(40), defaults: false, secrets: true }) },
     { health: JSON.stringify({ sha: "a".repeat(40), defaults: true, secrets: false }) },
     { health: "<!doctype html>" },
+    { healthDrop: "content-security-policy" },
+    { healthDrop: "strict-transport-security" },
     { nopeStatus: 200 },
     { nopeHeaders: "cache-control: public, max-age=0\r\n" },
     { origin: { "index.html": "<!doctype html><title>other</title>\n" } },

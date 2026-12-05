@@ -440,23 +440,26 @@ test("each script tab pipes a script that the site serves into its shell", () =>
   }
 });
 
-test("a README without a script line, or a Cargo line off the Cargo.toml version, fails the install tabs", () => {
+test("a README without a script line, or a docs/install.md Cargo line off the Cargo.toml version, fails the install tabs", () => {
   const copy = scratch();
   mkdirSync(join(copy, "crates/sosie-cli"), { recursive: true });
+  mkdirSync(join(copy, "docs"));
   copyFileSync(join(root, "crates/sosie-cli/Cargo.toml"), join(copy, "crates/sosie-cli/Cargo.toml"));
   const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
   const readme = readFileSync(join(root, "README.md"), "utf8");
+  const install = readFileSync(join(root, "docs/install.md"), "utf8");
   const version = cargo.match(/^version = "(.+)"$/m)![1]!;
   const next = version.replace(/^(\d+)\.(\d+)\.\d+$/, (_, major, minor) => `${major}.${Number(minor) + 1}.0`);
   writeFileSync(join(copy, "Cargo.toml"), cargo);
   writeFileSync(join(copy, "README.md"), readme);
+  writeFileSync(join(copy, "docs/install.md"), install);
   expect(installTabs(copy).length).toBe(3);
   writeFileSync(join(copy, "README.md"), readme.replace("irm https://sosie.page/install.ps1 | iex", "irm https://example.com/install.ps1 | iex"));
   expect(() => installTabs(copy)).toThrow(`the Install section lacks "irm https://sosie.page/install.ps1 | iex"`);
   writeFileSync(join(copy, "README.md"), readme);
   writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
-  expect(() => installTabs(copy)).toThrow(`installs no v${next}`);
-  writeFileSync(join(copy, "README.md"), readme.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-`, `sosie-${next}-`));
+  expect(() => installTabs(copy)).toThrow(`docs/install.md: "cargo install --git https://sosie.page/git --tag v${version} --locked" installs no v${next}`);
+  writeFileSync(join(copy, "docs/install.md"), install.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-`, `sosie-${next}-`));
   expect(installTabs(copy).length).toBe(3);
   rmSync(copy, { recursive: true, force: true });
 });

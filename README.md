@@ -4,7 +4,7 @@
 [![release](https://img.shields.io/github/v/release/stickerdaniel/sosie?sort=semver)](https://github.com/stickerdaniel/sosie/releases/latest)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-sosie draws GitHub comments, review threads and whole reviews as github.com shows them, in light and dark, without a browser. An agent can check its comment as an image before it posts it.
+sosie draws GitHub comments, review threads and whole reviews as github.com shows them, in light and dark, without a browser. An agent can check its comment as an image before it posts it, or send you the image and post only after your OK.
 
 [sosie.page](https://sosie.page) shows each kind of render that sosie draws.
 

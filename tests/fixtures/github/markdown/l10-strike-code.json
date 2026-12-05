@@ -1,0 +1,16 @@
+{
+  "key": "l10-strike-code",
+  "suite": "parity",
+  "element": null,
+  "page": {
+    "kind": "issue",
+    "number": 22,
+    "url": "https://github.com/stickerdaniel/sosie-canary/issues/22"
+  },
+  "id": 7441146010,
+  "url": "https://github.com/stickerdaniel/sosie-canary/issues/22#issuecomment-7441146010",
+  "createdAt": "2026-12-05T16:14:56Z",
+  "body": "<del>Struck text with <code>inline code</code> inside</del>, <s>an s tag with <tt>tt text</tt> inside</s>, <strike><code>code</code> at the start</strike> and ~~a GFM strike with `code` too~~.",
+  "bodyHtml": "<p dir=\"auto\"><del>Struck text with <code class=\"notranslate\">inline code</code> inside</del>, <s>an s tag with <tt>tt text</tt> inside</s>, <strike><code class=\"notranslate\">code</code> at the start</strike> and <del>a GFM strike with <code class=\"notranslate\">code</code> too</del>.</p>",
+  "markdownHtml": "<p dir=\"auto\"><del>Struck text with <code class=\"notranslate\">inline code</code> inside</del>, <s>an s tag with <tt>tt text</tt> inside</s>, <strike><code class=\"notranslate\">code</code> at the start</strike> and <del>a GFM strike with <code class=\"notranslate\">code</code> too</del>.</p>"
+}

@@ -2997,7 +2997,7 @@ fn spread_negative_trims_and_many_spans_cost_like_linear_controls() {
         ..style(MONO, WhiteSpace::Normal)
     };
     let tiny_mono = TextStyle {
-        size: 1.0 / 64.0,
+        size: 0.02,
         ..st.clone()
     };
     let cjk = |size| TextStyle {
@@ -3040,7 +3040,7 @@ fn spread_negative_trims_and_many_spans_cost_like_linear_controls() {
         (
             "50,000 tiny trimmed periods",
             spread(0.01),
-            (spread(1.0 / 64.0), 150_000),
+            (spread(0.02), 150_000),
             &st,
             0.01,
             50_000,

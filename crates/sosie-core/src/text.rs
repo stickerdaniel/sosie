@@ -4,7 +4,7 @@
 
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item};
-use crate::fonts::{FaceId, Family, FamilyList, Fonts};
+use crate::fonts::{effective_size, FaceId, Family, FamilyList, Fonts};
 use crate::{linebreak, script, shape};
 use std::ops::Range;
 use unicode_bidi::{BidiClass, BidiInfo, Level};
@@ -893,7 +893,7 @@ impl<'a> Para<'a> {
         let mut trim = vec![(0.0f32, 0.0f32); le.saturating_sub(ls)];
         for k in ls + 1..le {
             let (a, b) = (kind(k - 1), kind(k));
-            let half = |k: usize| self.styles[self.g[k].span].size / 2.0;
+            let half = |k: usize| effective_size(self.styles[self.g[k].span].size) / 2.0;
             if b == K::Open && a != K::Other {
                 trim[k - ls].0 += half(k);
             } else if matches!(a, K::Close | K::Dot) && matches!(b, K::Close | K::Dot | K::Middle) {
@@ -991,7 +991,7 @@ impl<'a> Para<'a> {
         let g = &self.g[t - 1];
         match &self.text[g.start..g.end] {
             "」" | "』" | "）" | "】" | "〕" | "〉" | "》" | "］" | "｝" | "〙" | "〗" => {
-                self.styles[g.span].size / 2.0
+                effective_size(self.styles[g.span].size) / 2.0
             }
             _ => 0.0,
         }
@@ -1274,7 +1274,7 @@ impl<'a> Para<'a> {
                     inline: span,
                     parent: parent(span),
                     face: first.face,
-                    size: st.size,
+                    size: effective_size(st.size),
                     color: self.styles[span].color,
                     glyphs: out,
                 });

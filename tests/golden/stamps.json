@@ -143,6 +143,57 @@
       },
       "bundle": null
     },
+    "synthetic-rows": {
+      "class": "synthetic",
+      "viewport": {
+        "width": 400,
+        "height": "up to 12000 device px per page"
+      },
+      "crop": "none: first and last device rows with ink, and the text width",
+      "inputs": {
+        "tests/golden/synthetic/rows/cases.json": "e9dee8a60d926f165d33459346e931c71564df30524881eb8cf3c19b43d62643"
+      },
+      "geometry": {
+        "tests/golden/synthetic/rows/chrome.json": "3f509e60a86eafe54d443c863b52bea3b2e4ee60f793d462fe26bf6a18814b04"
+      },
+      "harness": {
+        "tools/oracle/text-rows.mjs": "8841bb80cc41608ab4d118469d4267709bba98cbabd8bd00f46a19cf964a6fbb",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
+        "tools/oracle/capture-rows.sh": "5c19ac087f4dfdb17ae4f15e0fea8026b81a16c6b7deef4636e1e012934a8cb7",
+        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
+      },
+      "capture": {
+        "image": "sha256:7ec5d3b18fb2e007128d2beb25e85c2476f8bc4815b35fcd88d4e842577cb039",
+        "reference": {
+          "image": "sha256:7ec5d3b18fb2e007128d2beb25e85c2476f8bc4815b35fcd88d4e842577cb039",
+          "host": "box-node-4422583b0e677c41",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-05T22:56:58.737Z"
+        },
+        "browser": "141.0.7390.37",
+        "launchArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text"
+        ],
+        "clock": "2026-11-26T00:00:00.000Z",
+        "locale": "en-US",
+        "timezone": "UTC",
+        "dpr": [
+          1,
+          2,
+          3
+        ],
+        "fonts": {
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+        },
+        "masks": [],
+        "date": "2026-12-05"
+      },
+      "bundle": null
+    },
     "page-markdown": {
       "class": "page",
       "viewport": {

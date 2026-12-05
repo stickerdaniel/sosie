@@ -61,6 +61,11 @@ async function fresh(browser: Browser, throttle: boolean): Promise<{ context: Br
   return { context, page };
 }
 
+const fixNow = (page: Page, now: number) =>
+  page.addInitScript((now) => {
+    Date.now = () => now;
+  }, now);
+
 function armed(mock: Mock, t: Trace, pace: Pace) {
   const strict = sequence(t.exchanges);
   mock.mismatches.length = 0;
@@ -122,7 +127,7 @@ async function cold(browser: Browser, request: APIRequestContext, mock: Mock, t:
   await request.get(`/__pace?mbps=${pace.mbps}&rtt=${pace.rtt}`);
   const { context, page } = await fresh(browser, throttle);
   try {
-    await page.clock.setFixedTime(t.now);
+    await fixNow(page, t.now);
     await request.get("/__pace/reset");
     const strict = armed(mock, t, pace);
     await page.goto("/", { waitUntil: "commit" });
@@ -197,7 +202,7 @@ test.describe("mobile", () => {
         await request.get("/__pace?mbps=10&rtt=40");
         const { context, page } = await fresh(browser, throttle);
         try {
-          await page.clock.setFixedTime(COMMENT.now);
+          await fixNow(page, COMMENT.now);
           await page.goto("/", { waitUntil: "load" });
           const answer = { wrote: 0, closed: false };
           mock.handle((_request, response) => {
@@ -252,7 +257,7 @@ test.describe("desktop", () => {
       await request.get("/__pace?mbps=10&rtt=40");
       const { context, page } = await fresh(browser, false);
       try {
-        await page.clock.setFixedTime(COMMENT.now);
+        await fixNow(page, COMMENT.now);
         await request.get("/__pace/reset");
         let strict = armed(mock, COMMENT, { mbps: 10, rtt: 40 });
         await page.goto("/", { waitUntil: "commit" });

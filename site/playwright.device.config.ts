@@ -3,7 +3,7 @@ import { variant } from "./plugins/demo.ts";
 
 const base = "https://127.0.0.1:8790";
 const on = variant(process.cwd(), "on").staged;
-const firefoxMobile = { viewport: { width: 412, height: 839 }, deviceScaleFactor: 2.625, hasTouch: true, userAgent: devices["Desktop Firefox"].userAgent };
+const firefoxMobile = { viewport: { width: 412, height: 839 }, deviceScaleFactor: 2.625, userAgent: devices["Desktop Firefox"].userAgent };
 
 export default defineConfig({
   testDir: "tests",

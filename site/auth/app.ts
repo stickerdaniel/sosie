@@ -56,12 +56,27 @@ const PRODUCTION: Deps = { fetch: (input, init) => fetch(input, init), now: () =
 
 const jsonMedia = (value: string | null) => value?.split(";")[0]?.trim().toLowerCase() === "application/json";
 
-async function readObject(request: Request): Promise<Record<string, unknown> | undefined> {
+async function readCapped(request: Request): Promise<Uint8Array | undefined> {
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return undefined;
-  const text = await request.text();
-  if (text.length > MAX_BODY) return undefined;
+  const body = new Uint8Array(MAX_BODY);
+  let size = 0;
+  const reader = request.body?.getReader();
+  for (let chunk = await reader?.read(); chunk && !chunk.done; chunk = await reader?.read()) {
+    if (size + chunk.value.byteLength > MAX_BODY) {
+      await reader?.cancel();
+      return undefined;
+    }
+    body.set(chunk.value, size);
+    size += chunk.value.byteLength;
+  }
+  return body.subarray(0, size);
+}
+
+async function readObject(request: Request): Promise<Record<string, unknown> | undefined> {
+  const bytes = await readCapped(request);
+  if (!bytes) return undefined;
   try {
-    const value: unknown = JSON.parse(text);
+    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
   } catch {
     return undefined;

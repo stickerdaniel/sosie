@@ -119,7 +119,7 @@ export function harness(options: { now?: number; admit?: () => Promise<boolean>;
 
   async function send(
     path: string,
-    init: { method?: string; body?: unknown; cookies?: Record<string, string>; origin?: string | null; contentType?: string; host?: string; raw?: string } = {},
+    init: { method?: string; body?: unknown; cookies?: Record<string, string>; origin?: string | null; contentType?: string; host?: string; raw?: string; stream?: ReadableStream<Uint8Array> } = {},
   ): Promise<Sent> {
     const method = init.method ?? (path === "/auth/config" || path === "/auth/health" ? "GET" : "POST");
     const headers = new Headers();
@@ -128,8 +128,8 @@ export function harness(options: { now?: number; admit?: () => Promise<boolean>;
     if (method !== "GET" && method !== "HEAD") headers.set("Content-Type", init.contentType ?? "application/json");
     const jar = Object.entries(init.cookies ?? {});
     if (jar.length) headers.set("Cookie", jar.map(([name, value]) => `${name}=${value}`).join("; "));
-    const body = method === "GET" || method === "HEAD" ? undefined : (init.raw ?? JSON.stringify(init.body ?? {}));
-    const request = new Request(`${init.host ?? ORIGIN}${path}`, { method, headers, body });
+    const body = method === "GET" || method === "HEAD" ? undefined : (init.stream ?? init.raw ?? JSON.stringify(init.body ?? {}));
+    const request = new Request(`${init.host ?? ORIGIN}${path}`, { method, headers, body, duplex: "half" } as RequestInit);
     const response = await auth.fetch(request, env, { waitUntil: (promise) => void waits.push(promise) });
     const text = await response.clone().text();
     if (path.startsWith("/auth/")) {

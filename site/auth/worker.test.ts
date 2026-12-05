@@ -551,6 +551,26 @@ describe("request checks", () => {
     }
   });
 
+  test("a streamed body without Content-Length stops being read past 4096 bytes", async () => {
+    const h = harness();
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1024;
+        controller.enqueue(new TextEncoder().encode(" ".repeat(1024)));
+        if (pulled >= 1 << 20) controller.close();
+      },
+    });
+    const sent = await h.send("/auth/logout", { stream, cookies: { [OUT]: "1" } });
+    assert.equal(sent.status, 403);
+    assert.deepEqual(sent.cookies, []);
+    assert.ok(pulled <= 8192, `read ${pulled} bytes`);
+    const exact = await h.send("/auth/logout", { raw: `{}${" ".repeat(4094)}`, cookies: { [OUT]: "1" } });
+    assert.deepEqual(exact.body, { cleared: true });
+    const invalid = await h.send("/auth/logout", { stream: new Blob([new Uint8Array([0x7b, 0xff, 0x7d])]).stream(), cookies: { [OUT]: "1" } });
+    assert.equal(invalid.status, 403);
+  });
+
   test("no answer sets sosie_try or sosie_out, and only a logout with the tombstone clears them", async () => {
     const h = harness();
     const { cookie } = await sessionFor({ access_exp: T0S + 10 }, h.github);

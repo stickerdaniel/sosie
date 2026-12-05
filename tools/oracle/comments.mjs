@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { LAUNCH_ARGS, launch } from "./lib.mjs";
+import { LAUNCH_ARGS, launch, clipScrollers } from "./lib.mjs";
 import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
@@ -47,7 +47,8 @@ async function apiIds(url) {
   const [, owner, repo, , number] = new URL(url).pathname.split("/");
   const ids = [];
   for (let next = `https://api.github.com/repos/${owner}/${repo}/issues/${number}/comments?per_page=100`; next; ) {
-    const r = await fetch(next, { headers: { accept: "application/vnd.github+json" } });
+    const token = process.env.GITHUB_TOKEN;
+    const r = await fetch(next, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
     if (!r.ok) throw new Error(`${next}: HTTP ${r.status}`);
     ids.push(...(await r.json()).map((c) => String(c.id)));
     next = r.headers.get("link")?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
@@ -275,6 +276,7 @@ async function capture(theme, width, page) {
     if (rule.forms || rule.missing.length) throw new Error(`capture rule fails on ${page.url} in ${variant}: ${rule.forms} forms, missing ${rule.missing.join(", ")}`);
     const onPage = [...rule.onPage].sort();
     if (onPage.join() !== page.api.join()) throw new Error(`capture rule fails on ${page.url} in ${variant}: page ids ${onPage.join(", ")} differ from API ids ${page.api.join(", ")}`);
+    await clipScrollers(tab);
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { ids, ok: false });
     if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);

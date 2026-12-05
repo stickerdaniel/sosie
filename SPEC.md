@@ -54,6 +54,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
   - Padding: a span whose text collapses to nothing keeps both paddings before the next content, on the line that also holds its open or close item. The padding of a `normal` trailing space removed at a line end stays on the line.
 - Font size: 0 to 256 CSS px, else `layout` returns `LayoutError::FontSize`. 256 px times the maximum dpr of 4 is 1,024 device px, the largest size the glyph raster draws. GitHub's largest text, 32 px, times D6's largest font scale, 2, is 64 px.
 - Vertical metrics: ascent and descent round to whole px, as Blink's `FontMetrics::AscentDescentWithHacks` does. Above a `Paragraph::dpr` of 1, Chromium on Linux turns on subpixel positioning, and a descent that rounded down then takes 1 px from the ascent. `above = ascent + floor((line-height - ascent - descent) / 2)`. A line takes the maximum over the strut, every span with a grapheme or an open or close item on it, and the span of the preserved newline that ends it. An inline box counts as its height above the baseline.
+- Line height: a unitless `line-height` multiplies the font size rounded to 1/64 px, and the product truncates to 1/64 px, as Blink 141 does in LayoutUnits (`ComputedStyle::ComputedLineHeightAsFixed` with `ComputedFontSizeAsFixed`, `MinimumValueForLength`). Inline code at 11.9 px gets 11.90625 × 1.5 = 17.859375 px.
 - Bidi: unicode-bidi per paragraph, with rule L1, so tabs and the whitespace before them take the paragraph level. U+200B and other BN characters take the level of the next character before a paragraph or segment separator. A preserved CR takes the level of the next character in its span other than CR or LF, else of the previous character in its span, else of the next character, else of the previous one unless that is an LF. CRs at the end of a line with nothing after them take the paragraph level. A `normal` space removed at a line start, and the CRs before it, take the level of what follows. Runs on a line are placed in visual order. Each visual run of one span carries the span's inline-start and inline-end padding; in an RTL paragraph inline-start is on the right. A `normal` space that stays in the line results at a line end and is followed by preserved hanging whitespace forms its own run at the paragraph level, and that run carries the end padding of its span. The same holds when a CR follows that space on the line: the space takes the paragraph level and its run carries the end padding. Before an LF alone the end padding stays with the span's text. A `normal` space that the breaker skips at the end of an overflowing line, after an `overflow-wrap: anywhere` break, belongs to no line result: it takes no width, takes the level of the text before it in its span, and leaves the end padding with that text. An RTL base paragraph aligns to the right edge.
 
 ## Raster
@@ -411,8 +412,8 @@ The 110 parity fixtures in 4 variants give 440 captures. A capture passes when i
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 220 | 0.3262 / 1.2387 % | 1.4397 % (dark-390/l12-bold-italic-code) |
-| light | 220 | 0.3099 / 1.6835 % | 1.4018 % (light-390/l12-bold-italic-code) |
+| dark | 220 | 0.3238 / 1.2360 % | 1.1511 % (dark-800/m09-mention) |
+| light | 220 | 0.3076 / 1.6808 % | 1.0729 % (light-390/m11-emoji-codes) |
 
 All 440 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 

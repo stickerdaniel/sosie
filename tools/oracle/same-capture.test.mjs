@@ -70,12 +70,24 @@ test("the mask covers the device pixels of its CSS box and no more", () => {
   }
 });
 
+function moveMask(dir) {
+  const path = join(dir, `${SHOT}.json`);
+  writeFileSync(path, readFileSync(path, "utf8").replace('"x":282', '"x":281'));
+}
+
 test("geometry that differs fails even when the pixels match", () => {
   const b = copyOfB((dir) => {
-    const path = join(dir, `${SHOT}.json`);
-    writeFileSync(path, readFileSync(path, "utf8").replace('"x":282', '"x":281'));
+    moveMask(dir);
+    cpSync(join(DATA, "a", `${SHOT}.png`), join(dir, `${SHOT}.png`));
   });
   assert.deepEqual(sameCapture(join(DATA, "a"), b).problems, [`${SHOT}.json: bytes differ`]);
+});
+
+test("pixels inside a mask count as differences when the geometry differs", () => {
+  const b = copyOfB(moveMask);
+  const result = sameCapture(join(DATA, "a"), b);
+  assert.deepEqual(result.problems, [`${SHOT}.json: bytes differ`, `${SHOT}.png: bytes differ`]);
+  assert.deepEqual(result.masked, []);
 });
 
 test("the command exits 1 on a problem and 0 without one", () => {

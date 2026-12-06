@@ -93,7 +93,7 @@ export function sameCapture(dirA, dirB) {
     const [a, b] = [readFileSync(join(dirA, path)), readFileSync(join(dirB, path))];
     if (a.equals(b)) continue;
     const geometry = path.replace(/\.png$/, ".json");
-    if (!path.endsWith(".png") || !both.has(geometry)) {
+    if (!path.endsWith(".png") || !both.has(geometry) || !readFileSync(join(dirA, geometry)).equals(readFileSync(join(dirB, geometry)))) {
       problems.push(`${path}: bytes differ`);
       continue;
     }

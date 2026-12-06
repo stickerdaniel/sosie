@@ -1,7 +1,7 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use crate::fonts::Face;
 use crate::fonts::Family;
+use crate::fonts::{effective_size, Face};
 use crate::text::Advances;
 use harfrust::{Buffer, Direction, Feature, ShapeOptions, ShapePlan, ShaperFont, Tag};
 use std::cell::RefCell;
@@ -155,6 +155,7 @@ pub fn shape(
     if text.is_empty() {
         return;
     }
+    let size = effective_size(size);
     let mut buffer = BUFFER.with(|b| b.borrow_mut().take()).unwrap_or_default();
     buffer.clear();
     if text.contains(SEPARATORS) {

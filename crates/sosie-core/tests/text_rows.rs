@@ -1,0 +1,132 @@
+mod common;
+
+use common::{all_fonts, json};
+use serde::Deserialize;
+use sosie_core::github::markdown::Options;
+use sosie_core::github::render_markdown;
+use sosie_core::{rasterize, Fonts, Limits, Theme};
+use std::collections::BTreeMap;
+
+const ROWS: &str = "tests/golden/synthetic/rows";
+const WIDTH_TOLERANCE: f32 = 1.0 / 64.0;
+
+#[derive(Deserialize)]
+struct Cases {
+    bodies: BTreeMap<String, String>,
+    phases: BTreeMap<String, Vec<f32>>,
+    scales: Vec<f32>,
+}
+
+#[derive(Deserialize)]
+struct Captured {
+    scale: f32,
+    dpr: f32,
+    page_y: f32,
+    body: String,
+    rows: [usize; 2],
+    width: f32,
+}
+
+struct Rendered {
+    last_ink_row: Option<usize>,
+    width: Option<f32>,
+}
+
+fn render(fonts: &Fonts, html: &str, c: &Captured) -> Rendered {
+    let opts = Options {
+        dpr: c.dpr,
+        font_scale: c.scale,
+        page_y: c.page_y,
+        ..Options::new(400.0, Theme::Light)
+    };
+    let out = render_markdown(fonts, html, &opts).unwrap();
+    let px = rasterize(fonts, &out.list, c.dpr, &Limits::default()).unwrap();
+    let w = px.width as usize;
+    let last_ink_row = (0..px.height as usize).rev().find(|&y| {
+        px.rgba[y * w * 4..(y + 1) * w * 4]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|p| p[3] != 0 && p[..3] != [255, 255, 255])
+    });
+    let width = match &out.geometry.texts[..] {
+        [t] => match &t.lines[..] {
+            [line] => Some(line.width),
+            _ => None,
+        },
+        _ => None,
+    };
+    Rendered {
+        last_ink_row,
+        width,
+    }
+}
+
+#[test]
+fn text_sits_on_chromiums_baseline_row_and_width_at_every_font_scale_and_dpr() {
+    let fonts = all_fonts();
+    let cases: Cases = json(&format!("{ROWS}/cases.json"));
+    let captured: Vec<Captured> = json(&format!("{ROWS}/chrome.json"));
+    let mut declared = Vec::new();
+    for s in &cases.scales {
+        for (dpr, ys) in &cases.phases {
+            for y in ys {
+                for b in cases.bodies.keys() {
+                    declared.push(format!("{b} {s} {dpr} {y}"));
+                }
+            }
+        }
+    }
+    let mut got: Vec<String> = captured
+        .iter()
+        .map(|c| format!("{} {} {} {}", c.body, c.scale, c.dpr, c.page_y))
+        .collect();
+    declared.sort();
+    got.sort();
+    assert!(got == declared, "the capture differs from cases.json");
+    let wrong: Vec<String> = captured
+        .iter()
+        .filter_map(|c| {
+            let ours = render(&fonts, &cases.bodies[&c.body], c);
+            let width_ok = ours
+                .width
+                .is_some_and(|w| (w - c.width).abs() <= WIDTH_TOLERANCE);
+            (ours.last_ink_row != Some(c.rows[1]) || !width_ok).then(|| {
+                format!(
+                    "{} at scale {} dpr {} page y {}: row {:?} width {:?}, Chromium row {} width {}",
+                    c.body, c.scale, c.dpr, c.page_y, ours.last_ink_row, ours.width, c.rows[1], c.width
+                )
+            })
+        })
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{} of {}:\n{}",
+        wrong.len(),
+        captured.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn font_sizes_in_one_hundredth_of_a_px_paint_the_same_pixels() {
+    let fonts = all_fonts();
+    let html = r#"<p dir="auto">Strike text here, quick brown fox</p>"#;
+    for dpr in [1.0, 2.0, 3.0] {
+        let paint = |font_scale: f32| {
+            let opts = Options {
+                dpr,
+                font_scale,
+                ..Options::new(400.0, Theme::Light)
+            };
+            let out = render_markdown(&fonts, html, &opts).unwrap();
+            rasterize(&fonts, &out.list, dpr, &Limits::default())
+                .unwrap()
+                .rgba
+        };
+        assert!(
+            paint(8.5386 / 14.0) == paint(8.5301 / 14.0),
+            "8.5386 and 8.5301 px differ at dpr {dpr}"
+        );
+    }
+}

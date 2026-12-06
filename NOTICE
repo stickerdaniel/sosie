@@ -31,7 +31,8 @@ Adapted
   shape.rs              from shape.rs, plan key reduced to face, direction
                         and script, chws feature on the CJK face, advances
                         from the 26.6 size or the bitmap strike, and for
-                        Markdown from FreeType's fixed-point scale
+                        Markdown from FreeType's fixed-point scale, sizes
+                        truncated to 1/100 px first as in Blink
   text.rs               from the xeet inline layout model, rewritten for CSS
                         spans, white-space, overflow-wrap, inline boxes,
                         per-cluster font fallback and bidi line order

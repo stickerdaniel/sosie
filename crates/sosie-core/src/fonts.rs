@@ -341,6 +341,7 @@ impl Face {
     }
 
     pub fn rounded_metrics(&self, size: f32, subpixel: bool) -> (f32, f32) {
+        let size = effective_size(size);
         let descent = self.descent * size / self.upem;
         let (a, d) = ((self.ascent * size / self.upem).round(), descent.round());
         if subpixel && d < descent && a >= 1.0 {
@@ -531,6 +532,10 @@ fn is_emoji_presentation(c: char) -> bool {
     use icu_properties::props::EmojiPresentation;
     use icu_properties::CodePointSetData;
     CodePointSetData::new::<EmojiPresentation>().contains(c)
+}
+
+pub(crate) fn effective_size(size: f32) -> f32 {
+    (size * 100.0).floor() / 100.0
 }
 
 pub(crate) fn is_emoji_cluster(cluster: &str) -> bool {

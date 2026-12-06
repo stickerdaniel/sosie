@@ -135,6 +135,15 @@ function describe() {
       harness: hashes(["tools/oracle/inline-parity.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-inline.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
       logs: ["target/oracle/inline-d1.log", "target/oracle/inline-d2.log"],
     },
+    "synthetic-rows": {
+      class: "synthetic",
+      viewport: { width: 400, height: "up to 12000 device px per page" },
+      crop: "none: first and last device rows with ink, and the text width",
+      inputs: hashes(["tests/golden/synthetic/rows/cases.json"]),
+      geometry: hashes(["tests/golden/synthetic/rows/chrome.json"]),
+      harness: hashes(["tools/oracle/text-rows.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-rows.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
+      logs: ["target/oracle/rows.log"],
+    },
     "page-markdown": {
       class: "page",
       source: "--pages",

@@ -484,6 +484,14 @@ test("a demo test page or fault fixture fails", () => {
   }
 });
 
+test("the other variant's test build, staged roots and bench files fail, in build/ and next to it", () => {
+  for (const path of ["build-other/index.html", ".pages/index.html", ".pages-other/index.html", "bench-overlay.js"]) {
+    const files = { ...BUILD, [path]: BUILD["index.html"] };
+    rejects(artifact({ files, directories: false }), new RegExp(`build/${path.replaceAll(".", "\\.")}: test build of the other variant or a bench file`));
+  }
+  rejects(artifact({ after: (dir) => (mkdirSync(join(dir, "build-other")), writeFileSync(join(dir, "build-other/index.html"), "x")) }), /build-other\/?: unexpected top-level entry/);
+});
+
 test("a module declaring the replay test exports fails", () => {
   const types = "export class Resolve {\n  free(): void;\n}\n";
   const clean = artifact({ files: { ...BUILD, "wasm/sosie_web.d.ts": types } });

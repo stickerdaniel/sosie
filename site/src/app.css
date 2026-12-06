@@ -87,6 +87,7 @@
   --site-string: #0a3069;
   --site-shadow-card: 0 1px 0 1px #1f23280a, 0 1px 3px #1f232814;
   --site-shadow-mini: 0 1px 0 #1f23281a;
+  --site-attention-muted: #fff8c5;
 }
 
 :root.dark,
@@ -100,6 +101,7 @@
   --site-string: #a5d6ff;
   --site-shadow-card: 0 2px 0 1px #0104098c;
   --site-shadow-mini: 0 1px 0 1px #01040973;
+  --site-attention-muted: #bb800926;
 }
 
 @theme inline {
@@ -119,6 +121,10 @@
   --color-accent: var(--fgColor-accent);
   --color-success: var(--fgColor-success);
   --color-danger: var(--fgColor-danger);
+  --color-attention: var(--fgColor-attention);
+  --color-accent-muted: var(--bgColor-accent-muted);
+  --color-danger-muted: var(--bgColor-danger-muted);
+  --color-attention-muted: var(--site-attention-muted);
   --color-green: var(--bgColor-success-emphasis);
   --color-line: var(--borderColor-default);
   --color-line-muted: var(--borderColor-muted);
@@ -222,6 +228,34 @@
 
 @utility render-download {
   @apply inline-flex h-8 items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg;
+}
+
+@utility demo-chip {
+  @apply cursor-pointer disabled:cursor-default rounded-lg bg-canvas-muted px-2.5 py-1.5 text-[12.5px] leading-none font-[550] text-fg shadow-[inset_0_0_0_1px_var(--color-hairline)] hover:bg-hairline;
+}
+
+@utility demo-render {
+  @apply inline-flex h-[34px] cursor-pointer disabled:cursor-default items-center rounded-lg bg-fg px-[13px] text-[13.5px] leading-none font-semibold whitespace-nowrap text-canvas shadow-mini;
+}
+
+@utility demo-banner {
+  @apply flex items-center gap-2.5 border-b border-hairline px-3 py-2.5 text-[13px] leading-[1.4] text-fg;
+}
+
+@utility demo-track {
+  @apply block h-1 w-full appearance-none overflow-hidden rounded-sm border-0 bg-hairline;
+
+  &::-webkit-progress-bar {
+    background: var(--color-hairline);
+  }
+
+  &::-webkit-progress-value {
+    background: var(--color-accent);
+  }
+
+  &::-moz-progress-bar {
+    background: var(--color-accent);
+  }
 }
 
 @utility icon-line {

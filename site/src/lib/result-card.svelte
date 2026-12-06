@@ -5,7 +5,7 @@
   import type { Slot, Theme } from "../../plugins/slots.ts";
   import Icon from "#lib/icon.svelte";
 
-  let { slot, alt, header }: { slot: Slot; alt: Record<Theme, string>; header: Snippet } = $props();
+  let { renders, alt, header }: { renders: Slot; alt: Record<Theme, string>; header: Snippet } = $props();
 
   const NARROW = 390;
   const WIDE = 1011;
@@ -17,8 +17,8 @@
   onMount(() => (mounted = true));
   const theme = $derived<Theme | undefined>(mounted ? (chosen ?? mode.current) : undefined);
   const forced = $derived(theme && systemPrefersMode.current && theme !== systemPrefersMode.current ? theme : undefined);
-  const narrow = $derived(slot.images[NARROW]!);
-  const wide = $derived(slot.images[WIDE]!);
+  const narrow = $derived(renders.images[NARROW]!);
+  const wide = $derived(renders.images[WIDE]!);
 </script>
 
 <div class="rounded-[20px] border border-hairline bg-canvas shadow-card">

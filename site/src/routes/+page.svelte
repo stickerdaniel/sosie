@@ -1,11 +1,10 @@
 <script lang="ts">
   import { hero, og, slots } from "virtual:sosie/home";
+  import { Hero } from "virtual:sosie/demo";
   import { release } from "virtual:sosie/identity";
   import { HOME, heroAlt } from "#lib/home.ts";
   import Icon from "#lib/icon.svelte";
   import InstallBox from "#lib/install-box.svelte";
-  import LinkField from "#lib/link-field.svelte";
-  import ResultCard from "#lib/result-card.svelte";
   import SeoHead from "#lib/seo-head.svelte";
   import { TILES } from "#lib/surfaces.ts";
   import ThemedImage from "#lib/themed-image.svelte";
@@ -62,15 +61,7 @@
     {#each ["left-4", "right-4"] as side (side)}
       <span aria-hidden="true" class="guide-v pointer-events-none absolute -top-[200px] bottom-0 hidden mask-[linear-gradient(transparent,#000_180px)] min-[900px]:block {side}"></span>
     {/each}
-    <div class="relative">
-      <span aria-hidden="true" class="guide-h pointer-events-none absolute -top-px -right-[100vw] -left-[100vw]"></span>
-      {#each ["left-0", "left-full"] as corner (corner)}
-        <span aria-hidden="true" class="absolute top-0 z-10 -mt-1 -ml-1 size-[9px] rounded-full border border-dot-line bg-canvas {corner}"></span>
-      {/each}
-      <ResultCard slot={slot("hero")} {alt}>
-        {#snippet header()}<LinkField url={hero.url} />{/snippet}
-      </ResultCard>
-    </div>
+    <Hero renders={slot("hero")} {alt} {hero} />
   </section>
 </div>
 

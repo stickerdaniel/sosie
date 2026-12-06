@@ -6,8 +6,8 @@ const sosie = glue satisfies Sosie;
 
 serve(workerPort(), {
   glue: () => Promise.resolve(sosie),
-  wasm: (job) => {
-    if (!job.draw) throw new Error("the demo worker runs draw jobs only");
-    return job.draw.assets.wasm.url;
+  wasm: (draw) => {
+    if (!draw) throw new Error("the demo worker runs draw jobs only");
+    return draw.assets.wasm.url;
   },
 });

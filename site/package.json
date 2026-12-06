@@ -11,7 +11,8 @@
     "bun": ">=1.4.5"
   },
   "scripts": {
-    "build": "bun scripts/renders.ts && bun run demo && vite build && bun auth/build.ts",
+    "build": "bun scripts/renders.ts && bun run demo && vite build && bun auth/build.ts && bun plugins/chunk-graph.ts seal build",
+    "build:other": "SOSIE_VARIANT=other vite build && cp build/_worker.js build/_routes.json build-other/ && bun plugins/chunk-graph.ts seal build-other",
     "demo": "bun scripts/demo.ts",
     "check": "bun run demo && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint --max-warnings 0 .",

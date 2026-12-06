@@ -1,4 +1,4 @@
-import type { Draw, Drawn, ErrorFields, FromWorker, Progress, Result, ToWorker, View } from "./job.ts";
+import type { Draw, Drawn, ErrorFields, FromWorker, Progress, Result, ToWorker, View, Warm } from "./job.ts";
 
 export type Block =
   | { kind: "full"; code: "rate-limited" | "rate-limited-secondary"; reset: number }
@@ -67,6 +67,7 @@ const none = { fetches: 0, answers: 0, delivered: 0, read: 0 };
 export class Jobs {
   state: Block | undefined;
   private current: Live | undefined;
+  private spare: JobWorker | undefined;
   private next = 1;
 
   constructor(
@@ -87,7 +88,8 @@ export class Jobs {
     const jobId = this.next++;
     let worker: JobWorker;
     try {
-      worker = this.spawn();
+      worker = this.spare ?? this.spawn();
+      this.spare = undefined;
     } catch (error) {
       const message = `the worker could not start: ${String(error)}`;
       listener?.ended({ kind: "worker-failed", message });
@@ -103,6 +105,29 @@ export class Jobs {
       const partial = block?.kind === "partial";
       this.post(live, draw ? { jobId, link, nowMs, partial, frozen, draw } : { jobId, link, nowMs, partial, frozen });
     });
+  }
+
+  warm(warm: Warm): void {
+    if (this.spare || this.current) return;
+    let worker: JobWorker;
+    try {
+      worker = this.spawn();
+    } catch {
+      return;
+    }
+    this.spare = worker;
+    const drop = () => {
+      if (this.spare !== worker) return;
+      this.spare = undefined;
+      worker.terminate();
+    };
+    worker.addEventListener("error", drop);
+    worker.addEventListener("messageerror", drop);
+    try {
+      worker.postMessage({ warm });
+    } catch {
+      drop();
+    }
   }
 
   private post(live: Live, message: ToWorker): void {

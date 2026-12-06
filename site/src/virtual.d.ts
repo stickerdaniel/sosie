@@ -16,3 +16,10 @@ declare module "virtual:sosie/home" {
 }
 
 declare module "virtual:sosie/primer.css";
+
+declare module "virtual:sosie/demo" {
+  type Variant = import("./lib/demo/seam.ts").Variant;
+  export const Hero: Variant["Hero"];
+  export const init: Variant["init"];
+  export const enabled: Variant["enabled"];
+}

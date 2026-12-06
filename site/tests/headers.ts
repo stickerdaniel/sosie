@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { extname } from "node:path";
 
 export function headerRules(file = "static/_headers"): Record<string, Record<string, string>> {
   const rules: Record<string, Record<string, string>> = {};
@@ -29,3 +30,25 @@ export function headersFor(path: string, file = "static/_headers"): Record<strin
   }
   return headers;
 }
+
+export const TYPES: Record<string, string> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".wasm": "application/wasm",
+  ".ts": "text/plain",
+  ".ttf": "font/ttf",
+  ".ttc": "font/collection",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".woff2": "font/woff2",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".md": "text/markdown; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml",
+  ".webmanifest": "application/manifest+json",
+};
+
+export const typeOf = (path: string, file = path): string => headersFor(path)["content-type"] ?? TYPES[extname(file)] ?? "application/octet-stream";

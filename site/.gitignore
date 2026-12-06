@@ -1,7 +1,10 @@
 /node_modules/
 /.svelte-kit/
 /build/
+/build-other/
+/.chunk-graph/
 /.pages/
+/.pages-other/
 /static/wasm/
 /test-results/
 /playwright-report/
@@ -10,3 +13,5 @@
 /static/demo/
 /src/lib/sosie/assets.gen.ts
 /tests/bench/recorded/
+/tests/bench/fetched.json
+/.pace-tls/

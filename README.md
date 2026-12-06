@@ -6,12 +6,12 @@ GitHub comments as images, without a browser.
 [![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-sosie draws issue comments, review threads and whole reviews the way github.com draws them, in light and dark. One binary does it, with no Chromium and no screenshots. An agent can check its comment as an image before it posts it, or send you the image and post after your OK.
+sosie draws issue comments, review threads and whole reviews the way github.com draws them. One binary does it, with no Chromium and no screenshots. An agent can check its comment as an image before it posts it, or send you the image and post after your OK.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/banner/banner-dark.webp">
-    <img src="docs/banner/banner-light.webp" width="830" alt="An issue comment, a pull request comment and a review comment, each drawn by sosie">
+    <img src="docs/banner/banner-light.webp" width="100%" alt="An issue comment, a pull request comment and a review comment, each drawn by sosie">
   </picture>
 </p>
 
@@ -76,13 +76,6 @@ sosie render comment.json comment
 | `sosie explain <resolved.json>` | Prints the layout and its warnings as JSON |
 
 `sosie <command> --help` lists the options and exit codes. [`examples`](examples) holds a sample input for each command.
-
-## Learn more
-
-- [sosie.page](https://sosie.page) shows each kind of render.
-- [SPEC.md](SPEC.md#coverage) lists every element sosie draws.
-- [CONTRIBUTING.md](.github/CONTRIBUTING.md) explains the checks.
-- Report a bug with an [issue form](https://github.com/stickerdaniel/sosie/issues/new/choose) and a vulnerability as [SECURITY.md](.github/SECURITY.md) describes.
 
 ## License
 

@@ -17,7 +17,7 @@ mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch();
 for (const theme of THEMES) {
-  const page = await browser.newPage({ viewport: { width: 1012, height: 900 }, deviceScaleFactor: 2, colorScheme: theme });
+  const page = await browser.newPage({ viewport: { width: 1012, height: 900 }, deviceScaleFactor: 3, colorScheme: theme });
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();

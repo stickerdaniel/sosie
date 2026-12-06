@@ -146,22 +146,23 @@ test("reports a README command on an example that examples/commands.sh does not 
   assert.deepEqual(commands(root), ['README.md: "sosie chart examples/in.json out --width 646" is no command line of examples/commands.sh']);
 });
 
-test("reports a README without a command on an example, also when it shows one only inline or in a comment", () => {
+test("checks no example command that the README shows only inline or in a comment", () => {
   const root = repo({
     "examples/commands.sh": "sosie chart examples/in.json out\n",
-    "README.md": "# Title\n\nRun `sosie chart examples/in.json out`.\n\n<!--\n```sh\nsosie chart examples/in.json out\n```\n-->\n",
+    "README.md": "# Title\n\nRun `sosie chart examples/other.json out`.\n\n<!--\n```sh\nsosie chart examples/other.json out\n```\n-->\n",
   });
-  assert.deepEqual(commands(root), ["README.md: shows no command line of examples/commands.sh"]);
+  assert.deepEqual(commands(root), []);
 });
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
-test("accepts README images that equal the outputs examples/expected.json records", () => {
+test("accepts README images that equal the outputs examples/expected.json records, and the banner", () => {
   const root = repo({
     "examples/expected.json": JSON.stringify({ "a-light.png": sha256("light"), "a-dark.png": sha256("dark") }),
     "docs/readme/a-light.png": "light",
     "docs/readme/a-dark.png": "dark",
-    "README.md": '<picture><source srcset="./docs/readme/a-dark.png"><img src="/docs/readme/a-light.png"></picture> [license](LICENSE) [full size](docs/gallery/x.png) [linked][x] ![ci](https://example.com/badge.svg)\n\n[x]: docs/gallery/x.png',
+    "docs/banner/banner-light.webp": "banner",
+    "README.md": '<picture><source srcset="docs/banner/banner-dark.webp"><img src="./docs/banner/banner-light.webp"></picture> <picture><source srcset="./docs/readme/a-dark.png"><img src="/docs/readme/a-light.png"></picture> [license](LICENSE) [full size](docs/gallery/x.png) [linked][x] ![ci](https://example.com/badge.svg)\n\n[x]: docs/gallery/x.png',
   });
   assert.deepEqual(outputs(root), []);
 });
@@ -179,19 +180,21 @@ test("reports a README image that differs from its output or names no output", (
   ]);
 });
 
-test("reports a README image outside the checked outputs", () => {
+test("reports a README image outside the checked outputs and the banner", () => {
   const root = repo({
     "examples/expected.json": JSON.stringify({ "a-light.png": sha256("light") }),
     "docs/readme/a-light.png": "light",
-    "README.md": '<picture><source srcset="docs/gallery/x-dark.png"><img src="docs/readme/a-light.png"></picture>\n![y](docs/y.webp)\n![e](docs/gallery/x%2Epng)\n![full][Ref  One] ![short]\n![short]: shown with a colon\n<!-- ![z](docs/z.png) -->\n`![c](docs/c.png)`\n\n[ref one]: docs/r.png\n[short]: <docs/s.png>\n[short]: docs/readme/a-light.png',
+    "README.md": '<picture><source srcset="docs/gallery/x-dark.png"><img src="docs/readme/a-light.png"></picture>\n![y](docs/y.webp)\n![b](docs/banner/old/b.webp) ![n](docs/banner-light.webp)\n![e](docs/gallery/x%2Epng)\n![full][Ref  One] ![short]\n![short]: shown with a colon\n<!-- ![z](docs/z.png) -->\n`![c](docs/c.png)`\n\n[ref one]: docs/r.png\n[short]: <docs/s.png>\n[short]: docs/readme/a-light.png',
   });
   assert.deepEqual(outputs(root).sort(), [
-    "README.md: docs/gallery/x%2Epng is no output in docs/readme",
-    "README.md: docs/gallery/x-dark.png is no output in docs/readme",
-    "README.md: docs/r.png is no output in docs/readme",
-    "README.md: docs/s.png is no output in docs/readme",
-    "README.md: docs/s.png is no output in docs/readme",
-    "README.md: docs/y.webp is no output in docs/readme",
+    "README.md: docs/banner-light.webp is neither an output in docs/readme nor the banner in docs/banner",
+    "README.md: docs/banner/old/b.webp is neither an output in docs/readme nor the banner in docs/banner",
+    "README.md: docs/gallery/x%2Epng is neither an output in docs/readme nor the banner in docs/banner",
+    "README.md: docs/gallery/x-dark.png is neither an output in docs/readme nor the banner in docs/banner",
+    "README.md: docs/r.png is neither an output in docs/readme nor the banner in docs/banner",
+    "README.md: docs/s.png is neither an output in docs/readme nor the banner in docs/banner",
+    "README.md: docs/s.png is neither an output in docs/readme nor the banner in docs/banner",
+    "README.md: docs/y.webp is neither an output in docs/readme nor the banner in docs/banner",
   ]);
 });
 
@@ -200,48 +203,48 @@ const crates = {
 };
 
 test("accepts the short-URL install line for the linked release", () => {
-  const root = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
+  const root = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
   assert.deepEqual(install(root), []);
 });
 
-test("reports a README without a release link", () => {
-  const root = repo({ ...crates, "README.md": "```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
-  assert.deepEqual(install(root), ["README.md: lacks a link to a release of https://github.com/o/r"]);
-  const typo = repo({ ...crates, "README.md": "[release](https://github-com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
-  assert.deepEqual(install(typo), ["README.md: lacks a link to a release of https://github.com/o/r"]);
+test("reports an install page without a release link", () => {
+  const root = repo({ ...crates, "docs/install.md": "```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
+  assert.deepEqual(install(root), ["docs/install.md: lacks a link to a release of https://github.com/o/r"]);
+  const typo = repo({ ...crates, "docs/install.md": "[release](https://github-com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
+  assert.deepEqual(install(typo), ["docs/install.md: lacks a link to a release of https://github.com/o/r"]);
 });
 
 test("reports a missing or changed install line", () => {
-  const wrong = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli\n```\n" });
+  const wrong = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli\n```\n" });
   assert.deepEqual(install(wrong), [
-    'README.md: "cargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-    'README.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
+    'docs/install.md: "cargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
+    'docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
   ]);
-  const stale = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.2 --locked\n```\n" });
+  const stale = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.2 --locked\n```\n" });
   assert.deepEqual(install(stale), [
-    'README.md: "cargo install --git https://sosie.page/git --tag v1.2.2 --locked" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-    'README.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
+    'docs/install.md: "cargo install --git https://sosie.page/git --tag v1.2.2 --locked" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
+    'docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
   ]);
-  const hidden = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n<!--\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n-->\n" });
-  assert.deepEqual(install(hidden), ['README.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"']);
+  const hidden = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n<!--\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n-->\n" });
+  assert.deepEqual(install(hidden), ['docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"']);
 });
 
 test("reports an archive name of another release", () => {
   const block = (version) => `[release](https://github.com/o/r/releases/tag/v1.2.3)\n\`\`\`sh\ntar -xzf sosie-${version}-darwin-arm64.tar.gz &&\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n\`\`\`\n`;
-  assert.deepEqual(install(repo({ ...crates, "README.md": block("1.2.3") })), []);
-  assert.deepEqual(install(repo({ ...crates, "README.md": block("1.2.2") })), [
-    'README.md: "tar -xzf sosie-1.2.2-darwin-arm64.tar.gz &&" names sosie-1.2.2- instead of sosie-1.2.3-',
+  assert.deepEqual(install(repo({ ...crates, "docs/install.md": block("1.2.3") })), []);
+  assert.deepEqual(install(repo({ ...crates, "docs/install.md": block("1.2.2") })), [
+    'docs/install.md: "tar -xzf sosie-1.2.2-darwin-arm64.tar.gz &&" names sosie-1.2.2- instead of sosie-1.2.3-',
   ]);
 });
 
 test("reads code blocks as shown: comment markers inside a fence stay, an unclosed comment hides the rest", () => {
-  const literal = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie<!-- x -->-cli\n```\n" });
+  const literal = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie<!-- x -->-cli\n```\n" });
   assert.deepEqual(install(literal), [
-    'README.md: "cargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie<!-- x -->-cli" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-    'README.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
+    'docs/install.md: "cargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie<!-- x -->-cli" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
+    'docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
   ]);
-  const unclosed = repo({ ...crates, "README.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n<!--\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
-  assert.deepEqual(install(unclosed), ['README.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"']);
+  const unclosed = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n<!--\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
+  assert.deepEqual(install(unclosed), ['docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"']);
 });
 
 test("installLines returns the command blocks of the Install section in order", () => {

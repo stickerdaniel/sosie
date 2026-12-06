@@ -91,7 +91,7 @@ To add an entry, add it to the manifest, run `node tools/gallery.mjs --write tar
 
 [SPEC.md](../SPEC.md) states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/spec_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request.
 
-The README shows the images in `docs/readme`, which a line of `examples/commands.sh` writes. `node tools/check-docs.mjs` fails when the README runs a command on an example that `examples/commands.sh` lacks, or when an image in `docs/readme` differs from its hash in `examples/expected.json`. `tools/check-examples.sh --write <sosie binary>` rewrites both.
+The README may show images in `docs/readme`, which a line of `examples/commands.sh` writes. `node tools/check-docs.mjs` fails when the README runs a command on an example that `examples/commands.sh` lacks, or when an image in `docs/readme` differs from its hash in `examples/expected.json`. `tools/check-examples.sh --write <sosie binary>` rewrites both. The README banner in `docs/banner` shows three tiles of the site's home page; `bun scripts/readme-banner.ts` in `site/` writes it from `site/build/` after `bun run build` and `bunx playwright install chromium`. `node tools/check-docs.mjs` fails when the README shows an image outside `docs/readme` and `docs/banner`. It also fails when the Cargo line or an archive name in [docs/install.md](../docs/install.md) names another release than its release link.
 
 ## Code
 

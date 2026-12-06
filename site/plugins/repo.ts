@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { install, installLines } from "../../tools/check-docs.mjs";
+import { INSTALL, install, installLines, shownLines } from "../../tools/check-docs.mjs";
 import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { HOME, ORIGIN } from "../src/lib/home.ts";
 import { PAGES, pagesFor, type Inline, type Page } from "../src/lib/pages.ts";
@@ -39,8 +39,8 @@ export function installTabs(root: string): InstallTab[] {
   for (const line of [SHELL, POWERSHELL]) {
     if (!lines.includes(line)) throw new Error(`README.md: the Install section lacks "${line}"`);
   }
-  const cargo = lines.find((line) => line.startsWith("cargo install "));
-  if (!cargo?.includes(` --tag ${version} `)) throw new Error(`README.md: "${cargo}" installs no ${version}`);
+  const cargo = shownLines(root, INSTALL).find((line) => line.startsWith("cargo install "));
+  if (!cargo?.includes(` --tag ${version} `)) throw new Error(`${INSTALL}: "${cargo}" installs no ${version}`);
   return [
     { label: "macOS", command: SHELL, shell: "sh" },
     { label: "Linux", command: SHELL, shell: "sh" },

@@ -11,7 +11,7 @@ import { PAGES } from "../src/lib/pages.ts";
 import { defaults, generate, load, verify } from "../scripts/renders.ts";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
-import { BUILDS } from "../plugins/demo.ts";
+import { BUILDS, variant } from "../plugins/demo.ts";
 import { headerRules } from "./headers.ts";
 import { createHash } from "node:crypto";
 import { PACK_FILES, type Assets } from "../src/lib/sosie/assets.ts";
@@ -114,8 +114,9 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
 });
 
-test("the hero link names the repository file that draws the hero", async ({ page }) => {
-  await page.setContent(readFileSync("build/index.html", "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
+test("the static hero links to the repository file that draws it", async ({ page }) => {
+  const { dir } = variant(site, "off");
+  await page.setContent(readFileSync(join(dir, "index.html"), "utf8").replace(/<script\b[\s\S]*?<\/script>/g, ""));
   const href = await page.locator("img[data-hero]").locator("xpath=ancestor::div[.//a][1]//a").first().getAttribute("href");
   const prefix = `${release(root).repository}/blob/main/`;
   expect(href?.startsWith(prefix), href ?? "no link").toBe(true);
@@ -125,7 +126,7 @@ test("the hero link names the repository file that draws the hero", async ({ pag
   const rendered = sosie.render(input, sosie.Theme.Light, sosie.Format.Png, 1011);
   const bytes = Buffer.from(rendered.bytes);
   rendered.free();
-  expect(sha256(bytes)).toBe(sha256(readFileSync("build/renders/hero-1011-light.png")));
+  expect(sha256(bytes)).toBe(sha256(readFileSync(join(dir, "renders/hero-1011-light.png"))));
 });
 
 test("the home page head names its canonical URL, Markdown twin, social image and JSON-LD", async ({ page }) => {

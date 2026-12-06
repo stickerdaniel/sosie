@@ -26,7 +26,7 @@ export const ABOUT = {
       heading: "Why does it exist?",
       paragraphs: [
         ["An agent can send you an image of a draft comment, review or PR description and wait for your OK before posting. My own agents ask me that way on Telegram."],
-        ["It also brings a GitHub comment to places without GitHub's renderer: a PNG for Slack, an email or a social card."],
+        ["You can also share a GitHub comment as a PNG in Slack, in an email or on a social card."],
       ],
     },
     {

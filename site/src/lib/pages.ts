@@ -25,8 +25,7 @@ export const ABOUT = {
     {
       heading: "Why does it exist?",
       paragraphs: [
-        ["Agents write a lot of GitHub comments, and an agent cannot see how one looks until it is posted. sosie shows the comment first, so the agent can check its own work as an image."],
-        ["You can read that image too. Before an agent posts a comment, a review or a PR description, it sends you the image and waits for your OK. My own agents ask me that way on Telegram."],
+        ["An agent can send you an image of a draft comment, review or PR description and wait for your OK before posting. My own agents ask me that way on Telegram."],
         ["It also brings a GitHub comment to places without GitHub's renderer: a PNG for Slack, an email or a social card."],
       ],
     },

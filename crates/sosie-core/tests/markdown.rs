@@ -959,6 +959,41 @@ fn a_list_marker_sits_on_the_first_table_row_baseline() {
     }
 }
 
+#[derive(Deserialize)]
+struct HeadingCases {
+    cases: Vec<HeadingCase>,
+}
+
+#[derive(Deserialize)]
+struct HeadingCase {
+    scale: f32,
+    h1: f32,
+    h2: f32,
+}
+
+#[test]
+fn headings_resolve_their_padding_against_the_scaled_font_size() {
+    let fonts = all_fonts();
+    let probe: HeadingCases = json("tests/fixtures/github/heading-padding.json");
+    for case in &probe.cases {
+        let opts = Options {
+            font_scale: case.scale,
+            ..Options::new(800.0, Theme::Light)
+        };
+        let border = case.scale;
+        for (tag, chromium) in [("h1", case.h1), ("h2", case.h2)] {
+            let out = render_markdown(&fonts, &format!("<{tag}>Heading</{tag}>"), &opts).unwrap();
+            let got = out.geometry.blocks[0].rect.h;
+            let want = chromium - 1.0 + border;
+            assert!(
+                (got - want).abs() <= 1e-4,
+                "{tag} at font scale {}: {got} against {want}",
+                case.scale
+            );
+        }
+    }
+}
+
 fn body() -> &'static str {
     "<p>text</p>"
 }

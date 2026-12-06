@@ -8,7 +8,7 @@ pub(crate) struct Block {
     pub line_height: f32,
     pub weight: u16,
     pub margin_bottom: f32,
-    pub padding_bottom: f32,
+    pub padding_bottom_em: f64,
     pub border_bottom: f32,
 }
 
@@ -77,12 +77,12 @@ pub(crate) const BASE_LINE_HEIGHT: f32 = 1.5;
 pub(crate) const PARAGRAPH_MARGIN: f32 = 16.0;
 pub(crate) const HEADING_MARGIN_TOP: f32 = 24.0;
 pub(crate) const HEADINGS: [Block; 6] = [
-    Block { size: 28.0, line_height: 35.0, weight: 600, margin_bottom: 16.0, padding_bottom: 8.4, border_bottom: 1.0 },
-    Block { size: 21.0, line_height: 26.25, weight: 600, margin_bottom: 16.0, padding_bottom: 6.3, border_bottom: 1.0 },
-    Block { size: 17.5, line_height: 21.875, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
-    Block { size: 14.0, line_height: 17.5, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
-    Block { size: 12.25, line_height: 15.3125, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
-    Block { size: 11.9, line_height: 14.875, weight: 600, margin_bottom: 16.0, padding_bottom: 0.0, border_bottom: 0.0 },
+    Block { size: 28.0, line_height: 35.0, weight: 600, margin_bottom: 16.0, padding_bottom_em: 0.3, border_bottom: 1.0 },
+    Block { size: 21.0, line_height: 26.25, weight: 600, margin_bottom: 16.0, padding_bottom_em: 0.3, border_bottom: 1.0 },
+    Block { size: 17.5, line_height: 21.875, weight: 600, margin_bottom: 16.0, padding_bottom_em: 0.0, border_bottom: 0.0 },
+    Block { size: 14.0, line_height: 17.5, weight: 600, margin_bottom: 16.0, padding_bottom_em: 0.0, border_bottom: 0.0 },
+    Block { size: 12.25, line_height: 15.3125, weight: 600, margin_bottom: 16.0, padding_bottom_em: 0.0, border_bottom: 0.0 },
+    Block { size: 11.9, line_height: 14.875, weight: 600, margin_bottom: 16.0, padding_bottom_em: 0.0, border_bottom: 0.0 },
 ];
 pub(crate) const LIST_INDENT: f32 = 28.0;
 pub(crate) const LIST_MARGIN: f32 = 16.0;

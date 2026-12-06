@@ -11,7 +11,7 @@ sosie draws issue comments, review threads and whole reviews the way github.com 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/banner/banner-dark.webp">
-    <img src="docs/banner/banner-light.webp" width="830" alt="An issue comment, a pull request comment and a review comment, each drawn by sosie">
+    <img src="docs/banner/banner-light.webp" width="100%" alt="An issue comment, a pull request comment and a review comment, each drawn by sosie">
   </picture>
 </p>
 
@@ -76,13 +76,6 @@ sosie render comment.json comment
 | `sosie explain <resolved.json>` | Prints the layout and its warnings as JSON |
 
 `sosie <command> --help` lists the options and exit codes. [`examples`](examples) holds a sample input for each command.
-
-## Learn more
-
-- [sosie.page](https://sosie.page) shows each kind of render.
-- [SPEC.md](SPEC.md#coverage) lists every element sosie draws.
-- [CONTRIBUTING.md](.github/CONTRIBUTING.md) explains the checks.
-- Report a bug with an [issue form](https://github.com/stickerdaniel/sosie/issues/new/choose) and a vulnerability as [SECURITY.md](.github/SECURITY.md) describes.
 
 ## License
 

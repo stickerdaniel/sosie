@@ -74,7 +74,7 @@ export function homeMarkdown(root: string): string {
     frontmatter({ title: HOME.title, description: HOME.description, canonical: `${ORIGIN}/` }),
     `# ${HOME.headline}`,
     HOME.lede,
-    `The example on the page is a review comment on ${path}, drawn by sosie from [its resolved input](${example}) in GitHub's light and dark themes.`,
+    `The example on the page is a review comment on ${path}, drawn by sosie from [its resolved input](${example}).`,
     "## Install",
     `[${version} is out](${url}).`,
     ...installTabs(root).map((tab) => `### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``),

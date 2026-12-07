@@ -51,7 +51,7 @@
     >
       {HOME.headline}
     </h1>
-    <p class="mx-auto max-w-[31em] text-base leading-normal font-medium text-pretty text-fg-muted min-[900px]:text-lg">
+    <p class="mx-auto max-w-[31em] text-base leading-normal font-medium text-balance text-fg-muted min-[900px]:text-lg">
       {HOME.lede}
     </p>
     <InstallBox id="install" />

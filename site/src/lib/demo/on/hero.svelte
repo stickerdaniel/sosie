@@ -212,21 +212,6 @@
   });
 </script>
 
-<div class="mb-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Example links">
-  <span class="mr-0.5 text-[12.5px] leading-none font-semibold text-fg-muted">Try one:</span>
-  {#each CHIPS as chip (chip.link)}
-    <button
-      type="button"
-      class="demo-chip"
-      disabled={!mounted}
-      onclick={() => {
-        input = chip.link;
-        void start(chip.link);
-      }}>{chip.label}</button
-    >
-  {/each}
-</div>
-
 <CardFrame>
   <div class="overflow-hidden rounded-[20px] border border-hairline bg-canvas shadow-card" data-demo-ready={mounted || undefined}>
     <form
@@ -252,6 +237,19 @@
           class="h-full min-w-0 flex-1 rounded-md bg-transparent text-sm font-medium text-fg placeholder:text-fg-muted focus-visible:outline-offset-0 min-[900px]:text-[14.5px]"
         />
         <button type="submit" class="demo-render" disabled={!mounted}>Render</button>
+      </div>
+      <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
+        {#each CHIPS as chip (chip.link)}
+          <button
+            type="button"
+            class="demo-chip"
+            disabled={!mounted}
+            onclick={() => {
+              input = chip.link;
+              void start(chip.link);
+            }}>{chip.label}</button
+          >
+        {/each}
       </div>
     </form>
 
@@ -368,7 +366,3 @@
     {/if}
   </div>
 </CardFrame>
-
-<p class="mt-2.5 text-[13px] leading-[1.45] text-fg-muted">
-  Takes issue comments, pull request comments, review comments and whole reviews at the pull request's current head. sosie reads and posts nothing.
-</p>

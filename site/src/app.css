@@ -231,7 +231,7 @@
 }
 
 @utility demo-chip {
-  @apply cursor-pointer disabled:cursor-default rounded-lg bg-canvas-muted px-2.5 py-1.5 text-[12.5px] leading-none font-[550] text-fg shadow-[inset_0_0_0_1px_var(--color-hairline)] hover:bg-hairline;
+  @apply shrink-0 cursor-pointer rounded-full border border-line-muted bg-canvas px-[11px] py-1.5 text-[12.5px] leading-none font-[550] whitespace-nowrap text-fg hover:bg-hairline focus-visible:-outline-offset-2 disabled:cursor-default;
 }
 
 @utility demo-render {

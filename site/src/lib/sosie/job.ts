@@ -20,7 +20,8 @@ export type View = { theme: Theme; width: number };
 
 export type Draw = { view: View; assets: Assets; moduleMs?: number | undefined };
 
-export type Job = { jobId: number; link: string; nowMs: number; partial: boolean; frozen?: boolean; draw?: Draw };
+export type JobSource = { link: string; refresh?: true } | { resolved: string };
+export type Job = JobSource & { jobId: number; nowMs: number; partial: boolean; frozen?: boolean; draw?: Draw };
 
 export type Warm = Pick<Draw, "assets" | "moduleMs">;
 
@@ -121,7 +122,8 @@ export function serve(port: Port, source: Source): void {
     return attempt;
   }
 
-  async function run({ jobId, link, nowMs, partial, frozen, draw }: Job): Promise<{ result: Result; loaded?: Loaded }> {
+  async function run(job: Job): Promise<{ result: Result; loaded?: Loaded }> {
+    const { jobId, nowMs, partial, frozen, draw } = job;
     let ready: Loaded;
     try {
       if (draw) {
@@ -132,10 +134,11 @@ export function serve(port: Port, source: Source): void {
     } catch (error) {
       return { result: { ...empty, error: { code: "module-failed", message: String(error), sosieError: false } } };
     }
+    if ("resolved" in job) return { result: { ...empty, done: job.resolved }, loaded: ready };
     const { sosie } = ready;
     try {
       const time = clock(nowMs, frozen);
-      const resolve = sosie.Resolve.link(link, nowMs);
+      const resolve = sosie.Resolve.link(job.link, nowMs);
       if (partial) {
         const decision = await new Promise<Decision>((settle) => {
           decisions.set(jobId, settle);
@@ -144,7 +147,7 @@ export function serve(port: Port, source: Source): void {
         if (decision.decision === "stop") throw sosie.SosieError.rateLimited(decision.remaining, decision.reset, decision.waitSeconds);
       }
       const onAnswer = draw ? ({ fetches }: Counts) => port.postMessage({ jobId, progress: { stage: "resolve", fetches } }) : undefined;
-      const outcome = await drive(resolve, time, onAnswer);
+      const outcome = await drive(resolve, time, onAnswer, job.refresh);
       if ("done" in outcome) return { result: outcome, loaded: ready };
       const { error, ...counts } = outcome;
       return { result: { ...counts, error: fields(error, sosie) } };

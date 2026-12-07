@@ -1,4 +1,4 @@
-import type { Draw, Drawn, ErrorFields, FromWorker, Progress, Result, ToWorker, View, Warm } from "./job.ts";
+import type { Draw, Drawn, ErrorFields, FromWorker, JobSource, Progress, Result, ToWorker, View, Warm } from "./job.ts";
 
 export type Block =
   | { kind: "full"; code: "rate-limited" | "rate-limited-secondary"; reset: number }
@@ -76,10 +76,11 @@ export class Jobs {
     private readonly firstMessageMs = FIRST_MESSAGE_MS,
   ) {}
 
-  submit(link: string, frozen = false, draw?: Draw, listener?: Listener): Promise<Submitted> {
+  submit(input: string | JobSource, frozen = false, draw?: Draw, listener?: Listener): Promise<Submitted> {
     this.cancel();
     const nowMs = this.clock.now();
-    const block = active(this.state, nowMs);
+    const source = typeof input === "string" ? { link: input } : input;
+    const block = "link" in source ? active(this.state, nowMs) : undefined;
     if (block?.kind === "full") {
       const remaining = block.code === "rate-limited" ? 0 : undefined;
       const error = { code: block.code, message: `${block.code}: retry in ${waitSeconds(block, nowMs)} s`, waitSeconds: waitSeconds(block, nowMs), remaining, reset: block.reset, sosieError: false };
@@ -103,7 +104,8 @@ export class Jobs {
       worker.addEventListener("messageerror", () => this.failed(live, "a worker message could not be read"));
       if (draw) live.timer = setTimeout(() => this.failed(live, `the worker sent no message within ${this.firstMessageMs} ms`), this.firstMessageMs);
       const partial = block?.kind === "partial";
-      this.post(live, draw ? { jobId, link, nowMs, partial, frozen, draw } : { jobId, link, nowMs, partial, frozen });
+      const job = { ...source, jobId, nowMs, partial, frozen };
+      this.post(live, draw ? { ...job, draw } : job);
     });
   }
 

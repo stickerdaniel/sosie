@@ -357,8 +357,8 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-hairline bg-canvas-muted p-2.5 max-[480px]:gap-1.5">
-      <div class="flex max-w-full flex-wrap items-center gap-2 max-[480px]:gap-1.5" class:opacity-50={!controlsReady}>
+    <div class="@container flex flex-wrap items-center justify-between gap-2.5 border-t border-hairline bg-canvas-muted p-2.5 max-[480px]:gap-1.5">
+      <div class="flex max-w-full flex-wrap items-center gap-2 @max-[334px]:gap-1.5" class:opacity-50={!controlsReady}>
         <ToggleGroup.Root
           type="single"
           bind:value={() => shownTheme ?? "", (value) => {
@@ -368,10 +368,10 @@
           }}
           aria-label="Render theme"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] max-[480px]:p-0.5"
+          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
         >
           {#each ["dark", "light"] as const as item (item)}
-            <ToggleGroup.Item value={item} class="render-toggle max-[480px]:min-h-[25px] max-[480px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
+            <ToggleGroup.Item value={item} class="render-toggle @max-[334px]:min-h-[25px] @max-[334px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
           {/each}
         </ToggleGroup.Root>
         <ToggleGroup.Root
@@ -383,20 +383,21 @@
           }}
           aria-label="Render width"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] max-[480px]:p-0.5"
+          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
         >
           {#each [NARROW, WIDE] as item (item)}
-            <ToggleGroup.Item value={String(item)} class="render-toggle max-[480px]:min-h-[25px] max-[480px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
+            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[334px]:min-h-[25px] @max-[334px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
           {/each}
         </ToggleGroup.Root>
       </div>
       <a
         href={stage.kind === "image" ? stage.url : stage.kind === "hero" ? prebuilt.png : undefined}
         download={stage.kind === "image" ? `sosie-${stage.source}-${stage.view.theme}-${stage.view.width}.png` : `thread-${theme ?? "light"}.png`}
-        class="render-download shrink-0 max-[480px]:px-2 max-[480px]:[&>svg]:hidden"
+        class="render-download shrink-0 @max-[416px]:gap-[5px] @max-[416px]:px-[7px]"
+        aria-label={controlsReady ? "Download PNG" : undefined}
         aria-disabled={controlsReady ? undefined : "true"}
         class:opacity-50={!controlsReady}
-      ><Icon name="download" size={14} />Download PNG</a>
+      ><Icon name="download" size={14} /><span class="@min-[416px]:hidden">PNG</span><span class="hidden @min-[416px]:inline">Download PNG</span></a>
     </div>
   </div>
 </CardFrame>

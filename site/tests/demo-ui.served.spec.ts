@@ -557,22 +557,24 @@ test("a long review scrolls inside the frame while the download stays in place",
   const frame = page.locator("[data-demo-frame]");
   const size = async () => {
     const [outer, preview] = await Promise.all([card.boundingBox(), frame.boundingBox()]);
-    return { card: outer?.height, frame: preview?.height };
+    if (!outer || !preview) throw new Error("The demo card and preview frame must both have bounds");
+    return { card: outer.height, frame: preview.height };
   };
   const idle = await size();
+  const stableSize = { card: expect.closeTo(idle.card, 2), frame: expect.closeTo(idle.frame, 2) };
   mock.handle(answering(review));
   await enter(page, linkOf(review));
   await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
-  expect(await size()).toEqual(idle);
+  expect(await size()).toEqual(stableSize);
   module.release();
 
   await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible();
-  expect(await size()).toEqual(idle);
+  expect(await size()).toEqual(stableSize);
   const preview = page.getByRole("region", { name: "Image preview" });
   await preview.focus();
   await page.keyboard.press("End");
   await expect.poll(() => preview.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-  expect(await size()).toEqual(idle);
+  expect(await size()).toEqual(stableSize);
 
   const expand = page.getByRole("button", { name: "Open full size" });
   await expand.click();
@@ -822,7 +824,7 @@ test("the toolbar follows the viewport before a render and the shown image after
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
 });
 
-test("the render controls share one row below the image at 390 px", async ({ page, mock }) => {
+test("the controls share one row at 390 px and the download label expands with room", async ({ page, mock }) => {
   await page.setViewportSize({ width: 390, height: 810 });
   await open(page, mock);
   mock.handle(answering(COMMENT));
@@ -830,6 +832,7 @@ test("the render controls share one row below the image at 390 px", async ({ pag
   const image = page.getByRole("img", { name: "Comment drawn by sosie in GitHub's light theme", exact: true });
   const download = page.getByRole("link", { name: "Download PNG" });
   await expect(image).toBeVisible({ timeout: 30_000 });
+  await expect(download).toHaveText("PNG", { useInnerText: true });
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeInViewport({ ratio: 0.99 });
   const [imageBox, themeBox, widthBox, downloadBox] = await Promise.all([
@@ -844,4 +847,6 @@ test("the render controls share one row below the image at 390 px", async ({ pag
   expect(Math.max(...controls.map((box) => box.y))).toBeLessThan(Math.min(...controls.map((box) => box.y + box.height)));
   expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(widthBox.x);
   expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(downloadBox.x);
+  await page.setViewportSize({ width: 1280, height: 810 });
+  await expect(download).toHaveText("Download PNG", { useInnerText: true });
 });

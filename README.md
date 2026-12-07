@@ -6,7 +6,7 @@ GitHub comments as images, without a browser.
 [![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-sosie draws issue comments, review threads and whole reviews the way github.com draws them, in light and dark. One binary does it, with no Chromium and no screenshots. An agent can check its comment as an image before it posts it, or send you the image and post after your OK.
+sosie draws issue comments, review threads and whole reviews the way github.com draws them, in light and dark. One binary does it, with no Chromium and no screenshots. An agent can send you a draft image and post after your OK.
 
 <p align="center">
   <picture>

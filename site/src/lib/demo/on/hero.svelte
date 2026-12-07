@@ -52,6 +52,7 @@
   let alive = true;
   let owned: string | undefined;
   let pending: string | undefined;
+  let pendingView: View | undefined;
   let fullSize = $state<HTMLDialogElement>();
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
@@ -106,6 +107,7 @@
   function failed(error: ErrorFields): void {
     dropPending();
     revoke();
+    pendingView = undefined;
     strip = undefined;
     said = "";
     stage = { kind: "empty" };
@@ -155,6 +157,7 @@
   async function start(text: string, reuse = false): Promise<void> {
     const next = accepted(text);
     const token = ++current;
+    pendingView = undefined;
     if (!next) {
       cancel();
       failed({ code: "url-unsupported", message: "", sosieError: false });
@@ -198,13 +201,17 @@
 
   async function changeView(next: Partial<View>): Promise<void> {
     if (stage.kind !== "image") return;
+    const previous = pendingView ?? stage.view;
+    const target = { ...previous, ...next };
+    if (target.theme === previous.theme && target.width === previous.width) return;
     const token = ++current;
     dropPending();
-    const target = { ...stage.view, ...next };
+    pendingView = target;
     const drawn = stage.restored ? await run({ resolved: stage.restored }, target, () => undefined) : await redraw(target);
     if (token !== current || !alive) return;
     if (drawn.kind === "image") await showDrawn(token, drawn);
     else if (drawn.kind === "error") failed(drawn.error);
+    if (token === current) pendingView = undefined;
   }
 
   onMount(() => {
@@ -362,9 +369,10 @@
         <ToggleGroup.Root
           type="single"
           bind:value={() => shownTheme ?? "", (value) => {
-            if (value !== "light" && value !== "dark") return;
-            chosenTheme = value;
-            void changeView({ theme: value });
+            const selected = value || (pendingView && shownTheme);
+            if (selected !== "light" && selected !== "dark") return;
+            chosenTheme = selected;
+            void changeView({ theme: selected });
           }}
           aria-label="Render theme"
           disabled={!controlsReady}
@@ -377,8 +385,9 @@
         <ToggleGroup.Root
           type="single"
           bind:value={() => shownWidth?.toString() ?? "", (value) => {
-            if (value !== String(NARROW) && value !== String(WIDE)) return;
-            chosenWidth = Number(value);
+            const selected = value || (pendingView && shownWidth?.toString());
+            if (selected !== String(NARROW) && selected !== String(WIDE)) return;
+            chosenWidth = Number(selected);
             void changeView({ width: chosenWidth });
           }}
           aria-label="Render width"

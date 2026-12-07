@@ -88,6 +88,7 @@
   --site-shadow-card: 0 1px 0 1px #1f23280a, 0 1px 3px #1f232814;
   --site-shadow-mini: 0 1px 0 #1f23281a;
   --site-attention-muted: #fff8c5;
+  --site-selection-bg: #c9dfff;
 }
 
 :root.dark,
@@ -102,6 +103,7 @@
   --site-shadow-card: 0 2px 0 1px #0104098c;
   --site-shadow-mini: 0 1px 0 1px #01040973;
   --site-attention-muted: #bb800926;
+  --site-selection-bg: #284976;
 }
 
 @theme inline {
@@ -153,6 +155,17 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+
+  @media (forced-colors: none) {
+    ::selection {
+      background-color: var(--site-selection-bg);
+      color: var(--color-fg);
+    }
+
+    img::selection {
+      background-color: color-mix(in srgb, var(--site-selection-bg) 12%, transparent);
+    }
   }
 }
 

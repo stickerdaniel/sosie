@@ -166,6 +166,7 @@ test.describe("T1", () => {
     test(`the ${chip.label} chip shows its locked PNG, and Download gives the same bytes`, async ({ page, mock }) => {
       test.setTimeout(60_000);
       const t = trace(CHIP_TRACES[index]!);
+      await page.setViewportSize({ width: 390, height: 810 });
       await open(page, mock, { now: t.now });
       mock.handle(answering(t));
       await page.getByRole("button", { name: chip.label, exact: true }).click();
@@ -482,6 +483,7 @@ test.describe("T6", () => {
 });
 
 test("T7: keyboard order, focus rings, Enter and arrow keys", async ({ page, mock, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 810 });
   await open(page, mock);
   await page.getByRole("button", { name: "Copy" }).focus();
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
@@ -498,7 +500,7 @@ test("T7: keyboard order, focus rings, Enter and arrow keys", async ({ page, moc
     if (focused.name === "Download PNG") break;
     await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   }
-  expect(seen).toEqual([...CHIPS.map((c) => c.label), "GitHub link", "Render", "Dark", "Narrow", "Download PNG"]);
+  expect(seen).toEqual(["GitHub link", "Render", ...CHIPS.map((c) => c.label), "Dark", "Narrow", "Download PNG"]);
   await page.getByRole("radio", { name: "Light" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeFocused();

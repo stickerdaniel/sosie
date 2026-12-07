@@ -17,7 +17,7 @@ export const ABOUT = {
     {
       heading: "What is sosie?",
       paragraphs: [
-        ["sosie is a command-line tool that turns GitHub into images. It draws comments, review threads, whole reviews and Markdown bodies in GitHub's light and dark themes, and metric charts in GitHub's colors."],
+        ["sosie is a command-line tool that turns GitHub into images. It draws comments, review threads, whole reviews and Markdown bodies, plus metric charts in GitHub's colors."],
         ["One Rust binary does the work. It starts no browser and takes no screenshot, so it runs anywhere a shell runs, CI and agent sandboxes included."],
         ["sosie builds on ", { text: "xeet", href: "https://github.com/rauchg/xeet" }, ", Guillermo Rauch's renderer for X posts, and adapts its line breaking, text layout and paint code."],
       ],

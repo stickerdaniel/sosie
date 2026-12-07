@@ -8,6 +8,8 @@ export type CachedImage = {
   codes: string[];
 };
 
+type StoredImage = Omit<CachedImage, "png"> & { png: ArrayBuffer; savedAt: number };
+
 const STORE = "images";
 const MAX_ENTRIES = 4;
 const MAX_ENTRY_BYTES = 16 * 1024 * 1024;
@@ -31,7 +33,10 @@ export async function cachedImage(link: string): Promise<CachedImage | undefined
     try {
       return await new Promise<CachedImage | undefined>((resolve, reject) => {
         const request = db.transaction(STORE).objectStore(STORE).get(link);
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+          const image: StoredImage | undefined = request.result;
+          resolve(image && { ...image, png: new Blob([image.png], { type: "image/png" }) });
+        };
         request.onerror = () => reject(request.error);
       });
     } finally {
@@ -45,6 +50,7 @@ export async function cachedImage(link: string): Promise<CachedImage | undefined
 export async function saveImage(link: string, image: CachedImage): Promise<void> {
   if (image.png.size + 2 * image.resolved.length > MAX_ENTRY_BYTES) return;
   try {
+    const png = await image.png.arrayBuffer();
     const db = await open();
     try {
       await new Promise<void>((resolve, reject) => {
@@ -52,7 +58,8 @@ export async function saveImage(link: string, image: CachedImage): Promise<void>
         const store = transaction.objectStore(STORE);
         transaction.oncomplete = () => resolve();
         transaction.onabort = () => reject(transaction.error);
-        store.put({ ...image, savedAt: performance.timeOrigin + performance.now() }, link);
+        const stored: StoredImage = { ...image, png, savedAt: performance.timeOrigin + performance.now() };
+        store.put(stored, link);
         const keys = store.index("savedAt").getAllKeys();
         keys.onsuccess = () => {
           for (const key of keys.result.slice(0, -MAX_ENTRIES)) store.delete(key);

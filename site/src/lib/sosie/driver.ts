@@ -59,7 +59,7 @@ function joined(parts: Uint8Array[], length: number): Uint8Array {
   return body;
 }
 
-async function send(need: Need, counts: Counts, link: AbortSignal): Promise<Received | Failed> {
+async function send(need: Need, counts: Counts, link: AbortSignal, refresh: boolean): Promise<Received | Failed> {
   if (!allowed(need)) return { code: "fetch-refused", message: `${need.method} ${need.url} is outside ${HOSTS.join(" and ")}` };
   if (counts.fetches >= MAX_FETCHES) return { code: "budget-exceeded", message: `${need.url} would be request ${counts.fetches + 1}, past ${MAX_FETCHES}` };
   if (link.aborted) return { code: "fetch-timeout", message: `the link passed its ${LINK_MS} ms deadline before ${need.url}` };
@@ -78,6 +78,7 @@ async function send(need: Need, counts: Counts, link: AbortSignal): Promise<Rece
       method: need.method,
       headers: need.method === "POST" ? { Accept: need.accept, "Content-Type": "application/json" } : { Accept: need.accept },
       body: need.body,
+      cache: refresh ? "no-cache" : "default",
       credentials: "omit",
       redirect: "follow",
       signal: request.signal,
@@ -124,7 +125,7 @@ async function send(need: Need, counts: Counts, link: AbortSignal): Promise<Rece
   }
 }
 
-export async function drive(stepper: Stepper, clock: Clock, onAnswer?: (counts: Counts) => void): Promise<Outcome> {
+export async function drive(stepper: Stepper, clock: Clock, onAnswer?: (counts: Counts) => void, refresh = false): Promise<Outcome> {
   const counts: Counts = { fetches: 0, answers: 0, delivered: 0, read: 0 };
   const link = new AbortController();
   const deadline = setTimeout(() => link.abort(timeout(`the link took longer than ${LINK_MS} ms`)), LINK_MS);
@@ -133,7 +134,7 @@ export async function drive(stepper: Stepper, clock: Clock, onAnswer?: (counts: 
       const step = stepper.step();
       if (step.done !== undefined) return { ...counts, done: step.done };
       if (!step.need) throw new Error("the stepper returned neither a request nor a result");
-      const result = await send(step.need, counts, link.signal);
+      const result = await send(step.need, counts, link.signal, refresh);
       const ms = clock.elapsed();
       if ("status" in result) {
         stepper.answer({ ...result, ms });

@@ -10,6 +10,7 @@
   import CardFrame from "#lib/card-frame.svelte";
   import Icon from "#lib/icon.svelte";
   import type { HeroProps } from "../seam.ts";
+  import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
   import { errorCopy, FALLBACK_COPY, warningCopy } from "./copy.ts";
   import { accepted } from "./link.ts";
@@ -33,7 +34,7 @@
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
 
-  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string };
+  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string; restored?: string };
   type Stage = { kind: "hero" } | { kind: "busy" } | { kind: "empty" } | { kind: "text"; text: string } | ({ kind: "image" } & Rendered);
   type Banner = { kind: "error"; error: ErrorFields } | { kind: "warnings"; codes: string[] } | { kind: "fallback"; fallback: Fallback };
 
@@ -51,12 +52,15 @@
   let alive = true;
   let owned: string | undefined;
   let pending: string | undefined;
+  let pendingView: View | undefined;
+  let fullSize = $state<HTMLDialogElement>();
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
   const width = $derived(chosenWidth ?? auto);
   const view = (): View => ({ theme: theme ?? "light", width: width ?? NARROW });
   const shownTheme = $derived(stage.kind === "image" ? stage.view.theme : theme);
   const shownWidth = $derived(stage.kind === "image" ? stage.view.width : width);
+  const controlsReady = $derived(stage.kind === "hero" || stage.kind === "image");
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
   const prebuilt = $derived(renders.images[width ?? WIDE]![theme ?? "light"]);
   const narrow = $derived(renders.images[NARROW]!);
@@ -101,57 +105,65 @@
   }
 
   function failed(error: ErrorFields): void {
+    dropPending();
     revoke();
+    pendingView = undefined;
     strip = undefined;
     said = "";
     stage = { kind: "empty" };
     banner = { kind: "error", error };
   }
 
-  async function show(token: number, drawn: Extract<Redrawn, { kind: "image" }>): Promise<void> {
+  async function show(token: number, image: CachedImage, reuse: boolean): Promise<boolean> {
     dropPending();
-    const url = URL.createObjectURL(drawn.image.png);
+    const url = URL.createObjectURL(image.png);
     pending = url;
     const probe = new Image();
     probe.src = url;
-    let decoded = true;
     try {
       await probe.decode();
     } catch {
-      decoded = false;
+      if (pending === url) dropPending();
+      return false;
     }
+    if (token !== current || !alive) return false;
+    if (!reuse && link) await saveImage(link, image);
+    if (token !== current || !alive) return false;
     if (pending === url) pending = undefined;
-    if (token !== current || !alive) {
-      URL.revokeObjectURL(url);
-      return;
-    }
-    if (!decoded) {
-      URL.revokeObjectURL(url);
-      failed({ code: "png-invalid", message: "", sosieError: false });
-      return;
-    }
     revoke();
     owned = url;
-    const source = String((JSON.parse(drawn.resolved) as { kind?: unknown }).kind);
-    stage = { kind: "image", url, pixels: drawn.image.pixels, view: drawn.image.view, source };
+    const { view, source, codes, resolved } = image;
+    const pixels = { width: probe.naturalWidth, height: probe.naturalHeight };
+    if (reuse) {
+      chosenTheme = view.theme;
+      chosenWidth = view.width;
+    }
+    stage = { kind: "image", url, pixels, view, source, ...(reuse ? { restored: resolved } : {}) };
     strip = undefined;
-    const codes = [...new Set(drawn.image.warnings.map((warning) => warning.code))];
     banner = codes.length ? { kind: "warnings", codes } : undefined;
     performance.mark("sosie-image");
     said = "Image ready";
+    return true;
   }
 
-  async function start(text: string): Promise<void> {
+  async function showDrawn(token: number, drawn: Extract<Redrawn, { kind: "image" }>): Promise<void> {
+    const { resolved, image: { png, view, warnings } } = drawn;
+    const source = String((JSON.parse(resolved) as { kind?: unknown }).kind);
+    const codes = [...new Set(warnings.map((warning) => warning.code))];
+    const shown = await show(token, { png, view, resolved, source, codes }, false);
+    if (!shown && token === current && alive) failed({ code: "png-invalid", message: "", sosieError: false });
+  }
+
+  async function start(text: string, reuse = false): Promise<void> {
     const next = accepted(text);
     const token = ++current;
+    pendingView = undefined;
     if (!next) {
       cancel();
       failed({ code: "url-unsupported", message: "", sosieError: false });
       return;
     }
     performance.mark("sosie-enter");
-    strip = { line: "Loading the renderer", percent: 0 };
-    said = "Loading the renderer";
     dropPending();
     revoke();
     stage = { kind: "busy" };
@@ -159,15 +171,26 @@
     link = next;
     input = next;
     writeAddress(next);
+    if (reuse) {
+      cancel();
+      strip = undefined;
+      said = "";
+      const saved = await cachedImage(next);
+      if (token !== current || !alive) return;
+      if (saved && await show(token, saved, true)) return;
+      if (token !== current || !alive) return;
+    }
+    strip = { line: "Loading the renderer", percent: 0 };
+    said = "Loading the renderer";
     let first = true;
-    const shown = await run(next, view(), (update) => {
+    const shown = await run(reuse ? { link: next } : { link: next, refresh: true }, view(), (update) => {
       if (token !== current || !alive) return;
       if (first) performance.mark("sosie-progress");
       first = false;
       progress(update);
     });
     if (token !== current || !alive) return;
-    if (shown.kind === "image") await show(token, shown);
+    if (shown.kind === "image") await showDrawn(token, shown);
     else if (shown.kind === "text") {
       stage = { kind: "text", text: shown.fallback.text };
       strip = undefined;
@@ -178,12 +201,17 @@
 
   async function changeView(next: Partial<View>): Promise<void> {
     if (stage.kind !== "image") return;
+    const previous = pendingView ?? stage.view;
+    const target = { ...previous, ...next };
+    if (target.theme === previous.theme && target.width === previous.width) return;
     const token = ++current;
     dropPending();
-    const drawn = await redraw({ ...stage.view, ...next });
+    pendingView = target;
+    const drawn = stage.restored ? await run({ resolved: stage.restored }, target, () => undefined) : await redraw(target);
     if (token !== current || !alive) return;
-    if (drawn.kind === "image") await show(token, drawn);
+    if (drawn.kind === "image") await showDrawn(token, drawn);
     else if (drawn.kind === "error") failed(drawn.error);
+    if (token === current) pendingView = undefined;
   }
 
   onMount(() => {
@@ -192,14 +220,9 @@
     follow();
     narrowViewport.addEventListener("change", follow);
     mounted = true;
-    warm();
-    if (takeAddress()) {
-      const values = new URL(location.href).searchParams.getAll("url");
-      if (values.length === 1 && accepted(values[0]!)) {
-        input = values[0]!;
-        void start(values[0]!);
-      }
-    }
+    const values = takeAddress() ? new URL(location.href).searchParams.getAll("url") : [];
+    if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, true);
+    else warm();
     return () => narrowViewport.removeEventListener("change", follow);
   });
 
@@ -221,7 +244,7 @@
         void start(input);
       }}
     >
-      <div class="flex h-[42px] items-center gap-2 rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted shadow-[inset_0_0_0_1px_var(--color-line-muted)]">
+      <div class="flex h-[42px] items-center gap-2 rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted shadow-[inset_0_0_0_1px_var(--color-line-muted)] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent">
         <Icon name="link" />
         <label for="demo-url" class="sr-only">GitHub link</label>
         <input
@@ -233,9 +256,9 @@
           spellcheck="false"
           placeholder="Paste a link to a GitHub comment, review or review comment"
           bind:value={input}
-          class="h-full min-w-0 flex-1 rounded-md bg-transparent text-sm font-medium text-fg placeholder:text-fg-muted focus-visible:outline-offset-0 min-[900px]:text-[14.5px]"
+          class="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-fg outline-none placeholder:text-fg-muted focus-visible:outline-none min-[900px]:text-[14.5px]"
         />
-        <button type="submit" class="demo-render" disabled={!mounted}>Render</button>
+        <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
       </div>
       <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
         {#each CHIPS as chip (chip.link)}
@@ -243,10 +266,7 @@
             type="button"
             class="demo-chip"
             disabled={!mounted}
-            onclick={() => {
-              input = chip.link;
-              void start(chip.link);
-            }}>{chip.label}</button
+            onclick={() => void start(chip.link, true)}>{chip.label}</button
           >
         {/each}
       </div>
@@ -254,110 +274,162 @@
 
     <p role="status" class="sr-only">{said}</p>
 
-    {#if strip}
-      <div class="grid gap-[7px] border-b border-hairline bg-canvas-muted px-3 py-2.5 text-[13px]" data-demo-strip>
-        <span>{strip.line}</span>
-        <progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>
-      </div>
-    {/if}
-
-    {#if banner?.kind === "error"}
-      <div role="alert" class="demo-banner bg-danger-muted" data-demo-banner="error">
-        <span class="text-danger"><Icon name={RATE.has(banner.error.code) ? "clock" : "alert"} /></span>
-        {#if RATE.has(banner.error.code)}
-          <Stop error={banner.error} />
-        {:else}
-          <span class="min-w-0 flex-1">{errorCopy(banner.error.code)}</span>
-        {/if}
-      </div>
-    {:else if banner?.kind === "warnings"}
-      <div class="demo-banner bg-attention-muted" data-demo-banner="warnings">
-        <span class="text-attention"><Icon name="alert" /></span>
-        <ul class="min-w-0 flex-1">
-          {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
-        </ul>
-      </div>
-    {:else if banner?.kind === "fallback"}
-      <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
-        <span class="text-accent"><Icon name="info" /></span>
-        <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
-        {#if link}
-          <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
-        {/if}
-      </div>
-    {/if}
-
     <div
       data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
-      class="dot-grid flex justify-center overflow-hidden bg-canvas px-3 py-6 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14"
+      class="dot-grid grid h-[342px] grid-rows-[auto_minmax(0,1fr)] bg-canvas min-[900px]:h-[472px]"
+      data-demo-frame
     >
-      {#if stage.kind === "hero"}
-        {#if forced}
-          <img src={prebuilt.webp} width={prebuilt.width} height={prebuilt.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render" />
-        {:else}
-          <picture>
-            <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.webp} width={narrow.dark.width} height={narrow.dark.height} />
-            <source media="(prefers-color-scheme: dark)" srcset={wide.dark.webp} width={wide.dark.width} height={wide.dark.height} />
-            <source media="(max-width: 899px)" srcset={narrow.light.webp} width={narrow.light.width} height={narrow.light.height} />
-            <img src={wide.light.webp} width={wide.light.width} height={wide.light.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render" />
-          </picture>
-        {/if}
+      {#if banner?.kind === "error"}
+        <div role="alert" class="demo-banner bg-danger-muted" data-demo-banner="error">
+          <span class="text-danger"><Icon name={RATE.has(banner.error.code) ? "clock" : "alert"} /></span>
+          {#if RATE.has(banner.error.code)}
+            <Stop error={banner.error} />
+          {:else}
+            <span class="min-w-0 flex-1">{errorCopy(banner.error.code)}</span>
+          {/if}
+        </div>
+      {:else if banner?.kind === "fallback"}
+        <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
+          <span class="text-accent"><Icon name="info" /></span>
+          <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
+          {#if link}
+            <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
+          {/if}
+        </div>
       {:else if stage.kind === "image"}
-        <img
-          src={stage.url}
-          width={stage.view.width}
-          height={Math.round((stage.pixels.height * stage.view.width) / stage.pixels.width)}
-          alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme"
-          data-demo-image
-          class="render"
-        />
-      {:else if stage.kind === "text"}
-        <div class="w-full max-w-[640px] rounded-[10px] border border-line-muted bg-canvas px-3.5 py-3 text-sm leading-normal whitespace-pre-wrap text-fg" data-demo-text>{stage.text}</div>
-      {:else}
-        <p class="py-6 text-[13px] text-fg-muted">{stage.kind === "busy" ? "The image appears here." : "No image."}</p>
+        <div class="demo-banner min-h-[52px] justify-end bg-canvas-muted py-1.5">
+          {#if banner?.kind === "warnings"}
+            {@const manyWarnings = banner.codes.length > 2}
+            <div class="flex min-w-0 flex-1 items-center gap-2 text-attention" data-demo-banner="warnings">
+              <Icon name="alert" />
+              <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
+                <ul>
+                  {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
+                </ul>
+              </div>
+            </div>
+          {/if}
+          <button type="button" class="render-download shrink-0 max-[480px]:px-2" aria-label="Open full size" title="Open full size" onclick={() => fullSize?.showModal()}>
+            <Icon name="expand" size={14} /><span class="max-[480px]:hidden">Open full size</span>
+          </button>
+        </div>
       {/if}
+
+      <div
+        class="row-start-2 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3.5 focus-visible:-outline-offset-2"
+        role="region"
+        aria-label="Image preview"
+        {@attach (node) => { node.tabIndex = stage.kind === "image" || stage.kind === "text" ? 0 : -1; }}
+      >
+        {#if stage.kind === "hero"}
+          {#if forced}
+            <img src={prebuilt.webp} width={prebuilt.width} height={prebuilt.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto max-h-full object-contain" />
+          {:else}
+            <picture>
+              <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.webp} width={narrow.dark.width} height={narrow.dark.height} />
+              <source media="(prefers-color-scheme: dark)" srcset={wide.dark.webp} width={wide.dark.width} height={wide.dark.height} />
+              <source media="(max-width: 899px)" srcset={narrow.light.webp} width={narrow.light.width} height={narrow.light.height} />
+              <img src={wide.light.webp} width={wide.light.width} height={wide.light.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto max-h-full object-contain" />
+            </picture>
+          {/if}
+        {:else if stage.kind === "image"}
+          <img
+            src={stage.url}
+            width={Math.round(stage.pixels.width / 2)}
+            height={Math.round(stage.pixels.height / 2)}
+            alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme"
+            data-demo-image
+            class="render mx-auto"
+          />
+        {:else if stage.kind === "text"}
+          <div class="mx-auto w-full max-w-[640px] rounded-[10px] border border-line-muted bg-canvas px-3.5 py-3 text-sm leading-normal whitespace-pre-wrap text-fg" data-demo-text>{stage.text}</div>
+        {:else if stage.kind === "busy"}
+          <div class="grid h-full place-items-center">
+            <div class="grid w-full max-w-64 justify-items-center gap-3 px-3 text-center text-[13px] font-medium" data-demo-strip>
+              <span class="demo-dots" aria-hidden="true"></span>
+              <span>{strip?.line ?? "Loading image…"}</span>
+              {#if strip}<progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>{/if}
+            </div>
+          </div>
+        {:else}
+          <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image.</p>
+        {/if}
+
+        {#if stage.kind === "text" && strip}
+          <div class="mx-auto mt-3 grid w-full max-w-[640px] gap-2 rounded-[10px] border border-line-muted bg-canvas p-3 text-[13px]" data-demo-strip>
+            <span>{strip.line}</span>
+            <progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>
+          </div>
+        {/if}
+      </div>
     </div>
 
-    {#if stage.kind === "hero" || stage.kind === "image"}
-      <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-hairline bg-canvas-muted p-2.5 max-[480px]:gap-1.5">
-        <div class="flex max-w-full flex-wrap items-center gap-2 max-[480px]:gap-1.5">
-          <ToggleGroup.Root
-            type="single"
-            value={shownTheme}
-            onValueChange={(value) => {
-              if (value !== "light" && value !== "dark") return;
-              chosenTheme = value;
-              void changeView({ theme: value });
-            }}
-            aria-label="Render theme"
-            class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] max-[480px]:p-0.5"
-          >
-            {#each ["dark", "light"] as const as item (item)}
-              <ToggleGroup.Item value={item} class="render-toggle max-[480px]:min-h-[25px] max-[480px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
-            {/each}
-          </ToggleGroup.Root>
-          <ToggleGroup.Root
-            type="single"
-            value={shownWidth === undefined ? undefined : String(shownWidth)}
-            onValueChange={(value) => {
-              if (value !== String(NARROW) && value !== String(WIDE)) return;
-              chosenWidth = Number(value);
-              void changeView({ width: chosenWidth });
-            }}
-            aria-label="Render width"
-            class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] max-[480px]:p-0.5"
-          >
-            {#each [NARROW, WIDE] as item (item)}
-              <ToggleGroup.Item value={String(item)} class="render-toggle max-[480px]:min-h-[25px] max-[480px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
-            {/each}
-          </ToggleGroup.Root>
-        </div>
-        <a
-          href={stage.kind === "image" ? stage.url : prebuilt.png}
-          download={stage.kind === "image" ? `sosie-${stage.source}-${stage.view.theme}-${stage.view.width}.png` : `thread-${theme ?? "light"}.png`}
-          class="render-download shrink-0 max-[480px]:px-2 max-[480px]:[&>svg]:hidden"
-        ><Icon name="download" size={14} />Download PNG</a>
+    <div class="@container flex flex-wrap items-center justify-between gap-2.5 border-t border-hairline bg-canvas-muted p-2.5 max-[480px]:gap-1.5">
+      <div class="flex max-w-full flex-wrap items-center gap-2 @max-[334px]:gap-1.5" class:opacity-50={!controlsReady}>
+        <ToggleGroup.Root
+          type="single"
+          bind:value={() => shownTheme ?? "", (value) => {
+            const selected = value || (pendingView && shownTheme);
+            if (selected !== "light" && selected !== "dark") return;
+            chosenTheme = selected;
+            void changeView({ theme: selected });
+          }}
+          aria-label="Render theme"
+          disabled={!controlsReady}
+          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
+        >
+          {#each ["dark", "light"] as const as item (item)}
+            <ToggleGroup.Item value={item} class="render-toggle @max-[334px]:min-h-[25px] @max-[334px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
+        <ToggleGroup.Root
+          type="single"
+          bind:value={() => shownWidth?.toString() ?? "", (value) => {
+            const selected = value || (pendingView && shownWidth?.toString());
+            if (selected !== String(NARROW) && selected !== String(WIDE)) return;
+            chosenWidth = Number(selected);
+            void changeView({ width: chosenWidth });
+          }}
+          aria-label="Render width"
+          disabled={!controlsReady}
+          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
+        >
+          {#each [NARROW, WIDE] as item (item)}
+            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[334px]:min-h-[25px] @max-[334px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
       </div>
-    {/if}
+      <a
+        href={stage.kind === "image" ? stage.url : stage.kind === "hero" ? prebuilt.png : undefined}
+        download={stage.kind === "image" ? `sosie-${stage.source}-${stage.view.theme}-${stage.view.width}.png` : `thread-${theme ?? "light"}.png`}
+        class="render-download shrink-0 @max-[416px]:gap-[5px] @max-[416px]:px-[7px]"
+        aria-label={controlsReady ? "Download PNG" : undefined}
+        aria-disabled={controlsReady ? undefined : "true"}
+        class:opacity-50={!controlsReady}
+      ><Icon name="download" size={14} /><span class="@min-[416px]:hidden">PNG</span><span class="hidden @min-[416px]:inline">Download PNG</span></a>
+    </div>
   </div>
 </CardFrame>
+
+{#if stage.kind === "image"}
+  <dialog bind:this={fullSize} aria-label="Full-size image" class="m-auto max-h-[90dvh] max-w-[94vw] overflow-auto rounded-[12px] border border-line bg-canvas text-fg backdrop:bg-black/70">
+    <div class="sticky top-0 left-0 flex justify-end border-b border-hairline bg-canvas-muted p-2">
+      <button type="button" class="render-download" onclick={() => fullSize?.close()}>Close</button>
+    </div>
+    <img src={stage.url} width={stage.pixels.width} height={stage.pixels.height} alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme" class="max-w-none" />
+  </dialog>
+{/if}
+
+<style>
+  .demo-dots {
+    width: 50px;
+    height: 50px;
+    border: 1px solid var(--color-line-muted);
+    border-radius: 12px;
+    background:
+      radial-gradient(circle, var(--color-accent) 2px, transparent 2.5px) center / 8px 8px no-repeat,
+      radial-gradient(circle, var(--color-fg-muted) 1.5px, transparent 2px) center / 8px 8px content-box,
+      var(--color-canvas-muted);
+    padding: 12px;
+  }
+</style>

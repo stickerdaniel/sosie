@@ -394,8 +394,41 @@ test.describe("T5", () => {
     await page.reload({ waitUntil: "load" });
     await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
     links.push(...(await page.evaluate(() => window.probe.links)));
-    expect(links).toEqual([linkOf(COMMENT), linkOf(COMMENT)]);
+    expect(links).toEqual([linkOf(COMMENT)]);
     expect([...requested, ...mock.requests.map((request) => request.url)].filter((url) => url.includes(marker))).toEqual([]);
+  });
+
+  test("reload restores the PNG, and only a new render fetches updated GitHub content", async ({ page, mock }) => {
+    await page.setViewportSize({ width: 390, height: 810 });
+    await open(page, mock);
+    mock.handle(sequence([...COMMENT.exchanges, ...COMMENT.exchanges]));
+    await enter(page, linkOf(COMMENT));
+    const first = await png(page);
+    const sent = mock.requests.length;
+
+    await page.reload();
+    expect(await png(page)).toBe(first);
+    expect((await probe(page)).made).toBe(0);
+    expect(mock.requests).toHaveLength(sent);
+
+    await page.getByRole("radio", { name: "Dark" }).click();
+    const dark = LOCK["issue-comment-390-dark.png"];
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(dark);
+    expect(mock.requests).toHaveLength(sent);
+
+    mock.handle(sequence(edited(COMMENT, 0, (body) => {
+      body.body = "An updated comment";
+      body.body_html = "<p>An updated comment</p>";
+    })));
+    await page.getByRole("button", { name: "Render", exact: true }).click();
+    const updated = await png(page);
+    expect(updated).not.toBe(dark);
+    expect(mock.requests).toHaveLength(sent + COMMENT.exchanges.length);
+
+    await page.reload();
+    expect(await png(page)).toBe(updated);
+    expect((await probe(page)).made).toBe(0);
+    expect(mock.requests).toHaveLength(sent + COMMENT.exchanges.length);
   });
 
   test("a link outside the resolver grammar is refused before the address, a request or the worker sees it", async ({ page, mock }) => {
@@ -493,7 +526,7 @@ test("T7: keyboard order, focus rings, Enter and arrow keys", async ({ page, moc
   for (let i = 0; i < 12; i += 1) {
     const focused = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
-      const style = getComputedStyle(el);
+      const style = getComputedStyle(el instanceof HTMLInputElement ? el.parentElement! : el);
       const label = el instanceof HTMLInputElement ? el.labels?.[0]?.textContent : undefined;
       return { name: el.getAttribute("aria-label") ?? label ?? el.textContent?.trim() ?? "", ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0 };
     });
@@ -511,6 +544,46 @@ test("T7: keyboard order, focus rings, Enter and arrow keys", async ({ page, moc
   await page.getByLabel("GitHub link").focus();
   await page.keyboard.press("Enter");
   await png(page);
+});
+
+test("a long review scrolls inside the frame while the download stays in place", async ({ page, mock }) => {
+  const review = trace("review-6151527002");
+  await page.setViewportSize({ width: 390, height: 810 });
+  const module = mock.hold(ASSETS.wasm.url, { firstBytes: 65_536 });
+  await open(page, mock, { now: review.now });
+  await module.reached;
+
+  const card = page.locator("[data-demo-ready]");
+  const frame = page.locator("[data-demo-frame]");
+  const size = async () => {
+    const [outer, preview] = await Promise.all([card.boundingBox(), frame.boundingBox()]);
+    if (!outer || !preview) throw new Error("The demo card and preview frame must both have bounds");
+    return { card: outer.height, frame: preview.height };
+  };
+  const idle = await size();
+  const stableSize = { card: expect.closeTo(idle.card, 2), frame: expect.closeTo(idle.frame, 2) };
+  mock.handle(answering(review));
+  await enter(page, linkOf(review));
+  await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+  expect(await size()).toEqual(stableSize);
+  module.release();
+
+  await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible();
+  expect(await size()).toEqual(stableSize);
+  const preview = page.getByRole("region", { name: "Image preview" });
+  await preview.focus();
+  await page.keyboard.press("End");
+  await expect.poll(() => preview.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  expect(await size()).toEqual(stableSize);
+
+  const expand = page.getByRole("button", { name: "Open full size" });
+  await expand.click();
+  const full = page.getByRole("dialog", { name: "Full-size image" });
+  await expect(full).toBeVisible();
+  expect(await full.getByRole("img").evaluate((image: HTMLImageElement) => image.clientWidth)).toBe((await natural(page)).width);
+  await page.keyboard.press("Escape");
+  await expect(full).toBeHidden();
+  await expect(expand).toBeFocused();
 });
 
 test("T8: the status region reads each stage once with the module held until Enter", async ({ page, mock }) => {
@@ -751,7 +824,7 @@ test("the toolbar follows the viewport before a render and the shown image after
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
 });
 
-test("the render controls share one row below the image at 390 px", async ({ page, mock }) => {
+test("the controls share one row at 390 px and the download label expands with room", async ({ page, mock }) => {
   await page.setViewportSize({ width: 390, height: 810 });
   await open(page, mock);
   mock.handle(answering(COMMENT));
@@ -759,6 +832,7 @@ test("the render controls share one row below the image at 390 px", async ({ pag
   const image = page.getByRole("img", { name: "Comment drawn by sosie in GitHub's light theme", exact: true });
   const download = page.getByRole("link", { name: "Download PNG" });
   await expect(image).toBeVisible({ timeout: 30_000 });
+  await expect(download).toHaveText("PNG", { useInnerText: true });
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeInViewport({ ratio: 0.99 });
   const [imageBox, themeBox, widthBox, downloadBox] = await Promise.all([
@@ -773,4 +847,6 @@ test("the render controls share one row below the image at 390 px", async ({ pag
   expect(Math.max(...controls.map((box) => box.y))).toBeLessThan(Math.min(...controls.map((box) => box.y + box.height)));
   expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(widthBox.x);
   expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(downloadBox.x);
+  await page.setViewportSize({ width: 1280, height: 810 });
+  await expect(download).toHaveText("Download PNG", { useInnerText: true });
 });

@@ -354,9 +354,11 @@ test.describe("T5", () => {
     await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
     expect(mock.requests).toHaveLength(COMMENT.exchanges.length);
     const length = await page.evaluate(() => history.length);
-    mock.handle(answering(trace("pull-comment")));
+    const pull = trace("pull-comment");
+    mock.handle(answering(pull));
     await page.getByRole("button", { name: "Pull request comment", exact: true }).click();
-    await expect(page.locator("[data-demo-label]")).toContainText("Comment, 2 GitHub requests");
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    expect(mock.requests).toHaveLength(COMMENT.exchanges.length + pull.exchanges.length);
     await expect.poll(() => page.url()).toContain(`url=${encodeURIComponent(CHIPS[1].link)}`);
     expect(new URL(page.url()).searchParams.get("ref")).toBe("x");
     expect(new URL(page.url()).hash).toBe("#top");
@@ -747,4 +749,28 @@ test("the toolbar follows the viewport before a render and the shown image after
   await page.getByRole("switch", { name: "Dark theme" }).click();
   await expect(page.getByRole("radio", { name: "Light" })).toHaveAttribute("data-state", "on");
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+});
+
+test("the render controls share one row below the image at 390 px", async ({ page, mock }) => {
+  await page.setViewportSize({ width: 390, height: 810 });
+  await open(page, mock);
+  mock.handle(answering(COMMENT));
+  await enter(page, linkOf(COMMENT));
+  const image = page.getByRole("img", { name: "Comment drawn by sosie in GitHub's light theme", exact: true });
+  const download = page.getByRole("link", { name: "Download PNG" });
+  await expect(image).toBeVisible({ timeout: 30_000 });
+  await download.scrollIntoViewIfNeeded();
+  await expect(download).toBeInViewport({ ratio: 0.99 });
+  const [imageBox, themeBox, widthBox, downloadBox] = await Promise.all([
+    image.boundingBox(),
+    page.getByRole("group", { name: "Render theme" }).boundingBox(),
+    page.getByRole("group", { name: "Render width" }).boundingBox(),
+    download.boundingBox(),
+  ]);
+  if (!imageBox || !themeBox || !widthBox || !downloadBox) throw new Error("The image and all render controls must be visible");
+  const controls = [themeBox, widthBox, downloadBox];
+  expect(Math.min(...controls.map((box) => box.y))).toBeGreaterThanOrEqual(imageBox.y + imageBox.height);
+  expect(Math.max(...controls.map((box) => box.y))).toBeLessThan(Math.min(...controls.map((box) => box.y + box.height)));
+  expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(widthBox.x);
+  expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(downloadBox.x);
 });

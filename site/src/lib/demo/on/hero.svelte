@@ -33,7 +33,7 @@
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
 
-  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; label: string; source: string };
+  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string };
   type Stage = { kind: "hero" } | { kind: "busy" } | { kind: "empty" } | { kind: "text"; text: string } | ({ kind: "image" } & Rendered);
   type Banner = { kind: "error"; error: ErrorFields } | { kind: "warnings"; codes: string[] } | { kind: "fallback"; fallback: Fallback };
 
@@ -132,9 +132,8 @@
     }
     revoke();
     owned = url;
-    const kind = String((JSON.parse(drawn.resolved) as { kind?: unknown }).kind);
-    const label = `${KINDS[kind] ?? "Comment"}, ${requests(drawn.counts.fetches)}`;
-    stage = { kind: "image", url, pixels: drawn.image.pixels, view: drawn.image.view, label, source: kind };
+    const source = String((JSON.parse(drawn.resolved) as { kind?: unknown }).kind);
+    stage = { kind: "image", url, pixels: drawn.image.pixels, view: drawn.image.view, source };
     strip = undefined;
     const codes = [...new Set(drawn.image.warnings.map((warning) => warning.code))];
     banner = codes.length ? { kind: "warnings", codes } : undefined;
@@ -288,41 +287,6 @@
       </div>
     {/if}
 
-    {#if stage.kind === "hero" || stage.kind === "image"}
-      <div class="flex flex-wrap items-center gap-2 border-b border-hairline p-2">
-        <ToggleGroup.Root
-          type="single"
-          value={shownTheme}
-          onValueChange={(value) => {
-            if (value !== "light" && value !== "dark") return;
-            chosenTheme = value;
-            void changeView({ theme: value });
-          }}
-          aria-label="Render theme"
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px]"
-        >
-          {#each ["dark", "light"] as const as item (item)}
-            <ToggleGroup.Item value={item} class="render-toggle">{THEMES[item]}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
-        <ToggleGroup.Root
-          type="single"
-          value={shownWidth === undefined ? undefined : String(shownWidth)}
-          onValueChange={(value) => {
-            if (value !== String(NARROW) && value !== String(WIDE)) return;
-            chosenWidth = Number(value);
-            void changeView({ width: chosenWidth });
-          }}
-          aria-label="Render width"
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px]"
-        >
-          {#each [NARROW, WIDE] as item (item)}
-            <ToggleGroup.Item value={String(item)} class="render-toggle">{WIDTHS[item]}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
-      </div>
-    {/if}
-
     <div
       data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
       class="dot-grid flex justify-center overflow-hidden bg-canvas px-3 py-6 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14"
@@ -343,7 +307,7 @@
           src={stage.url}
           width={stage.view.width}
           height={Math.round((stage.pixels.height * stage.view.width) / stage.pixels.width)}
-          alt="{stage.label.split(',')[0]} drawn by sosie in GitHub's {stage.view.theme} theme"
+          alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme"
           data-demo-image
           class="render"
         />
@@ -355,13 +319,44 @@
     </div>
 
     {#if stage.kind === "hero" || stage.kind === "image"}
-      <div class="flex items-center justify-between gap-2.5 border-t border-hairline bg-canvas-muted p-2.5">
-        <span class="min-w-0 truncate text-[12.5px] text-fg-muted" data-demo-label>{stage.kind === "image" ? stage.label : "Review comment"}</span>
-        {#if stage.kind === "image"}
-          <a href={stage.url} download="sosie-{stage.source}-{stage.view.theme}-{stage.view.width}.png" class="render-download"><Icon name="download" size={14} />Download PNG</a>
-        {:else}
-          <a href={prebuilt.png} download="thread-{theme ?? 'light'}.png" class="render-download"><Icon name="download" size={14} />Download PNG</a>
-        {/if}
+      <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-hairline bg-canvas-muted p-2.5 max-[480px]:gap-1.5">
+        <div class="flex max-w-full flex-wrap items-center gap-2 max-[480px]:gap-1.5">
+          <ToggleGroup.Root
+            type="single"
+            value={shownTheme}
+            onValueChange={(value) => {
+              if (value !== "light" && value !== "dark") return;
+              chosenTheme = value;
+              void changeView({ theme: value });
+            }}
+            aria-label="Render theme"
+            class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] max-[480px]:p-0.5"
+          >
+            {#each ["dark", "light"] as const as item (item)}
+              <ToggleGroup.Item value={item} class="render-toggle max-[480px]:min-h-[25px] max-[480px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
+            {/each}
+          </ToggleGroup.Root>
+          <ToggleGroup.Root
+            type="single"
+            value={shownWidth === undefined ? undefined : String(shownWidth)}
+            onValueChange={(value) => {
+              if (value !== String(NARROW) && value !== String(WIDE)) return;
+              chosenWidth = Number(value);
+              void changeView({ width: chosenWidth });
+            }}
+            aria-label="Render width"
+            class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] max-[480px]:p-0.5"
+          >
+            {#each [NARROW, WIDE] as item (item)}
+              <ToggleGroup.Item value={String(item)} class="render-toggle max-[480px]:min-h-[25px] max-[480px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
+            {/each}
+          </ToggleGroup.Root>
+        </div>
+        <a
+          href={stage.kind === "image" ? stage.url : prebuilt.png}
+          download={stage.kind === "image" ? `sosie-${stage.source}-${stage.view.theme}-${stage.view.width}.png` : `thread-${theme ?? "light"}.png`}
+          class="render-download shrink-0 max-[480px]:px-2 max-[480px]:[&>svg]:hidden"
+        ><Icon name="download" size={14} />Download PNG</a>
       </div>
     {/if}
   </div>

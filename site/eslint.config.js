@@ -2,7 +2,7 @@ import tsParser from "@typescript-eslint/parser";
 import svelte from "eslint-plugin-svelte";
 
 export default [
-  { ignores: [".svelte-kit/", "build/", ".pages/", "node_modules/", "test-results/", "playwright-report/"] },
+  { ignores: [".svelte-kit/", "build/", ".pages/", ".pages-auth/", "node_modules/", "test-results/", "playwright-report/"] },
   ...svelte.configs.base,
   {
     files: ["**/*.svelte"],

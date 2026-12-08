@@ -1,0 +1,78 @@
+import { createHash, randomBytes } from "node:crypto";
+import { test as base, type BrowserContext, expect } from "@playwright/test";
+import { type Servers, startServers } from "./servers.ts";
+
+export const NAMES = ["__Secure-sosie_session", "sosie_signed_in", "sosie_try", "sosie_out"] as const;
+export type Name = (typeof NAMES)[number];
+export type Crumb = { value: string; expires: number };
+export type Observation = Partial<Record<Name, Crumb>>;
+
+export const test = base.extend<{ auth: Servers }, { servers: Servers }>({
+  servers: [
+    async ({}, use) => {
+      const servers = await startServers();
+      await use(servers);
+      await servers.close();
+    },
+    { scope: "worker", timeout: 90_000 },
+  ],
+  ignoreHTTPSErrors: true,
+  baseURL: async ({ servers }, use) => use(servers.origin),
+  auth: [
+    async ({ servers }, use) => {
+      servers.proxy.reset();
+      servers.stub.authorize = "skip";
+      servers.stub.issues.length = 0;
+      servers.stub.overrides.length = 0;
+      for (const release of servers.stub.held.splice(0)) release();
+      await use(servers);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };
+
+export async function observe(context: BrowserContext): Promise<Observation> {
+  const seen: Observation = {};
+  for (const cookie of await context.cookies()) {
+    if ((NAMES as readonly string[]).includes(cookie.name)) seen[cookie.name as Name] = { value: cookie.value, expires: cookie.expires };
+  }
+  return seen;
+}
+
+export const fingerprint = (observation: Observation) =>
+  Object.fromEntries(Object.entries(observation).map(([name, crumb]) => [name, `${createHash("sha256").update(crumb.value).digest("hex").slice(0, 12)}@${Math.round(crumb.expires)}`]));
+
+export function apply(before: Observation, setCookies: readonly string[], at: number): Observation {
+  const after: Observation = { ...before };
+  for (const line of setCookies) {
+    const [pair = "", ...attributes] = line.split(";");
+    const name = pair.slice(0, pair.indexOf("=")).trim() as Name;
+    const value = pair.slice(pair.indexOf("=") + 1).trim();
+    const age = attributes.map((attribute) => attribute.trim().match(/^Max-Age=(-?\d+)$/i)?.[1]).find(Boolean);
+    if (age !== undefined && Number(age) <= 0) delete after[name];
+    else after[name] = { value, expires: at / 1000 + Number(age) };
+  }
+  return after;
+}
+
+export function prefixes(before: Observation, setCookies: readonly string[], at: number): Observation[] {
+  return setCookies.map((_, index) => apply(before, setCookies.slice(0, index + 1), at));
+}
+
+export function same(left: Observation, right: Observation, tolerance = 10): boolean {
+  const names = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const name of names) {
+    const a = left[name as Name];
+    const b = right[name as Name];
+    if (!a || !b || a.value !== b.value || Math.abs(a.expires - b.expires) > tolerance) return false;
+  }
+  return true;
+}
+
+export function pkce() {
+  const verifier = randomBytes(32).toString("base64url");
+  const attempt = randomBytes(16).toString("hex");
+  return { verifier, attempt };
+}

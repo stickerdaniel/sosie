@@ -1,15 +1,11 @@
 export const BENCH_KEY = "sosie-bench";
 export const BENCH_MIN = 240;
 const STEP = 16;
-
-export type BenchEdge = "top" | "bottom";
-export type BenchResize = { edge: BenchEdge; frame: () => HTMLElement | undefined };
-
 const TAP_MS = 400;
 const CHANGED = "sosie-bench";
 
-const benchMax = () => Math.max(BENCH_MIN, Math.floor(document.documentElement.clientHeight * 0.9));
-const clamp = (height: number) => Math.round(Math.min(benchMax(), Math.max(BENCH_MIN, height)));
+export type BenchEdge = "top" | "bottom";
+export type BenchResize = { edge: BenchEdge; frame: () => HTMLElement | undefined };
 
 function apply(height: number | undefined) {
   const root = document.documentElement.style;
@@ -29,18 +25,24 @@ function store(height: number | undefined) {
 export function benchHandle({ edge, frame }: BenchResize) {
   return (node: HTMLElement) => {
     const sign = edge === "bottom" ? 1 : -1;
-    const height = () => frame()?.getBoundingClientRect().height ?? 0;
+    const height = () => Math.round(frame()?.getBoundingClientRect().height ?? 0);
+    const max = () => {
+      const element = frame();
+      const cap = element ? parseFloat(getComputedStyle(element).maxHeight) : NaN;
+      return Math.max(BENCH_MIN, Math.round(Number.isFinite(cap) ? cap : document.documentElement.clientHeight * 0.9));
+    };
+    const clamp = (next: number) => Math.round(Math.min(max(), Math.max(BENCH_MIN, next)));
     const describe = () => {
       node.setAttribute("aria-valuemin", String(BENCH_MIN));
-      node.setAttribute("aria-valuemax", String(benchMax()));
-      node.setAttribute("aria-valuenow", String(Math.round(height())));
+      node.setAttribute("aria-valuemax", String(max()));
+      node.setAttribute("aria-valuenow", String(height()));
     };
     const changed = () => dispatchEvent(new Event(CHANGED));
     const set = (next: number) => {
-      const before = height();
+      const before = frame()?.getBoundingClientRect().height ?? 0;
       const value = clamp(next);
       apply(value);
-      if (edge === "top") scrollBy(0, height() - before);
+      if (edge === "top") scrollBy(0, (frame()?.getBoundingClientRect().height ?? 0) - before);
       changed();
       return value;
     };
@@ -51,15 +53,19 @@ export function benchHandle({ edge, frame }: BenchResize) {
     };
 
     let drag: { y: number; height: number; id: number; moved: boolean } | undefined;
-    let lastTap = 0;
+    let lastTap: number | undefined;
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
       event.preventDefault();
       node.setPointerCapture(event.pointerId);
       drag = { y: event.clientY, height: height(), id: event.pointerId, moved: false };
     };
+    const elsewhere = (event: PointerEvent) => {
+      if (!node.contains(event.target as Node)) lastTap = undefined;
+    };
     const move = (event: PointerEvent) => {
-      if (drag?.id !== event.pointerId || event.clientY === drag.y) return;
+      if (drag?.id !== event.pointerId) return;
+      if (!drag.moved && event.clientY === drag.y) return;
       drag.moved = true;
       set(drag.height + sign * (event.clientY - drag.y));
     };
@@ -68,13 +74,13 @@ export function benchHandle({ edge, frame }: BenchResize) {
       const { moved } = drag;
       drag = undefined;
       if (moved) {
-        lastTap = 0;
+        lastTap = undefined;
         store(clamp(height()));
         return;
       }
       if (event.type !== "pointerup") return;
-      if (event.timeStamp - lastTap < TAP_MS) {
-        lastTap = 0;
+      if (lastTap !== undefined && event.timeStamp - lastTap < TAP_MS) {
+        lastTap = undefined;
         reset();
       } else lastTap = event.timeStamp;
     };
@@ -97,6 +103,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
     node.addEventListener("pointerup", up);
     node.addEventListener("pointercancel", up);
     node.addEventListener("keydown", key);
+    addEventListener("pointerdown", elsewhere, true);
     addEventListener(CHANGED, describe);
     addEventListener("resize", describe);
     return () => {
@@ -105,6 +112,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
       node.removeEventListener("pointerup", up);
       node.removeEventListener("pointercancel", up);
       node.removeEventListener("keydown", key);
+      removeEventListener("pointerdown", elsewhere, true);
       removeEventListener(CHANGED, describe);
       removeEventListener("resize", describe);
     };

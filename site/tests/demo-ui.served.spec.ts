@@ -856,7 +856,7 @@ test("the controls share one row at 390 px and the download label expands with r
   await expect(download).toHaveText("Download PNG", { useInnerText: true });
 });
 
-test("the handles resize the preview, and a reload draws the stored height before load", async ({ page, mock }) => {
+test("the handles resize the preview, and a reload draws the stored height in its first frame", async ({ page, mock }) => {
   await open(page, mock);
   const frame = page.locator("[data-demo-frame]");
   const height = async () => Math.round((await frame.boundingBox())!.height);
@@ -877,19 +877,16 @@ test("the handles resize the preview, and a reload draws the stored height befor
   expect(await height()).toBe(start + 96);
   await expect(top).toHaveAttribute("aria-valuenow", String(start + 96));
   await expect(bottom).toHaveAttribute("aria-valuenow", String(start + 96));
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  const fresh = await page.context().newPage();
-  await fresh.route("**/renders/hero-*", async (route) => {
-    await held;
-    await route.continue();
+  await page.addInitScript(() => {
+    const sample = () => {
+      const frame = document.querySelector("[data-demo-frame]");
+      if (frame && getComputedStyle(frame).borderTopLeftRadius === "15px") document.documentElement.dataset.firstFrame = String(Math.round(frame.getBoundingClientRect().height));
+      else requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
   });
-  await fresh.goto(page.url(), { waitUntil: "commit" });
-  await fresh.waitForSelector("[data-demo-frame]");
-  expect(await fresh.evaluate(() => [document.readyState !== "complete", Math.round(document.querySelector("[data-demo-frame]")!.getBoundingClientRect().height)])).toEqual([true, start + 96]);
-  release();
-  await fresh.waitForLoadState("load");
-  await fresh.close();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-first-frame", String(start + 96));
   await top.focus();
   await page.keyboard.press("Enter");
   expect(await height()).toBe(start);

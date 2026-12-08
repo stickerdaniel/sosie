@@ -20,7 +20,7 @@ type Probe = { made: number; terminated: number; live: string[]; status: string[
 
 declare global {
   interface Window {
-    probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
+    probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; phases: string[]; gate: { holding: boolean; held: Array<() => void> } };
   }
 }
 
@@ -37,7 +37,7 @@ test.beforeEach(async ({ page }) => {
     if ("authorization" in request.headers()) authorized.push(request.url());
   });
   await page.addInitScript(() => {
-    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), blobs: new Map(), status: [], links: [], gate: { holding: false, held: [] } };
+    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), blobs: new Map(), status: [], links: [], phases: [], gate: { holding: false, held: [] } };
     window.probe = probe;
     const Original = window.Worker;
     window.Worker = class extends Original {
@@ -491,11 +491,12 @@ test.describe("T6", () => {
         await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
         await scan("module");
         module.release();
-        await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
         await scan("image");
         mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
         await enter(page, linkOf(COMMENT));
         await expect(page.locator('[data-demo-banner="warnings"]')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('[data-reveal="done"]')).toBeVisible();
         await scan("warnings");
         mock.fail(EMOJI_PACK);
         mock.handle(answering(EMOJI));
@@ -928,4 +929,47 @@ test("the handles resize the preview, and a reload draws the stored height in it
   await page.mouse.up();
   expect(await height()).toBe(start);
   expect(await stored()).toBeNull();
+});
+
+test.describe("reveal", () => {
+  const LINE = trace("review-comment-file");
+  const phases = (page: Page) => page.evaluate(() => window.probe.phases);
+
+  async function arrive(page: Page, mock: Mock): Promise<number> {
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        const phase = document.querySelector("[data-reveal]")?.getAttribute("data-reveal");
+        if (phase && window.probe.phases.at(-1) !== phase) window.probe.phases.push(phase);
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-reveal"] });
+    });
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    await page.evaluate(() => (window.probe.gate.holding = true));
+    mock.handle(answering(LINE));
+    await enter(page, linkOf(LINE));
+    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await expect(page.locator('[data-reveal="loading"]')).toBeVisible();
+    await expect(page.locator("[data-demo-strip]")).toContainText("Drawing");
+    const width = await page.locator("[data-reveal]").evaluate((field) => field.getBoundingClientRect().width);
+    await page.evaluate(() => {
+      window.probe.gate.holding = false;
+      window.probe.gate.held.splice(0).forEach((go) => go());
+    });
+    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible();
+    return width;
+  }
+
+  test("the dot field holds the final width, then eases to the image height and fades the image in", async ({ page, mock }) => {
+    const width = await arrive(page, mock);
+    expect(width).toBe(587);
+    expect(await page.locator("[data-demo-image]").evaluate((img) => img.getBoundingClientRect().width)).toBe(width);
+    expect(await phases(page)).toEqual(["loading", "sizing", "revealed", "done"]);
+    await expect(page.locator("[data-reveal] canvas")).toHaveCount(0);
+    await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
+  });
+
+  test("reduced motion shows the image without the sizing and reveal phases", async ({ page, mock }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await arrive(page, mock);
+    expect(await phases(page)).toEqual(["loading", "done"]);
+  });
 });

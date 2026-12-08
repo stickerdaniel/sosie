@@ -15,7 +15,9 @@
   import { CHIPS } from "./chips.ts";
   import { errorCopy, FALLBACK_COPY, warningCopy } from "./copy.ts";
   import { accepted } from "./link.ts";
+  import Reveal, { type Phase } from "./reveal.svelte";
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
+  import { slot } from "./slot.ts";
   import Stop from "./stop.svelte";
 
   let { renders, alt }: HeroProps = $props();
@@ -56,12 +58,16 @@
   let pendingView: View | undefined;
   let fullSize = $state<HTMLDialogElement>();
   let frame = $state<HTMLDivElement>();
+  let job = $state(0);
+  let field = $state({ width: 0, height: 0 });
+  let phase = $state<Phase>("done");
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
   const width = $derived(chosenWidth ?? auto);
   const view = (): View => ({ theme: theme ?? "light", width: width ?? NARROW });
   const shownTheme = $derived(stage.kind === "image" ? stage.view.theme : theme);
   const shownWidth = $derived(stage.kind === "image" ? stage.view.width : width);
+  const swap = $derived(stage.kind === "busy" ? "loading" : phase === "revealed" || phase === "done" ? phase : "sizing");
   const controlsReady = $derived(stage.kind === "hero" || stage.kind === "image");
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
   const prebuilt = $derived(renders.images[width ?? WIDE]![theme ?? "light"]);
@@ -141,7 +147,6 @@
       chosenWidth = view.width;
     }
     stage = { kind: "image", url, pixels, view, source, ...(reuse ? { restored: resolved } : {}) };
-    strip = undefined;
     banner = codes.length ? { kind: "warnings", codes } : undefined;
     performance.mark("sosie-image");
     said = "Image ready";
@@ -168,6 +173,8 @@
     performance.mark("sosie-enter");
     dropPending();
     revoke();
+    job += 1;
+    field = slot(next, view().width);
     stage = { kind: "busy" };
     banner = undefined;
     link = next;
@@ -300,22 +307,32 @@
             <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
           {/if}
         </div>
-      {:else if stage.kind === "image"}
-        <div class="demo-banner min-h-[52px] justify-end bg-canvas-muted py-1.5">
-          {#if banner?.kind === "warnings"}
-            {@const manyWarnings = banner.codes.length > 2}
-            <div class="flex min-w-0 flex-1 items-center gap-2 text-attention" data-demo-banner="warnings">
-              <Icon name="alert" />
-              <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
-                <ul>
-                  {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
-                </ul>
-              </div>
+      {:else if stage.kind === "image" || stage.kind === "busy"}
+        <div class="demo-banner relative min-h-[52px] justify-end bg-canvas-muted py-1.5" data-swap={swap}>
+          {#if swap !== "done"}
+            <div class="status" data-demo-strip>
+              <span>{strip?.line ?? "Loading image…"}</span>
+              {#if strip}<progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>{/if}
             </div>
           {/if}
-          <button type="button" class="render-download shrink-0 max-[480px]:px-2" aria-label="Open full size" title="Open full size" onclick={(event) => { event.currentTarget.focus(); fullSize?.showModal(); }}>
-            <Icon name="expand" size={14} /><span class="max-[480px]:hidden">Open full size</span>
-          </button>
+          {#if stage.kind === "image"}
+            <div class="swap flex min-w-0 flex-1 items-center justify-end gap-2.5">
+              {#if banner?.kind === "warnings"}
+                {@const manyWarnings = banner.codes.length > 2}
+                <div class="flex min-w-0 flex-1 items-center gap-2 text-attention" data-demo-banner="warnings">
+                  <Icon name="alert" />
+                  <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
+                    <ul>
+                      {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
+                    </ul>
+                  </div>
+                </div>
+              {/if}
+              <button type="button" class="render-download shrink-0 max-[480px]:px-2" aria-label="Open full size" title="Open full size" onclick={(event) => { event.currentTarget.focus(); fullSize?.showModal(); }}>
+                <Icon name="expand" size={14} /><span class="max-[480px]:hidden">Open full size</span>
+              </button>
+            </div>
+          {/if}
         </div>
       {/if}
 
@@ -336,25 +353,19 @@
               <img src={wide.light.webp} width={wide.light.width} height={wide.light.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto max-h-full object-contain" />
             </picture>
           {/if}
-        {:else if stage.kind === "image"}
-          <img
-            src={stage.url}
-            width={Math.round(stage.pixels.width / 2)}
-            height={Math.round(stage.pixels.height / 2)}
-            alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme"
-            data-demo-image
-            class="render mx-auto"
-          />
+        {:else if stage.kind === "image" || stage.kind === "busy"}
+          {#key job}
+            <Reveal
+              slot={field}
+              tone={stage.kind === "image" ? stage.view.theme : theme}
+              image={stage.kind === "image"
+                ? { url: stage.url, width: Math.round(stage.pixels.width / 2), height: Math.round(stage.pixels.height / 2), alt: `${KINDS[stage.source] ?? "Comment"} drawn by sosie in GitHub's ${stage.view.theme} theme` }
+                : undefined}
+              bind:phase
+            />
+          {/key}
         {:else if stage.kind === "text"}
           <div class="mx-auto w-full max-w-[640px] rounded-[10px] border border-line-muted bg-canvas px-3.5 py-3 text-sm leading-normal whitespace-pre-wrap text-fg" data-demo-text>{stage.text}</div>
-        {:else if stage.kind === "busy"}
-          <div class="grid h-full place-items-center">
-            <div class="grid w-full max-w-64 justify-items-center gap-3 px-3 text-center text-[13px] font-medium" data-demo-strip>
-              <span class="demo-dots" aria-hidden="true"></span>
-              <span>{strip?.line ?? "Loading image…"}</span>
-              {#if strip}<progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>{/if}
-            </div>
-          </div>
         {:else}
           <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image.</p>
         {/if}
@@ -426,15 +437,48 @@
 {/if}
 
 <style>
-  .demo-dots {
-    width: 50px;
-    height: 50px;
-    border: 1px solid var(--color-line-muted);
-    border-radius: 12px;
-    background:
-      radial-gradient(circle, var(--color-accent) 2px, transparent 2.5px) center / 8px 8px no-repeat,
-      radial-gradient(circle, var(--color-fg-muted) 1.5px, transparent 2px) center / 8px 8px content-box,
-      var(--color-canvas-muted);
-    padding: 12px;
+  .status {
+    position: absolute;
+    inset: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 500;
+    transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .status > span {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status > progress {
+    width: 140px;
+    flex-shrink: 0;
+  }
+
+  .swap {
+    transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) 150ms;
+  }
+
+  [data-swap="revealed"] .status,
+  [data-swap="sizing"] .swap {
+    opacity: 0;
+  }
+
+  @media (max-width: 480px) {
+    .status > progress {
+      width: 72px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .status,
+    .swap {
+      transition: none;
+    }
   }
 </style>

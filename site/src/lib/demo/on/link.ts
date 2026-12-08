@@ -16,16 +16,19 @@ const id = (digits: string) => /^\d+$/.test(digits) && BigInt(digits) > 0n && Bi
 
 const tagged = (fragment: string, prefix: string) => fragment.startsWith(prefix) && id(fragment.slice(prefix.length));
 
-function known(segments: readonly string[], fragment: string): boolean {
+export type Shape = "issue" | "pull" | "line";
+
+function shape(segments: readonly string[], fragment: string): Shape | undefined {
   const [owner = "", repo = "", page, number = "", files, ...rest] = segments;
-  if (!name(owner) || !name(repo) || !id(number) || rest.length) return false;
-  if (files !== undefined) return files === "files" && page === "pull" && tagged(fragment, "r");
-  if (page !== "issues" && page !== "pull") return false;
-  if (fragment === "" || tagged(fragment, "issuecomment-")) return true;
-  return page === "pull" && (tagged(fragment, "discussion_r") || tagged(fragment, "pullrequestreview-"));
+  if (!name(owner) || !name(repo) || !id(number) || rest.length) return undefined;
+  if (files !== undefined) return files === "files" && page === "pull" && tagged(fragment, "r") ? "line" : undefined;
+  if (fragment === "" || tagged(fragment, "issuecomment-")) return page === "issues" ? "issue" : page === "pull" ? "pull" : undefined;
+  if (page !== "pull") return undefined;
+  if (tagged(fragment, "discussion_r")) return "line";
+  return tagged(fragment, "pullrequestreview-") ? "pull" : undefined;
 }
 
-export function accepted(text: string): string | undefined {
+export function accepted(text: string): { link: string; shape: Shape } | undefined {
   const trimmed = text.trim();
   const link = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
   if (link.length > MAX_LINK || !URL.canParse(link)) return undefined;
@@ -34,7 +37,8 @@ export function accepted(text: string): string | undefined {
   const segments = url.pathname.slice(1).replace(/\/$/, "").split("/").map(decoded);
   const fragment = decoded(url.hash.slice(1));
   if (fragment === undefined || !segments.every((segment) => segment !== undefined)) return undefined;
-  if (!known(segments, fragment)) return undefined;
+  const kind = shape(segments, fragment);
+  if (!kind) return undefined;
   url.search = "";
-  return url.href;
+  return { link: url.href, shape: kind };
 }

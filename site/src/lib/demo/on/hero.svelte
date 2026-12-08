@@ -59,7 +59,7 @@
   let fullSize = $state<HTMLDialogElement>();
   let frame = $state<HTMLDivElement>();
   let job = $state(0);
-  let field = $state({ width: 0, height: 0 });
+  let field = $state<{ width: number; height: number }>();
   let phase = $state<Phase>("done");
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
@@ -162,19 +162,20 @@
   }
 
   async function start(text: string, reuse = false): Promise<void> {
-    const next = accepted(text);
+    const target = accepted(text);
     const token = ++current;
     pendingView = undefined;
-    if (!next) {
+    if (!target) {
       cancel();
       failed({ code: "url-unsupported", message: "", sosieError: false });
       return;
     }
+    const next = target.link;
     performance.mark("sosie-enter");
     dropPending();
     revoke();
     job += 1;
-    field = slot(next, view().width);
+    field = reuse ? undefined : slot(target.shape, view().width);
     stage = { kind: "busy" };
     banner = undefined;
     link = next;
@@ -186,6 +187,7 @@
       said = "";
       const saved = await cachedImage(next);
       if (token !== current || !alive) return;
+      field = slot(target.shape, (saved?.view ?? view()).width);
       if (saved && await show(token, saved, true)) return;
       if (token !== current || !alive) return;
     }
@@ -310,13 +312,13 @@
       {:else if stage.kind === "image" || stage.kind === "busy"}
         <div class="demo-banner relative min-h-[52px] justify-end bg-canvas-muted py-1.5" data-swap={swap}>
           {#if swap !== "done"}
-            <div class="status" data-demo-strip>
+            <div class="status" aria-hidden={stage.kind === "image" || undefined} data-demo-strip>
               <span>{strip?.line ?? "Loading image…"}</span>
               {#if strip}<progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>{/if}
             </div>
           {/if}
           {#if stage.kind === "image"}
-            <div class="swap flex min-w-0 flex-1 items-center justify-end gap-2.5">
+            <div class="swap flex min-w-0 flex-1 items-center justify-end gap-2.5" inert={swap === "sizing"}>
               {#if banner?.kind === "warnings"}
                 {@const manyWarnings = banner.codes.length > 2}
                 <div class="flex min-w-0 flex-1 items-center gap-2 text-attention" data-demo-banner="warnings">
@@ -355,14 +357,16 @@
           {/if}
         {:else if stage.kind === "image" || stage.kind === "busy"}
           {#key job}
-            <Reveal
-              slot={field}
-              tone={stage.kind === "image" ? stage.view.theme : theme}
-              image={stage.kind === "image"
-                ? { url: stage.url, width: Math.round(stage.pixels.width / 2), height: Math.round(stage.pixels.height / 2), alt: `${KINDS[stage.source] ?? "Comment"} drawn by sosie in GitHub's ${stage.view.theme} theme` }
-                : undefined}
-              bind:phase
-            />
+            {#if field}
+              <Reveal
+                slot={field}
+                tone={stage.kind === "image" ? stage.view.theme : theme}
+                image={stage.kind === "image"
+                  ? { url: stage.url, width: Math.round(stage.pixels.width / 2), height: Math.round(stage.pixels.height / 2), alt: `${KINDS[stage.source] ?? "Comment"} drawn by sosie in GitHub's ${stage.view.theme} theme` }
+                  : undefined}
+                bind:phase
+              />
+            {/if}
           {/key}
         {:else if stage.kind === "text"}
           <div class="mx-auto w-full max-w-[640px] rounded-[10px] border border-line-muted bg-canvas px-3.5 py-3 text-sm leading-normal whitespace-pre-wrap text-fg" data-demo-text>{stage.text}</div>

@@ -12,7 +12,7 @@ const WINDOW_MS = 6000;
 const ALPHA = 0.3;
 const STRIDE = 5;
 
-export type Painter = { draw(ms?: number): void; tint(color: string): void };
+export type Painter = { tint(color: string): void; draw?(ms: number): void; dispose?(): void };
 
 function mulberry(state: number): () => number {
   return () => {
@@ -49,7 +49,6 @@ function rgb(color: string): [number, number, number] {
 function still(canvas: HTMLCanvasElement, dots: Float32Array, ratio: number): Painter {
   const context = canvas.getContext("2d");
   return {
-    draw() {},
     tint(color) {
       if (!context) return;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -159,7 +158,7 @@ function webgl(canvas: HTMLCanvasElement, dots: Float32Array, ratio: number, she
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let last = -1;
-  const draw = (ms = -1) => {
+  const draw = (ms: number) => {
     last = ms;
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -172,6 +171,7 @@ function webgl(canvas: HTMLCanvasElement, dots: Float32Array, ratio: number, she
       gl.uniform3f(uniform("u_color"), ...rgb(color));
       draw(last);
     },
+    dispose: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),
   };
 }
 

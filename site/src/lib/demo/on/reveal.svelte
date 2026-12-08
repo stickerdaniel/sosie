@@ -5,75 +5,97 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { paint, type Painter } from "./dots.ts";
 
   let { slot, image, tone, phase = $bindable() }: { slot: { width: number; height: number }; image?: Shown; tone?: string; phase?: Phase } = $props();
 
   const SIZE_MS = 250;
   const REVEAL_MS = 650;
+  const reduced = new MediaQuery("prefers-reduced-motion: reduce");
 
   let current = $state<Phase>(untrack(() => image) ? "done" : "loading");
   let painter = $state.raw<Painter>();
   let field = $state.raw<HTMLDivElement>();
   let seen = $state(true);
   let hidden = $state(false);
-  let room = { width: 0, height: 0 };
+  let arrived: string | undefined;
+  let measured = 0;
   const timers: ReturnType<typeof setTimeout>[] = [];
   const origin = performance.now();
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   $effect.pre(() => {
     phase = current;
   });
 
-  function measure(node: HTMLDivElement) {
+  function room(node: HTMLElement) {
     const region = node.parentElement!;
     const style = getComputedStyle(region);
-    room = {
+    return {
       width: region.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
       height: region.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
     };
   }
 
-  function mount(node: HTMLDivElement) {
-    field = node;
-    if (untrack(() => current) === "done") return;
-    measure(node);
+  function dots(placeholder: HTMLDivElement) {
+    const node = placeholder.parentElement!;
+    const space = room(node);
     const target = untrack(() => slot);
-    const width = Math.floor(Math.min(target.width, room.width));
-    const height = Math.floor(Math.min(target.height, room.height));
+    const width = Math.floor(Math.min(target.width, space.width));
+    const height = Math.floor(Math.min(target.height, space.height));
     node.style.setProperty("--slot-w", `${width}px`);
     node.style.setProperty("--slot-h", `${height}px`);
     let alive = true;
-    const canvas = node.querySelector("canvas");
-    if (canvas) void paint(canvas, width, Math.max(height, Math.floor(room.height)), devicePixelRatio).then((made) => alive && (painter = made));
+    let made: Painter | undefined;
+    const canvas = placeholder.querySelector("canvas")!;
+    void paint(canvas, width, Math.max(height, Math.floor(space.height)), devicePixelRatio).then((ready) => {
+      if (alive) painter = made = ready;
+      else ready.dispose?.();
+    });
+    const lost = () => (painter = undefined);
+    canvas.addEventListener("webglcontextlost", lost);
     const watcher = new IntersectionObserver(([entry]) => (seen = entry?.isIntersecting ?? true));
     watcher.observe(node);
     const follow = () => (hidden = document.hidden);
     document.addEventListener("visibilitychange", follow);
     return () => {
       alive = false;
+      canvas.removeEventListener("webglcontextlost", lost);
       watcher.disconnect();
       document.removeEventListener("visibilitychange", follow);
       for (const timer of timers) clearTimeout(timer);
+      made?.dispose?.();
+      painter = undefined;
     };
   }
 
+  function finish() {
+    for (const timer of timers) clearTimeout(timer);
+    current = "done";
+  }
+
   function arrive(shown: Shown) {
-    if (reduced()) {
+    arrived = shown.url;
+    if (reduced.current || !field) {
       current = "done";
       return;
     }
-    const width = Math.min(shown.width, room.width);
-    field?.style.setProperty("--w", `${width}px`);
-    field?.style.setProperty("--h", `${(shown.height * width) / shown.width}px`);
+    measured = room(field).width;
+    const width = Math.min(shown.width, measured);
+    field.style.setProperty("--w", `${width}px`);
+    field.style.setProperty("--h", `${(shown.height * width) / shown.width}px`);
     current = "sizing";
     timers.push(setTimeout(() => (current = "revealed"), SIZE_MS));
     timers.push(setTimeout(() => (current = "done"), SIZE_MS + REVEAL_MS));
   }
 
   $effect(() => {
-    if (image && untrack(() => current) === "loading") untrack(() => arrive(image));
+    if (!image) return;
+    const shown = image;
+    untrack(() => {
+      if (current === "loading") arrive(shown);
+      else if (shown.url !== arrived) finish();
+    });
   });
 
   $effect(() => {
@@ -83,22 +105,25 @@
   });
 
   $effect(() => {
-    if (!painter || current === "done") return;
-    if (reduced() || !seen || hidden || (current !== "loading" && current !== "sizing")) {
-      painter.draw();
-      return;
-    }
+    const made = painter;
+    if (!made?.draw || current !== "loading" || reduced.current || !seen || hidden) return;
     let frame = requestAnimationFrame(function tick(now) {
-      painter?.draw(now - origin);
+      made.draw?.(now - origin);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
   });
 </script>
 
-<div class="field" data-reveal={current} {@attach mount}>
+<svelte:window
+  onresize={() => {
+    if ((current === "sizing" || current === "revealed") && field && room(field).width !== measured) finish();
+  }}
+/>
+
+<div class="field" data-reveal={current} bind:this={field}>
   {#if current !== "done"}
-    <div class="placeholder"><canvas aria-hidden="true"></canvas></div>
+    <div class="placeholder" {@attach dots}><canvas aria-hidden="true"></canvas></div>
   {/if}
   {#if image}
     <img src={image.url} width={image.width} height={image.height} alt={image.alt} data-demo-image class="render mx-auto" />
@@ -111,6 +136,7 @@
     position: relative;
     margin-inline: auto;
     max-width: 100%;
+    color: var(--fgColor-default);
     transition: height 500ms cubic-bezier(0.65, 0, 0.35, 1);
   }
 
@@ -123,6 +149,10 @@
   .field[data-reveal="revealed"] {
     width: var(--w);
     height: var(--h);
+  }
+
+  .field[data-reveal="done"] {
+    width: fit-content;
   }
 
   .placeholder {

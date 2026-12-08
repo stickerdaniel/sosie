@@ -17,10 +17,12 @@ const EMOJI = trace("issue-comment-emoji");
 const EMOJI_PACK = ASSETS.packs["NotoColorEmoji.ttf"].url;
 
 type Probe = { made: number; terminated: number; live: string[]; status: string[]; held: number; scripts: number };
+type Frame = { phase: string; width: number; height: number; opacity: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean };
 
 declare global {
   interface Window {
-    probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; phases: string[]; gate: { holding: boolean; held: Array<() => void> } };
+    probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
+    reveal: Frame[];
   }
 }
 
@@ -37,7 +39,7 @@ test.beforeEach(async ({ page }) => {
     if ("authorization" in request.headers()) authorized.push(request.url());
   });
   await page.addInitScript(() => {
-    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), blobs: new Map(), status: [], links: [], phases: [], gate: { holding: false, held: [] } };
+    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), blobs: new Map(), status: [], links: [], gate: { holding: false, held: [] } };
     window.probe = probe;
     const Original = window.Worker;
     window.Worker = class extends Original {
@@ -933,43 +935,145 @@ test("the handles resize the preview, and a reload draws the stored height in it
 
 test.describe("reveal", () => {
   const LINE = trace("review-comment-file");
-  const phases = (page: Page) => page.evaluate(() => window.probe.phases);
+  const frames = (page: Page) => page.evaluate(() => window.reveal);
+  const phases = (list: Frame[]) => list.map((frame) => frame.phase).filter((phase, index, all) => phase !== all[index - 1]);
+  const width = (page: Page, selector: string) => page.locator(selector).evaluate((node) => node.getBoundingClientRect().width);
 
-  async function arrive(page: Page, mock: Mock): Promise<number> {
+  test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      new MutationObserver(() => {
-        const phase = document.querySelector("[data-reveal]")?.getAttribute("data-reveal");
-        if (phase && window.probe.phases.at(-1) !== phase) window.probe.phases.push(phase);
-      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-reveal"] });
+      window.reveal = [];
+      const sample = () => {
+        const field = document.querySelector("[data-reveal]");
+        const region = field?.parentElement;
+        if (field && region) {
+          const phase = field.getAttribute("data-reveal") ?? "";
+          const box = field.getBoundingClientRect();
+          const img = field.querySelector("img");
+          const shown = img?.getBoundingClientRect();
+          const style = getComputedStyle(region);
+          const room = region.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          const button = document.querySelector<HTMLButtonElement>('button[aria-label="Open full size"]');
+          const progress = document.querySelector("[data-demo-strip] progress");
+          let focusable = false;
+          if (button && phase === "sizing") {
+            button.focus();
+            focusable = document.activeElement === button;
+            button.blur();
+          }
+          const loaded = img?.complete && img.naturalWidth > 0 && shown && shown.height > 0;
+          window.reveal.push({
+            phase,
+            width: box.width,
+            height: box.height,
+            opacity: img ? Number(getComputedStyle(img).opacity) : 0,
+            stretch: loaded ? Math.abs(shown.width / shown.height / (img.naturalWidth / img.naturalHeight) - 1) : 0,
+            overflow: !!shown && shown.width > room + 0.5,
+            focusable,
+            exposed: !!progress && phase === "sizing" && !progress.closest('[aria-hidden="true"]'),
+          });
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
     });
-    await open(page, mock, { now: LINE.now, width: 1011 });
+  });
+
+  async function hold(page: Page, mock: Mock, link = linkOf(LINE)): Promise<number> {
     await page.evaluate(() => (window.probe.gate.holding = true));
     mock.handle(answering(LINE));
-    await enter(page, linkOf(LINE));
+    await enter(page, link);
     await expect.poll(async () => (await probe(page)).held).toBe(1);
     await expect(page.locator('[data-reveal="loading"]')).toBeVisible();
-    await expect(page.locator("[data-demo-strip]")).toContainText("Drawing");
-    const width = await page.locator("[data-reveal]").evaluate((field) => field.getBoundingClientRect().width);
+    return width(page, "[data-reveal]");
+  }
+
+  async function release(page: Page): Promise<Frame[]> {
     await page.evaluate(() => {
       window.probe.gate.holding = false;
       window.probe.gate.held.splice(0).forEach((go) => go());
     });
     await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible();
-    return width;
+    await expect.poll(async () => (await frames(page)).at(-1)?.phase).toBe("done");
+    return frames(page);
   }
 
   test("the dot field holds the final width, then eases to the image height and fades the image in", async ({ page, mock }) => {
-    const width = await arrive(page, mock);
-    expect(width).toBe(587);
-    expect(await page.locator("[data-demo-image]").evaluate((img) => img.getBoundingClientRect().width)).toBe(width);
-    expect(await phases(page)).toEqual(["loading", "sizing", "revealed", "done"]);
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    expect(await hold(page, mock)).toBe(587);
+    await expect(page.locator("[data-demo-strip]")).toContainText("Drawing");
+    const list = await release(page);
+    expect(phases(list)).toEqual(["loading", "sizing", "revealed", "done"]);
+    expect([...new Set(list.map((frame) => frame.width))]).toEqual([587]);
+    const [start, end] = [list[0]!.height, list.at(-1)!.height];
+    expect(list.some((frame) => frame.height < start - 1 && frame.height > end + 1), "a frame between the field and the image height").toBe(true);
+    expect(list.some((frame) => frame.opacity > 0.05 && frame.opacity < 0.95), "a frame with the image half faded in").toBe(true);
+    expect(list.filter((frame) => frame.focusable || frame.exposed), "sizing frames with a focusable action or an exposed progress bar").toEqual([]);
+    expect(await width(page, "[data-demo-image]")).toBe(587);
     await expect(page.locator("[data-reveal] canvas")).toHaveCount(0);
     await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
   });
 
   test("reduced motion shows the image without the sizing and reveal phases", async ({ page, mock }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await arrive(page, mock);
-    expect(await phases(page)).toEqual(["loading", "done"]);
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    await hold(page, mock);
+    expect(phases(await release(page))).toEqual(["loading", "done"]);
+  });
+
+  test("an encoded review link and a cached Narrow render reserve the final image width", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    const encoded = await hold(page, mock, linkOf(LINE).replace("#discussion", "#%64iscussion"));
+    await release(page);
+    expect(encoded).toBe(await width(page, "[data-demo-image]"));
+    await page.getByRole("radio", { name: "Narrow" }).click();
+    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636);
+    await page.addInitScript(() => (window.probe.gate.holding = true));
+    await page.reload();
+    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    const cached = await width(page, "[data-reveal]");
+    await release(page);
+    expect(cached).toBe(await width(page, "[data-demo-image]"));
+    expect(cached).toBe(318);
+  });
+
+  test("the image keeps its proportions inside the preview when the viewport or the view changes", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    await hold(page, mock);
+    await page.setViewportSize({ width: 390, height: 810 });
+    const resized = await release(page);
+    expect(resized.filter((frame) => frame.overflow || frame.stretch > 0.01)).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(() => (window.reveal = []));
+    await hold(page, mock);
+    await page.evaluate(() => {
+      const watcher = new MutationObserver(() => {
+        if (!document.querySelector('[data-reveal="sizing"]')) return;
+        watcher.disconnect();
+        document.querySelector<HTMLButtonElement>('[role="radio"][data-value="390"]')!.click();
+      });
+      watcher.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+    });
+    await release(page);
+    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636);
+    const switched = await frames(page);
+    expect(switched.filter((frame) => frame.overflow || frame.stretch > 0.01)).toEqual([]);
+    expect(await width(page, "[data-demo-image]")).toBe(318);
+  });
+
+  test("the dots take the color of the render theme", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    await page.getByRole("radio", { name: "Dark" }).click();
+    await hold(page, mock);
+    const brightest = async () => {
+      const shot = await page.locator("[data-reveal] .placeholder").screenshot();
+      return page.evaluate(async (bytes) => {
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data.reduce((most, value, index) => (index % 4 === 0 ? Math.max(most, value) : most), 0);
+      }, [...shot]);
+    };
+    await expect.poll(brightest).toBeGreaterThan(60);
+    await release(page);
   });
 });

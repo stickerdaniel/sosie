@@ -250,7 +250,8 @@ impl OutlinePen for Pen {
     }
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
         let f = |v: f32| self.fixed(v);
-        self.p.cubic_to(f(cx0), -f(cy0), f(cx1), -f(cy1), f(x), -f(y));
+        self.p
+            .cubic_to(f(cx0), -f(cy0), f(cx1), -f(cy1), f(x), -f(y));
     }
     fn close(&mut self) {
         self.p.close();

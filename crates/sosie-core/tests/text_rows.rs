@@ -50,7 +50,9 @@ fn render(fonts: &Fonts, html: &str, c: &Captured) -> Rendered {
             .any(|p| p[3] != 0 && p[..3] != [255, 255, 255])
     };
     let mut rows = (0..px.height as usize).filter(inked);
-    let ink_rows = rows.next().map(|first| [first, rows.last().unwrap_or(first)]);
+    let ink_rows = rows
+        .next()
+        .map(|first| [first, rows.next_back().unwrap_or(first)]);
     let width = match &out.geometry.texts[..] {
         [t] => match &t.lines[..] {
             [line] => Some(line.width),

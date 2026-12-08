@@ -45,7 +45,7 @@ async function capturePage(browser, dpr, cases, bodies) {
     const ya = Math.round(plain.top * dpr);
     const yb = Math.round(struck.top * dpr);
     const strong = [];
-    for (let r = 0; r < caseRows(plain.scale) * dpr; r++) {
+    for (let r = 0; r < (caseRows(plain.scale) - 1) * dpr; r++) {
       let big = 0;
       for (let x = 0; x < png.width; x++) if (delta(x, ya + r, yb + r) > 64) big++;
       if (big >= 3) strong.push(r);

@@ -198,7 +198,7 @@
       "class": "synthetic",
       "viewport": {
         "width": 400,
-        "height": "up to 12000 device px per page"
+        "height": "up to 12000 device px of cases per page, plus 40 CSS px of margin"
       },
       "crop": "none: device rows where at least 3 pixels change by more than 64 levels between the paragraph with span and with del, s or strike",
       "inputs": {
@@ -208,7 +208,7 @@
         "tests/golden/synthetic/strike/chrome.json": "f18145ef843cf472acc4085ca7365cb4e261ea8be65144915f029a24ca276bd3"
       },
       "harness": {
-        "tools/oracle/strike-rows.mjs": "0ee0bba057763031f941e54773b43c6bafb3a9bab67314649e5b727b7377fcbc",
+        "tools/oracle/strike-rows.mjs": "26f6bcfdd61f322cac167eca8a1e1e0468992d957f40a407e80ff00aad4d003d",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/capture-strike.sh": "98b13b116d6e3ac9f3c4e62f69616b181478f040afd05e64165f79547e96cf33",
         "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",

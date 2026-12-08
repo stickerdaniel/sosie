@@ -17,12 +17,13 @@ const EMOJI = trace("issue-comment-emoji");
 const EMOJI_PACK = ASSETS.packs["NotoColorEmoji.ttf"].url;
 
 type Probe = { made: number; terminated: number; live: string[]; status: string[]; held: number; scripts: number };
-type Frame = { phase: string; width: number; height: number; opacity: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean };
+type Frame = { phase: string; width: number; height: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean };
 
 declare global {
   interface Window {
     probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
     reveal: Frame[];
+    midway: { height?: number | null; opacity?: number | null };
     loss: { lost?: string; next?: string; action?: string };
   }
 }
@@ -943,6 +944,23 @@ test.describe("reveal", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.reveal = [];
+      window.midway = {};
+      const at = (node: Element, property: "height" | "opacity", ms: number) => {
+        const change = node.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === property);
+        if (!change) return null;
+        const now = change.currentTime;
+        change.currentTime = ms;
+        const value = parseFloat(getComputedStyle(node)[property]);
+        change.currentTime = now ?? 0;
+        return value;
+      };
+      new MutationObserver(() => {
+        const field = document.querySelector("[data-reveal]");
+        const phase = field?.getAttribute("data-reveal");
+        const img = field?.querySelector("img");
+        if (field && phase === "sizing" && window.midway.height === undefined) window.midway.height = at(field, "height", 250);
+        if (img && phase === "revealed" && window.midway.opacity === undefined) window.midway.opacity = at(img, "opacity", 60);
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
       const sample = () => {
         const field = document.querySelector("[data-reveal]");
         const region = field?.parentElement;
@@ -967,7 +985,6 @@ test.describe("reveal", () => {
             phase,
             width: box.width,
             height: box.height,
-            opacity: img ? Number(getComputedStyle(img).opacity) : 0,
             stretch: loaded ? Math.abs(shown.width / shown.height / (img.naturalWidth / img.naturalHeight) - 1) : 0,
             overflow: !!shown && shown.width > room + 0.5,
             focusable,
@@ -1007,8 +1024,11 @@ test.describe("reveal", () => {
     expect(phases(list)).toEqual(["loading", "sizing", "revealed", "done"]);
     expect([...new Set(list.map((frame) => frame.width))]).toEqual([587]);
     const [start, end] = [list[0]!.height, list.at(-1)!.height];
-    expect(list.some((frame) => frame.height < start - 1 && frame.height > end + 1), "a frame between the field and the image height").toBe(true);
-    expect(list.some((frame) => frame.opacity > 0.05 && frame.opacity < 0.95), "a frame with the image half faded in").toBe(true);
+    const midway = await page.evaluate(() => window.midway);
+    expect(midway.height, "the field height 250 ms into the ease").toBeGreaterThan(end + 1);
+    expect(midway.height, "the field height 250 ms into the ease").toBeLessThan(start - 1);
+    expect(midway.opacity, "the image opacity 60 ms into the fade").toBeGreaterThan(0.05);
+    expect(midway.opacity, "the image opacity 60 ms into the fade").toBeLessThan(0.95);
     expect(list.filter((frame) => frame.focusable || frame.exposed), "frames before the end of the fade with a focusable action or an exposed progress bar").toEqual([]);
     expect(await width(page, "[data-demo-image]")).toBe(587);
     await expect(page.locator("[data-reveal] canvas")).toHaveCount(0);

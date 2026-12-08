@@ -12,7 +12,7 @@ export type ErrorFields = {
   sosieError: boolean;
 };
 
-export type Result = Counts & ({ done: string } | { error: ErrorFields });
+export type Result = Counts & ({ done: string } | { error: ErrorFields }) & { authRejected?: true };
 
 export type Theme = "light" | "dark";
 
@@ -20,7 +20,7 @@ export type View = { theme: Theme; width: number };
 
 export type Draw = { view: View; assets: Assets; moduleMs?: number | undefined };
 
-export type JobSource = { link: string; refresh?: true } | { resolved: string };
+export type JobSource = { link: string; refresh?: true; token?: string } | { resolved: string };
 export type Job = JobSource & { jobId: number; nowMs: number; partial: boolean; frozen?: boolean; draw?: Draw };
 
 export type Warm = Pick<Draw, "assets" | "moduleMs">;
@@ -147,7 +147,7 @@ export function serve(port: Port, source: Source): void {
         if (decision.decision === "stop") throw sosie.SosieError.rateLimited(decision.remaining, decision.reset, decision.waitSeconds);
       }
       const onAnswer = draw ? ({ fetches }: Counts) => port.postMessage({ jobId, progress: { stage: "resolve", fetches } }) : undefined;
-      const outcome = await drive(resolve, time, onAnswer, job.refresh);
+      const outcome = await drive(resolve, time, onAnswer, job.refresh, job.token);
       if ("done" in outcome) return { result: outcome, loaded: ready };
       const { error, ...counts } = outcome;
       return { result: { ...counts, error: fields(error, sosie) } };

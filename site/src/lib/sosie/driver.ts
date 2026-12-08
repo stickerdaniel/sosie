@@ -37,7 +37,9 @@ export type Clock = { now(): number; elapsed(): number };
 
 export type Counts = { fetches: number; answers: number; delivered: number; read: number };
 
-export type Outcome = Counts & ({ done: string } | { error: unknown });
+export type Outcome = Counts & ({ done: string } | { error: unknown }) & { authRejected?: true };
+
+export const BEARER_HOST = "api.github.com";
 
 const onList = (url: string) => HOSTS.some((host) => url.startsWith(host));
 
@@ -59,7 +61,9 @@ function joined(parts: Uint8Array[], length: number): Uint8Array {
   return body;
 }
 
-async function send(need: Need, counts: Counts, link: AbortSignal, refresh: boolean): Promise<Received | Failed> {
+type Answered = Received & { authRejected: boolean };
+
+async function send(need: Need, counts: Counts, link: AbortSignal, refresh: boolean, token: string | undefined): Promise<Answered | Failed> {
   if (!allowed(need)) return { code: "fetch-refused", message: `${need.method} ${need.url} is outside ${HOSTS.join(" and ")}` };
   if (counts.fetches >= MAX_FETCHES) return { code: "budget-exceeded", message: `${need.url} would be request ${counts.fetches + 1}, past ${MAX_FETCHES}` };
   if (link.aborted) return { code: "fetch-timeout", message: `the link passed its ${LINK_MS} ms deadline before ${need.url}` };
@@ -73,10 +77,13 @@ async function send(need: Need, counts: Counts, link: AbortSignal, refresh: bool
   const onLink = () => request.abort(link.reason);
   link.addEventListener("abort", onLink);
   counts.fetches += 1;
+  const bearer = token !== undefined && new URL(need.url).host === BEARER_HOST;
+  const headers: Record<string, string> = need.method === "POST" ? { Accept: need.accept, "Content-Type": "application/json" } : { Accept: need.accept };
+  if (bearer) headers.Authorization = `Bearer ${token}`;
   try {
     const response = await fetch(need.url, {
       method: need.method,
-      headers: need.method === "POST" ? { Accept: need.accept, "Content-Type": "application/json" } : { Accept: need.accept },
+      headers,
       body: need.body,
       cache: refresh ? "no-cache" : "default",
       credentials: "omit",
@@ -107,6 +114,7 @@ async function send(need: Need, counts: Counts, link: AbortSignal, refresh: bool
       parts.push(chunk.value);
     }
     return {
+      authRejected: bearer && response.status === 401 && !response.redirected && new URL(response.url).host === BEARER_HOST,
       status: response.status,
       body: joined(parts, read),
       rateRemaining: response.headers.get("x-ratelimit-remaining"),
@@ -125,19 +133,23 @@ async function send(need: Need, counts: Counts, link: AbortSignal, refresh: bool
   }
 }
 
-export async function drive(stepper: Stepper, clock: Clock, onAnswer?: (counts: Counts) => void, refresh = false): Promise<Outcome> {
+export async function drive(stepper: Stepper, clock: Clock, onAnswer?: (counts: Counts) => void, refresh = false, token?: string): Promise<Outcome> {
   const counts: Counts = { fetches: 0, answers: 0, delivered: 0, read: 0 };
+  let rejected = false;
+  const flag = (): { authRejected?: true } => (rejected ? { authRejected: true } : {});
   const link = new AbortController();
   const deadline = setTimeout(() => link.abort(timeout(`the link took longer than ${LINK_MS} ms`)), LINK_MS);
   try {
     for (;;) {
       const step = stepper.step();
-      if (step.done !== undefined) return { ...counts, done: step.done };
+      if (step.done !== undefined) return { ...counts, done: step.done, ...flag() };
       if (!step.need) throw new Error("the stepper returned neither a request nor a result");
-      const result = await send(step.need, counts, link.signal, refresh);
+      const result = await send(step.need, counts, link.signal, refresh, token);
       const ms = clock.elapsed();
       if ("status" in result) {
-        stepper.answer({ ...result, ms });
+        const { authRejected, ...received } = result;
+        rejected ||= authRejected;
+        stepper.answer({ ...received, ms });
         counts.answers += 1;
         counts.delivered += result.body.length;
         onAnswer?.({ ...counts });
@@ -146,7 +158,7 @@ export async function drive(stepper: Stepper, clock: Clock, onAnswer?: (counts: 
       }
     }
   } catch (error) {
-    return { ...counts, error };
+    return { ...counts, error, ...flag() };
   } finally {
     clearTimeout(deadline);
   }

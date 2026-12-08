@@ -158,7 +158,7 @@ const SNAP_Y: f32 = 4.0;
 const FLATTEN_SHIFT_AA: i32 = 2;
 
 fn snap_y(y: f32) -> f32 {
-    (y * SNAP_Y).round() / SNAP_Y
+    (y * SNAP_Y + 0.5).floor() / SNAP_Y
 }
 
 fn quad_shift(dx: i32, dy: i32) -> i32 {

@@ -28,7 +28,7 @@ struct Captured {
 }
 
 struct Rendered {
-    last_ink_row: Option<usize>,
+    ink_rows: Option<[usize; 2]>,
     width: Option<f32>,
 }
 
@@ -42,13 +42,17 @@ fn render(fonts: &Fonts, html: &str, c: &Captured) -> Rendered {
     let out = render_markdown(fonts, html, &opts).unwrap();
     let px = rasterize(fonts, &out.list, c.dpr, &Limits::default()).unwrap();
     let w = px.width as usize;
-    let last_ink_row = (0..px.height as usize).rev().find(|&y| {
+    let inked = |&y: &usize| {
         px.rgba[y * w * 4..(y + 1) * w * 4]
             .as_chunks::<4>()
             .0
             .iter()
             .any(|p| p[3] != 0 && p[..3] != [255, 255, 255])
-    });
+    };
+    let mut rows = (0..px.height as usize).filter(inked);
+    let ink_rows = rows
+        .next()
+        .map(|first| [first, rows.next_back().unwrap_or(first)]);
     let width = match &out.geometry.texts[..] {
         [t] => match &t.lines[..] {
             [line] => Some(line.width),
@@ -56,14 +60,11 @@ fn render(fonts: &Fonts, html: &str, c: &Captured) -> Rendered {
         },
         _ => None,
     };
-    Rendered {
-        last_ink_row,
-        width,
-    }
+    Rendered { ink_rows, width }
 }
 
 #[test]
-fn text_sits_on_chromiums_baseline_row_and_width_at_every_font_scale_and_dpr() {
+fn text_has_chromiums_ink_rows_and_width_at_every_font_scale_and_dpr() {
     let fonts = all_fonts();
     let cases: Cases = json(&format!("{ROWS}/cases.json"));
     let captured: Vec<Captured> = json(&format!("{ROWS}/chrome.json"));
@@ -91,10 +92,10 @@ fn text_sits_on_chromiums_baseline_row_and_width_at_every_font_scale_and_dpr() {
             let width_ok = ours
                 .width
                 .is_some_and(|w| (w - c.width).abs() <= WIDTH_TOLERANCE);
-            (ours.last_ink_row != Some(c.rows[1]) || !width_ok).then(|| {
+            (ours.ink_rows != Some(c.rows) || !width_ok).then(|| {
                 format!(
-                    "{} at scale {} dpr {} page y {}: row {:?} width {:?}, Chromium row {} width {}",
-                    c.body, c.scale, c.dpr, c.page_y, ours.last_ink_row, ours.width, c.rows[1], c.width
+                    "{} at scale {} dpr {} page y {}: rows {:?} width {:?}, Chromium rows {:?} width {}",
+                    c.body, c.scale, c.dpr, c.page_y, ours.ink_rows, ours.width, c.rows, c.width
                 )
             })
         })

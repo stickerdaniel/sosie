@@ -21,7 +21,7 @@
       role="separator"
       aria-orientation="horizontal"
       aria-label="Resize the preview"
-      title="Drag to resize, double-click to reset"
+      title="Drag to resize, double-tap or press Enter to reset"
       class="pointer-events-auto absolute -top-3 left-1/2 z-20 -ml-6 h-6 w-12 cursor-ns-resize touch-none rounded-md focus-visible:outline-2 focus-visible:outline-accent"
       {@attach benchHandle(resize)}
     ></div>

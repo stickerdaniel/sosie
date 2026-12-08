@@ -280,7 +280,7 @@
     <div
       data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
       bind:this={frame}
-      class="dot-grid mx-2 my-[7px] grid h-[var(--bench-h,342px)] max-h-[max(90svh,472px)] min-h-60 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:h-[var(--bench-h,472px)]"
+      class="dot-grid mx-2 my-[7px] grid h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-60 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:h-[var(--bench-h,472px)]"
       data-demo-frame
     >
       {#if banner?.kind === "error"}

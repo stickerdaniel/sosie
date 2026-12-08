@@ -856,12 +856,15 @@ test("the controls share one row at 390 px and the download label expands with r
   await expect(download).toHaveText("Download PNG", { useInnerText: true });
 });
 
-test("the handles resize the preview, and a reload draws the stored height first", async ({ page, mock }) => {
+test("the handles resize the preview, and a reload draws the stored height before load", async ({ page, mock }) => {
   await open(page, mock);
   const frame = page.locator("[data-demo-frame]");
   const height = async () => Math.round((await frame.boundingBox())!.height);
+  const stored = () => page.evaluate(() => localStorage.getItem("sosie-bench"));
   const [top, bottom] = await page.getByRole("separator", { name: "Resize the preview" }).all();
   const start = await height();
+  await bottom.click();
+  expect(await stored()).toBeNull();
   await bottom.scrollIntoViewIfNeeded();
   const box = (await bottom.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -872,8 +875,23 @@ test("the handles resize the preview, and a reload draws the stored height first
   await top.focus();
   await page.keyboard.press("ArrowUp");
   expect(await height()).toBe(start + 96);
-  await page.reload();
-  expect(await page.evaluate(() => Math.round(document.querySelector("[data-demo-frame]")!.getBoundingClientRect().height))).toBe(start + 96);
-  await page.getByRole("separator", { name: "Resize the preview" }).last().dblclick();
+  await expect(top).toHaveAttribute("aria-valuenow", String(start + 96));
+  await expect(bottom).toHaveAttribute("aria-valuenow", String(start + 96));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const fresh = await page.context().newPage();
+  await fresh.route("**/renders/hero-*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await fresh.goto(page.url(), { waitUntil: "commit" });
+  await fresh.waitForSelector("[data-demo-frame]");
+  expect(await fresh.evaluate(() => [document.readyState !== "complete", Math.round(document.querySelector("[data-demo-frame]")!.getBoundingClientRect().height)])).toEqual([true, start + 96]);
+  release();
+  await fresh.waitForLoadState("load");
+  await fresh.close();
+  await top.focus();
+  await page.keyboard.press("Enter");
   expect(await height()).toBe(start);
+  expect(await stored()).toBeNull();
 });

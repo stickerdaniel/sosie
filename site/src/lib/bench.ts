@@ -5,7 +5,10 @@ const STEP = 16;
 export type BenchEdge = "top" | "bottom";
 export type BenchResize = { edge: BenchEdge; frame: () => HTMLElement | undefined };
 
-const benchMax = () => Math.max(BENCH_MIN, Math.round(innerHeight * 0.9));
+const TAP_MS = 400;
+const CHANGED = "sosie-bench";
+
+const benchMax = () => Math.max(BENCH_MIN, Math.floor(document.documentElement.clientHeight * 0.9));
 const clamp = (height: number) => Math.round(Math.min(benchMax(), Math.max(BENCH_MIN, height)));
 
 function apply(height: number | undefined) {
@@ -32,41 +35,59 @@ export function benchHandle({ edge, frame }: BenchResize) {
       node.setAttribute("aria-valuemax", String(benchMax()));
       node.setAttribute("aria-valuenow", String(Math.round(height())));
     };
+    const changed = () => dispatchEvent(new Event(CHANGED));
     const set = (next: number) => {
       const before = height();
       const value = clamp(next);
       apply(value);
       if (edge === "top") scrollBy(0, height() - before);
-      describe();
+      changed();
       return value;
-    };
-
-    let start: { y: number; height: number; id: number } | undefined;
-    const down = (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      node.setPointerCapture(event.pointerId);
-      start = { y: event.clientY, height: height(), id: event.pointerId };
-    };
-    const move = (event: PointerEvent) => {
-      if (start?.id !== event.pointerId) return;
-      set(start.height + sign * (event.clientY - start.y));
-    };
-    const up = (event: PointerEvent) => {
-      if (start?.id !== event.pointerId) return;
-      start = undefined;
-      store(clamp(height()));
-    };
-    const key = (event: KeyboardEvent) => {
-      const delta = { ArrowDown: STEP, ArrowUp: -STEP }[event.key];
-      if (delta === undefined) return;
-      event.preventDefault();
-      store(set(height() + sign * delta * (event.shiftKey ? 4 : 1)));
     };
     const reset = () => {
       apply(undefined);
       store(undefined);
-      describe();
+      changed();
+    };
+
+    let drag: { y: number; height: number; id: number; moved: boolean } | undefined;
+    let lastTap = 0;
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      node.setPointerCapture(event.pointerId);
+      drag = { y: event.clientY, height: height(), id: event.pointerId, moved: false };
+    };
+    const move = (event: PointerEvent) => {
+      if (drag?.id !== event.pointerId || event.clientY === drag.y) return;
+      drag.moved = true;
+      set(drag.height + sign * (event.clientY - drag.y));
+    };
+    const up = (event: PointerEvent) => {
+      if (drag?.id !== event.pointerId) return;
+      const { moved } = drag;
+      drag = undefined;
+      if (moved) {
+        lastTap = 0;
+        store(clamp(height()));
+        return;
+      }
+      if (event.type !== "pointerup") return;
+      if (event.timeStamp - lastTap < TAP_MS) {
+        lastTap = 0;
+        reset();
+      } else lastTap = event.timeStamp;
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        reset();
+        return;
+      }
+      const delta = { ArrowDown: STEP, ArrowUp: -STEP }[event.key];
+      if (delta === undefined) return;
+      event.preventDefault();
+      store(set(height() + sign * delta * (event.shiftKey ? 4 : 1)));
     };
 
     node.tabIndex = 0;
@@ -76,14 +97,16 @@ export function benchHandle({ edge, frame }: BenchResize) {
     node.addEventListener("pointerup", up);
     node.addEventListener("pointercancel", up);
     node.addEventListener("keydown", key);
-    node.addEventListener("dblclick", reset);
+    addEventListener(CHANGED, describe);
+    addEventListener("resize", describe);
     return () => {
       node.removeEventListener("pointerdown", down);
       node.removeEventListener("pointermove", move);
       node.removeEventListener("pointerup", up);
       node.removeEventListener("pointercancel", up);
       node.removeEventListener("keydown", key);
-      node.removeEventListener("dblclick", reset);
+      removeEventListener(CHANGED, describe);
+      removeEventListener("resize", describe);
     };
   };
 }

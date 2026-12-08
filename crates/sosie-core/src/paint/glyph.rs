@@ -101,9 +101,9 @@ pub(crate) fn outline_path(face: &Face, glyph: u32, size: f32) -> Option<tiny_sk
     let font = face.font_ref();
     let glyphs = font.outline_glyphs();
     let drawn = glyphs.get(skrifa::GlyphId::new(glyph)).and_then(|g| {
-        let mut pen = Pen::new();
+        let mut pen = Pen::new(face.upem, size);
         g.draw(
-            DrawSettings::unhinted(Size::new(size), LocationRef::default()),
+            DrawSettings::unhinted(Size::unscaled(), LocationRef::default()),
             &mut pen,
         )
         .ok()?;
@@ -150,6 +150,7 @@ fn synthetic_notdef(font: &skrifa::FontRef<'_>, size: f32) -> Option<tiny_skia::
 
 struct Pen {
     p: PathBuilder,
+    scale: f64,
     open: bool,
     any: bool,
 }
@@ -158,7 +159,7 @@ const SNAP_Y: f32 = 4.0;
 const FLATTEN_SHIFT_AA: i32 = 2;
 
 fn snap_y(y: f32) -> f32 {
-    (y * SNAP_Y).round() / SNAP_Y
+    (y * SNAP_Y + 0.5).floor() / SNAP_Y
 }
 
 fn quad_shift(dx: i32, dy: i32) -> i32 {
@@ -173,12 +174,19 @@ fn quad_shift(dx: i32, dy: i32) -> i32 {
 }
 
 impl Pen {
-    fn new() -> Pen {
+    fn new(upem: f32, size: f32) -> Pen {
+        let size = (size * 64.0).round() as i64;
+        let upem = upem as i64;
         Pen {
             p: PathBuilder::new(),
+            scale: ((size << 16) + upem / 2).checked_div(upem).unwrap_or(0) as f64,
             open: false,
             any: false,
         }
+    }
+
+    fn fixed(&self, v: f32) -> f32 {
+        ((v as f64 * self.scale / 65536.0).round() / 64.0) as f32
     }
 
     fn finish(mut self) -> Option<tiny_skia::Path> {
@@ -209,6 +217,7 @@ impl Pen {
 
 impl OutlinePen for Pen {
     fn move_to(&mut self, x: f32, y: f32) {
+        let (x, y) = (self.fixed(x), self.fixed(y));
         if self.open {
             self.p.close();
         }
@@ -217,12 +226,14 @@ impl OutlinePen for Pen {
         self.any = true;
     }
     fn line_to(&mut self, x: f32, y: f32) {
+        let (x, y) = (self.fixed(x), self.fixed(y));
         self.p.line_to(x, snap_y(-y));
     }
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
         let Some(p0) = self.p.last_point() else {
             return;
         };
+        let (cx, cy, x, y) = (self.fixed(cx), self.fixed(cy), self.fixed(x), self.fixed(y));
         let (x0, y0, x1, y1, x2, y2) = (p0.x, p0.y, cx, -cy, x, -y);
         let den = y0 - 2.0 * y1 + y2;
         let t = if den != 0.0 { (y0 - y1) / den } else { -1.0 };
@@ -238,7 +249,8 @@ impl OutlinePen for Pen {
         }
     }
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        self.p.cubic_to(cx0, -cy0, cx1, -cy1, x, -y);
+        let f = |v: f32| self.fixed(v);
+        self.p.cubic_to(f(cx0), -f(cy0), f(cx1), -f(cy1), f(x), -f(y));
     }
     fn close(&mut self) {
         self.p.close();

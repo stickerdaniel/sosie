@@ -1,11 +1,13 @@
 import type { Page } from "@playwright/test";
-import type { Submitted } from "../src/lib/sosie/cooldown.ts";
+import { FIRST_MESSAGE_MS, type Submitted } from "../src/lib/sosie/cooldown.ts";
 import type { Decision, Job } from "../src/lib/sosie/job.ts";
 import { expect, sequence, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, type Trace } from "./traces.ts";
 
 const T0 = 1_800_000_000_000;
 const S0 = T0 / 1000;
+
+test.describe.configure({ timeout: 4 * FIRST_MESSAGE_MS });
 
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
 const DESCRIPTION = trace("description");
@@ -29,6 +31,7 @@ const spawned = (page: Page) => page.evaluate(() => window.sosie.harness.spawned
 const state = (page: Page) => page.evaluate(() => window.sosie.harness.state());
 const hold = (page: Page, on: boolean) => page.evaluate((on) => (window.sosie.harness.holding = on), on);
 const held = (page: Page) => page.evaluate(() => window.sosie.harness.held.length);
+const heard = (page: Page, count: number) => expect.poll(() => held(page), { timeout: FIRST_MESSAGE_MS }).toBe(count);
 const release = (page: Page) => page.evaluate(() => window.sosie.harness.release());
 const posted = (page: Page) => page.evaluate(() => window.sosie.harness.posted);
 
@@ -153,9 +156,9 @@ test("a held budget message from a replaced job is dropped without a debit or a 
   const before = mock.requests.length;
   await hold(page, true);
   const a = await start(page, DESCRIPTION);
-  await expect.poll(() => held(page)).toBe(1);
+  await heard(page, 1);
   const b = await start(page, REVIEW);
-  await expect.poll(() => held(page)).toBe(2);
+  await heard(page, 2);
   await hold(page, false);
   await release(page);
   expect(await result(page, a)).toEqual({ cancelled: true });
@@ -174,7 +177,7 @@ test("of three rapid submits, only the last job's budget is decided", async ({ p
   const jobs = [];
   for (const t of [COMMENT, COMMENT, DESCRIPTION]) {
     jobs.push(await start(page, t));
-    await expect.poll(() => held(page)).toBe(jobs.length);
+    await heard(page, jobs.length);
   }
   mock.handle(answering(DESCRIPTION));
   await hold(page, false);
@@ -191,7 +194,7 @@ test("a job cancelled while it waits for its decision leaves the reservation unc
   await limitBy(page, mock, REMAINING_3);
   await hold(page, true);
   const a = await start(page, DESCRIPTION);
-  await expect.poll(() => held(page)).toBe(1);
+  await heard(page, 1);
   await page.evaluate(() => window.sosie.harness.jobs.cancel());
   await hold(page, false);
   await release(page);
@@ -205,7 +208,7 @@ test("a decision uses the state at decision time", async ({ page, mock }) => {
   const before = mock.requests.length;
   await hold(page, true);
   const a = await start(page, DESCRIPTION);
-  await expect.poll(() => held(page)).toBe(1);
+  await heard(page, 1);
   await page.evaluate((reset) => window.sosie.harness.record({ code: "rate-limited", remaining: 1, reset }), S0 + 600);
   await hold(page, false);
   await release(page);
@@ -216,7 +219,6 @@ test("a decision uses the state at decision time", async ({ page, mock }) => {
 });
 
 test("at reset, a whole review runs", async ({ page, mock }) => {
-  test.setTimeout(60_000);
   await limitBy(page, mock, REMAINING_2);
   await at(page, (S0 + 3600) * 1000);
   mock.handle(answering(REVIEW));

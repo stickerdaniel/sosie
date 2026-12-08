@@ -2,6 +2,7 @@ export const BENCH_KEY = "sosie-bench";
 export const BENCH_MIN = 240;
 const STEP = 16;
 const TAP_MS = 400;
+const SLOP = 4;
 const CHANGED = "sosie-bench";
 
 export type BenchEdge = "top" | "bottom";
@@ -58,6 +59,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
       event.preventDefault();
+      node.focus({ preventScroll: true });
       node.setPointerCapture(event.pointerId);
       drag = { y: event.clientY, height: height(), id: event.pointerId, moved: false };
     };
@@ -66,7 +68,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
     };
     const move = (event: PointerEvent) => {
       if (drag?.id !== event.pointerId) return;
-      if (!drag.moved && event.clientY === drag.y) return;
+      if (!drag.moved && Math.abs(event.clientY - drag.y) < SLOP) return;
       drag.moved = true;
       set(drag.height + sign * (event.clientY - drag.y));
     };

@@ -954,8 +954,9 @@ test.describe("reveal", () => {
           const room = region.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
           const button = document.querySelector<HTMLButtonElement>('button[aria-label="Open full size"]');
           const progress = document.querySelector("[data-demo-strip] progress");
+          const fading = phase === "sizing" || phase === "revealed";
           let focusable = false;
-          if (button && phase === "sizing") {
+          if (button && fading) {
             button.focus();
             focusable = document.activeElement === button;
             button.blur();
@@ -969,7 +970,7 @@ test.describe("reveal", () => {
             stretch: loaded ? Math.abs(shown.width / shown.height / (img.naturalWidth / img.naturalHeight) - 1) : 0,
             overflow: !!shown && shown.width > room + 0.5,
             focusable,
-            exposed: !!progress && phase === "sizing" && !progress.closest('[aria-hidden="true"]'),
+            exposed: !!progress && fading && !progress.closest('[aria-hidden="true"]'),
           });
         }
         requestAnimationFrame(sample);
@@ -1007,7 +1008,7 @@ test.describe("reveal", () => {
     const [start, end] = [list[0]!.height, list.at(-1)!.height];
     expect(list.some((frame) => frame.height < start - 1 && frame.height > end + 1), "a frame between the field and the image height").toBe(true);
     expect(list.some((frame) => frame.opacity > 0.05 && frame.opacity < 0.95), "a frame with the image half faded in").toBe(true);
-    expect(list.filter((frame) => frame.focusable || frame.exposed), "sizing frames with a focusable action or an exposed progress bar").toEqual([]);
+    expect(list.filter((frame) => frame.focusable || frame.exposed), "frames before the end of the fade with a focusable action or an exposed progress bar").toEqual([]);
     expect(await width(page, "[data-demo-image]")).toBe(587);
     await expect(page.locator("[data-reveal] canvas")).toHaveCount(0);
     await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
@@ -1060,20 +1061,51 @@ test.describe("reveal", () => {
     expect(await width(page, "[data-demo-image]")).toBe(318);
   });
 
-  test("the dots take the color of the render theme", async ({ page, mock }) => {
+  test("the dot field follows the window width while the render loads", async ({ page, mock }) => {
+    await page.setViewportSize({ width: 390, height: 810 });
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    expect(await hold(page, mock)).toBe(318);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(() => width(page, "[data-reveal] canvas")).toBe(587);
+    expect(await width(page, "[data-reveal]")).toBe(587);
+    await release(page);
+    expect(await width(page, "[data-demo-image]")).toBe(587);
+  });
+
+  test("the dots take the color of the render theme, and stay after a lost WebGL context", async ({ page, mock }) => {
     await open(page, mock, { now: LINE.now, width: 1011 });
     await page.getByRole("radio", { name: "Dark" }).click();
     await hold(page, mock);
-    const brightest = async () => {
+    const look = async () => {
       const shot = await page.locator("[data-reveal] .placeholder").screenshot();
       return page.evaluate(async (bytes) => {
         const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
         const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
         context.drawImage(bitmap, 0, 0);
-        return context.getImageData(0, 0, bitmap.width, bitmap.height).data.reduce((most, value, index) => (index % 4 === 0 ? Math.max(most, value) : most), 0);
+        const data = context.getImageData(20, 20, bitmap.width - 40, bitmap.height - 40).data;
+        const colors = new Set<number>();
+        let brightest = 0;
+        for (let index = 0; index < data.length; index += 4) {
+          colors.add((data[index]! << 16) + (data[index + 1]! << 8) + data[index + 2]!);
+          brightest = Math.max(brightest, data[index]!);
+        }
+        return { brightest, colors: colors.size };
       }, [...shot]);
     };
-    await expect.poll(brightest).toBeGreaterThan(60);
+    await expect.poll(async () => (await look()).brightest).toBeGreaterThan(60);
+    const lost = await page.locator("[data-reveal] canvas").evaluate(async (canvas: HTMLCanvasElement) => {
+      const gl = canvas.getContext("webgl");
+      const loss = gl?.getExtension("WEBGL_lose_context");
+      if (!loss) return false;
+      const event = new Promise((resolve) => canvas.addEventListener("webglcontextlost", resolve, { once: true }));
+      loss.loseContext();
+      await event;
+      for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+      return true;
+    });
+    test.skip(!lost, "the dots draw without WebGL in this browser");
+    await expect.poll(async () => (await look()).colors).toBeGreaterThan(20);
     await release(page);
   });
+
 });

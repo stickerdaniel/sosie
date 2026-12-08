@@ -19,6 +19,8 @@
   let field = $state.raw<HTMLDivElement>();
   let seen = $state(true);
   let hidden = $state(false);
+  let sheet = $state(0);
+  let flat = false;
   let arrived: string | undefined;
   let measured = 0;
   const timers: ReturnType<typeof setTimeout>[] = [];
@@ -40,6 +42,7 @@
   function dots(placeholder: HTMLDivElement) {
     const node = placeholder.parentElement!;
     const space = room(node);
+    measured = space.width;
     const target = untrack(() => slot);
     const width = Math.floor(Math.min(target.width, space.width));
     const height = Math.floor(Math.min(target.height, space.height));
@@ -48,11 +51,14 @@
     let alive = true;
     let made: Painter | undefined;
     const canvas = placeholder.querySelector("canvas")!;
-    void paint(canvas, width, Math.max(height, Math.floor(space.height)), devicePixelRatio).then((ready) => {
+    void paint(canvas, width, Math.max(height, Math.floor(space.height)), devicePixelRatio, !flat).then((ready) => {
       if (alive) painter = made = ready;
       else ready.dispose?.();
     });
-    const lost = () => (painter = undefined);
+    const lost = () => {
+      flat = true;
+      sheet += 1;
+    };
     canvas.addEventListener("webglcontextlost", lost);
     const watcher = new IntersectionObserver(([entry]) => (seen = entry?.isIntersecting ?? true));
     watcher.observe(node);
@@ -67,6 +73,12 @@
       made?.dispose?.();
       painter = undefined;
     };
+  }
+
+  function resize() {
+    if (!field || room(field).width === measured) return;
+    if (current === "loading") sheet += 1;
+    else if (current !== "done") finish();
   }
 
   function finish() {
@@ -115,15 +127,13 @@
   });
 </script>
 
-<svelte:window
-  onresize={() => {
-    if ((current === "sizing" || current === "revealed") && field && room(field).width !== measured) finish();
-  }}
-/>
+<svelte:window onresize={resize} />
 
 <div class="field" data-reveal={current} bind:this={field}>
   {#if current !== "done"}
-    <div class="placeholder" {@attach dots}><canvas aria-hidden="true"></canvas></div>
+    {#key sheet}
+      <div class="placeholder" {@attach dots}><canvas aria-hidden="true"></canvas></div>
+    {/key}
   {/if}
   {#if image}
     <img src={image.url} width={image.width} height={image.height} alt={image.alt} data-demo-image class="render mx-auto" />

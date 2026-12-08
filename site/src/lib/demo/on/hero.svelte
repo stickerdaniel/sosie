@@ -318,7 +318,7 @@
             </div>
           {/if}
           {#if stage.kind === "image"}
-            <div class="swap flex min-w-0 flex-1 items-center justify-end gap-2.5" inert={swap === "sizing"}>
+            <div class="swap flex min-w-0 flex-1 items-center justify-end gap-2.5" inert={swap !== "done"}>
               {#if banner?.kind === "warnings"}
                 {@const manyWarnings = banner.codes.length > 2}
                 <div class="flex min-w-0 flex-1 items-center gap-2 text-attention" data-demo-banner="warnings">

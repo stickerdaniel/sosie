@@ -175,12 +175,13 @@ function webgl(canvas: HTMLCanvasElement, dots: Float32Array, ratio: number, she
   };
 }
 
-export async function paint(canvas: HTMLCanvasElement, width: number, height: number, ratio: number): Promise<Painter> {
+export async function paint(canvas: HTMLCanvasElement, width: number, height: number, ratio: number, gl: boolean): Promise<Painter> {
   const dots = field(width, height);
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
+  if (!gl) return still(canvas, dots, ratio);
   const scale = Math.min(3, Math.max(1, Math.round(ratio))) as (typeof ATLAS.scales)[number];
   const sheet = new Image();
   const ready = await new Promise<boolean>((resolve) => {

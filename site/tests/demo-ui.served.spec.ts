@@ -159,7 +159,7 @@ test("T0: the page is styled and hydrated, and Enter sets the status", async ({ 
   await open(page, mock);
   expect(sheets.length).toBeGreaterThan(0);
   for (const sheet of sheets) expect(sheet).toEqual({ status: 200, type: "text/css" });
-  expect(await page.locator("form").evaluate((form) => getComputedStyle(form.parentElement!).borderTopLeftRadius)).toBe("20px");
+  expect(await page.locator("[data-demo-frame]").evaluate((frame) => getComputedStyle(frame).borderTopLeftRadius)).toBe("15px");
   mock.handle(answering(COMMENT));
   await enter(page, linkOf(COMMENT));
   await expect.poll(async () => (await probe(page)).status.length).toBeGreaterThan(0);

@@ -3,6 +3,7 @@
   import { mode, systemPrefersMode } from "mode-watcher";
   import { onMount, type Snippet } from "svelte";
   import type { Slot, Theme } from "../../plugins/slots.ts";
+  import GuideRule from "#lib/guide-rule.svelte";
   import Icon from "#lib/icon.svelte";
 
   let { renders, alt, header }: { renders: Slot; alt: Record<Theme, string>; header: Snippet } = $props();
@@ -21,9 +22,13 @@
   const wide = $derived(renders.images[WIDE]!);
 </script>
 
-<div class="rounded-[20px] border border-hairline bg-canvas shadow-card">
-  <div class="rounded-t-[19px] border-b border-hairline bg-canvas-muted">{@render header()}</div>
-  <div data-render-theme={theme} class="dot-grid flex justify-center bg-canvas px-4 py-7 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14">
+<div>
+  {@render header()}
+  <GuideRule />
+  <div
+    data-render-theme={theme}
+    class="dot-grid mx-2 my-[7px] flex justify-center rounded-[15px] bg-canvas-muted px-4 py-7 min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14"
+  >
     <picture>
       {#if forced}
         <source media="(max-width: 899px)" srcset={narrow[forced].webp} width={narrow[forced].width} height={narrow[forced].height} />
@@ -43,7 +48,8 @@
       />
     </picture>
   </div>
-  <div class="flex items-center justify-between gap-2.5 rounded-b-[19px] border-t border-hairline bg-canvas-muted p-2.5">
+  <GuideRule />
+  <div class="flex items-center justify-between gap-2.5 px-2 py-2.5 min-[900px]:px-[13px]">
     <ToggleGroup.Root
       type="single"
       value={theme}

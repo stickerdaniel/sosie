@@ -8,6 +8,7 @@
   import type { Redrawn } from "#lib/sosie/client.ts";
   import type { ErrorFields, Fallback, Progress, Theme, View } from "#lib/sosie/job.ts";
   import CardFrame from "#lib/card-frame.svelte";
+  import GuideRule from "#lib/guide-rule.svelte";
   import Icon from "#lib/icon.svelte";
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
@@ -235,10 +236,10 @@
 </script>
 
 <CardFrame>
-  <div class="overflow-hidden rounded-[20px] border border-hairline bg-canvas shadow-card" data-demo-ready={mounted || undefined}>
+  <div data-demo-ready={mounted || undefined}>
     <form
       novalidate
-      class="border-b border-hairline bg-canvas-muted p-2 min-[900px]:p-2.5"
+      class="px-2 py-3 min-[900px]:px-[13px]"
       onsubmit={(event) => {
         event.preventDefault();
         void start(input);
@@ -273,10 +274,11 @@
     </form>
 
     <p role="status" class="sr-only">{said}</p>
+    <GuideRule />
 
     <div
       data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
-      class="dot-grid grid h-[342px] grid-rows-[auto_minmax(0,1fr)] bg-canvas min-[900px]:h-[472px]"
+      class="dot-grid mx-2 my-[7px] grid h-[342px] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:h-[472px]"
       data-demo-frame
     >
       {#if banner?.kind === "error"}
@@ -316,7 +318,7 @@
       {/if}
 
       <div
-        class="row-start-2 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3.5 focus-visible:-outline-offset-2"
+        class="row-start-2 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3.5 focus-visible:-outline-offset-2 min-[900px]:px-6 min-[900px]:py-4"
         role="region"
         aria-label="Image preview"
         {@attach (node) => { node.tabIndex = stage.kind === "image" || stage.kind === "text" ? 0 : -1; }}
@@ -364,8 +366,9 @@
       </div>
     </div>
 
-    <div class="@container flex flex-wrap items-center justify-between gap-2.5 border-t border-hairline bg-canvas-muted p-2.5 max-[480px]:gap-1.5">
-      <div class="flex max-w-full flex-wrap items-center gap-2 @max-[334px]:gap-1.5" class:opacity-50={!controlsReady}>
+    <GuideRule />
+    <div class="@container flex flex-wrap items-center justify-between gap-2.5 px-2 py-2.5 max-[480px]:gap-1.5 min-[900px]:px-[13px]">
+      <div class="flex max-w-full flex-wrap items-center gap-2 min-[900px]:gap-3.5 @max-[334px]:gap-1.5" class:opacity-50={!controlsReady}>
         <ToggleGroup.Root
           type="single"
           bind:value={() => shownTheme ?? "", (value) => {
@@ -379,7 +382,7 @@
           class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
         >
           {#each ["dark", "light"] as const as item (item)}
-            <ToggleGroup.Item value={item} class="render-toggle @max-[334px]:min-h-[25px] @max-[334px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
+            <ToggleGroup.Item value={item} class="render-toggle @max-[334px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
           {/each}
         </ToggleGroup.Root>
         <ToggleGroup.Root
@@ -395,7 +398,7 @@
           class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
         >
           {#each [NARROW, WIDE] as item (item)}
-            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[334px]:min-h-[25px] @max-[334px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
+            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[334px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
           {/each}
         </ToggleGroup.Root>
       </div>

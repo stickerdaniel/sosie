@@ -1072,6 +1072,28 @@ test.describe("reveal", () => {
     expect(await width(page, "[data-demo-image]")).toBe(587);
   });
 
+  test("a lost WebGL context during the reveal ends it with the image and its actions", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    for (const phase of ["sizing", "revealed"]) {
+      await hold(page, mock);
+      await page.evaluate((phase) => {
+        const watcher = new MutationObserver(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>(`[data-reveal="${phase}"] canvas`);
+          if (!canvas) return;
+          watcher.disconnect();
+          canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+        });
+        watcher.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+      }, phase);
+      await release(page);
+      await expect(page.locator("[data-demo-image]")).toHaveCSS("opacity", "1");
+      await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
+      const action = page.getByRole("button", { name: "Open full size" });
+      await action.focus();
+      await expect(action).toBeFocused();
+    }
+  });
+
   test("the dots take the color of the render theme, and stay after a lost WebGL context", async ({ page, mock }) => {
     await open(page, mock, { now: LINE.now, width: 1011 });
     await page.getByRole("radio", { name: "Dark" }).click();

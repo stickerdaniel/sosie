@@ -42,9 +42,9 @@
   function dots(placeholder: HTMLDivElement) {
     const node = placeholder.parentElement!;
     const space = room(node);
-    measured = space.width;
     const target = untrack(() => slot);
     const width = Math.floor(Math.min(target.width, space.width));
+    measured = width;
     const height = Math.floor(Math.min(target.height, space.height));
     node.style.setProperty("--slot-w", `${width}px`);
     node.style.setProperty("--slot-h", `${height}px`);
@@ -56,8 +56,10 @@
       else ready.dispose?.();
     });
     const lost = () => {
-      flat = true;
-      sheet += 1;
+      if (current === "loading") {
+        flat = true;
+        sheet += 1;
+      } else finish();
     };
     canvas.addEventListener("webglcontextlost", lost);
     const watcher = new IntersectionObserver(([entry]) => (seen = entry?.isIntersecting ?? true));
@@ -76,9 +78,12 @@
   }
 
   function resize() {
-    if (!field || room(field).width === measured) return;
+    if (!field || current === "done") return;
+    const space = room(field).width;
+    const width = current === "loading" ? Math.floor(Math.min(slot.width, space)) : Math.min(image?.width ?? space, space);
+    if (width === measured) return;
     if (current === "loading") sheet += 1;
-    else if (current !== "done") finish();
+    else finish();
   }
 
   function finish() {
@@ -92,8 +97,8 @@
       current = "done";
       return;
     }
-    measured = room(field).width;
-    const width = Math.min(shown.width, measured);
+    const width = Math.min(shown.width, room(field).width);
+    measured = width;
     field.style.setProperty("--w", `${width}px`);
     field.style.setProperty("--h", `${(shown.height * width) / shown.width}px`);
     current = "sizing";

@@ -49,6 +49,7 @@ export const test = base.extend<{ auth: Servers; api: Mock }, { servers: Servers
       servers.stub.authorize = "skip";
       servers.stub.issues.length = 0;
       servers.stub.overrides.length = 0;
+      for (const list of [servers.stub.calls, servers.stub.pairs, servers.stub.revoked]) list.length = 0;
       for (const release of servers.stub.held.splice(0)) release();
       await use(servers);
     },

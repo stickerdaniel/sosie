@@ -44,3 +44,23 @@ test("the build writes exactly _worker.js and the fixed _routes.json, with the S
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test("SOSIE_AUTH_CLIENT_ID replaces the client id of auth.json, and an invalid one fails the build", async () => {
+  const out = mkdtempSync(join(tmpdir(), "sosie-auth-"));
+  process.env.SOSIE_BUILD_SHA = "cd".repeat(20);
+  try {
+    process.env.SOSIE_AUTH_CLIENT_ID = "Ov23liPREVIEWCLIENT01";
+    await writeWorker(SITE, out);
+    const worker = (await import(`${pathToFileURL(join(out, "_worker.js")).href}?preview`)).default as {
+      fetch(request: Request, env: Env, ctx: Context): Promise<Response>;
+    };
+    const config = await worker.fetch(new Request("https://sosie.page/auth/config"), { ASSETS: { fetch: async () => new Response("") } }, { waitUntil: () => {} });
+    assert.equal(((await config.json()) as { clientId: string }).clientId, "Ov23liPREVIEWCLIENT01");
+    process.env.SOSIE_AUTH_CLIENT_ID = "not an id";
+    await assert.rejects(writeWorker(SITE, out), /no OAuth client id/);
+  } finally {
+    delete process.env.SOSIE_BUILD_SHA;
+    delete process.env.SOSIE_AUTH_CLIENT_ID;
+    rmSync(out, { recursive: true, force: true });
+  }
+});

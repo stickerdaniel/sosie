@@ -27,8 +27,9 @@ const CLIENT_ID = /^[A-Za-z0-9.]{16,40}$/;
 
 export async function writeWorker(site: string, out: string): Promise<void> {
   const sha = commit(join(site, ".."));
-  const { clientId } = JSON.parse(readFileSync(join(site, "auth.json"), "utf8")) as { clientId: unknown };
-  if (typeof clientId !== "string" || !CLIENT_ID.test(clientId)) throw new Error(`auth.json: ${JSON.stringify(clientId)} is no OAuth client id`);
+  const { clientId: configured } = JSON.parse(readFileSync(join(site, "auth.json"), "utf8")) as { clientId: unknown };
+  const clientId = process.env.SOSIE_AUTH_CLIENT_ID || configured;
+  if (typeof clientId !== "string" || !CLIENT_ID.test(clientId)) throw new Error(`auth.json or SOSIE_AUTH_CLIENT_ID: ${JSON.stringify(clientId)} is no OAuth client id`);
   const headers = [...(expectedHeaders(readFileSync(join(site, "static/_headers"), "utf8"), "/auth/health") as Map<string, string>)];
   if (!headers.some(([name]) => name === "content-security-policy")) throw new Error("static/_headers: no Content-Security-Policy applies to /auth/*");
 

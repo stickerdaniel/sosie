@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
-import { expect, test } from "./fixtures.ts";
+import { authorize, expect, test } from "./fixtures.ts";
 
 const OUT = process.env.SOSIE_MEDIA;
 const COMMENT = trace("issue-comment");
@@ -34,7 +34,7 @@ for (const width of [1440, 390] as const) {
       await expect(offer).toBeVisible();
       await shot(page, `quota-${width}-${theme}`);
       api.handle(sequence(COMMENT.exchanges));
-      await offer.click();
+      await authorize(page, () => offer.click());
       await expect(page.getByText("Signed in as")).toBeVisible({ timeout: 15_000 });
       await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(1500);

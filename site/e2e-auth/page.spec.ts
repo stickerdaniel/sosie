@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { type Mock, sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
-import { counted, expect, observe, storageReads, test } from "./fixtures.ts";
+import { authorize, counted, expect, observe, storageReads, test } from "./fixtures.ts";
 
 const COMMENT = trace("issue-comment");
 const LINK = "link" in COMMENT.input ? COMMENT.input.link : "";
@@ -31,7 +31,7 @@ async function signIn(page: Page, api: Mock, path = "/"): Promise<void> {
   await expect(control(page, "sign-in")).toBeAttached();
   api.requests.length = 0;
   api.handle(sequence(COMMENT.exchanges));
-  await control(page, "sign-in").dispatchEvent("click");
+  await authorize(page, () => control(page, "sign-in").dispatchEvent("click"));
   await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
 }
 
@@ -109,7 +109,7 @@ test.describe("sign-in in the page", () => {
     await open(page);
     rateLimited(api);
     await submit(page);
-    await control(page, "sign-in").dispatchEvent("click");
+    await authorize(page, () => control(page, "sign-in").dispatchEvent("click"));
     await expect(tab(page)).toHaveAttribute("data-auth-notice", "cancelled", { timeout: 15_000 });
     expect(auth.proxy.count("/auth/exchange")).toBe(0);
     expect(await observe(page.context())).toMatchObject({});

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { type Mock, sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
-import { expect, observe, test } from "./fixtures.ts";
+import { authorize, expect, observe, test } from "./fixtures.ts";
 import type { Servers } from "./servers.ts";
 
 const COMMENT = trace("issue-comment");
@@ -29,7 +29,7 @@ async function signIn(page: Page, api: Mock, auth: Servers): Promise<void> {
   await open(page);
   await refused(page, api);
   api.handle(sequence(COMMENT.exchanges));
-  await control(page, "sign-in").click();
+  await authorize(page, () => control(page, "sign-in").click());
   await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
 }
 
@@ -53,11 +53,13 @@ test.describe("sign-in states in the page", () => {
     await open(page);
     await refused(page, api);
     const config = auth.proxy.hold("/auth/config", "before");
-    await control(page, "sign-in").click();
-    await expect(control(page, "sign-in")).toBeDisabled();
-    await control(page, "sign-in").dispatchEvent("click");
-    await config.reached;
-    config.release();
+    await authorize(page, async () => {
+      await control(page, "sign-in").click();
+      await expect(control(page, "sign-in")).toBeDisabled();
+      await control(page, "sign-in").dispatchEvent("click");
+      await config.reached;
+      config.release();
+    });
     await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
     expect(auth.proxy.count("/auth/config")).toBe(1);
     expect(auth.stub.calls.filter((call) => call === "GET /login/oauth/authorize")).toHaveLength(1);
@@ -68,7 +70,7 @@ test.describe("sign-in states in the page", () => {
     auth.stub.overrides.push((form) => (form.has("code") ? { status: 503 } : undefined));
     await open(page);
     await refused(page, api);
-    await control(page, "sign-in").click();
+    await authorize(page, () => control(page, "sign-in").click());
     await expect(tab(page)).toHaveAttribute("data-auth-notice", "incomplete", { timeout: 15_000 });
     await expect(page.getByText("Sign-in did not complete, try again.")).toBeVisible();
     const after = await observe(context);
@@ -76,7 +78,7 @@ test.describe("sign-in states in the page", () => {
     expect(auth.stub.pairs).toHaveLength(0);
     auth.stub.overrides.length = 0;
     await refused(page, api);
-    await control(page, "sign-in").click();
+    await authorize(page, () => control(page, "sign-in").click());
     await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
   });
 

@@ -59,6 +59,13 @@ export const test = base.extend<{ auth: Servers; api: Mock }, { servers: Servers
 
 export { expect };
 
+export async function authorize(page: Page, start: () => Promise<void>): Promise<void> {
+  const origin = new URL(page.url()).origin;
+  const landed = page.waitForURL((url) => url.origin === origin && url.searchParams.has("state"), { waitUntil: "load" });
+  await start();
+  await landed;
+}
+
 export async function observe(context: BrowserContext): Promise<Observation> {
   const seen: Observation = {};
   for (const cookie of await context.cookies()) {

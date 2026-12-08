@@ -887,6 +887,7 @@ test("the handles resize the preview, and a reload draws the stored height in it
   });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-first-frame", String(start + 96));
+  await expect(top).toHaveAttribute("aria-valuenow", String(start + 96));
   await top.focus();
   await page.keyboard.press("Enter");
   expect(await height()).toBe(start);
@@ -911,6 +912,7 @@ test("the handles resize the preview, and a reload draws the stored height in it
   await expect(bottom).toHaveCSS("outline-style", "none");
   await page.keyboard.press("ArrowDown");
   expect(await height()).toBe(start + 16);
+  await expect(bottom).toHaveCSS("outline-style", "solid");
   await page.mouse.move(x, below + 16);
   await page.mouse.down();
   await page.mouse.move(x, below + 18);

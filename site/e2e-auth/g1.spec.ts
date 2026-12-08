@@ -53,12 +53,21 @@ async function signIn(page: Page, auth: Servers, issue?: typeof SHORT): Promise<
   return attempt;
 }
 
+async function written(page: Page, attempt: string, out = false): Promise<void> {
+  await expect.poll(async () => {
+    const seen = await observe(page.context());
+    return seen.sosie_try?.value === attempt && (!out || seen.sosie_out !== undefined);
+  }, { message: "the jar shows the page's own cookie writes" }).toBe(true);
+}
+
 async function prepare(subject: Subject, page: Page, auth: Servers): Promise<Record<string, unknown>> {
   const signedIn = (await observe(page.context())).sosie_signed_in !== undefined;
   if (subject === "logout") {
     if (!signedIn) await signIn(page, auth);
-    await page.evaluate((value) => g1.writeTry(value), pkce().attempt);
+    const attempt = pkce().attempt;
+    await page.evaluate((value) => g1.writeTry(value), attempt);
     await page.evaluate(() => g1.writeOut());
+    await written(page, attempt, true);
     return {};
   }
   if (subject === "rotation") {
@@ -69,6 +78,7 @@ async function prepare(subject: Subject, page: Page, auth: Servers): Promise<Rec
   const { verifier, attempt } = pkce();
   const code = auth.stub.mint(verifier);
   await page.evaluate((value) => g1.writeTry(value), attempt);
+  await written(page, attempt);
   await auth.budget();
   return { code, verifier, attempt };
 }

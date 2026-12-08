@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
@@ -21,7 +20,7 @@ type Probe = { made: number; terminated: number; live: string[]; status: string[
 
 declare global {
   interface Window {
-    probe: { made: number; terminated: number; live: Set<string>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
+    probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
   }
 }
 
@@ -38,7 +37,7 @@ test.beforeEach(async ({ page }) => {
     if ("authorization" in request.headers()) authorized.push(request.url());
   });
   await page.addInitScript(() => {
-    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), status: [], links: [], gate: { holding: false, held: [] } };
+    const probe: Window["probe"] = { made: 0, terminated: 0, live: new Set(), blobs: new Map(), status: [], links: [], gate: { holding: false, held: [] } };
     window.probe = probe;
     const Original = window.Worker;
     window.Worker = class extends Original {
@@ -62,6 +61,7 @@ test.beforeEach(async ({ page }) => {
     URL.createObjectURL = (blob) => {
       const url = create(blob);
       probe.live.add(url);
+      probe.blobs.set(url, blob);
       return url;
     };
     URL.revokeObjectURL = (url) => {
@@ -120,7 +120,12 @@ async function png(page: Page): Promise<string> {
   await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download PNG" }).click();
-  return createHash("sha256").update(readFileSync(await (await download).path())).digest("hex");
+  return page.evaluate(async (url) => {
+    const blob = window.probe.blobs.get(url);
+    if (!(blob instanceof Blob)) throw new Error(`Download PNG points at ${url}, which is no Blob URL`);
+    const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }, (await download).url());
 }
 
 async function natural(page: Page) {

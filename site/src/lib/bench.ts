@@ -78,7 +78,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
         store(clamp(height()));
         return;
       }
-      if (event.type !== "pointerup") return;
+      if (event.type !== "pointerup" || event.pointerType === "mouse") return;
       if (lastTap !== undefined && event.timeStamp - lastTap < TAP_MS) {
         lastTap = undefined;
         reset();
@@ -103,6 +103,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
     node.addEventListener("pointerup", up);
     node.addEventListener("pointercancel", up);
     node.addEventListener("keydown", key);
+    node.addEventListener("dblclick", reset);
     addEventListener("pointerdown", elsewhere, true);
     addEventListener(CHANGED, describe);
     addEventListener("resize", describe);
@@ -112,6 +113,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
       node.removeEventListener("pointerup", up);
       node.removeEventListener("pointercancel", up);
       node.removeEventListener("keydown", key);
+      node.removeEventListener("dblclick", reset);
       removeEventListener("pointerdown", elsewhere, true);
       removeEventListener(CHANGED, describe);
       removeEventListener("resize", describe);

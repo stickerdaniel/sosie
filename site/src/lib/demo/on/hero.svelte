@@ -20,6 +20,10 @@
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
   import { slot } from "./slot.ts";
   import Stop from "./stop.svelte";
+  import Account from "./account.svelte";
+  import Notices from "./notices.svelte";
+  import Offer from "./offer.svelte";
+  import { onSignOut } from "./session.ts";
 
   let { renders, alt }: HeroProps = $props();
 
@@ -256,7 +260,17 @@
     const values = takeAddress() ? new URL(location.href).searchParams.getAll("url") : [];
     if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, true);
     else warm();
-    return () => narrowViewport.removeEventListener("change", follow);
+    const forget = onSignOut(() => {
+      current += 1;
+      dropPending();
+      revoke();
+      strip = undefined;
+      stage = { kind: "empty" };
+    });
+    return () => {
+      forget();
+      narrowViewport.removeEventListener("change", follow);
+    };
   });
 
   onDestroy(() => {
@@ -315,10 +329,11 @@
         <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
       </div>
       {#if error && !QUIET.has(error.code)}
-        <div id="demo-url-error" role="alert" class="mt-2 flex min-h-7 items-center gap-2 px-1 text-[13px] leading-[1.35] font-medium text-danger" data-demo-error>
+        <div id="demo-url-error" role="alert" class="mt-2 flex min-h-7 flex-wrap items-center gap-2 px-1 text-[13px] leading-[1.35] font-medium text-danger" data-demo-error>
           <Icon name={RATE.has(error.code) ? "clock" : "alert"} />
           {#if RATE.has(error.code)}
             <Stop {error} />
+            <Offer {error} />
           {:else}
             <span class="min-w-0 flex-1">{errorCopy(error.code)}</span>
           {/if}
@@ -348,9 +363,10 @@
       <div
         data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
         bind:this={frame}
-        class="dot-grid grid h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:h-[var(--bench-h,472px)]"
+        class="dot-grid flex h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] flex-col overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:h-[var(--bench-h,472px)]"
         data-demo-frame
       >
+        <Notices />
         {#if banner?.kind === "fallback"}
           <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
             <span class="text-accent"><Icon name="info" /></span>
@@ -362,7 +378,7 @@
         {/if}
 
         <div
-          class="row-start-2 min-h-0 overflow-y-auto overscroll-y-contain rounded-[15px] px-3 py-3.5 focus-visible:-outline-offset-2 min-[900px]:px-6 min-[900px]:py-4"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain rounded-[15px] px-3 py-3.5 focus-visible:-outline-offset-2 min-[900px]:px-6 min-[900px]:py-4"
           role="region"
           aria-label="Image preview"
           {...{ tabindex: stage.kind === "busy" || stage.kind === "empty" ? -1 : 0 }}
@@ -474,6 +490,7 @@
         ><Icon name="download" size={14} /><span class="@max-[334px]:hidden @min-[576px]:hidden">PNG</span><span class="hidden @min-[576px]:inline">Download PNG</span></a>
       </div>
     </div>
+    <Account />
   </div>
 </CardFrame>
 

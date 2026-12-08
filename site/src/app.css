@@ -248,6 +248,14 @@
   @apply flex items-center gap-2.5 border-b border-hairline px-3 py-2.5 text-[13px] leading-[1.4] text-fg;
 }
 
+@utility auth-ghost {
+  @apply cursor-pointer px-0.5 text-[13px] font-semibold whitespace-nowrap text-accent disabled:cursor-default disabled:opacity-60;
+}
+
+@utility auth-link {
+  @apply font-semibold text-accent underline underline-offset-2;
+}
+
 @utility icon-line {
   @apply shrink-0 fill-none stroke-current stroke-[1.5];
   stroke-linecap: round;

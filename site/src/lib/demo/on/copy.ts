@@ -41,6 +41,8 @@ export const ERROR_COPY: Record<string, string> = {
   "request-budget-exceeded": "This link needs more than 30 GitHub requests, which is more than the demo allows.",
   "review-outdated": "The review comment no longer fits the pull request's diff.",
   "rate-limited": "GitHub's hourly limit for your network is used up.",
+  "auth-changed": "The sign-in changed, submit again.",
+  "auth-unavailable": "The GitHub sign-in is temporarily unavailable. Retry, or sign out to continue without it.",
   "rate-limited-secondary": "GitHub asked for a pause after too many requests in a short time.",
   forbidden: "GitHub refused access to this link.",
   "not-found-or-private": "GitHub found nothing public at this link. Private repositories need sign-in, which the demo does not offer.",

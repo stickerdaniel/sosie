@@ -25,7 +25,7 @@ export type Notice =
 
 export type View = { tab: Tab; out: Out; notice: Notice | undefined; busy: boolean };
 
-export type Admit = { kind: "auth"; token: string; sid: string; id: number } | { kind: "anon" } | { kind: "refused"; notice: Notice | "unavailable" | "signed-out" };
+export type Admit = { kind: "auth"; token: string; sid: string; id: number } | { kind: "anon" } | { kind: "refused"; notice: "changed" | "unavailable" };
 
 export type Settle = "idle" | "confirmed" | "unconfirmed" | "unknown";
 
@@ -47,7 +47,7 @@ export type Deps = {
   sender: (life: AbortSignal) => Send;
   storage: () => Storage;
   random: (bytes: number) => Uint8Array;
-  digest: (data: Uint8Array) => Promise<ArrayBuffer>;
+  digest: (data: Uint8Array<ArrayBuffer>) => Promise<ArrayBuffer>;
   hash: (token: string) => Promise<string>;
   channel: { post(): void; listen(handler: () => void): void } | undefined;
   places: Places;
@@ -115,8 +115,9 @@ export function createController(deps: Deps) {
   let authGeneration = 0;
   let life = new AbortController();
   let waiting: { resolve(admit: Admit): void; anon: boolean } | undefined;
+  let announce = false;
   const listeners = new Set<(view: View) => void>();
-  const identityListeners = new Set<() => void>();
+  const identityListeners = new Set<(tab: Tab) => void>();
 
   const view = (): View => ({ tab, out, notice, busy });
   const render = () => {
@@ -125,7 +126,7 @@ export function createController(deps: Deps) {
   const send = (route: Parameters<Send>[0], body?: Record<string, unknown>) => deps.sender(life.signal)(route, body);
   const changed = () => {
     authGeneration += 1;
-    for (const listener of identityListeners) listener();
+    for (const listener of identityListeners) listener(tab);
   };
 
   function localSignOut(): void {
@@ -183,6 +184,10 @@ export function createController(deps: Deps) {
     if (!deps.locks) return { kind: "timeout" };
     let sent = false;
     const held = await holder(deps.locks, life.signal, deps.waitMs)(async (): Promise<HoldEnd<T>> => {
+      if (announce) {
+        announce = false;
+        deps.channel?.post();
+      }
       if (generation !== lifeGeneration) return { kind: "cancelled" };
       const first = await settle();
       sent ||= first.sent;
@@ -195,7 +200,8 @@ export function createController(deps: Deps) {
         return { kind: "ran", settle: first.settle, value: undefined, sent };
       }
     }).catch(() => ({ kind: "ran", value: { kind: "cancelled" } as HoldEnd<T> }) as const);
-    if (sent) deps.channel?.post();
+    if (sent || announce) deps.channel?.post();
+    announce = false;
     if (held.kind === "ran") return held.value.kind === "cancelled" || generation !== lifeGeneration ? { kind: "cancelled" } : held.value;
     if (held.kind === "cancelled" || generation !== lifeGeneration) return { kind: "cancelled" };
     again = true;
@@ -345,8 +351,12 @@ export function createController(deps: Deps) {
     out = "clicked";
     notice = undefined;
     localSignOut();
-    deps.channel?.post();
+    announce = true;
     reconcile();
+    if (busy && announce && !deps.locks) {
+      announce = false;
+      deps.channel?.post();
+    }
   }
 
   function retry(): void {
@@ -494,7 +504,7 @@ export function createController(deps: Deps) {
     }
     const target = returnPath(record.return, deps.places.origin);
     const current = withoutOAuth(address);
-    const moved = `${current.pathname}${current.search}` !== target;
+    const moved = new URL(target, deps.places.origin).pathname !== current.pathname;
     if (!moved) deps.places.rewrite(target);
     if (withError) {
       notice = "cancelled";
@@ -516,7 +526,16 @@ export function createController(deps: Deps) {
       }
       if (end.settle === "unconfirmed" || end.settle === "unknown") return;
       if (answer?.kind === "answer" && answer.status === 200 && object(answer.body)?.ok === true) {
-        if (moved) deps.places.replace(target);
+        if (moved) {
+          deps.places.replace(target);
+          return;
+        }
+        const marker = deps.jar.read().marker;
+        if (marker && generation === lifeGeneration) {
+          tab = { kind: "restoring", sid: marker };
+          const restored = await hold(generation, (markSent) => restorePayload(generation, marker, markSent));
+          if (restored.kind !== "ran" && tab.kind === "restoring") tab = { kind: "anon" };
+        }
         return;
       }
       if (answer?.kind === "answer" && answer.status === 409) notice = "replaced";
@@ -532,10 +551,7 @@ export function createController(deps: Deps) {
       if (tab.expiresAt - deps.now() > USABLE_MS) return { kind: "auth", token: tab.token, sid: tab.sid, id: tab.id };
       return { kind: "refused", notice: "unavailable" };
     }
-    if (tab.kind === "anon" && anonAtArrival) {
-      if (deps.jar.read().out) return { kind: "refused", notice: "signed-out" };
-      return { kind: "anon" };
-    }
+    if (tab.kind === "anon" && anonAtArrival) return { kind: "anon" };
     return { kind: "refused", notice: tab.kind === "unavailable" ? "unavailable" : "changed" };
   }
 
@@ -583,7 +599,7 @@ export function createController(deps: Deps) {
       listener(view());
       return () => listeners.delete(listener);
     },
-    onIdentity(listener: () => void) {
+    onIdentity(listener: (tab: Tab) => void) {
       identityListeners.add(listener);
       return () => identityListeners.delete(listener);
     },

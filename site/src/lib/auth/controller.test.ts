@@ -10,6 +10,9 @@ type Call = { route: Route; body: Record<string, unknown> | undefined; answer(se
 class FakeLocks implements Locks {
   #queue: Array<() => void> = [];
   #held = false;
+  get held(): boolean {
+    return this.#held;
+  }
   hold(): () => void {
     this.#held = true;
     return () => this.#next();
@@ -85,7 +88,7 @@ function harness(cookies: Partial<Seen> = {}) {
     random: (bytes) => new Uint8Array(bytes).fill(7),
     digest: async () => new ArrayBuffer(32),
     hash: async (token) => token.slice(0, 16).padEnd(16, "0"),
-    channel: { post: () => void posted.push(1), listen: (handler) => (heard = handler) },
+    channel: { post: () => void posted.push(locks.held ? 1 : 0), listen: (handler) => (heard = handler) },
     places: { origin: "https://sosie.page", here: () => new URL("https://sosie.page/"), replace: () => undefined, rewrite: () => undefined, assign: () => undefined },
     now: () => 1_800_000_000_000,
     waitMs: 50,
@@ -259,4 +262,22 @@ test("the landing helpers keep the nested url and refuse foreign returns", () =>
   assert.equal(withoutOAuth(url).search, "?url=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F1%3Fcode%3Dx%23discussion_r1");
   for (const raw of ["//evil.example/", "https://evil.example/", "/auth/session", "/\\evil"]) assert.equal(returnPath(raw, "https://sosie.page"), "/");
   assert.equal(returnPath("/about?x=1", "https://sosie.page"), "/about?x=1");
+});
+
+test("a sign-out click tells other tabs only once its own lock hold has started", async () => {
+  const h = harness({ marker: SID });
+  h.controller.start();
+  (await h.nextCall()).answer(ok(grant()));
+  await h.idle();
+  h.posted.length = 0;
+  h.controller.signOut();
+  const logout = await h.nextCall();
+  assert.equal(logout.route, "/auth/logout");
+  assert.deepEqual(h.posted, [1]);
+  logout.answer(ok({ cleared: true }), () => {
+    h.jar.out = false;
+    h.jar.marker = undefined;
+  });
+  await h.idle();
+  assert.equal(h.controller.view().out, "confirmed");
 });

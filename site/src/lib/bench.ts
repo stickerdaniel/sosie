@@ -54,6 +54,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
 
     let drag: { y: number; height: number; id: number; moved: boolean } | undefined;
     let lastTap: number | undefined;
+    let clicks = 0;
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
       event.preventDefault();
@@ -73,6 +74,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
       if (drag?.id !== event.pointerId) return;
       const { moved } = drag;
       drag = undefined;
+      clicks = moved || event.type !== "pointerup" ? 0 : clicks + 1;
       if (moved) {
         lastTap = undefined;
         store(clamp(height()));
@@ -83,6 +85,9 @@ export function benchHandle({ edge, frame }: BenchResize) {
         lastTap = undefined;
         reset();
       } else lastTap = event.timeStamp;
+    };
+    const doubleClick = () => {
+      if (clicks >= 2) reset();
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Enter") {
@@ -103,7 +108,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
     node.addEventListener("pointerup", up);
     node.addEventListener("pointercancel", up);
     node.addEventListener("keydown", key);
-    node.addEventListener("dblclick", reset);
+    node.addEventListener("dblclick", doubleClick);
     addEventListener("pointerdown", elsewhere, true);
     addEventListener(CHANGED, describe);
     addEventListener("resize", describe);
@@ -113,7 +118,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
       node.removeEventListener("pointerup", up);
       node.removeEventListener("pointercancel", up);
       node.removeEventListener("keydown", key);
-      node.removeEventListener("dblclick", reset);
+      node.removeEventListener("dblclick", doubleClick);
       removeEventListener("pointerdown", elsewhere, true);
       removeEventListener(CHANGED, describe);
       removeEventListener("resize", describe);

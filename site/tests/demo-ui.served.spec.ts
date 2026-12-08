@@ -893,7 +893,15 @@ test("the handles resize the preview, and a reload draws the stored height in it
   expect(await stored()).toBeNull();
   await page.keyboard.press("ArrowUp");
   expect(await height()).toBe(start + 16);
-  await bottom.dispatchEvent("dblclick");
+  await bottom.scrollIntoViewIfNeeded();
+  const handle = (await bottom.boundingBox())!;
+  const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+  await page.mouse.click(x, y);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.move(x, y + 40, { steps: 4 });
+  await page.mouse.up({ clickCount: 2 });
+  expect(await height()).toBe(start + 56);
+  await page.mouse.dblclick(x, y + 40);
   expect(await height()).toBe(start);
   expect(await stored()).toBeNull();
 });

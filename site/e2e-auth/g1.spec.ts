@@ -130,7 +130,8 @@ async function begin(subject: Subject, context: BrowserContext, auth: Servers, m
 }
 
 function allowed(run: { old: Observation; steps: Observation[] }, seen: Observation, subject: Subject, label: string): void {
-  expect([run.old, ...run.steps].some((candidate) => same(seen, candidate)), `${label}: ${report("seen", seen)} is old, a prefix or complete`).toBe(true);
+  const candidates = [run.old, ...run.steps];
+  expect(candidates.some((candidate) => same(seen, candidate)), `${label}: ${report("seen", seen)} is old, a prefix or complete; ${candidates.map((candidate, index) => report(`candidate ${index}`, candidate)).join("; ")}`).toBe(true);
   if (subject === "logout" && seen.sosie_out === undefined) expect(seen["__Secure-sosie_session"], `${label}: no prefix removes the tombstone while the session stays`).toBeUndefined();
 }
 

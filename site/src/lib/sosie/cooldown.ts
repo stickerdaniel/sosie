@@ -51,8 +51,14 @@ export type Listener = {
   ended(ended: Ended): void;
 };
 
+export type Bearer = { token: string; identity: string; admit(): boolean };
+
+export const AUTH_CHANGED = "auth-changed";
+
 type Live = {
   jobId: number;
+  identity: string;
+  admit: (() => boolean) | undefined;
   worker: JobWorker;
   settle: ((result: Submitted) => void) | undefined;
   done: boolean;
@@ -65,7 +71,8 @@ export const FIRST_MESSAGE_MS = 15_000;
 const none = { fetches: 0, answers: 0, delivered: 0, read: 0 };
 
 export class Jobs {
-  state: Block | undefined;
+  private readonly states = new Map<string, Block>();
+  private identity = "anon";
   private current: Live | undefined;
   private spare: JobWorker | undefined;
   private next = 1;
@@ -76,10 +83,25 @@ export class Jobs {
     private readonly firstMessageMs = FIRST_MESSAGE_MS,
   ) {}
 
-  submit(input: string | JobSource, frozen = false, draw?: Draw, listener?: Listener): Promise<Submitted> {
+  get state(): Block | undefined {
+    return this.states.get(this.identity);
+  }
+
+  set state(block: Block | undefined) {
+    this.keep(this.identity, block);
+  }
+
+  private keep(identity: string, block: Block | undefined): void {
+    if (block) this.states.set(identity, block);
+    else this.states.delete(identity);
+  }
+
+  submit(input: string | JobSource, frozen = false, draw?: Draw, listener?: Listener, bearer?: Bearer): Promise<Submitted> {
     this.cancel();
+    this.identity = bearer?.identity ?? "anon";
     const nowMs = this.clock.now();
-    const source = typeof input === "string" ? { link: input } : input;
+    const plain = typeof input === "string" ? { link: input } : input;
+    const source = bearer && "link" in plain ? { ...plain, token: bearer.token } : plain;
     const block = "link" in source ? active(this.state, nowMs) : undefined;
     if (block?.kind === "full") {
       const remaining = block.code === "rate-limited" ? 0 : undefined;
@@ -97,7 +119,7 @@ export class Jobs {
       return Promise.resolve({ ...none, error: { code: "worker-failed", message, sosieError: false } });
     }
     return new Promise((settle) => {
-      const live: Live = { jobId, worker, settle, done: false, listener, timer: undefined };
+      const live: Live = { jobId, identity: this.identity, admit: bearer?.admit, worker, settle, done: false, listener, timer: undefined };
       this.current = live;
       worker.addEventListener("message", ({ data }) => this.receive(live, worker, data));
       worker.addEventListener("error", () => this.failed(live, "the worker failed to load or threw"));
@@ -186,7 +208,7 @@ export class Jobs {
       return;
     }
     live.done = true;
-    if ("error" in data.result) this.state = record(this.state, data.result.error);
+    if ("error" in data.result) this.keep(live.identity, record(this.states.get(live.identity), data.result.error));
     const settle = live.settle;
     live.settle = undefined;
     settle?.(data.result);
@@ -194,13 +216,20 @@ export class Jobs {
 
   private decide(live: Live, budget: number): void {
     const { jobId } = live;
+    if (live.admit && !live.admit()) {
+      this.end();
+      live.settle?.({ ...none, error: { code: AUTH_CHANGED, message: "the sign-in changed before the job started", sosieError: false } });
+      live.settle = undefined;
+      return;
+    }
     const nowMs = this.clock.now();
-    if (admits(this.state, budget, nowMs)) {
-      this.state = reserve(active(this.state, nowMs), budget);
+    const state = this.states.get(live.identity);
+    if (admits(state, budget, nowMs)) {
+      this.keep(live.identity, reserve(active(state, nowMs), budget));
       this.post(live, { jobId, decision: "go" });
       return;
     }
-    const block = active(this.state, nowMs)!;
+    const block = active(state, nowMs)!;
     const remaining = block.kind === "partial" ? block.remaining : 0;
     this.post(live, { jobId, decision: "stop", code: "rate-limited", remaining, reset: block.reset, waitSeconds: waitSeconds(block, nowMs) });
   }

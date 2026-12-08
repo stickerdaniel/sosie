@@ -57,9 +57,9 @@ export function benchHandle({ edge, frame }: BenchResize) {
     let lastTap: number | undefined;
     let clicks = 0;
     const down = (event: PointerEvent) => {
+      node.dataset.pointer = "";
       if (event.button !== 0) return;
       event.preventDefault();
-      node.dataset.pointer = "";
       node.focus({ preventScroll: true });
       node.setPointerCapture(event.pointerId);
       drag = { y: event.clientY, height: height(), id: event.pointerId, moved: false };

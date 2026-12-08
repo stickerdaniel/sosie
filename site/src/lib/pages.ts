@@ -105,16 +105,39 @@ const browserOn: Inline[] = [
   ", and loads fonts from sosie.page when the text needs them. Your browser draws the image itself, and sosie.page stores neither the link nor the image. The page puts the link into its address as ?url=, so a reload or a shared address sends the link to sosie.page like any other address.",
 ];
 
+const AUTHORIZED = { text: "authorized apps settings", href: "https://github.com/settings/applications" };
+
+const signIn: Block = {
+  heading: "Signing in with GitHub",
+  paragraphs: [
+    ["Signing in is optional. The demo offers it only after GitHub's hourly limit for your network address is used up. The sign-in asks GitHub for no scope, so it reads public data only."],
+    [
+      "After you sign in, sosie.page keeps an encrypted session cookie that only its /auth endpoints receive, for up to 6 months without use. While the page is open, it holds an 8-hour GitHub access token in memory. During the round trip to GitHub, the tab keeps a one-time verifier in sessionStorage. Three more cookies tell open tabs whether you are signed in, whether a sign-in is starting and whether a sign-out is pending. They hold no token.",
+    ],
+    [
+      'A sign-out is confirmed only when the page says "Signed out". sosie.page has then deleted this browser\'s encrypted session and asked GitHub to revoke the last access token it knows. While the page says "Signing out…", "Sign-out is not confirmed yet" or "Sign-out is not confirmed in this tab", that tab has no confirmation. While the pending sign-out is still stored, sosie.page tries again at your next visit. If no attempt succeeds before the browser drops the pending sign-out, after at most 7 days in Safari and up to 6 months elsewhere, the browser can still hold the encrypted cookie and can be signed in again at a later visit.',
+    ],
+    [
+      'If you cannot get "Signed out", clear the site data for sosie.page or remove the app in GitHub\'s ',
+      AUTHORIZED,
+      ". Sign-out does not revoke the app's authorization and does not guarantee that GitHub invalidates the refresh token. You can do both in the same settings.",
+    ],
+  ],
+};
+
+const shortOff = "sosie.page sets no cookies and runs no analytics.";
+const shortOn = "sosie.page runs no analytics and sets cookies only when you sign in with GitHub.";
+
 export const privacyPage = (demo: boolean) =>
   ({
   path: "/privacy",
   title: "Privacy: sosie",
-  description: "sosie.page sets no cookies and runs no analytics. What the host sees and what stays in your browser.",
+  description: `${demo ? shortOn : shortOff} What the host sees and what stays in your browser.`,
   headline: "What happens to my data?",
   blocks: [
     {
       heading: "The short answer",
-      paragraphs: [["sosie.page sets no cookies and runs no analytics. I keep no records about visitors. The law still asks for the details, so here they are."]],
+      paragraphs: [[`${demo ? shortOn : shortOff} I keep no records about visitors. The law still asks for the details, so here they are.`]],
     },
     {
       heading: "Who is responsible?",
@@ -138,6 +161,7 @@ export const privacyPage = (demo: boolean) =>
         ["The install scripts download sosie from GitHub's release servers, so GitHub sees that download under its own privacy statement."],
       ],
     },
+    ...(demo ? [signIn] : []),
     {
       heading: "Your rights",
       paragraphs: [

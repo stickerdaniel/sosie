@@ -38,7 +38,7 @@
   {/each}
 </svelte:head>
 
-<div class="relative overflow-clip border-b border-hairline">
+<div class="relative overflow-clip">
   <section class="relative px-4 pt-[52px] text-center min-[900px]:pt-[100px]">
     <a
       href="{release.repository}/releases/latest"

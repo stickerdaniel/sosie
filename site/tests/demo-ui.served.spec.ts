@@ -540,7 +540,7 @@ test("T7: keyboard order, focus rings, Enter and arrow keys", async ({ page, moc
     if (focused.name === "Download PNG") break;
     await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   }
-  expect(seen).toEqual(["GitHub link", "Render", ...CHIPS.map((c) => c.label), "Dark", "Narrow", "Download PNG"]);
+  expect(seen).toEqual(["GitHub link", "Render", ...CHIPS.map((c) => c.label), "Resize the preview", "Resize the preview", "Dark", "Narrow", "Download PNG"]);
   await page.getByRole("radio", { name: "Light" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeFocused();
@@ -854,4 +854,26 @@ test("the controls share one row at 390 px and the download label expands with r
   expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(downloadBox.x);
   await page.setViewportSize({ width: 1280, height: 810 });
   await expect(download).toHaveText("Download PNG", { useInnerText: true });
+});
+
+test("the handles resize the preview, and a reload draws the stored height first", async ({ page, mock }) => {
+  await open(page, mock);
+  const frame = page.locator("[data-demo-frame]");
+  const height = async () => Math.round((await frame.boundingBox())!.height);
+  const [top, bottom] = await page.getByRole("separator", { name: "Resize the preview" }).all();
+  const start = await height();
+  await bottom.scrollIntoViewIfNeeded();
+  const box = (await bottom.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 80, { steps: 4 });
+  await page.mouse.up();
+  expect(await height()).toBe(start + 80);
+  await top.focus();
+  await page.keyboard.press("ArrowUp");
+  expect(await height()).toBe(start + 96);
+  await page.reload();
+  expect(await page.evaluate(() => Math.round(document.querySelector("[data-demo-frame]")!.getBoundingClientRect().height))).toBe(start + 96);
+  await page.getByRole("separator", { name: "Resize the preview" }).last().dblclick();
+  expect(await height()).toBe(start);
 });

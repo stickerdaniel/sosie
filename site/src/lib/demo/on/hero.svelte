@@ -55,6 +55,7 @@
   let pending: string | undefined;
   let pendingView: View | undefined;
   let fullSize = $state<HTMLDialogElement>();
+  let frame = $state<HTMLDivElement>();
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
   const width = $derived(chosenWidth ?? auto);
@@ -255,7 +256,7 @@
           name="url"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Paste a link to a GitHub comment, review or review comment"
+          placeholder="Paste a GitHub link"
           bind:value={input}
           class="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-fg outline-none placeholder:text-fg-muted focus-visible:outline-none min-[900px]:text-[14.5px]"
         />
@@ -274,11 +275,12 @@
     </form>
 
     <p role="status" class="sr-only">{said}</p>
-    <GuideRule />
+    <GuideRule resize={{ edge: "top", frame: () => frame }} />
 
     <div
       data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
-      class="dot-grid mx-2 my-[7px] grid h-[342px] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:h-[472px]"
+      bind:this={frame}
+      class="dot-grid mx-2 my-[7px] grid h-[var(--bench-h,342px)] max-h-[max(90svh,472px)] min-h-60 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:h-[var(--bench-h,472px)]"
       data-demo-frame
     >
       {#if banner?.kind === "error"}
@@ -366,7 +368,7 @@
       </div>
     </div>
 
-    <GuideRule />
+    <GuideRule resize={{ edge: "bottom", frame: () => frame }} />
     <div class="@container flex flex-wrap items-center justify-between gap-2.5 px-2 py-2.5 max-[480px]:gap-1.5 min-[900px]:px-[13px]">
       <div class="flex max-w-full flex-wrap items-center gap-2 min-[900px]:gap-3.5 @max-[334px]:gap-1.5" class:opacity-50={!controlsReady}>
         <ToggleGroup.Root

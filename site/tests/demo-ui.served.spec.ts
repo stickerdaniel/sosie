@@ -23,7 +23,7 @@ declare global {
   interface Window {
     probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
     reveal: Frame[];
-    loss: { lost?: string; action?: string };
+    loss: { lost?: string; next?: string; action?: string };
   }
 }
 
@@ -1069,6 +1069,8 @@ test.describe("reveal", () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect.poll(() => width(page, "[data-reveal] canvas")).toBe(587);
     expect(await width(page, "[data-reveal]")).toBe(587);
+    const settled = () => page.locator("[data-reveal]").evaluate((field) => field.getAnimations().length === 0 && field.getBoundingClientRect().height);
+    await expect.poll(settled).toBe(337);
     await page.setViewportSize({ width: 880, height: 720 });
     await expect.poll(() => page.locator("[data-reveal]").evaluate((field) => field.parentElement!.scrollHeight - field.parentElement!.clientHeight)).toBe(0);
     expect(await width(page, "[data-reveal]")).toBe(587);
@@ -1085,11 +1087,16 @@ test.describe("reveal", () => {
       await page.evaluate((phase) => {
         window.loss = {};
         const action = () => document.querySelector('button[aria-label="Open full size"]')?.parentElement;
+        const shown = () => document.querySelector("[data-reveal]")?.getAttribute("data-reveal") ?? undefined;
         const watcher = new MutationObserver(() => {
           const canvas = document.querySelector<HTMLCanvasElement>(`[data-reveal="${phase}"] canvas`);
           if (canvas) {
             watcher.disconnect();
-            canvas.addEventListener("webglcontextlost", () => (window.loss.lost = phase), { once: true });
+            const arrive = (event: Event) => {
+              window.loss.lost = event.target === canvas && canvas.isConnected ? shown() : "a detached or other canvas";
+              requestAnimationFrame(() => (window.loss.next = shown()));
+            };
+            document.addEventListener("webglcontextlost", arrive, { capture: true, once: true });
             canvas.getContext("webgl")!.getExtension("WEBGL_lose_context")!.loseContext();
           }
         });
@@ -1103,7 +1110,8 @@ test.describe("reveal", () => {
         reachable.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["inert"] });
       }, phase);
       await release(page);
-      expect(await page.evaluate(() => window.loss)).toEqual({ lost: phase, action: "1" });
+      await expect.poll(() => page.evaluate(() => window.loss.next)).toBeDefined();
+      expect(await page.evaluate(() => window.loss)).toEqual({ lost: phase, next: "done", action: "1" });
       await expect(page.locator("[data-demo-image]")).toHaveCSS("opacity", "1");
       await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
       const action = page.getByRole("button", { name: "Open full size" });

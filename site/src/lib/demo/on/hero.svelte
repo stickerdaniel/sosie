@@ -464,8 +464,14 @@
     flex-shrink: 0;
   }
 
-  .swap {
-    transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) 150ms;
+  [data-swap="revealed"] .swap {
+    animation: appear 500ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
   }
 
   [data-swap="revealed"] .status,
@@ -480,8 +486,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .status,
-    .swap {
+    .status {
       transition: none;
     }
   }

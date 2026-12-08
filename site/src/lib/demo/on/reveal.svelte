@@ -22,6 +22,7 @@
   let sheet = $state(0);
   let flat = false;
   let arrived: string | undefined;
+  let laid = "";
   let measured = 0;
   const timers: ReturnType<typeof setTimeout>[] = [];
   const origin = performance.now();
@@ -39,19 +40,24 @@
     };
   }
 
+  function fit(node: HTMLElement) {
+    const space = room(node);
+    const width = Math.floor(Math.min(slot.width, space.width));
+    const height = Math.floor(Math.min(slot.height, space.height));
+    const depth = Math.max(height, Math.floor(space.height));
+    return { width, height, depth, key: `${width} ${height} ${depth}` };
+  }
+
   function dots(placeholder: HTMLDivElement) {
     const node = placeholder.parentElement!;
-    const space = room(node);
-    const target = untrack(() => slot);
-    const width = Math.floor(Math.min(target.width, space.width));
-    measured = width;
-    const height = Math.floor(Math.min(target.height, space.height));
+    const { width, height, depth, key } = untrack(() => fit(node));
+    laid = key;
     node.style.setProperty("--slot-w", `${width}px`);
     node.style.setProperty("--slot-h", `${height}px`);
     let alive = true;
     let made: Painter | undefined;
     const canvas = placeholder.querySelector("canvas")!;
-    void paint(canvas, width, Math.max(height, Math.floor(space.height)), devicePixelRatio, !flat).then((ready) => {
+    void paint(canvas, width, depth, devicePixelRatio, !flat).then((ready) => {
       if (alive) painter = made = ready;
       else ready.dispose?.();
     });
@@ -79,11 +85,12 @@
 
   function resize() {
     if (!field || current === "done") return;
+    if (current === "loading") {
+      if (fit(field).key !== laid) sheet += 1;
+      return;
+    }
     const space = room(field).width;
-    const width = current === "loading" ? Math.floor(Math.min(slot.width, space)) : Math.min(image?.width ?? space, space);
-    if (width === measured) return;
-    if (current === "loading") sheet += 1;
-    else finish();
+    if (Math.min(image?.width ?? space, space) !== measured) finish();
   }
 
   function finish() {

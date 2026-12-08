@@ -23,6 +23,7 @@ declare global {
   interface Window {
     probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
     reveal: Frame[];
+    loss: { lost?: string; action?: string };
   }
 }
 
@@ -1061,12 +1062,15 @@ test.describe("reveal", () => {
     expect(await width(page, "[data-demo-image]")).toBe(318);
   });
 
-  test("the dot field follows the window width while the render loads", async ({ page, mock }) => {
+  test("the dot field follows the preview size while the render loads", async ({ page, mock }) => {
     await page.setViewportSize({ width: 390, height: 810 });
     await open(page, mock, { now: LINE.now, width: 1011 });
     expect(await hold(page, mock)).toBe(318);
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect.poll(() => width(page, "[data-reveal] canvas")).toBe(587);
+    expect(await width(page, "[data-reveal]")).toBe(587);
+    await page.setViewportSize({ width: 880, height: 720 });
+    await expect.poll(() => page.locator("[data-reveal]").evaluate((field) => field.parentElement!.scrollHeight - field.parentElement!.clientHeight)).toBe(0);
     expect(await width(page, "[data-reveal]")).toBe(587);
     await release(page);
     expect(await width(page, "[data-demo-image]")).toBe(587);
@@ -1074,18 +1078,32 @@ test.describe("reveal", () => {
 
   test("a lost WebGL context during the reveal ends it with the image and its actions", async ({ page, mock }) => {
     await open(page, mock, { now: LINE.now, width: 1011 });
+    const losable = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl")?.getExtension("WEBGL_lose_context"));
+    test.skip(!losable, "this browser cannot lose a WebGL context on request");
     for (const phase of ["sizing", "revealed"]) {
       await hold(page, mock);
       await page.evaluate((phase) => {
+        window.loss = {};
+        const action = () => document.querySelector('button[aria-label="Open full size"]')?.parentElement;
         const watcher = new MutationObserver(() => {
           const canvas = document.querySelector<HTMLCanvasElement>(`[data-reveal="${phase}"] canvas`);
-          if (!canvas) return;
-          watcher.disconnect();
-          canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+          if (canvas) {
+            watcher.disconnect();
+            canvas.addEventListener("webglcontextlost", () => (window.loss.lost = phase), { once: true });
+            canvas.getContext("webgl")!.getExtension("WEBGL_lose_context")!.loseContext();
+          }
+        });
+        const reachable = new MutationObserver(() => {
+          const group = action();
+          if (!group || group.inert) return;
+          reachable.disconnect();
+          window.loss.action = getComputedStyle(group).opacity;
         });
         watcher.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+        reachable.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["inert"] });
       }, phase);
       await release(page);
+      expect(await page.evaluate(() => window.loss)).toEqual({ lost: phase, action: "1" });
       await expect(page.locator("[data-demo-image]")).toHaveCSS("opacity", "1");
       await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
       const action = page.getByRole("button", { name: "Open full size" });

@@ -223,7 +223,8 @@ export function createController(deps: Deps) {
       if (again && !away) {
         again = false;
         reconcile();
-      } else if (!again && waiting) passWaiting();
+      }
+      if (!busy && !again && waiting) passWaiting();
       render();
     }
   }
@@ -353,10 +354,6 @@ export function createController(deps: Deps) {
     localSignOut();
     announce = true;
     reconcile();
-    if (busy && announce && !deps.locks) {
-      announce = false;
-      deps.channel?.post();
-    }
   }
 
   function retry(): void {

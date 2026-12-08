@@ -281,3 +281,31 @@ test("a sign-out click tells other tabs only once its own lock hold has started"
   await h.idle();
   assert.equal(h.controller.view().out, "confirmed");
 });
+
+test("a submit that waited through an operation passes once the follow-up reconcile starts nothing", async () => {
+  const h = harness({ marker: SID });
+  h.controller.start();
+  const restore = await h.nextCall();
+  h.jar.marker = OTHER;
+  const admitted = h.controller.gate();
+  h.jar.marker = SID;
+  restore.answer(ok(grant()));
+  const result = await Promise.race([admitted, new Promise<"stuck">((resolve) => setTimeout(() => resolve("stuck"), 300))]);
+  assert.deepEqual(result, { kind: "auth", token: grant().token, sid: SID, id: 42 });
+});
+
+test("while another tab holds the lock, a sign-out click tells other tabs only when its own hold starts", async () => {
+  const h = harness({ marker: SID });
+  h.controller.start();
+  (await h.nextCall()).answer(ok(grant()));
+  await h.idle();
+  h.posted.length = 0;
+  const release = h.locks.hold();
+  h.controller.signOut();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(h.posted, []);
+  release();
+  const logout = await h.nextCall();
+  assert.equal(logout.route, "/auth/logout");
+  assert.deepEqual(h.posted, [1]);
+});

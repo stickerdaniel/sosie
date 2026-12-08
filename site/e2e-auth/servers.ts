@@ -9,6 +9,7 @@ import { Proxy } from "./proxy.ts";
 import { SECRET, Stub } from "./stub.ts";
 
 export const STAGED = ".pages-auth";
+export const STAGED_OFF = ".pages-auth-off";
 export const KEY = Buffer.from(Array.from({ length: 32 }, (_, i) => (i * 53 + 7) & 255)).toString("base64");
 
 export type Servers = { origin: string; stub: Stub; proxy: Proxy; wrangler: string; budget(count?: number): Promise<void>; close(): Promise<void> };
@@ -57,7 +58,7 @@ async function healthy(url: string, ca: Buffer, child: ChildProcess, log: () => 
   throw new Error(`wrangler did not answer ${url}:\n${log()}`);
 }
 
-export async function startServers(): Promise<Servers> {
+export async function startServers(staged = STAGED): Promise<Servers> {
   const dir = mkdtempSync(join(tmpdir(), "sosie-auth-"));
   const paths = certificate(dir);
   const tls = { key: readFileSync(paths.key), cert: readFileSync(paths.cert) };
@@ -86,7 +87,7 @@ export async function startServers(): Promise<Servers> {
   const child = spawn(
     "npx",
     [
-      "wrangler", "pages", "dev", STAGED, "--ip", "127.0.0.1", "--port", String(upstream), "--inspector-port", String(inspector),
+      "wrangler", "pages", "dev", staged, "--ip", "127.0.0.1", "--port", String(upstream), "--inspector-port", String(inspector),
       "--local-protocol", "https", "--https-key-path", paths.key, "--https-cert-path", paths.cert,
       "--persist-to", join(dir, "state"), "--show-interactive-dev-session=false", "--log-level", "warn",
       ...Object.entries(bindings).flatMap(([name, value]) => ["--binding", `${name}=${value}`]),

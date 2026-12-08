@@ -1,0 +1,117 @@
+import type { Page } from "@playwright/test";
+import { type Mock, sequence } from "../tests/mock.ts";
+import { trace } from "../tests/traces.ts";
+import { counted, expect, observe, storageReads, test } from "./fixtures.ts";
+
+const COMMENT = trace("issue-comment");
+const LINK = "link" in COMMENT.input ? COMMENT.input.link : "";
+
+const tab = (page: Page) => page.locator("[data-auth-tab]");
+const control = (page: Page, name: string) => page.locator(`[data-auth="${name}"]`);
+
+async function open(page: Page, path = "/"): Promise<void> {
+  await page.goto(path, { waitUntil: "load" });
+  await expect(page.locator("[data-demo-ready]")).toBeAttached();
+}
+
+async function submit(page: Page, link = LINK): Promise<void> {
+  await page.getByLabel("GitHub link").fill(link);
+  await page.getByLabel("GitHub link").press("Enter");
+}
+
+function rateLimited(api: Mock): void {
+  const reset = String(Math.floor(Date.now() / 1000) + 1380);
+  api.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset }, body: { text: "{}" } }]));
+}
+
+async function signIn(page: Page, api: Mock, path = "/"): Promise<void> {
+  await open(page, path);
+  rateLimited(api);
+  await submit(page);
+  await expect(control(page, "sign-in")).toBeAttached();
+  api.requests.length = 0;
+  api.handle(sequence(COMMENT.exchanges));
+  await control(page, "sign-in").dispatchEvent("click");
+  await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
+}
+
+test.describe("sign-in in the page", () => {
+  test("a visitor who never signs in sends no /auth request and touches no sessionStorage before a refusal", async ({ page, context, auth, api }) => {
+    await counted(context);
+    await open(page);
+    api.handle(sequence(COMMENT.exchanges));
+    await submit(page);
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    for (let index = 0; index < 3; index += 1) await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(auth.proxy.auth()).toEqual([]);
+    expect(await storageReads(page)).toBe(0);
+    await expect(control(page, "sign-in")).toHaveCount(0);
+    expect(api.requests.every((request) => request.headers.authorization === undefined)).toBe(true);
+  });
+
+  test("round trip: the refusal offers sign-in, the tab lands back on its path and stays signed in", async ({ page, context, auth, api }) => {
+    await signIn(page, api, "/?keep=1");
+    const address = new URL(page.url());
+    expect([address.pathname, address.searchParams.has("code"), address.searchParams.has("state"), address.searchParams.get("keep")]).toEqual(["/", false, false, "1"]);
+    expect(await page.evaluate(() => sessionStorage.getItem("sosie-attempt"))).toBeNull();
+    expect(["/auth/config", "/auth/exchange", "/auth/session"].map((route) => auth.proxy.count(route))).toEqual([1, 1, 1]);
+    await expect(tab(page)).toHaveAttribute("data-auth-login", "octocat");
+    auth.proxy.reset();
+    await page.reload();
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");
+    expect(auth.proxy.auth().map((seen) => seen.path)).toEqual(["/auth/session"]);
+    expect(auth.stub.calls.filter((call) => call.startsWith("POST /login/oauth/access_token"))).toHaveLength(1);
+    const second = await context.newPage();
+    await open(second);
+    await expect(tab(second)).toHaveAttribute("data-auth-tab", "signed-in");
+  });
+
+  test("the link submitted before sign-in resolves after the landing with the bearer on api.github.com only", async ({ page, auth, api }) => {
+    await signIn(page, api);
+    const token = auth.stub.pairs.at(-1)!.access;
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    const sent = api.requests.map((request) => [new URL(request.url).host, request.headers.authorization]);
+    expect(sent.filter(([host]) => host === "api.github.com").length).toBeGreaterThan(0);
+    expect(sent.filter(([host]) => host === "api.github.com").every(([, header]) => header === `Bearer ${token}`)).toBe(true);
+    expect(sent.filter(([host]) => host !== "api.github.com").every(([, header]) => header === undefined)).toBe(true);
+  });
+
+  test("sign-out confirms in the clicking tab and signs out the other tab on the message alone", async ({ page, context, auth, api }) => {
+    await signIn(page, api);
+    const other = await context.newPage();
+    await open(other);
+    await expect(tab(other)).toHaveAttribute("data-auth-tab", "signed-in");
+    await control(page, "sign-out").dispatchEvent("click");
+    await expect(tab(page)).toHaveAttribute("data-auth-out", "confirmed");
+    await expect(tab(other)).toHaveAttribute("data-auth-tab", "anon");
+    await expect(tab(other)).toHaveAttribute("data-auth-out", "none");
+    expect(await observe(context)).toEqual({});
+    expect(auth.stub.revoked).toHaveLength(1);
+    auth.proxy.reset();
+    await other.reload();
+    await expect(tab(other)).toHaveAttribute("data-auth-tab", "anon");
+    expect(auth.proxy.auth()).toEqual([]);
+  });
+
+  test("landing URLs that match no stored attempt lose their OAuth parameters and send no exchange", async ({ page, auth }) => {
+    const nested = encodeURIComponent("https://example.com/?code=x#discussion_r1");
+    for (const query of [`code=c&state=${"a".repeat(32)}`, "code=c", `state=s&state=t`, `state=${"b".repeat(32)}&error=access_denied`]) {
+      await open(page, `/?url=${nested}&${query}`);
+      const address = new URL(page.url());
+      expect(["code", "state", "error"].some((name) => address.searchParams.has(name))).toBe(false);
+      expect(address.searchParams.get("url")).toBe("https://example.com/?code=x#discussion_r1");
+    }
+    expect(auth.proxy.count("/auth/exchange")).toBe(0);
+  });
+
+  test("a cancel at GitHub lands back with the cancelled notice and no exchange", async ({ page, auth, api }) => {
+    auth.stub.authorize = "deny";
+    await open(page);
+    rateLimited(api);
+    await submit(page);
+    await control(page, "sign-in").dispatchEvent("click");
+    await expect(tab(page)).toHaveAttribute("data-auth-notice", "cancelled", { timeout: 15_000 });
+    expect(auth.proxy.count("/auth/exchange")).toBe(0);
+    expect(await observe(page.context())).toMatchObject({});
+  });
+});

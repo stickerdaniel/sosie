@@ -1,23 +1,48 @@
 import { createHash, randomBytes } from "node:crypto";
-import { test as base, type BrowserContext, expect } from "@playwright/test";
-import { type Servers, startServers } from "./servers.ts";
+import { test as base, type BrowserContext, expect, type Page } from "@playwright/test";
+import { startMock, type Mock } from "../tests/mock.ts";
+import { type Servers, STAGED, STAGED_OFF, startServers } from "./servers.ts";
 
 export const NAMES = ["__Secure-sosie_session", "sosie_signed_in", "sosie_try", "sosie_out"] as const;
 export type Name = (typeof NAMES)[number];
 export type Crumb = { value: string; expires: number };
 export type Observation = Partial<Record<Name, Crumb>>;
 
-export const test = base.extend<{ auth: Servers }, { servers: Servers }>({
+export const test = base.extend<{ auth: Servers; api: Mock }, { servers: Servers; variant: "on" | "off"; github: Mock & { close(): Promise<void> } }>({
+  variant: ["on", { scope: "worker", option: true }],
   servers: [
-    async ({}, use) => {
-      const servers = await startServers();
+    async ({ variant }, use) => {
+      const servers = await startServers(variant === "on" ? STAGED : STAGED_OFF);
       await use(servers);
       await servers.close();
     },
     { scope: "worker", timeout: 90_000 },
   ],
+  github: [
+    async ({}, use) => {
+      const mock = await startMock(STAGED);
+      await use(mock);
+      await mock.close();
+    },
+    { scope: "worker" },
+  ],
+  browser: [
+    async ({ playwright, browserName, github }, use) => {
+      const options = browserName === "chromium" ? { ignoreDefaultArgs: ["--disable-back-forward-cache"] } : {};
+      const browser = await playwright[browserName].launch({ ...options, proxy: { server: github.proxy, bypass: "127.0.0.1" } });
+      await use(browser);
+      await browser.close();
+    },
+    { scope: "worker" },
+  ],
   ignoreHTTPSErrors: true,
   baseURL: async ({ servers }, use) => use(servers.origin),
+  api: async ({ github }, use) => {
+    for (const list of [github.refused, github.mismatches, github.preflights, github.requests]) list.length = 0;
+    github.handle();
+    github.forget();
+    await use(github);
+  },
   auth: [
     async ({ servers }, use) => {
       servers.proxy.reset();
@@ -76,3 +101,21 @@ export function pkce() {
   const attempt = randomBytes(16).toString("hex");
   return { verifier, attempt };
 }
+
+type Counted = { reads: number };
+
+export async function counted(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    const seen = { reads: 0 };
+    Object.assign(window, { storageSeen: seen });
+    for (const name of ["getItem", "setItem", "removeItem"] as const) {
+      const original = Storage.prototype[name] as (...args: unknown[]) => unknown;
+      Storage.prototype[name] = function (this: Storage, ...args: unknown[]) {
+        if (this === window.sessionStorage) seen.reads += 1;
+        return original.apply(this, args);
+      } as never;
+    }
+  });
+}
+
+export const storageReads = (page: Page) => page.evaluate(() => (window as unknown as { storageSeen: Counted }).storageSeen.reads);

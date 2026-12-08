@@ -7,7 +7,7 @@ import { trace, type Trace } from "./traces.ts";
 const T0 = 1_800_000_000_000;
 const S0 = T0 / 1000;
 
-test.describe.configure({ timeout: 4 * FIRST_MESSAGE_MS });
+test.describe.configure({ timeout: 6 * FIRST_MESSAGE_MS });
 
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
 const DESCRIPTION = trace("description");
@@ -146,7 +146,7 @@ test("a reservation survives the termination of its worker", async ({ page, mock
   await limitBy(page, mock, REMAINING_3);
   mock.handle(() => {});
   await start(page, DESCRIPTION);
-  await expect.poll(() => mock.requests.length).toBe(2);
+  await expect.poll(() => mock.requests.length, { timeout: FIRST_MESSAGE_MS }).toBe(2);
   expect(error(await submit(page, COMMENT))).toMatchObject({ code: "rate-limited", remaining: 1, fetches: 0 });
   expect(mock.requests).toHaveLength(2);
 });

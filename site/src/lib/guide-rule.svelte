@@ -22,7 +22,7 @@
       aria-orientation="horizontal"
       aria-label="Resize the preview"
       title="Drag to resize. Double-click, double-tap or press Enter to reset."
-      class="pointer-events-auto absolute -top-3 left-1/2 z-20 -ml-6 h-6 w-12 cursor-ns-resize touch-none rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+      class="pointer-events-auto absolute -top-3 left-1/2 z-20 -ml-6 h-6 w-12 cursor-ns-resize touch-none rounded-md not-data-pointer:focus-visible:outline-2 not-data-pointer:focus-visible:outline-accent data-pointer:outline-none"
       {@attach benchHandle(resize)}
     ></div>
   {/if}

@@ -908,6 +908,7 @@ test("the handles resize the preview, and a reload draws the stored height in it
   const below = reset.y + reset.height / 2;
   await page.mouse.click(x, below);
   await expect(bottom).toBeFocused();
+  await expect(bottom).toHaveCSS("outline-style", "none");
   await page.keyboard.press("ArrowDown");
   expect(await height()).toBe(start + 16);
   await page.mouse.move(x, below + 16);
@@ -917,4 +918,12 @@ test("the handles resize the preview, and a reload draws the stored height in it
   await page.mouse.down({ clickCount: 2 });
   await page.mouse.up({ clickCount: 2 });
   expect(await height()).toBe(start);
+  await page.waitForTimeout(600);
+  await page.mouse.move(x, below);
+  await page.mouse.down();
+  await page.mouse.move(x, below + 40, { steps: 4 });
+  await page.keyboard.press("Enter");
+  await page.mouse.up();
+  expect(await height()).toBe(start);
+  expect(await stored()).toBeNull();
 });

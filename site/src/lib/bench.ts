@@ -59,6 +59,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
       event.preventDefault();
+      node.dataset.pointer = "";
       node.focus({ preventScroll: true });
       node.setPointerCapture(event.pointerId);
       drag = { y: event.clientY, height: height(), id: event.pointerId, moved: false };
@@ -88,12 +89,15 @@ export function benchHandle({ edge, frame }: BenchResize) {
         reset();
       } else lastTap = event.timeStamp;
     };
+    const blur = () => delete node.dataset.pointer;
     const doubleClick = () => {
       if (clicks >= 2) reset();
     };
     const key = (event: KeyboardEvent) => {
+      delete node.dataset.pointer;
       if (event.key === "Enter") {
         event.preventDefault();
+        drag = undefined;
         reset();
         return;
       }
@@ -111,6 +115,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
     node.addEventListener("pointercancel", up);
     node.addEventListener("keydown", key);
     node.addEventListener("dblclick", doubleClick);
+    node.addEventListener("blur", blur);
     addEventListener("pointerdown", elsewhere, true);
     addEventListener(CHANGED, describe);
     addEventListener("resize", describe);
@@ -121,6 +126,7 @@ export function benchHandle({ edge, frame }: BenchResize) {
       node.removeEventListener("pointercancel", up);
       node.removeEventListener("keydown", key);
       node.removeEventListener("dblclick", doubleClick);
+      node.removeEventListener("blur", blur);
       removeEventListener("pointerdown", elsewhere, true);
       removeEventListener(CHANGED, describe);
       removeEventListener("resize", describe);

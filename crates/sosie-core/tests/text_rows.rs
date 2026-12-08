@@ -131,3 +131,99 @@ fn font_sizes_in_one_hundredth_of_a_px_paint_the_same_pixels() {
         );
     }
 }
+
+const STRIKE: &str = "tests/golden/synthetic/strike";
+const STRONG_LEVELS: i32 = 64;
+const STRONG_PIXELS: usize = 3;
+
+#[derive(Deserialize)]
+struct StrikeCases {
+    bodies: BTreeMap<String, String>,
+    tags: Vec<String>,
+    phases: BTreeMap<String, Vec<f32>>,
+    scales: Vec<f32>,
+}
+
+#[derive(Deserialize)]
+struct StrikeCaptured {
+    scale: f32,
+    dpr: f32,
+    page_y: f32,
+    body: String,
+    tag: String,
+    strong: Vec<usize>,
+}
+
+fn strong_rows(fonts: &Fonts, body: &str, c: &StrikeCaptured) -> Vec<usize> {
+    let opts = Options {
+        dpr: c.dpr,
+        font_scale: c.scale,
+        page_y: c.page_y,
+        ..Options::new(400.0, Theme::Light)
+    };
+    let paint = |tag: &str| {
+        let out = render_markdown(fonts, &body.replace("TAG", tag), &opts).unwrap();
+        rasterize(fonts, &out.list, c.dpr, &Limits::default()).unwrap()
+    };
+    let (plain, struck) = (paint("span"), paint(&c.tag));
+    let w = plain.width as usize;
+    let rows = plain.height.min(struck.height) as usize;
+    (0..rows)
+        .filter(|&y| {
+            let span = y * w * 4..(y + 1) * w * 4;
+            plain.rgba[span.clone()]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(struck.rgba[span].as_chunks::<4>().0)
+                .filter(|(a, b)| (0..3).any(|k| (a[k] as i32 - b[k] as i32).abs() > STRONG_LEVELS))
+                .count()
+                >= STRONG_PIXELS
+        })
+        .collect()
+}
+
+#[test]
+fn line_through_rows_match_chromium_over_text_and_inline_code_at_every_font_scale_and_dpr() {
+    let fonts = all_fonts();
+    let cases: StrikeCases = json(&format!("{STRIKE}/cases.json"));
+    let captured: Vec<StrikeCaptured> = json(&format!("{STRIKE}/chrome.json"));
+    let mut declared = Vec::new();
+    for s in &cases.scales {
+        for (dpr, ys) in &cases.phases {
+            for y in ys {
+                for b in cases.bodies.keys() {
+                    for t in &cases.tags {
+                        declared.push(format!("{b} {t} {s} {dpr} {y}"));
+                    }
+                }
+            }
+        }
+    }
+    let mut got: Vec<String> = captured
+        .iter()
+        .map(|c| format!("{} {} {} {} {}", c.body, c.tag, c.scale, c.dpr, c.page_y))
+        .collect();
+    declared.sort();
+    got.sort();
+    assert!(got == declared, "the capture differs from cases.json");
+    let wrong: Vec<String> = captured
+        .iter()
+        .filter_map(|c| {
+            let ours = strong_rows(&fonts, &cases.bodies[&c.body], c);
+            (ours != c.strong).then(|| {
+                format!(
+                    "{} {} at scale {} dpr {} page y {}: rows {:?}, Chromium {:?}",
+                    c.tag, c.body, c.scale, c.dpr, c.page_y, ours, c.strong
+                )
+            })
+        })
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{} of {}:\n{}",
+        wrong.len(),
+        captured.len(),
+        wrong.join("\n")
+    );
+}

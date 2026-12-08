@@ -194,6 +194,57 @@
       },
       "bundle": null
     },
+    "synthetic-strike": {
+      "class": "synthetic",
+      "viewport": {
+        "width": 400,
+        "height": "up to 12000 device px of cases per page, plus 40 CSS px of margin"
+      },
+      "crop": "none: device rows where at least 3 pixels change by more than 64 levels between the paragraph with span and with del, s or strike",
+      "inputs": {
+        "tests/golden/synthetic/strike/cases.json": "9243bda4f2b40cf42ef4e70a8a8fecc7ac69387182a90ecd08690d8d3848978d"
+      },
+      "geometry": {
+        "tests/golden/synthetic/strike/chrome.json": "f18145ef843cf472acc4085ca7365cb4e261ea8be65144915f029a24ca276bd3"
+      },
+      "harness": {
+        "tools/oracle/strike-rows.mjs": "26f6bcfdd61f322cac167eca8a1e1e0468992d957f40a407e80ff00aad4d003d",
+        "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
+        "tools/oracle/capture-strike.sh": "98b13b116d6e3ac9f3c4e62f69616b181478f040afd05e64165f79547e96cf33",
+        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
+      },
+      "capture": {
+        "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
+        "reference": {
+          "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
+          "host": "MacBook-Pro-10.local",
+          "arch": "arm64",
+          "container": "emulated",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-08T16:06:03.131Z"
+        },
+        "browser": "141.0.7390.37",
+        "launchArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text"
+        ],
+        "clock": "2026-11-26T00:00:00.000Z",
+        "locale": "en-US",
+        "timezone": "UTC",
+        "dpr": [
+          1,
+          2,
+          3
+        ],
+        "fonts": {
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+        },
+        "masks": [],
+        "date": "2026-12-08"
+      },
+      "bundle": null
+    },
     "page-markdown": {
       "class": "page",
       "viewport": {

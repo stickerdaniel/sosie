@@ -2556,8 +2556,8 @@ impl<'a> Engine<'a> {
                 let origin = self.snap(baseline + seg.parent) - seg.parent;
                 let text_top = origin - ascent;
                 let underline_offset = (rules::UNDERLINE_OFFSET * self.scale).round();
-                let mut line = |l: Line, offset: f32| {
-                    let top = self.snap(text_top + offset);
+                let underline_top = self.snap(text_top + (ascent + underline_offset));
+                let mut fill = |l: Line, top: f32| {
                     self.items.push(Item::Fill {
                         shape: Shape {
                             rect: Rect {
@@ -2572,17 +2572,20 @@ impl<'a> Engine<'a> {
                     });
                 };
                 if let Some(color) = underline {
-                    line(
+                    fill(
                         Line {
                             color,
                             size: style.size,
                             ascent,
                         },
-                        ascent + underline_offset,
+                        underline_top,
                     );
                 }
+                let text_top_page =
+                    (baseline + seg.parent + self.lift + 0.5).floor() - seg.parent - ascent;
                 for l in [strike, code_strike].into_iter().flatten() {
-                    line(l, 2.0 * l.ascent / 3.0 - l.size / 20.0);
+                    let offset = 2.0 * l.ascent / 3.0 - (l.size / 10.0).max(1.0) / 2.0;
+                    fill(l, (text_top_page + offset + 0.5).floor() - self.lift);
                 }
             }
         }

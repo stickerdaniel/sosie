@@ -144,6 +144,15 @@ function describe() {
       harness: hashes(["tools/oracle/text-rows.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-rows.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
       logs: ["target/oracle/rows.log"],
     },
+    "synthetic-strike": {
+      class: "synthetic",
+      viewport: { width: 400, height: "up to 12000 device px of cases per page, plus 40 CSS px of margin" },
+      crop: "none: device rows where at least 3 pixels change by more than 64 levels between the paragraph with span and with del, s or strike",
+      inputs: hashes(["tests/golden/synthetic/strike/cases.json"]),
+      geometry: hashes(["tests/golden/synthetic/strike/chrome.json"]),
+      harness: hashes(["tools/oracle/strike-rows.mjs", "tools/oracle/lib.mjs", "tools/oracle/capture-strike.sh", "tools/oracle/ref/Dockerfile", "tools/oracle/ref/fonts.conf"]),
+      logs: ["target/oracle/strike.log"],
+    },
     "page-markdown": {
       class: "page",
       source: "--pages",

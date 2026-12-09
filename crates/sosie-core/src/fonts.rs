@@ -486,13 +486,16 @@ impl Fonts {
                 return e;
             }
         }
-        let base: Vec<char> = cluster
+        let chars: Vec<char> = cluster
             .chars()
-            .filter(|&c| {
-                !matches!(c, '\u{200d}' | '\u{fe0e}' | '\u{fe0f}')
-                    && !('\u{300}'..='\u{36f}').contains(&c)
-            })
+            .filter(|&c| !('\u{300}'..='\u{36f}').contains(&c))
             .collect();
+        let visible: Vec<char> = chars
+            .iter()
+            .copied()
+            .filter(|&c| !is_default_ignorable(c))
+            .collect();
+        let base = if visible.is_empty() { chars } else { visible };
         let covers = |id: FaceId| base.iter().all(|&c| self.expect(id).covers(c));
         if base.is_empty() || covers(primary) {
             return primary;
@@ -553,6 +556,25 @@ fn is_emoji_presentation(c: char) -> bool {
 
 pub(crate) fn effective_size(size: f32) -> f32 {
     (size * 100.0).floor() / 100.0
+}
+
+fn is_default_ignorable(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{34f}'
+            | '\u{61c}'
+            | '\u{17b4}'..='\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{feff}'
+            | '\u{fff0}'..='\u{fff8}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0000}'..='\u{e0fff}'
+    )
 }
 
 pub(crate) fn is_emoji_cluster(cluster: &str) -> bool {

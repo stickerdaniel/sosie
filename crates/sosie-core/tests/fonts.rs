@@ -3,9 +3,11 @@ mod common;
 use common::{all_fonts, hex, read, LAZY_FONTS, MONO, SANS};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use sosie_core::github::markdown::Options;
+use sosie_core::github::render_markdown;
 use sosie_core::{
     layout, Advances, Direction, DisplayList, FamilyList, FontError, Fonts, Inline, Item,
-    OverflowWrap, Pack, Paragraph, TextStyle, WhiteSpace,
+    OverflowWrap, Pack, Paragraph, TextStyle, Theme, WhiteSpace,
 };
 
 #[derive(Deserialize)]
@@ -213,6 +215,34 @@ fn with_packs(packs: &[Pack]) -> Fonts {
             .unwrap_or_else(|e| panic!("{pack:?}: {e}"));
     }
     fonts
+}
+
+#[test]
+fn a_cjk_bracket_before_a_zero_width_non_joiner_draws_in_the_cjk_face() {
+    let fonts = all_fonts();
+    for html in [
+        "<p dir=\"auto\">中）\u{200c}文</p>",
+        "<p dir=\"auto\"><code>中）\u{200c}文</code></p>",
+    ] {
+        let list = render_markdown(&fonts, html, &Options::new(454.0, Theme::Light))
+            .unwrap_or_else(|e| panic!("{e}"))
+            .list;
+        let runs: Vec<(&str, Vec<u32>)> = list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Glyphs { face, glyphs, .. } => fonts
+                    .face(*face)
+                    .map(|f| (f.file(), glyphs.iter().map(|g| g.id).collect())),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            runs.iter()
+                .all(|(file, ids)| *file == "NotoSansCJK-Regular.ttc" && !ids.contains(&0)),
+            "{html}: {runs:?}"
+        );
+    }
 }
 
 #[test]

@@ -815,5 +815,76 @@
   ],
   "boxes": [],
   "backgrounds": []
+ },
+ {
+  "id": "11-zwnj-after-cjk-bracket",
+  "height": 160,
+  "glyphs": [
+   {
+    "inline": 0,
+    "index": 0,
+    "c": "中",
+    "x": 0,
+    "baseline": 44
+   },
+   {
+    "inline": 0,
+    "index": 1,
+    "c": "）‌",
+    "x": 13.984375,
+    "baseline": 44
+   },
+   {
+    "inline": 0,
+    "index": 3,
+    "c": "文",
+    "x": 0,
+    "baseline": 124
+   }
+  ],
+  "boxes": [],
+  "backgrounds": [
+   {
+    "inline": 0,
+    "x0": 0,
+    "x1": 28,
+    "top": 30
+   },
+   {
+    "inline": 0,
+    "x0": 0,
+    "x1": 14,
+    "top": 110
+   }
+  ]
+ },
+ {
+  "id": "11-alm-between-arabic-letters",
+  "height": 80,
+  "glyphs": [
+   {
+    "inline": 0,
+    "index": 0,
+    "c": "ب",
+    "x": 96.21875,
+    "baseline": 44
+   },
+   {
+    "inline": 0,
+    "index": 2,
+    "c": "ب",
+    "x": 80.921875,
+    "baseline": 44
+   }
+  ],
+  "boxes": [],
+  "backgrounds": [
+   {
+    "inline": 0,
+    "x0": 80.921875,
+    "x1": 100,
+    "top": 30
+   }
+  ]
  }
 ]

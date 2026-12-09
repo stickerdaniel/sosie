@@ -517,6 +517,65 @@ fn a_thread_label_sits_beside_a_short_path_and_below_a_long_one() {
 }
 
 #[test]
+fn a_long_path_breaks_anywhere_and_pushes_the_label_below() {
+    let fonts = all_fonts();
+    let badges = Vec::new();
+    let path = "packages/osv-offline-db/src/lib/db.int.spec.ts";
+    for (width, first_line) in [(390.0, 35), (800.0, 42)] {
+        for (label, header_h) in [(None, 52.0), (Some(ThreadLabel::Resolved), 72.0)] {
+            let thread = Thread {
+                label,
+                collapsed: label.is_some(),
+                ..thread_of(path, &[], "<p>Root.</p>")
+            };
+            let out = render_thread(
+                &fonts,
+                &person(&badges),
+                at("2026-12-01T12:00:00Z"),
+                at("2026-12-02T12:00:00Z"),
+                &thread,
+                &Options::new(width, Theme::Light),
+            )
+            .unwrap();
+            let g = &out.geometry.threads[0];
+            let what = format!("{width} px, {label:?}");
+            assert_eq!(g.header.h, header_h, "{what}");
+            let mut lines: Vec<(f32, usize)> = Vec::new();
+            for item in &out.list.items {
+                if let Item::Glyphs {
+                    x,
+                    baseline,
+                    glyphs,
+                    ..
+                } = item
+                {
+                    if *x != g.rect.x + 45.0 || *baseline > g.header.y + g.header.h {
+                        continue;
+                    }
+                    match lines.iter_mut().find(|(b, _)| b == baseline) {
+                        Some((_, n)) => *n += glyphs.len(),
+                        None => lines.push((*baseline, glyphs.len())),
+                    }
+                }
+            }
+            assert_eq!(
+                lines.iter().map(|&(_, n)| n).collect::<Vec<_>>(),
+                [first_line, path.len() - first_line],
+                "{what}"
+            );
+            assert_eq!(lines[1].0 - lines[0].0, 18.0, "{what}");
+            if let Some(tag) = g.tag {
+                assert_eq!(
+                    (tag.x - g.rect.x, tag.y - g.header.y, tag.h),
+                    (45.0, 44.0, 20.0),
+                    "{what}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn a_reply_follows_its_thread_in_the_same_box() {
     let fonts = all_fonts();
     let badges = vec!["Member".to_string(), "Author".to_string()];

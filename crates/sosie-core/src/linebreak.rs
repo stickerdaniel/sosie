@@ -1,5 +1,7 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
+use icu_properties::props::LineBreak;
+use icu_properties::CodePointMapData;
 use icu_segmenter::{
     GraphemeClusterSegmenter, GraphemeClusterSegmenterBorrowed, LineSegmenter,
     LineSegmenterBorrowed,
@@ -35,6 +37,95 @@ pub fn line_breaks(text: &str) -> Vec<usize> {
     out.clear();
     general_breaks(text, &mut out);
     out
+}
+
+pub fn break_all_breaks(text: &str) -> Vec<usize> {
+    let classes = CodePointMapData::<LineBreak>::new();
+    let mut out = line_breaks(text);
+    let mut last = None;
+    for (i, ch) in text.char_indices() {
+        if matches!(ch, ' ' | '\t' | '\n') {
+            continue;
+        }
+        let class = if ch == '+' {
+            LineBreak::Alphabetic
+        } else {
+            classes.get(ch)
+        };
+        if last.is_some_and(|last| break_all_after(last, class)) {
+            out.push(i);
+        }
+        if class != LineBreak::CombiningMark {
+            last = Some(class);
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
+    use LineBreak as L;
+    let allowed: &[L] = match last {
+        L::Ambiguous
+        | L::Alphabetic
+        | L::BreakAfter
+        | L::Numeric
+        | L::ComplexContext
+        | L::BreakSymbols
+        | L::HebrewLetter => &[
+            L::Ambiguous,
+            L::Alphabetic,
+            L::BreakAfter,
+            L::Hyphen,
+            L::Numeric,
+            L::OpenPunctuation,
+            L::PrefixNumeric,
+            L::ComplexContext,
+            L::HebrewLetter,
+        ],
+        L::ClosePunctuation => &[
+            L::Ambiguous,
+            L::Alphabetic,
+            L::BreakAfter,
+            L::Hyphen,
+            L::Numeric,
+            L::PrefixNumeric,
+            L::HebrewLetter,
+        ],
+        L::CloseParenthesis => &[
+            L::Ambiguous,
+            L::Alphabetic,
+            L::BreakAfter,
+            L::Hyphen,
+            L::Numeric,
+            L::PrefixNumeric,
+            L::ComplexContext,
+            L::HebrewLetter,
+        ],
+        L::Exclamation | L::PostfixNumeric => &[
+            L::Ambiguous,
+            L::Alphabetic,
+            L::BreakAfter,
+            L::Hyphen,
+            L::Numeric,
+            L::PostfixNumeric,
+            L::PrefixNumeric,
+            L::HebrewLetter,
+        ],
+        L::InfixNumeric => &[
+            L::Ambiguous,
+            L::Alphabetic,
+            L::BreakAfter,
+            L::Hyphen,
+            L::Numeric,
+            L::HebrewLetter,
+        ],
+        L::Hyphen => &[L::Numeric],
+        L::PrefixNumeric => &[L::PostfixNumeric],
+        _ => &[],
+    };
+    allowed.contains(&next)
 }
 
 fn table_breaks(text: &str, out: &mut Vec<usize>) -> bool {

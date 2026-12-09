@@ -4,7 +4,7 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
 use crate::text::{
     layout, Advances, Direction, Inline, InlineBox, OverflowWrap, Paragraph, TextLayout, TextStyle,
-    WhiteSpace,
+    WhiteSpace, WordBreak,
 };
 use std::fmt;
 
@@ -418,6 +418,7 @@ impl Typesetter<'_> {
             width,
             strut,
             overflow_wrap: OverflowWrap::Normal,
+            word_break: WordBreak::Normal,
             direction: Direction::Ltr,
             dpr: CHECKED_DPR,
             advances: Advances::Exact,

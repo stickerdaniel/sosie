@@ -1,6 +1,6 @@
 // Translated from Chromium 141.0.7390.37: line_breaker.cc and shaping_line_breaker.cc.
 // Copyright 2016 and 2017 The Chromium Authors. BSD-3-Clause; the notice is in NOTICE.
-use super::{ceil64, fits, Para, Pen, Remeasure, WhiteSpace, G};
+use super::{ceil64, fits, Para, Pen, Remeasure, WhiteSpace, WordBreak, G};
 use crate::linebreak;
 use std::cell::RefCell;
 
@@ -181,7 +181,12 @@ impl<'b, 'a> Breaker<'b, 'a> {
             }
             if hs < k {
                 let a = p.g[hs].start;
-                for o in linebreak::line_breaks(&p.text[a..p.g[k - 1].end]) {
+                let line = &p.text[a..p.g[k - 1].end];
+                let breaks = match p.word_break {
+                    WordBreak::Normal => linebreak::line_breaks(line),
+                    WordBreak::BreakAll => linebreak::break_all_breaks(line),
+                };
+                for o in breaks {
                     if let Ok(i) = p.g[hs..k].binary_search_by_key(&(a + o), |g| g.start) {
                         icu[hs + i] = true;
                     }

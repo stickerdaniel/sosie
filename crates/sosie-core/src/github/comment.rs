@@ -11,7 +11,8 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
 use crate::paint::{decode_image, Bitmap, ImageError};
 use crate::text::{
-    layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextLayout, TextStyle, WhiteSpace,
+    layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextLayout, TextStyle,
+    WhiteSpace, WordBreak,
 };
 use std::fmt;
 use std::sync::Arc;
@@ -252,6 +253,7 @@ impl Painter<'_> {
             width: 100_000.0,
             strut,
             overflow_wrap: OverflowWrap::Normal,
+            word_break: WordBreak::Normal,
             direction: Direction::Ltr,
             dpr: self.dpr,
             advances: Advances::FreeType,

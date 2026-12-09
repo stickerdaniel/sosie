@@ -1,6 +1,7 @@
 use sosie_core::{
     encode_png, layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Inline,
     InlineBackground, Limits, OverflowWrap, Paragraph, Rgba, TextLayout, TextStyle, WhiteSpace,
+    WordBreak,
 };
 use std::time::{Duration, Instant};
 
@@ -61,6 +62,7 @@ fn comment() -> (Paragraph, Vec<Inline>) {
         width: WIDTH - 32.0,
         strut: sans,
         overflow_wrap: OverflowWrap::Anywhere,
+        word_break: WordBreak::Normal,
         direction: Direction::Ltr,
         dpr: DPR,
         advances: Advances::Exact,

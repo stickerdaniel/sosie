@@ -6,7 +6,7 @@ use serde::Deserialize;
 use sosie_core::{
     layout, Advances, Chart, Direction, DisplayList, FamilyList, Fonts, Inline, InlineBackground,
     Item, Metric, OverflowWrap, Paragraph, Pixmap, Radii, Rect, Rgba, Shape, TextLayout, TextStyle,
-    WhiteSpace,
+    WhiteSpace, WordBreak,
 };
 use std::path::{Path, PathBuf};
 
@@ -179,6 +179,7 @@ pub fn inlines(l: &LayoutIn, fg: Rgba, code: Rgba) -> (Paragraph, Vec<Inline>) {
         width: l.width,
         strut,
         overflow_wrap,
+        word_break: WordBreak::Normal,
         direction: if rtl { Direction::Auto } else { Direction::Ltr },
         dpr: 2.0,
         advances: Advances::Exact,

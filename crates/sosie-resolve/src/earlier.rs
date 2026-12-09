@@ -67,6 +67,9 @@ fn states(
         let answer = match session.post(url.clone(), &query) {
             Ok(answer) => answer,
             Err(ResolveError::Answered { .. } | ResolveError::Status { .. }) => return Ok(None),
+            Err(ResolveError::Fetch(e)) if ["fetch-refused", "fetch-failed"].contains(&e.code) => {
+                return Ok(None)
+            }
             Err(e) => return Err(e),
         };
         let Ok(v) = parse_json(&answer.body, url.clone()) else {

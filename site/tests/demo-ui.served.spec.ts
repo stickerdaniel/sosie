@@ -326,7 +326,6 @@ test.describe("T3", () => {
     const items = page.locator('[data-demo-banner="warnings"] li');
     await expect(items).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`]);
     const narrow = await page.locator("[data-demo-image]").evaluate((img: HTMLImageElement) => img.naturalWidth);
-    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML))));
     await page.getByRole("radio", { name: "Wide" }).click();
     await expect.poll(() => page.locator('[data-reveal="done"] [data-demo-image]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(narrow);
     await expect(items).toHaveText([WARNING_COPY["overflow-clipped"]!]);

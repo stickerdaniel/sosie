@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ToggleGroup } from "bits-ui";
+  import { Dialog, ToggleGroup } from "bits-ui";
   import { mode, systemPrefersMode } from "mode-watcher";
   import { onDestroy, onMount } from "svelte";
   import { replaceState } from "$app/navigation";
@@ -57,7 +57,6 @@
   let owned: string | undefined;
   let pending: string | undefined;
   let pendingView: View | undefined;
-  let fullSize = $state<HTMLDialogElement>();
   let frame = $state<HTMLDivElement>();
   let job = $state(0);
   let field = $state<ReturnType<typeof slot>>();
@@ -407,10 +406,22 @@
         </ToggleGroup.Root>
       </div>
       <div class="flex shrink-0 items-center gap-2 @max-[416px]:gap-1.5">
-        {#if settled}
-          <button type="button" class="render-download shrink-0 @max-[576px]:px-[7px]" aria-label="Open full size" title="Open full size" onclick={(event) => { event.currentTarget.focus(); fullSize?.showModal(); }}>
-            <Icon name="expand" size={14} /><span class="hidden @min-[576px]:inline">Open full size</span>
-          </button>
+        {#if settled && stage.kind === "image"}
+          <Dialog.Root>
+            <Dialog.Trigger class="render-download shrink-0 @max-[576px]:px-[7px]" aria-label="Open full size" title="Open full size">
+              <Icon name="expand" size={14} /><span class="hidden @min-[576px]:inline">Open full size</span>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay class="fixed inset-0 z-50 bg-black/70" />
+              <Dialog.Content class="fixed inset-0 z-50 m-auto h-fit max-h-[90dvh] w-fit max-w-[94vw] overflow-auto rounded-[12px] border border-line bg-canvas text-fg">
+                <Dialog.Title class="sr-only">Full-size image</Dialog.Title>
+                <div class="sticky top-0 left-0 flex justify-end border-b border-hairline bg-canvas-muted p-2">
+                  <Dialog.Close class="render-download">Close</Dialog.Close>
+                </div>
+                <img src={stage.url} width={stage.pixels.width} height={stage.pixels.height} alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme" class="h-auto max-w-full" />
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
         {/if}
         <a
           href={stage.kind === "image" ? stage.url : stage.kind === "hero" ? prebuilt.png : undefined}
@@ -424,15 +435,6 @@
     </div>
   </div>
 </CardFrame>
-
-{#if stage.kind === "image"}
-  <dialog bind:this={fullSize} aria-label="Full-size image" class="m-auto max-h-[90dvh] max-w-[94vw] overflow-auto rounded-[12px] border border-line bg-canvas text-fg backdrop:bg-black/70">
-    <div class="sticky top-0 left-0 flex justify-end border-b border-hairline bg-canvas-muted p-2">
-      <button type="button" class="render-download" onclick={() => fullSize?.close()}>Close</button>
-    </div>
-    <img src={stage.url} width={stage.pixels.width} height={stage.pixels.height} alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme" class="max-w-none" />
-  </dialog>
-{/if}
 
 <style>
   .meter {

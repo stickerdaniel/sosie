@@ -148,6 +148,12 @@ async function natural(page: Page) {
 
 const answering = (t: Trace): Handler => sequence(t.exchanges);
 
+async function fitsWidth(dialog: Locator): Promise<void> {
+  const fit = await dialog.evaluate((node) => ({ overflow: node.scrollWidth - node.clientWidth, right: node.querySelector("img")!.getBoundingClientRect().right - node.getBoundingClientRect().right }));
+  expect(fit.overflow).toBe(0);
+  expect(fit.right).toBeLessThanOrEqual(0);
+}
+
 async function awayAndBack(page: Page): Promise<void> {
   await page.getByRole("link", { name: "About" }).click();
   await page.waitForURL(/\/about$/);
@@ -654,10 +660,23 @@ test("a long review scrolls inside the frame while the download stays in place",
   await expand.click();
   const full = page.getByRole("dialog", { name: "Full-size image" });
   await expect(full).toBeVisible();
-  expect(await full.getByRole("img").evaluate((image: HTMLImageElement) => image.clientWidth)).toBe((await natural(page)).width);
+  await fitsWidth(full);
   await page.keyboard.press("Escape");
   await expect(full).toBeHidden();
   await expect(expand).toBeFocused();
+});
+
+test("the full-size image of a wide review fits the dialog width at 1280 px", async ({ page, mock }) => {
+  const review = trace("review-6151527002");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, mock, { now: review.now, width: 1011 });
+  mock.handle(answering(review));
+  await enter(page, linkOf(review));
+  await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Open full size" }).click();
+  const full = page.getByRole("dialog", { name: "Full-size image" });
+  await expect(full).toBeVisible();
+  await fitsWidth(full);
 });
 
 test("T8: the status region reads each stage once with the module held until Enter", async ({ page, mock }) => {

@@ -1267,6 +1267,54 @@ fn an_outdated_review_names_the_review_when_the_head_moved() {
 }
 
 #[test]
+fn a_posted_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
+    let canary = Canary::new(Spans::Always);
+    canary.new_review(SYNTHETIC, "A body.");
+    let base = canary.base.clone();
+    canary.edit_review(SYNTHETIC, |r| r["commit_id"] = json!(base));
+    let r = by_review_link(&canary, &review_link(SYNTHETIC)).unwrap_or_else(|e| panic!("{e}"));
+    assert!(r.threads.is_empty());
+    assert_eq!(r.body.unwrap().html, "<p>A body.</p>");
+    assert!(!canary.sent(&format!(
+        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=1"
+    )));
+
+    let spec = json!({
+        "repo": CANARY,
+        "pr": 14,
+        "commit_id": base,
+        "event": "COMMENT",
+        "body": "A body.",
+        "comments": [],
+        "preview": { "login": "stickerdaniel", "author_association": "OWNER" }
+    });
+    let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
+    let err = resolve_any(&spec, &canary, &NoCache, &FixedClock).unwrap_err();
+    assert_eq!(err.code(), "stale-commit", "{err}");
+}
+
+#[test]
+fn a_posted_review_with_a_blank_body_on_an_older_commit_stays_outdated() {
+    let canary = Canary::new(Spans::Always);
+    canary.new_review(SYNTHETIC, " \t\n ");
+    let base = canary.base.clone();
+    canary.edit_review(SYNTHETIC, |r| r["commit_id"] = json!(base));
+    let err = by_review_link(&canary, &review_link(SYNTHETIC)).unwrap_err();
+    assert_eq!(err.code(), "review-outdated", "{err}");
+}
+
+#[test]
+fn a_posted_review_with_a_body_on_the_head_still_checks_the_changed_files() {
+    let canary = Canary::new(Spans::Always);
+    canary.new_review(SYNTHETIC, "A body.");
+    let r = by_review_link(&canary, &review_link(SYNTHETIC)).unwrap_or_else(|e| panic!("{e}"));
+    assert!(r.threads.is_empty());
+    assert!(canary.sent(&format!(
+        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=1"
+    )));
+}
+
+#[test]
 fn an_outdated_comment_names_its_exact_id() {
     let review = 6151527002u64;
     let id = comment_id(&fixture("r5-multi-line"));

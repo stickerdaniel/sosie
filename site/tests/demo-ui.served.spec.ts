@@ -1009,6 +1009,7 @@ test("the handles resize the preview, and a reload draws the stored height in it
 async function joints(page: Page): Promise<Buffer[]> {
   const section = page.locator('section[aria-label="Example render"]');
   await section.evaluate((node) => scrollTo(0, scrollY + node.getBoundingClientRect().top - 20));
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const centers = await section.locator("circle").evaluateAll((circles) =>
     circles.map((circle) => circle.getBoundingClientRect()).map((box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })),
   );

@@ -354,14 +354,11 @@
         {/if}
 
         {#if settled && banner?.kind === "warnings"}
-          {@const manyWarnings = banner.codes.length > 2}
           <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
             <Icon name="alert" />
-            <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
-              <ul>
-                {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
-              </ul>
-            </div>
+            <ul aria-label="Render warnings">
+              {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
+            </ul>
           </div>
         {/if}
       </div>

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,12 +10,13 @@ import { trace, TRACES, type Trace } from "./traces.ts";
 
 const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
 const MiB = 1 << 20;
-const lagsAtMostOneStep = (shown: string, held: number, total: number) => {
+async function lagsAtMostOneStep(amount: Locator, held: number, total: number): Promise<void> {
   const step = total / 100 / 1e6;
   const rounding = 0.05;
-  expect(held / 1e6 - parseFloat(shown)).toBeGreaterThanOrEqual(-rounding);
-  expect(held / 1e6 - parseFloat(shown)).toBeLessThanOrEqual(step + rounding);
-};
+  const lag = async () => held / 1e6 - parseFloat(await amount.innerText());
+  await expect.poll(lag).toBeLessThanOrEqual(step + rounding);
+  expect(await lag()).toBeGreaterThanOrEqual(-rounding);
+}
 const GITHUB = new Set(["https://api.github.com", "https://avatars.githubusercontent.com"]);
 const CHIP_TRACES = ["issue-comment", "pull-comment", "issue-comment-emoji", "review-comment-file", "review-6151527002"] as const;
 const COMMENT = trace("issue-comment");
@@ -360,7 +361,7 @@ test.describe("T4", () => {
     const expected = Math.round(70 + (24 * held) / total);
     await expect.poll(() => line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(expected - 1);
     expect(await line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(expected);
-    lagsAtMostOneStep(await amount.innerText(), held, total);
+    await lagsAtMostOneStep(amount, held, total);
     await expect(line).toHaveAttribute("aria-valuetext", `Loading the emoji font, ${await amount.innerText()}`);
     await expect(page.locator("[data-demo-frame] progress")).toHaveCount(0);
     await page.getByRole("button", { name: "Issue comment", exact: true }).click();
@@ -503,7 +504,7 @@ test("the link field carries the progress line and the loaded amount until the r
   await expect.poll(() => line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(percent - 1);
   expect(await line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(percent);
   await expect(amount).toBeVisible();
-  lagsAtMostOneStep(await amount.innerText(), held, ASSETS.wasm.bytes);
+  await lagsAtMostOneStep(amount, held, ASSETS.wasm.bytes);
   await expect(line).toHaveAttribute("aria-valuetext", `Loading the renderer, ${await amount.innerText()}`);
   await expect(page.getByRole("status")).toHaveText("Loading the renderer");
   const [fieldBox, lineBox, amountBox, renderBox] = await Promise.all([field.boundingBox(), line.boundingBox(), amount.boundingBox(), page.getByRole("button", { name: "Render", exact: true }).boundingBox()]);
@@ -1167,6 +1168,21 @@ test.describe("reveal", () => {
     const [image, shown] = await Promise.all([page.locator("[data-demo-image]").boundingBox(), warning.boundingBox()]);
     if (!image || !shown) throw new Error("The image and the warning must both have bounds");
     expect(shown.y).toBeGreaterThanOrEqual(image.y + image.height);
+  });
+
+  test("two warnings below the image stay whole in the preview scroll at 320 px and add no tab stop", async ({ page, mock }) => {
+    await page.setViewportSize({ width: 320, height: 810 });
+    await open(page, mock);
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${IMAGE_HTML}<p><kbd>Esc</kbd></p>`))));
+    await enter(page, linkOf(COMMENT));
+    const items = page.locator('[data-demo-banner="warnings"] li');
+    await expect(items).toHaveCount(2, { timeout: 30_000 });
+    const preview = page.getByRole("region", { name: "Image preview" });
+    await preview.focus();
+    await page.keyboard.press("End");
+    for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-demo-banner="warnings"]'))).toBe(false);
   });
 
   test("a lost WebGL context during the reveal ends it with the image and its actions", async ({ page, mock }) => {

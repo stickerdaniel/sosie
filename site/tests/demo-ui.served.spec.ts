@@ -654,7 +654,9 @@ test("a long review scrolls inside the frame while the download stays in place",
   await expand.click();
   const full = page.getByRole("dialog", { name: "Full-size image" });
   await expect(full).toBeVisible();
-  expect(await full.getByRole("img").evaluate((image: HTMLImageElement) => image.clientWidth)).toBe((await natural(page)).width);
+  const fit = await full.evaluate((dialog) => ({ overflow: dialog.scrollWidth - dialog.clientWidth, right: dialog.querySelector("img")!.getBoundingClientRect().right - dialog.getBoundingClientRect().right }));
+  expect(fit.overflow).toBe(0);
+  expect(fit.right).toBeLessThanOrEqual(0);
   await page.keyboard.press("Escape");
   await expect(full).toBeHidden();
   await expect(expand).toBeFocused();

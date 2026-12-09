@@ -1029,7 +1029,7 @@ function drift(before: Buffer[], after: Buffer[]): number {
   );
 }
 
-test("the side lines meet every rule circle the same way before, during and after a drag of either handle", async ({ page, mock }) => {
+test("the side lines meet every rule circle the same way during and after a bottom handle drag and a top handle step", async ({ page, mock }) => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, mock);

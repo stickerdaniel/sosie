@@ -325,7 +325,7 @@
           class="row-start-2 min-h-0 overflow-y-auto overscroll-y-contain rounded-[15px] px-3 py-3.5 focus-visible:-outline-offset-2 min-[900px]:px-6 min-[900px]:py-4"
           role="region"
           aria-label="Image preview"
-          {@attach (node) => { node.tabIndex = stage.kind === "hero" || stage.kind === "image" || stage.kind === "text" ? 0 : -1; }}
+          {...{ tabindex: stage.kind === "busy" || stage.kind === "empty" ? -1 : 0 }}
         >
           {#if stage.kind === "hero"}
             {#if forced}

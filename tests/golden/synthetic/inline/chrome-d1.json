@@ -210,6 +210,48 @@
   "backgrounds": []
  },
  {
+  "id": "2-zwnj-after-cjk-bracket",
+  "height": 160,
+  "glyphs": [
+   {
+    "inline": 0,
+    "index": 0,
+    "c": "中",
+    "x": 0,
+    "baseline": 45
+   },
+   {
+    "inline": 0,
+    "index": 1,
+    "c": "）‌",
+    "x": 13.984375,
+    "baseline": 45
+   },
+   {
+    "inline": 0,
+    "index": 3,
+    "c": "文",
+    "x": 0,
+    "baseline": 125
+   }
+  ],
+  "boxes": [],
+  "backgrounds": [
+   {
+    "inline": 0,
+    "x0": 0,
+    "x1": 28,
+    "top": 30
+   },
+   {
+    "inline": 0,
+    "x0": 0,
+    "x1": 14,
+    "top": 110
+   }
+  ]
+ },
+ {
   "id": "3-space-after-tab-anywhere",
   "height": 160,
   "glyphs": [

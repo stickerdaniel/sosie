@@ -100,11 +100,11 @@
       },
       "crop": "none: glyph, box and background geometry only",
       "inputs": {
-        "tests/golden/synthetic/inline/cases.json": "3bd7ad96de2041e0780706dd228d7e1943308c06149aeda968fedd62eb66e641"
+        "tests/golden/synthetic/inline/cases.json": "81dae686974f538ee6497a33930b57b229e525a7103cca69c9433333e9f9fcb0"
       },
       "geometry": {
-        "tests/golden/synthetic/inline/chrome-d1.json": "fcffa7f1e9dd6efd47b0f193ba79ac9a1d7de828254ae1a7ad340b1833436e5f",
-        "tests/golden/synthetic/inline/chrome-d2.json": "a0c2dd33ecf9afce458773abc57b993056013b14cbab932c3a14507cc2163a2d"
+        "tests/golden/synthetic/inline/chrome-d1.json": "5e71440af15f4e40526a6636e77d74788c3e24a03a276df3aa0170d376cb8962",
+        "tests/golden/synthetic/inline/chrome-d2.json": "5394a5add5af6c39f7572cfe67fd481ef902f697822ce611db1dafa2d6393bdf"
       },
       "harness": {
         "tools/oracle/inline-parity.mjs": "4f2c218636fe496983a6d1e18dacc9ffd21fb09e08ab12271c42bca8da2becf6",
@@ -114,14 +114,14 @@
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
       "capture": {
-        "image": "sha256:af7894cfb659e1815d43cb0641d76e8bfa9f1d908ad042346d331c10ea4e7f5b",
+        "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
         "reference": {
-          "image": "sha256:af7894cfb659e1815d43cb0641d76e8bfa9f1d908ad042346d331c10ea4e7f5b",
-          "host": "box-node-2666db4ab209f1c9",
+          "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
+          "host": "box-node-9a09f3904754a65e",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-04T00:32:30.109Z"
+          "date": "2026-12-09T14:52:31.968Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [
@@ -139,7 +139,7 @@
           "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [],
-        "date": "2026-12-04"
+        "date": "2026-12-09"
       },
       "bundle": null
     },

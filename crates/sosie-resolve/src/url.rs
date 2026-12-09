@@ -1,9 +1,11 @@
+use crate::earlier::{earlier_threads, Earlier, Later};
 use crate::media::{redacted, with_media};
 use crate::model::{
-    Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, Side,
+    Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, ReviewCommentSurface,
+    Side,
 };
 use crate::review::{
-    self, Comment, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source, SubjectType,
+    self, Comment, Comments, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source, SubjectType,
 };
 use crate::{
     avatar, checked, cost, field, parse_json, string, until, valid_part, Accept, Answer, Cache,
@@ -24,6 +26,8 @@ const FILES: &str = "r";
 const REVIEW: &str = "pullrequestreview-";
 const REVIEW_COMMENT_CORE_CALLS: u64 = 4;
 const REVIEW_CORE_CALLS: u64 = 3;
+const EARLIER_REVIEW_COMMENT_CAP: u32 = 20;
+const EARLIER_CORE_CALLS: u32 = 4;
 const COMMENT_PAGE: usize = 100;
 const PLACEMENT: [&str; 5] = [
     "path-outside-pull",
@@ -509,12 +513,6 @@ fn review_comment(
             reason: format!("{url} answers review comment {parent}; sosie draws no replies"),
         });
     }
-    if matches!(field(&comment, &["position"]), None | Some(Value::Null)) {
-        return Err(outdated(format!(
-            "{url} has no position in the current diff of pull request {}",
-            target.number
-        )));
-    }
     let renamed_link = !repo.same(&target.repo);
     rate_limited(
         &response,
@@ -527,24 +525,233 @@ fn review_comment(
     }
     let mut warnings = Vec::new();
     renamed(target, &repo, &mut warnings);
-    let spec = posted_spec(&comment, &repo, target.number, &url)?;
-    review::resolve_review_comment(&spec, session, clock, start, Source::Posted(warnings))
-        .map(Resolved::ReviewComment)
-        .map_err(|e| match e {
-            ResolveError::Refused {
-                code: "stale-commit",
-                ..
-            } => outdated(format!(
-                "{url} sits on commit {}, and pull request {} has moved past it",
-                &spec.commit_id[..7],
-                target.number
-            )),
-            ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => outdated(format!(
-                "{url} no longer sits in the current diff of pull request {} ({code})",
-                target.number
-            )),
-            other => other,
-        })
+    let spec = posted_spec(&comment, &repo, target.number, &url);
+    let old = old_comment(&comment, &url);
+    let spec = match (spec, &old) {
+        (Err(e), Err(_)) => return Err(e),
+        (spec, _) => spec.ok(),
+    };
+    let repo_name = repo.to_string();
+    let pull = review::pull(session, &repo_name, target.number.get())?;
+    match spec {
+        Some(spec) if on_head(&comment, &spec.commit_id, &pull) => {
+            review::review_comment_on(&spec, pull, session, clock, start, Source::Posted(warnings))
+                .map(Resolved::ReviewComment)
+                .map_err(|e| match e {
+                    ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => {
+                        outdated(format!(
+                            "{url} no longer sits in the current diff of pull request {} ({code})",
+                            target.number
+                        ))
+                    }
+                    other => other,
+                })
+        }
+        _ => {
+            let old = old?;
+            session.widen(EARLIER_REVIEW_COMMENT_CAP);
+            let listed = listed(session, &repo, target, |_| false, |_| EARLIER_CORE_CALLS)?;
+            let author = old.author();
+            let tail = u32::from(author.avatar_url.is_some());
+            let earlier = [old.earlier(listed.replies_to(old.id))];
+            let mut threads = earlier_threads(
+                session,
+                &repo_name,
+                target.number.get(),
+                &pull,
+                &earlier,
+                true,
+                tail,
+                &mut warnings,
+            )?;
+            let w = review::who(
+                session,
+                Reviewer::Posted(author),
+                &pull.author,
+                clock,
+                &mut warnings,
+            )?;
+            Ok(Resolved::ReviewComment(ReviewCommentSurface {
+                author: w.author,
+                created_at: w.created_at,
+                now: w.now,
+                thread: threads.remove(0),
+                resolve: Some(posted(session, clock, start, &repo, warnings)),
+                media: Default::default(),
+            }))
+        }
+    }
+}
+
+fn on_head(comment: &Value, commit_id: &str, pull: &review::Pull) -> bool {
+    let placed = !matches!(field(comment, &["position"]), None | Some(Value::Null));
+    let original = field(comment, &["original_commit_id"]).and_then(Value::as_str);
+    placed && commit_id == pull.head && original.is_none_or(|o| o == commit_id)
+}
+
+#[derive(Deserialize)]
+struct Old {
+    id: u64,
+    path: String,
+    body: String,
+    subject_type: Option<SubjectType>,
+    line: Option<u32>,
+    side: Option<Side>,
+    start_line: Option<u32>,
+    start_side: Option<Side>,
+    commit_id: String,
+    original_commit_id: String,
+    original_line: Option<u32>,
+    original_start_line: Option<u32>,
+    #[serde(default)]
+    diff_hunk: String,
+    user: Option<User>,
+    author_association: Option<String>,
+    created_at: String,
+}
+
+fn old_comment(comment: &Value, url: &str) -> Result<Old, ResolveError> {
+    let malformed = |reason: String| ResolveError::Answer {
+        url: url.to_string(),
+        reason,
+    };
+    let old = Old::deserialize(comment).map_err(|e| malformed(e.to_string()))?;
+    review::check_commit(&old.commit_id).map_err(|e| malformed(e.to_string()))?;
+    review::check_commit(&old.original_commit_id).map_err(|e| malformed(e.to_string()))?;
+    let lines = [
+        old.line,
+        old.start_line,
+        old.original_line,
+        old.original_start_line,
+    ];
+    if lines.contains(&Some(0)) {
+        return Err(malformed("a line number must be 1 or more".to_string()));
+    }
+    if old.on_line() && old.original_line.is_none() {
+        return Err(malformed("a line comment needs original_line".to_string()));
+    }
+    Ok(old)
+}
+
+fn posted_author(user: Option<User>, association: Option<String>, at: String) -> PostedAuthor {
+    ReviewAuthor {
+        user,
+        author_association: association,
+        submitted_at: at,
+    }
+    .into()
+}
+
+impl Old {
+    fn on_line(&self) -> bool {
+        self.subject_type != Some(SubjectType::File)
+    }
+
+    fn author(&self) -> PostedAuthor {
+        posted_author(
+            self.user.clone(),
+            self.author_association.clone(),
+            self.created_at.clone(),
+        )
+    }
+
+    fn earlier(&self, replies: Vec<Later>) -> Earlier<'_> {
+        let on_line = self.on_line();
+        Earlier {
+            id: self.id,
+            comment: Comment {
+                target: review::Target {
+                    path: &self.path,
+                    line: self.original_line.filter(|_| on_line),
+                    side: self.side.filter(|_| on_line),
+                    start_line: self.original_start_line.filter(|_| on_line),
+                    start_side: self.start_side.filter(|_| on_line),
+                },
+                body: &self.body,
+            },
+            hunk: &self.diff_hunk,
+            commit: &self.original_commit_id,
+            line: self.line,
+            start_line: self.start_line.filter(|_| on_line),
+            replies,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct PostedReply {
+    body: String,
+    user: Option<User>,
+    author_association: Option<String>,
+    created_at: String,
+}
+
+struct Listed {
+    mine: Vec<(u64, Value)>,
+    replies: Vec<(u64, u64, Value)>,
+    url: String,
+}
+
+impl Listed {
+    fn replies_to(&self, root: u64) -> Vec<Later> {
+        self.replies
+            .iter()
+            .filter(|(_, parent, _)| *parent == root)
+            .filter_map(|(_, _, c)| PostedReply::deserialize(c).ok())
+            .map(|r| Later {
+                author: posted_author(r.user, r.author_association, r.created_at),
+                body: r.body,
+            })
+            .collect()
+    }
+}
+
+fn listed(
+    session: &Session<'_>,
+    repo: &Repo,
+    target: &Target,
+    mine: impl Fn(&Value) -> bool,
+    reserve: impl Fn(usize) -> u32,
+) -> Result<Listed, ResolveError> {
+    let mut out = Listed {
+        mine: Vec::new(),
+        replies: Vec::new(),
+        url: String::new(),
+    };
+    for page in 1.. {
+        let url = format!(
+            "{API}/repos/{repo}/pulls/{}/comments?per_page={COMMENT_PAGE}&page={page}",
+            target.number
+        );
+        session.leaves(&url, reserve(out.mine.len()))?;
+        let (list, _) = read(session, url.clone(), Accept::Json)?;
+        let list = list.as_array().ok_or_else(|| ResolveError::Answer {
+            url: url.clone(),
+            reason: "expected a JSON array".to_string(),
+        })?;
+        for comment in list {
+            let cid = field(comment, &["id"]).and_then(Value::as_u64);
+            let parent = field(comment, &["in_reply_to_id"]).and_then(Value::as_u64);
+            if mine(comment) {
+                let Some(cid) = cid else {
+                    return Err(ResolveError::Answer {
+                        url,
+                        reason: "a comment of the review has no id".to_string(),
+                    });
+                };
+                out.mine.push((cid, comment.clone()));
+            } else if let (Some(cid), Some(parent)) = (cid, parent) {
+                out.replies.push((cid, parent, comment.clone()));
+            }
+        }
+        out.url = url;
+        if list.len() < COMMENT_PAGE {
+            break;
+        }
+    }
+    out.mine.sort_by_key(|(cid, _)| *cid);
+    out.replies.sort_by_key(|(cid, _, _)| *cid);
+    Ok(out)
 }
 
 fn rate_limited(
@@ -565,7 +772,7 @@ fn rate_limited(
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct User {
     login: String,
     avatar_url: String,
@@ -626,68 +833,6 @@ fn event(state: &str, url: &str) -> Result<Event, ResolveError> {
     }
 }
 
-fn review_comments(
-    session: &Session<'_>,
-    repo: &Repo,
-    target: &Target,
-    id: NonZeroU64,
-    commit_id: &str,
-    tail: u32,
-) -> Result<Vec<(u64, ReviewCommentSpec)>, ResolveError> {
-    let mut out = Vec::new();
-    for page in 1.. {
-        let url = format!(
-            "{API}/repos/{repo}/pulls/{}/comments?per_page={COMMENT_PAGE}&page={page}",
-            target.number
-        );
-        session.leaves(&url, 2 + out.len() as u32 + tail)?;
-        let (list, _) = read(session, url.clone(), Accept::Json)?;
-        let list = list.as_array().ok_or_else(|| ResolveError::Answer {
-            url: url.clone(),
-            reason: "expected a JSON array".to_string(),
-        })?;
-        let mine = list.iter().filter(|c| {
-            field(c, &["pull_request_review_id"]).and_then(Value::as_u64) == Some(id.get())
-        });
-        for comment in mine {
-            let Some(cid) = field(comment, &["id"]).and_then(Value::as_u64) else {
-                return Err(ResolveError::Answer {
-                    url,
-                    reason: format!("a comment of review {id} has no id"),
-                });
-            };
-            if let Some(Value::Number(parent)) = field(comment, &["in_reply_to_id"]) {
-                return Err(ResolveError::Link {
-                    refusal: LinkRefusal::ReplyUnsupported,
-                    reason: format!(
-                        "review {id} holds comment {cid}, which answers review comment {parent}; sosie draws no replies"
-                    ),
-                });
-            }
-            if matches!(field(comment, &["position"]), None | Some(Value::Null)) {
-                return Err(outdated(format!(
-                    "comment {cid} of review {id} has no position in the current diff of pull request {}",
-                    target.number
-                )));
-            }
-            let spec = posted_spec(comment, repo, target.number, &url)?;
-            if spec.commit_id != commit_id {
-                return Err(outdated(format!(
-                    "comment {cid} of review {id} sits on commit {}, and the review on {}",
-                    &spec.commit_id[..7],
-                    &commit_id[..7]
-                )));
-            }
-            out.push((cid, spec));
-        }
-        if list.len() < COMMENT_PAGE {
-            break;
-        }
-    }
-    out.sort_by_key(|(cid, _)| *cid);
-    Ok(out)
-}
-
 fn review(
     target: &Target,
     id: NonZeroU64,
@@ -727,11 +872,74 @@ fn review(
     let body = body.unwrap_or_default();
     let reviewer = Reviewer::Posted(author.into());
     let tail = reviewer.calls() + u32::from(!body.trim().is_empty());
-    let comments = review_comments(session, &repo, target, id, &commit_id, tail)?;
+    let listed = listed(
+        session,
+        &repo,
+        target,
+        |c| field(c, &["pull_request_review_id"]).and_then(Value::as_u64) == Some(id.get()),
+        |mine| 2 + mine as u32 + tail,
+    )?;
+    for (cid, comment) in &listed.mine {
+        if let Some(Value::Number(parent)) = field(comment, &["in_reply_to_id"]) {
+            return Err(ResolveError::Link {
+                refusal: LinkRefusal::ReplyUnsupported,
+                reason: format!(
+                    "review {id} holds comment {cid}, which answers review comment {parent}; sosie draws no replies"
+                ),
+            });
+        }
+    }
     let repo_name = repo.to_string();
     let pull_url = format!("{API}/repos/{repo_name}/pulls/{}", target.number);
-    session.leaves(&pull_url, 1 + comments.len() as u32 + tail)?;
-    let ids: Vec<u64> = comments.iter().map(|(cid, _)| *cid).collect();
+    session.leaves(&pull_url, 1 + listed.mine.len() as u32 + tail)?;
+    let pull = review::pull(session, &repo_name, target.number.get())?;
+    let current = listed.mine.is_empty()
+        || listed
+            .mine
+            .iter()
+            .all(|(_, c)| on_head(c, &commit_id, &pull));
+    let specs = if current {
+        listed
+            .mine
+            .iter()
+            .map(|(_, c)| posted_spec(c, &repo, target.number, &listed.url))
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        Vec::new()
+    };
+    let olds = if current {
+        Vec::new()
+    } else {
+        listed
+            .mine
+            .iter()
+            .map(|(_, c)| old_comment(c, &listed.url))
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    let comments = if current {
+        Comments::Current(
+            specs
+                .iter()
+                .map(|c| Comment {
+                    target: review::Target {
+                        path: &c.path,
+                        line: c.line,
+                        side: c.side,
+                        start_line: c.start_line,
+                        start_side: c.start_side,
+                    },
+                    body: &c.body,
+                })
+                .collect(),
+        )
+    } else {
+        Comments::Earlier(
+            olds.iter()
+                .map(|o| o.earlier(listed.replies_to(o.id)))
+                .collect(),
+        )
+    };
+    let ids: Vec<u64> = listed.mine.iter().map(|(cid, _)| *cid).collect();
     let misplaced = |i: usize, e: ResolveError| match e {
         ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => outdated(format!(
             "comment {} of review {id} left the current diff of pull request {} ({code})",
@@ -746,21 +954,10 @@ fn review(
             commit_id: &commit_id,
             event,
             body: &body,
-            comments: comments
-                .iter()
-                .map(|(_, c)| Comment {
-                    target: review::Target {
-                        path: &c.path,
-                        line: c.line,
-                        side: c.side,
-                        start_line: c.start_line,
-                        start_side: c.start_side,
-                    },
-                    body: &c.body,
-                })
-                .collect(),
+            comments,
             reviewer,
         },
+        pull,
         Source::Posted(warnings),
         &misplaced,
         session,

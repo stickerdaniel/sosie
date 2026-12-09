@@ -1,3 +1,4 @@
+use crate::earlier::{earlier_threads, Earlier};
 use crate::model::{
     object, strict, Author, DiffRow, Event, Html, ModelError, Note, Origin, Range,
     ReviewCommentSurface, ReviewSurface, RowKind, Side, SuggestionRow, Thread,
@@ -799,10 +800,17 @@ pub(crate) struct Comment<'a> {
     pub body: &'a str,
 }
 
-struct Placed<'a> {
-    comment: &'a Comment<'a>,
-    placement: Placement,
-    hunks: Vec<Hunk>,
+pub(crate) struct Placed<'a> {
+    pub comment: &'a Comment<'a>,
+    pub placement: Placement,
+    pub hunks: Vec<Hunk>,
+    pub files: &'a BTreeMap<String, File>,
+    pub first: Option<u32>,
+}
+
+pub(crate) enum Base<'p> {
+    Merge(&'p Pull),
+    Known(Option<String>),
 }
 
 fn whole_comment(runs: &[Run]) -> bool {
@@ -856,14 +864,43 @@ pub(crate) fn threads(
             let (placement, hunks) = place(pr, &files, &c.target).map_err(|e| misplaced(i, e))?;
             Ok(Placed {
                 comment: c,
+                first: start_of(&placement),
                 placement,
                 hunks,
+                files: &files,
             })
         })
         .collect::<Result<Vec<_>, ResolveError>>()?;
+    draw(
+        session,
+        repo,
+        &placed,
+        commit_id,
+        Base::Merge(pull),
+        tail,
+        warnings,
+    )
+}
 
+pub(crate) fn start_of(placement: &Placement) -> Option<u32> {
+    match placement {
+        Placement::Line { start_line, .. } => Some(*start_line),
+        Placement::File => None,
+    }
+}
+
+pub(crate) fn draw(
+    session: &Session<'_>,
+    repo: &str,
+    placed: &[Placed<'_>],
+    commit_id: &str,
+    base: Base<'_>,
+    tail: u32,
+    warnings: &mut Vec<Note>,
+) -> Result<Vec<Thread>, ResolveError> {
+    let later = placed.len() as u32 + tail;
     let mut sides: BTreeMap<(String, Side), Vec<u32>> = BTreeMap::new();
-    for p in &placed {
+    for p in placed {
         let Placement::Line { hunk, .. } = p.placement else {
             continue;
         };
@@ -883,11 +920,12 @@ pub(crate) fn threads(
         }
     }
     let left = sides.keys().any(|(_, s)| *s == Side::Left);
-    let highlight = session.fits(u32::from(left) + sides.len() as u32 + 1 + later);
-    let base = if highlight && left {
-        Some(merge_base(session, repo, pull)?)
-    } else {
-        None
+    let lazy = matches!(base, Base::Merge(_));
+    let highlight = session.fits(u32::from(left && lazy) + sides.len() as u32 + 1 + later);
+    let base = match base {
+        Base::Merge(pull) if highlight && left => Some(merge_base(session, repo, pull)?),
+        Base::Merge(_) => None,
+        Base::Known(sha) => sha,
     };
     let mut blocks = Vec::new();
     let mut side_block: HashMap<(String, Side), usize> = HashMap::new();
@@ -899,14 +937,24 @@ pub(crate) fn threads(
             });
             continue;
         }
+        let files = placed
+            .iter()
+            .find(|p| p.comment.target.path == path)
+            .map(|p| p.files);
         let (name, sha) = match side {
-            Side::Right => (path.as_str(), commit_id),
+            Side::Right => (path.as_str(), Some(commit_id)),
             Side::Left => (
-                files[path].previous.as_deref().unwrap_or(path),
-                base.as_deref().unwrap_or(commit_id),
+                files
+                    .and_then(|f| f.get(path))
+                    .and_then(|f| f.previous.as_deref())
+                    .unwrap_or(path),
+                base.as_deref(),
             ),
         };
-        let lines = content(session, repo, name, sha)?;
+        let lines = match sha {
+            Some(sha) => content(session, repo, name, sha)?,
+            None => None,
+        };
         let fits = lines
             .as_ref()
             .is_some_and(|lines| numbers.iter().all(|&n| lines.get(n as usize - 1).is_some()));
@@ -931,7 +979,7 @@ pub(crate) fn threads(
         added: Vec<String>,
     }
     let mut suggested: Vec<Vec<SuggestionBlocks>> = Vec::new();
-    for p in &placed {
+    for p in placed {
         let info = info_string(p.comment.target.path);
         let deleted: Vec<String> = match p.placement {
             Placement::File => vec![String::new()],
@@ -1056,10 +1104,7 @@ pub(crate) fn threads(
                 (rows, range.map(|(start, end)| Range { start, end }))
             }
         };
-        let first = match p.placement {
-            Placement::Line { start_line, .. } => Some(start_line),
-            Placement::File => None,
-        };
+        let first = p.first;
         let mut approximate_marks = false;
         let mut approximate_highlight = false;
         let suggestions: Vec<Vec<SuggestionRow>> = list
@@ -1121,6 +1166,8 @@ pub(crate) fn threads(
         let html = body_html(session, repo, p.comment.body, warnings, rest + tail)?;
         out.push(Thread {
             path: path.to_string(),
+            label: None,
+            collapsed: false,
             rows,
             range,
             body: Html {
@@ -1128,19 +1175,20 @@ pub(crate) fn threads(
                 origin: Origin::MarkdownEndpoint,
             },
             suggestions,
+            replies: Vec::new(),
         });
     }
     Ok(out)
 }
 
-struct Who {
-    author: Author,
-    reviewer_is_author: bool,
-    created_at: String,
-    now: String,
+pub(crate) struct Who {
+    pub author: Author,
+    pub reviewer_is_author: bool,
+    pub created_at: String,
+    pub now: String,
 }
 
-const COPILOT: &str = "Copilot";
+pub(crate) const COPILOT: &str = "Copilot";
 const WHO_CALLS: u32 = 2;
 
 pub(crate) struct PostedAuthor {
@@ -1165,7 +1213,7 @@ impl Reviewer<'_> {
     }
 }
 
-fn who(
+pub(crate) fn who(
     session: &Session<'_>,
     reviewer: Reviewer<'_>,
     pull_author: &str,
@@ -1238,18 +1286,34 @@ fn write_note(warnings: &mut Vec<Note>) {
     });
 }
 
+pub(crate) enum Comments<'a> {
+    Current(Vec<Comment<'a>>),
+    Earlier(Vec<Earlier<'a>>),
+}
+
+impl Comments<'_> {
+    fn is_empty(&self) -> bool {
+        match self {
+            Comments::Current(c) => c.is_empty(),
+            Comments::Earlier(e) => e.is_empty(),
+        }
+    }
+}
+
 pub(crate) struct Review<'a> {
     pub repo: &'a str,
     pub pr: u64,
     pub commit_id: &'a str,
     pub event: Event,
     pub body: &'a str,
-    pub comments: Vec<Comment<'a>>,
+    pub comments: Comments<'a>,
     pub reviewer: Reviewer<'a>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn review_surface(
     review: Review<'_>,
+    pull: Pull,
     source: Source,
     misplaced: Misplaced<'_>,
     session: &Session<'_>,
@@ -1258,22 +1322,31 @@ pub(crate) fn review_surface(
 ) -> Result<ReviewSurface, ResolveError> {
     let (mut warnings, drafted) = source.warnings();
     let body = !review.body.trim().is_empty();
-    let pull = pull(session, review.repo, review.pr)?;
     let summary_only = !drafted && review.comments.is_empty() && body;
-    let threads = if summary_only && pull.head != review.commit_id {
-        Vec::new()
-    } else {
-        threads(
+    let tail = review.reviewer.calls() + u32::from(body);
+    let threads = match &review.comments {
+        _ if summary_only && pull.head != review.commit_id => Vec::new(),
+        Comments::Current(comments) => threads(
             session,
             review.repo,
             review.pr,
             &pull,
             review.commit_id,
-            &review.comments,
-            review.reviewer.calls() + u32::from(body),
+            comments,
+            tail,
             misplaced,
             &mut warnings,
-        )?
+        )?,
+        Comments::Earlier(earlier) => earlier_threads(
+            session,
+            review.repo,
+            review.pr,
+            &pull,
+            earlier,
+            false,
+            tail,
+            &mut warnings,
+        )?,
     };
     let w = who(session, review.reviewer, &pull.author, clock, &mut warnings)?;
     let body = if body {
@@ -1320,6 +1393,7 @@ pub(crate) fn resolve_review(
             body: &c.body,
         })
         .collect();
+    let pull = pull(session, &spec.repo, spec.pr)?;
     review_surface(
         Review {
             repo: &spec.repo,
@@ -1327,9 +1401,10 @@ pub(crate) fn resolve_review(
             commit_id: &spec.commit_id,
             event: spec.event,
             body: &spec.body,
-            comments,
+            comments: Comments::Current(comments),
             reviewer: Reviewer::Preview(&spec.preview),
         },
+        pull,
         Source::Spec,
         &as_placed,
         session,
@@ -1359,6 +1434,18 @@ pub(crate) fn resolve_review_comment(
     start: u64,
     source: Source,
 ) -> Result<ReviewCommentSurface, ResolveError> {
+    let pull = pull(session, &spec.repo, spec.pr)?;
+    review_comment_on(spec, pull, session, clock, start, source)
+}
+
+pub(crate) fn review_comment_on(
+    spec: &ReviewCommentSpec,
+    pull: Pull,
+    session: &Session<'_>,
+    clock: &dyn crate::Clock,
+    start: u64,
+    source: Source,
+) -> Result<ReviewCommentSurface, ResolveError> {
     let (mut warnings, drafted) = source.warnings();
     let comment = Comment {
         target: Target {
@@ -1370,7 +1457,6 @@ pub(crate) fn resolve_review_comment(
         },
         body: &spec.body,
     };
-    let pull = pull(session, &spec.repo, spec.pr)?;
     let mut threads = threads(
         session,
         &spec.repo,

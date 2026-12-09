@@ -1,7 +1,7 @@
 use crate::model::{self, Author, CommentSurface, PageKind, Resolved};
 use crate::ModelError;
 use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
-use sosie_core::github::review::{DiffRow, Event, Side, Thread};
+use sosie_core::github::review::{DiffRow, Event, Reply, Side, Thread, ThreadLabel};
 use sosie_core::github::style_packs;
 use sosie_core::github::{
     render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Impact,
@@ -148,32 +148,60 @@ pub fn text(resolved: &Resolved, limits: &Limits) -> Result<String, DrawError> {
             }
             for t in &r.threads {
                 text.push(' ');
-                text.push_str(&code_text(t, limits.max_nesting));
-                text.push(' ');
-                text.push_str(&body(&t.body)?);
+                text.push_str(&thread_text(t, limits.max_nesting, &body)?);
             }
             text
         }
         Resolved::ReviewComment(c) => format!(
-            "{} {} {} {}",
+            "{} {} {}",
             c.author.login,
             c.author.badges.join(" "),
-            code_text(&c.thread, limits.max_nesting),
-            body(&c.thread.body)?
+            thread_text(&c.thread, limits.max_nesting, &body)?
         ),
     };
     avatar(author(resolved))?;
+    for t in threads(resolved) {
+        for r in &t.replies {
+            avatar(Some(&r.author))?;
+        }
+    }
     Ok(text)
+}
+
+fn threads(resolved: &Resolved) -> Vec<&model::Thread> {
+    match resolved {
+        Resolved::Review(r) => r.threads.iter().collect(),
+        Resolved::ReviewComment(c) => vec![&c.thread],
+        Resolved::Markdown(_) | Resolved::Comment(_) => Vec::new(),
+    }
+}
+
+fn thread_text(
+    t: &model::Thread,
+    max_depth: usize,
+    body: &dyn Fn(&model::Html) -> Result<String, DrawError>,
+) -> Result<String, DrawError> {
+    let mut out = code_text(t, max_depth);
+    if let Some(label) = t.label {
+        out.push(' ');
+        out.push_str(core_label(label).text());
+    }
+    out.push(' ');
+    out.push_str(&body(&t.body)?);
+    for r in &t.replies {
+        out.push(' ');
+        out.push_str(&r.author.login);
+        out.push(' ');
+        out.push_str(&r.author.badges.join(" "));
+        out.push(' ');
+        out.push_str(&body(&r.body)?);
+    }
+    Ok(out)
 }
 
 pub fn packs(resolved: &Resolved, limits: &Limits) -> Result<Vec<Pack>, DrawError> {
     let mut packs = Pack::needed_by(&text(resolved, limits)?);
-    let threads: Vec<&model::Thread> = match resolved {
-        Resolved::Review(r) => r.threads.iter().collect(),
-        Resolved::ReviewComment(c) => vec![&c.thread],
-        Resolved::Markdown(_) | Resolved::Comment(_) => Vec::new(),
-    };
-    let rows = threads.into_iter().flat_map(|t| {
+    let rows = threads(resolved).into_iter().flat_map(|t| {
         let rows = t.rows.iter().map(|r| r.html.as_str());
         rows.chain(t.suggestions.iter().flatten().map(|r| r.html.as_str()))
     });
@@ -239,13 +267,24 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
             (out.list, out.report)
         }
         Resolved::Review(r) => {
-            let origin = shared_origin(r.body.iter().chain(r.threads.iter().map(|t| &t.body)))?;
-            let owned: Vec<_> = r.threads.iter().map(owned).collect();
+            let origin = shared_origin(
+                r.body
+                    .iter()
+                    .chain(r.threads.iter().flat_map(model::Thread::bodies)),
+            )?;
+            let owned: Vec<_> = r.threads.iter().map(owned).collect::<Result<_, _>>()?;
+            let replies: Vec<_> = r
+                .threads
+                .iter()
+                .zip(&owned)
+                .map(|(t, o)| replies(t, o))
+                .collect::<Result<_, _>>()?;
             let threads: Vec<_> = r
                 .threads
                 .iter()
                 .zip(&owned)
-                .map(|(t, o)| thread(t, o))
+                .zip(&replies)
+                .map(|((t, o), replies)| thread(t, o, replies))
                 .collect();
             let review = Review {
                 event: event(r.event),
@@ -264,8 +303,10 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
             (out.list, out.report)
         }
         Resolved::ReviewComment(c) => {
-            let owned = owned(&c.thread);
-            let thread = thread(&c.thread, &owned);
+            let owned = owned(&c.thread)?;
+            let replies = replies(&c.thread, &owned)?;
+            let thread = thread(&c.thread, &owned, &replies);
+            shared_origin(c.thread.bodies())?;
             let author = Person {
                 login: &c.author.login,
                 avatar,
@@ -333,6 +374,7 @@ fn shared_origin<'a>(
 struct Owned {
     rows: Vec<DiffRow>,
     suggestions: Vec<Suggestion>,
+    avatars: Vec<Option<Vec<u8>>>,
 }
 
 fn kind(k: model::RowKind) -> RowKind {
@@ -359,8 +401,38 @@ fn event(e: model::Event) -> Event {
     }
 }
 
-fn owned(t: &model::Thread) -> Owned {
-    Owned {
+fn core_label(label: model::ThreadLabel) -> ThreadLabel {
+    match label {
+        model::ThreadLabel::Outdated => ThreadLabel::Outdated,
+        model::ThreadLabel::Resolved => ThreadLabel::Resolved,
+    }
+}
+
+fn replies<'a>(t: &'a model::Thread, o: &'a Owned) -> Result<Vec<Reply<'a>>, DrawError> {
+    t.replies
+        .iter()
+        .zip(&o.avatars)
+        .map(|(r, avatar)| {
+            Ok(Reply {
+                author: Person {
+                    login: &r.author.login,
+                    avatar: avatar.as_deref(),
+                    badges: &r.author.badges,
+                },
+                created_at: instant(&r.created_at, "createdAt")?,
+                body_html: &r.body.html,
+            })
+        })
+        .collect()
+}
+
+fn owned(t: &model::Thread) -> Result<Owned, DrawError> {
+    Ok(Owned {
+        avatars: t
+            .replies
+            .iter()
+            .map(|r| avatar(Some(&r.author)))
+            .collect::<Result<_, _>>()?,
         rows: t
             .rows
             .iter()
@@ -386,15 +458,18 @@ fn owned(t: &model::Thread) -> Owned {
                     .collect(),
             })
             .collect(),
-    }
+    })
 }
 
-fn thread<'a>(t: &'a model::Thread, o: &'a Owned) -> Thread<'a> {
+fn thread<'a>(t: &'a model::Thread, o: &'a Owned, replies: &'a [Reply<'a>]) -> Thread<'a> {
     Thread {
         path: &t.path,
+        label: t.label.map(core_label),
+        collapsed: t.collapsed,
         rows: &o.rows,
         range: t.range.map(|r| (side(r.start), side(r.end))),
         body_html: &t.body.html,
         suggestions: &o.suggestions,
+        replies,
     }
 }

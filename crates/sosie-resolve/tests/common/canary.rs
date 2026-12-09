@@ -213,6 +213,7 @@ pub struct Canary {
     pub statuses: RefCell<HashMap<String, (u16, Rate)>>,
     pub rate: Cell<Rate>,
     pub seen: RefCell<Vec<(Method, String, Accept)>>,
+    pub threads: RefCell<Option<Value>>,
 }
 
 impl Canary {
@@ -255,6 +256,7 @@ impl Canary {
             statuses: RefCell::new(HashMap::new()),
             rate: Cell::new(Rate::default()),
             seen: RefCell::new(Vec::new()),
+            threads: RefCell::new(None),
         }
     }
 
@@ -405,6 +407,16 @@ impl Fetch for Canary {
                 let page: usize = page.parse().unwrap();
                 return ok(serde_json::to_vec(&pages[page - 1]).unwrap());
             }
+        }
+        if url == format!("{API}/graphql") {
+            return match self.threads.borrow().as_ref() {
+                Some(answer) => ok(serde_json::to_vec(answer).unwrap()),
+                None => Ok(Response {
+                    status: 401,
+                    body: br#"{"message":"Requires authentication"}"#.to_vec(),
+                    rate: self.rate.get(),
+                }),
+            };
         }
         if request.method == Method::Post {
             let sent: Value = serde_json::from_slice(request.body.as_deref().unwrap()).unwrap();

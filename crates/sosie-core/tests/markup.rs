@@ -112,15 +112,21 @@ fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
         path: "src/lib.rs",
         rows: &rows,
         range: None,
+        label: None,
+        collapsed: false,
         body_html: "<p>See.</p>",
         suggestions: &[],
+        replies: &[],
     };
     let suggested = Thread {
         path: "src/lib.rs",
         rows: &[],
         range: None,
+        label: None,
+        collapsed: false,
         body_html: r#"<pre lang="suggestion" class="notranslate"><code>x</code></pre>"#,
         suggestions: &suggestions,
+        replies: &[],
     };
     [diff, suggested].map(|t| {
         let out = render_thread(&fonts, &author, at, at, &t, &endpoint).unwrap();

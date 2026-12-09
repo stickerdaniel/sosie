@@ -309,9 +309,9 @@ export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Prom
   ],
   browser: [
     async ({ playwright, browserName, server }, use) => {
-      const browser = await playwright[browserName].launch({ proxy: { server: server.proxy, bypass: "127.0.0.1" } });
-      await use(browser);
-      await browser.close();
+      const launched = await playwright[browserName].launchServer({ proxy: { server: server.proxy, bypass: "127.0.0.1" } });
+      await use(await playwright[browserName].connect(launched.wsEndpoint()));
+      await launched.kill();
     },
     { scope: "worker" },
   ],

@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
 import { ERROR_COPY, FALLBACK_COPY, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
@@ -1253,20 +1254,16 @@ test.describe("reveal", () => {
     await page.getByRole("radio", { name: "Dark" }).click();
     await hold(page, mock);
     const look = async () => {
-      const shot = await page.locator("[data-reveal] .placeholder").screenshot();
-      return page.evaluate(async (bytes) => {
-        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
-        context.drawImage(bitmap, 0, 0);
-        const data = context.getImageData(20, 20, bitmap.width - 40, bitmap.height - 40).data;
-        const colors = new Set<number>();
-        let brightest = 0;
-        for (let index = 0; index < data.length; index += 4) {
-          colors.add((data[index]! << 16) + (data[index + 1]! << 8) + data[index + 2]!);
-          brightest = Math.max(brightest, data[index]!);
-        }
-        return { brightest, colors: colors.size };
-      }, [...shot]);
+      const shot = sharp(await page.locator("[data-reveal] .placeholder").screenshot());
+      const { width, height } = await shot.metadata();
+      const { data, info } = await shot.extract({ left: 20, top: 20, width: width - 40, height: height - 40 }).raw().toBuffer({ resolveWithObject: true });
+      const colors = new Set<number>();
+      let brightest = 0;
+      for (let index = 0; index < data.length; index += info.channels) {
+        colors.add((data[index]! << 16) + (data[index + 1]! << 8) + data[index + 2]!);
+        brightest = Math.max(brightest, data[index]!);
+      }
+      return { brightest, colors: colors.size };
     };
     await expect.poll(async () => (await look()).brightest).toBeGreaterThan(60);
     const lost = await page.locator("[data-reveal] canvas").evaluate(async (canvas: HTMLCanvasElement) => {

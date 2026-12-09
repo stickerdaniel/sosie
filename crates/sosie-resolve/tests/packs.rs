@@ -18,11 +18,17 @@ const LAZY_FONTS: [&str; 6] = [
 ];
 
 fn all_fonts() -> Fonts {
+    fonts_of(&Pack::LAZY)
+}
+
+fn fonts_of(packs: &[Pack]) -> Fonts {
     let mut fonts = Fonts::new();
-    for f in LAZY_FONTS {
-        fonts
-            .register(read(&format!("assets/fonts/{f}")))
-            .unwrap_or_else(|e| panic!("{f}: {e}"));
+    for (pack, f) in Pack::LAZY.into_iter().zip(LAZY_FONTS) {
+        if packs.contains(&pack) {
+            fonts
+                .register(read(&format!("assets/fonts/{f}")))
+                .unwrap_or_else(|e| panic!("{f}: {e}"));
+        }
     }
     fonts
 }
@@ -151,4 +157,28 @@ fn italic_code_needs_the_italic_mono_packs() {
             "{html}"
         );
     }
+}
+
+#[test]
+fn a_footnote_back_link_needs_the_emoji_pack_it_draws_with() {
+    let opts = Options {
+        origin: CoreOrigin::MarkdownEndpoint,
+        ..Options::new(454.0, Theme::Light)
+    };
+    let render = |resolved: &Resolved, packs: &[Pack]| {
+        draw::layout(resolved, &fonts_of(packs), &opts)
+            .unwrap()
+            .list
+    };
+    let v: Value =
+        serde_json::from_slice(&read("tests/fixtures/github/markdown/f09-footnote.json")).unwrap();
+    let footnote = markdown(v["markdownHtml"].as_str().unwrap());
+    let packs = draw::packs(&footnote, &Limits::default()).unwrap();
+    assert!(
+        render(&footnote, &packs) == render(&footnote, &Pack::LAZY),
+        "f09-footnote with {packs:?} draws other glyphs than with all fonts"
+    );
+
+    let plain = markdown("<p>Back to the text. <a href=\"#x\">&lt;-</a></p>");
+    assert_eq!(draw::packs(&plain, &Limits::default()).unwrap(), []);
 }

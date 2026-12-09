@@ -1,0 +1,57 @@
+{
+  "author": {
+    "avatar": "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",
+    "badges": [
+      "Member"
+    ],
+    "login": "BagToad"
+  },
+  "body": {
+    "html": "<p dir=\"auto\">Also discussed with <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/babakks/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/babakks\">@babakks</a> with regard to dropping the github.com assertion. We're going to add that back since we don't need the unnecessary API calls on hosts that definitely do not support event streaming.</p>",
+    "origin": "markdown-endpoint"
+  },
+  "createdAt": "2026-12-03T19:28:21Z",
+  "event": "COMMENT",
+  "kind": "review",
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 6,
+    "context": "cli/cli",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": []
+  },
+  "reviewerIsAuthor": false,
+  "threads": [
+    {
+      "body": {
+        "html": "",
+        "origin": "markdown-endpoint"
+      },
+      "collapsed": true,
+      "label": "resolved",
+      "path": "internal/featuredetection/feature_detection.go",
+      "rows": []
+    },
+    {
+      "body": {
+        "html": "",
+        "origin": "markdown-endpoint"
+      },
+      "collapsed": true,
+      "label": "resolved",
+      "path": "docs/event-listen-preview.md",
+      "rows": []
+    },
+    {
+      "body": {
+        "html": "",
+        "origin": "markdown-endpoint"
+      },
+      "collapsed": true,
+      "label": "resolved",
+      "path": "pkg/cmd/event/shared/hint.go",
+      "rows": []
+    }
+  ]
+}

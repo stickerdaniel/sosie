@@ -1,0 +1,83 @@
+{
+  "author": {
+    "avatar": "/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIADAAMAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APXBS00GqmqXw07TLi7IBMa/KD3boB+dZt2V2eslfQpav4jg0y4S2RPOnPLKDjYPeqei+M7TVb57OSJoJA21CTkOfy4NcppEKXt6TdXqrLKS0jttLSN6DIIAH/1uxqa/0qLRZlvLUlldgshIzjnOeK5Pby+LoacivY9Loqppt59t0+GcjDMvzD0I4NW811p3V0ZtWI657xmJ5dCa3t/9bIwwfQev610ANZGoxy3FwBt+QDCj1NY1pe5YpOzuYFlLa2ukWMj2sbiOJQkgXk8ev+NZOui0htc2ok+1XbKoUudu7rkDt0rb+y3dhaiOIKBgbkcZAPtWfBo8xu5L68LSSkbYVI4QdyB7+vtXI27WL5ludZ4fMkemrHLjzBywHqRk1r5rE0qXzBuCkHG1vwrYU5rspSvFEPUZvqHzY0mj3K2DyzEYC/UmmCQh2QkdflP9KsxlZU3etRLVnNJu7uXLaS2urffG8MoTgspDAUlzYxzPllzleD6GqltaxW8/nxIEc/eKjGfr61qvINvWtF7y1MnozlooZoL6ZQIlG4AbQemPr1rTjbPXrUN4Ma1EE5DxMfxGP8abBISx3ZByRg/Ws4rllY6KcrtH/9k=",
+    "badges": [
+      "Contributor"
+    ],
+    "login": "aurorascharff"
+  },
+  "createdAt": "2026-12-09T09:55:38Z",
+  "event": "COMMENT",
+  "kind": "review",
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 11,
+    "context": "vercel/next.js",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": [
+      {
+        "code": "unknown-element",
+        "element": "div.highlight.highlight-source-mdx"
+      },
+      {
+        "code": "unknown-element",
+        "element": "span.pl-mh.pl-en.pl-c1"
+      },
+      {
+        "code": "unknown-element",
+        "element": "span.pl-mh.pl-en.pl-s"
+      }
+    ]
+  },
+  "reviewerIsAuthor": false,
+  "threads": [
+    {
+      "body": {
+        "html": "<p dir=\"auto\">screen for a few hundred milliseconds</p>\n<p dir=\"auto\">should we specify?</p>",
+        "origin": "markdown-endpoint"
+      },
+      "label": "outdated",
+      "path": "docs/01-app/02-guides/streaming.mdx",
+      "replies": [
+        {
+          "author": {
+            "avatar": "/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AAAsIADAAMAEBEQD/xADSAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAgBAQAAPwDwOlAJOKf5Yz94VZis0lAzIqk/7QqtcQmCUoSGx3HeoqWp7WHzpAu7BJAr13w18PNFuIN92hmJGNxkI5/CrOtfDnQEhP2YCF8cYkyfyNeQ6rbNaTtAzbjG7LyPQ4rPpa0tGi33iO33FkQH8T/9avZrTwy1mq30uoeZGoBiRQAR+OM+verV74etNR1KW5S/MMo/1gTacjj8q8l8bWiw6m00ZzHJM6qc9doXn9a5airllJNbMJhGxhYgMSvHUH869a0y7GqWEdssqS2+AGSRN/0xyKsXLx6PA6lkjt2XlfL2Nn16mvLdda/v2N4YX+wKzGEgAhQT3x68daw607fQrudQzARr/tdfyrsIrPT9U037FGQjoAGj+6yn1x3rIltL/SHVYZpFCnh4+/1FWovtWpM0t/evKo7MQoH58VryFJbdba3WNrYLtLMpOfoP61gXXhWByzQStGT2PIq9HOOmaWSKOfBdEYjoSuaha1DcEnHpk1Zt7aNCCVHFXTMqLkkADuaimnAXd2Ff/9k=",
+            "badges": [
+              "Member",
+              "Author"
+            ],
+            "login": "icyJoseph"
+          },
+          "body": {
+            "html": "<p dir=\"auto\">AH yes — I've been trying to not mention it, in case upstream React adjusts it, but might as well at this point.</p>",
+            "origin": "markdown-endpoint"
+          },
+          "createdAt": "2026-12-09T09:58:56Z"
+        }
+      ],
+      "rows": [
+        {
+          "html": "",
+          "kind": "addition",
+          "right": 136
+        },
+        {
+          "html": "Fully static content inside a <span class=\"pl-s\">`</span><span class=\"pl-c1\">&lt;Suspense&gt;</span><span class=\"pl-s\">`</span> boundary is normally part of the first paint, and the fallback is not rendered. On a page with a lot of HTML, React may instead render the fallback in place and put the boundary's content later in the same document, so the browser has something to paint before all of the HTML arrives. Prerendered pages behave the same way, because their HTML is produced by the same renderer.",
+          "kind": "addition",
+          "right": 137
+        },
+        {
+          "html": "",
+          "kind": "addition",
+          "right": 138
+        },
+        {
+          "html": "The fallback only becomes visible if the browser paints before it has received and parsed the content, which is more likely on a slow connection or a slow device. In that case, the visitor sees the loading state you designed for the boundary while the rest of its HTML is on the way. React then holds the content back briefly so that boundaries that are ready around the same time <span class=\"pl-s\">[</span>are revealed together<span class=\"pl-s\">](</span><span class=\"pl-corl\">https://react.dev/reference/react/Suspense#caveats</span><span class=\"pl-s\">)</span>, and the fallback stays on screen for a few hundred milliseconds.",
+          "kind": "addition",
+          "right": 139
+        }
+      ]
+    }
+  ]
+}

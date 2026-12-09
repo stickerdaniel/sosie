@@ -1,0 +1,33 @@
+{
+  "author": {
+    "avatar": "/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIADAAMAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APUTOq8EiqWsaxFpOi3moMN4t4i4T+8ew/PFMYkmqmowJc6bNFJGZEIBKD+LBzj9KHDQam7nh93r/iLxLfvcNNO7MfljRyiIPQDOK7H4d+LNYs/Ef/CPa1JPIk6ZhMzbjGwBOM+hA/lVF7y1srS4uLLTDG0cxQxtkbT69KlglluH0/VngSG5hmDjI5IAPB5/rXI6jUtdjvVBOOm57E9zgVTmuSRUauzxIzDBZQSPSo3GRW5xsmbg03cOh71X1PULbS9PnvruTy4IV3M2P881414h+K+o3rvDpEf2OHOPMbDSMP5D/PNbswR1viGS8gS7jaGNAJso+SBggegzngnn1qr4RaXUtWEd9sdYEMhHb0H865DQvF1tLpk1hrV3cJM0hdbo/Puz2bIPfv71k6n4jjt4hBpFzN5zOJJboMVbI6AHiuN0/f2PR9velvqfRhkHrTHcAda8N0D4p6nYssWqf6bb9C3AkX8eh/H869a0zWLXWdOivbOXfDIOOxHqCOxrexx3MD4vXTQeEI4lbBmuVBHqoBP88V4Wiu+XCkjvgdK93+KWhXmr6LBPZAytasxeEdXDY5HqRjp714pAbmzQZ8yCRGyQy7SCM46/WrvdkWdrlJweeD+VRGN8Z2nB9q255vNKu+tB2ZQGGxsgEgkZIxxgfiKLi7k+xu6615rKRtjMbAtyO5HuaQzC3Yr1P4R3xey1GyZv9XIsqj/eGD/6CK8wkM95OzYaWZzk4GSTXpHwt0e/tLu7vp08q3aLytjcMWyDnHpjP50mx2e5/9k=",
+    "badges": [
+      "Member"
+    ],
+    "login": "jamietanna"
+  },
+  "createdAt": "2026-11-11T10:26:19Z",
+  "event": "COMMENT",
+  "kind": "review",
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 5,
+    "context": "renovatebot/osv-offline",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": []
+  },
+  "reviewerIsAuthor": false,
+  "threads": [
+    {
+      "body": {
+        "html": "",
+        "origin": "markdown-endpoint"
+      },
+      "collapsed": true,
+      "label": "resolved",
+      "path": "packages/osv-offline-db/src/lib/db.int.spec.ts",
+      "rows": []
+    }
+  ]
+}

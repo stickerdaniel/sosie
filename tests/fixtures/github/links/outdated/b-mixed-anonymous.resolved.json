@@ -1,0 +1,236 @@
+{
+  "author": {
+    "avatar": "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",
+    "badges": [
+      "Member"
+    ],
+    "login": "BagToad"
+  },
+  "body": {
+    "html": "<p dir=\"auto\">Also discussed with <a class=\"user-mention notranslate\" data-hovercard-type=\"user\" data-hovercard-url=\"/users/babakks/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/babakks\">@babakks</a> with regard to dropping the github.com assertion. We're going to add that back since we don't need the unnecessary API calls on hosts that definitely do not support event streaming.</p>",
+    "origin": "markdown-endpoint"
+  },
+  "createdAt": "2026-12-03T19:28:21Z",
+  "event": "COMMENT",
+  "kind": "review",
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 19,
+    "context": "cli/cli",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": [
+      {
+        "code": "suggestion-word-marks-approximate",
+        "element": "internal/featuredetection/feature_detection.go"
+      },
+      {
+        "code": "suggestion-word-marks-approximate",
+        "element": "pkg/cmd/event/shared/hint.go"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "docs/event-listen-preview.md"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "internal/featuredetection/feature_detection.go"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "pkg/cmd/event/shared/hint.go"
+      },
+      {
+        "code": "unknown-element",
+        "element": "span.pl-mh.pl-en.pl-c1"
+      },
+      {
+        "code": "unknown-element",
+        "element": "span.pl-mh.pl-en.pl-s"
+      }
+    ]
+  },
+  "reviewerIsAuthor": false,
+  "threads": [
+    {
+      "body": {
+        "html": "<p dir=\"auto\">We can drop \"rather than data retrieval\" here.</p>\n<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">\t// as feature detection.\n</code></pre>",
+        "origin": "markdown-endpoint"
+      },
+      "label": "outdated",
+      "path": "internal/featuredetection/feature_detection.go",
+      "replies": [
+        {
+          "author": {
+            "avatar": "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",
+            "badges": [
+              "Member"
+            ],
+            "login": "BagToad"
+          },
+          "body": {
+            "html": "<p dir=\"auto\">fixed by <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/cli/cli/commit/1d1634243bfe7143f9ba4269a5c67d5f8db3b861/hovercard\" href=\"https://github.com/cli/cli/commit/1d1634243bfe7143f9ba4269a5c67d5f8db3b861\"><tt>1d16342</tt></a></p>",
+            "origin": "markdown-endpoint"
+          },
+          "createdAt": "2026-12-03T19:41:10Z"
+        }
+      ],
+      "rows": [
+        {
+          "html": "\t<span class=\"pl-k\">defer</span> <span class=\"pl-s1\">cancel</span>()",
+          "kind": "addition",
+          "right": 638
+        },
+        {
+          "html": "\t<span class=\"pl-s1\">client</span> <span class=\"pl-c1\">:=</span> <span class=\"pl-s1\">api</span>.<span class=\"pl-c1\">NewClientFromHTTP</span>(<span class=\"pl-s1\">d</span>.<span class=\"pl-c1\">client</span>(<span class=\"pl-s1\">http</span>.<span class=\"pl-c1\">StatusForbidden</span>, <span class=\"pl-s1\">http</span>.<span class=\"pl-c1\">StatusNotFound</span>))",
+          "kind": "addition",
+          "right": 639
+        },
+        {
+          "html": "\t<span class=\"pl-c\">// Unlike other detections, which inspect the schema, this one calls a real endpoint, so the header marks the request</span>",
+          "kind": "addition",
+          "right": 640
+        },
+        {
+          "html": "\t<span class=\"pl-c\">// as feature detection rather than data retrieval.</span>",
+          "kind": "addition",
+          "right": 641
+        }
+      ],
+      "suggestions": [
+        [
+          {
+            "html": "\t<span class=\"pl-c\">// as feature detection</span><span class=\"pl-c x\"> rather than data retrieval</span><span class=\"pl-c\">.</span>",
+            "kind": "deletion"
+          },
+          {
+            "html": "\t<span class=\"pl-c\">// as feature detection.</span>",
+            "kind": "addition"
+          }
+        ]
+      ]
+    },
+    {
+      "body": {
+        "html": "<p dir=\"auto\">We can drop \"rather than data retrieval\" here.</p>\n<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">Hints are only printed if event subscriptions are enabled for the account on the pull request host. Feature detection checks this with `GET /event-subscriptions?per_page=1` and a `gh-feature-detection: true` header, which marks the request as a probe. A `403` or `404` response means event subscriptions are not enabled, and other failures print no hint. The result, including a `403` or `404`, is cached for 24 hours.\n</code></pre>",
+        "origin": "markdown-endpoint"
+      },
+      "label": "outdated",
+      "path": "docs/event-listen-preview.md",
+      "replies": [
+        {
+          "author": {
+            "avatar": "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",
+            "badges": [
+              "Member"
+            ],
+            "login": "BagToad"
+          },
+          "body": {
+            "html": "<p dir=\"auto\">fixed by <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/cli/cli/commit/4ee51133f8abcd4b082426d8c22051c67da52f86/hovercard\" href=\"https://github.com/cli/cli/commit/4ee51133f8abcd4b082426d8c22051c67da52f86\"><tt>4ee5113</tt></a></p>",
+            "origin": "markdown-endpoint"
+          },
+          "createdAt": "2026-12-03T19:41:11Z"
+        }
+      ],
+      "rows": [
+        {
+          "html": "For an agent caller, <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run watch</span><span class=\"pl-s\">`</span> and <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run view</span><span class=\"pl-s\">`</span> of a workflow run that is not completed and belongs to a github.com pull request print a similar hint on stderr, addressed to agents that need to wait for the checks of the pull request to finish. It suggests listening to <span class=\"pl-s\">`</span><span class=\"pl-c1\">com.github.pull_request.check_suite.status.changed.v1</span><span class=\"pl-s\">`</span> for the pull request, with the same notes, except that it explains that each check suite sends its own event with its conclusion, and that the checks should be read with <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh pr checks</span><span class=\"pl-s\">`</span> after each event, running the listener again while any are pending. <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run watch</span><span class=\"pl-s\">`</span> prints it before it starts watching, so it is seen even if the watch is stopped. <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run view</span><span class=\"pl-s\">`</span> prints it with <span class=\"pl-s\">`</span><span class=\"pl-c1\">--json</span><span class=\"pl-s\">`</span> too, but not with <span class=\"pl-s\">`</span><span class=\"pl-c1\">--web</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">--log</span><span class=\"pl-s\">`</span>. The <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run watch</span><span class=\"pl-s\">`</span> and <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run view</span><span class=\"pl-s\">`</span> help texts point to <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh event listen</span><span class=\"pl-s\">`</span> for waiting on the workflow runs of a github.com pull request.",
+          "kind": "deletion",
+          "left": 44
+        },
+        {
+          "html": "For an agent caller, <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run watch</span><span class=\"pl-s\">`</span> and <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run view</span><span class=\"pl-s\">`</span> of a workflow run that is not completed and belongs to a pull request print a similar hint on stderr, addressed to agents that need to wait for the checks of the pull request to finish. It suggests listening to <span class=\"pl-s\">`</span><span class=\"pl-c1\">com.github.pull_request.check_suite.status.changed.v1</span><span class=\"pl-s\">`</span> for the pull request, with the same notes, except that it explains that each check suite sends its own event with its conclusion, and that the checks should be read with <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh pr checks</span><span class=\"pl-s\">`</span> after each event, running the listener again while any are pending. <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run watch</span><span class=\"pl-s\">`</span> prints it before it starts watching, so it is seen even if the watch is stopped. <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run view</span><span class=\"pl-s\">`</span> prints it with <span class=\"pl-s\">`</span><span class=\"pl-c1\">--json</span><span class=\"pl-s\">`</span> too, but not with <span class=\"pl-s\">`</span><span class=\"pl-c1\">--web</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">--log</span><span class=\"pl-s\">`</span>. The <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run watch</span><span class=\"pl-s\">`</span> and <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh run view</span><span class=\"pl-s\">`</span> help texts point to <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh event listen</span><span class=\"pl-s\">`</span> for waiting on the workflow runs of a pull request.",
+          "kind": "addition",
+          "right": 44
+        },
+        {
+          "html": "",
+          "kind": "addition",
+          "right": 45
+        },
+        {
+          "html": "Hints are only printed if event subscriptions are enabled for the account on the pull request host. Feature detection checks this with <span class=\"pl-s\">`</span><span class=\"pl-c1\">GET /event-subscriptions?per_page=1</span><span class=\"pl-s\">`</span> and a <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh-feature-detection: true</span><span class=\"pl-s\">`</span> header, which marks the request as a probe rather than data retrieval. A <span class=\"pl-s\">`</span><span class=\"pl-c1\">403</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">404</span><span class=\"pl-s\">`</span> response means event subscriptions are not enabled, and other failures print no hint. The result, including a <span class=\"pl-s\">`</span><span class=\"pl-c1\">403</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">404</span><span class=\"pl-s\">`</span>, is cached for 24 hours.",
+          "kind": "addition",
+          "right": 46
+        }
+      ],
+      "suggestions": [
+        [
+          {
+            "html": "Hints are only printed if event subscriptions are enabled for the account on the pull request host. Feature detection checks this with <span class=\"pl-s\">`</span><span class=\"pl-c1\">GET /event-subscriptions?per_page=1</span><span class=\"pl-s\">`</span> and a <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh-feature-detection: true</span><span class=\"pl-s\">`</span> header, which marks the request as a probe<span class=\"x\"> rather than data retrieval</span>. A <span class=\"pl-s\">`</span><span class=\"pl-c1\">403</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">404</span><span class=\"pl-s\">`</span> response means event subscriptions are not enabled, and other failures print no hint. The result, including a <span class=\"pl-s\">`</span><span class=\"pl-c1\">403</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">404</span><span class=\"pl-s\">`</span>, is cached for 24 hours.",
+            "kind": "deletion"
+          },
+          {
+            "html": "Hints are only printed if event subscriptions are enabled for the account on the pull request host. Feature detection checks this with <span class=\"pl-s\">`</span><span class=\"pl-c1\">GET /event-subscriptions?per_page=1</span><span class=\"pl-s\">`</span> and a <span class=\"pl-s\">`</span><span class=\"pl-c1\">gh-feature-detection: true</span><span class=\"pl-s\">`</span> header, which marks the request as a probe. A <span class=\"pl-s\">`</span><span class=\"pl-c1\">403</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">404</span><span class=\"pl-s\">`</span> response means event subscriptions are not enabled, and other failures print no hint. The result, including a <span class=\"pl-s\">`</span><span class=\"pl-c1\">403</span><span class=\"pl-s\">`</span> or <span class=\"pl-s\">`</span><span class=\"pl-c1\">404</span><span class=\"pl-s\">`</span>, is cached for 24 hours.",
+            "kind": "addition"
+          }
+        ]
+      ]
+    },
+    {
+      "body": {
+        "html": "<p dir=\"auto\">Nit: add the matching <code class=\"notranslate\">TODO</code> cleanup identifier here to align with <code class=\"notranslate\">docs/api-and-hosts.md</code> and <code class=\"notranslate\">EventsFeatures.Subscriptions</code>.</p>\n<pre lang=\"suggestion\" class=\"notranslate\"><code class=\"notranslate\">\t// TODO eventSubscriptionsPreviewCleanup\n\tif features, err := detector.EventsFeatures(); err != nil || !features.Subscriptions {\n</code></pre>",
+        "origin": "markdown-endpoint"
+      },
+      "path": "pkg/cmd/event/shared/hint.go",
+      "replies": [
+        {
+          "author": {
+            "avatar": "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",
+            "badges": [
+              "Member"
+            ],
+            "login": "BagToad"
+          },
+          "body": {
+            "html": "<p dir=\"auto\">fixed by <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/cli/cli/commit/c02c79fcd3d77aa09322cb329ec864e53f6ea66e/hovercard\" href=\"https://github.com/cli/cli/commit/c02c79fcd3d77aa09322cb329ec864e53f6ea66e\"><tt>c02c79f</tt></a></p>",
+            "origin": "markdown-endpoint"
+          },
+          "createdAt": "2026-12-03T19:41:10Z"
+        }
+      ],
+      "rows": [
+        {
+          "html": "\t<span class=\"pl-k\">if</span> <span class=\"pl-s1\">pullRequestURL</span> <span class=\"pl-c1\">==</span> <span class=\"pl-s\">&quot;&quot;</span> {",
+          "kind": "addition",
+          "right": 52
+        },
+        {
+          "html": "\t\t<span class=\"pl-k\">return</span>",
+          "kind": "addition",
+          "right": 53
+        },
+        {
+          "html": "\t}",
+          "kind": "addition",
+          "right": 54
+        },
+        {
+          "html": "\t<span class=\"pl-k\">if</span> <span class=\"pl-s1\">features</span>, <span class=\"pl-s1\">err</span> <span class=\"pl-c1\">:=</span> <span class=\"pl-s1\">detector</span>.<span class=\"pl-c1\">EventsFeatures</span>(); <span class=\"pl-s1\">err</span> <span class=\"pl-c1\">!=</span> <span class=\"pl-c1\">nil</span> <span class=\"pl-c1\">||</span> <span class=\"pl-c1\">!</span><span class=\"pl-s1\">features</span>.<span class=\"pl-c1\">Subscriptions</span> {",
+          "kind": "addition",
+          "right": 55
+        }
+      ],
+      "suggestions": [
+        [
+          {
+            "html": "\t<span class=\"pl-k x\">if</span><span class=\"x\"> </span><span class=\"pl-s1 x\">features</span><span class=\"x\">, </span><span class=\"pl-s1 x\">err</span><span class=\"x\"> </span><span class=\"pl-c1 x\">:=</span><span class=\"x\"> </span><span class=\"pl-s1 x\">detector</span><span class=\"x\">.</span><span class=\"pl-c1 x\">EventsFeatures</span><span class=\"x\">(); </span><span class=\"pl-s1 x\">err</span><span class=\"x\"> </span><span class=\"pl-c1 x\">!=</span><span class=\"x\"> </span><span class=\"pl-c1 x\">nil</span><span class=\"x\"> </span><span class=\"pl-c1 x\">||</span><span class=\"x\"> </span><span class=\"pl-c1 x\">!</span><span class=\"x\">features.</span><span class=\"pl-smi x\">Subscriptions</span><span class=\"x\"> {</span>",
+            "kind": "deletion",
+            "number": 59
+          },
+          {
+            "html": "\t<span class=\"pl-c x\">// TODO eventSubscriptionsPreviewCleanup</span>",
+            "kind": "addition",
+            "number": 59
+          },
+          {
+            "html": "\t<span class=\"pl-k\">if</span> <span class=\"pl-s1\">features</span>, <span class=\"pl-s1\">err</span> <span class=\"pl-c1\">:=</span> <span class=\"pl-s1\">detector</span>.<span class=\"pl-c1\">EventsFeatures</span>(); <span class=\"pl-s1\">err</span> <span class=\"pl-c1\">!=</span> <span class=\"pl-c1\">nil</span> <span class=\"pl-c1\">||</span> <span class=\"pl-c1\">!</span>features.<span class=\"pl-smi\">Subscriptions</span> {",
+            "kind": "addition",
+            "number": 60
+          }
+        ]
+      ]
+    }
+  ]
+}

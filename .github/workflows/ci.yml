@@ -19,6 +19,8 @@ jobs:
       web: ${{ steps.paths.outputs.web }}
       site: ${{ steps.paths.outputs.site }}
     steps:
+      - name: Probe hold
+        run: sleep 300
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0

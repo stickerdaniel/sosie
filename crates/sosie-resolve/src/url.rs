@@ -585,8 +585,7 @@ fn review_comment(
 
 fn on_head(comment: &Value, commit_id: &str, pull: &review::Pull) -> bool {
     let placed = !matches!(field(comment, &["position"]), None | Some(Value::Null));
-    let original = field(comment, &["original_commit_id"]).and_then(Value::as_str);
-    placed && commit_id == pull.head && original.is_none_or(|o| o == commit_id)
+    placed && commit_id == pull.head
 }
 
 #[derive(Deserialize)]

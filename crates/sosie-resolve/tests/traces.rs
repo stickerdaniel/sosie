@@ -646,7 +646,7 @@ fn the_review_spec_trace_replays_to_its_file() {
     t.check("review-spec");
 }
 
-const OUTDATED: [(&str, &str, bool); 5] = [
+const OUTDATED: [(&str, &str, bool); 6] = [
     (
         "a-review",
         "https://github.com/vercel/next.js/pull/103084#pullrequestreview-6257903771",
@@ -665,6 +665,11 @@ const OUTDATED: [(&str, &str, bool); 5] = [
     (
         "b-comment",
         "https://github.com/cli/cli/pull/15223#discussion_r4786947379",
+        true,
+    ),
+    (
+        "current-moved",
+        "https://github.com/cli/cli/pull/15223#discussion_r4790118764",
         true,
     ),
     (

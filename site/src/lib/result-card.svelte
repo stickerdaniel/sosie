@@ -4,6 +4,7 @@
   import { onMount, type Snippet } from "svelte";
   import type { Slot, Theme } from "../../plugins/slots.ts";
   import GuideRule from "#lib/guide-rule.svelte";
+  import GuideSides from "#lib/guide-sides.svelte";
   import Icon from "#lib/icon.svelte";
 
   let { renders, alt, header }: { renders: Slot; alt: Record<Theme, string>; header: Snippet } = $props();
@@ -23,33 +24,40 @@
 </script>
 
 <div>
-  {@render header()}
-  <GuideRule />
-  <div
-    data-render-theme={theme}
-    class="dot-grid mx-2 my-[7px] flex justify-center rounded-[15px] bg-canvas-muted px-4 py-7 min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14"
-  >
-    <picture>
-      {#if forced}
-        <source media="(max-width: 899px)" srcset={narrow[forced].webp} width={narrow[forced].width} height={narrow[forced].height} />
-      {:else}
-        <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.webp} width={narrow.dark.width} height={narrow.dark.height} />
-        <source media="(prefers-color-scheme: dark)" srcset={wide.dark.webp} width={wide.dark.width} height={wide.dark.height} />
-        <source media="(max-width: 899px)" srcset={narrow.light.webp} width={narrow.light.width} height={narrow.light.height} />
-      {/if}
-      <img
-        src={wide[forced ?? FALLBACK].webp}
-        width={wide.light.width}
-        height={wide.light.height}
-        alt={alt[theme ?? FALLBACK]}
-        fetchpriority="high"
-        data-hero
-        class="render"
-      />
-    </picture>
+  <div class="relative">
+    <GuideSides />
+    {@render header()}
   </div>
   <GuideRule />
-  <div class="flex items-center justify-between gap-2.5 px-2 py-2.5 min-[900px]:px-[13px]">
+  <div class="relative px-2 py-[7px] min-[900px]:px-[13px] min-[900px]:py-3">
+    <GuideSides />
+    <div
+      data-render-theme={theme}
+      class="dot-grid flex justify-center rounded-[15px] bg-canvas-muted px-4 py-7 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14"
+    >
+      <picture>
+        {#if forced}
+          <source media="(max-width: 899px)" srcset={narrow[forced].webp} width={narrow[forced].width} height={narrow[forced].height} />
+        {:else}
+          <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.webp} width={narrow.dark.width} height={narrow.dark.height} />
+          <source media="(prefers-color-scheme: dark)" srcset={wide.dark.webp} width={wide.dark.width} height={wide.dark.height} />
+          <source media="(max-width: 899px)" srcset={narrow.light.webp} width={narrow.light.width} height={narrow.light.height} />
+        {/if}
+        <img
+          src={wide[forced ?? FALLBACK].webp}
+          width={wide.light.width}
+          height={wide.light.height}
+          alt={alt[theme ?? FALLBACK]}
+          fetchpriority="high"
+          data-hero
+          class="render"
+        />
+      </picture>
+    </div>
+  </div>
+  <GuideRule />
+  <div class="relative flex items-center justify-between gap-2.5 px-2 py-2.5 min-[900px]:px-[13px]">
+    <GuideSides />
     <ToggleGroup.Root
       type="single"
       value={theme}

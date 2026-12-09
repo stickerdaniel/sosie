@@ -170,8 +170,9 @@
 }
 
 @utility guide-v {
+  --period: var(--guide-period, 10px);
   width: 1px;
-  background: linear-gradient(var(--color-guide) 50%, transparent 0) 0 0 / 1px 10px;
+  background: repeating-linear-gradient(transparent 0 calc(var(--period) * 0.2), var(--color-guide) 0 calc(var(--period) * 0.7), transparent 0 var(--period));
 }
 
 @utility guide-h {

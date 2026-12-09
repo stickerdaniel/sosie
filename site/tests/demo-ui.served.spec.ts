@@ -597,7 +597,7 @@ test("T7: keyboard order, focus rings, Enter and arrow keys", async ({ page, moc
   await page.getByRole("button", { name: "Copy" }).focus();
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   const seen: string[] = [];
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 13; i += 1) {
     const focused = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
       const style = getComputedStyle(el instanceof HTMLInputElement ? el.parentElement! : el);
@@ -609,7 +609,7 @@ test("T7: keyboard order, focus rings, Enter and arrow keys", async ({ page, moc
     if (focused.name === "Download PNG") break;
     await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   }
-  expect(seen).toEqual(["GitHub link", "Render", ...CHIPS.map((c) => c.label), "Resize the preview", "Resize the preview", "Dark", "Narrow", "Download PNG"]);
+  expect(seen).toEqual(["GitHub link", "Render", ...CHIPS.map((c) => c.label), "Resize the preview", "Image preview", "Resize the preview", "Dark", "Narrow", "Download PNG"]);
   await page.getByRole("radio", { name: "Light" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeFocused();
@@ -1003,6 +1003,83 @@ test("the handles resize the preview, and a reload draws the stored height in it
   await page.mouse.up();
   expect(await height()).toBe(start);
   expect(await stored()).toBeNull();
+});
+
+async function joints(page: Page): Promise<Buffer[]> {
+  const section = page.locator('section[aria-label="Example render"]');
+  await section.evaluate((node) => scrollTo(0, scrollY + node.getBoundingClientRect().top - 20));
+  const centers = await section.locator("circle").evaluateAll((circles) =>
+    circles.map((circle) => circle.getBoundingClientRect()).map((box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })),
+  );
+  return Promise.all(
+    centers.map(async ({ x, y }) => {
+      const shot = await page.screenshot({ clip: { x: Math.round(x) - 2, y: Math.round(y) - 14, width: 4, height: 28 } });
+      return sharp(shot).greyscale().raw().toBuffer();
+    }),
+  );
+}
+
+function drift(before: Buffer[], after: Buffer[]): number {
+  return Math.max(
+    ...before.map((pixels, joint) => {
+      const contrast = Math.max(...pixels) - Math.min(...pixels);
+      return Math.max(...pixels.map((value, index) => Math.abs(value - after[joint][index]))) / contrast;
+    }),
+  );
+}
+
+test("the side lines meet every rule circle the same way during and after a bottom handle drag and a top handle step", async ({ page, mock }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, mock);
+    const [top, bottom] = await page.getByRole("separator", { name: "Resize the preview" }).all();
+    const start = await joints(page);
+    expect(start).toHaveLength(8);
+    const box = (await bottom.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 37, { steps: 4 });
+    await expect.poll(async () => drift(start, await joints(page)), { message: `joints during a drag at ${width} px` }).toBeLessThan(0.15);
+    await page.mouse.move(x, y + 23, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => drift(start, await joints(page)), { message: `joints after a drag at ${width} px` }).toBeLessThan(0.15);
+    await top.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(async () => drift(start, await joints(page)), { message: `joints after a top handle step at ${width} px` }).toBeLessThan(0.15);
+    await page.keyboard.press("Enter");
+  }
+});
+
+test("the hero image keeps its width and proportions while the preview height changes, and the preview scrolls", async ({ page, mock }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, mock, { width: width === 390 ? 390 : 1011 });
+    const image = page.locator("img[data-hero]");
+    const preview = page.getByRole("region", { name: "Image preview" });
+    const shape = () =>
+      image.evaluate((img: HTMLImageElement) => {
+        const box = img.getBoundingClientRect();
+        const room = img.closest('[role="region"]')!;
+        const style = getComputedStyle(room);
+        return { width: box.width, ratio: box.height / box.width, natural: img.naturalHeight / img.naturalWidth, top: box.top - room.getBoundingClientRect().top, space: room.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+      });
+    await expect.poll(async () => {
+      const { ratio, natural } = await shape();
+      return natural > 0 && Math.abs(ratio - natural) < 0.01;
+    }).toBe(true);
+    const start = await shape();
+    expect(start.width).toBe(Math.min(Number(await image.getAttribute("width")), start.space));
+    const handle = page.getByRole("separator", { name: "Resize the preview" }).last();
+    await handle.focus();
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press("Shift+ArrowUp");
+    const short = await shape();
+    expect(short.width, `width at ${width} px`).toBe(start.width);
+    expect(short.ratio, `proportions at ${width} px`).toBeCloseTo(short.natural, 2);
+    expect(short.top, `top edge at ${width} px`).toBe(start.top);
+    expect(await preview.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await page.keyboard.press("Enter");
+  }
 });
 
 test.describe("reveal", () => {

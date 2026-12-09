@@ -7,14 +7,16 @@ const FORMATS: Record<FormatName, Format> = { png: Format.Png, webp: Format.Webp
 const ready = init({ module_or_path: "/pkg/sosie_web_bg.wasm" });
 const registered = new Set<string>();
 
-async function load(resolved: Uint8Array): Promise<void> {
-  for (const file of packs(resolved)) {
+async function load(resolved: Uint8Array): Promise<string[]> {
+  const files = packs(resolved);
+  for (const file of files) {
     if (registered.has(file)) continue;
     const response = await fetch(`/fonts/${file}`);
     if (!response.ok) throw new Error(`/fonts/${file}: HTTP ${response.status}`);
     register_font(new Uint8Array(await response.arrayBuffer()));
     registered.add(file);
   }
+  return files;
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
@@ -26,7 +28,7 @@ async function run(job: Job): Promise<Outcome> {
   try {
     await ready;
     const input = new TextEncoder().encode(job.input);
-    if (job.kind === "render" && job.packs === "load") await load(input);
+    const files = job.kind === "render" && job.packs === "load" ? await load(input) : [];
     const start = performance.now();
     let image: Uint8Array;
     let warnings: Warning[] = [];
@@ -40,7 +42,7 @@ async function run(job: Job): Promise<Outcome> {
     }
     const ms = performance.now() - start;
     const memory = (await ready).memory.buffer.byteLength;
-    return { ok: true, sha256: await sha256(image), bytes: image.length, ms, memory, warnings };
+    return { ok: true, sha256: await sha256(image), bytes: image.length, ms, memory, warnings, packs: files };
   } catch (error) {
     if (error instanceof SosieError) {
       const outcome: Outcome = { ok: false, code: error.code, message: error.message, trapped: false };

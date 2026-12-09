@@ -257,8 +257,8 @@ fn reply_author(
     })
 }
 
-fn reply_calls(earlier: &[&Earlier<'_>], known: &[&str]) -> u32 {
-    let mut urls: Vec<&str> = known.to_vec();
+fn reply_calls(earlier: &[&Earlier<'_>]) -> u32 {
+    let mut urls: Vec<&str> = Vec::new();
     let mut calls = 0;
     for e in earlier {
         calls += 1 + e.replies.len() as u32;
@@ -287,7 +287,7 @@ pub(crate) fn earlier_threads(
 ) -> Result<Vec<Thread>, ResolveError> {
     let ids: Vec<u64> = earlier.iter().map(|e| e.id).collect();
     let all: Vec<&Earlier<'_>> = earlier.iter().collect();
-    let floor = commits(&all, true).len() as u32 + reply_calls(&all, &[]) + tail;
+    let floor = commits(&all, true).len() as u32 + reply_calls(&all) + tail;
     let states = states(session, repo, pr, &ids, floor)?;
     let state = |id: u64| states.as_ref().and_then(|s| s.get(&id).copied());
     for e in earlier {
@@ -303,7 +303,7 @@ pub(crate) fn earlier_threads(
         .filter(|e| opened || !state(e.id).is_some_and(|s| s.collapsed))
         .collect();
     let needed = commits(&open, true);
-    let later = reply_calls(&open, &[]) + tail;
+    let later = reply_calls(&open) + tail;
     let mut compared: HashMap<&str, Compared> = HashMap::new();
     for (k, commit) in needed.iter().enumerate() {
         let rest = (needed.len() - k - 1) as u32 + later;
@@ -349,9 +349,7 @@ pub(crate) fn earlier_threads(
             })
             .collect::<Result<Vec<_>, ResolveError>>()?;
         let replies = members.iter().map(|&i| open[i]).collect::<Vec<_>>();
-        let after = reply_calls(&replies, &[]) - members.len() as u32
-            + reply_calls(&rest_groups, &[])
-            + tail;
+        let after = reply_calls(&replies) - members.len() as u32 + reply_calls(&rest_groups) + tail;
         let base = compared.get(commit).and_then(|c| c.base.clone());
         let threads = draw(
             session,
@@ -367,7 +365,7 @@ pub(crate) fn earlier_threads(
         }
     }
     let mut avatars: HashMap<String, String> = HashMap::new();
-    let mut left: u32 = reply_calls(&open, &[]) - open.len() as u32;
+    let mut left: u32 = reply_calls(&open) - open.len() as u32;
     let mut out = Vec::with_capacity(earlier.len());
     for e in earlier {
         let state = state(e.id);

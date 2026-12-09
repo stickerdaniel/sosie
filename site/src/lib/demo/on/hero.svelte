@@ -418,7 +418,7 @@
                 <div class="sticky top-0 left-0 flex justify-end border-b border-hairline bg-canvas-muted p-2">
                   <Dialog.Close class="render-download">Close</Dialog.Close>
                 </div>
-                <img src={stage.url} width={stage.pixels.width} height={stage.pixels.height} alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme" class="h-auto max-w-full min-[900px]:max-w-none" />
+                <img src={stage.url} width={stage.pixels.width} height={stage.pixels.height} alt="{KINDS[stage.source] ?? 'Comment'} drawn by sosie in GitHub's {stage.view.theme} theme" class="h-auto max-w-full" />
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>

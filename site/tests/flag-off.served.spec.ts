@@ -65,7 +65,14 @@ async function visit(page: Page, path: string): Promise<{ paths: string[]; main:
   await page.waitForTimeout(300);
   return {
     paths: [...paths].sort(),
-    main: await page.locator("main").innerHTML(),
+    main: await page.locator("main").evaluate((node) => {
+      const copy = node.cloneNode(true) as HTMLElement;
+      for (const element of copy.querySelectorAll<HTMLElement>("[style]")) {
+        element.style.removeProperty("--guide-period");
+        if (!element.getAttribute("style")) element.removeAttribute("style");
+      }
+      return copy.innerHTML;
+    }),
     seen: await page.evaluate(() => window.seen),
     address: page.url(),
     history: await page.evaluate(() => history.length),

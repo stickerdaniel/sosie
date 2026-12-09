@@ -483,10 +483,16 @@ impl Fonts {
                 return e;
             }
         }
-        let base: Vec<char> = cluster
+        let chars: Vec<char> = cluster
             .chars()
-            .filter(|&c| !is_default_ignorable(c) && !('\u{300}'..='\u{36f}').contains(&c))
+            .filter(|&c| !('\u{300}'..='\u{36f}').contains(&c))
             .collect();
+        let visible: Vec<char> = chars
+            .iter()
+            .copied()
+            .filter(|&c| !is_default_ignorable(c))
+            .collect();
+        let base = if visible.is_empty() { chars } else { visible };
         let covers = |id: FaceId| base.iter().all(|&c| self.expect(id).covers(c));
         if base.is_empty() || covers(primary) {
             return primary;

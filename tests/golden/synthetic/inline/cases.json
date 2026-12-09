@@ -7,7 +7,6 @@
   { "id": "2-leading-box-1x1", "section": 2, "font": "mono", "strut": "normal", "wrap": "normal", "width": 13, "inlines": [{ "box": [1, 1] }, { "t": " b", "ws": "pre" }] },
   { "id": "2-leading-box-6x6", "section": 2, "font": "mono", "strut": "normal", "wrap": "normal", "width": 13, "inlines": [{ "box": [6, 6] }, { "t": " b", "ws": "pre" }] },
   { "id": "2-leading-box-6x6-anywhere", "section": 2, "font": "mono", "strut": "normal", "wrap": "anywhere", "width": 13, "inlines": [{ "box": [6, 6] }, { "t": " b", "ws": "pre" }] },
-  { "id": "2-zwnj-after-cjk-bracket", "section": 2, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "background": true, "inlines": [{ "t": "中）\u200c文", "ws": "pre-wrap" }] },
   { "id": "3-space-after-tab-anywhere", "section": 3, "font": "mono", "strut": "pre", "wrap": "anywhere", "width": 7, "inlines": [{ "t": "ab", "ws": "pre" }, { "t": "\t c", "ws": "pre-wrap" }] },
   { "id": "4-rtl-pre-cr", "section": 4, "font": "mono", "strut": "pre", "wrap": "normal", "width": 100, "direction": "rtl", "inlines": [{ "t": "a\rb", "ws": "pre" }] },
   { "id": "4-cjk-pre-wrap-cr", "section": 4, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "inlines": [{ "t": "中）\r文", "ws": "pre-wrap" }] },
@@ -31,5 +30,7 @@
   { "id": "9-hard-ended-cjk-line", "section": 9, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "background": true, "inlines": [{ "t": "中）\n文", "ws": "pre-wrap" }] },
   { "id": "9-crlf-ended-cjk-line", "section": 9, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "background": true, "inlines": [{ "t": "中）\r\n文", "ws": "pre-wrap" }] },
   { "id": "10-override-before-bracket", "section": 10, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "direction": "rtl", "inlines": [{ "t": "‮中‬）文", "ws": "normal" }] },
-  { "id": "10-override-around-bracket-space", "section": 10, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "direction": "rtl", "inlines": [{ "t": "‮中） ‬文", "ws": "normal" }] }
+  { "id": "10-override-around-bracket-space", "section": 10, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "direction": "rtl", "inlines": [{ "t": "‮中） ‬文", "ws": "normal" }] },
+  { "id": "11-zwnj-after-cjk-bracket", "section": 11, "font": "sans", "strut": "normal", "wrap": "normal", "width": 21, "background": true, "inlines": [{ "t": "中）\u200c文", "ws": "pre-wrap" }] },
+  { "id": "11-alm-between-arabic-letters", "section": 11, "font": "sans", "strut": "normal", "wrap": "normal", "width": 100, "direction": "rtl", "background": true, "inlines": [{ "t": "ب\u061cب", "ws": "normal" }] }
 ]

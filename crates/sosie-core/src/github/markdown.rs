@@ -1545,15 +1545,9 @@ impl<'a> Engine<'a> {
         let inner: i64 = widths.iter().sum();
         let table_w = (inner + outer) as f32 / 64.0;
         let block_w = table_w.min(w);
-        let top = self.resolve(flow);
+        let mut top = self.resolve(flow);
         let index = self.open_box("table", x, block_w, top);
         let paint_at = self.items.len();
-        let clip = (inner + outer > avail).then_some(Rect {
-            x,
-            y: top,
-            w,
-            h: 0.0,
-        });
         let mut lefts = Vec::with_capacity(columns + 1);
         let mut at = 0_i64;
         lefts.push(x);
@@ -1600,6 +1594,20 @@ impl<'a> Engine<'a> {
             y += row_h;
             row_tops.push(y - border / 2.0);
         }
+        let drop = match row_boxes.first() {
+            Some(&(ry, rh, _)) if !self.markers.is_empty() => {
+                top + self.marker_ascent(parent)? - (ry + rh - pad_y - border / 2.0)
+            }
+            _ => 0.0,
+        };
+        if drop > 0.0 {
+            top += drop;
+            y += drop;
+            row_tops.iter_mut().for_each(|t| *t += drop);
+            row_boxes.iter_mut().for_each(|b| b.0 += drop);
+            texts.iter_mut().for_each(|t| t.2 += drop);
+            self.geometry.blocks[index].rect.y = top;
+        }
         let height = y + border / 2.0 - top;
         let mut under = Vec::new();
         for &(ry, rh, stripe) in &row_boxes {
@@ -1638,7 +1646,12 @@ impl<'a> Engine<'a> {
                 }));
             }
         }
-        let clip = clip.map(|r| Rect { h: height, ..r });
+        let clip = (inner + outer > avail).then_some(Rect {
+            x,
+            y: top,
+            w,
+            h: height,
+        });
         if let Some(c) = clip {
             under = under.into_iter().map(|i| clip_fill(i, c)).collect();
         }
@@ -1685,12 +1698,45 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    fn marker_ascent(&self, ctx: &Ctx) -> Result<f32, MarkdownError> {
+        let mut ascent = 0.0_f32;
+        for m in &self.markers {
+            let mut c = ctx.clone();
+            c.size = m.size;
+            c.font = Font::Sans;
+            c.weight = 400;
+            c.italic = false;
+            c.ws = WhiteSpace::Pre;
+            let para = Para {
+                inlines: vec![Inline::Text {
+                    text: " ".to_string(),
+                    style: self.style(&c),
+                }],
+                deco: vec![Deco {
+                    decorations: Decorations::default(),
+                    shift: 0.0,
+                }],
+                ..Para::default()
+            };
+            let laid = self.lay(&para, &c, 1.0e6, OverflowWrap::Normal)?;
+            if let Some(line) = laid.lines.first() {
+                ascent = ascent.max(line.baseline - line.top + self.marker_raise(ctx, m.size));
+            }
+        }
+        Ok(ascent)
+    }
+
+    fn marker_raise(&self, ctx: &Ctx, size: f32) -> f32 {
+        self.fonts
+            .face(self.fonts_primary(Font::Sans, ctx))
+            .map_or(0.0, |f| {
+                f.rounded_metrics(size, false).0 - f.rounded_metrics(size, self.dpr > 1.0).0
+            })
+    }
+
     fn marker_on_baseline(&mut self, ctx: &Ctx, baseline: f32) {
-        let face = self.fonts.face(self.fonts_primary(Font::Sans, ctx));
         for m in std::mem::take(&mut self.markers) {
-            let raise = face.map_or(0.0, |f| {
-                f.rounded_metrics(m.size, false).0 - f.rounded_metrics(m.size, self.dpr > 1.0).0
-            });
+            let raise = self.marker_raise(ctx, m.size);
             self.draw_marker(m, baseline, self.snap(baseline) - raise, ctx);
         }
     }

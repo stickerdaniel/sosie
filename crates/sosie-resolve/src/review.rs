@@ -829,13 +829,13 @@ pub(crate) fn threads(
     session: &Session<'_>,
     repo: &str,
     pr: u64,
+    pull: &Pull,
     commit_id: &str,
     comments: &[Comment<'_>],
     tail: u32,
     misplaced: Misplaced<'_>,
     warnings: &mut Vec<Note>,
-) -> Result<(Pull, Vec<Thread>), ResolveError> {
-    let pull = pull(session, repo, pr)?;
+) -> Result<Vec<Thread>, ResolveError> {
     if pull.head != commit_id {
         return Err(refused(
             "stale-commit",
@@ -885,7 +885,7 @@ pub(crate) fn threads(
     let left = sides.keys().any(|(_, s)| *s == Side::Left);
     let highlight = session.fits(u32::from(left) + sides.len() as u32 + 1 + later);
     let base = if highlight && left {
-        Some(merge_base(session, repo, &pull)?)
+        Some(merge_base(session, repo, pull)?)
     } else {
         None
     };
@@ -1130,7 +1130,7 @@ pub(crate) fn threads(
             suggestions,
         });
     }
-    Ok((pull, out))
+    Ok(out)
 }
 
 struct Who {
@@ -1258,16 +1258,23 @@ pub(crate) fn review_surface(
 ) -> Result<ReviewSurface, ResolveError> {
     let (mut warnings, drafted) = source.warnings();
     let body = !review.body.trim().is_empty();
-    let (pull, threads) = threads(
-        session,
-        review.repo,
-        review.pr,
-        review.commit_id,
-        &review.comments,
-        review.reviewer.calls() + u32::from(body),
-        misplaced,
-        &mut warnings,
-    )?;
+    let pull = pull(session, review.repo, review.pr)?;
+    let summary_only = !drafted && review.comments.is_empty() && body;
+    let threads = if summary_only && pull.head != review.commit_id {
+        Vec::new()
+    } else {
+        threads(
+            session,
+            review.repo,
+            review.pr,
+            &pull,
+            review.commit_id,
+            &review.comments,
+            review.reviewer.calls() + u32::from(body),
+            misplaced,
+            &mut warnings,
+        )?
+    };
     let w = who(session, review.reviewer, &pull.author, clock, &mut warnings)?;
     let body = if body {
         Some(Html {
@@ -1363,10 +1370,12 @@ pub(crate) fn resolve_review_comment(
         },
         body: &spec.body,
     };
-    let (pull, mut threads) = threads(
+    let pull = pull(session, &spec.repo, spec.pr)?;
+    let mut threads = threads(
         session,
         &spec.repo,
         spec.pr,
+        &pull,
         &spec.commit_id,
         std::slice::from_ref(&comment),
         WHO_CALLS,

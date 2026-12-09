@@ -4,8 +4,8 @@ use sosie_core::github::{render_comment, Comment, Instant, Options, Origin as Co
 use sosie_core::{rasterize, Fonts, Limits, Rect, Theme};
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Origin};
 use sosie_resolve::{
-    draw, resolve, Accept, Answer, Item, NoCache, PageKind, Rate, Repo, Request, ResolveError,
-    Resolved, Response, Spec, Target,
+    draw, resolve, Accept, Answer, Item, Method, NoCache, PageKind, Rate, Repo, Request,
+    ResolveError, Resolved, Response, Spec, Target,
 };
 use std::num::NonZeroU64;
 
@@ -719,4 +719,73 @@ fn an_exhausted_quota_after_the_first_answer_stops_before_the_issue() {
         }
     );
     assert_eq!(fetch.calls(), 1);
+}
+
+#[test]
+fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
+    let (repo, pull, review) = ("renovatebot/osv-offline", 2084, 5857493846u64);
+    let file = |name: &str| recorded(&format!("links/osv-offline/{name}"));
+    let answer: Value = serde_json::from_slice(&file(&format!("review-{review}.json"))).unwrap();
+    let head: Value = serde_json::from_slice(&file(&format!("pull-{pull}.json"))).unwrap();
+    assert_ne!(answer["commit_id"], head["head"]["sha"]);
+    let markdown = Request {
+        method: Method::Post,
+        url: format!("{API}/markdown"),
+        body: Some(
+            serde_json::json!({ "text": answer["body"], "mode": "gfm", "context": repo })
+                .to_string()
+                .into_bytes(),
+        ),
+        accept: Accept::Json,
+    };
+    let html = file(&format!("review-{review}.html"));
+    let fetch = Recorded::new(vec![
+        (
+            get(
+                format!("{API}/repos/{repo}/pulls/{pull}/reviews/{review}"),
+                Accept::Json,
+            ),
+            ok(file(&format!("review-{review}.json"))),
+        ),
+        (
+            get(
+                format!("{API}/repos/{repo}/pulls/{pull}/comments?per_page=100&page=1"),
+                Accept::Json,
+            ),
+            ok(file(&format!("pull-{pull}-comments.json"))),
+        ),
+        (
+            get(format!("{API}/repos/{repo}/pulls/{pull}"), Accept::Json),
+            ok(file(&format!("pull-{pull}.json"))),
+        ),
+        (
+            get(
+                format!("{}&size=48", answer["user"]["avatar_url"].as_str().unwrap()),
+                Accept::Any,
+            ),
+            ok(recorded(AVATAR_FILE)),
+        ),
+        (markdown, ok(html.clone())),
+    ]);
+    let resolved = link(
+        &format!("https://github.com/{repo}/pull/{pull}#pullrequestreview-{review}"),
+        &fetch,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(fetch.calls(), 5);
+    let Resolved::Review(surface) = &resolved else {
+        panic!("not a review: {}", resolved.kind());
+    };
+    assert!(surface.threads.is_empty());
+    assert_eq!(surface.author.login, "jamietanna");
+    assert_eq!(
+        surface.body.as_ref().map(|b| b.html.as_bytes()),
+        Some(&html[..])
+    );
+    let drawn = draw::layout(&resolved, &fonts(), &Options::new(800.0, Theme::Light)).unwrap();
+    assert!(
+        drawn.report.warnings.is_empty(),
+        "{:?}",
+        drawn.report.warnings
+    );
 }

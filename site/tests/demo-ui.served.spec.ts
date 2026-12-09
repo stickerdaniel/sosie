@@ -24,7 +24,7 @@ const EMOJI = trace("issue-comment-emoji");
 const EMOJI_PACK = ASSETS.packs["NotoColorEmoji.ttf"].url;
 
 type Probe = { made: number; terminated: number; live: string[]; status: string[]; held: number; scripts: number };
-type Frame = { phase: string; width: number; height: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean; top: number; warned: boolean };
+type Frame = { phase: string; width: number; height: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean; top: number; warned: boolean; radius: number };
 
 declare global {
   interface Window {
@@ -1045,6 +1045,7 @@ test.describe("reveal", () => {
             exposed: !!progress && fading && !progress.closest('[aria-hidden="true"]'),
             top: shown?.top ?? -1,
             warned: !!document.querySelector('[data-demo-banner="warnings"]'),
+            radius: parseFloat(getComputedStyle(field.querySelector(".placeholder") ?? field).borderTopLeftRadius),
           });
         }
         requestAnimationFrame(sample);
@@ -1079,6 +1080,7 @@ test.describe("reveal", () => {
     const list = await release(page);
     expect(phases(list)).toEqual(["loading", "sizing", "revealed", "done"]);
     expect([...new Set(list.map((frame) => frame.width))]).toEqual([587]);
+    expect([...new Set(list.filter((frame) => frame.phase !== "done").map((frame) => frame.radius))], "the dot field corner radius in CSS px").toEqual([6]);
     const [start, end] = [list[0]!.height, list.at(-1)!.height];
     const midway = await page.evaluate(() => window.midway);
     expect(midway.height, "the field height 250 ms into the ease").toBeGreaterThan(end + 1);
@@ -1142,8 +1144,11 @@ test.describe("reveal", () => {
     await page.setViewportSize({ width: 390, height: 810 });
     await open(page, mock, { now: LINE.now, width: 1011 });
     expect(await hold(page, mock)).toBe(318);
+    const corner = () => page.locator("[data-reveal] .placeholder").evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius));
+    expect(await corner(), "the corner radius of a 318 px field for a 587 px image").toBeCloseTo((6 * 318) / 587, 2);
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect.poll(() => width(page, "[data-reveal] canvas")).toBe(587);
+    expect(await corner()).toBe(6);
     expect(await width(page, "[data-reveal]")).toBe(587);
     const settled = () => page.locator("[data-reveal]").evaluate((field) => field.getAnimations().length === 0 && field.getBoundingClientRect().height);
     await expect.poll(settled).toBe(337);

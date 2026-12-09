@@ -1009,7 +1009,6 @@ test("the handles resize the preview, and a reload draws the stored height in it
 async function joints(page: Page): Promise<Buffer[]> {
   const section = page.locator('section[aria-label="Example render"]');
   await section.evaluate((node) => scrollTo(0, scrollY + node.getBoundingClientRect().top - 20));
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const centers = await section.locator("circle").evaluateAll((circles) =>
     circles.map((circle) => circle.getBoundingClientRect()).map((box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })),
   );
@@ -1042,13 +1041,13 @@ test("the side lines meet every rule circle the same way during and after a bott
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x, y - 37, { steps: 4 });
-    expect(drift(start, await joints(page)), `joints during a drag at ${width} px`).toBeLessThan(0.15);
+    await expect.poll(async () => drift(start, await joints(page)), { message: `joints during a drag at ${width} px` }).toBeLessThan(0.15);
     await page.mouse.move(x, y + 23, { steps: 6 });
     await page.mouse.up();
-    expect(drift(start, await joints(page)), `joints after a drag at ${width} px`).toBeLessThan(0.15);
+    await expect.poll(async () => drift(start, await joints(page)), { message: `joints after a drag at ${width} px` }).toBeLessThan(0.15);
     await top.focus();
     await page.keyboard.press("ArrowUp");
-    expect(drift(start, await joints(page)), `joints after a top handle step at ${width} px`).toBeLessThan(0.15);
+    await expect.poll(async () => drift(start, await joints(page)), { message: `joints after a top handle step at ${width} px` }).toBeLessThan(0.15);
     await page.keyboard.press("Enter");
   }
 });

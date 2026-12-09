@@ -113,7 +113,7 @@ fn arc(
         return;
     }
     let phi = rot.to_radians();
-    let (sin, cos) = phi.sin_cos();
+    let (sin, cos) = libm::sincosf(phi);
     let dx = (from[0] - to[0]) / 2.0;
     let dy = (from[1] - to[1]) / 2.0;
     let x1 = cos * dx + sin * dy;
@@ -133,7 +133,8 @@ fn arc(
     let cy1 = -coef * ry * x1 / rx;
     let cx = cos * cx1 - sin * cy1 + (from[0] + to[0]) / 2.0;
     let cy = sin * cx1 + cos * cy1 + (from[1] + to[1]) / 2.0;
-    let angle = |ux: f32, uy: f32, vx: f32, vy: f32| (ux * vy - uy * vx).atan2(ux * vx + uy * vy);
+    let angle =
+        |ux: f32, uy: f32, vx: f32, vy: f32| libm::atan2f(ux * vy - uy * vx, ux * vx + uy * vy);
     let t1 = angle(1.0, 0.0, (x1 - cx1) / rx, (y1 - cy1) / ry);
     let mut dt = angle(
         (x1 - cx1) / rx,
@@ -149,7 +150,7 @@ fn arc(
     let steps = ((dt.abs() / (PI / 16.0)).ceil() as usize).max(2);
     for k in 1..=steps {
         let t = t1 + dt * k as f32 / steps as f32;
-        let (st, ct) = t.sin_cos();
+        let (st, ct) = libm::sincosf(t);
         out.push([
             cos * rx * ct - sin * ry * st + cx,
             sin * rx * ct + cos * ry * st + cy,
@@ -277,6 +278,28 @@ mod tests {
                     "{p:?} in {d}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn arcs_split_into_the_same_point_counts_on_every_platform() {
+        for (d, counts) in [
+            (CHEVRON_DOWN, &[48][..]),
+            (EYE, &[141, 143, 34]),
+            (CHECK, &[45]),
+            (FILE_DIFF, &[69, 47, 73, 35]),
+            (INFO, &[33, 33, 64, 33]),
+            (LIGHT_BULB, &[324, 35, 35]),
+            (REPORT, &[67, 60, 35, 33]),
+            (ALERT, &[41, 36, 35, 33]),
+            (STOP, &[81, 8, 35, 33]),
+        ] {
+            let polys = polygons(d, 1.0, 0.0, 0.0);
+            assert_eq!(
+                polys.iter().map(Vec::len).collect::<Vec<_>>(),
+                counts,
+                "{d}"
+            );
         }
     }
 }

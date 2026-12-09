@@ -1,0 +1,68 @@
+{
+  "url": "https://github.com/renovatebot/osv-offline/pull/2084#pullrequestreview-5857493846",
+  "chromium": "140.0.7339.16",
+  "fonts": "assets/fonts/NotoSans-Regular.ttf (400), NotoSans-Bold.ttf (600 700)",
+  "clock": "2026-12-09T00:00:00Z",
+  "widths": {
+    "390": {
+      "frame": {
+        "w": 358
+      },
+      "author": {
+        "x": 41,
+        "y": 22,
+        "w": 80.406,
+        "h": 19
+      },
+      "time": {
+        "x": 187.656,
+        "y": 22,
+        "w": 70.789,
+        "h": 19,
+        "text": "last month"
+      },
+      "byline": {
+        "x": 41,
+        "y": 21,
+        "w": 317,
+        "h": 21
+      },
+      "button": {
+        "x": 41,
+        "y": 50,
+        "w": 148.266,
+        "h": 28
+      }
+    },
+    "800": {
+      "frame": {
+        "w": 416
+      },
+      "author": {
+        "x": 41,
+        "y": 22,
+        "w": 80.406,
+        "h": 19
+      },
+      "time": {
+        "x": 41,
+        "y": 43,
+        "w": 70.789,
+        "h": 19,
+        "text": "last month"
+      },
+      "byline": {
+        "x": 41,
+        "y": 21,
+        "w": 210.734,
+        "h": 42
+      },
+      "button": {
+        "x": 267.734,
+        "y": 21,
+        "w": 148.266,
+        "h": 28
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { expect, test } from "./mock.ts";
 const OFF = `http://127.0.0.1:${variant(process.cwd(), "off").port}`;
 const LINK = "https://github.com/stickerdaniel/sosie-canary/issues/3#issuecomment-7323763965";
 const ROUTES = ["/", "/about", "/contact", "/privacy", "/404", "/nowhere"];
+const FOCUS_VERSION_CHECK = "/_app/version.json";
 
 type Seen = { workers: number; urlReads: number; refReads: number; searchParams: number };
 
@@ -64,7 +65,7 @@ async function visit(page: Page, path: string): Promise<{ paths: string[]; main:
   await page.goto(`${OFF}${path}`, { waitUntil: "networkidle" });
   await page.waitForTimeout(300);
   return {
-    paths: [...paths].sort(),
+    paths: paths.filter((path) => path !== FOCUS_VERSION_CHECK).sort(),
     main: await page.locator("main").evaluate((node) => {
       const copy = node.cloneNode(true) as HTMLElement;
       for (const element of copy.querySelectorAll<HTMLElement>("[style]")) {

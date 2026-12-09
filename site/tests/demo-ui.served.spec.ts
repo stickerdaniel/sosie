@@ -1159,6 +1159,17 @@ test.describe("reveal", () => {
     expect(await width(page, "[data-demo-image]")).toBe(587);
   });
 
+  test("the dot field keeps square corners for a link without a comment card", async ({ page, mock }) => {
+    const description = trace("description");
+    await open(page, mock, { now: description.now, width: 1011 });
+    await page.evaluate(() => (window.probe.gate.holding = true));
+    mock.handle(answering(description));
+    await enter(page, linkOf(description));
+    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    const corner = page.locator('[data-reveal="loading"] .placeholder').evaluate((node) => getComputedStyle(node).borderTopLeftRadius);
+    expect(await corner).toBe("0px");
+  });
+
   test("a render warning appears below the image after the reveal and leaves the image in place", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));

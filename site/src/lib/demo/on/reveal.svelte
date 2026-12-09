@@ -8,11 +8,10 @@
   import { MediaQuery } from "svelte/reactivity";
   import { paint, type Painter } from "./dots.ts";
 
-  let { slot, image, tone, phase = $bindable() }: { slot: { width: number; height: number }; image?: Shown; tone?: string; phase?: Phase } = $props();
+  let { slot, image, tone, phase = $bindable() }: { slot: { width: number; height: number; radius: number }; image?: Shown; tone?: string; phase?: Phase } = $props();
 
   const SIZE_MS = 250;
   const REVEAL_MS = 650;
-  const CARD_RADIUS = 6;
   const reduced = new MediaQuery("prefers-reduced-motion: reduce");
 
   let current = $state<Phase>(untrack(() => image) ? "done" : "loading");
@@ -55,7 +54,7 @@
     laid = key;
     node.style.setProperty("--slot-w", `${width}px`);
     node.style.setProperty("--slot-h", `${height}px`);
-    node.style.setProperty("--radius", `${(CARD_RADIUS * width) / slot.width}px`);
+    node.style.setProperty("--radius", `${(slot.radius * width) / slot.width}px`);
     let alive = true;
     let made: Painter | undefined;
     const canvas = placeholder.querySelector("canvas")!;
@@ -110,7 +109,7 @@
     measured = width;
     field.style.setProperty("--w", `${width}px`);
     field.style.setProperty("--h", `${(shown.height * width) / shown.width}px`);
-    field.style.setProperty("--radius", `${(CARD_RADIUS * width) / shown.width}px`);
+    field.style.setProperty("--radius", `${(slot.radius * width) / shown.width}px`);
     current = "sizing";
     timers.push(setTimeout(() => (current = "revealed"), SIZE_MS));
     timers.push(setTimeout(() => (current = "done"), SIZE_MS + REVEAL_MS));

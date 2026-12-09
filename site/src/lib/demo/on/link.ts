@@ -28,7 +28,10 @@ function shape(segments: readonly string[], fragment: string): Shape | undefined
   return tagged(fragment, "pullrequestreview-") ? "pull" : undefined;
 }
 
-export function accepted(text: string): { link: string; shape: Shape } | undefined {
+const carded = (segments: readonly string[], fragment: string) =>
+  segments[4] === "files" || tagged(fragment, "issuecomment-") || tagged(fragment, "discussion_r");
+
+export function accepted(text: string): { link: string; shape: Shape; card: boolean } | undefined {
   const trimmed = text.trim();
   const link = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
   if (link.length > MAX_LINK || !URL.canParse(link)) return undefined;
@@ -40,5 +43,5 @@ export function accepted(text: string): { link: string; shape: Shape } | undefin
   const kind = shape(segments, fragment);
   if (!kind) return undefined;
   url.search = "";
-  return { link: url.href, shape: kind };
+  return { link: url.href, shape: kind, card: carded(segments, fragment) };
 }

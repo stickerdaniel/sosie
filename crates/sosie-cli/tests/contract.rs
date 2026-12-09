@@ -532,6 +532,46 @@ fn comment_errors_name_their_code_first() {
 }
 
 #[test]
+fn explain_reads_the_input_before_the_options_and_render_checks_the_options_first() {
+    let dir = scratch("precedence");
+    fs::write(
+        dir.join("avatar.json"),
+        comment_with(&[("page", "issue".into()), ("author.avatar", "!".into())]),
+    )
+    .unwrap();
+    for (args, first) in [
+        (
+            &["explain", "avatar.json", "--width", "abc"][..],
+            "sosie: avatar.json: invalid-input: author.avatar:",
+        ),
+        (
+            &["render", "avatar.json", "out", "--width", "abc"],
+            "sosie: --width: needs a number",
+        ),
+    ] {
+        let out = sosie(&dir, args);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{args:?}: {}",
+            text(&out.stderr)
+        );
+        assert!(
+            first_line(&out).starts_with(first),
+            "{args:?}: {}",
+            first_line(&out)
+        );
+        assert_eq!(text(&out.stdout), "", "{args:?}: stdout");
+    }
+    let images: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".webp") || name.ends_with(".png"))
+        .collect();
+    assert!(images.is_empty(), "{images:?}");
+}
+
+#[test]
 fn a_comment_renders_at_the_narrowest_page_width() {
     let dir = scratch("narrow");
     for page in ["issue", "pull"] {

@@ -3,10 +3,11 @@ mod common;
 use common::{all_fonts, json};
 use serde_json::Value;
 use sosie_core::github::code::{posted_suggestions, RowKind};
+
 use sosie_core::github::review::{
     render_review, render_thread, DiffRow, Event, Person, Review, Thread, VERIFIED_THREADS,
 };
-use sosie_core::github::{Instant, Options, Origin, Report};
+use sosie_core::github::{Instant, Options, Origin, Report, Role};
 use sosie_core::{Item, Theme};
 
 const DEPTH: usize = 128;
@@ -346,4 +347,43 @@ fn an_explicit_suggestion_row_has_its_own_html_limit() {
     assert_eq!(render(&suggestion("x".to_string())), Ok(()));
     let over = format!("<!--{}-->x", "x".repeat(opts.limits.max_html_bytes));
     assert_eq!(render(&suggestion(over)), Err("html-too-large"));
+}
+
+#[test]
+fn a_review_header_wraps_its_date_where_chromium_does() {
+    let fonts = all_fonts();
+    let page: Value = json("tests/fixtures/github/review-header/osv-offline.json");
+    for (width, want) in page["widths"].as_object().unwrap() {
+        let review = Review {
+            event: Event::Comment,
+            reviewer_is_author: false,
+            author: Person {
+                login: "jamietanna",
+                avatar: None,
+                badges: &[],
+            },
+            created_at: at("2026-11-11T10:43:34Z"),
+            now: at(page["clock"].as_str().unwrap()),
+            body_html: Some("<p>Review summary.</p>"),
+            threads: &[],
+        };
+        let out = render_review(
+            &fonts,
+            &review,
+            &Options::new(width.parse().unwrap(), Theme::Light),
+        )
+        .unwrap();
+        let part = |role| out.geometry.parts.iter().find(|p| p.role == role).unwrap();
+        let (author, time) = (part(Role::Author), part(Role::Time));
+        let at = |k: &str, f: &str| want[k][f].as_f64().unwrap() as f32;
+        assert_eq!(time.text, want["time"]["text"].as_str().unwrap(), "{width}");
+        assert_eq!(out.report.width, at("frame", "w"), "{width}");
+        assert!(
+            (time.rect.x - at("time", "x")).abs() < 1.0
+                && time.rect.y - author.rect.y == at("time", "y") - at("author", "y"),
+            "{width}: time at {:?}, author at {:?}, Chromium {want}",
+            time.rect,
+            author.rect
+        );
+    }
 }

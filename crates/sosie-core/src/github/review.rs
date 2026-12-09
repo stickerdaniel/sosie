@@ -156,7 +156,8 @@ const SUMMARY_TOP: f32 = 21.0;
 const SUMMARY_BOTTOM: f32 = 16.0;
 const BUTTON_HEIGHT: f32 = 28.0;
 const BUTTON_PADDING: f32 = 8.0;
-const BUTTON_GAP: f32 = 8.0;
+const BUTTON_BORDER: f32 = 1.0;
+const BUTTON_GAP: f32 = 16.0;
 const BOX_TOP: f32 = 5.0;
 const BOX_BOTTOM: f32 = 16.0;
 const BOX_INSET: f32 = 16.0;
@@ -1084,7 +1085,7 @@ pub fn render_review(
     let body_w = width - SUMMARY_X;
     let button_style = p.style(12.0, 18.0, 500, chrome.fg);
     let button = p.text("View reviewed changes", button_style.clone(), button_style)?;
-    let button_w = button.width + 2.0 * BUTTON_PADDING;
+    let button_w = button.width + 2.0 * (BUTTON_PADDING + BUTTON_BORDER);
     let text_w = if wide {
         (body_w - BUTTON_GAP - button_w).max(1.0)
     } else {
@@ -1130,7 +1131,7 @@ pub fn render_review(
     let button_line = button.laid.lines.first().map_or(18.0, |l| l.height);
     p.paint_text(
         &button,
-        button_at.0 + BUTTON_PADDING,
+        button_at.0 + BUTTON_BORDER + BUTTON_PADDING,
         button_at.1 + ((BUTTON_HEIGHT - button_line) / 2.0).floor(),
         None,
     );

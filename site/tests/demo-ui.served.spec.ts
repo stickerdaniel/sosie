@@ -1,6 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import sharp from "sharp";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";

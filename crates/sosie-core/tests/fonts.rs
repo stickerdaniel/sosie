@@ -245,3 +245,23 @@ fn the_packs_a_text_needs_draw_it_like_all_fonts() {
         [Pack::Emoji, Pack::Cjk, Pack::Arabic, Pack::Hebrew]
     );
 }
+
+#[test]
+fn text_default_symbols_take_the_faces_chromium_draws_beside_an_emoji_only_character() {
+    for fonts in [all_fonts(), with_packs(&[Pack::Emoji])] {
+        for text in ["☺ ↩", "☺\u{fe0e} ↩"] {
+            for (family, first) in [
+                (SANS, "NotoColorEmoji.ttf"),
+                (MONO, "LiberationMono-Regular.ttf"),
+            ] {
+                let drawn = faces(&fonts, text, style(family, 400, false));
+                assert_eq!(drawn.first(), Some(&first), "{family} {text:?}: {drawn:?}");
+                assert_eq!(
+                    drawn.last(),
+                    Some(&"NotoColorEmoji.ttf"),
+                    "{family} {text:?}: {drawn:?}"
+                );
+            }
+        }
+    }
+}

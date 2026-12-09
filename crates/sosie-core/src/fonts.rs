@@ -632,6 +632,7 @@ mod tests {
                 source,
             )
             .unwrap();
+            return;
         }
         assert_eq!(
             emoji_only::EMOJI_ONLY.as_slice(),

@@ -5,7 +5,8 @@ use serde_json::Value;
 use sosie_core::github::code::{posted_suggestions, RowKind};
 
 use sosie_core::github::review::{
-    render_review, render_thread, DiffRow, Event, Person, Review, Thread, VERIFIED_THREADS,
+    render_review, render_thread, DiffRow, Event, Person, Reply, Review, Thread, ThreadLabel,
+    VERIFIED_THREADS,
 };
 use sosie_core::github::{Instant, Options, Origin, Report, Role};
 use sosie_core::{Item, Theme};
@@ -73,8 +74,11 @@ fn a_review_above_the_verified_size_draws_every_thread_and_says_so() {
         path: "src/main.rs",
         rows: &rows,
         range: None,
+        label: None,
+        collapsed: false,
         body_html: "<p>Short.</p>",
         suggestions: &[],
+        replies: &[],
     };
     for n in [VERIFIED_THREADS, VERIFIED_THREADS + 1] {
         let threads = vec![thread.clone(); n];
@@ -108,15 +112,21 @@ fn code_rows_keep_one_line_prose_rows_wrap_and_other_summaries_are_derived() {
             path: "src/main.rs",
             rows: &rows,
             range: None,
+            label: None,
+            collapsed: false,
             body_html: "<p>Short.</p>",
             suggestions: &[],
+            replies: &[],
         },
         Thread {
             path: "docs/notes.md",
             rows: &rows,
             range: None,
+            label: None,
+            collapsed: false,
             body_html: "<p>Short.</p>",
             suggestions: &[],
+            replies: &[],
         },
     ];
     for (event, derived) in [
@@ -164,8 +174,11 @@ fn a_posted_body_and_an_endpoint_body_draw_one_suggestion_alike() {
             path: "src/parser.rs",
             rows: &[],
             range: None,
+            label: None,
+            collapsed: false,
             body_html: html,
             suggestions: given,
+            replies: &[],
         };
         let out = render_thread(
             &fonts,
@@ -205,8 +218,11 @@ fn touching_word_marks_draw_one_box() {
         path: "src/parser.rs",
         rows: std::slice::from_ref(&row),
         range: None,
+        label: None,
+        collapsed: false,
         body_html: "<p>One box.</p>",
         suggestions: &[],
+        replies: &[],
     };
     let badges = Vec::new();
     let out = render_thread(
@@ -235,8 +251,11 @@ fn thread_of<'a>(path: &'a str, rows: &'a [DiffRow], body_html: &'a str) -> Thre
         path,
         rows,
         range: None,
+        label: None,
+        collapsed: false,
         body_html,
         suggestions: &[],
+        replies: &[],
     }
 }
 
@@ -386,4 +405,102 @@ fn a_review_header_wraps_its_date_where_chromium_does() {
             author.rect
         );
     }
+}
+
+fn labelled<'a>(
+    path: &'a str,
+    label: ThreadLabel,
+    collapsed: bool,
+    replies: &'a [Reply<'a>],
+) -> Thread<'a> {
+    Thread {
+        label: Some(label),
+        collapsed,
+        replies,
+        ..thread_of(path, &[], "<p>Root.</p>")
+    }
+}
+
+#[test]
+fn a_thread_label_sits_beside_a_short_path_and_below_a_long_one() {
+    let fonts = all_fonts();
+    let badges = Vec::new();
+    let draw = |t: &Thread<'_>| {
+        render_thread(
+            &fonts,
+            &person(&badges),
+            at("2026-12-01T12:00:00Z"),
+            at("2026-12-02T12:00:00Z"),
+            t,
+            &Options::new(800.0, Theme::Light),
+        )
+        .unwrap()
+    };
+    let short = draw(&labelled(
+        "pkg/cmd/event/shared/hint.go",
+        ThreadLabel::Resolved,
+        true,
+        &[],
+    ));
+    let g = &short.geometry.threads[0];
+    let tag = g.tag.unwrap();
+    assert_eq!((g.header.h, g.rect.h), (44.0, 46.0));
+    assert_eq!((tag.y - g.header.y, tag.h), (12.0, 20.0));
+    assert!(tag.x > g.rect.x + 45.0 + 8.0);
+    assert!(g.rows.is_empty() && g.replies.is_empty());
+    assert!(
+        codes(&short.report.warnings).is_empty(),
+        "{:?}",
+        short.report.warnings
+    );
+
+    let long = draw(&labelled(
+        "docs/01-app/02-guides/streaming.mdx",
+        ThreadLabel::Outdated,
+        false,
+        &[],
+    ));
+    let g = &long.geometry.threads[0];
+    let tag = g.tag.unwrap();
+    assert_eq!(g.header.h, 54.0);
+    assert_eq!((tag.x - g.rect.x, tag.y - g.header.y), (45.0, 26.0));
+    assert!(g.body.h > 0.0);
+}
+
+#[test]
+fn a_reply_follows_its_thread_in_the_same_box() {
+    let fonts = all_fonts();
+    let badges = vec!["Member".to_string(), "Author".to_string()];
+    let replies = [Reply {
+        author: Person {
+            login: "icyJoseph",
+            avatar: None,
+            badges: &badges,
+        },
+        created_at: at("2026-12-01T13:00:00Z"),
+        body_html: "<p>A reply.</p>",
+    }];
+    let root = Vec::new();
+    let out = render_thread(
+        &fonts,
+        &person(&root),
+        at("2026-12-01T12:00:00Z"),
+        at("2026-12-02T12:00:00Z"),
+        &labelled("docs/notes.md", ThreadLabel::Outdated, false, &replies),
+        &Options::new(800.0, Theme::Light),
+    )
+    .unwrap();
+    let g = &out.geometry.threads[0];
+    let reply = &g.replies[0];
+    assert_eq!(reply.header.y, g.body.y + g.body.h + 24.0);
+    assert_eq!(g.rect.y + g.rect.h, reply.body.y + reply.body.h + 25.0);
+    let parts: Vec<&str> = out
+        .geometry
+        .parts
+        .iter()
+        .filter(|p| p.role == Role::Author)
+        .map(|p| p.text.as_str())
+        .collect();
+    assert_eq!(parts, ["stickerdaniel", "icyJoseph"]);
+    assert_eq!(codes(&out.report.warnings), ["avatar-missing"]);
 }

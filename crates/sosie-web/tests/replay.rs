@@ -302,3 +302,104 @@ fn a_signed_image_in_a_linked_comment_reaches_the_browser_output_without_its_tok
     assert!(!out.contains("eyJ.synthetic.token"), "{out}");
     assert!(out.contains("https://private-user-images.githubusercontent.com/1/2-a.png"));
 }
+
+fn outdated(name: &str) -> (String, u64, Vec<(Request, Response)>, Value) {
+    let dir = root().join("tests/fixtures/github/links/outdated");
+    let file: Value =
+        serde_json::from_slice(&std::fs::read(dir.join(format!("{name}.json"))).unwrap()).unwrap();
+    let resolved: Value =
+        serde_json::from_slice(&std::fs::read(dir.join(format!("{name}.resolved.json"))).unwrap())
+            .unwrap();
+    (
+        file["input"]["link"].as_str().unwrap().to_string(),
+        file["now"].as_u64().unwrap(),
+        file["exchanges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(exchange)
+            .collect(),
+        resolved,
+    )
+}
+
+#[test]
+fn a_thread_state_lookup_the_browser_refuses_draws_open_threads_with_the_warning() {
+    for name in ["a-review", "b-comment", "b-resolved-anonymous"] {
+        let (link, now, exchanges, native) = outdated(name);
+        let mut r = Replay::link(&link, now).unwrap();
+        let mut tape = exchanges.iter();
+        let out = loop {
+            match r.step() {
+                Ok(Step::Need(request)) => {
+                    let (want, response) = tape.next().unwrap();
+                    assert_eq!(&request, want, "{name}");
+                    if request.url.ends_with("/graphql") {
+                        r.fail("fetch-refused", "POST is outside the allowlist".into(), 0)
+                            .unwrap();
+                    } else {
+                        r.answer(response.clone(), 0).unwrap();
+                    }
+                }
+                Ok(Step::Done(json)) => break serde_json::from_str::<Value>(&json).unwrap(),
+                Err(refusal) => panic!("{name}: {}", refusal.fields_json()),
+            }
+        };
+        assert!(tape.next().is_none(), "{name}");
+        let warned: Vec<&str> = out["resolve"]["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|w| w["code"] == "thread-state-unknown")
+            .map(|w| w["element"].as_str().unwrap())
+            .collect();
+        let threads = out["threads"]
+            .as_array()
+            .cloned()
+            .unwrap_or_else(|| vec![out["thread"].clone()]);
+        let mut paths: Vec<&str> = threads
+            .iter()
+            .map(|t| t["path"].as_str().unwrap())
+            .collect();
+        paths.dedup();
+        assert_eq!(warned, paths, "{name}");
+        assert!(
+            threads.iter().all(|t| t.get("collapsed").is_none()),
+            "{name}"
+        );
+        if name == "b-resolved-anonymous" {
+            assert_eq!(out, native, "{name}");
+        } else {
+            assert_eq!(out["threads"], native["threads"], "{name}");
+            assert_eq!(out["thread"], native["thread"], "{name}");
+        }
+    }
+}
+
+#[test]
+fn every_outdated_link_replays_to_its_native_output() {
+    for name in [
+        "a-review",
+        "b-resolved",
+        "b-mixed",
+        "b-comment",
+        "b-resolved-anonymous",
+    ] {
+        let (link, now, exchanges, native) = outdated(name);
+        let mut r = Replay::link(&link, now).unwrap();
+        let mut tape = exchanges.iter();
+        let out = loop {
+            match r.step() {
+                Ok(Step::Need(request)) => {
+                    let (want, response) = tape.next().unwrap();
+                    assert_eq!(&request, want, "{name}");
+                    r.answer(response.clone(), 0).unwrap();
+                }
+                Ok(Step::Done(json)) => break serde_json::from_str::<Value>(&json).unwrap(),
+                Err(refusal) => panic!("{name}: {}", refusal.fields_json()),
+            }
+        };
+        assert!(tape.next().is_none(), "{name}");
+        assert_eq!(out, native, "{name}");
+    }
+}

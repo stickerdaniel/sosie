@@ -62,13 +62,38 @@ pub struct Person<'a> {
     pub badges: &'a [String],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThreadLabel {
+    Outdated,
+    Resolved,
+}
+
+impl ThreadLabel {
+    pub fn text(self) -> &'static str {
+        match self {
+            ThreadLabel::Outdated => "Outdated",
+            ThreadLabel::Resolved => "Resolved",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reply<'a> {
+    pub author: Person<'a>,
+    pub created_at: Instant,
+    pub body_html: &'a str,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Thread<'a> {
     pub path: &'a str,
+    pub label: Option<ThreadLabel>,
+    pub collapsed: bool,
     pub rows: &'a [DiffRow],
     pub range: Option<(Side, Side)>,
     pub body_html: &'a str,
     pub suggestions: &'a [Suggestion],
+    pub replies: &'a [Reply<'a>],
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -86,10 +111,19 @@ pub struct Review<'a> {
 pub struct ThreadGeometry {
     pub rect: Rect,
     pub header: Rect,
+    pub tag: Option<Rect>,
     pub label: Option<Rect>,
     pub rows: Vec<Rect>,
     pub row_lines: Vec<Vec<LineBox>>,
     pub comment_header: Rect,
+    pub body: Rect,
+    pub markdown: Geometry,
+    pub replies: Vec<ReplyGeometry>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReplyGeometry {
+    pub header: Rect,
     pub body: Rect,
     pub markdown: Geometry,
 }
@@ -164,6 +198,12 @@ const BOX_INSET: f32 = 16.0;
 const BOX_HEADER: f32 = 37.0;
 const CARET: f32 = 8.0;
 const CARET_X: f32 = 17.0;
+const TAG_GAP: f32 = 8.0;
+const REPLY_GAP: f32 = 16.0;
+const REPLY_TOP: f32 = 8.0;
+const THREAD_LINE_X: f32 = 23.0;
+const THREAD_LINE_TOP: f32 = 31.0;
+const THREAD_LINE_W: f32 = 3.0;
 
 struct Ctx<'a> {
     fonts: &'a Fonts,
@@ -562,6 +602,7 @@ impl Ctx<'_> {
         author: &Person<'_>,
         avatar: Option<&Arc<Bitmap>>,
         time: &str,
+        now: Instant,
         t: &Thread<'_>,
         x0: f32,
         y0: f32,
@@ -581,7 +622,33 @@ impl Ctx<'_> {
             (inner - PATH_X - 2.0 * 8.0).max(1.0),
             OverflowWrap::Anywhere,
         )?;
-        let content = path.laid.height.max(BUTTON_HEIGHT);
+        let tag = t
+            .label
+            .map(|label| {
+                let (color, border) = match label {
+                    ThreadLabel::Outdated => (diff.attention, diff.attention_border),
+                    ThreadLabel::Resolved => (chrome.muted, chrome.border),
+                };
+                let names = [label.text().to_string()];
+                Labels::new(p, &names, color, 18.0).map(|labels| (labels, names, border))
+            })
+            .transpose()?;
+        let path_h = path.laid.height;
+        let (span_h, path_dy, tag_at) = match &tag {
+            None => (path_h, 0.0, None),
+            Some((labels, ..)) => {
+                let span_w = inner - PATH_X - 7.0;
+                let w = labels.widths[0];
+                if path.laid.lines.len() <= 1 && path.width + TAG_GAP + w <= span_w {
+                    let h = path_h.max(LABEL_HEIGHT);
+                    let at = (path.width + TAG_GAP, (h - LABEL_HEIGHT) / 2.0);
+                    (h, (h - path_h) / 2.0, Some(at))
+                } else {
+                    (path_h + LABEL_HEIGHT, 0.0, Some((0.0, path_h)))
+                }
+            }
+        };
+        let content = span_h.max(BUTTON_HEIGHT);
         let header_h = content + 16.0;
         let header = Rect {
             x: x0 + 1.0,
@@ -589,10 +656,50 @@ impl Ctx<'_> {
             w: inner,
             h: header_h,
         };
-        icon(p, octicon::CHEVRON_DOWN, x0 + 15.0, y0 + 15.0, chrome.muted);
-        let path_top = y0 + 9.0 + (content - path.laid.height) / 2.0;
-        p.paint_text(&path, x0 + PATH_X, path_top, None);
+        let chevron = if t.collapsed {
+            octicon::CHEVRON_RIGHT
+        } else {
+            octicon::CHEVRON_DOWN
+        };
+        icon(p, chevron, x0 + 15.0, y0 + 15.0, chrome.muted);
+        let span_top = y0 + 9.0 + (content - span_h) / 2.0;
+        p.paint_text(&path, x0 + PATH_X, span_top + path_dy, None);
+        let tag = match (tag, tag_at) {
+            (Some((labels, names, border)), Some((dx, dy))) => {
+                let x = x0 + PATH_X + dx;
+                labels.paint(p, &names, &[x], span_top + dy, border);
+                Some(Rect {
+                    x,
+                    y: span_top + dy,
+                    w: labels.widths[0],
+                    h: LABEL_HEIGHT,
+                })
+            }
+            _ => None,
+        };
         let mut y = y0 + 1.0 + header_h;
+
+        if t.collapsed {
+            let rect = Rect {
+                x: x0,
+                y: y0,
+                w: width,
+                h: header_h + 2.0,
+            };
+            self.frame(p, start, Vec::new(), rect, header, Radii::all(RADIUS - 1.0));
+            return Ok(ThreadGeometry {
+                rect,
+                header,
+                tag,
+                label: None,
+                rows: Vec::new(),
+                row_lines: Vec::new(),
+                comment_header: Rect::default(),
+                body: Rect::default(),
+                markdown: Geometry::default(),
+                replies: Vec::new(),
+            });
+        }
 
         let mut label = None;
         if let (Some((start_side, end_side)), Some(first), Some(last)) =
@@ -755,9 +862,133 @@ impl Ctx<'_> {
             y += 1.0;
         }
 
+        let root = self.group(
+            p,
+            author,
+            avatar,
+            time,
+            t.body_html,
+            t.suggestions,
+            x0,
+            y + GROUP_TOP,
+            width,
+        )?;
+        let mut box_top = y;
+        let mut end = root.end;
+        let mut replies = Vec::with_capacity(t.replies.len());
+        for r in t.replies {
+            let next = end + REPLY_GAP;
+            under_fill(
+                p,
+                &mut under,
+                Rect {
+                    x: x0 + 1.0 + THREAD_LINE_X,
+                    y: box_top + THREAD_LINE_TOP,
+                    w: THREAD_LINE_W,
+                    h: next - box_top,
+                },
+                chrome.header,
+            );
+            let bitmap = decode(&self.opts.limits, r.author.avatar)?;
+            if bitmap.is_none() {
+                self.warnings.push(Warning {
+                    code: WarningCode::AvatarMissing,
+                    element: "img".to_string(),
+                });
+            }
+            let g = self.group(
+                p,
+                &r.author,
+                bitmap.as_ref(),
+                &relative_label(r.created_at, now),
+                r.body_html,
+                &[],
+                x0,
+                next + REPLY_TOP,
+                width,
+            )?;
+            box_top = next;
+            end = g.end;
+            replies.push(ReplyGeometry {
+                header: g.header,
+                body: g.body,
+                markdown: g.markdown,
+            });
+        }
+        let height = end + AFTER_BODY + 1.0 - y0;
+        let rect = Rect {
+            x: x0,
+            y: y0,
+            w: width,
+            h: height,
+        };
+        let top_radii = Radii {
+            tl: RADIUS - 1.0,
+            tr: RADIUS - 1.0,
+            br: 0.0,
+            bl: 0.0,
+        };
+        self.frame(p, start, under, rect, header, top_radii);
+        Ok(ThreadGeometry {
+            rect,
+            header,
+            tag,
+            label,
+            rows: row_rects,
+            row_lines,
+            comment_header: root.header,
+            body: root.body,
+            markdown: root.markdown,
+            replies,
+        })
+    }
+
+    fn frame(
+        &self,
+        p: &mut Painter<'_>,
+        start: usize,
+        under: Vec<Item>,
+        rect: Rect,
+        header: Rect,
+        header_radii: Radii,
+    ) {
+        let chrome = self.chrome;
+        let text: Vec<Item> = p.items.drain(start..).collect();
+        p.items.push(Item::Fill {
+            shape: Shape {
+                rect: p.rect(rect),
+                radii: Radii::all(RADIUS),
+            },
+            color: chrome.page,
+        });
+        p.items.push(Item::Fill {
+            shape: Shape {
+                rect: p.rect(header),
+                radii: header_radii,
+            },
+            color: chrome.header,
+        });
+        p.items.extend(under);
+        p.items.extend(text);
+        p.border(rect, Radii::all(RADIUS), chrome.border);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn group(
+        &mut self,
+        p: &mut Painter<'_>,
+        author: &Person<'_>,
+        avatar: Option<&Arc<Bitmap>>,
+        time: &str,
+        body_html: &str,
+        suggestions: &[Suggestion],
+        x0: f32,
+        top: f32,
+        width: f32,
+    ) -> Result<Group, CommentError> {
+        let chrome = self.chrome;
         let group_x = x0 + 1.0 + GROUP_X;
         let group_right = x0 + width - 1.0 - GROUP_RIGHT;
-        let top = y + GROUP_TOP;
         let badges = self.badges(author.badges);
         let labels = Labels::new(p, badges, chrome.fg, 18.0)?;
         let h3_w = (group_right - group_x - right_block(&labels)).max(0.0);
@@ -829,54 +1060,14 @@ impl Ctx<'_> {
         let body_x = group_x + BODY_X;
         let body_w = (group_right - body_x).max(1.0);
         let body_top = top + h3_h + BODY_PADDING_TOP;
-        let md = self.markdown(
-            t.body_html,
-            t.suggestions,
-            body_w,
-            self.opts.page_y + body_top,
-        )?;
+        let md = self.markdown(body_html, suggestions, body_w, self.opts.page_y + body_top)?;
         let body_h = md.report.height;
         for mut item in md.list.items {
             item.translate(body_x, body_top);
             p.items.push(item);
         }
-        let height = body_top + body_h + AFTER_BODY + 1.0 - y0;
-        let rect = Rect {
-            x: x0,
-            y: y0,
-            w: width,
-            h: height,
-        };
-        let text: Vec<Item> = p.items.drain(start..).collect();
-        p.items.push(Item::Fill {
-            shape: Shape {
-                rect: p.rect(rect),
-                radii: Radii::all(RADIUS),
-            },
-            color: chrome.page,
-        });
-        p.items.push(Item::Fill {
-            shape: Shape {
-                rect: p.rect(header),
-                radii: Radii {
-                    tl: RADIUS - 1.0,
-                    tr: RADIUS - 1.0,
-                    br: 0.0,
-                    bl: 0.0,
-                },
-            },
-            color: chrome.header,
-        });
-        p.items.extend(under);
-        p.items.extend(text);
-        p.border(rect, Radii::all(RADIUS), chrome.border);
-        Ok(ThreadGeometry {
-            rect,
-            header,
-            label,
-            rows: row_rects,
-            row_lines,
-            comment_header: Rect {
+        Ok(Group {
+            header: Rect {
                 x: group_x,
                 y: top,
                 w: h3_w,
@@ -889,8 +1080,16 @@ impl Ctx<'_> {
                 h: body_h + BODY_PADDING_TOP,
             },
             markdown: md.geometry,
+            end: body_top + body_h,
         })
     }
+}
+
+struct Group {
+    header: Rect,
+    body: Rect,
+    markdown: Geometry,
+    end: f32,
 }
 
 fn clip_marks(items: &mut Vec<Item>, start: usize, right: f32) {
@@ -990,6 +1189,7 @@ fn check_fields(opts: &Options, t: &Thread<'_>) -> Result<(), LimitError> {
         .flat_map(|s| &s.rows)
         .map(|r| r.html.as_str());
     std::iter::once(t.body_html)
+        .chain(t.replies.iter().map(|r| r.body_html))
         .chain(rows)
         .chain(suggested)
         .try_for_each(|html| opts.limits.html(html))
@@ -1010,7 +1210,7 @@ pub fn render_thread(
     check_fields(opts, thread)?;
     let mut ctx = context(fonts, opts)?;
     let avatar = decode(&opts.limits, author.avatar)?;
-    if avatar.is_none() {
+    if avatar.is_none() && !thread.collapsed {
         ctx.warnings.push(Warning {
             code: WarningCode::AvatarMissing,
             element: "img".to_string(),
@@ -1024,6 +1224,7 @@ pub fn render_thread(
         author,
         avatar.as_ref(),
         &label,
+        now,
         thread,
         0.0,
         0.0,
@@ -1057,7 +1258,8 @@ pub fn render_review(
     let avatar = decode(&opts.limits, review.author.avatar)?;
     let wide = opts.width >= MEDIUM;
     let body_html = review.body_html.filter(|b| !b.trim().is_empty());
-    let draws_avatar = !review.threads.is_empty() || (body_html.is_some() && !wide);
+    let draws_avatar =
+        review.threads.iter().any(|t| !t.collapsed) || (body_html.is_some() && !wide);
     if avatar.is_none() && draws_avatar {
         ctx.warnings.push(Warning {
             code: WarningCode::AvatarMissing,
@@ -1307,6 +1509,7 @@ pub fn render_review(
             &review.author,
             avatar.as_ref(),
             &label,
+            review.now,
             t,
             THREAD_INSET,
             y,

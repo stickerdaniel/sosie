@@ -137,6 +137,11 @@ impl Trace {
     }
 
     fn check(&self, name: &str) {
+        self.check_in(&traces(), name)
+    }
+
+    fn check_in(&self, dir: &std::path::Path, name: &str) {
+        let traces = || dir.to_path_buf();
         let file = json!({ "input": self.input, "now": self.now, "exchanges": self.exchanges });
         let (suffix, other, out) = match &self.outcome {
             Ok(json) => ("resolved", "error", json),
@@ -591,10 +596,8 @@ fn record_the_review_spec_trace_from_live_github() {
     t.check("review-spec");
 }
 
-#[test]
-fn the_review_spec_trace_replays_to_its_file() {
-    let file: Value =
-        serde_json::from_slice(&std::fs::read(traces().join("review-spec.json")).unwrap()).unwrap();
+fn replay(path: &std::path::Path) -> (Strict, Fixed) {
+    let file: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let queue = file["exchanges"]
         .as_array()
         .unwrap()
@@ -632,9 +635,75 @@ fn the_review_spec_trace_replays_to_its_file() {
         })
         .collect();
     let now = Instant::from_unix_ms(file["now"].as_i64().unwrap());
-    let t = spec_trace(REVIEW_SPEC, &Strict(RefCell::new(queue)), &Fixed(now));
+    (Strict(RefCell::new(queue)), Fixed(now))
+}
+
+#[test]
+fn the_review_spec_trace_replays_to_its_file() {
+    let (fetch, clock) = replay(&traces().join("review-spec.json"));
+    let t = spec_trace(REVIEW_SPEC, &fetch, &clock);
     assert_eq!(t.calls(), 12);
     t.check("review-spec");
+}
+
+const OUTDATED: [(&str, &str, bool); 6] = [
+    (
+        "a-review",
+        "https://github.com/vercel/next.js/pull/103084#pullrequestreview-6257903771",
+        true,
+    ),
+    (
+        "b-resolved",
+        "https://github.com/renovatebot/osv-offline/pull/2084#pullrequestreview-5857280660",
+        true,
+    ),
+    (
+        "b-mixed",
+        "https://github.com/cli/cli/pull/15223#pullrequestreview-6176322161",
+        true,
+    ),
+    (
+        "b-comment",
+        "https://github.com/cli/cli/pull/15223#discussion_r4786947379",
+        true,
+    ),
+    (
+        "current-moved",
+        "https://github.com/cli/cli/pull/15223#discussion_r4790118764",
+        true,
+    ),
+    (
+        "b-resolved-anonymous",
+        "https://github.com/renovatebot/osv-offline/pull/2084#pullrequestreview-5857280660",
+        false,
+    ),
+];
+
+fn outdated_dir() -> PathBuf {
+    repo_root().join("tests/fixtures/github/links/outdated")
+}
+
+#[test]
+#[ignore = "records the outdated review links from live GitHub; needs GH_TOKEN for the thread states"]
+fn record_the_outdated_review_links_from_live_github() {
+    let clock = Fixed(Instant::parse("2026-12-10T00:00:00Z").unwrap());
+    for (name, link, token) in OUTDATED {
+        let token = token.then(|| std::env::var("GH_TOKEN").ok()).flatten();
+        let net = sosie_resolve_net::Net::new(token, Vec::new());
+        let t = link_trace(link, &net, &clock);
+        assert!(t.outcome.is_ok(), "{name}: {:?}", t.outcome);
+        t.check_in(&outdated_dir(), name);
+    }
+}
+
+#[test]
+fn outdated_review_links_replay_to_their_files() {
+    for (name, link, _) in OUTDATED {
+        let (fetch, clock) = replay(&outdated_dir().join(format!("{name}.json")));
+        let t = link_trace(link, &fetch, &clock);
+        assert!(t.outcome.is_ok(), "{name}: {:?}", t.outcome);
+        t.check_in(&outdated_dir(), name);
+    }
 }
 
 #[test]

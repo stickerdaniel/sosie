@@ -268,12 +268,15 @@ fn thread<'a>(o: &'a Owned, origin: Origin) -> Thread<'a> {
         path: &o.path,
         rows: &o.rows,
         range: o.range,
+        label: None,
+        collapsed: false,
         body_html: if endpoint {
             &o.endpoint_body
         } else {
             &o.posted_body
         },
         suggestions: if endpoint { &o.suggestions } else { &[] },
+        replies: &[],
     }
 }
 

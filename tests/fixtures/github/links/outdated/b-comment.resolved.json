@@ -1,0 +1,77 @@
+{
+  "author": {
+    "avatar": "/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIADAAMAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APWCa5rxF4i/s9/sVmnnX7rkKOiD1Nb8sojjZz0UEmvPtLlErXupTczzysMk9FB6V57djvo0+d6nO67qN7I6teyvvycAkkfl2qnpeu31nOHiuHQMccHgn0IrS1xFuZcyrlOmR2PrWbFp7x5HWJxhuOh7Go5tDpdHXQ9J8PeI11UGCcBLlPTo49RW/XlFjcTaVeW12xCpvAf6jhv05r1UNkAjoacZXRzVYcrIrq4jGmzTOT5QiZmI5+XGTXjFl4iubS0lgWASsrlvMYnac+mOvQ163pbpd6FbCT5lkgUMPUFea8mu4P7Pubq3dgJElZTleCOvI/Gq06lUk+jKg8S3M0n7+2Lbm2gRqSc/SnQa9etKiwwHy3UFRjnB5/Cm6fcwrqMck0sS7CdiquBzxn8v51bu5YYdRL29wnkudzYXOwnr/jSly32OlRm1rIk1O/uLm3jhks/s7qylZwdwbIPBGBivWtPuEuNOtpY2ZkeNSpYYJGO9efPareraRRs5d5NxbGSTjA6fQCu/t40traKCMYSNQij2AxUxaexjiI2td6mZ4VlL+GrInn93/WuS+Itgy31tqPPkSr5MmOzckH8R/KrugeLNF0/QrS3ub5Y5UjGVKMcH0zjFYniT4gadq2mf2fb2sjef955CB5eDwRjOf0rVRbOZTUZXOeSyi80sx3qw+UHjH6VqDS4zA028ohH+r4IP1OKxIb6W2AjlgZ9h4IGa2Le+utSaOOK3ZY19RgVlO56EXCx1Xg1Wnu5Z2+5Eu1fYn/6wrtN1eUa3qc3h2bS1sJ2SdA8kqg8OGK/eHf7prpNM+IFheRgXEMkE3TAIKn8TiqhF8tzirz/eNM//2Q==",
+    "badges": [
+      "Contributor"
+    ],
+    "login": "iancanderson"
+  },
+  "createdAt": "2026-12-03T15:22:58Z",
+  "kind": "review-comment",
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 12,
+    "context": "cli/cli",
+    "ms": 0,
+    "origin": "posted",
+    "warnings": [
+      {
+        "code": "unknown-element",
+        "element": "span.pl-mh.pl-en.pl-c1"
+      },
+      {
+        "code": "unknown-element",
+        "element": "span.pl-mh.pl-en.pl-s"
+      }
+    ]
+  },
+  "thread": {
+    "body": {
+      "html": "<blockquote>\n<p dir=\"auto\">Events are only available on github.com, and this</p>\n</blockquote>\n<p dir=\"auto\">Did you remove this phrase so that the docs here are more evergreen/durable and don't rely on the state of the rollout? Because this still stands today - GHES and GHE.com won't be able to use the API.</p>\n<p dir=\"auto\">That being said, this is still kind of covered with \"This preview needs a user account enabled for the Event Subscriptions API.\", in the sense that no user accounts on GHE.com are currently enabled for this, for example. So I think this is all fine 👍</p>",
+      "origin": "markdown-endpoint"
+    },
+    "path": "skills/gh/SKILL.md",
+    "replies": [
+      {
+        "author": {
+          "avatar": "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",
+          "badges": [
+            "Member",
+            "Author"
+          ],
+          "login": "babakks"
+        },
+        "body": {
+          "html": "<p dir=\"auto\">Yes, that's the point.</p>",
+          "origin": "markdown-endpoint"
+        },
+        "createdAt": "2026-12-03T15:25:50Z"
+      }
+    ],
+    "rows": [
+      {
+        "html": "",
+        "kind": "context",
+        "left": 340,
+        "right": 340
+      },
+      {
+        "html": "Do not re-read the PR without a new event; the listener tells you when to look.",
+        "kind": "context",
+        "left": 341,
+        "right": 341
+      },
+      {
+        "html": "",
+        "kind": "context",
+        "left": 342,
+        "right": 342
+      },
+      {
+        "html": "The command creates a subscription for the PR and event types, or reuses an existing one for the same set, and reconnects on its own if the stream drops. Events during a reconnect are lost, so each time the listener reports that it is listening again, read the state once. Subscriptions expire after 24 hours, and each account can hold a limited number at a time, so reuse the same set of event types rather than creating variations. To attach another listener to an existing subscription, pass its ID with <span class=\"pl-s\">`</span><span class=\"pl-c1\">--subscription</span><span class=\"pl-s\">`</span>. <span class=\"pl-s\">`</span><span class=\"pl-c1\">--jq</span><span class=\"pl-s\">`</span> and <span class=\"pl-s\">`</span><span class=\"pl-c1\">--template</span><span class=\"pl-s\">`</span> format each event, for example <span class=\"pl-s\">`</span><span class=\"pl-c1\">--jq '.data.api_url'</span><span class=\"pl-s\">`</span>. <span class=\"x\">Events are only available on github.com, and this</span> preview needs a user account enabled for the Event Subscriptions API.",
+        "kind": "deletion",
+        "left": 343
+      }
+    ]
+  }
+}

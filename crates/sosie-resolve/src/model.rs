@@ -199,10 +199,34 @@ pub struct Range {
     pub end: Side,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThreadLabel {
+    Outdated,
+    Resolved,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reply {
+    pub author: Author,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    pub body: Html,
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Thread {
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<ThreadLabel>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collapsed: bool,
     #[serde(default)]
     pub rows: Vec<DiffRow>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -210,6 +234,18 @@ pub struct Thread {
     pub body: Html,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suggestions: Vec<Vec<SuggestionRow>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<Reply>,
+}
+
+impl Thread {
+    pub fn bodies(&self) -> impl Iterator<Item = &Html> {
+        std::iter::once(&self.body).chain(self.replies.iter().map(|r| &r.body))
+    }
+
+    fn bodies_mut(&mut self) -> impl Iterator<Item = &mut Html> {
+        std::iter::once(&mut self.body).chain(self.replies.iter_mut().map(|r| &mut r.body))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -392,9 +428,9 @@ impl Resolved {
             Resolved::Review(r) => r
                 .body
                 .iter_mut()
-                .chain(r.threads.iter_mut().map(|t| &mut t.body))
+                .chain(r.threads.iter_mut().flat_map(Thread::bodies_mut))
                 .collect(),
-            Resolved::ReviewComment(r) => vec![&mut r.thread.body],
+            Resolved::ReviewComment(r) => r.thread.bodies_mut().collect(),
         }
     }
 
@@ -405,10 +441,10 @@ impl Resolved {
             Resolved::Review(r) => r
                 .body
                 .iter()
-                .chain(r.threads.iter().map(|t| &t.body))
+                .chain(r.threads.iter().flat_map(Thread::bodies))
                 .map(|b| b.html.as_str())
                 .collect(),
-            Resolved::ReviewComment(r) => vec![r.thread.body.html.as_str()],
+            Resolved::ReviewComment(r) => r.thread.bodies().map(|b| b.html.as_str()).collect(),
         }
     }
 

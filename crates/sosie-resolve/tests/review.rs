@@ -2,7 +2,9 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::{json, Value};
 use sosie_core::github::code::{posted_suggestions, text_of, RowKind as CoreKind};
-use sosie_resolve::model::{Event, ReviewCommentSurface, ReviewSurface, RowKind, Side, Thread};
+use sosie_resolve::model::{
+    Event, ReviewCommentSurface, ReviewSurface, RowKind, Side, Thread, ThreadLabel,
+};
 use sosie_resolve::{
     resolve_any, resolve_url, Accept, AnySpec, Method, NoCache, Rate, ResolveError, Resolved,
     Target,
@@ -613,10 +615,7 @@ fn a_malformed_review_comment_answer_fails_after_one_call() {
     let line = comment_id(&fixture("r1-one-line"));
     let file = comment_id(&fixture("s1-file-one"));
     type Edit = fn(&mut Value);
-    let edits: [(&str, u64, Edit); 7] = [
-        ("line comment without line", line, |c| {
-            c["line"] = Value::Null
-        }),
+    let edits: [(&str, u64, Edit); 6] = [
         ("line 0", line, |c| c["line"] = json!(0)),
         ("start_line 0", line, |c| c["start_line"] = json!(0)),
         ("unknown side", line, |c| c["side"] = json!("MIDDLE")),
@@ -638,45 +637,125 @@ fn a_malformed_review_comment_answer_fails_after_one_call() {
     }
 }
 
+fn threads_answer(states: &[(u64, bool, bool)]) -> Value {
+    let nodes: Vec<Value> = states
+        .iter()
+        .map(|&(id, resolved, collapsed)| {
+            json!({
+                "isResolved": resolved,
+                "isCollapsed": collapsed,
+                "comments": { "nodes": [{ "databaseId": id }] },
+            })
+        })
+        .collect();
+    json!({ "data": { "repository": { "pullRequest": { "reviewThreads": {
+        "pageInfo": { "hasNextPage": false, "endCursor": null },
+        "nodes": nodes,
+    } } } } })
+}
+
 #[test]
-fn a_comment_outside_the_current_head_is_review_outdated() {
+fn a_comment_outside_the_current_head_draws_from_its_original_commit() {
     let f = fixture("r1-one-line");
     let id = comment_id(&f);
     type Edit = fn(&Canary, u64);
-    let cases: [(&str, Edit, usize); 4] = [
-        (
-            "an older commit with a line",
-            |c, id| {
-                let older = c.base.clone();
-                c.edit_comment(id, |c| c["commit_id"] = json!(older));
-            },
-            2,
-        ),
-        (
-            "a force-pushed head",
-            |c, _| c.pull.borrow_mut()["head"]["sha"] = json!("1".repeat(40)),
-            2,
-        ),
-        (
-            "a null position",
-            |c, id| c.edit_comment(id, |c| c["position"] = Value::Null),
-            1,
-        ),
-        (
-            "a line the current patch lacks",
-            |c, id| c.edit_comment(id, |c| c["line"] = json!(900)),
-            3,
-        ),
+    let cases: [(&str, Edit); 4] = [
+        ("an older commit", |c, id| {
+            let older = c.base.clone();
+            c.edit_comment(id, |c| c["commit_id"] = json!(older));
+        }),
+        ("a force-pushed head", |c, _| {
+            c.pull.borrow_mut()["head"]["sha"] = json!("1".repeat(40))
+        }),
+        ("a null position", |c, id| {
+            c.edit_comment(id, |c| c["position"] = Value::Null)
+        }),
+        ("a line that left the diff", |c, id| {
+            c.edit_comment(id, |c| {
+                c["position"] = Value::Null;
+                c["line"] = Value::Null;
+            })
+        }),
     ];
-    for (case, edit, calls) in cases {
+    for (case, edit) in cases {
         let canary = Canary::new(Spans::Always);
         edit(&canary, id);
-        assert_ne!(canary.comments.borrow()[&id]["line"], Value::Null, "{case}");
-        let err = by_link(&canary, &link_of(id)).unwrap_err();
-        assert_eq!(err.code(), "review-outdated", "{case}: {err}");
-        assert!(err.is_input(), "{case}");
-        assert_eq!(canary.calls(), calls, "{case}");
+        let got = by_link(&canary, &link_of(id)).unwrap_or_else(|e| panic!("{case}: {e}"));
+        let want = resolved(&f.key).thread;
+        let left = case == "a line that left the diff";
+        let mut want = Thread {
+            label: left.then_some(ThreadLabel::Outdated),
+            ..want
+        };
+        if left {
+            for row in want.suggestions.iter_mut().flatten() {
+                row.number = None;
+            }
+        }
+        assert_eq!(got.thread, want, "{case}");
+        assert_eq!(
+            notes(&got, "thread-state-unknown"),
+            [f.comment["path"].as_str().unwrap()],
+            "{case}"
+        );
+        assert!(canary.sent(&format!("{API}/graphql")), "{case}");
+        assert!(
+            !canary.sent(&format!(
+                "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=1"
+            )),
+            "{case}"
+        );
     }
+
+    let canary = Canary::new(Spans::Always);
+    canary.edit_comment(id, |c| c["line"] = json!(900));
+    let err = by_link(&canary, &link_of(id)).unwrap_err();
+    assert_eq!(err.code(), "review-outdated", "{err}");
+    assert!(err.is_input());
+    assert_eq!(canary.calls(), 3);
+}
+
+#[test]
+fn a_linked_resolved_thread_stays_open_with_its_label_and_replies() {
+    let f = fixture("r1-one-line");
+    let id = comment_id(&f);
+    let canary = Canary::new(Spans::Always);
+    canary.pull.borrow_mut()["head"]["sha"] = json!("1".repeat(40));
+    *canary.threads.borrow_mut() = Some(threads_answer(&[(id, true, true)]));
+    let mut reply = canary.comments.borrow()[&id].clone();
+    reply["id"] = json!(id + 1);
+    reply["in_reply_to_id"] = json!(id);
+    reply["pull_request_review_id"] = json!(1u64);
+    reply["body"] = json!("Fixed.");
+    reply["user"]["login"] = json!("octocat");
+    reply["author_association"] = json!("CONTRIBUTOR");
+    canary.comments.borrow_mut().insert(id + 1, reply);
+    let got = by_link(&canary, &link_of(id)).unwrap_or_else(|e| panic!("{e}"));
+    let want = resolved(&f.key).thread;
+    assert_eq!(got.thread.label, Some(ThreadLabel::Resolved));
+    assert!(!got.thread.collapsed);
+    assert_eq!(
+        (&got.thread.rows, &got.thread.body),
+        (&want.rows, &want.body)
+    );
+    let replies: Vec<_> = got
+        .thread
+        .replies
+        .iter()
+        .map(|r| {
+            (
+                r.author.login.as_str(),
+                r.author.badges.clone(),
+                r.body.html.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        replies,
+        [("octocat", vec!["Contributor".to_string()], "<p>Fixed.</p>")]
+    );
+    assert!(got.thread.replies[0].author.avatar.is_some());
+    assert!(notes(&got, "thread-state-unknown").is_empty());
 }
 
 #[test]
@@ -1231,31 +1310,56 @@ fn the_second_comment_failing_placement_names_its_own_id_and_code() {
 }
 
 #[test]
-fn an_outdated_review_names_the_review_when_the_head_moved() {
-    let ids = |r: u64| -> Vec<u64> {
-        serde_json::from_slice::<Vec<Value>>(&read("links/pull-14-comments.json"))
-            .unwrap()
-            .into_iter()
-            .filter(|c| c["pull_request_review_id"] == json!(r))
-            .map(|c| c["id"].as_u64().unwrap())
-            .collect()
-    };
+fn a_moved_head_draws_each_review_from_its_original_commit() {
+    for &id in &CANARY_REVIEWS {
+        let canary = Canary::new(Spans::Always);
+        canary.pull.borrow_mut()["head"]["sha"] = json!("1".repeat(40));
+        let got = by_review_link(&canary, &review_link(id)).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let want = resolved_review(&PULL_14, id);
+        assert_eq!(got.threads, want.threads, "{id}");
+        let mut paths: Vec<String> = want.threads.iter().map(|t| t.path.clone()).collect();
+        paths.sort();
+        paths.dedup();
+        assert_eq!(review_notes(&got, "thread-state-unknown"), paths, "{id}");
+        assert!(
+            !canary.sent(&format!(
+                "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=1"
+            )),
+            "{id}"
+        );
+    }
+
     let canary = Canary::new(Spans::Always);
     canary.pull.borrow_mut()["head"]["sha"] = json!("1".repeat(40));
-    let err = refused_review(&canary, MIXED);
-    assert_eq!(err.code(), "review-outdated", "{err}");
-    let message = err.to_string();
-    assert!(message.contains(&format!("review {MIXED} ")), "{message}");
-    for id in ids(MIXED) {
-        assert!(!message.contains(&id.to_string()), "{message}");
-    }
-    assert_eq!(canary.calls(), 3);
+    let ids: Vec<u64> = serde_json::from_slice::<Vec<Value>>(&read("links/pull-14-comments.json"))
+        .unwrap()
+        .into_iter()
+        .filter(|c| c["pull_request_review_id"] == json!(MIXED))
+        .map(|c| c["id"].as_u64().unwrap())
+        .collect();
+    let states: Vec<_> = ids.iter().map(|&c| (c, c == ids[0], c == ids[0])).collect();
+    *canary.threads.borrow_mut() = Some(threads_answer(&states));
+    let got = by_review_link(&canary, &review_link(MIXED)).unwrap_or_else(|e| panic!("{e}"));
+    let want = by_review_link(&Canary::new(Spans::Always), &review_link(MIXED)).unwrap();
+    assert_eq!(got.threads[0].path, want.threads[0].path);
+    assert_eq!(
+        (
+            got.threads[0].label,
+            got.threads[0].collapsed,
+            got.threads[0].rows.len()
+        ),
+        (Some(ThreadLabel::Resolved), true, 0)
+    );
+    assert_eq!(got.threads[1..], want.threads[1..]);
+    assert!(review_notes(&got, "thread-state-unknown").is_empty());
+}
 
+#[test]
+fn an_empty_review_on_an_older_commit_names_the_review() {
     let canary = Canary::new(Spans::Always);
     canary.new_review(SYNTHETIC, "");
     let base = canary.base.clone();
     canary.edit_review(SYNTHETIC, |r| r["commit_id"] = json!(base));
-    assert!(ids(SYNTHETIC).is_empty());
     let err = refused_review(&canary, SYNTHETIC);
     assert_eq!(err.code(), "review-outdated", "{err}");
     let message = err.to_string();
@@ -1318,51 +1422,18 @@ fn a_posted_review_with_a_body_on_the_head_still_checks_the_changed_files() {
 fn an_outdated_comment_names_its_exact_id() {
     let review = 6151527002u64;
     let id = comment_id(&fixture("r5-multi-line"));
-    type Edit = fn(&Canary, u64);
-    let cases: [(&str, Edit, Option<&str>, usize); 3] = [
-        (
-            "an older commit",
-            |c, id| {
-                let older = c.base.clone();
-                c.edit_comment(id, |c| c["commit_id"] = json!(older));
-            },
-            None,
-            2,
-        ),
-        (
-            "a null position",
-            |c, id| c.edit_comment(id, |c| c["position"] = Value::Null),
-            None,
-            2,
-        ),
-        (
-            "a line that left the patch",
-            |c, id| {
-                c.edit_comment(id, |c| {
-                    c["line"] = json!(900);
-                    c["start_line"] = Value::Null;
-                    c["start_side"] = Value::Null;
-                })
-            },
-            Some("(line-outside-diff)"),
-            4,
-        ),
-    ];
-    for (case, edit, code, calls) in cases {
-        let canary = Canary::new(Spans::Always);
-        edit(&canary, id);
-        let err = refused_review(&canary, review);
-        assert_eq!(err.code(), "review-outdated", "{case}: {err}");
-        let message = err.to_string();
-        assert!(
-            message.contains(&format!("comment {id} ")),
-            "{case}: {message}"
-        );
-        if let Some(code) = code {
-            assert!(message.contains(code), "{case}: {message}");
-        }
-        assert_eq!(canary.calls(), calls, "{case}");
-    }
+    let canary = Canary::new(Spans::Always);
+    canary.edit_comment(id, |c| {
+        c["line"] = json!(900);
+        c["start_line"] = Value::Null;
+        c["start_side"] = Value::Null;
+    });
+    let err = refused_review(&canary, review);
+    assert_eq!(err.code(), "review-outdated", "{err}");
+    let message = err.to_string();
+    assert!(message.contains(&format!("comment {id} ")), "{message}");
+    assert!(message.contains("(line-outside-diff)"), "{message}");
+    assert_eq!(canary.calls(), 4);
 }
 
 #[test]

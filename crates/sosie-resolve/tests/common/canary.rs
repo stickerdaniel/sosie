@@ -213,6 +213,7 @@ pub struct Canary {
     pub statuses: RefCell<HashMap<String, (u16, Rate)>>,
     pub rate: Cell<Rate>,
     pub seen: RefCell<Vec<(Method, String, Accept)>>,
+    pub threads: RefCell<Option<Value>>,
 }
 
 impl Canary {
@@ -255,6 +256,7 @@ impl Canary {
             statuses: RefCell::new(HashMap::new()),
             rate: Cell::new(Rate::default()),
             seen: RefCell::new(Vec::new()),
+            threads: RefCell::new(None),
         }
     }
 
@@ -405,6 +407,16 @@ impl Fetch for Canary {
                 let page: usize = page.parse().unwrap();
                 return ok(serde_json::to_vec(&pages[page - 1]).unwrap());
             }
+        }
+        if url == format!("{API}/graphql") {
+            return match self.threads.borrow().as_ref() {
+                Some(answer) => ok(serde_json::to_vec(answer).unwrap()),
+                None => Ok(Response {
+                    status: 403,
+                    body: br#"{"message":"API rate limit exceeded for 192.0.2.1. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}"#.to_vec(),
+                    rate: self.rate.get(),
+                }),
+            };
         }
         if request.method == Method::Post {
             let sent: Value = serde_json::from_slice(request.body.as_deref().unwrap()).unwrap();

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod draw;
+mod earlier;
 pub mod media;
 pub mod model;
 pub mod review;
@@ -430,6 +431,7 @@ pub(crate) struct Session<'a> {
     cache: &'a dyn Cache,
     calls: Cell<u32>,
     policy: Policy<'a>,
+    widened: Cell<Option<u32>>,
 }
 
 impl<'a> Session<'a> {
@@ -439,12 +441,24 @@ impl<'a> Session<'a> {
             cache,
             calls: Cell::new(0),
             policy,
+            widened: Cell::new(None),
+        }
+    }
+
+    pub(crate) fn widen(&self, cap: u32) {
+        self.widened.set(Some(cap));
+    }
+
+    fn cap(&self) -> Option<u32> {
+        match self.policy {
+            Policy::Spec => None,
+            Policy::Link { cap, .. } => Some(self.widened.get().map_or(cap, |w| w.max(cap))),
         }
     }
 
     pub(crate) fn send(&self, request: Request) -> Result<Response, ResolveError> {
         let calls = self.calls.get() + 1;
-        if let Policy::Link { cap, .. } = self.policy {
+        if let Some(cap) = self.cap() {
             if !LINK_HOSTS.iter().any(|host| request.url.starts_with(host)) {
                 return Err(ResolveError::Fetch(FetchError {
                     code: "fetch-refused",
@@ -486,15 +500,12 @@ impl<'a> Session<'a> {
     }
 
     pub(crate) fn fits(&self, calls: u32) -> bool {
-        match self.policy {
-            Policy::Spec => true,
-            Policy::Link { cap, .. } => self.calls.get() + calls <= cap,
-        }
+        self.cap().is_none_or(|cap| self.calls.get() + calls <= cap)
     }
 
     pub(crate) fn leaves(&self, url: &str, later: u32) -> Result<(), ResolveError> {
-        match self.policy {
-            Policy::Link { cap, .. } if !self.fits(1 + later) => Err(ResolveError::Link {
+        match self.cap() {
+            Some(cap) if !self.fits(1 + later) => Err(ResolveError::Link {
                 refusal: LinkRefusal::RequestBudgetExceeded,
                 reason: format!(
                     "{url} would be request {}, and the link needs {later} more of the {cap} requests it may make",
@@ -534,6 +545,15 @@ impl<'a> Session<'a> {
         let value = load()?;
         self.cache.put(key, &value);
         Ok(value)
+    }
+
+    pub(crate) fn post(&self, url: String, body: &Value) -> Result<Response, ResolveError> {
+        self.send(Request {
+            method: Method::Post,
+            url,
+            body: Some(body.to_string().into_bytes()),
+            accept: Accept::Json,
+        })
     }
 
     pub(crate) fn markdown(&self, repo: &str, text: &str) -> Result<String, ResolveError> {

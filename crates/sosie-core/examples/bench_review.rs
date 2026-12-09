@@ -95,8 +95,11 @@ fn main() -> ExitCode {
             path: &i.path,
             rows: &i.rows,
             range: None,
+            label: None,
+            collapsed: false,
             body_html: &i.body,
             suggestions: &[],
+            replies: &[],
         })
         .collect();
     let avatar = fixture(AVATAR);

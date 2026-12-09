@@ -190,8 +190,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             path: &t.path,
             rows: &rows[i],
             range: t.range.as_ref().map(|g| (side(&g.start), side(&g.end))),
+            label: None,
+            collapsed: false,
             body_html: &t.body.html,
             suggestions: &suggestions[i],
+            replies: &[],
         })
         .collect();
     let review = Review {

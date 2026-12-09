@@ -81,10 +81,13 @@ fn review(body: String, threads: &[String]) -> Resolved {
             .iter()
             .map(|t| Thread {
                 path: "a.rs".to_string(),
+                label: None,
+                collapsed: false,
                 rows: Vec::new(),
                 range: None,
                 body: html(t),
                 suggestions: Vec::new(),
+                replies: Vec::new(),
             })
             .collect(),
         resolve: None,

@@ -922,6 +922,10 @@ struct MarkerCase {
     dpr: f32,
     #[serde(rename = "markerRows")]
     marker_rows: [u32; 2],
+    #[serde(rename = "tableTop")]
+    table_top: Option<f32>,
+    #[serde(rename = "nextItem")]
+    next_item: Option<f32>,
 }
 
 #[derive(Deserialize)]
@@ -940,9 +944,24 @@ fn a_list_marker_sits_on_the_first_table_row_baseline() {
         };
         let out = render_markdown(&fonts, &case.html, &opts)
             .unwrap_or_else(|e| panic!("{}: {e}", case.key));
+        let top = |tag: &str, nth: usize| {
+            out.geometry
+                .blocks
+                .iter()
+                .filter(|b| b.tag == tag)
+                .nth(nth)
+                .map(|b| b.rect.y)
+        };
+        if let Some(want) = case.table_top {
+            assert_eq!(top("table", 0), Some(want), "{}: table top", case.key);
+        }
+        if let Some(want) = case.next_item {
+            assert_eq!(top("li", 1), Some(want), "{}: next item top", case.key);
+        }
         let pm = rasterize(&fonts, &out.list, case.dpr, &Limits::default()).expect("rasterize");
         let gutter = (28.0 * case.dpr) as u32 - 2;
-        let rows: Vec<u32> = (0..pm.height)
+        let end = case.next_item.map_or(pm.height, |y| (y * case.dpr) as u32);
+        let rows: Vec<u32> = (0..end)
             .filter(|&y| {
                 (0..gutter).any(|x| {
                     let i = ((y * pm.width + x) * 4) as usize;

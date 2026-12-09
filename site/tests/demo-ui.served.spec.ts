@@ -1170,16 +1170,21 @@ test.describe("reveal", () => {
     expect(shown.y).toBeGreaterThanOrEqual(image.y + image.height);
   });
 
-  test("two warnings below the image stay whole in the preview scroll at 320 px and add no tab stop", async ({ page, mock }) => {
+  test("two warnings below a tall image stay whole at the end of the preview scroll at 320 px and add no tab stop", async ({ page, mock }) => {
     await page.setViewportSize({ width: 320, height: 810 });
     await open(page, mock);
-    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${IMAGE_HTML}<p><kbd>Esc</kbd></p>`))));
+    const paragraphs = Array.from({ length: 28 }, (_, i) => `<p dir="auto">Paragraph ${i + 1} of the comment.</p>`).join("");
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${paragraphs}${IMAGE_HTML}<p><kbd>Esc</kbd></p>`))));
     await enter(page, linkOf(COMMENT));
     const items = page.locator('[data-demo-banner="warnings"] li');
     await expect(items).toHaveCount(2, { timeout: 30_000 });
     const preview = page.getByRole("region", { name: "Image preview" });
+    await page.locator("[data-demo-frame]").evaluate((frame) => frame.scrollIntoView({ block: "center" }));
+    const page0 = await page.evaluate(() => scrollY);
     await preview.focus();
     await page.keyboard.press("End");
+    await expect.poll(() => preview.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1)).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(page0);
     for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Tab");
     expect(await page.evaluate(() => !!document.activeElement?.closest('[data-demo-banner="warnings"]'))).toBe(false);

@@ -1,3 +1,3 @@
-- Fix every rendering difference from GitHub or Chromium that you notice as its own issue and PR, without asking. Merge it after review and green checks, without waiting for Daniel's approval of the media, which still go in the PR.
+- Fix every rendering difference from GitHub or Chromium that you notice as its own issue and PR, without asking. Merge it after review and green checks, skipping the `babysit-pr` media approval; still show before and after images.
 - Releases wait for Daniel's word.
 - Never advertise light and dark themes as a feature.

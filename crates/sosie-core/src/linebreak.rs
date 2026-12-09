@@ -67,61 +67,70 @@ pub fn break_all_breaks(text: &str) -> Vec<usize> {
 fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
     use LineBreak as L;
     let allowed: &[L] = match last {
-        L::Ambiguous
-        | L::Alphabetic
-        | L::BreakAfter
-        | L::Numeric
-        | L::ComplexContext
-        | L::BreakSymbols
-        | L::HebrewLetter => &[
-            L::Ambiguous,
+        L::Alphabetic | L::Ambiguous | L::ComplexContext | L::HebrewLetter | L::Numeric => &[
             L::Alphabetic,
+            L::Ambiguous,
             L::BreakAfter,
+            L::ComplexContext,
+            L::HebrewLetter,
             L::Hyphen,
             L::Numeric,
             L::OpenPunctuation,
             L::PrefixNumeric,
-            L::ComplexContext,
-            L::HebrewLetter,
         ],
-        L::ClosePunctuation => &[
-            L::Ambiguous,
+        L::BreakAfter | L::ClosePunctuation => &[
             L::Alphabetic,
             L::BreakAfter,
             L::Hyphen,
             L::Numeric,
             L::PrefixNumeric,
+        ],
+        L::BreakSymbols => &[
+            L::Alphabetic,
+            L::BreakAfter,
             L::HebrewLetter,
+            L::Hyphen,
+            L::Numeric,
+            L::OpenPunctuation,
+            L::PrefixNumeric,
         ],
         L::CloseParenthesis => &[
-            L::Ambiguous,
             L::Alphabetic,
+            L::Ambiguous,
             L::BreakAfter,
+            L::ComplexContext,
+            L::HebrewLetter,
             L::Hyphen,
             L::Numeric,
             L::PrefixNumeric,
-            L::ComplexContext,
-            L::HebrewLetter,
         ],
-        L::Exclamation | L::PostfixNumeric => &[
-            L::Ambiguous,
+        L::Exclamation => &[
             L::Alphabetic,
             L::BreakAfter,
             L::Hyphen,
             L::Numeric,
             L::PostfixNumeric,
             L::PrefixNumeric,
-            L::HebrewLetter,
-        ],
-        L::InfixNumeric => &[
-            L::Ambiguous,
-            L::Alphabetic,
-            L::BreakAfter,
-            L::Hyphen,
-            L::Numeric,
-            L::HebrewLetter,
         ],
         L::Hyphen => &[L::Numeric],
+        L::InfixNumeric => &[
+            L::Alphabetic,
+            L::Ambiguous,
+            L::BreakAfter,
+            L::HebrewLetter,
+            L::Hyphen,
+            L::Numeric,
+        ],
+        L::PostfixNumeric => &[
+            L::Alphabetic,
+            L::Ambiguous,
+            L::BreakAfter,
+            L::HebrewLetter,
+            L::Hyphen,
+            L::Numeric,
+            L::PostfixNumeric,
+            L::PrefixNumeric,
+        ],
         L::PrefixNumeric => &[L::PostfixNumeric],
         _ => &[],
     };

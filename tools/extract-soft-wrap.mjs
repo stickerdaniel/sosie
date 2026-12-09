@@ -54,7 +54,7 @@ ${table("EXTENSIONS", extensions)}`;
   if (process.argv.includes("--check")) {
     if ((await readFile(OUT, "utf8")) !== out) {
       console.error(`${OUT.pathname} differs from the output of tools/extract-soft-wrap.mjs`);
-      process.exit(1);
+      process.exitCode = 1;
     }
   } else {
     await writeFile(OUT, out);

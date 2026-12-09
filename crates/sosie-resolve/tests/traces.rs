@@ -668,8 +668,8 @@ const OUTDATED: [(&str, &str, bool); 5] = [
         true,
     ),
     (
-        "b-mixed-anonymous",
-        "https://github.com/cli/cli/pull/15223#pullrequestreview-6176322161",
+        "b-resolved-anonymous",
+        "https://github.com/renovatebot/osv-offline/pull/2084#pullrequestreview-5857280660",
         false,
     ),
 ];

@@ -412,8 +412,8 @@ impl Fetch for Canary {
             return match self.threads.borrow().as_ref() {
                 Some(answer) => ok(serde_json::to_vec(answer).unwrap()),
                 None => Ok(Response {
-                    status: 401,
-                    body: br#"{"message":"Requires authentication"}"#.to_vec(),
+                    status: 403,
+                    body: br#"{"message":"API rate limit exceeded for 192.0.2.1. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}"#.to_vec(),
                     rate: self.rate.get(),
                 }),
             };

@@ -10,6 +10,12 @@ import { trace, TRACES, type Trace } from "./traces.ts";
 
 const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
 const MiB = 1 << 20;
+const lagsAtMostOneStep = (shown: string, held: number, total: number) => {
+  const step = total / 100 / 1e6;
+  const rounding = 0.05;
+  expect(held / 1e6 - parseFloat(shown)).toBeGreaterThanOrEqual(-rounding);
+  expect(held / 1e6 - parseFloat(shown)).toBeLessThanOrEqual(step + rounding);
+};
 const GITHUB = new Set(["https://api.github.com", "https://avatars.githubusercontent.com"]);
 const CHIP_TRACES = ["issue-comment", "pull-comment", "issue-comment-emoji", "review-comment-file", "review-6151527002"] as const;
 const COMMENT = trace("issue-comment");
@@ -17,7 +23,7 @@ const EMOJI = trace("issue-comment-emoji");
 const EMOJI_PACK = ASSETS.packs["NotoColorEmoji.ttf"].url;
 
 type Probe = { made: number; terminated: number; live: string[]; status: string[]; held: number; scripts: number };
-type Frame = { phase: string; width: number; height: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean };
+type Frame = { phase: string; width: number; height: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean; top: number; warned: boolean };
 
 declare global {
   interface Window {
@@ -301,7 +307,7 @@ test.describe("T3", () => {
     });
   }
 
-  test("an image in the comment shows the missing-media warning above the drawn comment", async ({ page, mock }) => {
+  test("an image in the comment shows the missing-media warning below the drawn comment", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
     await enter(page, linkOf(COMMENT));
@@ -338,17 +344,25 @@ test.describe("T4", () => {
     await expect(page.getByRole("button", { name: /^(Cancel|Stop)$/ })).toHaveCount(0);
   });
 
-  test("the text view shows pack progress until a chip supersedes the job", async ({ page, mock }) => {
+  test("the link field shows pack progress over the interim text until a chip supersedes the job", async ({ page, mock }) => {
     test.setTimeout(60_000);
-    const pack = mock.hold(EMOJI_PACK, { firstBytes: 1 << 20 });
+    const held = 8 * MiB;
+    const total = ASSETS.packs["NotoColorEmoji.ttf"].bytes;
+    const pack = mock.hold(EMOJI_PACK, { firstBytes: held });
     await open(page, mock, { now: EMOJI.now });
     mock.handle(sequence([...EMOJI.exchanges, ...COMMENT.exchanges]));
     await enter(page, linkOf(EMOJI));
     await pack.reached;
     await expect(page.locator("[data-demo-text]")).toBeVisible();
-    const expected = Math.round((100 * (1 << 20)) / ASSETS.packs["NotoColorEmoji.ttf"].bytes);
-    await expect.poll(() => page.locator("[data-demo-strip] progress").evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(expected - 1);
-    expect(await page.locator("[data-demo-strip] progress").evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(expected);
+    const field = page.getByLabel("GitHub link").locator("xpath=..");
+    const line = field.getByRole("progressbar", { name: "Progress" });
+    const amount = field.getByText(new RegExp(`^[\\d.]+ of ${(total / 1e6).toFixed(1)} MB$`));
+    const expected = Math.round(70 + (24 * held) / total);
+    await expect.poll(() => line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(expected - 1);
+    expect(await line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(expected);
+    lagsAtMostOneStep(await amount.innerText(), held, total);
+    await expect(line).toHaveAttribute("aria-valuetext", `Loading the emoji font, ${await amount.innerText()}`);
+    await expect(page.locator("[data-demo-frame] progress")).toHaveCount(0);
     await page.getByRole("button", { name: "Issue comment", exact: true }).click();
     await pack.closed;
     expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
@@ -489,7 +503,9 @@ test("the link field carries the progress line and the loaded amount until the r
   await expect.poll(() => line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(percent - 1);
   expect(await line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(percent);
   await expect(amount).toBeVisible();
-  expect(Math.abs(parseFloat(await amount.innerText()) - held / 1e6)).toBeLessThanOrEqual(0.15);
+  lagsAtMostOneStep(await amount.innerText(), held, ASSETS.wasm.bytes);
+  await expect(line).toHaveAttribute("aria-valuetext", `Loading the renderer, ${await amount.innerText()}`);
+  await expect(page.getByRole("status")).toHaveText("Loading the renderer");
   const [fieldBox, lineBox, amountBox, renderBox] = await Promise.all([field.boundingBox(), line.boundingBox(), amount.boundingBox(), page.getByRole("button", { name: "Render", exact: true }).boundingBox()]);
   if (!fieldBox || !lineBox || !amountBox || !renderBox) throw new Error("The link field, its line, the amount and Render must all have bounds");
   expect(lineBox).toEqual({ x: expect.closeTo(fieldBox.x, 1), y: expect.closeTo(fieldBox.y + fieldBox.height - 2, 1), width: expect.closeTo(fieldBox.width, 1), height: expect.closeTo(2, 0) });
@@ -1026,6 +1042,8 @@ test.describe("reveal", () => {
             overflow: !!shown && shown.width > room + 0.5,
             focusable,
             exposed: !!progress && fading && !progress.closest('[aria-hidden="true"]'),
+            top: shown?.top ?? -1,
+            warned: !!document.querySelector('[data-demo-banner="warnings"]'),
           });
         }
         requestAnimationFrame(sample);
@@ -1133,6 +1151,22 @@ test.describe("reveal", () => {
     expect(await width(page, "[data-reveal]")).toBe(587);
     await release(page);
     expect(await width(page, "[data-demo-image]")).toBe(587);
+  });
+
+  test("a render warning appears below the image after the reveal and leaves the image in place", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
+    await enter(page, linkOf(COMMENT));
+    const warning = page.locator('[data-demo-banner="warnings"]');
+    await expect(warning).toBeVisible({ timeout: 30_000 });
+    await expect.poll(async () => (await frames(page)).at(-1)?.warned).toBe(true);
+    const list = (await frames(page)).filter((frame) => frame.phase !== "loading");
+    expect(phases(list)).toEqual(["sizing", "revealed", "done"]);
+    expect(list.filter((frame) => frame.warned && frame.phase !== "done").map((frame) => frame.phase), "frames with the warning before the reveal ends").toEqual([]);
+    expect([...new Set(list.map((frame) => Math.round(frame.top)))], "image top from the PNG to the warning").toHaveLength(1);
+    const [image, shown] = await Promise.all([page.locator("[data-demo-image]").boundingBox(), warning.boundingBox()]);
+    if (!image || !shown) throw new Error("The image and the warning must both have bounds");
+    expect(shown.y).toBeGreaterThanOrEqual(image.y + image.height);
   });
 
   test("a lost WebGL context during the reveal ends it with the image and its actions", async ({ page, mock }) => {

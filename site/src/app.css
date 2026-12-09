@@ -255,22 +255,6 @@
   @apply flex items-center gap-2.5 border-b border-hairline px-3 py-2.5 text-[13px] leading-[1.4] text-fg;
 }
 
-@utility demo-track {
-  @apply block h-1 w-full appearance-none overflow-hidden rounded-sm border-0 bg-hairline;
-
-  &::-webkit-progress-bar {
-    background: var(--color-hairline);
-  }
-
-  &::-webkit-progress-value {
-    background: var(--color-accent);
-  }
-
-  &::-moz-progress-bar {
-    background: var(--color-accent);
-  }
-}
-
 @utility icon-line {
   @apply shrink-0 fill-none stroke-current stroke-[1.5];
   stroke-linecap: round;

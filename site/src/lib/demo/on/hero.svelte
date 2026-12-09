@@ -101,10 +101,10 @@
       said = "Fetching from GitHub";
     } else if (update.stage === "text") {
       stage = { kind: "text", text: update.text };
-      strip = { line: `Showing the text while ${PACKS[update.pending[0]!]} loads`, short: "Text", percent: 0 };
+      strip = { line: `Showing the text while ${PACKS[update.pending[0]!]} loads`, short: "Fonts", percent: strip?.percent ?? 70 };
       said = "Showing the text";
     } else if (update.stage === "pack") {
-      strip = { line: `Loading ${PACKS[update.file]}, ${mb(update.loaded)} of ${mb(update.total)} MB`, short: `${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.round((100 * update.loaded) / update.total) };
+      strip = { line: `Loading ${PACKS[update.file]}, ${mb(update.loaded)} of ${mb(update.total)} MB`, short: `${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.max(strip?.percent ?? 0, Math.round(70 + (24 * update.loaded) / update.total)) };
       said = `Loading ${PACKS[update.file]}`;
     } else if (update.stage === "render") {
       strip = { line: "Drawing", short: "Drawing", percent: 95 };
@@ -269,10 +269,10 @@
           bind:value={input}
           class="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-fg outline-none placeholder:text-fg-muted focus-visible:outline-none min-[900px]:text-[14.5px]"
         />
-        {#if stage.kind === "busy" && strip}
+        {#if strip && (stage.kind === "busy" || stage.kind === "text")}
           <span class="contents" data-demo-strip>
             <span class="shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums" aria-hidden="true">{strip.short}</span>
-            <progress max="100" value={strip.percent} aria-label="Progress" class="meter"></progress>
+            <progress max="100" value={strip.percent} aria-label="Progress" aria-valuetext={strip.line} class="meter"></progress>
           </span>
         {/if}
         <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
@@ -315,18 +315,6 @@
             <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
           {/if}
         </div>
-      {:else if banner?.kind === "warnings" && stage.kind === "image"}
-        {@const manyWarnings = banner.codes.length > 2}
-        <div class="demo-banner" data-demo-banner="warnings">
-          <div class="flex min-w-0 flex-1 items-center gap-2 text-attention">
-            <Icon name="alert" />
-            <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
-              <ul>
-                {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
-              </ul>
-            </div>
-          </div>
-        </div>
       {/if}
 
       <div
@@ -365,10 +353,15 @@
           <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image.</p>
         {/if}
 
-        {#if stage.kind === "text" && strip}
-          <div class="mx-auto mt-3 grid w-full max-w-[640px] gap-2 rounded-[10px] border border-line-muted bg-canvas p-3 text-[13px]" data-demo-strip>
-            <span>{strip.line}</span>
-            <progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>
+        {#if settled && banner?.kind === "warnings"}
+          {@const manyWarnings = banner.codes.length > 2}
+          <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
+            <Icon name="alert" />
+            <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
+              <ul>
+                {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
+              </ul>
+            </div>
           </div>
         {/if}
       </div>

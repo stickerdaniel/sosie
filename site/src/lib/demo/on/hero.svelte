@@ -42,7 +42,7 @@
   type Banner = { kind: "error"; error: ErrorFields } | { kind: "warnings"; codes: string[] } | { kind: "fallback"; fallback: Fallback };
 
   let input = $state("");
-  let strip = $state<{ line: string; percent: number }>();
+  let strip = $state<{ line: string; short: string; percent: number }>();
   let said = $state("");
   let banner = $state<Banner>();
   let stage = $state<Stage>({ kind: "hero" });
@@ -67,7 +67,7 @@
   const view = (): View => ({ theme: theme ?? "light", width: width ?? NARROW });
   const shownTheme = $derived(stage.kind === "image" ? stage.view.theme : theme);
   const shownWidth = $derived(stage.kind === "image" ? stage.view.width : width);
-  const swap = $derived(stage.kind === "busy" ? "loading" : phase === "revealed" || phase === "done" ? phase : "sizing");
+  const settled = $derived(stage.kind === "image" && phase === "done");
   const controlsReady = $derived(stage.kind === "hero" || stage.kind === "image");
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
   const prebuilt = $derived(renders.images[width ?? WIDE]![theme ?? "light"]);
@@ -94,20 +94,20 @@
 
   function progress(update: Progress): void {
     if (update.stage === "module") {
-      strip = { line: `Loading the renderer, ${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.round((70 * update.loaded) / update.total) };
+      strip = { line: `Loading the renderer, ${mb(update.loaded)} of ${mb(update.total)} MB`, short: `${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.round((70 * update.loaded) / update.total) };
       said = "Loading the renderer";
     } else if (update.stage === "resolve") {
-      strip = { line: `Fetching from GitHub, ${requests(update.fetches)}`, percent: Math.min(90, 70 + 4 * update.fetches) };
+      strip = { line: `Fetching from GitHub, ${requests(update.fetches)}`, short: requests(update.fetches), percent: Math.min(90, 70 + 4 * update.fetches) };
       said = "Fetching from GitHub";
     } else if (update.stage === "text") {
       stage = { kind: "text", text: update.text };
-      strip = { line: `Showing the text while ${PACKS[update.pending[0]!]} loads`, percent: 0 };
+      strip = { line: `Showing the text while ${PACKS[update.pending[0]!]} loads`, short: "Text", percent: 0 };
       said = "Showing the text";
     } else if (update.stage === "pack") {
-      strip = { line: `Loading ${PACKS[update.file]}, ${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.round((100 * update.loaded) / update.total) };
+      strip = { line: `Loading ${PACKS[update.file]}, ${mb(update.loaded)} of ${mb(update.total)} MB`, short: `${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.round((100 * update.loaded) / update.total) };
       said = `Loading ${PACKS[update.file]}`;
     } else if (update.stage === "render") {
-      strip = { line: "Drawing", percent: 95 };
+      strip = { line: "Drawing", short: "Drawing", percent: 95 };
       said = "Drawing";
     }
   }
@@ -191,7 +191,7 @@
       if (saved && await show(token, saved, true)) return;
       if (token !== current || !alive) return;
     }
-    strip = { line: "Loading the renderer", percent: 0 };
+    strip = { line: "Loading the renderer", short: "Starting", percent: 0 };
     said = "Loading the renderer";
     let first = true;
     const shown = await run(reuse ? { link: next } : { link: next, refresh: true }, view(), (update) => {
@@ -255,7 +255,7 @@
         void start(input);
       }}
     >
-      <div class="flex h-[42px] items-center gap-2 rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted shadow-[inset_0_0_0_1px_var(--color-line-muted)] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent">
+      <div class="relative flex h-[42px] items-center gap-2 overflow-hidden rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted shadow-[inset_0_0_0_1px_var(--color-line-muted)] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent">
         <Icon name="link" />
         <label for="demo-url" class="sr-only">GitHub link</label>
         <input
@@ -269,6 +269,12 @@
           bind:value={input}
           class="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-fg outline-none placeholder:text-fg-muted focus-visible:outline-none min-[900px]:text-[14.5px]"
         />
+        {#if stage.kind === "busy" && strip}
+          <span class="contents" data-demo-strip>
+            <span class="shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums" aria-hidden="true">{strip.short}</span>
+            <progress max="100" value={strip.percent} aria-label="Progress" class="meter"></progress>
+          </span>
+        {/if}
         <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
       </div>
       <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
@@ -309,32 +315,17 @@
             <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
           {/if}
         </div>
-      {:else if stage.kind === "image" || stage.kind === "busy"}
-        <div class="demo-banner relative min-h-[52px] justify-end bg-canvas-muted py-1.5" data-swap={swap}>
-          {#if swap !== "done"}
-            <div class="status" aria-hidden={stage.kind === "image" || undefined} data-demo-strip>
-              <span>{strip?.line ?? "Loading image…"}</span>
-              {#if strip}<progress max="100" value={strip.percent} aria-label="Progress" class="demo-track"></progress>{/if}
+      {:else if banner?.kind === "warnings" && stage.kind === "image"}
+        {@const manyWarnings = banner.codes.length > 2}
+        <div class="demo-banner" data-demo-banner="warnings">
+          <div class="flex min-w-0 flex-1 items-center gap-2 text-attention">
+            <Icon name="alert" />
+            <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
+              <ul>
+                {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
+              </ul>
             </div>
-          {/if}
-          {#if stage.kind === "image"}
-            <div class="swap flex min-w-0 flex-1 items-center justify-end gap-2.5" inert={swap !== "done"}>
-              {#if banner?.kind === "warnings"}
-                {@const manyWarnings = banner.codes.length > 2}
-                <div class="flex min-w-0 flex-1 items-center gap-2 text-attention" data-demo-banner="warnings">
-                  <Icon name="alert" />
-                  <div class="max-h-24 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label="Render warnings" {@attach (node) => { node.tabIndex = manyWarnings ? 0 : -1; }}>
-                    <ul>
-                      {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
-                    </ul>
-                  </div>
-                </div>
-              {/if}
-              <button type="button" class="render-download shrink-0 max-[480px]:px-2" aria-label="Open full size" title="Open full size" onclick={(event) => { event.currentTarget.focus(); fullSize?.showModal(); }}>
-                <Icon name="expand" size={14} /><span class="max-[480px]:hidden">Open full size</span>
-              </button>
-            </div>
-          {/if}
+          </div>
         </div>
       {/if}
 
@@ -385,7 +376,7 @@
 
     <GuideRule resize={{ edge: "bottom", frame: () => frame }} />
     <div class="@container flex flex-wrap items-center justify-between gap-2.5 px-2 py-2.5 max-[480px]:gap-1.5 min-[900px]:px-[13px]">
-      <div class="flex max-w-full flex-wrap items-center gap-2 min-[900px]:gap-3.5 @max-[334px]:gap-1.5" class:opacity-50={!controlsReady}>
+      <div class="flex max-w-full flex-wrap items-center gap-2 min-[900px]:gap-3.5 @max-[416px]:gap-1.5" class:opacity-50={!controlsReady}>
         <ToggleGroup.Root
           type="single"
           bind:value={() => shownTheme ?? "", (value) => {
@@ -396,10 +387,10 @@
           }}
           aria-label="Render theme"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
+          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[416px]:p-0.5"
         >
           {#each ["dark", "light"] as const as item (item)}
-            <ToggleGroup.Item value={item} class="render-toggle @max-[334px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
+            <ToggleGroup.Item value={item} class="render-toggle @max-[416px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
           {/each}
         </ToggleGroup.Root>
         <ToggleGroup.Root
@@ -412,21 +403,28 @@
           }}
           aria-label="Render width"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[334px]:p-0.5"
+          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[416px]:p-0.5"
         >
           {#each [NARROW, WIDE] as item (item)}
-            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[334px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
+            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[416px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
           {/each}
         </ToggleGroup.Root>
       </div>
-      <a
-        href={stage.kind === "image" ? stage.url : stage.kind === "hero" ? prebuilt.png : undefined}
-        download={stage.kind === "image" ? `sosie-${stage.source}-${stage.view.theme}-${stage.view.width}.png` : `thread-${theme ?? "light"}.png`}
-        class="render-download shrink-0 @max-[416px]:gap-[5px] @max-[416px]:px-[7px]"
-        aria-label={controlsReady ? "Download PNG" : undefined}
-        aria-disabled={controlsReady ? undefined : "true"}
-        class:opacity-50={!controlsReady}
-      ><Icon name="download" size={14} /><span class="@min-[416px]:hidden">PNG</span><span class="hidden @min-[416px]:inline">Download PNG</span></a>
+      <div class="flex shrink-0 items-center gap-2 @max-[416px]:gap-1.5">
+        {#if settled}
+          <button type="button" class="render-download shrink-0 @max-[576px]:px-[7px]" aria-label="Open full size" title="Open full size" onclick={(event) => { event.currentTarget.focus(); fullSize?.showModal(); }}>
+            <Icon name="expand" size={14} /><span class="hidden @min-[576px]:inline">Open full size</span>
+          </button>
+        {/if}
+        <a
+          href={stage.kind === "image" ? stage.url : stage.kind === "hero" ? prebuilt.png : undefined}
+          download={stage.kind === "image" ? `sosie-${stage.source}-${stage.view.theme}-${stage.view.width}.png` : `thread-${theme ?? "light"}.png`}
+          class="render-download shrink-0 @max-[576px]:gap-[5px] @max-[576px]:px-[7px]"
+          aria-label={controlsReady ? "Download PNG" : undefined}
+          aria-disabled={controlsReady ? undefined : "true"}
+          class:opacity-50={!controlsReady}
+        ><Icon name="download" size={14} /><span class="@max-[334px]:hidden @min-[576px]:hidden">PNG</span><span class="hidden @min-[576px]:inline">Download PNG</span></a>
+      </div>
     </div>
   </div>
 </CardFrame>
@@ -441,53 +439,25 @@
 {/if}
 
 <style>
-  .status {
+  .meter {
     position: absolute;
-    inset: 0 12px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-weight: 500;
-    transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    inset: auto 0 0;
+    height: 2px;
+    width: 100%;
+    appearance: none;
+    border: 0;
+    background: var(--color-hairline);
   }
 
-  .status > span {
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .meter::-webkit-progress-bar {
+    background: var(--color-hairline);
   }
 
-  .status > progress {
-    width: 140px;
-    flex-shrink: 0;
+  .meter::-webkit-progress-value {
+    background: var(--color-accent);
   }
 
-  [data-swap="revealed"] .swap {
-    animation: appear 500ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
-  }
-
-  @keyframes appear {
-    from {
-      opacity: 0;
-    }
-  }
-
-  [data-swap="revealed"] .status,
-  [data-swap="sizing"] .swap {
-    opacity: 0;
-  }
-
-  @media (max-width: 480px) {
-    .status > progress {
-      width: 72px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .status {
-      transition: none;
-    }
+  .meter::-moz-progress-bar {
+    background: var(--color-accent);
   }
 </style>

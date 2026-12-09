@@ -331,7 +331,7 @@ test.describe("T4", () => {
     await module.reached;
     mock.handle(answering(trace("pull-comment")));
     await enter(page, linkOf(COMMENT));
-    await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+    await expect(page.locator("[data-demo-strip]")).toContainText(/ of [\d.]+ MB/);
     await page.getByRole("button", { name: "Pull request comment", exact: true }).click();
     await Promise.race([module.closed, page.waitForTimeout(2_000).then(() => Promise.reject(new Error("the held module stayed open")))]);
     expect(await png(page)).toBe(LOCK["pull-comment-390-light.png"]);
@@ -474,6 +474,37 @@ test.describe("T5", () => {
   }
 });
 
+test("the link field carries the progress line and the loaded amount until the reveal ends", async ({ page, mock }) => {
+  test.setTimeout(60_000);
+  const held = 4 * MiB;
+  const module = mock.hold(ASSETS.wasm.url, { firstBytes: held });
+  await open(page, mock);
+  await module.reached;
+  mock.handle(answering(COMMENT));
+  await enter(page, linkOf(COMMENT));
+  const field = page.getByLabel("GitHub link").locator("xpath=..");
+  const line = field.getByRole("progressbar", { name: "Progress" });
+  const amount = field.getByText(new RegExp(`^[\\d.]+ of ${(ASSETS.wasm.bytes / 1e6).toFixed(1)} MB$`));
+  const percent = Math.round((70 * held) / ASSETS.wasm.bytes);
+  await expect.poll(() => line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(percent - 1);
+  expect(await line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(percent);
+  await expect(amount).toBeVisible();
+  expect(Math.abs(parseFloat(await amount.innerText()) - held / 1e6)).toBeLessThanOrEqual(0.15);
+  const [fieldBox, lineBox, amountBox, renderBox] = await Promise.all([field.boundingBox(), line.boundingBox(), amount.boundingBox(), page.getByRole("button", { name: "Render", exact: true }).boundingBox()]);
+  if (!fieldBox || !lineBox || !amountBox || !renderBox) throw new Error("The link field, its line, the amount and Render must all have bounds");
+  expect(lineBox).toEqual({ x: expect.closeTo(fieldBox.x, 1), y: expect.closeTo(fieldBox.y + fieldBox.height - 2, 1), width: expect.closeTo(fieldBox.width, 1), height: expect.closeTo(2, 0) });
+  expect(amountBox.y).toBeGreaterThanOrEqual(fieldBox.y);
+  expect(amountBox.y + amountBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
+  expect(amountBox.x + amountBox.width).toBeLessThanOrEqual(renderBox.x);
+  expect(amountBox.x + amountBox.width).toBeGreaterThan(renderBox.x - 16);
+  await expect(page.locator("[data-demo-frame] [data-demo-banner]")).toHaveCount(0);
+  module.release();
+  await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+  await expect(line).toHaveCount(0);
+  await expect(field).not.toContainText(" MB");
+  await expect(page.getByRole("button", { name: "Render", exact: true })).toBeEnabled();
+});
+
 test.describe("T6", () => {
   for (const width of [390, 1440]) {
     for (const theme of ["light", "dark"] as const) {
@@ -492,7 +523,7 @@ test.describe("T6", () => {
         await scan("idle");
         mock.handle(answering(COMMENT));
         await enter(page, linkOf(COMMENT));
-        await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+        await expect(page.locator("[data-demo-strip]")).toContainText(/ of [\d.]+ MB/);
         await scan("module");
         module.release();
         await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
@@ -574,7 +605,7 @@ test("a long review scrolls inside the frame while the download stays in place",
   const stableSize = { card: expect.closeTo(idle.card, 2), frame: expect.closeTo(idle.frame, 2) };
   mock.handle(answering(review));
   await enter(page, linkOf(review));
-  await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+  await expect(page.locator("[data-demo-strip]")).toContainText(/ of [\d.]+ MB/);
   expect(await size()).toEqual(stableSize);
   module.release();
 
@@ -834,30 +865,36 @@ test("the toolbar follows the viewport before a render and the shown image after
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
 });
 
-test("the controls share one row at 390 px and the download label expands with room", async ({ page, mock }) => {
+test("the controls share one row at 390 px and the action labels expand with room", async ({ page, mock }) => {
   await page.setViewportSize({ width: 390, height: 810 });
   await open(page, mock);
   mock.handle(answering(COMMENT));
   await enter(page, linkOf(COMMENT));
   const image = page.getByRole("img", { name: "Comment drawn by sosie in GitHub's light theme", exact: true });
   const download = page.getByRole("link", { name: "Download PNG" });
+  const full = page.getByRole("button", { name: "Open full size" });
   await expect(image).toBeVisible({ timeout: 30_000 });
+  await expect(full).toBeVisible();
+  await expect(full).toHaveText("", { useInnerText: true });
   await expect(download).toHaveText("PNG", { useInnerText: true });
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeInViewport({ ratio: 0.99 });
-  const [imageBox, themeBox, widthBox, downloadBox] = await Promise.all([
+  const [imageBox, themeBox, widthBox, fullBox, downloadBox] = await Promise.all([
     image.boundingBox(),
     page.getByRole("group", { name: "Render theme" }).boundingBox(),
     page.getByRole("group", { name: "Render width" }).boundingBox(),
+    full.boundingBox(),
     download.boundingBox(),
   ]);
-  if (!imageBox || !themeBox || !widthBox || !downloadBox) throw new Error("The image and all render controls must be visible");
-  const controls = [themeBox, widthBox, downloadBox];
+  if (!imageBox || !themeBox || !widthBox || !fullBox || !downloadBox) throw new Error("The image and all render controls must be visible");
+  const controls = [themeBox, widthBox, fullBox, downloadBox];
   expect(Math.min(...controls.map((box) => box.y))).toBeGreaterThanOrEqual(imageBox.y + imageBox.height);
   expect(Math.max(...controls.map((box) => box.y))).toBeLessThan(Math.min(...controls.map((box) => box.y + box.height)));
   expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(widthBox.x);
-  expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(downloadBox.x);
+  expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(fullBox.x);
+  expect(fullBox.x + fullBox.width).toBeLessThanOrEqual(downloadBox.x);
   await page.setViewportSize({ width: 1280, height: 810 });
+  await expect(full).toHaveText("Open full size", { useInnerText: true });
   await expect(download).toHaveText("Download PNG", { useInnerText: true });
 });
 

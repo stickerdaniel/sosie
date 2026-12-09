@@ -32,7 +32,7 @@ This file states what the core guarantees, how each guarantee is checked, and th
 | monobolditalic | Liberation Mono bold italic | host registers the bytes |
 
 - `assets/fonts.lock.json` pins each file by SHA-256, size and Ubuntu package version. `Fonts::register` accepts only bytes with a pinned hash and returns the pack they complete.
-- A surface needs the emoji, cjk, arabic and hebrew packs by the scripts of its text, and both mono italic packs when text sits inside `code`, `tt` or `pre` and inside `em` or `i`, or inside a syntax class that GitHub draws italic. `draw::packs` returns them.
+- A surface needs the emoji, cjk, arabic and hebrew packs by the scripts of its text, the emoji pack also for a character that among the pinned faces only Noto Color Emoji covers, such as `↩` (U+21A9), and both mono italic packs when text sits inside `code`, `tt` or `pre` and inside `em` or `i`, or inside a syntax class that GitHub draws italic. `draw::packs` returns them.
 - A CSS family list keeps the names it knows and drops the rest. `sans-serif` expands to Noto Sans, Noto Sans CJK and Noto Color Emoji. `serif` maps to Noto Sans, `monospace` to Liberation Mono. In GitHub's stacks only `Noto Sans`, `Liberation Mono`, `sans-serif` and `monospace` match.
 - Face choice follows CSS weight matching and the italic flag.
 - Fallback runs per grapheme cluster. Clusters with emoji presentation, VS16, a keycap or a regional indicator go to Noto Color Emoji. Other clusters try the primary face, then the family list, then Noto Sans, Noto Sans CJK, Noto Sans Arabic, Noto Sans Hebrew, Liberation Mono and Noto Color Emoji. An unloaded pack is skipped.

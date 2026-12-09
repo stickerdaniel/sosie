@@ -356,7 +356,7 @@
         {#if settled && banner?.kind === "warnings"}
           <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
             <Icon name="alert" />
-            <ul aria-label="Render warnings">
+            <ul role="list" aria-label="Render warnings">
               {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
             </ul>
           </div>

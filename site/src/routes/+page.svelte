@@ -38,7 +38,7 @@
   {/each}
 </svelte:head>
 
-<div class="relative overflow-clip border-b border-hairline">
+<div class="relative overflow-clip">
   <section class="relative px-4 pt-[52px] text-center min-[900px]:pt-[100px]">
     <a
       href="{release.repository}/releases/latest"
@@ -59,7 +59,7 @@
 
   <section aria-label="Example render" class="relative mx-auto mt-14 max-w-[1068px] px-4 pb-[72px] min-[900px]:mt-20">
     {#each ["left-4", "right-4"] as side (side)}
-      <span aria-hidden="true" class="guide-v pointer-events-none absolute -top-[200px] bottom-0 hidden mask-[linear-gradient(transparent,#000_180px)] min-[900px]:block {side}"></span>
+      <span aria-hidden="true" class="guide-v pointer-events-none absolute top-0 bottom-[72px] min-[900px]:-top-[200px] min-[900px]:mask-[linear-gradient(transparent,#000_180px)] {side}"></span>
     {/each}
     <Hero renders={slot("hero")} {alt} {hero} />
   </section>

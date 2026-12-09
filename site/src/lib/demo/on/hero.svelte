@@ -59,7 +59,7 @@
   let fullSize = $state<HTMLDialogElement>();
   let frame = $state<HTMLDivElement>();
   let job = $state(0);
-  let field = $state<{ width: number; height: number }>();
+  let field = $state<ReturnType<typeof slot>>();
   let phase = $state<Phase>("done");
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
@@ -175,7 +175,7 @@
     dropPending();
     revoke();
     job += 1;
-    field = reuse ? undefined : slot(target.shape, view().width);
+    field = reuse ? undefined : slot(target, view().width);
     stage = { kind: "busy" };
     banner = undefined;
     link = next;
@@ -187,7 +187,7 @@
       said = "";
       const saved = await cachedImage(next);
       if (token !== current || !alive) return;
-      field = slot(target.shape, (saved?.view ?? view()).width);
+      field = slot(target, (saved?.view ?? view()).width);
       if (saved && await show(token, saved, true)) return;
       if (token !== current || !alive) return;
     }

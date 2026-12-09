@@ -7,4 +7,10 @@ const WIDTHS: Record<Shape, Record<number, number>> = {
 };
 const PRIOR: Record<number, number> = { 390: 400, 1011: 337 };
 
-export const slot = (shape: Shape, view: number) => ({ width: WIDTHS[shape][view]!, height: PRIOR[view]! });
+const CARD_RADIUS = 6;
+
+export const slot = ({ shape, card }: { shape: Shape; card: boolean }, view: number) => ({
+  width: WIDTHS[shape][view]!,
+  height: PRIOR[view]!,
+  radius: card ? CARD_RADIUS : 0,
+});

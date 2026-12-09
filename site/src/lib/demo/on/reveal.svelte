@@ -8,7 +8,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import { paint, type Painter } from "./dots.ts";
 
-  let { slot, image, tone, phase = $bindable() }: { slot: { width: number; height: number }; image?: Shown; tone?: string; phase?: Phase } = $props();
+  let { slot, image, tone, phase = $bindable() }: { slot: { width: number; height: number; radius: number }; image?: Shown; tone?: string; phase?: Phase } = $props();
 
   const SIZE_MS = 250;
   const REVEAL_MS = 650;
@@ -54,6 +54,7 @@
     laid = key;
     node.style.setProperty("--slot-w", `${width}px`);
     node.style.setProperty("--slot-h", `${height}px`);
+    node.style.setProperty("--radius", `${(slot.radius * width) / slot.width}px`);
     let alive = true;
     let made: Painter | undefined;
     const canvas = placeholder.querySelector("canvas")!;
@@ -108,6 +109,7 @@
     measured = width;
     field.style.setProperty("--w", `${width}px`);
     field.style.setProperty("--h", `${(shown.height * width) / shown.width}px`);
+    field.style.setProperty("--radius", `${(slot.radius * width) / shown.width}px`);
     current = "sizing";
     timers.push(setTimeout(() => (current = "revealed"), SIZE_MS));
     timers.push(setTimeout(() => (current = "done"), SIZE_MS + REVEAL_MS));
@@ -181,7 +183,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, currentColor 4%, transparent);
     transition: background-color 650ms var(--ease);
   }

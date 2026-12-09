@@ -81,6 +81,8 @@ export const FALLBACK_COPY = {
   "pack-stopped": "The font for these characters was not loaded, so the comment shows as text.",
 } as const satisfies Record<Fallback["reason"], string>;
 
+export const CLIP_HINT = "Try Wide for a wider image.";
+
 export const warningCopy = (code: string): string => (Object.hasOwn(WARNING_COPY, code) ? WARNING_COPY[code as keyof typeof WARNING_COPY] : `Something went wrong (${code})`);
 
 export const errorCopy = (code: string): string => ERROR_COPY[code] ?? `Something went wrong (${code})`;

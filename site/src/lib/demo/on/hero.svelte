@@ -13,7 +13,7 @@
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
-  import { errorCopy, FALLBACK_COPY, warningCopy } from "./copy.ts";
+  import { CLIP_HINT, errorCopy, FALLBACK_COPY, warningCopy } from "./copy.ts";
   import { accepted } from "./link.ts";
   import Reveal, { type Phase } from "./reveal.svelte";
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
@@ -357,7 +357,7 @@
           <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
             <Icon name="alert" />
             <ul role="list" aria-label="Render warnings">
-              {#each banner.codes as code (code)}<li>{warningCopy(code)}</li>{/each}
+              {#each banner.codes as code (code)}<li>{warningCopy(code)}{code === "overflow-clipped" && shownWidth === NARROW ? ` ${CLIP_HINT}` : ""}</li>{/each}
             </ul>
           </div>
         {/if}

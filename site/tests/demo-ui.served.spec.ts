@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
-import { ERROR_COPY, FALLBACK_COPY, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { CLIP_HINT, ERROR_COPY, FALLBACK_COPY, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
@@ -37,6 +37,8 @@ declare global {
 }
 
 const IMAGE_HTML = '<p dir="auto"><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.invalid/a.png"><img src="https://example.invalid/a.png" alt="example" style="max-width: 100%;"></a></p>';
+const LONG = "let clipped = [" + Array.from({ length: 12 }, (_, i) => `value_${i}`).join(", ") + "];";
+const CODE_HTML = `<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="${LONG}"><pre class="notranslate"><code class="notranslate">${LONG}\n</code></pre></div>`;
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
 const requested: string[] = [];
 const authorized: string[] = [];
@@ -315,6 +317,19 @@ test.describe("T3", () => {
     await enter(page, linkOf(COMMENT));
     await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([WARNING_COPY["missing-media"]!]);
+  });
+
+  test("a clipped code line suggests Wide only in the Narrow view", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML))));
+    await enter(page, linkOf(COMMENT));
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    const items = page.locator('[data-demo-banner="warnings"] li');
+    await expect(items).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`]);
+    const narrow = await page.locator("[data-demo-image]").evaluate((img: HTMLImageElement) => img.naturalWidth);
+    await page.getByRole("radio", { name: "Wide" }).click();
+    await expect.poll(() => page.locator('[data-reveal="done"] [data-demo-image]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(narrow);
+    await expect(items).toHaveText([WARNING_COPY["overflow-clipped"]!]);
   });
 
   test("a full block refuses the next link without a worker or a request", async ({ page, mock }) => {

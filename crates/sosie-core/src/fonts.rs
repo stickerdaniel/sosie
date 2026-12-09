@@ -531,6 +531,16 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn is_emoji_presentation(c: char) -> bool {
+    use icu_properties::props::EmojiPresentation;
+    use icu_properties::CodePointSetData;
+    CodePointSetData::new::<EmojiPresentation>().contains(c)
+}
+
+pub(crate) fn effective_size(size: f32) -> f32 {
+    (size * 100.0).floor() / 100.0
+}
+
 fn is_default_ignorable(c: char) -> bool {
     matches!(
         c,
@@ -548,16 +558,6 @@ fn is_default_ignorable(c: char) -> bool {
             | '\u{1d173}'..='\u{1d17a}'
             | '\u{e0000}'..='\u{e0fff}'
     )
-}
-
-fn is_emoji_presentation(c: char) -> bool {
-    use icu_properties::props::EmojiPresentation;
-    use icu_properties::CodePointSetData;
-    CodePointSetData::new::<EmojiPresentation>().contains(c)
-}
-
-pub(crate) fn effective_size(size: f32) -> f32 {
-    (size * 100.0).floor() / 100.0
 }
 
 pub(crate) fn is_emoji_cluster(cluster: &str) -> bool {

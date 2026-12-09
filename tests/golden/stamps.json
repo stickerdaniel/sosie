@@ -100,11 +100,11 @@
       },
       "crop": "none: glyph, box and background geometry only",
       "inputs": {
-        "tests/golden/synthetic/inline/cases.json": "81dae686974f538ee6497a33930b57b229e525a7103cca69c9433333e9f9fcb0"
+        "tests/golden/synthetic/inline/cases.json": "01c3fb3bc6adbd865c3483f76fee77d8d6b63037f3403c7f5214bc8e242feee7"
       },
       "geometry": {
-        "tests/golden/synthetic/inline/chrome-d1.json": "5e71440af15f4e40526a6636e77d74788c3e24a03a276df3aa0170d376cb8962",
-        "tests/golden/synthetic/inline/chrome-d2.json": "5394a5add5af6c39f7572cfe67fd481ef902f697822ce611db1dafa2d6393bdf"
+        "tests/golden/synthetic/inline/chrome-d1.json": "58a53807df9545bb540fffb5623ec915c846d7c1b97d568a2f23fd4477d2d89b",
+        "tests/golden/synthetic/inline/chrome-d2.json": "1c44365a26d43bd840a30012904521de801badfffff476cad19a48b1a7d3912f"
       },
       "harness": {
         "tools/oracle/inline-parity.mjs": "4f2c218636fe496983a6d1e18dacc9ffd21fb09e08ab12271c42bca8da2becf6",
@@ -117,11 +117,11 @@
         "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
         "reference": {
           "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
-          "host": "box-node-9a09f3904754a65e",
+          "host": "box-node-8fef21db82a4143a",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-09T14:52:31.968Z"
+          "date": "2026-12-09T16:16:44.317Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [

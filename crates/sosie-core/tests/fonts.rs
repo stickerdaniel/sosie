@@ -218,6 +218,34 @@ fn with_packs(packs: &[Pack]) -> Fonts {
 }
 
 #[test]
+fn a_cjk_bracket_before_a_zero_width_non_joiner_draws_in_the_cjk_face() {
+    let fonts = all_fonts();
+    for html in [
+        "<p dir=\"auto\">中）\u{200c}文</p>",
+        "<p dir=\"auto\"><code>中）\u{200c}文</code></p>",
+    ] {
+        let list = render_markdown(&fonts, html, &Options::new(454.0, Theme::Light))
+            .unwrap_or_else(|e| panic!("{e}"))
+            .list;
+        let runs: Vec<(&str, Vec<u32>)> = list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Glyphs { face, glyphs, .. } => fonts
+                    .face(*face)
+                    .map(|f| (f.file(), glyphs.iter().map(|g| g.id).collect())),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            runs.iter()
+                .all(|(file, ids)| *file == "NotoSansCJK-Regular.ttc" && !ids.contains(&0)),
+            "{html}: {runs:?}"
+        );
+    }
+}
+
+#[test]
 fn the_packs_a_text_needs_draw_it_like_all_fonts() {
     let all = all_fonts();
     for text in [
@@ -246,32 +274,4 @@ fn the_packs_a_text_needs_draw_it_like_all_fonts() {
         Pack::needed_by("mixed 漢字 مرحبا שלום 👍"),
         [Pack::Emoji, Pack::Cjk, Pack::Arabic, Pack::Hebrew]
     );
-}
-
-#[test]
-fn a_cjk_bracket_before_a_zero_width_non_joiner_draws_in_the_cjk_face() {
-    let fonts = all_fonts();
-    for html in [
-        "<p dir=\"auto\">中）\u{200c}文</p>",
-        "<p dir=\"auto\"><code>中）\u{200c}文</code></p>",
-    ] {
-        let list = render_markdown(&fonts, html, &Options::new(454.0, Theme::Light))
-            .unwrap_or_else(|e| panic!("{e}"))
-            .list;
-        let runs: Vec<(&str, Vec<u32>)> = list
-            .items
-            .iter()
-            .filter_map(|i| match i {
-                Item::Glyphs { face, glyphs, .. } => fonts
-                    .face(*face)
-                    .map(|f| (f.file(), glyphs.iter().map(|g| g.id).collect())),
-                _ => None,
-            })
-            .collect();
-        assert!(
-            runs.iter()
-                .all(|(file, ids)| *file == "NotoSansCJK-Regular.ttc" && !ids.contains(&0)),
-            "{html}: {runs:?}"
-        );
-    }
 }

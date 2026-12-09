@@ -313,7 +313,7 @@
               </div>
             </div>
           {/if}
-          <button type="button" class="render-download shrink-0 max-[480px]:px-2" aria-label="Open full size" title="Open full size" onclick={() => fullSize?.showModal()}>
+          <button type="button" class="render-download shrink-0 max-[480px]:px-2" aria-label="Open full size" title="Open full size" onclick={(event) => { event.currentTarget.focus(); fullSize?.showModal(); }}>
             <Icon name="expand" size={14} /><span class="max-[480px]:hidden">Open full size</span>
           </button>
         </div>

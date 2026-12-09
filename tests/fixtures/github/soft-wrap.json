@@ -1,0 +1,375 @@
+{
+  "recorded": "2026-12-09",
+  "threads": [
+    {
+      "page": "https://github.com/vercel/next.js/pull/103084",
+      "path": "docs/01-app/02-guides/streaming.mdx",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/tmux/tmux/pull/2922",
+      "path": "tmux.1",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/tmux/tmux/pull/3372",
+      "path": "tmux.1",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/247470",
+      "path": "libc/test/src/wchar/CMakeLists.txt",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/opencv/opencv/pull/31173",
+      "path": "modules/imgproc/CMakeLists.txt",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/psf/requests/pull/5208",
+      "path": "ext/LICENSE",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/python/cpython/pull/163108",
+      "path": "configure.ac",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/asciidoctor/asciidoctor/pull/3010",
+      "path": "CHANGELOG.adoc",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/asciidoctor/asciidoctor/pull/4872",
+      "path": "docs/modules/html-backend/pages/generated-index.adoc",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/tmux/tmux/pull/4086",
+      "path": "Makefile.am",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/242484",
+      "path": "clang/test/Sema/attr-oracle-function.c",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/250722",
+      "path": "clang/test/DebugInfo/Generic/codeview-buildinfo-long-cmdline.c",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/apex-enterprise-patterns/fflib-apex-common/pull/195",
+      "path": "fflib/src/classes/fflib_SObjectUnitOfWork.cls",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/apex-enterprise-patterns/fflib-apex-common/pull/420",
+      "path": "sfdx-source/apex-common/main/classes/fflib_SObjectSelector.cls",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/pytorch/pytorch/pull/203229",
+      "path": "cmake/Modules/FindMKLDNN.cmake",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/222929",
+      "path": "llvm/lib/ObjCopy/COFF/COFFObject.cpp",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/227248",
+      "path": "llvm/lib/Analysis/ValueTracking.cpp",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/latex3/latex2e/pull/2303",
+      "path": "required/latex-lab/latex-lab-titlesec.dtx",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/latex3/latex2e/pull/2331",
+      "path": "base/ltxref.dtx",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/doomemacs/doomemacs/pull/8448",
+      "path": "modules/lang/php/config.el",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/doomemacs/doomemacs/pull/8704",
+      "path": "modules/tools/tree-sitter/config.el",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/livebook-dev/livebook/pull/3159",
+      "path": "lib/livebook_web/live/file_select_component.ex",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/livebook-dev/livebook/pull/3164",
+      "path": "lib/livebook/zta/livebook_teams.ex",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/livebook-dev/livebook/pull/3159",
+      "path": "test/livebook_web/live/file_select_component_test.exs",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/livebook-dev/livebook/pull/3174",
+      "path": "elixirkit_next/mix.exs",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/250222",
+      "path": "offload/test/offloading/fortran/default-mapper-derived-realloc-component.f90",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/227248",
+      "path": "llvm/include/llvm/Support/KnownFPClass.h",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/234093",
+      "path": "llvm/include/llvm/IR/PseudoProbe.h",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/opencv/opencv/pull/29063",
+      "path": "modules/objdetect/include/opencv2/objdetect/aruco2.hpp",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/249498",
+      "path": "clang/www/c_status.html",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/opencv/opencv/pull/29063",
+      "path": "modules/objdetect/misc/java/test/Aruco2Test.java",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/opencv/opencv/pull/30609",
+      "path": "samples/android/mobilenet-objdetect/src/org/opencv/samples/opencv_mobilenet/MainActivity.java",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/vercel/next.js/pull/98678",
+      "path": "packages/next/taskfile.js",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/227248",
+      "path": "llvm/test/Transforms/InstCombine/known-fpclass-neg-square.ll",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/231322",
+      "path": "llvm/test/Transforms/InstSimplify/floating-point-compare.ll",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/latex3/latex2e/pull/2186",
+      "path": "base/build.lua",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/latex3/latex2e/pull/2283",
+      "path": "base/testfiles-lttemplates/lttemplates009.lvt",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/jekyll/jekyll/pull/9157",
+      "path": "docs/_posts/2022-10-20-jekyll-4-3-0-released.markdown",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/opencv/opencv/pull/29063",
+      "path": "doc/py_tutorials/py_objdetect/py_aruco2_detection/py_aruco2_detection.markdown",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/jekyll/jekyll/pull/9902",
+      "path": "docs/_docs/structure.md",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/jekyll/jekyll/pull/9957",
+      "path": "docs/pages/resources.md",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/vercel/next.js/pull/102800",
+      "path": "docs/01-app/03-api-reference/05-config/01-next-config-js/turbopack.mdx",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/vercel/next.js/pull/103080",
+      "path": "docs/01-app/03-api-reference/05-config/01-next-config-js/htmlLimitedBots.mdx",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/249030",
+      "path": "llvm/test/CodeGen/AArch64/GlobalISel/combine-extract-vec-elt.mir",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/232535",
+      "path": "mlir/test/Transforms/Mem2Reg/vector-dyn-subview.mlir",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/249275",
+      "path": "mlir/test/Dialect/Vector/vector-transfer-unroll.mlir",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/doomemacs/doomemacs/pull/7787",
+      "path": "modules/email/mu4e/README.org",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/opencv/opencv/pull/29063",
+      "path": "samples/python/tutorial_code/objdetect/aruco2/py_aruco2_detection.py",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/pypa/pip/pull/14390",
+      "path": "src/pip/_internal/utils/pylock.py",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/quarto-dev/quarto-cli/pull/13401",
+      "path": "tests/docs/smoke-all/julia/_included.qmd",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/asciidoctor/asciidoctor/pull/4290",
+      "path": "lib/asciidoctor/converter/semantic_html5.rb",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/jekyll/jekyll/pull/9688",
+      "path": "lib/jekyll/plugin_manager.rb",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/247322",
+      "path": "llvm/test/tools/llvm-rc/Inputs/cpp-output-bom.rc",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/rust-lang/rust/pull/166247",
+      "path": "library/core/src/intrinsics/mod.rs",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/rust-lang/rust/pull/166299",
+      "path": "compiler/rustc_mir_transform/src/single_use_consts.rs",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/pypa/pip/pull/14390",
+      "path": "docs/html/user_guide.rst",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/pypa/pip/pull/14445",
+      "path": "docs/html/user_guide.rst",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/tmux/tmux/pull/5667",
+      "path": "regress/copy-mode-selection-scroll.sh",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/tmux/tmux/pull/5871",
+      "path": "regress/choose-tree-kill-focused-window.sh",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/rust-lang/rust/pull/166077",
+      "path": "tests/ui/const-generics/mgca/unexpected-type-for-constructor.stderr",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/rust-lang/rust/pull/167098",
+      "path": "tests/ui/parser/misspelled-keywords/else-if.stderr",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/rust-lang/rust/pull/166247",
+      "path": "tests/ui/allocator/global_allocator_macro_expansion.stdout",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/242484",
+      "path": "clang/include/clang/Basic/AttrDocs.td",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/249030",
+      "path": "llvm/include/llvm/Target/GlobalISel/Combine.td",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/222929",
+      "path": "llvm/test/tools/llvm-objcopy/COFF/strip-debug-seh-x86.test",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/234093",
+      "path": "llvm/test/tools/llvm-profgen/X86/pseudo-probe-desc-attributes.test",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/latex3/latex2e/pull/2186",
+      "path": "base/doc/ltnews44.tex",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/latex3/latex2e/pull/2304",
+      "path": "base/doc/ltnews45.tex",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/quarto-dev/quarto-cli/pull/13401",
+      "path": "src/resources/julia/Project.toml",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/quarto-dev/quarto-cli/pull/13353",
+      "path": "src/command/render/pandoc.ts",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/quarto-dev/quarto-cli/pull/13857",
+      "path": "src/tools/impl/verapdf.ts",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/llvm/llvm-project/pull/247470",
+      "path": "libc/config/linux/aarch64/entrypoints.txt",
+      "softWrap": true
+    },
+    {
+      "page": "https://github.com/jekyll/jekyll/pull/9688",
+      "path": ".rubocop.yml",
+      "softWrap": false
+    },
+    {
+      "page": "https://github.com/jekyll/jekyll/pull/9760",
+      "path": ".github/workflows/conventional-commits.yml",
+      "softWrap": false
+    }
+  ]
+}

@@ -10,6 +10,7 @@ use super::markdown::{
 use super::markup::{self, Root};
 use super::octicon;
 use super::rules::{self, DiffPalette, Palette};
+use super::soft_wrap;
 use super::time::{relative_label, Instant};
 use super::warning::WarningCode;
 use crate::chart::Theme;
@@ -162,7 +163,6 @@ const NUM_WIDTH: f32 = 50.0;
 const NUM_PADDING: f32 = 10.0;
 const CODE_PADDING: f32 = 22.0;
 const CODE_PADDING_RIGHT: f32 = 10.0;
-const PROSE: [&str; 3] = ["md", "markdown", "txt"];
 const MARKER_X: f32 = 8.0;
 const CODE_SIZE: f32 = 12.0;
 const CODE_TAB: u32 = 4;
@@ -316,11 +316,19 @@ fn lay(
     Ok(Text { laid, width })
 }
 
-fn prose(path: &str) -> bool {
+fn soft_wraps(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
-    name.rsplit_once('.').is_some_and(|(stem, ext)| {
-        !stem.is_empty() && PROSE.contains(&ext.to_ascii_lowercase().as_str())
-    })
+    let lower = name.to_ascii_lowercase();
+    let find = |table: &[(&str, bool)], key: &str| {
+        table.iter().find(|(k, _)| *k == key).map(|&(_, wrap)| wrap)
+    };
+    find(&soft_wrap::FILENAMES, name)
+        .or_else(|| {
+            lower
+                .match_indices('.')
+                .find_map(|(i, _)| find(&soft_wrap::EXTENSIONS, &lower[i..]))
+        })
+        .unwrap_or(false)
 }
 
 fn styled(text: &str, style: TextStyle) -> Inline {
@@ -761,7 +769,7 @@ impl Ctx<'_> {
             let code_x = x0 + 1.0 + 2.0 * NUM_WIDTH;
             let right = x0 + width - 1.0;
             let text_x = code_x + CODE_PADDING;
-            let wrap = prose(t.path).then_some(right - text_x - CODE_PADDING_RIGHT);
+            let wrap = soft_wraps(t.path).then_some(right - text_x - CODE_PADDING_RIGHT);
             for row in t.rows {
                 let max = self.opts.limits.max_nesting;
                 let found = markup::check(&row.html, Root::Row, max)

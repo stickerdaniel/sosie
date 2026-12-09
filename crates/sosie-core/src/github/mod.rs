@@ -10,6 +10,7 @@ mod octicon;
 pub mod review;
 #[rustfmt::skip]
 mod rules;
+mod soft_wrap;
 pub mod time;
 pub mod warning;
 

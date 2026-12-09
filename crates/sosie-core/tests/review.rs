@@ -156,6 +156,55 @@ fn code_rows_keep_one_line_prose_rows_wrap_and_other_summaries_are_derived() {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SoftWrapCapture {
+    page: String,
+    path: String,
+    soft_wrap: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct SoftWrapCaptures {
+    threads: Vec<SoftWrapCapture>,
+}
+
+#[test]
+fn diff_rows_wrap_on_exactly_the_files_github_soft_wraps() {
+    let fonts = all_fonts();
+    let rows = rows();
+    let badges = Vec::new();
+    let captures: SoftWrapCaptures = json("tests/fixtures/github/soft-wrap.json");
+    let wrong: Vec<String> = captures
+        .threads
+        .iter()
+        .filter(|c| {
+            let thread = Thread {
+                path: &c.path,
+                rows: &rows,
+                range: None,
+                label: None,
+                collapsed: false,
+                body_html: "<p>Short.</p>",
+                suggestions: &[],
+                replies: &[],
+            };
+            let out = render_thread(
+                &fonts,
+                &person(&badges),
+                at("2026-12-01T12:00:00Z"),
+                at("2026-12-02T12:00:00Z"),
+                &thread,
+                &Options::new(800.0, Theme::Light),
+            )
+            .unwrap();
+            (out.geometry.threads[0].rows[2].h > 20.0) != c.soft_wrap
+        })
+        .map(|c| format!("{} {} soft-wrap={}", c.page, c.path, c.soft_wrap))
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn a_posted_body_and_an_endpoint_body_draw_one_suggestion_alike() {
     let fonts = all_fonts();

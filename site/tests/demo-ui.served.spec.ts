@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +10,13 @@ import { trace, TRACES, type Trace } from "./traces.ts";
 
 const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
 const MiB = 1 << 20;
+async function lagsAtMostOneStep(amount: Locator, held: number, total: number): Promise<void> {
+  const step = total / 100 / 1e6;
+  const rounding = 0.05;
+  const lag = async () => held / 1e6 - parseFloat(await amount.innerText());
+  await expect.poll(lag).toBeLessThanOrEqual(step + rounding);
+  expect(await lag()).toBeGreaterThanOrEqual(-rounding);
+}
 const GITHUB = new Set(["https://api.github.com", "https://avatars.githubusercontent.com"]);
 const CHIP_TRACES = ["issue-comment", "pull-comment", "issue-comment-emoji", "review-comment-file", "review-6151527002"] as const;
 const COMMENT = trace("issue-comment");
@@ -17,10 +24,14 @@ const EMOJI = trace("issue-comment-emoji");
 const EMOJI_PACK = ASSETS.packs["NotoColorEmoji.ttf"].url;
 
 type Probe = { made: number; terminated: number; live: string[]; status: string[]; held: number; scripts: number };
+type Frame = { phase: string; width: number; height: number; stretch: number; overflow: boolean; focusable: boolean; exposed: boolean; top: number; warned: boolean };
 
 declare global {
   interface Window {
     probe: { made: number; terminated: number; live: Set<string>; blobs: Map<string, Blob | MediaSource>; status: string[]; links: string[]; gate: { holding: boolean; held: Array<() => void> } };
+    reveal: Frame[];
+    midway: { height?: number | null; opacity?: number | null };
+    loss: { lost?: string; next?: string; action?: string };
   }
 }
 
@@ -297,7 +308,7 @@ test.describe("T3", () => {
     });
   }
 
-  test("an image in the comment shows the missing-media warning above the drawn comment", async ({ page, mock }) => {
+  test("an image in the comment shows the missing-media warning below the drawn comment", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
     await enter(page, linkOf(COMMENT));
@@ -327,24 +338,32 @@ test.describe("T4", () => {
     await module.reached;
     mock.handle(answering(trace("pull-comment")));
     await enter(page, linkOf(COMMENT));
-    await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+    await expect(page.locator("[data-demo-strip]")).toContainText(/ of [\d.]+ MB/);
     await page.getByRole("button", { name: "Pull request comment", exact: true }).click();
     await Promise.race([module.closed, page.waitForTimeout(2_000).then(() => Promise.reject(new Error("the held module stayed open")))]);
     expect(await png(page)).toBe(LOCK["pull-comment-390-light.png"]);
     await expect(page.getByRole("button", { name: /^(Cancel|Stop)$/ })).toHaveCount(0);
   });
 
-  test("the text view shows pack progress until a chip supersedes the job", async ({ page, mock }) => {
+  test("the link field shows pack progress over the interim text until a chip supersedes the job", async ({ page, mock }) => {
     test.setTimeout(60_000);
-    const pack = mock.hold(EMOJI_PACK, { firstBytes: 1 << 20 });
+    const held = 8 * MiB;
+    const total = ASSETS.packs["NotoColorEmoji.ttf"].bytes;
+    const pack = mock.hold(EMOJI_PACK, { firstBytes: held });
     await open(page, mock, { now: EMOJI.now });
     mock.handle(sequence([...EMOJI.exchanges, ...COMMENT.exchanges]));
     await enter(page, linkOf(EMOJI));
     await pack.reached;
     await expect(page.locator("[data-demo-text]")).toBeVisible();
-    const expected = Math.round((100 * (1 << 20)) / ASSETS.packs["NotoColorEmoji.ttf"].bytes);
-    await expect.poll(() => page.locator("[data-demo-strip] progress").evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(expected - 1);
-    expect(await page.locator("[data-demo-strip] progress").evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(expected);
+    const field = page.getByLabel("GitHub link").locator("xpath=..");
+    const line = field.getByRole("progressbar", { name: "Progress" });
+    const amount = field.getByText(new RegExp(`^[\\d.]+ of ${(total / 1e6).toFixed(1)} MB$`));
+    const expected = Math.round(70 + (24 * held) / total);
+    await expect.poll(() => line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(expected - 1);
+    expect(await line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(expected);
+    await lagsAtMostOneStep(amount, held, total);
+    await expect(line).toHaveAttribute("aria-valuetext", `Loading the emoji font, ${await amount.innerText()}`);
+    await expect(page.locator("[data-demo-frame] progress")).toHaveCount(0);
     await page.getByRole("button", { name: "Issue comment", exact: true }).click();
     await pack.closed;
     expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
@@ -470,6 +489,39 @@ test.describe("T5", () => {
   }
 });
 
+test("the link field carries the progress line and the loaded amount until the reveal ends", async ({ page, mock }) => {
+  test.setTimeout(60_000);
+  const held = 4 * MiB;
+  const module = mock.hold(ASSETS.wasm.url, { firstBytes: held });
+  await open(page, mock);
+  await module.reached;
+  mock.handle(answering(COMMENT));
+  await enter(page, linkOf(COMMENT));
+  const field = page.getByLabel("GitHub link").locator("xpath=..");
+  const line = field.getByRole("progressbar", { name: "Progress" });
+  const amount = field.getByText(new RegExp(`^[\\d.]+ of ${(ASSETS.wasm.bytes / 1e6).toFixed(1)} MB$`));
+  const percent = Math.round((70 * held) / ASSETS.wasm.bytes);
+  await expect.poll(() => line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThanOrEqual(percent - 1);
+  expect(await line.evaluate((bar: HTMLProgressElement) => bar.value)).toBeLessThanOrEqual(percent);
+  await expect(amount).toBeVisible();
+  await lagsAtMostOneStep(amount, held, ASSETS.wasm.bytes);
+  await expect(line).toHaveAttribute("aria-valuetext", `Loading the renderer, ${await amount.innerText()}`);
+  await expect(page.getByRole("status")).toHaveText("Loading the renderer");
+  const [fieldBox, lineBox, amountBox, renderBox] = await Promise.all([field.boundingBox(), line.boundingBox(), amount.boundingBox(), page.getByRole("button", { name: "Render", exact: true }).boundingBox()]);
+  if (!fieldBox || !lineBox || !amountBox || !renderBox) throw new Error("The link field, its line, the amount and Render must all have bounds");
+  expect(lineBox).toEqual({ x: expect.closeTo(fieldBox.x, 1), y: expect.closeTo(fieldBox.y + fieldBox.height - 2, 1), width: expect.closeTo(fieldBox.width, 1), height: expect.closeTo(2, 0) });
+  expect(amountBox.y).toBeGreaterThanOrEqual(fieldBox.y);
+  expect(amountBox.y + amountBox.height).toBeLessThanOrEqual(fieldBox.y + fieldBox.height);
+  expect(amountBox.x + amountBox.width).toBeLessThanOrEqual(renderBox.x);
+  expect(amountBox.x + amountBox.width).toBeGreaterThan(renderBox.x - 16);
+  await expect(page.locator("[data-demo-frame] [data-demo-banner]")).toHaveCount(0);
+  module.release();
+  await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+  await expect(line).toHaveCount(0);
+  await expect(field).not.toContainText(" MB");
+  await expect(page.getByRole("button", { name: "Render", exact: true })).toBeEnabled();
+});
+
 test.describe("T6", () => {
   for (const width of [390, 1440]) {
     for (const theme of ["light", "dark"] as const) {
@@ -488,14 +540,15 @@ test.describe("T6", () => {
         await scan("idle");
         mock.handle(answering(COMMENT));
         await enter(page, linkOf(COMMENT));
-        await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+        await expect(page.locator("[data-demo-strip]")).toContainText(/ of [\d.]+ MB/);
         await scan("module");
         module.release();
-        await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
         await scan("image");
         mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
         await enter(page, linkOf(COMMENT));
         await expect(page.locator('[data-demo-banner="warnings"]')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('[data-reveal="done"]')).toBeVisible();
         await scan("warnings");
         mock.fail(EMOJI_PACK);
         mock.handle(answering(EMOJI));
@@ -569,7 +622,7 @@ test("a long review scrolls inside the frame while the download stays in place",
   const stableSize = { card: expect.closeTo(idle.card, 2), frame: expect.closeTo(idle.frame, 2) };
   mock.handle(answering(review));
   await enter(page, linkOf(review));
-  await expect(page.locator("[data-demo-strip]")).toContainText("Loading the renderer");
+  await expect(page.locator("[data-demo-strip]")).toContainText(/ of [\d.]+ MB/);
   expect(await size()).toEqual(stableSize);
   module.release();
 
@@ -829,30 +882,36 @@ test("the toolbar follows the viewport before a render and the shown image after
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
 });
 
-test("the controls share one row at 390 px and the download label expands with room", async ({ page, mock }) => {
+test("the controls share one row at 390 px and the action labels expand with room", async ({ page, mock }) => {
   await page.setViewportSize({ width: 390, height: 810 });
   await open(page, mock);
   mock.handle(answering(COMMENT));
   await enter(page, linkOf(COMMENT));
   const image = page.getByRole("img", { name: "Comment drawn by sosie in GitHub's light theme", exact: true });
   const download = page.getByRole("link", { name: "Download PNG" });
+  const full = page.getByRole("button", { name: "Open full size" });
   await expect(image).toBeVisible({ timeout: 30_000 });
+  await expect(full).toBeVisible();
+  await expect(full).toHaveText("", { useInnerText: true });
   await expect(download).toHaveText("PNG", { useInnerText: true });
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeInViewport({ ratio: 0.99 });
-  const [imageBox, themeBox, widthBox, downloadBox] = await Promise.all([
+  const [imageBox, themeBox, widthBox, fullBox, downloadBox] = await Promise.all([
     image.boundingBox(),
     page.getByRole("group", { name: "Render theme" }).boundingBox(),
     page.getByRole("group", { name: "Render width" }).boundingBox(),
+    full.boundingBox(),
     download.boundingBox(),
   ]);
-  if (!imageBox || !themeBox || !widthBox || !downloadBox) throw new Error("The image and all render controls must be visible");
-  const controls = [themeBox, widthBox, downloadBox];
+  if (!imageBox || !themeBox || !widthBox || !fullBox || !downloadBox) throw new Error("The image and all render controls must be visible");
+  const controls = [themeBox, widthBox, fullBox, downloadBox];
   expect(Math.min(...controls.map((box) => box.y))).toBeGreaterThanOrEqual(imageBox.y + imageBox.height);
   expect(Math.max(...controls.map((box) => box.y))).toBeLessThan(Math.min(...controls.map((box) => box.y + box.height)));
   expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(widthBox.x);
-  expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(downloadBox.x);
+  expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(fullBox.x);
+  expect(fullBox.x + fullBox.width).toBeLessThanOrEqual(downloadBox.x);
   await page.setViewportSize({ width: 1280, height: 810 });
+  await expect(full).toHaveText("Open full size", { useInnerText: true });
   await expect(download).toHaveText("Download PNG", { useInnerText: true });
 });
 
@@ -928,4 +987,285 @@ test("the handles resize the preview, and a reload draws the stored height in it
   await page.mouse.up();
   expect(await height()).toBe(start);
   expect(await stored()).toBeNull();
+});
+
+test.describe("reveal", () => {
+  const LINE = trace("review-comment-file");
+  const frames = (page: Page) => page.evaluate(() => window.reveal);
+  const phases = (list: Frame[]) => list.map((frame) => frame.phase).filter((phase, index, all) => phase !== all[index - 1]);
+  const width = (page: Page, selector: string) => page.locator(selector).evaluate((node) => node.getBoundingClientRect().width);
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.reveal = [];
+      window.midway = {};
+      const at = (node: Element, property: "height" | "opacity", ms: number) => {
+        const change = node.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === property);
+        if (!change) return null;
+        const now = change.currentTime;
+        change.currentTime = ms;
+        const value = parseFloat(getComputedStyle(node)[property]);
+        change.currentTime = now ?? 0;
+        return value;
+      };
+      new MutationObserver(() => {
+        const field = document.querySelector("[data-reveal]");
+        const phase = field?.getAttribute("data-reveal");
+        const img = field?.querySelector("img");
+        if (field && phase === "sizing" && window.midway.height === undefined) window.midway.height = at(field, "height", 250);
+        if (img && phase === "revealed" && window.midway.opacity === undefined) window.midway.opacity = at(img, "opacity", 60);
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+      const sample = () => {
+        const field = document.querySelector("[data-reveal]");
+        const region = field?.parentElement;
+        if (field && region) {
+          const phase = field.getAttribute("data-reveal") ?? "";
+          const box = field.getBoundingClientRect();
+          const img = field.querySelector("img");
+          const shown = img?.getBoundingClientRect();
+          const style = getComputedStyle(region);
+          const room = region.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          const button = document.querySelector<HTMLButtonElement>('button[aria-label="Open full size"]');
+          const progress = document.querySelector("[data-demo-strip] progress");
+          const fading = phase === "sizing" || phase === "revealed";
+          let focusable = false;
+          if (button && fading) {
+            button.focus();
+            focusable = document.activeElement === button;
+            button.blur();
+          }
+          const loaded = img?.complete && img.naturalWidth > 0 && shown && shown.height > 0;
+          window.reveal.push({
+            phase,
+            width: box.width,
+            height: box.height,
+            stretch: loaded ? Math.abs(shown.width / shown.height / (img.naturalWidth / img.naturalHeight) - 1) : 0,
+            overflow: !!shown && shown.width > room + 0.5,
+            focusable,
+            exposed: !!progress && fading && !progress.closest('[aria-hidden="true"]'),
+            top: shown?.top ?? -1,
+            warned: !!document.querySelector('[data-demo-banner="warnings"]'),
+          });
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+  });
+
+  async function hold(page: Page, mock: Mock, link = linkOf(LINE)): Promise<number> {
+    await page.evaluate(() => (window.probe.gate.holding = true));
+    mock.handle(answering(LINE));
+    await enter(page, link);
+    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await expect(page.locator('[data-reveal="loading"]')).toBeVisible();
+    return width(page, "[data-reveal]");
+  }
+
+  async function release(page: Page): Promise<Frame[]> {
+    await page.evaluate(() => {
+      window.probe.gate.holding = false;
+      window.probe.gate.held.splice(0).forEach((go) => go());
+    });
+    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible();
+    await expect.poll(async () => (await frames(page)).at(-1)?.phase).toBe("done");
+    return frames(page);
+  }
+
+  test("the dot field holds the final width, then eases to the image height and fades the image in", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    expect(await hold(page, mock)).toBe(587);
+    await expect(page.locator("[data-demo-strip]")).toContainText("Drawing");
+    const list = await release(page);
+    expect(phases(list)).toEqual(["loading", "sizing", "revealed", "done"]);
+    expect([...new Set(list.map((frame) => frame.width))]).toEqual([587]);
+    const [start, end] = [list[0]!.height, list.at(-1)!.height];
+    const midway = await page.evaluate(() => window.midway);
+    expect(midway.height, "the field height 250 ms into the ease").toBeGreaterThan(end + 1);
+    expect(midway.height, "the field height 250 ms into the ease").toBeLessThan(start - 1);
+    expect(midway.opacity, "the image opacity 60 ms into the fade").toBeGreaterThan(0.05);
+    expect(midway.opacity, "the image opacity 60 ms into the fade").toBeLessThan(0.95);
+    expect(list.filter((frame) => frame.focusable || frame.exposed), "frames before the end of the fade with a focusable action or an exposed progress bar").toEqual([]);
+    expect(await width(page, "[data-demo-image]")).toBe(587);
+    await expect(page.locator("[data-reveal] canvas")).toHaveCount(0);
+    await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
+  });
+
+  test("reduced motion shows the image without the sizing and reveal phases", async ({ page, mock }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    await hold(page, mock);
+    expect(phases(await release(page))).toEqual(["loading", "done"]);
+  });
+
+  test("an encoded review link and a cached Narrow render reserve the final image width", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    const encoded = await hold(page, mock, linkOf(LINE).replace("#discussion", "#%64iscussion"));
+    await release(page);
+    expect(encoded).toBe(await width(page, "[data-demo-image]"));
+    await page.getByRole("radio", { name: "Narrow" }).click();
+    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636);
+    await page.addInitScript(() => (window.probe.gate.holding = true));
+    await page.reload();
+    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    const cached = await width(page, "[data-reveal]");
+    await release(page);
+    expect(cached).toBe(await width(page, "[data-demo-image]"));
+    expect(cached).toBe(318);
+  });
+
+  test("the image keeps its proportions inside the preview when the viewport or the view changes", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    await hold(page, mock);
+    await page.setViewportSize({ width: 390, height: 810 });
+    const resized = await release(page);
+    expect(resized.filter((frame) => frame.overflow || frame.stretch > 0.01)).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(() => (window.reveal = []));
+    await hold(page, mock);
+    await page.evaluate(() => {
+      const watcher = new MutationObserver(() => {
+        if (!document.querySelector('[data-reveal="sizing"]')) return;
+        watcher.disconnect();
+        document.querySelector<HTMLButtonElement>('[role="radio"][data-value="390"]')!.click();
+      });
+      watcher.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+    });
+    await release(page);
+    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636);
+    const switched = await frames(page);
+    expect(switched.filter((frame) => frame.overflow || frame.stretch > 0.01)).toEqual([]);
+    expect(await width(page, "[data-demo-image]")).toBe(318);
+  });
+
+  test("the dot field follows the preview size while the render loads", async ({ page, mock }) => {
+    await page.setViewportSize({ width: 390, height: 810 });
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    expect(await hold(page, mock)).toBe(318);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(() => width(page, "[data-reveal] canvas")).toBe(587);
+    expect(await width(page, "[data-reveal]")).toBe(587);
+    const settled = () => page.locator("[data-reveal]").evaluate((field) => field.getAnimations().length === 0 && field.getBoundingClientRect().height);
+    await expect.poll(settled).toBe(337);
+    await page.setViewportSize({ width: 880, height: 720 });
+    await expect.poll(() => page.locator("[data-reveal]").evaluate((field) => field.parentElement!.scrollHeight - field.parentElement!.clientHeight)).toBe(0);
+    expect(await width(page, "[data-reveal]")).toBe(587);
+    await release(page);
+    expect(await width(page, "[data-demo-image]")).toBe(587);
+  });
+
+  test("a render warning appears below the image after the reveal and leaves the image in place", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
+    await enter(page, linkOf(COMMENT));
+    const warning = page.locator('[data-demo-banner="warnings"]');
+    await expect(warning).toBeVisible({ timeout: 30_000 });
+    await expect.poll(async () => (await frames(page)).at(-1)?.warned).toBe(true);
+    const list = (await frames(page)).filter((frame) => frame.phase !== "loading");
+    expect(phases(list)).toEqual(["sizing", "revealed", "done"]);
+    expect(list.filter((frame) => frame.warned && frame.phase !== "done").map((frame) => frame.phase), "frames with the warning before the reveal ends").toEqual([]);
+    expect([...new Set(list.map((frame) => Math.round(frame.top)))], "image top from the PNG to the warning").toHaveLength(1);
+    const [image, shown] = await Promise.all([page.locator("[data-demo-image]").boundingBox(), warning.boundingBox()]);
+    if (!image || !shown) throw new Error("The image and the warning must both have bounds");
+    expect(shown.y).toBeGreaterThanOrEqual(image.y + image.height);
+  });
+
+  test("two warnings below a tall image stay whole at the end of the preview scroll at 320 px and add no tab stop", async ({ page, mock }) => {
+    await page.setViewportSize({ width: 320, height: 810 });
+    await open(page, mock);
+    const paragraphs = Array.from({ length: 28 }, (_, i) => `<p dir="auto">Paragraph ${i + 1} of the comment.</p>`).join("");
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${paragraphs}${IMAGE_HTML}<p><kbd>Esc</kbd></p>`))));
+    await enter(page, linkOf(COMMENT));
+    const items = page.locator('[data-demo-banner="warnings"] li');
+    await expect(items).toHaveCount(2, { timeout: 30_000 });
+    const preview = page.getByRole("region", { name: "Image preview" });
+    await page.locator("[data-demo-frame]").evaluate((frame) => frame.scrollIntoView({ block: "center" }));
+    const page0 = await page.evaluate(() => scrollY);
+    await preview.focus();
+    await page.keyboard.press("End");
+    await expect.poll(() => preview.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1)).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(page0);
+    for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-demo-banner="warnings"]'))).toBe(false);
+  });
+
+  test("a lost WebGL context during the reveal ends it with the image and its actions", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    const losable = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl")?.getExtension("WEBGL_lose_context"));
+    test.skip(!losable, "this browser cannot lose a WebGL context on request");
+    for (const phase of ["sizing", "revealed"]) {
+      await hold(page, mock);
+      await page.evaluate((phase) => {
+        window.loss = {};
+        const action = () => document.querySelector('button[aria-label="Open full size"]')?.parentElement;
+        const shown = () => document.querySelector("[data-reveal]")?.getAttribute("data-reveal") ?? undefined;
+        const watcher = new MutationObserver(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>(`[data-reveal="${phase}"] canvas`);
+          if (canvas) {
+            watcher.disconnect();
+            const arrive = (event: Event) => {
+              window.loss.lost = event.target === canvas && canvas.isConnected ? shown() : "a detached or other canvas";
+              requestAnimationFrame(() => (window.loss.next = shown()));
+            };
+            document.addEventListener("webglcontextlost", arrive, { capture: true, once: true });
+            canvas.getContext("webgl")!.getExtension("WEBGL_lose_context")!.loseContext();
+          }
+        });
+        const reachable = new MutationObserver(() => {
+          const group = action();
+          if (!group || group.inert) return;
+          reachable.disconnect();
+          window.loss.action = getComputedStyle(group).opacity;
+        });
+        watcher.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+        reachable.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["inert"] });
+      }, phase);
+      await release(page);
+      await expect.poll(() => page.evaluate(() => window.loss.next)).toBeDefined();
+      expect(await page.evaluate(() => window.loss)).toEqual({ lost: phase, next: "done", action: "1" });
+      await expect(page.locator("[data-demo-image]")).toHaveCSS("opacity", "1");
+      await expect(page.locator("[data-demo-strip]")).toHaveCount(0);
+      const action = page.getByRole("button", { name: "Open full size" });
+      await action.focus();
+      await expect(action).toBeFocused();
+    }
+  });
+
+  test("the dots take the color of the render theme, and stay after a lost WebGL context", async ({ page, mock }) => {
+    await open(page, mock, { now: LINE.now, width: 1011 });
+    await page.getByRole("radio", { name: "Dark" }).click();
+    await hold(page, mock);
+    const look = async () => {
+      const shot = await page.locator("[data-reveal] .placeholder").screenshot();
+      return page.evaluate(async (bytes) => {
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+        context.drawImage(bitmap, 0, 0);
+        const data = context.getImageData(20, 20, bitmap.width - 40, bitmap.height - 40).data;
+        const colors = new Set<number>();
+        let brightest = 0;
+        for (let index = 0; index < data.length; index += 4) {
+          colors.add((data[index]! << 16) + (data[index + 1]! << 8) + data[index + 2]!);
+          brightest = Math.max(brightest, data[index]!);
+        }
+        return { brightest, colors: colors.size };
+      }, [...shot]);
+    };
+    await expect.poll(async () => (await look()).brightest).toBeGreaterThan(60);
+    const lost = await page.locator("[data-reveal] canvas").evaluate(async (canvas: HTMLCanvasElement) => {
+      const gl = canvas.getContext("webgl");
+      const loss = gl?.getExtension("WEBGL_lose_context");
+      if (!loss) return false;
+      const event = new Promise((resolve) => canvas.addEventListener("webglcontextlost", resolve, { once: true }));
+      loss.loseContext();
+      await event;
+      for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+      return true;
+    });
+    test.skip(!lost, "the dots draw without WebGL in this browser");
+    await expect.poll(async () => (await look()).colors).toBeGreaterThan(20);
+    await release(page);
+  });
+
 });

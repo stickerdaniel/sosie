@@ -9,6 +9,7 @@
   import type { ErrorFields, Fallback, Progress, Theme, View } from "#lib/sosie/job.ts";
   import CardFrame from "#lib/card-frame.svelte";
   import GuideRule from "#lib/guide-rule.svelte";
+  import GuideSides from "#lib/guide-sides.svelte";
   import Icon from "#lib/icon.svelte";
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
@@ -249,12 +250,13 @@
   <div data-demo-ready={mounted || undefined}>
     <form
       novalidate
-      class="px-2 py-3 min-[900px]:px-[13px]"
+      class="relative px-2 py-3 min-[900px]:px-[13px]"
       onsubmit={(event) => {
         event.preventDefault();
         void start(input);
       }}
     >
+      <GuideSides />
       <div class="relative flex h-[42px] items-center gap-2 overflow-hidden rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted shadow-[inset_0_0_0_1px_var(--color-line-muted)] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent">
         <Icon name="link" />
         <label for="demo-url" class="sr-only">GitHub link</label>
@@ -292,80 +294,84 @@
     <p role="status" class="sr-only">{said}</p>
     <GuideRule resize={{ edge: "top", frame: () => frame }} />
 
-    <div
-      data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
-      bind:this={frame}
-      class="dot-grid mx-2 my-[7px] grid h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:mx-[13px] min-[900px]:my-3 min-[900px]:h-[var(--bench-h,472px)]"
-      data-demo-frame
-    >
-      {#if banner?.kind === "error"}
-        <div role="alert" class="demo-banner bg-danger-muted" data-demo-banner="error">
-          <span class="text-danger"><Icon name={RATE.has(banner.error.code) ? "clock" : "alert"} /></span>
-          {#if RATE.has(banner.error.code)}
-            <Stop error={banner.error} />
-          {:else}
-            <span class="min-w-0 flex-1">{errorCopy(banner.error.code)}</span>
-          {/if}
-        </div>
-      {:else if banner?.kind === "fallback"}
-        <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
-          <span class="text-accent"><Icon name="info" /></span>
-          <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
-          {#if link}
-            <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
-          {/if}
-        </div>
-      {/if}
-
+    <div class="relative px-2 py-[7px] min-[900px]:px-[13px] min-[900px]:py-3">
+      <GuideSides />
       <div
-        class="row-start-2 min-h-0 overflow-y-auto overscroll-y-contain rounded-[15px] px-3 py-3.5 focus-visible:-outline-offset-2 min-[900px]:px-6 min-[900px]:py-4"
-        role="region"
-        aria-label="Image preview"
-        {@attach (node) => { node.tabIndex = stage.kind === "image" || stage.kind === "text" ? 0 : -1; }}
+        data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
+        bind:this={frame}
+        class="dot-grid grid h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:h-[var(--bench-h,472px)]"
+        data-demo-frame
       >
-        {#if stage.kind === "hero"}
-          {#if forced}
-            <img src={prebuilt.webp} width={prebuilt.width} height={prebuilt.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto max-h-full object-contain" />
-          {:else}
-            <picture>
-              <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.webp} width={narrow.dark.width} height={narrow.dark.height} />
-              <source media="(prefers-color-scheme: dark)" srcset={wide.dark.webp} width={wide.dark.width} height={wide.dark.height} />
-              <source media="(max-width: 899px)" srcset={narrow.light.webp} width={narrow.light.width} height={narrow.light.height} />
-              <img src={wide.light.webp} width={wide.light.width} height={wide.light.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto max-h-full object-contain" />
-            </picture>
-          {/if}
-        {:else if stage.kind === "image" || stage.kind === "busy"}
-          {#key job}
-            {#if field}
-              <Reveal
-                slot={field}
-                tone={stage.kind === "image" ? stage.view.theme : theme}
-                image={stage.kind === "image"
-                  ? { url: stage.url, width: Math.round(stage.pixels.width / 2), height: Math.round(stage.pixels.height / 2), alt: `${KINDS[stage.source] ?? "Comment"} drawn by sosie in GitHub's ${stage.view.theme} theme` }
-                  : undefined}
-                bind:phase
-              />
+        {#if banner?.kind === "error"}
+          <div role="alert" class="demo-banner bg-danger-muted" data-demo-banner="error">
+            <span class="text-danger"><Icon name={RATE.has(banner.error.code) ? "clock" : "alert"} /></span>
+            {#if RATE.has(banner.error.code)}
+              <Stop error={banner.error} />
+            {:else}
+              <span class="min-w-0 flex-1">{errorCopy(banner.error.code)}</span>
             {/if}
-          {/key}
-        {:else if stage.kind === "text"}
-          <div class="mx-auto w-full max-w-[640px] rounded-[10px] border border-line-muted bg-canvas px-3.5 py-3 text-sm leading-normal whitespace-pre-wrap text-fg" data-demo-text>{stage.text}</div>
-        {:else}
-          <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image.</p>
-        {/if}
-
-        {#if settled && banner?.kind === "warnings"}
-          <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
-            <Icon name="alert" />
-            <ul role="list" aria-label="Render warnings">
-              {#each banner.codes as code (code)}<li>{warningCopy(code)}{code === "overflow-clipped" && shownWidth === NARROW ? ` ${CLIP_HINT}` : ""}</li>{/each}
-            </ul>
+          </div>
+        {:else if banner?.kind === "fallback"}
+          <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
+            <span class="text-accent"><Icon name="info" /></span>
+            <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
+            {#if link}
+              <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
+            {/if}
           </div>
         {/if}
+
+        <div
+          class="row-start-2 min-h-0 overflow-y-auto overscroll-y-contain rounded-[15px] px-3 py-3.5 focus-visible:-outline-offset-2 min-[900px]:px-6 min-[900px]:py-4"
+          role="region"
+          aria-label="Image preview"
+          {@attach (node) => { node.tabIndex = stage.kind === "hero" || stage.kind === "image" || stage.kind === "text" ? 0 : -1; }}
+        >
+          {#if stage.kind === "hero"}
+            {#if forced}
+              <img src={prebuilt.webp} width={prebuilt.width} height={prebuilt.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto" />
+            {:else}
+              <picture>
+                <source media="(prefers-color-scheme: dark) and (max-width: 899px)" srcset={narrow.dark.webp} width={narrow.dark.width} height={narrow.dark.height} />
+                <source media="(prefers-color-scheme: dark)" srcset={wide.dark.webp} width={wide.dark.width} height={wide.dark.height} />
+                <source media="(max-width: 899px)" srcset={narrow.light.webp} width={narrow.light.width} height={narrow.light.height} />
+                <img src={wide.light.webp} width={wide.light.width} height={wide.light.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto" />
+              </picture>
+            {/if}
+          {:else if stage.kind === "image" || stage.kind === "busy"}
+            {#key job}
+              {#if field}
+                <Reveal
+                  slot={field}
+                  tone={stage.kind === "image" ? stage.view.theme : theme}
+                  image={stage.kind === "image"
+                    ? { url: stage.url, width: Math.round(stage.pixels.width / 2), height: Math.round(stage.pixels.height / 2), alt: `${KINDS[stage.source] ?? "Comment"} drawn by sosie in GitHub's ${stage.view.theme} theme` }
+                    : undefined}
+                  bind:phase
+                />
+              {/if}
+            {/key}
+          {:else if stage.kind === "text"}
+            <div class="mx-auto w-full max-w-[640px] rounded-[10px] border border-line-muted bg-canvas px-3.5 py-3 text-sm leading-normal whitespace-pre-wrap text-fg" data-demo-text>{stage.text}</div>
+          {:else}
+            <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image.</p>
+          {/if}
+
+          {#if settled && banner?.kind === "warnings"}
+            <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
+              <Icon name="alert" />
+              <ul role="list" aria-label="Render warnings">
+                {#each banner.codes as code (code)}<li>{warningCopy(code)}{code === "overflow-clipped" && shownWidth === NARROW ? ` ${CLIP_HINT}` : ""}</li>{/each}
+              </ul>
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
 
     <GuideRule resize={{ edge: "bottom", frame: () => frame }} />
-    <div class="@container flex flex-wrap items-center justify-between gap-2.5 px-2 py-2.5 max-[480px]:gap-1.5 min-[900px]:px-[13px]">
+    <div class="@container relative flex flex-wrap items-center justify-between gap-2.5 px-2 py-2.5 max-[480px]:gap-1.5 min-[900px]:px-[13px]">
+      <GuideSides />
       <div class="flex max-w-full flex-wrap items-center gap-2 min-[900px]:gap-3.5 @max-[416px]:gap-1.5" class:opacity-50={!controlsReady}>
         <ToggleGroup.Root
           type="single"

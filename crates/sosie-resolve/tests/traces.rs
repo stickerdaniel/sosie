@@ -706,7 +706,7 @@ const OUTDATED: [(&str, &str, bool); 14] = [
     ),
     (
         "head-moved-up",
-        "https://github.com/vercel/next.js/pull/102800#discussion_r4849240021",
+        "https://github.com/astral-sh/uv/pull/20192#discussion_r4806440700",
         true,
     ),
     (

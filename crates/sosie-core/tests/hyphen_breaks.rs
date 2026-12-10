@@ -15,16 +15,32 @@ struct Capture {
 #[derive(Deserialize)]
 struct Case {
     text: String,
+    #[serde(default)]
+    width: f32,
     starts: Vec<usize>,
 }
 
 #[test]
 fn lines_start_where_chromium_starts_them_around_hyphens() {
-    let capture: Capture = json("crates/sosie-core/tests/hyphen-breaks.json");
+    assert_lines_match("hyphen-breaks.json", WordBreak::Normal, SANS, 16.0);
+}
+
+#[test]
+fn break_all_lines_start_where_chromium_starts_them_around_hyphens() {
+    assert_lines_match(
+        "hyphen-break-all.json",
+        WordBreak::BreakAll,
+        "\"Liberation Mono\"",
+        10.0,
+    );
+}
+
+fn assert_lines_match(fixture: &str, word_break: WordBreak, family: &str, size: f32) {
+    let capture: Capture = json(&format!("crates/sosie-core/tests/{fixture}"));
     let fonts = all_fonts();
     let style = TextStyle {
-        family: FamilyList::parse(SANS),
-        size: 16.0,
+        family: FamilyList::parse(family),
+        size,
         line_height: 24.0,
         weight: 400,
         italic: false,
@@ -33,19 +49,19 @@ fn lines_start_where_chromium_starts_them_around_hyphens() {
         tab_size: 8,
         background: None,
     };
-    let para = Paragraph {
-        width: 0.0,
-        strut: style.clone(),
-        overflow_wrap: OverflowWrap::Normal,
-        word_break: WordBreak::Normal,
-        direction: Direction::Ltr,
-        dpr: 1.0,
-        advances: Advances::Exact,
-    };
     let mismatches: Vec<String> = capture
         .cases
         .iter()
         .filter_map(|case| {
+            let para = Paragraph {
+                width: case.width,
+                strut: style.clone(),
+                overflow_wrap: OverflowWrap::Normal,
+                word_break,
+                direction: Direction::Ltr,
+                dpr: 1.0,
+                advances: Advances::Exact,
+            };
             let t = layout(
                 &fonts,
                 &para,

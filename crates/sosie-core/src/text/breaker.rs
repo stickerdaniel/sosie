@@ -94,6 +94,7 @@ pub(super) struct Breaker<'b, 'a> {
     res: Vec<Res>,
     position: f32,
     ls: usize,
+    initial: Option<bool>,
     start: (usize, usize),
     line_style: Option<usize>,
     pens: RefCell<Vec<Pen>>,
@@ -227,6 +228,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             res: Vec::new(),
             position: 0.0,
             ls: 0,
+            initial: None,
             start: (0, 0),
             line_style: None,
             pens: RefCell::new(vec![Pen::new(0, 0.0)]),
@@ -244,6 +246,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             self.position = 0.0;
             self.start = start;
             self.ls = self.off;
+            self.initial = self.initial_break();
             self.pens = RefCell::new(vec![Pen::new(self.ls, self.empty_spans_gap())]);
             self.memo = None;
             self.over = false;
@@ -396,8 +399,32 @@ impl<'b, 'a> Breaker<'b, 'a> {
         match (sp(&g[k - 1]), sp(&g[k]) && !cr_first) {
             (true, space) => self.every || !space,
             (false, true) => false,
-            (false, false) => !g[k - 1].cr && !g[k].cr && self.icu[k],
+            (false, false) => {
+                !g[k - 1].cr
+                    && !g[k].cr
+                    && match self.initial {
+                        Some(b) if k == self.ls + 1 => b,
+                        _ => self.icu[k],
+                    }
+            }
         }
+    }
+
+    fn initial_break(&self) -> Option<bool> {
+        let g = &self.p.g;
+        let ls = self.ls;
+        if self.p.word_break != WordBreak::BreakAll || ls == 0 || sp(&g[ls - 1]) {
+            return None;
+        }
+        let end = (ls + 1..g.len().min(ls + 4))
+            .find(|&e| g[e].nl)
+            .unwrap_or(g.len().min(ls + 4));
+        if end < ls + 2 {
+            return None;
+        }
+        let a = g[ls].start;
+        let window = &self.p.text[a..g[end - 1].end];
+        Some(linebreak::break_all_breaks(window).contains(&(g[ls + 1].start - a)))
     }
 
     fn hang_start(&self, e: usize) -> usize {

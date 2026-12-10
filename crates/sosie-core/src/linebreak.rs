@@ -78,9 +78,11 @@ fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
             L::OpenPunctuation,
             L::PrefixNumeric,
         ],
-        L::BreakAfter | L::ClosePunctuation => &[
+        L::BreakAfter => &[
             L::Alphabetic,
             L::BreakAfter,
+            L::ComplexContext,
+            L::HebrewLetter,
             L::Hyphen,
             L::Numeric,
             L::PrefixNumeric,
@@ -104,6 +106,13 @@ fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
             L::Numeric,
             L::PrefixNumeric,
         ],
+        L::ClosePunctuation => &[
+            L::Alphabetic,
+            L::BreakAfter,
+            L::Hyphen,
+            L::Numeric,
+            L::PrefixNumeric,
+        ],
         L::Exclamation => &[
             L::Alphabetic,
             L::BreakAfter,
@@ -112,7 +121,7 @@ fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
             L::PostfixNumeric,
             L::PrefixNumeric,
         ],
-        L::Hyphen => &[L::Numeric],
+        L::Hyphen => &[L::HebrewLetter, L::Numeric],
         L::InfixNumeric => &[
             L::Alphabetic,
             L::Ambiguous,
@@ -288,6 +297,17 @@ mod tests {
                 line_breaks(text),
                 general,
                 "line_breaks disagrees on {text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn break_all_adds_the_breaks_chromium_adds_after_a_hebrew_letter() {
+        for text in ["\u{5d0}|\u{5d0}", "\u{5d0}|\u{e01}", "\u{5d0}-\u{5d0}"] {
+            assert!(!line_breaks(text).contains(&3), "normal break in {text:?}");
+            assert!(
+                break_all_breaks(text).contains(&3),
+                "no break-all break in {text:?}"
             );
         }
     }

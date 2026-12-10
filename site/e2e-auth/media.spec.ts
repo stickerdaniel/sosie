@@ -30,7 +30,7 @@ for (const width of [1440, 390] as const) {
       api.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(Math.floor(Date.now() / 1000) + 1390) }, body: { text: "{}" } }]));
       await page.getByLabel("GitHub link").fill(LINK);
       await page.getByLabel("GitHub link").press("Enter");
-      const offer = page.getByRole("button", { name: "Sign in with GitHub to continue now" });
+      const offer = page.getByRole("button", { name: "Sign in with GitHub" });
       await expect(offer).toBeVisible();
       await shot(page, `quota-${width}-${theme}`);
       api.handle(sequence(COMMENT.exchanges));

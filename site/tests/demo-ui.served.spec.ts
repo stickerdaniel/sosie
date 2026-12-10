@@ -286,26 +286,26 @@ test.describe("T3", () => {
       mock.handle(answering(t));
       await enter(page, linkOf(t));
       const code = JSON.parse(t.expected).code as string;
-      await expect(alert(page)).toContainText(code === "rate-limited" ? "GitHub allows 60 requests an hour" : ERROR_COPY[code]!, { timeout: 30_000 });
+      await expect(alert(page)).toContainText(ERROR_COPY[code]!, { timeout: 30_000 });
     });
   }
 
   const PRIMARY = '{"message":"API rate limit exceeded for 203.0.113.7."}';
   const SECONDARY = '{"message":"You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}';
-  const HOURLY = "GitHub allows 60 requests an hour per network address without sign-in, shared by everyone on your network.";
-  const PAUSE = "GitHub asked for a pause after too many requests in a short time.";
+  const HOURLY = ERROR_COPY["rate-limited"]!;
+  const PAUSE = `${ERROR_COPY["rate-limited-secondary"]!} Try again in 1 min. Signing in does not lift this pause.`;
   const second = COMMENT.now / 1000;
   const rows: Array<[string, number, string, Record<string, string>, string]> = [
-    ["403 with no calls left and a reset 120 s ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 120) }, `Try again in 2 min. ${HOURLY}`],
-    ["403 with no calls left and a reset 23 min ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 1380) }, `Try again in 23 min. ${HOURLY}`],
-    ["403 with no calls left and an unreadable reset", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "soon" }, `Try again in 60 min. ${HOURLY}`],
-    ["429 with Retry-After 30", 429, "{}", { "Retry-After": "30" }, `Try again in 1 min. ${PAUSE}`],
-    ["429 with Retry-After 60", 429, "{}", { "Retry-After": "60" }, `Try again in 1 min. ${PAUSE}`],
-    ["403 with Retry-After 30 and no calls left", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "Retry-After": "30" }, `Try again in 1 min. ${PAUSE}`],
-    ["403 with a secondary limit message", 403, SECONDARY, {}, `Try again in 1 min. ${PAUSE}`],
-    ["429 with no headers", 429, "{}", {}, `Try again in 1 min. ${PAUSE}`],
-    ["429 with 5 calls left", 429, "{}", { "X-RateLimit-Remaining": "5" }, `Try again in 1 min. ${PAUSE}`],
-    ["429 with an empty body", 429, "", {}, `Try again in 1 min. ${PAUSE}`],
+    ["403 with no calls left and a reset 120 s ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 120) }, `${HOURLY} Sign in to continue now, or try again in 2 min.`],
+    ["403 with no calls left and a reset 23 min ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 1380) }, `${HOURLY} Sign in to continue now, or try again in 23 min.`],
+    ["403 with no calls left and an unreadable reset", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "soon" }, `${HOURLY} Sign in to continue now, or try again in 60 min.`],
+    ["429 with Retry-After 30", 429, "{}", { "Retry-After": "30" }, PAUSE],
+    ["429 with Retry-After 60", 429, "{}", { "Retry-After": "60" }, PAUSE],
+    ["403 with Retry-After 30 and no calls left", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "Retry-After": "30" }, PAUSE],
+    ["403 with a secondary limit message", 403, SECONDARY, {}, PAUSE],
+    ["429 with no headers", 429, "{}", {}, PAUSE],
+    ["429 with 5 calls left", 429, "{}", { "X-RateLimit-Remaining": "5" }, PAUSE],
+    ["429 with an empty body", 429, "", {}, PAUSE],
     ["403 for a permission", 403, '{"message":"Resource not accessible by integration"}', {}, ERROR_COPY.forbidden!],
     ["404", 404, '{"message":"Not Found"}', {}, ERROR_COPY["not-found-or-private"]!],
   ];
@@ -340,6 +340,44 @@ test.describe("T3", () => {
       expect(await color("color")).toBe(idle.text);
     });
   }
+
+  const quota = (reset: number): Exchange => ({ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(reset) }, body: { text: "{}" } });
+  const refusals = [
+    ["a used-up quota", () => quota(COMMENT.now / 1000 + 1380), `${ERROR_COPY["rate-limited"]!} Sign in to continue now, or try again in 23 min.`, true],
+    ["a missing comment", () => notFound(COMMENT), ERROR_COPY["not-found-or-private"]!, false],
+  ] as const;
+  for (const [kind, answer, copy, offered] of refusals) {
+    test(`${kind} shows one bar on top of the red field, keeps the example links and clears on the next keystroke`, async ({ page, mock }) => {
+      await open(page, mock);
+      mock.handle(sequence([answer()]));
+      const field = page.getByLabel("GitHub link");
+      await enter(page, linkOf(COMMENT));
+      const bar = alert(page);
+      await expect(bar).toHaveCount(1);
+      await expect(bar).toContainText(copy);
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await expect(field).toHaveAccessibleDescription(offered ? `${copy} Sign in with GitHub` : copy);
+      await expect(page.getByRole("group", { name: "Example links" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(offered ? 1 : 0);
+      const [top, box] = await Promise.all([bar.boundingBox(), page.locator("[data-demo-field]").boundingBox()]);
+      expect(Math.abs(top!.y + top!.height - 1 - box!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(top!.x - box!.x) + Math.abs(top!.width - box!.width)).toBeLessThanOrEqual(1);
+      await field.press("End");
+      await field.pressSequentially("x");
+      await expect(alert(page)).toHaveCount(0);
+      await expect(field).not.toHaveAttribute("aria-invalid", "true");
+      await expect(page.locator('[data-demo-field="error"]')).toHaveCount(0);
+    });
+  }
+
+  test("a used-up quota in a browser that cannot sign in asks only to wait", async ({ page, mock }) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined }));
+    await open(page, mock);
+    mock.handle(sequence([quota(COMMENT.now / 1000 + 1380)]));
+    await enter(page, linkOf(COMMENT));
+    await expect(alert(page)).toHaveText(`${ERROR_COPY["rate-limited"]!} Try again in 23 min.`);
+    await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(0);
+  });
 
   test("a failed render keeps the image drawn before it", async ({ page, mock }) => {
     await open(page, mock);
@@ -421,11 +459,11 @@ test.describe("T3", () => {
     await open(page, mock);
     mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 600) }, body: { text: "{}" } }]));
     await enter(page, linkOf(COMMENT));
-    await expect(alert(page)).toContainText("Try again in 10 min.");
+    await expect(alert(page)).toContainText("try again in 10 min.");
     const before = await probe(page);
     const sent = mock.requests.length;
     await enter(page, linkOf(trace("pull-comment")));
-    await expect(alert(page)).toContainText("Try again in 10 min.");
+    await expect(alert(page)).toContainText("try again in 10 min.");
     expect((await probe(page)).made).toBe(before.made);
     expect(mock.requests).toHaveLength(sent);
   });
@@ -667,7 +705,7 @@ test.describe("T6", () => {
         await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
         mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(EMOJI.now / 1000 + 600) }, body: { text: "{}" } }]));
         await enter(page, linkOf(COMMENT));
-        await expect(alert(page)).toContainText("Try again in 10 min.");
+        await expect(alert(page)).toContainText("try again in 10 min.");
         await scan("rate limit");
         await enter(page, "not a link");
         await scan("error");
@@ -907,12 +945,12 @@ test("T13: a route change during resolve terminates the worker once, and a full 
   await expect(page.getByLabel("GitHub link")).toBeVisible();
   mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 600) }, body: { text: "{}" } }]));
   await enter(page, linkOf(COMMENT));
-  await expect(alert(page)).toContainText("Try again in 10 min.");
+  await expect(alert(page)).toContainText("try again in 10 min.");
   await awayAndBack(page);
   const made = (await probe(page)).made;
   const sent = mock.requests.length;
   await enter(page, linkOf(COMMENT));
-  await expect(alert(page)).toContainText("Try again in 10 min.");
+  await expect(alert(page)).toContainText("try again in 10 min.");
   expect((await probe(page)).made).toBe(made);
   expect(mock.requests).toHaveLength(sent);
 });

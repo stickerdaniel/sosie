@@ -1,20 +1,20 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import type { ErrorFields } from "#lib/sosie/job.ts";
-  import { minutes } from "./copy.ts";
+  import { errorCopy, minutes } from "./copy.ts";
 
-  let { error, after }: { error: ErrorFields; after?: Snippet } = $props();
+  let { error, offered }: { error: ErrorFields; offered: boolean } = $props();
 
-  const wait = $derived(error.waitSeconds === undefined ? undefined : minutes(error.waitSeconds));
-  const left = $derived(error.remaining && error.remaining > 0 ? error.remaining : undefined);
+  const secondary = $derived(error.code === "rate-limited-secondary");
+  const left = $derived(!secondary && error.remaining && error.remaining > 0 ? error.remaining : undefined);
+  const lead = $derived(left ? `Only ${left} GitHub ${left === 1 ? "request is" : "requests are"} left this hour, fewer than this link needs.` : errorCopy(error.code));
+  const wait = $derived(error.waitSeconds === undefined ? (secondary ? "in a few minutes" : "later") : `in ${minutes(error.waitSeconds)}`);
 </script>
 
-<span class="min-w-0 flex-1">
-  {#if error.code === "rate-limited-secondary"}
-    <b>{wait ? `Try again in ${wait}.` : "Try again in a few minutes."}</b> GitHub asked for a pause after too many requests in a short time. Signing in does not lift this pause.
+<span class="min-w-0">
+  <b class="font-semibold">{lead}</b>
+  {#if offered}
+    Sign in to continue now, or try again <span class="whitespace-nowrap">{wait}.</span>
   {:else}
-    <b>{wait ? `Try again in ${wait}.` : "Try again later."}</b> GitHub allows 60 requests an hour per network address without sign-in, shared by everyone on your network.{#if left}
-      {` ${left} ${left === 1 ? "request is" : "requests are"} left, fewer than this link needs.`}{/if}
+    Try again <span class="whitespace-nowrap">{wait}.</span>{#if secondary}{" "}Signing in does not lift this pause.{/if}
   {/if}
-  {@render after?.()}
 </span>

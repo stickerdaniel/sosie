@@ -21,8 +21,8 @@
   import { slot } from "./slot.ts";
   import Stop from "./stop.svelte";
   import Account from "./account.svelte";
+  import { type Account as Session, useAccount } from "./account.svelte.ts";
   import Notices from "./notices.svelte";
-  import Offer from "./offer.svelte";
   import { onSignOut } from "./session.ts";
 
   let { renders, alt }: HeroProps = $props();
@@ -70,12 +70,15 @@
   let field = $state<ReturnType<typeof slot>>();
   let phase = $state<Phase>("done");
   let kept: Kept = { stage: { kind: "hero" } };
+  let account = $state<Session>();
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
   const width = $derived(chosenWidth ?? auto);
   const view = (): View => ({ theme: theme ?? "light", width: width ?? NARROW });
   const shownTheme = $derived(stage.kind === "image" ? stage.view.theme : theme);
   const shownWidth = $derived(stage.kind === "image" ? stage.view.width : width);
+  const refusal = $derived(error && !QUIET.has(error.code) ? error : undefined);
+  const offered = $derived(refusal !== undefined && account?.offer(refusal) === true);
   const settled = $derived(stage.kind === "image" && phase === "done");
   const controlsReady = $derived(stage.kind === "hero" || stage.kind === "image");
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
@@ -257,6 +260,7 @@
     follow();
     narrowViewport.addEventListener("change", follow);
     mounted = true;
+    account = useAccount();
     const values = takeAddress() ? new URL(location.href).searchParams.getAll("url") : [];
     if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, true);
     else warm();
@@ -292,67 +296,82 @@
       }}
     >
       <GuideSides />
-      <div
-        class={[
-          "relative flex h-[42px] items-center gap-2 overflow-hidden rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
-          error ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-[inset_0_0_0_1px_var(--color-line-muted)]",
-        ]}
-        class:shake={shaking}
-        onanimationend={() => (shaking = false)}
-        data-demo-field={error ? "error" : undefined}
-      >
-        <Icon name="link" />
-        <label for="demo-url" class="sr-only">GitHub link</label>
-        <input
-          id="demo-url"
-          type="url"
-          inputmode="url"
-          name="url"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="Paste a GitHub link"
-          bind:value={input}
-          oninput={() => (error = undefined)}
-          aria-invalid={error ? "true" : undefined}
-          aria-describedby={error ? "demo-url-error" : undefined}
+      <div class:shake={shaking} onanimationend={() => (shaking = false)}>
+        {#if refusal}
+          <div
+            id="demo-url-error"
+            role="alert"
+            class="-mb-px flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-[11px] bg-danger-muted py-[7px] pr-[7px] pl-3 text-[13px] leading-[1.4] font-medium text-fg shadow-[inset_0_0_0_1px_var(--color-danger)]"
+            data-demo-error
+          >
+            <span class="flex min-w-0 flex-[1_1_15rem] items-start gap-2">
+              <span class="mt-px text-danger"><Icon name={RATE.has(refusal.code) ? "clock" : "alert"} /></span>
+              {#if RATE.has(refusal.code)}
+                <Stop error={refusal} {offered} />
+              {:else}
+                <span class="min-w-0">{errorCopy(refusal.code)}</span>
+              {/if}
+            </span>
+            {#if offered && account}
+              <button
+                type="button"
+                class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12.5px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
+                data-auth="sign-in"
+                disabled={account.view.busy}
+                onclick={account.signIn}><Icon name="github" size={14} />Sign in with GitHub</button
+              >
+            {/if}
+          </div>
+        {/if}
+        <div
           class={[
-            "h-full min-w-0 flex-1 bg-transparent text-sm font-medium outline-none focus-visible:outline-none min-[900px]:text-[14.5px]",
-            error ? "text-danger placeholder:text-danger" : "text-fg placeholder:text-fg-muted",
+            "relative flex h-[42px] items-center gap-2 overflow-hidden bg-inset pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
+            error ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-[inset_0_0_0_1px_var(--color-line-muted)]",
+            refusal ? "rounded-b-[11px]" : "rounded-[11px]",
           ]}
-        />
-        {#if strip && (stage.kind === "busy" || stage.kind === "text")}
-          <span class="contents" data-demo-strip>
-            <span class="shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums" aria-hidden="true">{strip.short}</span>
-            <progress max="100" value={strip.percent} aria-label="Progress" aria-valuetext={strip.line} class="meter"></progress>
-          </span>
-        {/if}
-        <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
-      </div>
-      {#if error && !QUIET.has(error.code)}
-        <div id="demo-url-error" role="alert" class="mt-2 flex min-h-7 flex-wrap items-center gap-2 px-1 text-[13px] leading-[1.35] font-medium text-danger" data-demo-error>
-          <Icon name={RATE.has(error.code) ? "clock" : "alert"} />
-          {#if RATE.has(error.code)}
-            <Stop {error} />
-            <Offer {error} />
-          {:else}
-            <span class="min-w-0 flex-1">{errorCopy(error.code)}</span>
+          data-demo-field={error ? "error" : undefined}
+        >
+          <Icon name="link" />
+          <label for="demo-url" class="sr-only">GitHub link</label>
+          <input
+            id="demo-url"
+            type="url"
+            inputmode="url"
+            name="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste a GitHub link"
+            bind:value={input}
+            oninput={() => (error = undefined)}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={error ? "demo-url-error" : undefined}
+            class={[
+              "h-full min-w-0 flex-1 bg-transparent text-sm font-medium outline-none focus-visible:outline-none min-[900px]:text-[14.5px]",
+              error ? "text-danger placeholder:text-danger" : "text-fg placeholder:text-fg-muted",
+            ]}
+          />
+          {#if strip && (stage.kind === "busy" || stage.kind === "text")}
+            <span class="contents" data-demo-strip>
+              <span class="shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums" aria-hidden="true">{strip.short}</span>
+              <progress max="100" value={strip.percent} aria-label="Progress" aria-valuetext={strip.line} class="meter"></progress>
+            </span>
           {/if}
+          <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
         </div>
-      {:else}
-        {#if error}
-          <p id="demo-url-error" role="alert" class="sr-only" data-demo-error>{errorCopy(error.code)}</p>
-        {/if}
-        <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
-          {#each CHIPS as chip (chip.link)}
-            <button
-              type="button"
-              class="demo-chip"
-              disabled={!mounted}
-              onclick={() => void start(chip.link, true)}>{chip.label}</button
-            >
-          {/each}
-        </div>
+      </div>
+      {#if error && !refusal}
+        <p id="demo-url-error" role="alert" class="sr-only" data-demo-error>{errorCopy(error.code)}</p>
       {/if}
+      <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
+        {#each CHIPS as chip (chip.link)}
+          <button
+            type="button"
+            class="demo-chip"
+            disabled={!mounted}
+            onclick={() => void start(chip.link, true)}>{chip.label}</button
+          >
+        {/each}
+      </div>
     </form>
 
     <p role="status" class="sr-only">{said}</p>

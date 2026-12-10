@@ -1101,14 +1101,14 @@ async function joints(page: Page): Promise<Buffer[]> {
   const section = page.locator('section[aria-label="Example render"]');
   await section.evaluate((node) => scrollTo(0, scrollY + node.getBoundingClientRect().top - 20));
   const centers = await section.locator("circle").evaluateAll((circles) =>
-    circles.map((circle) => circle.getBoundingClientRect()).map((box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })),
+    circles.map((circle) => circle.getBoundingClientRect()).map((box) => ({ x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) })),
   );
-  return Promise.all(
-    centers.map(async ({ x, y }) => {
-      const shot = await page.screenshot({ clip: { x: Math.round(x) - 2, y: Math.round(y) - 14, width: 4, height: 28 } });
-      return sharp(shot).greyscale().raw().toBuffer();
-    }),
-  );
+  const left = Math.min(...centers.map(({ x }) => x)) - 2;
+  const top = Math.min(...centers.map(({ y }) => y)) - 14;
+  const right = Math.max(...centers.map(({ x }) => x)) + 2;
+  const bottom = Math.max(...centers.map(({ y }) => y)) + 14;
+  const shot = await page.screenshot({ clip: { x: left, y: top, width: right - left, height: bottom - top }, scale: "css" });
+  return Promise.all(centers.map(({ x, y }) => sharp(shot).extract({ left: x - 2 - left, top: y - 14 - top, width: 4, height: 28 }).greyscale().raw().toBuffer()));
 }
 
 function drift(before: Buffer[], after: Buffer[]): number {
@@ -1120,8 +1120,8 @@ function drift(before: Buffer[], after: Buffer[]): number {
   );
 }
 
-test("the side lines meet every rule circle the same way during and after a bottom handle drag and a top handle step", async ({ page, mock }) => {
-  for (const width of [390, 1280]) {
+for (const width of [390, 1280]) {
+  test(`the side lines meet every rule circle the same way during and after a bottom handle drag and a top handle step at ${width} px`, async ({ page, mock }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, mock);
     const [top, bottom] = await page.getByRole("separator", { name: "Resize the preview" }).all();
@@ -1139,9 +1139,8 @@ test("the side lines meet every rule circle the same way during and after a bott
     await top.focus();
     await page.keyboard.press("ArrowUp");
     await expect.poll(async () => drift(start, await joints(page)), { message: `joints after a top handle step at ${width} px` }).toBeLessThan(0.15);
-    await page.keyboard.press("Enter");
-  }
-});
+  });
+}
 
 test("the hero image keeps its width and proportions while the preview height changes, and the preview scrolls", async ({ page, mock }) => {
   for (const width of [390, 1280]) {

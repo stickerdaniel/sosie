@@ -59,10 +59,13 @@ const ATTEMPT_KEY = "sosie-attempt";
 const OAUTH = ["code", "state", "error", "error_description", "error_uri"] as const;
 const FRESH_MS = 300_000;
 const USABLE_MS = 60_000;
+const MARKER_SHOWN_MS = 1_000;
+const MARKER_POLL_MS = 10;
 
 const hex = (bytes: Uint8Array) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const object = (body: unknown): Record<string, unknown> | undefined => (typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined);
+const exchanged = (answer: Sent | undefined) => answer?.kind === "answer" && answer.status === 200 && object(answer.body)?.ok === true;
 
 function grantOf(body: unknown): Grant | undefined {
   const value = object(body);
@@ -270,6 +273,12 @@ export function createController(deps: Deps) {
     }
     keepOrUnavailable(marker ?? expected);
     return "done";
+  }
+
+  async function markerShown(): Promise<void> {
+    for (let waited = 0; !deps.jar.read().marker && waited < MARKER_SHOWN_MS; waited += MARKER_POLL_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MARKER_POLL_MS));
+    }
   }
 
   function keepOrUnavailable(sid: string): void {
@@ -516,6 +525,7 @@ export function createController(deps: Deps) {
       const end = await hold(generation, async (markSent) => {
         markSent();
         answer = await send("/auth/exchange", { code: codes[0], verifier: attempt.verifier, attempt: attempt.a });
+        if (exchanged(answer)) await markerShown();
         return answer;
       });
       if (end.kind === "cancelled") return;
@@ -524,7 +534,7 @@ export function createController(deps: Deps) {
         return;
       }
       if (end.settle === "unconfirmed" || end.settle === "unknown") return;
-      if (answer?.kind === "answer" && answer.status === 200 && object(answer.body)?.ok === true) {
+      if (exchanged(answer)) {
         if (moved) {
           deps.places.replace(target);
           return;

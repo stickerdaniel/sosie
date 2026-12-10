@@ -1,0 +1,1329 @@
+{
+ "source": "Chromium 159.0.8154.6 headless shell (Playwright 1.65.2), logged out, dpr 2, at 390 and 800 px in light and dark, on 2026-12-10. diff-row is the pl-corl span of row 139 of docs/01-app/02-guides/streaming.mdx in the review thread on page. markdown-block puts markdownHtml, the POST /markdown answer (mode gfm, context vercel/next.js) for an md and an mdx block with links, into the first comment body on page. suggestion-row puts the row html, row 139 of that file, into the added row of the suggested change on page. The mono text of these elements uses Liberation Mono from assets/fonts, the face GitHub's font stack reaches on Linux; runs with the page's own macOS mono face gave the same below, thickness and color. Per span: the computed style; per line box: text, below (underline top minus glyph baseline), thickness and inkSkipped (underline columns left out around descenders) in device px, and the color of the underline pixels; hidden marks a line box that the scroll box of its pre clips away. From scratch probe issue-176/measure.mjs",
+ "dpr": 2,
+ "cases": [
+  {
+   "key": "markdown-block",
+   "page": "https://github.com/vercel/next.js/pull/103084#pullrequestreview-6257903771",
+   "markdownHtml": "<div class=\"highlight highlight-text-md\" dir=\"auto\"><pre class=\"notranslate\">See <span class=\"pl-s\">[</span>the caveats<span class=\"pl-s\">]</span><span class=\"pl-s\">(</span><span class=\"pl-corl\">https://react.dev/reference/react/Suspense#caveats</span><span class=\"pl-s\">)</span> and <span class=\"pl-s\">&lt;</span><span class=\"pl-corl\">https://nextjs.org/docs</span><span class=\"pl-s\">&gt;</span>.\n<span class=\"pl-mh\">## <span class=\"pl-en\">Read <span class=\"pl-s\">[</span>the guide<span class=\"pl-s\">]</span><span class=\"pl-s\">(</span><span class=\"pl-corl\">https://nextjs.org/docs/app/getting-started/fetching-data</span><span class=\"pl-s\">)</span> first</span></span>\n<span class=\"pl-s\">[</span><span class=\"pl-en\">ref</span><span class=\"pl-s\">]</span>: <span class=\"pl-corl\">https://github.com/vercel/next.js</span></pre></div>\n<div class=\"highlight highlight-source-mdx\" dir=\"auto\"><pre class=\"notranslate\">Suspense <span class=\"pl-s\">[</span>reveals boundaries together<span class=\"pl-s\">]</span><span class=\"pl-s\">(</span><span class=\"pl-corl\">https://react.dev/reference/react/Suspense#revealing-nested-content-as-it-loads</span><span class=\"pl-s\">)</span>.\n<span class=\"pl-mh\">### <span class=\"pl-en\"><span class=\"pl-s\">[</span>Streaming<span class=\"pl-s\">]</span><span class=\"pl-s\">(</span><span class=\"pl-corl\">https://nextjs.org/docs/app/guides/streaming</span><span class=\"pl-s\">)</span></span></span></pre></div>",
+   "variants": {
+    "light-390": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 14
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 29
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/getting-started/fetching-data",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 89
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://github.com/vercel/next.js",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 32
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#revealing-nested-content-as-it-loads",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 14
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/guides/streaming",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 74
+       }
+      ]
+     }
+    ],
+    "light-800": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 14
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 32
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/getting-started/fetching-data",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 83
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://github.com/vercel/next.js",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 29
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#revealing-nested-content-as-it-loads",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 28
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/guides/streaming",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 81
+       }
+      ]
+     }
+    ],
+    "dark-390": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 14
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 29
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/getting-started/fetching-data",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 89
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://github.com/vercel/next.js",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 32
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#revealing-nested-content-as-it-loads",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 14
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/guides/streaming",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 74
+       }
+      ]
+     }
+    ],
+    "dark-800": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 14
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 32
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/getting-started/fetching-data",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 83
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://github.com/vercel/next.js",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 29
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/react/Suspense#revealing-nested-content-as-it-loads",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 28
+       }
+      ]
+     },
+     {
+      "stack": [
+       "pl-mh",
+       "pl-en",
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 11.9,
+      "fontWeight": 700,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://nextjs.org/docs/app/guides/streaming",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 81
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "key": "diff-row",
+   "page": "https://github.com/vercel/next.js/pull/103084#pullrequestreview-6257903771",
+   "path": "docs/01-app/02-guides/streaming.mdx",
+   "rows": [
+    {
+     "html": "The fallback only becomes visible if the browser paints before it has received and parsed the content, which is more likely on a slow connection or a slow device. In that case, the visitor sees the loading state you designed for the boundary while the rest of its HTML is on the way. React then holds the content back briefly so that boundaries that are ready around the same time <span class=\"pl-s\">[</span>are revealed together<span class=\"pl-s\">](</span><span class=\"pl-corl\">https://react.dev/reference/react/Suspense#caveats</span><span class=\"pl-s\">)</span>, and the fallback stays on screen for a few hundred milliseconds."
+    }
+   ],
+   "variants": {
+    "light-390": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/refere",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "nce/react/Suspense#caveat",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "s",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 0
+       }
+      ]
+     }
+    ],
+    "light-800": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/reac",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "t/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       }
+      ]
+     }
+    ],
+    "dark-390": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/refere",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "nce/react/Suspense#caveat",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "s",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 0
+       }
+      ]
+     }
+    ],
+    "dark-800": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/reac",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "t/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "key": "suggestion-row",
+   "page": "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159469",
+   "path": "docs/01-app/02-guides/streaming.mdx",
+   "rows": [
+    {
+     "html": "The fallback only becomes visible if the browser paints before it has received and parsed the content, which is more likely on a slow connection or a slow device. In that case, the visitor sees the loading state you designed for the boundary while the rest of its HTML is on the way. React then holds the content back briefly so that boundaries that are ready around the same time <span class=\"pl-s\">[</span>are revealed together<span class=\"pl-s\">](</span><span class=\"pl-corl\">https://react.dev/reference/react/Suspense#caveats</span><span class=\"pl-s\">)</span>, and the fallback stays on screen for a few hundred milliseconds."
+    }
+   ],
+   "variants": {
+    "light-390": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/refe",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "rence/react/Suspense#ca",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "veats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 0
+       }
+      ]
+     }
+    ],
+    "light-800": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       10,
+       48,
+       105
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       10,
+       48,
+       105
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/re",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "act/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         10,
+         48,
+         105
+        ],
+        "inkSkipped": 7
+       }
+      ]
+     }
+    ],
+    "dark-390": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/refe",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "rence/react/Suspense#ca",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "veats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 0
+       }
+      ]
+     }
+    ],
+    "dark-800": [
+     {
+      "stack": [
+       "pl-corl"
+      ],
+      "color": [
+       165,
+       214,
+       255
+      ],
+      "fontSize": 12,
+      "fontWeight": 400,
+      "decoration": "underline",
+      "decorationColor": [
+       165,
+       214,
+       255
+      ],
+      "offset": "auto",
+      "thickness": "auto",
+      "position": "auto",
+      "skipInk": "auto",
+      "lines": [
+       {
+        "text": "https://react.dev/reference/re",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       },
+       {
+        "text": "act/Suspense#caveats",
+        "below": 2,
+        "thickness": 2,
+        "color": [
+         165,
+         214,
+         255
+        ],
+        "inkSkipped": 7
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

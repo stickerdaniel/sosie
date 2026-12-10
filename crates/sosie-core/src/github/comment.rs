@@ -1,5 +1,6 @@
 use super::markdown::{
-    render_markdown, Geometry, MarkdownError, Options, Report, Surface, Warning,
+    line_thickness, render_markdown, Geometry, MarkdownError, Options, Report, Surface, Underline,
+    Warning,
 };
 use super::reactions::{self, ReactionGeometry, Reactions};
 use super::rules;
@@ -307,33 +308,50 @@ impl Painter<'_> {
         t.laid
             .paint_snapped(&mut list, x, y, |_| 0.0, |v| self.snap(v));
         self.items.extend(list.items);
-        let Some((size, color)) = underline else {
-            return;
-        };
-        let Some(line) = t.laid.lines.first() else {
-            return;
-        };
-        for seg in &line.segments {
-            let Some(face) = self.fonts.face(seg.face) else {
-                continue;
-            };
-            let ascent = face.rounded_metrics(size, self.dpr > 1.0).0;
+        if let Some((size, color)) = underline {
+            let u = Underline { color, auto: false };
+            self.paint_underlines(t, x, top, size, &[Some(u)], f32::INFINITY);
+        }
+    }
+
+    pub(crate) fn paint_underlines(
+        &mut self,
+        t: &Text,
+        x: f32,
+        top: f32,
+        size: f32,
+        underlines: &[Option<Underline>],
+        right: f32,
+    ) {
+        let y = top + self.origin;
+        for line in &t.laid.lines {
             let baseline = y + line.baseline;
-            let origin = self.snap(baseline + seg.parent) - seg.parent;
-            let text_top = origin - ascent;
-            let top = self.snap(text_top + ascent + rules::UNDERLINE_OFFSET.round());
-            self.items.push(Item::Fill {
-                shape: Shape {
-                    rect: Rect {
-                        x: x + seg.x0,
-                        y: top,
-                        w: seg.x1 - seg.x0,
-                        h: (size / 10.0).floor().max(1.0),
+            for seg in &line.segments {
+                let Some(&Some(u)) = underlines.get(seg.inline) else {
+                    continue;
+                };
+                let Some(face) = self.fonts.face(seg.face) else {
+                    continue;
+                };
+                let (x0, x1) = (x + seg.x0, (x + seg.x1).min(right));
+                if x0 >= right {
+                    continue;
+                }
+                let ascent = face.rounded_metrics(size, self.dpr > 1.0).0;
+                let text_top = self.snap(baseline + seg.parent) - seg.parent - ascent;
+                self.items.push(Item::Fill {
+                    shape: Shape {
+                        rect: Rect {
+                            x: x0,
+                            y: self.snap(text_top + ascent + u.gap(size, 1.0)),
+                            w: x1 - x0,
+                            h: line_thickness(size),
+                        },
+                        radii: Radii::default(),
                     },
-                    radii: Radii::default(),
-                },
-                color,
-            });
+                    color: u.color,
+                });
+            }
         }
     }
 

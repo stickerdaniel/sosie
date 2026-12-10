@@ -4,8 +4,8 @@ use super::comment::{
     DARK, LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
 };
 use super::markdown::{
-    code_inlines, line_boxes, render_markdown_with, Geometry, LineBox, MediaSpent, Options, Report,
-    Warning,
+    code_inlines, line_boxes, render_markdown_with, CodeInlines, Geometry, LineBox, MediaSpent,
+    Options, Report, Underline, Warning,
 };
 use super::markup::{self, Root};
 use super::octicon;
@@ -595,7 +595,7 @@ impl Ctx<'_> {
         p: &Painter<'_>,
         row: &DiffRow,
         wrap: Option<f32>,
-    ) -> Result<Text, CommentError> {
+    ) -> Result<(Text, Vec<Option<Underline>>), CommentError> {
         let (word, color) = match row.kind {
             RowKind::Addition => (self.diff.addition_word, self.diff.fg),
             RowKind::Deletion => (self.diff.deletion_word, self.diff.fg),
@@ -611,17 +611,32 @@ impl Ctx<'_> {
             _ => (1_000_000.0, OverflowWrap::Normal),
         };
         let max = self.opts.limits.max_nesting;
-        let inlines: Vec<Inline> = if row.kind == RowKind::Hunk {
+        let CodeInlines {
+            inlines,
+            underlines,
+        } = if row.kind == RowKind::Hunk {
             let text = super::code::text_of(&row.html, max)
                 .map_err(|depth| LimitError::Nesting { depth, max })?;
-            vec![styled(&text, base.clone())]
+            CodeInlines {
+                inlines: vec![styled(&text, base.clone())],
+                underlines: vec![None],
+            }
         } else {
             code_inlines(self.pal, &row.html, &base, word, MARK_RADIUS, max)?
         };
-        lay(p, &inlines, base, width, overflow, WordBreak::Normal)
+        let text = lay(p, &inlines, base, width, overflow, WordBreak::Normal)?;
+        Ok((text, underlines))
     }
 
-    fn code_row(&mut self, p: &mut Painter<'_>, text: &Text, x: f32, top: f32, clip_right: f32) {
+    fn code_row(
+        &mut self,
+        p: &mut Painter<'_>,
+        text: &Text,
+        underlines: &[Option<Underline>],
+        x: f32,
+        top: f32,
+        clip_right: f32,
+    ) {
         let clipped = text
             .laid
             .lines
@@ -647,6 +662,7 @@ impl Ctx<'_> {
         super::markdown::merge_marks(&mut p.items, start + 1);
         p.items.push(Item::ClipText { rect: None });
         clip_marks(&mut p.items, start, clip_right);
+        p.paint_underlines(text, x, top, CODE_SIZE, underlines, clip_right);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -827,7 +843,7 @@ impl Ctx<'_> {
                 let found = markup::check(&row.html, Root::Row, max)
                     .map_err(|depth| LimitError::Nesting { depth, max })?;
                 self.warnings.extend(found);
-                let text = self.row_text(p, row, wrap)?;
+                let (text, underlines) = self.row_text(p, row, wrap)?;
                 let h = if row.kind == RowKind::Hunk {
                     HUNK_ROW
                 } else {
@@ -898,7 +914,7 @@ impl Ctx<'_> {
                     let mt = p.text(m, style.clone(), style)?;
                     p.paint_text(&mt, code_x + MARKER_X, text_top, None);
                 }
-                self.code_row(p, &text, text_x, text_top, right);
+                self.code_row(p, &text, &underlines, text_x, text_top, right);
                 row_lines.push(line_boxes(&text.laid, text_x));
                 row_rects.push(Rect {
                     x: x0 + 1.0,

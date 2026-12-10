@@ -35,7 +35,7 @@ The tests run on linux-x64 and darwin-arm64. The pixel gate needs the bundle tha
 
 ## WebAssembly
 
-`crates/sosie-web` renders resolved surfaces and charts in a browser. It builds for `wasm32-unknown-unknown`; on other targets the crate is empty. `crates/sosie-web/scripts/build-wasm.sh <out-dir>` installs `wasm-bindgen-cli` at the `Cargo.lock` version into `target/wasm-bindgen-cli`, builds the module with `+simd128` and writes the module without its name section and its JavaScript bindings to `<out-dir>`.
+`crates/sosie-web` renders resolved surfaces and charts in a browser. It builds for `wasm32-unknown-unknown`; on other targets the crate is empty. `crates/sosie-web/scripts/build-wasm.sh <out-dir>` installs `wasm-bindgen-cli` at the `Cargo.lock` version into `target/wasm-bindgen-cli`, builds the module with `+simd128` in the `wasm` profile of `Cargo.toml` and writes the module without its name section and its JavaScript bindings to `<out-dir>`.
 
 The `wasm` job runs these commands:
 

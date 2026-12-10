@@ -15,5 +15,23 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 
+[profile.wasm]
+inherits = "release"
+
+[profile.wasm.package]
+gif = { opt-level = "z" }
+harfrust = { opt-level = "z" }
+html5ever = { opt-level = "z" }
+markup5ever = { opt-level = "z" }
+pulldown-cmark = { opt-level = "z" }
+read-fonts = { opt-level = "z" }
+serde = { opt-level = "z" }
+serde_core = { opt-level = "z" }
+serde_json = { opt-level = "z" }
+skrifa = { opt-level = "z" }
+sosie-resolve = { opt-level = "z" }
+weezl = { opt-level = "z" }
+zune-jpeg = { opt-level = "z" }
+
 [profile.dev.package."*"]
 opt-level = 2

@@ -44,13 +44,14 @@ export type Loaded = { sosie: Sosie; memory: WebAssembly.Memory; bytes: number }
 export type ModuleOptions = {
   onBytes?: (loaded: number) => void;
   deadlineMs?: number;
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
   compile?: (source: Response) => Promise<WebAssembly.Module>;
 };
 
 export class ModuleFailed extends Error {}
 
 export async function loadModule(glue: () => Promise<Sosie>, wasmUrl: string, options: ModuleOptions = {}): Promise<Loaded> {
-  const { onBytes, deadlineMs, compile = (source) => WebAssembly.compileStreaming(source) } = options;
+  const { onBytes, deadlineMs, fetch = globalThis.fetch, compile = (source) => WebAssembly.compileStreaming(source) } = options;
   const request = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline =

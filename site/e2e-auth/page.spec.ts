@@ -78,6 +78,26 @@ test.describe("sign-in in the page", () => {
     expect(sent.filter(([host]) => host !== "api.github.com").every(([, header]) => header === undefined)).toBe(true);
   });
 
+  test("a link drawn before a refused re-render resolves again with the bearer after sign-in", async ({ page, auth, api }) => {
+    await open(page);
+    api.handle(sequence(COMMENT.exchanges));
+    await submit(page);
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    rateLimited(api);
+    await submit(page);
+    await refusal(page);
+    api.requests.length = 0;
+    api.handle(sequence(COMMENT.exchanges));
+    await authorize(page, () => control(page, "sign-in").dispatchEvent("click"));
+    await landed(page);
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    const token = auth.stub.pairs.at(-1)!.access;
+    const github = api.requests.filter((request) => new URL(request.url).host === "api.github.com");
+    expect(github.length).toBeGreaterThan(0);
+    expect(github.every((request) => request.headers.authorization === `Bearer ${token}`)).toBe(true);
+  });
+
   test("sign-out confirms in the clicking tab and signs out the other tab on the message alone", async ({ page, context, auth, api }) => {
     await signIn(page, api);
     const other = await context.newPage();

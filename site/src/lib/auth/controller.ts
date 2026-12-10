@@ -107,6 +107,7 @@ export function createController(deps: Deps) {
   let notice: Notice | undefined;
   let busy = false;
   let again = false;
+  let returned = false;
   let away = false;
   let settleFailed = false;
   let followedUp = false;
@@ -509,6 +510,7 @@ export function createController(deps: Deps) {
       return;
     }
     const attempt = record;
+    returned = true;
     void operation(async (generation) => {
       let answer: Sent | undefined;
       const end = await hold(generation, async (markSent) => {
@@ -599,6 +601,9 @@ export function createController(deps: Deps) {
     onIdentity(listener: (tab: Tab) => void) {
       identityListeners.add(listener);
       return () => identityListeners.delete(listener);
+    },
+    get returned() {
+      return returned;
     },
     get supported() {
       return deps.locks !== undefined;

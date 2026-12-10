@@ -268,7 +268,7 @@
     mounted = true;
     account = useAccount();
     const values = takeAddress() ? new URL(location.href).searchParams.getAll("url") : [];
-    if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, true);
+    if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, !account.returned);
     else warm();
     const forget = onSignOut(() => {
       current += 1;

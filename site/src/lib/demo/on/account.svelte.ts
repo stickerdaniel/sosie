@@ -24,6 +24,10 @@ export class Account {
     auth().subscribe((view) => (this.view = view));
   }
 
+  get returned(): boolean {
+    return auth().returned;
+  }
+
   get login(): string | undefined {
     return this.view.tab.kind === "signed-in" ? this.view.tab.login : undefined;
   }

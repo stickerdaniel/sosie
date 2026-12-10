@@ -16,13 +16,21 @@ async function open(page: Page, path = "/"): Promise<void> {
   await expect(page.locator("[data-demo-ready]")).toBeAttached();
 }
 
-async function refused(page: Page, api: Mock): Promise<void> {
+function quota(api: Mock): void {
   const reset = String(Math.floor(Date.now() / 1000) + 1380);
   api.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset }, body: { text: "{}" } }]));
-  await page.getByLabel("GitHub link").fill(LINK);
-  await page.getByLabel("GitHub link").press("Enter");
+}
+
+async function offered(page: Page): Promise<void> {
   await refusal(page);
   await expect(control(page, "sign-in")).toBeAttached();
+}
+
+async function refused(page: Page, api: Mock): Promise<void> {
+  quota(api);
+  await page.getByLabel("GitHub link").fill(LINK);
+  await page.getByLabel("GitHub link").press("Enter");
+  await offered(page);
 }
 
 async function signIn(page: Page, api: Mock, auth: Servers): Promise<void> {
@@ -73,6 +81,7 @@ test.describe("sign-in states in the page", () => {
     auth.stub.overrides.push((form) => (form.has("code") ? { status: 503 } : undefined));
     await open(page);
     await refused(page, api);
+    quota(api);
     await authorize(page, () => control(page, "sign-in").click());
     await landed(page);
     await expect(tab(page)).toHaveAttribute("data-auth-notice", "incomplete");
@@ -81,7 +90,7 @@ test.describe("sign-in states in the page", () => {
     expect([after["__Secure-sosie_session"], after.sosie_signed_in]).toEqual([undefined, undefined]);
     expect(auth.stub.pairs).toHaveLength(0);
     auth.stub.overrides.length = 0;
-    await refused(page, api);
+    await offered(page);
     await authorize(page, () => control(page, "sign-in").click());
     await landed(page);
     await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");

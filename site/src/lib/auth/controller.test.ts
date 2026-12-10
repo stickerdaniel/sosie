@@ -257,6 +257,23 @@ test("a start with a tombstone at the admission read settles again and does not 
   assert.equal(h.controller.view().out, "confirmed");
 });
 
+test("a landing whose marker shows after the exchange answer restores and signs in", async () => {
+  const h = harness();
+  const attempt = "c".repeat(32);
+  h.deps.storage().setItem("sosie-attempt", JSON.stringify({ a: attempt, verifier: "v".repeat(43), return: "/" }));
+  h.deps.places.here = () => new URL(`https://sosie.page/?code=granted&state=${attempt}`);
+  h.controller.start();
+  const exchange = await h.nextCall();
+  assert.equal(exchange.route, "/auth/exchange");
+  exchange.answer(ok({ ok: true }));
+  setTimeout(() => (h.jar.marker = SID), 20);
+  await h.idle();
+  assert.deepEqual(h.calls.map((call) => call.route), ["/auth/exchange", "/auth/session"]);
+  (await h.nextCall()).answer(ok(grant()));
+  await h.idle();
+  assert.equal(h.controller.view().tab.kind, "signed-in");
+});
+
 test("the landing helpers keep the nested url and refuse foreign returns", () => {
   const url = new URL("https://sosie.page/?url=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F1%3Fcode%3Dx%23discussion_r1&code=c&state=s&error_uri=e");
   assert.equal(withoutOAuth(url).search, "?url=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F1%3Fcode%3Dx%23discussion_r1");

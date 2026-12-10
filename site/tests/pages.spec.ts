@@ -116,7 +116,43 @@ test("every install command draws in JetBrains Mono only", async ({ page, browse
   }
 });
 
-test("every page asks the site fonts only for weights and widths their files hold", async ({ page, browserName }) => {
+test("each site font file draws a new shape at both ends of every weight and width range its CSS declares", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "one engine suffices to read the font files");
+  await visit(page, "/", "light", 1440);
+  const faces = await page.evaluate(async () => {
+    const span = (value: string) => value.replace("normal", "100%").split(" ").map(parseFloat);
+    const glyphs = (range: string) =>
+      range.split(",").flatMap((part) => {
+        const [low, high = low] = part.trim().slice(2).split("-").map((hex) => parseInt(hex, 16));
+        return Array.from({ length: high! - low! + 1 }, (_, at) => String.fromCodePoint(low! + at));
+      });
+    const faces = [...document.fonts].filter((face) => !face.family.replaceAll('"', "").endsWith(" Fallback"));
+    await Promise.all(faces.map((face) => face.load()));
+    const probe = Object.assign(document.createElement("p"), { id: "font-probe" });
+    probe.style.cssText = "position: fixed; inset: 0 auto auto 0; z-index: 9; width: 1400px; margin: 0; font-size: 32px; word-break: break-all; background: white; color: black";
+    document.body.append(probe);
+    return faces.map((face) => ({ family: face.family, text: glyphs(face.unicodeRange).join(""), weight: span(face.weight), stretch: span(face.stretch) }));
+  });
+  const probe = page.locator("#font-probe");
+  for (const { family, text, weight, stretch } of faces) {
+    const draw = async (fontWeight: number, fontStretch: number) => {
+      await probe.evaluate((el, style) => {
+        Object.assign(el.style, { fontFamily: style.family, fontWeight: `${style.fontWeight}`, fontStretch: `${style.fontStretch}%` });
+        el.textContent = style.text;
+      }, { family, text, fontWeight, fontStretch });
+      return probe.screenshot();
+    };
+    for (const [axis, [low, high = low], step] of [["weight", weight, 10], ["stretch", stretch, 1]] as const) {
+      if (low === high) continue;
+      const at = (value: number) => (axis === "weight" ? draw(value, stretch[0]!) : draw(weight[0]!, value));
+      for (const [end, inside] of [[low!, low! + step], [high!, high! - step]]) {
+        expect((await at(end)).equals(await at(inside)), `${family} ${axis} ${end} looks like ${inside} for ${text.slice(0, 6)}`).toBe(false);
+      }
+    }
+  }
+});
+
+test("every page asks the site fonts only for weights and widths their CSS declares", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "one engine suffices for the computed styles of the page's own CSS");
   for (const path of ["/", ...TRUST, "/no-such-page"]) {
     await visit(page, path, "light", 1440);

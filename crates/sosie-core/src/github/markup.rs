@@ -195,6 +195,7 @@ const HIGHLIGHT: &[&str] = &[
     "highlight-source-js",
     "highlight-source-json",
     "highlight-source-makefile",
+    "highlight-source-mdx",
     "highlight-source-python",
     "highlight-source-rust",
     "highlight-source-shell",
@@ -1241,30 +1242,26 @@ fn agrees(pal: &Palette, stack: &[&str]) -> bool {
         italic: l.italic,
         fill: l.background.is_some(),
     });
-    let Some((&last, outer)) = stack.split_last() else {
-        return true;
-    };
-    let (mapped, _) = effective_class(stack);
-    let last = if mapped == last { last } else { mapped };
-    outer
-        .iter()
-        .copied()
-        .chain([last])
-        .filter_map(|t| pal.syntax.iter().find(|s| s.class == t))
-        .all(|s| {
-            Look {
-                weight: s.weight,
+    (1..=stack.len())
+        .filter_map(|end| {
+            let (class, bold) = effective_class(&stack[..end]);
+            let s = pal.syntax.iter().find(|s| s.class == class)?;
+            Some(Look {
+                weight: if bold { 700 } else { s.weight },
                 italic: s.italic,
                 fill: s.background.is_some(),
-            } == drawn
+            })
         })
+        .all(|look| look == drawn)
 }
 
 fn syntax_clean(stack: &[String]) -> bool {
     let stack: Vec<&str> = stack.iter().map(String::as_str).collect();
-    stack
-        .iter()
-        .all(|t| STYLED.contains(t) || UNSTYLED.contains(t))
+    let undrawn_underline = stack.contains(&"pl-mh") && stack.contains(&"pl-corl");
+    !undrawn_underline
+        && stack
+            .iter()
+            .all(|t| STYLED.contains(t) || UNSTYLED.contains(t))
         && [&rules::LIGHT, &rules::DARK]
             .into_iter()
             .all(|pal| agrees(pal, &stack))

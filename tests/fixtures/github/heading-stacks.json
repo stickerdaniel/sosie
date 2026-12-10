@@ -1,0 +1,343 @@
+{
+  "source": "Chromium 159.0.8154.6 headless, logged out, dpr 2, at 390 and 800 px in light and dark, on https://github.com/vercel/next.js/pull/103084#pullrequestreview-6257903771 and https://github.com/cli/cli/pull/15223#discussion_r4786947379: the POST /markdown answers that the fixtures links/outdated/a-review.json and b-comment.json record for streaming.mdx and SKILL.md, plus answers for Markdown headings with code, links, HTML, entities, comments and MDX tags and for six real .md and .mdx files, replace the comment body; color, weight and decoration are the computed style of each span with text whose pl- chain holds pl-mh, and the pre style of each highlight block; both widths and both pages gave equal values; from scratch probe measure2.mjs on 2026-12-10",
+  "stacks": [
+    {
+      "stack": ["pl-mh"],
+      "text": "##",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [31, 111, 235],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en"],
+      "text": "What is streaming?",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [31, 111, 235],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-s"],
+      "text": "`",
+      "light": {
+        "color": [10, 48, 105],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [165, 214, 255],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-c1"],
+      "text": "loading.js",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [121, 192, 255],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-corl"],
+      "text": "https://example.com",
+      "light": {
+        "color": [10, 48, 105],
+        "weight": 700,
+        "decoration": "underline"
+      },
+      "dark": {
+        "color": [165, 214, 255],
+        "weight": 700,
+        "decoration": "underline"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-ent"],
+      "text": "kbd",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [126, 231, 135],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-c1", "pl-k"],
+      "text": "amp",
+      "light": {
+        "color": [207, 34, 46],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [255, 123, 114],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-ent", "pl-mh"],
+      "text": "##",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [31, 111, 235],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-ent", "pl-mh", "pl-en"],
+      "text": "Quoted",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [31, 111, 235],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-ent", "pl-mh", "pl-en", "pl-s"],
+      "text": "`",
+      "light": {
+        "color": [10, 48, 105],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [165, 214, 255],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-ent", "pl-mh", "pl-en", "pl-c1"],
+      "text": "heading",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [121, 192, 255],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-e"],
+      "text": "prop",
+      "light": {
+        "color": [102, 57, 186],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [210, 168, 255],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-c"],
+      "text": "note",
+      "light": {
+        "color": [89, 99, 110],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [145, 152, 161],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-c", "pl-c"],
+      "text": "<!--",
+      "light": {
+        "color": [89, 99, 110],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [145, 152, 161],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-s", "pl-k"],
+      "text": "tada",
+      "light": {
+        "color": [207, 34, 46],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [255, 123, 114],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-en"],
+      "text": "ref",
+      "light": {
+        "color": [5, 80, 174],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [31, 111, 235],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-k"],
+      "text": "=",
+      "light": {
+        "color": [207, 34, 46],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [255, 123, 114],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-s", "pl-pds"],
+      "text": "\"",
+      "light": {
+        "color": [10, 48, 105],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [165, 214, 255],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-smi"],
+      "text": "expr",
+      "light": {
+        "color": [31, 35, 40],
+        "weight": 700,
+        "decoration": "none"
+      },
+      "dark": {
+        "color": [240, 246, 252],
+        "weight": 700,
+        "decoration": "none"
+      }
+    },
+    {
+      "stack": ["pl-mh", "pl-en", "pl-ii"],
+      "text": "!--",
+      "light": {
+        "color": [209, 36, 47],
+        "weight": 700,
+        "decoration": "none",
+        "background": [255, 235, 233, 255]
+      },
+      "dark": {
+        "color": [248, 81, 73],
+        "weight": 700,
+        "decoration": "none",
+        "background": [248, 81, 73, 26]
+      }
+    }
+  ],
+  "blocks": {
+    "highlight-source-mdx": {
+      "light": {
+        "color": [31, 35, 40],
+        "background": [246, 248, 250],
+        "fontSize": "11.9px",
+        "lineHeight": "17.255px",
+        "padding": "16px",
+        "radius": "6px"
+      },
+      "dark": {
+        "color": [240, 246, 252],
+        "background": [21, 27, 35],
+        "fontSize": "11.9px",
+        "lineHeight": "17.255px",
+        "padding": "16px",
+        "radius": "6px"
+      }
+    },
+    "highlight-source-rust": {
+      "light": {
+        "color": [31, 35, 40],
+        "background": [246, 248, 250],
+        "fontSize": "11.9px",
+        "lineHeight": "17.255px",
+        "padding": "16px",
+        "radius": "6px"
+      },
+      "dark": {
+        "color": [240, 246, 252],
+        "background": [21, 27, 35],
+        "fontSize": "11.9px",
+        "lineHeight": "17.255px",
+        "padding": "16px",
+        "radius": "6px"
+      }
+    },
+    "highlight-text-md": {
+      "light": {
+        "color": [31, 35, 40],
+        "background": [246, 248, 250],
+        "fontSize": "11.9px",
+        "lineHeight": "17.255px",
+        "padding": "16px",
+        "radius": "6px"
+      },
+      "dark": {
+        "color": [240, 246, 252],
+        "background": [21, 27, 35],
+        "fontSize": "11.9px",
+        "lineHeight": "17.255px",
+        "padding": "16px",
+        "radius": "6px"
+      }
+    }
+  }
+}

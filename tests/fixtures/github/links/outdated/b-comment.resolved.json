@@ -15,16 +15,7 @@
     "context": "cli/cli",
     "ms": 0,
     "origin": "posted",
-    "warnings": [
-      {
-        "code": "unknown-element",
-        "element": "span.pl-mh.pl-en.pl-c1"
-      },
-      {
-        "code": "unknown-element",
-        "element": "span.pl-mh.pl-en.pl-s"
-      }
-    ]
+    "warnings": []
   },
   "thread": {
     "body": {

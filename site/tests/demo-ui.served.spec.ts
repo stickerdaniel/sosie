@@ -40,6 +40,7 @@ const IMAGE_HTML = '<p dir="auto"><a target="_blank" rel="noopener noreferrer no
 const LONG = "let clipped = [" + Array.from({ length: 12 }, (_, i) => `value_${i}`).join(", ") + "];";
 const CODE_HTML = `<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="${LONG}"><pre class="notranslate"><code class="notranslate">${LONG}\n</code></pre></div>`;
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
+const notFound = (t: Trace): Exchange => ({ ...t.exchanges[0]!, status: 404, headers: {}, body: { text: '{"message":"Not Found"}' } });
 const requested: string[] = [];
 const authorized: string[] = [];
 
@@ -317,6 +318,78 @@ test.describe("T3", () => {
     });
   }
 
+  test("a refused link keeps the hero, marks the field and shows the error in place of the chips until the next keystroke", async ({ page, mock }) => {
+    await open(page, mock);
+    const field = page.getByLabel("GitHub link");
+    const chips = page.getByRole("group", { name: "Example links" });
+    await enter(page, "not a link");
+    await expect(alert(page)).toHaveText(ERROR_COPY["url-unsupported"]!);
+    await expect(page.locator("[data-hero]")).toBeVisible();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription(ERROR_COPY["url-unsupported"]!);
+    await expect(chips).toHaveCount(0);
+    await field.press("End");
+    await field.pressSequentially("x");
+    await expect(alert(page)).toHaveCount(0);
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await expect(chips).toBeVisible();
+  });
+
+  test("a failed render keeps the image drawn before it", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(COMMENT.exchanges));
+    await enter(page, linkOf(COMMENT));
+    const image = page.locator("[data-demo-image]");
+    await expect(image).toBeVisible({ timeout: 30_000 });
+    const src = await image.getAttribute("src");
+    mock.handle(sequence([notFound(COMMENT)]));
+    await enter(page, linkOf(COMMENT));
+    await expect(alert(page)).toContainText(ERROR_COPY["not-found-or-private"]!);
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute("src", src!);
+    expect(await image.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth > 0, () => false))).toBe(true);
+  });
+
+  for (const kind of ["refused", "failed"] as const) {
+    test(`after a ${kind} link, Dark redraws the image drawn before it`, async ({ page, mock }) => {
+      await open(page, mock);
+      mock.handle(sequence(COMMENT.exchanges));
+      await enter(page, linkOf(COMMENT));
+      const image = page.locator('[data-reveal="done"] [data-demo-image]');
+      await expect(image).toBeVisible({ timeout: 30_000 });
+      const src = await image.getAttribute("src");
+      if (kind === "failed") mock.handle(sequence([notFound(trace("pull-comment"))]));
+      await enter(page, kind === "failed" ? linkOf(trace("pull-comment")) : "not a link");
+      await expect(alert(page)).toBeVisible();
+      await page.getByRole("radio", { name: "Dark" }).click();
+      await expect(page.locator("[data-demo-frame]")).toHaveAttribute("data-render-theme", "dark", { timeout: 30_000 });
+      await expect(image).not.toHaveAttribute("src", src!);
+    });
+  }
+
+  test("after a failed render, the address and Try again keep the link of the shown text", async ({ page, mock }) => {
+    await open(page, mock, { now: EMOJI.now });
+    mock.fail(EMOJI_PACK);
+    mock.handle(answering(EMOJI));
+    await enter(page, linkOf(EMOJI));
+    const fallback = page.locator('[data-demo-banner="fallback"]');
+    await expect(fallback).toContainText(FALLBACK_COPY["pack-failed"], { timeout: 30_000 });
+    const pull = trace("pull-comment");
+    mock.handle(sequence([notFound(pull)]));
+    await enter(page, linkOf(pull));
+    await expect(alert(page)).toHaveText(ERROR_COPY["not-found-or-private"]!);
+    await expect(fallback).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("url")).toBe(linkOf(EMOJI));
+    const sent = mock.requests.length;
+    mock.fail(EMOJI_PACK);
+    mock.handle(answering(EMOJI));
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(alert(page)).toHaveCount(0);
+    await expect.poll(() => mock.requests.length).toBeGreaterThan(sent);
+    await expect(fallback).toContainText(FALLBACK_COPY["pack-failed"], { timeout: 30_000 });
+    expect(mock.mismatches).toEqual([]);
+  });
+
   test("an image in the comment shows the missing-media warning below the drawn comment", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
@@ -345,7 +418,7 @@ test.describe("T3", () => {
     await expect(alert(page)).toContainText("Try again in 10 min.");
     const before = await probe(page);
     const sent = mock.requests.length;
-    await page.getByRole("button", { name: "Pull request comment", exact: true }).click();
+    await enter(page, linkOf(trace("pull-comment")));
     await expect(alert(page)).toContainText("Try again in 10 min.");
     expect((await probe(page)).made).toBe(before.made);
     expect(mock.requests).toHaveLength(sent);

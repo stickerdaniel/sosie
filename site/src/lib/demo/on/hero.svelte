@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Dialog, ToggleGroup } from "bits-ui";
   import { mode, systemPrefersMode } from "mode-watcher";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import type { PackFile } from "#lib/sosie/assets.ts";
@@ -38,14 +38,17 @@
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
 
-  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string; restored?: string };
+  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string; resolved: string };
   type Stage = { kind: "hero" } | { kind: "busy" } | { kind: "empty" } | { kind: "text"; text: string } | ({ kind: "image" } & Rendered);
-  type Banner = { kind: "error"; error: ErrorFields } | { kind: "warnings"; codes: string[] } | { kind: "fallback"; fallback: Fallback };
+  type Banner = { kind: "warnings"; codes: string[] } | { kind: "fallback"; fallback: Fallback };
+  type Kept = { stage: Stage; field?: ReturnType<typeof slot>; banner?: Banner; link?: string };
 
   let input = $state("");
   let strip = $state<{ line: string; short: string; percent: number }>();
   let said = $state("");
   let banner = $state<Banner>();
+  let error = $state<ErrorFields>();
+  let shaking = $state(false);
   let stage = $state<Stage>({ kind: "hero" });
   let chosenTheme = $state<Theme>();
   let chosenWidth = $state<number>();
@@ -61,6 +64,7 @@
   let job = $state(0);
   let field = $state<ReturnType<typeof slot>>();
   let phase = $state<Phase>("done");
+  let kept: Kept = { stage: { kind: "hero" } };
 
   const theme = $derived<Theme | undefined>(chosenTheme ?? (mounted ? (mode.current ?? "light") : undefined));
   const width = $derived(chosenWidth ?? auto);
@@ -86,11 +90,14 @@
     pending = undefined;
   }
 
-  function writeAddress(next: string): void {
+  function writeAddress(next: string | undefined): void {
     const address = new URL(location.href);
-    address.searchParams.set("url", next);
+    if (next) address.searchParams.set("url", next);
+    else address.searchParams.delete("url");
     replaceState(address, page.state);
   }
+
+  const running = () => stage.kind === "busy" || (stage.kind === "text" && banner?.kind !== "fallback");
 
   function progress(update: Progress): void {
     if (update.stage === "module") {
@@ -112,14 +119,24 @@
     }
   }
 
-  function failed(error: ErrorFields): void {
+  async function shake(): Promise<void> {
+    shaking = false;
+    await tick();
+    requestAnimationFrame(() => (shaking = true));
+  }
+
+  function failed(next: ErrorFields): void {
     dropPending();
-    revoke();
     pendingView = undefined;
     strip = undefined;
     said = "";
-    stage = { kind: "empty" };
-    banner = { kind: "error", error };
+    if (running()) {
+      ({ stage, field, banner, link } = kept);
+      writeAddress(link);
+      job += 1;
+    }
+    error = next;
+    void shake();
   }
 
   async function show(token: number, image: CachedImage, reuse: boolean): Promise<boolean> {
@@ -146,7 +163,7 @@
       chosenTheme = view.theme;
       chosenWidth = view.width;
     }
-    stage = { kind: "image", url, pixels, view, source, ...(reuse ? { restored: resolved } : {}) };
+    stage = { kind: "image", url, pixels, view, source, resolved };
     banner = codes.length ? { kind: "warnings", codes } : undefined;
     performance.mark("sosie-image");
     said = "Image ready";
@@ -173,7 +190,8 @@
     const next = target.link;
     performance.mark("sosie-enter");
     dropPending();
-    revoke();
+    if (!running()) kept = { stage, field, banner, link };
+    error = undefined;
     job += 1;
     field = reuse ? undefined : slot(target, view().width);
     stage = { kind: "busy" };
@@ -218,7 +236,10 @@
     const token = ++current;
     dropPending();
     pendingView = target;
-    const drawn = stage.restored ? await run({ resolved: stage.restored }, target, () => undefined) : await redraw(target);
+    const { resolved } = stage;
+    const redrawn = await redraw(target);
+    if (token !== current || !alive) return;
+    const drawn = redrawn.kind === "not-ready" ? await run({ resolved }, target, () => undefined) : redrawn;
     if (token !== current || !alive) return;
     if (drawn.kind === "image") await showDrawn(token, drawn);
     else if (drawn.kind === "error") failed(drawn.error);
@@ -256,7 +277,15 @@
       }}
     >
       <GuideSides />
-      <div class="relative flex h-[42px] items-center gap-2 overflow-hidden rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted shadow-[inset_0_0_0_1px_var(--color-line-muted)] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent">
+      <div
+        class={[
+          "relative flex h-[42px] items-center gap-2 overflow-hidden rounded-[11px] bg-inset pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
+          error ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-[inset_0_0_0_1px_var(--color-line-muted)]",
+        ]}
+        class:shake={shaking}
+        onanimationend={() => (shaking = false)}
+        data-demo-field={error ? "error" : undefined}
+      >
         <Icon name="link" />
         <label for="demo-url" class="sr-only">GitHub link</label>
         <input
@@ -268,6 +297,9 @@
           spellcheck="false"
           placeholder="Paste a GitHub link"
           bind:value={input}
+          oninput={() => (error = undefined)}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={error ? "demo-url-error" : undefined}
           class="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-fg outline-none placeholder:text-fg-muted focus-visible:outline-none min-[900px]:text-[14.5px]"
         />
         {#if strip && (stage.kind === "busy" || stage.kind === "text")}
@@ -278,16 +310,27 @@
         {/if}
         <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
       </div>
-      <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
-        {#each CHIPS as chip (chip.link)}
-          <button
-            type="button"
-            class="demo-chip"
-            disabled={!mounted}
-            onclick={() => void start(chip.link, true)}>{chip.label}</button
-          >
-        {/each}
-      </div>
+      {#if error}
+        <div id="demo-url-error" role="alert" class="mt-2 flex min-h-7 items-center gap-2 px-1 text-[13px] leading-[1.35] font-medium text-danger" data-demo-error>
+          <Icon name={RATE.has(error.code) ? "clock" : "alert"} />
+          {#if RATE.has(error.code)}
+            <Stop {error} />
+          {:else}
+            <span class="min-w-0 flex-1">{errorCopy(error.code)}</span>
+          {/if}
+        </div>
+      {:else}
+        <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
+          {#each CHIPS as chip (chip.link)}
+            <button
+              type="button"
+              class="demo-chip"
+              disabled={!mounted}
+              onclick={() => void start(chip.link, true)}>{chip.label}</button
+            >
+          {/each}
+        </div>
+      {/if}
     </form>
 
     <p role="status" class="sr-only">{said}</p>
@@ -301,16 +344,7 @@
         class="dot-grid grid h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:h-[var(--bench-h,472px)]"
         data-demo-frame
       >
-        {#if banner?.kind === "error"}
-          <div role="alert" class="demo-banner bg-danger-muted" data-demo-banner="error">
-            <span class="text-danger"><Icon name={RATE.has(banner.error.code) ? "clock" : "alert"} /></span>
-            {#if RATE.has(banner.error.code)}
-              <Stop error={banner.error} />
-            {:else}
-              <span class="min-w-0 flex-1">{errorCopy(banner.error.code)}</span>
-            {/if}
-          </div>
-        {:else if banner?.kind === "fallback"}
+        {#if banner?.kind === "fallback"}
           <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
             <span class="text-accent"><Icon name="info" /></span>
             <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
@@ -437,6 +471,38 @@
 </CardFrame>
 
 <style>
+  .shake {
+    animation: shake 280ms linear;
+  }
+
+  @keyframes shake {
+    0% {
+      transform: translateX(0);
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    28.57% {
+      transform: translateX(6px);
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    57.14% {
+      transform: translateX(-6px);
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    78.57% {
+      transform: translateX(4px);
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    100% {
+      transform: translateX(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shake {
+      animation: none;
+    }
+  }
+
   .meter {
     position: absolute;
     inset: auto 0 0;

@@ -19,13 +19,25 @@ declare global {
 
 const headers = siteHeaders();
 
-for (const path of ["/", "/install", "/install.ps1", "/llms.txt", "/licences.txt", "/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", "/fonts/sosie-sans-ascii-wdth-normal.woff2", "/renders/hero-1011-dark.png"]) {
+for (const path of ["/", "/install", "/install.ps1", "/llms.txt", "/licences.txt", "/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", "/renders/hero-1011-dark.png"]) {
   test(`${path} carries every header of _headers`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(response.headers()).toMatchObject(headers);
   });
 }
+
+test("every font the home page's styles name carries the site headers and the immutable cache rule", async ({ request }) => {
+  const sheets = [...readFileSync("build/index.html", "utf8").matchAll(/<link href="([^"]+\.css)" rel="stylesheet">/g)].map((match) => match[1]!);
+  const fonts = new Set<string>();
+  for (const sheet of sheets) for (const [, url] of (await (await request.get(sheet)).text()).matchAll(/url\((\/[^)]+\.woff2)\)/g)) fonts.add(url!);
+  expect(fonts.size).toBe(4);
+  for (const font of fonts) {
+    const response = await request.head(font);
+    expect(response.status(), font).toBe(200);
+    expect(response.headers(), font).toMatchObject({ ...headers, "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" });
+  }
+});
 
 test("every demo file carries the site headers and the immutable cache rule", async ({ request }) => {
   for (const path of [ASSETS.worker, ASSETS.wasm.url, ...PACK_FILES.map((file) => ASSETS.packs[file].url)]) {

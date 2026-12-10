@@ -13,8 +13,8 @@ type Licence = { title: string; path: string; text: string };
 
 const FONT_LICENCES = "assets/fonts/licenses";
 const SITE_FONTS = [
-  ["Sosie Sans, a subset of Mona Sans, site font", "site/static/fonts/mona-sans-OFL.txt"],
-  ["JetBrains Mono, site font", "site/static/fonts/jetbrains-mono-OFL.txt"],
+  ["Sosie Sans, a subset of Mona Sans, site font", "site/src/lib/fonts/mona-sans-OFL.txt"],
+  ["JetBrains Mono, site font", "site/src/lib/fonts/jetbrains-mono-OFL.txt"],
 ] as const;
 const RENDERS = "site/static/renders";
 

@@ -34,7 +34,7 @@ test("_headers sets the planned policy on every path, caches hashed assets for a
         "connect-src 'self' https://api.github.com https://avatars.githubusercontent.com",
         "img-src 'self' blob: data:",
         "style-src 'self' 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='",
-        "font-src 'self'",
+        "font-src 'self' data:",
         "frame-ancestors 'none'",
       ].join("; "),
       "referrer-policy": "no-referrer",
@@ -63,7 +63,7 @@ test("the build holds _headers, the home and 404 pages, the agent files and no t
   expect(llms).toContain(`${WHEN_TO_USE}## Install`);
   expect(llms.replace(WHEN_TO_USE, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
   const licences = readFileSync("build/licences.txt", "utf8");
-  for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("static/fonts", file), "utf8").trimEnd());
+  for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("src/lib/fonts", file), "utf8").trimEnd());
   for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\b(src=|type="application\/ld\+json"))[^>]*>/);
   expect(readFileSync("build/robots.txt", "utf8")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://sosie.page/sitemap.xml\n");
   const sitemap = readFileSync("build/sitemap.xml", "utf8");
@@ -286,6 +286,17 @@ test("a glue change inside __wbg_init changes the worker bundle and its name", (
   expect(before.worker).toContain(`.${sha256(one).slice(0, 16)}.`);
   expect(after.worker).toContain(`.${sha256(two).slice(0, 16)}.`);
 });
+
+for (const file of ["index.html", "404.html", ...PAGES.map((page) => `${page.path.slice(1)}.html`)]) {
+  test(`${file} preloads its scripts at low priority after every other link`, () => {
+    const head = readFileSync(join("build", file), "utf8").split("</head>")[0]!;
+    const links = [...head.matchAll(/<link\b[^>]*>/g)].map(([tag]) => tag);
+    const scripts = links.filter((tag) => tag.includes('rel="modulepreload"'));
+    expect(scripts.length).toBeGreaterThan(0);
+    expect(scripts.filter((tag) => !tag.includes('fetchpriority="low"'))).toEqual([]);
+    expect(links.slice(-scripts.length)).toEqual(scripts);
+  });
+}
 
 test("the build holds no demo test fixture, and the home page names no demo URL", () => {
   const paths = readdirSync("build", { recursive: true, encoding: "utf8" });

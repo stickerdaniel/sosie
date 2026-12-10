@@ -17,6 +17,8 @@ declare module "virtual:sosie/home" {
 
 declare module "virtual:sosie/primer.css";
 
+declare module "virtual:sosie/critical-font.css";
+
 declare module "virtual:sosie/demo" {
   type Variant = import("./lib/demo/seam.ts").Variant;
   export const Hero: Variant["Hero"];

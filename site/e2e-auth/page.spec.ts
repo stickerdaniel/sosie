@@ -1,14 +1,10 @@
 import type { Page } from "@playwright/test";
-import { WAIT_MS } from "../src/lib/auth/lock.ts";
-import { DEADLINE_MS } from "../src/lib/auth/request.ts";
 import { type Mock, sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
-import { authorize, counted, expect, observe, storageReads, test } from "./fixtures.ts";
+import { authorize, counted, expect, landed, observe, refusal, storageReads, test } from "./fixtures.ts";
 
 const COMMENT = trace("issue-comment");
 const LINK = "link" in COMMENT.input ? COMMENT.input.link : "";
-
-const LANDING_MS = 2 * (WAIT_MS + DEADLINE_MS);
 
 const tab = (page: Page) => page.locator("[data-auth-tab]");
 const control = (page: Page, name: string) => page.locator(`[data-auth="${name}"]`);
@@ -32,12 +28,12 @@ async function signIn(page: Page, api: Mock, path = "/"): Promise<void> {
   await open(page, path);
   rateLimited(api);
   await submit(page);
-  await expect(page.locator("[data-demo-error]")).toBeAttached({ timeout: 30_000 });
+  await refusal(page);
   await expect(control(page, "sign-in")).toBeAttached();
   api.requests.length = 0;
   api.handle(sequence(COMMENT.exchanges));
   await authorize(page, () => control(page, "sign-in").dispatchEvent("click"));
-  await expect(tab(page)).toHaveAttribute("data-auth-busy", "false", { timeout: LANDING_MS });
+  await landed(page);
   await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");
 }
 

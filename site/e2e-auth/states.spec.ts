@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { type Mock, sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
-import { authorize, expect, observe, test } from "./fixtures.ts";
+import { authorize, expect, landed, observe, refusal, test } from "./fixtures.ts";
 import type { Servers } from "./servers.ts";
 
 const COMMENT = trace("issue-comment");
@@ -21,6 +21,7 @@ async function refused(page: Page, api: Mock): Promise<void> {
   api.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset }, body: { text: "{}" } }]));
   await page.getByLabel("GitHub link").fill(LINK);
   await page.getByLabel("GitHub link").press("Enter");
+  await refusal(page);
   await expect(control(page, "sign-in")).toBeAttached();
 }
 
@@ -30,7 +31,8 @@ async function signIn(page: Page, api: Mock, auth: Servers): Promise<void> {
   await refused(page, api);
   api.handle(sequence(COMMENT.exchanges));
   await authorize(page, () => control(page, "sign-in").click());
-  await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
+  await landed(page);
+  await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");
 }
 
 test.describe("sign-in states in the page", () => {
@@ -60,7 +62,8 @@ test.describe("sign-in states in the page", () => {
       await config.reached;
       config.release();
     });
-    await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
+    await landed(page);
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");
     expect(auth.proxy.count("/auth/config")).toBe(1);
     expect(auth.stub.calls.filter((call) => call === "GET /login/oauth/authorize")).toHaveLength(1);
   });
@@ -71,7 +74,8 @@ test.describe("sign-in states in the page", () => {
     await open(page);
     await refused(page, api);
     await authorize(page, () => control(page, "sign-in").click());
-    await expect(tab(page)).toHaveAttribute("data-auth-notice", "incomplete", { timeout: 15_000 });
+    await landed(page);
+    await expect(tab(page)).toHaveAttribute("data-auth-notice", "incomplete");
     await expect(page.getByText("Sign-in did not complete, try again.")).toBeVisible();
     const after = await observe(context);
     expect([after["__Secure-sosie_session"], after.sosie_signed_in]).toEqual([undefined, undefined]);
@@ -79,7 +83,8 @@ test.describe("sign-in states in the page", () => {
     auth.stub.overrides.length = 0;
     await refused(page, api);
     await authorize(page, () => control(page, "sign-in").click());
-    await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in", { timeout: 15_000 });
+    await landed(page);
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");
   });
 
   test("a restore held at the proxy installs nothing when another tab signs out meanwhile", async ({ page, context, auth, api }) => {

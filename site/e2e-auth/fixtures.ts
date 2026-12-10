@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
+import { WAIT_MS } from "../src/lib/auth/lock.ts";
+import { DEADLINE_MS } from "../src/lib/auth/request.ts";
 import { test as base, type BrowserContext, expect, type Page } from "@playwright/test";
 import { startMock, type Mock } from "../tests/mock.ts";
 import { type Servers, STAGED, STAGED_OFF, startServers } from "./servers.ts";
@@ -59,11 +61,21 @@ export const test = base.extend<{ auth: Servers; api: Mock }, { servers: Servers
 
 export { expect };
 
+const LANDING_MS = 2 * (WAIT_MS + DEADLINE_MS);
+
+export async function refusal(page: Page): Promise<void> {
+  await expect(page.locator("[data-demo-error]")).toBeAttached({ timeout: 30_000 });
+}
+
+export async function landed(page: Page): Promise<void> {
+  await expect(page.locator("[data-auth-tab]")).toHaveAttribute("data-auth-busy", "false", { timeout: LANDING_MS });
+}
+
 export async function authorize(page: Page, start: () => Promise<void>): Promise<void> {
   const origin = new URL(page.url()).origin;
-  const landed = page.waitForURL((url) => url.origin === origin && url.searchParams.has("state"), { waitUntil: "load" });
+  const returned = page.waitForURL((url) => url.origin === origin && url.searchParams.has("state"), { waitUntil: "load" });
   await start();
-  await landed;
+  await returned;
 }
 
 export async function observe(context: BrowserContext): Promise<Observation> {

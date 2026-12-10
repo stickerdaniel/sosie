@@ -37,6 +37,7 @@
     "LiberationMono-BoldItalic.ttf": "the bold italic code font",
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
+  const QUIET = new Set(["url-unsupported"]);
 
   type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string; resolved: string };
   type Stage = { kind: "hero" } | { kind: "busy" } | { kind: "empty" } | { kind: "text"; text: string } | ({ kind: "image" } & Rendered);
@@ -300,7 +301,10 @@
           oninput={() => (error = undefined)}
           aria-invalid={error ? "true" : undefined}
           aria-describedby={error ? "demo-url-error" : undefined}
-          class="h-full min-w-0 flex-1 bg-transparent text-sm font-medium text-fg outline-none placeholder:text-fg-muted focus-visible:outline-none min-[900px]:text-[14.5px]"
+          class={[
+            "h-full min-w-0 flex-1 bg-transparent text-sm font-medium outline-none focus-visible:outline-none min-[900px]:text-[14.5px]",
+            error ? "text-danger placeholder:text-danger" : "text-fg placeholder:text-fg-muted",
+          ]}
         />
         {#if strip && (stage.kind === "busy" || stage.kind === "text")}
           <span class="contents" data-demo-strip>
@@ -310,7 +314,7 @@
         {/if}
         <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
       </div>
-      {#if error}
+      {#if error && !QUIET.has(error.code)}
         <div id="demo-url-error" role="alert" class="mt-2 flex min-h-7 items-center gap-2 px-1 text-[13px] leading-[1.35] font-medium text-danger" data-demo-error>
           <Icon name={RATE.has(error.code) ? "clock" : "alert"} />
           {#if RATE.has(error.code)}
@@ -320,6 +324,9 @@
           {/if}
         </div>
       {:else}
+        {#if error}
+          <p id="demo-url-error" role="alert" class="sr-only" data-demo-error>{errorCopy(error.code)}</p>
+        {/if}
         <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
           {#each CHIPS as chip (chip.link)}
             <button

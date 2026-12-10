@@ -1,11 +1,12 @@
-use crate::earlier::{earlier_threads, review_reactions, Earlier, Later};
+use crate::earlier::{earlier_threads, review_reactions, Diff, Earlier, Later};
 use crate::media::{redacted, with_media};
 use crate::model::{
     Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, Reactions,
     ReviewCommentSurface, ReviewSurface, Side,
 };
 use crate::review::{
-    self, Comment, Comments, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source, SubjectType,
+    self, as_placed, Comment, Comments, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source,
+    SubjectType,
 };
 use crate::{
     avatar, checked, cost, field, parse_json, string, until, valid_part, Accept, Answer, Cache,
@@ -26,7 +27,6 @@ const FILES: &str = "r";
 const REVIEW: &str = "pullrequestreview-";
 const REVIEW_COMMENT_CORE_CALLS: u64 = 4;
 const REVIEW_CORE_CALLS: u64 = 3;
-const EARLIER_REVIEW_COMMENT_CAP: u32 = 20;
 const EARLIER_CORE_CALLS: u32 = 4;
 const COMMENT_PAGE: usize = 100;
 const PLACEMENT: [&str; 5] = [
@@ -76,7 +76,7 @@ impl Item {
         match self {
             Item::Description => 2,
             Item::Comment(_) => 3,
-            Item::ReviewComment(_) => 10,
+            Item::ReviewComment(_) => 20,
             Item::Review(_) => 30,
         }
     }
@@ -440,11 +440,6 @@ fn canonical(
 }
 
 #[derive(Deserialize)]
-struct Login {
-    login: String,
-}
-
-#[derive(Deserialize)]
 struct Posted {
     commit_id: String,
     path: String,
@@ -454,7 +449,7 @@ struct Posted {
     side: Option<Side>,
     start_line: Option<u32>,
     start_side: Option<Side>,
-    user: Option<Login>,
+    user: Option<User>,
     author_association: Option<String>,
     created_at: String,
 }
@@ -536,61 +531,79 @@ fn review_comment(
     };
     let repo_name = repo.to_string();
     let pull = review::pull(session, &repo_name, target.number.get())?;
-    match spec {
-        Some(spec) if on_head(&comment, &spec.commit_id, &pull) => {
-            review::review_comment_on(&spec, pull, session, clock, start, Source::Posted(warnings))
-                .map(|mut surface| {
-                    surface.thread.reactions = Reactions::from_rest(&comment);
-                    Resolved::ReviewComment(surface)
-                })
-                .map_err(|e| match e {
-                    ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => {
-                        outdated(format!(
-                            "{url} no longer sits in the current diff of pull request {} ({code})",
-                            target.number
-                        ))
-                    }
-                    other => other,
-                })
-        }
-        _ => {
-            let old = old?;
-            session.widen(EARLIER_REVIEW_COMMENT_CAP);
-            let listed = listed(session, &repo, target, |_| false, |_| EARLIER_CORE_CALLS)?;
-            let author = old.author();
-            let tail = u32::from(author.avatar_url.is_some());
-            let earlier = [old.earlier(listed.replies_to(old.id))];
-            let mut threads = earlier_threads(
-                session,
-                &repo_name,
-                target.number.get(),
-                &pull,
-                &earlier,
-                true,
-                tail,
-                &mut warnings,
-            )?;
-            let w = review::who(
-                session,
-                Reviewer::Posted(author),
-                &pull.author,
-                clock,
-                &mut warnings,
-            )?;
-            let mut thread = threads.remove(0);
-            if !thread.collapsed {
-                thread.reactions = Reactions::from_rest(&comment);
-            }
-            Ok(Resolved::ReviewComment(ReviewCommentSurface {
-                author: w.author,
-                created_at: w.created_at,
-                now: w.now,
-                thread,
-                linked: false,
-                resolve: Some(posted(session, clock, start, &repo, warnings)),
-                media: Default::default(),
-            }))
-        }
+    let head = spec.filter(|s| on_head(&comment, &s.commit_id, &pull));
+    let author: PostedAuthor = ReviewAuthor::deserialize(&comment)
+        .map_err(|e| ResolveError::Answer {
+            url: url.clone(),
+            reason: e.to_string(),
+        })?
+        .into();
+    let listed = listed(session, &repo, target, |_| false, |_| EARLIER_CORE_CALLS)?;
+    let replies = listed.replies_to(id.get());
+    let (earlier, diff) = match &head {
+        Some(spec) => (current(spec, id.get(), replies), Diff::Head(&as_placed)),
+        None => (
+            old.as_ref().map_err(Clone::clone)?.earlier(replies),
+            Diff::Original,
+        ),
+    };
+    let tail = u32::from(author.avatar_url.is_some());
+    let mut threads = earlier_threads(
+        session,
+        &repo_name,
+        target.number.get(),
+        &pull,
+        &[earlier],
+        true,
+        tail,
+        &mut warnings,
+        diff,
+    )
+    .map_err(|e| match e {
+        ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => outdated(format!(
+            "{url} no longer sits in the current diff of pull request {} ({code})",
+            target.number
+        )),
+        other => other,
+    })?;
+    let w = review::who(
+        session,
+        Reviewer::Posted(author),
+        &pull.author,
+        clock,
+        &mut warnings,
+    )?;
+    let mut thread = threads.remove(0);
+    thread.reactions = Reactions::from_rest(&comment);
+    Ok(Resolved::ReviewComment(ReviewCommentSurface {
+        author: w.author,
+        created_at: w.created_at,
+        now: w.now,
+        thread,
+        linked: false,
+        resolve: Some(posted(session, clock, start, &repo, warnings)),
+        media: Default::default(),
+    }))
+}
+
+fn current(spec: &ReviewCommentSpec, id: u64, replies: Vec<Later>) -> Earlier<'_> {
+    Earlier {
+        id,
+        comment: Comment {
+            target: review::Target {
+                path: &spec.path,
+                line: spec.line,
+                side: spec.side,
+                start_line: spec.start_line,
+                start_side: spec.start_side,
+            },
+            body: &spec.body,
+        },
+        hunk: "",
+        commit: &spec.commit_id,
+        line: spec.line,
+        start_line: spec.start_line,
+        replies,
     }
 }
 
@@ -615,9 +628,6 @@ struct Old {
     original_start_line: Option<u32>,
     #[serde(default)]
     diff_hunk: String,
-    user: Option<User>,
-    author_association: Option<String>,
-    created_at: String,
 }
 
 fn old_comment(comment: &Value, url: &str) -> Result<Old, ResolveError> {
@@ -643,26 +653,9 @@ fn old_comment(comment: &Value, url: &str) -> Result<Old, ResolveError> {
     Ok(old)
 }
 
-fn posted_author(user: Option<User>, association: Option<String>, at: String) -> PostedAuthor {
-    ReviewAuthor {
-        user,
-        author_association: association,
-        submitted_at: at,
-    }
-    .into()
-}
-
 impl Old {
     fn on_line(&self) -> bool {
         self.subject_type != Some(SubjectType::File)
-    }
-
-    fn author(&self) -> PostedAuthor {
-        posted_author(
-            self.user.clone(),
-            self.author_association.clone(),
-            self.created_at.clone(),
-        )
     }
 
     fn earlier(&self, replies: Vec<Later>) -> Earlier<'_> {
@@ -688,14 +681,6 @@ impl Old {
     }
 }
 
-#[derive(Deserialize)]
-struct PostedReply {
-    body: String,
-    user: Option<User>,
-    author_association: Option<String>,
-    created_at: String,
-}
-
 struct Listed {
     mine: Vec<(u64, Value)>,
     replies: Vec<(u64, u64, Value)>,
@@ -707,11 +692,12 @@ impl Listed {
         self.replies
             .iter()
             .filter(|(_, parent, _)| *parent == root)
-            .filter_map(|(_, _, c)| PostedReply::deserialize(c).ok().map(|r| (r, c)))
-            .map(|(r, c)| Later {
-                author: posted_author(r.user, r.author_association, r.created_at),
-                body: r.body,
-                reactions: Reactions::from_rest(c),
+            .filter_map(|(_, _, c)| {
+                Some(Later {
+                    author: ReviewAuthor::deserialize(c).ok()?.into(),
+                    body: c.get("body")?.as_str()?.to_string(),
+                    reactions: Reactions::from_rest(c),
+                })
             })
             .collect()
     }
@@ -795,6 +781,7 @@ struct User {
 struct ReviewAuthor {
     user: Option<User>,
     author_association: Option<String>,
+    #[serde(alias = "created_at")]
     submitted_at: String,
 }
 
@@ -961,20 +948,14 @@ fn review(
             .map(|(_, c)| old_comment(c, &listed.url))
             .collect::<Result<Vec<_>, _>>()?
     };
-    let comments = if current {
-        Comments::Current(
+    let comments = if listed.mine.is_empty() {
+        Comments::Current(Vec::new())
+    } else if current {
+        Comments::Head(
             specs
                 .iter()
-                .map(|c| Comment {
-                    target: review::Target {
-                        path: &c.path,
-                        line: c.line,
-                        side: c.side,
-                        start_line: c.start_line,
-                        start_side: c.start_side,
-                    },
-                    body: &c.body,
-                })
+                .zip(&listed.mine)
+                .map(|(spec, (cid, _))| self::current(spec, *cid, listed.replies_to(*cid)))
                 .collect(),
         )
     } else {
@@ -984,11 +965,10 @@ fn review(
                 .collect(),
         )
     };
-    let ids: Vec<u64> = listed.mine.iter().map(|(cid, _)| *cid).collect();
-    let misplaced = |i: usize, e: ResolveError| match e {
+    let misplaced = |cid: u64, e: ResolveError| match e {
         ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => outdated(format!(
-            "comment {} of review {id} left the current diff of pull request {} ({code})",
-            ids[i], target.number
+            "comment {cid} of review {id} left the current diff of pull request {} ({code})",
+            target.number
         )),
         other => other,
     };

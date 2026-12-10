@@ -1,7 +1,7 @@
 use crate::model::{Author, Html, Note, Origin, Reactions, Reply, RowKind, Thread, ThreadLabel};
 use crate::review::{
-    draw, parse_patch, place, start_of, Base, Comment, File, Hunk, Placed, PostedAuthor, Pull,
-    COPILOT,
+    draw, parse_patch, place, start_of, threads, Base, Comment, File, Hunk, Misplaced, Placed,
+    PostedAuthor, Pull, COPILOT,
 };
 use crate::{body_html, parse_json, string, Answer, ResolveError, Session, API};
 use serde_json::{json, Value};
@@ -260,10 +260,10 @@ fn patch_of(e: &Earlier<'_>, compared: Option<&Compared>, warnings: &mut Vec<Not
     }
 }
 
-fn label(state: Option<State>, line: Option<u32>) -> Option<ThreadLabel> {
+fn label(state: Option<State>, outdated: bool) -> Option<ThreadLabel> {
     match state {
         Some(State { resolved: true, .. }) => Some(ThreadLabel::Resolved),
-        _ if line.is_none() => Some(ThreadLabel::Outdated),
+        _ if outdated => Some(ThreadLabel::Outdated),
         _ => None,
     }
 }
@@ -331,6 +331,11 @@ fn reply_calls(earlier: &[&Earlier<'_>]) -> u32 {
     calls
 }
 
+pub(crate) enum Diff<'f> {
+    Original,
+    Head(Misplaced<'f>),
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn earlier_threads(
     session: &Session<'_>,
@@ -341,11 +346,15 @@ pub(crate) fn earlier_threads(
     opened: bool,
     tail: u32,
     warnings: &mut Vec<Note>,
+    diff: Diff<'_>,
 ) -> Result<Vec<Thread>, ResolveError> {
     let ids: Vec<u64> = earlier.iter().map(|e| e.id).collect();
     let all: Vec<&Earlier<'_>> = earlier.iter().collect();
-    let floor = commits(&all, true).len() as u32 + reply_calls(&all) + tail;
-    let states = states(session, repo, pr, &ids, floor)?;
+    let first = match diff {
+        Diff::Head(_) => 1,
+        Diff::Original => commits(&all, true).len() as u32,
+    };
+    let states = states(session, repo, pr, &ids, first + reply_calls(&all) + tail)?;
     let state = |id: u64| states.as_ref().and_then(|s| s.get(&id).copied());
     for e in earlier {
         if state(e.id).is_none() {
@@ -359,74 +368,97 @@ pub(crate) fn earlier_threads(
         .iter()
         .filter(|e| opened || !state(e.id).is_some_and(|s| s.collapsed))
         .collect();
-    let needed = commits(&open, true);
     let later = reply_calls(&open) + tail;
-    let mut compared: HashMap<&str, Compared> = HashMap::new();
-    for (k, commit) in needed.iter().enumerate() {
-        let rest = (needed.len() - k - 1) as u32 + later;
-        compared.insert(commit, compare(session, repo, pull, commit, rest)?);
-    }
-    let maps: Vec<BTreeMap<String, File>> = open
-        .iter()
-        .map(|e| {
-            let file = patch_of(e, compared.get(e.commit), warnings);
-            BTreeMap::from([(e.comment.target.path.to_string(), file)])
-        })
-        .collect();
     let mut drawn: HashMap<u64, Thread> = HashMap::new();
-    let groups = commits(&open, false);
-    let mut rest_groups: Vec<&Earlier<'_>> = open.clone();
-    for commit in groups {
-        let members: Vec<usize> = (0..open.len())
-            .filter(|&i| open[i].commit == commit)
-            .collect();
-        rest_groups.retain(|e| e.commit != commit);
-        let placed = members
-            .iter()
-            .map(|&i| {
-                let e = open[i];
-                let (placement, hunks) =
-                    place(pr, &maps[i], &e.comment.target).map_err(|err| ResolveError::Answer {
-                        url: format!("{API}/repos/{repo}/pulls/comments/{}", e.id),
-                        reason: format!(
-                            "the comment's diff_hunk does not hold its original line: {err}"
-                        ),
-                    })?;
-                let first = match start_of(&placement) {
-                    Some(_) => e.start_line.or(e.line),
-                    None => None,
-                };
-                Ok(Placed {
-                    comment: &e.comment,
-                    placement,
-                    hunks,
-                    files: &maps[i],
-                    first,
+    match diff {
+        Diff::Head(misplaced) if !open.is_empty() => {
+            let comments: Vec<&Comment<'_>> = open.iter().map(|e| &e.comment).collect();
+            let threads = threads(
+                session,
+                repo,
+                pr,
+                pull,
+                &pull.head,
+                &comments,
+                later - open.len() as u32,
+                &|i, err| misplaced(open[i].id, err),
+                warnings,
+            )?;
+            drawn.extend(open.iter().map(|e| e.id).zip(threads));
+        }
+        Diff::Head(_) => {}
+        Diff::Original => {
+            let needed = commits(&open, true);
+            let mut compared: HashMap<&str, Compared> = HashMap::new();
+            for (k, commit) in needed.iter().enumerate() {
+                let rest = (needed.len() - k - 1) as u32 + later;
+                compared.insert(commit, compare(session, repo, pull, commit, rest)?);
+            }
+            let maps: Vec<BTreeMap<String, File>> = open
+                .iter()
+                .map(|e| {
+                    let file = patch_of(e, compared.get(e.commit), warnings);
+                    BTreeMap::from([(e.comment.target.path.to_string(), file)])
                 })
-            })
-            .collect::<Result<Vec<_>, ResolveError>>()?;
-        let replies = members.iter().map(|&i| open[i]).collect::<Vec<_>>();
-        let after = reply_calls(&replies) - members.len() as u32 + reply_calls(&rest_groups) + tail;
-        let base = compared.get(commit).and_then(|c| c.base.clone());
-        let threads = draw(
-            session,
-            repo,
-            &placed,
-            commit,
-            Base::Known(base),
-            after,
-            warnings,
-        )?;
-        for (&i, thread) in members.iter().zip(threads) {
-            drawn.insert(open[i].id, thread);
+                .collect();
+            let groups = commits(&open, false);
+            let mut rest_groups: Vec<&Earlier<'_>> = open.clone();
+            for commit in groups {
+                let members: Vec<usize> = (0..open.len())
+                    .filter(|&i| open[i].commit == commit)
+                    .collect();
+                rest_groups.retain(|e| e.commit != commit);
+                let placed =
+                    members
+                        .iter()
+                        .map(|&i| {
+                            let e = open[i];
+                            let (placement, hunks) = place(pr, &maps[i], &e.comment.target)
+                                .map_err(|err| ResolveError::Answer {
+                                    url: format!("{API}/repos/{repo}/pulls/comments/{}", e.id),
+                                    reason: format!(
+                                    "the comment's diff_hunk does not hold its original line: {err}"
+                                ),
+                                })?;
+                            let first = match start_of(&placement) {
+                                Some(_) => e.start_line.or(e.line),
+                                None => None,
+                            };
+                            Ok(Placed {
+                                comment: &e.comment,
+                                placement,
+                                hunks,
+                                files: &maps[i],
+                                first,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, ResolveError>>()?;
+                let replies = members.iter().map(|&i| open[i]).collect::<Vec<_>>();
+                let after =
+                    reply_calls(&replies) - members.len() as u32 + reply_calls(&rest_groups) + tail;
+                let base = compared.get(commit).and_then(|c| c.base.clone());
+                let threads = draw(
+                    session,
+                    repo,
+                    &placed,
+                    commit,
+                    Base::Known(base),
+                    after,
+                    warnings,
+                )?;
+                for (&i, thread) in members.iter().zip(threads) {
+                    drawn.insert(open[i].id, thread);
+                }
+            }
         }
     }
+    let stale = matches!(diff, Diff::Original);
     let mut avatars: HashMap<String, String> = HashMap::new();
     let mut left: u32 = reply_calls(&open) - open.len() as u32;
     let mut out = Vec::with_capacity(earlier.len());
     for e in earlier {
         let state = state(e.id);
-        let label = label(state, e.line);
+        let label = label(state, stale && e.line.is_none());
         let Some(mut thread) = drawn.remove(&e.id) else {
             out.push(Thread {
                 path: e.comment.target.path.to_string(),

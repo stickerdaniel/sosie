@@ -340,7 +340,13 @@ fn outdated(name: &str) -> (String, u64, Vec<(Request, Response)>, Value) {
 
 #[test]
 fn a_thread_state_lookup_the_browser_refuses_draws_open_threads_with_the_warning() {
-    for name in ["a-review", "b-comment", "b-resolved-anonymous"] {
+    for name in [
+        "a-review",
+        "b-comment",
+        "b-resolved-anonymous",
+        "head-replies",
+        "head-replies-anonymous",
+    ] {
         let (link, now, exchanges, native) = outdated(name);
         let mut r = Replay::link(&link, now).unwrap();
         let mut tape = exchanges.iter();
@@ -382,7 +388,7 @@ fn a_thread_state_lookup_the_browser_refuses_draws_open_threads_with_the_warning
             threads.iter().all(|t| t.get("collapsed").is_none()),
             "{name}"
         );
-        if name == "b-resolved-anonymous" {
+        if name.ends_with("-anonymous") {
             let mut sent = native.clone();
             sent["resolve"]["calls"] = (native["resolve"]["calls"].as_u64().unwrap() - 1).into();
             assert_eq!(out, sent, "{name}");
@@ -401,6 +407,11 @@ fn every_outdated_link_replays_to_its_native_output() {
         "b-mixed",
         "b-comment",
         "b-resolved-anonymous",
+        "current-moved",
+        "head-resolved",
+        "head-resolved-comment",
+        "head-replies",
+        "head-replies-anonymous",
     ] {
         let (link, now, exchanges, native) = outdated(name);
         let mut r = Replay::link(&link, now).unwrap();

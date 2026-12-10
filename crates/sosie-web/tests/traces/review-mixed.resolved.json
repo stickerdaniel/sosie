@@ -25,6 +25,10 @@
       {
         "code": "reactions-unknown",
         "element": "review"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "data/lines.txt"
       }
     ]
   },

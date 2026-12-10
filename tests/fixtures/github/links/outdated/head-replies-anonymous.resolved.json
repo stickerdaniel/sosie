@@ -1,0 +1,76 @@
+{
+  "author": {
+    "avatar": "/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIADAAMAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AOAeyYHlblf96H/69IbRVRne42Kv9+Miqi63rUZO3UZz/vPn+dMvbzU9ev8ATtFkuGllnlWMAAcFiB2FVGzFrsPt3vL0uNN0u7v/AC/vm3iZwv1wDUD3xiuPs95Zy2k4xlJUKkZGRwfavrPw1DoWiWFv4e0u4tFktYhut0kUye7MOuSeSTWb47ttB17RLzw9qF1bQ3dyn7hpeNsuModx4zntnkZFF+hXLrY+aXtp+CIdwPPysDkfhULwSpktBIPqpp9pqMVhZ/Zr7TRPLHIyM3mFWUg4I6eual/tjS2J/wBDuYv9ybP8wKGl3Iuygn+tUHpkVP4cttUvPGWNJydQiineArwdwjYLjrznGPeq8rSRuDHHuI5znFXdD1c+HPFuma2ARHFOplx/cPDD8jSp6plK3MrnqHwf8Za2+lx+HY9DldbW4ka7v5WIEe9jhduB8+5h36A8Ve+Mk/irUdEn0O18Ove2L3Slbu1DO6bcEKyAE85+9wO2PXvtVvp9f0FY9Bt4p7a8iZnuGCsqc4xsJAYnnqcAc89CmkPqWkCea7FqdOd3mlkRVQw4TJI2EhuQc5weepp20NfZ+5d7ny3faZdaHdXGmXyCO6t2jEqZzhigJ/Hmqgbg8VpeKtZXXvFmq6nH/q7q5Z4/9wfKv6CssEYNTPcyNqPTze2omhvNOT5ipSW8RHPTnaT0rLv4RAzWs88EgOM+TJvC/iOKryJFEYlUH5zlmJyfp7VEygk56kkmqhTad7ktnofg/wAeX3g1orGwZ9T0mZfMktChaSDkbsDuMd+Rzng5Av8AxH+JB1y0h0nSNOvdNsX3NK8yGIvn7wA/z1rzvw/r154d1+y1a0KF7RwwVzgOp4ZCfQgkV1fxY8WjxT4rt/IhkgtLaFUVJMBmLAMScE8YKj8KqxftHY4PDuzMg4wMDPbtQC+7B4+tSx5VQTypGKcAGj6g46hu9Eqd9TNM/9k=",
+    "badges": [
+      "Contributor",
+      "Author"
+    ],
+    "login": "lukesandberg"
+  },
+  "createdAt": "2026-12-09T19:41:06Z",
+  "event": "COMMENT",
+  "kind": "review",
+  "linked": true,
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 11,
+    "context": "vercel/next.js",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": [
+      {
+        "code": "thread-state-unknown",
+        "element": "turbopack/crates/turbo-tasks/src/effect.rs"
+      }
+    ]
+  },
+  "reviewerIsAuthor": true,
+  "threads": [
+    {
+      "body": {
+        "html": "<p dir=\"auto\">we shouldn't need a default impl, even the normal effects would benefit from this if they were properly batched</p>",
+        "origin": "markdown-endpoint"
+      },
+      "path": "turbopack/crates/turbo-tasks/src/effect.rs",
+      "replies": [
+        {
+          "author": {
+            "avatar": "/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIADAAMAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AOAeyYHlblf96H/69IbRVRne42Kv9+Miqi63rUZO3UZz/vPn+dMvbzU9ev8ATtFkuGllnlWMAAcFiB2FVGzFrsPt3vL0uNN0u7v/AC/vm3iZwv1wDUD3xiuPs95Zy2k4xlJUKkZGRwfavrPw1DoWiWFv4e0u4tFktYhut0kUye7MOuSeSTWb47ttB17RLzw9qF1bQ3dyn7hpeNsuModx4zntnkZFF+hXLrY+aXtp+CIdwPPysDkfhULwSpktBIPqpp9pqMVhZ/Zr7TRPLHIyM3mFWUg4I6eual/tjS2J/wBDuYv9ybP8wKGl3Iuygn+tUHpkVP4cttUvPGWNJydQiineArwdwjYLjrznGPeq8rSRuDHHuI5znFXdD1c+HPFuma2ARHFOplx/cPDD8jSp6plK3MrnqHwf8Za2+lx+HY9DldbW4ka7v5WIEe9jhduB8+5h36A8Ve+Mk/irUdEn0O18Ove2L3Slbu1DO6bcEKyAE85+9wO2PXvtVvp9f0FY9Bt4p7a8iZnuGCsqc4xsJAYnnqcAc89CmkPqWkCea7FqdOd3mlkRVQw4TJI2EhuQc5weepp20NfZ+5d7ny3faZdaHdXGmXyCO6t2jEqZzhigJ/Hmqgbg8VpeKtZXXvFmq6nH/q7q5Z4/9wfKv6CssEYNTPcyNqPTze2omhvNOT5ipSW8RHPTnaT0rLv4RAzWs88EgOM+TJvC/iOKryJFEYlUH5zlmJyfp7VEygk56kkmqhTad7ktnofg/wAeX3g1orGwZ9T0mZfMktChaSDkbsDuMd+Rzng5Av8AxH+JB1y0h0nSNOvdNsX3NK8yGIvn7wA/z1rzvw/r154d1+y1a0KF7RwwVzgOp4ZCfQgkV1fxY8WjxT4rt/IhkgtLaFUVJMBmLAMScE8YKj8KqxftHY4PDuzMg4wMDPbtQC+7B4+tSx5VQTypGKcAGj6g46hu9Eqd9TNM/9k=",
+            "badges": [
+              "Contributor",
+              "Author"
+            ],
+            "login": "lukesandberg"
+          },
+          "body": {
+            "html": "<p dir=\"auto\">get_cells_to_prefetch would be a better name</p>",
+            "origin": "markdown-endpoint"
+          },
+          "createdAt": "2026-12-09T19:42:27Z"
+        }
+      ],
+      "rows": [
+        {
+          "html": "    <span class=\"pl-c\">/// return nothing for a capture that won't read its content. Like `capture`, this must not</span>",
+          "kind": "addition",
+          "right": 57
+        },
+        {
+          "html": "    <span class=\"pl-c\">/// create cells. The default implementation returns nothing.</span>",
+          "kind": "addition",
+          "right": 58
+        },
+        {
+          "html": "    <span class=\"pl-k\">async</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">prefetch_cells</span><span class=\"pl-kos\">(</span><span class=\"pl-c1\">&amp;</span><span class=\"pl-smi\">self</span><span class=\"pl-kos\">)</span> -&gt; <span class=\"pl-smi\">Result</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">RawVc</span><span class=\"pl-kos\">&gt;&gt;</span> <span class=\"pl-kos\">{</span>",
+          "kind": "addition",
+          "right": 59
+        },
+        {
+          "html": "        <span class=\"pl-en\">Ok</span><span class=\"pl-kos\">(</span><span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">new</span><span class=\"pl-kos\">())</span>",
+          "kind": "addition",
+          "right": 60
+        }
+      ]
+    }
+  ]
+}

@@ -15,8 +15,13 @@
     "calls": 7,
     "context": "stickerdaniel/sosie-canary",
     "ms": 0,
-    "origin": "markdown-endpoint",
-    "warnings": []
+    "origin": "posted",
+    "warnings": [
+      {
+        "code": "thread-state-unknown",
+        "element": "src/parser.rs"
+      }
+    ]
   },
   "thread": {
     "body": {

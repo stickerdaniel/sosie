@@ -523,7 +523,7 @@ const DRAFT_ONLY: [&str; 2] = ["review-comment-own-review", "write-unverified"];
 fn each_canary_review_comment_resolves_by_link_to_its_resolved_thread() {
     let (count, most) = comments_by_link(&PULL_14);
     assert_eq!(count, 54);
-    assert_eq!(most, CAP);
+    assert_eq!(most, 10);
 }
 
 #[test]
@@ -548,11 +548,19 @@ fn comments_by_link(corpus: &'static Corpus) -> (usize, usize) {
             f.key
         );
         let (cost, recorded) = (got.resolve.unwrap(), want.resolve.unwrap());
-        let drafted: Vec<_> = recorded
-            .warnings
-            .into_iter()
-            .filter(|w| !DRAFT_ONLY.contains(&w.code.as_str()))
+        let unknown = Note {
+            code: WarningCode::ThreadStateUnknown,
+            element: want.thread.path.clone(),
+        };
+        let mut drafted: Vec<_> = std::iter::once(unknown)
+            .chain(
+                recorded
+                    .warnings
+                    .into_iter()
+                    .filter(|w| !DRAFT_ONLY.contains(&w.code.as_str())),
+            )
             .collect();
+        drafted.sort();
         assert_eq!(cost.warnings, drafted, "{}", f.key);
         assert_eq!(cost.calls, recorded.calls + 1, "{}", f.key);
         assert_eq!(cost.calls as usize, canary.calls(), "{}", f.key);
@@ -713,7 +721,7 @@ fn a_comment_outside_the_current_head_draws_from_its_original_commit() {
     let err = by_link(&canary, &link_of(id)).unwrap_err();
     assert_eq!(err.code(), "review-outdated", "{err}");
     assert!(err.is_input());
-    assert_eq!(canary.calls(), 3);
+    assert_eq!(canary.calls(), 4);
 }
 
 #[test]
@@ -867,12 +875,12 @@ fn too_few_calls_left_after_the_first_answer_is_rate_limited() {
                 assert_eq!(e.code(), code, "{e}");
                 assert_eq!(canary.calls(), 1);
             }
-            (Ok(_), None) => assert_eq!(canary.calls(), CAP),
+            (Ok(_), None) => assert_eq!(canary.calls(), 10),
             (other, _) => panic!("remaining {remaining}: {:?}", other.map(|_| ())),
         }
     }
     let renamed = format!("https://github.com/{OLD_NAME}/pull/14#discussion_r{id}");
-    for (remaining, calls) in [(4, 1), (5, 7)] {
+    for (remaining, calls) in [(4, 1), (5, 11)] {
         let canary = Canary::new(Spans::Always);
         canary
             .repos
@@ -908,11 +916,11 @@ fn pages_of_changed_files_stay_inside_the_cap() {
         .find(|f| resolved(&f.key).resolve.unwrap().calls == 7)
         .unwrap();
     let canary = Canary::new(Spans::Always);
-    *canary.file_pages.borrow_mut() = Some(padded(7, 250));
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1250));
     let c = by_link(&canary, &link_of(comment_id(&one_side))).unwrap();
     assert_eq!(canary.calls(), CAP, "{}", one_side.key);
     assert!(canary.sent(&format!(
-        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=3"
+        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=13"
     )));
     assert_eq!(c.thread, resolved(&one_side.key).thread, "{}", one_side.key);
     assert!(notes(&c, "highlight-unavailable").is_empty());
@@ -920,12 +928,12 @@ fn pages_of_changed_files_stay_inside_the_cap() {
     let two_sides = fixture("r1-across-deleted");
     let path = two_sides.comment["path"].as_str().unwrap();
     let canary = Canary::new(Spans::Always);
-    *canary.file_pages.borrow_mut() = Some(padded(7, 150));
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1150));
     let c = by_link(&canary, &link_of(comment_id(&two_sides))).unwrap();
     assert!(canary.sent(&format!(
-        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=2"
+        "{API}/repos/{CANARY}/pulls/14/files?per_page=100&page=12"
     )));
-    assert_eq!(canary.calls(), 7);
+    assert_eq!(canary.calls(), 17);
     assert!(!rows_hold_spans(&c.thread));
     assert_eq!(
         notes(&c, "highlight-unavailable"),
@@ -950,21 +958,22 @@ fn pages_of_changed_files_stay_inside_the_cap() {
 fn a_page_past_the_reservation_is_refused_before_it_is_sent() {
     let f = fixture("r1-one-line");
     let canary = Canary::new(Spans::Always);
-    *canary.file_pages.borrow_mut() = Some(padded(7, 1000));
+    *canary.file_pages.borrow_mut() = Some(padded(7, 2000));
     let err = by_link(&canary, &link_of(comment_id(&f))).unwrap_err();
     assert_eq!(err.code(), "request-budget-exceeded", "{err}");
     assert!(err.is_input());
-    assert_eq!(canary.calls(), 7);
+    assert_eq!(canary.calls(), 18);
     let page = |n: usize| format!("{API}/repos/{CANARY}/pulls/14/files?per_page=100&page={n}");
-    assert!(canary.sent(&page(5)));
-    assert!(!canary.sent(&page(6)));
-    assert!(err.to_string().contains(&page(6)), "{err}");
+    assert!(canary.sent(&page(15)));
+    assert!(!canary.sent(&page(16)));
+    assert!(err.to_string().contains(&page(16)), "{err}");
 }
 
 #[test]
 fn a_lost_sentinel_at_the_cap_keeps_the_plain_rows() {
     let f = fixture("r1-across-deleted");
     let canary = Canary::new(Spans::LostOnce);
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1050));
     let c = by_link(&canary, &link_of(comment_id(&f))).unwrap();
     assert_eq!(canary.calls(), CAP);
     assert_eq!(canary.answers.get(), 1);
@@ -999,7 +1008,7 @@ fn a_renamed_repository_resolves_under_its_canonical_name() {
     )
     .unwrap_or_else(|e| panic!("{e}"));
     assert!(canary.sent(&format!("{API}/repos/{OLD_NAME}")));
-    assert_eq!(canary.calls(), 7);
+    assert_eq!(canary.calls(), 11);
     let cost = c.resolve.clone().unwrap();
     assert_eq!(cost.context, CANARY);
     assert!(warnings(&c).contains(&("repository-renamed".to_string(), CANARY.to_string())));
@@ -1023,7 +1032,7 @@ fn a_renamed_repository_resolves_under_its_canonical_name() {
         &format!("https://github.com/StickerDaniel/Sosie-Canary/pull/14#discussion_r{id}"),
     )
     .unwrap();
-    assert_eq!(canary.calls(), CAP);
+    assert_eq!(canary.calls(), 10);
     assert!(warnings(&c).iter().all(|w| w.0 != "repository-renamed"));
 }
 
@@ -1060,11 +1069,14 @@ fn a_fenced_body_without_spans_at_the_cap_is_not_asked_again() {
     let body = f.spec["body"].as_str().unwrap().to_string();
     let mut canary = Canary::new(Spans::Always);
     canary.bodies.remove(&body);
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1050));
     let c = by_link(&canary, &link_of(comment_id(&f))).unwrap();
     assert_eq!(canary.calls(), CAP);
     assert_eq!(notes(&c, "highlight-unavailable"), ["pre"]);
     let markdown = |seen: &[(Method, String, Accept)]| {
-        seen.iter().filter(|(m, ..)| *m == Method::Post).count()
+        seen.iter()
+            .filter(|(m, url, _)| *m == Method::Post && url.ends_with("/markdown"))
+            .count()
     };
     assert_eq!(markdown(&canary.seen.borrow()), 2);
 
@@ -1144,7 +1156,6 @@ fn reviews_by_link(corpus: &'static Corpus, ids: &[u64]) -> Vec<u32> {
             "{id}"
         );
         let (cost, recorded) = (got.resolve.unwrap(), want.resolve.unwrap());
-        let reactions = u32::from(want.body.is_some());
         let mut posted: Vec<_> = recorded
             .warnings
             .into_iter()
@@ -1153,11 +1164,16 @@ fn reviews_by_link(corpus: &'static Corpus, ids: &[u64]) -> Vec<u32> {
                 code: WarningCode::ReactionsUnknown,
                 element: "review".to_string(),
             }))
+            .chain(want.threads.iter().map(|t| Note {
+                code: WarningCode::ThreadStateUnknown,
+                element: t.path.clone(),
+            }))
             .collect();
         posted.sort();
+        posted.dedup();
         assert_eq!(cost.warnings, posted, "{id}");
         assert_eq!(cost.calls, recorded.calls + 1, "{id}");
-        assert_eq!((cost.calls + reactions) as usize, canary.calls(), "{id}");
+        assert_eq!(cost.calls as usize, canary.calls(), "{id}");
         assert_eq!(cost.context, CANARY, "{id}");
         let seen = canary.seen.borrow();
         assert_eq!(

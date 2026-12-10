@@ -849,7 +849,7 @@ test.describe("T9", () => {
     test.setTimeout(60_000);
     await open(page, mock);
     const answer = await oversized(page, mock);
-    await expect(alert(page)).toHaveText(new RegExp(`(${ERROR_COPY["fetch-timeout"]}|${ERROR_COPY["response-too-large"]})$`), { timeout: 20_000 });
+    await expect(alert(page)).toHaveText(new RegExp(`(${ERROR_COPY["fetch-timeout"]}|${ERROR_COPY["response-too-large"]})\\s*$`), { timeout: 20_000 });
     await expect.poll(() => answer.closed).toBe(true);
     expect(answer.wrote).toBeLessThanOrEqual(16 * MiB + 16_384);
     await recovers(page, mock);

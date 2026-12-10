@@ -216,6 +216,7 @@ test.describe("sign-in in the page", () => {
       ["POST", `Bearer ${token}`],
       ["POST", `Bearer ${token}`],
     ]);
+    await expect(page.locator('[data-reveal="done"]').locator(review(page))).toBeVisible();
     await expect(warnings(page)).toHaveCount(0);
     const { reactions, threads } = await drawn(page, REVIEW.input.link);
     expect(reactions).toEqual({ "+1": 1 });

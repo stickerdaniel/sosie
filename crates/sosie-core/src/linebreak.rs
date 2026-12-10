@@ -178,6 +178,7 @@ fn general_breaks(text: &str, out: &mut Vec<usize>) {
             if ascii_break(bytes, i) {
                 out.push(i);
             }
+        } else if joins_word_initial_hyphen(text, i, out) {
         } else {
             while icu.peek().is_some_and(|&p| p < i) {
                 icu.next();
@@ -188,6 +189,28 @@ fn general_breaks(text: &str, out: &mut Vec<usize>) {
         }
         i += 1;
     }
+}
+
+fn joins_word_initial_hyphen(text: &str, i: usize, out: &[usize]) -> bool {
+    use LineBreak as L;
+    let classes = CodePointMapData::<LineBreak>::new();
+    let Some((head, tail)) = text.split_at_checked(i) else {
+        return false;
+    };
+    let Some(next) = tail.chars().next() else {
+        return false;
+    };
+    if !matches!(
+        classes.get(next),
+        L::Alphabetic | L::Ambiguous | L::ComplexContext | L::Unknown
+    ) {
+        return false;
+    }
+    let start = head
+        .char_indices()
+        .rev()
+        .find(|&(_, c)| classes.get(c) != L::CombiningMark);
+    matches!(start, Some((s, '-' | '\u{2010}')) if s == 0 || out.last() == Some(&s))
 }
 
 pub fn grapheme_boundaries(text: &str) -> Vec<usize> {

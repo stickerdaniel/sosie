@@ -24,6 +24,7 @@ The demo on sosie.page offers a GitHub sign-in only when GitHub's hourly limit f
 
 - sosie.page keeps an encrypted session cookie that only its `/auth` endpoints receive, for up to 6 months without use.
 - The page holds an 8-hour access token in memory while it is open.
+- The page sends the token only to `api.github.com`: as a bearer on the API reads, `POST /markdown` and the `POST /graphql` queries for a review's reactions and its threads' resolved state. The page sends `POST /graphql` only with a token.
 - During the round trip to GitHub, the tab keeps a one-time verifier in `sessionStorage`.
 - A sign-out is confirmed only when the page says "Signed out". The page has then deleted this browser's encrypted session and asked GitHub to revoke the last known access token.
 - While the page says "Signing out…", "Sign-out is not confirmed yet" or "Sign-out is not confirmed in this tab", that tab has no confirmation. While the pending sign-out is still stored, sosie.page tries again at the next visit.

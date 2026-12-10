@@ -1,5 +1,6 @@
 export const HOSTS = ["https://api.github.com/", "https://avatars.githubusercontent.com/"] as const;
 export const MARKDOWN = "https://api.github.com/markdown";
+export const GRAPHQL = "https://api.github.com/graphql";
 export const ANSWER_CAP = 16_777_216;
 export const LINK_TOTAL = 33_554_432;
 export const MAX_FETCHES = 30;
@@ -45,9 +46,9 @@ const onList = (url: string) => HOSTS.some((host) => url.startsWith(host));
 
 const timeout = (what: string) => new DOMException(what, "TimeoutError");
 
-function allowed(need: Need): boolean {
+function allowed(need: Need, token: string | undefined): boolean {
   if (!onList(need.url)) return false;
-  if (need.method === "POST") return need.url === MARKDOWN;
+  if (need.method === "POST") return need.url === MARKDOWN || (need.url === GRAPHQL && token !== undefined);
   return need.method === "GET";
 }
 
@@ -64,7 +65,7 @@ function joined(parts: Uint8Array[], length: number): Uint8Array {
 type Answered = Received & { authRejected: boolean };
 
 async function send(need: Need, counts: Counts, link: AbortSignal, refresh: boolean, token: string | undefined): Promise<Answered | Failed> {
-  if (!allowed(need)) return { code: "fetch-refused", message: `${need.method} ${need.url} is outside ${HOSTS.join(" and ")}` };
+  if (!allowed(need, token)) return { code: "fetch-refused", message: `${need.method} ${need.url} is outside ${HOSTS.join(" and ")}` };
   if (counts.fetches >= MAX_FETCHES) return { code: "budget-exceeded", message: `${need.url} would be request ${counts.fetches + 1}, past ${MAX_FETCHES}` };
   if (link.aborted) return { code: "fetch-timeout", message: `the link passed its ${LINK_MS} ms deadline before ${need.url}` };
   const limit = Math.min(ANSWER_CAP, LINK_TOTAL - counts.delivered);

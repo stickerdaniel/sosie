@@ -137,7 +137,7 @@ const EMOJI_X: f32 = 7.0;
 const EMOJI_Y: f32 = 6.0;
 const COUNT_X: f32 = 27.0;
 const COLLAPSE_HEIGHT: f32 = 40.0;
-const COLLAPSE_SHARE: f32 = 0.7;
+const COLLAPSE_SHARE: f64 = 0.7;
 const ALL_TEXT: &str = "All reactions";
 const ALL_HEIGHT: f32 = 21.0;
 const BAR_HEIGHT: f32 = 28.0;
@@ -265,18 +265,21 @@ fn collapse(
     if height <= COLLAPSE_HEIGHT {
         return Ok((vec![true; pills.len()], None));
     }
-    let budget = COLLAPSE_SHARE * width.round();
-    let client: f32 = pills.iter().map(|(.., w)| (w - 2.0).round()).sum();
+    let budget = COLLAPSE_SHARE * f64::from(width.round());
+    let client: f64 = pills
+        .iter()
+        .map(|(.., w)| f64::from((w - 2.0).round()))
+        .sum();
     if budget >= client {
         return Ok((vec![true; pills.len()], None));
     }
     let style = p.style(14.0, ALL_HEIGHT, 500, accent);
     let link = p.text(ALL_TEXT, style.clone(), style)?;
-    let mut left = budget - link.width.round();
+    let mut left = budget - f64::from(link.width.round());
     let shown = pills
         .iter()
         .map(|(.., w)| {
-            let size = w.round();
+            let size = f64::from(w.round());
             let show = size <= left;
             left -= size;
             show

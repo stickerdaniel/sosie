@@ -232,3 +232,28 @@ fn collapsed_rows_keep_the_pills_chromium_keeps_by_rounded_width() {
         link.x - row.row.x
     );
 }
+
+#[test]
+fn collapse_budget_keeps_the_rounding_of_github_script() {
+    let case = Case {
+        owner: "js-budget".into(),
+        surface: "comment".into(),
+        width: 410.0,
+        reactions: Reaction::ALL
+            .into_iter()
+            .map(|r| (r.key().to_string(), 1))
+            .collect(),
+        top: 0.0,
+        left: 0.0,
+        height: 0.0,
+        pills: Vec::new(),
+        hidden: Vec::new(),
+        all: None,
+        below: None,
+    };
+    let row = draw(&case).row;
+    let drawn: Vec<&str> = row.pills.iter().map(|p| p.reaction.key()).collect();
+    assert_eq!(drawn, ["+1", "-1", "laugh"]);
+    let link = row.all.expect("an All reactions link");
+    assert!(near(link.x - row.row.x, 140.625), "{}", link.x - row.row.x);
+}

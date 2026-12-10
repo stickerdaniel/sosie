@@ -1,0 +1,22 @@
+{
+ "source": "github.com logged out on 2026-12-10, headless Chromium at dpr 2, after the page loaded and the linked thread opened",
+ "fields": "label: the Resolved or Outdated label in the thread header, or null; collapsed: the thread shows its header alone; comments: the comments the thread shows, the first one and each reply",
+ "cases": [
+ {"link": "https://github.com/astral-sh/uv/pull/23657#pullrequestreview-6266234567", "width": 390, "theme": "light", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": true, "comments": 0},
+ {"link": "https://github.com/astral-sh/uv/pull/23657#pullrequestreview-6266234567", "width": 390, "theme": "dark", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": true, "comments": 0},
+ {"link": "https://github.com/astral-sh/uv/pull/23657#pullrequestreview-6266234567", "width": 800, "theme": "light", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": true, "comments": 0},
+ {"link": "https://github.com/astral-sh/uv/pull/23657#pullrequestreview-6266234567", "width": 800, "theme": "dark", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": true, "comments": 0},
+ {"link": "https://github.com/astral-sh/uv/pull/23657#discussion_r4861182569", "width": 390, "theme": "light", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": false, "comments": 1},
+ {"link": "https://github.com/astral-sh/uv/pull/23657#discussion_r4861182569", "width": 390, "theme": "dark", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": false, "comments": 1},
+ {"link": "https://github.com/astral-sh/uv/pull/23657#discussion_r4861182569", "width": 800, "theme": "light", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": false, "comments": 1},
+ {"link": "https://github.com/astral-sh/uv/pull/23657#discussion_r4861182569", "width": 800, "theme": "dark", "path": "crates/uv-resolver/src/resolver/provider.rs", "label": "Resolved", "collapsed": false, "comments": 1},
+ {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 390, "theme": "light", "path": "crates/uv-lock/src/lock/export/pylock_toml.rs", "label": null, "collapsed": false, "comments": 1},
+ {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 390, "theme": "dark", "path": "crates/uv-lock/src/lock/export/pylock_toml.rs", "label": null, "collapsed": false, "comments": 1},
+ {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 800, "theme": "light", "path": "crates/uv-lock/src/lock/export/pylock_toml.rs", "label": null, "collapsed": false, "comments": 1},
+ {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 800, "theme": "dark", "path": "crates/uv-lock/src/lock/export/pylock_toml.rs", "label": null, "collapsed": false, "comments": 1},
+ {"link": "https://github.com/vercel/next.js/pull/103129#pullrequestreview-6267860873", "width": 390, "theme": "light", "path": "turbopack/crates/turbo-tasks/src/effect.rs", "label": null, "collapsed": false, "comments": 2},
+ {"link": "https://github.com/vercel/next.js/pull/103129#pullrequestreview-6267860873", "width": 390, "theme": "dark", "path": "turbopack/crates/turbo-tasks/src/effect.rs", "label": null, "collapsed": false, "comments": 2},
+ {"link": "https://github.com/vercel/next.js/pull/103129#pullrequestreview-6267860873", "width": 800, "theme": "light", "path": "turbopack/crates/turbo-tasks/src/effect.rs", "label": null, "collapsed": false, "comments": 2},
+ {"link": "https://github.com/vercel/next.js/pull/103129#pullrequestreview-6267860873", "width": 800, "theme": "dark", "path": "turbopack/crates/turbo-tasks/src/effect.rs", "label": null, "collapsed": false, "comments": 2}
+ ]
+}

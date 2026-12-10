@@ -33,6 +33,10 @@
       {
         "code": "suggestion-word-marks-approximate",
         "element": "src/parser.rs"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "src/parser.rs"
       }
     ]
   },

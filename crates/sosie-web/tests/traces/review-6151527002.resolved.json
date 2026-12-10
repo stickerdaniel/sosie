@@ -25,6 +25,18 @@
       {
         "code": "reactions-unknown",
         "element": "review"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "scripts/report.py"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "src/client.ts"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "src/parser.rs"
       }
     ]
   },

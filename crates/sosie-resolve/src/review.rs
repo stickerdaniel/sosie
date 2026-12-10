@@ -1,4 +1,4 @@
-use crate::earlier::{earlier_threads, Earlier};
+use crate::earlier::{earlier_threads, Diff, Earlier};
 use crate::model::{
     object, strict, Author, DiffRow, Event, Html, ModelError, Note, Origin, Range,
     ReviewCommentSurface, ReviewSurface, RowKind, Side, SuggestionRow, Thread,
@@ -826,9 +826,9 @@ fn fill_html(runs: Option<&Vec<Run>>, text: &str, marks: Option<&Ranges>) -> Str
     }
 }
 
-pub(crate) type Misplaced<'f> = &'f dyn Fn(usize, ResolveError) -> ResolveError;
+pub(crate) type Misplaced<'f> = &'f dyn Fn(u64, ResolveError) -> ResolveError;
 
-pub(crate) fn as_placed(_: usize, e: ResolveError) -> ResolveError {
+pub(crate) fn as_placed(_: u64, e: ResolveError) -> ResolveError {
     e
 }
 
@@ -839,9 +839,9 @@ pub(crate) fn threads(
     pr: u64,
     pull: &Pull,
     commit_id: &str,
-    comments: &[Comment<'_>],
+    comments: &[&Comment<'_>],
     tail: u32,
-    misplaced: Misplaced<'_>,
+    misplaced: &dyn Fn(usize, ResolveError) -> ResolveError,
     warnings: &mut Vec<Note>,
 ) -> Result<Vec<Thread>, ResolveError> {
     if pull.head != commit_id {
@@ -1289,6 +1289,7 @@ fn write_note(warnings: &mut Vec<Note>) {
 
 pub(crate) enum Comments<'a> {
     Current(Vec<Comment<'a>>),
+    Head(Vec<Earlier<'a>>),
     Earlier(Vec<Earlier<'a>>),
 }
 
@@ -1296,7 +1297,7 @@ impl Comments<'_> {
     fn is_empty(&self) -> bool {
         match self {
             Comments::Current(c) => c.is_empty(),
-            Comments::Earlier(e) => e.is_empty(),
+            Comments::Head(e) | Comments::Earlier(e) => e.is_empty(),
         }
     }
 }
@@ -1333,12 +1334,12 @@ pub(crate) fn review_surface(
             review.pr,
             &pull,
             review.commit_id,
-            comments,
+            &comments.iter().collect::<Vec<_>>(),
             tail,
-            misplaced,
+            &|_, e| e,
             &mut warnings,
         )?,
-        Comments::Earlier(earlier) => earlier_threads(
+        Comments::Head(earlier) | Comments::Earlier(earlier) => earlier_threads(
             session,
             review.repo,
             review.pr,
@@ -1347,6 +1348,10 @@ pub(crate) fn review_surface(
             false,
             tail,
             &mut warnings,
+            match review.comments {
+                Comments::Head(_) => Diff::Head(misplaced),
+                _ => Diff::Original,
+            },
         )?,
     };
     let w = who(session, review.reviewer, &pull.author, clock, &mut warnings)?;
@@ -1435,21 +1440,9 @@ pub(crate) fn resolve_review_comment(
     session: &Session<'_>,
     clock: &dyn crate::Clock,
     start: u64,
-    source: Source,
 ) -> Result<ReviewCommentSurface, ResolveError> {
     let pull = pull(session, &spec.repo, spec.pr)?;
-    review_comment_on(spec, pull, session, clock, start, source)
-}
-
-pub(crate) fn review_comment_on(
-    spec: &ReviewCommentSpec,
-    pull: Pull,
-    session: &Session<'_>,
-    clock: &dyn crate::Clock,
-    start: u64,
-    source: Source,
-) -> Result<ReviewCommentSurface, ResolveError> {
-    let (mut warnings, drafted) = source.warnings();
+    let mut warnings = Vec::new();
     let comment = Comment {
         target: Target {
             path: &spec.path,
@@ -1466,9 +1459,9 @@ pub(crate) fn review_comment_on(
         spec.pr,
         &pull,
         &spec.commit_id,
-        std::slice::from_ref(&comment),
+        &[&comment],
         WHO_CALLS,
-        &as_placed,
+        &|_, e| e,
         &mut warnings,
     )?;
     let w = who(
@@ -1478,13 +1471,11 @@ pub(crate) fn review_comment_on(
         clock,
         &mut warnings,
     )?;
-    if drafted {
-        warnings.push(Note {
-            code: WarningCode::ReviewCommentOwnReview,
-            element: "review".to_string(),
-        });
-        write_note(&mut warnings);
-    }
+    warnings.push(Note {
+        code: WarningCode::ReviewCommentOwnReview,
+        element: "review".to_string(),
+    });
+    write_note(&mut warnings);
     Ok(ReviewCommentSurface {
         author: w.author,
         created_at: w.created_at,

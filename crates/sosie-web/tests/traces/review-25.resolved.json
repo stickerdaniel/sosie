@@ -25,6 +25,10 @@
       {
         "code": "highlight-unavailable",
         "element": "src/client.ts RIGHT"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "src/client.ts"
       }
     ]
   },

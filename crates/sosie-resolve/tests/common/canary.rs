@@ -16,7 +16,7 @@ pub const REVIEW_AVATAR: &str = "https://avatars.githubusercontent.com/u/6387741
 pub const AVATAR_FILE: &str =
     "avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png";
 pub const DEPTH: usize = 128;
-pub const CAP: usize = 10;
+pub const CAP: usize = 20;
 pub const REVIEW_CAP: usize = 30;
 pub const CANARY_REVIEWS: [u64; 5] = [6147756268, 6147757898, 6147764557, 6147768842, 6151527002];
 pub const MIXED: u64 = 6184509965;
@@ -213,6 +213,7 @@ pub struct Canary {
     pub statuses: RefCell<HashMap<String, (u16, Rate)>>,
     pub rate: Cell<Rate>,
     pub seen: RefCell<Vec<(Method, String, Accept)>>,
+    pub refused: Cell<usize>,
     pub threads: RefCell<Option<Value>>,
 }
 
@@ -256,6 +257,7 @@ impl Canary {
             statuses: RefCell::new(HashMap::new()),
             rate: Cell::new(Rate::default()),
             seen: RefCell::new(Vec::new()),
+            refused: Cell::new(0),
             threads: RefCell::new(None),
         }
     }
@@ -307,7 +309,7 @@ impl Canary {
     }
 
     pub fn calls(&self) -> usize {
-        self.seen.borrow().len()
+        self.seen.borrow().len() - self.refused.get()
     }
 
     pub fn sent(&self, url: &str) -> bool {
@@ -410,19 +412,16 @@ impl Fetch for Canary {
         }
         if url == format!("{API}/graphql") {
             let sent: Value = serde_json::from_slice(request.body.as_deref().unwrap()).unwrap();
-            if !sent["query"].as_str().unwrap().contains("reviewThreads") {
-                return Err(FetchError {
-                    code: "fetch-refused",
-                    reason: "POST is outside the allowlist".to_string(),
-                });
-            }
-            return match self.threads.borrow().as_ref() {
+            let threads = sent["query"].as_str().unwrap().contains("reviewThreads");
+            return match self.threads.borrow().as_ref().filter(|_| threads) {
                 Some(answer) => ok(serde_json::to_vec(answer).unwrap()),
-                None => Ok(Response {
-                    status: 403,
-                    body: br#"{"message":"API rate limit exceeded for 192.0.2.1. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}"#.to_vec(),
-                    rate: self.rate.get(),
-                }),
+                None => {
+                    self.refused.set(self.refused.get() + 1);
+                    Err(FetchError {
+                        code: "fetch-refused",
+                        reason: "POST is outside the allowlist".to_string(),
+                    })
+                }
             };
         }
         if request.method == Method::Post {

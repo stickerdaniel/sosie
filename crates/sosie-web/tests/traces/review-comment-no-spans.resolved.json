@@ -12,14 +12,18 @@
   "linked": true,
   "now": "2026-12-02T12:00:00Z",
   "resolve": {
-    "calls": 10,
+    "calls": 20,
     "context": "stickerdaniel/sosie-canary",
     "ms": 0,
-    "origin": "markdown-endpoint",
+    "origin": "posted",
     "warnings": [
       {
         "code": "highlight-unavailable",
         "element": "pre"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "src/parser.rs"
       }
     ]
   },

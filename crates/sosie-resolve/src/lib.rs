@@ -431,7 +431,6 @@ pub(crate) struct Session<'a> {
     cache: &'a dyn Cache,
     calls: Cell<u32>,
     policy: Policy<'a>,
-    widened: Cell<Option<u32>>,
 }
 
 impl<'a> Session<'a> {
@@ -441,18 +440,13 @@ impl<'a> Session<'a> {
             cache,
             calls: Cell::new(0),
             policy,
-            widened: Cell::new(None),
         }
-    }
-
-    pub(crate) fn widen(&self, cap: u32) {
-        self.widened.set(Some(cap));
     }
 
     fn cap(&self) -> Option<u32> {
         match self.policy {
             Policy::Spec => None,
-            Policy::Link { cap, .. } => Some(self.widened.get().map_or(cap, |w| w.max(cap))),
+            Policy::Link { cap, .. } => Some(cap),
         }
     }
 
@@ -734,13 +728,9 @@ fn any(
     Ok(match spec {
         AnySpec::Comment(s) => surface(s, fetch, cache, clock)?,
         AnySpec::Review(s) => Resolved::Review(review::resolve_review(s, &session, clock, start)?),
-        AnySpec::ReviewComment(s) => Resolved::ReviewComment(review::resolve_review_comment(
-            s,
-            &session,
-            clock,
-            start,
-            review::Source::Spec,
-        )?),
+        AnySpec::ReviewComment(s) => {
+            Resolved::ReviewComment(review::resolve_review_comment(s, &session, clock, start)?)
+        }
     })
 }
 

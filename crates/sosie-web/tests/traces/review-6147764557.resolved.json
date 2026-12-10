@@ -17,7 +17,28 @@
     "context": "stickerdaniel/sosie-canary",
     "ms": 0,
     "origin": "markdown-endpoint",
-    "warnings": []
+    "warnings": [
+      {
+        "code": "thread-state-unknown",
+        "element": "build/Makefile"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "data/lines.txt"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "docs/guide.md"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "docs/notes.md"
+      },
+      {
+        "code": "thread-state-unknown",
+        "element": "scripts/report.py"
+      }
+    ]
   },
   "reviewerIsAuthor": true,
   "threads": [

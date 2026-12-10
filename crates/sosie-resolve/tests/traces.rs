@@ -309,15 +309,16 @@ fn limited(remaining: u64) -> Rate {
 fn review_comment_traces_match_their_files() {
     use canary::*;
     let all = fixtures();
-    let cap = all
-        .iter()
-        .find(|f| {
-            let canary = Canary::new(Spans::Always);
-            canary_trace(&link_of(comment_id(f)), &canary).calls() == CAP
-        })
-        .unwrap();
-    let t = canary_trace(&link_of(comment_id(cap)), &Canary::new(Spans::Always));
+    let across = comment_id(&fixture("r1-across-deleted"));
+    let canary = Canary::new(Spans::Always);
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1050));
+    let t = canary_trace(&link_of(across), &canary);
     assert_eq!(t.calls(), CAP);
+    assert!(!t
+        .outcome
+        .as_ref()
+        .unwrap()
+        .contains("highlight-unavailable"));
     t.check("review-comment-cap");
 
     let canary = Canary::new(Spans::Always);
@@ -332,7 +333,6 @@ fn review_comment_traces_match_their_files() {
     assert!(out["thread"].get("range").is_none_or(Value::is_null));
     t.check("review-comment-file");
 
-    let across = comment_id(&fixture("r1-across-deleted"));
     let discussion = canary_trace(&link_of(across), &Canary::new(Spans::Always));
     let t = canary_trace(
         &format!("https://github.com/{CANARY}/pull/14/files#r{across}"),
@@ -346,13 +346,13 @@ fn review_comment_traces_match_their_files() {
         .find(|f| resolved(&f.key).resolve.unwrap().calls == 7)
         .unwrap();
     let canary = Canary::new(Spans::Always);
-    *canary.file_pages.borrow_mut() = Some(padded(7, 250));
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1250));
     let t = canary_trace(&link_of(comment_id(one_side)), &canary);
     assert_eq!(t.calls(), CAP);
     assert!(t.exchanges.iter().any(|e| e["url"]
         .as_str()
         .unwrap()
-        .ends_with("/pulls/14/files?per_page=100&page=3")));
+        .ends_with("/pulls/14/files?per_page=100&page=13")));
     assert!(!t
         .outcome
         .as_ref()
@@ -360,7 +360,9 @@ fn review_comment_traces_match_their_files() {
         .contains("highlight-unavailable"));
     t.check("review-comment-pages");
 
-    let t = canary_trace(&link_of(across), &Canary::new(Spans::LostOnce));
+    let canary = Canary::new(Spans::LostOnce);
+    *canary.file_pages.borrow_mut() = Some(padded(7, 1050));
+    let t = canary_trace(&link_of(across), &canary);
     assert_eq!(t.calls(), CAP);
     assert!(t.output()["resolve"]["warnings"]
         .as_array()
@@ -370,9 +372,9 @@ fn review_comment_traces_match_their_files() {
 
     let one_line = comment_id(&fixture("r1-one-line"));
     let canary = Canary::new(Spans::Always);
-    *canary.file_pages.borrow_mut() = Some(padded(7, 1000));
+    *canary.file_pages.borrow_mut() = Some(padded(7, 2000));
     let t = canary_trace(&link_of(one_line), &canary);
-    assert_eq!(t.calls(), 7);
+    assert_eq!(t.calls(), 18);
     assert_eq!(
         t.outcome,
         Err("{\"code\":\"request-budget-exceeded\"}".to_string())
@@ -646,7 +648,7 @@ fn the_review_spec_trace_replays_to_its_file() {
     t.check("review-spec");
 }
 
-const OUTDATED: [(&str, &str, bool); 6] = [
+const OUTDATED: [(&str, &str, bool); 10] = [
     (
         "a-review",
         "https://github.com/vercel/next.js/pull/103084#pullrequestreview-6257903771",
@@ -669,12 +671,32 @@ const OUTDATED: [(&str, &str, bool); 6] = [
     ),
     (
         "current-moved",
-        "https://github.com/cli/cli/pull/15223#discussion_r4790118764",
+        "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367",
         true,
     ),
     (
         "b-resolved-anonymous",
         "https://github.com/renovatebot/osv-offline/pull/2084#pullrequestreview-5857280660",
+        false,
+    ),
+    (
+        "head-resolved",
+        "https://github.com/astral-sh/uv/pull/23657#pullrequestreview-6266234567",
+        true,
+    ),
+    (
+        "head-resolved-comment",
+        "https://github.com/astral-sh/uv/pull/23657#discussion_r4861182569",
+        true,
+    ),
+    (
+        "head-replies",
+        "https://github.com/vercel/next.js/pull/103129#pullrequestreview-6267860873",
+        true,
+    ),
+    (
+        "head-replies-anonymous",
+        "https://github.com/vercel/next.js/pull/103129#pullrequestreview-6267860873",
         false,
     ),
 ];
@@ -687,7 +709,14 @@ fn outdated_dir() -> PathBuf {
 #[ignore = "records the outdated review links from live GitHub; needs GH_TOKEN for the thread states"]
 fn record_the_outdated_review_links_from_live_github() {
     let clock = Fixed(Instant::parse("2026-12-10T00:00:00Z").unwrap());
+    let only = std::env::var("SOSIE_RECORD").ok();
     for (name, link, token) in OUTDATED {
+        if only
+            .as_deref()
+            .is_some_and(|o| !o.split(',').any(|n| n == name))
+        {
+            continue;
+        }
         let token = token.then(|| std::env::var("GH_TOKEN").ok()).flatten();
         let net = sosie_resolve_net::Net::new(token, Vec::new());
         let t = link_trace(link, &net, &clock);
@@ -703,6 +732,46 @@ fn outdated_review_links_replay_to_their_files() {
         let t = link_trace(link, &fetch, &clock);
         assert!(t.outcome.is_ok(), "{name}: {:?}", t.outcome);
         t.check_in(&outdated_dir(), name);
+    }
+}
+
+#[test]
+fn head_threads_show_the_state_and_comments_github_shows() {
+    let measured: Value = serde_json::from_slice(
+        &std::fs::read(repo_root().join("tests/fixtures/github/head-threads.json")).unwrap(),
+    )
+    .unwrap();
+    for case in measured["cases"].as_array().unwrap() {
+        let link = case["link"].as_str().unwrap();
+        let (name, ..) = OUTDATED
+            .iter()
+            .find(|(_, l, token)| *l == link && *token)
+            .unwrap();
+        let (fetch, clock) = replay(&outdated_dir().join(format!("{name}.json")));
+        let out = link_trace(link, &fetch, &clock).output();
+        let threads = out["threads"]
+            .as_array()
+            .cloned()
+            .unwrap_or_else(|| vec![out["thread"].clone()]);
+        let thread = threads.iter().find(|t| t["path"] == case["path"]).unwrap();
+        let collapsed = thread["collapsed"] == true;
+        let comments = if collapsed {
+            0
+        } else {
+            1 + thread["replies"].as_array().map_or(0, Vec::len)
+        };
+        let label = case["label"].as_str().map(str::to_lowercase);
+        assert_eq!(
+            (thread["label"].as_str(), collapsed, comments as u64),
+            (
+                label.as_deref(),
+                case["collapsed"].as_bool().unwrap(),
+                case["comments"].as_u64().unwrap()
+            ),
+            "{name} at {} {}",
+            case["width"],
+            case["theme"]
+        );
     }
 }
 

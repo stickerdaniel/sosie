@@ -1,0 +1,46 @@
+{
+  "author": {
+    "avatar": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAC2klEQVR4nOyYTWsUTRDHq3t2n90QeMCDkKCGBF3fwDcEPXnQoxc/gAdP3jx61YM5CoIHPXuJNw9e/QISRHIMCyuiMZtARCESzep2l8xMT3VNTzc7Wc06h+mB5D+9VTM1Vb+t7p3G2ZkrUKUhM1EHFAiokQkQQmQy1ohYXjujjAvXAEDaBsRnpRRaezxD8+nDeM3KaJ6LmqE9MSSlSZ2UNtBDndb5a1PZmR0IQIlOy0OnoePtq++b738Wb4HoYwgRqagAoJROxdzp5s17B83kUEcNcyGldBQZnTrS8+TMmO6/W1/v7RZvUTM0NkOUusPHW0dONRMJnYttym0shJtwKhmi8Jtl+uTldnvapGBt9ddad1DsODmGaPbc1SnLDWMFEKwGq4XIMZQzY/r67QPE09Li1ofVH5SL6pas2gzZnCffcCO0BlNJ2NlWGz1T+KgJC2dahqGk1qiNe29lFzKeZo81pv/3YMcrXqoPUbFBWc+N3uD+jY+p58z8f49fL5iHyfehh7f6376qtA89eDl34lLTc1kWX83Q2Azx1FE+SaT9htYgKSV95PQhGQ9Tfa2RzHhPKixn6AbE+xAnjutkE0NB6FAf0skgl1Ab07pm6I8YclJHLUBrTCuSlpVshLB7UBL0EZnxbhJfilmSTTCgkcfRC63nnzpF2J3xdGWe+g012HEyxKEmQhFtB0cpvPOuixQjNb8dT1XlGKpcQHtbXDk3fN5ZXHNmAf13FtfQvLO45szCmuKrGZoMQ5/7wyd3NrMzYdaq+C/cfTbr3ZTtL0N6KLpvcrt0uqgAGTU8Lo6uGZowQ5r/XsszpJRWQ1F02V+GZGR3jA5DUVQzNGmGusuDpcUtU8oMEGfsbGOIoRePvjTNT8jg0V0eeBkS9OKcv8SMGB9SStqNh+aLDCnlcQlpfmvpBP7PR4UZ4l8/RKvLzNP/olkZ7Q+IqjiWztQIM7+udMkqF9DvAQBR0yAggHzfRgAAAABJRU5ErkJggg==",
+    "badges": [
+      "Bot",
+      "Contributor",
+      "Author"
+    ],
+    "login": "astral-automations-bot[bot]"
+  },
+  "createdAt": "2026-12-09T17:58:14Z",
+  "kind": "review-comment",
+  "linked": true,
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 9,
+    "context": "astral-sh/uv",
+    "ms": 0,
+    "origin": "posted",
+    "warnings": []
+  },
+  "thread": {
+    "body": {
+      "html": "<p dir=\"auto\"><strong>[P3] Redact signed wheel URLs in fatal variant metadata errors</strong></p>\n<p dir=\"auto\">With wheel variants enabled and no separate core metadata file, uv can issue a range GET for the wheel’s embedded <code class=\"notranslate\">variant.json</code>. If that request returns HTTP 5xx, this early return sends the full error chain to stderr. The previous per-version diagnostic displayed only <code class=\"notranslate\">Failed to read from zip file</code>. The outer metadata error redacts the URL, but the nested reqwest error prints its signing query, allowing a reader of shared CI logs to reuse a still-valid URL to download the private wheel. Strip the URL from the nested HTTP error while retaining its status for classification.</p>",
+      "origin": "markdown-endpoint"
+    },
+    "label": "resolved",
+    "path": "crates/uv-resolver/src/resolver/provider.rs",
+    "range": {
+      "end": "RIGHT",
+      "start": "RIGHT"
+    },
+    "rows": [
+      {
+        "html": "    <span class=\"pl-k\">if</span> !error<span class=\"pl-kos\">.</span><span class=\"pl-en\">is_user_failure</span><span class=\"pl-kos\">()</span> <span class=\"pl-kos\">{</span>",
+        "kind": "addition",
+        "right": 187
+      },
+      {
+        "html": "        <span class=\"pl-k\">return</span> <span class=\"pl-en\">Err</span><span class=\"pl-kos\">(</span>error<span class=\"pl-kos\">);</span>",
+        "kind": "addition",
+        "right": 188
+      }
+    ]
+  }
+}

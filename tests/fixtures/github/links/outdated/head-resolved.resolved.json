@@ -1,0 +1,36 @@
+{
+  "author": {
+    "avatar": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAC2klEQVR4nOyYTWsUTRDHq3t2n90QeMCDkKCGBF3fwDcEPXnQoxc/gAdP3jx61YM5CoIHPXuJNw9e/QISRHIMCyuiMZtARCESzep2l8xMT3VNTzc7Wc06h+mB5D+9VTM1Vb+t7p3G2ZkrUKUhM1EHFAiokQkQQmQy1ohYXjujjAvXAEDaBsRnpRRaezxD8+nDeM3KaJ6LmqE9MSSlSZ2UNtBDndb5a1PZmR0IQIlOy0OnoePtq++b738Wb4HoYwgRqagAoJROxdzp5s17B83kUEcNcyGldBQZnTrS8+TMmO6/W1/v7RZvUTM0NkOUusPHW0dONRMJnYttym0shJtwKhmi8Jtl+uTldnvapGBt9ddad1DsODmGaPbc1SnLDWMFEKwGq4XIMZQzY/r67QPE09Li1ofVH5SL6pas2gzZnCffcCO0BlNJ2NlWGz1T+KgJC2dahqGk1qiNe29lFzKeZo81pv/3YMcrXqoPUbFBWc+N3uD+jY+p58z8f49fL5iHyfehh7f6376qtA89eDl34lLTc1kWX83Q2Azx1FE+SaT9htYgKSV95PQhGQ9Tfa2RzHhPKixn6AbE+xAnjutkE0NB6FAf0skgl1Ab07pm6I8YclJHLUBrTCuSlpVshLB7UBL0EZnxbhJfilmSTTCgkcfRC63nnzpF2J3xdGWe+g012HEyxKEmQhFtB0cpvPOuixQjNb8dT1XlGKpcQHtbXDk3fN5ZXHNmAf13FtfQvLO45szCmuKrGZoMQ5/7wyd3NrMzYdaq+C/cfTbr3ZTtL0N6KLpvcrt0uqgAGTU8Lo6uGZowQ5r/XsszpJRWQ1F02V+GZGR3jA5DUVQzNGmGusuDpcUtU8oMEGfsbGOIoRePvjTNT8jg0V0eeBkS9OKcv8SMGB9SStqNh+aLDCnlcQlpfmvpBP7PR4UZ4l8/RKvLzNP/olkZ7Q+IqjiWztQIM7+udMkqF9DvAQBR0yAggHzfRgAAAABJRU5ErkJggg==",
+    "badges": [
+      "Bot",
+      "Contributor",
+      "Author"
+    ],
+    "login": "astral-automations-bot[bot]"
+  },
+  "createdAt": "2026-12-09T17:58:14Z",
+  "event": "COMMENT",
+  "kind": "review",
+  "linked": true,
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 5,
+    "context": "astral-sh/uv",
+    "ms": 0,
+    "origin": "markdown-endpoint",
+    "warnings": []
+  },
+  "reviewerIsAuthor": true,
+  "threads": [
+    {
+      "body": {
+        "html": "",
+        "origin": "markdown-endpoint"
+      },
+      "collapsed": true,
+      "label": "resolved",
+      "path": "crates/uv-resolver/src/resolver/provider.rs",
+      "rows": []
+    }
+  ]
+}

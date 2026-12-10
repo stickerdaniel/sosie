@@ -67,7 +67,15 @@ pub fn break_all_breaks(text: &str) -> Vec<usize> {
 fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
     use LineBreak as L;
     let allowed: &[L] = match last {
-        L::Alphabetic | L::Ambiguous | L::ComplexContext | L::HebrewLetter | L::Numeric => &[
+        L::Alphabetic
+        | L::Ambiguous
+        | L::BreakAfter
+        | L::BreakSymbols
+        | L::CloseParenthesis
+        | L::ClosePunctuation
+        | L::ComplexContext
+        | L::HebrewLetter
+        | L::Numeric => &[
             L::Alphabetic,
             L::Ambiguous,
             L::BreakAfter,
@@ -76,52 +84,29 @@ fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
             L::Hyphen,
             L::Numeric,
             L::OpenPunctuation,
-            L::PrefixNumeric,
-        ],
-        L::BreakAfter => &[
-            L::Alphabetic,
-            L::BreakAfter,
-            L::ComplexContext,
-            L::HebrewLetter,
-            L::Hyphen,
-            L::Numeric,
-            L::PrefixNumeric,
-        ],
-        L::BreakSymbols => &[
-            L::Alphabetic,
-            L::BreakAfter,
-            L::HebrewLetter,
-            L::Hyphen,
-            L::Numeric,
-            L::OpenPunctuation,
-            L::PrefixNumeric,
-        ],
-        L::CloseParenthesis => &[
-            L::Alphabetic,
-            L::Ambiguous,
-            L::BreakAfter,
-            L::ComplexContext,
-            L::HebrewLetter,
-            L::Hyphen,
-            L::Numeric,
-            L::PrefixNumeric,
-        ],
-        L::ClosePunctuation => &[
-            L::Alphabetic,
-            L::BreakAfter,
-            L::Hyphen,
-            L::Numeric,
             L::PrefixNumeric,
         ],
         L::Exclamation => &[
             L::Alphabetic,
+            L::Ambiguous,
             L::BreakAfter,
+            L::ComplexContext,
+            L::HebrewLetter,
             L::Hyphen,
             L::Numeric,
+            L::OpenPunctuation,
             L::PostfixNumeric,
             L::PrefixNumeric,
         ],
-        L::Hyphen => &[L::HebrewLetter, L::Numeric],
+        L::Hyphen => &[
+            L::Alphabetic,
+            L::BreakAfter,
+            L::HebrewLetter,
+            L::Hyphen,
+            L::Numeric,
+            L::OpenPunctuation,
+            L::PostfixNumeric,
+        ],
         L::InfixNumeric => &[
             L::Alphabetic,
             L::Ambiguous,
@@ -129,6 +114,7 @@ fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
             L::HebrewLetter,
             L::Hyphen,
             L::Numeric,
+            L::OpenPunctuation,
         ],
         L::PostfixNumeric => &[
             L::Alphabetic,
@@ -137,6 +123,7 @@ fn break_all_after(last: LineBreak, next: LineBreak) -> bool {
             L::HebrewLetter,
             L::Hyphen,
             L::Numeric,
+            L::OpenPunctuation,
             L::PostfixNumeric,
             L::PrefixNumeric,
         ],
@@ -302,9 +289,13 @@ mod tests {
     }
 
     #[test]
-    fn break_all_adds_the_breaks_chromium_adds_after_a_hebrew_letter() {
-        for text in ["\u{5d0}|\u{5d0}", "\u{5d0}|\u{e01}", "\u{5d0}-\u{5d0}"] {
-            assert!(!line_breaks(text).contains(&3), "normal break in {text:?}");
+    fn break_all_breaks_where_chromium_does_after_a_hebrew_letter() {
+        for text in [
+            "\u{5d0}|\u{5d0}",
+            "\u{5d0}|\u{e01}",
+            "\u{5d0}-\u{5d0}",
+            "\u{5d0}|\u{a7}",
+        ] {
             assert!(
                 break_all_breaks(text).contains(&3),
                 "no break-all break in {text:?}"

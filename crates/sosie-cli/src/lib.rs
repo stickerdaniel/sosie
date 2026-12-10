@@ -464,6 +464,7 @@ fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
         origin: Origin::Posted,
         surface: sosie_core::github::Surface::Issue,
         media: Default::default(),
+        linked: false,
     })
 }
 

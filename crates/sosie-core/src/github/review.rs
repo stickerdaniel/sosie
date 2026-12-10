@@ -1,7 +1,7 @@
 use super::code::{RowKind, Suggestion};
 use super::comment::{
-    box_width, ceil64, Chrome, CommentError, Labels, Page, Painter, Part, Role, Text, DARK,
-    LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
+    box_width, ceil64, outline, Chrome, CommentError, Labels, Page, Painter, Part, Role, Text,
+    DARK, LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
 };
 use super::markdown::{
     code_inlines, line_boxes, render_markdown_with, Geometry, LineBox, MediaSpent, Options, Report,
@@ -125,6 +125,42 @@ pub struct ThreadGeometry {
     pub markdown: Geometry,
     pub reactions: Option<ReactionGeometry>,
     pub replies: Vec<ReplyGeometry>,
+}
+
+impl ThreadGeometry {
+    fn moved(self, dx: f32) -> ThreadGeometry {
+        let at = |r: Rect| r.moved(dx, 0.0);
+        ThreadGeometry {
+            rect: at(self.rect),
+            header: at(self.header),
+            tag: self.tag.map(at),
+            label: self.label.map(at),
+            rows: self.rows.into_iter().map(at).collect(),
+            row_lines: self
+                .row_lines
+                .into_iter()
+                .map(|line| {
+                    line.into_iter()
+                        .map(|b| LineBox { x: b.x + dx, ..b })
+                        .collect()
+                })
+                .collect(),
+            comment_header: at(self.comment_header),
+            body: at(self.body),
+            markdown: self.markdown,
+            reactions: self.reactions.map(|r| r.moved(dx, 0.0)),
+            replies: self
+                .replies
+                .into_iter()
+                .map(|r| ReplyGeometry {
+                    header: at(r.header),
+                    body: at(r.body),
+                    reactions: r.reactions.map(|g| g.moved(dx, 0.0)),
+                    ..r
+                })
+                .collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1269,6 +1305,20 @@ pub fn render_thread(
         0.0,
         width,
     )?;
+    if opts.linked && !thread.collapsed {
+        let top = g.comment_header.y - GROUP_TOP;
+        let bottom = g
+            .replies
+            .first()
+            .map_or(g.rect.h - 1.0, |r| r.header.y - REPLY_TOP);
+        let group = p.rect(Rect {
+            x: 1.0,
+            y: top,
+            w: width - 2.0,
+            h: bottom - top,
+        });
+        p.items.push(outline(group, ctx.chrome.accent));
+    }
     let height = g.rect.h;
     finish(ctx, p, width, height, None, None, vec![g])
 }
@@ -1511,14 +1561,22 @@ pub fn render_review(
                 },
                 chrome.border,
             );
+            let edge = if opts.linked {
+                chrome.accent_border
+            } else {
+                chrome.border
+            };
             under.push(Item::Border {
                 shape: Shape {
                     rect: p.rect(rect),
                     radii: Radii::all(RADIUS),
                 },
                 width: 1.0,
-                color: chrome.border,
+                color: edge,
             });
+            if opts.linked {
+                under.push(outline(p.rect(rect), chrome.accent));
+            }
             let base = p.snap(top + p.origin);
             under.push(Item::Polygons {
                 polygons: vec![vec![
@@ -1526,7 +1584,7 @@ pub fn render_review(
                     [CARET_X, base - CARET],
                     [CARET_X + CARET, base + 0.5],
                 ]],
-                color: chrome.border,
+                color: edge,
             });
             under.push(Item::Polygons {
                 polygons: vec![vec![
@@ -1586,5 +1644,23 @@ pub fn render_review(
     items.append(&mut under);
     items.append(&mut p.items);
     p.items = items;
+    if opts.linked && body.is_some() {
+        for item in &mut p.items {
+            item.translate(1.0, 0.0);
+        }
+        for part in &mut p.parts {
+            part.rect = part.rect.moved(1.0, 0.0);
+        }
+        let summary = summary.moved(1.0, 0.0);
+        let body = body.map(|b| BodyGeometry {
+            rect: b.rect.moved(1.0, 0.0),
+            header: b.header.moved(1.0, 0.0),
+            body: b.body.moved(1.0, 0.0),
+            reactions: b.reactions.map(|r| r.moved(1.0, 0.0)),
+            ..b
+        });
+        let threads = threads.into_iter().map(|t| t.moved(1.0)).collect();
+        return finish(ctx, p, width + 2.0, height, Some(summary), body, threads);
+    }
     finish(ctx, p, width, height, Some(summary), body, threads)
 }

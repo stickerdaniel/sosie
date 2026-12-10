@@ -106,7 +106,7 @@ pub enum Item {
 }
 
 impl Rect {
-    fn moved(self, dx: f32, dy: f32) -> Rect {
+    pub(crate) fn moved(self, dx: f32, dy: f32) -> Rect {
         Rect {
             x: self.x + dx,
             y: self.y + dy,

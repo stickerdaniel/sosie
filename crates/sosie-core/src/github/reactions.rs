@@ -126,6 +126,23 @@ pub struct ReactionGeometry {
     pub all: Option<Rect>,
 }
 
+impl ReactionGeometry {
+    pub(crate) fn moved(self, dx: f32, dy: f32) -> ReactionGeometry {
+        ReactionGeometry {
+            row: self.row.moved(dx, dy),
+            pills: self
+                .pills
+                .into_iter()
+                .map(|p| Pill {
+                    rect: p.rect.moved(dx, dy),
+                    ..p
+                })
+                .collect(),
+            all: self.all.map(|r| r.moved(dx, dy)),
+        }
+    }
+}
+
 pub(crate) const ROW_HEIGHT: f32 = 26.0;
 pub(crate) const ROW_BOTTOM: f32 = 16.0;
 pub(crate) const ROW_GAP: f32 = 8.0;

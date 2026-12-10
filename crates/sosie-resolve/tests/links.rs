@@ -103,6 +103,7 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
                 "{key}"
             );
             assert_eq!(c.now, CLOCK, "{key}");
+            assert!(c.linked, "{key}");
             let pull = fixture["page"]["kind"] == "pull";
             assert_eq!(fetch.calls(), if pull { 2 } else { 3 }, "{key}");
             let cost = c.resolve.as_ref().unwrap();
@@ -142,7 +143,11 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
                 &opts,
             )
             .unwrap();
-            let drawn = draw::layout(&resolved, &fonts, &opts).unwrap();
+            let unlinked = Resolved::Comment(CommentSurface {
+                linked: false,
+                ..c.clone()
+            });
+            let drawn = draw::layout(&unlinked, &fonts, &opts).unwrap();
             let at = format!("{variant}/{key}");
             assert_eq!(drawn.list, gated.list, "{at}");
             assert_eq!(drawn.report, gated.report, "{at}");
@@ -805,4 +810,134 @@ fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
         "{:?}",
         drawn.report.warnings
     );
+}
+
+struct Scan<'a> {
+    pm: &'a sosie_core::Pixmap,
+    ring: &'a Value,
+}
+
+impl Scan<'_> {
+    fn px(&self, x: usize, y: usize) -> Value {
+        let i = (y * self.pm.width as usize + x) * 4;
+        let p = &self.pm.rgba[i..i + 3];
+        serde_json::json!(p)
+    }
+
+    fn ring(&self, x: usize, y: usize) -> bool {
+        self.px(x, y) == *self.ring
+    }
+
+    fn runs(&self, x: usize, mut y: usize, n: usize) -> Value {
+        let mut out: Vec<(Value, u32)> = Vec::new();
+        loop {
+            let c = self.px(x, y);
+            if let Some((_, count)) = out.last_mut().filter(|(last, _)| *last == c) {
+                *count += 1;
+            } else if out.len() == n {
+                break;
+            } else {
+                out.push((c, 1));
+            }
+            y += 1;
+        }
+        serde_json::json!(out)
+    }
+
+    fn reactions(&self, thread: bool) -> Value {
+        let (w, h) = (self.pm.width as usize, self.pm.height as usize);
+        let top = (0..h).find(|&y| self.ring(w / 2, y)).expect("no ring");
+        let left = (0..w)
+            .find(|&x| self.ring(x, top + 80))
+            .expect("no left ring");
+        let (dx, above) = if thread { (69, 24) } else { (38, 40) };
+        let x = left + 2 * dx;
+        let bottom = (top + 4..h)
+            .find(|&y| self.ring(x, y))
+            .expect("no lower ring");
+        let mut out: Vec<(Value, u32)> = Vec::new();
+        for y in bottom - above..bottom + 4 {
+            let c = self.px(x, y);
+            match out.last_mut() {
+                Some((last, count)) if *last == c => *count += 1,
+                _ => out.push((c, 1)),
+            }
+        }
+        serde_json::json!(out)
+    }
+
+    fn edges(&self, thread: bool) -> Value {
+        let (w, h) = (self.pm.width as usize, self.pm.height as usize);
+        let mid = w / 2;
+        let top = (0..h).find(|&y| self.ring(mid, y)).expect("no ring");
+        let y = top + 80;
+        let left = (0..w).find(|&x| self.ring(x, y)).expect("no left ring");
+        let right = (0..w)
+            .rev()
+            .find(|&x| self.ring(x, y))
+            .expect("no right ring");
+        let run = |f: &dyn Fn(usize) -> Value| Value::Array((0..6).map(f).collect());
+        let mut edges = serde_json::json!({
+            "top": run(&|i| self.px(mid, top + i)),
+            "left": run(&|i| self.px(left + i, y)),
+            "right": run(&|i| self.px(right - i, y)),
+        });
+        if thread {
+            let x = right - 16;
+            let bottom = (top + 4..h)
+                .find(|&y| self.ring(x, y))
+                .expect("no lower ring");
+            edges["bottom"] = run(&|i| self.px(x, bottom - 2 + i));
+            edges["avatar"] = serde_json::json!({
+                "top": self.runs(left + 51, top, 2),
+                "bottom": self.runs(left + 51, bottom - 4, 3),
+            });
+        }
+        edges
+    }
+}
+
+#[test]
+fn a_link_outlines_its_target_like_github() {
+    let fonts = fonts();
+    let limits = Limits::default();
+    let github = json("tests/fixtures/github/outline.json");
+    let description = Resolved::parse(&read(github["description"]["resolved"].as_str().unwrap()));
+    assert!(
+        matches!(description, Ok(Resolved::Markdown(_))),
+        "a description link resolves to a body without outline"
+    );
+    for (name, case) in github["cases"].as_object().unwrap() {
+        let resolved = Resolved::parse(&read(case["resolved"].as_str().unwrap())).unwrap();
+        for (variant, want) in case["variants"].as_object().unwrap() {
+            let (theme, width) = variant.split_once('-').unwrap();
+            let theme = if theme == "light" {
+                Theme::Light
+            } else {
+                Theme::Dark
+            };
+            let opts = Options::new(width.parse().unwrap(), theme);
+            let drawn = draw::layout(&resolved, &fonts, &opts).unwrap();
+            let at = format!("{name} {variant}");
+            assert_eq!(
+                drawn.report.width,
+                want["width"].as_f64().unwrap() as f32,
+                "{at}: surface width"
+            );
+            let pm = rasterize(&fonts, &drawn.list, 2.0, &limits).unwrap();
+            let scan = Scan {
+                pm: &pm,
+                ring: &want["ring"],
+            };
+            let mut edges = want["edges"].clone();
+            if let Some(avatar) = want.get("avatar") {
+                edges["avatar"] = avatar.clone();
+            }
+            let thread = name == "review-comment";
+            assert_eq!(scan.edges(thread), edges, "{at}");
+            if let Some(want) = want.get("reactions") {
+                assert_eq!(&scan.reactions(thread), want, "{at}: reaction row");
+            }
+        }
+    }
 }

@@ -45,6 +45,7 @@ pub struct Options {
     pub origin: Origin,
     pub surface: Surface,
     pub media: Media,
+    pub linked: bool,
 }
 
 impl Options {
@@ -59,6 +60,7 @@ impl Options {
             origin: Origin::Posted,
             surface: Surface::Issue,
             media: Media::default(),
+            linked: false,
         }
     }
 }

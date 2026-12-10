@@ -9,6 +9,7 @@
   },
   "createdAt": "2026-12-05T02:00:00Z",
   "kind": "review-comment",
+  "linked": true,
   "now": "2026-12-06T12:00:00Z",
   "resolve": {
     "calls": 8,

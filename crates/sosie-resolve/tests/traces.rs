@@ -648,7 +648,7 @@ fn the_review_spec_trace_replays_to_its_file() {
     t.check("review-spec");
 }
 
-const OUTDATED: [(&str, &str, bool); 10] = [
+const OUTDATED: [(&str, &str, bool); 14] = [
     (
         "a-review",
         "https://github.com/vercel/next.js/pull/103084#pullrequestreview-6257903771",
@@ -698,6 +698,26 @@ const OUTDATED: [(&str, &str, bool); 10] = [
         "head-replies-anonymous",
         "https://github.com/vercel/next.js/pull/103129#pullrequestreview-6267860873",
         false,
+    ),
+    (
+        "head-moved-down",
+        "https://github.com/cli/cli/pull/15223#discussion_r4790118764",
+        true,
+    ),
+    (
+        "head-moved-up",
+        "https://github.com/vercel/next.js/pull/102800#discussion_r4849240021",
+        true,
+    ),
+    (
+        "head-same-line",
+        "https://github.com/cli/cli/pull/15111#discussion_r4637568826",
+        true,
+    ),
+    (
+        "head-same-line-added",
+        "https://github.com/astral-sh/uv/pull/23643#discussion_r4859490143",
+        true,
     ),
 ];
 
@@ -768,6 +788,39 @@ fn head_threads_show_the_state_and_comments_github_shows() {
                 case["collapsed"].as_bool().unwrap(),
                 case["comments"].as_u64().unwrap()
             ),
+            "{name} at {} {}",
+            case["width"],
+            case["theme"]
+        );
+    }
+}
+
+#[test]
+fn head_threads_written_on_an_older_commit_show_the_rows_github_shows() {
+    let measured: Value = serde_json::from_slice(
+        &std::fs::read(repo_root().join("tests/fixtures/github/head-hunks.json")).unwrap(),
+    )
+    .unwrap();
+    for case in measured["cases"].as_array().unwrap() {
+        let link = case["link"].as_str().unwrap();
+        let (name, ..) = OUTDATED.iter().find(|(_, l, _)| *l == link).unwrap();
+        let (fetch, clock) = replay(&outdated_dir().join(format!("{name}.json")));
+        let thread = link_trace(link, &fetch, &clock).output()["thread"].clone();
+        let rows: Vec<Value> = thread["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| json!([r["left"], r["right"], r["kind"]]))
+            .collect();
+        let suggestion: Vec<Value> = thread["suggestions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|s| s.as_array().unwrap().iter().map(|r| r["number"].clone()))
+            .collect();
+        assert_eq!(
+            (json!(rows), json!(suggestion)),
+            (case["rows"].clone(), case["suggestion"].clone()),
             "{name} at {} {}",
             case["width"],
             case["theme"]

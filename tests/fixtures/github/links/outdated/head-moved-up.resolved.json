@@ -1,0 +1,76 @@
+{
+  "author": {
+    "avatar": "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",
+    "badges": [
+      "Member"
+    ],
+    "login": "sokra"
+  },
+  "createdAt": "2026-12-08T23:23:18Z",
+  "kind": "review-comment",
+  "linked": true,
+  "now": "2026-12-10T00:00:00Z",
+  "resolve": {
+    "calls": 9,
+    "context": "vercel/next.js",
+    "ms": 0,
+    "origin": "posted",
+    "warnings": []
+  },
+  "thread": {
+    "body": {
+      "html": "<blockquote>\n<p dir=\"auto\">😖 <strong>Bad user experience</strong> Two emitted names that normalize to the same path collapse silently</p>\n<p dir=\"auto\"><strong>Verification:</strong> 🐛 Verified</p>\n<p dir=\"auto\">Within one transform, names are only deduplicated by the raw string in JS (a <code class=\"notranslate\">Map</code> keyed by name). On the Rust side, <code class=\"notranslate\">?query</code> stripping (and backslash normalization on Windows) can map two different names to one path, e.g. <code class=\"notranslate\">x.txt?v=1</code> and <code class=\"notranslate\">x.txt?v=2</code>, or <code class=\"notranslate\">a\\b</code> and <code class=\"notranslate\">a/b</code> on Windows. <code class=\"notranslate\">by_path.extend(own)</code> then keeps only the last one, and <code class=\"notranslate\">emit_assets</code> never sees the other, so no <code class=\"notranslate\">EmitConflictIssue</code> fires even when the contents differ. Different modules emitting the same path <em>with different content</em> is an error, but the same module doing so through query or backslash variants is silently resolved. That's a minor inconsistency. It matches webpack's \"overwrite\" semantics within a compilation, so it's acceptable, but the cross-module rule is stricter.</p>\n<details><summary>Evidence</summary>\n<ul dir=\"auto\">\n<li><code class=\"notranslate\">emitted_output.rs</code> lines 76–79 normalize names, and line 134 does <code class=\"notranslate\">by_path.extend(own)</code> into an <code class=\"notranslate\">FxIndexMap</code>, so the last entry for a duplicate key wins.</li>\n<li>Unit test <code class=\"notranslate\">emit-file.test.ts</code> lines 55–61 shows both <code class=\"notranslate\">nested\\asset.txt</code> and <code class=\"notranslate\">nested/asset.txt</code> reach Rust.</li>\n<li>The intentional query case is tested in <code class=\"notranslate\">webpack-loader-emit-file.test.ts</code> lines 96–105 with identical content.</li>\n</ul>\n</details>\n</blockquote>",
+      "origin": "markdown-endpoint"
+    },
+    "path": "turbopack/crates/turbopack-core/src/emitted_output.rs",
+    "range": {
+      "end": "RIGHT",
+      "start": "RIGHT"
+    },
+    "reactions": {
+      "+1": 1
+    },
+    "rows": [
+      {
+        "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> by_path = <span class=\"pl-smi\">FxIndexMap</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">default</span><span class=\"pl-kos\">();</span>",
+        "kind": "addition",
+        "right": 130
+      },
+      {
+        "html": "    <span class=\"pl-k\">for</span> asset <span class=\"pl-k\">in</span> inner<span class=\"pl-kos\">.</span><span class=\"pl-en\">all_assets</span><span class=\"pl-kos\">().</span><span class=\"pl-k\">await</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">()</span> <span class=\"pl-kos\">{</span>",
+        "kind": "addition",
+        "right": 131
+      },
+      {
+        "html": "        by_path<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>asset<span class=\"pl-kos\">.</span><span class=\"pl-en\">path</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">owned</span><span class=\"pl-kos\">().</span><span class=\"pl-k\">await</span>?<span class=\"pl-kos\">,</span> <span class=\"pl-c1\">*</span>asset<span class=\"pl-kos\">);</span>",
+        "kind": "addition",
+        "right": 132
+      },
+      {
+        "html": "    <span class=\"pl-kos\">}</span>",
+        "kind": "addition",
+        "right": 133
+      },
+      {
+        "html": "    by_path<span class=\"pl-kos\">.</span><span class=\"pl-en\">extend</span><span class=\"pl-kos\">(</span>own<span class=\"pl-kos\">);</span>",
+        "kind": "addition",
+        "right": 134
+      },
+      {
+        "html": "    <span class=\"pl-en\">Ok</span><span class=\"pl-kos\">(</span><span class=\"pl-smi\">OutputAssetsWithReferenced</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">from_assets</span><span class=\"pl-kos\">(</span><span class=\"pl-smi\">Vc</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">cell</span><span class=\"pl-kos\">(</span>",
+        "kind": "addition",
+        "right": 135
+      },
+      {
+        "html": "        by_path<span class=\"pl-kos\">.</span><span class=\"pl-en\">into_values</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">collect</span><span class=\"pl-kos\">(),</span>",
+        "kind": "addition",
+        "right": 136
+      },
+      {
+        "html": "    <span class=\"pl-kos\">)))</span>",
+        "kind": "addition",
+        "right": 137
+      }
+    ]
+  }
+}

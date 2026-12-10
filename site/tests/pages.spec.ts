@@ -97,6 +97,52 @@ test("each trust page draws its text in Sosie Sans only, the ü of the address i
   }
 });
 
+test("every install command draws in JetBrains Mono only", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium reports the platform font of a node");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  await visit(page, "/", "light", 1440);
+  const tabs = await page.locator("#install").getByRole("tab").all();
+  expect(tabs.length).toBeGreaterThan(0);
+  for (const tab of tabs) {
+    await tab.click();
+    await page.evaluate(() => document.fonts.ready);
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+    const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "#install [role=tabpanel]:not([hidden]) :is(code, code *)" });
+    const families = new Set<string>();
+    for (const nodeId of nodeIds) for (const font of (await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts) families.add(font.familyName);
+    expect([...families], await tab.innerText()).toEqual(["JetBrains Mono"]);
+  }
+});
+
+test("every page asks the site fonts only for weights and widths their files hold", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "one engine suffices for the computed styles of the page's own CSS");
+  for (const path of ["/", ...TRUST, "/no-such-page"]) {
+    await visit(page, path, "light", 1440);
+    const misses = await page.evaluate(() => {
+      const span = (value: string) => {
+        const [low, high = low] = value.replace("normal", "100%").split(" ").map(parseFloat);
+        return (at: number) => at >= low! && at <= high!;
+      };
+      const faces = [...document.fonts].filter((face) => !face.family.endsWith('Fallback"'));
+      const found = new Set<string>();
+      for (const element of document.querySelectorAll("body *")) {
+        if (![...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue;
+        const style = getComputedStyle(element);
+        const family = style.fontFamily.split(",")[0]!.replaceAll('"', "").trim();
+        const weight = parseFloat(style.fontWeight);
+        const stretch = parseFloat(style.fontStretch);
+        const own = faces.filter((face) => face.family.replaceAll('"', "") === family);
+        const held = own.length > 0 && own.every((face) => span(face.weight)(weight) && span(face.stretch)(stretch));
+        if (!held) found.add(`${family} ${style.fontWeight} ${style.fontStretch}`);
+      }
+      return [...found];
+    });
+    expect(misses, path).toEqual([]);
+  }
+});
+
 test("the footer leads to each trust page, and Contact and Privacy name the operator's address", async ({ page }) => {
   await visit(page, "/", "light", 1440);
   for (const [label, path] of [["About", "/about"], ["Contact", "/contact"], ["Privacy", "/privacy"]] as const) {

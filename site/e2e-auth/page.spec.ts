@@ -136,4 +136,18 @@ test.describe("sign-in in the page", () => {
     expect(auth.proxy.count("/auth/exchange")).toBe(0);
     expect(await observe(page.context())).toMatchObject({});
   });
+
+  test("an exchange whose sign-in marker never arrives reports an incomplete sign-in", async ({ page, auth, api }) => {
+    await open(page);
+    rateLimited(api);
+    await submit(page);
+    await refusal(page);
+    auth.proxy.always("/auth/exchange", (cookies) => cookies.filter((cookie) => !cookie.startsWith("sosie_signed_in=")));
+    rateLimited(api);
+    await authorize(page, () => control(page, "sign-in").dispatchEvent("click"));
+    await landed(page);
+    await expect(tab(page)).toHaveAttribute("data-auth-notice", "incomplete", { timeout: 15_000 });
+    await expect(page.getByText("Sign-in did not complete, try again.")).toBeVisible();
+    expect(await page.evaluate(async () => (await navigator.locks.query()).held?.length ?? 0)).toBe(0);
+  });
 });

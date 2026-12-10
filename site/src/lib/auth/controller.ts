@@ -540,7 +540,11 @@ export function createController(deps: Deps) {
           return;
         }
         const marker = deps.jar.read().marker;
-        if (marker && generation === lifeGeneration) {
+        if (!marker) {
+          notice = "incomplete";
+          return;
+        }
+        if (generation === lifeGeneration) {
           tab = { kind: "restoring", sid: marker };
           const restored = await hold(generation, (markSent) => restorePayload(generation, marker, markSent));
           if (restored.kind !== "ran" && tab.kind === "restoring") tab = { kind: "anon" };

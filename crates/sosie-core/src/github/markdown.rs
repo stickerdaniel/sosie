@@ -399,7 +399,7 @@ struct Line {
 
 #[derive(Clone, Copy, Default)]
 struct Decorations {
-    underline: Option<Rgba>,
+    underline: Option<Underline>,
     strike: Option<Line>,
     code_strike: Option<Line>,
 }
@@ -553,6 +553,26 @@ pub(crate) struct SyntaxLook {
     pub background: Option<Rgba>,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Underline {
+    pub color: Rgba,
+    pub auto: bool,
+}
+
+impl Underline {
+    pub(crate) fn gap(self, size: f32, scale: f32) -> f32 {
+        if self.auto {
+            (size / 20.0).ceil().max(1.0)
+        } else {
+            (rules::UNDERLINE_OFFSET * scale).round()
+        }
+    }
+}
+
+pub(crate) fn line_thickness(size: f32) -> f32 {
+    (size / 10.0).floor().max(1.0)
+}
+
 pub(crate) fn syntax_class(pal: &Palette, class: &str) -> &'static str {
     match class {
         "pl-s1" => "pl-s1",
@@ -602,6 +622,22 @@ pub(crate) fn syntax_look(pal: &Palette, stack: &[&str]) -> Option<SyntaxLook> {
     })
 }
 
+pub(crate) fn syntax_underline(pal: &Palette, stack: &[&str]) -> Option<Underline> {
+    (1..=stack.len()).rev().find_map(|end| {
+        let (class, _) = effective_class(&stack[..end]);
+        let rule = pal.syntax.iter().find(|s| s.class == class)?;
+        rule.underline.then_some(Underline {
+            color: rule.color,
+            auto: true,
+        })
+    })
+}
+
+pub(crate) struct CodeInlines {
+    pub inlines: Vec<Inline>,
+    pub underlines: Vec<Option<Underline>>,
+}
+
 pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
     let tail: Vec<Item> = items.drain(start..).collect();
     for item in tail {
@@ -644,15 +680,17 @@ pub(crate) fn code_inlines(
     word: Rgba,
     radius: f32,
     max_depth: usize,
-) -> Result<Vec<Inline>, LimitError> {
+) -> Result<CodeInlines, LimitError> {
     let runs = code::runs(html, max_depth).map_err(|depth| LimitError::Nesting {
         depth,
         max: max_depth,
     })?;
     let mut out = Vec::new();
+    let mut underlines = Vec::new();
     for run in runs {
         let mut style = base.clone();
         let stack: Vec<&str> = run.syntax.iter().map(|c| syntax_class(pal, c)).collect();
+        underlines.push(syntax_underline(pal, &stack));
         if let Some(look) = syntax_look(pal, &stack) {
             style.color = look.color;
             if let Some(w) = look.weight {
@@ -685,8 +723,12 @@ pub(crate) fn code_inlines(
             text: String::new(),
             style: base.clone(),
         });
+        underlines.push(None);
     }
-    Ok(out)
+    Ok(CodeInlines {
+        inlines: out,
+        underlines,
+    })
 }
 
 const SUGGESTION_MARGIN: f32 = 8.0;
@@ -1379,7 +1421,13 @@ impl<'a> Engine<'a> {
             .count();
         self.marker_at(&laid, top + pad, &ctx);
         self.items.push(Item::ClipText { rect: Some(rect) });
+        let start = self.items.len();
         self.paint(&laid, &para, x + pad, top + pad);
+        if clipped > 0 {
+            for item in &mut self.items[start..] {
+                *item = clip_fill(item.clone(), rect);
+            }
+        }
         self.items.push(Item::ClipText { rect: None });
         self.record_lines("pre", &laid, x + pad);
         self.underlay(
@@ -1761,7 +1809,10 @@ impl<'a> Engine<'a> {
     }
 
     fn code_para(&self, row: &CodeRow, ctx: &Ctx, word: Rgba) -> Result<Para, LimitError> {
-        let inlines = code_inlines(
+        let CodeInlines {
+            inlines,
+            underlines,
+        } = code_inlines(
             self.pal,
             &row.html,
             &self.style(ctx),
@@ -1769,10 +1820,13 @@ impl<'a> Engine<'a> {
             SUGGESTION_MARK_RADIUS * self.scale,
             self.max_depth,
         )?;
-        let deco = inlines
-            .iter()
-            .map(|_| Deco {
-                decorations: Decorations::default(),
+        let deco = underlines
+            .into_iter()
+            .map(|underline| Deco {
+                decorations: Decorations {
+                    underline,
+                    ..Decorations::default()
+                },
                 shift: 0.0,
             })
             .collect();
@@ -2011,6 +2065,9 @@ impl<'a> Engine<'a> {
                 color,
             });
         }
+        if let Some(underline) = syntax_underline(self.pal, &c.syntax) {
+            c.decorations.underline = Some(underline);
+        }
     }
 
     fn text(&mut self, t: &str, ctx: &Ctx, para: &mut Para) {
@@ -2143,7 +2200,10 @@ impl<'a> Engine<'a> {
                 if self.tree.has_class(id, "commit-link") {
                     c.weight = 400;
                 }
-                c.decorations.underline = Some(c.color);
+                c.decorations.underline = Some(Underline {
+                    color: c.color,
+                    auto: false,
+                });
             }
             "g-emoji" => {
                 c.font = Font::Emoji;
@@ -2609,8 +2669,12 @@ impl<'a> Engine<'a> {
                 let ascent = face.rounded_metrics(style.size, self.dpr > 1.0).0;
                 let origin = self.snap(baseline + seg.parent) - seg.parent;
                 let text_top = origin - ascent;
-                let underline_offset = (rules::UNDERLINE_OFFSET * self.scale).round();
-                let underline_top = self.snap(text_top + (ascent + underline_offset));
+                let underline = underline.map(|u| {
+                    (
+                        u,
+                        self.snap(text_top + (ascent + u.gap(style.size, self.scale))),
+                    )
+                });
                 let mut fill = |l: Line, top: f32| {
                     self.items.push(Item::Fill {
                         shape: Shape {
@@ -2618,21 +2682,21 @@ impl<'a> Engine<'a> {
                                 x: x + seg.x0,
                                 y: top,
                                 w: seg.x1 - seg.x0,
-                                h: (l.size / 10.0).floor().max(1.0),
+                                h: line_thickness(l.size),
                             },
                             radii: Radii::default(),
                         },
                         color: l.color,
                     });
                 };
-                if let Some(color) = underline {
+                if let Some((u, top)) = underline {
                     fill(
                         Line {
-                            color,
+                            color: u.color,
                             size: style.size,
                             ascent,
                         },
-                        underline_top,
+                        top,
                     );
                 }
                 let text_top_page =

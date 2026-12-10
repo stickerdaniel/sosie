@@ -9,7 +9,7 @@ use sosie_core::github::{
     body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
     Warning, WarningCode,
 };
-use sosie_core::{Fonts, Item, Theme};
+use sosie_core::{rasterize, FaceId, Fonts, Item, Limits, Rect, Theme};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -84,12 +84,13 @@ fn alert(body: &str) -> String {
 }
 
 fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
-    row_and_suggestion(&all_fonts(), html, Theme::Light, 800.0)
+    row_and_suggestion(&all_fonts(), "src/lib.rs", html, Theme::Light, 800.0)
         .map(|(_, warnings)| coded(&warnings, WarningCode::UnknownElement))
 }
 
 fn row_and_suggestion(
     fonts: &Fonts,
+    path: &str,
     html: &str,
     theme: Theme,
     width: f32,
@@ -120,7 +121,7 @@ fn row_and_suggestion(
     };
     let diff = Thread {
         reactions: Default::default(),
-        path: "src/lib.rs",
+        path,
         rows: &rows,
         range: None,
         label: None,
@@ -131,7 +132,7 @@ fn row_and_suggestion(
     };
     let suggested = Thread {
         reactions: Default::default(),
-        path: "src/lib.rs",
+        path,
         rows: &[],
         range: None,
         label: None,
@@ -189,10 +190,7 @@ fn heading_token_stacks_draw_like_github() {
         let filled = ["light", "dark"]
             .iter()
             .any(|t| case[t].get("background").is_some());
-        let underlined = ["light", "dark"]
-            .iter()
-            .any(|t| case[t]["decoration"] == "underline");
-        let reviewed = stack[0] == "pl-mh" && !filled && !underlined;
+        let reviewed = stack[0] == "pl-mh" && !filled;
         for (theme, name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
             let look = &case[name];
             let channel = |i: usize| look["color"][i].as_u64().unwrap() as u8;
@@ -214,7 +212,9 @@ fn heading_token_stacks_draw_like_github() {
                     BTreeSet::from([(color, file)]),
                     "{stack:?} {name} {width}"
                 );
-                for (items, warnings) in row_and_suggestion(&fonts, &spans, theme, width) {
+                for (items, warnings) in
+                    row_and_suggestion(&fonts, "src/lib.rs", &spans, theme, width)
+                {
                     let lost = coded(&warnings, WarningCode::UnknownElement);
                     assert!(lost.is_empty(), "{stack:?} {name}: {lost:?}");
                     assert!(
@@ -226,7 +226,150 @@ fn heading_token_stacks_draw_like_github() {
             }
         }
     }
-    assert_eq!(drawn, 4 * 14);
+    assert_eq!(drawn, 4 * 15);
+}
+
+fn underlined_lines(items: &[Item], dpr: f32, below: f32, thickness: f32) -> Vec<(usize, [u8; 3])> {
+    let step = |face: &FaceId, size: f32| {
+        items.iter().find_map(|item| match item {
+            Item::Glyphs {
+                face: f,
+                size: s,
+                glyphs,
+                ..
+            } if f == face && *s == size && glyphs.len() > 1 => Some(glyphs[1].x - glyphs[0].x),
+            _ => None,
+        })
+    };
+    let glyphs: Vec<(f32, f32, f32)> = items
+        .iter()
+        .flat_map(|item| match item {
+            Item::Glyphs {
+                face,
+                size,
+                x,
+                baseline,
+                glyphs,
+                ..
+            } => {
+                let advance = step(face, *size).unwrap_or(0.0);
+                glyphs
+                    .iter()
+                    .map(|g| (x + g.x, x + g.x + advance, (baseline * dpr + 0.5).floor()))
+                    .collect()
+            }
+            _ => Vec::new(),
+        })
+        .collect();
+    let mut lines: Vec<(usize, [u8; 3])> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fill { shape, color } | Item::ClippedFill { shape, color, .. }
+                if (shape.rect.h * dpr).round() == thickness =>
+            {
+                let r = shape.rect;
+                let top = (r.y * dpr).round();
+                let cells: Vec<(f32, f32)> = glyphs
+                    .iter()
+                    .filter(|&&(x0, x1, base)| top - base == below && x0 < r.x + r.w && x1 > r.x)
+                    .map(|&(x0, x1, _)| (x0, x1))
+                    .collect();
+                let start = cells.iter().map(|c| c.0).fold(f32::INFINITY, f32::min);
+                let end = cells.iter().map(|c| c.1).fold(f32::NEG_INFINITY, f32::max);
+                assert!(
+                    cells.is_empty()
+                        || ((start - r.x).abs() < 0.01 && (end - r.x - r.w).abs() < 0.01),
+                    "underline {}..{} under glyphs {start}..{end}",
+                    r.x,
+                    r.x + r.w
+                );
+                (!cells.is_empty()).then_some((cells.len(), [color.r, color.g, color.b]))
+            }
+            _ => None,
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
+#[test]
+fn corl_underlines_draw_like_github() {
+    let fonts = all_fonts();
+    let measured: Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/fixtures/github/corl-underline.json")).unwrap(),
+    )
+    .unwrap();
+    let dpr = measured["dpr"].as_f64().unwrap() as f32;
+    let mut checked = 0;
+    for case in measured["cases"].as_array().unwrap() {
+        let key = case["key"].as_str().unwrap();
+        for (variant, spans) in case["variants"].as_object().unwrap() {
+            let (name, width) = variant.split_once('-').unwrap();
+            let theme = if name == "dark" {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            let width: f32 = width.parse().unwrap();
+            let spans = spans.as_array().unwrap();
+            let shown = spans
+                .iter()
+                .flat_map(|s| s["lines"].as_array().unwrap())
+                .find(|l| l.get("below").is_some())
+                .unwrap();
+            let px = |field: &str| shown[field].as_f64().unwrap() as f32;
+            let (below, thickness) = (px("below"), px("thickness"));
+            let mut want: Vec<(usize, [u8; 3])> = spans
+                .iter()
+                .flat_map(|s| {
+                    let c = |i: usize| s["color"][i].as_u64().unwrap() as u8;
+                    let color = [c(0), c(1), c(2)];
+                    s["lines"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(move |l| (l["text"].as_str().unwrap().len(), color))
+                })
+                .collect();
+            want.sort();
+            let (items, warnings) = match key {
+                "markdown-block" => {
+                    let out = render_markdown(
+                        &fonts,
+                        case["markdownHtml"].as_str().unwrap(),
+                        &Options {
+                            dpr,
+                            origin: Origin::MarkdownEndpoint,
+                            ..Options::new(width, theme)
+                        },
+                    )
+                    .unwrap();
+                    (out.list.items, out.report.warnings)
+                }
+                _ => {
+                    let path = case["path"].as_str().unwrap();
+                    let html = case["rows"][0]["html"].as_str().unwrap();
+                    let [row, suggestion] = row_and_suggestion(&fonts, path, html, theme, width);
+                    if key == "diff-row" {
+                        row
+                    } else {
+                        suggestion
+                    }
+                }
+            };
+            assert!(
+                coded(&warnings, WarningCode::UnknownElement).is_empty(),
+                "{key} {variant}"
+            );
+            assert_eq!(
+                underlined_lines(&items, dpr, below, thickness),
+                want,
+                "{key} {variant}"
+            );
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 3 * 4);
 }
 
 #[test]
@@ -837,4 +980,65 @@ fn every_github_fixture_holds_only_reviewed_markup() {
     }
     assert!(checked > 1_000, "{checked} HTML fields");
     assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn corl_underlines_end_at_the_edge_of_an_overflowing_block() {
+    let fonts = all_fonts();
+    let measured: Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/fixtures/github/corl-underline.json")).unwrap(),
+    )
+    .unwrap();
+    let dpr = 2.0;
+    let out = render_markdown(
+        &fonts,
+        measured["cases"][0]["markdownHtml"].as_str().unwrap(),
+        &Options {
+            dpr,
+            origin: Origin::MarkdownEndpoint,
+            ..Options::new(390.0, Theme::Light)
+        },
+    )
+    .unwrap();
+    let underline = |item: &Item| {
+        matches!(item, Item::Fill { shape, color } | Item::ClippedFill { shape, color, .. }
+            if shape.rect.h == 1.0 && [color.r, color.g, color.b] == [10, 48, 105])
+    };
+    let mut bare = out.list.clone();
+    bare.items.retain(|item| !underline(item));
+    let limits = Limits::default();
+    let drawn = rasterize(&fonts, &out.list, dpr, &limits).unwrap();
+    let plain = rasterize(&fonts, &bare, dpr, &limits).unwrap();
+    let blocks: Vec<Rect> = out
+        .list
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::ClipText { rect: Some(r) } => Some(*r),
+            _ => None,
+        })
+        .collect();
+    let overflowing = blocks.iter().filter(|block| {
+        out.list.items.iter().any(|item| match item {
+            Item::Fill { shape, .. } | Item::ClippedFill { shape, .. } if underline(item) => {
+                shape.rect.y >= block.y && shape.rect.x + shape.rect.w > block.x + block.w
+            }
+            _ => false,
+        })
+    });
+    let mut checked = 0;
+    for block in overflowing {
+        let rows = (block.y * dpr).round() as u32..((block.y + block.h) * dpr).round() as u32;
+        let changed: Vec<u32> = rows
+            .flat_map(|y| (0..drawn.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| drawn.pixel(x, y) != plain.pixel(x, y))
+            .map(|(x, _)| x)
+            .collect();
+        assert_eq!(
+            changed.iter().max().map(|x| x + 1),
+            Some(((block.x + block.w) * dpr).round() as u32)
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
 }

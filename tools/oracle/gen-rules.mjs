@@ -78,7 +78,7 @@ const SYNTAX = [
   ["pl-mdr", "meta-diff-range", null, 700],
   ["pl-ba", "brackethighlighter-angle"],
   ["pl-sg", "sublimelinter-gutter-mark"],
-  ["pl-corl", "constant-other-reference-link"],
+  ["pl-corl", "constant-other-reference-link", null, null, null, true],
 ];
 
 const body = layout("body", ["height", "verticalAlign", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "listStyleType"]);
@@ -183,10 +183,10 @@ function palette(theme) {
   const v = `${theme}-800`;
   const issue = captured[v].issue;
   const c = (name, prop = "color") => rgba(color(issue[name][prop]));
-  const syntax = SYNTAX.map(([cls, text, bg, weight, italic]) => {
+  const syntax = SYNTAX.map(([cls, text, bg, weight, italic, underline]) => {
     const fg = hex(t[`color-prettylights-syntax-${text}`]);
     const back = bg ? `Some(${rgba(hex(t[`color-prettylights-syntax-${bg}`]))})` : "None";
-    return `        Syntax { class: "${cls}", color: ${rgba(fg)}, background: ${back}, weight: ${weight ?? 400}, italic: ${italic ?? false} },`;
+    return `        Syntax { class: "${cls}", color: ${rgba(fg)}, background: ${back}, weight: ${weight ?? 400}, italic: ${italic ?? false}, underline: ${underline ?? false} },`;
   });
   const alerts = ALERTS.map(([kind, token, icon]) => `        Alert { class: "markdown-alert-${kind}", icon: octicon::${icon}, border: ${rgba(hex(t[`borderColor-${token}-emphasis`]))}, title: ${rgba(hex(t[`fgColor-${token}`]))} },`).join("\n");
   return `pub(crate) const ${theme.toUpperCase()}: Palette = Palette {
@@ -225,8 +225,9 @@ function checkSyntax() {
         const theme = variant.split("-")[0];
         const want = entry ? hex(tokens[theme][`color-prettylights-syntax-${entry[1]}`]) : color(rules["highlight pre"]?.color ?? r.color);
         if (JSON.stringify(color(r.color)) !== JSON.stringify(want)) problems.push(`${variant} ${cls}: captured ${r.color}, table ${want}`);
+        if ((r.textDecorationLine === "underline") !== Boolean(entry?.[5])) problems.push(`${variant} ${cls}: captured ${r.textDecorationLine}, table underline ${Boolean(entry?.[5])}`);
       }
-  if (problems.length) throw new Error(`syntax colors differ from the capture:\n${problems.join("\n")}`);
+  if (problems.length) throw new Error(`syntax looks differ from the capture:\n${problems.join("\n")}`);
 }
 
 checkSyntax();
@@ -250,6 +251,7 @@ pub(crate) struct Syntax {
     pub background: Option<Rgba>,
     pub weight: u16,
     pub italic: bool,
+    pub underline: bool,
 }
 
 pub(crate) struct Alert {

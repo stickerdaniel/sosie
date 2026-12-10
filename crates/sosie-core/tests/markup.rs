@@ -9,7 +9,7 @@ use sosie_core::github::{
     body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
     Warning, WarningCode,
 };
-use sosie_core::{FaceId, Fonts, Item, Theme};
+use sosie_core::{rasterize, FaceId, Fonts, Item, Limits, Rect, Theme};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -980,4 +980,65 @@ fn every_github_fixture_holds_only_reviewed_markup() {
     }
     assert!(checked > 1_000, "{checked} HTML fields");
     assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn corl_underlines_end_at_the_edge_of_an_overflowing_block() {
+    let fonts = all_fonts();
+    let measured: Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/fixtures/github/corl-underline.json")).unwrap(),
+    )
+    .unwrap();
+    let dpr = 2.0;
+    let out = render_markdown(
+        &fonts,
+        measured["cases"][0]["markdownHtml"].as_str().unwrap(),
+        &Options {
+            dpr,
+            origin: Origin::MarkdownEndpoint,
+            ..Options::new(390.0, Theme::Light)
+        },
+    )
+    .unwrap();
+    let underline = |item: &Item| {
+        matches!(item, Item::Fill { shape, color } | Item::ClippedFill { shape, color, .. }
+            if shape.rect.h == 1.0 && [color.r, color.g, color.b] == [10, 48, 105])
+    };
+    let mut bare = out.list.clone();
+    bare.items.retain(|item| !underline(item));
+    let limits = Limits::default();
+    let drawn = rasterize(&fonts, &out.list, dpr, &limits).unwrap();
+    let plain = rasterize(&fonts, &bare, dpr, &limits).unwrap();
+    let blocks: Vec<Rect> = out
+        .list
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::ClipText { rect: Some(r) } => Some(*r),
+            _ => None,
+        })
+        .collect();
+    let overflowing = blocks.iter().filter(|block| {
+        out.list.items.iter().any(|item| match item {
+            Item::Fill { shape, .. } | Item::ClippedFill { shape, .. } if underline(item) => {
+                shape.rect.y >= block.y && shape.rect.x + shape.rect.w > block.x + block.w
+            }
+            _ => false,
+        })
+    });
+    let mut checked = 0;
+    for block in overflowing {
+        let rows = (block.y * dpr).round() as u32..((block.y + block.h) * dpr).round() as u32;
+        let changed: Vec<u32> = rows
+            .flat_map(|y| (0..drawn.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| drawn.pixel(x, y) != plain.pixel(x, y))
+            .map(|(x, _)| x)
+            .collect();
+        assert_eq!(
+            changed.iter().max().map(|x| x + 1),
+            Some(((block.x + block.w) * dpr).round() as u32)
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
 }

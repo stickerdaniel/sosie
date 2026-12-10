@@ -45,7 +45,7 @@ export const ERROR_COPY: Record<string, string> = {
   "auth-unavailable": "The GitHub sign-in is temporarily unavailable. Retry, or sign out to continue without it.",
   "rate-limited-secondary": "GitHub asked for a pause after too many requests in a short time.",
   forbidden: "GitHub refused access to this link.",
-  "not-found-or-private": "GitHub found nothing public at this link. Private repositories need sign-in, which the demo does not offer.",
+  "not-found-or-private": "GitHub found nothing public at this link. The demo reads only public repositories.",
   "login-required": "GitHub only shows this to signed-in users.",
   "github-status": "GitHub answered with an error.",
   "github-answer": "GitHub's answer did not have the expected shape.",

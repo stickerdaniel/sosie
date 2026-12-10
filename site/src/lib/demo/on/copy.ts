@@ -92,7 +92,7 @@ const warningCopy = (code: string): string => (Object.hasOwn(WARNING_COPY, code)
 
 const NEED_SIGN_IN: readonly string[] = ["reactions-unknown", "thread-state-unknown"] satisfies (keyof typeof WARNING_COPY)[];
 
-export const SIGN_IN_WARNING = "Reactions and resolved threads need a GitHub sign-in. This image shows none and draws every thread open.";
+export const SIGN_IN_WARNING = "Review reactions and resolved threads need a GitHub sign-in. This image shows no review reactions and draws every thread open.";
 
 export function warningLines(codes: readonly string[], signedIn: boolean, narrow: boolean): string[] {
   const merged = !signedIn && NEED_SIGN_IN.every((code) => codes.includes(code));

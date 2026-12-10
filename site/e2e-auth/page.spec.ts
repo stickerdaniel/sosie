@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { type Exchange, type Mock, sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
 import { authorize, counted, expect, landed, observe, refusal, storageReads, test } from "./fixtures.ts";
@@ -12,7 +12,7 @@ const LINK = "link" in COMMENT.input ? COMMENT.input.link : "";
 const REVIEW = JSON.parse(readFileSync("../tests/fixtures/github/links/outdated/b-mixed.json", "utf8")) as { input: { link: string }; exchanges: Exchange[] };
 const GRAPHQL = "https://api.github.com/graphql";
 
-type Drawn = { reactions?: Record<string, number>; threads: Array<{ label?: string; collapsed?: boolean }> };
+type Drawn = { reactions?: Record<string, number>; threads: Array<{ label?: string; collapsed?: boolean; reactions?: Record<string, number> }> };
 
 const review = (page: Page) => page.locator("[data-demo-image]").and(page.getByAltText(/^Review drawn/));
 const warnings = (page: Page) => page.locator('[data-demo-banner="warnings"] li');
@@ -178,13 +178,28 @@ test.describe("sign-in in the page", () => {
     expect(await page.evaluate(async () => (await navigator.locks.query()).held?.length ?? 0)).toBe(0);
   });
 
-  test("a signed-out review shows one sign-in line in place of the reaction and thread state warnings", async ({ page, api }) => {
+  test("a signed-out review shows one sign-in line in place of the reaction and thread state warnings, with its thread reactions drawn", async ({ page, api }) => {
+    const link = "link" in CANARY.input ? CANARY.input.link : "";
+    const reviewId = Number(link.split("pullrequestreview-")[1]);
+    const exchanges = CANARY.exchanges.map((exchange) => {
+      if (!exchange.url.includes("/comments?") || !("text" in exchange.body)) return exchange;
+      const comments = JSON.parse(exchange.body.text) as Array<{ pull_request_review_id: number; reactions: Record<string, unknown> }>;
+      const own = comments.find((comment) => comment.pull_request_review_id === reviewId)!;
+      own.reactions = { ...own.reactions, "+1": 1, total_count: 1 };
+      return { ...exchange, body: { text: JSON.stringify(comments) } };
+    });
     await open(page);
-    api.handle(sequence(CANARY.exchanges));
-    await submit(page, "link" in CANARY.input ? CANARY.input.link : "");
+    api.handle(sequence(exchanges));
+    await submit(page, link);
     await expect(review(page)).toBeVisible({ timeout: 30_000 });
-    await expect(warnings(page)).toHaveText([WARNING_COPY["overflow-clipped"], SIGN_IN_WARNING]);
+    await expect(warnings(page)).toHaveText([
+      WARNING_COPY["overflow-clipped"],
+      "Review reactions and resolved threads need a GitHub sign-in. This image shows no review reactions and draws every thread open.",
+    ]);
     expect(api.mismatches).toEqual([]);
+    const { reactions, threads } = await drawn(page, link);
+    expect(reactions).toBeUndefined();
+    expect(threads[0]!.reactions).toEqual({ "+1": 1 });
   });
 
   test("a signed-in review asks GraphQL with the bearer and draws its reactions and resolved threads", async ({ page, auth, api }) => {

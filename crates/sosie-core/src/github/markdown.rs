@@ -2138,6 +2138,9 @@ impl<'a> Engine<'a> {
                     c.color = ctx.color;
                     c.weight = rules::MENTION_WEIGHT;
                 }
+                if self.tree.has_class(id, "commit-link") {
+                    c.weight = 400;
+                }
                 c.decorations.underline = Some(c.color);
             }
             "g-emoji" => {

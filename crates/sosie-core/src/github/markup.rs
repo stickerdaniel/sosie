@@ -140,6 +140,28 @@ const INLINE: &[&str] = &[
     "strike",
     "a",
 ];
+const TT_PARENTS: &[&str] = &[
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "del",
+    "s",
+    "strike",
+    "a",
+    "a.commit-link",
+];
 const PHRASE: &[&str] = &[ROOT, "p"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
 const ALIGN: &[&str] = &["left", "center", "right"];
@@ -449,7 +471,7 @@ const REGISTRY: &[Entry] = &[
     Entry::new("del", Drawn, INLINE),
     Entry::new("s", Drawn, INLINE),
     Entry::new("strike", Drawn, INLINE),
-    Entry::new("tt", Drawn, INLINE),
+    Entry::new("tt", Drawn, TT_PARENTS),
     Entry::new("br", Drawn, INLINE),
     Entry::new(
         "code",
@@ -527,6 +549,11 @@ const REGISTRY: &[Entry] = &[
             ("data-permission-text", Value::Text),
             ("data-url", Value::Url),
         ]),
+    Entry::new("a.commit-link", Drawn, INLINE).attrs(&[
+        ("href", Value::Url),
+        ("data-hovercard-type", Value::Exact(&["commit"])),
+        ("data-hovercard-url", Value::Url),
+    ]),
     Entry::new("g-emoji", Drawn, INLINE)
         .classes(&["g-emoji"])
         .attrs(&[("alias", Value::Text)]),

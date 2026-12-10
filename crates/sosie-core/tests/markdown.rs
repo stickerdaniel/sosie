@@ -7,11 +7,11 @@ use common::gates::{
 use common::{all_fonts, decode_png, json, root, write_report};
 use serde::Deserialize;
 use serde_json::json;
-use sosie_core::github::markdown::Options;
+use sosie_core::github::markdown::{Options, Origin};
 use sosie_core::github::markup::{self, Expect};
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Impact, MarkdownError, Surface, WarningCode};
-use sosie_core::{rasterize, Fonts, Item, LimitError, Limits, Rgba, Theme};
+use sosie_core::{rasterize, Family, Fonts, Item, LimitError, Limits, Rgba, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -840,6 +840,217 @@ fn alerts_draw_border_icon_and_title_in_githubs_colors() {
             "{variant}: the br inside the alert breaks the line"
         );
     }
+}
+
+#[derive(Deserialize)]
+struct CommitLinks {
+    cases: Vec<CommitLinkCase>,
+}
+
+#[derive(Deserialize)]
+struct CommitLinkCase {
+    key: String,
+    #[serde(rename = "markdownHtml")]
+    markdown_html: String,
+    github: BTreeMap<String, CommitLinkPage>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommitLinkPage {
+    body_width: f32,
+    links: Vec<CommitLink>,
+}
+
+#[derive(Deserialize)]
+struct CommitLink {
+    text: String,
+    a: CommitLinkStyle,
+    tt: CommitShaStyle,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommitLinkStyle {
+    font_size: f32,
+    font_weight: u16,
+    color: [u8; 3],
+    decoration: String,
+    lines: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommitShaStyle {
+    font_size: f32,
+    font_weight: u16,
+    color: [u8; 3],
+    background: [f32; 4],
+    padding: [f32; 4],
+    radius: f32,
+    boxes: usize,
+}
+
+#[test]
+fn commit_links_draw_like_github() {
+    let fonts = all_fonts();
+    let fixture: CommitLinks = json("tests/fixtures/github/commit-links.json");
+    let rgba = |[r, g, b]: [u8; 3]| Rgba { r, g, b, a: 255 };
+    let close = |a: f32, b: f32| (a - b).abs() < 0.01;
+    let mut checked = 0;
+    for case in &fixture.cases {
+        for (variant, page) in &case.github {
+            let at = format!("{} {variant}", case.key);
+            let theme = if variant.starts_with("dark") {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            let opts = Options {
+                origin: Origin::MarkdownEndpoint,
+                ..Options::new(page.body_width, theme)
+            };
+            let out = render_markdown(&fonts, &case.markdown_html, &opts)
+                .unwrap_or_else(|e| panic!("{at}: {e}"));
+            assert!(
+                out.report.warnings.is_empty(),
+                "{at}: {:?}",
+                out.report.warnings
+            );
+            let lines: Vec<String> = out
+                .geometry
+                .texts
+                .iter()
+                .flat_map(|t| &t.lines)
+                .map(|l| l.text.trim_end().to_string())
+                .collect();
+            let (a, tt) = (&page.links[0].a, &page.links[0].tt);
+            let color = rgba(a.color);
+            assert_eq!(rgba(tt.color), color, "{at}: tt color");
+            assert_eq!(a.decoration, "underline", "{at}");
+            let (mut sans, mut mono) = (0, 0);
+            for item in &out.list.items {
+                let Item::Glyphs {
+                    face,
+                    size,
+                    color: c,
+                    x,
+                    baseline,
+                    glyphs,
+                } = item
+                else {
+                    continue;
+                };
+                let (Some(first), Some(last)) = (glyphs.first(), glyphs.last()) else {
+                    continue;
+                };
+                if *c != color {
+                    continue;
+                }
+                let face = fonts.face(*face).expect("face");
+                let want = if face.family() == Family::LiberationMono {
+                    mono += glyphs.len();
+                    (tt.font_size, tt.font_weight)
+                } else {
+                    sans += glyphs.len();
+                    (a.font_size, a.font_weight)
+                };
+                assert!(close(*size, want.0), "{at}: size {size}, GitHub {}", want.0);
+                assert_eq!(face.weight(), want.1, "{at}: weight at size {size}");
+                let underlined = out.list.items.iter().any(|u| {
+                    matches!(u, Item::Fill { shape, color: uc }
+                        if *uc == color
+                            && shape.rect.y > *baseline
+                            && shape.rect.y < baseline + size / 2.0
+                            && shape.rect.x <= x + first.x + 0.01
+                            && shape.rect.x + shape.rect.w >= x + last.x)
+                });
+                assert!(underlined, "{at}: no underline at size {size}");
+            }
+            let (mut boxes, mut text, mut shas) = (0, 0, 0);
+            for link in &page.links {
+                let sha = link.text.rsplit('@').next().unwrap_or_default();
+                text += link.text.chars().count() - sha.chars().count();
+                shas += sha.chars().count();
+                boxes += link.tt.boxes;
+                let found = match link.a.lines.as_slice() {
+                    [one] => lines.iter().any(|l| l.contains(one.as_str())),
+                    [head, tail] => lines
+                        .windows(2)
+                        .any(|w| w[0].ends_with(head.as_str()) && w[1].starts_with(tail.as_str())),
+                    other => panic!("{at}: {other:?}"),
+                };
+                assert!(
+                    found,
+                    "{at}: GitHub breaks {:?}, sosie {lines:?}",
+                    link.a.lines
+                );
+            }
+            assert_eq!((sans, mono), (text, shas), "{at}: link and sha glyphs");
+            let [r, g, b, alpha] = tt.background;
+            let background = Rgba {
+                r: r as u8,
+                g: g as u8,
+                b: b as u8,
+                a: (alpha * 255.0).round() as u8,
+            };
+            let drawn: Vec<_> = out
+                .list
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Fill { shape, color } if *color == background => Some(*shape),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(drawn.len(), boxes, "{at}: tt boxes");
+            for shape in drawn {
+                let r = shape.rect;
+                assert!(
+                    close(shape.radii.tl, tt.radius),
+                    "{at}: radius {:?}",
+                    shape.radii
+                );
+                let (face, size, x, glyphs) = out
+                    .list
+                    .items
+                    .iter()
+                    .find_map(|item| match item {
+                        Item::Glyphs {
+                            face,
+                            size,
+                            x,
+                            glyphs,
+                            ..
+                        } if glyphs
+                            .first()
+                            .is_some_and(|g| x + g.x > r.x && x + g.x < r.x + r.w) =>
+                        {
+                            Some((*face, *size, *x, glyphs))
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("{at}: no sha in {r:?}"));
+                let pitch = (glyphs[glyphs.len() - 1].x - glyphs[0].x) / (glyphs.len() - 1) as f32;
+                let left = x + glyphs[0].x - r.x;
+                let right = r.x + r.w - (x + glyphs[glyphs.len() - 1].x + pitch);
+                let (ascent, descent) = fonts.face(face).expect("face").rounded_metrics(size, true);
+                let vertical = (r.h - ascent - descent) / 2.0;
+                for (side, drawn, github) in [
+                    ("left", left, tt.padding[3]),
+                    ("right", right, tt.padding[1]),
+                    ("vertical", vertical, tt.padding[0]),
+                ] {
+                    assert!(
+                        (drawn - github).abs() <= 0.75,
+                        "{at}: {side} padding {drawn}, GitHub {github}"
+                    );
+                }
+            }
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 16);
 }
 
 #[test]

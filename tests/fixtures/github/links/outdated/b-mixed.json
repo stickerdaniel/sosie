@@ -80,6 +80,20 @@
       "requestBody": "{\"context\":\"cli/cli\",\"mode\":\"gfm\",\"text\":\"Also discussed with @babakks with regard to dropping the github.com assertion. We're going to add that back since we don't need the unnecessary API calls on hosts that definitely do not support event streaming. \"}",
       "status": 200,
       "url": "https://api.github.com/markdown"
+    },
+    {
+      "accept": "application/vnd.github+json",
+      "body": {
+        "text": "{\"data\":{\"node\":{\"reactionGroups\":[{\"content\":\"THUMBS_UP\",\"reactors\":{\"totalCount\":1}},{\"content\":\"THUMBS_DOWN\",\"reactors\":{\"totalCount\":0}},{\"content\":\"LAUGH\",\"reactors\":{\"totalCount\":0}},{\"content\":\"HOORAY\",\"reactors\":{\"totalCount\":0}},{\"content\":\"CONFUSED\",\"reactors\":{\"totalCount\":0}},{\"content\":\"HEART\",\"reactors\":{\"totalCount\":0}},{\"content\":\"ROCKET\",\"reactors\":{\"totalCount\":0}},{\"content\":\"EYES\",\"reactors\":{\"totalCount\":0}}]}}}"
+      },
+      "headers": {
+        "X-RateLimit-Remaining": "4944",
+        "X-RateLimit-Reset": "1796864254"
+      },
+      "method": "POST",
+      "requestBody": "{\"query\":\"query($id:ID!){node(id:$id){...on PullRequestReview{reactionGroups{content reactors{totalCount}}}}}\",\"variables\":{\"id\":\"PRR_kwDODKw3uc8AAAABcCMycQ\"}}",
+      "status": 200,
+      "url": "https://api.github.com/graphql"
     }
   ],
   "input": {

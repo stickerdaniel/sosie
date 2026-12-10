@@ -2,8 +2,9 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::{json, Value};
 use sosie_core::github::code::{posted_suggestions, text_of, RowKind as CoreKind};
+use sosie_core::github::WarningCode;
 use sosie_resolve::model::{
-    Event, ReviewCommentSurface, ReviewSurface, RowKind, Side, Thread, ThreadLabel,
+    Event, Note, ReviewCommentSurface, ReviewSurface, RowKind, Side, Thread, ThreadLabel,
 };
 use sosie_resolve::{
     resolve_any, resolve_url, Accept, AnySpec, Method, NoCache, Rate, ResolveError, Resolved,
@@ -1143,14 +1144,20 @@ fn reviews_by_link(corpus: &'static Corpus, ids: &[u64]) -> Vec<u32> {
             "{id}"
         );
         let (cost, recorded) = (got.resolve.unwrap(), want.resolve.unwrap());
-        let posted: Vec<_> = recorded
+        let reactions = u32::from(want.body.is_some());
+        let mut posted: Vec<_> = recorded
             .warnings
             .into_iter()
             .filter(|w| w.code.as_str() != "write-unverified")
+            .chain(want.body.as_ref().map(|_| Note {
+                code: WarningCode::ReactionsUnknown,
+                element: "review".to_string(),
+            }))
             .collect();
+        posted.sort();
         assert_eq!(cost.warnings, posted, "{id}");
         assert_eq!(cost.calls, recorded.calls + 1, "{id}");
-        assert_eq!(cost.calls as usize, canary.calls(), "{id}");
+        assert_eq!((cost.calls + reactions) as usize, canary.calls(), "{id}");
         assert_eq!(cost.context, CANARY, "{id}");
         let seen = canary.seen.borrow();
         assert_eq!(

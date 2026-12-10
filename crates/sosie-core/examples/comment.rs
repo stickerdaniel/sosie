@@ -72,6 +72,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let fonts = fonts_for(packs)?;
     let avatar = r.author.avatar.map(|a| STANDARD.decode(a)).transpose()?;
     let comment = Comment {
+        reactions: Default::default(),
         page: if r.page == "pull" {
             Page::Pull
         } else {

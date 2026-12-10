@@ -1,4 +1,4 @@
-use crate::model::{Author, Html, Note, Origin, Reply, RowKind, Thread, ThreadLabel};
+use crate::model::{Author, Html, Note, Origin, Reactions, Reply, RowKind, Thread, ThreadLabel};
 use crate::review::{
     draw, parse_patch, place, start_of, Base, Comment, File, Hunk, Placed, PostedAuthor, Pull,
     COPILOT,
@@ -6,10 +6,72 @@ use crate::review::{
 use crate::{body_html, parse_json, string, Answer, ResolveError, Session, API};
 use serde_json::{json, Value};
 use sosie_core::github::comment::badges;
-use sosie_core::github::WarningCode;
+use sosie_core::github::{Reaction, WarningCode};
 use std::collections::{BTreeMap, HashMap};
 
 const THREADS: &str = "query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:1){nodes{databaseId}}}}}}}";
+const REACTIONS: &str = "query($id:ID!){node(id:$id){...on PullRequestReview{reactionGroups{content reactors{totalCount}}}}}";
+
+fn graphql(session: &Session<'_>, query: &Value) -> Result<Option<Value>, ResolveError> {
+    let url = format!("{API}/graphql");
+    let answer = match session.post(url.clone(), query) {
+        Ok(answer) => answer,
+        Err(ResolveError::Answered { .. } | ResolveError::Status { .. }) => return Ok(None),
+        Err(ResolveError::Fetch(e)) if ["fetch-refused", "fetch-failed"].contains(&e.code) => {
+            return Ok(None)
+        }
+        Err(e) => return Err(e),
+    };
+    Ok(parse_json(&answer.body, url).ok())
+}
+
+pub(crate) fn review_reactions(
+    session: &Session<'_>,
+    node_id: &str,
+) -> Result<Option<Reactions>, ResolveError> {
+    if !session.fits(1) {
+        return Ok(None);
+    }
+    let query = json!({ "query": REACTIONS, "variables": { "id": node_id } });
+    let Some(v) = graphql(session, &query)? else {
+        return Ok(None);
+    };
+    let Some(groups) = v
+        .pointer("/data/node/reactionGroups")
+        .and_then(Value::as_array)
+    else {
+        return Ok(None);
+    };
+    let mut out = sosie_core::github::Reactions::NONE;
+    for g in groups {
+        let content = g["content"].as_str();
+        let count = g.pointer("/reactors/totalCount").and_then(Value::as_u64);
+        let (Some(content), Some(count)) = (content, count) else {
+            return Ok(None);
+        };
+        let Some(r) = Reaction::ALL
+            .into_iter()
+            .find(|r| content_name(*r) == content)
+        else {
+            continue;
+        };
+        out = out.with(r, u32::try_from(count).unwrap_or(u32::MAX));
+    }
+    Ok(Some(Reactions(out)))
+}
+
+fn content_name(r: Reaction) -> &'static str {
+    match r {
+        Reaction::ThumbsUp => "THUMBS_UP",
+        Reaction::ThumbsDown => "THUMBS_DOWN",
+        Reaction::Laugh => "LAUGH",
+        Reaction::Hooray => "HOORAY",
+        Reaction::Confused => "CONFUSED",
+        Reaction::Heart => "HEART",
+        Reaction::Rocket => "ROCKET",
+        Reaction::Eyes => "EYES",
+    }
+}
 
 fn commits<'a>(list: &[&Earlier<'a>], lines_only: bool) -> Vec<&'a str> {
     let mut out: Vec<&'a str> = Vec::new();
@@ -25,6 +87,7 @@ fn commits<'a>(list: &[&Earlier<'a>], lines_only: bool) -> Vec<&'a str> {
 pub(crate) struct Later {
     pub author: PostedAuthor,
     pub body: String,
+    pub reactions: Reactions,
 }
 
 pub(crate) struct Earlier<'a> {
@@ -53,7 +116,6 @@ fn states(
     let Some((owner, name)) = repo.split_once('/') else {
         return Ok(None);
     };
-    let url = format!("{API}/graphql");
     let mut out = HashMap::new();
     let mut after = Value::Null;
     loop {
@@ -64,15 +126,7 @@ fn states(
             "query": THREADS,
             "variables": { "owner": owner, "name": name, "number": pr, "after": after },
         });
-        let answer = match session.post(url.clone(), &query) {
-            Ok(answer) => answer,
-            Err(ResolveError::Answered { .. } | ResolveError::Status { .. }) => return Ok(None),
-            Err(ResolveError::Fetch(e)) if ["fetch-refused", "fetch-failed"].contains(&e.code) => {
-                return Ok(None)
-            }
-            Err(e) => return Err(e),
-        };
-        let Ok(v) = parse_json(&answer.body, url.clone()) else {
+        let Some(v) = graphql(session, &query)? else {
             return Ok(None);
         };
         let Some(threads) = v.pointer("/data/repository/pullRequest/reviewThreads") else {
@@ -386,6 +440,7 @@ pub(crate) fn earlier_threads(
                 },
                 suggestions: Vec::new(),
                 replies: Vec::new(),
+                reactions: Reactions::default(),
             });
             continue;
         };
@@ -401,6 +456,7 @@ pub(crate) fn earlier_threads(
                     html,
                     origin: Origin::MarkdownEndpoint,
                 },
+                reactions: r.reactions,
             });
         }
         out.push(thread);

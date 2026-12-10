@@ -69,6 +69,7 @@ codes! {
     HeaderSpecialUnsupported = "header-special-unsupported" => Loss,
     ThreadStateUnknown = "thread-state-unknown" => Loss,
     OutdatedHunkPartial = "outdated-hunk-partial" => Loss,
+    ReactionsUnknown = "reactions-unknown" => Loss,
     OverflowClipped = "overflow-clipped" => Info,
     ReviewSummaryDerived = "review-summary-derived" => Info,
     ReviewSizeUnverified = "review-size-unverified" => Info,

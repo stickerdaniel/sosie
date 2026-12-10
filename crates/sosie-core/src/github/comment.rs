@@ -1,6 +1,7 @@
 use super::markdown::{
     render_markdown, Geometry, MarkdownError, Options, Report, Surface, Warning,
 };
+use super::reactions::{self, ReactionGeometry, Reactions};
 use super::rules;
 use super::time::{micro_label, relative_label, Instant};
 use super::warning::WarningCode;
@@ -32,6 +33,7 @@ pub struct Comment<'a> {
     pub now: Instant,
     pub badges: &'a [String],
     pub body_html: &'a str,
+    pub reactions: Reactions,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -98,6 +100,7 @@ pub struct CommentGeometry {
     pub body: Rect,
     pub parts: Vec<Part>,
     pub markdown: Geometry,
+    pub reactions: Option<ReactionGeometry>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -166,7 +169,6 @@ const LARGE: f32 = 1012.0;
 const RADIUS: f32 = 6.0;
 const BODY_INSET: f32 = 16.0;
 const ISSUE_HEADER: f32 = 37.0;
-const ISSUE_REACTIONS_GAP: f32 = 12.0;
 const ISSUE_TIME_GAP: f32 = 230.0 / 64.0;
 const PULL_ROW: f32 = 21.0;
 const PULL_GAP: f32 = 4.0;
@@ -438,11 +440,34 @@ pub fn render_comment(
             ..opts.clone()
         },
     )?;
-    let after = match comment.page {
-        Page::Issue => ISSUE_REACTIONS_GAP + BODY_INSET,
-        Page::Pull => BODY_INSET,
+    let md_bottom = body_top + md.report.height;
+    let row_x = 1.0 + BODY_INSET;
+    let reaction_row = match comment.page {
+        Page::Issue => reactions::primer_bar(
+            &mut p,
+            opts.theme,
+            &comment.reactions,
+            row_x,
+            md_bottom + reactions::BAR_GAP,
+            body_width,
+        )?,
+        Page::Pull => reactions::rails_row(
+            &mut p,
+            opts.theme,
+            &comment.reactions,
+            row_x,
+            md_bottom + BODY_INSET,
+            width - 2.0 - BODY_INSET,
+        )?,
     };
-    let height = body_top + md.report.height + after + 1.0;
+    let after = match (comment.page, &reaction_row) {
+        (Page::Issue, row) => {
+            reactions::BAR_GAP + row.as_ref().map_or(0.0, |r| r.row.h) + BODY_INSET
+        }
+        (Page::Pull, None) => BODY_INSET,
+        (Page::Pull, Some(r)) => BODY_INSET + r.row.h + reactions::ROW_BOTTOM,
+    };
+    let height = md_bottom + after + 1.0;
     limits.output(width, height, opts.dpr)?;
     let mut items = Vec::with_capacity(p.items.len() + md.list.items.len() + 4);
     let frame = Rect {
@@ -524,6 +549,7 @@ pub fn render_comment(
             body,
             parts: p.parts,
             markdown: md.geometry,
+            reactions: reaction_row,
         },
     })
 }

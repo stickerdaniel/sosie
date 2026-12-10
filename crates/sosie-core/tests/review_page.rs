@@ -265,6 +265,7 @@ fn owned(t: ResolvedThread, posted_body: String) -> Owned {
 fn thread<'a>(o: &'a Owned, origin: Origin) -> Thread<'a> {
     let endpoint = origin == Origin::MarkdownEndpoint;
     Thread {
+        reactions: Default::default(),
         path: &o.path,
         rows: &o.rows,
         range: o.range,
@@ -825,6 +826,7 @@ fn review_pages_within_the_gates() {
                 };
                 let out = if c.kind == "review" {
                     let review = Review {
+                        reactions: Default::default(),
                         event: Event::Comment,
                         reviewer_is_author: c.resolved.reviewer_is_author.unwrap_or(true),
                         author: person,

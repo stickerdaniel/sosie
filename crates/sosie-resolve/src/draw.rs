@@ -2,12 +2,12 @@ use crate::model::{self, Author, CommentSurface, PageKind, Resolved};
 use crate::ModelError;
 use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{DiffRow, Event, Reply, Side, Thread, ThreadLabel};
-use sosie_core::github::style_packs;
 use sosie_core::github::{
     render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Impact,
     Instant, MarkdownError, Options, Origin, Page, Person, Report, Review, Surface, TimeError,
     WarningCode,
 };
+use sosie_core::github::{style_packs, Reaction};
 use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits, Pack};
 use std::fmt;
 
@@ -205,11 +205,23 @@ pub fn packs(resolved: &Resolved, limits: &Limits) -> Result<Vec<Pack>, DrawErro
         let rows = t.rows.iter().map(|r| r.html.as_str());
         rows.chain(t.suggestions.iter().flatten().map(|r| r.html.as_str()))
     });
-    for html in resolved.bodies().into_iter().chain(rows) {
-        for pack in style_packs(html, limits.max_nesting) {
-            if !packs.contains(pack) {
-                packs.push(*pack);
-            }
+    let emoji = match resolved {
+        Resolved::Comment(c) if c.page == PageKind::Issue => Reaction::ALL
+            .into_iter()
+            .filter(|&r| c.reactions.0.count(r) > 0)
+            .map(Reaction::emoji)
+            .collect(),
+        _ => String::new(),
+    };
+    let found = resolved
+        .bodies()
+        .into_iter()
+        .chain(rows)
+        .flat_map(|html| style_packs(html, limits.max_nesting).iter().copied())
+        .chain(Pack::needed_by(&emoji));
+    for pack in found {
+        if !packs.contains(&pack) {
+            packs.push(pack);
         }
     }
     Ok(packs)
@@ -262,6 +274,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 now: instant(now, "now")?,
                 badges: &author.badges,
                 body_html: &body.html,
+                reactions: c.reactions.0,
             };
             let out = render_comment(fonts, &comment, &dialect(body))?;
             (out.list, out.report)
@@ -298,6 +311,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 now: instant(&r.now, "now")?,
                 body_html: r.body.as_ref().map(|b| b.html.as_str()),
                 threads: &threads,
+                reactions: r.reactions.0,
             };
             let out = render_review(fonts, &review, &with_origin(origin))?;
             (out.list, out.report)
@@ -421,6 +435,7 @@ fn replies<'a>(t: &'a model::Thread, o: &'a Owned) -> Result<Vec<Reply<'a>>, Dra
                 },
                 created_at: instant(&r.created_at, "createdAt")?,
                 body_html: &r.body.html,
+                reactions: r.reactions.0,
             })
         })
         .collect()
@@ -471,5 +486,6 @@ fn thread<'a>(t: &'a model::Thread, o: &'a Owned, replies: &'a [Reply<'a>]) -> T
         body_html: &t.body.html,
         suggestions: &o.suggestions,
         replies,
+        reactions: t.reactions.0,
     }
 }

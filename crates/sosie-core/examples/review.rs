@@ -187,6 +187,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .iter()
         .enumerate()
         .map(|(i, t)| Thread {
+            reactions: Default::default(),
             path: &t.path,
             rows: &rows[i],
             range: t.range.as_ref().map(|g| (side(&g.start), side(&g.end))),
@@ -198,6 +199,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         })
         .collect();
     let review = Review {
+        reactions: Default::default(),
         event: match r.event.as_str() {
             "APPROVE" => Event::Approve,
             "REQUEST_CHANGES" => Event::RequestChanges,

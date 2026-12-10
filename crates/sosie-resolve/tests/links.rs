@@ -127,6 +127,7 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
             let gated = render_comment(
                 &fonts,
                 &Comment {
+                    reactions: Default::default(),
                     page: match cap["kind"].as_str().unwrap() {
                         "issue" => Page::Issue,
                         _ => Page::Pull,
@@ -766,13 +767,29 @@ fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
             ok(recorded(AVATAR_FILE)),
         ),
         (markdown, ok(html.clone())),
+        (
+            Request {
+                method: Method::Post,
+                url: format!("{API}/graphql"),
+                body: Some(
+                    serde_json::json!({
+                        "query": "query($id:ID!){node(id:$id){...on PullRequestReview{reactionGroups{content reactors{totalCount}}}}}",
+                        "variables": { "id": answer["node_id"] },
+                    })
+                    .to_string()
+                    .into_bytes(),
+                ),
+                accept: Accept::Json,
+            },
+            ok(file(&format!("review-{review}-reactions.json"))),
+        ),
     ]);
     let resolved = link(
         &format!("https://github.com/{repo}/pull/{pull}#pullrequestreview-{review}"),
         &fetch,
     )
     .unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(fetch.calls(), 5);
+    assert_eq!(fetch.calls(), 6);
     let Resolved::Review(surface) = &resolved else {
         panic!("not a review: {}", resolved.kind());
     };

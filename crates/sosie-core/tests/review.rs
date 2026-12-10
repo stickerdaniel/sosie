@@ -51,6 +51,7 @@ fn at(s: &str) -> Instant {
 
 fn review<'a>(threads: &'a [Thread<'a>], badges: &'a [String], event: Event) -> Review<'a> {
     Review {
+        reactions: Default::default(),
         event,
         reviewer_is_author: true,
         author: person(badges),
@@ -71,6 +72,7 @@ fn a_review_above_the_verified_size_draws_every_thread_and_says_so() {
     let rows = rows();
     let badges = vec!["Owner".to_string(), "Author".to_string()];
     let thread = Thread {
+        reactions: Default::default(),
         path: "src/main.rs",
         rows: &rows,
         range: None,
@@ -109,6 +111,7 @@ fn code_rows_keep_one_line_prose_rows_wrap_and_other_summaries_are_derived() {
     let badges = Vec::new();
     let threads = [
         Thread {
+            reactions: Default::default(),
             path: "src/main.rs",
             rows: &rows,
             range: None,
@@ -119,6 +122,7 @@ fn code_rows_keep_one_line_prose_rows_wrap_and_other_summaries_are_derived() {
             replies: &[],
         },
         Thread {
+            reactions: Default::default(),
             path: "docs/notes.md",
             rows: &rows,
             range: None,
@@ -180,6 +184,7 @@ fn diff_rows_wrap_on_exactly_the_files_github_soft_wraps() {
         .iter()
         .filter(|c| {
             let thread = Thread {
+                reactions: Default::default(),
                 path: &c.path,
                 rows: &rows,
                 range: None,
@@ -220,6 +225,7 @@ fn a_posted_body_and_an_endpoint_body_draw_one_suggestion_alike() {
         (endpoint, Origin::MarkdownEndpoint, &suggestions[..]),
     ] {
         let thread = Thread {
+            reactions: Default::default(),
             path: "src/parser.rs",
             rows: &[],
             range: None,
@@ -264,6 +270,7 @@ fn touching_word_marks_draw_one_box() {
         html: "        total <span class=\"x\">= total</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">saturating_add</span><span class=\"pl-kos x\">(</span>1);".to_string(),
     };
     let thread = Thread {
+        reactions: Default::default(),
         path: "src/parser.rs",
         rows: std::slice::from_ref(&row),
         range: None,
@@ -297,6 +304,7 @@ fn touching_word_marks_draw_one_box() {
 
 fn thread_of<'a>(path: &'a str, rows: &'a [DiffRow], body_html: &'a str) -> Thread<'a> {
     Thread {
+        reactions: Default::default(),
         path,
         rows,
         range: None,
@@ -423,6 +431,7 @@ fn a_review_header_wraps_its_date_where_chromium_does() {
     let page: Value = json("tests/fixtures/github/review-header/osv-offline.json");
     for (width, want) in page["widths"].as_object().unwrap() {
         let review = Review {
+            reactions: Default::default(),
             event: Event::Comment,
             reviewer_is_author: false,
             author: Person {
@@ -580,6 +589,7 @@ fn a_reply_follows_its_thread_in_the_same_box() {
     let fonts = all_fonts();
     let badges = vec!["Member".to_string(), "Author".to_string()];
     let replies = [Reply {
+        reactions: Default::default(),
         author: Person {
             login: "icyJoseph",
             avatar: None,

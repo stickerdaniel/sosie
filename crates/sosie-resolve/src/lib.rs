@@ -479,7 +479,12 @@ impl<'a> Session<'a> {
             }
         }
         self.calls.set(calls);
-        let response = self.fetch.fetch(&request).map_err(ResolveError::Fetch)?;
+        let response = self.fetch.fetch(&request).map_err(|e| {
+            if e.code == "fetch-refused" {
+                self.calls.set(calls - 1);
+            }
+            ResolveError::Fetch(e)
+        })?;
         if (200..300).contains(&response.status) {
             return Ok(response);
         }
@@ -818,6 +823,7 @@ fn surface(
             html,
             origin: Origin::MarkdownEndpoint,
         },
+        reactions: Default::default(),
         resolve: Some(cost(&session, clock, start, &spec.repo, warnings)),
         media: Default::default(),
     }))

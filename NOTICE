@@ -283,6 +283,14 @@ port's LICENSE-LIBWEBP file:
   rights granted to you under this License for these implementations of
   WebM shall terminate as of the date such litigation is filed.
 
+Reaction images
+
+assets/github/reactions holds the eight images github.com draws for its
+reaction emoji. The artwork is Noto Emoji release v2019-11-19-unicode12,
+https://github.com/googlefonts/noto-emoji, Copyright Google Inc., Apache
+License 2.0. assets/github/reactions/LICENSE lists each file's source URL and
+SHA-256.
+
 Fonts
 
 assets/fonts holds font files taken from Ubuntu 24.04 packages (versions

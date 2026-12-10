@@ -9,6 +9,7 @@ use super::markdown::{
 };
 use super::markup::{self, Root};
 use super::octicon;
+use super::reactions::{self, ReactionGeometry, Reactions};
 use super::rules::{self, DiffPalette, Palette};
 use super::soft_wrap;
 use super::time::{relative_label, Instant};
@@ -83,6 +84,7 @@ pub struct Reply<'a> {
     pub author: Person<'a>,
     pub created_at: Instant,
     pub body_html: &'a str,
+    pub reactions: Reactions,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -95,6 +97,7 @@ pub struct Thread<'a> {
     pub body_html: &'a str,
     pub suggestions: &'a [Suggestion],
     pub replies: &'a [Reply<'a>],
+    pub reactions: Reactions,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -106,6 +109,7 @@ pub struct Review<'a> {
     pub now: Instant,
     pub body_html: Option<&'a str>,
     pub threads: &'a [Thread<'a>],
+    pub reactions: Reactions,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +123,7 @@ pub struct ThreadGeometry {
     pub comment_header: Rect,
     pub body: Rect,
     pub markdown: Geometry,
+    pub reactions: Option<ReactionGeometry>,
     pub replies: Vec<ReplyGeometry>,
 }
 
@@ -127,6 +132,7 @@ pub struct ReplyGeometry {
     pub header: Rect,
     pub body: Rect,
     pub markdown: Geometry,
+    pub reactions: Option<ReactionGeometry>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -135,6 +141,7 @@ pub struct BodyGeometry {
     pub header: Rect,
     pub body: Rect,
     pub markdown: Geometry,
+    pub reactions: Option<ReactionGeometry>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -712,6 +719,7 @@ impl Ctx<'_> {
                 comment_header: Rect::default(),
                 body: Rect::default(),
                 markdown: Geometry::default(),
+                reactions: None,
                 replies: Vec::new(),
             });
         }
@@ -885,6 +893,7 @@ impl Ctx<'_> {
             time,
             t.body_html,
             t.suggestions,
+            &t.reactions,
             x0,
             y + GROUP_TOP,
             width,
@@ -919,6 +928,7 @@ impl Ctx<'_> {
                 &relative_label(r.created_at, now),
                 r.body_html,
                 &[],
+                &r.reactions,
                 x0,
                 next + REPLY_TOP,
                 width,
@@ -929,6 +939,7 @@ impl Ctx<'_> {
                 header: g.header,
                 body: g.body,
                 markdown: g.markdown,
+                reactions: g.reactions,
             });
         }
         let height = end + AFTER_BODY + 1.0 - y0;
@@ -955,6 +966,7 @@ impl Ctx<'_> {
             comment_header: root.header,
             body: root.body,
             markdown: root.markdown,
+            reactions: root.reactions,
             replies,
         })
     }
@@ -998,6 +1010,7 @@ impl Ctx<'_> {
         time: &str,
         body_html: &str,
         suggestions: &[Suggestion],
+        reactions: &Reactions,
         x0: f32,
         top: f32,
         width: f32,
@@ -1082,6 +1095,14 @@ impl Ctx<'_> {
             item.translate(body_x, body_top);
             p.items.push(item);
         }
+        let row = reactions::rails_row(
+            p,
+            self.opts.theme,
+            reactions,
+            body_x,
+            body_top + body_h + reactions::ROW_GAP,
+            body_w,
+        )?;
         Ok(Group {
             header: Rect {
                 x: group_x,
@@ -1096,7 +1117,8 @@ impl Ctx<'_> {
                 h: body_h + BODY_PADDING_TOP,
             },
             markdown: md.geometry,
-            end: body_top + body_h,
+            end: body_top + body_h + row.as_ref().map_or(0.0, |r| r.row.h),
+            reactions: row,
         })
     }
 }
@@ -1106,6 +1128,7 @@ struct Group {
     body: Rect,
     markdown: Geometry,
     end: f32,
+    reactions: Option<ReactionGeometry>,
 }
 
 fn clip_marks(items: &mut Vec<Item>, start: usize, right: f32) {
@@ -1438,7 +1461,18 @@ pub fn render_review(
                 item.translate(1.0 + BOX_INSET, md_top);
                 p.items.push(item);
             }
-            let box_h = 1.0 + header_h + 2.0 * BOX_INSET + md.report.height + 1.0;
+            let row = reactions::rails_row(
+                &mut p,
+                opts.theme,
+                &review.reactions,
+                1.0 + BOX_INSET,
+                md_top + md.report.height + BOX_INSET,
+                width - 2.0 - BOX_INSET,
+            )?;
+            let row_h = row
+                .as_ref()
+                .map_or(0.0, |r| r.row.h + reactions::ROW_BOTTOM);
+            let box_h = 1.0 + header_h + 2.0 * BOX_INSET + md.report.height + row_h + 1.0;
             let rect = Rect {
                 x: 0.0,
                 y: top,
@@ -1513,6 +1547,7 @@ pub fn render_review(
                     h: md.report.height,
                 },
                 markdown: md.geometry,
+                reactions: row,
             })
         }
     };

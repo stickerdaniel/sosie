@@ -16,6 +16,7 @@ export const WARNING_COPY = {
   "header-special-unsupported": "A special header line is drawn as plain text.",
   "thread-state-unknown": "GitHub told the demo nothing about resolved threads, so every thread is drawn open.",
   "outdated-hunk-partial": "An outdated thread's diff came without its full hunk, so word marks may differ.",
+  "reactions-unknown": "GitHub told the demo nothing about the review's reactions, so the review box shows none.",
   "overflow-clipped": "Some content was wider than the image and is clipped.",
   "review-summary-derived": "The review summary is rebuilt from its comments.",
   "review-size-unverified": "The review's size could not be checked against GitHub.",

@@ -1,5 +1,5 @@
 name: Playwright browsers
-description: Installs Chromium, Firefox and WebKit with their system packages from a package cache, and retries a slow Ubuntu mirror.
+description: Installs Chromium, Firefox and WebKit with their system packages from a package cache, retries a slow Ubuntu mirror and restores missing Ubuntu sources.
 inputs:
   working-directory:
     description: Directory whose node_modules holds the pinned Playwright.
@@ -29,6 +29,7 @@ runs:
         config="$RUNNER_TEMP/playwright-apt.conf"
         echo 'Dpkg::Use-Pty "false";' > "$config"
         mirrors=/etc/apt/apt-mirrors.txt
+        sources=/etc/apt/sources.list.d/playwright-ubuntu.sources
         for attempt in 1 2 3; do
           if sudo env "PATH=$PATH" "APT_CONFIG=$config" timeout -k 10s 3m node_modules/.bin/playwright install-deps chromium firefox webkit; then
             exit 0
@@ -37,6 +38,23 @@ runs:
           sudo dpkg --configure -a || echo "::warning::dpkg --configure -a failed after attempt $attempt"
           if [ -f "$mirrors" ] && ! sudo sed -i -E '/\/\/(azure|us-east-2\.ec2)\.archive\.ubuntu\.com\//d' "$mirrors"; then
             echo "::warning::The cloud mirror stays in $mirrors"
+          fi
+          if ! grep -q 'o=Ubuntu,' <<< "$(apt-cache policy)"; then
+            echo "::warning::apt lists no Ubuntu archive after attempt $attempt, adding $sources"
+            . /etc/os-release
+            printf '%s\n' \
+              'Types: deb' \
+              'URIs: http://archive.ubuntu.com/ubuntu' \
+              "Suites: $VERSION_CODENAME $VERSION_CODENAME-updates" \
+              'Components: main restricted universe multiverse' \
+              'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+              '' \
+              'Types: deb' \
+              'URIs: http://security.ubuntu.com/ubuntu' \
+              "Suites: $VERSION_CODENAME-security" \
+              'Components: main restricted universe multiverse' \
+              'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' |
+              sudo tee "$sources" > /dev/null
           fi
         done
         echo "::error::The browser system packages did not install in 3 attempts of 3 minutes"

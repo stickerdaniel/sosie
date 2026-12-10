@@ -144,10 +144,6 @@ const BAR_HEIGHT: f32 = 28.0;
 const BAR_PADDING: f32 = 9.0;
 const BAR_GAP_X: f32 = 4.0;
 
-fn snapped_size(location: f32, size: f32) -> f32 {
-    (location + size).round() - location.round()
-}
-
 fn image(p: &mut Painter<'_>, r: Reaction, rect: Rect) {
     let side = (EMOJI * p.dpr).round() as u32;
     let rect = p.rect(rect);
@@ -195,7 +191,7 @@ pub(crate) fn rails_row(
                 })
         })
         .collect::<Result<_, _>>()?;
-    let (shown, all) = collapse(p, &pills, x, width, accent)?;
+    let (shown, all) = collapse(p, &pills, width, accent)?;
     let any = shown.iter().any(|&s| s);
     let height = if any { ROW_HEIGHT } else { ALL_HEIGHT };
     let mut at = x;
@@ -253,31 +249,24 @@ type Shown = (Vec<bool>, Option<Text>);
 fn collapse(
     p: &Painter<'_>,
     pills: &[(Reaction, Text, f32)],
-    x: f32,
     width: f32,
     accent: Rgba,
 ) -> Result<Shown, CommentError> {
     let mut lines = 1;
     let mut at = 0.0;
-    let mut places = Vec::with_capacity(pills.len());
     for (.., w) in pills {
         if at > 0.0 && at + w + PILL_GAP > width {
             lines += 1;
             at = 0.0;
         }
-        places.push(x + at);
         at += w + PILL_GAP;
     }
     let height = lines as f32 * ROW_HEIGHT;
     if height <= COLLAPSE_HEIGHT {
         return Ok((vec![true; pills.len()], None));
     }
-    let budget = COLLAPSE_SHARE * snapped_size(x, width);
-    let client: f32 = pills
-        .iter()
-        .zip(&places)
-        .map(|((.., w), &px)| snapped_size(px + 1.0, w - 2.0))
-        .sum();
+    let budget = COLLAPSE_SHARE * width.round();
+    let client: f32 = pills.iter().map(|(.., w)| (w - 2.0).round()).sum();
     if budget >= client {
         return Ok((vec![true; pills.len()], None));
     }
@@ -286,9 +275,8 @@ fn collapse(
     let mut left = budget - link.width.round();
     let shown = pills
         .iter()
-        .zip(&places)
-        .map(|((.., w), &px)| {
-            let size = snapped_size(px, *w);
+        .map(|(.., w)| {
+            let size = w.round();
             let show = size <= left;
             left -= size;
             show

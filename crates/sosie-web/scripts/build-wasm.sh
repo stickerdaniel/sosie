@@ -25,7 +25,7 @@ if [ ! -x "$cli/bin/wasm-bindgen" ]; then
 fi
 
 rustup target add wasm32-unknown-unknown
-CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="-C target-feature=+simd128" \
-  cargo build --release --locked -p sosie-web --target wasm32-unknown-unknown ${features[@]+"${features[@]}"}
-"$cli/bin/wasm-bindgen" --target web --remove-name-section --out-dir "$out" target/wasm32-unknown-unknown/release/sosie_web.wasm
+CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="-C target-feature=+simd128 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo" \
+  cargo build --profile wasm --locked -p sosie-web --target wasm32-unknown-unknown ${features[@]+"${features[@]}"}
+"$cli/bin/wasm-bindgen" --target web --remove-name-section --out-dir "$out" target/wasm32-unknown-unknown/wasm/sosie_web.wasm
 echo "$out/sosie_web_bg.wasm: $(wc -c < "$out/sosie_web_bg.wasm" | tr -d ' ') bytes"

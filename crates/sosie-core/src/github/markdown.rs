@@ -1421,13 +1421,7 @@ impl<'a> Engine<'a> {
             .count();
         self.marker_at(&laid, top + pad, &ctx);
         self.items.push(Item::ClipText { rect: Some(rect) });
-        let start = self.items.len();
         self.paint(&laid, &para, x + pad, top + pad);
-        if clipped > 0 {
-            for item in &mut self.items[start..] {
-                *item = clip_fill(item.clone(), rect);
-            }
-        }
         self.items.push(Item::ClipText { rect: None });
         self.record_lines("pre", &laid, x + pad);
         self.underlay(

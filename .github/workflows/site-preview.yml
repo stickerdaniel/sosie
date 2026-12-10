@@ -132,9 +132,9 @@ jobs:
             exit 1
           fi
           project="$RUNNER_TEMP/project.json"
-          printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" |
-            curl -fsS --retry 3 -H @- -o "$project" \
-              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/sosie"
+          curl -fsS --retry 3 -H @- -o "$project" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/sosie" \
+            <<< "Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           production=$(jq -er 'select(.success == true and .result.name == "sosie") | .result.production_branch' "$project")
           if [ "$HEAD_BRANCH" = "$production" ]; then
             echo "::error::$HEAD_BRANCH is the production branch of the Pages project"

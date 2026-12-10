@@ -107,9 +107,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           project="$RUNNER_TEMP/project.json"
-          printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" |
-            curl -fsS --retry 3 -H @- -o "$project" \
-              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/sosie"
+          curl -fsS --retry 3 -H @- -o "$project" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/sosie" \
+            <<< "Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           deployed=$(jq -er '
             if .success != true or .result.name != "sosie" or (.result | has("canonical_deployment") | not) then
               error("unexpected Pages project response")

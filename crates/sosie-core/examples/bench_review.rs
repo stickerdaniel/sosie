@@ -92,6 +92,7 @@ fn main() -> ExitCode {
     let threads: Vec<Thread<'_>> = inputs
         .iter()
         .map(|i| Thread {
+            reactions: Default::default(),
             path: &i.path,
             rows: &i.rows,
             range: None,
@@ -105,6 +106,7 @@ fn main() -> ExitCode {
     let avatar = fixture(AVATAR);
     let labels = badges("OWNER", false, true);
     let review = Review {
+        reactions: Default::default(),
         event: Event::Comment,
         reviewer_is_author: true,
         author: Person {

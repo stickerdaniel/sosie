@@ -109,6 +109,7 @@ fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
         ..Options::new(800.0, Theme::Light)
     };
     let diff = Thread {
+        reactions: Default::default(),
         path: "src/lib.rs",
         rows: &rows,
         range: None,
@@ -119,6 +120,7 @@ fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
         replies: &[],
     };
     let suggested = Thread {
+        reactions: Default::default(),
         path: "src/lib.rs",
         rows: &[],
         range: None,

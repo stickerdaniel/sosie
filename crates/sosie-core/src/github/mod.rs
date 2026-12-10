@@ -7,6 +7,7 @@ pub mod marks;
 pub mod markup;
 pub mod media;
 mod octicon;
+pub mod reactions;
 pub mod review;
 #[rustfmt::skip]
 mod rules;
@@ -19,6 +20,7 @@ pub use markdown::{
     render_markdown, BlockBox, Checkbox, Dispatch, Geometry, LineBox, MarkdownError, Options,
     Origin, Outcome, Rendered, Report, Surface, TextLines, Warning,
 };
+pub use reactions::{Reaction, ReactionGeometry, Reactions};
 pub use review::{
     render_review, render_thread, DiffRow, Event, Person, Review, ReviewGeometry, Side, Thread,
     ThreadGeometry,

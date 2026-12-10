@@ -14,8 +14,11 @@
   "event": "COMMENT",
   "kind": "review",
   "now": "2026-12-10T00:00:00Z",
+  "reactions": {
+    "+1": 1
+  },
   "resolve": {
-    "calls": 6,
+    "calls": 7,
     "context": "cli/cli",
     "ms": 0,
     "origin": "markdown-endpoint",

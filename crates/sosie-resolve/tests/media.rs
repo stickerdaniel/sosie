@@ -67,6 +67,7 @@ fn review(body: String, threads: &[String]) -> Resolved {
         origin: Origin::Posted,
     };
     Resolved::Review(ReviewSurface {
+        reactions: Default::default(),
         event: Event::Comment,
         author: Author {
             login: "octo".to_string(),
@@ -80,6 +81,7 @@ fn review(body: String, threads: &[String]) -> Resolved {
         threads: threads
             .iter()
             .map(|t| Thread {
+                reactions: Default::default(),
                 path: "a.rs".to_string(),
                 label: None,
                 collapsed: false,

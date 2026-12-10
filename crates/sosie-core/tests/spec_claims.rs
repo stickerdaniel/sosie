@@ -275,6 +275,7 @@ fn every_fallback_element_reports_its_warning_code() {
             let out = render_review(
                 &fonts,
                 &Review {
+                    reactions: Default::default(),
                     event,
                     reviewer_is_author: false,
                     author: Person {

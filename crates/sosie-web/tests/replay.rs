@@ -111,6 +111,12 @@ struct Strict(RefCell<Vec<(Request, Response)>>);
 
 impl Fetch for Strict {
     fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        if refused(request) {
+            return Err(FetchError {
+                code: "fetch-refused",
+                reason: "POST is outside the allowlist".to_string(),
+            });
+        }
         let mut queue = self.0.borrow_mut();
         match queue.first() {
             Some((want, _)) if want == request => Ok(queue.remove(0).1),
@@ -120,6 +126,10 @@ impl Fetch for Strict {
             }),
         }
     }
+}
+
+fn refused(request: &Request) -> bool {
+    request.method == Method::Post && request.url.ends_with("/graphql")
 }
 
 struct Fixed(u64);
@@ -173,6 +183,11 @@ fn replayed(t: &Trace) -> (Vec<Request>, String) {
     let mut sent = Vec::new();
     let out = loop {
         match replay.step() {
+            Ok(Step::Need(request)) if refused(&request) => {
+                replay
+                    .fail("fetch-refused", "POST is outside the allowlist".into(), 0)
+                    .unwrap();
+            }
             Ok(Step::Need(request)) => {
                 let Some((_, response)) = t.exchanges.get(sent.len()) else {
                     panic!("{}: request past the trace: {request:?}", t.name)
@@ -368,7 +383,9 @@ fn a_thread_state_lookup_the_browser_refuses_draws_open_threads_with_the_warning
             "{name}"
         );
         if name == "b-resolved-anonymous" {
-            assert_eq!(out, native, "{name}");
+            let mut sent = native.clone();
+            sent["resolve"]["calls"] = (native["resolve"]["calls"].as_u64().unwrap() - 1).into();
+            assert_eq!(out, sent, "{name}");
         } else {
             assert_eq!(out["threads"], native["threads"], "{name}");
             assert_eq!(out["thread"], native["thread"], "{name}");

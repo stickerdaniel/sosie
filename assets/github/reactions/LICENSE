@@ -1,0 +1,22 @@
+The eight WebP files in this directory hold the images github.com draws for
+the reaction emoji on Linux, where its g-emoji element falls back to an image.
+Each file comes from the PNG answer of
+https://github.githubassets.com/images/icons/emoji/unicode/<code point>.png?v8
+on 2026-12-10, which equals the fallback-src image of the reaction buttons on
+pull request pages that day. I converted each PNG with
+cwebp 1.6.0 -lossless -near_lossless 60 -z 9 -metadata none; every
+premultiplied channel stays within 4 of the PNG. The SHA-256 of each PNG:
+
+1f44d.png  +1        468addfcb85f6e32ee4fd7ed28db385e7247b7000040b36a79297eb4c27ef001
+1f44e.png  -1        8f0f2c28d1e70dea073a9309f0efe9f7e131f422232d56811cf101cf7b809be2
+1f604.png  laugh     c7b3580b1d6ceb0a8884e817f3965566fb6c8c7e6de823bb39fdc60fcd3f087c
+1f389.png  hooray    913fec6595fb7054086f6530146c9643f4874d4f93880def6bd317e7c93c7b97
+1f615.png  confused  8588dec4b43961ff4274dce4589be7018dd067c2c53b852d47ae9bda5a6a9cee
+2764.png   heart     7225d4d904c6b8cfca1b561b6dc3906846c307f83d2fbafb22ad28a8d1b0874f
+1f680.png  rocket    0b95cb6cc1924e64c476d95800899abe3e8a2e7c73370a9374fc365810fc00c2
+1f440.png  eyes      6d121a6d8080505bd220d7fbdf368cb5af3ab5b0b32432f12c41371f8d430630
+
+The artwork is Noto Emoji, https://github.com/googlefonts/noto-emoji, release
+v2019-11-19-unicode12, whose png/128 images these files match after scaling.
+Google publishes the image resources of Noto Emoji under the Apache License,
+Version 2.0 (LICENSE at the root of this repository).

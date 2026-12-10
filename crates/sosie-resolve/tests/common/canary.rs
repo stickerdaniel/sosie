@@ -409,6 +409,13 @@ impl Fetch for Canary {
             }
         }
         if url == format!("{API}/graphql") {
+            let sent: Value = serde_json::from_slice(request.body.as_deref().unwrap()).unwrap();
+            if !sent["query"].as_str().unwrap().contains("reviewThreads") {
+                return Err(FetchError {
+                    code: "fetch-refused",
+                    reason: "POST is outside the allowlist".to_string(),
+                });
+            }
             return match self.threads.borrow().as_ref() {
                 Some(answer) => ok(serde_json::to_vec(answer).unwrap()),
                 None => Ok(Response {

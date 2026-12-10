@@ -20,7 +20,12 @@
     "context": "stickerdaniel/sosie-canary",
     "ms": 0,
     "origin": "markdown-endpoint",
-    "warnings": []
+    "warnings": [
+      {
+        "code": "reactions-unknown",
+        "element": "review"
+      }
+    ]
   },
   "reviewerIsAuthor": true,
   "threads": [

@@ -68,6 +68,7 @@ fn main() -> ExitCode {
     let avatar = fixture(AVATAR);
     let badges = badges("OWNER", false, true);
     let comment = Comment {
+        reactions: Default::default(),
         page: Page::Issue,
         login: "stickerdaniel",
         avatar: Some(&avatar),

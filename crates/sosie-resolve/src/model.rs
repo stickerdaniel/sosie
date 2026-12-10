@@ -1,10 +1,10 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use sosie_core::github::media::{Fetched, Media};
-use sosie_core::github::WarningCode;
+use sosie_core::github::{Reaction, WarningCode};
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -52,6 +52,53 @@ mod code {
         let text = String::deserialize(d)?;
         WarningCode::parse(&text)
             .ok_or_else(|| D::Error::custom(format!("unknown warning code {text:?}")))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Reactions(pub sosie_core::github::Reactions);
+
+impl Reactions {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn from_rest(item: &Value) -> Reactions {
+        let rollup = &item["reactions"];
+        Reactions(
+            Reaction::ALL
+                .into_iter()
+                .fold(sosie_core::github::Reactions::NONE, |out, r| {
+                    let count = rollup[r.key()].as_u64().unwrap_or(0);
+                    out.with(r, u32::try_from(count).unwrap_or(u32::MAX))
+                }),
+        )
+    }
+}
+
+impl Serialize for Reactions {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_map(
+            Reaction::ALL
+                .into_iter()
+                .map(|r| (r.key(), self.0.count(r)))
+                .filter(|&(_, c)| c > 0),
+        )
+    }
+}
+
+impl<'de> Deserialize<'de> for Reactions {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let map = BTreeMap::<String, u32>::deserialize(d)?;
+        map.into_iter()
+            .try_fold(Reactions::default(), |out, (key, count)| {
+                let r = Reaction::ALL
+                    .into_iter()
+                    .find(|r| r.key() == key)
+                    .ok_or_else(|| D::Error::custom(format!("unknown reaction {key:?}")))?;
+                Ok(Reactions(out.0.with(r, count)))
+            })
     }
 }
 
@@ -142,6 +189,8 @@ pub struct CommentSurface {
     pub created_at: String,
     pub now: String,
     pub body: Html,
+    #[serde(default, skip_serializing_if = "Reactions::is_empty")]
+    pub reactions: Reactions,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -213,6 +262,8 @@ pub struct Reply {
     #[serde(rename = "createdAt")]
     pub created_at: String,
     pub body: Html,
+    #[serde(default, skip_serializing_if = "Reactions::is_empty")]
+    pub reactions: Reactions,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -236,6 +287,8 @@ pub struct Thread {
     pub suggestions: Vec<Vec<SuggestionRow>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replies: Vec<Reply>,
+    #[serde(default, skip_serializing_if = "Reactions::is_empty")]
+    pub reactions: Reactions,
 }
 
 impl Thread {
@@ -260,6 +313,8 @@ pub struct ReviewSurface {
     pub now: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Html>,
+    #[serde(default, skip_serializing_if = "Reactions::is_empty")]
+    pub reactions: Reactions,
     pub threads: Vec<Thread>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,

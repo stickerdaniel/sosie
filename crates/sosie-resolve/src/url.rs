@@ -1,8 +1,8 @@
-use crate::earlier::{earlier_threads, Earlier, Later};
+use crate::earlier::{earlier_threads, review_reactions, Earlier, Later};
 use crate::media::{redacted, with_media};
 use crate::model::{
-    Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, ReviewCommentSurface,
-    Side,
+    Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, Reactions,
+    ReviewCommentSurface, ReviewSurface, Side,
 };
 use crate::review::{
     self, Comment, Comments, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source, SubjectType,
@@ -384,6 +384,7 @@ fn comment(
             html: html(&comment, &url)?,
             origin: Origin::Posted,
         },
+        reactions: Reactions::from_rest(&comment),
         resolve: Some(posted(session, clock, start, &repo, warnings)),
         media: Default::default(),
     }))
@@ -536,7 +537,10 @@ fn review_comment(
     match spec {
         Some(spec) if on_head(&comment, &spec.commit_id, &pull) => {
             review::review_comment_on(&spec, pull, session, clock, start, Source::Posted(warnings))
-                .map(Resolved::ReviewComment)
+                .map(|mut surface| {
+                    surface.thread.reactions = Reactions::from_rest(&comment);
+                    Resolved::ReviewComment(surface)
+                })
                 .map_err(|e| match e {
                     ResolveError::Refused { code, .. } if PLACEMENT.contains(&code) => {
                         outdated(format!(
@@ -571,11 +575,15 @@ fn review_comment(
                 clock,
                 &mut warnings,
             )?;
+            let mut thread = threads.remove(0);
+            if !thread.collapsed {
+                thread.reactions = Reactions::from_rest(&comment);
+            }
             Ok(Resolved::ReviewComment(ReviewCommentSurface {
                 author: w.author,
                 created_at: w.created_at,
                 now: w.now,
-                thread: threads.remove(0),
+                thread,
                 resolve: Some(posted(session, clock, start, &repo, warnings)),
                 media: Default::default(),
             }))
@@ -696,10 +704,11 @@ impl Listed {
         self.replies
             .iter()
             .filter(|(_, parent, _)| *parent == root)
-            .filter_map(|(_, _, c)| PostedReply::deserialize(c).ok())
-            .map(|r| Later {
+            .filter_map(|(_, _, c)| PostedReply::deserialize(c).ok().map(|r| (r, c)))
+            .map(|(r, c)| Later {
                 author: posted_author(r.user, r.author_association, r.created_at),
                 body: r.body,
+                reactions: Reactions::from_rest(c),
             })
             .collect()
     }
@@ -789,6 +798,7 @@ struct ReviewAuthor {
 #[derive(Deserialize)]
 struct PostedReview {
     commit_id: String,
+    node_id: Option<String>,
     body: Option<String>,
     #[serde(flatten)]
     author: ReviewAuthor,
@@ -812,6 +822,38 @@ impl From<ReviewAuthor> for PostedAuthor {
             submitted_at: a.submitted_at,
         }
     }
+}
+
+fn body_reactions(
+    surface: &mut ReviewSurface,
+    node_id: Option<&str>,
+    session: &Session<'_>,
+    clock: &dyn Clock,
+    start: u64,
+) -> Result<(), ResolveError> {
+    if surface.body.is_none() {
+        return Ok(());
+    }
+    let found = match node_id {
+        Some(id) => review_reactions(session, id)?,
+        None => None,
+    };
+    let Some(resolve) = surface.resolve.as_mut() else {
+        return Ok(());
+    };
+    let mut warnings = std::mem::take(&mut resolve.warnings);
+    match found {
+        Some(reactions) => surface.reactions = reactions,
+        None => warnings.push(Note {
+            code: WarningCode::ReactionsUnknown,
+            element: "review".to_string(),
+        }),
+    }
+    *resolve = Cost {
+        origin: resolve.origin,
+        ..cost(session, clock, start, &resolve.context, warnings)
+    };
+    Ok(())
 }
 
 fn event(state: &str, url: &str) -> Result<Event, ResolveError> {
@@ -852,6 +894,7 @@ fn review(
     let event = event(&string(&answer, &["state"], &url)?, &url)?;
     let PostedReview {
         commit_id,
+        node_id,
         body,
         author,
     } = PostedReview::deserialize(&answer).map_err(|e| malformed(e.to_string()))?;
@@ -946,6 +989,11 @@ fn review(
         )),
         other => other,
     };
+    let mine: Vec<Reactions> = listed
+        .mine
+        .iter()
+        .map(|(_, c)| Reactions::from_rest(c))
+        .collect();
     review::review_surface(
         Review {
             repo: &repo_name,
@@ -963,7 +1011,15 @@ fn review(
         clock,
         start,
     )
-    .map(Resolved::Review)
+    .and_then(|mut surface| {
+        for (thread, reactions) in surface.threads.iter_mut().zip(mine) {
+            if !thread.collapsed {
+                thread.reactions = reactions;
+            }
+        }
+        body_reactions(&mut surface, node_id.as_deref(), session, clock, start)?;
+        Ok(Resolved::Review(surface))
+    })
     .map_err(|e| match e {
         ResolveError::Refused {
             code: "stale-commit",

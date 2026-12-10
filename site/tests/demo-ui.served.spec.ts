@@ -317,6 +317,38 @@ test.describe("T3", () => {
     });
   }
 
+  test("a refused link keeps the hero, marks the field and shows the error in place of the chips until the next keystroke", async ({ page, mock }) => {
+    await open(page, mock);
+    const field = page.getByLabel("GitHub link");
+    const chips = page.getByRole("group", { name: "Example links" });
+    await enter(page, "not a link");
+    await expect(alert(page)).toHaveText(ERROR_COPY["url-unsupported"]!);
+    await expect(page.locator("[data-hero]")).toBeVisible();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription(ERROR_COPY["url-unsupported"]!);
+    await expect(chips).toHaveCount(0);
+    await field.press("End");
+    await field.pressSequentially("x");
+    await expect(alert(page)).toHaveCount(0);
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await expect(chips).toBeVisible();
+  });
+
+  test("a failed render keeps the image drawn before it", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(COMMENT.exchanges));
+    await enter(page, linkOf(COMMENT));
+    const image = page.locator("[data-demo-image]");
+    await expect(image).toBeVisible({ timeout: 30_000 });
+    const src = await image.getAttribute("src");
+    mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 404, headers: {}, body: { text: '{"message":"Not Found"}' } }]));
+    await enter(page, linkOf(COMMENT));
+    await expect(alert(page)).toContainText(ERROR_COPY["not-found-or-private"]!);
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute("src", src!);
+    expect(await image.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth > 0, () => false))).toBe(true);
+  });
+
   test("an image in the comment shows the missing-media warning below the drawn comment", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));

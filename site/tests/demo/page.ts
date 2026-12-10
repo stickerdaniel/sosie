@@ -335,6 +335,7 @@ const seams = {
     try {
       await loadModule(glue, "/demo-test/index.html", {
         deadlineMs: 500,
+        fetch: async () => new Response(new Uint8Array(8)),
         compile: () => {
           compileStarted = true;
           return compile.promise;

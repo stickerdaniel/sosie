@@ -28,6 +28,7 @@ async function signIn(page: Page, api: Mock, path = "/"): Promise<void> {
   await open(page, path);
   rateLimited(api);
   await submit(page);
+  await expect(page.locator("[data-demo-error]")).toBeAttached({ timeout: 30_000 });
   await expect(control(page, "sign-in")).toBeAttached();
   api.requests.length = 0;
   api.handle(sequence(COMMENT.exchanges));

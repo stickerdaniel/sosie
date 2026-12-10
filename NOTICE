@@ -19,7 +19,9 @@ Adapted
   linebreak.rs          from linebreak.rs, line break strictness set to
                         Normal (CSS line-break: auto), the ASCII pair
                         lookup and the rule for '-' before a digit in one
-                        function
+                        function, break_all_breaks added for CSS
+                        word-break: break-all, its class pairs measured
+                        in Chromium 141
   color.rs              from color.rs, Rgba::rgba constructor removed,
                         parse_hex builds the struct directly
   paint/coverage.rs     from paint/coverage.rs, mask_transformed removed,

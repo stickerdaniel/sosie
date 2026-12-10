@@ -20,7 +20,7 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::LimitError;
 use crate::paint::{decode_image, Bitmap};
 use crate::text::{
-    layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextStyle, WhiteSpace,
+    layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextStyle, WhiteSpace, WordBreak,
 };
 use std::sync::Arc;
 
@@ -302,11 +302,13 @@ fn lay(
     strut: TextStyle,
     width: f32,
     wrap: OverflowWrap,
+    word_break: WordBreak,
 ) -> Result<Text, CommentError> {
     let para = Paragraph {
         width,
         strut,
         overflow_wrap: wrap,
+        word_break,
         direction: Direction::Ltr,
         dpr: p.dpr,
         advances: Advances::FreeType,
@@ -362,6 +364,7 @@ fn name_action(
         muted,
         width,
         OverflowWrap::Normal,
+        WordBreak::Normal,
     )
 }
 
@@ -572,7 +575,7 @@ impl Ctx<'_> {
         } else {
             code_inlines(self.pal, &row.html, &base, word, MARK_RADIUS, max)?
         };
-        lay(p, &inlines, base, width, overflow)
+        lay(p, &inlines, base, width, overflow, WordBreak::Normal)
     }
 
     fn code_row(&mut self, p: &mut Painter<'_>, text: &Text, x: f32, top: f32, clip_right: f32) {
@@ -622,13 +625,17 @@ impl Ctx<'_> {
         let start = p.items.len();
         let mut under = Vec::new();
 
-        let path_style = self.mono(18.0, chrome.fg);
+        let path_style = TextStyle {
+            white_space: WhiteSpace::Normal,
+            ..self.mono(18.0, chrome.fg)
+        };
         let path = lay(
             p,
             &[styled(t.path, path_style.clone())],
             path_style,
-            (inner - PATH_X - 2.0 * 8.0).max(1.0),
+            (inner - PATH_X - 15.0).max(1.0),
             OverflowWrap::Anywhere,
+            WordBreak::BreakAll,
         )?;
         let tag = t
             .label
@@ -735,6 +742,7 @@ impl Ctx<'_> {
                 muted,
                 (inner - 32.0).max(1.0),
                 OverflowWrap::Normal,
+                WordBreak::Normal,
             )?;
             let h = (text.laid.height + 17.0).max(LABEL_ROW);
             p.paint_text(&text, x0 + 17.0, y + 8.0, None);

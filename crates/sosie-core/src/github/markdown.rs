@@ -14,7 +14,7 @@ use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 use crate::text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
-    Paragraph, TextLayout, TextStyle, WhiteSpace,
+    Paragraph, TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
@@ -2453,6 +2453,7 @@ impl<'a> Engine<'a> {
             width,
             strut,
             overflow_wrap: wrap,
+            word_break: WordBreak::Normal,
             direction: Direction::Ltr,
             dpr: self.dpr,
             advances: Advances::FreeType,

@@ -7,7 +7,7 @@ use sosie_core::github::markdown::Options;
 use sosie_core::github::render_markdown;
 use sosie_core::{
     layout, Advances, Direction, DisplayList, FamilyList, FontError, Fonts, Inline, Item,
-    OverflowWrap, Pack, Paragraph, TextStyle, Theme, WhiteSpace,
+    OverflowWrap, Pack, Paragraph, TextStyle, Theme, WhiteSpace, WordBreak,
 };
 
 #[derive(Deserialize)]
@@ -42,6 +42,7 @@ fn faces(fonts: &Fonts, text: &str, style: TextStyle) -> Vec<&'static str> {
         width: 400.0,
         strut: style.clone(),
         overflow_wrap: OverflowWrap::Anywhere,
+        word_break: WordBreak::Normal,
         direction: Direction::Auto,
         dpr: 1.0,
         advances: Advances::Exact,

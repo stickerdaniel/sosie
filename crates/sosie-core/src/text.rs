@@ -26,6 +26,12 @@ pub enum OverflowWrap {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WordBreak {
+    Normal,
+    BreakAll,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Direction {
     Ltr,
     Rtl,
@@ -74,6 +80,7 @@ pub struct Paragraph {
     pub width: f32,
     pub strut: TextStyle,
     pub overflow_wrap: OverflowWrap,
+    pub word_break: WordBreak,
     pub direction: Direction,
     pub dpr: f32,
     pub advances: Advances,
@@ -346,6 +353,7 @@ struct Para<'a> {
     shape_break: Vec<bool>,
     strut_ws: WhiteSpace,
     anywhere: bool,
+    word_break: WordBreak,
     avail: f32,
     rtl_base: bool,
     strut: (f32, f32),
@@ -722,6 +730,7 @@ impl<'a> Para<'a> {
             shape_break,
             strut_ws: para.strut.white_space,
             anywhere: para.overflow_wrap == OverflowWrap::Anywhere,
+            word_break: para.word_break,
             avail: para.width,
             rtl_base,
             strut,

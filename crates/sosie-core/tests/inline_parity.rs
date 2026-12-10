@@ -5,7 +5,7 @@ use serde::Deserialize;
 use sosie_core::{
     layout, rasterize, Advances, Direction, DisplayList, FaceId, FamilyList, Fonts, GlyphPos,
     Inline, InlineBackground, InlineBox, Item, Limits, OverflowWrap, Paragraph, TextLayout,
-    TextStyle, WhiteSpace,
+    TextStyle, WhiteSpace, WordBreak,
 };
 
 const CASES: &str = "tests/golden/synthetic/inline/cases.json";
@@ -137,6 +137,7 @@ fn lay_out(fonts: &Fonts, c: &Case, dpr: f32) -> TextLayout {
             Wrap::Normal => OverflowWrap::Normal,
             Wrap::Anywhere => OverflowWrap::Anywhere,
         },
+        word_break: WordBreak::Normal,
         direction: match c.direction {
             Dir::Ltr => Direction::Ltr,
             Dir::Rtl => Direction::Rtl,

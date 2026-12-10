@@ -4,7 +4,7 @@ use common::{all_fonts, decode_png, decode_webp, hex, json, pixmap, reference_ch
 use sha2::{Digest, Sha256};
 use sosie_core::{
     chart, encode, layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Format,
-    Inline, OverflowWrap, Paragraph, Pixmap, TextStyle, Theme, WhiteSpace,
+    Inline, OverflowWrap, Paragraph, Pixmap, TextStyle, Theme, WhiteSpace, WordBreak,
 };
 use std::collections::BTreeMap;
 
@@ -24,6 +24,7 @@ fn render(fonts: &Fonts, text: &str, direction: Direction) -> Pixmap {
         width: 784.0,
         strut: style.clone(),
         overflow_wrap: OverflowWrap::Anywhere,
+        word_break: WordBreak::Normal,
         direction,
         dpr: 2.0,
         advances: Advances::Exact,

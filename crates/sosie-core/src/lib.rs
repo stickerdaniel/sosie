@@ -27,5 +27,5 @@ pub use paint::{
 pub use text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, Line,
     OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout, TextStyle, Warning, WhiteSpace,
-    MAX_FONT_SIZE, MIN_FONT_SIZE,
+    WordBreak, MAX_FONT_SIZE, MIN_FONT_SIZE,
 };

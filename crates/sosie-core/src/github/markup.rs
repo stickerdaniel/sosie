@@ -1230,9 +1230,11 @@ fn agrees(pal: &Palette, stack: &[&str]) -> bool {
 
 fn syntax_clean(stack: &[String]) -> bool {
     let stack: Vec<&str> = stack.iter().map(String::as_str).collect();
-    stack
-        .iter()
-        .all(|t| STYLED.contains(t) || UNSTYLED.contains(t))
+    let undrawn_underline = stack.contains(&"pl-mh") && stack.contains(&"pl-corl");
+    !undrawn_underline
+        && stack
+            .iter()
+            .all(|t| STYLED.contains(t) || UNSTYLED.contains(t))
         && [&rules::LIGHT, &rules::DARK]
             .into_iter()
             .all(|pal| agrees(pal, &stack))

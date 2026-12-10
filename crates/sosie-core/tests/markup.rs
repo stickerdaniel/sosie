@@ -189,7 +189,10 @@ fn heading_token_stacks_draw_like_github() {
         let filled = ["light", "dark"]
             .iter()
             .any(|t| case[t].get("background").is_some());
-        let reviewed = stack[0] == "pl-mh" && !filled;
+        let underlined = ["light", "dark"]
+            .iter()
+            .any(|t| case[t]["decoration"] == "underline");
+        let reviewed = stack[0] == "pl-mh" && !filled && !underlined;
         for (theme, name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
             let look = &case[name];
             let channel = |i: usize| look["color"][i].as_u64().unwrap() as u8;
@@ -223,7 +226,7 @@ fn heading_token_stacks_draw_like_github() {
             }
         }
     }
-    assert_eq!(drawn, 4 * 15);
+    assert_eq!(drawn, 4 * 14);
 }
 
 #[test]

@@ -12,6 +12,7 @@
   },
   "createdAt": "2026-12-01T20:03:08Z",
   "kind": "comment",
+  "linked": true,
   "now": "2026-12-02T00:00:00Z",
   "page": "pull",
   "resolve": {

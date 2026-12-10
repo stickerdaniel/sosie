@@ -1370,6 +1370,7 @@ pub(crate) fn review_surface(
         body,
         reactions: Default::default(),
         threads,
+        linked: false,
         resolve: Some(cost(session, clock, start, review.repo, warnings)),
         media: Default::default(),
     })
@@ -1489,6 +1490,7 @@ pub(crate) fn review_comment_on(
         created_at: w.created_at,
         now: w.now,
         thread: threads.remove(0),
+        linked: false,
         resolve: Some(cost(session, clock, start, &spec.repo, warnings)),
         media: Default::default(),
     })

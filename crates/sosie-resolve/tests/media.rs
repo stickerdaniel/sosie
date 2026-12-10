@@ -92,6 +92,7 @@ fn review(body: String, threads: &[String]) -> Resolved {
                 replies: Vec::new(),
             })
             .collect(),
+        linked: false,
         resolve: None,
         media: Default::default(),
     })

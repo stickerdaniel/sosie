@@ -276,7 +276,11 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 body_html: &body.html,
                 reactions: c.reactions.0,
             };
-            let out = render_comment(fonts, &comment, &dialect(body))?;
+            let opts = Options {
+                linked: c.linked,
+                ..dialect(body)
+            };
+            let out = render_comment(fonts, &comment, &opts)?;
             (out.list, out.report)
         }
         Resolved::Review(r) => {
@@ -313,7 +317,11 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 threads: &threads,
                 reactions: r.reactions.0,
             };
-            let out = render_review(fonts, &review, &with_origin(origin))?;
+            let opts = Options {
+                linked: r.linked,
+                ..with_origin(origin)
+            };
+            let out = render_review(fonts, &review, &opts)?;
             (out.list, out.report)
         }
         Resolved::ReviewComment(c) => {
@@ -332,7 +340,10 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 instant(&c.created_at, "createdAt")?,
                 instant(&c.now, "now")?,
                 &thread,
-                &dialect(&c.thread.body),
+                &Options {
+                    linked: c.linked,
+                    ..dialect(&c.thread.body)
+                },
             )?;
             (out.list, out.report)
         }

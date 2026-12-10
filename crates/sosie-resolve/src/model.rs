@@ -191,6 +191,8 @@ pub struct CommentSurface {
     pub body: Html,
     #[serde(default, skip_serializing_if = "Reactions::is_empty")]
     pub reactions: Reactions,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub linked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -316,6 +318,8 @@ pub struct ReviewSurface {
     #[serde(default, skip_serializing_if = "Reactions::is_empty")]
     pub reactions: Reactions,
     pub threads: Vec<Thread>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub linked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -330,6 +334,8 @@ pub struct ReviewCommentSurface {
     pub created_at: String,
     pub now: String,
     pub thread: Thread,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub linked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -447,6 +453,16 @@ impl Resolved {
             .unwrap_or_else(|_| unreachable!("a JSON value serializes"));
         text.push('\n');
         text
+    }
+
+    pub fn linked(mut self) -> Resolved {
+        match &mut self {
+            Resolved::Markdown(_) => {}
+            Resolved::Comment(c) => c.linked = true,
+            Resolved::Review(r) => r.linked = true,
+            Resolved::ReviewComment(r) => r.linked = true,
+        }
+        self
     }
 
     pub fn cost(&self) -> Option<&Cost> {

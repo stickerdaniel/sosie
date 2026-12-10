@@ -119,6 +119,8 @@ pub(crate) struct Chrome {
     pub(crate) label_border_issue: Rgba,
     pub(crate) avatar_ring: Rgba,
     pub(crate) placeholder: Rgba,
+    pub(crate) accent: Rgba,
+    pub(crate) accent_border: Rgba,
 }
 
 pub(crate) const LIGHT: Chrome = Chrome {
@@ -140,6 +142,8 @@ pub(crate) const LIGHT: Chrome = Chrome {
         a: 38,
     },
     placeholder: Rgba::hex(0xeff2f5),
+    accent: Rgba::hex(0x0969da),
+    accent_border: Rgba::hex(0x0969da),
 };
 
 pub(crate) const DARK: Chrome = Chrome {
@@ -161,6 +165,8 @@ pub(crate) const DARK: Chrome = Chrome {
         a: 38,
     },
     placeholder: Rgba::hex(0x262c36),
+    accent: Rgba::hex(0x4493f8),
+    accent_border: Rgba::hex(0x1f6feb),
 };
 
 pub(crate) const SMALL: f32 = 544.0;
@@ -183,6 +189,22 @@ pub fn box_width(page: Page, viewport: f32) -> f32 {
     match page {
         Page::Issue => viewport - 48.0 - 264.0,
         Page::Pull => viewport - 48.0 - 280.0 - 56.0,
+    }
+}
+
+pub(crate) fn outline(rect: Rect, color: Rgba) -> Item {
+    Item::Border {
+        shape: Shape {
+            rect: Rect {
+                x: rect.x - 1.0,
+                y: rect.y - 1.0,
+                w: rect.w + 2.0,
+                h: rect.h + 2.0,
+            },
+            radii: Radii::all(RADIUS + 1.0),
+        },
+        width: 1.0,
+        color,
     }
 }
 
@@ -468,7 +490,8 @@ pub fn render_comment(
         (Page::Pull, Some(r)) => BODY_INSET + r.row.h + reactions::ROW_BOTTOM,
     };
     let height = md_bottom + after + 1.0;
-    limits.output(width, height, opts.dpr)?;
+    let inset = if opts.linked { 1.0 } else { 0.0 };
+    limits.output(width + 2.0 * inset, height + 2.0 * inset, opts.dpr)?;
     let mut items = Vec::with_capacity(p.items.len() + md.list.items.len() + 4);
     let frame = Rect {
         x: 0.0,
@@ -513,21 +536,34 @@ pub fn render_comment(
             radii: Radii::all(RADIUS),
         },
         width: 1.0,
-        color: chrome.border,
+        color: if opts.linked && comment.page == Page::Pull {
+            chrome.accent_border
+        } else {
+            chrome.border
+        },
     });
+    if opts.linked {
+        items.push(outline(outer, chrome.accent));
+    }
     items.append(&mut p.items);
     for mut item in md.list.items {
         item.translate(1.0 + BODY_INSET, body_top);
         items.push(item);
     }
+    if opts.linked {
+        for item in &mut items {
+            item.translate(inset, inset);
+        }
+    }
+    let (width, height) = (width + 2.0 * inset, height + 2.0 * inset);
     let mut list = DisplayList::new(width, height, chrome.page);
     list.items = items;
     warnings.extend(md.report.warnings);
     warnings.sort();
     warnings.dedup();
     let body = Rect {
-        x: 1.0 + BODY_INSET,
-        y: body_top,
+        x: 1.0 + BODY_INSET + inset,
+        y: body_top + inset,
         w: body_width,
         h: md.report.height,
     };
@@ -541,15 +577,22 @@ pub fn render_comment(
         },
         geometry: CommentGeometry {
             header: Rect {
-                x: 1.0,
-                y: 1.0,
-                w: width - 2.0,
+                x: 1.0 + inset,
+                y: 1.0 + inset,
+                w: width - 2.0 - 2.0 * inset,
                 h: header.h,
             },
             body,
-            parts: p.parts,
+            parts: p
+                .parts
+                .into_iter()
+                .map(|part| Part {
+                    rect: part.rect.moved(inset, inset),
+                    ..part
+                })
+                .collect(),
             markdown: md.geometry,
-            reactions: reaction_row,
+            reactions: reaction_row.map(|r| r.moved(inset, inset)),
         },
     })
 }

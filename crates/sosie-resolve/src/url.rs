@@ -293,6 +293,7 @@ fn link(
         Item::ReviewComment(id) => review_comment(target, id, &session, clock, start),
         Item::Review(id) => review(target, id, &session, clock, start),
     }
+    .map(Resolved::linked)
 }
 
 fn description(
@@ -385,6 +386,7 @@ fn comment(
             origin: Origin::Posted,
         },
         reactions: Reactions::from_rest(&comment),
+        linked: false,
         resolve: Some(posted(session, clock, start, &repo, warnings)),
         media: Default::default(),
     }))
@@ -584,6 +586,7 @@ fn review_comment(
                 created_at: w.created_at,
                 now: w.now,
                 thread,
+                linked: false,
                 resolve: Some(posted(session, clock, start, &repo, warnings)),
                 media: Default::default(),
             }))

@@ -38,10 +38,10 @@
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
 
-  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string; restored?: string };
+  type Rendered = { url: string; pixels: { width: number; height: number }; view: View; source: string; resolved: string };
   type Stage = { kind: "hero" } | { kind: "busy" } | { kind: "empty" } | { kind: "text"; text: string } | ({ kind: "image" } & Rendered);
   type Banner = { kind: "warnings"; codes: string[] } | { kind: "fallback"; fallback: Fallback };
-  type Kept = { stage: Stage; field?: ReturnType<typeof slot>; banner?: Banner };
+  type Kept = { stage: Stage; field?: ReturnType<typeof slot>; banner?: Banner; link?: string };
 
   let input = $state("");
   let strip = $state<{ line: string; short: string; percent: number }>();
@@ -90,11 +90,14 @@
     pending = undefined;
   }
 
-  function writeAddress(next: string): void {
+  function writeAddress(next: string | undefined): void {
     const address = new URL(location.href);
-    address.searchParams.set("url", next);
+    if (next) address.searchParams.set("url", next);
+    else address.searchParams.delete("url");
     replaceState(address, page.state);
   }
+
+  const running = () => stage.kind === "busy" || (stage.kind === "text" && banner?.kind !== "fallback");
 
   function progress(update: Progress): void {
     if (update.stage === "module") {
@@ -127,8 +130,9 @@
     pendingView = undefined;
     strip = undefined;
     said = "";
-    if (stage.kind === "busy" || (stage.kind === "text" && banner?.kind !== "fallback")) {
-      ({ stage, field, banner } = kept);
+    if (running()) {
+      ({ stage, field, banner, link } = kept);
+      writeAddress(link);
       job += 1;
     }
     error = next;
@@ -159,7 +163,7 @@
       chosenTheme = view.theme;
       chosenWidth = view.width;
     }
-    stage = { kind: "image", url, pixels, view, source, ...(reuse ? { restored: resolved } : {}) };
+    stage = { kind: "image", url, pixels, view, source, resolved };
     banner = codes.length ? { kind: "warnings", codes } : undefined;
     performance.mark("sosie-image");
     said = "Image ready";
@@ -186,7 +190,7 @@
     const next = target.link;
     performance.mark("sosie-enter");
     dropPending();
-    if (stage.kind !== "busy") kept = { stage, field, banner };
+    if (!running()) kept = { stage, field, banner, link };
     error = undefined;
     job += 1;
     field = reuse ? undefined : slot(target, view().width);
@@ -232,7 +236,10 @@
     const token = ++current;
     dropPending();
     pendingView = target;
-    const drawn = stage.restored ? await run({ resolved: stage.restored }, target, () => undefined) : await redraw(target);
+    const { resolved } = stage;
+    const redrawn = await redraw(target);
+    if (token !== current || !alive) return;
+    const drawn = redrawn.kind === "not-ready" ? await run({ resolved }, target, () => undefined) : redrawn;
     if (token !== current || !alive) return;
     if (drawn.kind === "image") await showDrawn(token, drawn);
     else if (drawn.kind === "error") failed(drawn.error);

@@ -359,6 +359,7 @@ test.describe("T3", () => {
       await expect(field).toHaveAccessibleDescription(offered ? `${copy} Sign in with GitHub` : copy);
       await expect(page.getByRole("group", { name: "Example links" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(offered ? 1 : 0);
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
       const [top, box] = await Promise.all([bar.boundingBox(), page.locator("[data-demo-field]").boundingBox()]);
       expect(Math.abs(top!.y + top!.height - 1 - box!.y)).toBeLessThanOrEqual(1);
       expect(Math.abs(top!.x - box!.x) + Math.abs(top!.width - box!.width)).toBeLessThanOrEqual(1);

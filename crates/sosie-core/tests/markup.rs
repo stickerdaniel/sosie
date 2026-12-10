@@ -9,7 +9,7 @@ use sosie_core::github::{
     body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
     Warning, WarningCode,
 };
-use sosie_core::{Fonts, Item, Theme};
+use sosie_core::{FaceId, Fonts, Item, Theme};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -230,18 +230,34 @@ fn heading_token_stacks_draw_like_github() {
 }
 
 fn underlined_lines(items: &[Item], dpr: f32, below: f32, thickness: f32) -> Vec<(usize, [u8; 3])> {
-    let glyphs: Vec<(f32, f32)> = items
+    let step = |face: &FaceId, size: f32| {
+        items.iter().find_map(|item| match item {
+            Item::Glyphs {
+                face: f,
+                size: s,
+                glyphs,
+                ..
+            } if f == face && *s == size && glyphs.len() > 1 => Some(glyphs[1].x - glyphs[0].x),
+            _ => None,
+        })
+    };
+    let glyphs: Vec<(f32, f32, f32)> = items
         .iter()
         .flat_map(|item| match item {
             Item::Glyphs {
+                face,
+                size,
                 x,
                 baseline,
                 glyphs,
                 ..
-            } => glyphs
-                .iter()
-                .map(|g| (x + g.x, (baseline * dpr + 0.5).floor()))
-                .collect(),
+            } => {
+                let advance = step(face, *size).unwrap_or(0.0);
+                glyphs
+                    .iter()
+                    .map(|g| (x + g.x, x + g.x + advance, (baseline * dpr + 0.5).floor()))
+                    .collect()
+            }
             _ => Vec::new(),
         })
         .collect();
@@ -253,11 +269,21 @@ fn underlined_lines(items: &[Item], dpr: f32, below: f32, thickness: f32) -> Vec
             {
                 let r = shape.rect;
                 let top = (r.y * dpr).round();
-                let over = glyphs
+                let cells: Vec<(f32, f32)> = glyphs
                     .iter()
-                    .filter(|&&(x, base)| top - base == below && x >= r.x && x < r.x + r.w)
-                    .count();
-                (over > 0).then_some((over, [color.r, color.g, color.b]))
+                    .filter(|&&(x0, x1, base)| top - base == below && x0 < r.x + r.w && x1 > r.x)
+                    .map(|&(x0, x1, _)| (x0, x1))
+                    .collect();
+                let start = cells.iter().map(|c| c.0).fold(f32::INFINITY, f32::min);
+                let end = cells.iter().map(|c| c.1).fold(f32::NEG_INFINITY, f32::max);
+                assert!(
+                    cells.is_empty()
+                        || ((start - r.x).abs() < 0.01 && (end - r.x - r.w).abs() < 0.01),
+                    "underline {}..{} under glyphs {start}..{end}",
+                    r.x,
+                    r.x + r.w
+                );
+                (!cells.is_empty()).then_some((cells.len(), [color.r, color.g, color.b]))
             }
             _ => None,
         })

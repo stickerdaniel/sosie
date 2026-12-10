@@ -260,6 +260,26 @@ test("the install box keeps its width on every tab and leaves a gap between the 
   }
 });
 
+test("the home headline draws in Sosie Sans while every font file is still loading", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium reports the platform font of a node");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\.woff2$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: "h1" });
+  const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+  release();
+  expect(fonts.map((font) => font.familyName)).toEqual([expect.stringMatching(/^Sosie Sans /)]);
+});
+
 for (const [formFactor, viewport] of [["desktop", { width: 1350, height: 940 }], ["mobile", { width: 412, height: 823 }]] as const) {
   test(`the ${formFactor} home page shifts by less than 0.002 when its web fonts replace the fallback`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "only Chromium reports layout shifts");
@@ -459,7 +479,7 @@ test("the site serves the built README as /llms.txt and the font licences as /li
   const llms = await request.get("/llms.txt");
   expect(llms.status()).toBe(200);
   expect(await llms.text()).toBe(readFileSync("build/llms.txt", "utf8"));  const licences = await (await request.get("/licences.txt")).text();
-  for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("static/fonts", file), "utf8").trimEnd());
+  for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("src/lib/fonts", file), "utf8").trimEnd());
   expect(licences).toContain("SIL Open Font License, Version 1.1");
 });
 

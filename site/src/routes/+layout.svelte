@@ -1,5 +1,6 @@
 <script lang="ts">
   import "virtual:sosie/primer.css";
+  import "virtual:sosie/critical-font.css";
   import "../app.css";
   import { ModeWatcher } from "mode-watcher";
   import type { Snippet } from "svelte";

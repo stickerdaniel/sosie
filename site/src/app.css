@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: "Sosie Sans";
-  src: url("/fonts/sosie-sans-ascii-wdth-normal.woff2") format("woff2");
+  src: url("./lib/fonts/sosie-sans-ascii-wdth-normal.woff2") format("woff2");
   font-weight: 400 700;
   font-stretch: 100% 112%;
   font-display: swap;
@@ -13,7 +13,7 @@
 
 @font-face {
   font-family: "Sosie Sans";
-  src: url("/fonts/sosie-sans-latin1-wdth-normal.woff2") format("woff2");
+  src: url("./lib/fonts/sosie-sans-latin1-wdth-normal.woff2") format("woff2");
   font-weight: 400 700;
   font-stretch: 100% 112%;
   font-display: swap;
@@ -22,7 +22,7 @@
 
 @font-face {
   font-family: "Sosie Sans";
-  src: url("/fonts/sosie-sans-arrow-wdth-normal.woff2") format("woff2");
+  src: url("./lib/fonts/sosie-sans-arrow-wdth-normal.woff2") format("woff2");
   font-weight: 400 700;
   font-stretch: 100% 112%;
   font-display: swap;
@@ -31,7 +31,7 @@
 
 @font-face {
   font-family: "JetBrains Mono";
-  src: url("/fonts/jetbrains-mono-command-500.woff2") format("woff2");
+  src: url("./lib/fonts/jetbrains-mono-command-500.woff2") format("woff2");
   font-weight: 500;
   font-display: swap;
   unicode-range: U+0020, U+0024, U+002D-003A, U+0041-005A, U+0061-007A, U+007C;
@@ -100,6 +100,7 @@
 
 @theme inline {
   --font-sans: "Sosie Sans", "Sosie Sans Fallback", var(--primer-font-stack);
+  --font-critical: "Sosie Sans Critical", "Sosie Sans", "Sosie Sans Fallback", var(--primer-font-stack);
   --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-canvas: var(--bgColor-default);
   --color-canvas-muted: var(--bgColor-muted);

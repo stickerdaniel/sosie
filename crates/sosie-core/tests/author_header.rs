@@ -1,0 +1,349 @@
+mod common;
+
+use common::{all_fonts, json};
+use serde_json::Value;
+use sosie_core::github::review::{render_review, render_thread, Event, Person, Review, Thread};
+use sosie_core::github::{render_comment, Comment, Instant, Options, Page, Part, Role};
+use sosie_core::{Fonts, Rect, Theme};
+
+const FIXTURE: &str = "tests/fixtures/github/author-header.json";
+const TOLERANCE: f32 = 0.5;
+const CONTENT: f32 = 19.0;
+const BODY: &str = "<p>Body.</p>";
+
+fn at(s: &str) -> Instant {
+    Instant::parse(s).unwrap()
+}
+
+fn shift(r: Rect, origin: (f32, f32)) -> Rect {
+    Rect {
+        x: r.x - origin.0,
+        y: r.y - origin.1,
+        ..r
+    }
+}
+
+fn rect(v: &Value) -> Rect {
+    let f = |k: &str| v[k].as_f64().unwrap() as f32;
+    Rect {
+        x: f("x"),
+        y: f("y"),
+        w: f("w"),
+        h: f("h"),
+    }
+}
+
+#[derive(Debug)]
+struct Header {
+    author: Rect,
+    bot: Option<Rect>,
+    time: Rect,
+    time_text: String,
+    badges: Vec<(String, Rect)>,
+    avatar: Option<Rect>,
+}
+
+impl Header {
+    fn from_github(case: &Value) -> Header {
+        let lines: Vec<Rect> = case["author"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(rect)
+            .collect();
+        let (first, last) = (lines[0], lines[lines.len() - 1]);
+        let origin = match case["surface"].as_str().unwrap() {
+            "review" => (first.x, first.y - 1.0),
+            _ => {
+                let h3 = rect(&case["h3"]);
+                (h3.x, h3.y)
+            }
+        };
+        let to = |r: Rect| shift(r, origin);
+        Header {
+            author: to(Rect {
+                x: first.x,
+                y: first.y,
+                w: lines.iter().map(|l| l.w).fold(0.0, f32::max),
+                h: last.y - first.y + CONTENT,
+            }),
+            bot: case["bot"].is_object().then(|| to(rect(&case["bot"]))),
+            time: to(rect(&case["time"])),
+            time_text: case["time"]["text"].as_str().unwrap().to_string(),
+            badges: case["badges"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| (b["text"].as_str().unwrap().to_string(), to(rect(b))))
+                .collect(),
+            avatar: case["avatar"]
+                .is_object()
+                .then(|| to(rect(&case["avatar"]))),
+        }
+    }
+
+    fn from_parts(parts: &[Part], origin: (f32, f32)) -> Header {
+        let to = |r: Rect| shift(r, origin);
+        let one = |role| parts.iter().find(|p| p.role == role).unwrap();
+        let badges = parts.iter().filter(|p| p.role == Role::Badge);
+        Header {
+            author: to(parts
+                .iter()
+                .filter(|p| p.role == Role::Author)
+                .map(|p| p.rect)
+                .reduce(|a, b| Rect {
+                    w: a.w.max(b.w),
+                    h: b.y + b.h - a.y,
+                    ..a
+                })
+                .unwrap()),
+            bot: badges.clone().find(|p| p.text == "Bot").map(|p| to(p.rect)),
+            time: to(one(Role::Time).rect),
+            time_text: one(Role::Time).text.clone(),
+            badges: badges
+                .filter(|p| p.text != "Bot")
+                .map(|p| (p.text.clone(), to(p.rect)))
+                .collect(),
+            avatar: parts
+                .iter()
+                .find(|p| p.role == Role::Avatar)
+                .map(|p| to(p.rect)),
+        }
+    }
+}
+
+struct Case<'a> {
+    surface: &'a str,
+    width: f32,
+    login: String,
+    badges: Vec<String>,
+    created_at: Instant,
+    now: Instant,
+}
+
+impl Case<'_> {
+    fn person(&self) -> Person<'_> {
+        Person {
+            login: &self.login,
+            avatar: None,
+            badges: &self.badges,
+        }
+    }
+
+    fn render(&self, fonts: &Fonts) -> (Vec<Part>, Rect, (f32, f32)) {
+        let opts = Options::new(self.width, Theme::Light);
+        match self.surface {
+            "thread" => {
+                let thread = Thread {
+                    reactions: Default::default(),
+                    path: "src/lib.rs",
+                    rows: &[],
+                    range: None,
+                    label: None,
+                    collapsed: false,
+                    body_html: BODY,
+                    suggestions: &[],
+                    replies: &[],
+                };
+                let out = render_thread(
+                    fonts,
+                    &self.person(),
+                    self.created_at,
+                    self.now,
+                    &thread,
+                    &opts,
+                )
+                .unwrap();
+                let g = &out.geometry.threads[0];
+                let head = g.comment_header;
+                let bounds = Rect {
+                    x: g.rect.x,
+                    w: g.rect.w,
+                    ..head
+                };
+                (out.geometry.parts, bounds, (head.x, head.y))
+            }
+            "review" => {
+                let review = Review {
+                    reactions: Default::default(),
+                    event: Event::Comment,
+                    reviewer_is_author: true,
+                    author: self.person(),
+                    created_at: self.created_at,
+                    now: self.now,
+                    body_html: None,
+                    threads: &[],
+                };
+                let out = render_review(fonts, &review, &opts).unwrap();
+                let author = out
+                    .geometry
+                    .parts
+                    .iter()
+                    .find(|p| p.role == Role::Author)
+                    .unwrap()
+                    .rect;
+                let head = out.geometry.summary.unwrap();
+                (out.geometry.parts, head, (author.x, author.y - 1.0))
+            }
+            _ => {
+                let comment = Comment {
+                    page: Page::Pull,
+                    login: &self.login,
+                    avatar: None,
+                    created_at: self.created_at,
+                    now: self.now,
+                    badges: &self.badges,
+                    body_html: BODY,
+                    reactions: Default::default(),
+                };
+                let out = render_comment(fonts, &comment, &opts).unwrap();
+                let head = out.geometry.header;
+                (out.geometry.parts, head, (head.x + 16.0, head.y))
+            }
+        }
+    }
+}
+
+fn near(a: Rect, b: Rect, size: bool) -> bool {
+    let d = |p: f32, q: f32| (p - q).abs() <= TOLERANCE;
+    d(a.x, b.x) && d(a.y, b.y) && (!size || (d(a.w, b.w) && d(a.h, b.h)))
+}
+
+#[test]
+fn author_headers_sit_where_github_draws_them() {
+    let fonts = all_fonts();
+    let page: Value = json(FIXTURE);
+    let now = at(page["clock"].as_str().unwrap());
+    let mut failures = Vec::new();
+    for case in page["cases"].as_array().unwrap() {
+        let surface = case["surface"].as_str().unwrap();
+        let kind = case["kind"].as_str().unwrap();
+        let labels: Vec<String> = case["labels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l.as_str().unwrap().to_string())
+            .collect();
+        let login = page["logins"][kind].as_str().unwrap();
+        let bot = kind == "bot";
+        let c = Case {
+            surface,
+            width: case["width"].as_f64().unwrap() as f32,
+            login: match bot {
+                true => format!("{login}[bot]"),
+                false => login.to_string(),
+            },
+            badges: bot
+                .then(|| "Bot".to_string())
+                .into_iter()
+                .chain(labels.iter().cloned())
+                .collect(),
+            created_at: at(page["createdAt"][surface].as_str().unwrap()),
+            now,
+        };
+        let name = format!("{surface} {} {kind} {labels:?}", c.width);
+        let want = Header::from_github(case);
+        let (parts, _, origin) = c.render(&fonts);
+        let got = Header::from_parts(&parts, origin);
+        let mut check = |what: &str, ok: bool| {
+            if !ok {
+                failures.push(format!(
+                    "{name}: {what}\n  sosie  {got:?}\n  github {want:?}"
+                ));
+            }
+        };
+        check("author", near(got.author, want.author, true));
+        check(
+            "bot label",
+            match (got.bot, want.bot) {
+                (Some(a), Some(b)) => near(a, b, true),
+                (a, b) => a.is_none() && b.is_none(),
+            },
+        );
+        check(
+            "time",
+            got.time_text == want.time_text && near(got.time, want.time, false),
+        );
+        check(
+            "badges",
+            got.badges.len() == want.badges.len()
+                && got
+                    .badges
+                    .iter()
+                    .zip(&want.badges)
+                    .all(|(a, b)| a.0 == b.0 && near(a.1, b.1, true)),
+        );
+        if surface == "thread" {
+            check(
+                "avatar",
+                match (got.avatar, want.avatar) {
+                    (Some(a), Some(b)) => near(a, b, true),
+                    _ => false,
+                },
+            );
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn overlaps(a: Rect, b: Rect) -> bool {
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+#[test]
+fn header_labels_never_cover_the_author_or_the_time_at_any_width() {
+    let fonts = all_fonts();
+    let logins = [
+        (
+            "astral-automations-bot[bot]",
+            vec!["Bot", "Collaborator", "Author"],
+        ),
+        (
+            "maximilian-alexander-humboldt-2024",
+            vec!["Collaborator", "Author"],
+        ),
+    ];
+    for surface in ["thread", "comment", "review"] {
+        for (login, badges) in &logins {
+            for width in (200..=1000).step_by(3) {
+                let c = Case {
+                    surface,
+                    width: width as f32,
+                    login: login.to_string(),
+                    badges: badges.iter().map(|b| b.to_string()).collect(),
+                    created_at: at("2026-12-09T17:58:14Z"),
+                    now: at("2026-12-10T20:44:59Z"),
+                };
+                let (parts, head, _) = c.render(&fonts);
+                let drawn: Vec<&Part> = parts
+                    .iter()
+                    .filter(|p| p.rect.w > 0.0 && p.rect.h > 0.0)
+                    .collect();
+                for (i, a) in drawn.iter().enumerate() {
+                    for b in &drawn[i + 1..] {
+                        assert!(
+                            !overlaps(a.rect, b.rect),
+                            "{surface} {login} at {width}: {:?} {:?} {:?} covers {:?} {:?} {:?}",
+                            a.role,
+                            a.text,
+                            a.rect,
+                            b.role,
+                            b.text,
+                            b.rect
+                        );
+                    }
+                }
+                let text = [Role::Author, Role::Action, Role::Time, Role::Badge];
+                for p in drawn.iter().filter(|p| text.contains(&p.role)) {
+                    assert!(
+                        p.rect.x + p.rect.w <= head.x + head.w + TOLERANCE,
+                        "{surface} {login} at {width}: {:?} {:?} {:?} leaves {head:?}",
+                        p.role,
+                        p.text,
+                        p.rect
+                    );
+                }
+            }
+        }
+    }
+}

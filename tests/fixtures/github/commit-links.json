@@ -1,0 +1,923 @@
+{
+ "source": "POST /markdown (mode gfm, context of each case) on 2026-12-10; github is the page read logged out in headless Chromium 159.0.8154.6 (Chrome for Testing headless shell, macOS) at dpr 2, per theme and viewport width, on 2026-12-10. cross-repo-wrap and same-repo are the live comments of page, whose commit links equal the POST /markdown answer; in-strong and in-heading put the POST /markdown answer into the markdown-body of that comment on page, so github.com's stylesheet styles it. bodyWidth is the content width of that markdown-body in CSS px. a and tt are computed styles of each a.commit-link and its tt: fontSize, lineHeight, padding (top, right, bottom, left) and radius in CSS px, color and background as rgb or rgba, decoration the a's text-decoration-line; a.lines is the a's text on each line box it spans, tt.boxes the tt's client rect count. From scratch probe issue-172/measure.mjs",
+ "cases": [
+  {
+   "key": "cross-repo-wrap",
+   "page": "https://github.com/rust-lang/rust-analyzer/issues/23299#issuecomment-5602684267",
+   "context": "rust-lang/rust-analyzer",
+   "body": "This was already fixed by rust-lang/rust@e260484e3eddc5eb16203512257068af78e673d8\nIf it's okay, I can also investigate a separate issue in the repro where SCIP reports duplicate symbols / missing definitions.",
+   "markdownHtml": "<p dir=\"auto\">This was already fixed by <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/rust-lang/rust/commit/e260484e3eddc5eb16203512257068af78e673d8/hovercard\" href=\"https://github.com/rust-lang/rust/commit/e260484e3eddc5eb16203512257068af78e673d8\">rust-lang/rust@<tt>e260484</tt></a><br>\nIf it's okay, I can also investigate a separate issue in the repro where SCIP reports duplicate symbols / missing definitions.</p>",
+   "github": {
+    "light-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-",
+         "lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "light-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-",
+         "lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "key": "same-repo",
+   "page": "https://github.com/neovim/neovim/issues/33482#issuecomment-2805049868",
+   "context": "neovim/neovim",
+   "body": "That arg only exists for loader :-} https://github.com/neovim/neovim/commit/dcdefd042840c7a6db5dce2963ac23c45a5287da",
+   "markdownHtml": "<p dir=\"auto\">That arg only exists for loader :-} <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/neovim/neovim/commit/dcdefd042840c7a6db5dce2963ac23c45a5287da/hovercard\" href=\"https://github.com/neovim/neovim/commit/dcdefd042840c7a6db5dce2963ac23c45a5287da\"><tt>dcdefd0</tt></a></p>",
+   "github": {
+    "light-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "dcdefd0",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "dcdefd0"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "light-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "dcdefd0",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "dcdefd0"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "dcdefd0",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "dcdefd0"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "dcdefd0",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "dcdefd0"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "key": "in-strong",
+   "page": "https://github.com/rust-lang/rust-analyzer/issues/23299#issuecomment-5602684267",
+   "context": "cli/cli",
+   "body": "**Fixed by c02c79fcd3d77aa09322cb329ec864e53f6ea66e and rust-lang/rust@e260484e3eddc5eb16203512257068af78e673d8.**",
+   "markdownHtml": "<p dir=\"auto\"><strong>Fixed by <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/cli/cli/commit/c02c79fcd3d77aa09322cb329ec864e53f6ea66e/hovercard\" href=\"https://github.com/cli/cli/commit/c02c79fcd3d77aa09322cb329ec864e53f6ea66e\"><tt>c02c79f</tt></a> and <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/rust-lang/rust/commit/e260484e3eddc5eb16203512257068af78e673d8/hovercard\" href=\"https://github.com/rust-lang/rust/commit/e260484e3eddc5eb16203512257068af78e673d8\">rust-lang/rust@<tt>e260484</tt></a>.</strong></p>",
+   "github": {
+    "light-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      },
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "light-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      },
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      },
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      },
+      {
+       "text": "rust-lang/rust@e260484",
+       "a": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "rust-lang/rust@e260484"
+        ]
+       },
+       "tt": {
+        "fontSize": 11.9,
+        "fontWeight": 400,
+        "lineHeight": 17.85,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         2.38,
+         4.76,
+         2.38,
+         4.76
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "key": "in-heading",
+   "page": "https://github.com/rust-lang/rust-analyzer/issues/23299#issuecomment-5602684267",
+   "context": "cli/cli",
+   "body": "### Fixed by c02c79fcd3d77aa09322cb329ec864e53f6ea66e",
+   "markdownHtml": "<h3 dir=\"auto\">Fixed by <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/cli/cli/commit/c02c79fcd3d77aa09322cb329ec864e53f6ea66e/hovercard\" href=\"https://github.com/cli/cli/commit/c02c79fcd3d77aa09322cb329ec864e53f6ea66e\"><tt>c02c79f</tt></a></h3>",
+   "github": {
+    "light-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "lineHeight": 21.875,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         0,
+         3.5,
+         0,
+         3.5
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "light-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "lineHeight": 21.875,
+        "color": [
+         9,
+         105,
+         218
+        ],
+        "background": [
+         129,
+         139,
+         152,
+         0.12
+        ],
+        "padding": [
+         0,
+         3.5,
+         0,
+         3.5
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-390": {
+     "bodyWidth": 324,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "lineHeight": 21.875,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         0,
+         3.5,
+         0,
+         3.5
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    },
+    "dark-800": {
+     "bodyWidth": 454,
+     "links": [
+      {
+       "text": "c02c79f",
+       "a": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "decoration": "underline",
+        "lines": [
+         "c02c79f"
+        ]
+       },
+       "tt": {
+        "fontSize": 17.5,
+        "fontWeight": 400,
+        "lineHeight": 21.875,
+        "color": [
+         68,
+         147,
+         248
+        ],
+        "background": [
+         101,
+         108,
+         118,
+         0.2
+        ],
+        "padding": [
+         0,
+         3.5,
+         0,
+         3.5
+        ],
+        "radius": 6,
+        "boxes": 1
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

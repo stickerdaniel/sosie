@@ -110,7 +110,7 @@ const AUTHORIZED = { text: "authorized apps settings", href: "https://github.com
 const signIn: Block = {
   heading: "Signing in with GitHub",
   paragraphs: [
-    ["Signing in is optional. The demo offers it only after GitHub's hourly limit for your network address is used up. The sign-in asks GitHub for no scope, so it reads public data only."],
+    ["Signing in is optional. The demo offers it only when GitHub's hourly limit for your network address has too few requests left for your link. The sign-in asks GitHub for no scope, so it reads public data only."],
     [
       "After you sign in, sosie.page keeps an encrypted session cookie that only its /auth endpoints receive, for up to 6 months without use. While the page is open, it holds an 8-hour GitHub access token in memory. During the round trip to GitHub, the tab keeps a one-time verifier in sessionStorage. Three more cookies tell open tabs whether you are signed in, whether a sign-in is starting and whether a sign-out is pending. They hold no token.",
     ],

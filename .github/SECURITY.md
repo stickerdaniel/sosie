@@ -20,7 +20,7 @@ Out of scope: output that differs from GitHub without a security impact. Report 
 
 ## Site sign-in
 
-The demo on sosie.page offers a GitHub sign-in only after GitHub's hourly limit for the visitor's network address is used up. The sign-in asks for no scope and reads public data only.
+The demo on sosie.page offers a GitHub sign-in only when GitHub's hourly limit for the visitor's network address has too few requests left for the link. The sign-in asks for no scope and reads public data only.
 
 - sosie.page keeps an encrypted session cookie that only its `/auth` endpoints receive, for up to 6 months without use.
 - The page holds an 8-hour access token in memory while it is open.

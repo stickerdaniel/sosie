@@ -9,7 +9,8 @@ use sosie_core::github::{
     body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
     Warning, WarningCode,
 };
-use sosie_core::{Item, Theme};
+use sosie_core::{Fonts, Item, Theme};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 const DEPTH: usize = 128;
@@ -83,7 +84,16 @@ fn alert(body: &str) -> String {
 }
 
 fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
-    let fonts = all_fonts();
+    row_and_suggestion(&all_fonts(), html, Theme::Light, 800.0)
+        .map(|(_, warnings)| coded(&warnings, WarningCode::UnknownElement))
+}
+
+fn row_and_suggestion(
+    fonts: &Fonts,
+    html: &str,
+    theme: Theme,
+    width: f32,
+) -> [(Vec<Item>, Vec<Warning>); 2] {
     let at = Instant::parse("2026-12-02T12:00:00Z").unwrap();
     let author = Person {
         login: "octo",
@@ -106,7 +116,7 @@ fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
     }];
     let endpoint = Options {
         origin: Origin::MarkdownEndpoint,
-        ..Options::new(800.0, Theme::Light)
+        ..Options::new(width, theme)
     };
     let diff = Thread {
         reactions: Default::default(),
@@ -131,9 +141,89 @@ fn row_and_suggestion_warnings(html: &str) -> [Vec<String>; 2] {
         replies: &[],
     };
     [diff, suggested].map(|t| {
-        let out = render_thread(&fonts, &author, at, at, &t, &endpoint).unwrap();
-        coded(&out.report.warnings, WarningCode::UnknownElement)
+        let out = render_thread(fonts, &author, at, at, &t, &endpoint).unwrap();
+        (out.list.items, out.report.warnings)
     })
+}
+
+fn mono_runs(fonts: &Fonts, items: &[Item]) -> BTreeSet<([u8; 3], &'static str)> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Glyphs { face, color, .. } => {
+                Some(([color.r, color.g, color.b], fonts.face(*face)?.file()))
+            }
+            _ => None,
+        })
+        .filter(|(_, file)| file.starts_with("LiberationMono"))
+        .collect()
+}
+
+#[test]
+fn heading_token_stacks_draw_like_github() {
+    let fonts = all_fonts();
+    let measured: Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/fixtures/github/heading-stacks.json")).unwrap(),
+    )
+    .unwrap();
+    let mut drawn = 0;
+    for case in measured["stacks"].as_array().unwrap() {
+        let stack: Vec<&str> = case["stack"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_str().unwrap())
+            .collect();
+        let text = case["text"]
+            .as_str()
+            .unwrap()
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        let spans = stack.iter().rev().fold(text, |inner, class| {
+            format!(r#"<span class="{class}">{inner}</span>"#)
+        });
+        let block = format!(
+            r#"<div class="highlight highlight-source-mdx notranslate position-relative overflow-auto" dir="auto"><pre class="notranslate">{spans}</pre></div>"#
+        );
+        let filled = ["light", "dark"]
+            .iter()
+            .any(|t| case[t].get("background").is_some());
+        let reviewed = stack[0] == "pl-mh" && !filled;
+        for (theme, name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+            let look = &case[name];
+            let channel = |i: usize| look["color"][i].as_u64().unwrap() as u8;
+            let color = [channel(0), channel(1), channel(2)];
+            let file = match look["weight"].as_u64().unwrap() {
+                700 => "LiberationMono-Bold.ttf",
+                _ => "LiberationMono-Regular.ttf",
+            };
+            for width in [390.0, 800.0] {
+                let out = render_markdown(&fonts, &block, &Options::new(width, theme)).unwrap();
+                let lost = coded(&out.report.warnings, WarningCode::UnknownElement);
+                if !reviewed {
+                    assert!(!lost.is_empty(), "{stack:?} {name}");
+                    continue;
+                }
+                assert!(lost.is_empty(), "{stack:?} {name}: {lost:?}");
+                assert_eq!(
+                    mono_runs(&fonts, &out.list.items),
+                    BTreeSet::from([(color, file)]),
+                    "{stack:?} {name} {width}"
+                );
+                for (items, warnings) in row_and_suggestion(&fonts, &spans, theme, width) {
+                    let lost = coded(&warnings, WarningCode::UnknownElement);
+                    assert!(lost.is_empty(), "{stack:?} {name}: {lost:?}");
+                    assert!(
+                        mono_runs(&fonts, &items).contains(&(color, file)),
+                        "{stack:?} {name} {width}"
+                    );
+                }
+                drawn += 1;
+            }
+        }
+    }
+    assert_eq!(drawn, 4 * 15);
 }
 
 #[test]

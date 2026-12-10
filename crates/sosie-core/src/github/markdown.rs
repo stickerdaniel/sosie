@@ -575,14 +575,16 @@ pub(crate) fn effective_class<'a>(stack: &[&'a str]) -> (&'a str, bool) {
         .position(|&s| s == "pl-s")
         .is_some_and(|i| outer[i..].contains(&"pl-pse"));
     let inside_regexp = outer.contains(&"pl-sr");
-    match last {
+    let inside_heading = outer.contains(&"pl-mh");
+    let (class, bold) = match last {
         "pl-v" if inside_string => ("pl-c1", false),
-        "pl-en" if outer.contains(&"pl-mh") => ("pl-mh", false),
+        "pl-en" if inside_heading => ("pl-mh", false),
         "pl-s1" if inside_escape => ("pl-s", false),
         "pl-s1" if inside_string => ("pl-smi", false),
         "pl-cce" if inside_regexp => ("pl-sr", true),
         other => (other, false),
-    }
+    };
+    (class, bold || inside_heading)
 }
 
 pub(crate) fn syntax_look(pal: &Palette, stack: &[&str]) -> Option<SyntaxLook> {

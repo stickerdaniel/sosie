@@ -16,20 +16,7 @@
     "context": "vercel/next.js",
     "ms": 0,
     "origin": "markdown-endpoint",
-    "warnings": [
-      {
-        "code": "unknown-element",
-        "element": "div.highlight.highlight-source-mdx"
-      },
-      {
-        "code": "unknown-element",
-        "element": "span.pl-mh.pl-en.pl-c1"
-      },
-      {
-        "code": "unknown-element",
-        "element": "span.pl-mh.pl-en.pl-s"
-      }
-    ]
+    "warnings": []
   },
   "reviewerIsAuthor": false,
   "threads": [

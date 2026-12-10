@@ -318,22 +318,28 @@ test.describe("T3", () => {
     });
   }
 
-  test("a refused link keeps the hero, marks the field and shows the error in place of the chips until the next keystroke", async ({ page, mock }) => {
-    await open(page, mock);
-    const field = page.getByLabel("GitHub link");
-    const chips = page.getByRole("group", { name: "Example links" });
-    await enter(page, "not a link");
-    await expect(alert(page)).toHaveText(ERROR_COPY["url-unsupported"]!);
-    await expect(page.locator("[data-hero]")).toBeVisible();
-    await expect(field).toHaveAttribute("aria-invalid", "true");
-    await expect(field).toHaveAccessibleDescription(ERROR_COPY["url-unsupported"]!);
-    await expect(chips).toHaveCount(0);
-    await field.press("End");
-    await field.pressSequentially("x");
-    await expect(alert(page)).toHaveCount(0);
-    await expect(field).not.toHaveAttribute("aria-invalid", "true");
-    await expect(chips).toBeVisible();
-  });
+  for (const [kind, text] of [["an empty", ""], ["a refused", "not a link"]] as const) {
+    test(`${kind} link keeps the hero and the example links and draws the field red until the next keystroke`, async ({ page, mock }) => {
+      await open(page, mock);
+      const field = page.getByLabel("GitHub link");
+      const chips = page.getByRole("group", { name: "Example links" });
+      const color = (which: "color" | "placeholder") => field.evaluate((input, which) => getComputedStyle(input, which === "placeholder" ? "::placeholder" : null).color, which);
+      const idle = { text: await color("color"), placeholder: await color("placeholder") };
+      await enter(page, text);
+      await expect(alert(page)).toHaveText(ERROR_COPY["url-unsupported"]!);
+      await expect(page.locator("[data-hero]")).toBeVisible();
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await expect(field).toHaveAccessibleDescription(ERROR_COPY["url-unsupported"]!);
+      await expect(chips).toBeVisible();
+      expect(await alert(page).evaluate((node) => node.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+      expect(await color(text ? "color" : "placeholder")).not.toBe(text ? idle.text : idle.placeholder);
+      await field.press("End");
+      await field.pressSequentially("x");
+      await expect(alert(page)).toHaveCount(0);
+      await expect(field).not.toHaveAttribute("aria-invalid", "true");
+      expect(await color("color")).toBe(idle.text);
+    });
+  }
 
   test("a failed render keeps the image drawn before it", async ({ page, mock }) => {
     await open(page, mock);

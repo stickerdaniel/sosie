@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "bun:test";
-import { cacheCounter } from "./app.ts";
+import { ADMISSION, cacheCounter } from "./app.ts";
 import { MARKER, OUT, SESSION, TRY } from "./cookies.ts";
 import {
   ACCESS_LIFE,
@@ -491,11 +491,11 @@ describe("admission", () => {
     try {
       const h = harness({ admit: cacheCounter });
       const refused = [];
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < ADMISSION.perMinute + 10; i++) {
         refused.push((await h.send("/auth/exchange", { body: exchangeBody({ code: `bad-${i}` }), cookies: trying(), client: "198.51.100.7" })).status);
       }
       assert.deepEqual([...new Set(refused)], [400, 429]);
-      assert.equal(h.github.tokenCalls.length, 5);
+      assert.equal(h.github.tokenCalls.length, ADMISSION.perClient);
 
       const signedIn = await h.send("/auth/exchange", { body: exchangeBody(), cookies: trying(), client: "203.0.113.1" });
       assert.equal(signedIn.status, 200);
@@ -514,10 +514,10 @@ describe("admission", () => {
     try {
       const h = harness({ admit: cacheCounter });
       const statuses = [];
-      for (let i = 0; i < 31; i++) {
+      for (let i = 0; i <= ADMISSION.perMinute; i++) {
         statuses.push((await h.send("/auth/exchange", { body: exchangeBody({ code: `bad-${i}` }), cookies: trying(), client: `198.51.100.${i}` })).status);
       }
-      assert.deepEqual(statuses, [...Array(30).fill(400), 429]);
+      assert.deepEqual(statuses, [...Array(ADMISSION.perMinute).fill(400), 429]);
 
       const { cookie } = await sessionFor({ access_exp: T0S + 10 }, h.github);
       assert.equal((await h.send("/auth/session", { cookies: { [SESSION]: cookie }, client: "198.51.100.0" })).status, 200);

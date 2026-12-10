@@ -31,6 +31,7 @@ export class Proxy {
   readonly seen: Seen[] = [];
   readonly #rules: Rule[] = [];
   readonly #edits = new Map<string, (setCookies: string[]) => string[]>();
+  #clients = 0;
 
   constructor(readonly upstream: number, readonly host: string, readonly ca: Buffer) {}
 
@@ -77,6 +78,11 @@ export class Proxy {
     return this.seen.filter((entry) => entry.path.startsWith("/auth/"));
   }
 
+  #client(): string {
+    const n = this.#clients++;
+    return `198.18.${(n >> 8) & 255}.${n & 255}`;
+  }
+
   handle = (request: IncomingMessage, response: ServerResponse): void => {
     const path = new URL(request.url ?? "/", "https://proxy").pathname;
     this.seen.push({ method: request.method ?? "", path, at: Date.now() });
@@ -90,7 +96,7 @@ export class Proxy {
       if (rule) rule.terminal(response.writableFinished ? "written" : "closed");
     });
     const outgoing = upstreamRequest(
-      { host: "127.0.0.1", port: this.upstream, method: request.method, path: request.url, headers: { ...request.headers, host: this.host }, ca: this.ca, agent: false },
+      { host: "127.0.0.1", port: this.upstream, method: request.method, path: request.url, headers: { ...request.headers, host: this.host, "cf-connecting-ip": this.#client() }, ca: this.ca, agent: false },
       (answer) => {
         const parts: Buffer[] = [];
         answer.on("data", (part: Buffer) => parts.push(part));

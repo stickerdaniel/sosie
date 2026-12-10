@@ -5,6 +5,7 @@ import { createServer as https } from "node:https";
 import type { AddressInfo, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ADMISSION } from "../auth/app.ts";
 import { Proxy } from "./proxy.ts";
 import { SECRET, Stub } from "./stub.ts";
 
@@ -14,7 +15,7 @@ export const KEY = Buffer.from(Array.from({ length: 32 }, (_, i) => (i * 53 + 7)
 
 export type Servers = { origin: string; stub: Stub; proxy: Proxy; wrangler: string; budget(count?: number): Promise<void>; close(): Promise<void> };
 
-const PER_MINUTE = 28;
+const PER_MINUTE = ADMISSION.perMinute - 2;
 
 function certificate(dir: string): { key: string; cert: string } {
   const key = join(dir, "key.pem");

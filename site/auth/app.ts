@@ -37,8 +37,7 @@ const ROUTES = new Set(["/auth/health", "/auth/config", "/auth/exchange", "/auth
 const MAX_BODY = 4096;
 const FRESH = 300;
 const RETRY = 60;
-const PER_MINUTE = 30;
-const PER_CLIENT_PER_MINUTE = 5;
+export const ADMISSION = { perMinute: 30, perClient: 5 } as const;
 const VERIFIER = /^[A-Za-z0-9_-]{43}$/;
 const CODE = /^[\x21-\x7e]{1,256}$/;
 
@@ -55,7 +54,7 @@ export async function cacheCounter(gate: Gate, client: string, now: number): Pro
     const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
     if (!cache) return true;
     const minute = `${gate}/${Math.floor(now / 60_000)}`;
-    return (await count(cache, `${minute}/${encodeURIComponent(client)}`, PER_CLIENT_PER_MINUTE)) && (await count(cache, minute, PER_MINUTE));
+    return (await count(cache, `${minute}/${encodeURIComponent(client)}`, ADMISSION.perClient)) && (await count(cache, minute, ADMISSION.perMinute));
   } catch {
     return true;
   }

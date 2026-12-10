@@ -105,6 +105,12 @@
     replaceState(address, page.state);
   }
 
+  function signIn(): void {
+    const target = accepted(input);
+    if (target) writeAddress(target.link);
+    account?.signIn();
+  }
+
   const running = () => stage.kind === "busy" || (stage.kind === "text" && banner?.kind !== "fallback");
 
   function progress(update: Progress): void {
@@ -318,7 +324,7 @@
                 class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12.5px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
                 data-auth="sign-in"
                 disabled={account.view.busy}
-                onclick={account.signIn}><Icon name="github" size={14} />Sign in with GitHub</button
+                onclick={signIn}><Icon name="github" size={14} />Sign in with GitHub</button
               >
             {/if}
           </div>

@@ -32,6 +32,10 @@ export class Account {
     return this.view.tab.kind === "signed-in" ? this.view.tab.login : undefined;
   }
 
+  get canSignIn(): boolean {
+    return this.view.tab.kind === "anon" && auth().supported;
+  }
+
   offer(error: ErrorFields | undefined): boolean {
     if (error?.code !== "rate-limited" || this.view.tab.kind !== "anon") return false;
     this.#offerable ??= auth().canOffer();

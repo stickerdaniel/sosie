@@ -94,13 +94,29 @@ const NEED_SIGN_IN: readonly string[] = ["reactions-unknown", "thread-state-unkn
 
 export const SIGN_IN_WARNING = "Review reactions and resolved threads need a GitHub sign-in. This image shows no review reactions and draws every thread open.";
 
-export function warningLines(codes: readonly string[], signedIn: boolean, narrow: boolean): string[] {
-  const merged = !signedIn && NEED_SIGN_IN.every((code) => codes.includes(code));
+export const REVIEW_NOTICE = "Without sign-in, this review shows no reactions and draws every thread open.";
+
+export const LIMIT_NOTICE = {
+  title: "GitHub's hourly limit is used up",
+  lead: "Without sign-in, GitHub allows 60 requests an hour.",
+  action: "Sign in for 5,000 an hour",
+} as const;
+
+export const needsSignIn = (codes: readonly string[]): boolean => NEED_SIGN_IN.every((code) => codes.includes(code));
+
+export function resetsIn(seconds: number | undefined): string {
+  if (seconds === undefined) return "";
+  const whole = Math.max(1, Math.ceil(seconds / 60));
+  return `The limit resets in ${whole} ${whole === 1 ? "minute" : "minutes"}.`;
+}
+
+export function warningLines(codes: readonly string[], { signedIn, noticed, narrow }: { signedIn: boolean; noticed: boolean; narrow: boolean }): string[] {
+  const merged = !signedIn && needsSignIn(codes);
   const line = (code: string) => {
-    if (merged && NEED_SIGN_IN.includes(code)) return SIGN_IN_WARNING;
+    if (merged && NEED_SIGN_IN.includes(code)) return noticed ? undefined : SIGN_IN_WARNING;
     return code === "overflow-clipped" && narrow ? `${warningCopy(code)} ${CLIP_HINT}` : warningCopy(code);
   };
-  return [...new Set(codes.map(line))];
+  return [...new Set(codes.map(line).filter((text) => text !== undefined))];
 }
 
 export const errorCopy = (code: string): string => ERROR_COPY[code] ?? `Something went wrong (${code})`;

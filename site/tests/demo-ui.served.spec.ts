@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
-import { CLIP_HINT, ERROR_COPY, FALLBACK_COPY, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { CLIP_HINT, ERROR_COPY, FALLBACK_COPY, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
@@ -313,13 +313,14 @@ test.describe("T3", () => {
 
   const PRIMARY = '{"message":"API rate limit exceeded for 203.0.113.7."}';
   const SECONDARY = '{"message":"You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}';
-  const HOURLY = ERROR_COPY["rate-limited"]!;
   const PAUSE = `${ERROR_COPY["rate-limited-secondary"]!} Try again in 1 min. Signing in does not lift this pause.`;
   const second = COMMENT.now / 1000;
   const rows: Array<[string, number, string, Record<string, string>, string]> = [
-    ["403 with no calls left and a reset 120 s ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 120) }, `${HOURLY} Sign in to continue now, or try again in 2 min.`],
-    ["403 with no calls left and a reset 23 min ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 1380) }, `${HOURLY} Sign in to continue now, or try again in 23 min.`],
-    ["403 with no calls left and an unreadable reset", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "soon" }, `${HOURLY} Sign in to continue now, or try again in 60 min.`],
+    ["403 with no calls left and a reset 60 s ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 60) }, `${LIMIT_NOTICE.lead} The limit resets in 1 minute.`],
+    ["403 with no calls left and a reset 120 s ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 120) }, `${LIMIT_NOTICE.lead} The limit resets in 2 minutes.`],
+    ["403 with no calls left and a reset 23 min ahead", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 1380) }, `${LIMIT_NOTICE.lead} The limit resets in 23 minutes.`],
+    ["429 with no calls left and a reset 23 min ahead", 429, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 1380) }, `${LIMIT_NOTICE.lead} The limit resets in 23 minutes.`],
+    ["403 with no calls left and an unreadable reset", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "soon" }, `${LIMIT_NOTICE.lead} The limit resets in 60 minutes.`],
     ["429 with Retry-After 30", 429, "{}", { "Retry-After": "30" }, PAUSE],
     ["429 with Retry-After 60", 429, "{}", { "Retry-After": "60" }, PAUSE],
     ["403 with Retry-After 30 and no calls left", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "Retry-After": "30" }, PAUSE],
@@ -363,34 +364,71 @@ test.describe("T3", () => {
   }
 
   const quota = (reset: number): Exchange => ({ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(reset) }, body: { text: "{}" } });
-  const refusals = [
-    ["a used-up quota", () => quota(COMMENT.now / 1000 + 1380), `${ERROR_COPY["rate-limited"]!} Sign in to continue now, or try again in 23 min.`, true],
-    ["a missing comment", () => notFound(COMMENT), ERROR_COPY["not-found-or-private"]!, false],
+  test("a missing comment shows one bar on top of the red field, keeps the example links and clears on the next keystroke", async ({ page, mock }) => {
+    const copy = ERROR_COPY["not-found-or-private"]!;
+    await open(page, mock);
+    mock.handle(sequence([notFound(COMMENT)]));
+    const field = page.getByLabel("GitHub link");
+    await enter(page, linkOf(COMMENT));
+    const bar = alert(page);
+    await expect(bar).toHaveCount(1);
+    await expect(bar).toContainText(copy);
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription(copy);
+    await expect(page.getByRole("group", { name: "Example links" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const [top, box] = await Promise.all([bar.boundingBox(), page.locator("[data-demo-field]").boundingBox()]);
+    expect(Math.abs(top!.y + top!.height - 1 - box!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(top!.x - box!.x) + Math.abs(top!.width - box!.width)).toBeLessThanOrEqual(1);
+    await field.press("End");
+    await field.pressSequentially("x");
+    await expect(alert(page)).toHaveCount(0);
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator('[data-demo-field="error"]')).toHaveCount(0);
+  });
+
+  const limitNotice = (page: Page) => page.locator("[data-demo-limit]");
+  const KIND_TRACES = [
+    ["an issue comment", "issue-comment"],
+    ["a pull request comment", "pull-comment"],
+    ["a review comment", "review-comment-file"],
+    ["a whole review", "review-6151527002"],
   ] as const;
-  for (const [kind, answer, copy, offered] of refusals) {
-    test(`${kind} shows one bar on top of the red field, keeps the example links and clears on the next keystroke`, async ({ page, mock }) => {
-      await open(page, mock);
-      mock.handle(sequence([answer()]));
-      const field = page.getByLabel("GitHub link");
-      await enter(page, linkOf(COMMENT));
-      const bar = alert(page);
-      await expect(bar).toHaveCount(1);
-      await expect(bar).toContainText(copy);
-      await expect(field).toHaveAttribute("aria-invalid", "true");
-      await expect(field).toHaveAccessibleDescription(offered ? `${copy} Sign in with GitHub` : copy);
-      await expect(page.getByRole("group", { name: "Example links" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(offered ? 1 : 0);
-      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-      const [top, box] = await Promise.all([bar.boundingBox(), page.locator("[data-demo-field]").boundingBox()]);
-      expect(Math.abs(top!.y + top!.height - 1 - box!.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(top!.x - box!.x) + Math.abs(top!.width - box!.width)).toBeLessThanOrEqual(1);
-      await field.press("End");
-      await field.pressSequentially("x");
-      await expect(alert(page)).toHaveCount(0);
-      await expect(field).not.toHaveAttribute("aria-invalid", "true");
-      await expect(page.locator('[data-demo-field="error"]')).toHaveCount(0);
+  for (const [kind, name] of KIND_TRACES) {
+    test(`a used-up quota without sign-in on ${kind} link shows the limit notice in place of the preview and no red bar`, async ({ page, mock }) => {
+      const t = trace(name);
+      await open(page, mock, { now: t.now });
+      mock.handle(sequence([{ ...t.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(t.now / 1000 + 2460) }, body: { text: "{}" } }]));
+      await enter(page, linkOf(t));
+      const notice = limitNotice(page);
+      await expect(notice).toHaveRole("alert");
+      await expect(notice.getByRole("paragraph")).toHaveText([LIMIT_NOTICE.title, `${LIMIT_NOTICE.lead} The limit resets in 41 minutes.`]);
+      await expect(notice.getByRole("button", { name: LIMIT_NOTICE.action })).toBeEnabled();
+      await expect(page.getByRole("region", { name: "Image preview" }).locator("[data-hero]")).toHaveCount(0);
+      await expect(page.locator("#demo-url-error")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(0);
+      await expect(page.getByLabel("GitHub link")).not.toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByRole("link", { name: "Download PNG" })).toHaveCount(0);
     });
   }
+
+  test("the next keystroke after the limit notice brings back the image drawn before it", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(COMMENT.exchanges));
+    await enter(page, linkOf(COMMENT));
+    const image = page.locator('[data-reveal="done"] [data-demo-image]');
+    await expect(image).toBeVisible({ timeout: 30_000 });
+    mock.handle(sequence([quota(COMMENT.now / 1000 + 1380)]));
+    await enter(page, linkOf(COMMENT));
+    await expect(limitNotice(page)).toContainText(resetsIn(1380));
+    await expect(image).toHaveCount(0);
+    await page.getByLabel("GitHub link").press("End");
+    await page.getByLabel("GitHub link").pressSequentially("x");
+    await expect(limitNotice(page)).toHaveCount(0);
+    await expect(image).toBeVisible();
+    await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible();
+  });
 
   test("a used-up quota in a browser that cannot sign in asks only to wait", async ({ page, mock }) => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined }));
@@ -399,6 +437,7 @@ test.describe("T3", () => {
     await enter(page, linkOf(COMMENT));
     await expect(alert(page)).toHaveText(`${ERROR_COPY["rate-limited"]!} Try again in 23 min.`);
     await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(0);
+    await expect(page.locator("[data-demo-limit]")).toHaveCount(0);
   });
 
   test("a failed render keeps the image drawn before it", async ({ page, mock }) => {
@@ -464,6 +503,31 @@ test.describe("T3", () => {
     await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([WARNING_COPY["missing-media"]!]);
   });
 
+  const REVIEW = trace("review-6151527002");
+  const reviewNotice = (page: Page) => page.locator('[data-demo-banner="sign-in"]');
+  test("a signed-out whole review shows the sign-in notice on top of the preview in place of the sign-in warning line", async ({ page, mock }) => {
+    await open(page, mock, { now: REVIEW.now });
+    mock.handle(answering(REVIEW));
+    await enter(page, linkOf(REVIEW));
+    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+    const notice = reviewNotice(page);
+    await expect(notice).toHaveRole("status");
+    await expect(notice).toContainText(REVIEW_NOTICE);
+    await expect(notice.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+    const [top, preview] = await Promise.all([notice.boundingBox(), page.getByRole("region", { name: "Image preview" }).boundingBox()]);
+    expect(top!.y + top!.height).toBeLessThanOrEqual(preview!.y + 1);
+    await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`]);
+  });
+
+  test("a whole review in a browser that cannot sign in keeps the sign-in warning line and shows no notice", async ({ page, mock }) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined }));
+    await open(page, mock, { now: REVIEW.now });
+    mock.handle(answering(REVIEW));
+    await enter(page, linkOf(REVIEW));
+    await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`, SIGN_IN_WARNING], { timeout: 30_000 });
+    await expect(reviewNotice(page)).toHaveCount(0);
+  });
+
   test("a clipped code line suggests Wide only in the Narrow view", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML))));
@@ -481,11 +545,11 @@ test.describe("T3", () => {
     await open(page, mock);
     mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 600) }, body: { text: "{}" } }]));
     await enter(page, linkOf(COMMENT));
-    await expect(alert(page)).toContainText("try again in 10 min.");
+    await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
     const before = await probe(page);
     const sent = mock.requests.length;
     await enter(page, linkOf(trace("pull-comment")));
-    await expect(alert(page)).toContainText("try again in 10 min.");
+    await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
     expect((await probe(page)).made).toBe(before.made);
     expect(mock.requests).toHaveLength(sent);
   });
@@ -729,7 +793,7 @@ test.describe("T6", () => {
         await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
         mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(EMOJI.now / 1000 + 600) }, body: { text: "{}" } }]));
         await enter(page, linkOf(COMMENT));
-        await expect(alert(page)).toContainText("try again in 10 min.");
+        await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
         await scan("rate limit");
         await enter(page, "not a link");
         await scan("error");
@@ -969,12 +1033,12 @@ test("T13: a route change during resolve terminates the worker once, and a full 
   await expect(page.getByLabel("GitHub link")).toBeVisible();
   mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 600) }, body: { text: "{}" } }]));
   await enter(page, linkOf(COMMENT));
-  await expect(alert(page)).toContainText("try again in 10 min.");
+  await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
   await awayAndBack(page);
   const made = (await probe(page)).made;
   const sent = mock.requests.length;
   await enter(page, linkOf(COMMENT));
-  await expect(alert(page)).toContainText("try again in 10 min.");
+  await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
   expect((await probe(page)).made).toBe(made);
   expect(mock.requests).toHaveLength(sent);
 });

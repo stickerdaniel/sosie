@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { LIMIT_NOTICE } from "../src/lib/demo/on/copy.ts";
 import { sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
 import { authorize, expect, test } from "./fixtures.ts";
@@ -30,7 +31,7 @@ for (const width of [1440, 390] as const) {
       api.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(Math.floor(Date.now() / 1000) + 1390) }, body: { text: "{}" } }]));
       await page.getByLabel("GitHub link").fill(LINK);
       await page.getByLabel("GitHub link").press("Enter");
-      const offer = page.getByRole("button", { name: "Sign in with GitHub" });
+      const offer = page.getByRole("button", { name: LIMIT_NOTICE.action });
       await expect(offer).toBeVisible();
       await shot(page, `quota-${width}-${theme}`);
       api.handle(sequence(COMMENT.exchanges));

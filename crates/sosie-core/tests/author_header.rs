@@ -208,6 +208,7 @@ impl Case<'_> {
                     now: self.now,
                     badges: &self.badges,
                     app: self.app.as_deref(),
+                    edited: false,
                     body_html: BODY,
                     reactions: Default::default(),
                 };
@@ -417,6 +418,7 @@ fn an_issue_time_label_is_12_px_below_a_768_px_page_and_14_px_from_it() {
             now: at("2026-12-10T20:44:59Z"),
             badges: &[],
             app: None,
+            edited: false,
             body_html: BODY,
             reactions: Default::default(),
         };

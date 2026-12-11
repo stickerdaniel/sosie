@@ -267,9 +267,9 @@ test.describe("T2", () => {
     await expect.poll(alerts).toEqual(Array(4).fill(ERROR_COPY["url-unsupported"]));
     mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 600) }, body: { text: "{}" } }]));
     await enter(page, linkOf(COMMENT));
-    await expect(alert(page)).toContainText("try again in 10 min.");
+    await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
     await again();
-    await expect.poll(async () => (await alerts()).slice(4).filter((text) => text.includes("try again in 10 min.")).length).toBe(2);
+    await expect.poll(async () => (await alerts()).slice(4).filter((text) => text.includes("The limit resets in 10 minutes.")).length).toBe(2);
   });
 
   test("markup and a hostile login from GitHub stay text", async ({ page, mock }) => {
@@ -595,10 +595,12 @@ test.describe("T3", () => {
     mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 600) }, body: { text: "{}" } }]));
     await enter(page, linkOf(COMMENT));
     await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
+    await limitNotice(page).evaluate((node) => node.setAttribute("data-seen", ""));
     const before = await probe(page);
     const sent = mock.requests.length;
     await enter(page, linkOf(trace("pull-comment")));
     await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
+    await expect(page.locator("[data-demo-limit][data-seen]")).toHaveCount(0);
     expect((await probe(page)).made).toBe(before.made);
     expect(mock.requests).toHaveLength(sent);
   });

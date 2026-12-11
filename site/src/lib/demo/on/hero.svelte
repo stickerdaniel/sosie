@@ -457,20 +457,22 @@
           {...{ tabindex: stage.kind === "busy" || stage.kind === "empty" || limited ? -1 : 0 }}
         >
           {#if limited && account}
-            <div role="alert" class="grid h-full place-items-center px-3.5 text-center" data-demo-limit>
-              <div class="flex max-w-[300px] flex-col items-center">
-                <span class="grid size-11 place-items-center rounded-full bg-accent-muted text-accent"><Icon name="clock" size={22} /></span>
-                <p class="mt-3 text-[15px] leading-[1.35] font-[650] text-fg">{LIMIT_NOTICE.title}</p>
-                <p class="mt-1.5 text-[13px] leading-[1.45] text-fg-muted">{LIMIT_NOTICE.lead}{#if resetsIn(limitLeft)}{" "}{resetsIn(limitLeft)}{/if}</p>
-                <button
-                  type="button"
-                  class="mt-3.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-3 text-[13px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
-                  data-auth="sign-in"
-                  disabled={account.view.busy}
-                  onclick={() => signIn(input)}><Icon name="github" size={14} />{LIMIT_NOTICE.action}</button
-                >
+            {#key refused}
+              <div role="alert" class="grid h-full place-items-center px-3.5 text-center" data-demo-limit>
+                <div class="flex max-w-[300px] flex-col items-center">
+                  <span class="grid size-11 place-items-center rounded-full bg-accent-muted text-accent"><Icon name="clock" size={22} /></span>
+                  <p class="mt-3 text-[15px] leading-[1.35] font-[650] text-fg">{LIMIT_NOTICE.title}</p>
+                  <p class="mt-1.5 text-[13px] leading-[1.45] text-fg-muted">{LIMIT_NOTICE.lead}{#if resetsIn(limitLeft)}{" "}{resetsIn(limitLeft)}{/if}</p>
+                  <button
+                    type="button"
+                    class="mt-3.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-3 text-[13px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
+                    data-auth="sign-in"
+                    disabled={account.view.busy}
+                    onclick={() => signIn(input)}><Icon name="github" size={14} />{LIMIT_NOTICE.action}</button
+                  >
+                </div>
               </div>
-            </div>
+            {/key}
           {:else if stage.kind === "hero"}
             {#if forced}
               <img src={prebuilt.webp} width={prebuilt.width} height={prebuilt.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto" />

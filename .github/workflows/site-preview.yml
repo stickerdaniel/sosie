@@ -115,7 +115,7 @@ jobs:
             echo "::error::_headers sets X-Robots-Tag, and the preview cannot tell it from the Pages default"
             exit 1
           fi
-          printf '\n/*\n  ! X-Robots-Tag\n' >> "$headers"
+          printf '\nhttps://:version.sosie-2zn.pages.dev/*\n  ! X-Robots-Tag\n' >> "$headers"
 
       - id: deploy
         if: steps.artifact.outputs.found == 'true'

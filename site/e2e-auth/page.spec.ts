@@ -1,10 +1,37 @@
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { type Mock, sequence } from "../tests/mock.ts";
+import { WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { type Exchange, type Mock, sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
 import { authorize, counted, expect, landed, observe, refusal, storageReads, test } from "./fixtures.ts";
 
 const COMMENT = trace("issue-comment");
+const CANARY = trace("review-6151527002");
 const LINK = "link" in COMMENT.input ? COMMENT.input.link : "";
+
+const REVIEW = JSON.parse(readFileSync("../tests/fixtures/github/links/outdated/b-mixed.json", "utf8")) as { input: { link: string }; exchanges: Exchange[] };
+const GRAPHQL = "https://api.github.com/graphql";
+
+type Drawn = { reactions?: Record<string, number>; threads: Array<{ label?: string; collapsed?: boolean; reactions?: Record<string, number> }> };
+
+const review = (page: Page) => page.locator("[data-demo-image]").and(page.getByAltText(/^Review drawn/));
+const warnings = (page: Page) => page.locator('[data-demo-banner="warnings"] li');
+
+function drawn(page: Page, link: string): Promise<Drawn> {
+  return page.evaluate(
+    (key) =>
+      new Promise<Drawn>((resolve, reject) => {
+        const request = indexedDB.open("sosie-demo");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const get = request.result.transaction("images").objectStore("images").get(key);
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () => resolve(JSON.parse((get.result as { resolved: string }).resolved) as Drawn);
+        };
+      }),
+    link,
+  );
+}
 
 const tab = (page: Page) => page.locator("[data-auth-tab]");
 const control = (page: Page, name: string) => page.locator(`[data-auth="${name}"]`);
@@ -149,5 +176,50 @@ test.describe("sign-in in the page", () => {
     await expect(tab(page)).toHaveAttribute("data-auth-notice", "incomplete", { timeout: 15_000 });
     await expect(page.getByText("Sign-in did not complete, try again.")).toBeVisible();
     expect(await page.evaluate(async () => (await navigator.locks.query()).held?.length ?? 0)).toBe(0);
+  });
+
+  test("a signed-out review shows one sign-in line in place of the reaction and thread state warnings, with its thread reactions drawn", async ({ page, api }) => {
+    const link = "link" in CANARY.input ? CANARY.input.link : "";
+    const reviewId = Number(link.split("pullrequestreview-")[1]);
+    const exchanges = CANARY.exchanges.map((exchange) => {
+      if (!exchange.url.includes("/comments?") || !("text" in exchange.body)) return exchange;
+      const comments = JSON.parse(exchange.body.text) as Array<{ pull_request_review_id: number; reactions: Record<string, unknown> }>;
+      const own = comments.find((comment) => comment.pull_request_review_id === reviewId)!;
+      own.reactions = { ...own.reactions, "+1": 1, total_count: 1 };
+      return { ...exchange, body: { text: JSON.stringify(comments) } };
+    });
+    await open(page);
+    api.handle(sequence(exchanges));
+    await submit(page, link);
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    await expect(warnings(page)).toHaveText([
+      WARNING_COPY["overflow-clipped"],
+      "Review reactions and resolved threads need a GitHub sign-in. This image shows no review reactions and draws every thread open.",
+    ]);
+    expect(api.mismatches).toEqual([]);
+    const { reactions, threads } = await drawn(page, link);
+    expect(reactions).toBeUndefined();
+    expect(threads[0]!.reactions).toEqual({ "+1": 1 });
+  });
+
+  test("a signed-in review asks GraphQL with the bearer and draws its reactions and resolved threads", async ({ page, auth, api }) => {
+    await signIn(page, api);
+    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    const token = auth.stub.pairs.at(-1)!.access;
+    api.requests.length = 0;
+    api.handle(sequence(REVIEW.exchanges));
+    await submit(page, REVIEW.input.link);
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    expect(api.mismatches).toEqual([]);
+    const asked = api.requests.filter((request) => request.url === GRAPHQL);
+    expect(asked.map((request) => [request.method, request.headers.authorization])).toEqual([
+      ["POST", `Bearer ${token}`],
+      ["POST", `Bearer ${token}`],
+    ]);
+    await expect(page.locator('[data-reveal="done"]').locator(review(page))).toBeVisible();
+    await expect(warnings(page)).toHaveCount(0);
+    const { reactions, threads } = await drawn(page, REVIEW.input.link);
+    expect(reactions).toEqual({ "+1": 1 });
+    expect(threads.filter((thread) => thread.label === "resolved").map((thread) => thread.collapsed)).toEqual([true, true, true]);
   });
 });

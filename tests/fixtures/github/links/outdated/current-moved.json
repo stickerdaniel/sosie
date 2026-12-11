@@ -45,14 +45,14 @@
     {
       "accept": "application/vnd.github+json",
       "body": {
-        "text": "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"Y3Vyc29yOnYyOpK0MjAyNi0xMi0xMFQxNjo0OTo0NlrOwnGi4g==\"},\"nodes\":[{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4859465367}]}},{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4862471964}]}},{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4875942847}]}}]}}}}}"
+        "text": "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"Y3Vyc29yOnYyOpK0MjAyNi0xMi0xMFQxNjo0OTo0NlrOwnGi4g==\"},\"nodes\":[{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4859465367,\"lastEditedAt\":null},{\"databaseId\":4874070404,\"lastEditedAt\":null}]}},{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4862471964,\"lastEditedAt\":null},{\"databaseId\":4874707589,\"lastEditedAt\":null}]}},{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4875942847,\"lastEditedAt\":null},{\"databaseId\":4877161575,\"lastEditedAt\":null}]}}]}}}}}"
       },
       "headers": {
-        "X-RateLimit-Remaining": "4751",
-        "X-RateLimit-Reset": "1796935116"
+        "X-RateLimit-Remaining": "4961",
+        "X-RateLimit-Reset": "1796996149"
       },
       "method": "POST",
-      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:1){nodes{databaseId}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"uv\",\"number\":23641,\"owner\":\"astral-sh\"}}",
+      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:100){nodes{databaseId lastEditedAt}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"uv\",\"number\":23641,\"owner\":\"astral-sh\"}}",
       "status": 200,
       "url": "https://api.github.com/graphql"
     },

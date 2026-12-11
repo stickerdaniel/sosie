@@ -266,6 +266,7 @@ fn role(r: Role) -> &'static str {
         Role::Author => "author",
         Role::Action => "action",
         Role::Time => "time",
+        Role::Edited => "edited",
         Role::Badge => "badge",
         Role::Control => "control",
     }
@@ -357,6 +358,7 @@ fn page_comments_within_the_gates() {
                     now,
                     badges: &labels,
                     body_html: html,
+                    edited: false,
                 };
                 let opts = Options {
                     page_y: cap.frame.y.rem_euclid(1.0),
@@ -627,6 +629,7 @@ fn png_is_no_larger_than_png_balanced_on_the_page_renders() {
                     now,
                     badges: &labels,
                     body_html: html,
+                    edited: false,
                 };
                 let opts = Options {
                     page_y: cap.frame.y.rem_euclid(1.0),

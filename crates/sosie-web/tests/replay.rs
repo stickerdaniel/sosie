@@ -393,6 +393,10 @@ fn a_thread_state_lookup_the_browser_refuses_draws_open_threads_with_the_warning
             sent["resolve"]["calls"] = (native["resolve"]["calls"].as_u64().unwrap() - 1).into();
             assert_eq!(out, sent, "{name}");
         } else {
+            let mut native = native.clone();
+            for t in native["threads"].as_array_mut().into_iter().flatten() {
+                t.as_object_mut().unwrap().remove("edited");
+            }
             assert_eq!(out["threads"], native["threads"], "{name}");
             assert_eq!(out["thread"], native["thread"], "{name}");
         }

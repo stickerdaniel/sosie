@@ -52,7 +52,7 @@
         "X-RateLimit-Reset": "1796885025"
       },
       "method": "POST",
-      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:1){nodes{databaseId}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"next.js\",\"number\":103129,\"owner\":\"vercel\"}}",
+      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:100){nodes{databaseId lastEditedAt}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"next.js\",\"number\":103129,\"owner\":\"vercel\"}}",
       "status": 403,
       "url": "https://api.github.com/graphql"
     },

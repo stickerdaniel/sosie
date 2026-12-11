@@ -84,6 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         now: Instant::parse(&r.now)?,
         badges: &r.author.badges,
         body_html: &r.body.html,
+        edited: false,
     };
     let origin = if r.body.origin == "markdown-endpoint" {
         Origin::MarkdownEndpoint

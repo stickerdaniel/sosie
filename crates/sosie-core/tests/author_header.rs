@@ -144,6 +144,7 @@ impl Case<'_> {
                     body_html: BODY,
                     suggestions: &[],
                     replies: &[],
+                    edited: false,
                 };
                 let out = render_thread(
                     fonts,
@@ -173,6 +174,7 @@ impl Case<'_> {
                     now: self.now,
                     body_html: None,
                     threads: &[],
+                    edited: false,
                 };
                 let out = render_review(fonts, &review, &opts).unwrap();
                 let author = out
@@ -195,6 +197,7 @@ impl Case<'_> {
                     badges: &self.badges,
                     body_html: BODY,
                     reactions: Default::default(),
+                    edited: false,
                 };
                 let out = render_comment(fonts, &comment, &opts).unwrap();
                 let head = out.geometry.header;
@@ -374,6 +377,7 @@ fn a_thread_rounds_a_bot_avatar_to_6_px_and_a_person_avatar_to_a_circle() {
                 body_html: BODY,
                 suggestions: &[],
                 replies: &[],
+                edited: false,
             };
             let out = render_thread(
                 &fonts,

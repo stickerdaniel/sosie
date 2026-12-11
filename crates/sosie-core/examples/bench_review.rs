@@ -101,6 +101,7 @@ fn main() -> ExitCode {
             body_html: &i.body,
             suggestions: &[],
             replies: &[],
+            edited: false,
         })
         .collect();
     let avatar = fixture(AVATAR);
@@ -118,6 +119,7 @@ fn main() -> ExitCode {
         now: At::parse("2026-12-02T00:00:00Z").unwrap_or_else(|e| panic!("{e}")),
         body_html: Some("<p>Three suggestions on the parser.</p>"),
         threads: &threads,
+        edited: false,
     };
     let opts = Options {
         origin: Origin::Posted,

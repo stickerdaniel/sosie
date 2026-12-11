@@ -1,7 +1,7 @@
 use super::code::{RowKind, Suggestion};
 use super::comment::{
-    box_width, lay, outline, side_badges, Byname, Chrome, CommentError, Labels, Page, Painter,
-    Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
+    box_width, lay, outline, side_badges, Byname, Chrome, CommentError, Edited, Labels, Page,
+    Painter, Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
 };
 use super::markdown::{
     code_inlines, line_boxes, render_markdown_with, CodeInlines, Geometry, LineBox, MediaSpent,
@@ -83,6 +83,7 @@ pub struct Reply<'a> {
     pub created_at: Instant,
     pub body_html: &'a str,
     pub reactions: Reactions,
+    pub edited: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -96,6 +97,7 @@ pub struct Thread<'a> {
     pub suggestions: &'a [Suggestion],
     pub replies: &'a [Reply<'a>],
     pub reactions: Reactions,
+    pub edited: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -108,6 +110,7 @@ pub struct Review<'a> {
     pub body_html: Option<&'a str>,
     pub threads: &'a [Thread<'a>],
     pub reactions: Reactions,
+    pub edited: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -910,6 +913,7 @@ impl Ctx<'_> {
             author,
             avatar,
             time,
+            t.edited,
             t.body_html,
             t.suggestions,
             &t.reactions,
@@ -945,6 +949,7 @@ impl Ctx<'_> {
                 &r.author,
                 bitmap.as_ref(),
                 &relative_label(r.created_at, now),
+                r.edited,
                 r.body_html,
                 &[],
                 &r.reactions,
@@ -1027,6 +1032,7 @@ impl Ctx<'_> {
         author: &Person<'_>,
         avatar: Option<&Arc<Bitmap>>,
         time: &str,
+        edited: bool,
         body_html: &str,
         suggestions: &[Suggestion],
         reactions: &Reactions,
@@ -1044,14 +1050,20 @@ impl Ctx<'_> {
         let mut signed = name.lay(p, chrome, rules::STRONG_WEIGHT, f32::INFINITY)?;
         let muted = p.style(14.0, AUTHOR_LINE, 400, chrome.muted);
         let stamp = p.text(time, muted.clone(), muted)?;
+        let edited = match edited {
+            true => Some(Edited::new(p, chrome)?),
+            false => None,
+        };
+        let items = 3 + usize::from(edited.is_some());
         let mut rows: Vec<f32> = Vec::new();
-        let mut placed: Vec<(f32, usize)> = Vec::with_capacity(3);
+        let mut placed: Vec<(f32, usize)> = Vec::with_capacity(items);
         let mut cursor = f32::INFINITY;
-        for k in 0..3 {
-            let (w, h) = match k {
-                0 => (AVATAR + AVATAR_GAP, AVATAR),
-                1 => (signed.width, signed.laid.height),
-                _ => (stamp.width, LINE),
+        for k in 0..items {
+            let (w, h) = match (k, &edited) {
+                (0, _) => (AVATAR + AVATAR_GAP, AVATAR),
+                (1, _) => (signed.width, signed.laid.height),
+                (2, _) => (stamp.width, LINE),
+                (_, e) => (e.as_ref().map_or(0.0, Edited::width), LINE),
             };
             let at = cursor + FLEX_GAP;
             match rows.last_mut() {
@@ -1109,6 +1121,9 @@ impl Ctx<'_> {
         };
         p.paint_text(&stamp, time_at.x, time_at.y, Some((14.0, chrome.muted)));
         p.part(Role::Time, time_at, time);
+        if let Some(e) = &edited {
+            e.paint(p, group_x + placed[3].0, centered(3, LINE), chrome);
+        }
         badge_row(p, chrome, &labels, &badges, group_right, top + h3_h / 2.0);
 
         let body_x = group_x + BODY_X;
@@ -1449,7 +1464,18 @@ pub fn render_review(
                 (h3_w - avatar_w).max(1.0),
             )?;
             let text_h = head.laid.height.max(LINE);
-            let content_h = text_h.max(if wide { 0.0 } else { AVATAR });
+            let row_h = text_h.max(if wide { 0.0 } else { AVATAR });
+            let edited = match review.edited {
+                true => Some(Edited::new(&p, chrome)?),
+                false => None,
+            };
+            let last = head.laid.lines.last();
+            let end = avatar_w + last.map_or(0.0, |l| l.advance) + FLEX_GAP;
+            let wrapped = edited.as_ref().is_some_and(|e| end + e.width() > h3_w);
+            let content_h = match wrapped {
+                true => row_h + FLEX_GAP + LINE,
+                false => row_h,
+            };
             let h3_h = 2.0 * H3_PADDING + content_h;
             if !wide {
                 avatar_image(
@@ -1461,8 +1487,15 @@ pub fn render_review(
                     top + 1.0 + H3_PADDING,
                 );
             }
-            let head_top = top + 1.0 + H3_PADDING + (content_h - text_h) / 2.0;
+            let head_top = top + 1.0 + H3_PADDING + (row_h - text_h) / 2.0;
             name.paint(&mut p, &head, h3_x + avatar_w, head_top, chrome);
+            if let Some(e) = &edited {
+                let (x, y) = match wrapped {
+                    true => (h3_x, top + 1.0 + H3_PADDING + row_h + FLEX_GAP),
+                    false => (h3_x + end, head_top + last.map_or(0.0, |l| l.top)),
+                };
+                e.paint(&mut p, x, y, chrome);
+            }
             let header_h = h3_h.max(BOX_HEADER) + 1.0;
             badge_row(
                 &mut p,

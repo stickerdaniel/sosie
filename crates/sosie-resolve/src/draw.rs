@@ -275,6 +275,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 badges: &author.badges,
                 body_html: &body.html,
                 reactions: c.reactions.0,
+                edited: c.edited,
             };
             let opts = Options {
                 linked: c.linked,
@@ -316,6 +317,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 body_html: r.body.as_ref().map(|b| b.html.as_str()),
                 threads: &threads,
                 reactions: r.reactions.0,
+                edited: r.edited,
             };
             let opts = Options {
                 linked: r.linked,
@@ -447,6 +449,7 @@ fn replies<'a>(t: &'a model::Thread, o: &'a Owned) -> Result<Vec<Reply<'a>>, Dra
                 created_at: instant(&r.created_at, "createdAt")?,
                 body_html: &r.body.html,
                 reactions: r.reactions.0,
+                edited: r.edited,
             })
         })
         .collect()
@@ -498,5 +501,6 @@ fn thread<'a>(t: &'a model::Thread, o: &'a Owned, replies: &'a [Reply<'a>]) -> T
         suggestions: &o.suggestions,
         replies,
         reactions: t.reactions.0,
+        edited: t.edited,
     }
 }

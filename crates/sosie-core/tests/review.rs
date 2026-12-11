@@ -59,6 +59,7 @@ fn review<'a>(threads: &'a [Thread<'a>], badges: &'a [String], event: Event) -> 
         now: at("2026-12-02T12:00:00Z"),
         body_html: Some("<p>Review summary.</p>"),
         threads,
+        edited: false,
     }
 }
 
@@ -81,6 +82,7 @@ fn a_review_above_the_verified_size_draws_every_thread_and_says_so() {
         body_html: "<p>Short.</p>",
         suggestions: &[],
         replies: &[],
+        edited: false,
     };
     for n in [VERIFIED_THREADS, VERIFIED_THREADS + 1] {
         let threads = vec![thread.clone(); n];
@@ -120,6 +122,7 @@ fn code_rows_keep_one_line_prose_rows_wrap_and_other_summaries_are_derived() {
             body_html: "<p>Short.</p>",
             suggestions: &[],
             replies: &[],
+            edited: false,
         },
         Thread {
             reactions: Default::default(),
@@ -131,6 +134,7 @@ fn code_rows_keep_one_line_prose_rows_wrap_and_other_summaries_are_derived() {
             body_html: "<p>Short.</p>",
             suggestions: &[],
             replies: &[],
+            edited: false,
         },
     ];
     for (event, derived) in [
@@ -193,6 +197,7 @@ fn diff_rows_wrap_on_exactly_the_files_github_soft_wraps() {
                 body_html: "<p>Short.</p>",
                 suggestions: &[],
                 replies: &[],
+                edited: false,
             };
             let out = render_thread(
                 &fonts,
@@ -234,6 +239,7 @@ fn a_posted_body_and_an_endpoint_body_draw_one_suggestion_alike() {
             body_html: html,
             suggestions: given,
             replies: &[],
+            edited: false,
         };
         let out = render_thread(
             &fonts,
@@ -279,6 +285,7 @@ fn touching_word_marks_draw_one_box() {
         body_html: "<p>One box.</p>",
         suggestions: &[],
         replies: &[],
+        edited: false,
     };
     let badges = Vec::new();
     let out = render_thread(
@@ -313,6 +320,7 @@ fn thread_of<'a>(path: &'a str, rows: &'a [DiffRow], body_html: &'a str) -> Thre
         body_html,
         suggestions: &[],
         replies: &[],
+        edited: false,
     }
 }
 
@@ -443,6 +451,7 @@ fn a_review_header_wraps_its_date_where_chromium_does() {
             now: at(page["clock"].as_str().unwrap()),
             body_html: Some("<p>Review summary.</p>"),
             threads: &[],
+            edited: false,
         };
         let out = render_review(
             &fonts,
@@ -597,6 +606,7 @@ fn a_reply_follows_its_thread_in_the_same_box() {
         },
         created_at: at("2026-12-01T13:00:00Z"),
         body_html: "<p>A reply.</p>",
+        edited: false,
     }];
     let root = Vec::new();
     let out = render_thread(

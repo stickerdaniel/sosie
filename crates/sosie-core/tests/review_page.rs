@@ -278,6 +278,7 @@ fn thread<'a>(o: &'a Owned, origin: Origin) -> Thread<'a> {
         },
         suggestions: if endpoint { &o.suggestions } else { &[] },
         replies: &[],
+        edited: false,
     }
 }
 
@@ -834,6 +835,7 @@ fn review_pages_within_the_gates() {
                         now,
                         body_html: c.review_body.as_deref(),
                         threads: &threads,
+                        edited: false,
                     };
                     render_review(&fonts, &review, &opts)
                 } else {

@@ -1,7 +1,7 @@
 use super::code::{RowKind, Suggestion};
 use super::comment::{
-    box_width, ceil64, outline, Chrome, CommentError, Labels, Page, Painter, Part, Role, Text,
-    DARK, LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
+    box_width, lay, outline, side_badges, Byname, Chrome, CommentError, Labels, Page, Painter,
+    Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
 };
 use super::markdown::{
     code_inlines, line_boxes, render_markdown_with, CodeInlines, Geometry, LineBox, MediaSpent,
@@ -20,9 +20,7 @@ use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::LimitError;
 use crate::paint::{decode_image, Bitmap};
-use crate::text::{
-    layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextStyle, WhiteSpace, WordBreak,
-};
+use crate::text::{Inline, OverflowWrap, TextStyle, WhiteSpace, WordBreak};
 use std::sync::Arc;
 
 pub const VERIFIED_THREADS: usize = 10;
@@ -298,6 +296,7 @@ fn avatar_image(
     p: &mut Painter<'_>,
     bitmap: Option<&Arc<Bitmap>>,
     chrome: &Chrome,
+    radius: f32,
     x: f32,
     y: f32,
 ) {
@@ -310,7 +309,7 @@ fn avatar_image(
     let snapped = p.rect(r);
     let circle = Shape {
         rect: snapped,
-        radii: Radii::all(AVATAR / 2.0),
+        radii: Radii::all(radius),
     };
     match bitmap {
         Some(bitmap) => p.items.push(Item::Image {
@@ -331,34 +330,12 @@ fn avatar_image(
                 w: snapped.w + 2.0,
                 h: snapped.h + 2.0,
             },
-            radii: Radii::all(AVATAR / 2.0 + 1.0),
+            radii: Radii::all(radius + 1.0),
         },
         width: 1.0,
         color: chrome.avatar_ring,
     });
     p.part(Role::Avatar, r, "");
-}
-
-fn lay(
-    p: &Painter<'_>,
-    inlines: &[Inline],
-    strut: TextStyle,
-    width: f32,
-    wrap: OverflowWrap,
-    word_break: WordBreak,
-) -> Result<Text, CommentError> {
-    let para = Paragraph {
-        width,
-        strut,
-        overflow_wrap: wrap,
-        word_break,
-        direction: Direction::Ltr,
-        dpr: p.dpr,
-        advances: Advances::FreeType,
-    };
-    let laid = layout(p.fonts, &para, inlines).map_err(super::markdown::MarkdownError::from)?;
-    let width = ceil64(laid.lines.iter().map(|l| l.advance).fold(0.0, f32::max));
-    Ok(Text { laid, width })
 }
 
 fn soft_wraps(path: &str) -> bool {
@@ -384,6 +361,7 @@ fn styled(text: &str, style: TextStyle) -> Inline {
 }
 
 struct Byline {
+    name: Byname,
     lines: Text,
     time: Text,
     time_at: (f32, usize),
@@ -392,21 +370,20 @@ struct Byline {
 fn name_action(
     p: &Painter<'_>,
     chrome: &Chrome,
-    login: &str,
+    name: &Byname,
     action: &str,
     width: f32,
 ) -> Result<Text, CommentError> {
     let muted = p.style(14.0, LINE, 400, chrome.muted);
     let bold = p.style(14.0, LINE, rules::STRONG_WEIGHT, chrome.fg);
+    let mut inlines = name.inlines(bold);
+    inlines.push(styled(&format!(" {action}"), muted.clone()));
     lay(
         p,
-        &[
-            styled(login, bold),
-            styled(&format!(" {action}"), muted.clone()),
-        ],
+        &inlines,
         muted,
         width,
-        OverflowWrap::Normal,
+        OverflowWrap::Anywhere,
         WordBreak::Normal,
     )
 }
@@ -414,12 +391,13 @@ fn name_action(
 fn byline(
     p: &Painter<'_>,
     chrome: &Chrome,
-    login: &str,
+    author: &Person<'_>,
     action: &str,
     time: &str,
     width: f32,
 ) -> Result<Byline, CommentError> {
-    let lines = name_action(p, chrome, login, action, width)?;
+    let name = Byname::new(p, author.login, author.badges, chrome)?;
+    let lines = name_action(p, chrome, &name, action, width)?;
     let muted = p.style(14.0, LINE, 400, chrome.muted);
     let mut pre = muted.clone();
     pre.white_space = WhiteSpace::Pre;
@@ -433,6 +411,7 @@ fn byline(
         (0.0, last + 1)
     };
     Ok(Byline {
+        name,
         lines,
         time,
         time_at,
@@ -440,44 +419,33 @@ fn byline(
 }
 
 impl Byline {
-    fn rows(&self) -> usize {
-        self.time_at.1 + 1
+    fn time_top(&self) -> f32 {
+        let laid = &self.lines.laid;
+        laid.lines
+            .get(self.time_at.1)
+            .map_or(laid.height, |l| l.top)
     }
 
-    fn paint(
-        &self,
-        p: &mut Painter<'_>,
-        chrome: &Chrome,
-        x: f32,
-        top: f32,
-        login: &str,
-        label: &str,
-    ) {
-        p.paint_text(&self.lines, x, top, None);
-        let first = self.lines.laid.lines.first();
-        let login_w = first
-            .and_then(|l| l.segments.iter().find(|s| s.inline == 0))
-            .map_or(0.0, |s| s.x1 - s.x0);
-        p.part(
-            Role::Author,
-            Rect {
-                x,
-                y: top,
-                w: ceil64(login_w),
-                h: LINE,
-            },
-            login,
-        );
-        let (tx, row) = self.time_at;
-        let ty = top + row as f32 * LINE;
-        p.paint_text(&self.time, x + tx, ty, Some((14.0, chrome.muted)));
+    fn height(&self) -> f32 {
+        let laid = &self.lines.laid;
+        match self.time_at.1 < laid.lines.len() {
+            true => laid.height,
+            false => laid.height + LINE,
+        }
+    }
+
+    fn paint(&self, p: &mut Painter<'_>, chrome: &Chrome, x: f32, top: f32, label: &str) {
+        self.name.paint(p, &self.lines, x, top, chrome);
+        let tx = x + self.time_at.0;
+        let ty = top + self.time_top();
+        p.paint_text(&self.time, tx, ty, Some((14.0, chrome.muted)));
         p.part(
             Role::Time,
             Rect {
-                x: x + tx,
-                y: ty,
+                x: tx,
+                y: ty + (LINE - AUTHOR_LINE) / 2.0,
                 w: self.time.width,
-                h: LINE,
+                h: AUTHOR_LINE,
             },
             label,
         );
@@ -534,11 +502,10 @@ fn under_fill(p: &Painter<'_>, under: &mut Vec<Item>, r: Rect, color: Rgba) {
 }
 
 impl Ctx<'_> {
-    fn badges<'b>(&self, badges: &'b [String]) -> &'b [String] {
-        if self.viewport < SMALL {
-            &[]
-        } else {
-            badges
+    fn badges(&self, badges: &[String]) -> Vec<String> {
+        match self.viewport < SMALL {
+            true => Vec::new(),
+            false => side_badges(badges),
         }
     }
 
@@ -1071,23 +1038,21 @@ impl Ctx<'_> {
         let group_x = x0 + 1.0 + GROUP_X;
         let group_right = x0 + width - 1.0 - GROUP_RIGHT;
         let badges = self.badges(author.badges);
-        let labels = Labels::new(p, badges, chrome.fg, 18.0)?;
+        let labels = Labels::new(p, &badges, chrome.fg, 18.0)?;
         let h3_w = (group_right - group_x - right_block(&labels)).max(0.0);
+        let name = Byname::new(p, author.login, author.badges, chrome)?;
+        let mut signed = name.lay(p, chrome, rules::STRONG_WEIGHT, f32::INFINITY)?;
         let muted = p.style(14.0, AUTHOR_LINE, 400, chrome.muted);
-        let name = p.text(
-            author.login,
-            muted.clone(),
-            p.style(14.0, AUTHOR_LINE, rules::STRONG_WEIGHT, chrome.fg),
-        )?;
         let stamp = p.text(time, muted.clone(), muted)?;
         let mut rows: Vec<f32> = Vec::new();
         let mut placed: Vec<(f32, usize)> = Vec::with_capacity(3);
         let mut cursor = f32::INFINITY;
-        for (w, h) in [
-            (AVATAR + AVATAR_GAP, AVATAR),
-            (name.width, AUTHOR_LINE),
-            (stamp.width, LINE),
-        ] {
+        for k in 0..3 {
+            let (w, h) = match k {
+                0 => (AVATAR + AVATAR_GAP, AVATAR),
+                1 => (signed.width, signed.laid.height),
+                _ => (stamp.width, LINE),
+            };
             let at = cursor + FLEX_GAP;
             match rows.last_mut() {
                 Some(row) if at + w <= h3_w => {
@@ -1096,6 +1061,14 @@ impl Ctx<'_> {
                     cursor = at + w;
                 }
                 _ => {
+                    let (w, h) = match k == 1 && w > h3_w {
+                        true => {
+                            let fit = h3_w.max(1.0);
+                            signed = name.lay(p, chrome, rules::STRONG_WEIGHT, fit)?;
+                            (fit, signed.laid.height)
+                        }
+                        false => (w, h),
+                    };
                     rows.push(h);
                     placed.push((0.0, rows.len() - 1));
                     cursor = w;
@@ -1117,17 +1090,17 @@ impl Ctx<'_> {
             p,
             avatar,
             chrome,
+            name.avatar_radius(AVATAR),
             group_x + placed[0].0,
             centered(0, AVATAR),
         );
-        let name_at = Rect {
-            x: group_x + placed[1].0,
-            y: centered(1, AUTHOR_LINE),
-            w: name.width,
-            h: AUTHOR_LINE,
-        };
-        p.paint_text(&name, name_at.x, name_at.y, None);
-        p.part(Role::Author, name_at, author.login);
+        name.paint(
+            p,
+            &signed,
+            group_x + placed[1].0,
+            centered(1, signed.laid.height),
+            chrome,
+        );
         let time_at = Rect {
             x: group_x + placed[2].0,
             y: centered(2, LINE) + 1.0,
@@ -1136,7 +1109,7 @@ impl Ctx<'_> {
         };
         p.paint_text(&stamp, time_at.x, time_at.y, Some((14.0, chrome.muted)));
         p.part(Role::Time, time_at, time);
-        badge_row(p, chrome, &labels, badges, group_right, top + h3_h / 2.0);
+        badge_row(p, chrome, &labels, &badges, group_right, top + h3_h / 2.0);
 
         let body_x = group_x + BODY_X;
         let body_w = (group_right - body_x).max(1.0);
@@ -1398,8 +1371,8 @@ pub fn render_review(
     } else {
         body_w
     };
-    let line = byline(&p, chrome, review.author.login, action, &label, text_w)?;
-    let text_h = line.rows() as f32 * LINE;
+    let line = byline(&p, chrome, &review.author, action, &label, text_w)?;
+    let text_h = line.height();
     let (button_at, summary_h, text_top) = if wide {
         let h = text_h.max(BUTTON_HEIGHT);
         (
@@ -1427,14 +1400,7 @@ pub fn render_review(
     };
     fill(&mut p, badge, Radii::all(BADGE / 2.0), badge_bg);
     icon(&mut p, path, badge.x + 8.0, badge.y + 8.0, icon_color);
-    line.paint(
-        &mut p,
-        chrome,
-        SUMMARY_X,
-        text_top,
-        review.author.login,
-        &label,
-    );
+    line.paint(&mut p, chrome, SUMMARY_X, text_top, &label);
     let button_line = button.laid.lines.first().map_or(18.0, |l| l.height);
     p.paint_text(
         &button,
@@ -1466,7 +1432,7 @@ pub fn render_review(
             let top = y + BOX_TOP;
             let h3_x = 1.0 + BOX_INSET;
             let badges = ctx.badges(review.author.badges);
-            let labels = Labels::new(&p, badges, chrome.fg, 18.0)?;
+            let labels = Labels::new(&p, &badges, chrome.fg, 18.0)?;
             let inner_right = width - 1.0 - BOX_INSET;
             let avatar_w = if wide {
                 0.0
@@ -1474,43 +1440,35 @@ pub fn render_review(
                 AVATAR + AVATAR_GAP + FLEX_GAP
             };
             let h3_w = (inner_right - h3_x - right_block(&labels)).max(1.0);
+            let name = Byname::new(&p, review.author.login, review.author.badges, chrome)?;
             let head = name_action(
                 &p,
                 chrome,
-                review.author.login,
+                &name,
                 "left a comment",
                 (h3_w - avatar_w).max(1.0),
             )?;
-            let rows = head.laid.lines.len().max(1);
-            let content_h = (rows as f32 * LINE).max(if wide { 0.0 } else { AVATAR });
+            let text_h = head.laid.height.max(LINE);
+            let content_h = text_h.max(if wide { 0.0 } else { AVATAR });
             let h3_h = 2.0 * H3_PADDING + content_h;
             if !wide {
                 avatar_image(
                     &mut p,
                     avatar.as_ref(),
                     chrome,
+                    name.avatar_radius(AVATAR),
                     h3_x,
                     top + 1.0 + H3_PADDING,
                 );
             }
-            let head_top = top + 1.0 + H3_PADDING + (content_h - rows as f32 * LINE) / 2.0;
-            p.paint_text(&head, h3_x + avatar_w, head_top, None);
-            p.part(
-                Role::Author,
-                Rect {
-                    x: h3_x + avatar_w,
-                    y: head_top,
-                    w: head.width,
-                    h: rows as f32 * LINE,
-                },
-                review.author.login,
-            );
+            let head_top = top + 1.0 + H3_PADDING + (content_h - text_h) / 2.0;
+            name.paint(&mut p, &head, h3_x + avatar_w, head_top, chrome);
             let header_h = h3_h.max(BOX_HEADER) + 1.0;
             badge_row(
                 &mut p,
                 chrome,
                 &labels,
-                badges,
+                &badges,
                 inner_right,
                 top + 1.0 + (header_h - 1.0) / 2.0,
             );

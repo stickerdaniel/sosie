@@ -1,0 +1,2983 @@
+{
+ "pages": [
+  {
+   "surface": "thread",
+   "url": "https://github.com/astral-sh/uv/pull/23657#discussion_r4861182569",
+   "anchor": "discussion_r4861182569"
+  },
+  {
+   "surface": "review",
+   "url": "https://github.com/astral-sh/uv/pull/23657#discussion_r4861182569",
+   "anchor": "pullrequestreview-6266234567"
+  },
+  {
+   "surface": "comment",
+   "url": "https://github.com/astral-sh/uv/pull/23680#issuecomment-7586846257",
+   "anchor": "issuecomment-7586846257"
+  }
+ ],
+ "chromium": "141.0.7390.37",
+ "fonts": "Noto Sans Regular and Bold of tools/oracle/ref/Dockerfile",
+ "clock": "2026-12-10T20:44:59Z",
+ "themes": [
+  "light",
+  "dark"
+ ],
+ "logins": {
+  "bot": "astral-automations-bot",
+  "human": "maximilian-alexander-humboldt-2024"
+ },
+ "createdAt": {
+  "thread": "2026-12-09T17:58:14Z",
+  "review": "2026-12-09T17:58:14Z",
+  "comment": "2026-12-10T13:00:28Z"
+ },
+ "cases": [
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 175.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 175.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 202,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 165,
+    "w": 240,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 173,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 202,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 223,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 248,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 298,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 157.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 157.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 184,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 214,
+    "h": 90
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 179.328,
+    "y": 184,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 209,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 247,
+     "y": 182.5,
+     "w": 80,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 232.016,
+    "h": 90
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 179.328,
+    "y": 184,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 209,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 265.016,
+     "y": 182.5,
+     "w": 61.984,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 242.047,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 157.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 157.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 184,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 275.047,
+     "y": 170,
+     "w": 51.953,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 240.938,
+    "h": 65
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 49,
+     "y": 157.5,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 215.328,
+    "y": 157.5,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 184,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 170,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 156.938,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 139.078,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 23.609,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 40.25,
+    "y": 205,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 189.938,
+     "y": 193,
+     "w": 80,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 193,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 174.953,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 13,
+    "y": 205,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 207.953,
+     "y": 193,
+     "w": 61.984,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 193,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 184.984,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 13,
+    "y": 205,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 217.984,
+     "y": 193,
+     "w": 51.953,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 193,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 298,
+    "h": 90
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 209,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 214,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 157.766,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 105.422,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 247,
+     "y": 193,
+     "w": 80,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 232.016,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 265.016,
+     "y": 193,
+     "w": 61.984,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 242.047,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 275.047,
+     "y": 193,
+     "w": 51.953,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 240.938,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 193,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 156.938,
+    "h": 132
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 83.297,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 147.859,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 226,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 251,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 189.938,
+     "y": 203.5,
+     "w": 80,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 203.5,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 174.953,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 157.766,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 105.422,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 207.953,
+     "y": 193,
+     "w": 61.984,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 193,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "thread",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 13,
+    "y": 147,
+    "w": 184.984,
+    "h": 111
+   },
+   "avatar": {
+    "x": 13,
+    "y": 155,
+    "w": 24,
+    "h": 24
+   },
+   "author": [
+    {
+     "x": 13,
+     "y": 184,
+     "w": 157.766,
+     "h": 19
+    },
+    {
+     "x": 13,
+     "y": 205,
+     "w": 105.422,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 13,
+    "y": 230,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 217.984,
+     "y": 193,
+     "w": 51.953,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 273.938,
+     "y": 193,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "review",
+   "width": 390,
+   "kind": "bot",
+   "labels": [],
+   "h3": {
+    "x": 0,
+    "y": 0,
+    "w": 317,
+    "h": 42
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 0,
+     "y": 1,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 166.328,
+    "y": 1,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 0,
+    "y": 22,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "review",
+   "width": 390,
+   "kind": "human",
+   "labels": [],
+   "h3": {
+    "x": 0,
+    "y": 0,
+    "w": 317,
+    "h": 42
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 0,
+     "y": 1,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 83.125,
+    "y": 22,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "review",
+   "width": 800,
+   "kind": "bot",
+   "labels": [],
+   "h3": {
+    "x": 0,
+    "y": 0,
+    "w": 210.734,
+    "h": 42
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 0,
+     "y": 1,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 166.328,
+    "y": 1,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 83.125,
+    "y": 22,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "review",
+   "width": 800,
+   "kind": "human",
+   "labels": [],
+   "h3": {
+    "x": 0,
+    "y": 0,
+    "w": 210.734,
+    "h": 63
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 0,
+     "y": 1,
+     "w": 157.766,
+     "h": 19
+    },
+    {
+     "x": 0,
+     "y": 22,
+     "w": 105.422,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 0,
+    "y": 43,
+    "w": 63.813,
+    "h": 19,
+    "text": "yesterday"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "bot",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 187.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 390,
+   "kind": "human",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 21,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 334,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 183.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 17,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 250,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 183.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 287,
+     "y": 10,
+     "w": 80,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 268.016,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 183.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 305.016,
+     "y": 10,
+     "w": 61.984,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 278.047,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 183.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 315.047,
+     "y": 10,
+     "w": 51.953,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276.938,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 183.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 192.938,
+    "h": 83
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 17,
+    "y": 31,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 56,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 229.938,
+     "y": 10,
+     "w": 80,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 210.953,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 183.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 247.953,
+     "y": 10,
+     "w": 61.984,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "bot",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 220.984,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 162.688,
+     "h": 19
+    }
+   ],
+   "bot": {
+    "x": 183.328,
+    "y": 10,
+    "w": 33.406,
+    "h": 20
+   },
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 257.984,
+     "y": 10,
+     "w": 51.953,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 334,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": []
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Contributor"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 250,
+    "h": 83
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 231.141,
+     "h": 19
+    },
+    {
+     "x": 17,
+     "y": 31,
+     "w": 32.047,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 56,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 287,
+     "y": 10,
+     "w": 80,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Member"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 268.016,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 305.016,
+     "y": 10,
+     "w": 61.984,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Owner"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 278.047,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 315.047,
+     "y": 10,
+     "w": 51.953,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 276.938,
+    "h": 62
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 263.172,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 35,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Contributor",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 192.938,
+    "h": 83
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 157.766,
+     "h": 19
+    },
+    {
+     "x": 17,
+     "y": 31,
+     "w": 105.422,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 56,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Contributor",
+     "x": 229.938,
+     "y": 10,
+     "w": 80,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 210.953,
+    "h": 83
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 157.766,
+     "h": 19
+    },
+    {
+     "x": 17,
+     "y": 31,
+     "w": 105.422,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 56,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 247.953,
+     "y": 10,
+     "w": 61.984,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  },
+  {
+   "surface": "comment",
+   "width": 800,
+   "kind": "human",
+   "labels": [
+    "Owner",
+    "Author"
+   ],
+   "h3": {
+    "x": 17,
+    "y": 1,
+    "w": 220.984,
+    "h": 83
+   },
+   "avatar": null,
+   "author": [
+    {
+     "x": 17,
+     "y": 10,
+     "w": 157.766,
+     "h": 19
+    },
+    {
+     "x": 17,
+     "y": 31,
+     "w": 105.422,
+     "h": 19
+    }
+   ],
+   "bot": null,
+   "time": {
+    "x": 100.484,
+    "y": 56,
+    "w": 78.484,
+    "h": 19,
+    "text": "7 hours ago"
+   },
+   "badges": [
+    {
+     "text": "Owner",
+     "x": 257.984,
+     "y": 10,
+     "w": 51.953,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 313.938,
+     "y": 10,
+     "w": 53.063,
+     "h": 20
+    }
+   ]
+  }
+ ]
+}

@@ -13,7 +13,7 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
 use crate::paint::{decode_image, Bitmap, ImageError};
 use crate::text::{
-    layout, Advances, Direction, Inline, OverflowWrap, Paragraph, TextLayout, TextStyle,
+    layout, Advances, Direction, Inline, InlineBox, OverflowWrap, Paragraph, TextLayout, TextStyle,
     WhiteSpace, WordBreak,
 };
 use std::fmt;
@@ -361,6 +361,149 @@ impl Painter<'_> {
             rect,
             text: text.to_string(),
         });
+    }
+}
+
+pub(crate) fn lay(
+    p: &Painter<'_>,
+    inlines: &[Inline],
+    strut: TextStyle,
+    width: f32,
+    wrap: OverflowWrap,
+    word_break: WordBreak,
+) -> Result<Text, CommentError> {
+    let para = Paragraph {
+        width,
+        strut,
+        overflow_wrap: wrap,
+        word_break,
+        direction: Direction::Ltr,
+        dpr: p.dpr,
+        advances: Advances::FreeType,
+    };
+    let laid = layout(p.fonts, &para, inlines).map_err(MarkdownError::from)?;
+    let width = ceil64(laid.lines.iter().map(|l| l.advance).fold(0.0, f32::max));
+    Ok(Text { laid, width })
+}
+
+const BOT: &str = "Bot";
+const APP_AVATAR_RADIUS: f32 = 6.0;
+pub(crate) const NAME_LINE: f32 = 21.0;
+pub(crate) const NAME_CONTENT: f32 = 19.0;
+
+pub(crate) fn side_badges(badges: &[String]) -> Vec<String> {
+    badges.iter().filter(|b| *b != BOT).cloned().collect()
+}
+
+pub(crate) struct Byname {
+    name: String,
+    bot: Option<Labels>,
+}
+
+impl Byname {
+    pub(crate) fn new(
+        p: &Painter<'_>,
+        login: &str,
+        badges: &[String],
+        chrome: &Chrome,
+    ) -> Result<Self, CommentError> {
+        let bot = badges.iter().any(|b| b == BOT);
+        let name = match bot {
+            true => login.strip_suffix("[bot]").unwrap_or(login),
+            false => login,
+        };
+        Ok(Byname {
+            name: name.to_string(),
+            bot: match bot {
+                true => Some(Labels::new(p, &[BOT.to_string()], chrome.muted, 18.0)?),
+                false => None,
+            },
+        })
+    }
+
+    pub(crate) fn avatar_radius(&self, side: f32) -> f32 {
+        match self.bot {
+            Some(_) => APP_AVATAR_RADIUS,
+            None => side / 2.0,
+        }
+    }
+
+    pub(crate) fn inlines(&self, bold: TextStyle) -> Vec<Inline> {
+        let mut out = vec![Inline::Text {
+            text: self.name.clone(),
+            style: bold.clone(),
+        }];
+        if let Some(label) = &self.bot {
+            let baseline = label.texts[0]
+                .laid
+                .lines
+                .first()
+                .map_or(0.0, |l| l.baseline);
+            out.push(Inline::Text {
+                text: " ".to_string(),
+                style: bold,
+            });
+            out.push(Inline::Box(InlineBox {
+                width: label.widths[0],
+                height: LABEL_HEIGHT,
+                rise: 1.0 + baseline - LABEL_HEIGHT,
+                ..InlineBox::default()
+            }));
+        }
+        out
+    }
+
+    pub(crate) fn lay(
+        &self,
+        p: &Painter<'_>,
+        chrome: &Chrome,
+        weight: u16,
+        width: f32,
+    ) -> Result<Text, CommentError> {
+        lay(
+            p,
+            &self.inlines(p.style(14.0, NAME_LINE, weight, chrome.fg)),
+            p.style(14.0, NAME_LINE, 400, chrome.muted),
+            width,
+            OverflowWrap::Anywhere,
+            WordBreak::Normal,
+        )
+    }
+
+    pub(crate) fn paint(&self, p: &mut Painter<'_>, t: &Text, x: f32, top: f32, chrome: &Chrome) {
+        p.paint_text(t, x, top, None);
+        let end = self.name.len();
+        for l in &t.laid.lines {
+            let name = || l.segments.iter().filter(|s| s.inline == 0);
+            let (Some(x0), Some(x1)) = (
+                name().map(|s| s.x0).reduce(f32::min),
+                name().map(|s| s.x1).reduce(f32::max),
+            ) else {
+                continue;
+            };
+            p.part(
+                Role::Author,
+                Rect {
+                    x: x + x0,
+                    y: top + l.top + (NAME_LINE - NAME_CONTENT) / 2.0,
+                    w: ceil64(x1 - x0),
+                    h: NAME_CONTENT,
+                },
+                &t.laid.text[l.range.start.min(end)..l.range.end.min(end)],
+            );
+        }
+        let Some(label) = &self.bot else {
+            return;
+        };
+        let placed = t
+            .laid
+            .lines
+            .iter()
+            .flat_map(|l| &l.boxes)
+            .find(|b| b.inline == 2);
+        if let Some(b) = placed {
+            label.paint(p, &[BOT.to_string()], &[x + b.x], top + b.y, chrome.border);
+        }
     }
 }
 
@@ -728,11 +871,8 @@ fn pull_header(
 ) -> Result<Rect, CommentError> {
     let line = PULL_ROW;
     let label_text = relative_label(c.created_at, c.now);
-    let name = p.text(
-        c.login,
-        p.style(14.0, line, 400, chrome.muted),
-        p.style(14.0, line, rules::STRONG_WEIGHT, chrome.fg),
-    )?;
+    let name = Byname::new(p, c.login, c.badges, chrome)?;
+    let mut signed = name.lay(p, chrome, rules::STRONG_WEIGHT, f32::INFINITY)?;
     let action = p.text(
         "commented",
         p.style(14.0, line, 400, chrome.muted),
@@ -743,8 +883,11 @@ fn pull_header(
         p.style(14.0, line, 400, chrome.muted),
         p.style(14.0, line, 400, chrome.muted),
     )?;
-    let badges: &[String] = if viewport < SMALL { &[] } else { c.badges };
-    let labels = Labels::new(p, badges, chrome.muted, 18.0)?;
+    let badges = match viewport < SMALL {
+        true => Vec::new(),
+        false => side_badges(c.badges),
+    };
+    let labels = Labels::new(p, &badges, chrome.muted, 18.0)?;
     let badge_width: f32 = labels.widths.iter().map(|w| w + 4.0).sum();
     let control = Rect {
         x: width - 41.0,
@@ -755,45 +898,66 @@ fn pull_header(
     let right = 16.0 + badge_width + 8.0 + control.w;
     let h3_x = 17.0;
     let h3_w = width - 2.0 - 2.0 * 16.0 - right;
-    let mut rows = usize::from(viewport < MEDIUM);
-    let mut cursor = if viewport < MEDIUM {
-        0.0
-    } else {
-        f32::INFINITY
+    let (mut rows, mut cursor) = match viewport < MEDIUM {
+        true => (vec![0.0_f32], 0.0),
+        false => (Vec::new(), f32::INFINITY),
     };
-    let mut placed = Vec::new();
-    for (t, role, text) in [
-        (&name, Role::Author, c.login),
-        (&action, Role::Action, "commented"),
-        (&time, Role::Time, label_text.as_str()),
-    ] {
-        let start = if cursor.is_finite() {
-            cursor + PULL_GAP
-        } else {
-            0.0
+    let mut placed = Vec::with_capacity(3);
+    for k in 0..3 {
+        let (w, h) = match k {
+            0 => (signed.width, signed.laid.height),
+            1 => (action.width, line),
+            _ => (time.width, line),
         };
-        let (x, row) = if cursor.is_finite() && start + t.width <= h3_w {
-            (start, rows - 1)
-        } else {
-            rows += 1;
-            (0.0, rows - 1)
-        };
-        cursor = x + t.width;
-        placed.push((t, role, text, x, row));
+        let at = cursor + PULL_GAP;
+        match rows.last_mut() {
+            Some(row) if at + w <= h3_w => {
+                *row = row.max(h);
+                placed.push((at, rows.len() - 1, h));
+                cursor = at + w;
+            }
+            _ => {
+                let (w, h) = match k == 0 && w > h3_w {
+                    true => {
+                        let fit = h3_w.max(1.0);
+                        signed = name.lay(p, chrome, rules::STRONG_WEIGHT, fit)?;
+                        (fit, signed.laid.height)
+                    }
+                    false => (w, h),
+                };
+                rows.push(h);
+                placed.push((0.0, rows.len() - 1, h));
+                cursor = w;
+            }
+        }
     }
-    let h3_h = 16.0 + rows as f32 * line + rows.saturating_sub(1) as f32 * PULL_GAP;
+    let mut row_tops = Vec::with_capacity(rows.len());
+    let mut at = 1.0 + 8.0;
+    for h in &rows {
+        row_tops.push(at);
+        at += h + PULL_GAP;
+    }
+    let h3_h = at - PULL_GAP - 1.0 + 8.0;
     let inner = h3_h.max(control.h);
-    for (t, role, text, x, row) in placed {
-        let top = 1.0 + 8.0 + row as f32 * (line + PULL_GAP);
+    let top = |k: usize| {
+        let (_, r, h) = placed[k];
+        row_tops[r] + (rows[r] - h) / 2.0
+    };
+    name.paint(p, &signed, h3_x + placed[0].0, top(0), chrome);
+    for (k, t, role, text) in [
+        (1, &action, Role::Action, "commented"),
+        (2, &time, Role::Time, label_text.as_str()),
+    ] {
+        let (x, y) = (h3_x + placed[k].0, top(k));
         let underline = (role == Role::Time).then_some((14.0, chrome.muted));
-        p.paint_text(t, h3_x + x, top, underline);
+        p.paint_text(t, x, y, underline);
         p.part(
             role,
             Rect {
-                x: h3_x + x,
-                y: top,
+                x,
+                y: y + (NAME_LINE - NAME_CONTENT) / 2.0,
                 w: t.width,
-                h: line,
+                h: NAME_CONTENT,
             },
             text,
         );
@@ -807,7 +971,7 @@ fn pull_header(
         at += w;
     }
     let row_top = 1.0 + ((control.h - line) / 2.0).floor();
-    labels.paint(p, badges, &xs, row_top + 1.0, chrome.border);
+    labels.paint(p, &badges, &xs, row_top + 1.0, chrome.border);
     Ok(Rect {
         x: 1.0,
         y: 1.0,

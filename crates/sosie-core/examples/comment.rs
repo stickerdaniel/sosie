@@ -64,9 +64,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let r: Resolved = serde_json::from_slice(&std::fs::read(input)?)?;
     let limits = Limits::default();
     let text = format!(
-        "{} {} {}",
+        "{} {} {} {}",
         r.author.login,
         r.author.badges.join(" "),
+        r.app.as_deref().unwrap_or_default(),
         github::body_text(&r.body.html, limits.max_nesting)
     );
     let mut packs = Pack::needed_by(&text);

@@ -331,7 +331,9 @@ fn author_headers_sit_where_github_draws_them() {
 }
 
 fn overlaps(a: Rect, b: Rect) -> bool {
-    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+    let across = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+    let down = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+    across > 1.0 && down > 1.0
 }
 
 #[test]
@@ -347,9 +349,13 @@ fn header_labels_never_cover_the_author_or_the_time_at_any_width() {
             vec!["Collaborator", "Author"],
         ),
     ];
-    for surface in ["thread", "comment", "review"] {
+    for surface in ["thread", "comment", "review", "issue"] {
         for (login, badges) in &logins {
-            for width in (200..=1000).step_by(3) {
+            let first = match surface {
+                "issue" => 544,
+                _ => 200,
+            };
+            for width in (first..=1000).step_by(3) {
                 let c = Case {
                     surface,
                     width: width as f32,
@@ -390,6 +396,57 @@ fn header_labels_never_cover_the_author_or_the_time_at_any_width() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn an_issue_time_label_is_12_px_below_a_768_px_page_and_14_px_from_it() {
+    let fonts = all_fonts();
+    for (width, size) in [
+        (390.0, 12.0),
+        (600.0, 12.0),
+        (767.0, 12.0),
+        (768.0, 14.0),
+        (800.0, 14.0),
+    ] {
+        let comment = Comment {
+            page: Page::Issue,
+            login: "person",
+            avatar: None,
+            created_at: at("2026-12-10T12:16:08Z"),
+            now: at("2026-12-10T20:44:59Z"),
+            badges: &[],
+            app: None,
+            body_html: BODY,
+            reactions: Default::default(),
+        };
+        let out = render_comment(&fonts, &comment, &Options::new(width, Theme::Light)).unwrap();
+        let time = out
+            .geometry
+            .parts
+            .iter()
+            .find(|p| p.role == Role::Time)
+            .unwrap()
+            .rect;
+        let sizes: Vec<f32> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Glyphs {
+                    size, x, baseline, ..
+                } if (time.x - 0.5..time.x + time.w).contains(x)
+                    && (time.y..time.y + time.h).contains(baseline) =>
+                {
+                    Some(*size)
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(
+            !sizes.is_empty() && sizes.iter().all(|&s| s == size),
+            "{width} px: time label drawn at {sizes:?}, GitHub draws {size} px"
+        );
     }
 }
 

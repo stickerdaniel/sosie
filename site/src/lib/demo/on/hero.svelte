@@ -69,6 +69,8 @@
   let frame = $state<HTMLDivElement>();
   let job = $state(0);
   let field = $state<ReturnType<typeof slot>>();
+  let linkField = $state<HTMLInputElement>();
+  let limitBox = $state<HTMLDivElement>();
   let phase = $state<Phase>("done");
   let kept: Kept = { stage: { kind: "hero" } };
   let account = $state<Session>();
@@ -313,7 +315,10 @@
     const shown = limited;
     if (!shown || limitLeft === undefined || limitLeft <= 0) return;
     const timer = setTimeout(() => {
-      if (error === shown) error = undefined;
+      if (error !== shown) return;
+      const focused = limitBox?.contains(document.activeElement) === true;
+      error = undefined;
+      if (focused) linkField?.focus();
     }, limitLeft * 1000);
     return () => clearTimeout(timer);
   });
@@ -378,6 +383,7 @@
           <label for="demo-url" class="sr-only">GitHub link</label>
           <input
             id="demo-url"
+            bind:this={linkField}
             type="url"
             inputmode="url"
             name="url"
@@ -458,7 +464,7 @@
         >
           {#if limited && account}
             {#key refused}
-              <div role="alert" class="grid h-full place-items-center px-3.5 text-center" data-demo-limit>
+              <div role="alert" class="grid h-full place-items-center px-3.5 text-center" data-demo-limit bind:this={limitBox}>
                 <div class="flex max-w-[300px] flex-col items-center">
                   <span class="grid size-11 place-items-center rounded-full bg-accent-muted text-accent"><Icon name="clock" size={22} /></span>
                   <p class="mt-3 text-[15px] leading-[1.35] font-[650] text-fg">{LIMIT_NOTICE.title}</p>

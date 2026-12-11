@@ -450,8 +450,10 @@ test.describe("T3", () => {
     mock.handle(sequence([quota(COMMENT.now / 1000 + 60)]));
     await enter(page, linkOf(COMMENT));
     await expect(limitNotice(page)).toContainText("The limit resets in 1 minute.");
+    await limitNotice(page).getByRole("button", { name: LIMIT_NOTICE.action }).focus();
     await page.clock.fastForward(61_000);
     await expect(limitNotice(page)).toHaveCount(0);
+    await expect(page.getByLabel("GitHub link")).toBeFocused();
     await expect(image).toBeVisible();
     await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible();
   });

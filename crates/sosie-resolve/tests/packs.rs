@@ -224,7 +224,9 @@ fn text_symbols_that_only_the_emoji_and_cjk_fonts_cover_need_the_packs_they_draw
             .unwrap()
             .list
     };
-    let symbols = markdown(r#"<p dir="auto">Text ↖ Ⓜ ▶ ☀ ☎ ☝ ⚠ ✂ ➡ ⤴ ⬅ ㊗ ㊙ 🅰 🅿 🈂 🈷 and <g-emoji class="g-emoji" alias="warning">⚠️</g-emoji> ☀️ with VS16.</p>"#);
+    let symbols = markdown(
+        r#"<p dir="auto">Text ↖ Ⓜ ▶ ☀ ☎ ☝ ⚠ ✂ ➡ ⤴ ⬅ ㊗ ㊙ 🅰 🅿 🈂 🈷 and <g-emoji class="g-emoji" alias="warning">⚠️</g-emoji> ☀️ with VS16.</p>"#,
+    );
     let packs = draw::packs(&symbols, &Limits::default()).unwrap();
     assert_eq!(packs, [Pack::Emoji, Pack::Cjk]);
     assert!(

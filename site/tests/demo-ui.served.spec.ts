@@ -1130,6 +1130,55 @@ test.describe("page theme", () => {
     expect(await shown(page)).toEqual(["dark page, dark comment"]);
     expect(mock.requests).toHaveLength(sent);
   });
+
+  test("a page switch while the comment waits for its cache write shows only the comment in the new theme", async ({ page, mock }) => {
+    await page.addInitScript(() => {
+      const writes = { count: 0 };
+      Object.assign(window, { cacheWrites: writes });
+      const transaction = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        if (args[0] === "images" && args[1] === "readwrite") writes.count += 1;
+        return transaction.apply(this, args);
+      };
+    });
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    const holder = await page.context().newPage();
+    await holder.clock.setFixedTime(COMMENT.now);
+    await holder.goto(`${mock.demo}/`, { waitUntil: "load" });
+    mock.handle(answering(COMMENT));
+    await enter(holder, linkOf(COMMENT));
+    await expect(shownImage(holder)).toHaveAttribute("alt", /light theme/, { timeout: 30_000 });
+    await holder.evaluate((key) => new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("sosie-demo", 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("images", "readwrite");
+        transaction.oncomplete = () => db.close();
+        const store = transaction.objectStore("images");
+        let holding = true;
+        const hold = () => {
+          store.get(key).onsuccess = () => {
+            resolve();
+            if (holding) hold();
+          };
+        };
+        Object.assign(window, { releaseCache: () => (holding = false) });
+        hold();
+      };
+    }), linkOf(COMMENT));
+    await page.bringToFront();
+    const sent = mock.requests.length;
+    mock.handle(answering(COMMENT));
+    await enter(page, linkOf(COMMENT));
+    await expect.poll(() => page.evaluate(() => (window as unknown as { cacheWrites: { count: number } }).cacheWrites.count)).toBe(1);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+    await holder.evaluate(() => (window as unknown as { releaseCache: () => void }).releaseCache());
+    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, { timeout: 30_000 });
+    expect(await shown(page)).toEqual(["dark page, dark comment"]);
+    expect(mock.requests.length - sent).toBe(COMMENT.exchanges.length);
+  });
 });
 
 test("the controls share one row at 390 px and the action labels expand with room", async ({ page, mock }) => {

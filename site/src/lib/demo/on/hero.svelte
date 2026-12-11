@@ -165,12 +165,12 @@
       return "failed";
     }
     if (token !== current || !alive) return "failed";
+    if (!reuse && link) await saveImage(link, image);
+    if (token !== current || !alive) return "failed";
     if (image.view.theme !== theme) {
       if (pending === url) dropPending();
       return "stale";
     }
-    if (!reuse && link) await saveImage(link, image);
-    if (token !== current || !alive) return "failed";
     if (pending === url) pending = undefined;
     revoke();
     owned = url;

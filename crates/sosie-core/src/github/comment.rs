@@ -992,7 +992,10 @@ fn issue_header(
     let muted = p.style(size, line, 400, chrome.muted);
     let mut footer_inlines = vec![Inline::Text {
         text: label.clone(),
-        style: muted.clone(),
+        style: TextStyle {
+            white_space: WhiteSpace::Pre,
+            ..muted.clone()
+        },
     }];
     if let Some(app) = c.app {
         footer_inlines.push(Inline::Text {

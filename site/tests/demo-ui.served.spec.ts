@@ -1033,36 +1033,103 @@ test("the toolbar follows the viewport before a render and the shown image after
   await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
 });
 
-test("the render follows the page color scheme, live and after a reload, without a GitHub request", async ({ page, mock }) => {
-  await page.setViewportSize({ width: 390, height: 810 });
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.clock.setFixedTime(COMMENT.now);
-  await page.goto(`${mock.demo}/`, { waitUntil: "load" });
-  mock.handle(answering(COMMENT));
-  await enter(page, linkOf(COMMENT));
-  expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
-  const sent = mock.requests.length;
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on");
-  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
-  await page.getByRole("radio", { name: "Light" }).click();
-  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
-  await page.getByRole("radio", { name: "Dark" }).click();
-  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
-  await page.addInitScript(() => {
-    const shown: string[] = [];
-    Object.assign(window, { renderThemes: shown });
-    new MutationObserver(() => {
-      const theme = document.querySelector("[data-demo-frame]")?.getAttribute("data-render-theme");
-      if (theme && shown.at(-1) !== theme) shown.push(theme);
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-render-theme"] });
+test.describe("page theme", () => {
+  const header = (page: Page) => page.getByRole("switch", { name: "Dark theme" });
+  const shownImage = (page: Page) => page.locator("[data-demo-image]");
+  const shown = (page: Page) => page.evaluate(() => (window as unknown as { themesShown: string[] }).themesShown);
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const themesShown: string[] = [];
+      Object.assign(window, { themesShown });
+      if (sessionStorage.getItem("hold-decode")) window.probe.gate.holding = true;
+      new MutationObserver(() => {
+        const image = document.querySelector<HTMLImageElement>("[data-demo-image]");
+        if (!image) return;
+        const value = `${document.documentElement.style.colorScheme} page, ${image.alt.includes("dark theme") ? "dark" : "light"} comment`;
+        if (themesShown.at(-1) !== value) themesShown.push(value);
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.setViewportSize({ width: 390, height: 810 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.clock.setFixedTime(COMMENT.now);
   });
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.reload();
-  await expect(page.getByRole("radio", { name: "Light" })).toHaveAttribute("data-state", "on");
-  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
-  expect(await page.evaluate(() => (window as unknown as { renderThemes: string[] }).renderThemes), "render themes shown after the reload").toEqual(["light"]);
-  expect(mock.requests).toHaveLength(sent);
+
+  async function release(page: Page): Promise<void> {
+    await page.evaluate(() => {
+      window.probe.gate.holding = false;
+      window.probe.gate.held.splice(0).forEach((go) => go());
+    });
+  }
+
+  test("the render follows the page color scheme, live and after a reload, without a GitHub request", async ({ page, mock }) => {
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    mock.handle(answering(COMMENT));
+    await enter(page, linkOf(COMMENT));
+    expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+    const sent = mock.requests.length;
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on");
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+    await page.getByRole("radio", { name: "Light" }).click();
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
+    await page.getByRole("radio", { name: "Dark" }).click();
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+    const address = page.url();
+    await page.goto("about:blank");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(address, { waitUntil: "load" });
+    await expect(page.getByRole("radio", { name: "Light" })).toHaveAttribute("data-state", "on");
+    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
+    expect(await shown(page)).toEqual(["light page, light comment"]);
+    expect(mock.requests).toHaveLength(sent);
+  });
+
+  test("a page switch while GitHub answers shows only the comment in the new theme", async ({ page, mock }) => {
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const respond = answering(COMMENT);
+    mock.handle((...args) => void held.then(() => respond(...args)));
+    await enter(page, linkOf(COMMENT));
+    await expect.poll(() => mock.requests.length).toBe(1);
+    await header(page).click();
+    answer();
+    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, { timeout: 30_000 });
+    expect(await shown(page)).toEqual(["dark page, dark comment"]);
+    expect(mock.requests).toHaveLength(COMMENT.exchanges.length);
+  });
+
+  test("a page switch reversed during the redraw keeps the light comment", async ({ page, mock }) => {
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    mock.handle(answering(COMMENT));
+    await enter(page, linkOf(COMMENT));
+    await expect(shownImage(page)).toHaveAttribute("alt", /light theme/, { timeout: 30_000 });
+    await page.evaluate(() => (window.probe.gate.holding = true));
+    await header(page).click();
+    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await header(page).click();
+    await release(page);
+    await page.waitForTimeout(500);
+    await expect(shownImage(page)).toHaveAttribute("alt", /light theme/);
+    expect(await shown(page)).not.toContain("light page, dark comment");
+  });
+
+  test("a page switch while the cached comment decodes shows only the comment in the new theme", async ({ page, mock }) => {
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    mock.handle(answering(COMMENT));
+    await enter(page, linkOf(COMMENT));
+    await expect(shownImage(page)).toHaveAttribute("alt", /light theme/, { timeout: 30_000 });
+    const sent = mock.requests.length;
+    await page.evaluate(() => sessionStorage.setItem("hold-decode", "yes"));
+    await page.reload({ waitUntil: "load" });
+    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await header(page).click();
+    await release(page);
+    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, { timeout: 30_000 });
+    expect(await shown(page)).toEqual(["dark page, dark comment"]);
+    expect(mock.requests).toHaveLength(sent);
+  });
 });
 
 test("the controls share one row at 390 px and the action labels expand with room", async ({ page, mock }) => {

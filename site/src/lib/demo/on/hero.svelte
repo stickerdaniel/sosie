@@ -152,7 +152,7 @@
     void shake();
   }
 
-  async function show(token: number, image: CachedImage, reuse: boolean): Promise<boolean> {
+  async function show(token: number, image: CachedImage, reuse: boolean): Promise<"shown" | "stale" | "failed"> {
     dropPending();
     const url = URL.createObjectURL(image.png);
     pending = url;
@@ -162,11 +162,15 @@
       await probe.decode();
     } catch {
       if (pending === url) dropPending();
-      return false;
+      return "failed";
     }
-    if (token !== current || !alive) return false;
+    if (token !== current || !alive) return "failed";
+    if (image.view.theme !== theme) {
+      if (pending === url) dropPending();
+      return "stale";
+    }
     if (!reuse && link) await saveImage(link, image);
-    if (token !== current || !alive) return false;
+    if (token !== current || !alive) return "failed";
     if (pending === url) pending = undefined;
     revoke();
     owned = url;
@@ -177,7 +181,7 @@
     banner = codes.length ? { kind: "warnings", codes } : undefined;
     performance.mark("sosie-image");
     said = "Image ready";
-    return true;
+    return "shown";
   }
 
   async function showDrawn(token: number, drawn: Extract<Redrawn, { kind: "image" }>): Promise<void> {
@@ -185,7 +189,20 @@
     const source = String((JSON.parse(resolved) as { kind?: unknown }).kind);
     const codes = [...new Set(warnings.map((warning) => warning.code))];
     const shown = await show(token, { png, view, resolved, source, codes }, false);
-    if (!shown && token === current && alive) failed({ code: "png-invalid", message: "", sosieError: false });
+    if (token !== current || !alive) return;
+    if (shown === "stale") await paint(token, resolved, { ...view, theme: theme ?? view.theme });
+    else if (shown === "failed") failed({ code: "png-invalid", message: "", sosieError: false });
+  }
+
+  async function paint(token: number, resolved: string, target: View): Promise<void> {
+    pendingView = target;
+    const redrawn = await redraw(target);
+    if (token !== current || !alive) return;
+    const drawn = redrawn.kind === "not-ready" ? await run({ resolved }, target, () => undefined) : redrawn;
+    if (token !== current || !alive) return;
+    if (drawn.kind === "image") await showDrawn(token, drawn);
+    else if (drawn.kind === "error") failed(drawn.error);
+    if (token === current) pendingView = undefined;
   }
 
   async function start(text: string, reuse = false): Promise<void> {
@@ -217,7 +234,7 @@
       const saved = await cachedImage(next);
       if (token !== current || !alive) return;
       field = slot(target, (saved?.view ?? view()).width);
-      if (saved?.view.theme === view().theme && await show(token, saved, true)) return;
+      if (saved && await show(token, saved, true) === "shown") return;
       if (token !== current || !alive) return;
       if (saved) {
         chosenWidth = saved.view.width;
@@ -250,15 +267,7 @@
     if (target.theme === previous.theme && target.width === previous.width) return;
     const token = ++current;
     dropPending();
-    pendingView = target;
-    const { resolved } = stage;
-    const redrawn = await redraw(target);
-    if (token !== current || !alive) return;
-    const drawn = redrawn.kind === "not-ready" ? await run({ resolved }, target, () => undefined) : redrawn;
-    if (token !== current || !alive) return;
-    if (drawn.kind === "image") await showDrawn(token, drawn);
-    else if (drawn.kind === "error") failed(drawn.error);
-    if (token === current) pendingView = undefined;
+    await paint(token, stage.resolved, target);
   }
 
   $effect(() => {

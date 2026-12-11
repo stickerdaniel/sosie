@@ -14,7 +14,7 @@ export const WARNING_COPY = {
   "avatar-column-unsupported": "The avatar column is not drawn at this width.",
   "author-association-unknown": "GitHub sent no author role, so the role label is missing.",
   "header-special-unsupported": "A special header line is drawn as plain text.",
-  "copilot-suggestion-unsupported": "A Copilot review comment shows without its title, notice and suggested fix, which GitHub's API does not return.",
+  "copilot-suggestion-unsupported": "A Copilot review comment shows without its title, AI notice and any suggested fix, which GitHub's API does not return.",
   "thread-state-unknown": "GitHub told the demo nothing about resolved threads, so every thread is drawn open.",
   "outdated-hunk-partial": "An outdated thread's diff came without its full hunk, so word marks may differ.",
   "reactions-unknown": "GitHub told the demo nothing about the review's reactions, so the review box shows none.",

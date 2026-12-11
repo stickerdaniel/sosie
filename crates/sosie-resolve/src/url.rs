@@ -1,4 +1,4 @@
-use crate::earlier::{earlier_threads, review_reactions, Diff, Earlier, Later};
+use crate::earlier::{comment_editor, earlier_threads, review_reactions, Diff, Earlier, Later};
 use crate::media::{redacted, with_media};
 use crate::model::{
     Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, Reactions,
@@ -72,12 +72,19 @@ pub enum Item {
 }
 
 impl Item {
-    pub fn cap(self) -> u32 {
+    pub fn budget(self) -> u32 {
         match self {
             Item::Description => 2,
             Item::Comment(_) => 3,
             Item::ReviewComment(_) => 20,
             Item::Review(_) => 30,
+        }
+    }
+
+    pub fn cap(self) -> u32 {
+        match self {
+            Item::Comment(_) => self.budget() + 1,
+            _ => self.budget(),
         }
     }
 }
@@ -368,6 +375,15 @@ fn comment(
         (PageKind::Issue, Some(a)) => Some(avatar(session, &a)?),
         _ => None,
     };
+    let edited = edited(&comment);
+    let editor = match (
+        page,
+        edited,
+        field(&comment, &["node_id"]).and_then(Value::as_str),
+    ) {
+        (PageKind::Issue, true, Some(node)) => comment_editor(session, node)?,
+        _ => None,
+    };
     Ok(Resolved::Comment(CommentSurface {
         page,
         author: Author {
@@ -389,7 +405,8 @@ fn comment(
             origin: Origin::Posted,
         },
         reactions: Reactions::from_rest(&comment),
-        edited: edited(&comment),
+        edited,
+        editor,
         linked: false,
         resolve: Some(posted(session, clock, start, &repo, warnings)),
         media: Default::default(),

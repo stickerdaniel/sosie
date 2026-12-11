@@ -350,6 +350,7 @@ fn page_comments_within_the_gates() {
             ] {
                 let key = format!("{origin}/{variant}/{}", cap.key);
                 let comment = Comment {
+                    editor: None,
                     reactions: Default::default(),
                     page: kind,
                     login: LOGIN,
@@ -622,6 +623,7 @@ fn png_is_no_larger_than_png_balanced_on_the_page_renders() {
             ] {
                 let key = format!("{origin}/{variant}/{}", cap.key);
                 let comment = Comment {
+                    editor: None,
                     reactions: Default::default(),
                     page: page(&cap.kind),
                     login: LOGIN,
@@ -714,6 +716,7 @@ fn boxes_are_as_wide_as_github_draws_them_around_the_544_and_768_px_steps() {
                     body_html: "<p>Body.</p>",
                     reactions: Default::default(),
                     edited: false,
+                    editor: None,
                 };
                 vec![
                     render_comment(&fonts, &comment, &opts)

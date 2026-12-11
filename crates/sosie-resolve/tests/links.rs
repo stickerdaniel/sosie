@@ -4,8 +4,8 @@ use sosie_core::github::{render_comment, Comment, Instant, Options, Origin as Co
 use sosie_core::{rasterize, Fonts, Limits, Rect, Theme};
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Origin};
 use sosie_resolve::{
-    draw, resolve, Accept, Answer, Item, Method, NoCache, PageKind, Rate, Repo, Request,
-    ResolveError, Resolved, Response, Spec, Target,
+    draw, resolve, resolve_url, Accept, Answer, Fetch, FetchError, Item, Method, NoCache, PageKind,
+    Rate, Repo, Request, ResolveError, Resolved, Response, Spec, Target,
 };
 use std::num::NonZeroU64;
 
@@ -128,6 +128,7 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
             let gated = render_comment(
                 &fonts,
                 &Comment {
+                    editor: None,
                     reactions: Default::default(),
                     page: match cap["kind"].as_str().unwrap() {
                         "issue" => Page::Issue,
@@ -995,6 +996,93 @@ fn a_comment_link_carries_the_edit_marker_github_shows() {
     let canary = Recorded::new(canary_comment(ISSUE_COMMENT, 3));
     let link = format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}");
     assert!(!comment(link_resolved(&link, &canary)).edited);
+}
+
+struct Stalling<'a> {
+    fetch: &'a Recorded,
+    graphql: bool,
+}
+
+impl Fetch for Stalling<'_> {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        if self.graphql && request.url == format!("{API}/graphql") {
+            self.fetch.seen.borrow_mut().push(request.clone());
+            return Err(FetchError {
+                code: "fetch-timeout",
+                reason: format!("{} answered nothing within 10 s", request.url),
+            });
+        }
+        self.fetch.fetch(request)
+    }
+}
+
+#[test]
+fn an_edited_issue_comment_names_its_editor_when_graphql_answers() {
+    let (repo, issue, id) = ("cli/cli", 12172, 3562556145u64);
+    let file = |name: &str| recorded(&format!("links/edited/{name}.json"));
+    let posted: Value = serde_json::from_slice(&file(&format!("comment-{id}"))).unwrap();
+    let editor = Request {
+        method: Method::Post,
+        url: format!("{API}/graphql"),
+        body: Some(
+            serde_json::json!({
+                "query": "query($id:ID!){node(id:$id){...on IssueComment{editor{login}}}}",
+                "variables": { "id": posted["node_id"] },
+            })
+            .to_string()
+            .into_bytes(),
+        ),
+        accept: Accept::Json,
+    };
+    let refused = answer(
+        401,
+        br#"{"message":"Requires authentication"}"#.to_vec(),
+        Rate::default(),
+    );
+    for (reply, want) in [
+        (Some(ok(file(&format!("editor-{id}")))), Some("babakks")),
+        (Some(refused), None),
+        (None, None),
+    ] {
+        let stalls = reply.is_none();
+        let fetch = Recorded::new(vec![
+            (
+                get(comment_url(repo, id), Accept::Html),
+                ok(file(&format!("comment-{id}"))),
+            ),
+            (
+                get(issue_url(repo, issue), Accept::Html),
+                ok(file(&format!("issue-cli-cli-{issue}"))),
+            ),
+            (
+                get(
+                    format!("{}&size=48", posted["user"]["avatar_url"].as_str().unwrap()),
+                    Accept::Any,
+                ),
+                ok(recorded(AVATAR_FILE)),
+            ),
+        ]);
+        if let Some(reply) = reply {
+            fetch.answers.borrow_mut().push((editor.clone(), reply));
+        }
+        let link = format!("https://github.com/{repo}/issues/{issue}#issuecomment-{id}");
+        let stalling = Stalling {
+            fetch: &fetch,
+            graphql: stalls,
+        };
+        let c = comment(
+            resolve_url(
+                &Target::parse(&link).unwrap(),
+                &stalling,
+                &NoCache,
+                &FixedClock,
+            )
+            .unwrap_or_else(|e| panic!("{link}: {e}")),
+        );
+        assert!(c.edited, "{link}");
+        assert_eq!(c.editor.as_deref(), want, "{link}");
+        assert_eq!(fetch.calls(), 4, "{link}");
+    }
 }
 
 fn link_resolved(url: &str, fetch: &Recorded) -> Resolved {

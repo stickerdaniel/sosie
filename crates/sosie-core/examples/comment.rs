@@ -89,6 +89,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         app: r.app.as_deref(),
         body_html: &r.body.html,
         edited: false,
+        editor: None,
     };
     let origin = if r.body.origin == "markdown-endpoint" {
         Origin::MarkdownEndpoint

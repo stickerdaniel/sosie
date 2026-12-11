@@ -12,6 +12,8 @@ use std::collections::{BTreeMap, HashMap};
 const THREADS: &str = "query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:100){nodes{databaseId lastEditedAt}}}}}}}";
 const REACTIONS: &str = "query($id:ID!){node(id:$id){...on PullRequestReview{lastEditedAt reactionGroups{content reactors{totalCount}}}}}";
 
+const EDITOR: &str = "query($id:ID!){node(id:$id){...on IssueComment{editor{login}}}}";
+
 fn graphql(session: &Session<'_>, query: &Value) -> Result<Option<Value>, ResolveError> {
     let url = format!("{API}/graphql");
     let answer = match session.post(url.clone(), query) {
@@ -27,6 +29,25 @@ fn graphql(session: &Session<'_>, query: &Value) -> Result<Option<Value>, Resolv
 
 fn edited(node: &Value) -> bool {
     !matches!(node.get("lastEditedAt"), None | Some(Value::Null))
+}
+
+pub(crate) fn comment_editor(
+    session: &Session<'_>,
+    node_id: &str,
+) -> Result<Option<String>, ResolveError> {
+    if !session.fits(1) {
+        return Ok(None);
+    }
+    let query = json!({ "query": EDITOR, "variables": { "id": node_id } });
+    let answer = match graphql(session, &query) {
+        Err(ResolveError::Fetch(e)) if e.code == "fetch-timeout" => return Ok(None),
+        answer => answer?,
+    };
+    Ok(answer.and_then(|v| {
+        v.pointer("/data/node/editor/login")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    }))
 }
 
 pub(crate) fn review_reactions(

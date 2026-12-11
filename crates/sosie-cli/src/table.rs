@@ -136,7 +136,7 @@ an issue or pull request link (https://github.com/owner/name/pull/3) its
 description as a markdown body. A review comment
 (https://github.com/owner/name/pull/3#discussion_r4) and a review
 (https://github.com/owner/name/pull/3#pullrequestreview-5) resolve at the
-pull request's head. A link makes at most 3 calls, 20 for a review comment
+pull request's head. A link makes at most 4 calls, 20 for a review comment
 and 30 for a review. Replies and other URLs are refused."#,
     },
 ];

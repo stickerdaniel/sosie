@@ -278,6 +278,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 body_html: &body.html,
                 reactions: c.reactions.0,
                 edited: c.edited,
+                editor: c.editor.as_deref(),
             };
             let opts = Options {
                 linked: c.linked,

@@ -38,6 +38,7 @@ pub struct Comment<'a> {
     pub body_html: &'a str,
     pub reactions: Reactions,
     pub edited: bool,
+    pub editor: Option<&'a str>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -193,6 +194,10 @@ const ISSUE_EDITS_MARGIN: f32 = 8.0;
 const ISSUE_GROUP_MARGIN: f32 = 4.0;
 const ISSUE_LABEL_GAP: f32 = 8.0;
 const ISSUE_CONTROL: f32 = 28.0;
+const EDIT_LINE: f32 = 19.5;
+const EDIT_LEFT: f32 = 9.0;
+const EDIT_CARET_GAP: f32 = 4.0;
+const EDIT_RIGHT: f32 = 5.0;
 const PULL_ROW: f32 = 21.0;
 const PULL_GAP: f32 = 4.0;
 pub(crate) const LABEL_HEIGHT: f32 = 20.0;
@@ -525,6 +530,103 @@ impl Byname {
 
 const CARET: f32 = 16.0;
 
+struct LastEdited {
+    text: Text,
+    width: f32,
+}
+
+impl LastEdited {
+    fn new(p: &Painter<'_>, chrome: &Chrome, editor: &str) -> Result<Self, CommentError> {
+        let muted = p.style(12.0, EDIT_LINE, 500, chrome.muted);
+        let text = lay(
+            p,
+            &[
+                Inline::Text {
+                    text: "Last edited by ".to_string(),
+                    style: muted.clone(),
+                },
+                Inline::Text {
+                    text: editor.to_string(),
+                    style: p.style(12.0, EDIT_LINE, 600, chrome.muted),
+                },
+            ],
+            muted,
+            f32::INFINITY,
+            OverflowWrap::Normal,
+            WordBreak::Normal,
+        )?;
+        let width = EDIT_LEFT + text.width + EDIT_CARET_GAP + CARET + EDIT_RIGHT;
+        Ok(LastEdited { text, width })
+    }
+
+    fn paint(&self, p: &mut Painter<'_>, x: f32, clip: (f32, f32), chrome: &Chrome) {
+        let top = 1.0 + ISSUE_PAD;
+        if clip.1 <= clip.0 {
+            return;
+        }
+        let clipped = clip.0 > x + 0.01;
+        if clipped {
+            p.items.push(Item::ClipText {
+                rect: Some(Rect {
+                    x: clip.0,
+                    y: top + p.origin,
+                    w: clip.1 - clip.0,
+                    h: ISSUE_CONTROL,
+                }),
+            });
+        }
+        p.paint_text(
+            &self.text,
+            x + EDIT_LEFT,
+            top + (ISSUE_CONTROL - EDIT_LINE) / 2.0,
+            None,
+        );
+        if clipped {
+            p.items.push(Item::ClipText { rect: None });
+        }
+        let caret = x + EDIT_LEFT + self.text.width + EDIT_CARET_GAP;
+        let cx = (caret * p.dpr).round() / p.dpr;
+        let cy = p.snap(top + (ISSUE_CONTROL - CARET) / 2.0 + p.origin);
+        let polygons: Vec<_> = octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy)
+            .iter()
+            .map(|polygon| half_plane(&half_plane(polygon, clip.0, 1.0), clip.1, -1.0))
+            .filter(|polygon| polygon.len() >= 3)
+            .collect();
+        if !polygons.is_empty() {
+            p.items.push(Item::Polygons {
+                polygons,
+                color: chrome.muted,
+            });
+        }
+        p.part(
+            Role::Edited,
+            Rect {
+                x,
+                y: top,
+                w: self.width,
+                h: ISSUE_CONTROL,
+            },
+            &self.text.laid.text,
+        );
+    }
+}
+
+fn half_plane(points: &[[f32; 2]], at: f32, side: f32) -> Vec<[f32; 2]> {
+    let inside = |p: [f32; 2]| side * (p[0] - at) >= 0.0;
+    let mut out = Vec::with_capacity(points.len() + 2);
+    for (i, &b) in points.iter().enumerate() {
+        let a = points[(i + points.len() - 1) % points.len()];
+        if inside(a) != inside(b) {
+            let t = (at - a[0]) / (b[0] - a[0]);
+            out.push([at, a[1] + t * (b[1] - a[1])]);
+        }
+        if inside(b) {
+            out.push(b);
+        }
+    }
+    out
+}
+
 pub(crate) struct Edited(Text);
 
 impl Edited {
@@ -678,7 +780,7 @@ pub fn render_comment(
             pull_header(&mut p, comment, chrome, width, viewport)?
         }
     };
-    if comment.edited && comment.page == Page::Issue {
+    if comment.edited && comment.editor.is_none() && comment.page == Page::Issue {
         warnings.push(Warning {
             code: WarningCode::HeaderSpecialUnsupported,
             element: "edit-history".to_string(),
@@ -924,7 +1026,12 @@ fn issue_header(
                 + 2.0 * ISSUE_GROUP_MARGIN
         }
     };
-    let right = ISSUE_EDITS_MARGIN + group + ISSUE_CONTROL;
+    let last_edited = match (c.edited, c.editor) {
+        (true, Some(editor)) => Some(LastEdited::new(p, chrome, editor)?),
+        _ => None,
+    };
+    let edit_w = last_edited.as_ref().map_or(0.0, |e| e.width);
+    let right = ISSUE_EDITS_MARGIN + edit_w + group + ISSUE_CONTROL;
     let inner = width - 2.0 - ISSUE_PAD_LEFT - ISSUE_PAD;
     let lead = ISSUE_AVATAR + ISSUE_AVATAR_GAP;
     let basis = title_max + ISSUE_TIME_GAP + footer.width;
@@ -1095,6 +1202,11 @@ fn issue_header(
     }
     let label_top = control.y + (ISSUE_CONTROL - LABEL_HEIGHT) / 2.0;
     labels.paint(p, &side, &xs, label_top, chrome.label_border_issue);
+    if let Some(e) = &last_edited {
+        let end = control.x - group;
+        let start = 1.0 + lx + left_w + ISSUE_EDITS_MARGIN;
+        e.paint(p, end - e.width, (start, end), chrome);
+    }
     Ok(Rect {
         x: 1.0,
         y: 1.0,

@@ -201,6 +201,7 @@ impl Case<'_> {
             }
             "issue" => {
                 let comment = Comment {
+                    editor: None,
                     page: Page::Issue,
                     login: &self.login,
                     avatar: None,
@@ -218,6 +219,7 @@ impl Case<'_> {
             }
             _ => {
                 let comment = Comment {
+                    editor: None,
                     page: Page::Pull,
                     login: &self.login,
                     avatar: None,
@@ -411,6 +413,7 @@ fn an_issue_time_label_is_12_px_below_a_768_px_page_and_14_px_from_it() {
         (800.0, 14.0),
     ] {
         let comment = Comment {
+            editor: None,
             page: Page::Issue,
             login: "person",
             avatar: None,

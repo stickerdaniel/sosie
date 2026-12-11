@@ -195,6 +195,8 @@ pub struct CommentSurface {
     pub reactions: Reactions,
     #[serde(default, skip_serializing_if = "is_false")]
     pub edited: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub linked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

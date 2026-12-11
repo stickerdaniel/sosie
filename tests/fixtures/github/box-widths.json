@@ -1,0 +1,126 @@
+{
+ "chromium": "141.0.7390.37",
+ "source": "Logged-out github.com in sosie-ref:stage0 on 2026-12-12: the comment box of https://github.com/cli/cli/issues/15309#issuecomment-7585633032, the first timeline comment, the review and its first review thread on https://github.com/cli/cli/pull/15248#pullrequestreview-6224338211, by getBoundingClientRect",
+ "rows": [
+  {
+   "width": 543,
+   "surface": "issue",
+   "w": 511
+  },
+  {
+   "width": 544,
+   "surface": "issue",
+   "w": 512
+  },
+  {
+   "width": 600,
+   "surface": "issue",
+   "w": 568
+  },
+  {
+   "width": 700,
+   "surface": "issue",
+   "w": 668
+  },
+  {
+   "width": 767,
+   "surface": "issue",
+   "w": 735
+  },
+  {
+   "width": 768,
+   "surface": "issue",
+   "w": 456
+  },
+  {
+   "width": 543,
+   "surface": "pull",
+   "w": 511
+  },
+  {
+   "width": 543,
+   "surface": "review-thread",
+   "w": 471
+  },
+  {
+   "width": 544,
+   "surface": "pull",
+   "w": 512
+  },
+  {
+   "width": 544,
+   "surface": "review-thread",
+   "w": 472
+  },
+  {
+   "width": 600,
+   "surface": "pull",
+   "w": 568
+  },
+  {
+   "width": 600,
+   "surface": "review-thread",
+   "w": 528
+  },
+  {
+   "width": 700,
+   "surface": "pull",
+   "w": 668
+  },
+  {
+   "width": 700,
+   "surface": "review-thread",
+   "w": 628
+  },
+  {
+   "width": 767,
+   "surface": "pull",
+   "w": 735
+  },
+  {
+   "width": 767,
+   "surface": "review-thread",
+   "w": 695
+  },
+  {
+   "width": 768,
+   "surface": "pull",
+   "w": 384
+  },
+  {
+   "width": 768,
+   "surface": "review-thread",
+   "w": 344
+  },
+  {
+   "width": 543,
+   "surface": "review",
+   "w": 511
+  },
+  {
+   "width": 544,
+   "surface": "review",
+   "w": 512
+  },
+  {
+   "width": 600,
+   "surface": "review",
+   "w": 568
+  },
+  {
+   "width": 700,
+   "surface": "review",
+   "w": 668
+  },
+  {
+   "width": 767,
+   "surface": "review",
+   "w": 735
+  },
+  {
+   "width": 768,
+   "surface": "review",
+   "w": 384
+  }
+ ]
+}

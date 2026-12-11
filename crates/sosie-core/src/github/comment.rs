@@ -197,11 +197,11 @@ const PULL_ROW: f32 = 21.0;
 const PULL_GAP: f32 = 4.0;
 pub(crate) const LABEL_HEIGHT: f32 = 20.0;
 const LABEL_PADDING: f32 = 6.0;
+const NARROW_PAD: f32 = 16.0;
 
 pub fn box_width(page: Page, viewport: f32) -> f32 {
     if viewport < MEDIUM {
-        let pad = if viewport < SMALL { 16.0 } else { 24.0 };
-        return viewport - 2.0 * pad;
+        return viewport - 2.0 * NARROW_PAD;
     }
     match page {
         Page::Issue => viewport - 48.0 - 264.0,

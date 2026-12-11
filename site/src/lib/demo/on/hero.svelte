@@ -53,6 +53,7 @@
   let said = $state("");
   let banner = $state<Banner>();
   let error = $state<ErrorFields>();
+  let refused = $state(0);
   let shaking = $state(false);
   let stage = $state<Stage>({ kind: "hero" });
   let chosenTheme = $state<Theme>();
@@ -149,6 +150,7 @@
       job += 1;
     }
     error = next;
+    refused += 1;
     void shake();
   }
 
@@ -303,6 +305,7 @@
       <GuideSides />
       <div class:shake={shaking} onanimationend={() => (shaking = false)}>
         {#if refusal}
+          {#key refused}
           <div
             id="demo-url-error"
             role="alert"
@@ -327,6 +330,7 @@
               >
             {/if}
           </div>
+          {/key}
         {/if}
         <div
           class={[
@@ -365,7 +369,9 @@
         </div>
       </div>
       {#if error && !refusal}
-        <p id="demo-url-error" role="alert" class="sr-only" data-demo-error>{errorCopy(error.code)}</p>
+        {#key refused}
+          <p id="demo-url-error" role="alert" class="sr-only" data-demo-error>{errorCopy(error.code)}</p>
+        {/key}
       {/if}
       <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
         {#each CHIPS as chip (chip.link)}

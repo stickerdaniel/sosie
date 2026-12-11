@@ -9,8 +9,8 @@ use sosie_core::github::comment::badges;
 use sosie_core::github::{Reaction, WarningCode};
 use std::collections::{BTreeMap, HashMap};
 
-const THREADS: &str = "query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:1){nodes{databaseId}}}}}}}";
-const REACTIONS: &str = "query($id:ID!){node(id:$id){...on PullRequestReview{reactionGroups{content reactors{totalCount}}}}}";
+const THREADS: &str = "query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:100){nodes{databaseId lastEditedAt}}}}}}}";
+const REACTIONS: &str = "query($id:ID!){node(id:$id){...on PullRequestReview{lastEditedAt reactionGroups{content reactors{totalCount}}}}}";
 
 fn graphql(session: &Session<'_>, query: &Value) -> Result<Option<Value>, ResolveError> {
     let url = format!("{API}/graphql");
@@ -25,10 +25,14 @@ fn graphql(session: &Session<'_>, query: &Value) -> Result<Option<Value>, Resolv
     Ok(parse_json(&answer.body, url).ok())
 }
 
+fn edited(node: &Value) -> bool {
+    !matches!(node.get("lastEditedAt"), None | Some(Value::Null))
+}
+
 pub(crate) fn review_reactions(
     session: &Session<'_>,
     node_id: &str,
-) -> Result<Option<Reactions>, ResolveError> {
+) -> Result<Option<(Reactions, bool)>, ResolveError> {
     if !session.fits(1) {
         return Ok(None);
     }
@@ -36,10 +40,10 @@ pub(crate) fn review_reactions(
     let Some(v) = graphql(session, &query)? else {
         return Ok(None);
     };
-    let Some(groups) = v
-        .pointer("/data/node/reactionGroups")
-        .and_then(Value::as_array)
-    else {
+    let Some(node) = v.pointer("/data/node") else {
+        return Ok(None);
+    };
+    let Some(groups) = node["reactionGroups"].as_array() else {
         return Ok(None);
     };
     let mut out = sosie_core::github::Reactions::NONE;
@@ -57,7 +61,7 @@ pub(crate) fn review_reactions(
         };
         out = out.with(r, u32::try_from(count).unwrap_or(u32::MAX));
     }
-    Ok(Some(Reactions(out)))
+    Ok(Some((Reactions(out), edited(node))))
 }
 
 fn content_name(r: Reaction) -> &'static str {
@@ -85,6 +89,7 @@ fn commits<'a>(list: &[&Earlier<'a>], lines_only: bool) -> Vec<&'a str> {
 }
 
 pub(crate) struct Later {
+    pub id: u64,
     pub author: PostedAuthor,
     pub body: String,
     pub reactions: Reactions,
@@ -100,10 +105,11 @@ pub(crate) struct Earlier<'a> {
     pub replies: Vec<Later>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct State {
     resolved: bool,
     collapsed: bool,
+    edited: Vec<u64>,
 }
 
 fn states(
@@ -145,6 +151,14 @@ fn states(
                     State {
                         resolved: node["isResolved"].as_bool() == Some(true),
                         collapsed: node["isCollapsed"].as_bool() == Some(true),
+                        edited: node
+                            .pointer("/comments/nodes")
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                            .filter(|c| edited(c))
+                            .filter_map(|c| c["databaseId"].as_u64())
+                            .collect(),
                     },
                 );
             }
@@ -355,7 +369,7 @@ pub(crate) fn earlier_threads(
         Diff::Original => commits(&all, true).len() as u32,
     };
     let states = states(session, repo, pr, &ids, first + reply_calls(&all) + tail)?;
-    let state = |id: u64| states.as_ref().and_then(|s| s.get(&id).copied());
+    let state = |id: u64| states.as_ref().and_then(|s| s.get(&id).cloned());
     for e in earlier {
         if state(e.id).is_none() {
             warnings.push(Note {
@@ -458,6 +472,7 @@ pub(crate) fn earlier_threads(
     let mut out = Vec::with_capacity(earlier.len());
     for e in earlier {
         let state = state(e.id);
+        let edits = state.as_ref().map(|s| s.edited.clone()).unwrap_or_default();
         let label = label(state, stale && e.line.is_none());
         let Some(mut thread) = drawn.remove(&e.id) else {
             out.push(Thread {
@@ -473,10 +488,12 @@ pub(crate) fn earlier_threads(
                 suggestions: Vec::new(),
                 replies: Vec::new(),
                 reactions: Reactions::default(),
+                edited: false,
             });
             continue;
         };
         thread.label = label;
+        thread.edited = edits.contains(&e.id);
         for r in &e.replies {
             left = left.saturating_sub(1);
             let html = body_html(session, repo, &r.body, warnings, left + tail)?;
@@ -489,6 +506,7 @@ pub(crate) fn earlier_threads(
                     origin: Origin::MarkdownEndpoint,
                 },
                 reactions: r.reactions,
+                edited: edits.contains(&r.id),
             });
         }
         out.push(thread);

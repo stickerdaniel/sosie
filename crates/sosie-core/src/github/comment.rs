@@ -2,6 +2,7 @@ use super::markdown::{
     line_thickness, render_markdown, Geometry, MarkdownError, Options, Report, Surface, Underline,
     Warning,
 };
+use super::octicon;
 use super::reactions::{self, ReactionGeometry, Reactions};
 use super::rules;
 use super::time::{micro_label, relative_label, Instant};
@@ -35,6 +36,7 @@ pub struct Comment<'a> {
     pub badges: &'a [String],
     pub body_html: &'a str,
     pub reactions: Reactions,
+    pub edited: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +86,7 @@ pub enum Role {
     Author,
     Action,
     Time,
+    Edited,
     Badge,
     Control,
 }
@@ -507,6 +510,69 @@ impl Byname {
     }
 }
 
+const CARET: f32 = 16.0;
+
+pub(crate) struct Edited(Text);
+
+impl Edited {
+    pub(crate) fn new(p: &Painter<'_>, chrome: &Chrome) -> Result<Self, CommentError> {
+        let muted = p.style(14.0, NAME_LINE, 400, chrome.muted);
+        let face = p.fonts.expect(p.fonts.primary(&muted.family, 400, false));
+        let half_x = (face.x_height * 14.0 / face.upem * 32.0).round() / 64.0;
+        let text = |s: &str| Inline::Text {
+            text: s.to_string(),
+            style: muted.clone(),
+        };
+        let inlines = [
+            text("\u{2022}"),
+            text(" "),
+            text("edited "),
+            Inline::Box(InlineBox {
+                width: CARET,
+                height: CARET,
+                rise: half_x - CARET / 2.0,
+                ..InlineBox::default()
+            }),
+        ];
+        let laid = lay(
+            p,
+            &inlines,
+            muted,
+            f32::INFINITY,
+            OverflowWrap::Normal,
+            WordBreak::Normal,
+        )?;
+        Ok(Edited(laid))
+    }
+
+    pub(crate) fn width(&self) -> f32 {
+        self.0.width
+    }
+
+    pub(crate) fn paint(&self, p: &mut Painter<'_>, x: f32, top: f32, chrome: &Chrome) {
+        p.paint_text(&self.0, x, top, None);
+        let Some(caret) = self.0.laid.lines.iter().flat_map(|l| &l.boxes).next() else {
+            return;
+        };
+        let cx = ((x + caret.x) * p.dpr).round() / p.dpr;
+        let cy = p.snap(top + caret.y + p.origin);
+        p.items.push(Item::Polygons {
+            polygons: octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy),
+            color: chrome.muted,
+        });
+        p.part(
+            Role::Edited,
+            Rect {
+                x,
+                y: top,
+                w: self.0.width,
+                h: NAME_LINE,
+            },
+            "\u{2022} edited",
+        );
+    }
+}
+
 pub(crate) struct Labels {
     pub(crate) texts: Vec<Text>,
     pub(crate) widths: Vec<f32>,
@@ -599,6 +665,12 @@ pub fn render_comment(
             pull_header(&mut p, comment, chrome, width, viewport)?
         }
     };
+    if comment.edited && comment.page == Page::Issue {
+        warnings.push(Warning {
+            code: WarningCode::HeaderSpecialUnsupported,
+            element: "edit-history".to_string(),
+        });
+    }
     if avatar.is_none() && comment.page == Page::Issue {
         warnings.push(Warning {
             code: WarningCode::AvatarMissing,
@@ -902,12 +974,18 @@ fn pull_header(
         true => (vec![0.0_f32], 0.0),
         false => (Vec::new(), f32::INFINITY),
     };
-    let mut placed = Vec::with_capacity(3);
-    for k in 0..3 {
-        let (w, h) = match k {
-            0 => (signed.width, signed.laid.height),
-            1 => (action.width, line),
-            _ => (time.width, line),
+    let edited = match c.edited {
+        true => Some(Edited::new(p, chrome)?),
+        false => None,
+    };
+    let items = 3 + usize::from(edited.is_some());
+    let mut placed = Vec::with_capacity(items);
+    for k in 0..items {
+        let (w, h) = match (k, &edited) {
+            (0, _) => (signed.width, signed.laid.height),
+            (1, _) => (action.width, line),
+            (2, _) => (time.width, line),
+            (_, e) => (e.as_ref().map_or(0.0, Edited::width), line),
         };
         let at = cursor + PULL_GAP;
         match rows.last_mut() {
@@ -961,6 +1039,9 @@ fn pull_header(
             },
             text,
         );
+    }
+    if let Some(e) = &edited {
+        e.paint(p, h3_x + placed[3].0, top(3), chrome);
     }
     p.part(Role::Control, control, "");
     let mut xs = Vec::with_capacity(labels.widths.len());

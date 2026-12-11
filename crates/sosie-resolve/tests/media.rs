@@ -90,11 +90,13 @@ fn review(body: String, threads: &[String]) -> Resolved {
                 body: html(t),
                 suggestions: Vec::new(),
                 replies: Vec::new(),
+                edited: false,
             })
             .collect(),
         linked: false,
         resolve: None,
         media: Default::default(),
+        edited: false,
     })
 }
 

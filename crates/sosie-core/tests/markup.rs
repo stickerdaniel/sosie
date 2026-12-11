@@ -129,6 +129,7 @@ fn row_and_suggestion(
         body_html: "<p>See.</p>",
         suggestions: &[],
         replies: &[],
+        edited: false,
     };
     let suggested = Thread {
         reactions: Default::default(),
@@ -140,6 +141,7 @@ fn row_and_suggestion(
         body_html: r#"<pre lang="suggestion" class="notranslate"><code>x</code></pre>"#,
         suggestions: &suggestions,
         replies: &[],
+        edited: false,
     };
     [diff, suggested].map(|t| {
         let out = render_thread(fonts, &author, at, at, &t, &endpoint).unwrap();

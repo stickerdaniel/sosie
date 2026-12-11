@@ -26,6 +26,7 @@
         "html": "<p dir=\"auto\">we shouldn't need a default impl, even the normal effects would benefit from this if they were properly batched</p>",
         "origin": "markdown-endpoint"
       },
+      "edited": true,
       "path": "turbopack/crates/turbo-tasks/src/effect.rs",
       "replies": [
         {

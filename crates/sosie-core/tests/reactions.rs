@@ -78,6 +78,7 @@ fn draw(case: &Case) -> Drawn {
                     badges: &[],
                     body_html: BODY,
                     reactions,
+                    edited: false,
                 },
                 &opts,
             )
@@ -99,6 +100,7 @@ fn draw(case: &Case) -> Drawn {
                 suggestions: &[],
                 replies: &[],
                 reactions,
+                edited: false,
             }];
             let thread = case.surface == "thread";
             let out = render_review(
@@ -116,6 +118,7 @@ fn draw(case: &Case) -> Drawn {
                     body_html: (!thread).then_some(BODY),
                     threads: if thread { &threads } else { &[] },
                     reactions: if thread { Reactions::NONE } else { reactions },
+                    edited: false,
                 },
                 &opts,
             )

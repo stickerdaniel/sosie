@@ -1177,6 +1177,7 @@ pub(crate) fn draw(
             suggestions,
             replies: Vec::new(),
             reactions: Default::default(),
+            edited: false,
         });
     }
     Ok(out)
@@ -1374,6 +1375,7 @@ pub(crate) fn review_surface(
         now: w.now,
         body,
         reactions: Default::default(),
+        edited: false,
         threads,
         linked: false,
         resolve: Some(cost(session, clock, start, review.repo, warnings)),

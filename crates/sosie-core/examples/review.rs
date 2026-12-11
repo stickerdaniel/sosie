@@ -196,6 +196,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             body_html: &t.body.html,
             suggestions: &suggestions[i],
             replies: &[],
+            edited: false,
         })
         .collect();
     let review = Review {
@@ -215,6 +216,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         now: Instant::parse(&r.now)?,
         body_html: r.body.as_ref().map(|b| b.html.as_str()),
         threads: &threads,
+        edited: false,
     };
     let endpoint = r
         .threads

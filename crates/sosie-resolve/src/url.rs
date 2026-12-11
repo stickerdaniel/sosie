@@ -386,10 +386,17 @@ fn comment(
             origin: Origin::Posted,
         },
         reactions: Reactions::from_rest(&comment),
+        edited: edited(&comment),
         linked: false,
         resolve: Some(posted(session, clock, start, &repo, warnings)),
         media: Default::default(),
     }))
+}
+
+fn edited(comment: &Value) -> bool {
+    let minimized = !matches!(field(comment, &["minimized"]), None | Some(Value::Null));
+    let at = |k: &str| field(comment, &[k]).and_then(Value::as_str);
+    !minimized && at("updated_at") != at("created_at")
 }
 
 fn page_kind(issue: &Value) -> PageKind {
@@ -693,8 +700,9 @@ impl Listed {
         self.replies
             .iter()
             .filter(|(_, parent, _)| *parent == root)
-            .filter_map(|(_, _, c)| {
+            .filter_map(|(id, _, c)| {
                 Some(Later {
+                    id: *id,
                     author: ReviewAuthor::deserialize(c).ok()?.into(),
                     body: c.get("body")?.as_str()?.to_string(),
                     reactions: Reactions::from_rest(c),
@@ -834,7 +842,10 @@ fn body_reactions(
     };
     let mut warnings = std::mem::take(&mut resolve.warnings);
     match found {
-        Some(reactions) => surface.reactions = reactions,
+        Some((reactions, edited)) => {
+            surface.reactions = reactions;
+            surface.edited = edited;
+        }
         None => warnings.push(Note {
             code: WarningCode::ReactionsUnknown,
             element: "review".to_string(),

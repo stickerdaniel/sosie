@@ -599,7 +599,10 @@ fn record_the_review_spec_trace_from_live_github() {
 }
 
 fn replay(path: &std::path::Path) -> (Strict, Fixed) {
-    let file: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    replay_file(&serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap())
+}
+
+fn replay_file(file: &Value) -> (Strict, Fixed) {
     let queue = file["exchanges"]
         .as_array()
         .unwrap()
@@ -853,4 +856,49 @@ fn a_recorded_exchange_keeps_no_signed_query() {
         replayed["body_html"],
         "<p><img src=\"https://private-user-images.githubusercontent.com/1/2-a.png\" alt=\"a\"></p>"
     );
+}
+
+#[test]
+fn thread_comments_carry_the_edit_marker_graphql_reports() {
+    let (_, link, _) = OUTDATED
+        .iter()
+        .find(|(n, ..)| *n == "head-replies")
+        .unwrap();
+    let path = outdated_dir().join("head-replies.json");
+    let mut file: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let unedited = r#"{"databaseId":4862538318,"lastEditedAt":null}"#;
+    let edited = r#"{"databaseId":4862538318,"lastEditedAt":"2026-12-09T19:50:00Z"}"#;
+    let graphql = file["exchanges"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|e| e["url"] == "https://api.github.com/graphql")
+        .unwrap();
+    let text = graphql["body"]["text"].as_str().unwrap();
+    assert!(text.contains(unedited));
+    graphql["body"]["text"] = Value::String(text.replace(unedited, edited));
+    let flags = |file: &Value| {
+        let (fetch, clock) = replay_file(file);
+        let out = link_trace(link, &fetch, &clock).output();
+        out["threads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| {
+                let replies = t["replies"].as_array().into_iter().flatten();
+                (
+                    t["edited"] == true,
+                    replies.map(|r| r["edited"] == true).collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(flags(&file), vec![(true, vec![true])]);
+    let (_, link, _) = OUTDATED
+        .iter()
+        .find(|(n, ..)| *n == "head-replies-anonymous")
+        .unwrap();
+    let (fetch, clock) = replay(&outdated_dir().join("head-replies-anonymous.json"));
+    let anonymous = link_trace(link, &fetch, &clock).output();
+    assert!(!anonymous.to_string().contains(r#""edited":true"#));
 }

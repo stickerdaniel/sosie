@@ -45,14 +45,14 @@
     {
       "accept": "application/vnd.github+json",
       "body": {
-        "text": "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"Y3Vyc29yOnYyOpK0MjAyNi0xMS0yMFQwMTo1NzowM1rOuc28uw==\"},\"nodes\":[{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4637568826}]}}]}}}}}"
+        "text": "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"Y3Vyc29yOnYyOpK0MjAyNi0xMS0yMFQwMTo1NzowM1rOuc28uw==\"},\"nodes\":[{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4637568826,\"lastEditedAt\":null},{\"databaseId\":4637576652,\"lastEditedAt\":null}]}}]}}}}}"
       },
       "headers": {
-        "X-RateLimit-Remaining": "4748",
-        "X-RateLimit-Reset": "1796935116"
+        "X-RateLimit-Remaining": "4908",
+        "X-RateLimit-Reset": "1796996687"
       },
       "method": "POST",
-      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:1){nodes{databaseId}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"cli\",\"number\":15111,\"owner\":\"cli\"}}",
+      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:100){nodes{databaseId lastEditedAt}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"cli\",\"number\":15111,\"owner\":\"cli\"}}",
       "status": 200,
       "url": "https://api.github.com/graphql"
     },

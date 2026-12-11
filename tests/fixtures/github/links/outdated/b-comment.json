@@ -45,14 +45,14 @@
     {
       "accept": "application/vnd.github+json",
       "body": {
-        "text": "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"Y3Vyc29yOnYyOpK0MjAyNi0xMi0wM1QxOToxOTowMlrOv1fHrQ==\"},\"nodes\":[{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4786702705}]}},{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4786947379}]}},{\"isResolved\":true,\"isCollapsed\":true,\"comments\":{\"nodes\":[{\"databaseId\":4789768475}]}},{\"isResolved\":true,\"isCollapsed\":true,\"comments\":{\"nodes\":[{\"databaseId\":4789768518}]}},{\"isResolved\":true,\"isCollapsed\":true,\"comments\":{\"nodes\":[{\"databaseId\":4790118764}]}}]}}}}}"
+        "text": "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"Y3Vyc29yOnYyOpK0MjAyNi0xMi0wM1QxOToxOTowMlrOv1fHrQ==\"},\"nodes\":[{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4786702705,\"lastEditedAt\":null},{\"databaseId\":4787072861,\"lastEditedAt\":null}]}},{\"isResolved\":false,\"isCollapsed\":false,\"comments\":{\"nodes\":[{\"databaseId\":4786947379,\"lastEditedAt\":null},{\"databaseId\":4786987052,\"lastEditedAt\":null}]}},{\"isResolved\":true,\"isCollapsed\":true,\"comments\":{\"nodes\":[{\"databaseId\":4789768475,\"lastEditedAt\":null},{\"databaseId\":4790417376,\"lastEditedAt\":null}]}},{\"isResolved\":true,\"isCollapsed\":true,\"comments\":{\"nodes\":[{\"databaseId\":4789768518,\"lastEditedAt\":null},{\"databaseId\":4790417445,\"lastEditedAt\":null}]}},{\"isResolved\":true,\"isCollapsed\":true,\"comments\":{\"nodes\":[{\"databaseId\":4790118764,\"lastEditedAt\":null},{\"databaseId\":4790417430,\"lastEditedAt\":null}]}}]}}}}}"
       },
       "headers": {
-        "X-RateLimit-Remaining": "4914",
-        "X-RateLimit-Reset": "1796842510"
+        "X-RateLimit-Remaining": "4915",
+        "X-RateLimit-Reset": "1796996687"
       },
       "method": "POST",
-      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:1){nodes{databaseId}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"cli\",\"number\":15223,\"owner\":\"cli\"}}",
+      "requestBody": "{\"query\":\"query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved isCollapsed comments(first:100){nodes{databaseId lastEditedAt}}}}}}}\",\"variables\":{\"after\":null,\"name\":\"cli\",\"number\":15223,\"owner\":\"cli\"}}",
       "status": 200,
       "url": "https://api.github.com/graphql"
     },

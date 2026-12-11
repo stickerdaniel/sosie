@@ -287,6 +287,7 @@ fn every_fallback_element_reports_its_warning_code() {
                     now: at,
                     body_html: None,
                     threads: &[],
+                    edited: false,
                 },
                 &Options::new(800.0, Theme::Light),
             )

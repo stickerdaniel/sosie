@@ -192,6 +192,8 @@ pub struct CommentSurface {
     #[serde(default, skip_serializing_if = "Reactions::is_empty")]
     pub reactions: Reactions,
     #[serde(default, skip_serializing_if = "is_false")]
+    pub edited: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
     pub linked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,
@@ -266,6 +268,8 @@ pub struct Reply {
     pub body: Html,
     #[serde(default, skip_serializing_if = "Reactions::is_empty")]
     pub reactions: Reactions,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub edited: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -291,6 +295,8 @@ pub struct Thread {
     pub replies: Vec<Reply>,
     #[serde(default, skip_serializing_if = "Reactions::is_empty")]
     pub reactions: Reactions,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub edited: bool,
 }
 
 impl Thread {
@@ -317,6 +323,8 @@ pub struct ReviewSurface {
     pub body: Option<Html>,
     #[serde(default, skip_serializing_if = "Reactions::is_empty")]
     pub reactions: Reactions,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub edited: bool,
     pub threads: Vec<Thread>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub linked: bool,

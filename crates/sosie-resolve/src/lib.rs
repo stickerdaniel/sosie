@@ -814,6 +814,7 @@ fn surface(
             origin: Origin::MarkdownEndpoint,
         },
         reactions: Default::default(),
+        edited: false,
         linked: false,
         resolve: Some(cost(&session, clock, start, &spec.repo, warnings)),
         media: Default::default(),

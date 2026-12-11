@@ -77,6 +77,7 @@ fn main() -> ExitCode {
         now: github::Instant::parse("2026-12-02T00:00:00Z").unwrap_or_else(|e| panic!("{e}")),
         badges: &badges,
         body_html: &html,
+        edited: false,
     };
     let opts = Options::new(WIDTH, Theme::Light);
     let limits = &opts.limits;

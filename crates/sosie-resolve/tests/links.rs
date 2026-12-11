@@ -139,6 +139,7 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
                     now,
                     badges: &labels,
                     body_html: html,
+                    edited: false,
                 },
                 &opts,
             )
@@ -729,6 +730,12 @@ fn an_exhausted_quota_after_the_first_answer_stops_before_the_issue() {
 
 #[test]
 fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
+    for edited_at in [Value::Null, Value::from("2026-11-12T08:00:00Z")] {
+        a_review_body_draws_on_an_older_commit(edited_at);
+    }
+}
+
+fn a_review_body_draws_on_an_older_commit(edited_at: Value) {
     let (repo, pull, review) = ("renovatebot/osv-offline", 2084, 5857493846u64);
     let file = |name: &str| recorded(&format!("links/osv-offline/{name}"));
     let answer: Value = serde_json::from_slice(&file(&format!("review-{review}.json"))).unwrap();
@@ -745,6 +752,10 @@ fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
         accept: Accept::Json,
     };
     let html = file(&format!("review-{review}.html"));
+    let mut reactions: Value =
+        serde_json::from_slice(&file(&format!("review-{review}-reactions.json"))).unwrap();
+    reactions["data"]["node"]["lastEditedAt"] = edited_at.clone();
+    let edited_answer = serde_json::to_vec(&reactions).unwrap();
     let fetch = Recorded::new(vec![
         (
             get(
@@ -778,7 +789,7 @@ fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
                 url: format!("{API}/graphql"),
                 body: Some(
                     serde_json::json!({
-                        "query": "query($id:ID!){node(id:$id){...on PullRequestReview{reactionGroups{content reactors{totalCount}}}}}",
+                        "query": "query($id:ID!){node(id:$id){...on PullRequestReview{lastEditedAt reactionGroups{content reactors{totalCount}}}}}",
                         "variables": { "id": answer["node_id"] },
                     })
                     .to_string()
@@ -786,7 +797,7 @@ fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
                 ),
                 accept: Accept::Json,
             },
-            ok(file(&format!("review-{review}-reactions.json"))),
+            ok(edited_answer.clone()),
         ),
     ]);
     let resolved = link(
@@ -799,6 +810,7 @@ fn a_review_with_a_body_and_no_comments_draws_on_an_older_commit() {
         panic!("not a review: {}", resolved.kind());
     };
     assert!(surface.threads.is_empty());
+    assert_eq!(surface.edited, !edited_at.is_null());
     assert_eq!(surface.author.login, "jamietanna");
     assert_eq!(
         surface.body.as_ref().map(|b| b.html.as_bytes()),
@@ -940,4 +952,36 @@ fn a_link_outlines_its_target_like_github() {
             }
         }
     }
+}
+
+#[test]
+fn a_comment_link_carries_the_edit_marker_github_shows() {
+    let cases = [
+        ("cli/cli", 15223, 7382373673, true),
+        ("rust-lang/rust", 167387, 7588016731, false),
+    ];
+    for (repo, issue, id, edited) in cases {
+        let file = |name: &str| recorded(&format!("links/edited/{name}.json"));
+        let fetch = Recorded::new(vec![
+            (
+                get(comment_url(repo, id), Accept::Html),
+                ok(file(&format!("comment-{id}"))),
+            ),
+            (
+                get(issue_url(repo, issue), Accept::Html),
+                ok(file(&format!("issue-{}-{issue}", repo.replace('/', "-")))),
+            ),
+        ]);
+        let link = format!("https://github.com/{repo}/pull/{issue}#issuecomment-{id}");
+        let c = comment(link_resolved(&link, &fetch));
+        assert_eq!(c.edited, edited, "{link}");
+        assert_eq!(fetch.calls(), 2, "{link}");
+    }
+    let canary = Recorded::new(canary_comment(ISSUE_COMMENT, 3));
+    let link = format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}");
+    assert!(!comment(link_resolved(&link, &canary)).edited);
+}
+
+fn link_resolved(url: &str, fetch: &Recorded) -> Resolved {
+    link(url, fetch).unwrap_or_else(|e| panic!("{url}: {e}"))
 }

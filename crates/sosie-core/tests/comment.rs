@@ -646,3 +646,73 @@ fn png_is_no_larger_than_png_balanced_on_the_page_renders() {
     assert_eq!(pixmaps.len(), listed().len() * VARIANTS.len() * 2);
     common::assert_png_no_larger_than_png_crate("pages", &pixmaps);
 }
+
+#[test]
+fn boxes_are_as_wide_as_github_draws_them_around_the_544_and_768_px_steps() {
+    use sosie_core::github::review::{render_thread, Person, Thread};
+    let fonts = all_fonts();
+    let at = |s: &str| Instant::parse(s).unwrap();
+    let badges: Vec<String> = Vec::new();
+    let measured: serde_json::Value = json("tests/fixtures/github/box-widths.json");
+    for row in measured["rows"].as_array().unwrap() {
+        let width = row["width"].as_f64().unwrap() as f32;
+        let surface = row["surface"].as_str().unwrap();
+        let opts = Options::new(width, Theme::Light);
+        let drawn = match surface {
+            "review-thread" => {
+                let thread = Thread {
+                    reactions: Default::default(),
+                    path: "src/lib.rs",
+                    rows: &[],
+                    range: None,
+                    label: None,
+                    collapsed: false,
+                    body_html: "<p>Body.</p>",
+                    suggestions: &[],
+                    replies: &[],
+                    edited: false,
+                };
+                let person = Person {
+                    login: "octo",
+                    avatar: None,
+                    badges: &badges,
+                };
+                let out = render_thread(
+                    &fonts,
+                    &person,
+                    at("2026-12-10T00:00:00Z"),
+                    at("2026-12-11T00:00:00Z"),
+                    &thread,
+                    &opts,
+                )
+                .unwrap();
+                out.geometry.threads[0].rect.w
+            }
+            kind => {
+                let comment = Comment {
+                    page: page(kind),
+                    login: "octo",
+                    avatar: None,
+                    created_at: at("2026-12-10T00:00:00Z"),
+                    now: at("2026-12-11T00:00:00Z"),
+                    badges: &badges,
+                    app: None,
+                    body_html: "<p>Body.</p>",
+                    reactions: Default::default(),
+                    edited: false,
+                };
+                render_comment(&fonts, &comment, &opts)
+                    .unwrap()
+                    .geometry
+                    .header
+                    .w
+                    + 2.0
+            }
+        };
+        let want = row["w"].as_f64().unwrap() as f32;
+        assert!(
+            (drawn - want).abs() <= 0.5,
+            "{surface} at {width} px: sosie {drawn}, GitHub {want}"
+        );
+    }
+}

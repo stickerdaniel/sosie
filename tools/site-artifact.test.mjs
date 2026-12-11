@@ -281,10 +281,10 @@ function previewHeaders(headers) {
   }
 }
 
-test("the preview _headers detach the noindex header that Pages adds", () => {
+test("the preview _headers keep the /* block and detach the noindex header on the preview hosts", () => {
   assert.deepEqual(previewHeaders("/*\n  X-Content-Type-Options: nosniff\n"), {
     status: 0,
-    headers: "/*\n  X-Content-Type-Options: nosniff\n\n/*\n  ! X-Robots-Tag\n",
+    headers: "/*\n  X-Content-Type-Options: nosniff\n\nhttps://:version.sosie-2zn.pages.dev/*\n  ! X-Robots-Tag\n",
   });
 });
 

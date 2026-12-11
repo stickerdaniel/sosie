@@ -2112,4 +2112,3 @@ fn permalink_snippets_draw_like_github() {
     }
     assert_eq!(checked, 4);
 }
-

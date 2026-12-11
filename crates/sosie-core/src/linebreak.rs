@@ -49,7 +49,8 @@ pub fn break_all_breaks(text: &str) -> Vec<usize> {
         }
         let class = match ch {
             '+' => LineBreak::Alphabetic,
-            '\u{2010}' => LineBreak::BreakAfter,
+            '\u{058a}' | '\u{05be}' | '\u{1400}' | '\u{2010}' | '\u{2e17}' | '\u{2e40}'
+            | '\u{2e5d}' => LineBreak::BreakAfter,
             _ => classes.get(ch),
         };
         if last.is_some_and(|last| break_all_after(last, class)) {

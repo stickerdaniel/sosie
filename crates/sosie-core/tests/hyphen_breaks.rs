@@ -35,6 +35,16 @@ fn break_all_lines_start_where_chromium_starts_them_around_hyphens() {
     );
 }
 
+#[test]
+fn break_all_lines_start_where_chromium_starts_them_around_unicode_hyphens() {
+    assert_lines_match(
+        "unicode-hyphen-break-all.json",
+        WordBreak::BreakAll,
+        "\"Liberation Mono\"",
+        10.0,
+    );
+}
+
 fn assert_lines_match(fixture: &str, word_break: WordBreak, family: &str, size: f32) {
     let capture: Capture = json(&format!("crates/sosie-core/tests/{fixture}"));
     let fonts = all_fonts();

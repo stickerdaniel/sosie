@@ -138,6 +138,7 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
                     created_at: Instant::parse(fixture["createdAt"].as_str().unwrap()).unwrap(),
                     now,
                     badges: &labels,
+                    app: None,
                     body_html: html,
                     edited: false,
                 },
@@ -459,6 +460,20 @@ fn a_deleted_issue_author_leaves_the_comment_without_the_author_badge() {
     );
     assert_eq!(c.author.login, "stickerdaniel");
     assert_eq!(c.author.badges, ["Owner"]);
+}
+
+#[test]
+fn a_comment_posted_through_an_app_resolves_with_the_app_name() {
+    let url = format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}");
+    let plain = comment(link(&url, &Recorded::new(canary_comment(ISSUE_COMMENT, 3))).unwrap());
+    assert_eq!(plain.app, None);
+    let mut answers = canary_comment(ISSUE_COMMENT, 3);
+    edited(&mut answers[0].1, |c| {
+        c["performed_via_github_app"] =
+            serde_json::json!({ "slug": "github-actions", "name": "GitHub Actions" });
+    });
+    let c = comment(link(&url, &Recorded::new(answers)).unwrap_or_else(|e| panic!("{e}")));
+    assert_eq!(c.app.as_deref(), Some("GitHub Actions"));
 }
 
 #[test]

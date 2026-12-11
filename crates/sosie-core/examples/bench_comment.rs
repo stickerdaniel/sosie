@@ -76,6 +76,7 @@ fn main() -> ExitCode {
             .unwrap_or_else(|e| panic!("{e}")),
         now: github::Instant::parse("2026-12-02T00:00:00Z").unwrap_or_else(|e| panic!("{e}")),
         badges: &badges,
+        app: None,
         body_html: &html,
         edited: false,
     };

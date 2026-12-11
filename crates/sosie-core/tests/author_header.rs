@@ -41,6 +41,7 @@ struct Header {
     time_text: String,
     badges: Vec<(String, Rect)>,
     avatar: Option<Rect>,
+    via: Option<Rect>,
 }
 
 impl Header {
@@ -52,7 +53,9 @@ impl Header {
             .map(rect)
             .collect();
         let (first, last) = (lines[0], lines[lines.len() - 1]);
-        let origin = match case["surface"].as_str().unwrap() {
+        let surface = case["surface"].as_str().unwrap();
+        let origin = match surface {
+            "issue" => (0.0, 0.0),
             "review" => (first.x, first.y - 1.0),
             _ => {
                 let h3 = rect(&case["h3"]);
@@ -61,11 +64,14 @@ impl Header {
         };
         let to = |r: Rect| shift(r, origin);
         Header {
-            author: to(Rect {
-                x: first.x,
-                y: first.y,
-                w: lines.iter().map(|l| l.w).fold(0.0, f32::max),
-                h: last.y - first.y + CONTENT,
+            author: to(match surface {
+                "issue" => first,
+                _ => Rect {
+                    x: first.x,
+                    y: first.y,
+                    w: lines.iter().map(|l| l.w).fold(0.0, f32::max),
+                    h: last.y - first.y + CONTENT,
+                },
             }),
             bot: case["bot"].is_object().then(|| to(rect(&case["bot"]))),
             time: to(rect(&case["time"])),
@@ -79,6 +85,7 @@ impl Header {
             avatar: case["avatar"]
                 .is_object()
                 .then(|| to(rect(&case["avatar"]))),
+            via: case["via"].is_object().then(|| to(rect(&case["via"]))),
         }
     }
 
@@ -108,6 +115,10 @@ impl Header {
                 .iter()
                 .find(|p| p.role == Role::Avatar)
                 .map(|p| to(p.rect)),
+            via: parts
+                .iter()
+                .find(|p| p.role == Role::Action)
+                .map(|p| to(p.rect)),
         }
     }
 }
@@ -117,6 +128,7 @@ struct Case<'a> {
     width: f32,
     login: String,
     badges: Vec<String>,
+    app: Option<String>,
     created_at: Instant,
     now: Instant,
 }
@@ -187,6 +199,22 @@ impl Case<'_> {
                 let head = out.geometry.summary.unwrap();
                 (out.geometry.parts, head, (author.x, author.y - 1.0))
             }
+            "issue" => {
+                let comment = Comment {
+                    page: Page::Issue,
+                    login: &self.login,
+                    avatar: None,
+                    created_at: self.created_at,
+                    now: self.now,
+                    badges: &self.badges,
+                    app: self.app.as_deref(),
+                    body_html: BODY,
+                    reactions: Default::default(),
+                };
+                let out = render_comment(fonts, &comment, &opts).unwrap();
+                let head = out.geometry.header;
+                (out.geometry.parts, head, (head.x, head.y))
+            }
             _ => {
                 let comment = Comment {
                     page: Page::Pull,
@@ -195,6 +223,7 @@ impl Case<'_> {
                     created_at: self.created_at,
                     now: self.now,
                     badges: &self.badges,
+                    app: None,
                     body_html: BODY,
                     reactions: Default::default(),
                     edited: false,
@@ -241,6 +270,9 @@ fn author_headers_sit_where_github_draws_them() {
                 .into_iter()
                 .chain(labels.iter().cloned())
                 .collect(),
+            app: case["via"]["text"]
+                .as_str()
+                .map(|t| t.trim_start_matches("\u{2013} with ").to_string()),
             created_at: at(page["createdAt"][surface].as_str().unwrap()),
             now,
         };
@@ -276,7 +308,16 @@ fn author_headers_sit_where_github_draws_them() {
                     .zip(&want.badges)
                     .all(|(a, b)| a.0 == b.0 && near(a.1, b.1, true)),
         );
-        if surface == "thread" {
+        if surface == "issue" {
+            check(
+                "app",
+                match (got.via, want.via) {
+                    (Some(a), Some(b)) => near(a, b, false),
+                    (a, b) => a.is_none() && b.is_none(),
+                },
+            );
+        }
+        if matches!(surface, "thread" | "issue") {
             check(
                 "avatar",
                 match (got.avatar, want.avatar) {
@@ -314,6 +355,7 @@ fn header_labels_never_cover_the_author_or_the_time_at_any_width() {
                     width: width as f32,
                     login: login.to_string(),
                     badges: badges.iter().map(|b| b.to_string()).collect(),
+                    app: None,
                     created_at: at("2026-12-09T17:58:14Z"),
                     now: at("2026-12-10T20:44:59Z"),
                 };

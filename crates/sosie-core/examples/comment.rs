@@ -11,6 +11,8 @@ use std::path::Path;
 struct Resolved {
     page: String,
     author: Author,
+    #[serde(default)]
+    app: Option<String>,
     created_at: String,
     now: String,
     body: Body,
@@ -83,6 +85,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         created_at: Instant::parse(&r.created_at)?,
         now: Instant::parse(&r.now)?,
         badges: &r.author.badges,
+        app: r.app.as_deref(),
         body_html: &r.body.html,
         edited: false,
     };

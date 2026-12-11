@@ -273,6 +273,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 created_at: instant(created_at, "createdAt")?,
                 now: instant(now, "now")?,
                 badges: &author.badges,
+                app: c.app.as_deref(),
                 body_html: &body.html,
                 reactions: c.reactions.0,
                 edited: c.edited,

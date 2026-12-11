@@ -34,6 +34,7 @@ pub struct Comment<'a> {
     pub created_at: Instant,
     pub now: Instant,
     pub badges: &'a [String],
+    pub app: Option<&'a str>,
     pub body_html: &'a str,
     pub reactions: Reactions,
     pub edited: bool,
@@ -178,8 +179,20 @@ pub(crate) const MEDIUM: f32 = 768.0;
 const LARGE: f32 = 1012.0;
 const RADIUS: f32 = 6.0;
 const BODY_INSET: f32 = 16.0;
-const ISSUE_HEADER: f32 = 37.0;
 const ISSUE_TIME_GAP: f32 = 230.0 / 64.0;
+const ISSUE_LINE: f32 = 19.25;
+const ISSUE_SMALL_LINE: f32 = 16.5;
+const ISSUE_SMALL_CONTENT: f32 = 17.0;
+const ISSUE_SMALL_RISE: f32 = -1.0;
+const ISSUE_PAD: f32 = 4.0;
+const ISSUE_PAD_LEFT: f32 = 8.0;
+const ISSUE_AVATAR: f32 = 24.0;
+const ISSUE_AVATAR_GAP: f32 = 8.0;
+const ISSUE_BOT_GAP: f32 = 4.0;
+const ISSUE_EDITS_MARGIN: f32 = 8.0;
+const ISSUE_GROUP_MARGIN: f32 = 4.0;
+const ISSUE_LABEL_GAP: f32 = 8.0;
+const ISSUE_CONTROL: f32 = 28.0;
 const PULL_ROW: f32 = 21.0;
 const PULL_GAP: f32 = 4.0;
 pub(crate) const LABEL_HEIGHT: f32 = 20.0;
@@ -838,16 +851,144 @@ fn issue_header(
     viewport: f32,
     avatar: Option<Arc<Bitmap>>,
 ) -> Result<Rect, CommentError> {
+    let wide = viewport >= MEDIUM;
+    let (size, line, rise) = match wide {
+        true => (14.0, ISSUE_LINE, 0.0),
+        false => (12.0, ISSUE_SMALL_LINE, ISSUE_SMALL_RISE),
+    };
+    let bot = c.badges.iter().any(|b| b == BOT);
+    let login = match bot {
+        true => c.login.strip_suffix("[bot]").unwrap_or(c.login),
+        false => c.login,
+    };
+    let strut = p.style(14.0, ISSUE_LINE, 400, chrome.fg);
+    let name_inlines = [Inline::Text {
+        text: login.to_string(),
+        style: p.style(14.0, ISSUE_LINE, 500, chrome.fg),
+    }];
+    let lay_name = |p: &Painter<'_>, w: f32| {
+        lay(
+            p,
+            &name_inlines,
+            strut.clone(),
+            w,
+            OverflowWrap::Anywhere,
+            WordBreak::Normal,
+        )
+    };
+    let mut name = lay_name(p, f32::INFINITY)?;
+    let bot_label = match bot {
+        true => Some(Labels::new(p, &[BOT.to_string()], chrome.muted, 12.0)?),
+        false => None,
+    };
+    let bot_w = bot_label
+        .as_ref()
+        .map_or(0.0, |l| ISSUE_BOT_GAP + l.widths[0]);
+    let title_max = name.width + bot_w;
+
+    let label = micro_label(c.created_at, c.now);
+    let muted = p.style(size, line, 400, chrome.muted);
+    let mut footer_inlines = vec![Inline::Text {
+        text: label.clone(),
+        style: muted.clone(),
+    }];
+    if let Some(app) = c.app {
+        footer_inlines.push(Inline::Text {
+            text: " \u{2013} with ".to_string(),
+            style: muted.clone(),
+        });
+        footer_inlines.push(Inline::Text {
+            text: app.to_string(),
+            style: p.style(size, line, 400, chrome.accent),
+        });
+    }
+    let lay_footer = |p: &Painter<'_>, w: f32| {
+        lay(
+            p,
+            &footer_inlines,
+            muted.clone(),
+            w,
+            OverflowWrap::Anywhere,
+            WordBreak::Normal,
+        )
+    };
+    let mut footer = lay_footer(p, f32::INFINITY)?;
+
+    let side = side_badges(c.badges);
+    let labels = Labels::new(p, &side, chrome.muted, 12.0)?;
+    let group = match side.is_empty() {
+        true => 0.0,
+        false => {
+            labels.widths.iter().sum::<f32>()
+                + ISSUE_LABEL_GAP * (side.len() - 1) as f32
+                + 2.0 * ISSUE_GROUP_MARGIN
+        }
+    };
+    let right = ISSUE_EDITS_MARGIN + group + ISSUE_CONTROL;
+    let inner = width - 2.0 - ISSUE_PAD_LEFT - ISSUE_PAD;
+    let lead = ISSUE_AVATAR + ISSUE_AVATAR_GAP;
+    let basis = title_max + ISSUE_TIME_GAP + footer.width;
+    let (avatar_w, left_w) = if viewport < SMALL {
+        (ISSUE_AVATAR, ((inner - lead) / 2.0).max(0.0))
+    } else if !wide {
+        (ISSUE_AVATAR, (inner - lead - right).max(0.0))
+    } else {
+        let over = lead + basis + right - inner;
+        match over > 0.0 {
+            true => {
+                let keep = (1.0 - over / (ISSUE_AVATAR + basis)).max(0.0);
+                (ISSUE_AVATAR * keep, basis * keep)
+            }
+            false => (ISSUE_AVATAR, basis),
+        }
+    };
+
+    let title_w = title_max.min(left_w);
+    let name_w = title_w - bot_w;
+    if name_w < name.width {
+        name = lay_name(p, name_w.max(1.0))?;
+    }
+    let name_h = name.laid.height;
+    let title_h = match bot {
+        true => name_h.max(LABEL_HEIGHT),
+        false => name_h,
+    };
+    let lx = ISSUE_PAD_LEFT + avatar_w + ISSUE_AVATAR_GAP;
+    let top = ISSUE_PAD + ISSUE_PAD;
+    let name_top = top + (title_h - name_h) / 2.0;
+    let (fx, ftop, rows) = match basis <= left_w + 0.01 {
+        true => {
+            let baseline = |t: &Text| t.laid.lines.first().map_or(0.0, |l| l.baseline);
+            let ftop = name_top + baseline(&name) - baseline(&footer);
+            (
+                lx + title_w + ISSUE_TIME_GAP,
+                ftop,
+                title_h.max(ftop - top + footer.laid.height),
+            )
+        }
+        false => {
+            if left_w < footer.width {
+                footer = lay_footer(p, left_w.max(1.0))?;
+            }
+            (lx, top + title_h, title_h + footer.laid.height)
+        }
+    };
+    let content = (rows + 2.0 * ISSUE_PAD).max(ISSUE_CONTROL);
+    let header_h = content + 2.0 * ISSUE_PAD + 1.0;
+
+    let at = |x: f32, y: f32| (1.0 + x, 1.0 + y);
+    let (ax, ay) = at(ISSUE_PAD_LEFT, ISSUE_PAD + (content - ISSUE_AVATAR) / 2.0);
     let avatar_rect = Rect {
-        x: 9.0,
-        y: 7.0,
-        w: 24.0,
-        h: 24.0,
+        x: ax,
+        y: ay,
+        w: avatar_w,
+        h: ISSUE_AVATAR,
     };
     let snapped = p.rect(avatar_rect);
+    let radius = avatar_w.min(ISSUE_AVATAR) / 2.0;
     let circle = Shape {
         rect: snapped,
-        radii: Radii::all(12.0),
+        radii: Radii::all(radius),
     };
     match avatar {
         Some(bitmap) => p.items.push(Item::Image {
@@ -868,69 +1009,97 @@ fn issue_header(
                 w: snapped.w + 2.0,
                 h: snapped.h + 2.0,
             },
-            radii: Radii::all(13.0),
+            radii: Radii::all(radius + 1.0),
         },
         width: 1.0,
         color: chrome.avatar_ring,
     });
     p.part(Role::Avatar, avatar_rect, "");
-    let line = 19.25;
-    let strut = p.style(14.0, line, 400, chrome.fg);
-    let name = p.text(c.login, strut.clone(), p.style(14.0, line, 500, chrome.fg))?;
-    let label = micro_label(c.created_at, c.now);
-    let time_size = if viewport < SMALL { 12.0 } else { 14.0 };
-    let time = p.text(
-        &label,
-        p.style(14.0, line, 400, chrome.muted),
-        p.style(time_size, line, 400, chrome.muted),
-    )?;
-    let top = 9.0;
-    let x = 41.0;
-    p.paint_text(&name, x, top, None);
+
+    let (nx, ny) = at(lx, name_top);
+    p.paint_text(&name, nx, ny, None);
     p.part(
         Role::Author,
         Rect {
-            x,
-            y: top,
-            w: name.width,
-            h: line,
+            x: nx,
+            y: ny,
+            w: name_w,
+            h: name_h,
         },
-        c.login,
+        login,
     );
-    let tx = x + name.width + ISSUE_TIME_GAP;
-    p.paint_text(&time, tx, top, None);
-    p.part(
-        Role::Time,
-        Rect {
-            x: tx,
-            y: top,
-            w: time.width,
-            h: line,
-        },
-        &label,
+    if let Some(l) = &bot_label {
+        let (bx, by) = at(
+            lx + title_w - l.widths[0],
+            top + (title_h - LABEL_HEIGHT) / 2.0,
+        );
+        l.paint(p, &[BOT.to_string()], &[bx], by, chrome.label_border_issue);
+    }
+
+    let (fx, fy) = at(fx, ftop);
+    p.paint_text(&footer, fx, fy, None);
+    let link = Underline {
+        color: chrome.accent,
+        auto: false,
+    };
+    p.paint_underlines(
+        &footer,
+        fx,
+        fy,
+        size,
+        &[None, None, Some(link)],
+        f32::INFINITY,
     );
+    let content_h = match wide {
+        true => NAME_CONTENT,
+        false => ISSUE_SMALL_CONTENT,
+    };
+    let span = |inlines: &[usize]| {
+        let segs: Vec<_> = footer
+            .laid
+            .lines
+            .iter()
+            .flat_map(|l| l.segments.iter().map(move |s| (l.top, s)))
+            .filter(|(_, s)| inlines.contains(&s.inline))
+            .collect();
+        let x0 = segs.iter().map(|(_, s)| s.x0).reduce(f32::min)?;
+        let x1 = segs.iter().map(|(_, s)| s.x1).reduce(f32::max)?;
+        let top = segs.first()?.0;
+        let bottom = segs.last()?.0;
+        Some(Rect {
+            x: fx + x0,
+            y: fy + top + rise,
+            w: x1 - x0,
+            h: bottom - top + content_h,
+        })
+    };
+    if let Some(rect) = span(&[0]) {
+        p.part(Role::Time, rect, &label);
+    }
+    if let (Some(app), Some(rect)) = (c.app, span(&[1, 2])) {
+        p.part(Role::Action, rect, &format!("\u{2013} with {app}"));
+    }
+
     let control = Rect {
-        x: width - 33.0,
-        y: 5.0,
-        w: 28.0,
-        h: 28.0,
+        x: width - 1.0 - ISSUE_PAD - ISSUE_CONTROL,
+        y: 1.0 + ISSUE_PAD,
+        w: ISSUE_CONTROL,
+        h: ISSUE_CONTROL,
     };
     p.part(Role::Control, control, "");
-    let labels = Labels::new(p, c.badges, chrome.muted, 12.0)?;
-    let total: f32 =
-        labels.widths.iter().sum::<f32>() + 8.0 * labels.widths.len().saturating_sub(1) as f32;
     let mut xs = Vec::with_capacity(labels.widths.len());
-    let mut at = control.x - 4.0 - total;
+    let mut x = control.x - ISSUE_GROUP_MARGIN - (group - 2.0 * ISSUE_GROUP_MARGIN).max(0.0);
     for w in &labels.widths {
-        xs.push(at);
-        at += w + 8.0;
+        xs.push(x);
+        x += w + ISSUE_LABEL_GAP;
     }
-    labels.paint(p, c.badges, &xs, 9.0, chrome.label_border_issue);
+    let label_top = control.y + (ISSUE_CONTROL - LABEL_HEIGHT) / 2.0;
+    labels.paint(p, &side, &xs, label_top, chrome.label_border_issue);
     Ok(Rect {
         x: 1.0,
         y: 1.0,
         w: width - 2.0,
-        h: ISSUE_HEADER,
+        h: header_h,
     })
 }
 

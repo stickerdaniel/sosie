@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "plugins", "tests", "auth", "*.ts"]
+  "include": ["src", "plugins", "tests", "auth", "e2e-auth", "*.ts"]
 }

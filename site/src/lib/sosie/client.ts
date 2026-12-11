@@ -1,6 +1,6 @@
 import type { Assets } from "./assets.ts";
 import { ASSETS } from "./assets.gen.ts";
-import { FIRST_MESSAGE_MS, Jobs, type Clock, type Ended, type JobWorker } from "./cooldown.ts";
+import { FIRST_MESSAGE_MS, Jobs, type Bearer, type Clock, type Ended, type JobWorker } from "./cooldown.ts";
 import type { Counts } from "./driver.ts";
 import type { Drawn, ErrorFields, Fallback, Image, JobSource, Progress, View } from "./job.ts";
 import type { Warning } from "./load.ts";
@@ -8,13 +8,13 @@ import type { Warning } from "./load.ts";
 export type Shown =
   | { kind: "image"; resolved: string; counts: Counts; image: { png: Blob; pixels: Image["pixels"]; view: View; warnings: Warning[]; wasmBytes: number } }
   | { kind: "text"; resolved: string; counts: Counts; fallback: Fallback }
-  | { kind: "error"; counts: Counts; error: ErrorFields }
+  | { kind: "error"; counts: Counts; error: ErrorFields; authRejected?: true }
   | { kind: "cancelled" };
 
 export type Redrawn = Shown | { kind: "not-ready" } | { kind: "superseded" };
 
 export interface Demo {
-  submit(input: string | JobSource, view: View, onProgress: (progress: Progress) => void): Promise<Shown>;
+  submit(input: string | JobSource, view: View, onProgress: (progress: Progress) => void, bearer?: Bearer): Promise<Shown>;
   redraw(view: View): Promise<Redrawn>;
   stopPacks(): void;
   cancel(): void;
@@ -73,7 +73,7 @@ export function demo(options: DemoOptions = {}): Demo {
   }
 
   return {
-    submit(input, view, onProgress) {
+    submit(input, view, onProgress, bearer) {
       return new Promise<Shown>((settle) => {
         const state: Run = { phase: "resolving", resolved: "", counts: zero, packPending: false, submit: settle, op: 0, redraw: undefined };
         run = state;
@@ -102,12 +102,12 @@ export function demo(options: DemoOptions = {}): Demo {
           },
           ended: (end: Ended) => ended(state, end),
         };
-        void jobs.submit(input, options.frozen ?? false, draw, listener).then((result) => {
+        void jobs.submit(input, options.frozen ?? false, draw, listener, bearer).then((result) => {
           if ("cancelled" in result || run !== state || state.phase !== "resolving") return;
           const { fetches, answers, delivered, read } = result;
           state.counts = { fetches, answers, delivered, read };
           if ("error" in result) {
-            finish(state, "ended", { kind: "error", counts: state.counts, error: result.error });
+            finish(state, "ended", { kind: "error", counts: state.counts, error: result.error, ...(result.authRejected ? { authRejected: true as const } : {}) });
             return;
           }
           state.resolved = result.done;

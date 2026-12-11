@@ -256,6 +256,13 @@ jobs:
           working-directory: site
       - name: Tests on the built site
         run: bun run test
+      - name: Sign-in controller tests
+        run: bun run test:controller
+      - name: Sign-in gate and page tests in Chromium, Firefox and WebKit
+        timeout-minutes: 30
+        env:
+          G1_RUNS: "5"
+        run: bun run test:gate
       - name: Stage the site artifact
         working-directory: .
         run: |

@@ -193,7 +193,7 @@ export async function startMock(pages: string, on = pages): Promise<Mock & { clo
   const github = https(tls, (request, response) => {
     if (request.method === "OPTIONS" && request.headers["access-control-request-method"]) {
       mock.preflights.push(`https://${request.headers.host}${request.url}`);
-      response.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "Content-Type" }).end();
+      response.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "Authorization, Content-Type" }).end();
       return;
     }
     response.on("close", () => {

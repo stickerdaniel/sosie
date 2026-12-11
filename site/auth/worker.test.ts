@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "bun:test";
+import { ADMISSION, cacheCounter } from "./app.ts";
 import { MARKER, OUT, SESSION, TRY } from "./cookies.ts";
 import {
   ACCESS_LIFE,
@@ -472,6 +473,60 @@ describe("session", () => {
     const sent = await h.send("/auth/session", { cookies: { [SESSION]: cookie } });
     assert.equal(sent.status, 503);
     assert.equal(h.github.calls.length, 0);
+  });
+});
+
+describe("admission", () => {
+  const cached = new Map<string, string>();
+  const caches = {
+    default: {
+      match: async (key: Request) => (cached.has(key.url) ? new Response(cached.get(key.url)) : undefined),
+      put: async (key: Request, value: Response) => void cached.set(key.url, await value.text()),
+    },
+  };
+
+  test("a client spending its exchange budget on bad codes leaves other sign-ins and refreshes admitted", async () => {
+    cached.clear();
+    Object.defineProperty(globalThis, "caches", { value: caches, configurable: true });
+    try {
+      const h = harness({ admit: cacheCounter });
+      const refused = [];
+      for (let i = 0; i < ADMISSION.perMinute + 10; i++) {
+        refused.push((await h.send("/auth/exchange", { body: exchangeBody({ code: `bad-${i}` }), cookies: trying(), client: "198.51.100.7" })).status);
+      }
+      assert.deepEqual([...new Set(refused)], [400, 429]);
+      assert.equal(h.github.tokenCalls.length, ADMISSION.perClient);
+
+      const signedIn = await h.send("/auth/exchange", { body: exchangeBody(), cookies: trying(), client: "203.0.113.1" });
+      assert.equal(signedIn.status, 200);
+
+      const { cookie } = await sessionFor({ access_exp: T0S + 10 }, h.github);
+      const refreshed = await h.send("/auth/session", { cookies: { [SESSION]: cookie }, client: "198.51.100.7" });
+      assert.equal(refreshed.status, 200);
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches;
+    }
+  });
+
+  test("exchanges from many clients stop at the minute's bound, and refreshes keep their own bound", async () => {
+    cached.clear();
+    Object.defineProperty(globalThis, "caches", { value: caches, configurable: true });
+    try {
+      const h = harness({ admit: cacheCounter });
+      const statuses = [];
+      for (let i = 0; i <= ADMISSION.perMinute; i++) {
+        statuses.push((await h.send("/auth/exchange", { body: exchangeBody({ code: `bad-${i}` }), cookies: trying(), client: `198.51.100.${i}` })).status);
+      }
+      assert.deepEqual(statuses, [...Array(ADMISSION.perMinute).fill(400), 429]);
+
+      const { cookie } = await sessionFor({ access_exp: T0S + 10 }, h.github);
+      assert.equal((await h.send("/auth/session", { cookies: { [SESSION]: cookie }, client: "198.51.100.0" })).status, 200);
+
+      h.clock.now += 60_000;
+      assert.equal((await h.send("/auth/exchange", { body: exchangeBody(), cookies: trying(), client: "198.51.100.0" })).status, 200);
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches;
+    }
   });
 });
 

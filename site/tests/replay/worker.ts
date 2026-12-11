@@ -8,7 +8,7 @@ export type Run =
   | { kind: "link"; link: string; nowMs: number; frozen: boolean }
   | { kind: "spec"; bytes: Uint8Array; nowMs: number }
   | { kind: "calls"; count: number; nowMs: number }
-  | { kind: "stub"; needs: Need[] }
+  | { kind: "stub"; needs: Need[]; token?: string }
   | { kind: "direct"; link: string; nowMs: number; feed: Feed[] };
 
 export type Ran = { result: Result; steps: number[]; memory: number; ms: number; fails: Failed[] };
@@ -88,7 +88,7 @@ async function run(message: Run): Promise<Ran | Direct> {
     return { result: { fetches: 0, answers: 0, delivered: 0, read: 0, error: fields(error, sosie) }, steps, memory: memory.buffer.byteLength, ms: 0, fails };
   }
   const frozen = message.kind !== "link" || message.frozen;
-  const outcome = await drive(stepper, clock("nowMs" in message ? message.nowMs : 0, frozen));
+  const outcome = await drive(stepper, clock("nowMs" in message ? message.nowMs : 0, frozen), undefined, false, message.kind === "stub" ? message.token : undefined);
   const ms = performance.now() - start;
   const result: Result = "done" in outcome ? outcome : { ...outcome, error: fields(outcome.error, sosie) };
   return { result, steps, memory: memory.buffer.byteLength, ms, fails };

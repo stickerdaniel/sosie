@@ -15,12 +15,14 @@ export type Env = {
   GITHUB_API?: string;
 };
 
+export type Gate = "exchange" | "refresh";
+
 export type Context = { waitUntil(promise: Promise<unknown>): void };
 
 export type Deps = {
   fetch: typeof fetch;
   now: () => number;
-  admit: (now: number) => Promise<boolean>;
+  admit: (gate: Gate, client: string, now: number) => Promise<boolean>;
   timeoutMs: number;
 };
 
@@ -35,22 +37,27 @@ const ROUTES = new Set(["/auth/health", "/auth/config", "/auth/exchange", "/auth
 const MAX_BODY = 4096;
 const FRESH = 300;
 const RETRY = 60;
-const EXCHANGES_PER_MINUTE = 30;
+export const ADMISSION = { perMinute: 30, perClient: 5 } as const;
 const VERIFIER = /^[A-Za-z0-9_-]{43}$/;
 const CODE = /^[\x21-\x7e]{1,256}$/;
 
-async function cacheCounter(now: number): Promise<boolean> {
+async function count(cache: Cache, path: string, limit: number): Promise<boolean> {
+  const key = new Request(`https://auth-counter.invalid/${path}`);
+  const seen = Number((await (await cache.match(key))?.text()) ?? 0) || 0;
+  if (seen >= limit) return false;
+  await cache.put(key, new Response(String(seen + 1), { headers: { "Cache-Control": "max-age=120" } }));
+  return true;
+}
+
+export async function cacheCounter(gate: Gate, client: string, now: number): Promise<boolean> {
   try {
     const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
     if (!cache) return true;
-    const key = new Request(`https://auth-counter.invalid/${Math.floor(now / 60_000)}`);
-    const count = Number((await (await cache.match(key))?.text()) ?? 0) || 0;
-    if (count >= EXCHANGES_PER_MINUTE) return false;
-    await cache.put(key, new Response(String(count + 1), { headers: { "Cache-Control": "max-age=120" } }));
+    const minute = `${gate}/${Math.floor(now / 60_000)}`;
+    return (await count(cache, `${minute}/${encodeURIComponent(client)}`, ADMISSION.perClient)) && (await count(cache, minute, ADMISSION.perMinute));
   } catch {
     return true;
   }
-  return true;
 }
 
 const PRODUCTION: Deps = { fetch: (input, init) => fetch(input, init), now: () => Date.now(), admit: cacheCounter, timeoutMs: 10_000 };
@@ -117,7 +124,7 @@ export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
     return { session, cookies: sessionCookies(await seal(secrets.root, session), session, now) };
   }
 
-  async function exchange(body: Record<string, unknown>, jar: Jar, config: Config, ctx: Context): Promise<Response> {
+  async function exchange(body: Record<string, unknown>, jar: Jar, client: string, config: Config, ctx: Context): Promise<Response> {
     const { attempt, code, verifier } = body;
     if (typeof attempt !== "string" || !ATTEMPT.test(attempt)) return json(400, { error: "invalid" });
     if (jar.has(OUT) || jar.only(TRY) !== attempt) return json(409, { superseded: true });
@@ -126,7 +133,7 @@ export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
     const held = jar.first(SESSION);
     if (held !== undefined && (await open(secrets.root, held))?.sid === attempt) return json(200, { ok: true });
     if (typeof code !== "string" || !CODE.test(code) || typeof verifier !== "string" || !VERIFIER.test(verifier)) return json(400, { error: "failed" });
-    if (!(await deps.admit(deps.now()))) return json(429, { error: "busy" });
+    if (!(await deps.admit("exchange", client, deps.now()))) return json(429, { error: "busy" });
 
     const answer = await secrets.github.exchange(code, verifier, `${config.origin}/`);
     switch (answer.kind) {
@@ -149,7 +156,7 @@ export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
     return json(200, { ok: true }, cookies);
   }
 
-  async function session(body: Record<string, unknown>, jar: Jar, config: Config, ctx: Context): Promise<Response> {
+  async function session(body: Record<string, unknown>, jar: Jar, client: string, config: Config, ctx: Context): Promise<Response> {
     const { rejected } = body;
     if (rejected !== undefined && (typeof rejected !== "string" || !HASH.test(rejected))) return json(400, { error: "invalid" });
     if (jar.has(OUT)) return json(401, { signedIn: false });
@@ -165,7 +172,7 @@ export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
     if (rejected === undefined ? left > FRESH : rejected !== current.h && left > 0) return json(200, granted(current));
 
     const unavailable = (retryAfter = RETRY) => json(503, { retryAfter }, [], [["Retry-After", String(retryAfter)]]);
-    if (!(await deps.admit(now))) return unavailable();
+    if (!(await deps.admit("refresh", client, now))) return unavailable();
     const answer = await secrets.github.refresh(current.refresh_token);
     switch (answer.kind) {
       case "refused":
@@ -214,8 +221,9 @@ export function createAuth(build: Build, overrides: Partial<Deps> = {}) {
     const body = await readObject(request, MAX_BODY);
     if (!body) return json(403, { error: "forbidden" });
     const jar = new Jar(request.headers.get("Cookie"));
-    if (path === "/auth/exchange") return exchange(body, jar, config, ctx);
-    if (path === "/auth/session") return session(body, jar, config, ctx);
+    const client = request.headers.get("CF-Connecting-IP") ?? "";
+    if (path === "/auth/exchange") return exchange(body, jar, client, config, ctx);
+    if (path === "/auth/session") return session(body, jar, client, config, ctx);
     return logout(jar, config, ctx);
   }
 

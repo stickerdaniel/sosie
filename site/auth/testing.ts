@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createAuth, type Env } from "./app.ts";
+import { createAuth, type Deps, type Env } from "./app.ts";
 import { MARKER, OUT, SESSION, TRY } from "./cookies.ts";
 import { open, rootKey, seal, type Session, tokenHash } from "./seal.ts";
 
@@ -118,7 +118,7 @@ export type Sent = { response: Response; status: number; body: Record<string, un
 
 export const STUBS: StubGitHub[] = [];
 
-export function harness(options: { now?: number; admit?: () => Promise<boolean>; env?: Partial<Env> } = {}) {
+export function harness(options: { now?: number; admit?: Deps["admit"]; env?: Partial<Env> } = {}) {
   const github = new StubGitHub();
   STUBS.push(github);
   const waits: Promise<unknown>[] = [];
@@ -130,13 +130,14 @@ export function harness(options: { now?: number; admit?: () => Promise<boolean>;
 
   async function send(
     path: string,
-    init: { method?: string; body?: unknown; cookies?: Record<string, string>; origin?: string | null; contentType?: string; host?: string; raw?: string; stream?: ReadableStream<Uint8Array> } = {},
+    init: { method?: string; body?: unknown; cookies?: Record<string, string>; origin?: string | null; contentType?: string; host?: string; client?: string; raw?: string; stream?: ReadableStream<Uint8Array> } = {},
   ): Promise<Sent> {
     const method = init.method ?? (path === "/auth/config" || path === "/auth/health" ? "GET" : "POST");
     const headers = new Headers();
     const origin = init.origin === undefined ? ORIGIN : init.origin;
     if (origin !== null) headers.set("Origin", origin);
     if (method !== "GET" && method !== "HEAD") headers.set("Content-Type", init.contentType ?? "application/json");
+    if (init.client) headers.set("CF-Connecting-IP", init.client);
     const jar = Object.entries(init.cookies ?? {});
     if (jar.length) headers.set("Cookie", jar.map(([name, value]) => `${name}=${value}`).join("; "));
     const body = method === "GET" || method === "HEAD" ? undefined : (init.stream ?? init.raw ?? JSON.stringify(init.body ?? {}));

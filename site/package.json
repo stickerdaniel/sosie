@@ -17,7 +17,9 @@
     "check": "bun run demo && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint --max-warnings 0 .",
     "test": "playwright test",
-    "test:auth": "bun test ./auth/"
+    "test:auth": "bun test ./auth/",
+    "test:controller": "bun test ./src/lib/auth/",
+    "test:gate": "bun e2e-auth/stage.ts && playwright test -c playwright.auth.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

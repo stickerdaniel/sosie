@@ -260,17 +260,13 @@ test.describe("T2", () => {
     });
     await open(page, mock, { now: EMOJI.now });
     const scripts = (await probe(page)).scripts;
-    const pack = mock.hold(EMOJI_PACK, { firstBytes: 4096 });
+    mock.fail(EMOJI_PACK);
     mock.handle(sequence(exchanges));
     await enter(page, linkOf(EMOJI));
-    await pack.reached;
     const text = page.locator("[data-demo-text]");
-    await expect(text).toContainText("<b>x</b>");
+    await expect(text).toContainText("<b>x</b>", { timeout: 30_000 });
     await expect(text).toContainText(login);
     expect(await text.evaluate((node) => [...node.childNodes].every((child) => child.nodeType === Node.TEXT_NODE))).toBe(true);
-    pack.release();
-    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
-    expect(await page.evaluate((login) => [...document.querySelectorAll("body *")].some((node) => node.textContent === login), login)).toBe(false);
     expect((await probe(page)).scripts).toBe(scripts);
     expect(await page.evaluate(() => "injected" in window)).toBe(false);
     expect(dialogs).toBe(0);
@@ -485,7 +481,7 @@ test.describe("T4", () => {
     await expect(page.getByRole("button", { name: /^(Cancel|Stop)$/ })).toHaveCount(0);
   });
 
-  test("the link field shows pack progress over the interim text until a chip supersedes the job", async ({ page, mock }) => {
+  test("the dot field stays without interim text while the link field shows pack progress, until a chip supersedes the job", async ({ page, mock }) => {
     test.setTimeout(60_000);
     const held = 8 * MiB;
     const total = ASSETS.packs["NotoColorEmoji.ttf"].bytes;
@@ -494,7 +490,8 @@ test.describe("T4", () => {
     mock.handle(sequence([...EMOJI.exchanges, ...COMMENT.exchanges]));
     await enter(page, linkOf(EMOJI));
     await pack.reached;
-    await expect(page.locator("[data-demo-text]")).toBeVisible();
+    await expect(page.locator('[data-reveal="loading"] canvas')).toBeVisible();
+    await expect(page.locator("[data-demo-text]")).toHaveCount(0);
     const field = page.getByLabel("GitHub link").locator("xpath=..");
     const line = field.getByRole("progressbar", { name: "Progress" });
     const amount = field.getByText(new RegExp(`^[\\d.]+ of ${(total / 1e6).toFixed(1)} MB$`));
@@ -699,8 +696,8 @@ test.describe("T6", () => {
         mock.handle(answering(EMOJI));
         await enter(page, linkOf(EMOJI));
         await pack.reached;
-        await expect(page.locator("[data-demo-text]")).toBeVisible();
-        await scan("text");
+        await expect(page.locator('[data-reveal="loading"]')).toBeVisible();
+        await scan("pack");
         pack.release();
         await expect(page.locator('[data-demo-banner="fallback"]')).toHaveCount(0, { timeout: 30_000 });
         await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });

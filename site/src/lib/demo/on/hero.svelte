@@ -111,7 +111,7 @@
     account?.signIn();
   }
 
-  const running = () => stage.kind === "busy" || (stage.kind === "text" && banner?.kind !== "fallback");
+  const running = () => stage.kind === "busy";
 
   function progress(update: Progress): void {
     if (update.stage === "module") {
@@ -121,9 +121,8 @@
       strip = { line: `Fetching from GitHub, ${requests(update.fetches)}`, short: requests(update.fetches), percent: Math.min(90, 70 + 4 * update.fetches) };
       said = "Fetching from GitHub";
     } else if (update.stage === "text") {
-      stage = { kind: "text", text: update.text };
-      strip = { line: `Showing the text while ${PACKS[update.pending[0]!]} loads`, short: "Fonts", percent: strip?.percent ?? 70 };
-      said = "Showing the text";
+      strip = { line: `Loading ${PACKS[update.pending[0]!]}`, short: "Fonts", percent: strip?.percent ?? 70 };
+      said = `Loading ${PACKS[update.pending[0]!]}`;
     } else if (update.stage === "pack") {
       strip = { line: `Loading ${PACKS[update.file]}, ${mb(update.loaded)} of ${mb(update.total)} MB`, short: `${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.max(strip?.percent ?? 0, Math.round(70 + (24 * update.loaded) / update.total)) };
       said = `Loading ${PACKS[update.file]}`;
@@ -356,7 +355,7 @@
               error ? "text-danger placeholder:text-danger" : "text-fg placeholder:text-fg-muted",
             ]}
           />
-          {#if strip && (stage.kind === "busy" || stage.kind === "text")}
+          {#if strip && stage.kind === "busy"}
             <span class="contents" data-demo-strip>
               <span class="shrink-0 text-[13px] font-medium whitespace-nowrap tabular-nums" aria-hidden="true">{strip.short}</span>
               <progress max="100" value={strip.percent} aria-label="Progress" aria-valuetext={strip.line} class="meter"></progress>

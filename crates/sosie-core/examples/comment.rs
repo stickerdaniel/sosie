@@ -67,8 +67,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         "{} {} {} {}",
         r.author.login,
         r.author.badges.join(" "),
-        r.app.as_deref().unwrap_or_default(),
-        github::body_text(&r.body.html, limits.max_nesting)
+        github::body_text(&r.body.html, limits.max_nesting),
+        r.app.as_deref().unwrap_or_default()
     );
     let mut packs = Pack::needed_by(&text);
     packs.extend(github::style_packs(&r.body.html, limits.max_nesting));

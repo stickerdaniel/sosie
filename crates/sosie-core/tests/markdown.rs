@@ -1919,6 +1919,7 @@ struct Permalinks {
 #[serde(rename_all = "camelCase")]
 struct PermalinkCase {
     key: String,
+    origin: String,
     body_html: String,
     github: BTreeMap<String, PermalinkPage>,
 }
@@ -1935,6 +1936,13 @@ struct PermalinkPage {
     range: PermalinkRange,
     rows: Vec<PermalinkRow>,
     after: f32,
+    bullet: Option<PermalinkBullet>,
+}
+
+#[derive(Deserialize)]
+struct PermalinkBullet {
+    top: f32,
+    bottom: f32,
 }
 
 #[derive(Deserialize)]
@@ -1995,7 +2003,10 @@ fn permalink_snippets_draw_like_github() {
                 Theme::Light
             };
             let opts = Options {
-                origin: Origin::Posted,
+                origin: match case.origin.as_str() {
+                    "posted" => Origin::Posted,
+                    _ => Origin::MarkdownEndpoint,
+                },
                 ..Options::new(page.body_width, theme)
             };
             let out = render_markdown(&fonts, &case.body_html, &opts)
@@ -2101,6 +2112,28 @@ fn permalink_snippets_draw_like_github() {
                     matches!(i, Item::Fill { color, .. } | Item::Border { color, .. } if *color == rgba(c))
                 })
             };
+            if let Some(bullet) = &page.bullet {
+                let discs: Vec<f32> = out
+                    .list
+                    .items
+                    .iter()
+                    .filter_map(|i| match i {
+                        Item::Fill { shape, .. }
+                            if shape.rect.x + shape.rect.w <= f.x
+                                && shape.radii.tl > 0.0
+                                && shape.rect.w < 8.0 =>
+                        {
+                            Some(shape.rect.y + shape.rect.h / 2.0)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let want = (bullet.top + bullet.bottom) / 2.0;
+                assert!(
+                    matches!(discs[..], [y] if (y - want).abs() <= 1.0),
+                    "{at}: bullet centers {discs:?}, GitHub {want}"
+                );
+            }
             assert!(fills(page.border), "{at}: border {:?}", page.border);
             assert!(
                 fills(page.header.background),
@@ -2110,5 +2143,51 @@ fn permalink_snippets_draw_like_github() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 4);
+    assert_eq!(checked, 8);
+}
+
+#[test]
+fn a_permalink_snippet_paints_nothing_right_of_its_code_column() {
+    let fonts = all_fonts();
+    let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");
+    let case = &fixture.cases[0];
+    let html = format!("<blockquote>{}</blockquote>", case.body_html);
+    let opts = Options {
+        origin: Origin::Posted,
+        ..Options::new(324.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(out.report.clipped_lines > 0);
+    let snippet = out
+        .geometry
+        .blocks
+        .iter()
+        .find(|b| b.tag == "div.Box")
+        .unwrap()
+        .rect;
+    let rows = 2.0 * 20.0;
+    let bottom = snippet.y + snippet.h - 1.0;
+    let corner = 6.0;
+    let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+    let px = |v: f32| (v * DPR).round() as u32;
+    let page = [255, 255, 255, 255];
+    let border = [209, 217, 224, 255];
+    let inked: Vec<(u32, u32)> = (px(bottom - rows)..px(bottom - corner))
+        .flat_map(|y| (px(snippet.x + snippet.w - 1.0)..pm.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let i = ((y * pm.width + x) * 4) as usize;
+            let want = if x < px(snippet.x + snippet.w) {
+                border
+            } else {
+                page
+            };
+            pm.rgba[i..i + 4] != want
+        })
+        .collect();
+    assert!(
+        inked.is_empty(),
+        "{} pixels right of the code: {:?}",
+        inked.len(),
+        &inked[..inked.len().min(8)]
+    );
 }

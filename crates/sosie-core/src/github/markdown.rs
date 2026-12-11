@@ -2103,6 +2103,7 @@ impl<'a> Engine<'a> {
                 self.inline(k, &c, &mut para);
             }
             let laid = self.lay(&para, &c, text_w, OverflowWrap::Anywhere)?;
+            self.marker_at(&laid, y, &c);
             self.paint(&laid, &para, text_x, y);
             self.record_lines("p", &laid, text_x);
             y += laid.height;
@@ -2203,19 +2204,30 @@ impl<'a> Engine<'a> {
             self.record_lines("td", &laid, code_x);
             y += PERMALINK_CODE_LINE * s;
         }
-        under.push(Item::Fill {
-            shape: Shape {
-                rect: self.snapped(Rect {
-                    x: table.x,
-                    y,
-                    w: table.w,
-                    h: 1.0,
-                }),
-                radii: Radii::default(),
-            },
-            color: self.diff.border,
-        });
-        let height = y + 2.0 - top;
+        let flush = self.surface == Surface::Issue && self.tree.parent(id) == Some(Tree::ROOT);
+        let height = if flush {
+            let bottom = Radii {
+                tl: 0.0,
+                tr: 0.0,
+                br: PERMALINK_RADIUS * s,
+                bl: PERMALINK_RADIUS * s,
+            };
+            for (h, color) in [
+                (table.h + 1.0, self.diff.border),
+                (table.h, self.pal.background),
+            ] {
+                under.push(Item::Fill {
+                    shape: Shape {
+                        rect: self.snapped(Rect { h, ..table }),
+                        radii: bottom,
+                    },
+                    color,
+                });
+            }
+            y + 2.0 - top
+        } else {
+            y + 1.0 - top
+        };
         under.push(Item::Border {
             shape: Shape {
                 rect: self.snapped(Rect {

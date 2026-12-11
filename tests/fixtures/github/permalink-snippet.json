@@ -1,5 +1,5 @@
 {
- "source": "The posted body_html of https://github.com/neovim/neovim/issues/33482#issuecomment-2805049868 (equal to the POST /markdown answer, mode gfm, context neovim/neovim) on 2026-12-12; github is that comment read logged out in sosie-ref:stage0 (Chromium 141.0.7390.37) at dpr 2 per theme and viewport width, by getBoundingClientRect and computed styles relative to the comment's markdown-body. box is the div.Box, header the div.Box-header, file and range its two p, rows each tr with the right edge of the line number (td minus its right padding) and the left edge of the first code text box, after the paragraph after the snippet. From scratch probe issue-189/measure.mjs",
+ "source": "The posted body_html of https://github.com/neovim/neovim/issues/33482#issuecomment-2805049868 (equal to the POST /markdown answer, mode gfm, context neovim/neovim) on 2026-12-12; github is that comment read logged out in sosie-ref:stage0 (Chromium 141.0.7390.37) at dpr 2 per theme and viewport width, by getBoundingClientRect and computed styles relative to the comment's markdown-body. box is the div.Box, header the div.Box-header, file and range its two p, rows each tr with the right edge of the line number (td minus its right padding) and the left edge of the first code text box, after the paragraph after the snippet. list-item-start is the POST /markdown answer (mode gfm, context neovim/neovim) for its markdown, put into the markdown-body of that comment so github.com's stylesheet styles it; bullet is the top and bottom of the list marker's ink, read from a screenshot of the strip left of the li at dpr 2. From scratch probes issue-189/measure.mjs and measure2.mjs",
  "cases": [
   {
    "key": "neovim-fs-lua",
@@ -349,6 +349,311 @@
       }
      ],
      "after": 243.922
+    }
+   },
+   "origin": "posted"
+  },
+  {
+   "key": "list-item-start",
+   "origin": "markdown-endpoint",
+   "markdown": "- https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  Following text.",
+   "bodyHtml": "<ul dir=\"auto\">\n<li>\n<p dir=\"auto\"></p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">Following text.</p>\n</li>\n</ul>",
+   "github": {
+    "light-390": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 16,
+      "w": 296,
+      "h": 71.484
+     },
+     "border": [
+      209,
+      217,
+      224
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       246,
+       248,
+       250
+      ]
+     },
+     "file": {
+      "y": 25,
+      "x": 45,
+      "color": [
+       9,
+       105,
+       218
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 40,
+      "h": 17.484,
+      "text": "Line 629 in 2f8fb4f",
+      "color": [
+       89,
+       99,
+       110
+      ],
+      "sha": {
+       "color": [
+        31,
+        35,
+        40
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 66.484,
+       "h": 20,
+       "numberRight": 66.609,
+       "numberColor": [
+        89,
+        99,
+        110
+       ],
+       "codeX": 98.609,
+       "codeColor": [
+        31,
+        35,
+        40
+       ]
+      }
+     ],
+     "after": 103.484,
+     "bullet": {
+      "top": 30.0,
+      "bottom": 35.0
+     }
+    },
+    "dark-390": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 16,
+      "w": 296,
+      "h": 71.484
+     },
+     "border": [
+      61,
+      68,
+      77
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       21,
+       27,
+       35
+      ]
+     },
+     "file": {
+      "y": 25,
+      "x": 45,
+      "color": [
+       68,
+       147,
+       248
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 40,
+      "h": 17.484,
+      "text": "Line 629 in 2f8fb4f",
+      "color": [
+       145,
+       152,
+       161
+      ],
+      "sha": {
+       "color": [
+        240,
+        246,
+        252
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 66.484,
+       "h": 20,
+       "numberRight": 66.609,
+       "numberColor": [
+        145,
+        152,
+        161
+       ],
+       "codeX": 98.609,
+       "codeColor": [
+        240,
+        246,
+        252
+       ]
+      }
+     ],
+     "after": 103.484,
+     "bullet": {
+      "top": 30.0,
+      "bottom": 35.0
+     }
+    },
+    "light-800": {
+     "bodyWidth": 454,
+     "box": {
+      "x": 28,
+      "y": 16,
+      "w": 426,
+      "h": 71.484
+     },
+     "border": [
+      209,
+      217,
+      224
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       246,
+       248,
+       250
+      ]
+     },
+     "file": {
+      "y": 25,
+      "x": 45,
+      "color": [
+       9,
+       105,
+       218
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 40,
+      "h": 17.484,
+      "text": "Line 629 in 2f8fb4f",
+      "color": [
+       89,
+       99,
+       110
+      ],
+      "sha": {
+       "color": [
+        31,
+        35,
+        40
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 66.484,
+       "h": 20,
+       "numberRight": 66.609,
+       "numberColor": [
+        89,
+        99,
+        110
+       ],
+       "codeX": 98.609,
+       "codeColor": [
+        31,
+        35,
+        40
+       ]
+      }
+     ],
+     "after": 103.484,
+     "bullet": {
+      "top": 30.5,
+      "bottom": 35.5
+     }
+    },
+    "dark-800": {
+     "bodyWidth": 454,
+     "box": {
+      "x": 28,
+      "y": 16,
+      "w": 426,
+      "h": 71.484
+     },
+     "border": [
+      61,
+      68,
+      77
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       21,
+       27,
+       35
+      ]
+     },
+     "file": {
+      "y": 25,
+      "x": 45,
+      "color": [
+       68,
+       147,
+       248
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 40,
+      "h": 17.484,
+      "text": "Line 629 in 2f8fb4f",
+      "color": [
+       145,
+       152,
+       161
+      ],
+      "sha": {
+       "color": [
+        240,
+        246,
+        252
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 66.484,
+       "h": 20,
+       "numberRight": 66.609,
+       "numberColor": [
+        145,
+        152,
+        161
+       ],
+       "codeX": 98.609,
+       "codeColor": [
+        240,
+        246,
+        252
+       ]
+      }
+     ],
+     "after": 103.484,
+     "bullet": {
+      "top": 30.5,
+      "bottom": 35.5
+     }
     }
    }
   }

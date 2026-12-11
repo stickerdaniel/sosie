@@ -1,0 +1,26 @@
+{
+ "source": "github.com logged out on 2026-12-11, headless Chromium at dpr 2, after the page loaded and the linked thread opened",
+ "fields": "rows: the diff rows of the linked thread as old number, new number and kind; suggestion: the line numbers of the suggested change rows in page order",
+ "cases": [
+  {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 390, "theme": "light", "rows": [[null, 862, "addition"], [null, 863, "addition"], [null, 864, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 390, "theme": "dark", "rows": [[null, 862, "addition"], [null, 863, "addition"], [null, 864, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 800, "theme": "light", "rows": [[null, 862, "addition"], [null, 863, "addition"], [null, 864, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/23641#discussion_r4859465367", "width": 800, "theme": "dark", "rows": [[null, 862, "addition"], [null, 863, "addition"], [null, 864, "addition"]], "suggestion": []},
+  {"link": "https://github.com/cli/cli/pull/15223#discussion_r4790118764", "width": 390, "theme": "light", "rows": [[null, 52, "addition"], [null, 53, "addition"], [null, 54, "addition"], [null, 55, "addition"]], "suggestion": [59, 59, 60]},
+  {"link": "https://github.com/cli/cli/pull/15223#discussion_r4790118764", "width": 390, "theme": "dark", "rows": [[null, 52, "addition"], [null, 53, "addition"], [null, 54, "addition"], [null, 55, "addition"]], "suggestion": [59, 59, 60]},
+  {"link": "https://github.com/cli/cli/pull/15223#discussion_r4790118764", "width": 800, "theme": "light", "rows": [[null, 52, "addition"], [null, 53, "addition"], [null, 54, "addition"], [null, 55, "addition"]], "suggestion": [59, 59, 60]},
+  {"link": "https://github.com/cli/cli/pull/15223#discussion_r4790118764", "width": 800, "theme": "dark", "rows": [[null, 52, "addition"], [null, 53, "addition"], [null, 54, "addition"], [null, 55, "addition"]], "suggestion": [59, 59, 60]},
+  {"link": "https://github.com/astral-sh/uv/pull/20192#discussion_r4806440700", "width": 390, "theme": "light", "rows": [[null, 270, "addition"], [null, 271, "addition"], [null, 272, "addition"], [null, 273, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/20192#discussion_r4806440700", "width": 390, "theme": "dark", "rows": [[null, 270, "addition"], [null, 271, "addition"], [null, 272, "addition"], [null, 273, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/20192#discussion_r4806440700", "width": 800, "theme": "light", "rows": [[null, 270, "addition"], [null, 271, "addition"], [null, 272, "addition"], [null, 273, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/20192#discussion_r4806440700", "width": 800, "theme": "dark", "rows": [[null, 270, "addition"], [null, 271, "addition"], [null, 272, "addition"], [null, 273, "addition"]], "suggestion": []},
+  {"link": "https://github.com/cli/cli/pull/15111#discussion_r4637568826", "width": 390, "theme": "light", "rows": [[577, 577, "context"], [578, 578, "context"], [579, null, "deletion"], [null, 579, "addition"]], "suggestion": []},
+  {"link": "https://github.com/cli/cli/pull/15111#discussion_r4637568826", "width": 390, "theme": "dark", "rows": [[577, 577, "context"], [578, 578, "context"], [579, null, "deletion"], [null, 579, "addition"]], "suggestion": []},
+  {"link": "https://github.com/cli/cli/pull/15111#discussion_r4637568826", "width": 800, "theme": "light", "rows": [[577, 577, "context"], [578, 578, "context"], [579, null, "deletion"], [null, 579, "addition"]], "suggestion": []},
+  {"link": "https://github.com/cli/cli/pull/15111#discussion_r4637568826", "width": 800, "theme": "dark", "rows": [[577, 577, "context"], [578, 578, "context"], [579, null, "deletion"], [null, 579, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/23643#discussion_r4859490143", "width": 390, "theme": "light", "rows": [[null, 712, "addition"], [null, 713, "addition"], [null, 714, "addition"], [null, 715, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/23643#discussion_r4859490143", "width": 390, "theme": "dark", "rows": [[null, 712, "addition"], [null, 713, "addition"], [null, 714, "addition"], [null, 715, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/23643#discussion_r4859490143", "width": 800, "theme": "light", "rows": [[null, 712, "addition"], [null, 713, "addition"], [null, 714, "addition"], [null, 715, "addition"]], "suggestion": []},
+  {"link": "https://github.com/astral-sh/uv/pull/23643#discussion_r4859490143", "width": 800, "theme": "dark", "rows": [[null, 712, "addition"], [null, 713, "addition"], [null, 714, "addition"], [null, 715, "addition"]], "suggestion": []}
+ ]
+}

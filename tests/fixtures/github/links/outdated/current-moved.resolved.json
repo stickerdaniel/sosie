@@ -12,11 +12,16 @@
   "linked": true,
   "now": "2026-12-10T00:00:00Z",
   "resolve": {
-    "calls": 9,
+    "calls": 11,
     "context": "astral-sh/uv",
     "ms": 0,
     "origin": "posted",
-    "warnings": []
+    "warnings": [
+      {
+        "code": "outdated-hunk-partial",
+        "element": "crates/uv-lock/src/lock/export/pylock_toml.rs"
+      }
+    ]
   },
   "thread": {
     "body": {
@@ -28,21 +33,38 @@
       "end": "RIGHT",
       "start": "RIGHT"
     },
+    "replies": [
+      {
+        "author": {
+          "avatar": "/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIADAAMAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AOmRwX8vGU64I6iqljEtrJcQxooIk3hQOxHb8QaZJqCRIrSLgE9IzuP9KrSKA0t7dyOjbSwRWxtAGea5YrQ2b1NuXUEtEVpOXIztUbm/KsSS8kur+Wd45I1CbYRIpHJ5Jo0pQ1vHLO+Xcb3ZjySetdGkEbx4ZRtIxnPBqeZ3OlYdON29TAwG2qzd8Fu341Wnt5YL+KG1k2BsM/AOOe1StbGG7ljyxVXIz/KlhkjN/O5I2xhVDbuDxz+pNWjkku5WnfzWikwAA2RipXRJo3jk+fcpBHseoqq8XnLC8khWQYcDPC+gxUV1f29ktxJcyJEIkLtkZ3DHb/DrQtVYq9ndmxbQB7QbWZNnTaxH5+taFlG01pHveQiOTK4cj865/SNUi1HRknCvHDONyjOGAz7V0ts0S2olnkZIovnLE7Rx3NSkd6kmr2MfW7gR6jJaqmC5WR2x2xj9aaI2uY2hUBYXBViRk89DUWqwtql6ZIAVlUHJPfuB/KpNMvgJEtQvnS/8tNvCpj1P9K0t2PNlJNsxdR120sYVlkkBO0bYx97/AOtXn+u67fas5W4MMFmcAxqwLEZ7msi4gvb6czTSMxc8l271cTSme1AaRc4wcDNNJR6nVCnKTtym74b8UW+mOml3kpjhBzFMBkJnsR6H9K7fxLqVo3gC5a3uEdp12ZjYMowcnkew/WvKodIi3IHdy6jg1oRYhtX0yZ/3UzGUlnwT04/QUaItU6j12R0Hh3xcttLDHqpkU7QPNPI+p/Ku9V4X1Xz4f9Vcx71b1I4P8x+deQiWzhn8osrA5KjG7BPPFdT4XvxqkP8AZ7zt5dm5ZIyMf5H+NO10Y1qUY+9F/I//2Q==",
+          "badges": [
+            "Member",
+            "Author"
+          ],
+          "login": "BurntSushi"
+        },
+        "body": {
+          "html": "<p dir=\"auto\">This is addressed in <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"6899691808\" data-permission-text=\"Title is private\" data-url=\"https://github.com/astral-sh/uv/issues/23642\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/astral-sh/uv/pull/23642/hovercard\" href=\"https://github.com/astral-sh/uv/pull/23642\">#23642</a>, where we handle conflicts.</p>",
+          "origin": "markdown-endpoint"
+        },
+        "createdAt": "2026-12-10T14:41:38Z"
+      }
+    ],
     "rows": [
       {
         "html": "    <span class=\"pl-c\">/// `groups` supplies the target's default selection. The caller must ensure the available</span>",
         "kind": "addition",
-        "right": 873
+        "right": 862
       },
       {
         "html": "    <span class=\"pl-c\">/// selections are compatible. Relative paths are based on `output_dir`.</span>",
         "kind": "addition",
-        "right": 874
+        "right": 863
       },
       {
         "html": "    <span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">from_lock_multi_use</span><span class=\"pl-kos\">(</span>",
         "kind": "addition",
-        "right": 875
+        "right": 864
       }
     ]
   }

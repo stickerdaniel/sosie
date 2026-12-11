@@ -412,6 +412,10 @@ fn every_outdated_link_replays_to_its_native_output() {
         "head-resolved-comment",
         "head-replies",
         "head-replies-anonymous",
+        "head-moved-down",
+        "head-moved-up",
+        "head-same-line",
+        "head-same-line-added",
     ] {
         let (link, now, exchanges, native) = outdated(name);
         let mut r = Replay::link(&link, now).unwrap();

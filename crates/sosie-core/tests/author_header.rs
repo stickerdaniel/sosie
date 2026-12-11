@@ -4,7 +4,7 @@ use common::{all_fonts, json};
 use serde_json::Value;
 use sosie_core::github::review::{render_review, render_thread, Event, Person, Review, Thread};
 use sosie_core::github::{render_comment, Comment, Instant, Options, Page, Part, Role};
-use sosie_core::{Fonts, Rect, Theme};
+use sosie_core::{Fonts, Item, Rect, Theme};
 
 const FIXTURE: &str = "tests/fixtures/github/author-header.json";
 const TOLERANCE: f32 = 0.5;
@@ -345,5 +345,61 @@ fn header_labels_never_cover_the_author_or_the_time_at_any_width() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn a_thread_rounds_a_bot_avatar_to_6_px_and_a_person_avatar_to_a_circle() {
+    let fonts = all_fonts();
+    for (login, badges, radius) in [
+        ("app[bot]", vec!["Bot".to_string()], 6.0),
+        ("person", vec![], 12.0),
+    ] {
+        let person = Person {
+            login,
+            avatar: None,
+            badges: &badges,
+        };
+        let thread = Thread {
+            reactions: Default::default(),
+            path: "src/lib.rs",
+            rows: &[],
+            range: None,
+            label: None,
+            collapsed: false,
+            body_html: BODY,
+            suggestions: &[],
+            replies: &[],
+        };
+        let out = render_thread(
+            &fonts,
+            &person,
+            at("2026-12-10T00:00:00Z"),
+            at("2026-12-11T00:00:00Z"),
+            &thread,
+            &Options::new(390.0, Theme::Light),
+        )
+        .unwrap();
+        let avatar = out
+            .geometry
+            .parts
+            .iter()
+            .find(|p| p.role == Role::Avatar)
+            .unwrap()
+            .rect;
+        let corners: Vec<f32> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Fill { shape, .. } if shape.rect == avatar => Some(shape.radii.tl),
+                _ => None,
+            })
+            .collect();
+        assert!(!corners.is_empty(), "{login}: no avatar fill");
+        assert!(
+            corners.iter().all(|&r| r == radius),
+            "{login}: avatar corners {corners:?}, GitHub draws {radius}"
+        );
     }
 }

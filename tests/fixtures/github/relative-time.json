@@ -1,0 +1,698 @@
+{
+ "chromium": "141.0.7390.37",
+ "timeZone": "UTC",
+ "locale": "en-US",
+ "method": "relative-time elements of the page's registered class, logged out, clock fixed per case",
+ "cases": [
+  {
+   "page": "pull",
+   "url": "https://github.com/cli/cli/pull/15248",
+   "clock": "2026-12-11T23:30:00Z",
+   "labels": [
+    {
+     "hours": 1,
+     "datetime": "2026-12-11T22:30:00Z",
+     "relative": "1 hour ago",
+     "micro": "1h"
+    },
+    {
+     "hours": 12,
+     "datetime": "2026-12-11T11:30:00Z",
+     "relative": "12 hours ago",
+     "micro": "12h"
+    },
+    {
+     "hours": 20,
+     "datetime": "2026-12-11T03:30:00Z",
+     "relative": "20 hours ago",
+     "micro": "20h"
+    },
+    {
+     "hours": 21,
+     "datetime": "2026-12-11T02:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 23,
+     "datetime": "2026-12-11T00:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 24,
+     "datetime": "2026-12-10T23:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 25,
+     "datetime": "2026-12-10T22:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 28,
+     "datetime": "2026-12-10T19:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 35,
+     "datetime": "2026-12-10T12:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 36,
+     "datetime": "2026-12-10T11:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 47,
+     "datetime": "2026-12-10T00:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 48,
+     "datetime": "2026-12-09T23:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 49,
+     "datetime": "2026-12-09T22:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 59,
+     "datetime": "2026-12-09T12:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 60,
+     "datetime": "2026-12-09T11:30:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 72,
+     "datetime": "2026-12-08T23:30:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 156,
+     "datetime": "2026-12-05T11:30:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    },
+    {
+     "hours": 168,
+     "datetime": "2026-12-04T23:30:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    }
+   ]
+  },
+  {
+   "page": "pull",
+   "url": "https://github.com/cli/cli/pull/15248",
+   "clock": "2026-12-11T04:00:00Z",
+   "labels": [
+    {
+     "hours": 1,
+     "datetime": "2026-12-11T03:00:00Z",
+     "relative": "1 hour ago",
+     "micro": "1h"
+    },
+    {
+     "hours": 12,
+     "datetime": "2026-12-10T16:00:00Z",
+     "relative": "12 hours ago",
+     "micro": "12h"
+    },
+    {
+     "hours": 20,
+     "datetime": "2026-12-10T08:00:00Z",
+     "relative": "20 hours ago",
+     "micro": "20h"
+    },
+    {
+     "hours": 21,
+     "datetime": "2026-12-10T07:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 23,
+     "datetime": "2026-12-10T05:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 24,
+     "datetime": "2026-12-10T04:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 25,
+     "datetime": "2026-12-10T03:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 28,
+     "datetime": "2026-12-10T00:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 35,
+     "datetime": "2026-12-09T17:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 36,
+     "datetime": "2026-12-09T16:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 47,
+     "datetime": "2026-12-09T05:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 48,
+     "datetime": "2026-12-09T04:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 49,
+     "datetime": "2026-12-09T03:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 59,
+     "datetime": "2026-12-08T17:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 60,
+     "datetime": "2026-12-08T16:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 72,
+     "datetime": "2026-12-08T04:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 156,
+     "datetime": "2026-12-04T16:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    },
+    {
+     "hours": 168,
+     "datetime": "2026-12-04T04:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    }
+   ]
+  },
+  {
+   "page": "pull",
+   "url": "https://github.com/cli/cli/pull/15248",
+   "clock": "2026-12-11T00:00:00Z",
+   "labels": [
+    {
+     "hours": 1,
+     "datetime": "2026-12-10T23:00:00Z",
+     "relative": "1 hour ago",
+     "micro": "1h"
+    },
+    {
+     "hours": 12,
+     "datetime": "2026-12-10T12:00:00Z",
+     "relative": "12 hours ago",
+     "micro": "12h"
+    },
+    {
+     "hours": 20,
+     "datetime": "2026-12-10T04:00:00Z",
+     "relative": "20 hours ago",
+     "micro": "20h"
+    },
+    {
+     "hours": 21,
+     "datetime": "2026-12-10T03:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 23,
+     "datetime": "2026-12-10T01:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 24,
+     "datetime": "2026-12-10T00:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 25,
+     "datetime": "2026-12-09T23:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 28,
+     "datetime": "2026-12-09T20:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 35,
+     "datetime": "2026-12-09T13:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 36,
+     "datetime": "2026-12-09T12:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 47,
+     "datetime": "2026-12-09T01:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 48,
+     "datetime": "2026-12-09T00:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 49,
+     "datetime": "2026-12-08T23:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 59,
+     "datetime": "2026-12-08T13:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 60,
+     "datetime": "2026-12-08T12:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 72,
+     "datetime": "2026-12-08T00:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 156,
+     "datetime": "2026-12-04T12:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    },
+    {
+     "hours": 168,
+     "datetime": "2026-12-04T00:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    }
+   ]
+  },
+  {
+   "page": "issue",
+   "url": "https://github.com/stickerdaniel/sosie/issues/215",
+   "clock": "2026-12-11T23:30:00Z",
+   "labels": [
+    {
+     "hours": 1,
+     "datetime": "2026-12-11T22:30:00Z",
+     "relative": "1 hour ago",
+     "micro": "1h"
+    },
+    {
+     "hours": 12,
+     "datetime": "2026-12-11T11:30:00Z",
+     "relative": "12 hours ago",
+     "micro": "12h"
+    },
+    {
+     "hours": 20,
+     "datetime": "2026-12-11T03:30:00Z",
+     "relative": "20 hours ago",
+     "micro": "20h"
+    },
+    {
+     "hours": 21,
+     "datetime": "2026-12-11T02:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 23,
+     "datetime": "2026-12-11T00:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 24,
+     "datetime": "2026-12-10T23:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 25,
+     "datetime": "2026-12-10T22:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 28,
+     "datetime": "2026-12-10T19:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 35,
+     "datetime": "2026-12-10T12:30:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 36,
+     "datetime": "2026-12-10T11:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 47,
+     "datetime": "2026-12-10T00:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 48,
+     "datetime": "2026-12-09T23:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 49,
+     "datetime": "2026-12-09T22:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 59,
+     "datetime": "2026-12-09T12:30:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 60,
+     "datetime": "2026-12-09T11:30:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 72,
+     "datetime": "2026-12-08T23:30:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 156,
+     "datetime": "2026-12-05T11:30:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    },
+    {
+     "hours": 168,
+     "datetime": "2026-12-04T23:30:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    }
+   ]
+  },
+  {
+   "page": "issue",
+   "url": "https://github.com/stickerdaniel/sosie/issues/215",
+   "clock": "2026-12-11T04:00:00Z",
+   "labels": [
+    {
+     "hours": 1,
+     "datetime": "2026-12-11T03:00:00Z",
+     "relative": "1 hour ago",
+     "micro": "1h"
+    },
+    {
+     "hours": 12,
+     "datetime": "2026-12-10T16:00:00Z",
+     "relative": "12 hours ago",
+     "micro": "12h"
+    },
+    {
+     "hours": 20,
+     "datetime": "2026-12-10T08:00:00Z",
+     "relative": "20 hours ago",
+     "micro": "20h"
+    },
+    {
+     "hours": 21,
+     "datetime": "2026-12-10T07:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 23,
+     "datetime": "2026-12-10T05:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 24,
+     "datetime": "2026-12-10T04:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 25,
+     "datetime": "2026-12-10T03:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 28,
+     "datetime": "2026-12-10T00:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 35,
+     "datetime": "2026-12-09T17:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 36,
+     "datetime": "2026-12-09T16:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 47,
+     "datetime": "2026-12-09T05:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 48,
+     "datetime": "2026-12-09T04:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 49,
+     "datetime": "2026-12-09T03:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 59,
+     "datetime": "2026-12-08T17:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 60,
+     "datetime": "2026-12-08T16:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 72,
+     "datetime": "2026-12-08T04:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 156,
+     "datetime": "2026-12-04T16:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    },
+    {
+     "hours": 168,
+     "datetime": "2026-12-04T04:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    }
+   ]
+  },
+  {
+   "page": "issue",
+   "url": "https://github.com/stickerdaniel/sosie/issues/215",
+   "clock": "2026-12-11T00:00:00Z",
+   "labels": [
+    {
+     "hours": 1,
+     "datetime": "2026-12-10T23:00:00Z",
+     "relative": "1 hour ago",
+     "micro": "1h"
+    },
+    {
+     "hours": 12,
+     "datetime": "2026-12-10T12:00:00Z",
+     "relative": "12 hours ago",
+     "micro": "12h"
+    },
+    {
+     "hours": 20,
+     "datetime": "2026-12-10T04:00:00Z",
+     "relative": "20 hours ago",
+     "micro": "20h"
+    },
+    {
+     "hours": 21,
+     "datetime": "2026-12-10T03:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 23,
+     "datetime": "2026-12-10T01:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 24,
+     "datetime": "2026-12-10T00:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 25,
+     "datetime": "2026-12-09T23:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 28,
+     "datetime": "2026-12-09T20:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 35,
+     "datetime": "2026-12-09T13:00:00Z",
+     "relative": "yesterday",
+     "micro": "1d"
+    },
+    {
+     "hours": 36,
+     "datetime": "2026-12-09T12:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 47,
+     "datetime": "2026-12-09T01:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 48,
+     "datetime": "2026-12-09T00:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 49,
+     "datetime": "2026-12-08T23:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 59,
+     "datetime": "2026-12-08T13:00:00Z",
+     "relative": "2 days ago",
+     "micro": "2d"
+    },
+    {
+     "hours": 60,
+     "datetime": "2026-12-08T12:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 72,
+     "datetime": "2026-12-08T00:00:00Z",
+     "relative": "3 days ago",
+     "micro": "3d"
+    },
+    {
+     "hours": 156,
+     "datetime": "2026-12-04T12:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    },
+    {
+     "hours": 168,
+     "datetime": "2026-12-04T00:00:00Z",
+     "relative": "last week",
+     "micro": "1w"
+    }
+   ]
+  }
+ ]
+}

@@ -125,18 +125,22 @@ test("the pages hydrate under the CSP without a violation", async ({ page }) => 
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
+  const heroShows = (theme: "light" | "dark") =>
+    expect.poll(() => page.locator("img[data-hero]").evaluate((img: HTMLImageElement) => (img.complete && img.naturalWidth > 0 ? img.currentSrc : ""))).toMatch(new RegExp(`-${theme}\\.webp$`));
 
   await page.goto("/", { waitUntil: "networkidle" });
   const toggle = page.getByRole("switch", { name: "Dark theme" });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await heroShows("dark");
 
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await page.getByRole("radio", { name: "Light" }).click();
   await page.getByRole("tab", { name: "Windows" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("install.ps1");
+  await heroShows("light");
 
   expect(await page.evaluate(() => window.violations)).toEqual([]);
   expect(errors).toEqual([]);

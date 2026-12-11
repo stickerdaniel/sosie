@@ -8,7 +8,7 @@
   "light": "rgb(89, 99, 110)",
   "dark": "rgb(145, 152, 161)"
  },
- "excluded": "From 544 px a long editor can narrow the author column below the 105.8 px date label, which GitHub keeps on one line and sosie wraps. Beside Member and Author it also pushes the menu out of the header.",
+ "excluded": "From 544 px a 34-character editor beside Member and Author leaves the author column at most 14 px wide. At 800 px GitHub then runs the badges and the menu past the header, and at 600 px GitHub breaks a 34-character author into 25 lines and sosie into 26.",
  "cases": [
   {
    "width": 330,
@@ -2028,6 +2028,160 @@
   },
   {
    "width": 600,
+   "login": "octo",
+   "editor": "maximilian-alexander-humboldt-2024",
+   "labels": [
+    "Member"
+   ],
+   "header": {
+    "x": 0,
+    "y": 0,
+    "w": 566,
+    "h": 52.75
+   },
+   "avatar": {
+    "x": 8,
+    "y": 13.875,
+    "w": 24,
+    "h": 24
+   },
+   "author": {
+    "x": 40,
+    "y": 8,
+    "w": 28.719,
+    "h": 19.25
+   },
+   "edits": {
+    "x": 122.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "button": {
+    "x": 122.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "text": [
+    {
+     "x": 131.984,
+     "y": 9.25,
+     "w": 81.453,
+     "h": 17
+    },
+    {
+     "x": 213.438,
+     "y": 9.25,
+     "w": 225.578,
+     "h": 17
+    }
+   ],
+   "caret": {
+    "x": 443.016,
+    "y": 10,
+    "w": 16,
+    "h": 16
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 468.016,
+     "y": 8,
+     "w": 61.984,
+     "h": 20
+    }
+   ],
+   "menu": {
+    "x": 534,
+    "y": 4,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "width": 600,
+   "login": "octo",
+   "editor": "maximilian-alexander-humboldt-2024",
+   "labels": [
+    "Member",
+    "Author"
+   ],
+   "header": {
+    "x": 0,
+    "y": 0,
+    "w": 566,
+    "h": 91.25
+   },
+   "avatar": {
+    "x": 8,
+    "y": 33.125,
+    "w": 24,
+    "h": 24
+   },
+   "author": {
+    "x": 40,
+    "y": 8,
+    "w": 13.922,
+    "h": 57.75
+   },
+   "edits": {
+    "x": 61.922,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "button": {
+    "x": 61.922,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "text": [
+    {
+     "x": 70.922,
+     "y": 9.25,
+     "w": 81.453,
+     "h": 17
+    },
+    {
+     "x": 152.375,
+     "y": 9.25,
+     "w": 225.578,
+     "h": 17
+    }
+   ],
+   "caret": {
+    "x": 381.953,
+    "y": 10,
+    "w": 16,
+    "h": 16
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 406.953,
+     "y": 8,
+     "w": 61.984,
+     "h": 20
+    },
+    {
+     "text": "Author",
+     "x": 476.938,
+     "y": 8,
+     "w": 53.063,
+     "h": 20
+    }
+   ],
+   "menu": {
+    "x": 534,
+    "y": 4,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "width": 600,
    "login": "maximilian-alexander-humboldt-2024",
    "editor": "babakks",
    "labels": [],
@@ -2307,6 +2461,79 @@
    }
   },
   {
+   "width": 600,
+   "login": "maximilian-alexander-humboldt-2024",
+   "editor": "maximilian-alexander-humboldt-2024",
+   "labels": [
+    "Member"
+   ],
+   "header": {
+    "x": 0,
+    "y": 0,
+    "w": 566,
+    "h": 110.5
+   },
+   "avatar": {
+    "x": 8,
+    "y": 42.75,
+    "w": 24,
+    "h": 24
+   },
+   "author": {
+    "x": 40,
+    "y": 8,
+    "w": 74.984,
+    "h": 77
+   },
+   "edits": {
+    "x": 122.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "button": {
+    "x": 122.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "text": [
+    {
+     "x": 131.984,
+     "y": 9.25,
+     "w": 81.453,
+     "h": 17
+    },
+    {
+     "x": 213.438,
+     "y": 9.25,
+     "w": 225.578,
+     "h": 17
+    }
+   ],
+   "caret": {
+    "x": 443.016,
+    "y": 10,
+    "w": 16,
+    "h": 16
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 468.016,
+     "y": 8,
+     "w": 61.984,
+     "h": 20
+    }
+   ],
+   "menu": {
+    "x": 534,
+    "y": 4,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
    "width": 800,
    "login": "octo",
    "editor": "babakks",
@@ -2525,6 +2752,142 @@
   },
   {
    "width": 800,
+   "login": "octo",
+   "editor": "maximilian-alexander-humboldt-2024",
+   "labels": [],
+   "header": {
+    "x": 0,
+    "y": 0,
+    "w": 486,
+    "h": 55.5
+   },
+   "avatar": {
+    "x": 8,
+    "y": 15.25,
+    "w": 13.172,
+    "h": 24
+   },
+   "author": {
+    "x": 29.172,
+    "y": 8,
+    "w": 28.719,
+    "h": 19.25
+   },
+   "edits": {
+    "x": 112.969,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "button": {
+    "x": 112.969,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "text": [
+    {
+     "x": 121.969,
+     "y": 9.25,
+     "w": 81.453,
+     "h": 17
+    },
+    {
+     "x": 203.422,
+     "y": 9.25,
+     "w": 225.578,
+     "h": 17
+    }
+   ],
+   "caret": {
+    "x": 433,
+    "y": 10,
+    "w": 16,
+    "h": 16
+   },
+   "badges": [],
+   "menu": {
+    "x": 454,
+    "y": 4,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "width": 800,
+   "login": "octo",
+   "editor": "maximilian-alexander-humboldt-2024",
+   "labels": [
+    "Member"
+   ],
+   "header": {
+    "x": 0,
+    "y": 0,
+    "w": 486,
+    "h": 74.75
+   },
+   "avatar": {
+    "x": 8,
+    "y": 24.875,
+    "w": 2.813,
+    "h": 24
+   },
+   "author": {
+    "x": 18.813,
+    "y": 8,
+    "w": 16.172,
+    "h": 38.5
+   },
+   "edits": {
+    "x": 42.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "button": {
+    "x": 42.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "text": [
+    {
+     "x": 51.984,
+     "y": 9.25,
+     "w": 81.453,
+     "h": 17
+    },
+    {
+     "x": 133.438,
+     "y": 9.25,
+     "w": 225.578,
+     "h": 17
+    }
+   ],
+   "caret": {
+    "x": 363.016,
+    "y": 10,
+    "w": 16,
+    "h": 16
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 388.016,
+     "y": 8,
+     "w": 61.984,
+     "h": 20
+    }
+   ],
+   "menu": {
+    "x": 454,
+    "y": 4,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "width": 800,
    "login": "maximilian-alexander-humboldt-2024",
    "editor": "babakks",
    "labels": [],
@@ -2730,6 +3093,142 @@
      "x": 396.938,
      "y": 8,
      "w": 53.063,
+     "h": 20
+    }
+   ],
+   "menu": {
+    "x": 454,
+    "y": 4,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "width": 800,
+   "login": "maximilian-alexander-humboldt-2024",
+   "editor": "maximilian-alexander-humboldt-2024",
+   "labels": [],
+   "header": {
+    "x": 0,
+    "y": 0,
+    "w": 486,
+    "h": 113.25
+   },
+   "avatar": {
+    "x": 8,
+    "y": 44.125,
+    "w": 5.594,
+    "h": 24
+   },
+   "author": {
+    "x": 21.594,
+    "y": 8,
+    "w": 83.375,
+    "h": 77
+   },
+   "edits": {
+    "x": 112.969,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "button": {
+    "x": 112.969,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "text": [
+    {
+     "x": 121.969,
+     "y": 9.25,
+     "w": 81.453,
+     "h": 17
+    },
+    {
+     "x": 203.422,
+     "y": 9.25,
+     "w": 225.578,
+     "h": 17
+    }
+   ],
+   "caret": {
+    "x": 433,
+    "y": 10,
+    "w": 16,
+    "h": 16
+   },
+   "badges": [],
+   "menu": {
+    "x": 454,
+    "y": 4,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "width": 800,
+   "login": "maximilian-alexander-humboldt-2024",
+   "editor": "maximilian-alexander-humboldt-2024",
+   "labels": [
+    "Member"
+   ],
+   "header": {
+    "x": 0,
+    "y": 0,
+    "w": 486,
+    "h": 382.75
+   },
+   "avatar": {
+    "x": 8,
+    "y": 178.875,
+    "w": 1.188,
+    "h": 24
+   },
+   "author": {
+    "x": 17.188,
+    "y": 8,
+    "w": 17.797,
+    "h": 346.5
+   },
+   "edits": {
+    "x": 42.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "button": {
+    "x": 42.984,
+    "y": 4,
+    "w": 341.031,
+    "h": 28
+   },
+   "text": [
+    {
+     "x": 51.984,
+     "y": 9.25,
+     "w": 81.453,
+     "h": 17
+    },
+    {
+     "x": 133.438,
+     "y": 9.25,
+     "w": 225.578,
+     "h": 17
+    }
+   ],
+   "caret": {
+    "x": 363.016,
+    "y": 10,
+    "w": 16,
+    "h": 16
+   },
+   "badges": [
+    {
+     "text": "Member",
+     "x": 388.016,
+     "y": 8,
+     "w": 61.984,
      "h": 20
     }
    ],

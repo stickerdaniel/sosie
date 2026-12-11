@@ -934,6 +934,48 @@ fn issue_header(
     })
 }
 
+#[derive(Clone, Copy)]
+enum Slot<'a> {
+    Start,
+    Name,
+    Action,
+    Time,
+    Edited(&'a Edited),
+}
+
+pub(crate) fn flex_wrap<T: Copy>(
+    items: &[(T, f32, f32)],
+    width: f32,
+    gap: f32,
+) -> (Vec<(T, f32, f32)>, f32) {
+    let mut rows: Vec<Vec<(T, f32, f32)>> = Vec::new();
+    let mut used = 0.0;
+    for &item in items {
+        match rows.last_mut() {
+            Some(row) if used + gap + item.1 <= width => {
+                used += gap + item.1;
+                row.push(item);
+            }
+            _ => {
+                used = item.1;
+                rows.push(vec![item]);
+            }
+        }
+    }
+    let mut placed = Vec::with_capacity(items.len());
+    let mut top = 0.0;
+    for row in &rows {
+        let h = row.iter().map(|i| i.2).fold(0.0, f32::max);
+        let mut x = 0.0;
+        for &(item, w, item_h) in row {
+            placed.push((item, x, top + (h - item_h) / 2.0));
+            x += w + gap;
+        }
+        top += h + gap;
+    }
+    (placed, (top - gap).max(0.0))
+}
+
 fn pull_header(
     p: &mut Painter<'_>,
     c: &Comment<'_>,
@@ -970,63 +1012,42 @@ fn pull_header(
     let right = 16.0 + badge_width + 8.0 + control.w;
     let h3_x = 17.0;
     let h3_w = width - 2.0 - 2.0 * 16.0 - right;
-    let (mut rows, mut cursor) = match viewport < MEDIUM {
-        true => (vec![0.0_f32], 0.0),
-        false => (Vec::new(), f32::INFINITY),
-    };
     let edited = match c.edited {
         true => Some(Edited::new(p, chrome)?),
         false => None,
     };
-    let items = 3 + usize::from(edited.is_some());
-    let mut placed = Vec::with_capacity(items);
-    for k in 0..items {
-        let (w, h) = match (k, &edited) {
-            (0, _) => (signed.width, signed.laid.height),
-            (1, _) => (action.width, line),
-            (2, _) => (time.width, line),
-            (_, e) => (e.as_ref().map_or(0.0, Edited::width), line),
-        };
-        let at = cursor + PULL_GAP;
-        match rows.last_mut() {
-            Some(row) if at + w <= h3_w => {
-                *row = row.max(h);
-                placed.push((at, rows.len() - 1, h));
-                cursor = at + w;
-            }
-            _ => {
-                let (w, h) = match k == 0 && w > h3_w {
-                    true => {
-                        let fit = h3_w.max(1.0);
-                        signed = name.lay(p, chrome, rules::STRONG_WEIGHT, fit)?;
-                        (fit, signed.laid.height)
-                    }
-                    false => (w, h),
-                };
-                rows.push(h);
-                placed.push((0.0, rows.len() - 1, h));
-                cursor = w;
-            }
-        }
+    let full = signed.width;
+    if full > h3_w {
+        signed = name.lay(p, chrome, rules::STRONG_WEIGHT, h3_w.max(1.0))?;
     }
-    let mut row_tops = Vec::with_capacity(rows.len());
-    let mut at = 1.0 + 8.0;
-    for h in &rows {
-        row_tops.push(at);
-        at += h + PULL_GAP;
+    let mut items = Vec::with_capacity(5);
+    if viewport < MEDIUM {
+        items.push((Slot::Start, 0.0, 0.0));
     }
-    let h3_h = at - PULL_GAP - 1.0 + 8.0;
+    items.push((Slot::Name, full, signed.laid.height));
+    items.push((Slot::Action, action.width, line));
+    items.push((Slot::Time, time.width, line));
+    if let Some(e) = &edited {
+        items.push((Slot::Edited(e), e.width(), line));
+    }
+    let (placed, content_h) = flex_wrap(&items, h3_w, PULL_GAP);
+    let h3_h = content_h + 2.0 * 8.0;
     let inner = h3_h.max(control.h);
-    let top = |k: usize| {
-        let (_, r, h) = placed[k];
-        row_tops[r] + (rows[r] - h) / 2.0
-    };
-    name.paint(p, &signed, h3_x + placed[0].0, top(0), chrome);
-    for (k, t, role, text) in [
-        (1, &action, Role::Action, "commented"),
-        (2, &time, Role::Time, label_text.as_str()),
-    ] {
-        let (x, y) = (h3_x + placed[k].0, top(k));
+    for (slot, x, y) in placed {
+        let (x, y) = (h3_x + x, 1.0 + 8.0 + y);
+        let (t, role, text) = match slot {
+            Slot::Start => continue,
+            Slot::Name => {
+                name.paint(p, &signed, x, y, chrome);
+                continue;
+            }
+            Slot::Edited(e) => {
+                e.paint(p, x, y, chrome);
+                continue;
+            }
+            Slot::Action => (&action, Role::Action, "commented"),
+            Slot::Time => (&time, Role::Time, label_text.as_str()),
+        };
         let underline = (role == Role::Time).then_some((14.0, chrome.muted));
         p.paint_text(t, x, y, underline);
         p.part(
@@ -1039,9 +1060,6 @@ fn pull_header(
             },
             text,
         );
-    }
-    if let Some(e) = &edited {
-        e.paint(p, h3_x + placed[3].0, top(3), chrome);
     }
     p.part(Role::Control, control, "");
     let mut xs = Vec::with_capacity(labels.widths.len());

@@ -1,7 +1,7 @@
 use super::code::{RowKind, Suggestion};
 use super::comment::{
-    box_width, lay, outline, side_badges, Byname, Chrome, CommentError, Edited, Labels, Page,
-    Painter, Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, SMALL,
+    box_width, flex_wrap, lay, outline, side_badges, Byname, Chrome, CommentError, Edited, Labels,
+    Page, Painter, Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, NAME_CONTENT, SMALL,
 };
 use super::markdown::{
     code_inlines, line_boxes, render_markdown_with, CodeInlines, Geometry, LineBox, MediaSpent,
@@ -361,6 +361,14 @@ fn styled(text: &str, style: TextStyle) -> Inline {
         text: text.to_string(),
         style,
     }
+}
+
+#[derive(Clone, Copy)]
+enum Head<'a> {
+    Avatar,
+    Author,
+    Action,
+    Edited(&'a Edited),
 }
 
 struct Byline {
@@ -1449,52 +1457,71 @@ pub fn render_review(
             let badges = ctx.badges(review.author.badges);
             let labels = Labels::new(&p, &badges, chrome.fg, 18.0)?;
             let inner_right = width - 1.0 - BOX_INSET;
-            let avatar_w = if wide {
-                0.0
-            } else {
-                AVATAR + AVATAR_GAP + FLEX_GAP
-            };
             let h3_w = (inner_right - h3_x - right_block(&labels)).max(1.0);
             let name = Byname::new(&p, review.author.login, review.author.badges, chrome)?;
-            let head = name_action(
-                &p,
-                chrome,
-                &name,
-                "left a comment",
-                (h3_w - avatar_w).max(1.0),
-            )?;
-            let text_h = head.laid.height.max(LINE);
-            let row_h = text_h.max(if wide { 0.0 } else { AVATAR });
+            let mut author = name.lay(&p, chrome, rules::STRONG_WEIGHT, f32::INFINITY)?;
+            let full = author.width;
+            if full > h3_w {
+                author = name.lay(&p, chrome, rules::STRONG_WEIGHT, h3_w)?;
+            }
+            let muted = p.style(14.0, LINE, 400, chrome.muted);
+            let mut action = p.text("left a comment", muted.clone(), muted.clone())?;
+            let action_full = action.width;
+            if action_full > h3_w {
+                action = lay(
+                    &p,
+                    &[styled("left a comment", muted.clone())],
+                    muted,
+                    h3_w,
+                    OverflowWrap::Normal,
+                    WordBreak::Normal,
+                )?;
+            }
             let edited = match review.edited {
                 true => Some(Edited::new(&p, chrome)?),
                 false => None,
             };
-            let last = head.laid.lines.last();
-            let end = avatar_w + last.map_or(0.0, |l| l.advance) + FLEX_GAP;
-            let wrapped = edited.as_ref().is_some_and(|e| end + e.width() > h3_w);
-            let content_h = match wrapped {
-                true => row_h + FLEX_GAP + LINE,
-                false => row_h,
-            };
-            let h3_h = 2.0 * H3_PADDING + content_h;
+            let mut items = Vec::with_capacity(4);
             if !wide {
-                avatar_image(
-                    &mut p,
-                    avatar.as_ref(),
-                    chrome,
-                    name.avatar_radius(AVATAR),
-                    h3_x,
-                    top + 1.0 + H3_PADDING,
-                );
+                items.push((Head::Avatar, AVATAR + AVATAR_GAP, AVATAR));
             }
-            let head_top = top + 1.0 + H3_PADDING + (row_h - text_h) / 2.0;
-            name.paint(&mut p, &head, h3_x + avatar_w, head_top, chrome);
+            items.push((Head::Author, full, author.laid.height.max(LINE)));
+            items.push((Head::Action, action_full, action.laid.height.max(LINE)));
             if let Some(e) = &edited {
-                let (x, y) = match wrapped {
-                    true => (h3_x, top + 1.0 + H3_PADDING + row_h + FLEX_GAP),
-                    false => (h3_x + end, head_top + last.map_or(0.0, |l| l.top)),
-                };
-                e.paint(&mut p, x, y, chrome);
+                items.push((Head::Edited(e), e.width(), LINE));
+            }
+            let (placed, content_h) = flex_wrap(&items, h3_w, FLEX_GAP);
+            let h3_h = 2.0 * H3_PADDING + content_h;
+            let flex_top = top + 1.0 + H3_PADDING;
+            for (head, x, y) in placed {
+                let (x, y) = (h3_x + x, flex_top + y);
+                match head {
+                    Head::Avatar => avatar_image(
+                        &mut p,
+                        avatar.as_ref(),
+                        chrome,
+                        name.avatar_radius(AVATAR),
+                        x,
+                        y,
+                    ),
+                    Head::Author => name.paint(&mut p, &author, x, y, chrome),
+                    Head::Action => {
+                        p.paint_text(&action, x, y, None);
+                        for l in &action.laid.lines {
+                            p.part(
+                                Role::Action,
+                                Rect {
+                                    x,
+                                    y: y + l.top + (LINE - NAME_CONTENT) / 2.0,
+                                    w: l.advance,
+                                    h: NAME_CONTENT,
+                                },
+                                action.laid.text[l.range.clone()].trim(),
+                            );
+                        }
+                    }
+                    Head::Edited(e) => e.paint(&mut p, x, y, chrome),
+                }
             }
             let header_h = h3_h.max(BOX_HEADER) + 1.0;
             badge_row(
@@ -1503,7 +1530,7 @@ pub fn render_review(
                 &labels,
                 &badges,
                 inner_right,
-                top + 1.0 + (header_h - 1.0) / 2.0,
+                top + 1.0 + H3_PADDING + LINE / 2.0,
             );
             let header = Rect {
                 x: 1.0,

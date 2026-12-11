@@ -232,6 +232,19 @@ fn renamed(target: &Target, repo: &Repo, warnings: &mut Vec<Note>) {
     }
 }
 
+fn copilot<'a>(comments: impl IntoIterator<Item = &'a Value>, warnings: &mut Vec<Note>) {
+    warnings.extend(
+        comments
+            .into_iter()
+            .filter(|c| c["is_copilot_code_review"] == true)
+            .filter_map(|c| c["path"].as_str())
+            .map(|path| Note {
+                code: WarningCode::CopilotSuggestionUnsupported,
+                element: path.to_string(),
+            }),
+    );
+}
+
 fn html(value: &Value, url: &str) -> Result<String, ResolveError> {
     let html = match field(value, &["body_html"]) {
         Some(Value::Null) => String::new(),
@@ -549,6 +562,7 @@ fn review_comment(
         })?
         .into();
     let listed = listed(session, &repo, target, |_| false, |_| EARLIER_CORE_CALLS)?;
+    copilot([&comment], &mut warnings);
     let replies = listed.replies_to(id.get());
     let (earlier, diff) = match &head {
         Some(spec) => (current(spec, id.get(), replies), Diff::Head(&as_placed)),
@@ -936,6 +950,7 @@ fn review(
             });
         }
     }
+    copilot(listed.mine.iter().map(|(_, c)| c), &mut warnings);
     let repo_name = repo.to_string();
     let pull_url = format!("{API}/repos/{repo_name}/pulls/{}", target.number);
     session.leaves(&pull_url, 1 + listed.mine.len() as u32 + tail)?;

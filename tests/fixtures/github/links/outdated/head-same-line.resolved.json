@@ -15,6 +15,10 @@
     "origin": "posted",
     "warnings": [
       {
+        "code": "copilot-suggestion-unsupported",
+        "element": "pkg/cmd/issue/develop/develop_test.go"
+      },
+      {
         "code": "header-special-unsupported",
         "element": "header"
       }

@@ -1644,3 +1644,32 @@ fn unreviewed_markup_in_the_highlighter_answer_becomes_a_loss_note() {
         );
     }
 }
+
+#[test]
+fn a_copilot_code_review_comment_warns_that_its_page_parts_are_missing() {
+    let f = fixture("r1-one-line");
+    let id = comment_id(&f);
+    let path = f.comment["path"].as_str().unwrap();
+    let canary = |copilot: bool| {
+        let canary = Canary::new(Spans::Always);
+        canary.edit_comment(id, |c| {
+            assert_eq!(c["is_copilot_code_review"], json!(false));
+            c["is_copilot_code_review"] = json!(copilot);
+        });
+        canary
+    };
+    let review = canary(false).comments.borrow()[&id]["pull_request_review_id"]
+        .as_u64()
+        .unwrap();
+    for (copilot, want) in [(false, vec![]), (true, vec![path.to_string()])] {
+        let c = by_link(&canary(copilot), &link_of(id)).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(notes(&c, "copilot-suggestion-unsupported"), want, "comment");
+        let r = by_review_link(&canary(copilot), &review_link(review))
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            review_notes(&r, "copilot-suggestion-unsupported"),
+            want,
+            "review"
+        );
+    }
+}

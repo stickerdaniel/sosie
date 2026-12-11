@@ -67,6 +67,7 @@ codes! {
     AvatarColumnUnsupported = "avatar-column-unsupported" => Loss,
     AuthorAssociationUnknown = "author-association-unknown" => Loss,
     HeaderSpecialUnsupported = "header-special-unsupported" => Loss,
+    CopilotSuggestionUnsupported = "copilot-suggestion-unsupported" => Loss,
     ThreadStateUnknown = "thread-state-unknown" => Loss,
     OutdatedHunkPartial = "outdated-hunk-partial" => Loss,
     ReactionsUnknown = "reactions-unknown" => Loss,

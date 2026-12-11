@@ -1,0 +1,356 @@
+{
+ "source": "The posted body_html of https://github.com/neovim/neovim/issues/33482#issuecomment-2805049868 (equal to the POST /markdown answer, mode gfm, context neovim/neovim) on 2026-12-12; github is that comment read logged out in sosie-ref:stage0 (Chromium 141.0.7390.37) at dpr 2 per theme and viewport width, by getBoundingClientRect and computed styles relative to the comment's markdown-body. box is the div.Box, header the div.Box-header, file and range its two p, rows each tr with the right edge of the line number (td minus its right padding) and the left edge of the first code text box, after the paragraph after the snippet. From scratch probe issue-189/measure.mjs",
+ "cases": [
+  {
+   "key": "neovim-fs-lua",
+   "page": "https://github.com/neovim/neovim/issues/33482#issuecomment-2805049868",
+   "bodyHtml": "<blockquote>\n<p dir=\"auto\">It can be fixed by removing the <code class=\"notranslate\">_fast</code> argument.</p>\n</blockquote>\n<p dir=\"auto\">That arg only exists for loader :-} <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/neovim/neovim/commit/dcdefd042840c7a6db5dce2963ac23c45a5287da/hovercard\" href=\"https://github.com/neovim/neovim/commit/dcdefd042840c7a6db5dce2963ac23c45a5287da\"><tt>dcdefd0</tt></a></p>\n<p dir=\"auto\">however <code class=\"notranslate\">path_resolve_dot</code> was the main cost, so we could try just removing this <code class=\"notranslate\">_fast</code> condition: </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629-L630\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n        Lines 629 to 630\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n\n        <tr class=\"border-0\">\n          <td id=\"L630\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"630\"></td>\n          <td id=\"LC630\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\">   <span class=\"pl-smi\">double_slash</span> <span class=\"pl-k\">=</span> <span class=\"pl-smi\">vim</span>.<span class=\"pl-c1\">startswith</span>(<span class=\"pl-smi\">path</span>, <span class=\"pl-s\"><span class=\"pl-pds\">'</span>//<span class=\"pl-pds\">'</span></span>) <span class=\"pl-k\">and</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">vim</span>.<span class=\"pl-c1\">startswith</span>(<span class=\"pl-smi\">path</span>, <span class=\"pl-s\"><span class=\"pl-pds\">'</span>///<span class=\"pl-pds\">'</span></span>) </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">does that fix the issue?</p>",
+   "github": {
+    "light-390": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 0,
+      "y": 177.438,
+      "w": 324,
+      "h": 92.484
+     },
+     "border": [
+      209,
+      217,
+      224
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       246,
+       248,
+       250
+      ]
+     },
+     "file": {
+      "y": 186.438,
+      "x": 17,
+      "color": [
+       9,
+       105,
+       218
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 201.438,
+      "h": 17.484,
+      "text": "Lines 629 to 630 in 2f8fb4f",
+      "color": [
+       89,
+       99,
+       110
+      ],
+      "sha": {
+       "color": [
+        31,
+        35,
+        40
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 227.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        89,
+        99,
+        110
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        31,
+        35,
+        40
+       ]
+      },
+      {
+       "y": 247.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        89,
+        99,
+        110
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        31,
+        35,
+        40
+       ]
+      }
+     ],
+     "after": 285.922
+    },
+    "dark-390": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 0,
+      "y": 177.438,
+      "w": 324,
+      "h": 92.484
+     },
+     "border": [
+      61,
+      68,
+      77
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       21,
+       27,
+       35
+      ]
+     },
+     "file": {
+      "y": 186.438,
+      "x": 17,
+      "color": [
+       68,
+       147,
+       248
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 201.438,
+      "h": 17.484,
+      "text": "Lines 629 to 630 in 2f8fb4f",
+      "color": [
+       145,
+       152,
+       161
+      ],
+      "sha": {
+       "color": [
+        240,
+        246,
+        252
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 227.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        145,
+        152,
+        161
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        240,
+        246,
+        252
+       ]
+      },
+      {
+       "y": 247.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        145,
+        152,
+        161
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        240,
+        246,
+        252
+       ]
+      }
+     ],
+     "after": 285.922
+    },
+    "light-800": {
+     "bodyWidth": 454,
+     "box": {
+      "x": 0,
+      "y": 135.438,
+      "w": 454,
+      "h": 92.484
+     },
+     "border": [
+      209,
+      217,
+      224
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       246,
+       248,
+       250
+      ]
+     },
+     "file": {
+      "y": 144.438,
+      "x": 17,
+      "color": [
+       9,
+       105,
+       218
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 159.438,
+      "h": 17.484,
+      "text": "Lines 629 to 630 in 2f8fb4f",
+      "color": [
+       89,
+       99,
+       110
+      ],
+      "sha": {
+       "color": [
+        31,
+        35,
+        40
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 185.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        89,
+        99,
+        110
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        31,
+        35,
+        40
+       ]
+      },
+      {
+       "y": 205.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        89,
+        99,
+        110
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        31,
+        35,
+        40
+       ]
+      }
+     ],
+     "after": 243.922
+    },
+    "dark-800": {
+     "bodyWidth": 454,
+     "box": {
+      "x": 0,
+      "y": 135.438,
+      "w": 454,
+      "h": 92.484
+     },
+     "border": [
+      61,
+      68,
+      77
+     ],
+     "header": {
+      "h": 50.484,
+      "background": [
+       21,
+       27,
+       35
+      ]
+     },
+     "file": {
+      "y": 144.438,
+      "x": 17,
+      "color": [
+       68,
+       147,
+       248
+      ],
+      "weight": 600,
+      "size": 12.0
+     },
+     "range": {
+      "y": 159.438,
+      "h": 17.484,
+      "text": "Lines 629 to 630 in 2f8fb4f",
+      "color": [
+       145,
+       152,
+       161
+      ],
+      "sha": {
+       "color": [
+        240,
+        246,
+        252
+       ],
+       "size": 10.8
+      }
+     },
+     "rows": [
+      {
+       "y": 185.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        145,
+        152,
+        161
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        240,
+        246,
+        252
+       ]
+      },
+      {
+       "y": 205.922,
+       "h": 20,
+       "numberRight": 38.609,
+       "numberColor": [
+        145,
+        152,
+        161
+       ],
+       "codeX": 70.609,
+       "codeColor": [
+        240,
+        246,
+        252
+       ]
+      }
+     ],
+     "after": 243.922
+    }
+   }
+  }
+ ]
+}

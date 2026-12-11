@@ -744,6 +744,16 @@ const SUGGESTION_NUMBER_PADDING_RIGHT: f32 = 8.0;
 const SUGGESTION_MARKER_X: f32 = 8.0;
 const SUGGESTION_RADIUS: f32 = 6.0;
 const SUGGESTION_MARK_RADIUS: f32 = 3.0;
+const PERMALINK_MARGIN: f32 = 8.0;
+const PERMALINK_SIZE: f32 = 12.0;
+const PERMALINK_LINE_HEIGHT: f32 = 1.25;
+const PERMALINK_HEADER_PADDING: [f32; 2] = [8.0, 16.0];
+const PERMALINK_RADIUS: f32 = 6.0;
+const PERMALINK_CODE_LINE: f32 = 20.0;
+const PERMALINK_CELL_PADDING: f32 = 16.0;
+const PERMALINK_NUMBER_WIDTH: f32 = 50.0;
+const PERMALINK_SHA_SIZE: f64 = 0.9;
+const PERMALINK_TAB: u32 = 8;
 
 const TASK_MIXED_INDENT: f32 = 5.0;
 const REORDER_TASK_OVERHANG: f32 = 15.0;
@@ -1064,6 +1074,9 @@ impl<'a> Engine<'a> {
                 self.record(id, Dispatch::Fallback(WarningCode::SuggestionUnresolved));
                 return self.pre(id, &ctx, x, w, flow, zero_bottom, true);
             }
+            "div" if self.tree.has_class(id, "Box") => {
+                return self.permalink(id, &ctx, x, w, flow, (zero_top, zero_bottom));
+            }
             "div" if self.tree.has_class(id, "js-suggested-changes-blob") => {
                 self.record(id, Dispatch::Drawn);
                 let parent = markup::element_key(self.tree, id);
@@ -1288,7 +1301,10 @@ impl<'a> Engine<'a> {
         }
         let top = top.unwrap_or_else(|| self.geometry.blocks[index].rect.y);
         let bottom_edge = pb > 0.0 || bb > 0.0;
-        let (top, bottom) = if bottom_edge || top.is_nan() {
+        let (top, bottom) = if top.is_nan() && !bottom_edge {
+            let t = flow.y + flow.margin;
+            (t, t)
+        } else if bottom_edge || top.is_nan() {
             let t = if top.is_nan() {
                 self.resolve(flow)
             } else {
@@ -2015,6 +2031,235 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    fn child_with_class(&self, id: NodeId, class: &str) -> Option<NodeId> {
+        self.tree
+            .children(id)
+            .iter()
+            .copied()
+            .find(|&k| self.tree.has_class(k, class))
+    }
+
+    fn permalink(
+        &mut self,
+        id: NodeId,
+        parent: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+        (zero_top, zero_bottom): (bool, bool),
+    ) -> Result<(), MarkdownError> {
+        let header = self.child_with_class(id, "Box-header");
+        let body = self.child_with_class(id, "Box-body");
+        let (Some(header), Some(body)) = (header, body) else {
+            return self.fallback(id, parent, x, w, flow);
+        };
+        let lines: Vec<NodeId> = self
+            .tree
+            .children(header)
+            .iter()
+            .copied()
+            .filter(|&k| self.tree.name(k) == Some("p"))
+            .collect();
+        let rows = code::parse_blob(self.tree, body).rows;
+        if lines.is_empty() || rows.is_empty() {
+            return self.fallback(id, parent, x, w, flow);
+        }
+        let s = self.scale;
+        if !zero_top {
+            flow.margin = flow.margin.max(PERMALINK_MARGIN * s);
+        }
+        let top = self.resolve(flow);
+        let index = self.open_box("div.Box", x, w, top);
+        let paint_at = self.items.len();
+        self.record(id, Dispatch::Drawn);
+        let mut head = parent.clone();
+        head.font = Font::Sans;
+        head.size = PERMALINK_SIZE * s;
+        head.line_height = LineHeight::Factor(PERMALINK_LINE_HEIGHT);
+        head.weight = 400;
+        head.italic = false;
+        head.color = self.pal.fg;
+        head.ws = WhiteSpace::Normal;
+        head.syntax.clear();
+        head.background = None;
+        head.decorations = Decorations::default();
+        head.shift = 0.0;
+        head.block = "p";
+        let [pad_y, pad_x] = PERMALINK_HEADER_PADDING.map(|v| v * s);
+        let text_x = x + 1.0 + pad_x;
+        let text_w = (w - 2.0 - 2.0 * pad_x).max(0.0);
+        let mut y = top + 1.0 + pad_y;
+        for p in lines {
+            self.record(p, Dispatch::Drawn);
+            let mut c = head.clone();
+            if self.tree.has_class(p, "text-bold") {
+                c.weight = rules::STRONG_WEIGHT;
+            }
+            if self.tree.has_class(p, "color-fg-muted") {
+                c.color = self.pal.muted;
+            }
+            let mut para = Para::default();
+            for &k in self.tree.children(p) {
+                self.inline(k, &c, &mut para);
+            }
+            let laid = self.lay(&para, &c, text_w, OverflowWrap::Anywhere)?;
+            self.paint(&laid, &para, text_x, y);
+            self.record_lines("p", &laid, text_x);
+            y += laid.height;
+        }
+        let header_h = y + pad_y + 1.0 - top;
+        let mut under = vec![
+            Item::Fill {
+                shape: Shape {
+                    rect: self.snapped(Rect {
+                        x,
+                        y: top,
+                        w,
+                        h: header_h,
+                    }),
+                    radii: Radii {
+                        tl: PERMALINK_RADIUS * s,
+                        tr: PERMALINK_RADIUS * s,
+                        br: 0.0,
+                        bl: 0.0,
+                    },
+                },
+                color: self.pal.pre_background,
+            },
+            Item::Fill {
+                shape: Shape {
+                    rect: self.snapped(Rect {
+                        x,
+                        y: top + header_h - 1.0,
+                        w,
+                        h: 1.0,
+                    }),
+                    radii: Radii::default(),
+                },
+                color: self.diff.border,
+            },
+        ];
+        let mut code = parent.clone();
+        code.font = Font::Mono;
+        code.size = PERMALINK_SIZE * s;
+        code.line_height = LineHeight::Factor(PERMALINK_CODE_LINE / PERMALINK_SIZE);
+        code.weight = 400;
+        code.italic = false;
+        code.color = self.pal.fg;
+        code.ws = WhiteSpace::Pre;
+        code.tab = PERMALINK_TAB;
+        code.syntax.clear();
+        code.background = None;
+        code.decorations = Decorations::default();
+        code.shift = 0.0;
+        code.block = "td";
+        let mut numbers = Vec::new();
+        for row in &rows {
+            let mut num = Para::default();
+            if let Some(n) = row.number {
+                let mut c = code.clone();
+                c.color = self.pal.muted;
+                self.text(&n.to_string(), &c, &mut num);
+            }
+            let laid = self.lay(&num, &code, f32::MAX, OverflowWrap::Normal)?;
+            numbers.push((num, laid));
+        }
+        let cell = PERMALINK_CELL_PADDING * s;
+        let widest = numbers
+            .iter()
+            .filter_map(|(_, l)| l.lines.first().map(|l| l.advance))
+            .fold(0.0, f32::max);
+        let num_w = (PERMALINK_NUMBER_WIDTH * s).max(widest + 2.0 * cell);
+        let table = Rect {
+            x: x + 1.0,
+            y: top + header_h,
+            w: (w - 2.0).max(0.0),
+            h: rows.len() as f32 * PERMALINK_CODE_LINE * s,
+        };
+        let code_x = table.x + num_w + cell;
+        let limit = table.x + table.w;
+        let mut clipped = 0;
+        let mut y = table.y;
+        for (row, (num, nl)) in rows.iter().zip(numbers) {
+            let nw = nl.lines.first().map_or(0.0, |l| l.advance);
+            self.paint(&nl, &num, table.x + num_w - cell - nw, y);
+            self.record_lines("td.blob-num", &nl, table.x + num_w - cell - nw);
+            let para = self.code_para(row, &code, self.pal.fg)?;
+            let laid = self.lay(&para, &code, f32::MAX, OverflowWrap::Normal)?;
+            if laid
+                .lines
+                .iter()
+                .any(|l| l.segments.iter().any(|g| code_x + g.x1 > limit + 0.01))
+            {
+                clipped += 1;
+            }
+            self.items.push(Item::ClipText { rect: Some(table) });
+            let start = self.items.len();
+            self.paint_with(&laid, &para, code_x, y, true);
+            for item in &mut self.items[start..] {
+                *item = clip_fill(item.clone(), table);
+            }
+            self.items.push(Item::ClipText { rect: None });
+            self.record_lines("td", &laid, code_x);
+            y += PERMALINK_CODE_LINE * s;
+        }
+        under.push(Item::Fill {
+            shape: Shape {
+                rect: self.snapped(Rect {
+                    x: table.x,
+                    y,
+                    w: table.w,
+                    h: 1.0,
+                }),
+                radii: Radii::default(),
+            },
+            color: self.diff.border,
+        });
+        let height = y + 2.0 - top;
+        under.push(Item::Border {
+            shape: Shape {
+                rect: self.snapped(Rect {
+                    x,
+                    y: top,
+                    w,
+                    h: height,
+                }),
+                radii: Radii::all(PERMALINK_RADIUS * s),
+            },
+            width: 1.0,
+            color: self.diff.border,
+        });
+        self.underlay(paint_at, under);
+        let key = markup::element_key(self.tree, id);
+        for k in self.descendants(id) {
+            let drawn = ["blob-num", "blob-code-inner"]
+                .iter()
+                .any(|c| self.tree.has_class(k, c));
+            self.record(
+                k,
+                if drawn {
+                    Dispatch::Drawn
+                } else {
+                    Dispatch::Consumed {
+                        parent: key.clone(),
+                    }
+                },
+            );
+        }
+        if clipped > 0 {
+            self.clipped += clipped;
+            self.warn_clipped("table");
+        }
+        self.geometry.blocks[index].rect.h = height;
+        flow.y = top + height;
+        flow.margin = if zero_bottom {
+            0.0
+        } else {
+            PERMALINK_MARGIN * s
+        };
+        Ok(())
+    }
+
     fn inline_pre(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) {
         match self.tree.node(id) {
             Node::Text(t) => {
@@ -2199,6 +2444,11 @@ impl<'a> Engine<'a> {
                 }
                 if self.tree.has_class(id, "commit-link") {
                     c.weight = 400;
+                }
+                if self.tree.has_class(id, "commit-tease-sha") {
+                    c.color = self.pal.fg;
+                    c.font = Font::Mono;
+                    c.size = (f64::from(ctx.size) * PERMALINK_SHA_SIZE) as f32;
                 }
                 c.decorations.underline = Some(Underline {
                     color: c.color,

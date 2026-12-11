@@ -32,6 +32,7 @@ enum Shape {
     Wrapper,
     Clipboard,
     Blob,
+    Permalink,
     Table,
     Task,
     Empty,
@@ -216,6 +217,7 @@ const OCTICON: &[(&str, Value)] = &[
     ("data-view-component", Value::Exact(&["true"])),
 ];
 const BLOB: &str = "div.js-suggested-changes-blob";
+const PERMALINK: &str = "div.Box";
 
 use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
@@ -395,10 +397,39 @@ const REGISTRY: &[Entry] = &[
     .block()
     .shape(Shape::Table),
     Entry::new("thead", Drawn, &["table"]).block(),
-    Entry::new("tbody", Drawn, &["table", "table.d-table"]).block(),
+    Entry::new(
+        "tbody",
+        Drawn,
+        &["table", "table.d-table", "table.js-file-line-container"],
+    )
+    .block(),
     Entry::new("tr", Drawn, &["thead", "tbody"]).block(),
     Entry::new("th", Drawn, &["tr"]).attrs(CELL).block(),
     Entry::new("td", Drawn, &["tr"]).attrs(CELL).block(),
+    Entry::new(PERMALINK, Drawn, FLOW)
+        .classes(&["Box--condensed", "my-2"])
+        .block()
+        .shape(Shape::Permalink),
+    Entry::new("div.Box-header", Consumed, &[PERMALINK])
+        .classes(&["f6"])
+        .block(),
+    Entry::new("p.mb-0", Drawn, &["div.Box-header"])
+        .classes(&["text-bold", "color-fg-muted"])
+        .block(),
+    Entry::new("a.commit-tease-sha", Drawn, &["p.mb-0"])
+        .classes(&["Link--inTextBlock"])
+        .attrs(&[("href", Value::Url), ("data-pjax", Value::Exact(&["true"]))]),
+    Entry::new("div.Box-body", Consumed, &[PERMALINK])
+        .classes(&["p-0", "blob-wrapper", "blob-wrapper-embedded", "data"])
+        .attrs(&[("itemprop", Value::Exact(&["text"]))])
+        .block(),
+    Entry::new("table.js-file-line-container", Consumed, &["div.Box-body"])
+        .classes(&["highlight", "tab-size", "mb-0"])
+        .attrs(&[
+            ("data-tab-size", Value::Integer),
+            ("data-paste-markdown-skip", Value::Flag),
+        ])
+        .block(),
     Entry::new(BLOB, Drawn, FLOW)
         .classes(&[
             "my-2",
@@ -448,8 +479,11 @@ const REGISTRY: &[Entry] = &[
             "px-2",
             "py-1",
             "lh-default",
+            "tmp-px-3",
+            "py-0",
+            "color-bg-default",
         ])
-        .attrs(&[("data-line-number", Value::LineNumber)])
+        .attrs(&[("data-line-number", Value::LineNumber), ("id", Value::Text)])
         .block()
         .shape(Shape::Empty),
     Entry::new("td.blob-code-inner", Drawn, &["tr.border-0"])
@@ -463,7 +497,13 @@ const REGISTRY: &[Entry] = &[
             "js-blob-code-deletion",
             "blob-code-marker-addition",
             "blob-code-marker-deletion",
+            "blob-code",
+            "tmp-px-3",
+            "py-0",
+            "color-bg-default",
+            "js-file-line",
         ])
+        .attrs(&[("id", Value::Text)])
         .block(),
     Entry::new("strong", Drawn, INLINE),
     Entry::new("b", Drawn, INLINE),
@@ -524,6 +564,7 @@ const REGISTRY: &[Entry] = &[
             "s",
             "strike",
             "sup",
+            "p.mb-0",
         ],
     )
     .attrs(LINK),
@@ -1196,6 +1237,39 @@ fn blob(items: &[Item]) -> bool {
         })
 }
 
+fn permalink(items: &[Item]) -> bool {
+    let [head, body] = items else {
+        return false;
+    };
+    let lines = el(head, "div.Box-header").is_some_and(|lines| match lines {
+        [file, range] => {
+            el(file, "p.mb-0").is_some_and(|f| matches!(f, [a] if el(a, "a") == Some(&[Item::Text])))
+                && el(range, "p.mb-0").is_some_and(|r| {
+                    matches!(r, [Item::Text, sha] if el(sha, "a.commit-tease-sha") == Some(&[Item::Text]))
+                })
+        }
+        _ => false,
+    });
+    let rows = el(body, "div.Box-body")
+        .and_then(|b| match b {
+            [t] => el(t, "table.js-file-line-container"),
+            _ => None,
+        })
+        .and_then(|t| match t {
+            [b] => el(b, "tbody"),
+            _ => None,
+        });
+    lines
+        && rows.is_some_and(|rows| {
+            !rows.is_empty()
+                && rows.iter().all(|r| {
+                    el(r, "tr.border-0").is_some_and(|cells| {
+                        matches!(cells, [n, c] if leaf(n, "td.blob-num") && leaf(c, "td.blob-code-inner"))
+                    })
+                })
+        })
+}
+
 fn shape_ok(shape: Shape, text: &str) -> bool {
     if matches!(shape, Shape::Label(_)) {
         return text == "=";
@@ -1216,6 +1290,7 @@ fn shape_ok(shape: Shape, text: &str) -> bool {
         },
         Shape::Clipboard => clipboard(&items),
         Shape::Blob => blob(&items),
+        Shape::Permalink => permalink(&items),
         Shape::Table => table(&items),
         Shape::Task => task(&items),
         Shape::Empty => items.is_empty(),

@@ -474,6 +474,83 @@ fn a_review_header_wraps_its_date_where_chromium_does() {
     }
 }
 
+#[test]
+fn a_review_body_header_wraps_its_items_like_githubs_flex_row() {
+    let fonts = all_fonts();
+    let page: Value = json("tests/fixtures/github/review-header/flex-wrap.json");
+    let near = |a: f32, b: &Value, k: &str| (a - b[k].as_f64().unwrap() as f32).abs() <= 0.5;
+    let mut failures = Vec::new();
+    for case in page["cases"].as_array().unwrap() {
+        let badges: Vec<String> = case["labels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l.as_str().unwrap().to_string())
+            .collect();
+        let width = case["width"].as_f64().unwrap() as f32;
+        let login = case["login"].as_str().unwrap();
+        let edited = case["edited"].as_bool().unwrap();
+        let review = Review {
+            reactions: Default::default(),
+            event: Event::Comment,
+            reviewer_is_author: false,
+            author: Person {
+                login,
+                avatar: None,
+                badges: &badges,
+            },
+            created_at: at("2026-12-10T00:00:00Z"),
+            now: at(page["clock"].as_str().unwrap()),
+            body_html: Some("<p>Body.</p>"),
+            threads: &[],
+            edited,
+        };
+        let out = render_review(&fonts, &review, &Options::new(width, Theme::Light)).unwrap();
+        let head = out.geometry.body.as_ref().unwrap().header;
+        let (fx, fy) = (head.x + 16.0, head.y + 8.0);
+        let name = format!("{width} {login} {badges:?} edited {edited}");
+        let at = |role| {
+            out.geometry
+                .parts
+                .iter()
+                .filter(move |p| p.role == role && p.rect.y >= head.y)
+                .map(move |p| (p.rect.x - fx, p.rect.y - fy, p.rect.w))
+        };
+        let fits = |got: Vec<(f32, f32, f32)>, want: &Value| {
+            let want = want.as_array().map_or(&[][..], |w| w.as_slice());
+            got.len() == want.len()
+                && got
+                    .iter()
+                    .zip(want)
+                    .all(|(g, w)| near(g.0, w, "x") && near(g.1, w, "y") && near(g.2, w, "w"))
+        };
+        for (role, key) in [
+            (Role::Author, "author"),
+            (Role::Action, "action"),
+            (Role::Badge, "badges"),
+        ] {
+            let got: Vec<_> = at(role).collect();
+            if !fits(got.clone(), &case[key]) {
+                failures.push(format!("{name}: {key} at {got:?}, GitHub {}", case[key]));
+            }
+        }
+        let marker: Vec<_> = at(Role::Edited).collect();
+        let want = &case["marker"];
+        let placed = match marker.first() {
+            Some(m) => !want.is_null() && near(m.0, want, "x") && near(m.1, want, "y"),
+            None => want.is_null(),
+        };
+        if !placed {
+            failures.push(format!("{name}: marker at {marker:?}, GitHub {want}"));
+        }
+        let h3 = case["h3"]["h"].as_f64().unwrap() as f32;
+        if head.h != h3 + 1.0 {
+            failures.push(format!("{name}: header {} tall, GitHub h3 {h3}", head.h));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 fn labelled<'a>(
     path: &'a str,
     label: ThreadLabel,

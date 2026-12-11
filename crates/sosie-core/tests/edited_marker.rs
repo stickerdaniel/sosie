@@ -11,7 +11,6 @@ const TOLERANCE: f32 = 0.5;
 const CARET_INK: (f32, f32) = (4.427, 7.0);
 const BODY: &str = "<p>Body.</p>";
 const YESTERDAY: &str = "2026-12-10T00:00:00Z";
-const ONE_ROW: f32 = 40.0;
 
 fn rect(v: &Value) -> Rect {
     let f = |k: &str| v[k].as_f64().unwrap() as f32;
@@ -155,9 +154,7 @@ fn the_edited_marker_sits_and_looks_where_github_draws_it() {
     let fonts = all_fonts();
     let page: Value = json(FIXTURE);
     let mut failures = Vec::new();
-    let modeled =
-        |c: &&Value| c["surface"] != "review" || c["h3"]["h"].as_f64().unwrap() as f32 <= ONE_ROW;
-    for case in page["cases"].as_array().unwrap().iter().filter(modeled) {
+    for case in page["cases"].as_array().unwrap() {
         let name = format!(
             "{} {} {} {} {:?}",
             case["surface"].as_str().unwrap(),

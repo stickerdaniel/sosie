@@ -212,3 +212,23 @@ fn a_footnote_back_link_needs_the_emoji_pack_it_draws_with() {
     let plain = markdown("<p>Back to the text. <a href=\"#x\">&lt;-</a></p>");
     assert_eq!(draw::packs(&plain, &Limits::default()).unwrap(), []);
 }
+
+#[test]
+fn text_symbols_that_only_the_emoji_and_cjk_fonts_cover_need_the_packs_they_draw_with() {
+    let opts = Options {
+        origin: CoreOrigin::MarkdownEndpoint,
+        ..Options::new(454.0, Theme::Light)
+    };
+    let render = |resolved: &Resolved, packs: &[Pack]| {
+        draw::layout(resolved, &fonts_of(packs), &opts)
+            .unwrap()
+            .list
+    };
+    let symbols = markdown(r#"<p dir="auto">Text ↖ Ⓜ ▶ ☀ ☎ ☝ ⚠ ✂ ➡ ⤴ ⬅ ㊗ ㊙ 🅰 🅿 🈂 🈷 and <g-emoji class="g-emoji" alias="warning">⚠️</g-emoji> ☀️ with VS16.</p>"#);
+    let packs = draw::packs(&symbols, &Limits::default()).unwrap();
+    assert_eq!(packs, [Pack::Emoji, Pack::Cjk]);
+    assert!(
+        render(&symbols, &packs) == render(&symbols, &Pack::LAZY),
+        "the symbols with {packs:?} draw other glyphs than with all fonts"
+    );
+}

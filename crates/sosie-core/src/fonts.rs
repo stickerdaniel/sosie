@@ -6,6 +6,7 @@ use skrifa::FontRef;
 use std::fmt;
 use std::sync::Arc;
 
+mod emoji_cjk;
 mod emoji_only;
 
 pub type FaceId = u16;
@@ -37,7 +38,8 @@ impl Pack {
         use icu_properties::CodePointMapData;
         let scripts = CodePointMapData::<Script>::new();
         let mut found = [false; Pack::LAZY.len()];
-        for c in text.chars() {
+        let mut chars = text.chars().peekable();
+        while let Some(c) = chars.next() {
             let pack = match scripts.get(c) {
                 Script::Han
                 | Script::Hiragana
@@ -46,6 +48,12 @@ impl Pack {
                 | Script::Bopomofo => Some(1),
                 Script::Arabic => Some(2),
                 Script::Hebrew => Some(3),
+                _ if in_ranges(&emoji_cjk::EMOJI_AND_CJK, c) => match chars.peek() {
+                    Some('\u{fe0f}') => Some(0),
+                    Some('\u{fe0e}') => Some(1),
+                    _ if is_emoji_presentation(c) || is_emoji_modifier_base(c) => Some(0),
+                    _ => Some(1),
+                },
                 _ if is_emoji_presentation(c)
                     || matches!(c, '\u{fe0f}' | '\u{20e3}' | '\u{1f1e6}'..='\u{1f1ff}')
                     || only_emoji_covers(c) =>
@@ -535,7 +543,11 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn only_emoji_covers(c: char) -> bool {
-    emoji_only::EMOJI_ONLY
+    in_ranges(&emoji_only::EMOJI_ONLY, c)
+}
+
+fn in_ranges(ranges: &[std::ops::RangeInclusive<char>], c: char) -> bool {
+    ranges
         .binary_search_by(|r| {
             if *r.end() < c {
                 std::cmp::Ordering::Less
@@ -552,6 +564,12 @@ fn is_emoji_presentation(c: char) -> bool {
     use icu_properties::props::EmojiPresentation;
     use icu_properties::CodePointSetData;
     CodePointSetData::new::<EmojiPresentation>().contains(c)
+}
+
+fn is_emoji_modifier_base(c: char) -> bool {
+    use icu_properties::props::EmojiModifierBase;
+    use icu_properties::CodePointSetData;
+    CodePointSetData::new::<EmojiModifierBase>().contains(c)
 }
 
 pub(crate) fn effective_size(size: f32) -> f32 {
@@ -591,6 +609,7 @@ pub(crate) fn is_emoji_cluster(cluster: &str) -> bool {
         return true;
     }
     is_emoji_presentation(first)
+        || is_emoji_modifier_base(first)
         || (cluster.contains('\u{200d}') && cluster.chars().any(is_emoji_presentation))
 }
 
@@ -601,8 +620,7 @@ mod tests {
     use std::ops::RangeInclusive;
     use std::path::Path;
 
-    #[test]
-    fn emoji_only_lists_the_code_points_that_only_noto_color_emoji_covers() {
+    fn pinned_fonts() -> Fonts {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
         let mut fonts = Fonts::new();
         for spec in SPECS.iter().filter(|s| s.embedded.is_none()) {
@@ -610,23 +628,33 @@ mod tests {
             let bytes = std::fs::read(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
             fonts.register(bytes).unwrap_or_else(|e| panic!("{e}"));
         }
-        let Some(emoji) = fonts.matching(Family::NotoColorEmoji, 400, false) else {
-            panic!("Noto Color Emoji is not loaded");
-        };
+        fonts
+    }
+
+    fn covered_only_by(fonts: &Fonts, families: &[Family]) -> Vec<RangeInclusive<char>> {
+        let ids: Vec<FaceId> = families
+            .iter()
+            .map(|&f| {
+                fonts
+                    .matching(f, 400, false)
+                    .unwrap_or_else(|| panic!("{f:?} is not loaded"))
+            })
+            .collect();
         let others: Vec<&Face> = fonts
             .faces
             .iter()
             .flatten()
-            .filter(|f| f.id != emoji)
+            .filter(|f| !ids.contains(&f.id))
             .collect();
         let mut ranges: Vec<RangeInclusive<char>> = Vec::new();
         for c in fonts
-            .expect(emoji)
+            .expect(ids[0])
             .font_ref()
             .charmap()
             .mappings()
             .filter(|(_, glyph)| glyph.to_u32() != 0)
             .filter_map(|(c, _)| char::from_u32(c))
+            .filter(|&c| ids.iter().all(|&id| fonts.expect(id).covers(c)))
             .filter(|&c| others.iter().all(|f| !f.covers(c)))
         {
             match ranges.last_mut() {
@@ -634,6 +662,15 @@ mod tests {
                 _ => ranges.push(c..=c),
             }
         }
+        ranges
+    }
+
+    fn matches_table(
+        table: &[RangeInclusive<char>],
+        ranges: &[RangeInclusive<char>],
+        name: &str,
+        file: &str,
+    ) {
         if std::env::var_os("SOSIE_BLESS").is_some() {
             let rows: String = ranges
                 .iter()
@@ -646,20 +683,117 @@ mod tests {
                 })
                 .collect();
             let source = format!(
-                "use std::ops::RangeInclusive;\n\npub(super) const EMOJI_ONLY: [RangeInclusive<char>; {}] = [\n{rows}];\n",
+                "use std::ops::RangeInclusive;\n\npub(super) const {name}: [RangeInclusive<char>; {}] = [\n{rows}];\n",
                 ranges.len()
             );
-            std::fs::write(
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("src/fonts/emoji_only.rs"),
-                source,
-            )
-            .unwrap();
+            std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(file), source).unwrap();
             return;
         }
-        assert_eq!(
-            emoji_only::EMOJI_ONLY.as_slice(),
-            ranges.as_slice(),
-            "rerun with SOSIE_BLESS=1 to rewrite src/fonts/emoji_only.rs"
+        assert_eq!(table, ranges, "rerun with SOSIE_BLESS=1 to rewrite {file}");
+    }
+
+    #[test]
+    fn emoji_only_lists_the_code_points_that_only_noto_color_emoji_covers() {
+        let ranges = covered_only_by(&pinned_fonts(), &[Family::NotoColorEmoji]);
+        matches_table(
+            &emoji_only::EMOJI_ONLY,
+            &ranges,
+            "EMOJI_ONLY",
+            "src/fonts/emoji_only.rs",
         );
+    }
+
+    #[test]
+    fn emoji_and_cjk_lists_the_code_points_that_only_the_emoji_and_cjk_fonts_cover() {
+        let ranges = covered_only_by(
+            &pinned_fonts(),
+            &[Family::NotoColorEmoji, Family::NotoSansCjk],
+        );
+        matches_table(
+            &emoji_cjk::EMOJI_AND_CJK,
+            &ranges,
+            "EMOJI_AND_CJK",
+            "src/fonts/emoji_cjk.rs",
+        );
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Measured {
+        sans: String,
+        mono: String,
+        rows: Vec<MeasuredRow>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct MeasuredRow {
+        text: String,
+        stack: String,
+        families: Vec<String>,
+    }
+
+    fn fonts_of(packs: &[Pack]) -> Fonts {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        let mut fonts = Fonts::new();
+        for spec in SPECS.iter().filter(|s| packs.contains(&s.pack)) {
+            fonts
+                .register(std::fs::read(dir.join(spec.file)).unwrap())
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        fonts
+    }
+
+    #[test]
+    fn emoji_and_cjk_code_points_draw_in_the_face_chromium_draws_with_the_packs_they_request() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/emoji-cjk-faces.json");
+        let measured: Measured = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let measured_points: Vec<char> = measured
+            .rows
+            .iter()
+            .filter(|r| r.stack == "sans" && r.text.chars().count() == 1)
+            .filter_map(|r| r.text.chars().next())
+            .collect();
+        let table_points: Vec<char> = emoji_cjk::EMOJI_AND_CJK
+            .iter()
+            .flat_map(|r| r.clone())
+            .collect();
+        assert_eq!(
+            measured_points, table_points,
+            "rerun tools/oracle/capture-emoji-cjk.sh"
+        );
+        let all = pinned_fonts();
+        for row in &measured.rows {
+            let stack = FamilyList::parse(if row.stack == "sans" {
+                &measured.sans
+            } else {
+                &measured.mono
+            });
+            let want = match row.families.as_slice() {
+                [f] if f == "Noto Color Emoji" => Family::NotoColorEmoji,
+                [f] if f == "Noto Sans CJK JP" => Family::NotoSansCjk,
+                other => panic!("{:?}: {other:?}", row.text),
+            };
+            let packs = Pack::needed_by(&row.text);
+            let pack = if want == Family::NotoColorEmoji {
+                Pack::Emoji
+            } else {
+                Pack::Cjk
+            };
+            assert_eq!(
+                packs,
+                [pack],
+                "{:?} requests other packs than it draws with",
+                row.text
+            );
+            for (fonts, label) in [
+                (&all, "all fonts".to_string()),
+                (&fonts_of(&packs), format!("{packs:?}")),
+            ] {
+                let primary = fonts.primary(&stack, 400, false);
+                let drawn = fonts
+                    .expect(fonts.select(primary, &stack, 400, false, &row.text))
+                    .family();
+                assert_eq!(drawn, want, "{:?} in {} with {label}", row.text, row.stack);
+            }
+        }
     }
 }

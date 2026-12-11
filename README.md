@@ -70,7 +70,7 @@ sosie render comment.json comment
 
 | Command | Does |
 | --- | --- |
-| `sosie resolve <link> <resolved.json>` | Gets GitHub's HTML for a link or a spec.json draft |
+| `sosie resolve <link> <resolved.json>` | Gets GitHub's HTML for a link or spec.json |
 | `sosie render <resolved.json> <out-prefix>` | Draws the light and dark image, offline |
 | `sosie chart <metrics.json> <out-prefix>` | Draws before and after numbers as bars |
 | `sosie explain <resolved.json>` | Prints the layout and its warnings as JSON |

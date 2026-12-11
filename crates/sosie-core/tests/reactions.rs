@@ -70,6 +70,7 @@ fn draw(case: &Case) -> Drawn {
             let out = render_comment(
                 &fonts,
                 &Comment {
+                    editor: None,
                     page,
                     login: "octocat",
                     avatar: None,

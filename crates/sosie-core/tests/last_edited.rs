@@ -1,0 +1,263 @@
+mod common;
+
+use common::{all_fonts, hex, json};
+use serde::Deserialize;
+use sosie_core::github::{render_comment, Comment, Instant, Options, Page, Part, Role};
+use sosie_core::{Item, Rect, Rgba, Theme};
+
+const FIXTURE: &str = "tests/fixtures/github/last-edited.json";
+const TOLERANCE: f32 = 0.5;
+
+#[derive(Deserialize)]
+struct Fixture {
+    clock: String,
+    #[serde(rename = "createdAt")]
+    created_at: String,
+    colors: Colors,
+    cases: Vec<Case>,
+}
+
+#[derive(Deserialize)]
+struct Colors {
+    light: String,
+    dark: String,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct Bounds {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+impl From<Bounds> for Rect {
+    fn from(b: Bounds) -> Rect {
+        Rect {
+            x: b.x,
+            y: b.y,
+            w: b.w,
+            h: b.h,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Case {
+    width: f32,
+    login: String,
+    editor: String,
+    labels: Vec<String>,
+    header: Bounds,
+    avatar: Bounds,
+    author: Bounds,
+    edits: Bounds,
+    button: Bounds,
+    caret: Bounds,
+    badges: Vec<Badge>,
+    menu: Bounds,
+}
+
+#[derive(Deserialize)]
+struct Badge {
+    text: String,
+    #[serde(flatten)]
+    rect: Bounds,
+}
+
+fn rgb(css: &str) -> String {
+    let n: Vec<u8> = css
+        .trim_start_matches("rgb(")
+        .trim_end_matches(')')
+        .split(", ")
+        .map(|v| v.parse().unwrap())
+        .collect();
+    format!("#{:02x}{:02x}{:02x}", n[0], n[1], n[2])
+}
+
+fn near(a: Rect, b: impl Into<Rect>) -> bool {
+    let b = b.into();
+    [(a.x, b.x), (a.y, b.y), (a.w, b.w), (a.h, b.h)]
+        .iter()
+        .all(|(x, y)| (x - y).abs() <= TOLERANCE)
+}
+
+#[test]
+fn an_issue_comment_draws_last_edited_by_where_github_draws_it() {
+    let fixture: Fixture = json(FIXTURE);
+    let fonts = all_fonts();
+    let now = Instant::parse(&fixture.clock).unwrap();
+    let created_at = Instant::parse(&fixture.created_at).unwrap();
+    let mut failures = Vec::new();
+    for case in &fixture.cases {
+        for (theme, css) in [
+            (Theme::Light, &fixture.colors.light),
+            (Theme::Dark, &fixture.colors.dark),
+        ] {
+            let comment = Comment {
+                page: Page::Issue,
+                login: &case.login,
+                avatar: None,
+                created_at,
+                now,
+                badges: &case.labels,
+                app: None,
+                body_html: "<p>Body.</p>",
+                reactions: Default::default(),
+                edited: true,
+                editor: Some(&case.editor),
+            };
+            let out = render_comment(&fonts, &comment, &Options::new(case.width, theme)).unwrap();
+            let head = out.geometry.header;
+            let to = |r: Rect| Rect {
+                x: r.x - head.x,
+                y: r.y - head.y,
+                ..r
+            };
+            let name = format!(
+                "{} {} by {} {:?} {theme:?}",
+                case.width, case.login, case.editor, case.labels
+            );
+            let mut check = |what: &str, got: String, want: String, ok: bool| {
+                if !ok {
+                    failures.push(format!("{name}: {what}\n  sosie  {got}\n  github {want}"));
+                }
+            };
+            let parts = &out.geometry.parts;
+            let one = |role| parts.iter().find(|p: &&Part| p.role == role);
+            let shown = case.edits.w >= 1.0;
+            let edited = one(Role::Edited).map(|p| to(p.rect));
+            check(
+                "button",
+                format!("{edited:?}"),
+                format!("{:?}", shown.then_some(Rect::from(case.button))),
+                match (edited, shown) {
+                    (Some(r), true) => near(r, case.button),
+                    (got, false) => got.is_none(),
+                    (None, true) => false,
+                },
+            );
+            let header = Rect {
+                x: 0.0,
+                y: 0.0,
+                ..to(head)
+            };
+            check(
+                "header",
+                format!("{header:?}"),
+                format!("{:?}", Rect::from(case.header)),
+                near(header, case.header),
+            );
+            for (what, role, want) in [
+                ("avatar", Role::Avatar, case.avatar),
+                ("author", Role::Author, case.author),
+                ("menu", Role::Control, case.menu),
+            ] {
+                let got = one(role).map(|p| to(p.rect));
+                check(
+                    what,
+                    format!("{got:?}"),
+                    format!("{:?}", Rect::from(want)),
+                    got.is_some_and(|r| near(r, want)),
+                );
+            }
+            let badges: Vec<(String, Rect)> = parts
+                .iter()
+                .filter(|p| p.role == Role::Badge)
+                .map(|p| (p.text.clone(), to(p.rect)))
+                .collect();
+            check(
+                "badges",
+                format!("{badges:?}"),
+                format!(
+                    "{:?}",
+                    case.badges
+                        .iter()
+                        .map(|b| (&b.text, Rect::from(b.rect)))
+                        .collect::<Vec<_>>()
+                ),
+                badges.len() == case.badges.len()
+                    && badges
+                        .iter()
+                        .zip(&case.badges)
+                        .all(|(a, b)| a.0 == b.text && near(a.1, b.rect)),
+            );
+            let muted = hex(&rgb(css));
+            let carets: Vec<Rect> = out
+                .list
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Polygons { polygons, color } if *color == muted => {
+                        let points = polygons.iter().flatten();
+                        let xs = points.clone().map(|p| p[0]);
+                        let ys = points.map(|p| p[1]);
+                        let (x0, x1) = (
+                            xs.clone().fold(f32::MAX, f32::min),
+                            xs.fold(f32::MIN, f32::max),
+                        );
+                        let (y0, y1) = (
+                            ys.clone().fold(f32::MAX, f32::min),
+                            ys.fold(f32::MIN, f32::max),
+                        );
+                        Some(to(Rect {
+                            x: x0,
+                            y: y0,
+                            w: x1 - x0,
+                            h: y1 - y0,
+                        }))
+                    }
+                    _ => None,
+                })
+                .collect();
+            let ink = Rect {
+                x: case.caret.x + 4.427,
+                y: case.caret.y + 7.0,
+                w: 7.146,
+                h: 3.896,
+            };
+            check(
+                "caret",
+                format!("{carets:?}"),
+                format!("{:?}", shown.then_some(ink)),
+                match shown {
+                    true => {
+                        carets.len() == 1
+                            && (carets[0].x - ink.x).abs() <= 1.0
+                            && (carets[0].y - ink.y).abs() <= 1.0
+                    }
+                    false => carets.is_empty(),
+                },
+            );
+            let glyphs: Vec<(f32, Rgba)> = out
+                .list
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Glyphs {
+                        x, baseline, color, ..
+                    } if (head.y + case.button.y..head.y + case.button.y + case.button.h)
+                        .contains(baseline)
+                        && (*x - head.x - case.button.x - 9.0).abs() <= TOLERANCE =>
+                    {
+                        Some((*x - head.x, *color))
+                    }
+                    _ => None,
+                })
+                .collect();
+            check(
+                "text color",
+                format!("{glyphs:?}"),
+                css.clone(),
+                !shown || (!glyphs.is_empty() && glyphs.iter().all(|g| g.1 == muted)),
+            );
+            let warned = out
+                .report
+                .warnings
+                .iter()
+                .any(|w| w.element == "edit-history");
+            check("warning", format!("{warned}"), "false".into(), !warned);
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

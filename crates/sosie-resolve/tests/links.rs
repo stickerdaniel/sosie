@@ -128,6 +128,7 @@ fn each_canary_comment_resolves_by_link_to_its_posted_html_and_gated_render() {
             let gated = render_comment(
                 &fonts,
                 &Comment {
+                    editor: None,
                     reactions: Default::default(),
                     page: match cap["kind"].as_str().unwrap() {
                         "issue" => Page::Issue,
@@ -995,6 +996,59 @@ fn a_comment_link_carries_the_edit_marker_github_shows() {
     let canary = Recorded::new(canary_comment(ISSUE_COMMENT, 3));
     let link = format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}");
     assert!(!comment(link_resolved(&link, &canary)).edited);
+}
+
+#[test]
+fn an_edited_issue_comment_names_its_editor_when_graphql_answers() {
+    let (repo, issue, id) = ("cli/cli", 12172, 3562556145u64);
+    let file = |name: &str| recorded(&format!("links/edited/{name}.json"));
+    let posted: Value = serde_json::from_slice(&file(&format!("comment-{id}"))).unwrap();
+    let editor = Request {
+        method: Method::Post,
+        url: format!("{API}/graphql"),
+        body: Some(
+            serde_json::json!({
+                "query": "query($id:ID!){node(id:$id){...on IssueComment{editor{login}}}}",
+                "variables": { "id": posted["node_id"] },
+            })
+            .to_string()
+            .into_bytes(),
+        ),
+        accept: Accept::Json,
+    };
+    let refused = answer(
+        401,
+        br#"{"message":"Requires authentication"}"#.to_vec(),
+        Rate::default(),
+    );
+    for (reply, want) in [
+        (ok(file(&format!("editor-{id}"))), Some("babakks")),
+        (refused, None),
+    ] {
+        let fetch = Recorded::new(vec![
+            (
+                get(comment_url(repo, id), Accept::Html),
+                ok(file(&format!("comment-{id}"))),
+            ),
+            (
+                get(issue_url(repo, issue), Accept::Html),
+                ok(file(&format!("issue-cli-cli-{issue}"))),
+            ),
+            (
+                get(
+                    format!("{}&size=48", posted["user"]["avatar_url"].as_str().unwrap()),
+                    Accept::Any,
+                ),
+                ok(recorded(AVATAR_FILE)),
+            ),
+            (editor.clone(), reply),
+        ]);
+        let link = format!("https://github.com/{repo}/issues/{issue}#issuecomment-{id}");
+        let c = comment(link_resolved(&link, &fetch));
+        assert!(c.edited, "{link}");
+        assert_eq!(c.editor.as_deref(), want, "{link}");
+        assert_eq!(fetch.calls(), 4, "{link}");
+    }
 }
 
 fn link_resolved(url: &str, fetch: &Recorded) -> Resolved {

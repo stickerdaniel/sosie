@@ -116,6 +116,7 @@ fn draw(fonts: &Fonts, case: &Value, page: &Value, edited: bool) -> Drawn {
         }
         _ => {
             let comment = Comment {
+                editor: None,
                 page: Page::Pull,
                 login,
                 avatar: None,

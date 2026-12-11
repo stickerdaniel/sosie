@@ -816,6 +816,7 @@ fn surface(
         },
         reactions: Default::default(),
         edited: false,
+        editor: None,
         linked: false,
         resolve: Some(cost(&session, clock, start, &spec.repo, warnings)),
         media: Default::default(),

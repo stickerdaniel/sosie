@@ -72,12 +72,19 @@ pub enum Item {
 }
 
 impl Item {
-    pub fn cap(self) -> u32 {
+    pub fn budget(self) -> u32 {
         match self {
             Item::Description => 2,
-            Item::Comment(_) => 4,
+            Item::Comment(_) => 3,
             Item::ReviewComment(_) => 20,
             Item::Review(_) => 30,
+        }
+    }
+
+    pub fn cap(self) -> u32 {
+        match self {
+            Item::Comment(_) => self.budget() + 1,
+            _ => self.budget(),
         }
     }
 }

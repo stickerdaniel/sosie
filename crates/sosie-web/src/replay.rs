@@ -195,7 +195,7 @@ impl Replay {
 
     pub fn budget(&self) -> Option<u32> {
         match &self.input {
-            Input::Link(target) => Some(target.item.cap()),
+            Input::Link(target) => Some(target.item.budget()),
             Input::Spec(_) | Input::Calls(_) => None,
         }
     }

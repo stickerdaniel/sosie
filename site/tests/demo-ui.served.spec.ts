@@ -246,6 +246,31 @@ test.describe("T2", () => {
     });
   }
 
+  test("each refused submit of the same link inserts a new alert with the full message", async ({ page, mock }) => {
+    await page.addInitScript(() => {
+      const alerts: string[] = [];
+      Object.assign(window, { alerts });
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes)
+            if (node instanceof Element) for (const alert of [node, ...node.querySelectorAll("*")]) if (alert.getAttribute("role") === "alert") queueMicrotask(() => alerts.push(alert.textContent ?? ""));
+      }).observe(document, { subtree: true, childList: true });
+    });
+    const alerts = () => page.evaluate(() => (window as unknown as { alerts: string[] }).alerts);
+    const again = () => page.getByLabel("GitHub link").press("Enter");
+    await open(page, mock);
+    for (const text of ["", "not a link"]) {
+      await enter(page, text);
+      await again();
+    }
+    await expect.poll(alerts).toEqual(Array(4).fill(ERROR_COPY["url-unsupported"]));
+    mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(COMMENT.now / 1000 + 600) }, body: { text: "{}" } }]));
+    await enter(page, linkOf(COMMENT));
+    await expect(alert(page)).toContainText("try again in 10 min.");
+    await again();
+    await expect.poll(async () => (await alerts()).slice(4).filter((text) => text.includes("try again in 10 min.")).length).toBe(2);
+  });
+
   test("markup and a hostile login from GitHub stay text", async ({ page, mock }) => {
     test.setTimeout(60_000);
     const login = `a<b>"c'&`;

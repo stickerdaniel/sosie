@@ -716,6 +716,7 @@ fn boxes_are_as_wide_as_github_draws_them_around_the_544_and_768_px_steps() {
                     body_html: "<p>Body.</p>",
                     reactions: Default::default(),
                     edited: false,
+                    editor: None,
                 };
                 vec![
                     render_comment(&fonts, &comment, &opts)

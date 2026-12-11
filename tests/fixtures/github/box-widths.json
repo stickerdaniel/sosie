@@ -1,6 +1,6 @@
 {
  "chromium": "141.0.7390.37",
- "source": "Logged-out github.com in sosie-ref:stage0 on 2026-12-12: the comment box of https://github.com/cli/cli/issues/15309#issuecomment-7585633032, the first timeline comment and the first review thread of https://github.com/cli/cli/pull/15248#pullrequestreview-6224338211, by getBoundingClientRect",
+ "source": "Logged-out github.com in sosie-ref:stage0 on 2026-12-12: the comment box of https://github.com/cli/cli/issues/15309#issuecomment-7585633032, the first timeline comment, the review and its first review thread on https://github.com/cli/cli/pull/15248#pullrequestreview-6224338211, by getBoundingClientRect",
  "rows": [
   {
    "width": 543,
@@ -91,6 +91,36 @@
    "width": 768,
    "surface": "review-thread",
    "w": 344
+  },
+  {
+   "width": 543,
+   "surface": "review",
+   "w": 511
+  },
+  {
+   "width": 544,
+   "surface": "review",
+   "w": 512
+  },
+  {
+   "width": 600,
+   "surface": "review",
+   "w": 568
+  },
+  {
+   "width": 700,
+   "surface": "review",
+   "w": 668
+  },
+  {
+   "width": 767,
+   "surface": "review",
+   "w": 735
+  },
+  {
+   "width": 768,
+   "surface": "review",
+   "w": 384
   }
  ]
 }

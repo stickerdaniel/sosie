@@ -39,7 +39,11 @@ pub(crate) fn comment_editor(
         return Ok(None);
     }
     let query = json!({ "query": EDITOR, "variables": { "id": node_id } });
-    Ok(graphql(session, &query)?.and_then(|v| {
+    let answer = match graphql(session, &query) {
+        Err(ResolveError::Fetch(e)) if e.code == "fetch-timeout" => return Ok(None),
+        answer => answer?,
+    };
+    Ok(answer.and_then(|v| {
         v.pointer("/data/node/editor/login")
             .and_then(Value::as_str)
             .map(str::to_string)

@@ -3,10 +3,11 @@ mod common;
 use common::{all_fonts, hex, json};
 use serde::Deserialize;
 use sosie_core::github::{render_comment, Comment, Instant, Options, Page, Part, Role};
-use sosie_core::{Item, Rect, Rgba, Theme};
+use sosie_core::{rasterize, Fonts, Item, Limits, Rect, Rgba, Theme};
 
 const FIXTURE: &str = "tests/fixtures/github/last-edited.json";
 const TOLERANCE: f32 = 0.5;
+const DPR: f32 = 2.0;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -94,19 +95,7 @@ fn an_issue_comment_draws_last_edited_by_where_github_draws_it() {
             (Theme::Light, &fixture.colors.light),
             (Theme::Dark, &fixture.colors.dark),
         ] {
-            let comment = Comment {
-                page: Page::Issue,
-                login: &case.login,
-                avatar: None,
-                created_at,
-                now,
-                badges: &case.labels,
-                app: None,
-                body_html: "<p>Body.</p>",
-                reactions: Default::default(),
-                edited: true,
-                editor: Some(&case.editor),
-            };
+            let comment = issue_comment(case, created_at, now, Some(&case.editor));
             let out = render_comment(&fonts, &comment, &Options::new(case.width, theme)).unwrap();
             let head = out.geometry.header;
             let to = |r: Rect| Rect {
@@ -210,23 +199,26 @@ fn an_issue_comment_draws_last_edited_by_where_github_draws_it() {
                     _ => None,
                 })
                 .collect();
-            let ink = Rect {
-                x: case.caret.x + 4.427,
+            let ink_x = (case.caret.x + 4.427).max(case.edits.x);
+            let ink_right = (case.caret.x + 4.427 + 7.146).min(case.edits.x + case.edits.w);
+            let ink = (ink_right > ink_x).then_some(Rect {
+                x: ink_x,
                 y: case.caret.y + 7.0,
-                w: 7.146,
+                w: ink_right - ink_x,
                 h: 3.896,
-            };
+            });
             check(
                 "caret",
                 format!("{carets:?}"),
-                format!("{:?}", shown.then_some(ink)),
-                match shown {
-                    true => {
-                        carets.len() == 1
-                            && (carets[0].x - ink.x).abs() <= 1.0
-                            && (carets[0].y - ink.y).abs() <= 1.0
+                format!("{ink:?}"),
+                match (carets.as_slice(), ink) {
+                    ([got], Some(want)) => {
+                        (got.x - want.x).abs() <= 1.0
+                            && (got.x + got.w - want.x - want.w).abs() <= 1.0
+                            && (got.y - want.y).abs() <= 1.0
                     }
-                    false => carets.is_empty(),
+                    (got, None) => got.is_empty(),
+                    _ => false,
                 },
             );
             let glyphs: Vec<(f32, Rgba)> = out
@@ -257,6 +249,64 @@ fn an_issue_comment_draws_last_edited_by_where_github_draws_it() {
                 .iter()
                 .any(|w| w.element == "edit-history");
             check("warning", format!("{warned}"), "false".into(), !warned);
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn issue_comment<'a>(
+    case: &'a Case,
+    created_at: Instant,
+    now: Instant,
+    editor: Option<&'a str>,
+) -> Comment<'a> {
+    Comment {
+        page: Page::Issue,
+        login: &case.login,
+        avatar: None,
+        created_at,
+        now,
+        badges: &case.labels,
+        app: None,
+        body_html: "<p>Body.</p>",
+        reactions: Default::default(),
+        edited: editor.is_some(),
+        editor,
+    }
+}
+
+fn header_pixels(fonts: &Fonts, comment: &Comment, width: f32, right: f32) -> Vec<u8> {
+    let out = render_comment(fonts, comment, &Options::new(width, Theme::Light)).unwrap();
+    let head = out.geometry.header;
+    let pm = rasterize(fonts, &out.list, DPR, &Limits::default()).unwrap();
+    let px = |v: f32| (v * DPR).round() as usize;
+    let (x0, x1) = (px(head.x), px(head.x + right));
+    (px(head.y)..px(head.y + head.h))
+        .flat_map(|y| {
+            let row = y * pm.width as usize * 4;
+            pm.rgba[row + x0 * 4..row + x1 * 4].to_vec()
+        })
+        .collect()
+}
+
+#[test]
+fn a_narrow_issue_header_paints_nothing_of_the_marker_left_of_its_container() {
+    let fixture: Fixture = json(FIXTURE);
+    let fonts = all_fonts();
+    let now = Instant::parse(&fixture.clock).unwrap();
+    let created_at = Instant::parse(&fixture.created_at).unwrap();
+    let mut failures = Vec::new();
+    for case in fixture.cases.iter().filter(|c| c.width < 544.0) {
+        let marked = issue_comment(case, created_at, now, Some(&case.editor));
+        let plain = issue_comment(case, created_at, now, None);
+        let left = case.edits.x;
+        if header_pixels(&fonts, &marked, case.width, left)
+            != header_pixels(&fonts, &plain, case.width, left)
+        {
+            failures.push(format!(
+                "{} {} by {} {:?}: the marker paints left of x {left}",
+                case.width, case.login, case.editor, case.labels
+            ));
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

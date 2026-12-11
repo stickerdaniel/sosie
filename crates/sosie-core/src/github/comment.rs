@@ -585,11 +585,16 @@ impl LastEdited {
             p.items.push(Item::ClipText { rect: None });
         }
         let caret = x + EDIT_LEFT + self.text.width + EDIT_CARET_GAP;
-        if caret >= clip.0 - 0.01 {
-            let cx = (caret * p.dpr).round() / p.dpr;
-            let cy = p.snap(top + (ISSUE_CONTROL - CARET) / 2.0 + p.origin);
+        let cx = (caret * p.dpr).round() / p.dpr;
+        let cy = p.snap(top + (ISSUE_CONTROL - CARET) / 2.0 + p.origin);
+        let polygons: Vec<_> = octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy)
+            .iter()
+            .map(|polygon| half_plane(&half_plane(polygon, clip.0, 1.0), clip.1, -1.0))
+            .filter(|polygon| polygon.len() >= 3)
+            .collect();
+        if !polygons.is_empty() {
             p.items.push(Item::Polygons {
-                polygons: octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy),
+                polygons,
                 color: chrome.muted,
             });
         }
@@ -604,6 +609,22 @@ impl LastEdited {
             &self.text.laid.text,
         );
     }
+}
+
+fn half_plane(points: &[[f32; 2]], at: f32, side: f32) -> Vec<[f32; 2]> {
+    let inside = |p: [f32; 2]| side * (p[0] - at) >= 0.0;
+    let mut out = Vec::with_capacity(points.len() + 2);
+    for (i, &b) in points.iter().enumerate() {
+        let a = points[(i + points.len() - 1) % points.len()];
+        if inside(a) != inside(b) {
+            let t = (at - a[0]) / (b[0] - a[0]);
+            out.push([at, a[1] + t * (b[1] - a[1])]);
+        }
+        if inside(b) {
+            out.push(b);
+        }
+    }
+    out
 }
 
 pub(crate) struct Edited(Text);

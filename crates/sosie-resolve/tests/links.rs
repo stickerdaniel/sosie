@@ -4,8 +4,8 @@ use sosie_core::github::{render_comment, Comment, Instant, Options, Origin as Co
 use sosie_core::{rasterize, Fonts, Limits, Rect, Theme};
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Origin};
 use sosie_resolve::{
-    draw, resolve, Accept, Answer, Item, Method, NoCache, PageKind, Rate, Repo, Request,
-    ResolveError, Resolved, Response, Spec, Target,
+    draw, resolve, resolve_url, Accept, Answer, Fetch, FetchError, Item, Method, NoCache, PageKind,
+    Rate, Repo, Request, ResolveError, Resolved, Response, Spec, Target,
 };
 use std::num::NonZeroU64;
 
@@ -998,6 +998,24 @@ fn a_comment_link_carries_the_edit_marker_github_shows() {
     assert!(!comment(link_resolved(&link, &canary)).edited);
 }
 
+struct Stalling<'a> {
+    fetch: &'a Recorded,
+    graphql: bool,
+}
+
+impl Fetch for Stalling<'_> {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        if self.graphql && request.url == format!("{API}/graphql") {
+            self.fetch.seen.borrow_mut().push(request.clone());
+            return Err(FetchError {
+                code: "fetch-timeout",
+                reason: format!("{} answered nothing within 10 s", request.url),
+            });
+        }
+        self.fetch.fetch(request)
+    }
+}
+
 #[test]
 fn an_edited_issue_comment_names_its_editor_when_graphql_answers() {
     let (repo, issue, id) = ("cli/cli", 12172, 3562556145u64);
@@ -1022,9 +1040,11 @@ fn an_edited_issue_comment_names_its_editor_when_graphql_answers() {
         Rate::default(),
     );
     for (reply, want) in [
-        (ok(file(&format!("editor-{id}"))), Some("babakks")),
-        (refused, None),
+        (Some(ok(file(&format!("editor-{id}")))), Some("babakks")),
+        (Some(refused), None),
+        (None, None),
     ] {
+        let stalls = reply.is_none();
         let fetch = Recorded::new(vec![
             (
                 get(comment_url(repo, id), Accept::Html),
@@ -1041,10 +1061,24 @@ fn an_edited_issue_comment_names_its_editor_when_graphql_answers() {
                 ),
                 ok(recorded(AVATAR_FILE)),
             ),
-            (editor.clone(), reply),
         ]);
+        if let Some(reply) = reply {
+            fetch.answers.borrow_mut().push((editor.clone(), reply));
+        }
         let link = format!("https://github.com/{repo}/issues/{issue}#issuecomment-{id}");
-        let c = comment(link_resolved(&link, &fetch));
+        let stalling = Stalling {
+            fetch: &fetch,
+            graphql: stalls,
+        };
+        let c = comment(
+            resolve_url(
+                &Target::parse(&link).unwrap(),
+                &stalling,
+                &NoCache,
+                &FixedClock,
+            )
+            .unwrap_or_else(|e| panic!("{link}: {e}")),
+        );
         assert!(c.edited, "{link}");
         assert_eq!(c.editor.as_deref(), want, "{link}");
         assert_eq!(fetch.calls(), 4, "{link}");

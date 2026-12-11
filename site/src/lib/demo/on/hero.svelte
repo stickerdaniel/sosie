@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Dialog, ToggleGroup } from "bits-ui";
   import { mode, systemPrefersMode } from "mode-watcher";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import type { PackFile } from "#lib/sosie/assets.ts";
   import type { Redrawn } from "#lib/sosie/client.ts";
-  import type { ErrorFields, Fallback, Progress, Theme, View } from "#lib/sosie/job.ts";
+  import type { ErrorFields, Fallback, JobSource, Progress, Theme, View } from "#lib/sosie/job.ts";
   import CardFrame from "#lib/card-frame.svelte";
   import GuideRule from "#lib/guide-rule.svelte";
   import GuideSides from "#lib/guide-sides.svelte";
@@ -172,10 +172,7 @@
     owned = url;
     const { view, source, codes, resolved } = image;
     const pixels = { width: probe.naturalWidth, height: probe.naturalHeight };
-    if (reuse) {
-      chosenTheme = view.theme;
-      chosenWidth = view.width;
-    }
+    if (reuse) chosenWidth = view.width;
     stage = { kind: "image", url, pixels, view, source, resolved };
     banner = codes.length ? { kind: "warnings", codes } : undefined;
     performance.mark("sosie-image");
@@ -193,6 +190,7 @@
 
   async function start(text: string, reuse = false): Promise<void> {
     const target = accepted(text);
+    let source: JobSource | undefined;
     const token = ++current;
     pendingView = undefined;
     if (!target) {
@@ -219,13 +217,17 @@
       const saved = await cachedImage(next);
       if (token !== current || !alive) return;
       field = slot(target, (saved?.view ?? view()).width);
-      if (saved && await show(token, saved, true)) return;
+      if (saved?.view.theme === view().theme && await show(token, saved, true)) return;
       if (token !== current || !alive) return;
+      if (saved) {
+        chosenWidth = saved.view.width;
+        source = { resolved: saved.resolved };
+      }
     }
     strip = { line: "Loading the renderer", short: "Starting", percent: 0 };
     said = "Loading the renderer";
     let first = true;
-    const shown = await run(reuse ? { link: next } : { link: next, refresh: true }, view(), (update) => {
+    const shown = await run(source ?? (reuse ? { link: next } : { link: next, refresh: true }), view(), (update) => {
       if (token !== current || !alive) return;
       if (first) performance.mark("sosie-progress");
       first = false;
@@ -258,6 +260,15 @@
     else if (drawn.kind === "error") failed(drawn.error);
     if (token === current) pendingView = undefined;
   }
+
+  $effect(() => {
+    if (mode.current) untrack(() => (chosenTheme = undefined));
+  });
+
+  $effect(() => {
+    const wanted = theme;
+    if (!chosenTheme && wanted && stage.kind === "image" && stage.view.theme !== wanted) untrack(() => void changeView({ theme: wanted }));
+  });
 
   onMount(() => {
     const narrowViewport = matchMedia("(max-width: 899px)");

@@ -586,6 +586,7 @@ test.describe("T5", () => {
     expect(updated).not.toBe(dark);
     expect(mock.requests).toHaveLength(sent + COMMENT.exchanges.length);
 
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.reload();
     expect(await png(page)).toBe(updated);
     expect((await probe(page)).made).toBe(0);
@@ -1028,8 +1029,40 @@ test("the toolbar follows the viewport before a render and the shown image after
   await enter(page, linkOf(COMMENT));
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
   await page.getByRole("switch", { name: "Dark theme" }).click();
-  await expect(page.getByRole("radio", { name: "Light" })).toHaveAttribute("data-state", "on");
+  await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on");
+  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+});
+
+test("the render follows the page color scheme, live and after a reload, without a GitHub request", async ({ page, mock }) => {
+  await page.setViewportSize({ width: 390, height: 810 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.clock.setFixedTime(COMMENT.now);
+  await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+  mock.handle(answering(COMMENT));
+  await enter(page, linkOf(COMMENT));
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+  const sent = mock.requests.length;
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on");
+  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+  await page.getByRole("radio", { name: "Light" }).click();
+  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+  await page.addInitScript(() => {
+    const shown: string[] = [];
+    Object.assign(window, { renderThemes: shown });
+    new MutationObserver(() => {
+      const theme = document.querySelector("[data-demo-frame]")?.getAttribute("data-render-theme");
+      if (theme && shown.at(-1) !== theme) shown.push(theme);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-render-theme"] });
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Light" })).toHaveAttribute("data-state", "on");
+  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
+  expect(await page.evaluate(() => (window as unknown as { renderThemes: string[] }).renderThemes), "render themes shown after the reload").toEqual(["light"]);
+  expect(mock.requests).toHaveLength(sent);
 });
 
 test("the controls share one row at 390 px and the action labels expand with room", async ({ page, mock }) => {

@@ -1,10 +1,10 @@
 mod common;
 
-use common::{all_fonts, json};
+use common::{all_fonts, json, read};
 use serde_json::Value;
 use sosie_core::github::review::{render_review, render_thread, Event, Person, Review, Thread};
 use sosie_core::github::{render_comment, Comment, Instant, Options, Page, Part, Role};
-use sosie_core::{Fonts, Item, Rect, Theme};
+use sosie_core::{Fonts, Item, Radii, Rect, Theme};
 
 const FIXTURE: &str = "tests/fixtures/github/author-header.json";
 const TOLERANCE: f32 = 0.5;
@@ -351,55 +351,65 @@ fn header_labels_never_cover_the_author_or_the_time_at_any_width() {
 #[test]
 fn a_thread_rounds_a_bot_avatar_to_6_px_and_a_person_avatar_to_a_circle() {
     let fonts = all_fonts();
+    let bytes = read(
+        "tests/fixtures/github/avatars/46be5b4301bf4ac5c8d828993a4c1ba7998f0b7ca81150a681e7d78bf2f8994d.png",
+    );
     for (login, badges, radius) in [
         ("app[bot]", vec!["Bot".to_string()], 6.0),
         ("person", vec![], 12.0),
     ] {
-        let person = Person {
-            login,
-            avatar: None,
-            badges: &badges,
-        };
-        let thread = Thread {
-            reactions: Default::default(),
-            path: "src/lib.rs",
-            rows: &[],
-            range: None,
-            label: None,
-            collapsed: false,
-            body_html: BODY,
-            suggestions: &[],
-            replies: &[],
-        };
-        let out = render_thread(
-            &fonts,
-            &person,
-            at("2026-12-10T00:00:00Z"),
-            at("2026-12-11T00:00:00Z"),
-            &thread,
-            &Options::new(390.0, Theme::Light),
-        )
-        .unwrap();
-        let avatar = out
-            .geometry
-            .parts
-            .iter()
-            .find(|p| p.role == Role::Avatar)
-            .unwrap()
-            .rect;
-        let corners: Vec<f32> = out
-            .list
-            .items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Fill { shape, .. } if shape.rect == avatar => Some(shape.radii.tl),
-                _ => None,
-            })
-            .collect();
-        assert!(!corners.is_empty(), "{login}: no avatar fill");
-        assert!(
-            corners.iter().all(|&r| r == radius),
-            "{login}: avatar corners {corners:?}, GitHub draws {radius}"
-        );
+        for avatar in [None, Some(bytes.as_slice())] {
+            let person = Person {
+                login,
+                avatar,
+                badges: &badges,
+            };
+            let thread = Thread {
+                reactions: Default::default(),
+                path: "src/lib.rs",
+                rows: &[],
+                range: None,
+                label: None,
+                collapsed: false,
+                body_html: BODY,
+                suggestions: &[],
+                replies: &[],
+            };
+            let out = render_thread(
+                &fonts,
+                &person,
+                at("2026-12-10T00:00:00Z"),
+                at("2026-12-11T00:00:00Z"),
+                &thread,
+                &Options::new(390.0, Theme::Light),
+            )
+            .unwrap();
+            let rect = out
+                .geometry
+                .parts
+                .iter()
+                .find(|p| p.role == Role::Avatar)
+                .unwrap()
+                .rect;
+            let corners: Vec<Radii> = out
+                .list
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Fill { shape, .. } if shape.rect == rect => Some(shape.radii),
+                    Item::Image { rect: at, clip, .. } if *at == rect => Some(clip.radii),
+                    _ => None,
+                })
+                .collect();
+            let image = avatar.is_some();
+            assert!(
+                !corners.is_empty(),
+                "{login}, image {image}: no avatar drawn"
+            );
+            assert!(
+                corners.iter().all(|&r| r == Radii::all(radius)),
+                "{login}, image {image}: avatar corners {corners:?}, GitHub draws {radius}"
+            );
+        }
     }
 }

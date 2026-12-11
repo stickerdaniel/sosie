@@ -33,6 +33,7 @@ declare global {
     reveal: Frame[];
     midway: { height?: number | null; opacity?: number | null };
     loss: { lost?: string; next?: string; action?: string };
+    shakes: number;
   }
 }
 
@@ -325,6 +326,7 @@ test.describe("T3", () => {
     ["429 with Retry-After 60", 429, "{}", { "Retry-After": "60" }, PAUSE],
     ["403 with Retry-After 30 and no calls left", 403, PRIMARY, { "X-RateLimit-Remaining": "0", "Retry-After": "30" }, PAUSE],
     ["403 with a secondary limit message", 403, SECONDARY, {}, PAUSE],
+    ["403 with a secondary limit message and no calls left", 403, SECONDARY, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(second + 1380) }, `${ERROR_COPY["rate-limited-secondary"]!} Try again in 23 min. Signing in does not lift this pause.`],
     ["429 with no headers", 429, "{}", {}, PAUSE],
     ["429 with 5 calls left", 429, "{}", { "X-RateLimit-Remaining": "5" }, PAUSE],
     ["429 with an empty body", 429, "", {}, PAUSE],
@@ -419,6 +421,10 @@ test.describe("T3", () => {
     await enter(page, linkOf(COMMENT));
     const image = page.locator('[data-reveal="done"] [data-demo-image]');
     await expect(image).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => {
+      window.shakes = 0;
+      document.addEventListener("animationstart", (event) => (window.shakes += event.animationName.includes("shake") ? 1 : 0));
+    });
     mock.handle(sequence([quota(COMMENT.now / 1000 + 1380)]));
     await enter(page, linkOf(COMMENT));
     await expect(limitNotice(page)).toContainText(resetsIn(1380));
@@ -428,6 +434,49 @@ test.describe("T3", () => {
     await expect(limitNotice(page)).toHaveCount(0);
     await expect(image).toBeVisible();
     await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await page.evaluate(() => window.shakes)).toBe(0);
+  });
+
+  test("the limit notice ends at GitHub's reset and brings back the image drawn before it", async ({ page, mock }) => {
+    await page.clock.install({ time: COMMENT.now });
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    await page.getByRole("radio", { name: "Light" }).click();
+    await page.getByRole("radio", { name: "Narrow" }).click();
+    mock.handle(sequence(COMMENT.exchanges));
+    await enter(page, linkOf(COMMENT));
+    const image = page.locator('[data-reveal="done"] [data-demo-image]');
+    await expect(image).toBeVisible({ timeout: 30_000 });
+    mock.handle(sequence([quota(COMMENT.now / 1000 + 60)]));
+    await enter(page, linkOf(COMMENT));
+    await expect(limitNotice(page)).toContainText("The limit resets in 1 minute.");
+    await page.clock.fastForward(61_000);
+    await expect(limitNotice(page)).toHaveCount(0);
+    await expect(image).toBeVisible();
+    await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible();
+  });
+
+  test("a reset that already passed leaves the reset time out of the limit notice", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence([quota(COMMENT.now / 1000 - 30)]));
+    await enter(page, linkOf(COMMENT));
+    await expect(limitNotice(page).getByRole("paragraph")).toHaveText([LIMIT_NOTICE.title, LIMIT_NOTICE.lead]);
+  });
+
+  test("the limit notice hides the Try again button of an earlier text fallback until the next keystroke", async ({ page, mock }) => {
+    await open(page, mock, { now: EMOJI.now });
+    mock.fail(EMOJI_PACK);
+    mock.handle(answering(EMOJI));
+    await enter(page, linkOf(EMOJI));
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect(retry).toBeVisible({ timeout: 30_000 });
+    mock.handle(sequence([quota(EMOJI.now / 1000 + 1380)]));
+    await enter(page, linkOf(COMMENT));
+    await expect(limitNotice(page)).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await page.getByLabel("GitHub link").press("End");
+    await page.getByLabel("GitHub link").pressSequentially("x");
+    await expect(retry).toBeVisible();
   });
 
   test("a used-up quota in a browser that cannot sign in asks only to wait", async ({ page, mock }) => {

@@ -201,6 +201,19 @@ test.describe("sign-in in the page", () => {
     expect(threads[0]!.reactions).toEqual({ "+1": 1 });
   });
 
+  test("the review notice signs in for the drawn review, not for a link typed after it", async ({ page, auth, api }) => {
+    auth.stub.authorize = "deny";
+    const link = "link" in CANARY.input ? CANARY.input.link : "";
+    await open(page);
+    api.handle(sequence(CANARY.exchanges));
+    await submit(page, link);
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    await page.getByLabel("GitHub link").fill(LINK);
+    await authorize(page, () => notice(page).getByRole("button", { name: "Sign in", exact: true }).click());
+    await expect(tab(page)).toHaveAttribute("data-auth-notice", "cancelled", { timeout: 15_000 });
+    expect(new URL(page.url()).searchParams.get("url")).toBe(link);
+  });
+
   test("a signed-in review asks GraphQL with the bearer and draws its reactions and resolved threads", async ({ page, auth, api }) => {
     await signIn(page, api);
     await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });

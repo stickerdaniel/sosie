@@ -256,15 +256,17 @@ impl Answer {
             if let Some(wait_seconds) = rate.retry_after {
                 return Some(Answer::RateLimitedSecondary { wait_seconds });
             }
+            if secondary(&response.body) {
+                let wait_seconds = match (rate.remaining, rate.reset) {
+                    (Some(0), Some(_)) => until(rate.reset, now),
+                    _ => SECONDARY_WAIT,
+                };
+                return Some(Answer::RateLimitedSecondary { wait_seconds });
+            }
             if rate.remaining == Some(0) {
                 return Some(Answer::RateLimited {
                     remaining: 0,
                     wait_seconds: until(rate.reset, now),
-                });
-            }
-            if secondary(&response.body) {
-                return Some(Answer::RateLimitedSecondary {
-                    wait_seconds: SECONDARY_WAIT,
                 });
             }
         }

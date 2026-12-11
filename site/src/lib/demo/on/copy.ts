@@ -105,7 +105,7 @@ export const LIMIT_NOTICE = {
 export const needsSignIn = (codes: readonly string[]): boolean => NEED_SIGN_IN.every((code) => codes.includes(code));
 
 export function resetsIn(seconds: number | undefined): string {
-  if (seconds === undefined) return "";
+  if (seconds === undefined || seconds <= 0) return "";
   const whole = Math.max(1, Math.ceil(seconds / 60));
   return `The limit resets in ${whole} ${whole === 1 ? "minute" : "minutes"}.`;
 }

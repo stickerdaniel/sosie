@@ -80,6 +80,7 @@
   const shownWidth = $derived(stage.kind === "image" ? stage.view.width : width);
   const limited = $derived(error?.code === "rate-limited" && !error.remaining && account?.offer(error) === true ? error : undefined);
   const invalid = $derived(limited ? undefined : error);
+  const limitLeft = $derived(limited && (limited.reset !== undefined ? limited.reset - Date.now() / 1000 : limited.waitSeconds));
   const refusal = $derived(invalid && !QUIET.has(invalid.code) ? invalid : undefined);
   const offered = $derived(refusal !== undefined && account?.offer(refusal) === true);
   const settled = $derived(stage.kind === "image" && phase === "done");
@@ -109,8 +110,8 @@
     replaceState(address, page.state);
   }
 
-  function signIn(): void {
-    const target = accepted(input);
+  function signIn(text: string): void {
+    const target = accepted(text);
     if (target) writeAddress(target.link);
     account?.signIn();
   }
@@ -154,7 +155,8 @@
     }
     error = next;
     refused += 1;
-    void shake();
+    if (limited) shaking = false;
+    else void shake();
   }
 
   async function show(token: number, image: CachedImage, reuse: boolean): Promise<"shown" | "stale" | "failed"> {
@@ -307,6 +309,15 @@
     };
   });
 
+  $effect(() => {
+    const shown = limited;
+    if (!shown || limitLeft === undefined || limitLeft <= 0) return;
+    const timer = setTimeout(() => {
+      if (error === shown) error = undefined;
+    }, limitLeft * 1000);
+    return () => clearTimeout(timer);
+  });
+
   onDestroy(() => {
     alive = false;
     cancel();
@@ -326,7 +337,7 @@
       }}
     >
       <GuideSides />
-      <div class:shake={shaking && !limited} onanimationend={() => (shaking = false)}>
+      <div class:shake={shaking} onanimationend={() => (shaking = false)}>
         {#if refusal}
           {#key refused}
           <div
@@ -349,7 +360,7 @@
                 class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12.5px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
                 data-auth="sign-in"
                 disabled={account.view.busy}
-                onclick={signIn}><Icon name="github" size={14} />Sign in with GitHub</button
+                onclick={() => signIn(input)}><Icon name="github" size={14} />Sign in with GitHub</button
               >
             {/if}
           </div>
@@ -424,12 +435,12 @@
           <div role="status" class="demo-banner bg-accent-muted py-2 pr-2" data-demo-banner="sign-in">
             <span class="self-start pt-px text-accent"><Icon name="info" /></span>
             <span class="min-w-0 flex-1">{REVIEW_NOTICE}</span>
-            <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={account.view.busy} onclick={signIn}
+            <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={account.view.busy} onclick={() => link && signIn(link)}
               ><Icon name="github" size={14} />Sign in</button
             >
           </div>
         {/if}
-        {#if banner?.kind === "fallback"}
+        {#if banner?.kind === "fallback" && !limited}
           <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
             <span class="text-accent"><Icon name="info" /></span>
             <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
@@ -450,13 +461,13 @@
               <div class="flex max-w-[300px] flex-col items-center">
                 <span class="grid size-11 place-items-center rounded-full bg-accent-muted text-accent"><Icon name="clock" size={22} /></span>
                 <p class="mt-3 text-[15px] leading-[1.35] font-[650] text-fg">{LIMIT_NOTICE.title}</p>
-                <p class="mt-1.5 text-[13px] leading-[1.45] text-fg-muted">{LIMIT_NOTICE.lead} {resetsIn(limited.waitSeconds)}</p>
+                <p class="mt-1.5 text-[13px] leading-[1.45] text-fg-muted">{LIMIT_NOTICE.lead}{#if resetsIn(limitLeft)}{" "}{resetsIn(limitLeft)}{/if}</p>
                 <button
                   type="button"
                   class="mt-3.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-3 text-[13px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
                   data-auth="sign-in"
                   disabled={account.view.busy}
-                  onclick={signIn}><Icon name="github" size={14} />{LIMIT_NOTICE.action}</button
+                  onclick={() => signIn(input)}><Icon name="github" size={14} />{LIMIT_NOTICE.action}</button
                 >
               </div>
             </div>

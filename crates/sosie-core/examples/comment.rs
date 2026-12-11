@@ -11,6 +11,8 @@ use std::path::Path;
 struct Resolved {
     page: String,
     author: Author,
+    #[serde(default)]
+    app: Option<String>,
     created_at: String,
     now: String,
     body: Body,
@@ -62,10 +64,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let r: Resolved = serde_json::from_slice(&std::fs::read(input)?)?;
     let limits = Limits::default();
     let text = format!(
-        "{} {} {}",
+        "{} {} {} {}",
         r.author.login,
         r.author.badges.join(" "),
-        github::body_text(&r.body.html, limits.max_nesting)
+        github::body_text(&r.body.html, limits.max_nesting),
+        r.app.as_deref().unwrap_or_default()
     );
     let mut packs = Pack::needed_by(&text);
     packs.extend(github::style_packs(&r.body.html, limits.max_nesting));
@@ -83,6 +86,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         created_at: Instant::parse(&r.created_at)?,
         now: Instant::parse(&r.now)?,
         badges: &r.author.badges,
+        app: r.app.as_deref(),
         body_html: &r.body.html,
         edited: false,
     };

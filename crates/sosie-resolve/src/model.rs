@@ -185,6 +185,8 @@ pub struct MarkdownSurface {
 pub struct CommentSurface {
     pub page: PageKind,
     pub author: Author,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
     #[serde(rename = "createdAt")]
     pub created_at: String,
     pub now: String,

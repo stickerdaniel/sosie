@@ -160,6 +160,36 @@ fn italic_code_needs_the_italic_mono_packs() {
 }
 
 #[test]
+fn an_issue_comment_needs_the_pack_its_app_name_draws_with() {
+    let comment = |app: Option<&str>| {
+        let mut v = serde_json::json!({
+            "kind": "comment",
+            "page": "issue",
+            "author": { "login": "app[bot]", "badges": ["Bot"] },
+            "createdAt": "2026-12-10T12:16:08Z",
+            "now": "2026-12-10T20:44:59Z",
+            "body": { "html": "<p>Plain.</p>", "origin": "posted" }
+        });
+        if let Some(app) = app {
+            v["app"] = app.into();
+        }
+        Resolved::parse(v.to_string().as_bytes()).unwrap()
+    };
+    let opts = Options::new(800.0, Theme::Light);
+    let with_app = comment(Some("《好东西》4K-CHINESE"));
+    let packs = draw::packs(&with_app, &Limits::default()).unwrap();
+    assert_eq!(packs, [Pack::Cjk]);
+    assert!(
+        draw::layout(&with_app, &fonts_of(&packs), &opts)
+            .unwrap()
+            .list
+            == draw::layout(&with_app, &all_fonts(), &opts).unwrap().list,
+        "the app name draws other glyphs with {packs:?} than with all fonts"
+    );
+    assert_eq!(draw::packs(&comment(None), &Limits::default()).unwrap(), []);
+}
+
+#[test]
 fn a_footnote_back_link_needs_the_emoji_pack_it_draws_with() {
     let opts = Options {
         origin: CoreOrigin::MarkdownEndpoint,

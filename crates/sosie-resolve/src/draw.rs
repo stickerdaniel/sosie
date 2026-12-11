@@ -130,12 +130,13 @@ pub fn text(resolved: &Resolved, limits: &Limits) -> Result<String, DrawError> {
     };
     let text = match resolved {
         Resolved::Markdown(m) => return body(&m.body),
-        Resolved::Comment(c) => format!(
-            "{} {} {}",
-            c.author.login,
-            c.author.badges.join(" "),
-            body(&c.body)?
-        ),
+        Resolved::Comment(c) => [&c.author.login, &c.author.badges.join(" ")]
+            .into_iter()
+            .chain(&c.app)
+            .chain([&body(&c.body)?])
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(" "),
         Resolved::Review(r) => {
             let mut text = format!(
                 "{} {} View reviewed changes",
@@ -273,6 +274,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                 created_at: instant(created_at, "createdAt")?,
                 now: instant(now, "now")?,
                 badges: &author.badges,
+                app: c.app.as_deref(),
                 body_html: &body.html,
                 reactions: c.reactions.0,
                 edited: c.edited,

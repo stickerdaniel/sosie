@@ -122,6 +122,7 @@ fn draw(fonts: &Fonts, case: &Value, page: &Value, edited: bool) -> Drawn {
                 created_at: created,
                 now,
                 badges: &badges,
+                app: None,
                 body_html: BODY,
                 reactions: Default::default(),
                 edited,

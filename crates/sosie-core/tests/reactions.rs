@@ -76,6 +76,7 @@ fn draw(case: &Case) -> Drawn {
                     created_at: at("2026-12-01T12:00:00Z"),
                     now: at("2026-12-02T12:00:00Z"),
                     badges: &[],
+                    app: None,
                     body_html: BODY,
                     reactions,
                     edited: false,

@@ -379,6 +379,9 @@ fn comment(
             login,
             avatar,
         },
+        app: field(&comment, &["performed_via_github_app", "name"])
+            .and_then(Value::as_str)
+            .map(str::to_string),
         created_at: string(&comment, &["created_at"], &url)?,
         now: clock.now().to_string(),
         body: Html {

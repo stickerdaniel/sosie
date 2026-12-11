@@ -357,6 +357,7 @@ fn page_comments_within_the_gates() {
                     created_at: Instant::parse(&f.created_at).unwrap(),
                     now,
                     badges: &labels,
+                    app: None,
                     body_html: html,
                     edited: false,
                 };
@@ -628,6 +629,7 @@ fn png_is_no_larger_than_png_balanced_on_the_page_renders() {
                     created_at: Instant::parse(&f.created_at).unwrap(),
                     now,
                     badges: &labels,
+                    app: None,
                     body_html: html,
                     edited: false,
                 };

@@ -807,6 +807,7 @@ fn surface(
             avatar,
             badges: badges(association.as_deref().unwrap_or("NONE"), bot, is_author),
         },
+        app: None,
         created_at,
         now,
         body: Html {

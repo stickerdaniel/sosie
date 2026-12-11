@@ -413,7 +413,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
     fn initial_break(&self) -> Option<bool> {
         let g = &self.p.g;
         let ls = self.ls;
-        if self.p.word_break != WordBreak::BreakAll || ls == 0 || sp(&g[ls - 1]) {
+        if ls == 0 || sp(&g[ls - 1]) {
             return None;
         }
         let end = (ls + 1..g.len().min(ls + 4))
@@ -424,7 +424,11 @@ impl<'b, 'a> Breaker<'b, 'a> {
         }
         let a = g[ls].start;
         let window = &self.p.text[a..g[end - 1].end];
-        Some(linebreak::break_all_breaks(window).contains(&(g[ls + 1].start - a)))
+        let breaks = match self.p.word_break {
+            WordBreak::Normal => linebreak::line_breaks(window),
+            WordBreak::BreakAll => linebreak::break_all_breaks(window),
+        };
+        Some(breaks.contains(&(g[ls + 1].start - a)))
     }
 
     fn hang_start(&self, e: usize) -> usize {

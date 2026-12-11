@@ -1055,8 +1055,10 @@ fn issue_header(
 
     let title_w = title_max.min(left_w);
     let name_w = title_w - bot_w;
+    let mut author_w = name_w;
     if name_w < name.width {
-        name = lay_name(p, name_w.max(1.0))?;
+        author_w = name_w.max(lay_name(p, 1.0)?.width);
+        name = lay_name(p, author_w)?;
     }
     let name_h = name.laid.height;
     let title_h = match bot {
@@ -1127,13 +1129,27 @@ fn issue_header(
     p.part(Role::Avatar, avatar_rect, "");
 
     let (nx, ny) = at(lx, name_top);
+    let clipped = author_w > name_w;
+    if clipped {
+        p.items.push(Item::ClipText {
+            rect: Some(Rect {
+                x: nx,
+                y: ny + p.origin,
+                w: name_w.max(0.0),
+                h: name_h,
+            }),
+        });
+    }
     p.paint_text(&name, nx, ny, None);
+    if clipped {
+        p.items.push(Item::ClipText { rect: None });
+    }
     p.part(
         Role::Author,
         Rect {
             x: nx,
             y: ny,
-            w: name_w,
+            w: author_w,
             h: name_h,
         },
         login,
@@ -1190,8 +1206,12 @@ fn issue_header(
         p.part(Role::Action, rect, &format!("\u{2013} with {app}"));
     }
 
+    let end = match viewport < SMALL {
+        true => width - 1.0 - ISSUE_PAD,
+        false => (width - 1.0 - ISSUE_PAD).max(1.0 + lx + left_w + right),
+    };
     let control = Rect {
-        x: width - 1.0 - ISSUE_PAD - ISSUE_CONTROL,
+        x: end - ISSUE_CONTROL,
         y: 1.0 + ISSUE_PAD,
         w: ISSUE_CONTROL,
         h: ISSUE_CONTROL,

@@ -3415,6 +3415,40 @@ fn a_hyphen_breaks_before_a_digit_only_after_an_ascii_letter_or_digit() {
 }
 
 #[test]
+fn empty_inline_code_stays_on_the_wrapped_line_without_adding_text() {
+    let fonts = all_fonts();
+    let ws = WhiteSpace::Normal;
+    let code = padded(WhiteSpace::BreakSpaces, "", 11.9, 17.859375, Some(4.76));
+    for (direction, left, right) in [(Direction::Ltr, "a", "b"), (Direction::Rtl, "אב", "גד")] {
+        let p = para(22.0, ws, OverflowWrap::Anywhere, direction);
+        let input = [text(left, ws), code.clone(), text(right, ws)];
+        let out = layout(&fonts, &p, &input).unwrap();
+        assert_eq!(lines(&out), [left, right]);
+        let mut list = DisplayList::new(p.width, out.height, hex("#ffffff"));
+        out.paint(&mut list, 0.0, 0.0);
+        let boxes: Vec<_> = list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::TextBackground {
+                    x0, x1, baseline, ..
+                } => Some((*x0, *x1, *baseline)),
+                _ => None,
+            })
+            .collect();
+        let first = &out.lines[0];
+        let width = layout(&fonts, &p, &[text(left, ws)]).unwrap().lines[0].advance;
+        assert_eq!(first.advance, width + 9.5);
+        let x = if direction == Direction::Rtl {
+            p.width - first.advance
+        } else {
+            width
+        };
+        assert_eq!(boxes, [(x, x + 9.5, first.baseline)]);
+    }
+}
+
+#[test]
 fn the_padding_of_a_span_without_text_counts_once_on_its_own_line() {
     use WhiteSpace::{Normal as N, Pre as P, PreWrap as W};
     assert_chromium_letters(&[

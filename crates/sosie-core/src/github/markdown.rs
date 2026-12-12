@@ -371,6 +371,7 @@ struct Ctx {
     decorations: Decorations,
     shift: f32,
     lists: Vec<ListKind>,
+    in_task_label: bool,
     syntax: Vec<&'static str>,
     block: &'static str,
     avail: f32,
@@ -400,6 +401,7 @@ impl Ctx {
             decorations: Decorations::default(),
             shift: 0.0,
             lists: Vec::new(),
+            in_task_label: false,
             syntax: Vec::new(),
             block: "div",
             avail: f32::INFINITY,
@@ -3805,7 +3807,8 @@ impl<'a> Engine<'a> {
         let Some(input) = self.checkbox_of(li) else {
             return self.task_bullet(li, ctx, level, (base, edge), y, prev_li, nested);
         };
-        let as_li = level.depth > 0 || base == Base::Mixed || !nested.is_empty();
+        let as_li =
+            !ctx.in_task_label && (level.depth > 0 || base == Base::Mixed || !nested.is_empty());
         let gap = match *prev_li {
             None => 0.0,
             Some(true) if as_li => rules::LIST_ITEM_GAP * ctx.size,
@@ -3826,15 +3829,28 @@ impl<'a> Engine<'a> {
             0.0
         };
         let width = (level.right - reserve - text_x).max(0.0);
-        self.record(input, Dispatch::Drawn);
+        self.record(
+            input,
+            if ctx.in_task_label {
+                Dispatch::Hidden
+            } else {
+                Dispatch::Drawn
+            },
+        );
         let mut c = ctx.clone();
+        c.in_task_label = true;
         c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
         let pad = rules::TASK_TEXT_PADDING * s;
         let row = self.open_box("task", check_x, level.right - check_x, top);
+        let nested_row = level.row
+            + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
+        let inner = (nested_row, level.depth + 1);
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
-        let snippet = self.elements(li).into_iter().any(|k| self.is_permalink(k));
-        if loose || snippet {
+        if loose
+            || (ctx.in_task_label && !nested.is_empty())
+            || self.elements(li).into_iter().any(|k| self.is_task_block(k))
+        {
             let mut flow = Flow::new(text_y);
             let mut run = c.clone();
             run.block = "task";
@@ -3849,11 +3865,18 @@ impl<'a> Engine<'a> {
                     continue;
                 }
                 self.task_run(std::mem::take(&mut para), &run, (text_x, width), &mut flow)?;
-                if self.is_permalink(k) {
-                    self.permalink(k, &c, text_x, width, &mut flow, (false, false))?;
+                if self.is_task_block(k) {
+                    self.block(k, &c, text_x, width, &mut flow, (false, false), (false, 1))?;
                     continue;
                 }
                 if self.is_task_list(k) {
+                    if ctx.in_task_label {
+                        let gap = rules::TASK_ROW_GAP * s;
+                        flow.margin = flow.margin.max(pad + gap);
+                        let start = self.resolve(&mut flow);
+                        flow.y =
+                            self.task_nested(&[k], ctx, inner, (base, edge), start - gap)? - pad;
+                    }
                     continue;
                 }
                 if self.tree.name(k) != Some("p") {
@@ -3895,6 +3918,9 @@ impl<'a> Engine<'a> {
         }
         let height = (text_y + pad - top).max(rules::TASK_ACTIONS * s);
         self.geometry.blocks[row].rect.h = height;
+        if ctx.in_task_label {
+            return Ok(top + height);
+        }
         let side = rules::TASK_CHECKBOX * s;
         let rect = Rect {
             x: self.device(check_x),
@@ -3905,15 +3931,7 @@ impl<'a> Engine<'a> {
         let checked = self.tree.attr(input, "checked").is_some();
         self.items.extend(checkbox::primer(rect, checked, self.pal));
         self.geometry.checkboxes.push(Checkbox { rect, checked });
-        let row = level.row
-            + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
-        self.task_nested(
-            &nested,
-            ctx,
-            (row, level.depth + 1),
-            (base, edge),
-            top + height,
-        )
+        self.task_nested(&nested, ctx, inner, (base, edge), top + height)
     }
 
     fn task_nested(
@@ -3989,8 +4007,9 @@ impl<'a> Engine<'a> {
         Ok(bottom)
     }
 
-    fn is_permalink(&self, id: NodeId) -> bool {
-        self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box")
+    fn is_task_block(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("details")
+            || (self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box"))
     }
 
     fn task_run(

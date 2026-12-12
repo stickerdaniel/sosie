@@ -5,7 +5,7 @@ use common::{all_fonts, decode_png, json, root};
 use serde::Deserialize;
 use serde_json::Value;
 use sosie_core::github::markup::{self, Root};
-use sosie_core::github::{render_markdown, Checkbox, Impact, Options, Surface};
+use sosie_core::github::{render_markdown, Checkbox, Impact, Options, Origin, Surface};
 use sosie_core::Theme;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -473,6 +473,118 @@ fn losses(html: &str, surface: Surface) -> Vec<String> {
 
 fn task_list(items: &str) -> String {
     format!(r#"<ul class="contains-task-list">{items}</ul>"#)
+}
+
+#[test]
+fn a_task_keeps_its_checkbox_and_shows_the_panel_body_only_when_open() {
+    let fonts = all_fonts();
+    for (surface, top, height, line) in [
+        (Surface::Issue, 26.0, 66.0, 20.0),
+        (Surface::PullRequest, 21.0, 58.0, 21.0),
+        (Surface::PullRequestDescription, 23.0, 62.0, 21.0),
+    ] {
+        let opts = Options {
+            origin: Origin::MarkdownEndpoint,
+            surface,
+            ..Options::new(324.0, Theme::Light)
+        };
+        let draw = |open: &str, body: &str| {
+            let html = task_list(&format!(
+                r#"<li class="task-list-item">{CHECKBOX} Task
+<details{open}><summary>Task title</summary><p>{body}</p></details>
+</li>"#
+            ));
+            render_markdown(&fonts, &html, &opts).unwrap()
+        };
+        let closed = draw("", "Hidden task body");
+        let open = draw(" open", "Hidden task body");
+        assert!(
+            closed.list == draw("", "").list,
+            "{surface:?} leaked the body"
+        );
+        assert!(
+            open.list != draw(" open", "Other text").list,
+            "{surface:?} hid the body"
+        );
+        assert_eq!(closed.geometry.checkboxes.len(), 1);
+        assert_eq!(closed.geometry.checkboxes, open.geometry.checkboxes);
+        for (out, h) in [(&closed, height), (&open, height + line)] {
+            assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+            assert_eq!(out.report.height, h);
+            let summary = out
+                .geometry
+                .blocks
+                .iter()
+                .find(|b| b.tag == "summary")
+                .unwrap();
+            assert_eq!((summary.rect.y, summary.rect.h), (top, line));
+        }
+    }
+}
+
+#[test]
+fn an_issue_task_panel_shows_the_nested_label_without_its_checkbox() {
+    let fonts = all_fonts();
+    let nested = task_list(&format!(
+        r#"<li class="task-list-item">{CHECKBOX} Nested</li>"#
+    ));
+    let html = task_list(&format!(
+        r#"<li class="task-list-item"><p>{CHECKBOX} Task</p>
+<details open><summary>Outer</summary>{nested}</details></li>
+<li class="task-list-item"><p>{CHECKBOX} Next</p></li>"#
+    ));
+    let opts = Options::new(324.0, Theme::Light);
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let boxes = &out.geometry.checkboxes;
+    assert_eq!(boxes.len(), 2);
+    assert_eq!((boxes[0].rect.y, boxes[1].rect.y), (9.0, 121.0));
+    let draw = |body: &str| render_markdown(&fonts, body, &opts).unwrap().list;
+    assert_ne!(out.list, draw(&html.replace("Nested", "Other")));
+    let checked = html.replace("> Nested", " checked> Nested");
+    assert_eq!(out.list, draw(&checked));
+    for surface in [Surface::PullRequest, Surface::PullRequestDescription] {
+        let out = render(&checked, surface);
+        assert_eq!(out.geometry.checkboxes.len(), 3);
+        assert!(out.geometry.checkboxes[1].checked);
+    }
+}
+
+#[test]
+fn a_list_inside_a_task_panel_stays_before_the_following_summary() {
+    let grandchild = task_list(&format!(
+        r#"<li class="task-list-item">{CHECKBOX} Grandchild</li>"#
+    ));
+    let inner = task_list(&format!(
+        r#"<li class="task-list-item"><p>{CHECKBOX} Inner task</p>{grandchild}
+<details open><summary>Panel</summary>Body</details></li>
+<li class="task-list-item"><p>{CHECKBOX} Inner next</p></li>"#
+    ));
+    let html = task_list(&format!(
+        r#"<li class="task-list-item"><p>{CHECKBOX} Task</p>
+<details open><summary>Outer</summary>{inner}</details></li>
+<li class="task-list-item"><p>{CHECKBOX} Next</p></li>"#
+    ));
+    let opts = Options::new(324.0, Theme::Light);
+    let out = render_markdown(&all_fonts(), &html, &opts).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let labels: Vec<_> = out
+        .geometry
+        .texts
+        .iter()
+        .flat_map(|t| &t.lines)
+        .map(|l| l.text.trim())
+        .filter(|t| matches!(*t, "Grandchild" | "Panel" | "Body"))
+        .collect();
+    assert_eq!(labels, ["Grandchild", "Panel", "Body"]);
+    let summaries: Vec<_> = out
+        .geometry
+        .blocks
+        .iter()
+        .filter(|b| b.tag == "summary")
+        .map(|b| b.rect.y)
+        .collect();
+    assert_eq!(summaries, [42.0, 128.0]);
+    assert_eq!(out.report.height, 300.0);
 }
 
 #[test]

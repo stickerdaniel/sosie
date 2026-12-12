@@ -14,8 +14,8 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 use crate::text::{
-    layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
-    Paragraph, TextLayout, TextStyle, WhiteSpace, WordBreak,
+    layout_with_text_nodes, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError,
+    OverflowWrap, Paragraph, TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
@@ -460,6 +460,8 @@ enum Shown {
 #[derive(Default)]
 struct Para {
     inlines: Vec<Inline>,
+    last_text_parent: Option<NodeId>,
+    text_before_empty_code: Vec<usize>,
     deco: Vec<Deco>,
     checks: Vec<(usize, bool)>,
     images: Vec<Picture>,
@@ -2868,8 +2870,10 @@ impl<'a> Engine<'a> {
     }
 
     fn inline(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) {
+        let last_text_parent = para.last_text_parent.take();
         let name = match self.tree.node(id) {
             Node::Text(t) => {
+                para.last_text_parent = self.tree.parent(id);
                 let t = t.clone();
                 self.text(&t, ctx, para);
                 return;
@@ -2939,6 +2943,12 @@ impl<'a> Engine<'a> {
                     c.decorations.code_strike = Some(self.line(&c));
                 }
                 let t = self.tree.text_content(id);
+                if t.is_empty()
+                    && last_text_parent.is_some()
+                    && last_text_parent == self.tree.parent(id)
+                {
+                    para.text_before_empty_code.push(para.inlines.len() - 1);
+                }
                 self.text(&t, &c, para);
                 return;
             }
@@ -3313,7 +3323,12 @@ impl<'a> Engine<'a> {
             dpr: self.dpr,
             advances: Advances::FreeType,
         };
-        Ok(layout(self.fonts, &p, &para.inlines)?)
+        Ok(layout_with_text_nodes(
+            self.fonts,
+            &p,
+            &para.inlines,
+            &para.text_before_empty_code,
+        )?)
     }
 
     fn paragraph(

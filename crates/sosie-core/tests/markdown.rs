@@ -2032,6 +2032,28 @@ fn empty_inline_code_keeps_its_padding() {
 }
 
 #[test]
+fn empty_inline_code_wraps_with_the_letter_before_it() {
+    let fonts = all_fonts();
+    let code = r#"<code class="notranslate"></code>"#;
+    for (width, ending, second) in [
+        (200.0, format!("a{code} b"), "a b"),
+        (200.0, format!("א{code} ב"), "א ב"),
+        (200.0, format!("<span>a</span>{code} b"), "b"),
+        (200.0, format!("a {code}b"), "b"),
+        (206.125, format!("a{code} b"), "a b"),
+        (206.125 + 1.0 / 64.0, format!("a{code} b"), "b"),
+    ] {
+        let mut opts = Options::new(width, Theme::Light);
+        opts.origin = Origin::MarkdownEndpoint;
+        let body = format!("<p>ababababababababab אב גד {ending}</p>");
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        let lines = &out.geometry.texts[0].lines;
+        assert_eq!(lines.len(), 2, "{body} at {width}");
+        assert_eq!(lines[1].text.trim(), second, "{body} at {width}");
+    }
+}
+
+#[test]
 fn empty_inline_code_paints_the_same_background_as_zero_width_text() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);

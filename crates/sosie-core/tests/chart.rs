@@ -271,12 +271,7 @@ fn segments(list: &DisplayList) -> Vec<Segment> {
                     assert_eq!(*width, 1.0);
                     let shape = Shape {
                         rect: *rect,
-                        radii: Radii {
-                            tl: 0.0,
-                            tr: *right_radius,
-                            br: *right_radius,
-                            bl: 0.0,
-                        },
+                        radii: Radii::corners(0.0, *right_radius, *right_radius, 0.0),
                     };
                     (Ink::Outline(*color), shape, clip)
                 }
@@ -293,24 +288,9 @@ fn segments(list: &DisplayList) -> Vec<Segment> {
         .collect()
 }
 
-const SQUARE: Radii = Radii {
-    tl: 0.0,
-    tr: 0.0,
-    br: 0.0,
-    bl: 0.0,
-};
-const ROUND_RIGHT: Radii = Radii {
-    tl: 0.0,
-    tr: 6.0,
-    br: 6.0,
-    bl: 0.0,
-};
-const ROUND_RIGHT_INSIDE: Radii = Radii {
-    tl: 0.0,
-    tr: 5.0,
-    br: 5.0,
-    bl: 0.0,
-};
+const SQUARE: Radii = Radii::corners(0.0, 0.0, 0.0, 0.0);
+const ROUND_RIGHT: Radii = Radii::corners(0.0, 6.0, 6.0, 0.0);
+const ROUND_RIGHT_INSIDE: Radii = Radii::corners(0.0, 5.0, 5.0, 0.0);
 
 fn assert_segment(got: &Segment, ink: Ink, x: f64, w: f64, radii: Radii, track: Rect) {
     assert_inset_segment(got, ink, x, w, 0.0, radii, track);

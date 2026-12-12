@@ -1160,7 +1160,7 @@ impl<'a> Engine<'a> {
                 }
                 self.warn(id, WarningCode::SuggestionUnresolved);
                 self.record(id, Dispatch::Fallback(WarningCode::SuggestionUnresolved));
-                return self.pre(id, &ctx, x, w, flow, zero_bottom, true);
+                return self.pre(id, &ctx, x, w, flow, Pre::Bare { zero_bottom });
             }
             "div" if self.tree.has_class(id, "Box") => {
                 return self.permalink(id, &ctx, x, w, flow, (zero_top, zero_bottom));
@@ -1180,20 +1180,18 @@ impl<'a> Engine<'a> {
                 return self.suggestion(&sug.rows, &ctx, x, w, flow, (zero_top, zero_bottom));
             }
             "pre" => {
-                let own = !self
+                let kind = if self
                     .tree
                     .parent(id)
-                    .is_some_and(|p| self.tree.has_class(p, "highlight"));
-                let wrapped_when_posted = own && self.endpoint;
-                return self.pre(
-                    id,
-                    &ctx,
-                    x,
-                    w,
-                    flow,
-                    zero_bottom && !wrapped_when_posted,
-                    own,
-                );
+                    .is_some_and(|p| self.tree.has_class(p, "highlight"))
+                {
+                    Pre::Highlighted
+                } else if self.endpoint {
+                    Pre::Wrapped
+                } else {
+                    Pre::Bare { zero_bottom }
+                };
+                return self.pre(id, &ctx, x, w, flow, kind);
             }
             "div" if self.tree.has_class(id, "markdown-alert") => {
                 let Some(alert) = self.alert(id) else {
@@ -1213,7 +1211,7 @@ impl<'a> Engine<'a> {
                 for &k in self.tree.children(id) {
                     if self.tree.name(k) == Some("pre") {
                         self.record(id, Dispatch::Drawn);
-                        return self.pre(k, &ctx, x, w, flow, false, true);
+                        return self.pre(k, &ctx, x, w, flow, Pre::Wrapped);
                     }
                 }
                 return self.fallback(id, &ctx, x, w, flow);
@@ -1672,8 +1670,7 @@ impl<'a> Engine<'a> {
         x: f32,
         w: f32,
         flow: &mut Flow,
-        zero_bottom: bool,
-        own_margin: bool,
+        kind: Pre,
     ) -> Result<(), MarkdownError> {
         let s = self.scale;
         self.record(id, Dispatch::Drawn);
@@ -1685,11 +1682,6 @@ impl<'a> Engine<'a> {
         ctx.tab = rules::PRE_TAB;
         ctx.color = self.pal.fg;
         ctx.syntax.clear();
-        let margin_bottom = if own_margin && !zero_bottom {
-            rules::PARAGRAPH_MARGIN * s
-        } else {
-            0.0
-        };
         let top = self.resolve(flow);
         let index = self.open_box("pre", x, w, top);
         let paint_at = self.items.len();
@@ -1699,14 +1691,22 @@ impl<'a> Engine<'a> {
         for &k in self.tree.children(id) {
             self.inline_pre(k, &ctx, &mut para);
         }
+        let alone = para.inlines.len() == 1;
         if let Some(Inline::Text { text, .. }) = para.inlines.last_mut() {
             if text.ends_with('\n') {
                 text.pop();
+                if alone && text.is_empty() {
+                    text.push(' ');
+                }
             }
         }
         let laid = self.lay(&para, &ctx, (w - 2.0 * pad).max(0.0), OverflowWrap::Normal)?;
         let text_height = laid.height;
-        let height = (text_height + 2.0 * pad).max(rules::PRE_MIN_HEIGHT * s);
+        let min_height = match kind {
+            Pre::Highlighted => rules::PRE_MIN_HEIGHT * s,
+            Pre::Wrapped | Pre::Bare { .. } => 0.0,
+        };
+        let height = (text_height + 2.0 * pad).max(min_height);
         let rect = Rect {
             x,
             y: top,
@@ -1745,8 +1745,12 @@ impl<'a> Engine<'a> {
             self.warn_clipped("pre");
         }
         self.geometry.blocks[index].rect.h = height;
-        flow.y = top + height;
-        flow.margin = margin_bottom;
+        let margin = rules::PARAGRAPH_MARGIN * s;
+        (flow.y, flow.margin) = match kind {
+            Pre::Highlighted | Pre::Bare { zero_bottom: true } => (top + height, 0.0),
+            Pre::Wrapped => (top + height + margin, 0.0),
+            Pre::Bare { zero_bottom: false } => (top + height, margin),
+        };
         Ok(())
     }
 
@@ -3854,6 +3858,13 @@ struct InlineHeading {
     margin_top: f32,
     laid: TextLayout,
     para: Para,
+}
+
+#[derive(Clone, Copy)]
+enum Pre {
+    Highlighted,
+    Wrapped,
+    Bare { zero_bottom: bool },
 }
 
 const HEADING_TAGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];

@@ -4368,6 +4368,538 @@
      }
     }
    }
+  },
+  {
+   "key": "trailing-blank",
+   "markdown": "```\nline\n\n```\n\n### After",
+   "markdownHtml": "<pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre>\n<h3 dir=\"auto\">After</h3>",
+   "bodyHtml": "<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"line\n\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre></div>\n<h3 dir=\"auto\">After</h3>",
+   "github": {
+    "issue": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 454,
+      "height": 128.375,
+      "pageY": 0.25,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 454,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 454,
+      "height": 128.375,
+      "pageY": 0.25,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 454,
+        "h": 21.875
+       }
+      ]
+     }
+    },
+    "pull": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     }
+    },
+    "description": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "key": "two-blanks",
+   "markdown": "```\n\n\n```\n\n### After",
+   "markdownHtml": "<pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre>\n<h3 dir=\"auto\">After</h3>",
+   "bodyHtml": "<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"\n\"><pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre></div>\n<h3 dir=\"auto\">After</h3>",
+   "github": {
+    "issue": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 454,
+      "height": 128.375,
+      "pageY": 0.25,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 454,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 454,
+      "height": 128.375,
+      "pageY": 0.25,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 454,
+        "h": 21.875
+       }
+      ]
+     }
+    },
+    "pull": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     }
+    },
+    "description": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 128.375,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 382,
+      "height": 128.375,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 66.5
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     }
+    }
+   }
   }
  ],
  "browser": "141.0.7390.37",

@@ -2777,5 +2777,21 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(checked, 12 * 3 * 4 * 2);
+    assert_eq!(checked, 14 * 3 * 4 * 2);
+}
+
+#[test]
+fn blank_code_lines_add_no_text_or_width() {
+    let fonts = Fonts::new();
+    let opts = Options::new(454.0, Theme::Light);
+    let lines = |code: &str| {
+        let html = format!("<pre><code>{code}</code></pre>");
+        render_markdown(&fonts, &html, &opts)
+            .unwrap()
+            .geometry
+            .texts
+    };
+    assert!(lines("\n").is_empty());
+    assert!(lines("\n\n").is_empty());
+    assert_eq!(lines("line\n\n"), lines("line\n"));
 }

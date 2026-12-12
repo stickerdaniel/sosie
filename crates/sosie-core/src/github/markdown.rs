@@ -1691,15 +1691,6 @@ impl<'a> Engine<'a> {
         for &k in self.tree.children(id) {
             self.inline_pre(k, &ctx, &mut para);
         }
-        let alone = para.inlines.len() == 1;
-        if let Some(Inline::Text { text, .. }) = para.inlines.last_mut() {
-            if text.ends_with('\n') {
-                text.pop();
-                if alone && text.is_empty() {
-                    text.push(' ');
-                }
-            }
-        }
         let laid = self.lay(&para, &ctx, (w - 2.0 * pad).max(0.0), OverflowWrap::Normal)?;
         let text_height = laid.height;
         let min_height = match kind {

@@ -8,7 +8,7 @@ use sosie_core::github::{
     WarningCode,
 };
 use sosie_core::github::{style_packs, Reaction};
-use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits, Pack};
+use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits, Pack, Theme};
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -201,7 +201,14 @@ fn thread_text(
 }
 
 pub fn packs(resolved: &Resolved, limits: &Limits) -> Result<Vec<Pack>, DrawError> {
-    let mut packs = Pack::needed_by(&text(resolved, limits)?);
+    text(resolved, limits)?;
+    let preflight = Fonts::preflight();
+    let opts = Options {
+        limits: *limits,
+        ..Options::new(800.0, Theme::Light)
+    };
+    layout(resolved, &preflight, &opts)?;
+    let mut packs = preflight.wanted();
     let rows = threads(resolved).into_iter().flat_map(|t| {
         let rows = t.rows.iter().map(|r| r.html.as_str());
         rows.chain(t.suggestions.iter().flatten().map(|r| r.html.as_str()))

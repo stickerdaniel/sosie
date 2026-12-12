@@ -210,11 +210,14 @@ function write() {
   for (const [name, { logs, source, masks, ...rest }] of Object.entries(describe())) {
     const tag = lock.goldens[name];
     let taken;
-    if (rest.class === "page") taken = option(source) ? pageCapture(option(source), masks) : old[name] && { ...old[name].capture, ...(verify ? { fonts: referenceFonts() } : {}) };
-    else if (logs.every((l) => existsSync(l))) taken = capture(logs);
+    let compatible = old[name]?.compatible;
+    if (rest.class === "page") {
+      taken = option(source) ? pageCapture(option(source), masks) : old[name]?.capture;
+      compatible = option(source) ? undefined : verify ? { fonts: referenceFonts(), reference: verified(verify) } : compatible;
+    } else if (logs.every((l) => existsSync(l))) taken = capture(logs);
     else taken = old[name] && { ...old[name].capture, fonts: referenceFonts(), ...(verify ? { reference: verified(verify) } : {}) };
     if (!taken) throw new Error(`${name}: no capture record; pass ${rest.class === "page" ? `${source} <dir>` : "the capture logs"}`);
-    goldens[name] = { ...rest, capture: taken, bundle: tag ? { tag, ...lock.bundles[tag] } : null };
+    goldens[name] = { ...rest, capture: taken, ...(compatible ? { compatible } : {}), bundle: tag ? { tag, ...lock.bundles[tag] } : null };
   }
   if (pages) writeFileSync(UPSTREAM, JSON.stringify(upstream(pages), null, 2) + "\n");
   writeFileSync(STAMPS, JSON.stringify({ version: 1, goldens }, null, 2) + "\n");
@@ -239,7 +242,7 @@ function check() {
         if (got !== want) errors.push(`${name}: ${path} is ${got}, stamp has ${want}`);
       }
     }
-    for (const [path, want] of Object.entries(stamp.capture.fonts)) {
+    for (const [path, want] of Object.entries((stamp.compatible ?? stamp.capture).fonts)) {
       if (fontHash(path) !== want) errors.push(`${name}: ${path} changed after the capture`);
     }
     const tag = lock.goldens[name];

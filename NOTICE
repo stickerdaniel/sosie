@@ -15,9 +15,9 @@ Copied, code unchanged
   blink_ascii.rs        from blink_ascii.rs
 
 Adapted
-  script.rs             from script.rs, Script_Extensions resolved as in
-                        Blink's script runs: a character continues a run
-                        whose script it lists, and a Common or Inherited
+  script.rs             from script.rs, Script_Extensions resolved per
+                        character: a character continues a run whose
+                        script it lists, and a Common or Inherited
                         character waits for the next script it lists
   linebreak.rs          from linebreak.rs, line break strictness set to
                         Normal (CSS line-break: auto), the ASCII pair

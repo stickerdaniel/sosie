@@ -6,6 +6,7 @@ use skrifa::raw::TableProvider;
 use skrifa::FontRef;
 use std::borrow::Cow;
 use std::fmt;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 mod emoji_cjk;
@@ -83,10 +84,13 @@ impl Pack {
     }
 
     pub fn needed_by(text: &str) -> Vec<Pack> {
+        Pack::needed_by_resolved(text, &crate::script::resolve(text))
+    }
+
+    fn needed_by_resolved(text: &str, resolved: &[u16]) -> Vec<Pack> {
         use icu_properties::props::Script;
         use icu_properties::CodePointMapData;
         let scripts = CodePointMapData::<Script>::new();
-        let resolved = crate::script::resolve(text);
         let mut found = [false; Pack::LAZY.len()];
         let mut need = |pack: Pack| {
             if let Some(i) = Pack::LAZY.iter().position(|&p| p == pack) {
@@ -97,7 +101,9 @@ impl Pack {
         for (start, cluster) in bounds.windows(2).map(|w| (w[0], &text[w[0]..w[1]])) {
             let mut emoji = None;
             for (offset, c) in cluster.char_indices() {
-                if let Some(pack) = script_pack(c, ScriptFace::of(resolved[start + offset])) {
+                if let Some(pack) = script_pack(c, ScriptFace::of(resolved[start + offset]))
+                    .filter(|_| !is_default_ignorable(c))
+                {
                     need(pack);
                 }
                 match Language::of(c) {
@@ -631,6 +637,7 @@ pub(crate) static WORD_LISTS: [WordList; 2] = [
 pub struct Fonts {
     faces: Vec<Option<Face>>,
     dictionaries: [Option<Dictionary>; 2],
+    wanted: Option<AtomicU32>,
 }
 
 impl Default for Fonts {
@@ -655,7 +662,39 @@ impl Fonts {
         Fonts {
             faces,
             dictionaries: [None, None],
+            wanted: None,
         }
+    }
+
+    pub fn preflight() -> Fonts {
+        Fonts {
+            wanted: Some(AtomicU32::new(0)),
+            ..Fonts::new()
+        }
+    }
+
+    pub(crate) fn want(&self, text: &str, resolved: &[u16]) {
+        let Some(wanted) = &self.wanted else {
+            return;
+        };
+        for pack in Pack::needed_by_resolved(text, resolved) {
+            if let Some(i) = Pack::LAZY.iter().position(|&p| p == pack) {
+                wanted.fetch_or(1 << i, Ordering::Relaxed);
+            }
+        }
+    }
+
+    pub fn wanted(&self) -> Vec<Pack> {
+        let bits = self
+            .wanted
+            .as_ref()
+            .map_or(0, |w| w.load(Ordering::Relaxed));
+        Pack::LAZY
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| bits & (1 << i) != 0)
+            .map(|(_, p)| p)
+            .collect()
     }
 
     pub fn register(&mut self, data: Vec<u8>) -> Result<Pack, FontError> {

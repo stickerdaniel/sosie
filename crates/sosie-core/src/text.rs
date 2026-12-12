@@ -620,6 +620,7 @@ impl<'a> Para<'a> {
         boundary_neutral_levels(&bidi, &mut levels);
         carriage_return_levels(&text, &span_of, &mut levels);
         let scripts = script::resolve(&text);
+        fonts.want(&text, &scripts);
         let mut gbs = linebreak::grapheme_boundaries(&text);
         gbs.extend(
             text.match_indices("\r\n")

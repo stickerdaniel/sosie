@@ -940,12 +940,25 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [
           "clipboard-copy"
         ],
         "date": "2026-12-05"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": {
         "tag": "goldens-20",
@@ -1347,13 +1360,26 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [
           "control",
           "clipboard-copy"
         ],
         "date": "2026-12-05"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": {
         "tag": "goldens-14",
@@ -1780,12 +1806,25 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [
           "control"
         ],
         "date": "2026-12-05"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": {
         "tag": "goldens-6",
@@ -1872,12 +1911,25 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [
           "control"
         ],
         "date": "2026-12-05"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": {
         "tag": "goldens-10",

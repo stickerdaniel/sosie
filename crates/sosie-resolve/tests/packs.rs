@@ -252,3 +252,48 @@ fn thai_and_lao_paragraphs_need_the_word_lists_and_fonts_they_draw_with() {
         "the paragraphs draw the same without their packs"
     );
 }
+
+#[test]
+fn shared_marks_draw_with_the_requested_packs_as_with_all_packs() {
+    let opts = Options::new(454.0, Theme::Light);
+    let mut sets: std::collections::HashMap<Vec<Pack>, Fonts> = Default::default();
+    let mut pixels = |resolved: &Resolved, packs: &[Pack]| {
+        let fonts = sets
+            .entry(packs.to_vec())
+            .or_insert_with(|| fonts_of(packs));
+        let list = draw::layout(resolved, fonts, &opts).unwrap().list;
+        sosie_core::rasterize(fonts, &list, 2.0, &Limits::default())
+            .unwrap()
+            .rgba
+    };
+    let mut wrong = Vec::new();
+    for word in ["हिंदी", "বাংলা", "தமிழ்", "ქართული", "Հայերեն"]
+    {
+        for mark in ["।", "॥ 1 ॥", "॑", "᳐", "ꣳ", "₹500", "։"] {
+            for html in [
+                format!("<p>{word}</p><pre>{mark}</pre>"),
+                format!("<p>{word}</p><p>{mark}</p>"),
+                format!("<ul><li>{word}</li><li>{mark}</li></ul>"),
+                format!("<table><tr><td>{word}</td><td>{mark}</td></tr></table>"),
+            ] {
+                let resolved = markdown(&html);
+                let packs = draw::packs(&resolved, &Limits::default()).unwrap();
+                if pixels(&resolved, &packs) != pixels(&resolved, &Pack::LAZY) {
+                    wrong.push(format!("{html} with {packs:?}"));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} surfaces draw other pixels with their packs:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn a_zero_width_space_needs_no_script_pack() {
+    let packs = draw::packs(&markdown("<p>hello\u{200b}world</p>"), &Limits::default()).unwrap();
+    assert_eq!(packs, []);
+}

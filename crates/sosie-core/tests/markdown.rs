@@ -1400,9 +1400,10 @@ fn a_task_column_reserves_the_controls_on_each_surface() {
         cell_tasks("Run tests")
     );
     for (surface, width, expected) in [
-        (Surface::Issue, 454.0, 157.078125),
-        (Surface::PullRequestDescription, 382.0, 115.921875),
-        (Surface::PullRequest, 382.0, 116.921875),
+        (Surface::Issue, 454.0, (157.078125, 74.0)),
+        (Surface::PullRequestDescription, 382.0, (115.921875, 65.0)),
+        (Surface::PullRequestDescription, 324.0, (115.921875, 65.0)),
+        (Surface::PullRequest, 382.0, (116.921875, 60.0)),
     ] {
         let opts = Options {
             surface,
@@ -1410,12 +1411,28 @@ fn a_task_column_reserves_the_controls_on_each_surface() {
         };
         let out = render_markdown(&fonts, &html, &opts).unwrap();
         assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        let table = out.geometry.blocks[0].rect;
         assert_eq!(
-            f64::from(out.geometry.blocks[0].rect.w),
+            (f64::from(table.w), table.h),
             expected,
-            "{surface:?}"
+            "{surface:?} at {width}"
         );
         assert_eq!(out.geometry.checkboxes.len(), 2);
+    }
+}
+
+#[test]
+fn task_handles_need_a_second_task_in_the_description_not_in_the_cell() {
+    let fonts = all_fonts();
+    let task = r#"<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" disabled="" class="task-list-item-checkbox"> Compile</li></ul>"#;
+    let table = format!("<table><tr><td>{task}</td></tr></table>");
+    let opts = Options {
+        surface: Surface::PullRequestDescription,
+        ..Options::new(382.0, Theme::Light)
+    };
+    for (html, height) in [(table.clone(), 39.0), (format!("{table}{task}"), 40.0)] {
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(out.geometry.blocks[0].rect.h, height);
     }
 }
 
@@ -1425,16 +1442,41 @@ fn task_labels_align_to_the_right_edge_of_the_cell_before_the_actions() {
     let tasks = cell_tasks("Run a substantially wider test in the terminal");
     let html = format!("<table><tr><td align=\"right\">{tasks}</td></tr>\
                         <tr><td>The longest plain text row keeps this cell wide, with spare space for checking task alignment.</td></tr></table>");
-    for (width, expected) in [
-        (454.0, &[353.859375, 114.5][..]),
-        (324.0, &[223.859375, 68.9375, 197.203125][..]),
+    for (surface, width, height, expected) in [
+        (Surface::Issue, 454.0, 129.0, &[353.859375, 114.5][..]),
+        (
+            Surface::Issue,
+            324.0,
+            170.0,
+            &[223.859375, 68.9375, 197.203125][..],
+        ),
+        (
+            Surface::PullRequestDescription,
+            382.0,
+            120.0,
+            &[310.21875, 70.859375][..],
+        ),
+        (
+            Surface::PullRequestDescription,
+            324.0,
+            161.0,
+            &[252.21875, 72.046875, 254.4375][..],
+        ),
     ] {
-        let out = render_markdown(&fonts, &html, &Options::new(width, Theme::Light)).unwrap();
+        let opts = Options {
+            surface,
+            ..Options::new(width, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(
+            out.geometry.blocks[0].rect.h, height,
+            "{surface:?} at {width}"
+        );
         let starts: Vec<_> = out
             .geometry
             .texts
             .iter()
-            .filter(|t| t.tag == "task")
+            .filter(|t| matches!(t.tag, "task" | "li"))
             .flat_map(|t| &t.lines)
             .map(|l| f64::from(l.x))
             .collect();

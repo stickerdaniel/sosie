@@ -83,7 +83,7 @@ sosie render comment.json comment
 npx skills add stickerdaniel/sosie
 ```
 
-With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of each GitHub draft, lists what the image leaves out and posts after your OK.
+With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of each GitHub draft, lists the losses sosie reports and posts after your OK.
 
 ## License
 

@@ -1,6 +1,6 @@
 ---
 name: sosie
-description: Get a person's approval on an image of each GitHub text before you post it. Use when you draft, post or edit an issue, a pull request or its description, a comment, a review or a review comment.
+description: Get a person's approval on an image of each GitHub text before you post it. Use when you draft, post or edit an issue, a pull request or a comment, or draft or post a review or a review comment.
 ---
 
 # sosie
@@ -26,5 +26,5 @@ When the repository belongs to someone else, follow [contributing.md](contributi
    ```
 
 3. Send the person `draft-light.webp` only when this command exits 0 or 3. On 3, list every loss line from stderr under the image.
-4. Post only after the person explicitly says yes to the image of this draft. Any change to `body.md`, even a typo fix, needs a new render and a new yes.
-5. Post `body.md` unchanged, for example with `--body-file body.md`.
+4. Post only after the person explicitly says yes to the image of this draft. The yes covers the title, `body.md`, each inline comment file and each review field; any change to one, even a typo fix, needs a new render and a new yes.
+5. Post the approved draft unchanged, for example with `--body-file body.md`.

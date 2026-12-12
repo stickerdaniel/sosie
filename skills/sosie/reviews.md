@@ -20,4 +20,4 @@ jq 'del(.repo, .pr, .preview)' spec.json | gh api --method POST repos/owner/name
 jq 'del(.repo, .pr, .preview)' spec.json | gh api --method POST repos/owner/name/pulls/34/comments --input -
 ```
 
-sosie cannot draw a reply in a review thread. Show the person the exact reply text, say that no image exists, and post it only after their yes to that text.
+Post no reply in a review thread: sosie cannot render one. Tell the person so.

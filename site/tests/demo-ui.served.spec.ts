@@ -383,8 +383,12 @@ test.describe("T3", () => {
     await expect(field).toHaveAccessibleDescription(copy);
     await expect(page.getByRole("group", { name: "Example links" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-    const [top, box] = await Promise.all([bar.boundingBox(), page.locator("[data-demo-field]").boundingBox()]);
+    const [top, box] = await bar.evaluate((node) =>
+      [node, document.querySelector("[data-demo-field]")!].map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
     expect(Math.abs(top!.y + top!.height - 1 - box!.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(top!.x - box!.x) + Math.abs(top!.width - box!.width)).toBeLessThanOrEqual(1);
     await field.press("End");

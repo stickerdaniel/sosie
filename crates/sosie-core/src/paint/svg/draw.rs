@@ -1,0 +1,1168 @@
+use super::canvas::{Budget, Canvas, Clip, Solid, Source};
+use super::style::{self, Paint, Style};
+use super::{path, Svg, MAX_IMAGE_DEPTH};
+use crate::color::Rgba;
+use crate::fonts::Fonts;
+use crate::github::html::NodeId;
+use crate::limits::{LimitError, Limits};
+use crate::paint::images::{self, Bitmap};
+use crate::paint::ImageError;
+use tiny_skia::{FillRule, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform};
+
+const MAX_USE_DEPTH: usize = 8;
+const MAX_HREF_DEPTH: usize = 8;
+
+const UNRENDERED: [&str; 16] = [
+    "defs",
+    "linearGradient",
+    "radialGradient",
+    "clipPath",
+    "mask",
+    "pattern",
+    "filter",
+    "marker",
+    "symbol",
+    "title",
+    "desc",
+    "metadata",
+    "style",
+    "script",
+    "foreignObject",
+    "stop",
+];
+
+pub(super) type Done = Result<(), ImageError>;
+
+pub(super) struct Renderer<'a> {
+    pub svg: &'a Svg,
+    pub fonts: &'a Fonts,
+    limits: &'a Limits,
+    pub budget: &'a mut Budget,
+    depth: usize,
+    level: usize,
+    uses: Vec<NodeId>,
+    pub viewport: (f32, f32),
+}
+
+pub(super) fn premul(c: Rgba, opacity: f32) -> [u32; 4] {
+    let a = (c.a as f32 * opacity).round().clamp(0.0, 255.0) as u32;
+    let p = |v: u8| (v as u32 * a + 127) / 255;
+    [p(c.r), p(c.g), p(c.b), a]
+}
+
+pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Transform {
+    let (sx, sy) = (w / vb[2], h / vb[3]);
+    let mut parts = par.split_ascii_whitespace();
+    let align = parts.next().unwrap_or("xMidYMid");
+    if align == "none" {
+        return Transform::from_row(sx, 0.0, 0.0, sy, -vb[0] * sx, -vb[1] * sy);
+    }
+    let s = if parts.next() == Some("slice") {
+        sx.max(sy)
+    } else {
+        sx.min(sy)
+    };
+    let free = |len: f32, inner: f32, key: &str| match key {
+        "Min" => 0.0,
+        "Max" => len - inner,
+        _ => (len - inner) / 2.0,
+    };
+    let (ax, ay) = (
+        align.get(1..4).unwrap_or("Mid"),
+        align.get(5..8).unwrap_or("Mid"),
+    );
+    let tx = free(w, vb[2] * s, ax) - vb[0] * s;
+    let ty = free(h, vb[3] * s, ay) - vb[1] * s;
+    Transform::from_row(s, 0.0, 0.0, s, tx, ty)
+}
+
+fn rect_path(r: Rect) -> Path {
+    PathBuilder::from_rect(r)
+}
+
+fn bbox_transform(b: Rect) -> Transform {
+    Transform::from_row(b.width(), 0.0, 0.0, b.height(), b.x(), b.y())
+}
+
+fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
+    match (a, b) {
+        (Some(a), Some(b)) => Rect::from_ltrb(
+            a.left().min(b.left()),
+            a.top().min(b.top()),
+            a.right().max(b.right()),
+            a.bottom().max(b.bottom()),
+        ),
+        (a, b) => a.or(b),
+    }
+}
+
+fn mapped(r: Rect, t: Transform) -> Option<Rect> {
+    rect_path(r).transform(t).map(|p| p.bounds())
+}
+
+struct Gradient {
+    inv: Transform,
+    radial: Option<[f32; 5]>,
+    line: [f32; 4],
+    stops: Vec<(f32, [f32; 4])>,
+    spread: u8,
+    opacity: f32,
+}
+
+impl Source for Gradient {
+    fn at(&self, x: f32, y: f32) -> [f32; 4] {
+        let mut p = tiny_skia::Point::from_xy(x, y);
+        self.inv.map_point(&mut p);
+        let t = match self.radial {
+            None => {
+                let [x1, y1, x2, y2] = self.line;
+                let (dx, dy) = (x2 - x1, y2 - y1);
+                let len = dx * dx + dy * dy;
+                if len > 0.0 {
+                    ((p.x - x1) * dx + (p.y - y1) * dy) / len
+                } else {
+                    0.0
+                }
+            }
+            Some([cx, cy, r, fx, fy]) => {
+                let (cdx, cdy) = (cx - fx, cy - fy);
+                let (pdx, pdy) = (p.x - fx, p.y - fy);
+                let a = cdx * cdx + cdy * cdy - r * r;
+                let b = pdx * cdx + pdy * cdy;
+                let c = pdx * pdx + pdy * pdy;
+                if a.abs() < 1e-6 {
+                    if b != 0.0 {
+                        c / (2.0 * b)
+                    } else {
+                        0.0
+                    }
+                } else {
+                    (b - (b * b - a * c).max(0.0).sqrt()) / a
+                }
+            }
+        };
+        let t = match self.spread {
+            1 => {
+                let m = t.rem_euclid(2.0);
+                if m > 1.0 {
+                    2.0 - m
+                } else {
+                    m
+                }
+            }
+            2 => t.rem_euclid(1.0),
+            _ => t.clamp(0.0, 1.0),
+        };
+        let at = self.stops.partition_point(|(o, _)| *o <= t);
+        let c = if at == 0 {
+            self.stops[0].1
+        } else if at == self.stops.len() {
+            self.stops[at - 1].1
+        } else {
+            let ((o0, c0), (o1, c1)) = (self.stops[at - 1], self.stops[at]);
+            let f = if o1 > o0 { (t - o0) / (o1 - o0) } else { 1.0 };
+            std::array::from_fn(|k| c0[k] + (c1[k] - c0[k]) * f)
+        };
+        let a = (c[3] * self.opacity).clamp(0.0, 1.0) * 255.0;
+        [c[0] * a, c[1] * a, c[2] * a, a]
+    }
+}
+
+struct Picture<'b> {
+    bitmap: &'b Bitmap,
+    inv: Transform,
+}
+
+impl Source for Picture<'_> {
+    fn at(&self, x: f32, y: f32) -> [f32; 4] {
+        let mut p = tiny_skia::Point::from_xy(x, y);
+        self.inv.map_point(&mut p);
+        images::sample(self.bitmap, p.x - 0.5, p.y - 0.5).map(|v| v as f32)
+    }
+}
+
+impl<'a> Renderer<'a> {
+    pub fn new(
+        svg: &'a Svg,
+        fonts: &'a Fonts,
+        limits: &'a Limits,
+        budget: &'a mut Budget,
+        depth: usize,
+    ) -> Renderer<'a> {
+        Renderer {
+            svg,
+            fonts,
+            limits,
+            budget,
+            depth,
+            level: 0,
+            uses: Vec::new(),
+            viewport: (300.0, 150.0),
+        }
+    }
+
+    fn charge(&mut self, id: NodeId) -> Done {
+        self.budget.visit()?;
+        self.budget.spend(self.svg.weight(id))
+    }
+
+    fn charge_paint(&mut self, paint: &Paint) -> Done {
+        let Paint::Server(key, _) = paint else {
+            return Ok(());
+        };
+        let mut at = self.svg.ids.get(key.as_str()).copied();
+        for _ in 0..MAX_HREF_DEPTH {
+            let Some(g) = at else { break };
+            self.budget.spend(self.svg.weight(g))?;
+            at = self.href(g);
+        }
+        Ok(())
+    }
+
+    fn enter(&mut self, id: NodeId) -> Done {
+        self.charge(id)?;
+        if self.level >= self.limits.max_nesting {
+            return Err(ImageError::Limit(LimitError::SvgWork));
+        }
+        self.level += 1;
+        Ok(())
+    }
+
+    pub fn attr(&self, id: NodeId, name: &str) -> Option<&'a str> {
+        self.svg.tree.attr(id, name)
+    }
+
+    pub fn len(&self, id: NodeId, name: &str, axis: u8, em: f32) -> Option<f32> {
+        let (w, h) = self.viewport;
+        let base = match axis {
+            0 => w,
+            1 => h,
+            _ => ((w * w + h * h) / 2.0).sqrt(),
+        };
+        style::length(self.attr(id, name)?, em, base)
+    }
+
+    pub fn document(&mut self, base: Transform, size: (f32, f32), canvas: &mut Canvas) -> Done {
+        let root = self.svg.root;
+        let (vb, par) = match self.svg.view_box(root) {
+            Some(vb) => (vb, self.attr(root, "preserveAspectRatio").unwrap_or("")),
+            None => {
+                let (w, h) = self.svg.intrinsic().size(size.0);
+                ([0.0, 0.0, w, h], "none")
+            }
+        };
+        self.viewport = (vb[2], vb[3]);
+        let ctm = base.pre_concat(view_box(vb, par, size.0, size.1));
+        self.node(root, &Style::default(), ctm, canvas, None)
+    }
+
+    pub fn node(
+        &mut self,
+        id: NodeId,
+        parent: &Style,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let svg = self.svg;
+        let Some(tag) = svg.tree.name(id) else {
+            return Ok(());
+        };
+        if UNRENDERED.contains(&tag) || svg.value(id, "display") == Some("none") {
+            return Ok(());
+        }
+        self.enter(id)?;
+        let style = parent.cascade(|p| svg.value(id, p));
+        let mut ctm = match self.attr(id, "transform") {
+            Some(t) if id != svg.root => ctm.pre_concat(style::transform(t)),
+            _ => ctm,
+        };
+        let saved = self.viewport;
+        let mut viewport_clip = None;
+        if tag == "svg" && id != svg.root {
+            let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
+            let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
+            let w = self
+                .len(id, "width", 0, style.size)
+                .unwrap_or(self.viewport.0);
+            let h = self
+                .len(id, "height", 1, style.size)
+                .unwrap_or(self.viewport.1);
+            if !(w > 0.0 && h > 0.0) {
+                self.level -= 1;
+                return Ok(());
+            }
+            if let Some(r) = Rect::from_xywh(x, y, w, h).and_then(|r| rect_path(r).transform(ctm)) {
+                viewport_clip = Some(canvas.clip(&r, FillRule::Winding, self.budget)?);
+            }
+            let vb = svg.view_box(id).unwrap_or([0.0, 0.0, w, h]);
+            let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
+            ctm = ctm
+                .pre_concat(Transform::from_translate(x, y))
+                .pre_concat(view_box(vb, par, w, h));
+            self.viewport = (vb[2], vb[3]);
+        }
+        self.effects(id, tag, &style, ctm, canvas, clip, viewport_clip)?;
+        self.viewport = saved;
+        self.level -= 1;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn effects(
+        &mut self,
+        id: NodeId,
+        tag: &str,
+        style: &Style,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+        mut own: Option<Clip>,
+    ) -> Done {
+        let svg = self.svg;
+        let opacity = svg
+            .value(id, "opacity")
+            .and_then(style::opacity)
+            .unwrap_or(1.0);
+        if opacity <= 0.0 {
+            if let Some(o) = own {
+                self.budget.free(o);
+            }
+            return Ok(());
+        }
+        let refer = |prop: &str, want: &str| {
+            svg.value(id, prop)
+                .and_then(style::url)
+                .and_then(|(key, _)| svg.ids.get(key).copied())
+                .filter(|&r| svg.tree.name(r) == Some(want))
+        };
+        let (clip_ref, mask_ref, filter_ref) = (
+            refer("clip-path", "clipPath"),
+            refer("mask", "mask"),
+            refer("filter", "filter"),
+        );
+        let bbox = if clip_ref.is_some() || mask_ref.is_some() || filter_ref.is_some() {
+            self.bbox(id, style)?
+        } else {
+            None
+        };
+        if let Some(c) = clip_ref {
+            let shape = self.clip_path(c, style, ctm, bbox, canvas)?;
+            own = Some(match own {
+                Some(mut o) => {
+                    o.intersect(&shape, self.budget)?;
+                    self.budget.free(shape);
+                    o
+                }
+                None => shape,
+            });
+        }
+        let blur = filter_ref.and_then(|f| self.blur(f, bbox, ctm));
+        if opacity >= 1.0 && mask_ref.is_none() && blur.is_none() {
+            let combined = match (clip, own) {
+                (Some(outer), Some(mut o)) => {
+                    o.intersect(outer, self.budget)?;
+                    Some(o)
+                }
+                (None, o) => o,
+                (Some(outer), None) => {
+                    return self.content(id, tag, style, ctm, canvas, Some(outer))
+                }
+            };
+            self.content(id, tag, style, ctm, canvas, combined.as_ref())?;
+            if let Some(c) = combined {
+                self.budget.free(c);
+            }
+            return Ok(());
+        }
+        let mut layer = Canvas::new(canvas.w, canvas.h);
+        self.budget.hold(layer.bytes())?;
+        self.budget
+            .spend(u64::from(canvas.w) * u64::from(canvas.h))?;
+        self.content(id, tag, style, ctm, &mut layer, None)?;
+        if let Some((sx, sy, region)) = blur {
+            layer.blur(sx, sy, region, self.budget)?;
+            layer.keep(region);
+        }
+        if let Some(o) = own {
+            layer.multiply(&o.0);
+            self.budget.free(o);
+        }
+        if let Some(m) = mask_ref {
+            let alpha = self.mask(m, style, ctm, bbox, canvas)?;
+            layer.multiply(&alpha.0);
+            self.budget.free(alpha);
+        }
+        if let Some(outer) = clip {
+            layer.multiply(&outer.0);
+        }
+        canvas.composite(&layer, (opacity * 255.0).round() as u32);
+        self.budget.release(layer.bytes());
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn content(
+        &mut self,
+        id: NodeId,
+        tag: &str,
+        style: &Style,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let svg = self.svg;
+        match tag {
+            "g" | "a" | "svg" => {
+                for &k in svg.tree.children(id) {
+                    self.node(k, style, ctm, canvas, clip)?;
+                }
+                Ok(())
+            }
+            "switch" => match svg
+                .tree
+                .children(id)
+                .iter()
+                .find(|&&k| svg.tree.name(k).is_some())
+            {
+                Some(&k) => self.node(k, style, ctm, canvas, clip),
+                None => Ok(()),
+            },
+            "use" => {
+                let Some(target) = self.href(id) else {
+                    return Ok(());
+                };
+                if self.uses.len() >= MAX_USE_DEPTH || self.uses.contains(&target) {
+                    return Ok(());
+                }
+                let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
+                let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
+                self.uses.push(target);
+                let done = self.node(
+                    target,
+                    style,
+                    ctm.pre_concat(Transform::from_translate(x, y)),
+                    canvas,
+                    clip,
+                );
+                self.uses.pop();
+                done
+            }
+            "text" => self.text(id, style, ctm, canvas, clip),
+            "image" => self.image(id, style, ctm, canvas, clip),
+            _ => {
+                let Some(p) = self.geometry(id, tag, style) else {
+                    return Ok(());
+                };
+                self.paint_path(&p, style, ctm, canvas, clip)
+            }
+        }
+    }
+
+    pub fn href(&self, id: NodeId) -> Option<NodeId> {
+        let key = self.attr(id, "href")?.trim().strip_prefix('#')?;
+        self.svg.ids.get(key).copied()
+    }
+
+    pub fn paint_path(
+        &mut self,
+        p: &Path,
+        style: &Style,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        if !style.visible {
+            return Ok(());
+        }
+        let bbox = p.bounds();
+        self.charge_paint(&style.fill)?;
+        self.charge_paint(&style.stroke)?;
+        if let Some(src) = self.source(&style.fill, style.fill_opacity, bbox, ctm, style.color) {
+            if let Some(dev) = p.clone().transform(ctm) {
+                canvas.fill(
+                    &dev,
+                    style.fill_rule,
+                    style.crisp,
+                    clip,
+                    src.as_ref(),
+                    self.budget,
+                )?;
+            }
+        }
+        if style.stroke_width > 0.0 {
+            if let Some(src) =
+                self.source(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)
+            {
+                self.budget.spend(dash_cost(p, &style.dash))?;
+                if let Some(dev) = self.stroke(p, style, ctm) {
+                    canvas.fill(
+                        &dev,
+                        FillRule::Winding,
+                        style.crisp,
+                        clip,
+                        src.as_ref(),
+                        self.budget,
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn stroke(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
+        let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
+        let mut dash = style.dash.clone();
+        if dash.len() % 2 == 1 {
+            dash.extend_from_slice(&style.dash);
+        }
+        let dashed = match StrokeDash::new(dash, style.dash_offset) {
+            Some(d) => p.dash(&d, res)?,
+            None => p.clone(),
+        };
+        let stroke = Stroke {
+            width: style.stroke_width,
+            miter_limit: style.miter,
+            line_cap: style.cap,
+            line_join: style.join,
+            dash: None,
+        };
+        dashed.stroke(&stroke, res)?.transform(ctm)
+    }
+
+    pub fn geometry(&self, id: NodeId, tag: &str, style: &Style) -> Option<Path> {
+        let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
+        match tag {
+            "rect" => {
+                let (w, h) = (l("width", 0)?, l("height", 1)?);
+                let (rx, ry) = match (l("rx", 0), l("ry", 1)) {
+                    (Some(x), Some(y)) => (x, y),
+                    (Some(x), None) => (x, x),
+                    (None, Some(y)) => (y, y),
+                    (None, None) => (0.0, 0.0),
+                };
+                path::rect(
+                    l("x", 0).unwrap_or(0.0),
+                    l("y", 1).unwrap_or(0.0),
+                    w,
+                    h,
+                    rx,
+                    ry,
+                )
+            }
+            "circle" => {
+                let r = l("r", 2)?;
+                (r > 0.0).then_some(())?;
+                path::ellipse(l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0), r, r)
+            }
+            "ellipse" => {
+                let (rx, ry) = (l("rx", 0)?, l("ry", 1)?);
+                (rx > 0.0 && ry > 0.0).then_some(())?;
+                path::ellipse(l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0), rx, ry)
+            }
+            "line" => {
+                let v = |n: &str, axis: u8| l(n, axis).unwrap_or(0.0);
+                path::poly(&[v("x1", 0), v("y1", 1), v("x2", 0), v("y2", 1)], false)
+            }
+            "polyline" | "polygon" => {
+                path::poly(&style::numbers(self.attr(id, "points")?)?, tag == "polygon")
+            }
+            "path" => path::parse(self.attr(id, "d")?),
+            _ => None,
+        }
+    }
+
+    pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
+        let svg = self.svg;
+        let Some(tag) = svg.tree.name(id) else {
+            return Ok(None);
+        };
+        self.enter(id)?;
+        let b = match tag {
+            "g" | "a" | "svg" | "switch" => {
+                let mut acc = None;
+                for &k in svg.tree.children(id) {
+                    let Some(t) = svg.tree.name(k).filter(|t| !UNRENDERED.contains(t)) else {
+                        continue;
+                    };
+                    let s = style.cascade(|p| svg.value(k, p));
+                    let own = self
+                        .attr(k, "transform")
+                        .map(style::transform)
+                        .unwrap_or_default();
+                    let b = match (t, self.href(k)) {
+                        ("use", Some(r))
+                            if self.uses.len() < MAX_USE_DEPTH && !self.uses.contains(&r) =>
+                        {
+                            self.uses.push(r);
+                            let b = self.bbox(r, &s)?;
+                            self.uses.pop();
+                            b
+                        }
+                        ("use", _) => None,
+                        _ => self.bbox(k, &s)?,
+                    };
+                    acc = union(acc, b.and_then(|b| mapped(b, own)));
+                }
+                acc
+            }
+            "text" => self.layout(id, style).bbox,
+            "image" => (|| {
+                Rect::from_xywh(
+                    self.len(id, "x", 0, style.size).unwrap_or(0.0),
+                    self.len(id, "y", 1, style.size).unwrap_or(0.0),
+                    self.len(id, "width", 0, style.size)?,
+                    self.len(id, "height", 1, style.size)?,
+                )
+            })(),
+            _ => self.geometry(id, tag, style).map(|p| p.bounds()),
+        };
+        self.level -= 1;
+        Ok(b)
+    }
+
+    fn inherited(&self, id: NodeId, name: &str) -> Option<&'a str> {
+        let mut at = id;
+        for _ in 0..MAX_HREF_DEPTH {
+            if let Some(v) = self.attr(at, name) {
+                return Some(v);
+            }
+            at = self.href(at)?;
+        }
+        None
+    }
+
+    fn source(
+        &self,
+        paint: &Paint,
+        opacity: f32,
+        bbox: Rect,
+        ctm: Transform,
+        current: Rgba,
+    ) -> Option<Box<dyn Source>> {
+        let solid =
+            |c: Rgba| -> Option<Box<dyn Source>> { Some(Box::new(Solid(premul(c, opacity)))) };
+        let (key, fallback) = match paint {
+            Paint::None => return None,
+            Paint::Color(c) => return solid(*c),
+            Paint::Current => return solid(current),
+            Paint::Server(key, fallback) => (key, fallback),
+        };
+        let fallback = || fallback.and_then(solid);
+        let Some(&id) = self.svg.ids.get(key) else {
+            return fallback();
+        };
+        let tag = self.svg.tree.name(id)?;
+        let radial = match tag {
+            "linearGradient" => false,
+            "radialGradient" => true,
+            _ => return fallback(),
+        };
+        let mut stops = Vec::new();
+        let mut at = Some(id);
+        for _ in 0..MAX_HREF_DEPTH {
+            let Some(g) = at else { break };
+            for &k in self.svg.tree.children(g) {
+                if self.svg.tree.name(k) != Some("stop") {
+                    continue;
+                }
+                let offset = self
+                    .attr(k, "offset")
+                    .and_then(style::opacity)
+                    .unwrap_or(0.0);
+                let offset = stops.last().map_or(offset, |&(o, _)| offset.max(o));
+                let color = match self.svg.value(k, "stop-color") {
+                    Some("currentColor" | "currentcolor") => Some(current),
+                    Some(v) => style::color(v),
+                    None => Some(Rgba::BLACK),
+                }
+                .unwrap_or(Rgba::BLACK);
+                let alpha = self
+                    .svg
+                    .value(k, "stop-opacity")
+                    .and_then(style::opacity)
+                    .unwrap_or(1.0);
+                let c = [color.r, color.g, color.b].map(|v| v as f32 / 255.0);
+                stops.push((offset, [c[0], c[1], c[2], color.a as f32 / 255.0 * alpha]));
+            }
+            if !stops.is_empty() {
+                break;
+            }
+            at = self.href(g);
+        }
+        match stops.len() {
+            0 => return None,
+            1 => {
+                let c = stops[0].1;
+                let rgba = Rgba {
+                    r: (c[0] * 255.0).round() as u8,
+                    g: (c[1] * 255.0).round() as u8,
+                    b: (c[2] * 255.0).round() as u8,
+                    a: (c[3] * 255.0).round() as u8,
+                };
+                return solid(rgba);
+            }
+            _ => {}
+        }
+        let user = self.inherited(id, "gradientUnits") == Some("userSpaceOnUse");
+        if !user && (bbox.width() <= 0.0 || bbox.height() <= 0.0) {
+            return None;
+        }
+        let (vw, vh) = self.viewport;
+        let coord = |name: &str, default: &str, base: f32| -> f32 {
+            let v = self.inherited(id, name).unwrap_or(default);
+            if user {
+                style::length(v, 16.0, base)
+            } else {
+                fraction(v)
+            }
+            .unwrap_or(0.0)
+        };
+        let diag = ((vw * vw + vh * vh) / 2.0).sqrt();
+        let mut space = ctm;
+        if !user {
+            space = space.pre_concat(bbox_transform(bbox));
+        }
+        if let Some(t) = self.inherited(id, "gradientTransform") {
+            space = space.pre_concat(style::transform(t));
+        }
+        let inv = space.invert()?;
+        let spread = match self.inherited(id, "spreadMethod") {
+            Some("reflect") => 1,
+            Some("repeat") => 2,
+            _ => 0,
+        };
+        let (line, radial) = if radial {
+            let cx = coord("cx", "50%", vw);
+            let cy = coord("cy", "50%", vh);
+            let r = coord("r", "50%", diag);
+            let fx = self
+                .inherited(id, "fx")
+                .map_or(cx, |_| coord("fx", "50%", vw));
+            let fy = self
+                .inherited(id, "fy")
+                .map_or(cy, |_| coord("fy", "50%", vh));
+            if r <= 0.0 {
+                return solid({
+                    let c = stops[stops.len() - 1].1;
+                    Rgba {
+                        r: (c[0] * 255.0).round() as u8,
+                        g: (c[1] * 255.0).round() as u8,
+                        b: (c[2] * 255.0).round() as u8,
+                        a: (c[3] * 255.0).round() as u8,
+                    }
+                });
+            }
+            ([0.0; 4], Some([cx, cy, r, fx, fy]))
+        } else {
+            (
+                [
+                    coord("x1", "0%", vw),
+                    coord("y1", "0%", vh),
+                    coord("x2", "100%", vw),
+                    coord("y2", "0%", vh),
+                ],
+                None,
+            )
+        };
+        Some(Box::new(Gradient {
+            inv,
+            radial,
+            line,
+            stops,
+            spread,
+            opacity,
+        }))
+    }
+
+    fn units_space(
+        &self,
+        id: NodeId,
+        name: &str,
+        ctm: Transform,
+        bbox: Option<Rect>,
+    ) -> Option<Transform> {
+        if self.attr(id, name) == Some("objectBoundingBox") {
+            let b = bbox?;
+            (b.width() > 0.0 && b.height() > 0.0).then(|| ctm.pre_concat(bbox_transform(b)))
+        } else {
+            Some(ctm)
+        }
+    }
+
+    fn clip_path(
+        &mut self,
+        id: NodeId,
+        parent: &Style,
+        ctm: Transform,
+        bbox: Option<Rect>,
+        canvas: &Canvas,
+    ) -> Result<Clip, ImageError> {
+        let mut out = Clip(vec![0; canvas.w as usize * canvas.h as usize]);
+        self.budget.hold(out.0.len() as u64)?;
+        self.budget.spend(out.0.len() as u64)?;
+        let Some(mut space) = self.units_space(id, "clipPathUnits", ctm, bbox) else {
+            return Ok(out);
+        };
+        if let Some(t) = self.attr(id, "transform") {
+            space = space.pre_concat(style::transform(t));
+        }
+        let svg = self.svg;
+        let base = parent.cascade(|p| svg.value(id, p));
+        for &k in svg.tree.children(id) {
+            let Some(tag) = svg.tree.name(k) else {
+                continue;
+            };
+            if svg.value(k, "display") == Some("none") {
+                continue;
+            }
+            let mut t = space;
+            if let Some(own) = self.attr(k, "transform") {
+                t = t.pre_concat(style::transform(own));
+            }
+            let target = if tag == "use" {
+                let Some(r) = self.href(k) else { continue };
+                t = t.pre_concat(Transform::from_translate(
+                    self.len(k, "x", 0, base.size).unwrap_or(0.0),
+                    self.len(k, "y", 1, base.size).unwrap_or(0.0),
+                ));
+                if let Some(rt) = self.attr(r, "transform") {
+                    t = t.pre_concat(style::transform(rt));
+                }
+                r
+            } else {
+                k
+            };
+            self.charge(target)?;
+            let s = base.cascade(|p| svg.value(target, p));
+            if !s.visible {
+                continue;
+            }
+            let Some(ttag) = svg.tree.name(target) else {
+                continue;
+            };
+            let p = if ttag == "text" {
+                self.outline(target, &s)
+            } else {
+                self.geometry(target, ttag, &s)
+            };
+            let Some(dev) = p.and_then(|p| p.transform(t)) else {
+                continue;
+            };
+            if let Some((r, cov)) = canvas.coverage(&dev, s.clip_rule, self.budget)? {
+                for y in 0..r.h as usize {
+                    for x in 0..r.w as usize {
+                        let i = (r.top as usize + y) * canvas.w as usize + r.left as usize + x;
+                        let (a, b) = (out.0[i] as u32, cov[y * r.w as usize + x] as u32);
+                        out.0[i] = (a + b - (a * b + 127) / 255) as u8;
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn region(
+        &self,
+        id: NodeId,
+        units: &str,
+        ctm: Transform,
+        bbox: Option<Rect>,
+        size: f32,
+    ) -> Option<Rect> {
+        let user = self.attr(id, units) == Some("userSpaceOnUse");
+        let (vw, vh) = self.viewport;
+        let v = |name: &str, default: f32, base: f32| -> f32 {
+            match self.attr(id, name) {
+                Some(s) if user => style::length(s, size, base).unwrap_or(default * base),
+                Some(s) => fraction(s).unwrap_or(default),
+                None if user => default * base,
+                None => default,
+            }
+        };
+        let (bw, bh) = if user { (vw, vh) } else { (1.0, 1.0) };
+        let r = Rect::from_xywh(
+            v("x", -0.1, bw),
+            v("y", -0.1, bh),
+            v("width", 1.2, bw),
+            v("height", 1.2, bh),
+        )?;
+        let space = if user {
+            ctm
+        } else {
+            let b = bbox?;
+            (b.width() > 0.0 && b.height() > 0.0).then_some(())?;
+            ctm.pre_concat(bbox_transform(b))
+        };
+        mapped(r, space)
+    }
+
+    fn mask(
+        &mut self,
+        id: NodeId,
+        parent: &Style,
+        ctm: Transform,
+        bbox: Option<Rect>,
+        canvas: &Canvas,
+    ) -> Result<Clip, ImageError> {
+        let size = canvas.w as usize * canvas.h as usize;
+        self.budget.hold(size as u64)?;
+        self.budget.spend(2 * size as u64)?;
+        let Some(region) = self.region(id, "maskUnits", ctm, bbox, parent.size) else {
+            return Ok(Clip(vec![0; size]));
+        };
+        let Some(space) = self.units_space(id, "maskContentUnits", ctm, bbox) else {
+            return Ok(Clip(vec![0; size]));
+        };
+        let mut layer = Canvas::new(canvas.w, canvas.h);
+        self.budget.hold(layer.bytes())?;
+        let svg = self.svg;
+        let base = Style::default().cascade(|p| svg.value(id, p));
+        for &k in svg.tree.children(id) {
+            self.node(k, &base, space, &mut layer, None)?;
+        }
+        let mut alpha = if svg.value(id, "mask-type") == Some("alpha") {
+            layer.px.as_chunks::<4>().0.iter().map(|p| p[3]).collect()
+        } else {
+            layer.luminance()
+        };
+        let keep = canvas.clip(&rect_path(region), FillRule::Winding, self.budget)?;
+        for (a, k) in alpha.iter_mut().zip(&keep.0) {
+            *a = ((*a as u32 * *k as u32 + 127) / 255) as u8;
+        }
+        self.budget.free(keep);
+        self.budget.release(layer.bytes());
+        Ok(Clip(alpha))
+    }
+
+    fn blur(&self, id: NodeId, bbox: Option<Rect>, ctm: Transform) -> Option<(f32, f32, [i64; 4])> {
+        let tree = &self.svg.tree;
+        let mut primitives = tree
+            .children(id)
+            .iter()
+            .filter(|&&k| tree.name(k).is_some());
+        let only = *primitives.next()?;
+        if primitives.next().is_some()
+            || tree.name(only) != Some("feGaussianBlur")
+            || self.attr(only, "in").is_some_and(|v| v != "SourceGraphic")
+        {
+            return None;
+        }
+        let dev = style::numbers(self.attr(only, "stdDeviation").unwrap_or("0"))?;
+        let (dx, dy) = match dev[..] {
+            [a] => (a, a),
+            [a, b] => (a, b),
+            _ => return None,
+        };
+        let space = if self.attr(id, "primitiveUnits") == Some("objectBoundingBox") {
+            ctm.pre_concat(bbox_transform(bbox?))
+        } else {
+            ctm
+        };
+        let (sx, sy) = space.get_scale();
+        let r = self.region(id, "filterUnits", ctm, bbox, 16.0)?;
+        Some((
+            dx * sx,
+            dy * sy,
+            [
+                r.left().floor() as i64,
+                r.top().floor() as i64,
+                r.right().ceil() as i64,
+                r.bottom().ceil() as i64,
+            ],
+        ))
+    }
+
+    fn image(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        if !style.visible {
+            return Ok(());
+        }
+        let Some(bytes) = self.attr(id, "href").and_then(data_uri) else {
+            return Ok(());
+        };
+        let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
+        let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
+        let (Some(w), Some(h)) = (
+            self.len(id, "width", 0, style.size),
+            self.len(id, "height", 1, style.size),
+        ) else {
+            return Ok(());
+        };
+        let Some(frame) = Rect::from_xywh(x, y, w, h) else {
+            return Ok(());
+        };
+        let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
+        let Some(dev) = rect_path(frame).transform(ctm) else {
+            return Ok(());
+        };
+        let media = self.limits.media();
+        if super::is_svg(&bytes) {
+            if self.depth + 1 > MAX_IMAGE_DEPTH {
+                return Ok(());
+            }
+            let weight = bytes.len() as u64;
+            self.budget.spend(weight * super::BYTE_WORK)?;
+            self.budget.hold(weight)?;
+            let Ok(inner) = Svg::parse(&bytes, &media) else {
+                self.budget.release(weight);
+                return Ok(());
+            };
+            let vb = inner.view_box(inner.root).unwrap_or_else(|| {
+                let (iw, ih) = inner.intrinsic().size(w);
+                [0.0, 0.0, iw, ih]
+            });
+            let mut window = canvas.clip(&dev, FillRule::Winding, self.budget)?;
+            if let Some(outer) = clip {
+                window.intersect(outer, self.budget)?;
+            }
+            let t = ctm
+                .pre_concat(Transform::from_translate(x, y))
+                .pre_concat(view_box(vb, par, w, h));
+            let mut nested =
+                Renderer::new(&inner, self.fonts, self.limits, self.budget, self.depth + 1);
+            nested.viewport = (vb[2], vb[3]);
+            nested.level = self.level;
+            nested.node(inner.root, &Style::default(), t, canvas, Some(&window))?;
+            self.budget.free(window);
+            self.budget.release(weight);
+            return Ok(());
+        }
+        let Ok(cost) = images::media_cost(&bytes, &media) else {
+            return Ok(());
+        };
+        self.budget.spend(cost)?;
+        self.budget.hold(cost)?;
+        let Ok(bitmap) = images::decode_media(&bytes, &media) else {
+            self.budget.release(cost);
+            return Ok(());
+        };
+        let (bw, bh) = (bitmap.width as f32, bitmap.height as f32);
+        let t = ctm
+            .pre_concat(Transform::from_translate(x, y))
+            .pre_concat(view_box([0.0, 0.0, bw, bh], par, w, h));
+        let Some(inv) = t.invert() else {
+            self.budget.release(cost);
+            return Ok(());
+        };
+        let pic = Picture {
+            bitmap: &bitmap,
+            inv,
+        };
+        let shown = Rect::from_xywh(0.0, 0.0, bw, bh).and_then(|r| rect_path(r).transform(t));
+        let mut window = canvas.clip(&dev, FillRule::Winding, self.budget)?;
+        if let Some(outer) = clip {
+            window.intersect(outer, self.budget)?;
+        }
+        if let Some(shown) = shown {
+            canvas.fill(
+                &shown,
+                FillRule::Winding,
+                false,
+                Some(&window),
+                &pic,
+                self.budget,
+            )?;
+        }
+        self.budget.free(window);
+        self.budget.release(cost);
+        Ok(())
+    }
+}
+
+impl Clip {
+    pub fn intersect(&mut self, other: &Clip, budget: &mut Budget) -> Done {
+        budget.spend(self.0.len() as u64)?;
+        for (a, b) in self.0.iter_mut().zip(&other.0) {
+            *a = ((*a as u32 * *b as u32 + 127) / 255) as u8;
+        }
+        Ok(())
+    }
+}
+
+fn dash_cost(p: &Path, dash: &[f32]) -> u64 {
+    let period: f32 = dash.iter().sum();
+    if dash.is_empty() || period.is_nan() || period <= 0.0 {
+        return 0;
+    }
+    let length: f32 = p
+        .points()
+        .windows(2)
+        .map(|w| {
+            let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
+            (dx * dx + dy * dy).sqrt()
+        })
+        .sum();
+    (length / period * dash.len() as f32) as u64
+}
+
+fn fraction(s: &str) -> Option<f32> {
+    let s = s.trim();
+    match s.strip_suffix('%') {
+        Some(p) => style::number(p).map(|v| v / 100.0),
+        None => style::number(s),
+    }
+}
+
+fn data_uri(href: &str) -> Option<Vec<u8>> {
+    let rest = href.trim().strip_prefix("data:")?;
+    let (meta, payload) = rest.split_once(',')?;
+    if meta.ends_with(";base64") {
+        base64(payload)
+    } else {
+        Some(percent(payload))
+    }
+}
+
+fn percent(s: &str) -> Vec<u8> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            if let Some(v) = b
+                .get(i + 1..i + 3)
+                .and_then(|h| std::str::from_utf8(h).ok())
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    out
+}
+
+fn base64(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' => break,
+            c if c.is_ascii_whitespace() => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}

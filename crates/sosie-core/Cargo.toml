@@ -14,7 +14,7 @@ icu_segmenter = "2.4"
 icu_properties = "2"
 html5ever = "0.40"
 unicode-bidi = "0.3"
-tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
+tiny-skia = { version = "0.11", default-features = false, features = ["no-std-float"] }
 png = "0.18"
 libm = "0.2"
 zlib-rs = { version = "0.6.9", default-features = false, features = ["std"] }

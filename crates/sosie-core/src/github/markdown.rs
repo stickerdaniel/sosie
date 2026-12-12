@@ -11,7 +11,10 @@ use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
-use crate::paint::{decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
+use crate::paint::{
+    decode_image, decode_media, is_svg, media_cost, mip, render_svg, Bitmap, ImageError, Intrinsic,
+    Svg,
+};
 use crate::text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
     Paragraph, TextLayout, TextStyle, WhiteSpace, WordBreak,
@@ -415,6 +418,7 @@ const BROKEN_IMAGE_ICON: f32 = 16.0;
 struct Picture {
     at: usize,
     bitmap: Arc<Bitmap>,
+    vector: Option<(String, (f32, f32))>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -523,8 +527,23 @@ struct Engine<'a> {
     media: &'a Media,
     limits: &'a Limits,
     spent: MediaSpent,
-    natural: HashMap<String, Result<(u32, u32), Failed>>,
+    natural: HashMap<String, Result<Natural, Failed>>,
     drawn: HashMap<(String, u32, u32), Option<Arc<Bitmap>>>,
+}
+
+#[derive(Clone, Copy)]
+enum Natural {
+    Raster(u32, u32),
+    Vector(Intrinsic),
+}
+
+impl Natural {
+    fn size(self, avail: f32) -> (f32, f32) {
+        match self {
+            Natural::Raster(w, h) => (w as f32, h as f32),
+            Natural::Vector(v) => v.size(avail),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -2591,7 +2610,7 @@ impl<'a> Engine<'a> {
             .or_else(|| tree.attr(img, "src"))
     }
 
-    fn image_size(&self, id: NodeId, ctx: &Ctx, natural: (u32, u32)) -> (f32, f32) {
+    fn image_size(&self, id: NodeId, ctx: &Ctx, natural: (f32, f32)) -> (f32, f32) {
         let tree = self.tree;
         let length = |name: &str| {
             tree.attr(id, name)
@@ -2609,7 +2628,7 @@ impl<'a> Engine<'a> {
             .and_then(|v| v.strip_suffix("px"))
             .and_then(|v| v.trim().parse::<f32>().ok())
             .map(|v| v * self.scale);
-        let ratio = natural.0 as f32 / natural.1 as f32;
+        let ratio = natural.0 / natural.1;
         let width = length("width").map(|v| v * self.scale);
         let height = length("height")
             .filter(|_| decl("height") != Some("auto"))
@@ -2618,7 +2637,7 @@ impl<'a> Engine<'a> {
             (Some(w), Some(h)) => (w, h),
             (Some(w), None) => (w, w / ratio),
             (None, Some(h)) => (h * ratio, h),
-            (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
+            (None, None) => (natural.0 * self.scale, natural.1 * self.scale),
         };
         if decl("max-width") == Some("100%") && w > ctx.avail {
             w = ctx.avail;
@@ -2659,6 +2678,7 @@ impl<'a> Engine<'a> {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap: bitmap.clone(),
+            vector: None,
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: side,
@@ -2672,19 +2692,83 @@ impl<'a> Engine<'a> {
         });
     }
 
-    fn decode(&mut self, bytes: &[u8]) -> Result<Bitmap, Failed> {
-        let failed = |e: ImageError| match e {
-            ImageError::Corrupt(_) => Failed::Broken,
-            ImageError::Unsupported if !is_svg(bytes) => Failed::Broken,
-            _ => Failed::Absent,
-        };
-        let cost = media_cost(bytes, self.limits).map_err(failed)?;
+    fn charge(&mut self, cost: u64) -> Result<(), Failed> {
         let spent = self.spent.decoded.saturating_add(cost);
         if spent > self.limits.max_media_decoded {
             return Err(Failed::Absent);
         }
         self.spent.decoded = spent;
+        Ok(())
+    }
+
+    fn decode(&mut self, bytes: &[u8]) -> Result<Bitmap, Failed> {
+        let failed = |e: ImageError| match e {
+            ImageError::Corrupt(_) | ImageError::Unsupported => Failed::Broken,
+            _ => Failed::Absent,
+        };
+        self.charge(media_cost(bytes, self.limits).map_err(failed)?)?;
         decode_media(bytes, self.limits).map_err(failed)
+    }
+
+    fn measure(&mut self, bytes: &[u8]) -> (Result<Natural, Failed>, Option<Bitmap>) {
+        if is_svg(bytes) {
+            let found = Svg::parse(bytes, &self.limits.media())
+                .map(|svg| Natural::Vector(svg.intrinsic()))
+                .map_err(|e| match e {
+                    ImageError::Limit(_) => Failed::Absent,
+                    _ => Failed::Broken,
+                });
+            return (found, None);
+        }
+        match self.decode(bytes) {
+            Ok(bitmap) => (
+                Ok(Natural::Raster(bitmap.width, bitmap.height)),
+                Some(bitmap),
+            ),
+            Err(e) => (Err(e), None),
+        }
+    }
+
+    fn vector(&mut self, bytes: &[u8], size: (f32, f32), target: (u32, u32)) -> Option<Bitmap> {
+        let limits = self.limits.media();
+        self.charge(limits.image_size(target.0, target.1).ok()?)
+            .ok()?;
+        let left = self
+            .limits
+            .max_media_decoded
+            .saturating_sub(self.spent.decoded);
+        let mut work = left;
+        let drawn = render_svg(self.fonts, bytes, size, target, &limits, &mut work);
+        self.spent.decoded += left - work;
+        drawn.ok()
+    }
+
+    fn retain(&mut self, at: (String, u32, u32), bitmap: Option<Bitmap>) -> Option<Arc<Bitmap>> {
+        let kept = match bitmap {
+            Some(b)
+                if self.spent.retained + b.premultiplied.len() as u64
+                    <= self.limits.max_media_retained =>
+            {
+                self.spent.retained += b.premultiplied.len() as u64;
+                Some(Arc::new(b))
+            }
+            _ => None,
+        };
+        self.drawn.insert(at, kept.clone());
+        kept
+    }
+
+    fn redraw(&mut self, url: &str, size: (f32, f32), target: (u32, u32)) -> Option<Arc<Bitmap>> {
+        let at = (url.to_string(), target.0, target.1);
+        if let Some(known) = self.drawn.get(&at) {
+            return known.clone();
+        }
+        let media = self.media;
+        let Some(Fetched::Loaded(bytes)) = media.get(url) else {
+            return None;
+        };
+        let drawn = self.vector(bytes, size, target);
+        self.retain(at, drawn)
     }
 
     fn image(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> Shown {
@@ -2701,45 +2785,41 @@ impl<'a> Engine<'a> {
         let natural = match self.natural.get(url) {
             Some(&known) => known,
             None => {
-                let found = self.decode(bytes).map(|bitmap| {
-                    let size = (bitmap.width, bitmap.height);
-                    decoded = Some(bitmap);
-                    size
-                });
+                let (found, bitmap) = self.measure(bytes);
+                decoded = bitmap;
                 self.natural.insert(url.to_string(), found);
                 found
             }
         };
-        let (width, height) = match natural {
-            Ok(size) => size,
+        let natural = match natural {
+            Ok(natural) => natural,
             Err(Failed::Broken) => return self.broken(id),
             Err(Failed::Absent) => return Shown::Absent,
         };
-        let (w, h) = self.image_size(id, ctx, (width, height));
+        let (w, h) = self.image_size(id, ctx, natural.size(ctx.avail));
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
         let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
         let at = (url.to_string(), target.0, target.1);
-        let bitmap = match self.drawn.get(&at) {
-            Some(Some(bitmap)) => bitmap.clone(),
+        let known = self.drawn.get(&at).cloned();
+        let bitmap = match known {
+            Some(Some(bitmap)) => bitmap,
             Some(None) => return Shown::Absent,
             None => {
-                let Some(full) = decoded.or_else(|| self.decode(bytes).ok()) else {
-                    return Shown::Absent;
+                let drawn = match natural {
+                    Natural::Raster(..) => decoded
+                        .or_else(|| self.decode(bytes).ok())
+                        .map(|full| mip(full, target.0, target.1)),
+                    Natural::Vector(_) => self.vector(bytes, (w, h), target),
                 };
-                let bitmap = mip(full, target.0, target.1);
-                let retained = self.spent.retained + bitmap.premultiplied.len() as u64;
-                if retained > self.limits.max_media_retained {
-                    self.drawn.insert(at, None);
-                    return Shown::Absent;
+                match self.retain(at, drawn) {
+                    Some(bitmap) => bitmap,
+                    None => return Shown::Absent,
                 }
-                self.spent.retained = retained;
-                let bitmap = Arc::new(bitmap);
-                self.drawn.insert(at, Some(bitmap.clone()));
-                bitmap
             }
         };
+        let vector = matches!(natural, Natural::Vector(_)).then(|| (url.to_string(), (w, h)));
         self.record(id, Dispatch::Drawn);
         let rise = if self.tree.has_class(id, "emoji") {
             let style = self.style(ctx);
@@ -2753,6 +2833,7 @@ impl<'a> Engine<'a> {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap,
+            vector,
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: w,
@@ -2882,13 +2963,28 @@ impl<'a> Engine<'a> {
                         w: b.width,
                         h: b.height,
                     });
+                    let target = (
+                        (rect.w * self.dpr).round() as u32,
+                        (rect.h * self.dpr).round() as u32,
+                    );
+                    let bitmap = match &picture.vector {
+                        Some((url, size))
+                            if target.0 > 0
+                                && target.1 > 0
+                                && target != (picture.bitmap.width, picture.bitmap.height) =>
+                        {
+                            self.redraw(url, *size, target)
+                        }
+                        _ => None,
+                    }
+                    .unwrap_or_else(|| picture.bitmap.clone());
                     self.items.push(Item::Image {
                         rect,
                         clip: Shape {
                             rect,
                             radii: Radii::default(),
                         },
-                        bitmap: picture.bitmap.clone(),
+                        bitmap,
                     });
                     continue;
                 }
@@ -3577,31 +3673,4 @@ fn alpha(n: i64) -> String {
     }
     out.reverse();
     String::from_utf8(out).unwrap_or_default()
-}
-
-fn is_svg(bytes: &[u8]) -> bool {
-    let mut rest = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    loop {
-        rest = rest.trim_ascii_start();
-        let end = |close: &[u8]| {
-            rest.windows(close.len())
-                .position(|w| w == close)
-                .map(|i| i + close.len())
-        };
-        let skip = if rest.starts_with(b"<?") {
-            end(b"?>")
-        } else if rest.starts_with(b"<!--") {
-            end(b"-->")
-        } else if rest.starts_with(b"<!") {
-            end(b">")
-        } else {
-            return rest.len() > 4
-                && rest[..4].eq_ignore_ascii_case(b"<svg")
-                && matches!(rest[4], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r');
-        };
-        match skip {
-            Some(n) => rest = &rest[n..],
-            None => return false,
-        }
-    }
 }

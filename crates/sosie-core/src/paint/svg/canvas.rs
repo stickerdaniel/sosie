@@ -1,0 +1,434 @@
+use super::super::coverage;
+use crate::limits::LimitError;
+use crate::paint::ImageError;
+use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point};
+
+pub(super) struct Budget {
+    pub work: u64,
+    pub bytes: u64,
+    pub nodes: u64,
+}
+
+impl Budget {
+    pub fn visit(&mut self) -> Result<(), ImageError> {
+        self.nodes = self
+            .nodes
+            .checked_sub(1)
+            .ok_or(ImageError::Limit(LimitError::SvgWork))?;
+        Ok(())
+    }
+
+    pub fn spend(&mut self, pixels: u64) -> Result<(), ImageError> {
+        self.work = self
+            .work
+            .checked_sub(pixels)
+            .ok_or(ImageError::Limit(LimitError::SvgWork))?;
+        Ok(())
+    }
+
+    pub fn hold(&mut self, bytes: u64) -> Result<(), ImageError> {
+        self.bytes = self
+            .bytes
+            .checked_sub(bytes)
+            .ok_or(ImageError::Limit(LimitError::SvgWork))?;
+        Ok(())
+    }
+
+    pub fn release(&mut self, bytes: u64) {
+        self.bytes += bytes;
+    }
+
+    pub fn free(&mut self, clip: Clip) {
+        self.release(clip.0.len() as u64);
+    }
+}
+
+pub(super) struct Canvas {
+    pub w: u32,
+    pub h: u32,
+    pub px: Vec<u8>,
+}
+
+pub(super) struct Clip(pub Vec<u8>);
+
+pub(super) trait Source {
+    fn at(&self, x: f32, y: f32) -> [f32; 4];
+
+    fn solid(&self) -> Option<[u32; 4]> {
+        None
+    }
+}
+
+pub(super) struct Solid(pub [u32; 4]);
+
+impl Source for Solid {
+    fn at(&self, _: f32, _: f32) -> [f32; 4] {
+        self.0.map(|v| v as f32)
+    }
+
+    fn solid(&self) -> Option<[u32; 4]> {
+        Some(self.0)
+    }
+}
+
+fn over_float(dst: &mut [u8], s: [f32; 4], c: u32) {
+    let k = c as f32 / 255.0;
+    let inv = 1.0 - s[3] * k / 255.0;
+    for (d, sk) in dst.iter_mut().zip(s) {
+        *d = (sk * k + *d as f32 * inv + 0.5).clamp(0.0, 255.0) as u8;
+    }
+}
+
+fn over(dst: &mut [u8], s: [u32; 4], c: u32) {
+    let a = (s[3] * c + 127) / 255;
+    let inv = 255 - a;
+    for (d, sk) in dst.iter_mut().zip(s) {
+        let sk = (sk * c + 127) / 255;
+        *d = (sk + (*d as u32 * inv + 127) / 255).min(255) as u8;
+    }
+}
+
+pub(super) struct Region {
+    pub left: i64,
+    pub top: i64,
+    pub w: u32,
+    pub h: u32,
+}
+
+impl Canvas {
+    pub fn new(w: u32, h: u32) -> Canvas {
+        Canvas {
+            w,
+            h,
+            px: vec![0; w as usize * h as usize * 4],
+        }
+    }
+
+    pub fn bytes(&self) -> u64 {
+        self.px.len() as u64
+    }
+
+    pub fn region(&self, path: &Path) -> Option<Region> {
+        let b = path.bounds();
+        let left = b.left().floor().max(0.0);
+        let top = b.top().floor().max(0.0);
+        let right = b.right().ceil().min(self.w as f32);
+        let bottom = b.bottom().ceil().min(self.h as f32);
+        (right > left && bottom > top).then_some(Region {
+            left: left as i64,
+            top: top as i64,
+            w: (right - left) as u32,
+            h: (bottom - top) as u32,
+        })
+    }
+
+    pub fn coverage(
+        &self,
+        path: &Path,
+        rule: FillRule,
+        budget: &mut Budget,
+    ) -> Result<Option<(Region, Vec<u8>)>, ImageError> {
+        budget.spend(path.len() as u64)?;
+        let Some(r) = self.region(path) else {
+            return Ok(None);
+        };
+        budget.spend(u64::from(r.w) * u64::from(r.h) + scan_cost(path, r.h))?;
+        Ok(
+            coverage::mask_small(path, r.w, r.h, rule, r.left as f32, r.top as f32)
+                .map(|cov| (r, cov)),
+        )
+    }
+
+    pub fn clip(
+        &self,
+        path: &Path,
+        rule: FillRule,
+        budget: &mut Budget,
+    ) -> Result<Clip, ImageError> {
+        let mut out = vec![0u8; self.w as usize * self.h as usize];
+        budget.hold(out.len() as u64)?;
+        budget.spend(out.len() as u64)?;
+        if let Some((r, cov)) = self.coverage(path, rule, budget)? {
+            for y in 0..r.h as usize {
+                let at = (r.top as usize + y) * self.w as usize + r.left as usize;
+                out[at..at + r.w as usize]
+                    .copy_from_slice(&cov[y * r.w as usize..(y + 1) * r.w as usize]);
+            }
+        }
+        Ok(Clip(out))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn fill(
+        &mut self,
+        path: &Path,
+        rule: FillRule,
+        crisp: bool,
+        clip: Option<&Clip>,
+        src: &dyn Source,
+        budget: &mut Budget,
+    ) -> Result<(), ImageError> {
+        let snapped;
+        let path = if crisp {
+            match pixel_snapped(path) {
+                Some(p) => {
+                    snapped = p;
+                    &snapped
+                }
+                None => return Ok(()),
+            }
+        } else {
+            path
+        };
+        let Some((r, cov)) = self.coverage(path, rule, budget)? else {
+            return Ok(());
+        };
+        self.blend(&r, &cov, |c| c, clip, src);
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn blend(
+        &mut self,
+        r: &Region,
+        cov: &[u8],
+        shape: impl Fn(u32) -> u32,
+        clip: Option<&Clip>,
+        src: &dyn Source,
+    ) {
+        let cw = self.w as i64;
+        let solid = src.solid();
+        for y in 0..r.h as i64 {
+            let py = r.top + y;
+            if !(0..self.h as i64).contains(&py) {
+                continue;
+            }
+            for x in 0..r.w as i64 {
+                let px = r.left + x;
+                if !(0..cw).contains(&px) {
+                    continue;
+                }
+                let mut c = shape(cov[(y * r.w as i64 + x) as usize] as u32);
+                let i = (py * cw + px) as usize;
+                if let Some(clip) = clip {
+                    c = (c * clip.0[i] as u32 + 127) / 255;
+                }
+                if c == 0 {
+                    continue;
+                }
+                let dst = &mut self.px[i * 4..i * 4 + 4];
+                match solid {
+                    Some(s) => over(dst, s, c),
+                    None => over_float(dst, src.at(px as f32 + 0.5, py as f32 + 0.5), c),
+                }
+            }
+        }
+    }
+
+    pub fn composite(&mut self, layer: &Canvas, alpha: u32) {
+        for (d, s) in self
+            .px
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(layer.px.as_chunks::<4>().0)
+        {
+            if s[3] != 0 {
+                over(d, s.map(u32::from), alpha);
+            }
+        }
+    }
+
+    pub fn multiply(&mut self, alpha: &[u8]) {
+        for (p, &a) in self.px.as_chunks_mut::<4>().0.iter_mut().zip(alpha) {
+            for c in p.iter_mut() {
+                *c = ((*c as u32 * a as u32 + 127) / 255) as u8;
+            }
+        }
+    }
+
+    pub fn luminance(&self) -> Vec<u8> {
+        self.px
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| {
+                let l = 0.2125 * p[0] as f32 + 0.7154 * p[1] as f32 + 0.0721 * p[2] as f32;
+                l.round().clamp(0.0, 255.0) as u8
+            })
+            .collect()
+    }
+
+    pub fn keep(&mut self, region: [i64; 4]) {
+        let [x0, y0, x1, y1] = region;
+        for y in 0..self.h as i64 {
+            for x in 0..self.w as i64 {
+                if x < x0 || x >= x1 || y < y0 || y >= y1 {
+                    let i = ((y * self.w as i64 + x) * 4) as usize;
+                    self.px[i..i + 4].fill(0);
+                }
+            }
+        }
+    }
+
+    pub fn blur(
+        &mut self,
+        sx: f32,
+        sy: f32,
+        region: [i64; 4],
+        budget: &mut Budget,
+    ) -> Result<(), ImageError> {
+        let [x0, y0, x1, y1] = [
+            region[0].clamp(0, self.w as i64),
+            region[1].clamp(0, self.h as i64),
+            region[2].clamp(0, self.w as i64),
+            region[3].clamp(0, self.h as i64),
+        ];
+        let (rw, rh) = ((x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize);
+        if rw == 0 || rh == 0 {
+            return Ok(());
+        }
+        budget.spend(6 * rw as u64 * rh as u64)?;
+        let stride = self.w as usize * 4;
+        let base = y0 as usize * stride + x0 as usize * 4;
+        let mut line = Vec::new();
+        for y in 0..rh {
+            let at = base + y * stride;
+            blur_line(&mut self.px[at..], rw, 4, sx, &mut line);
+        }
+        for x in 0..rw {
+            let at = base + x * 4;
+            blur_line(&mut self.px[at..], rh, stride, sy, &mut line);
+        }
+        Ok(())
+    }
+}
+
+fn pixel_snapped(path: &Path) -> Option<Path> {
+    let r = |p: Point| ((p.x + 0.5).floor(), (p.y + 0.5).floor());
+    let mut pb = PathBuilder::new();
+    for seg in path.segments() {
+        match seg {
+            PathSegment::MoveTo(p) => {
+                let (x, y) = r(p);
+                pb.move_to(x, y);
+            }
+            PathSegment::LineTo(p) => {
+                let (x, y) = r(p);
+                pb.line_to(x, y);
+            }
+            PathSegment::QuadTo(a, p) => {
+                let ((ax, ay), (x, y)) = (r(a), r(p));
+                pb.quad_to(ax, ay, x, y);
+            }
+            PathSegment::CubicTo(a, b, p) => {
+                let ((ax, ay), (bx, by), (x, y)) = (r(a), r(b), r(p));
+                pb.cubic_to(ax, ay, bx, by, x, y);
+            }
+            PathSegment::Close => pb.close(),
+        }
+    }
+    pb.finish()
+}
+
+const MAX_BOX: usize = 1 << 24;
+
+fn scan_cost(path: &Path, rows: u32) -> u64 {
+    let spans: f32 = path
+        .points()
+        .windows(2)
+        .map(|w| (w[1].y - w[0].y).abs().min(rows as f32) + 1.0)
+        .sum();
+    let curves = path
+        .segments()
+        .filter(|s| matches!(s, PathSegment::QuadTo(..) | PathSegment::CubicTo(..)))
+        .count() as u64;
+    (spans * coverage::SMALL_SUBSAMPLES as f32) as u64 + curves * (1 << coverage::MAX_DEPTH)
+}
+
+fn blur_line(px: &mut [u8], n: usize, step: usize, sigma: f32, tmp: &mut Vec<[u32; 4]>) {
+    if sigma.is_nan() || sigma <= 0.0 {
+        return;
+    }
+    tmp.clear();
+    tmp.extend((0..n).map(|i| {
+        let p = &px[i * step..i * step + 4];
+        [p[0] as u32, p[1] as u32, p[2] as u32, p[3] as u32]
+    }));
+    let out: Vec<[u32; 4]> = if sigma < 2.0 {
+        gauss(tmp, sigma)
+    } else {
+        let d = ((sigma * 3.0 * (2.0 * std::f32::consts::PI).sqrt() / 4.0 + 0.5).floor() as usize)
+            .min(MAX_BOX);
+        if d == 0 {
+            return;
+        }
+        if d % 2 == 1 {
+            let r = d / 2;
+            let a = boxed(tmp, r, r);
+            let b = boxed(&a, r, r);
+            boxed(&b, r, r)
+        } else {
+            let a = boxed(tmp, d / 2, d / 2 - 1);
+            let b = boxed(&a, d / 2 - 1, d / 2);
+            boxed(&b, d / 2, d / 2)
+        }
+    };
+    for (i, v) in out.into_iter().enumerate() {
+        for (k, c) in v.into_iter().enumerate() {
+            px[i * step + k] = c.min(255) as u8;
+        }
+    }
+}
+
+fn boxed(src: &[[u32; 4]], left: usize, right: usize) -> Vec<[u32; 4]> {
+    let n = src.len();
+    let d = (left + right + 1) as u64;
+    let mut sum = [0u64; 4];
+    let add = |sum: &mut [u64; 4], v: &[u32; 4], sign: bool| {
+        for k in 0..4 {
+            if sign {
+                sum[k] += u64::from(v[k]);
+            } else {
+                sum[k] -= u64::from(v[k]);
+            }
+        }
+    };
+    for v in src.iter().take(right.min(n)) {
+        add(&mut sum, v, true);
+    }
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        if let Some(v) = src.get(i + right) {
+            add(&mut sum, v, true);
+        }
+        out.push(sum.map(|s| ((s + d / 2) / d) as u32));
+        if i >= left {
+            add(&mut sum, &src[i - left], false);
+        }
+    }
+    out
+}
+
+fn gauss(src: &[[u32; 4]], sigma: f32) -> Vec<[u32; 4]> {
+    let r = (3.0 * sigma).ceil() as i64;
+    let weights: Vec<f32> = (-r..=r)
+        .map(|i| libm::expf(-(i * i) as f32 / (2.0 * sigma * sigma)))
+        .collect();
+    let total: f32 = weights.iter().sum();
+    let n = src.len() as i64;
+    (0..n)
+        .map(|i| {
+            let mut acc = [0f32; 4];
+            for (j, w) in weights.iter().enumerate() {
+                let k = i + j as i64 - r;
+                if (0..n).contains(&k) {
+                    for c in 0..4 {
+                        acc[c] += src[k as usize][c] as f32 * w;
+                    }
+                }
+            }
+            acc.map(|a| (a / total).round() as u32)
+        })
+        .collect()
+}

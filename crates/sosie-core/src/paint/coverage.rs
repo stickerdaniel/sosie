@@ -7,7 +7,7 @@ pub(crate) const FLATTEN: f32 = 0.005;
 #[cfg(test)]
 const SUBSAMPLES: u32 = 64;
 
-const MAX_DEPTH: u32 = 8;
+pub(crate) const MAX_DEPTH: u32 = 8;
 
 type Edge = (f32, f32, f32, f32);
 
@@ -28,7 +28,7 @@ pub(crate) fn mask(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
     mask_with(path, w, h, SUBSAMPLES, false)
 }
 
-const SMALL_SUBSAMPLES: u32 = 16;
+pub(crate) const SMALL_SUBSAMPLES: u32 = 16;
 
 pub(crate) fn mask_small(
     path: &Path,

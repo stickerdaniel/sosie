@@ -1,6 +1,10 @@
 {
-  "source": "CSS.getPlatformFontsForNode for each sample in a <p> with GitHub's font stack at 14px: Chromium 141.0.7390.37 in sosie-ref:stage0 and Google Chrome 158.0.8127.108 on macOS 27.2, on 2026-12-12, probe scratch/issue-260/fonts.mjs. stage0 holds only the pinned fonts, so every sample stays in Noto Sans there. On macOS a sample that stays in the primary face .SF NS has no glyph in any installed font, and GitHub draws it as a box too; a sample in another face has a glyph on GitHub.",
+  "source": "CSS.getPlatformFontsForNode for each sample in a <p> with GitHub's font stack at 14px: Chromium 141.0.7390.37 in sosie-ref:stage0 and Google Chrome 158.0.8127.108 on macOS 27.2, on 2026-12-12, probe scratch/issue-260/fonts.mjs. stage0 holds only the pinned fonts, so every sample stays in Noto Sans there. On macOS a sample that stays in the primary face .SF NS has no glyph in any installed font, and GitHub draws it as a box too; a sample in another face has a glyph on GitHub. macosInk and macosWidth are the canvas pixels with alpha above 0 and the measureText width of each sample drawn at 24px in the same stack in Chrome 158, probe scratch/issue-260/pua/ink.mjs; box is the filled .notdef rectangle of .SF NS that U+0378, U+E000, U+FDD0 and U+F0000 draw. U+F8FF draws the Apple logo of .SF NS, so GitHub has a glyph for it.",
   "primary": ".SF NS (.SFNS-Regular)",
+  "box": {
+    "ink": 572,
+    "width": 24.0703125
+  },
   "samples": [
     {
       "id": "thai",
@@ -11,7 +15,9 @@
       "macos": [
         ".ThonburiUI (.ThonburiUI-Regular) x7"
       ],
-      "script": "Thai"
+      "script": "Thai",
+      "macosInk": 825,
+      "macosWidth": 97.1898193359375
     },
     {
       "id": "bengali",
@@ -22,7 +28,9 @@
       "macos": [
         ".SF Bangla (.SFBangla-Regular_opsz110000_wght) x5"
       ],
-      "script": "Bengali"
+      "script": "Bengali",
+      "macosInk": 546,
+      "macosWidth": 55.645050048828125
     },
     {
       "id": "devanagari",
@@ -33,7 +41,9 @@
       "macos": [
         ".SF Devanagari (.SFDevanagari-Regular_opsz110000_wght) x5"
       ],
-      "script": "Devanagari"
+      "script": "Devanagari",
+      "macosInk": 573,
+      "macosWidth": 44.39561462402344
     },
     {
       "id": "khmer",
@@ -44,7 +54,9 @@
       "macos": [
         "Khmer Sangam MN (KhmerSangamMN) x4"
       ],
-      "script": "Khmer"
+      "script": "Khmer",
+      "macosInk": 378,
+      "macosWidth": 32.49609375
     },
     {
       "id": "latin",
@@ -54,7 +66,9 @@
       ],
       "macos": [
         ".SF NS (.SFNS-Regular) x5"
-      ]
+      ],
+      "macosInk": 413,
+      "macosWidth": 50.90625
     },
     {
       "id": "unassigned_0378",
@@ -64,7 +78,9 @@
       ],
       "macos": [
         ".SF NS (.SFNS-Regular) x1"
-      ]
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
     },
     {
       "id": "private_use_e000",
@@ -74,7 +90,9 @@
       ],
       "macos": [
         ".SF NS (.SFNS-Regular) x1"
-      ]
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
     },
     {
       "id": "noncharacter_fdd0",
@@ -84,7 +102,34 @@
       ],
       "macos": [
         ".SF NS (.SFNS-Regular) x1"
-      ]
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
+    },
+    {
+      "id": "private_use_f8ff",
+      "text": "",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ],
+      "script": "Unknown",
+      "macosInk": 215,
+      "macosWidth": 16.78125
+    },
+    {
+      "id": "private_use_f0000",
+      "text": "󰀀",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
     }
   ]
 }

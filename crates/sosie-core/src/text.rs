@@ -3,7 +3,7 @@
 // Copyright 2016 The Chromium Authors. BSD-3-Clause; the notice is in NOTICE.
 
 use crate::color::Rgba;
-use crate::display::{DisplayList, GlyphPos, Item};
+use crate::display::{DisplayList, GlyphPos, Item, Notdef};
 use crate::fonts::{effective_size, is_default_ignorable, FaceId, Family, FamilyList, Fonts};
 use crate::{linebreak, script, shape};
 use std::ops::Range;
@@ -111,7 +111,7 @@ struct Run {
     color: Rgba,
     glyphs: Vec<GlyphPos>,
     chars: Vec<char>,
-    notdef: Vec<char>,
+    notdef: Vec<Notdef>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1280,22 +1280,6 @@ impl<'a> Para<'a> {
                 let face = self.fonts.expect(first.face);
                 let mut notdef = Vec::new();
                 let mut last = None;
-                for gl in &glyphs[i..j] {
-                    if gl.id != 0 || last == Some(gl.cluster) {
-                        continue;
-                    }
-                    last = Some(gl.cluster);
-                    let c = gl.cluster as usize;
-                    let next = anchors[anchors.partition_point(|&x| x <= c)..]
-                        .first()
-                        .copied()
-                        .unwrap_or(end);
-                    notdef.extend(
-                        self.text[origin + c..origin + next]
-                            .chars()
-                            .filter(|&ch| !face.covers(ch) && !is_default_ignorable(ch)),
-                    );
-                }
                 let mut x = shift + start;
                 let mut out = Vec::with_capacity(j - i);
                 let mut chars = Vec::with_capacity(j - i);
@@ -1315,6 +1299,24 @@ impl<'a> Para<'a> {
                         y: -gl.dy,
                     });
                     chars.extend(self.text[origin + gl.cluster as usize..].chars().next());
+                    if gl.id == 0 && last != Some(gl.cluster) {
+                        last = Some(gl.cluster);
+                        let c = gl.cluster as usize;
+                        let next = anchors[anchors.partition_point(|&a| a <= c)..]
+                            .first()
+                            .copied()
+                            .unwrap_or(end);
+                        notdef.extend(
+                            self.text[origin + c..origin + next]
+                                .chars()
+                                .filter(|&ch| !face.covers(ch) && !is_default_ignorable(ch))
+                                .map(|ch| Notdef {
+                                    ch,
+                                    x: x + gl.dx,
+                                    advance: gl.adv,
+                                }),
+                        );
+                    }
                     x += gl.adv;
                     if glyphs.get(g + 1).is_none_or(|h| h.cluster != gl.cluster) {
                         x -= after;

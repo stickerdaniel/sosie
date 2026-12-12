@@ -3930,6 +3930,8 @@ fn is_svg(bytes: &[u8]) -> bool {
     }
 }
 
+const APPLE_LOGO: char = '\u{F8FF}';
+
 pub(crate) fn report_notdef(warnings: &mut Vec<Warning>, items: &[Item]) {
     use icu_properties::props::{GeneralCategory, Script};
     use icu_properties::{CodePointMapData, PropertyNamesLong};
@@ -3937,15 +3939,40 @@ pub(crate) fn report_notdef(warnings: &mut Vec<Warning>, items: &[Item]) {
     let script = CodePointMapData::<Script>::new();
     let names = PropertyNamesLong::<Script>::new();
     let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
-    let drawn = items.iter().flat_map(|item| match item {
-        Item::Glyphs { notdef, .. } => notdef.as_slice(),
-        _ => &[],
-    });
-    for &c in drawn {
-        if matches!(
-            category.get(c),
-            GeneralCategory::Unassigned | GeneralCategory::PrivateUse
-        ) {
+    let mut clip = None;
+    let mut drawn = Vec::new();
+    for item in items {
+        match item {
+            Item::ClipText { rect } => clip = *rect,
+            Item::Glyphs {
+                x,
+                baseline,
+                size,
+                notdef,
+                ..
+            } => drawn.extend(
+                notdef
+                    .iter()
+                    .filter(|n| {
+                        clip.is_none_or(|c: Rect| {
+                            x + n.x < c.x + c.w
+                                && x + n.x + n.advance > c.x
+                                && baseline - size < c.y + c.h
+                                && *baseline > c.y
+                        })
+                    })
+                    .map(|n| n.ch),
+            ),
+            _ => {}
+        }
+    }
+    for c in drawn {
+        let boxed_on_github = match category.get(c) {
+            GeneralCategory::Unassigned => true,
+            GeneralCategory::PrivateUse => c != APPLE_LOGO,
+            _ => false,
+        };
+        if boxed_on_github {
             continue;
         }
         *counts

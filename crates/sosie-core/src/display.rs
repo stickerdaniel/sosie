@@ -92,6 +92,13 @@ pub struct GlyphPos {
     pub y: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Notdef {
+    pub ch: char,
+    pub x: f32,
+    pub advance: f32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Item {
     Fill {
@@ -133,7 +140,7 @@ pub enum Item {
         x: f32,
         baseline: f32,
         glyphs: Vec<GlyphPos>,
-        notdef: Vec<char>,
+        notdef: Vec<Notdef>,
     },
     ClipText {
         rect: Option<Rect>,

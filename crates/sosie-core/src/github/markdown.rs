@@ -376,7 +376,7 @@ struct Ctx {
     block: &'static str,
     avail: f32,
     align: Align,
-    in_cell: bool,
+    cell: Option<CellPass>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -406,7 +406,7 @@ impl Ctx {
             block: "div",
             avail: f32::INFINITY,
             align: Align::Left,
-            in_cell: false,
+            cell: None,
         }
     }
 
@@ -479,6 +479,12 @@ impl Para {
             Inline::Box(_) => false,
         })
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum CellPass {
+    Measure,
+    Paint,
 }
 
 struct Flow {
@@ -1012,13 +1018,13 @@ impl<'a> Engine<'a> {
         };
         let mut kids: Vec<NodeId> = self.tree.children(id).to_vec();
         if self.tree.name(id) == Some("details") {
-            let summary = kids
-                .iter()
-                .copied()
-                .find(|&k| self.tree.name(k) == Some("summary"));
+            let summary = self.tree.summary(id);
             kids.retain(|&k| Some(k) != summary);
             self.summary(id, summary, ctx, x, w, flow)?;
             if self.tree.attr(id, "open").is_none() {
+                if ctx.cell == Some(CellPass::Measure) {
+                    return Ok(());
+                }
                 return self.hidden(id, &kids, ctx, x, w, flow.y + flow.margin);
             }
         }
@@ -1098,7 +1104,7 @@ impl<'a> Engine<'a> {
         let mut spec = Spec::new("div");
         let mut edges = Edges::Plain;
         let in_list = !parent.lists.is_empty();
-        if parent.in_cell && !self.cell_block(id) {
+        if parent.cell.is_some() && !self.cell_block(id) {
             self.fallback(id, &ctx, x, w, flow)?;
             if zero_bottom {
                 flow.margin = 0.0;
@@ -1312,7 +1318,7 @@ impl<'a> Engine<'a> {
 
     fn cell_block(&self, id: NodeId) -> bool {
         match self.tree.name(id) {
-            Some("p" | "pre") => true,
+            Some("p" | "pre" | "details") => true,
             Some("li") => matches!(self.parent_name(id), Some("ul" | "ol")),
             Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
             Some("ul" | "ol") => true,
@@ -1400,16 +1406,12 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn summary(
+    fn summary_content(
         &mut self,
-        details: NodeId,
         summary: Option<NodeId>,
         parent: &Ctx,
-        x: f32,
         w: f32,
-        flow: &mut Flow,
-    ) -> Result<(), MarkdownError> {
+    ) -> Result<(Para, Vec<InlineHeading>), MarkdownError> {
         let ctx = Ctx {
             block: "summary",
             ..parent.clone()
@@ -1458,10 +1460,24 @@ impl<'a> Engine<'a> {
                 _ => break,
             }
         }
-        let laid = self.lay(&para, &ctx, w, OverflowWrap::Anywhere)?;
+        Ok((para, headings))
+    }
+
+    fn summary(
+        &mut self,
+        details: NodeId,
+        summary: Option<NodeId>,
+        ctx: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+    ) -> Result<(), MarkdownError> {
+        let (para, headings) = self.summary_content(summary, ctx, w)?;
+        let mut laid = self.lay(&para, ctx, w, OverflowWrap::Anywhere)?;
+        align_lines(&mut laid, ctx.align, w);
         let top = self.resolve(flow);
         let index = self.open_box("summary", x, w, top);
-        self.marker_at(&laid, top, &ctx);
+        self.marker_at(&laid, top, ctx);
         self.paint(&laid, &para, x, top);
         if let Some(line) = laid.lines.first() {
             let shape = if self.tree.attr(details, "open").is_some() {
@@ -1470,16 +1486,18 @@ impl<'a> Engine<'a> {
                 DISCLOSURE_CLOSED
             };
             let baseline = self.snap(top + line.top) + line.baseline - line.top;
+            let side = floor64(DISCLOSURE_SIDE * ctx.size);
+            let marker_x = x + line.boxes.first().map_or(0.0, |b| b.x);
             self.items.push(Item::Polygons {
                 polygons: vec![shape
                     .iter()
-                    .map(|[u, v]| [x + u * side, baseline - side + v * side])
+                    .map(|[u, v]| [marker_x + u * side, baseline - side + v * side])
                     .collect()],
                 color: ctx.color,
             });
         }
         self.record_lines("summary", &laid, x);
-        for heading in headings {
+        for mut heading in headings {
             let Some(placed) = laid
                 .lines
                 .iter()
@@ -1490,6 +1508,7 @@ impl<'a> Engine<'a> {
             };
             let (hx, hy) = (x + placed.x, top + placed.y + heading.margin_top);
             let index = self.open_box(heading.tag, hx, placed.width, hy);
+            align_lines(&mut heading.laid, ctx.align, placed.width);
             self.paint(&heading.laid, &heading.para, hx, hy);
             self.record_lines("summary", &heading.laid, hx);
             self.geometry.blocks[index].rect.h = heading.laid.height;
@@ -1644,7 +1663,7 @@ impl<'a> Engine<'a> {
             let t = self.resolve(flow);
             self.geometry.blocks[index].rect.y = t;
             flow.y += pt;
-            if ctx.in_cell && self.task_handles && self.is_task(id) {
+            if ctx.cell.is_some() && self.task_handles && self.is_task(id) {
                 flow.float_bottom = flow
                     .float_bottom
                     .max(flow.y + REORDER_HANDLE_HEIGHT * self.scale);
@@ -1881,21 +1900,47 @@ impl<'a> Engine<'a> {
         para
     }
 
-    fn para_widths(&mut self, para: &Para, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
-        let extent =
-            |laid: &TextLayout| laid.lines.iter().map(|l| l.advance).fold(0.0_f32, f32::max);
-        let narrowest = self.lay(para, ctx, 0.0, OverflowWrap::Normal)?;
-        let widest = self.lay(para, ctx, 1.0e6, OverflowWrap::Normal)?;
-        Ok((extent(&narrowest), extent(&widest)))
+    fn para_width(&self, para: &Para, ctx: &Ctx, width: f32) -> Result<f32, MarkdownError> {
+        Ok(widest(&self.lay(para, ctx, width, OverflowWrap::Normal)?))
+    }
+
+    fn para_widths(&self, para: &Para, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
+        Ok((
+            self.para_width(para, ctx, 0.0)?,
+            self.para_width(para, ctx, 1.0e6)?,
+        ))
+    }
+
+    fn summary_widths(
+        &mut self,
+        summary: Option<NodeId>,
+        ctx: &Ctx,
+    ) -> Result<(f32, f32), MarkdownError> {
+        let (mut title, headings) = self.summary_content(summary, ctx, 1.0e6)?;
+        let max = self.para_width(&title, ctx, 1.0e6)?;
+        for heading in headings {
+            if let Inline::Box(b) = &mut title.inlines[heading.at] {
+                b.width = self.para_width(&heading.para, ctx, 0.0)?;
+            }
+        }
+        Ok((self.para_width(&title, ctx, 0.0)?, max))
     }
 
     fn flow_widths(&mut self, id: NodeId, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
         let s = self.scale;
         let reorder = self.surface == Surface::PullRequestDescription;
         let mut out = (0.0_f32, 0.0_f32);
+        let mut summary = None;
+        if self.tree.name(id) == Some("details") {
+            summary = self.tree.summary(id);
+            out = self.summary_widths(summary, ctx)?;
+            if self.tree.attr(id, "open").is_none() {
+                return Ok(out);
+            }
+        }
         let mut para = Para::default();
         for &k in self.tree.children(id) {
-            if self.tree.has_class(k, "zeroclipboard-container") {
+            if Some(k) == summary || self.tree.has_class(k, "zeroclipboard-container") {
                 continue;
             }
             if !self.is_block(k) {
@@ -2081,7 +2126,7 @@ impl<'a> Engine<'a> {
                 self.record(c, Dispatch::Drawn);
                 let mut ctx = parent.clone();
                 ctx.block = if header { "th" } else { "td" };
-                ctx.in_cell = true;
+                ctx.cell = Some(CellPass::Paint);
                 if header {
                     ctx.weight = rules::TABLE_HEADER_WEIGHT;
                 }
@@ -2156,7 +2201,11 @@ impl<'a> Engine<'a> {
                     }
                     &Content::Blocks(id) => {
                         let mark = self.mark();
-                        let h = self.cell_blocks(id, &cell.ctx, cx, cw, 0.0)?;
+                        let ctx = Ctx {
+                            cell: Some(CellPass::Measure),
+                            ..cell.ctx.clone()
+                        };
+                        let h = self.cell_blocks(id, &ctx, cx, cw, 0.0)?;
                         self.rewind(mark);
                         (Placed::Blocks(id, cw), h)
                     }

@@ -392,6 +392,29 @@ fn a_refused_image_repeated_spends_no_further_decode() {
 }
 
 #[test]
+fn a_closed_panel_in_a_cell_spends_no_media_budget() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let opts = Options {
+        media: loaded(&f),
+        ..Options::new(324.0, Theme::Light)
+    };
+    for (open, bytes) in [("", 0), (" open", 64 * 64 * 4)] {
+        let html = format!(
+            "<table><tr><td><details{open}><summary>Image</summary>{}</details></td></tr></table>",
+            f.body_html
+        );
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(out.media.decoded, bytes);
+        assert_eq!(out.media.retained, bytes);
+        assert_eq!(drawn(&out).len(), usize::from(bytes > 0));
+        let image = out.outcomes.iter().find(|o| o.element == "img").unwrap();
+        assert_eq!(image.dispatch == Dispatch::Hidden, open.is_empty());
+    }
+}
+
+#[test]
 fn a_repeated_image_decodes_once_within_the_decode_budget() {
     let fonts = all_fonts();
     let f = fixture("i01-image-in-text");

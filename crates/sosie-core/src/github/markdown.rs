@@ -488,10 +488,10 @@ impl Para {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum CellPass {
-    Measure,
-    Paint,
+    Measure { table_width: f32 },
+    Paint { table_width: f32 },
 }
 
 struct Flow {
@@ -1029,7 +1029,7 @@ impl<'a> Engine<'a> {
             kids.retain(|&k| Some(k) != summary);
             self.summary(id, summary, ctx, x, w, flow)?;
             if self.tree.attr(id, "open").is_none() {
-                if ctx.cell == Some(CellPass::Measure) {
+                if matches!(ctx.cell, Some(CellPass::Measure { .. })) {
                     return Ok(());
                 }
                 return self.hidden(id, &kids, ctx, x, w, flow.y + flow.margin);
@@ -2133,7 +2133,7 @@ impl<'a> Engine<'a> {
                 self.record(c, Dispatch::Drawn);
                 let mut ctx = parent.clone();
                 ctx.block = if header { "th" } else { "td" };
-                ctx.cell = Some(CellPass::Paint);
+                ctx.cell = Some(CellPass::Paint { table_width: w });
                 if header {
                     ctx.weight = rules::TABLE_HEADER_WEIGHT;
                 }
@@ -2209,7 +2209,7 @@ impl<'a> Engine<'a> {
                     &Content::Blocks(id) => {
                         let mark = self.mark();
                         let ctx = Ctx {
-                            cell: Some(CellPass::Measure),
+                            cell: Some(CellPass::Measure { table_width: w }),
                             ..cell.ctx.clone()
                         };
                         let h = self.cell_blocks(id, &ctx, cx, cw, 0.0)?;
@@ -3312,18 +3312,28 @@ impl<'a> Engine<'a> {
             Err(Failed::Broken) => return self.broken(id),
             Err(Failed::Absent) => return Shown::Absent,
         };
-        let cell = (ctx.cell.is_some() && self.parent_name(id) == Some("picture"))
-            .then_some(CellPicture { id, natural });
-        let avail = if cell.is_some() {
-            f32::INFINITY
-        } else {
-            ctx.avail
+        let (cell, (w, h), (bw, bh)) = match ctx.cell {
+            Some(CellPass::Measure { table_width } | CellPass::Paint { table_width })
+                if self.parent_name(id) == Some("picture") =>
+            {
+                (
+                    Some(CellPicture { id, natural }),
+                    self.image_size(id, f32::INFINITY, natural),
+                    self.image_size(id, table_width, natural),
+                )
+            }
+            _ => {
+                let size = self.image_size(id, ctx.avail, natural);
+                (None, size, size)
+            }
         };
-        let (w, h) = self.image_size(id, avail, natural);
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
-        let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
+        let target = (
+            (bw * self.dpr).round() as u32,
+            (bh * self.dpr).round() as u32,
+        );
         let at = (url.to_string(), target.0, target.1);
         let bitmap = match self.drawn.get(&at) {
             Some(Some(bitmap)) => bitmap.clone(),

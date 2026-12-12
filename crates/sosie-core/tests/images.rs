@@ -262,6 +262,30 @@ fn themed_pictures_fit_chromiums_table_cells() {
 }
 
 #[test]
+fn a_wide_picture_fits_the_table_within_one_decode_and_a_reduced_bitmap_budget() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let wide = fixture("i05-wide");
+    let bytes = pinned(wide.media.values().next().unwrap());
+    let picture = f.body_html.replace('\n', "");
+    let html = format!(
+        "<table><tbody><tr><td>{picture}</td><td><p>{picture}</p></td></tr></tbody></table>"
+    );
+    let opts = Options {
+        media: with(&f, |_| Some(Fetched::Loaded(bytes.clone().into()))),
+        limits: Limits {
+            max_media_decoded: 1200 * 240 * 4,
+            max_media_retained: 600 * 120 * 4,
+            ..Limits::default()
+        },
+        ..Options::new(294.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    assert_eq!(out.geometry.images.len(), 2);
+}
+
+#[test]
 fn two_columns_share_one_decode_but_size_the_picture_independently() {
     let fonts = all_fonts();
     let f = fixture("i08-themed-picture");

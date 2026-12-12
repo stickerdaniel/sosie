@@ -96,6 +96,7 @@ pub struct GlyphPos {
 pub struct Notdef {
     pub ch: char,
     pub glyph: usize,
+    pub advance: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]

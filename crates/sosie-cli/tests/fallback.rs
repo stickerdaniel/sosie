@@ -154,7 +154,7 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
 }
 
 #[test]
-fn render_counts_only_the_visible_missing_characters_in_a_cluster() {
+fn render_counts_only_missing_characters_visible_at_the_clip_edge() {
     let dir = scratch("clipped-glyphs");
     for (width, prefix, text_at_edge, expected) in [
         ("373", 50, "ก", None),
@@ -162,6 +162,9 @@ fn render_counts_only_the_visible_missing_characters_in_a_cluster() {
         ("378", 50, "ก้", Some("Thai, 1 character")),
         ("388", 50, "ก้", Some("Thai, 2 characters")),
         ("454", 61, "ก้", Some("Thai, 1 character")),
+        ("372", 50, "&#x1FAEA;", None),
+        ("374", 50, "&#x1FAEA;", Some("Common, 1 character")),
+        ("374", 50, "🙂", None),
     ] {
         let line = format!(
             "<pre>{}{text_at_edge}{}</pre>",
@@ -187,6 +190,48 @@ fn render_counts_only_the_visible_missing_characters_in_a_cluster() {
         let warning =
             expected.map(|s| format!("sosie: warning: glyph-missing: {s} (loss, render)"));
         assert_eq!(missing, warning.as_slice(), "{width}");
+    }
+}
+
+#[test]
+fn render_and_explain_label_only_the_glyph_counts_that_differ_by_theme() {
+    let dir = scratch("themed-glyphs");
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+    let mut input = markdown(
+        r#"<p>ก</p><themed-picture><picture><source media="(prefers-color-scheme: dark)" srcset="https://example.com/d.png"><img src="https://example.com/l.png" alt="ก"></picture></themed-picture>"#,
+    );
+    input["media"] = json!({
+        "https://example.com/l.png": {"state":"loaded", "bytes":png},
+        "https://example.com/d.png": {"state":"unfetched"}
+    });
+    for (input, expected) in [
+        (
+            input,
+            &["dark: Thai, 2 characters", "light: Thai, 1 character"][..],
+        ),
+        (markdown("<p>&#x1FAEA;</p>"), &["Common, 1 character"][..]),
+    ] {
+        let out = render(&dir, &input, &["--format", "png"]);
+        assert_eq!(out.status.code(), Some(3));
+        let stderr = text(&out.stderr);
+        let warnings: Vec<_> = stderr
+            .lines()
+            .filter(|line| line.contains("glyph-missing"))
+            .collect();
+        let records: Vec<_> = explain(&dir, &input)
+            .into_iter()
+            .filter(|w| w["code"] == "glyph-missing")
+            .collect();
+        assert_eq!(warnings.len(), expected.len(), "{stderr}");
+        assert_eq!(records.len(), expected.len());
+        for element in expected {
+            let line = format!("sosie: warning: glyph-missing: {element} (loss, render)");
+            assert!(warnings.contains(&line.as_str()), "{stderr}");
+            assert!(
+                records.contains(&record("glyph-missing", element, "loss", "render")),
+                "{records:?}"
+            );
+        }
     }
 }
 

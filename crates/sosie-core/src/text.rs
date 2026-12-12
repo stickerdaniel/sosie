@@ -1321,6 +1321,7 @@ impl<'a> Para<'a> {
                                 notdef.push(Notdef {
                                     ch,
                                     glyph: glyph - i,
+                                    advance: glyphs[glyph].adv,
                                 });
                             }
                         }

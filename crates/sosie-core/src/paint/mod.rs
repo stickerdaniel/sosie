@@ -155,6 +155,30 @@ impl Clip {
         )
     }
 
+    fn missing_emoji(
+        self,
+        face: &crate::fonts::Face,
+        size: f32,
+        dpr: f32,
+        x: f32,
+        y: f32,
+        advance: f32,
+    ) -> bool {
+        if let Some(s) = emoji::sprite(face, 0, size * dpr, x, y) {
+            let (xs, mut ys) = self.visible(s.left as i64, s.w, s.top as i64, s.h);
+            return ys.any(|row| {
+                xs.clone()
+                    .any(|col| s.data[(row * i64::from(s.w) + col) as usize * 4 + 3] != 0)
+            });
+        }
+        let [left, top, right, bottom] = self.0;
+        let (ascent, descent) = face.rounded_metrics(size, dpr > 1.0);
+        let x = glyph::quantize(x);
+        let y = y.round();
+        x.max(left as f32) < (x + advance * dpr).min(right as f32)
+            && (y - ascent * dpr).max(top as f32) < (y + descent * dpr).min(bottom as f32)
+    }
+
     fn has_ink(self, b: &glyph::Bitmap, left: i64, top: i64, color: Rgba) -> bool {
         let (xs, mut ys) = self.visible(left, b.w, top, b.h);
         let lut = glyph::gamma_table(color);
@@ -211,18 +235,26 @@ pub(crate) fn visible_notdef(
                 baseline,
                 glyphs,
                 notdef,
-            } if !notdef.is_empty() => {
+            } if !notdef.is_empty() && color.a != 0 => {
                 let face = fonts.expect(*face);
-                let size = floor64(size * dpr);
                 let base_x = x * dpr;
                 let base_y = (baseline * dpr).round();
                 for n in notdef {
-                    let Some((b, left, top)) =
-                        positioned_glyph(face, size, base_x, base_y, dpr, &glyphs[n.glyph])
-                    else {
-                        continue;
+                    let g = &glyphs[n.glyph];
+                    let visible = if face.is_emoji() {
+                        clip.missing_emoji(
+                            face,
+                            *size,
+                            dpr,
+                            base_x + g.x * dpr,
+                            base_y + g.y * dpr,
+                            n.advance,
+                        )
+                    } else {
+                        positioned_glyph(face, floor64(size * dpr), base_x, base_y, dpr, g)
+                            .is_some_and(|(b, left, top)| clip.has_ink(&b, left, top, *color))
                     };
-                    if clip.has_ink(&b, left, top, *color) {
+                    if visible {
                         drawn.push(n.ch);
                     }
                 }

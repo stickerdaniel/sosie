@@ -3258,13 +3258,26 @@ impl<'a> Engine<'a> {
         let row = self.open_box("task", check_x, level.right - check_x, top);
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
-        if loose {
+        let snippet = self.elements(li).into_iter().any(|k| self.is_permalink(k));
+        if loose || snippet {
             let mut flow = Flow {
                 y: text_y,
                 margin: 0.0,
             };
-            for k in self.elements(li) {
-                if self.tree.name(k) == Some("div") && self.tree.has_class(k, "Box") {
+            let mut run = c.clone();
+            run.block = "task";
+            let mut para = Para::default();
+            for k in self.tree.children(li).to_vec() {
+                if !self.is_block(k) {
+                    if self.is_checkbox(k) {
+                        self.record(k, Dispatch::Drawn);
+                    } else {
+                        self.inline(k, &run, &mut para);
+                    }
+                    continue;
+                }
+                self.task_run(std::mem::take(&mut para), &run, (text_x, width), &mut flow)?;
+                if self.is_permalink(k) {
                     self.permalink(k, &c, text_x, width, &mut flow, (false, false))?;
                     continue;
                 }
@@ -3289,6 +3302,7 @@ impl<'a> Engine<'a> {
                 }
                 flow.margin = flow.margin.max(rules::PARAGRAPH_MARGIN * s);
             }
+            self.task_run(para, &run, (text_x, width), &mut flow)?;
             text_y = flow.y + flow.margin;
         } else {
             c.block = "task";
@@ -3332,7 +3346,8 @@ impl<'a> Engine<'a> {
         let s = self.scale;
         let inner = Level {
             row,
-            right: edge + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS) * s,
+            right: edge
+                + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS - rules::TASK_ACTIONS_GAP) * s,
             depth,
         };
         for &list in lists {
@@ -3392,6 +3407,28 @@ impl<'a> Engine<'a> {
         )?;
         self.geometry.blocks[at].rect.h = bottom - top;
         Ok(bottom)
+    }
+
+    fn is_permalink(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box")
+    }
+
+    fn task_run(
+        &mut self,
+        para: Para,
+        ctx: &Ctx,
+        (x, width): (f32, f32),
+        flow: &mut Flow,
+    ) -> Result<(), MarkdownError> {
+        if para.is_blank() {
+            return Ok(());
+        }
+        let laid = self.lay(&para, ctx, width, OverflowWrap::Anywhere)?;
+        let top = self.resolve(flow);
+        self.paint(&laid, &para, x, top);
+        self.record_lines("task", &laid, x);
+        flow.y = top + laid.height;
+        Ok(())
     }
 
     fn task_text(&mut self, node: NodeId, ctx: &Ctx) -> Para {

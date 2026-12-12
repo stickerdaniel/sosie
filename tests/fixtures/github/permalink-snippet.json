@@ -1,5 +1,5 @@
 {
- "source": "The posted body_html of https://github.com/neovim/neovim/issues/33482#issuecomment-2805049868 (equal to the POST /markdown answer, mode gfm, context neovim/neovim) on 2026-12-12; github is that comment read logged out in sosie-ref:stage0 (Chromium 141.0.7390.37) at dpr 2 per theme and viewport width, by getBoundingClientRect and computed styles relative to the comment's markdown-body. box is the div.Box, header the div.Box-header, file and range its two p, rows each tr with the right edge of the line number (td minus its right padding) and the left edge of the first code text box, after the paragraph after the snippet. list-item-start is the POST /markdown answer (mode gfm, context neovim/neovim) for its markdown, put into the markdown-body of that comment so github.com's stylesheet styles it; bullet is the top and bottom of the list marker's ink, read from a screenshot of the strip left of the li at dpr 2. From scratch probes issue-189/measure.mjs and measure2.mjs. task-item is the POST /markdown answer (mode gfm, context neovim/neovim) for a task item whose text is that link, put at a body width of 324 px into the markdown-body of that issue's description and comment (issue), and of a pull request comment, a review comment (pull) and a pull request description (description) on stickerdaniel/sosie-canary; the two issue bodies measure the same, and so do the two comments. From scratch probe issue-242/probe.cjs",
+ "source": "The posted body_html of https://github.com/neovim/neovim/issues/33482#issuecomment-2805049868 (equal to the POST /markdown answer, mode gfm, context neovim/neovim) on 2026-12-12; github is that comment read logged out in sosie-ref:stage0 (Chromium 141.0.7390.37) at dpr 2 per theme and viewport width, by getBoundingClientRect and computed styles relative to the comment's markdown-body. box is the div.Box, header the div.Box-header, file and range its two p, rows each tr with the right edge of the line number (td minus its right padding) and the left edge of the first code text box, after the paragraph after the snippet. list-item-start is the POST /markdown answer (mode gfm, context neovim/neovim) for its markdown, put into the markdown-body of that comment so github.com's stylesheet styles it; bullet is the top and bottom of the list marker's ink, read from a screenshot of the strip left of the li at dpr 2. From scratch probes issue-189/measure.mjs and measure2.mjs. tasks are the POST /markdown answers (mode gfm, context neovim/neovim) for task items around that link, at a body width of 324 px. issue is the hydrated React issue view of stickerdaniel/sosie-canary issue 16 with the answer put into its initial payload; pull and description are the answer put into the markdown-body of a pull request comment and a pull request description on stickerdaniel/sosie-canary. checkboxes are the visible checkbox origins, texts the words of the markdown other than the link. From scratch probes issue-242/r2/hydrated.cjs and injected.cjs",
  "cases": [
   {
    "key": "neovim-fs-lua",
@@ -658,44 +658,919 @@
    }
   }
  ],
- "tasks": {
-  "key": "task-item",
-  "markdown": "- [ ] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  After",
-  "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>",
-  "github": {
-   "issue": {
-    "bodyWidth": 324,
-    "box": {
-     "x": 36,
-     "y": 22,
-     "w": 256,
-     "h": 71.484375
+ "tasks": [
+  {
+   "key": "tight-only",
+   "markdown": "- [ ] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> <div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 14,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 97.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ]
+     ],
+     "texts": []
     },
-    "after": 109.484375,
-    "height": 149.484375
-   },
-   "pull": {
-    "bodyWidth": 324,
-    "box": {
-     "x": 28,
-     "y": 53,
-     "w": 296,
-     "h": 71.484375
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 29,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 108.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       3
+      ]
+     ],
+     "texts": []
     },
-    "after": 140.484375,
-    "height": 177.484375
-   },
-   "description": {
-    "bodyWidth": 324,
-    "box": {
-     "x": 27,
-     "y": 55,
-     "w": 297,
-     "h": 71.484375
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 31,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 112.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       5
+      ]
+     ],
+     "texts": []
+    }
+   }
+  },
+  {
+   "key": "tight-sibling",
+   "markdown": "- [ ] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n- [x] After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> <div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> After</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 14,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 127.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ],
+      [
+       14,
+       106.484375
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
     },
-    "after": 142.484375,
-    "height": 181.484375
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 29,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 129.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       3
+      ],
+      [
+       8.40625,
+       111.484375
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 31,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 137.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       5
+      ],
+      [
+       7.40625,
+       117.484375
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "loose-only",
+   "markdown": "- [ ] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 22,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 149.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 177.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 181.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "loose-checked",
+   "markdown": "- [x] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 22,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 149.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 177.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 181.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "nested-tight",
+   "markdown": "- [ ] Outer\n  - [x] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n  - [ ] After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Outer\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> <div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n</li>\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> After</li>\n</ul>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 68,
+      "y": 44,
+      "w": 224,
+      "h": 71.484375
+     },
+     "height": 158.984375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ],
+      [
+       46,
+       39
+      ],
+      [
+       46,
+       137.984375
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 56,
+      "y": 50,
+      "w": 268,
+      "h": 71.484375
+     },
+     "height": 150.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       3
+      ],
+      [
+       36.40625,
+       24
+      ],
+      [
+       36.40625,
+       132.484375
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 54,
+      "y": 54,
+      "w": 270,
+      "h": 71.484375
+     },
+     "height": 162.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       5
+      ],
+      [
+       34.40625,
+       28
+      ],
+      [
+       34.40625,
+       140.484375
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "nested-loose",
+   "markdown": "- [ ] Outer\n  - [x] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n    After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Outer\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 68,
+      "y": 52,
+      "w": 224,
+      "h": 71.484375
+     },
+     "height": 179.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ],
+      [
+       46,
+       39
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 56,
+      "y": 74,
+      "w": 268,
+      "h": 71.484375
+     },
+     "height": 198.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       3
+      ],
+      [
+       36.40625,
+       40
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 54,
+      "y": 78,
+      "w": 270,
+      "h": 71.484375
+     },
+     "height": 206.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       5
+      ],
+      [
+       34.40625,
+       44
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "nested-plain",
+   "markdown": "- Outer\n  - [x] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n    After",
+   "bodyHtml": "<ul dir=\"auto\">\n<li>Outer\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 64,
+      "y": 43,
+      "w": 228,
+      "h": 71.484375
+     },
+     "height": 170.484375,
+     "checkboxes": [
+      [
+       42,
+       30
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 56,
+      "y": 74,
+      "w": 268,
+      "h": 71.484375
+     },
+     "height": 198.484375,
+     "checkboxes": [
+      [
+       36.40625,
+       40
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 51,
+      "y": 76,
+      "w": 273,
+      "h": 71.484375
+     },
+     "height": 202.484375,
+     "checkboxes": [
+      [
+       31.40625,
+       42
+      ]
+     ],
+     "texts": [
+      "Outer",
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "loose-before",
+   "markdown": "- [ ] Before\n\n  https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Before</p>\n<p dir=\"auto\"></p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 42,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 169.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 177.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 181.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "inline-before",
+   "markdown": "- [ ] Before https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Before </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 42,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 169.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 177.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 181.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "separate-text",
+   "markdown": "- [ ] Before\n  https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Before<br>\n</p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 42,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 169.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 177.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 181.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ]
+     ],
+     "texts": [
+      "Before",
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "inline-after",
+   "markdown": "- [ ] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629 After\n\n  Next",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n After<p></p>\n<p dir=\"auto\">Next</p>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 22,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 177.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ]
+     ],
+     "texts": [
+      "After",
+      "Next"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 206.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ]
+     ],
+     "texts": [
+      "After",
+      "Next"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 210.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ]
+     ],
+     "texts": [
+      "After",
+      "Next"
+     ]
+    }
+   }
+  },
+  {
+   "key": "ordered",
+   "markdown": "3. [x] https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n   After",
+   "bodyHtml": "<ol start=\"3\" class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> </p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<p dir=\"auto\">After</p>\n</li>\n</ol>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 64,
+      "y": 22,
+      "w": 228,
+      "h": 71.484375
+     },
+     "height": 149.484375,
+     "checkboxes": [
+      [
+       42,
+       9
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 177.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 181.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ]
+     ],
+     "texts": [
+      "After"
+     ]
+    }
+   }
+  },
+  {
+   "key": "text-and-nested",
+   "markdown": "- [ ] Before\n\n  https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\n\n  - [ ] Nested\n\n  After",
+   "bodyHtml": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\">\n<p dir=\"auto\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Before</p>\n<p dir=\"auto\"></p><div class=\"Box Box--condensed my-2\">\n  <div class=\"Box-header f6\">\n    <p class=\"mb-0 text-bold\">\n      <a href=\"https://github.com/neovim/neovim/blob/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253/runtime/lua/vim/fs.lua#L629\">neovim/runtime/lua/vim/fs.lua</a>\n    </p>\n    <p class=\"mb-0 color-fg-muted\">\n         Line 629\n      in\n      <a data-pjax=\"true\" class=\"commit-tease-sha Link--inTextBlock\" href=\"/neovim/neovim/commit/2f8fb4f28ab92d62e07d1d64a6dd89e0b6eb7253\">2f8fb4f</a>\n    </p>\n  </div>\n  <div itemprop=\"text\" class=\"Box-body p-0 blob-wrapper blob-wrapper-embedded data\">\n    <table class=\"highlight tab-size mb-0 js-file-line-container\" data-tab-size=\"8\" data-paste-markdown-skip=\"\">\n\n        <tbody><tr class=\"border-0\">\n          <td id=\"L629\" class=\"blob-num border-0 tmp-px-3 py-0 color-bg-default\" data-line-number=\"629\"></td>\n          <td id=\"LC629\" class=\"blob-code border-0 tmp-px-3 py-0 color-bg-default blob-code-inner js-file-line\"> <span class=\"pl-k\">if</span> <span class=\"pl-k\">not</span> <span class=\"pl-smi\">opts</span>.<span class=\"pl-e\">_fast</span> <span class=\"pl-k\">then</span> </td>\n        </tr>\n    </tbody></table>\n  </div>\n</div>\n<p></p>\n<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> Nested</li>\n</ul>\n<p dir=\"auto\">After</p>\n</li>\n</ul>",
+   "github": {
+    "issue": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 36,
+      "y": 42,
+      "w": 256,
+      "h": 71.484375
+     },
+     "height": 199.484375,
+     "checkboxes": [
+      [
+       14,
+       9
+      ],
+      [
+       46,
+       178.484375
+      ]
+     ],
+     "texts": [
+      "Before",
+      "Nested",
+      "After"
+     ]
+    },
+    "pull": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 28,
+      "y": 53,
+      "w": 296,
+      "h": 71.484375
+     },
+     "height": 214.484375,
+     "checkboxes": [
+      [
+       8.40625,
+       19
+      ],
+      [
+       36.40625,
+       143.484375
+      ]
+     ],
+     "texts": [
+      "Before",
+      "Nested",
+      "After"
+     ]
+    },
+    "description": {
+     "bodyWidth": 324,
+     "box": {
+      "x": 27,
+      "y": 55,
+      "w": 297,
+      "h": 71.484375
+     },
+     "height": 222.484375,
+     "checkboxes": [
+      [
+       7.40625,
+       21
+      ],
+      [
+       34.40625,
+       147.484375
+      ]
+     ],
+     "texts": [
+      "Before",
+      "Nested",
+      "After"
+     ]
+    }
    }
   }
- }
+ ]
 }

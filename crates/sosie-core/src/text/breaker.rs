@@ -416,6 +416,10 @@ impl<'b, 'a> Breaker<'b, 'a> {
         if ls == 0 || sp(&g[ls - 1]) {
             return None;
         }
+        let hyphen = matches!(&self.p.text[g[ls].start..g[ls].end], "-" | "\u{2010}");
+        if self.p.word_break == WordBreak::Normal && !hyphen {
+            return None;
+        }
         let end = (ls + 1..g.len().min(ls + 4))
             .find(|&e| g[e].nl)
             .unwrap_or(g.len().min(ls + 4));

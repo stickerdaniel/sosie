@@ -1041,7 +1041,8 @@ fn issue_header(
     let (avatar_w, left_w) = if viewport < SMALL {
         (ISSUE_AVATAR, ((inner - lead) / 2.0).max(0.0))
     } else if !wide {
-        (ISSUE_AVATAR, (inner - lead - right).max(0.0))
+        let avatar = (inner - ISSUE_AVATAR_GAP - right).clamp(0.0, ISSUE_AVATAR);
+        (avatar, (inner - avatar - ISSUE_AVATAR_GAP - right).max(0.0))
     } else {
         let over = lead + basis + right - inner;
         match over > 0.0 {

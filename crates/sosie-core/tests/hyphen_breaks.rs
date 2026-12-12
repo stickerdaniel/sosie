@@ -95,3 +95,47 @@ fn assert_lines_match(fixture: &str, word_break: WordBreak, family: &str, size: 
         .collect();
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
+
+#[derive(Deserialize)]
+struct ThaiCapture {
+    width: f32,
+    text: String,
+    lines: Vec<String>,
+}
+
+#[test]
+fn a_thai_line_after_an_overflow_break_keeps_chromium_s_word_boundaries() {
+    let capture: ThaiCapture = json("crates/sosie-core/tests/thai-line-starts.json");
+    let fonts = all_fonts();
+    let style = TextStyle {
+        family: FamilyList::parse(SANS),
+        size: 14.0,
+        line_height: 21.0,
+        weight: 400,
+        italic: false,
+        color: hex("#1f2328"),
+        white_space: WhiteSpace::Normal,
+        tab_size: 8,
+        background: None,
+    };
+    let para = Paragraph {
+        width: capture.width,
+        strut: style.clone(),
+        overflow_wrap: OverflowWrap::Anywhere,
+        word_break: WordBreak::Normal,
+        direction: Direction::Ltr,
+        dpr: 1.0,
+        advances: Advances::Exact,
+    };
+    let t = layout(
+        &fonts,
+        &para,
+        &[Inline::Text {
+            text: capture.text.clone(),
+            style,
+        }],
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let sosie: Vec<&str> = t.lines.iter().map(|l| t.line_text(l).trim()).collect();
+    assert_eq!(sosie, capture.lines);
+}

@@ -1,5 +1,5 @@
 {
- "source": "141.0.7390.37 in sosie-ref, the HTML of POST /markdown in the body of comment 7323897794 on https://github.com/stickerdaniel/sosie-canary/issues/8, or for a case with a page the description there as posted at dpr 2, Noto Sans by the fallback of GitHub's font stack, each highlighted pre followed by the div.zeroclipboard-container that GitHub's script adds there, also in table cells as on github/markup#1640; x and y relative to the markdown body; by tools/oracle/table-cells.mjs on 2026-12-12",
+ "source": "141.0.7390.37 in sosie-ref, the HTML of POST /markdown or, for bare-lines and wrapped-lines, pre samples from code-blocks.json in the body of comment 7323897794 on https://github.com/stickerdaniel/sosie-canary/issues/8, or for a case with a page the description there as posted at dpr 2, Noto Sans by the fallback of GitHub's font stack, each highlighted pre followed by the div.zeroclipboard-container that GitHub's script adds there, also in table cells as on github/markup#1640; x and y relative to the markdown body; by tools/oracle/table-cells.mjs on 2026-12-12",
  "cases": [
   {
    "key": "paragraphs",
@@ -1613,6 +1613,443 @@
        "w": 324,
        "h": 63,
        "textX": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "bare-lines",
+   "html": "<markdown-accessiblity-table><table role=\"table\"><tbody>\n<tr><td align=\"right\"><pre class=\"notranslate\"><code class=\"notranslate\">plain line\n</code></pre></td></tr>\n<tr><td align=\"center\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre><p dir=\"auto\">Following paragraph</p></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\"></code></pre></td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "wrapped-lines",
+   "html": "<markdown-accessiblity-table><table role=\"table\"><tbody>\n<tr><td align=\"right\"><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"plain line\"><pre class=\"notranslate\"><code class=\"notranslate\">plain line\n</code></pre></div></td></tr>\n<tr><td align=\"center\"><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"line\n\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre></div><p dir=\"auto\">Following paragraph</p></td></tr>\n<tr><td><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"\n\"><pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre></div></td></tr>\n<tr><td><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"\"><pre class=\"notranslate\"><code class=\"notranslate\"></code></pre></div></td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "endpointHtml": "<markdown-accessiblity-table><table role=\"table\"><tbody>\n<tr><td align=\"right\"><pre class=\"notranslate\"><code class=\"notranslate\">plain line\n</code></pre></td></tr>\n<tr><td align=\"center\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre><p dir=\"auto\">Following paragraph</p></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\"></code></pre></td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
       }
      ]
     }

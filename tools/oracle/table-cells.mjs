@@ -42,7 +42,7 @@ try {
             const range = document.createRange();
             range.selectNodeContents(e);
             const first = range.getClientRects()[0];
-            if (first) block.textX = first.x - origin.x;
+            if (first && e.textContent.trim()) block.textX = first.x - origin.x;
           }
           return block;
         });
@@ -52,7 +52,7 @@ try {
     }
     await context.close();
   }
-  fixture.source = `${browser.version()} in sosie-ref, the HTML of POST /markdown in the body of comment ${COMMENT} on ${PAGE}, or for a case with a page the description there as posted at dpr 2, Noto Sans by the fallback of GitHub's font stack, each highlighted pre followed by the div.zeroclipboard-container that GitHub's script adds there, also in table cells as on github/markup#1640; x and y relative to the markdown body; by tools/oracle/table-cells.mjs on ${new Date().toISOString().slice(0, 10)}`;
+  fixture.source = `${browser.version()} in sosie-ref, the HTML of POST /markdown or, for bare-lines and wrapped-lines, pre samples from code-blocks.json in the body of comment ${COMMENT} on ${PAGE}, or for a case with a page the description there as posted at dpr 2, Noto Sans by the fallback of GitHub's font stack, each highlighted pre followed by the div.zeroclipboard-container that GitHub's script adds there, also in table cells as on github/markup#1640; x and y relative to the markdown body; by tools/oracle/table-cells.mjs on ${new Date().toISOString().slice(0, 10)}`;
 } finally {
   await browser.close();
 }

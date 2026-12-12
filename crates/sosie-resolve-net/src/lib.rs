@@ -4,6 +4,7 @@ use sosie_resolve::media::{is_media, redact};
 use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use ureq::http::Uri;
@@ -16,6 +17,7 @@ pub const MAX_REDIRECTS: usize = 3;
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_BODY: u64 = 16 << 20;
+pub const WORKERS: usize = 8;
 
 pub fn is_public(ip: IpAddr) -> bool {
     match ip {
@@ -361,6 +363,31 @@ impl Fetch for Net {
             self.send(hop)
         })
     }
+
+    fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
+        parallel(requests, WORKERS, |r| self.fetch(r))
+    }
+}
+
+fn parallel<T: Sync, R: Send>(items: &[T], workers: usize, run: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let results: Vec<Mutex<Option<R>>> = items.iter().map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|scope| {
+        for _ in 0..workers.min(items.len()) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some(item) = items.get(i) else { break };
+                let out = run(item);
+                if let Ok(mut slot) = results[i].lock() {
+                    *slot = Some(out);
+                }
+            });
+        }
+    });
+    results
+        .into_iter()
+        .map(|r| r.into_inner().ok().flatten().expect("every item ran"))
+        .collect()
 }
 
 #[cfg(test)]
@@ -695,6 +722,23 @@ mod tests {
             server.join().unwrap();
             assert_eq!((raw.status, raw.rate), (403, rate), "{headers}");
         }
+    }
+
+    #[test]
+    fn parallel_keeps_the_order_and_runs_at_most_the_workers_at_once() {
+        let running = AtomicUsize::new(0);
+        let most = AtomicUsize::new(0);
+        let items: Vec<usize> = (0..40).collect();
+        let out = parallel(&items, WORKERS, |&i| {
+            let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+            most.fetch_max(now, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(20));
+            running.fetch_sub(1, Ordering::SeqCst);
+            i * 2
+        });
+        assert_eq!(out, items.iter().map(|i| i * 2).collect::<Vec<_>>());
+        let most = most.load(Ordering::SeqCst);
+        assert!(most > 1 && most <= WORKERS, "{most} at once");
     }
 
     #[test]

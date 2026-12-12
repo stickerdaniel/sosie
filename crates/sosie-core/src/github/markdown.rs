@@ -1169,7 +1169,7 @@ impl<'a> Engine<'a> {
                 }
                 self.warn(id, WarningCode::SuggestionUnresolved);
                 self.record(id, Dispatch::Fallback(WarningCode::SuggestionUnresolved));
-                return self.pre(id, &ctx, x, w, flow, zero_bottom, true);
+                return self.pre(id, &ctx, x, w, flow, Pre::Bare { zero_bottom });
             }
             "div" if self.tree.has_class(id, "Box") => {
                 return self.permalink(id, &ctx, x, w, flow, (zero_top, zero_bottom));
@@ -1189,20 +1189,18 @@ impl<'a> Engine<'a> {
                 return self.suggestion(&sug.rows, &ctx, x, w, flow, (zero_top, zero_bottom));
             }
             "pre" => {
-                let own = !self
+                let kind = if self
                     .tree
                     .parent(id)
-                    .is_some_and(|p| self.tree.has_class(p, "highlight"));
-                let wrapped_when_posted = own && self.endpoint;
-                return self.pre(
-                    id,
-                    &ctx,
-                    x,
-                    w,
-                    flow,
-                    zero_bottom && !wrapped_when_posted,
-                    own,
-                );
+                    .is_some_and(|p| self.tree.has_class(p, "highlight"))
+                {
+                    Pre::Highlighted
+                } else if self.endpoint {
+                    Pre::Wrapped
+                } else {
+                    Pre::Bare { zero_bottom }
+                };
+                return self.pre(id, &ctx, x, w, flow, kind);
             }
             "div" if self.tree.has_class(id, "markdown-alert") => {
                 let Some(alert) = self.alert(id) else {
@@ -1222,7 +1220,7 @@ impl<'a> Engine<'a> {
                 for &k in self.tree.children(id) {
                     if self.tree.name(k) == Some("pre") {
                         self.record(id, Dispatch::Drawn);
-                        return self.pre(k, &ctx, x, w, flow, false, true);
+                        return self.pre(k, &ctx, x, w, flow, Pre::Wrapped);
                     }
                 }
                 return self.fallback(id, &ctx, x, w, flow);
@@ -1271,9 +1269,13 @@ impl<'a> Engine<'a> {
             Some("p" | "pre") => true,
             Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
             Some("ul" | "ol") => true,
-            Some("div") => self.tree.has_class(id, "highlight"),
+            Some("div") => self.code_wrapper(id),
             _ => false,
         }
+    }
+
+    fn code_wrapper(&self, id: NodeId) -> bool {
+        self.tree.has_class(id, "highlight") || self.tree.has_class(id, "snippet-clipboard-content")
     }
 
     fn flat_tasks(&self, id: NodeId) -> bool {
@@ -1700,16 +1702,10 @@ impl<'a> Engine<'a> {
         x: f32,
         w: f32,
         flow: &mut Flow,
-        zero_bottom: bool,
-        own_margin: bool,
+        kind: Pre,
     ) -> Result<(), MarkdownError> {
         let s = self.scale;
         self.record(id, Dispatch::Drawn);
-        let margin_bottom = if own_margin && !zero_bottom {
-            rules::PARAGRAPH_MARGIN * s
-        } else {
-            0.0
-        };
         let top = self.resolve(flow);
         let index = self.open_box("pre", x, w, top);
         let paint_at = self.items.len();
@@ -1719,7 +1715,11 @@ impl<'a> Engine<'a> {
         let mut laid = self.lay(&para, &ctx, inner, OverflowWrap::Normal)?;
         align_lines(&mut laid, ctx.align, inner);
         let text_height = laid.height;
-        let height = (text_height + 2.0 * pad).max(rules::PRE_MIN_HEIGHT * s);
+        let min_height = match kind {
+            Pre::Highlighted => rules::PRE_MIN_HEIGHT * s,
+            Pre::Wrapped | Pre::Bare { .. } => 0.0,
+        };
+        let height = (text_height + 2.0 * pad).max(min_height);
         let rect = Rect {
             x,
             y: top,
@@ -1758,8 +1758,12 @@ impl<'a> Engine<'a> {
             self.warn_clipped("pre");
         }
         self.geometry.blocks[index].rect.h = height;
-        flow.y = top + height;
-        flow.margin = margin_bottom;
+        let margin = rules::PARAGRAPH_MARGIN * s;
+        (flow.y, flow.margin) = match kind {
+            Pre::Highlighted | Pre::Bare { zero_bottom: true } => (top + height, 0.0),
+            Pre::Wrapped => (top + height + margin, 0.0),
+            Pre::Bare { zero_bottom: false } => (top + height, margin),
+        };
         Ok(())
     }
 
@@ -1776,11 +1780,6 @@ impl<'a> Engine<'a> {
         let mut para = Para::default();
         for &k in self.tree.children(id) {
             self.inline_pre(k, &ctx, &mut para);
-        }
-        if let Some(Inline::Text { text, .. }) = para.inlines.last_mut() {
-            if text.ends_with('\n') {
-                text.pop();
-            }
         }
         (ctx, para)
     }
@@ -1869,7 +1868,7 @@ impl<'a> Engine<'a> {
             widths.push(match self.tree.name(k) {
                 Some("ul") if self.is_task_list(k) => self.task_widths(k, ctx)?,
                 Some("p" | "ul" | "ol" | "li") => self.flow_widths(k, ctx)?,
-                Some("div") if self.tree.has_class(k, "highlight") => self.flow_widths(k, ctx)?,
+                Some("div") if self.code_wrapper(k) => self.flow_widths(k, ctx)?,
                 Some("pre") => {
                     let w = self.pre_width(k, ctx)?;
                     (w, w)
@@ -3064,21 +3063,27 @@ impl<'a> Engine<'a> {
             .and_then(markup::ratio)
             .unwrap_or((f64::from(natural.0), f64::from(natural.1)));
         let ratio = (across / down) as f32;
-        let tall = |w: f32| ((f64::from(w) * down / across * 64.0).floor() / 64.0) as f32;
+        let scaled = |length: f32, to: f64, from: f64| {
+            ((f64::from(length) * to / from * 64.0).floor() / 64.0) as f32
+        };
         let width = length("width").map(|v| v * self.scale);
         let height = length("height")
             .filter(|_| decl("height") != Some("auto"))
             .map(|v| v * self.scale);
         let (mut w, mut h) = match (width, height) {
             (Some(w), Some(h)) => (w, h),
-            (Some(w), None) => (w, tall(w)),
+            (Some(w), None) => (w, scaled(w, down, across)),
             (None, Some(h)) => (h * ratio, h),
             (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
         };
-        if decl("max-width") == Some("100%") && w > ctx.avail {
+        let picture = self.parent_name(id) == Some("picture") && !matches!(ctx.block, "th" | "td");
+        if (picture || decl("max-width") == Some("100%")) && w > ctx.avail {
             w = ctx.avail;
             if height.is_none() {
-                h = tall(w);
+                h = scaled(w, down, across);
+                if picture && width.is_none() {
+                    w = scaled(h, across, down);
+                }
             }
         }
         if let Some(m) = max_height.filter(|&m| h > m) {
@@ -4087,6 +4092,13 @@ struct InlineHeading {
     margin_top: f32,
     laid: TextLayout,
     para: Para,
+}
+
+#[derive(Clone, Copy)]
+enum Pre {
+    Highlighted,
+    Wrapped,
+    Bare { zero_bottom: bool },
 }
 
 const HEADING_TAGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];

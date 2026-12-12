@@ -386,7 +386,7 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR, COPY])
         .block()
         .shape(Shape::Wrapper),
-    Entry::new("div.snippet-clipboard-content", Drawn, FLOW)
+    Entry::new("div.snippet-clipboard-content", Drawn, CELL_FLOW)
         .classes(&["notranslate", "position-relative", "overflow-auto"])
         .attrs(&[COPY])
         .block()

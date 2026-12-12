@@ -8,6 +8,8 @@ use icu_segmenter::{
 };
 use std::sync::OnceLock;
 
+mod dictionary;
+
 fn line_segmenter() -> &'static LineSegmenterBorrowed<'static> {
     static S: OnceLock<LineSegmenterBorrowed<'static>> = OnceLock::new();
     S.get_or_init(|| {
@@ -119,10 +121,7 @@ fn general_breaks(text: &str, out: &mut Vec<usize>) {
     let len = text.len();
     let bytes = text.as_bytes();
     let in_table = |b: u8| (FIRST..=LAST).contains(&b);
-    let mut icu = line_segmenter()
-        .segment_str(text)
-        .filter(|&i| i > 0 && i < len)
-        .peekable();
+    let mut icu = segmenter_breaks(text).into_iter().peekable();
     let mut i = 1;
     while i < len {
         let (a, b) = (bytes[i - 1], bytes[i]);
@@ -146,6 +145,39 @@ fn general_breaks(text: &str, out: &mut Vec<usize>) {
         }
         i += 1;
     }
+}
+
+pub fn dictionary_restart(
+    text: &str,
+    converged: impl Fn(usize) -> bool,
+) -> Option<(usize, Vec<usize>)> {
+    dictionary::restart(text, converged)
+}
+
+fn segmenter_breaks(text: &str) -> Vec<usize> {
+    let len = text.len();
+    let runs = dictionary::runs(text);
+    let mut runs = runs.into_iter().peekable();
+    let mut out = Vec::new();
+    for i in line_segmenter()
+        .segment_str(text)
+        .filter(|&i| i > 0 && i < len)
+    {
+        let mut joined = false;
+        while let Some((run, breaks)) = runs.next_if(|(run, _)| run.end <= i) {
+            joined = run.end == i;
+            out.extend(breaks);
+        }
+        if runs
+            .peek()
+            .is_some_and(|(run, _)| run.start < i || (joined && run.start == i))
+        {
+            continue;
+        }
+        out.push(i);
+    }
+    out.extend(runs.flat_map(|(_, breaks)| breaks));
+    out
 }
 
 fn joins_word_initial_hyphen(text: &str, i: usize, out: &[usize]) -> bool {

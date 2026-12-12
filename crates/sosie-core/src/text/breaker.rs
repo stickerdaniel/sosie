@@ -95,6 +95,7 @@ pub(super) struct Breaker<'b, 'a> {
     position: f32,
     ls: usize,
     initial: Option<bool>,
+    restart: Option<(usize, Vec<usize>)>,
     start: (usize, usize),
     line_style: Option<usize>,
     pens: RefCell<Vec<Pen>>,
@@ -229,6 +230,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             position: 0.0,
             ls: 0,
             initial: None,
+            restart: None,
             start: (0, 0),
             line_style: None,
             pens: RefCell::new(vec![Pen::new(0, 0.0)]),
@@ -247,6 +249,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             self.start = start;
             self.ls = self.off;
             self.initial = self.initial_break();
+            self.restart = self.restarted_run();
             self.pens = RefCell::new(vec![Pen::new(self.ls, self.empty_spans_gap())]);
             self.memo = None;
             self.over = false;
@@ -402,12 +405,37 @@ impl<'b, 'a> Breaker<'b, 'a> {
             (false, false) => {
                 !g[k - 1].cr
                     && !g[k].cr
-                    && match self.initial {
-                        Some(b) if k == self.ls + 1 => b,
+                    && match (&self.initial, &self.restart) {
+                        (Some(b), _) if k == self.ls + 1 => *b,
+                        (_, Some((until, breaks))) if k < *until => {
+                            breaks.binary_search(&k).is_ok()
+                        }
                         _ => self.icu[k],
                     }
             }
         }
+    }
+
+    fn restarted_run(&self) -> Option<(usize, Vec<usize>)> {
+        let g = &self.p.g;
+        let ls = self.ls;
+        if self.p.word_break != WordBreak::Normal || ls == 0 || ls >= g.len() {
+            return None;
+        }
+        let a = g[ls].start;
+        let grapheme = |o: usize| {
+            g[ls..]
+                .binary_search_by_key(&(a + o), |g| g.start)
+                .ok()
+                .map(|i| ls + i)
+        };
+        let (until, breaks) = linebreak::dictionary_restart(&self.p.text[a..], |o| {
+            grapheme(o).is_some_and(|k| self.icu[k])
+        })?;
+        Some((
+            grapheme(until).unwrap_or(g.len()),
+            breaks.into_iter().filter_map(grapheme).collect(),
+        ))
     }
 
     fn initial_break(&self) -> Option<bool> {

@@ -21,7 +21,7 @@ interface Rendered {
 
 interface Module {
   initSync(options: { module: Uint8Array }): unknown;
-  packs(resolved: Uint8Array): string[];
+  packs(resolved: Uint8Array, width: number): string[];
   register_pack(bytes: Uint8Array): void;
   text(resolved: Uint8Array): string;
   render(resolved: Uint8Array, theme: number, format: number, width: number): Rendered;
@@ -65,8 +65,8 @@ export function verify(dir: string, lock: Lock): string[] {
   return compare(lock, hashes(dir)).map((error) => `${dir}/${error}`);
 }
 
-export function registerPacks(sosie: Module, root: string, input: Uint8Array): void {
-  for (const pack of sosie.packs(input)) {
+export function registerPacks(sosie: Module, root: string, input: Uint8Array, width: number): void {
+  for (const pack of sosie.packs(input, width)) {
     if (!isPackFile(pack)) throw new Error(`${pack} is no published pack`);
     sosie.register_pack(readFileSync(join(root, packSource(pack))));
   }
@@ -85,7 +85,7 @@ export async function generate(options: Options): Promise<number> {
       writeFileSync(join(options.out, file), sosie.chart(input, theme[name], format[encoding], width));
       continue;
     }
-    registerPacks(sosie, options.root, input);
+    registerPacks(sosie, options.root, input, width);
     const rendered = sosie.render(input, theme[name], format[encoding], width);
     const { bytes, warnings } = rendered;
     rendered.free();

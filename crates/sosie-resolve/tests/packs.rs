@@ -1,7 +1,8 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
 use sosie_core::github::{Options, Origin as CoreOrigin};
 use sosie_core::{Fonts, Item, Limits, Pack, Theme};
-use sosie_resolve::model::{Html, MarkdownSurface, Origin};
+use sosie_resolve::model::{Html, Image, MarkdownSurface, Origin};
 use sosie_resolve::{draw, Resolved};
 use std::collections::HashSet;
 
@@ -225,7 +226,7 @@ fn text_symbols_that_only_the_emoji_and_cjk_fonts_cover_need_the_packs_they_draw
 }
 
 #[test]
-fn thai_and_lao_paragraphs_need_the_word_lists_they_break_with() {
+fn thai_and_lao_paragraphs_need_the_word_lists_and_fonts_they_draw_with() {
     let opts = Options {
         origin: CoreOrigin::MarkdownEndpoint,
         ..Options::new(454.0, Theme::Light)
@@ -239,13 +240,176 @@ fn thai_and_lao_paragraphs_need_the_word_lists_they_break_with() {
         "<p dir=\"auto\">ภาษาไทย หรือ ภาษาไทยกลาง เป็นภาษาในกลุ่มภาษาไท สาขาย่อยเชียงแสน ซึ่งเป็นกลุ่มย่อยของตระกูลภาษาขร้า-ไท และเป็นภาษาราชการ และภาษาประจำชาติของประเทศไทย มีการสันนิษฐานว่าภาษาในตระกูลนี้มีถิ่นกำเนิดจากทางตอนใต้ของประเทศจีน และนักภาษาศาสตร์บางส่วนเสนอว่า ภาษาไทยน่าจะมีความเชื่อมโยงกับตระกูลภาษาออสโตร-เอเชียติก ตระกูลภาษาออสโตรนีเซียน และตระกูลภาษาจีน-ทิเบต</p><p dir=\"auto\">ນະຄອນຫຼວງວຽງຈັນ ແມ່ນເມືອງຫຼວງຂອງປະເທດລາວ ແລະ ເປັນເມືອງທີ່ໃຫຍ່ທີ່ສຸດຂອງປະເທດ. ຕັ້ງຢູ່ພາກກາງຂອງປະເທດ ມີເມືອງເອກແມ່ນເມືອງຈັນທະບູລີ ນະຄອນຫຼວງ\u{200b}ວຽງຈັນມີພື້ນທີ່ 3,920 km2 ແລະ ມີປະຊາກອນ 948,446 ຄົນ</p>",
     );
     let packs = draw::packs(&paragraphs, &Limits::default()).unwrap();
-    assert_eq!(packs, [Pack::ThaiWords, Pack::LaoWords]);
+    assert_eq!(
+        packs,
+        [Pack::ThaiWords, Pack::LaoWords, Pack::Lao, Pack::Thai]
+    );
     assert!(
         render(&paragraphs, &packs) == render(&paragraphs, &Pack::LAZY),
         "the paragraphs with {packs:?} break other than with all packs"
     );
     assert!(
         render(&paragraphs, &[]) != render(&paragraphs, &packs),
-        "the paragraphs break the same without the word lists"
+        "the paragraphs draw the same without their packs"
     );
+}
+
+#[test]
+fn shared_marks_draw_with_the_requested_packs_as_with_all_packs() {
+    let opts = Options::new(454.0, Theme::Light);
+    let mut sets: std::collections::HashMap<Vec<Pack>, Fonts> = Default::default();
+    let mut pixels = |resolved: &Resolved, packs: &[Pack]| {
+        let fonts = sets
+            .entry(packs.to_vec())
+            .or_insert_with(|| fonts_of(packs));
+        let list = draw::layout(resolved, fonts, &opts).unwrap().list;
+        sosie_core::rasterize(fonts, &list, 2.0, &Limits::default())
+            .unwrap()
+            .rgba
+    };
+    let mut wrong = Vec::new();
+    for word in ["हिंदी", "বাংলা", "தமிழ்", "ქართული", "Հայերեն"]
+    {
+        for mark in ["।", "॥ 1 ॥", "॑", "᳐", "ꣳ", "₹500", "։"] {
+            for html in [
+                format!("<p>{word}</p><pre>{mark}</pre>"),
+                format!("<p>{word}</p><p>{mark}</p>"),
+                format!("<ul><li>{word}</li><li>{mark}</li></ul>"),
+                format!("<table><tr><td>{word}</td><td>{mark}</td></tr></table>"),
+            ] {
+                let resolved = markdown(&html);
+                let packs = draw::packs(&resolved, &Limits::default()).unwrap();
+                if pixels(&resolved, &packs) != pixels(&resolved, &Pack::LAZY) {
+                    wrong.push(format!("{html} with {packs:?}"));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} surfaces draw other pixels with their packs:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn only_the_requested_output_has_to_fit_the_pixel_budget() {
+    let resolved = markdown("<p>हिंदी</p>");
+    let limits = Limits {
+        max_pixels: 10_000,
+        ..Limits::web()
+    };
+    let packs = draw::packs(&resolved, &limits).unwrap();
+    assert_eq!(packs, [Pack::Devanagari]);
+    let fonts = fonts_of(&packs);
+    let mut opts = Options {
+        limits,
+        dpr: 1.0,
+        ..Options::new(390.0, Theme::Light)
+    };
+    let out = draw::layout(&resolved, &fonts, &opts).unwrap();
+    assert_eq!(out.report.height, 21.0);
+    opts.dpr = 2.0;
+    assert!(matches!(
+        draw::layout(&resolved, &fonts, &opts),
+        Err(draw::DrawError::Limit(
+            sosie_core::LimitError::Pixels { .. }
+        ))
+    ));
+}
+
+#[test]
+fn a_broken_dark_picture_needs_the_packs_for_its_alt_text() {
+    let mut resolved = markdown(
+        r#"<picture><source media="(prefers-color-scheme: dark)" srcset="dark.png"><img src="light.png" alt="हिंदी 🚀"></picture>"#,
+    );
+    let loaded = Image::Loaded {
+        bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+    };
+    let limits = Limits::web();
+    for url in ["light.png", "dark.png"] {
+        resolved.images_mut().insert(url.into(), loaded.clone());
+    }
+    assert_eq!(draw::packs(&resolved, &limits).unwrap(), []);
+    resolved
+        .images_mut()
+        .insert("dark.png".into(), Image::Broken);
+    let packs = draw::packs(&resolved, &limits).unwrap();
+    assert_eq!(packs, [Pack::Emoji, Pack::Devanagari]);
+    let requested = fonts_of(&packs);
+    let all = all_fonts();
+    for theme in [Theme::Light, Theme::Dark] {
+        let opts = Options::new(390.0, theme);
+        let out = draw::layout(&resolved, &requested, &opts).unwrap();
+        assert!(out.list == draw::layout(&resolved, &all, &opts).unwrap().list);
+    }
+}
+
+#[test]
+fn the_same_packs_cover_a_loaded_picture_and_its_wide_alt_text() {
+    let mut resolved = markdown(
+        r#"<p><themed-picture><picture><img src="a.png" width="1600" style="aspect-ratio: 1 / 18" alt="हिंदी 🙂"></picture></themed-picture>।</p>"#,
+    );
+    resolved.images_mut().insert(
+        "a.png".into(),
+        Image::Loaded {
+            bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+        },
+    );
+    let narrow = Options {
+        limits: Limits::web(),
+        ..Options::new(390.0, Theme::Light)
+    };
+    let wide = Options {
+        limits: Limits::web(),
+        ..Options::new(1011.0, Theme::Dark)
+    };
+    assert_eq!(
+        draw::packs_for(&resolved, &narrow, None).unwrap(),
+        [Pack::Bengali]
+    );
+    assert_eq!(
+        draw::packs_for(&resolved, &wide, None).unwrap(),
+        [Pack::Emoji, Pack::Devanagari]
+    );
+    let packs = draw::packs_for(&resolved, &narrow, Some(&wide)).unwrap();
+    assert_eq!(packs, [Pack::Emoji, Pack::Bengali, Pack::Devanagari]);
+    assert_eq!(draw::packs(&resolved, &Limits::web()).unwrap(), packs);
+    let requested = fonts_of(&packs);
+    let all = all_fonts();
+    for opts in [&narrow, &wide] {
+        let out = draw::layout(&resolved, &requested, opts).unwrap();
+        assert!(out.list == draw::layout(&resolved, &all, opts).unwrap().list);
+    }
+}
+
+#[test]
+fn image_fallback_uses_the_requested_pixel_ratio_and_font_scale() {
+    let mut resolved = markdown(r#"<img src="a.png" width="200" height="12000" alt="हिंदी 🙂">"#);
+    resolved.images_mut().insert(
+        "a.png".into(),
+        Image::Loaded {
+            bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+        },
+    );
+    for (dpr, font_scale, expected) in [
+        (2.0, 1.0, &[][..]),
+        (3.0, 1.0, &[Pack::Emoji, Pack::Devanagari]),
+        (2.0, 1.5, &[Pack::Emoji, Pack::Devanagari]),
+        (4.0, 0.5, &[]),
+    ] {
+        let opts = Options {
+            dpr,
+            font_scale,
+            ..Options::new(390.0, Theme::Light)
+        };
+        assert_eq!(draw::packs_for(&resolved, &opts, None).unwrap(), expected);
+    }
+}
+
+#[test]
+fn a_zero_width_space_needs_no_script_pack() {
+    let packs = draw::packs(&markdown("<p>hello\u{200b}world</p>"), &Limits::default()).unwrap();
+    assert_eq!(packs, []);
 }

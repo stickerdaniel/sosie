@@ -7,6 +7,7 @@
   import type { PackFile } from "#lib/sosie/assets.ts";
   import type { Redrawn } from "#lib/sosie/client.ts";
   import type { ErrorFields, Fallback, JobSource, Progress, Theme, View } from "#lib/sosie/job.ts";
+  import { NARROW, WIDE } from "#lib/sosie/views.ts";
   import CardFrame from "#lib/card-frame.svelte";
   import GuideRule from "#lib/guide-rule.svelte";
   import GuideSides from "#lib/guide-sides.svelte";
@@ -27,8 +28,6 @@
 
   let { renders, alt }: HeroProps = $props();
 
-  const NARROW = 390;
-  const WIDE = 1011;
   const THEMES: Record<Theme, string> = { dark: "Dark", light: "Light" };
   const WIDTHS: Record<number, string> = { [NARROW]: "Narrow", [WIDE]: "Wide" };
   const KINDS: Record<string, string> = { comment: "Comment", markdown: "Body only", "review-comment": "Review comment", review: "Review" };
@@ -41,6 +40,14 @@
     "LiberationMono-BoldItalic.ttf": "the bold italic code font",
     "thaidict.dict": "the Thai word list",
     "laodict.dict": "the Lao word list",
+    "NotoSansArmenian-Regular.ttf": "the Armenian font",
+    "NotoSansBengali-Regular.ttf": "the Bengali font",
+    "NotoSansDevanagari-Regular.ttf": "the Devanagari font",
+    "NotoSansGeorgian-Regular.ttf": "the Georgian font",
+    "NotoSansKhmer-Regular.ttf": "the Khmer font",
+    "NotoSansLao-Regular.ttf": "the Lao font",
+    "NotoSansTamil-Regular.ttf": "the Tamil font",
+    "NotoSansThai-Regular.ttf": "the Thai font",
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
   const QUIET = new Set(["url-unsupported"]);

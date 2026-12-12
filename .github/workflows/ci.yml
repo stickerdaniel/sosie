@@ -54,7 +54,9 @@ jobs:
           fi
           wc -l core-tree.txt web-tree.txt
       - name: Golden stamps
-        run: node tools/golden-stamp.mjs --check
+        run: |
+          node tools/golden-stamp.mjs --check
+          node --test tools/golden-stamp.test.mjs
       - name: Generated GitHub rules
         run: node tools/oracle/gen-rules.mjs --check
       - name: Document links

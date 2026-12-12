@@ -6,10 +6,12 @@ use skrifa::raw::TableProvider;
 use skrifa::FontRef;
 use std::borrow::Cow;
 use std::fmt;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 mod emoji_cjk;
 mod emoji_only;
+mod script_cover;
 
 pub type FaceId = u16;
 
@@ -24,10 +26,18 @@ pub enum Pack {
     MonoBoldItalic,
     ThaiWords,
     LaoWords,
+    Armenian,
+    Bengali,
+    Devanagari,
+    Georgian,
+    Khmer,
+    Lao,
+    Tamil,
+    Thai,
 }
 
 impl Pack {
-    pub const LAZY: [Pack; 8] = [
+    pub const LAZY: [Pack; 16] = [
         Pack::Emoji,
         Pack::Cjk,
         Pack::Arabic,
@@ -36,6 +46,14 @@ impl Pack {
         Pack::MonoBoldItalic,
         Pack::ThaiWords,
         Pack::LaoWords,
+        Pack::Armenian,
+        Pack::Bengali,
+        Pack::Devanagari,
+        Pack::Georgian,
+        Pack::Khmer,
+        Pack::Lao,
+        Pack::Tamil,
+        Pack::Thai,
     ];
     pub const MONO_ITALIC: [Pack; 2] = [Pack::MonoItalic, Pack::MonoBoldItalic];
 
@@ -50,6 +68,14 @@ impl Pack {
             Pack::MonoBoldItalic => Some("assets/fonts/LiberationMono-BoldItalic.ttf"),
             Pack::ThaiWords => Some("assets/chromium/icu/thaidict.dict"),
             Pack::LaoWords => Some("assets/chromium/icu/laodict.dict"),
+            Pack::Armenian => Some("assets/fonts/NotoSansArmenian-Regular.ttf"),
+            Pack::Bengali => Some("assets/fonts/NotoSansBengali-Regular.ttf"),
+            Pack::Devanagari => Some("assets/fonts/NotoSansDevanagari-Regular.ttf"),
+            Pack::Georgian => Some("assets/fonts/NotoSansGeorgian-Regular.ttf"),
+            Pack::Khmer => Some("assets/fonts/NotoSansKhmer-Regular.ttf"),
+            Pack::Lao => Some("assets/fonts/NotoSansLao-Regular.ttf"),
+            Pack::Tamil => Some("assets/fonts/NotoSansTamil-Regular.ttf"),
+            Pack::Thai => Some("assets/fonts/NotoSansThai-Regular.ttf"),
         }
     }
 
@@ -58,46 +84,63 @@ impl Pack {
     }
 
     pub fn needed_by(text: &str) -> Vec<Pack> {
+        Pack::needed_by_resolved(text, &crate::script::resolve(text))
+    }
+
+    fn needed_by_resolved(text: &str, resolved: &[u16]) -> Vec<Pack> {
         use icu_properties::props::Script;
         use icu_properties::CodePointMapData;
         let scripts = CodePointMapData::<Script>::new();
         let mut found = [false; Pack::LAZY.len()];
+        let mut need = |pack: Pack| {
+            if let Some(i) = Pack::LAZY.iter().position(|&p| p == pack) {
+                found[i] = true;
+            }
+        };
         let bounds = crate::linebreak::grapheme_boundaries(text);
-        for cluster in bounds.windows(2).map(|w| &text[w[0]..w[1]]) {
+        for (start, cluster) in bounds.windows(2).map(|w| (w[0], &text[w[0]..w[1]])) {
             let mut emoji = None;
-            for c in cluster.chars() {
+            for (offset, c) in cluster.char_indices() {
+                if let Some(pack) = script_pack(c, ScriptFace::of(resolved[start + offset]))
+                    .filter(|_| !is_default_ignorable(c))
+                {
+                    need(pack);
+                }
+                match Language::of(c) {
+                    Some(Language::Thai) => need(Pack::ThaiWords),
+                    Some(Language::Lao) => need(Pack::LaoWords),
+                    None => {}
+                }
                 let pack = match scripts.get(c) {
-                    _ if Language::of(c) == Some(Language::Thai) => Some(6),
-                    _ if Language::of(c) == Some(Language::Lao) => Some(7),
                     Script::Han
                     | Script::Hiragana
                     | Script::Katakana
                     | Script::Hangul
-                    | Script::Bopomofo => Some(1),
-                    Script::Arabic => Some(2),
-                    Script::Hebrew => Some(3),
+                    | Script::Bopomofo => Some(Pack::Cjk),
+                    Script::Arabic => Some(Pack::Arabic),
+                    Script::Hebrew => Some(Pack::Hebrew),
                     _ if in_ranges(&emoji_cjk::EMOJI_AND_CJK, c) => {
                         Some(if *emoji.get_or_insert_with(|| is_emoji_cluster(cluster)) {
-                            0
+                            Pack::Emoji
                         } else {
-                            1
+                            Pack::Cjk
                         })
                     }
                     _ if is_emoji_presentation(c)
                         || matches!(c, '\u{fe0f}' | '\u{20e3}' | '\u{1f1e6}'..='\u{1f1ff}')
                         || only_emoji_covers(c) =>
                     {
-                        Some(0)
+                        Some(Pack::Emoji)
                     }
                     _ if ('\u{3000}'..='\u{303f}').contains(&c)
                         || ('\u{ff00}'..='\u{ffef}').contains(&c) =>
                     {
-                        Some(1)
+                        Some(Pack::Cjk)
                     }
                     _ => None,
                 };
-                if let Some(i) = pack {
-                    found[i] = true;
+                if let Some(pack) = pack {
+                    need(pack);
                 }
             }
         }
@@ -109,6 +152,88 @@ impl Pack {
     }
 }
 
+fn script_pack(c: char, face: Option<&ScriptFace>) -> Option<Pack> {
+    let covering = script_cover::SCRIPT_COVER
+        .iter()
+        .filter(|(_, ranges)| in_ranges(ranges, c))
+        .map(|&(pack, _)| pack);
+    let mut first = None;
+    for pack in covering {
+        if face.is_some_and(|f| f.pack == pack) {
+            return Some(pack);
+        }
+        first.get_or_insert(pack);
+    }
+    first
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Around {
+    pub(crate) script: Option<Family>,
+    pub(crate) previous: FaceId,
+}
+
+pub(crate) struct ScriptFace {
+    script: icu_properties::props::Script,
+    pack: Pack,
+    family: Family,
+}
+
+impl ScriptFace {
+    #[allow(deprecated)]
+    pub(crate) fn of(resolved: u16) -> Option<&'static ScriptFace> {
+        let script = icu_properties::props::Script::from_icu4c_value(resolved);
+        SCRIPT_FACES.iter().find(|f| f.script == script)
+    }
+
+    pub(crate) fn family(&self) -> Family {
+        self.family
+    }
+}
+
+static SCRIPT_FACES: [ScriptFace; 8] = [
+    ScriptFace {
+        script: icu_properties::props::Script::Armenian,
+        pack: Pack::Armenian,
+        family: Family::NotoSansArmenian,
+    },
+    ScriptFace {
+        script: icu_properties::props::Script::Bengali,
+        pack: Pack::Bengali,
+        family: Family::NotoSansBengali,
+    },
+    ScriptFace {
+        script: icu_properties::props::Script::Devanagari,
+        pack: Pack::Devanagari,
+        family: Family::NotoSansDevanagari,
+    },
+    ScriptFace {
+        script: icu_properties::props::Script::Georgian,
+        pack: Pack::Georgian,
+        family: Family::NotoSansGeorgian,
+    },
+    ScriptFace {
+        script: icu_properties::props::Script::Khmer,
+        pack: Pack::Khmer,
+        family: Family::NotoSansKhmer,
+    },
+    ScriptFace {
+        script: icu_properties::props::Script::Lao,
+        pack: Pack::Lao,
+        family: Family::NotoSansLao,
+    },
+    ScriptFace {
+        script: icu_properties::props::Script::Tamil,
+        pack: Pack::Tamil,
+        family: Family::NotoSansTamil,
+    },
+    ScriptFace {
+        script: icu_properties::props::Script::Thai,
+        pack: Pack::Thai,
+        family: Family::NotoSansThai,
+    },
+];
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Family {
     NotoSans,
@@ -117,6 +242,14 @@ pub enum Family {
     NotoSansCjk,
     NotoSansArabic,
     NotoSansHebrew,
+    NotoSansArmenian,
+    NotoSansBengali,
+    NotoSansDevanagari,
+    NotoSansGeorgian,
+    NotoSansKhmer,
+    NotoSansLao,
+    NotoSansTamil,
+    NotoSansThai,
 }
 
 pub(crate) struct Spec {
@@ -160,7 +293,7 @@ macro_rules! lazy_face {
     };
 }
 
-pub(crate) static SPECS: [Spec; 12] = [
+pub(crate) static SPECS: [Spec; 20] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -243,13 +376,69 @@ pub(crate) static SPECS: [Spec; 12] = [
         700,
         true
     ),
+    lazy_face!(
+        "NotoSansArmenian-Regular.ttf",
+        "9636c32c121f4fc1fc6963dfad60ea32c41889507118a46f83a818eacf40348e",
+        Pack::Armenian,
+        Family::NotoSansArmenian
+    ),
+    lazy_face!(
+        "NotoSansBengali-Regular.ttf",
+        "9bb35b3547829ecc42041b6017e87fd4c5f1da1edcd00f59171777050f346018",
+        Pack::Bengali,
+        Family::NotoSansBengali
+    ),
+    lazy_face!(
+        "NotoSansDevanagari-Regular.ttf",
+        "79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f",
+        Pack::Devanagari,
+        Family::NotoSansDevanagari
+    ),
+    lazy_face!(
+        "NotoSansGeorgian-Regular.ttf",
+        "ba75f2154fef9beac8439f94c631dc37ef9c708d32f9254bb019afdfa9aa3138",
+        Pack::Georgian,
+        Family::NotoSansGeorgian
+    ),
+    lazy_face!(
+        "NotoSansKhmer-Regular.ttf",
+        "bc9a5e2afcee249849e409aabe6e22330c479b878ea3e59bf5e7c84482d7ee53",
+        Pack::Khmer,
+        Family::NotoSansKhmer
+    ),
+    lazy_face!(
+        "NotoSansLao-Regular.ttf",
+        "6c3de7db369e85cba20255d161eeeb3d934ea3c4c51e2574c2ddcce79a25025c",
+        Pack::Lao,
+        Family::NotoSansLao
+    ),
+    lazy_face!(
+        "NotoSansTamil-Regular.ttf",
+        "a7bb7f92f165479af2f0556c4fd669b74c5959f464f603e18389b532f4d07a71",
+        Pack::Tamil,
+        Family::NotoSansTamil
+    ),
+    lazy_face!(
+        "NotoSansThai-Regular.ttf",
+        "dfbd5ed0f1e68c3cbc51aa08f646d1ab0e68e7c4ceab70a69e465225ff701f93",
+        Pack::Thai,
+        Family::NotoSansThai
+    ),
 ];
 
-const SYSTEM_FALLBACK: [Family; 6] = [
+const SYSTEM_FALLBACK: [Family; 14] = [
     Family::NotoSans,
     Family::NotoSansCjk,
     Family::NotoSansArabic,
     Family::NotoSansHebrew,
+    Family::NotoSansArmenian,
+    Family::NotoSansBengali,
+    Family::NotoSansDevanagari,
+    Family::NotoSansGeorgian,
+    Family::NotoSansKhmer,
+    Family::NotoSansLao,
+    Family::NotoSansTamil,
+    Family::NotoSansThai,
     Family::LiberationMono,
     Family::NotoColorEmoji,
 ];
@@ -269,6 +458,14 @@ impl FamilyList {
                 "noto sans cjk jp" => &[Family::NotoSansCjk],
                 "noto sans arabic" => &[Family::NotoSansArabic],
                 "noto sans hebrew" => &[Family::NotoSansHebrew],
+                "noto sans armenian" => &[Family::NotoSansArmenian],
+                "noto sans bengali" => &[Family::NotoSansBengali],
+                "noto sans devanagari" => &[Family::NotoSansDevanagari],
+                "noto sans georgian" => &[Family::NotoSansGeorgian],
+                "noto sans khmer" => &[Family::NotoSansKhmer],
+                "noto sans lao" => &[Family::NotoSansLao],
+                "noto sans tamil" => &[Family::NotoSansTamil],
+                "noto sans thai" => &[Family::NotoSansThai],
                 "sans-serif" => &[
                     Family::NotoSans,
                     Family::NotoSansCjk,
@@ -446,6 +643,7 @@ pub(crate) static WORD_LISTS: [WordList; 2] = [
 pub struct Fonts {
     faces: Vec<Option<Face>>,
     dictionaries: [Option<Dictionary>; 2],
+    wanted: Option<AtomicU32>,
 }
 
 impl Default for Fonts {
@@ -470,7 +668,43 @@ impl Fonts {
         Fonts {
             faces,
             dictionaries: [None, None],
+            wanted: None,
         }
+    }
+
+    pub fn preflight() -> Fonts {
+        Fonts {
+            wanted: Some(AtomicU32::new(0)),
+            ..Fonts::new()
+        }
+    }
+
+    pub(crate) fn is_preflight(&self) -> bool {
+        self.wanted.is_some()
+    }
+
+    pub(crate) fn want(&self, text: &str, resolved: &[u16]) {
+        let Some(wanted) = &self.wanted else {
+            return;
+        };
+        for pack in Pack::needed_by_resolved(text, resolved) {
+            if let Some(i) = Pack::LAZY.iter().position(|&p| p == pack) {
+                wanted.fetch_or(1 << i, Ordering::Relaxed);
+            }
+        }
+    }
+
+    pub fn wanted(&self) -> Vec<Pack> {
+        let bits = self
+            .wanted
+            .as_ref()
+            .map_or(0, |w| w.load(Ordering::Relaxed));
+        Pack::LAZY
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| bits & (1 << i) != 0)
+            .map(|(_, p)| p)
+            .collect()
     }
 
     pub fn register(&mut self, data: Vec<u8>) -> Result<Pack, FontError> {
@@ -574,7 +808,9 @@ impl Fonts {
         weight: u16,
         italic: bool,
         cluster: &str,
+        around: Around,
     ) -> FaceId {
+        let Around { script, previous } = around;
         if is_emoji_cluster(cluster) {
             if let Some(e) = self.matching(Family::NotoColorEmoji, 400, false) {
                 return e;
@@ -589,14 +825,19 @@ impl Fonts {
             .copied()
             .filter(|&c| !is_default_ignorable(c))
             .collect();
-        let base = if visible.is_empty() { chars } else { visible };
+        let ignorable = visible.is_empty();
+        let base = if ignorable { chars } else { visible };
         let covers = |id: FaceId| base.iter().all(|&c| self.expect(id).covers(c));
         if base.is_empty() || covers(primary) {
             return primary;
         }
+        if ignorable {
+            return if covers(previous) { previous } else { primary };
+        }
         families
             .0
             .iter()
+            .chain(script.iter())
             .chain(SYSTEM_FALLBACK.iter())
             .filter_map(|f| self.matching(*f, weight, italic))
             .find(|&id| covers(id))
@@ -836,7 +1077,17 @@ mod tests {
         let primary = all.primary(&stack, 400, false);
         for text in ["🚶\u{200d}➡", "🚶🏽\u{200d}➡", "🧑\u{200d}🦼\u{200d}➡"] {
             assert_eq!(Pack::needed_by(text), [Pack::Emoji], "{text}");
-            let drawn = all.expect(all.select(primary, &stack, 400, false, text));
+            let drawn = all.expect(all.select(
+                primary,
+                &stack,
+                400,
+                false,
+                text,
+                Around {
+                    script: None,
+                    previous: primary,
+                },
+            ));
             assert_eq!(drawn.family(), Family::NotoColorEmoji, "{text}");
         }
         assert_eq!(Pack::needed_by("➡"), [Pack::Cjk]);
@@ -889,10 +1140,173 @@ mod tests {
             for (fonts, label) in [(&all, "all fonts"), (only, "its pack")] {
                 let primary = fonts.primary(&stack, 400, false);
                 let drawn = fonts
-                    .expect(fonts.select(primary, &stack, 400, false, &row.text))
+                    .expect(fonts.select(
+                        primary,
+                        &stack,
+                        400,
+                        false,
+                        &row.text,
+                        Around {
+                            script: None,
+                            previous: primary,
+                        },
+                    ))
                     .family();
                 assert_eq!(drawn, want, "{:?} in {} with {label}", row.text, row.stack);
             }
         }
+    }
+
+    fn family_name(family: Family) -> String {
+        match family {
+            Family::NotoSans => "Noto Sans".into(),
+            Family::LiberationMono => "Liberation Mono".into(),
+            Family::NotoColorEmoji => "Noto Color Emoji".into(),
+            Family::NotoSansCjk => "Noto Sans CJK JP".into(),
+            other => SCRIPT_FACES
+                .iter()
+                .map(|f| f.family)
+                .chain([Family::NotoSansArabic, Family::NotoSansHebrew])
+                .find(|&f| f == other)
+                .map(|f| {
+                    let spec = SPECS.iter().find(|s| s.family == f).unwrap();
+                    let stem = spec.file.trim_end_matches("-Regular.ttf");
+                    format!("Noto Sans {}", &stem["NotoSans".len()..])
+                })
+                .unwrap(),
+        }
+    }
+
+    fn drawn_families(fonts: &Fonts, stack: &FamilyList, text: &str) -> Vec<String> {
+        let resolved = crate::script::resolve(text);
+        let primary = fonts.primary(stack, 400, false);
+        let bounds = crate::linebreak::grapheme_boundaries(text);
+        let mut previous = primary;
+        let mut drawn: Vec<String> = bounds
+            .windows(2)
+            .map(|w| {
+                let cluster = &text[w[0]..w[1]];
+                let face = if cluster == " " {
+                    primary
+                } else {
+                    let script = ScriptFace::of(resolved[w[0]]).map(ScriptFace::family);
+                    fonts.select(
+                        primary,
+                        stack,
+                        400,
+                        false,
+                        cluster,
+                        Around { script, previous },
+                    )
+                };
+                previous = face;
+                family_name(fonts.expect(face).family())
+            })
+            .collect();
+        drawn.sort();
+        drawn.dedup();
+        drawn
+    }
+
+    const UNICODE_16_SCRIPTS: [char; 2] = ['\u{589}', '\u{a8f1}'];
+
+    #[test]
+    fn script_text_draws_in_the_faces_chromium_draws_with_the_packs_it_requests() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/script-faces.json");
+        let measured: Measured = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let all = pinned_fonts();
+        let mut by_packs: std::collections::HashMap<Vec<Pack>, Fonts> = Default::default();
+        let mut wrong = Vec::new();
+        let mut newer = 0;
+        for row in &measured.rows {
+            let stack = FamilyList::parse(if row.stack == "sans" {
+                &measured.sans
+            } else {
+                &measured.mono
+            });
+            let packs = Pack::needed_by(&row.text);
+            let only = by_packs
+                .entry(packs.clone())
+                .or_insert_with(|| fonts_of(&packs));
+            for (fonts, label) in [(&all, "all packs"), (&*only, "its packs")] {
+                let drawn = drawn_families(fonts, &stack, &row.text);
+                if drawn != row.families && row.text.contains(UNICODE_16_SCRIPTS) {
+                    newer += 1;
+                } else if drawn != row.families {
+                    wrong.push(format!(
+                        "{:?} {} with {label}: sosie {drawn:?}, chromium {:?}",
+                        row.text, row.stack, row.families
+                    ));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} of {} rows differ:\n{}",
+            wrong.len(),
+            measured.rows.len() * 2,
+            wrong.join("\n")
+        );
+        assert_eq!(newer, 16, "rows with {UNICODE_16_SCRIPTS:?} that differ");
+    }
+
+    #[test]
+    fn script_cover_lists_what_each_script_face_adds_to_the_core_faces() {
+        let fonts = pinned_fonts();
+        let core = [Family::NotoSans, Family::LiberationMono]
+            .map(|f| fonts.expect(fonts.matching(f, 400, false).unwrap()));
+        let tables: Vec<(Pack, Vec<RangeInclusive<char>>)> = SCRIPT_FACES
+            .iter()
+            .map(|face| {
+                let own = fonts.expect(fonts.matching(face.family, 400, false).unwrap());
+                let mut ranges: Vec<RangeInclusive<char>> = Vec::new();
+                for c in own
+                    .font_ref()
+                    .charmap()
+                    .mappings()
+                    .filter(|(_, glyph)| glyph.to_u32() != 0)
+                    .filter_map(|(c, _)| char::from_u32(c))
+                    .filter(|&c| !c.is_control() && !core.iter().all(|f| f.covers(c)))
+                {
+                    match ranges.last_mut() {
+                        Some(r) if *r.end() as u32 + 1 == c as u32 => *r = *r.start()..=c,
+                        _ => ranges.push(c..=c),
+                    }
+                }
+                (face.pack, ranges)
+            })
+            .collect();
+        let file = "src/fonts/script_cover.rs";
+        if std::env::var_os("SOSIE_BLESS").is_some() {
+            let entries: String = tables
+                .iter()
+                .map(|(pack, ranges)| {
+                    let rows: String = ranges
+                        .iter()
+                        .map(|r| {
+                            format!(
+                                "            '\\u{{{:x}}}'..='\\u{{{:x}}}',\n",
+                                *r.start() as u32,
+                                *r.end() as u32
+                            )
+                        })
+                        .collect();
+                    format!(
+                        "    (\n        Pack::{pack:?},\n        &[\n{rows}        ],\n    ),\n"
+                    )
+                })
+                .collect();
+            let source = format!(
+                "use super::Pack;\nuse std::ops::RangeInclusive;\n\npub(super) static SCRIPT_COVER: [(Pack, &[RangeInclusive<char>]); {}] = [\n{entries}];\n",
+                tables.len()
+            );
+            std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(file), source).unwrap();
+            return;
+        }
+        let table: Vec<(Pack, Vec<RangeInclusive<char>>)> = script_cover::SCRIPT_COVER
+            .iter()
+            .map(|(pack, ranges)| (*pack, ranges.to_vec()))
+            .collect();
+        assert_eq!(table, tables, "rerun with SOSIE_BLESS=1 to rewrite {file}");
     }
 }

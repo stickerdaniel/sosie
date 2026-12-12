@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 const STAMPS = "tests/golden/stamps.json";
 const LOCK = "tests/golden/pixels.lock.json";
@@ -27,16 +28,14 @@ function files(dir) {
   });
 }
 
-function capture(logs) {
+function capture(logs, reference) {
   const runs = logs.map((l) => JSON.parse(readFileSync(l, "utf8").trim().split("\n").pop()));
-  const browsers = [...new Set(runs.map((r) => r.browser))];
-  if (browsers.length !== 1) throw new Error(`captures used several browsers: ${browsers}`);
-  const record = "target/oracle/verify-record";
+  if (runs.some((r) => r.browser !== reference.browser)) throw new Error("capture browser differs from the verified browser");
   const dprs = [...new Set(runs.map((r) => r.dpr ?? 2))];
   return {
-    image: readFileSync("target/oracle/image-id", "utf8").trim(),
-    ...(existsSync(record) ? { reference: verified(readFileSync(record, "utf8").trim()) } : {}),
-    browser: browsers[0],
+    image: reference.image,
+    reference,
+    browser: reference.browser,
     launchArgs: runs[0].args,
     clock: runs[0].clock,
     locale: "en-US",
@@ -201,20 +200,54 @@ function option(name) {
   return i > 0 ? process.argv[i + 1] : undefined;
 }
 
+function synthetic(groups, descriptions) {
+  const names = groups.split(",").map((group) => `synthetic-${group}`);
+  for (const name of names) {
+    if (!descriptions[name]?.logs) throw new Error(`unknown synthetic group: ${name}`);
+  }
+  return names;
+}
+
+function record(groups, path) {
+  const descriptions = describe();
+  const reference = verified(path);
+  for (const name of synthetic(groups, descriptions)) {
+    const { logs, ...description } = descriptions[name];
+    const taken = capture(logs, reference);
+    writeFileSync(`target/oracle/${name}.json`, JSON.stringify({ description, capture: taken }) + "\n");
+  }
+}
+
 function write() {
+  const descriptions = describe();
+  const selected = process.argv.includes("--synthetic") ? synthetic(option("--synthetic") ?? "", descriptions) : [];
   const lock = json(LOCK);
   const old = json(STAMPS).goldens;
   const verify = option("--verify");
   const pages = option("--pages");
   const goldens = {};
-  for (const [name, { logs, source, masks, ...rest }] of Object.entries(describe())) {
+  for (const [name, { logs, source, masks, ...rest }] of Object.entries(descriptions)) {
     const tag = lock.goldens[name];
-    let taken;
-    if (rest.class === "page") taken = option(source) ? pageCapture(option(source), masks) : old[name]?.capture;
-    else if (logs.every((l) => existsSync(l))) taken = capture(logs);
-    else taken = old[name] && { ...old[name].capture, fonts: referenceFonts(), ...(verify ? { reference: verified(verify) } : {}) };
-    if (!taken) throw new Error(`${name}: no capture record; pass ${rest.class === "page" ? `${source} <dir>` : "the capture logs"}`);
-    goldens[name] = { ...rest, capture: taken, bundle: tag ? { tag, ...lock.bundles[tag] } : null };
+    let fresh;
+    if (source) {
+      const dir = option(source);
+      if (dir) fresh = pageCapture(dir, masks);
+    } else if (selected.includes(name)) {
+      const saved = json(`target/oracle/${name}.json`);
+      if (!isDeepStrictEqual(saved.description, rest) || !isDeepStrictEqual(saved.capture.fonts, referenceFonts())) {
+        throw new Error(`${name}: files changed since capture, recapture before stamping`);
+      }
+      fresh = saved.capture;
+    } else if (logs && old[name] && ["inputs", "geometry"].some((key) => !isDeepStrictEqual(old[name][key], rest[key]))) {
+      throw new Error(`${name}: inputs or geometry changed, pass --synthetic ${name.slice("synthetic-".length)} after capture`);
+    }
+    const taken = fresh ?? old[name]?.capture;
+    let compatible;
+    if (!fresh) {
+      compatible = verify ? { fonts: referenceFonts(), reference: verified(verify) } : old[name]?.compatible;
+    }
+    if (!taken) throw new Error(`${name}: no capture record; pass ${source ? `${source} <dir>` : "--synthetic <groups>"}`);
+    goldens[name] = { ...rest, capture: taken, ...(compatible ? { compatible } : {}), bundle: tag ? { tag, ...lock.bundles[tag] } : null };
   }
   if (pages) writeFileSync(UPSTREAM, JSON.stringify(upstream(pages), null, 2) + "\n");
   writeFileSync(STAMPS, JSON.stringify({ version: 1, goldens }, null, 2) + "\n");
@@ -239,7 +272,7 @@ function check() {
         if (got !== want) errors.push(`${name}: ${path} is ${got}, stamp has ${want}`);
       }
     }
-    for (const [path, want] of Object.entries(stamp.capture.fonts)) {
+    for (const [path, want] of Object.entries((stamp.compatible ?? stamp.capture).fonts)) {
       if (fontHash(path) !== want) errors.push(`${name}: ${path} changed after the capture`);
     }
     const tag = lock.goldens[name];
@@ -262,7 +295,8 @@ function check() {
 const mode = process.argv[2];
 if (mode === "--write") write();
 else if (mode === "--check") check();
+else if (mode === "--record" && process.argv.length === 5) record(process.argv[3], process.argv[4]);
 else {
-  console.error("usage: golden-stamp.mjs --write | --check");
+  console.error("usage: golden-stamp.mjs --write [--synthetic <groups>] | --check | --record <groups> <verify.json>");
   process.exit(2);
 }

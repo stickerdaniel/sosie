@@ -13,9 +13,12 @@ Every file below has its source comments removed. The other changes per file:
 
 Copied, code unchanged
   blink_ascii.rs        from blink_ascii.rs
-  script.rs             from script.rs
 
 Adapted
+  script.rs             from script.rs, Script_Extensions resolved per
+                        character: a character continues a run whose
+                        script it lists, and a Common or Inherited
+                        character waits for the next script it lists
   linebreak.rs          from linebreak.rs, line break strictness set to
                         Normal (CSS line-break: auto), the ASCII pair
                         lookup and the rule for '-' before a digit in one

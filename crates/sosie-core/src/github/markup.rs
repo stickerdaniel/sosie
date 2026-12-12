@@ -141,6 +141,28 @@ const INLINE: &[&str] = &[
     "strike",
     "a",
 ];
+const BREAK: &[&str] = &[
+    ROOT,
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "del",
+    "s",
+    "strike",
+    "a",
+];
 const TT_PARENTS: &[&str] = &[
     "p",
     "li",
@@ -523,7 +545,7 @@ const REGISTRY: &[Entry] = &[
     Entry::new("s", Drawn, INLINE),
     Entry::new("strike", Drawn, INLINE),
     Entry::new("tt", Drawn, TT_PARENTS),
-    Entry::new("br", Drawn, INLINE),
+    Entry::new("br", Drawn, BREAK),
     Entry::new(
         "code",
         Drawn,
@@ -555,6 +577,7 @@ const REGISTRY: &[Entry] = &[
         "a",
         Drawn,
         &[
+            ROOT,
             "p",
             "li",
             "li.task-list-item",

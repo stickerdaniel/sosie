@@ -2590,20 +2590,24 @@ impl<'a> Engine<'a> {
             .and_then(|v| v.trim().parse::<f32>().ok())
             .map(|v| v * self.scale);
         let ratio = natural.0 as f32 / natural.1 as f32;
+        let tall = |w: f32| {
+            ((f64::from(w) * f64::from(natural.1) / f64::from(natural.0) * 64.0).floor() / 64.0)
+                as f32
+        };
         let width = length("width").map(|v| v * self.scale);
         let height = length("height")
             .filter(|_| decl("height") != Some("auto"))
             .map(|v| v * self.scale);
         let (mut w, mut h) = match (width, height) {
             (Some(w), Some(h)) => (w, h),
-            (Some(w), None) => (w, w / ratio),
+            (Some(w), None) => (w, tall(w)),
             (None, Some(h)) => (h * ratio, h),
             (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
         };
         if decl("max-width") == Some("100%") && w > ctx.avail {
             w = ctx.avail;
             if height.is_none() {
-                h = w / ratio;
+                h = tall(w);
             }
         }
         if let Some(m) = max_height.filter(|&m| h > m) {

@@ -2635,11 +2635,11 @@ impl<'a> Engine<'a> {
             .and_then(|v| v.strip_suffix("px"))
             .and_then(|v| v.trim().parse::<f32>().ok())
             .map(|v| v * self.scale);
-        let ratio = natural.0 as f32 / natural.1 as f32;
-        let tall = |w: f32| {
-            ((f64::from(w) * f64::from(natural.1) / f64::from(natural.0) * 64.0).floor() / 64.0)
-                as f32
-        };
+        let (across, down) = decl("aspect-ratio")
+            .and_then(markup::ratio)
+            .unwrap_or((f64::from(natural.0), f64::from(natural.1)));
+        let ratio = (across / down) as f32;
+        let tall = |w: f32| ((f64::from(w) * down / across * 64.0).floor() / 64.0) as f32;
         let width = length("width").map(|v| v * self.scale);
         let height = length("height")
             .filter(|_| decl("height") != Some("auto"))

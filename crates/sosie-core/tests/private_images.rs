@@ -21,6 +21,23 @@ const CUT_TOLERANCE: f32 = 4.0;
 struct Fixture {
     html: String,
     layouts: Vec<Layout>,
+    declared: Declared,
+}
+
+#[derive(Deserialize)]
+struct Declared {
+    html: String,
+    natural: (u32, u32),
+    layouts: Vec<Placed>,
+}
+
+#[derive(Deserialize)]
+struct Placed {
+    theme: String,
+    width: f32,
+    #[serde(rename = "pageY")]
+    page_y: f32,
+    images: Vec<Rect>,
 }
 
 #[derive(Deserialize)]
@@ -237,4 +254,50 @@ fn a_private_upload_image_lays_out_like_github_and_reports_no_loss() {
             )
         })
     });
+}
+
+#[test]
+fn an_image_takes_its_declared_aspect_ratio_over_its_natural_one_like_github() {
+    let fixture: Fixture = json(FIXTURE);
+    let fonts = all_fonts();
+    let d = &fixture.declared;
+    let (w, h) = d.natural;
+    let failures: Vec<String> = d
+        .layouts
+        .iter()
+        .filter_map(|layout| {
+            let media = Media::new(
+                sources(&d.html)
+                    .into_iter()
+                    .map(|(url, _, _)| (url, Fetched::Loaded(png("red", w, h).into()))),
+            );
+            let theme = match layout.theme.as_str() {
+                "dark" => Theme::Dark,
+                _ => Theme::Light,
+            };
+            let opts = Options {
+                media,
+                page_y: layout.page_y.rem_euclid(1.0),
+                ..Options::new(layout.width, theme)
+            };
+            let out = render_markdown(&fonts, &d.html, &opts).unwrap();
+            let near = |a: f32, b: f32| (a - b).abs() <= EDGE;
+            let sized = out.geometry.images.len() == layout.images.len()
+                && out
+                    .geometry
+                    .images
+                    .iter()
+                    .zip(&layout.images)
+                    .all(|(a, b)| {
+                        near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h)
+                    });
+            (!sized).then(|| {
+                format!(
+                    "{} at {} px: images {:?} against {:?}",
+                    layout.theme, layout.width, out.geometry.images, layout.images
+                )
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

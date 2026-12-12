@@ -796,10 +796,10 @@ fn is_px(v: &str) -> bool {
         .is_some_and(|n| n.is_finite() && n >= 0.0)
 }
 
-fn ratio(v: &str) -> Option<f32> {
+pub(crate) fn ratio(v: &str) -> Option<(f64, f64)> {
     let (w, h) = v.split_once('/')?;
-    let (w, h) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
-    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some(w / h)
+    let (w, h) = (w.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?);
+    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some((w, h))
 }
 
 fn unreviewed(name: &str) -> String {

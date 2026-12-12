@@ -1314,6 +1314,23 @@ fn unsupported_blocks_in_cell_lists_keep_their_text_once() {
 }
 
 #[test]
+fn only_table_headers_keep_the_last_blocks_bottom_margin() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    for (block, header, body) in [
+        ("<p>Header</p>", 51.0, 35.0),
+        ("<ul><li>First</li><li>Second</li></ul>", 75.5, 59.5),
+    ] {
+        for (tag, height) in [("th", header), ("td", body)] {
+            let html = format!("<table><tr><{tag}>{block}</{tag}></tr></table>");
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            assert!(out.report.warnings.is_empty(), "{html}");
+            assert_eq!(out.geometry.blocks[0].rect.h, height, "{html}");
+        }
+    }
+}
+
+#[test]
 fn a_loose_list_keeps_its_last_paragraph_margin_inside_the_cell() {
     let fonts = all_fonts();
     let html = "<table><tr><td><ul><li><p>First item.</p></li><li><p>Second item.</p></li>\

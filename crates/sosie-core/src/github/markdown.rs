@@ -1943,7 +1943,12 @@ impl<'a> Engine<'a> {
         let outer = std::mem::take(&mut self.markers);
         let first = self.geometry.blocks.len();
         let mut flow = Flow { y, margin: 0.0 };
-        let laid = self.children(id, ctx, x, w, &mut flow, Edges::Root);
+        let edges = if ctx.block == "th" {
+            Edges::Plain
+        } else {
+            Edges::Root
+        };
+        let laid = self.children(id, ctx, x, w, &mut flow, edges);
         self.markers = outer;
         let end = self.geometry.blocks[first..]
             .iter()

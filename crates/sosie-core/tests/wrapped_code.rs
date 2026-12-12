@@ -26,6 +26,35 @@ struct Layout {
 }
 
 #[test]
+fn inline_code_uses_the_box_direction_and_the_last_visible_line() {
+    let fonts = all_fonts();
+    let opts = Options::new(200.0, Theme::Light);
+    let ink = theme("light").code;
+    let corners = |text: &str| {
+        let html = format!("<p><code>{text}</code></p>");
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        out.list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Fill { shape, color } if *color == ink => Some(shape.radii),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let left = Radii::corners(6.0, 0.0, 0.0, 6.0);
+    let right = Radii::corners(0.0, 6.0, 6.0, 0.0);
+    for text in [
+        "שלום שלום שלום שלום שלום שלום שלום שלום שלום",
+        "שלום hello שלום hello שלום hello שלום hello",
+        "abc&#10;def",
+    ] {
+        assert_eq!(corners(text), [left, right], "{text}");
+    }
+    assert_eq!(corners("abc&#10;"), [Radii::all(6.0)]);
+}
+
+#[test]
 fn wrapped_inline_code_rounds_only_its_first_and_last_ends() {
     let fonts = all_fonts();
     let Fixture {

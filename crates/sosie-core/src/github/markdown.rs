@@ -748,14 +748,12 @@ pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
         ) = (items.last_mut(), &item)
         {
             if *radii != Radii::default()
-                && *prev_radii != Radii::default()
+                && prev_radii == radii
                 && prev_color == color
                 && prev_baseline == baseline
                 && (*prev_x1 - x0).abs() <= 1.0 / 64.0
             {
                 *prev_x1 = *x1;
-                prev_radii.tr = radii.tr;
-                prev_radii.br = radii.br;
                 continue;
             }
         }

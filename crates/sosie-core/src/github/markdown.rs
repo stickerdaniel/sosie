@@ -268,6 +268,12 @@ pub fn render_markdown_with(
         outcomes: vec![None; tree.node_count()],
         theme: opts.theme,
         surface: opts.surface,
+        task_handles: opts.surface == Surface::PullRequestDescription
+            && tree
+                .elements()
+                .filter(|&id| tree.has_class(id, "task-list-item-checkbox"))
+                .nth(1)
+                .is_some(),
         media: &opts.media,
         limits,
         spent: MediaSpent::default(),
@@ -286,10 +292,7 @@ pub fn render_markdown_with(
     }
     let root = Ctx::root(pal, opts.font_scale);
     let origin = opts.page_y - lift;
-    let mut flow = Flow {
-        y: origin,
-        margin: 0.0,
-    };
+    let mut flow = Flow::new(origin);
     engine.children(Tree::ROOT, &root, 0.0, opts.width, &mut flow, Edges::Root)?;
     let end = flow.y + flow.margin;
     engine.resolve_waiting(end);
@@ -463,6 +466,17 @@ impl Para {
 struct Flow {
     y: f32,
     margin: f32,
+    float_bottom: f32,
+}
+
+impl Flow {
+    fn new(y: f32) -> Self {
+        Self {
+            y,
+            margin: 0.0,
+            float_bottom: y,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -537,6 +551,7 @@ struct Engine<'a> {
     outcomes: Vec<Option<Dispatch>>,
     theme: Theme,
     surface: Surface,
+    task_handles: bool,
     media: &'a Media,
     limits: &'a Limits,
     spent: MediaSpent,
@@ -812,6 +827,7 @@ const PERMALINK_TAB: u32 = 8;
 
 const TASK_MIXED_INDENT: f32 = 5.0;
 const REORDER_TASK_OVERHANG: f32 = 15.0;
+const REORDER_HANDLE_HEIGHT: f32 = 24.0;
 const REORDER_TASK_PADDING: [f32; 4] = [2.0, 15.0, 2.0, 42.0];
 const REORDER_ITEM_INDENT: f32 = 24.0;
 
@@ -1541,10 +1557,7 @@ impl<'a> Engine<'a> {
         let markers = std::mem::take(&mut self.markers);
         let waiting = std::mem::take(&mut self.waiting);
         let hidden = std::mem::replace(&mut self.hidden, true);
-        let mut flow = Flow {
-            y: top,
-            margin: 0.0,
-        };
+        let mut flow = Flow::new(top);
         let result = self.flow(details, kids, ctx, x, w, &mut flow, Edges::Plain);
         self.resolve_waiting(flow.y + flow.margin);
         self.hidden = hidden;
@@ -1613,6 +1626,11 @@ impl<'a> Engine<'a> {
             let t = self.resolve(flow);
             self.geometry.blocks[index].rect.y = t;
             flow.y += pt;
+            if ctx.in_cell && self.task_handles && self.is_task(id) {
+                flow.float_bottom = flow
+                    .float_bottom
+                    .max(flow.y + REORDER_HANDLE_HEIGHT * self.scale);
+            }
             Some(t)
         } else {
             self.waiting.push(index);
@@ -1950,7 +1968,7 @@ impl<'a> Engine<'a> {
     ) -> Result<f32, MarkdownError> {
         let outer = std::mem::take(&mut self.markers);
         let first = self.geometry.blocks.len();
-        let mut flow = Flow { y, margin: 0.0 };
+        let mut flow = Flow::new(y);
         let edges = if ctx.block == "th" {
             Edges::Plain
         } else {
@@ -1961,7 +1979,7 @@ impl<'a> Engine<'a> {
         let end = self.geometry.blocks[first..]
             .iter()
             .map(|b| b.rect.y + b.rect.h)
-            .fold(flow.y + flow.margin, f32::max);
+            .fold((flow.y + flow.margin).max(flow.float_bottom), f32::max);
         laid.map(|()| end - y)
     }
 
@@ -3788,10 +3806,7 @@ impl<'a> Engine<'a> {
         let loose = self.tree.parent(input) != Some(li);
         let snippet = self.elements(li).into_iter().any(|k| self.is_permalink(k));
         if loose || snippet {
-            let mut flow = Flow {
-                y: text_y,
-                margin: 0.0,
-            };
+            let mut flow = Flow::new(text_y);
             let mut run = c.clone();
             run.block = "task";
             let mut para = Para::default();

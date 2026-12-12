@@ -210,7 +210,7 @@ function write() {
   for (const [name, { logs, source, masks, ...rest }] of Object.entries(describe())) {
     const tag = lock.goldens[name];
     let taken;
-    if (rest.class === "page") taken = option(source) ? pageCapture(option(source), masks) : old[name]?.capture;
+    if (rest.class === "page") taken = option(source) ? pageCapture(option(source), masks) : old[name] && { ...old[name].capture, ...(verify ? { fonts: referenceFonts() } : {}) };
     else if (logs.every((l) => existsSync(l))) taken = capture(logs);
     else taken = old[name] && { ...old[name].capture, fonts: referenceFonts(), ...(verify ? { reference: verified(verify) } : {}) };
     if (!taken) throw new Error(`${name}: no capture record; pass ${rest.class === "page" ? `${source} <dir>` : "the capture logs"}`);

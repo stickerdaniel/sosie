@@ -21,7 +21,7 @@
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/themes.mjs": "ba57d89a05021ef174ec627f41ac8292a88fad48fe3621c0a91f4d3bb3b7f14b",
         "tools/oracle/capture.sh": "90b7928aca2abd64a71b13eca78f2def46092f050a72369dd88e847c9e64feeb",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
         "tools/oracle/corpus.mjs": "dbc367a472a28180e6f28ddb791984978a5d6c6b252386356e1f44ec9b5ae3ff"
       },
@@ -37,10 +37,18 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [],
-        "date": "2026-11-24"
+        "date": "2026-11-24",
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": null
     },
@@ -64,7 +72,7 @@
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/themes.mjs": "ba57d89a05021ef174ec627f41ac8292a88fad48fe3621c0a91f4d3bb3b7f14b",
         "tools/oracle/capture.sh": "90b7928aca2abd64a71b13eca78f2def46092f050a72369dd88e847c9e64feeb",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
         "tools/oracle/paint-cases.mjs": "fbb9573ea8b7b372b2ec5dd30fe616a52f41e348e1d9ef222caa1b5e10cb13eb"
       },
@@ -80,10 +88,18 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [],
-        "date": "2026-11-24"
+        "date": "2026-11-24",
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": {
         "tag": "goldens-2",
@@ -110,18 +126,18 @@
         "tools/oracle/inline-parity.mjs": "4f2c218636fe496983a6d1e18dacc9ffd21fb09e08ab12271c42bca8da2becf6",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/capture-inline.sh": "f1e224ad37051ed4b25091a0d52c6fd0185fe1f5213a6edff41c9c0f315787ac",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
       "capture": {
         "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
         "reference": {
-          "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
-          "host": "box-node-8fef21db82a4143a",
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-09T16:16:44.317Z"
+          "date": "2026-12-12T05:34:25.886Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [
@@ -136,7 +152,7 @@
           2
         ],
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [],
         "date": "2026-12-09"
@@ -160,18 +176,18 @@
         "tools/oracle/text-rows.mjs": "8841bb80cc41608ab4d118469d4267709bba98cbabd8bd00f46a19cf964a6fbb",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/capture-rows.sh": "5c19ac087f4dfdb17ae4f15e0fea8026b81a16c6b7deef4636e1e012934a8cb7",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
       "capture": {
         "image": "sha256:7ec5d3b18fb2e007128d2beb25e85c2476f8bc4815b35fcd88d4e842577cb039",
         "reference": {
-          "image": "sha256:7ec5d3b18fb2e007128d2beb25e85c2476f8bc4815b35fcd88d4e842577cb039",
-          "host": "box-node-4422583b0e677c41",
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-05T22:56:58.737Z"
+          "date": "2026-12-12T05:34:25.886Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [
@@ -187,7 +203,7 @@
           3
         ],
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [],
         "date": "2026-12-05"
@@ -211,18 +227,18 @@
         "tools/oracle/strike-rows.mjs": "26f6bcfdd61f322cac167eca8a1e1e0468992d957f40a407e80ff00aad4d003d",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/capture-strike.sh": "98b13b116d6e3ac9f3c4e62f69616b181478f040afd05e64165f79547e96cf33",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
       "capture": {
         "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
         "reference": {
-          "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
-          "host": "MacBook-Pro-10.local",
-          "arch": "arm64",
-          "container": "emulated",
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-08T16:06:03.131Z"
+          "date": "2026-12-12T05:34:25.886Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [
@@ -238,7 +254,7 @@
           3
         ],
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [],
         "date": "2026-12-08"
@@ -896,7 +912,7 @@
         "tools/oracle/capture-pages.sh": "2335550352ea4e35c6ab970dfff0fc452609f5846f6d40b9e164852a1c57727f",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
         "tools/canary/seed.mjs": "f45a7b02ff5ced9cdbf7e1b9ba22af99ca861b1c02496f8a9fa0280282c7a911"
       },
@@ -924,7 +940,7 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [
           "clipboard-copy"
@@ -1307,7 +1323,7 @@
         "tools/oracle/capture-comments.sh": "b36a6a93c5b5c8ef466fdd22f2ad67a223cb768cf977ef28a1039fc9221a7297",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
         "tools/canary/seed.mjs": "f45a7b02ff5ced9cdbf7e1b9ba22af99ca861b1c02496f8a9fa0280282c7a911"
       },
@@ -1331,7 +1347,7 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [
           "control",
@@ -1741,7 +1757,7 @@
         "tools/oracle/capture-reviews.sh": "48d7c96600b84f0bd053ad30a5dee240aa70238b1c3b8f39e971dbfd211849a5",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
       "capture": {
@@ -1764,7 +1780,7 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [
           "control"
@@ -1833,7 +1849,7 @@
         "tools/oracle/capture-reviews.sh": "48d7c96600b84f0bd053ad30a5dee240aa70238b1c3b8f39e971dbfd211849a5",
         "tools/oracle/ref/verify.mjs": "05054830b393c106f859a04edea9cf86bb28983c3e15cbacc06e790f50680aa4",
         "tools/oracle/ref/verify.sh": "7cc89ab9c5f26462a0eca4b05bc6e4ccac31817fe3d8a7c51428835a87bef8d3",
-        "tools/oracle/ref/Dockerfile": "98565bced1ba6a37ff803b0d92d33baae7d3b8ff5d635a14cab1491f4d4e0535",
+        "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
       "capture": {
@@ -1856,7 +1872,7 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
         },
         "masks": [
           "control"

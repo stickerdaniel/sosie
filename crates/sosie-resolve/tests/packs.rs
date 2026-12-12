@@ -225,7 +225,7 @@ fn text_symbols_that_only_the_emoji_and_cjk_fonts_cover_need_the_packs_they_draw
 }
 
 #[test]
-fn thai_and_lao_paragraphs_need_the_word_lists_they_break_with() {
+fn thai_and_lao_paragraphs_need_the_word_lists_and_fonts_they_draw_with() {
     let opts = Options {
         origin: CoreOrigin::MarkdownEndpoint,
         ..Options::new(454.0, Theme::Light)
@@ -239,13 +239,16 @@ fn thai_and_lao_paragraphs_need_the_word_lists_they_break_with() {
         "<p dir=\"auto\">ภาษาไทย หรือ ภาษาไทยกลาง เป็นภาษาในกลุ่มภาษาไท สาขาย่อยเชียงแสน ซึ่งเป็นกลุ่มย่อยของตระกูลภาษาขร้า-ไท และเป็นภาษาราชการ และภาษาประจำชาติของประเทศไทย มีการสันนิษฐานว่าภาษาในตระกูลนี้มีถิ่นกำเนิดจากทางตอนใต้ของประเทศจีน และนักภาษาศาสตร์บางส่วนเสนอว่า ภาษาไทยน่าจะมีความเชื่อมโยงกับตระกูลภาษาออสโตร-เอเชียติก ตระกูลภาษาออสโตรนีเซียน และตระกูลภาษาจีน-ทิเบต</p><p dir=\"auto\">ນະຄອນຫຼວງວຽງຈັນ ແມ່ນເມືອງຫຼວງຂອງປະເທດລາວ ແລະ ເປັນເມືອງທີ່ໃຫຍ່ທີ່ສຸດຂອງປະເທດ. ຕັ້ງຢູ່ພາກກາງຂອງປະເທດ ມີເມືອງເອກແມ່ນເມືອງຈັນທະບູລີ ນະຄອນຫຼວງ\u{200b}ວຽງຈັນມີພື້ນທີ່ 3,920 km2 ແລະ ມີປະຊາກອນ 948,446 ຄົນ</p>",
     );
     let packs = draw::packs(&paragraphs, &Limits::default()).unwrap();
-    assert_eq!(packs, [Pack::ThaiWords, Pack::LaoWords]);
+    assert_eq!(
+        packs,
+        [Pack::ThaiWords, Pack::LaoWords, Pack::Lao, Pack::Thai]
+    );
     assert!(
         render(&paragraphs, &packs) == render(&paragraphs, &Pack::LAZY),
         "the paragraphs with {packs:?} break other than with all packs"
     );
     assert!(
         render(&paragraphs, &[]) != render(&paragraphs, &packs),
-        "the paragraphs break the same without the word lists"
+        "the paragraphs draw the same without their packs"
     );
 }

@@ -23,7 +23,15 @@
     { "file": "NotoSansArabic-Regular.ttf", "postscript": "NotoSansArabic-Regular", "pack": "arabic", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 244072, "sha256": "504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e" },
     { "file": "NotoSansHebrew-Regular.ttf", "postscript": "NotoSansHebrew-Regular", "pack": "hebrew", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 26892, "sha256": "436900d5ad77d33e4234247f3076eaecd25b92b9bea0519514f684140e3566a7" },
     { "file": "LiberationMono-Italic.ttf", "postscript": "LiberationMono-Italic", "pack": "monoitalic", "package": "fonts-liberation", "licence": "OFL-1.1", "bytes": 281608, "sha256": "a71b2c25c89da05cf0e7c4dbba8d473fdead0b181ae56165217747d2c1f39215" },
-    { "file": "LiberationMono-BoldItalic.ttf", "postscript": "LiberationMono-BoldItalic", "pack": "monobolditalic", "package": "fonts-liberation", "licence": "OFL-1.1", "bytes": 284184, "sha256": "15eb161953e3ecc7fc05a3fec8a59e0f4e0a54a4e375736adf8e98d65981f813" }
+    { "file": "LiberationMono-BoldItalic.ttf", "postscript": "LiberationMono-BoldItalic", "pack": "monobolditalic", "package": "fonts-liberation", "licence": "OFL-1.1", "bytes": 284184, "sha256": "15eb161953e3ecc7fc05a3fec8a59e0f4e0a54a4e375736adf8e98d65981f813" },
+    { "file": "NotoSansDevanagari-Regular.ttf", "postscript": "NotoSansDevanagari-Regular", "pack": "devanagari", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 229336, "sha256": "79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f" },
+    { "file": "NotoSansBengali-Regular.ttf", "postscript": "NotoSansBengali-Regular", "pack": "bengali", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 201964, "sha256": "9bb35b3547829ecc42041b6017e87fd4c5f1da1edcd00f59171777050f346018" },
+    { "file": "NotoSansTamil-Regular.ttf", "postscript": "NotoSansTamil-Regular", "pack": "tamil", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 72608, "sha256": "a7bb7f92f165479af2f0556c4fd669b74c5959f464f603e18389b532f4d07a71" },
+    { "file": "NotoSansThai-Regular.ttf", "postscript": "NotoSansThai-Regular", "pack": "thai", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 37744, "sha256": "dfbd5ed0f1e68c3cbc51aa08f646d1ab0e68e7c4ceab70a69e465225ff701f93" },
+    { "file": "NotoSansLao-Regular.ttf", "postscript": "NotoSansLao-Regular", "pack": "lao", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 31136, "sha256": "6c3de7db369e85cba20255d161eeeb3d934ea3c4c51e2574c2ddcce79a25025c" },
+    { "file": "NotoSansKhmer-Regular.ttf", "postscript": "NotoSansKhmer-Regular", "pack": "khmer", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 113376, "sha256": "bc9a5e2afcee249849e409aabe6e22330c479b878ea3e59bf5e7c84482d7ee53" },
+    { "file": "NotoSansGeorgian-Regular.ttf", "postscript": "NotoSansGeorgian-Regular", "pack": "georgian", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 53072, "sha256": "ba75f2154fef9beac8439f94c631dc37ef9c708d32f9254bb019afdfa9aa3138" },
+    { "file": "NotoSansArmenian-Regular.ttf", "postscript": "NotoSansArmenian-Regular", "pack": "armenian", "package": "fonts-noto-core", "licence": "OFL-1.1", "bytes": 30892, "sha256": "9636c32c121f4fc1fc6963dfad60ea32c41889507118a46f83a818eacf40348e" }
   ],
   "reference": {
     "use": "installed in the reference image only, never shipped; tools/oracle/ref/verify.sh requires exactly these files",
@@ -39,10 +47,26 @@
       { "file": "NotoSans-Regular.ttf", "sha256": "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d" },
       { "file": "NotoSansArabic-Bold.ttf", "sha256": "ded6fc7359ca36d15d7aab9ef0c066e21ce48b26a069994d6602fa2cb9a1b952" },
       { "file": "NotoSansArabic-Regular.ttf", "sha256": "504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e" },
+      { "file": "NotoSansArmenian-Bold.ttf", "sha256": "a0f398d0205f0b96d6637ac66d92e6e42b230f8ed3853a050d0aa5792eb9b7f7" },
+      { "file": "NotoSansArmenian-Regular.ttf", "sha256": "9636c32c121f4fc1fc6963dfad60ea32c41889507118a46f83a818eacf40348e" },
+      { "file": "NotoSansBengali-Bold.ttf", "sha256": "22c9ff99baca4d31c531ce450a1369beed889467e1ad964f4b8a6f810aa46955" },
+      { "file": "NotoSansBengali-Regular.ttf", "sha256": "9bb35b3547829ecc42041b6017e87fd4c5f1da1edcd00f59171777050f346018" },
       { "file": "NotoSansCJK-Bold.ttc", "sha256": "faa5f3656a78b2e2d450d27fe8382c778bc2b6bb5ea29c986664a6a435056ceb" },
       { "file": "NotoSansCJK-Regular.ttc", "sha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a" },
+      { "file": "NotoSansDevanagari-Bold.ttf", "sha256": "77ad688cfe1dc55185bf4edb4db3c614202c65dd23a1463ad0e23fc52bcc9a5c" },
+      { "file": "NotoSansDevanagari-Regular.ttf", "sha256": "79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f" },
+      { "file": "NotoSansGeorgian-Bold.ttf", "sha256": "2cee22513f5c94b5577fe1a91df94836dc9825ac78e5b3a9f3c49d1f038a5f11" },
+      { "file": "NotoSansGeorgian-Regular.ttf", "sha256": "ba75f2154fef9beac8439f94c631dc37ef9c708d32f9254bb019afdfa9aa3138" },
       { "file": "NotoSansHebrew-Bold.ttf", "sha256": "d3b01343f71e8a93fffb84c345a1aecbaf4694b98d0eaace916cb9eac9e6dcd3" },
-      { "file": "NotoSansHebrew-Regular.ttf", "sha256": "436900d5ad77d33e4234247f3076eaecd25b92b9bea0519514f684140e3566a7" }
+      { "file": "NotoSansHebrew-Regular.ttf", "sha256": "436900d5ad77d33e4234247f3076eaecd25b92b9bea0519514f684140e3566a7" },
+      { "file": "NotoSansKhmer-Bold.ttf", "sha256": "cc74e7ac685da9a84e18b773ec8d80d06765aa1754bb14acc390c3620023c4dc" },
+      { "file": "NotoSansKhmer-Regular.ttf", "sha256": "bc9a5e2afcee249849e409aabe6e22330c479b878ea3e59bf5e7c84482d7ee53" },
+      { "file": "NotoSansLao-Bold.ttf", "sha256": "b87a8592f1cdd8b15e1e827967afd45a8c5ffc1123773bc4bd023fe1ccecd321" },
+      { "file": "NotoSansLao-Regular.ttf", "sha256": "6c3de7db369e85cba20255d161eeeb3d934ea3c4c51e2574c2ddcce79a25025c" },
+      { "file": "NotoSansTamil-Bold.ttf", "sha256": "7ef7071ba2fad67dcae397dc7f5bfd4dbce69d86cdc453c2cc4abe640df0b442" },
+      { "file": "NotoSansTamil-Regular.ttf", "sha256": "a7bb7f92f165479af2f0556c4fd669b74c5959f464f603e18389b532f4d07a71" },
+      { "file": "NotoSansThai-Bold.ttf", "sha256": "97bbc8ea98328325285f2f552228c7aac1db39d8f38f0096a61ba7df1f1f780e" },
+      { "file": "NotoSansThai-Regular.ttf", "sha256": "dfbd5ed0f1e68c3cbc51aa08f646d1ab0e68e7c4ceab70a69e465225ff701f93" }
     ]
   }
 }

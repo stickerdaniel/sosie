@@ -4,7 +4,7 @@
 
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item};
-use crate::fonts::{effective_size, FaceId, Family, FamilyList, Fonts};
+use crate::fonts::{effective_size, Around, FaceId, Family, FamilyList, Fonts, ScriptFace};
 use crate::{linebreak, script, shape};
 use std::ops::Range;
 use unicode_bidi::{BidiClass, BidiInfo, Level};
@@ -652,7 +652,17 @@ impl<'a> Para<'a> {
                 face: if space || tab || nl || cr || atom || separator {
                     st.primary
                 } else {
-                    fonts.select(st.primary, &st.family, st.weight, st.italic, c)
+                    fonts.select(
+                        st.primary,
+                        &st.family,
+                        st.weight,
+                        st.italic,
+                        c,
+                        Around {
+                            script: ScriptFace::of(scripts[a]).map(ScriptFace::family),
+                            previous: g.last().map_or(st.primary, |prev: &G| prev.face),
+                        },
+                    )
                 },
                 level: levels[a].number(),
                 script: scripts[a],

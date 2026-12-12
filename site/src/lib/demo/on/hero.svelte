@@ -41,6 +41,14 @@
     "LiberationMono-BoldItalic.ttf": "the bold italic code font",
     "thaidict.dict": "the Thai word list",
     "laodict.dict": "the Lao word list",
+    "NotoSansArmenian-Regular.ttf": "the Armenian font",
+    "NotoSansBengali-Regular.ttf": "the Bengali font",
+    "NotoSansDevanagari-Regular.ttf": "the Devanagari font",
+    "NotoSansGeorgian-Regular.ttf": "the Georgian font",
+    "NotoSansKhmer-Regular.ttf": "the Khmer font",
+    "NotoSansLao-Regular.ttf": "the Lao font",
+    "NotoSansTamil-Regular.ttf": "the Tamil font",
+    "NotoSansThai-Regular.ttf": "the Thai font",
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
   const QUIET = new Set(["url-unsupported"]);

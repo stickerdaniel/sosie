@@ -23,6 +23,16 @@ pub(super) struct Laid {
     pub bbox: Option<Rect>,
 }
 
+impl Laid {
+    fn groups(&self) -> Vec<Vec<&Placed>> {
+        let mut out = vec![Vec::new(); self.styles.len()];
+        for g in &self.glyphs {
+            out[g.style].push(g);
+        }
+        out
+    }
+}
+
 struct Ch {
     c: char,
     style: usize,
@@ -231,9 +241,9 @@ impl Renderer<'_> {
         }
     }
 
-    fn glyph_path(&self, laid: &Laid, style: usize) -> Option<Path> {
+    fn glyph_path(&self, laid: &Laid, glyphs: &[&Placed]) -> Option<Path> {
         let mut pb = PathBuilder::new();
-        for g in laid.glyphs.iter().filter(|g| g.style == style) {
+        for g in glyphs {
             let f = self.fonts.expect(g.face);
             let size = effective_size(laid.styles[g.style].size);
             if let Some(p) = glyph::outline_path(f, g.glyph, size)
@@ -248,8 +258,8 @@ impl Renderer<'_> {
     pub(super) fn outline(&self, id: NodeId, style: &Style) -> Option<Path> {
         let laid = self.layout(id, style);
         let mut pb = PathBuilder::new();
-        for k in 0..laid.styles.len() {
-            if let Some(p) = self.glyph_path(&laid, k) {
+        for glyphs in laid.groups() {
+            if let Some(p) = self.glyph_path(&laid, &glyphs) {
                 pb.push_path(&p);
             }
         }
@@ -269,8 +279,9 @@ impl Renderer<'_> {
             && ctm.ky.abs() < 1e-6
             && ctm.sx > 0.0
             && (ctm.sx - ctm.sy).abs() <= 1e-4 * ctm.sx;
-        for (k, st) in laid.styles.iter().enumerate() {
-            if !st.visible || !laid.glyphs.iter().any(|g| g.style == k) {
+        let groups = laid.groups();
+        for (st, glyphs) in laid.styles.iter().zip(&groups) {
+            if !st.visible || glyphs.is_empty() {
                 continue;
             }
             let solid = match st.fill {
@@ -281,7 +292,7 @@ impl Renderer<'_> {
             let size_dev = (effective_size(st.size) * ctm.sx * 64.0).floor() / 64.0;
             let Some(color) = solid.filter(|_| upright && size_dev > 0.0 && size_dev <= 1024.0)
             else {
-                if let Some(p) = self.glyph_path(&laid, k) {
+                if let Some(p) = self.glyph_path(&laid, glyphs) {
                     let st = Style {
                         crisp: false,
                         ..st.clone()
@@ -292,7 +303,7 @@ impl Renderer<'_> {
             };
             let src = Solid(premul(color, st.fill_opacity));
             let lut = glyph::gamma_table(color);
-            for g in laid.glyphs.iter().filter(|g| g.style == k) {
+            for g in glyphs {
                 let f = self.fonts.expect(g.face);
                 if f.is_emoji() {
                     continue;
@@ -312,7 +323,7 @@ impl Renderer<'_> {
                 canvas.blend(&r, &b.data, |c| u32::from(lut[c as usize]), clip, &src);
             }
             if st.stroke != Paint::None && st.stroke_width > 0.0 {
-                if let Some(p) = self.glyph_path(&laid, k) {
+                if let Some(p) = self.glyph_path(&laid, glyphs) {
                     let st = Style {
                         fill: Paint::None,
                         crisp: false,

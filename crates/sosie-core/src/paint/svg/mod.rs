@@ -112,7 +112,15 @@ impl Svg {
                 ids.entry(key.to_string()).or_insert(id);
             }
             if tree.name(id) == Some("style") {
-                style::sheet(&tree.text_content(id), &mut rules, &mut decls);
+                let css: String = tree
+                    .children(id)
+                    .iter()
+                    .filter_map(|&k| match tree.node(k) {
+                        Node::Text(t) => Some(t.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                style::sheet(&css, &mut rules, &mut decls);
             }
             order.push(id);
             stack.extend(tree.children(id).iter().rev());

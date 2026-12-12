@@ -122,6 +122,15 @@ const TASK_FLOW: &[&str] = &[
     "blockquote",
     "div.markdown-alert",
 ];
+const CELL_TASK_FLOW: &[&str] = &[
+    ROOT,
+    "li",
+    "li.task-list-item",
+    "blockquote",
+    "div.markdown-alert",
+    "th",
+    "td",
+];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
     "p",
@@ -266,7 +275,7 @@ const REGISTRY: &[Entry] = &[
     Entry::new("ul", Drawn, CELL_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
-    Entry::new("ul.contains-task-list", Drawn, TASK_FLOW)
+    Entry::new("ul.contains-task-list", Drawn, CELL_TASK_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
     Entry::new("ol.contains-task-list", Drawn, TASK_FLOW)
@@ -312,6 +321,8 @@ const REGISTRY: &[Entry] = &[
             "div.markdown-alert",
             "div.highlight",
             "div.snippet-clipboard-content",
+            "th",
+            "td",
         ],
     )
     .classes(&["notranslate"])

@@ -18,35 +18,41 @@ try {
   for (const c of fixture.cases) c.variants = [];
   for (const [theme, viewport] of VARIANTS) {
     const { context, page } = await newPage(browser, { width: viewport, height: 1400, dpr: 2, theme });
-    await visit(page, PAGE);
+    let at = null;
     for (const c of fixture.cases) {
+      if (at !== (c.page ?? PAGE)) {
+        at = c.page ?? PAGE;
+        await visit(page, at);
+      }
       const got = await page.evaluate(([html, selector, id]) => {
-        const anchor = document.getElementById(`issuecomment-${id}`);
-        const box = anchor.closest(".react-issue-comment, .timeline-comment, .js-timeline-item") ?? anchor;
+        const anchor = id && document.getElementById(`issuecomment-${id}`);
+        const box = anchor ? (anchor.closest(".react-issue-comment, .timeline-comment, .js-timeline-item") ?? anchor) : document.querySelector('[data-testid="issue-body"]');
         const body = [...box.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
-        body.innerHTML = html;
+        if (anchor) body.innerHTML = html;
         for (const pre of body.querySelectorAll(".highlight > pre")) {
           pre.insertAdjacentHTML("afterend", '<div class="zeroclipboard-container position-absolute right-0 top-0"></div>');
         }
         const origin = body.getBoundingClientRect();
-        const blocks = [...body.querySelectorAll(selector)].map((e) => {
+        const task = (e) => e.localName === "li" && e.querySelector("input[type=checkbox]");
+        const blocks = [...body.querySelectorAll(selector)].filter((e) => !task(e)).map((e) => {
           const r = e.getBoundingClientRect();
           const tag = e.tagName.toLowerCase();
           const block = { tag, x: r.x - origin.x, y: r.y - origin.y, w: r.width, h: r.height };
-          if (tag === "p") {
+          if (tag === "p" || tag === "pre") {
             const range = document.createRange();
             range.selectNodeContents(e);
-            block.textX = range.getClientRects()[0].x - origin.x;
+            const first = range.getClientRects()[0];
+            if (first) block.textX = first.x - origin.x;
           }
           return block;
         });
         return { width: origin.width, font: getComputedStyle(body).font, blocks };
-      }, [c.html, BLOCKS, COMMENT]);
+      }, [c.html, BLOCKS, c.page ? null : COMMENT]);
       c.variants.push({ theme, viewport, ...got });
     }
     await context.close();
   }
-  fixture.source = `${browser.version()} in sosie-ref, the HTML of POST /markdown in the body of comment ${COMMENT} on ${PAGE} at dpr 2, Noto Sans by the fallback of GitHub's font stack, each highlighted pre followed by the div.zeroclipboard-container that GitHub's script adds there, also in table cells as on github/markup#1640; x and y relative to the markdown body; by tools/oracle/table-cells.mjs on ${new Date().toISOString().slice(0, 10)}`;
+  fixture.source = `${browser.version()} in sosie-ref, the HTML of POST /markdown in the body of comment ${COMMENT} on ${PAGE}, or for a case with a page the description there as posted at dpr 2, Noto Sans by the fallback of GitHub's font stack, each highlighted pre followed by the div.zeroclipboard-container that GitHub's script adds there, also in table cells as on github/markup#1640; x and y relative to the markdown body; by tools/oracle/table-cells.mjs on ${new Date().toISOString().slice(0, 10)}`;
 } finally {
   await browser.close();
 }

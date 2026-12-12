@@ -1284,7 +1284,7 @@ fn blocks_inside_table_cells_take_chromiums_boxes() {
                 .geometry
                 .texts
                 .iter()
-                .filter(|t| t.tag == "p")
+                .filter(|t| matches!(t.tag, "p" | "pre"))
                 .map(|t| t.lines[0].x)
                 .collect();
             let chromium: Vec<f32> = v.blocks.iter().filter_map(|b| b.text_x).collect();
@@ -1294,7 +1294,7 @@ fn blocks_inside_table_cells_take_chromiums_boxes() {
                     .zip(&chromium)
                     .any(|(s, c)| (s - c).abs() > 0.01);
             if off {
-                wrong.push(format!("{at}: p text at {starts:?}, Chromium {chromium:?}"));
+                wrong.push(format!("{at}: text at {starts:?}, Chromium {chromium:?}"));
             }
             for (g, c) in got.iter().zip(&v.blocks) {
                 let r = g.rect;

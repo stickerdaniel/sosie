@@ -1176,10 +1176,21 @@ impl<'a> Engine<'a> {
 
     fn cell_block(&self, id: NodeId) -> bool {
         match self.tree.name(id) {
-            Some("p" | "ul" | "ol") => true,
+            Some("p" | "pre") => true,
+            Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
+            Some("ul" | "ol") => true,
             Some("div") => self.tree.has_class(id, "highlight"),
             _ => false,
         }
+    }
+
+    fn flat_tasks(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("ul")
+            && self.elements(id).into_iter().all(|li| {
+                self.is_task(li)
+                    && self.checkbox_of(li).is_some()
+                    && !self.elements(li).into_iter().any(|k| self.is_block(k))
+            })
     }
 
     fn alert(&self, id: NodeId) -> Option<&'a Alert> {
@@ -1420,7 +1431,9 @@ impl<'a> Engine<'a> {
         let paint_at = self.items.len();
         let pad = rules::PRE_PADDING * s;
         let (ctx, para) = self.pre_text(id, parent);
-        let laid = self.lay(&para, &ctx, (w - 2.0 * pad).max(0.0), OverflowWrap::Normal)?;
+        let inner = (w - 2.0 * pad).max(0.0);
+        let mut laid = self.lay(&para, &ctx, inner, OverflowWrap::Normal)?;
+        align_lines(&mut laid, ctx.align, inner);
         let text_height = laid.height;
         let height = (text_height + 2.0 * pad).max(rules::PRE_MIN_HEIGHT * s);
         let rect = Rect {
@@ -1475,7 +1488,6 @@ impl<'a> Engine<'a> {
         ctx.tab = rules::PRE_TAB;
         ctx.color = self.pal.fg;
         ctx.syntax.clear();
-        ctx.align = Align::Left;
         ctx.block = "pre";
         let mut para = Para::default();
         for &k in self.tree.children(id) {
@@ -1565,11 +1577,13 @@ impl<'a> Engine<'a> {
                 self.para_widths(&run, ctx)?
             }];
             let indent = match self.tree.name(k) {
+                Some("ul") if self.is_task_list(k) => 0.0,
                 Some("ul" | "ol") if !reorder => rules::LIST_INDENT * s,
                 Some("li") if reorder && !self.is_task(k) => REORDER_ITEM_INDENT * s,
                 _ => 0.0,
             };
             widths.push(match self.tree.name(k) {
+                Some("ul") if self.is_task_list(k) => self.task_widths(k, ctx)?,
                 Some("p" | "ul" | "ol" | "li") => self.flow_widths(k, ctx)?,
                 Some("div") if self.tree.has_class(k, "highlight") => self.flow_widths(k, ctx)?,
                 Some("pre") => {
@@ -1596,6 +1610,27 @@ impl<'a> Engine<'a> {
         Ok(out)
     }
 
+    fn task_widths(&mut self, id: NodeId, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
+        let row = (rules::TASK_ROW_SHIFT
+            + rules::TASK_HANDLE
+            + rules::TASK_HANDLE_GAP
+            + rules::TASK_CHECKBOX
+            + rules::TASK_TEXT_GAP
+            - rules::TASK_ROW_OVERHANG
+            + rules::TASK_ACTIONS
+            + rules::TASK_ACTIONS_GAP)
+            * self.scale;
+        let mut c = ctx.clone();
+        c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * self.scale);
+        let mut out = (0.0_f32, 0.0_f32);
+        for li in self.elements(id) {
+            let para = self.task_text(li, &c);
+            let (lo, hi) = self.para_widths(&para, &c)?;
+            out = (out.0.max(lo + row), out.1.max(hi + row));
+        }
+        Ok(out)
+    }
+
     fn pre_width(&mut self, id: NodeId, parent: &Ctx) -> Result<f32, MarkdownError> {
         let (ctx, para) = self.pre_text(id, parent);
         let laid = self.lay(&para, &ctx, 1.0e6, OverflowWrap::Normal)?;
@@ -1612,10 +1647,15 @@ impl<'a> Engine<'a> {
         y: f32,
     ) -> Result<f32, MarkdownError> {
         let outer = std::mem::take(&mut self.markers);
+        let first = self.geometry.blocks.len();
         let mut flow = Flow { y, margin: 0.0 };
         let laid = self.children(id, ctx, x, w, &mut flow, Edges::Plain);
         self.markers = outer;
-        laid.map(|()| flow.y - y)
+        let end = self.geometry.blocks[first..]
+            .iter()
+            .map(|b| b.rect.y + b.rect.h)
+            .fold(flow.y, f32::max);
+        laid.map(|()| end - y)
     }
 
     fn mark(&self) -> Mark {

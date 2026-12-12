@@ -39,6 +39,7 @@ pub fn sources(body_html: &str, max_depth: usize) -> Vec<String> {
         return Vec::new();
     };
     tree.elements()
+        .filter(|&id| !hidden(&tree, id))
         .filter_map(|id| match tree.name(id) {
             Some("img") => tree.attr(id, "src"),
             Some("source") => tree
@@ -48,6 +49,24 @@ pub fn sources(body_html: &str, max_depth: usize) -> Vec<String> {
         })
         .map(str::to_string)
         .collect()
+}
+
+fn hidden(tree: &html::Tree, id: html::NodeId) -> bool {
+    let mut child = id;
+    while let Some(parent) = tree.parent(child) {
+        if tree.name(parent) == Some("details") && tree.attr(parent, "open").is_none() {
+            let summary = tree
+                .children(parent)
+                .iter()
+                .copied()
+                .find(|&k| tree.name(k) == Some("summary"));
+            if summary != Some(child) {
+                return true;
+            }
+        }
+        child = parent;
+    }
+    false
 }
 
 #[cfg(test)]
@@ -77,5 +96,11 @@ mod tests {
             sources(html, 64),
             ["https://a/1.png", "https://a/2.png", "https://a/3.png"]
         );
+    }
+
+    #[test]
+    fn sources_skips_images_a_closed_panel_hides() {
+        let html = r#"<details><summary><img src="https://a/1.png"></summary><p><img src="https://a/2.png"></p><details open><summary>s</summary><img src="https://a/3.png"></details></details><details open><summary>s</summary><p><img src="https://a/4.png"></p></details>"#;
+        assert_eq!(sources(html, 64), ["https://a/1.png", "https://a/4.png"]);
     }
 }

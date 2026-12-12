@@ -763,9 +763,15 @@ fn dispatch_and_review_are_independent_facts() {
             vec![WarningCode::UnknownElement],
         ),
         (
-            "<details><summary>s</summary><p>x</p></details>",
-            "details",
+            r#"<p dir="auto"><kbd>x</kbd></p>"#,
+            "kbd",
             Dispatch::Fallback(WarningCode::UnsupportedElement),
+            vec![],
+        ),
+        (
+            r#"<details><summary>s</summary><p dir="auto"><kbd>x</kbd> <x-widget>y</x-widget></p></details>"#,
+            "x-widget",
+            Dispatch::Hidden,
             vec![],
         ),
         (

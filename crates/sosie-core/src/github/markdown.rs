@@ -1200,7 +1200,14 @@ impl<'a> Engine<'a> {
                     .is_some_and(|p| self.tree.has_class(p, "highlight"))
                 {
                     Pre::Highlighted
-                } else if self.endpoint {
+                } else if self.endpoint
+                    && self
+                        .tree
+                        .children(id)
+                        .iter()
+                        .filter_map(|&k| self.tree.name(k))
+                        .eq(["code"])
+                {
                     Pre::Wrapped
                 } else {
                     Pre::Bare { zero_bottom }

@@ -276,7 +276,7 @@ const OBJECT: char = '\u{fffc}';
 const ZWSP: char = '\u{200b}';
 const RESHAPES_PER_LINE: usize = 4;
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 struct Style {
     family: FamilyList,
     primary: FaceId,
@@ -697,12 +697,15 @@ impl<'a> Para<'a> {
             let emoji = fonts.expect(part.face);
             if emoji.is_emoji() || b > se && crate::fonts::is_emoji_cluster(c) {
                 for (offset, ch) in c.char_indices() {
-                    if is_default_ignorable(ch) || is_mark(ch) {
-                        continue;
-                    }
                     let span = span_of[a + offset];
                     let st = &styles[span];
-                    let face = if !emoji.is_emoji() {
+                    let padded_joiner = ch == '\u{200d}'
+                        && st.pad > 0.0
+                        && span_ranges[span] == (a + offset, a + offset + ch.len_utf8());
+                    if !padded_joiner && (is_default_ignorable(ch) || is_mark(ch)) {
+                        continue;
+                    }
+                    let face = if padded_joiner || !emoji.is_emoji() {
                         st.primary
                     } else if emoji.covers(ch) {
                         emoji.id
@@ -711,11 +714,16 @@ impl<'a> Para<'a> {
                     } else {
                         st.primary
                     };
-                    let boundary = part.span != span && (st.pad > 0.0 || styles[part.span] != *st);
+                    let prev = &styles[part.span];
+                    let boundary = part.span != span
+                        && (prev.pad > 0.0
+                            || st.pad > 0.0
+                            || prev.primary != st.primary
+                            || prev.size != st.size);
                     if offset > 0 && (part.face != face || boundary) {
                         g.push(G {
                             end: a + offset,
-                            pad_after: if boundary { styles[part.span].pad } else { 0.0 },
+                            pad_after: if boundary { prev.pad } else { 0.0 },
                             ..part
                         });
                         part.start = a + offset;
@@ -751,6 +759,7 @@ impl<'a> Para<'a> {
             let hard = p.level != q.level || p.tab || q.tab || p.nl || q.nl || p.cr || q.cr;
             item_break[i] = hard && !(p.tab && q.tab && p.level == q.level) || p.span != q.span;
             shape_break[i] = hard
+                || q.continues_grapheme
                 || p.atom
                 || q.atom
                 || p.face != q.face

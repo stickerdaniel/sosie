@@ -19,7 +19,7 @@ export function painter(sosie: Sosie, memory: WebAssembly.Memory, fail: (error: 
     packs: (resolved) => sosie.packs(resolved),
     register(bytes) {
       try {
-        sosie.register_font(bytes);
+        sosie.register_pack(bytes);
         return undefined;
       } catch (error) {
         return fail(error).code;

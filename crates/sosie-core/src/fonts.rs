@@ -1,8 +1,10 @@
+use crate::linebreak::{Dictionary, Language};
 use harfrust::{Font, ShaperFont};
 use sha2::{Digest, Sha256};
 use skrifa::bitmap::BitmapStrikes;
 use skrifa::raw::TableProvider;
 use skrifa::FontRef;
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
@@ -20,18 +22,40 @@ pub enum Pack {
     Hebrew,
     MonoItalic,
     MonoBoldItalic,
+    ThaiWords,
+    LaoWords,
 }
 
 impl Pack {
-    pub const LAZY: [Pack; 6] = [
+    pub const LAZY: [Pack; 8] = [
         Pack::Emoji,
         Pack::Cjk,
         Pack::Arabic,
         Pack::Hebrew,
         Pack::MonoItalic,
         Pack::MonoBoldItalic,
+        Pack::ThaiWords,
+        Pack::LaoWords,
     ];
     pub const MONO_ITALIC: [Pack; 2] = [Pack::MonoItalic, Pack::MonoBoldItalic];
+
+    pub fn asset(self) -> Option<&'static str> {
+        match self {
+            Pack::Core => None,
+            Pack::Emoji => Some("assets/fonts/NotoColorEmoji.ttf"),
+            Pack::Cjk => Some("assets/fonts/NotoSansCJK-Regular.ttc"),
+            Pack::Arabic => Some("assets/fonts/NotoSansArabic-Regular.ttf"),
+            Pack::Hebrew => Some("assets/fonts/NotoSansHebrew-Regular.ttf"),
+            Pack::MonoItalic => Some("assets/fonts/LiberationMono-Italic.ttf"),
+            Pack::MonoBoldItalic => Some("assets/fonts/LiberationMono-BoldItalic.ttf"),
+            Pack::ThaiWords => Some("assets/chromium/icu/thaidict.dict"),
+            Pack::LaoWords => Some("assets/chromium/icu/laodict.dict"),
+        }
+    }
+
+    pub fn file(self) -> Option<&'static str> {
+        self.asset().and_then(|path| path.rsplit('/').next())
+    }
 
     pub fn needed_by(text: &str) -> Vec<Pack> {
         use icu_properties::props::Script;
@@ -43,6 +67,8 @@ impl Pack {
             let mut emoji = None;
             for c in cluster.chars() {
                 let pack = match scripts.get(c) {
+                    _ if Language::of(c) == Some(Language::Thai) => Some(6),
+                    _ if Language::of(c) == Some(Language::Lao) => Some(7),
                     Script::Han
                     | Script::Hiragana
                     | Script::Katakana
@@ -379,18 +405,41 @@ impl fmt::Display for FontError {
             FontError::Unknown { sha256 } => {
                 write!(
                     f,
-                    "font file with SHA-256 {sha256} is not in assets/fonts.lock.json"
+                    "pack file with SHA-256 {sha256} is in neither assets/fonts.lock.json nor assets/dictionaries.lock.json"
                 )
             }
-            FontError::Invalid(file) => write!(f, "font file {file} does not parse"),
+            FontError::Invalid(file) => write!(f, "pack file {file} does not parse"),
         }
     }
 }
 
 impl std::error::Error for FontError {}
 
+pub(crate) struct WordList {
+    file: &'static str,
+    sha256: &'static str,
+    pack: Pack,
+    language: Language,
+}
+
+pub(crate) static WORD_LISTS: [WordList; 2] = [
+    WordList {
+        file: "thaidict.dict",
+        sha256: "ea47ae521cea65077bf047a75d1e9d28c495ec2f8cf4d2734fcb65a888229be9",
+        pack: Pack::ThaiWords,
+        language: Language::Thai,
+    },
+    WordList {
+        file: "laodict.dict",
+        sha256: "528583dd3b7fb12ad703ce193d39a81d0147f776e8d2823d2eb8eaf30251b85e",
+        pack: Pack::LaoWords,
+        language: Language::Lao,
+    },
+];
+
 pub struct Fonts {
     faces: Vec<Option<Face>>,
+    dictionaries: [Option<Dictionary>; 2],
 }
 
 impl Default for Fonts {
@@ -412,35 +461,62 @@ impl Fonts {
                     })
             })
             .collect();
-        Fonts { faces }
+        Fonts {
+            faces,
+            dictionaries: [None, None],
+        }
     }
 
     pub fn register(&mut self, data: Vec<u8>) -> Result<Pack, FontError> {
         let digest = hex(&Sha256::digest(&data));
-        let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) else {
-            return Err(FontError::Unknown { sha256: digest });
-        };
-        let face = Face::load(id as FaceId, Bytes::Owned(Arc::new(data)))?;
-        self.faces[id] = Some(face);
-        Ok(SPECS[id].pack)
+        if let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) {
+            self.faces[id] = Some(Face::load(id as FaceId, Bytes::Owned(Arc::new(data)))?);
+            return Ok(SPECS[id].pack);
+        }
+        self.register_words(&digest, Cow::Owned(data))
     }
 
     pub fn register_static(&mut self, data: &'static [u8]) -> Result<Pack, FontError> {
         let digest = hex(&Sha256::digest(data));
-        let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) else {
-            return Err(FontError::Unknown { sha256: digest });
+        if let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) {
+            self.faces[id] = Some(Face::load(id as FaceId, Bytes::Static(data))?);
+            return Ok(SPECS[id].pack);
+        }
+        self.register_words(&digest, Cow::Borrowed(data))
+    }
+
+    fn register_words(
+        &mut self,
+        digest: &str,
+        data: Cow<'static, [u8]>,
+    ) -> Result<Pack, FontError> {
+        let Some(id) = WORD_LISTS.iter().position(|w| w.sha256 == digest) else {
+            return Err(FontError::Unknown {
+                sha256: digest.to_string(),
+            });
         };
-        let face = Face::load(id as FaceId, Bytes::Static(data))?;
-        self.faces[id] = Some(face);
-        Ok(SPECS[id].pack)
+        let list = &WORD_LISTS[id];
+        self.dictionaries[id] = Some(Dictionary::parse(data).ok_or(FontError::Invalid(list.file))?);
+        Ok(list.pack)
     }
 
     pub fn loaded(&self, pack: Pack) -> bool {
+        if let Some(id) = WORD_LISTS.iter().position(|w| w.pack == pack) {
+            return self.dictionaries[id].is_some();
+        }
         SPECS
             .iter()
             .zip(&self.faces)
             .filter(|(s, _)| s.pack == pack)
             .all(|(_, f)| f.is_some())
+    }
+
+    pub(crate) fn dictionary(&self, language: Language) -> Option<&Dictionary> {
+        WORD_LISTS
+            .iter()
+            .zip(&self.dictionaries)
+            .find(|(w, _)| w.language == language)
+            .and_then(|(_, d)| d.as_ref())
     }
 
     pub fn face(&self, id: FaceId) -> Option<&Face> {

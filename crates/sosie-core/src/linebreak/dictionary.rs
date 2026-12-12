@@ -1,7 +1,8 @@
+use crate::fonts::Fonts;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup, LineBreak, Script};
 use icu_properties::CodePointMapData;
+use std::borrow::Cow;
 use std::ops::Range;
-use std::sync::OnceLock;
 
 const LOOKAHEAD: usize = 3;
 const ROOT_COMBINE_THRESHOLD: usize = 3;
@@ -11,13 +12,13 @@ const PAIYANNOI: char = '\u{e2f}';
 const MAIYAMOK: char = '\u{e46}';
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Language {
+pub(crate) enum Language {
     Thai,
     Lao,
 }
 
 impl Language {
-    fn of(c: char) -> Option<Language> {
+    pub(crate) fn of(c: char) -> Option<Language> {
         if CodePointMapData::<LineBreak>::new().get(c) != LineBreak::ComplexContext {
             return None;
         }
@@ -25,27 +26,6 @@ impl Language {
             Script::Thai => Some(Language::Thai),
             Script::Lao => Some(Language::Lao),
             _ => None,
-        }
-    }
-
-    fn dictionary(self) -> Option<&'static Dictionary> {
-        static THAI: OnceLock<Option<Dictionary>> = OnceLock::new();
-        static LAO: OnceLock<Option<Dictionary>> = OnceLock::new();
-        match self {
-            Language::Thai => THAI
-                .get_or_init(|| {
-                    Dictionary::parse(include_bytes!(
-                        "../../../../assets/chromium/icu/thaidict.dict"
-                    ))
-                })
-                .as_ref(),
-            Language::Lao => LAO
-                .get_or_init(|| {
-                    Dictionary::parse(include_bytes!(
-                        "../../../../assets/chromium/icu/laodict.dict"
-                    ))
-                })
-                .as_ref(),
         }
     }
 
@@ -78,13 +58,13 @@ fn is_mark(c: char) -> bool {
         || GeneralCategoryGroup::Mark.contains(CodePointMapData::<GeneralCategory>::new().get(c))
 }
 
-struct Dictionary {
-    trie: &'static [u8],
+pub(crate) struct Dictionary {
+    trie: Cow<'static, [u8]>,
     offset: u32,
 }
 
 impl Dictionary {
-    fn parse(file: &'static [u8]) -> Option<Dictionary> {
+    pub(crate) fn parse(file: Cow<'static, [u8]>) -> Option<Dictionary> {
         let u32_at = |at: usize| -> Option<u32> {
             Some(u32::from_le_bytes(file.get(at..at + 4)?.try_into().ok()?))
         };
@@ -96,8 +76,17 @@ impl Dictionary {
         if trie_type & 7 != 0 || transform & 0x7f00_0000 != 0x0100_0000 {
             return None;
         }
+        file.get(trie_start..total)?;
+        let trie = match file {
+            Cow::Borrowed(bytes) => Cow::Borrowed(&bytes[trie_start..total]),
+            Cow::Owned(mut bytes) => {
+                bytes.truncate(total);
+                bytes.drain(..trie_start);
+                Cow::Owned(bytes)
+            }
+        };
         Some(Dictionary {
-            trie: file.get(trie_start..total)?,
+            trie,
             offset: transform & 0x1f_ffff,
         })
     }
@@ -312,7 +301,7 @@ impl Word {
         if self.offset != Some(start) {
             self.offset = Some(start);
             self.count = 0;
-            let mut cursor = Cursor::new(dictionary.trie);
+            let mut cursor = Cursor::new(&dictionary.trie);
             let mut matched = 0;
             for &c in &run[start..] {
                 let step = cursor.step(dictionary.byte(c));
@@ -355,12 +344,14 @@ impl Word {
     }
 }
 
-fn divide(language: Language, run: &[char], stop: impl Fn(usize) -> bool) -> Vec<usize> {
+fn divide(
+    language: Language,
+    dictionary: &Dictionary,
+    run: &[char],
+    stop: impl Fn(usize) -> bool,
+) -> Vec<usize> {
     let end = run.len();
     let mut breaks = Vec::new();
-    let Some(dictionary) = language.dictionary() else {
-        return breaks;
-    };
     if end < language.min_run() {
         return breaks;
     }
@@ -506,22 +497,26 @@ impl Run {
         Some(run)
     }
 
-    fn breaks(&self, stop: impl Fn(usize) -> bool) -> Vec<usize> {
-        divide(self.language, &self.chars, |b| stop(self.offsets[b]))
-            .into_iter()
-            .map(|b| self.offsets[b])
-            .collect()
+    fn breaks(&self, dictionary: &Dictionary, stop: impl Fn(usize) -> bool) -> Vec<usize> {
+        divide(self.language, dictionary, &self.chars, |b| {
+            stop(self.offsets[b])
+        })
+        .into_iter()
+        .map(|b| self.offsets[b])
+        .collect()
     }
 }
 
-pub(super) fn runs(text: &str) -> Vec<(Range<usize>, Vec<usize>)> {
+pub(super) fn runs(text: &str, fonts: &Fonts) -> Vec<(Range<usize>, Vec<usize>)> {
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(c) = text.get(i..).and_then(|rest| rest.chars().next()) {
         match Run::at(text, i) {
             Some(run) => {
                 i = run.end;
-                out.push((run.offsets[0]..run.end, run.breaks(|_| false)));
+                if let Some(dictionary) = fonts.dictionary(run.language) {
+                    out.push((run.offsets[0]..run.end, run.breaks(dictionary, |_| false)));
+                }
             }
             None => i += c.len_utf8(),
         }
@@ -531,10 +526,11 @@ pub(super) fn runs(text: &str) -> Vec<(Range<usize>, Vec<usize>)> {
 
 pub(super) fn restart(
     text: &str,
+    fonts: &Fonts,
     converged: impl Fn(usize) -> bool,
 ) -> Option<(usize, Vec<usize>)> {
     let run = Run::at(text, 0)?;
-    let breaks = run.breaks(&converged);
+    let breaks = run.breaks(fonts.dictionary(run.language)?, &converged);
     let until = breaks.last().copied().filter(|&b| converged(b));
     Some((until.unwrap_or(run.end), breaks))
 }

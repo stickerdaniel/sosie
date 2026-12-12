@@ -8,27 +8,16 @@ use std::collections::HashSet;
 mod common;
 use common::recorded::{read, root};
 
-const LAZY_FONTS: [&str; 6] = [
-    "NotoColorEmoji.ttf",
-    "NotoSansCJK-Regular.ttc",
-    "NotoSansArabic-Regular.ttf",
-    "NotoSansHebrew-Regular.ttf",
-    "LiberationMono-Italic.ttf",
-    "LiberationMono-BoldItalic.ttf",
-];
-
 fn all_fonts() -> Fonts {
     fonts_of(&Pack::LAZY)
 }
 
 fn fonts_of(packs: &[Pack]) -> Fonts {
     let mut fonts = Fonts::new();
-    for (pack, f) in Pack::LAZY.into_iter().zip(LAZY_FONTS) {
-        if packs.contains(&pack) {
-            fonts
-                .register(read(&format!("assets/fonts/{f}")))
-                .unwrap_or_else(|e| panic!("{f}: {e}"));
-        }
+    for asset in packs.iter().filter_map(|p| p.asset()) {
+        fonts
+            .register(read(asset))
+            .unwrap_or_else(|e| panic!("{asset}: {e}"));
     }
     fonts
 }
@@ -232,5 +221,31 @@ fn text_symbols_that_only_the_emoji_and_cjk_fonts_cover_need_the_packs_they_draw
     assert!(
         render(&symbols, &packs) == render(&symbols, &Pack::LAZY),
         "the symbols with {packs:?} draw other glyphs than with all fonts"
+    );
+}
+
+#[test]
+fn thai_and_lao_paragraphs_need_the_word_lists_they_break_with() {
+    let opts = Options {
+        origin: CoreOrigin::MarkdownEndpoint,
+        ..Options::new(454.0, Theme::Light)
+    };
+    let render = |resolved: &Resolved, packs: &[Pack]| {
+        draw::layout(resolved, &fonts_of(packs), &opts)
+            .unwrap()
+            .list
+    };
+    let paragraphs = markdown(
+        "<p dir=\"auto\">ภาษาไทย หรือ ภาษาไทยกลาง เป็นภาษาในกลุ่มภาษาไท สาขาย่อยเชียงแสน ซึ่งเป็นกลุ่มย่อยของตระกูลภาษาขร้า-ไท และเป็นภาษาราชการ และภาษาประจำชาติของประเทศไทย มีการสันนิษฐานว่าภาษาในตระกูลนี้มีถิ่นกำเนิดจากทางตอนใต้ของประเทศจีน และนักภาษาศาสตร์บางส่วนเสนอว่า ภาษาไทยน่าจะมีความเชื่อมโยงกับตระกูลภาษาออสโตร-เอเชียติก ตระกูลภาษาออสโตรนีเซียน และตระกูลภาษาจีน-ทิเบต</p><p dir=\"auto\">ນະຄອນຫຼວງວຽງຈັນ ແມ່ນເມືອງຫຼວງຂອງປະເທດລາວ ແລະ ເປັນເມືອງທີ່ໃຫຍ່ທີ່ສຸດຂອງປະເທດ. ຕັ້ງຢູ່ພາກກາງຂອງປະເທດ ມີເມືອງເອກແມ່ນເມືອງຈັນທະບູລີ ນະຄອນຫຼວງ\u{200b}ວຽງຈັນມີພື້ນທີ່ 3,920 km2 ແລະ ມີປະຊາກອນ 948,446 ຄົນ</p>",
+    );
+    let packs = draw::packs(&paragraphs, &Limits::default()).unwrap();
+    assert_eq!(packs, [Pack::ThaiWords, Pack::LaoWords]);
+    assert!(
+        render(&paragraphs, &packs) == render(&paragraphs, &Pack::LAZY),
+        "the paragraphs with {packs:?} break other than with all packs"
+    );
+    assert!(
+        render(&paragraphs, &[]) != render(&paragraphs, &packs),
+        "the paragraphs break the same without the word lists"
     );
 }

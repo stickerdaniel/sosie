@@ -185,8 +185,8 @@ impl<'b, 'a> Breaker<'b, 'a> {
                 let a = p.g[hs].start;
                 let line = &p.text[a..p.g[k - 1].end];
                 let breaks = match p.word_break {
-                    WordBreak::Normal => linebreak::line_breaks(line),
-                    WordBreak::BreakAll => linebreak::break_all_breaks(line),
+                    WordBreak::Normal => linebreak::line_breaks(line, p.fonts),
+                    WordBreak::BreakAll => linebreak::break_all_breaks(line, p.fonts),
                 };
                 for o in breaks {
                     if let Ok(i) = p.g[hs..k].binary_search_by_key(&(a + o), |g| g.start) {
@@ -429,9 +429,10 @@ impl<'b, 'a> Breaker<'b, 'a> {
                 .ok()
                 .map(|i| ls + i)
         };
-        let (until, breaks) = linebreak::dictionary_restart(&self.p.text[a..], |o| {
-            grapheme(o).is_some_and(|k| self.icu[k])
-        })?;
+        let (until, breaks) =
+            linebreak::dictionary_restart(&self.p.text[a..], self.p.fonts, |o| {
+                grapheme(o).is_some_and(|k| self.icu[k])
+            })?;
         Some((
             grapheme(until).unwrap_or(g.len()),
             breaks.into_iter().filter_map(grapheme).collect(),
@@ -457,8 +458,8 @@ impl<'b, 'a> Breaker<'b, 'a> {
         let a = g[ls].start;
         let window = &self.p.text[a..g[end - 1].end];
         let breaks = match self.p.word_break {
-            WordBreak::Normal => linebreak::line_breaks(window),
-            WordBreak::BreakAll => linebreak::break_all_breaks(window),
+            WordBreak::Normal => linebreak::line_breaks(window, self.p.fonts),
+            WordBreak::BreakAll => linebreak::break_all_breaks(window, self.p.fonts),
         };
         Some(breaks.contains(&(g[ls + 1].start - a)))
     }

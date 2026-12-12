@@ -11,12 +11,14 @@ const TYPES: Record<string, string> = {
   ".wasm": "application/wasm",
   ".ttf": "font/ttf",
   ".ttc": "font/collection",
+  ".dict": "application/octet-stream",
 };
 
 const SCRIPTS: Record<string, string> = { "/page.js": "page.ts", "/worker.js": "worker.ts" };
 const MOUNTS: ReadonlyArray<readonly [string, string]> = [
   ["/pkg/", PKG],
   ["/fonts/", join(ROOT, "assets/fonts")],
+  ["/dictionaries/", join(ROOT, "assets/chromium/icu")],
 ];
 
 async function script(file: string): Promise<string> {

@@ -1,7 +1,7 @@
 use serde_json::Value;
 use sosie_core::github::comment::badges;
 use sosie_core::github::{render_comment, Comment, Instant, Options, Origin as CoreOrigin, Page};
-use sosie_core::{rasterize, Fonts, Limits, Rect, Theme};
+use sosie_core::{rasterize, Fonts, Limits, Pack, Rect, Theme};
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Origin};
 use sosie_resolve::{
     draw, resolve, resolve_url, Accept, Answer, Fetch, FetchError, Item, Method, NoCache, PageKind,
@@ -25,17 +25,10 @@ fn comment(resolved: Resolved) -> CommentSurface {
 
 fn fonts() -> Fonts {
     let mut fonts = Fonts::new();
-    for f in [
-        "NotoColorEmoji.ttf",
-        "NotoSansCJK-Regular.ttc",
-        "NotoSansArabic-Regular.ttf",
-        "NotoSansHebrew-Regular.ttf",
-        "LiberationMono-Italic.ttf",
-        "LiberationMono-BoldItalic.ttf",
-    ] {
+    for asset in Pack::LAZY.into_iter().filter_map(Pack::asset) {
         fonts
-            .register(read(&format!("assets/fonts/{f}")))
-            .unwrap_or_else(|e| panic!("{f}: {e}"));
+            .register(read(asset))
+            .unwrap_or_else(|e| panic!("{asset}: {e}"));
     }
     fonts
 }

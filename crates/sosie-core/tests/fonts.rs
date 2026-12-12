@@ -1,6 +1,6 @@
 mod common;
 
-use common::{all_fonts, hex, read, LAZY_FONTS, MONO, SANS};
+use common::{all_fonts, hex, read, MONO, SANS};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sosie_core::github::markdown::Options;
@@ -102,6 +102,41 @@ fn lock_file_pins_every_shipped_face() {
     assert_eq!(lock.fonts.len(), 12);
 }
 
+#[derive(Deserialize)]
+struct WordLock {
+    dictionaries: Vec<WordEntry>,
+}
+
+#[derive(Deserialize)]
+struct WordEntry {
+    file: String,
+    bytes: u64,
+    sha256: String,
+}
+
+#[test]
+fn dictionary_lock_pins_every_shipped_word_list() {
+    let lock: WordLock =
+        serde_json::from_slice(&read("assets/dictionaries.lock.json")).expect("lock json");
+    let mut fonts = Fonts::new();
+    for e in &lock.dictionaries {
+        let data = read(&format!("assets/chromium/icu/{}", e.file));
+        assert_eq!(data.len() as u64, e.bytes, "{}", e.file);
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&data)),
+            e.sha256,
+            "{}",
+            e.file
+        );
+        let pack = fonts
+            .register(data)
+            .unwrap_or_else(|err| panic!("{}: {err}", e.file));
+        assert_eq!(pack.file(), Some(e.file.as_str()));
+        assert!(fonts.loaded(pack), "{pack:?}");
+    }
+    assert_eq!(lock.dictionaries.len(), 2);
+}
+
 #[test]
 fn a_file_outside_the_lock_is_refused() {
     let mut fonts = Fonts::new();
@@ -121,7 +156,6 @@ fn lazy_packs_start_unloaded() {
     for pack in Pack::LAZY {
         assert!(!fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(LAZY_FONTS.len(), Pack::LAZY.len());
 }
 
 #[test]
@@ -207,12 +241,11 @@ fn an_unloaded_pack_leaves_its_characters_on_the_primary_face() {
 fn with_packs(packs: &[Pack]) -> Fonts {
     let mut fonts = Fonts::new();
     for pack in packs {
-        let i = Pack::LAZY
-            .iter()
-            .position(|p| p == pack)
+        let asset = pack
+            .asset()
             .unwrap_or_else(|| panic!("{pack:?} is not lazy"));
         fonts
-            .register(read(&format!("assets/fonts/{}", LAZY_FONTS[i])))
+            .register(read(asset))
             .unwrap_or_else(|e| panic!("{pack:?}: {e}"));
     }
     fonts

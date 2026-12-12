@@ -957,14 +957,23 @@ fn commit_links_draw_like_github() {
                 };
                 assert!(close(*size, want.0), "{at}: size {size}, GitHub {}", want.0);
                 assert_eq!(face.weight(), want.1, "{at}: weight at size {size}");
-                let underlined = out.list.items.iter().any(|u| {
-                    matches!(u, Item::Fill { shape, color: uc }
-                        if *uc == color
-                            && shape.rect.y > *baseline
-                            && shape.rect.y < baseline + size / 2.0
-                            && shape.rect.x <= x + first.x + 0.01
-                            && shape.rect.x + shape.rect.w >= x + last.x)
-                });
+                let pieces: Vec<sosie_core::Rect> = out
+                    .list
+                    .items
+                    .iter()
+                    .filter_map(|u| match u {
+                        Item::Fill { shape, color: uc }
+                            if *uc == color
+                                && shape.rect.y > *baseline
+                                && shape.rect.y < baseline + size / 2.0 =>
+                        {
+                            Some(shape.rect)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let underlined = pieces.iter().any(|r| r.x <= x + first.x + 0.01)
+                    && pieces.iter().any(|r| r.x + r.w >= x + last.x);
                 assert!(underlined, "{at}: no underline at size {size}");
             }
             let (mut boxes, mut text, mut shas) = (0, 0, 0);

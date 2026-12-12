@@ -5,6 +5,7 @@ use super::markup::{self, Expect, Root};
 use super::media::{Fetched, Media};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
+use super::skip_ink;
 use super::warning::WarningCode;
 use crate::chart::Theme;
 use crate::color::Rgba;
@@ -567,6 +568,43 @@ impl Underline {
             (rules::UNDERLINE_OFFSET * scale).round()
         }
     }
+}
+
+const INK_SKIP_INSET: f32 = 0.5;
+const INK_SKIP_MAX_DILATION: f32 = 13.0;
+
+pub(crate) fn underline_pieces(
+    fonts: &Fonts,
+    line: &crate::text::Line,
+    inline: usize,
+    x: f32,
+    (x0, x1): (f32, f32),
+    (offset, thickness): (f32, f32),
+) -> Vec<(f32, f32)> {
+    let band = (offset + INK_SKIP_INSET, offset + thickness - INK_SKIP_INSET);
+    let dilation = thickness.min(INK_SKIP_MAX_DILATION);
+    let mut holes: Vec<(f32, f32)> = line
+        .glyphs(inline)
+        .filter(|&(.., c)| skip_ink::skips_ink(c))
+        .filter_map(|(face, size, g, _)| {
+            let band = (band.0 - g.y, band.1 - g.y);
+            let (a, b) = crate::paint::intercept(fonts.face(face)?, g.id, size, band)?;
+            Some((x + g.x + a - dilation, x + g.x + b + dilation))
+        })
+        .collect();
+    holes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut pieces = Vec::new();
+    let mut from = x0;
+    for (a, b) in holes {
+        if a > from && from < x1 {
+            pieces.push((from, a.min(x1)));
+        }
+        from = from.max(b);
+    }
+    if from < x1 {
+        pieces.push((from, x1));
+    }
+    pieces
 }
 
 pub(crate) fn line_thickness(size: f32) -> f32 {
@@ -2921,6 +2959,33 @@ impl<'a> Engine<'a> {
                         self.snap(text_top + (ascent + u.gap(style.size, self.scale))),
                     )
                 });
+                if let Some((u, top)) = underline {
+                    let thickness = line_thickness(style.size);
+                    for (a, b) in underline_pieces(
+                        self.fonts,
+                        line,
+                        seg.inline,
+                        x,
+                        (x + seg.x0, x + seg.x1),
+                        (
+                            u.gap(style.size, self.scale) + baseline - origin,
+                            style.size / 10.0,
+                        ),
+                    ) {
+                        self.items.push(Item::Fill {
+                            shape: Shape {
+                                rect: Rect {
+                                    x: a,
+                                    y: top,
+                                    w: b - a,
+                                    h: thickness,
+                                },
+                                radii: Radii::default(),
+                            },
+                            color: u.color,
+                        });
+                    }
+                }
                 let mut fill = |l: Line, top: f32| {
                     self.items.push(Item::Fill {
                         shape: Shape {
@@ -2935,16 +3000,6 @@ impl<'a> Engine<'a> {
                         color: l.color,
                     });
                 };
-                if let Some((u, top)) = underline {
-                    fill(
-                        Line {
-                            color: u.color,
-                            size: style.size,
-                            ascent,
-                        },
-                        top,
-                    );
-                }
                 let text_top_page =
                     (baseline + seg.parent + self.lift + 0.5).floor() - seg.parent - ascent;
                 for l in [strike, code_strike].into_iter().flatten() {

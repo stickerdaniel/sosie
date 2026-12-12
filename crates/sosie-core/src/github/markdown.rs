@@ -4011,7 +4011,7 @@ impl<'a> Engine<'a> {
     }
 
     fn is_task_block(&self, id: NodeId) -> bool {
-        self.tree.name(id) == Some("details")
+        matches!(self.tree.name(id), Some("details" | "blockquote"))
             || (self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box"))
     }
 

@@ -38,37 +38,36 @@ impl Pack {
         use icu_properties::CodePointMapData;
         let scripts = CodePointMapData::<Script>::new();
         let mut found = [false; Pack::LAZY.len()];
-        let mut chars = text.chars().peekable();
-        while let Some(c) = chars.next() {
-            let pack = match scripts.get(c) {
-                Script::Han
-                | Script::Hiragana
-                | Script::Katakana
-                | Script::Hangul
-                | Script::Bopomofo => Some(1),
-                Script::Arabic => Some(2),
-                Script::Hebrew => Some(3),
-                _ if in_ranges(&emoji_cjk::EMOJI_AND_CJK, c) => match chars.peek() {
-                    Some('\u{fe0f}') => Some(0),
-                    Some('\u{fe0e}') => Some(1),
-                    _ if is_emoji_presentation(c) || is_emoji_modifier_base(c) => Some(0),
-                    _ => Some(1),
-                },
-                _ if is_emoji_presentation(c)
-                    || matches!(c, '\u{fe0f}' | '\u{20e3}' | '\u{1f1e6}'..='\u{1f1ff}')
-                    || only_emoji_covers(c) =>
-                {
-                    Some(0)
+        let bounds = crate::linebreak::grapheme_boundaries(text);
+        for cluster in bounds.windows(2).map(|w| &text[w[0]..w[1]]) {
+            for c in cluster.chars() {
+                let pack = match scripts.get(c) {
+                    Script::Han
+                    | Script::Hiragana
+                    | Script::Katakana
+                    | Script::Hangul
+                    | Script::Bopomofo => Some(1),
+                    Script::Arabic => Some(2),
+                    Script::Hebrew => Some(3),
+                    _ if in_ranges(&emoji_cjk::EMOJI_AND_CJK, c) => {
+                        Some(if is_emoji_cluster(cluster) { 0 } else { 1 })
+                    }
+                    _ if is_emoji_presentation(c)
+                        || matches!(c, '\u{fe0f}' | '\u{20e3}' | '\u{1f1e6}'..='\u{1f1ff}')
+                        || only_emoji_covers(c) =>
+                    {
+                        Some(0)
+                    }
+                    _ if ('\u{3000}'..='\u{303f}').contains(&c)
+                        || ('\u{ff00}'..='\u{ffef}').contains(&c) =>
+                    {
+                        Some(1)
+                    }
+                    _ => None,
+                };
+                if let Some(i) = pack {
+                    found[i] = true;
                 }
-                _ if ('\u{3000}'..='\u{303f}').contains(&c)
-                    || ('\u{ff00}'..='\u{ffef}').contains(&c) =>
-                {
-                    Some(1)
-                }
-                _ => None,
-            };
-            if let Some(i) = pack {
-                found[i] = true;
             }
         }
         Pack::LAZY
@@ -743,6 +742,20 @@ mod tests {
     }
 
     #[test]
+    fn a_shared_symbol_inside_an_emoji_sequence_needs_only_the_emoji_pack() {
+        let all = pinned_fonts();
+        let stack =
+            FamilyList::parse(r#""Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji""#);
+        let primary = all.primary(&stack, 400, false);
+        for text in ["🚶\u{200d}➡", "🚶🏽\u{200d}➡", "🧑\u{200d}🦼\u{200d}➡"] {
+            assert_eq!(Pack::needed_by(text), [Pack::Emoji], "{text}");
+            let drawn = all.expect(all.select(primary, &stack, 400, false, text));
+            assert_eq!(drawn.family(), Family::NotoColorEmoji, "{text}");
+        }
+        assert_eq!(Pack::needed_by("➡"), [Pack::Cjk]);
+    }
+
+    #[test]
     fn emoji_and_cjk_code_points_draw_in_the_face_chromium_draws_with_the_packs_they_request() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/emoji-cjk-faces.json");
         let measured: Measured = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
@@ -761,6 +774,8 @@ mod tests {
             "rerun tools/oracle/capture-emoji-cjk.sh"
         );
         let all = pinned_fonts();
+        let emoji = fonts_of(&[Pack::Emoji]);
+        let cjk = fonts_of(&[Pack::Cjk]);
         for row in &measured.rows {
             let stack = FamilyList::parse(if row.stack == "sans" {
                 &measured.sans
@@ -773,10 +788,10 @@ mod tests {
                 other => panic!("{:?}: {other:?}", row.text),
             };
             let packs = Pack::needed_by(&row.text);
-            let pack = if want == Family::NotoColorEmoji {
-                Pack::Emoji
+            let (pack, only) = if want == Family::NotoColorEmoji {
+                (Pack::Emoji, &emoji)
             } else {
-                Pack::Cjk
+                (Pack::Cjk, &cjk)
             };
             assert_eq!(
                 packs,
@@ -784,10 +799,7 @@ mod tests {
                 "{:?} requests other packs than it draws with",
                 row.text
             );
-            for (fonts, label) in [
-                (&all, "all fonts".to_string()),
-                (&fonts_of(&packs), format!("{packs:?}")),
-            ] {
+            for (fonts, label) in [(&all, "all fonts"), (only, "its pack")] {
                 let primary = fonts.primary(&stack, 400, false);
                 let drawn = fonts
                     .expect(fonts.select(primary, &stack, 400, false, &row.text))

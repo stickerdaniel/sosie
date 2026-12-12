@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { REVIEW_NOTICE, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { type Exchange, type Mock, sequence } from "../tests/mock.ts";
 import { trace } from "../tests/traces.ts";
 import { authorize, counted, expect, landed, observe, refusal, storageReads, test } from "./fixtures.ts";
@@ -16,6 +16,7 @@ type Drawn = { reactions?: Record<string, number>; threads: Array<{ label?: stri
 
 const review = (page: Page) => page.locator("[data-demo-image]").and(page.getByAltText(/^Review drawn/));
 const warnings = (page: Page) => page.locator('[data-demo-banner="warnings"] li');
+const notice = (page: Page) => page.locator('[data-demo-banner="sign-in"]');
 
 function drawn(page: Page, link: string): Promise<Drawn> {
   return page.evaluate(
@@ -178,7 +179,7 @@ test.describe("sign-in in the page", () => {
     expect(await page.evaluate(async () => (await navigator.locks.query()).held?.length ?? 0)).toBe(0);
   });
 
-  test("a signed-out review shows one sign-in line in place of the reaction and thread state warnings, with its thread reactions drawn", async ({ page, api }) => {
+  test("a signed-out review shows the sign-in notice in place of the reaction and thread state warnings, with its thread reactions drawn", async ({ page, api }) => {
     const link = "link" in CANARY.input ? CANARY.input.link : "";
     const reviewId = Number(link.split("pullrequestreview-")[1]);
     const exchanges = CANARY.exchanges.map((exchange) => {
@@ -192,14 +193,25 @@ test.describe("sign-in in the page", () => {
     api.handle(sequence(exchanges));
     await submit(page, link);
     await expect(review(page)).toBeVisible({ timeout: 30_000 });
-    await expect(warnings(page)).toHaveText([
-      WARNING_COPY["overflow-clipped"],
-      "Review reactions and resolved threads need a GitHub sign-in. This image shows no review reactions and draws every thread open.",
-    ]);
+    await expect(notice(page)).toContainText(REVIEW_NOTICE);
+    await expect(warnings(page)).toHaveText([WARNING_COPY["overflow-clipped"]]);
     expect(api.mismatches).toEqual([]);
     const { reactions, threads } = await drawn(page, link);
     expect(reactions).toBeUndefined();
     expect(threads[0]!.reactions).toEqual({ "+1": 1 });
+  });
+
+  test("the review notice signs in for the drawn review, not for a link typed after it", async ({ page, auth, api }) => {
+    auth.stub.authorize = "deny";
+    const link = "link" in CANARY.input ? CANARY.input.link : "";
+    await open(page);
+    api.handle(sequence(CANARY.exchanges));
+    await submit(page, link);
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    await page.getByLabel("GitHub link").fill(LINK);
+    await authorize(page, () => notice(page).getByRole("button", { name: "Sign in", exact: true }).click());
+    await expect(tab(page)).toHaveAttribute("data-auth-notice", "cancelled", { timeout: 15_000 });
+    expect(new URL(page.url()).searchParams.get("url")).toBe(link);
   });
 
   test("a signed-in review asks GraphQL with the bearer and draws its reactions and resolved threads", async ({ page, auth, api }) => {
@@ -218,6 +230,7 @@ test.describe("sign-in in the page", () => {
     ]);
     await expect(page.locator('[data-reveal="done"]').locator(review(page))).toBeVisible();
     await expect(warnings(page)).toHaveCount(0);
+    await expect(notice(page)).toHaveCount(0);
     const { reactions, threads } = await drawn(page, REVIEW.input.link);
     expect(reactions).toEqual({ "+1": 1 });
     expect(threads.filter((thread) => thread.label === "resolved").map((thread) => thread.collapsed)).toEqual([true, true, true]);

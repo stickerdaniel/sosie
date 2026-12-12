@@ -14,7 +14,7 @@
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
-  import { errorCopy, FALLBACK_COPY, warningLines } from "./copy.ts";
+  import { errorCopy, FALLBACK_COPY, LIMIT_NOTICE, needsSignIn, resetsIn, REVIEW_NOTICE, warningLines } from "./copy.ts";
   import { accepted } from "./link.ts";
   import Reveal, { type Phase } from "./reveal.svelte";
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
@@ -69,6 +69,8 @@
   let frame = $state<HTMLDivElement>();
   let job = $state(0);
   let field = $state<ReturnType<typeof slot>>();
+  let linkField = $state<HTMLInputElement>();
+  let limitBox = $state<HTMLDivElement>();
   let phase = $state<Phase>("done");
   let kept: Kept = { stage: { kind: "hero" } };
   let account = $state<Session>();
@@ -78,10 +80,14 @@
   const view = (): View => ({ theme: theme ?? "light", width: width ?? NARROW });
   const shownTheme = $derived(stage.kind === "image" ? stage.view.theme : theme);
   const shownWidth = $derived(stage.kind === "image" ? stage.view.width : width);
-  const refusal = $derived(error && !QUIET.has(error.code) ? error : undefined);
+  const limited = $derived(error?.code === "rate-limited" && !error.remaining && account?.offer(error) === true ? error : undefined);
+  const invalid = $derived(limited ? undefined : error);
+  const limitLeft = $derived(limited && (limited.reset !== undefined ? limited.reset - Date.now() / 1000 : limited.waitSeconds));
+  const refusal = $derived(invalid && !QUIET.has(invalid.code) ? invalid : undefined);
   const offered = $derived(refusal !== undefined && account?.offer(refusal) === true);
   const settled = $derived(stage.kind === "image" && phase === "done");
-  const controlsReady = $derived(stage.kind === "hero" || stage.kind === "image");
+  const controlsReady = $derived((stage.kind === "hero" || stage.kind === "image") && !limited);
+  const reviewNotice = $derived(stage.kind === "image" && !limited && banner?.kind === "warnings" && needsSignIn(banner.codes) && account?.canSignIn === true);
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
   const prebuilt = $derived(renders.images[width ?? WIDE]![theme ?? "light"]);
   const narrow = $derived(renders.images[NARROW]!);
@@ -106,8 +112,8 @@
     replaceState(address, page.state);
   }
 
-  function signIn(): void {
-    const target = accepted(input);
+  function signIn(text: string): void {
+    const target = accepted(text);
     if (target) writeAddress(target.link);
     account?.signIn();
   }
@@ -151,7 +157,8 @@
     }
     error = next;
     refused += 1;
-    void shake();
+    if (limited) shaking = false;
+    else void shake();
   }
 
   async function show(token: number, image: CachedImage, reuse: boolean): Promise<"shown" | "stale" | "failed"> {
@@ -304,6 +311,18 @@
     };
   });
 
+  $effect(() => {
+    const shown = limited;
+    if (!shown || limitLeft === undefined || limitLeft <= 0) return;
+    const timer = setTimeout(() => {
+      if (error !== shown) return;
+      const focused = limitBox?.contains(document.activeElement) === true;
+      error = undefined;
+      if (focused) linkField?.focus();
+    }, limitLeft * 1000);
+    return () => clearTimeout(timer);
+  });
+
   onDestroy(() => {
     alive = false;
     cancel();
@@ -346,7 +365,7 @@
                 class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12.5px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
                 data-auth="sign-in"
                 disabled={account.view.busy}
-                onclick={signIn}><Icon name="github" size={14} />Sign in with GitHub</button
+                onclick={() => signIn(input)}><Icon name="github" size={14} />Sign in with GitHub</button
               >
             {/if}
           </div>
@@ -355,15 +374,16 @@
         <div
           class={[
             "relative flex h-[42px] items-center gap-2 overflow-hidden bg-inset pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
-            error ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-[inset_0_0_0_1px_var(--color-line-muted)]",
+            invalid ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-[inset_0_0_0_1px_var(--color-line-muted)]",
             refusal ? "rounded-b-[11px]" : "rounded-[11px]",
           ]}
-          data-demo-field={error ? "error" : undefined}
+          data-demo-field={invalid ? "error" : undefined}
         >
           <Icon name="link" />
           <label for="demo-url" class="sr-only">GitHub link</label>
           <input
             id="demo-url"
+            bind:this={linkField}
             type="url"
             inputmode="url"
             name="url"
@@ -372,11 +392,11 @@
             placeholder="Paste a GitHub link"
             bind:value={input}
             oninput={() => (error = undefined)}
-            aria-invalid={error ? "true" : undefined}
-            aria-describedby={error ? "demo-url-error" : undefined}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={invalid ? "demo-url-error" : undefined}
             class={[
               "h-full min-w-0 flex-1 bg-transparent text-sm font-medium outline-none focus-visible:outline-none min-[900px]:text-[14.5px]",
-              error ? "text-danger placeholder:text-danger" : "text-fg placeholder:text-fg-muted",
+              invalid ? "text-danger placeholder:text-danger" : "text-fg placeholder:text-fg-muted",
             ]}
           />
           {#if strip && stage.kind === "busy"}
@@ -388,9 +408,9 @@
           <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
         </div>
       </div>
-      {#if error && !refusal}
+      {#if invalid && !refusal}
         {#key refused}
-          <p id="demo-url-error" role="alert" class="sr-only" data-demo-error>{errorCopy(error.code)}</p>
+          <p id="demo-url-error" role="alert" class="sr-only" data-demo-error>{errorCopy(invalid.code)}</p>
         {/key}
       {/if}
       <div class="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Example links" tabindex="-1">
@@ -417,7 +437,16 @@
         data-demo-frame
       >
         <Notices />
-        {#if banner?.kind === "fallback"}
+        {#if reviewNotice && account}
+          <div role="status" class="demo-banner bg-accent-muted py-2 pr-2" data-demo-banner="sign-in">
+            <span class="self-start pt-px text-accent"><Icon name="info" /></span>
+            <span class="min-w-0 flex-1">{REVIEW_NOTICE}</span>
+            <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={account.view.busy} onclick={() => link && signIn(link)}
+              ><Icon name="github" size={14} />Sign in</button
+            >
+          </div>
+        {/if}
+        {#if banner?.kind === "fallback" && !limited}
           <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
             <span class="text-accent"><Icon name="info" /></span>
             <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
@@ -431,9 +460,26 @@
           class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain rounded-[15px] px-3 py-3.5 focus-visible:-outline-offset-2 min-[900px]:px-6 min-[900px]:py-4"
           role="region"
           aria-label="Image preview"
-          {...{ tabindex: stage.kind === "busy" || stage.kind === "empty" ? -1 : 0 }}
+          {...{ tabindex: stage.kind === "busy" || stage.kind === "empty" || limited ? -1 : 0 }}
         >
-          {#if stage.kind === "hero"}
+          {#if limited && account}
+            {#key refused}
+              <div role="alert" class="grid h-full place-items-center px-3.5 text-center" data-demo-limit bind:this={limitBox}>
+                <div class="flex max-w-[300px] flex-col items-center">
+                  <span class="grid size-11 place-items-center rounded-full bg-accent-muted text-accent"><Icon name="clock" size={22} /></span>
+                  <p class="mt-3 text-[15px] leading-[1.35] font-[650] text-fg">{LIMIT_NOTICE.title}</p>
+                  <p class="mt-1.5 text-[13px] leading-[1.45] text-fg-muted">{LIMIT_NOTICE.lead}{#if resetsIn(limitLeft)}{" "}{resetsIn(limitLeft)}{/if}</p>
+                  <button
+                    type="button"
+                    class="mt-3.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-3 text-[13px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
+                    data-auth="sign-in"
+                    disabled={account.view.busy}
+                    onclick={() => signIn(input)}><Icon name="github" size={14} />{LIMIT_NOTICE.action}</button
+                  >
+                </div>
+              </div>
+            {/key}
+          {:else if stage.kind === "hero"}
             {#if forced}
               <img src={prebuilt.webp} width={prebuilt.width} height={prebuilt.height} alt={alt[theme ?? "light"]} fetchpriority="high" data-hero class="render mx-auto" />
             {:else}
@@ -463,13 +509,16 @@
             <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image.</p>
           {/if}
 
-          {#if settled && banner?.kind === "warnings"}
-            <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
-              <Icon name="alert" />
-              <ul role="list" aria-label="Render warnings">
-                {#each warningLines(banner.codes, account?.login !== undefined, shownWidth === NARROW) as line (line)}<li>{line}</li>{/each}
-              </ul>
-            </div>
+          {#if settled && !limited && banner?.kind === "warnings"}
+            {@const lines = warningLines(banner.codes, { signedIn: account?.login !== undefined, noticed: reviewNotice, narrow: shownWidth === NARROW })}
+            {#if lines.length}
+              <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
+                <Icon name="alert" />
+                <ul role="list" aria-label="Render warnings">
+                  {#each lines as line (line)}<li>{line}</li>{/each}
+                </ul>
+              </div>
+            {/if}
           {/if}
         </div>
       </div>
@@ -513,7 +562,7 @@
         </ToggleGroup.Root>
       </div>
       <div class="flex shrink-0 items-center gap-2 @max-[416px]:gap-1.5">
-        {#if settled && stage.kind === "image"}
+        {#if settled && stage.kind === "image" && !limited}
           <Dialog.Root>
             <Dialog.Trigger class="render-download shrink-0 @max-[576px]:px-[7px]" aria-label="Open full size" title="Open full size">
               <Icon name="expand" size={14} /><span class="hidden @min-[576px]:inline">Open full size</span>
@@ -531,7 +580,7 @@
           </Dialog.Root>
         {/if}
         <a
-          href={stage.kind === "image" ? stage.url : stage.kind === "hero" ? prebuilt.png : undefined}
+          href={!controlsReady ? undefined : stage.kind === "image" ? stage.url : prebuilt.png}
           download={stage.kind === "image" ? `sosie-${stage.source}-${stage.view.theme}-${stage.view.width}.png` : `thread-${theme ?? "light"}.png`}
           class="render-download shrink-0 @max-[576px]:gap-[5px] @max-[576px]:px-[7px]"
           aria-label={controlsReady ? "Download PNG" : undefined}

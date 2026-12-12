@@ -627,6 +627,16 @@ fn answers() -> Vec<(&'static str, Response, Option<Answer>)> {
             Some(RateLimitedSecondary { wait_seconds: 60 }),
         ),
         (
+            "403 naming the secondary rate limit with remaining 0",
+            limited(403, rate(Some(0), Some(NOW + 1380), None), SECONDARY),
+            Some(RateLimitedSecondary { wait_seconds: 1380 }),
+        ),
+        (
+            "429 naming the secondary rate limit with remaining 0 and no reset",
+            limited(429, rate(Some(0), None, None), SECONDARY),
+            Some(RateLimitedSecondary { wait_seconds: 60 }),
+        ),
+        (
             "429 without headers",
             limited(429, Rate::default(), "Too many requests"),
             Some(RateLimitedSecondary { wait_seconds: 60 }),

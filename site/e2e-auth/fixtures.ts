@@ -64,7 +64,7 @@ export { expect };
 const LANDING_MS = 2 * (WAIT_MS + DEADLINE_MS);
 
 export async function refusal(page: Page): Promise<void> {
-  await expect(page.locator("[data-demo-error]")).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator("[data-demo-error], [data-demo-limit]")).toBeAttached({ timeout: 30_000 });
 }
 
 export async function landed(page: Page): Promise<void> {

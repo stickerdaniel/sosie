@@ -47,7 +47,7 @@ In PowerShell:
 ```powershell
 $fixture = "https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json"
 Invoke-WebRequest -UseBasicParsing -OutFile resolved.json $fixture
-sosie render resolved.json comment
+if ($?) { sosie render resolved.json comment } else { throw "Download failed" }
 ```
 
 `render` writes `comment-light.webp` and `comment-dark.webp`.

@@ -1,253 +1,263 @@
 {
-  "source": "Chromium 141.0.7390.37 in sosie-ref:stage0 on 2026-12-12, probe scratch/issue-199/exceptions.mjs, dpr 2, each sample alone on a page with its line box at a whole CSS px. A pre sample is a span with text-decoration: underline in a pre of 11.9px Liberation Mono, as GitHub draws pl-corl. A link sample is an a of 14px Noto Sans with text-underline-offset 3.2px, as GitHub draws links, and an h1 sample the same a in an h1 of 600 28px/1.25 Noto Sans. holes are [start, width] in device px from the span's left edge: the columns of the underline row that differ between text-decoration-skip-ink auto and none. Blink skips no ink under '/', '\\\\' and '_' (Character::CanTextDecorationSkipInk, platform/text/character.cc:220 at 141.0.7390.37), and offsets each glyph's band by its vertical position (SkTextBlob.cpp get_glyph_run_intercepts).",
-  "dpr": 2,
-  "samples": [
-    {
-      "kind": "pre",
-      "text": "https://bugs.webkit.org/show_bug.cgi?id=252413",
-      "holes": [
-        [
-          43,
-          2
-        ],
-        [
-          47,
-          2
-        ],
-        [
-          143,
-          4
-        ],
-        [
-          148,
-          4
-        ],
-        [
-          153,
-          3
-        ],
-        [
-          314,
-          4
-        ],
-        [
-          319,
-          4
-        ],
-        [
-          324,
-          4
-        ],
-        [
-          443,
-          4
-        ],
-        [
-          448,
-          8
-        ],
-        [
-          486,
-          3
-        ],
-        [
-          490,
-          4
-        ],
-        [
-          495,
-          4
-        ]
-      ]
-    },
-    {
-      "kind": "pre",
-      "text": "\\\\server\\pg_dump\\qy/gp_jq",
-      "holes": [
-        [
-          128,
-          3
-        ],
-        [
-          132,
-          3
-        ],
-        [
-          143,
-          3
-        ],
-        [
-          147,
-          6
-        ],
-        [
-          154,
-          2
-        ],
-        [
-          214,
-          3
-        ],
-        [
-          218,
-          3
-        ],
-        [
-          250,
-          3
-        ],
-        [
-          254,
-          12
-        ],
-        [
-          286,
-          3
-        ],
-        [
-          290,
-          5
-        ],
-        [
-          296,
-          6
-        ],
-        [
-          304,
-          2
-        ],
-        [
-          327,
-          9
-        ],
-        [
-          337,
-          3
-        ],
-        [
-          350,
-          3
-        ],
-        [
-          354,
-          3
-        ]
-      ]
-    },
-    {
-      "kind": "pre",
-      "text": "app/getting-started/fetching-data",
-      "holes": [
-        [
-          14,
-          3
-        ],
-        [
-          18,
-          3
-        ],
-        [
-          28,
-          3
-        ],
-        [
-          32,
-          3
-        ],
-        [
-          58,
-          2
-        ],
-        [
-          61,
-          6
-        ],
-        [
-          68,
-          3
-        ],
-        [
-          143,
-          3
-        ],
-        [
-          147,
-          6
-        ],
-        [
-          154,
-          2
-        ],
-        [
-          386,
-          3
-        ],
-        [
-          390,
-          5
-        ],
-        [
-          396,
-          3
-        ]
-      ]
-    },
-    {
-      "kind": "link",
-      "text": "AAA الْعَرَبِيَّةُ AAA",
-      "holes": [
-        [
-          85,
-          9
-        ]
-      ]
-    },
-    {
-      "kind": "link",
-      "text": "AAA p̥ AAA",
-      "holes": [
-        [
-          60,
-          9
-        ]
-      ]
-    },
-    {
-      "kind": "link",
-      "text": "AAA g̩ AAA",
-      "holes": []
-    },
-    {
-      "kind": "h1",
-      "text": "snake_case/path\\to_file",
-      "holes": [
-        [
-          335,
-          6
-        ],
-        [
-          348,
-          6
-        ]
-      ]
-    },
-    {
-      "kind": "h1",
-      "text": "AAA_g_AAA",
-      "holes": [
-        [
-          139,
-          5
-        ],
-        [
-          147,
-          13
-        ],
-        [
-          168,
-          6
-        ]
-      ]
-    }
-  ]
+ "source": "Chromium 141.0.7390.37 in sosie-ref:stage0 on 2026-12-12, probe scratch/issue-199/exceptions.mjs, dpr 2, each sample alone on a page with its line box at a whole CSS px. A pre sample is a span with text-decoration: underline in a pre of 11.9px Liberation Mono, as GitHub draws pl-corl. A link sample is an a of 14px Noto Sans with text-underline-offset 3.2px, as GitHub draws links, and an h1 sample the same a in an h1 of 600 28px/1.25 Noto Sans. holes are [start, width] in device px from the span's left edge: the columns of the underline row that differ between text-decoration-skip-ink auto and none. Blink skips no ink under '/', '\\\\' and '_' (Character::CanTextDecorationSkipInk, platform/text/character.cc:220 at 141.0.7390.37), and offsets each glyph's band by its vertical position (SkTextBlob.cpp get_glyph_run_intercepts). U+210A, U+2020 and U+2021 are CJK symbols to Blink, so their descenders cut nothing.",
+ "dpr": 2,
+ "samples": [
+  {
+   "kind": "pre",
+   "text": "https://bugs.webkit.org/show_bug.cgi?id=252413",
+   "holes": [
+    [
+     43,
+     2
+    ],
+    [
+     47,
+     2
+    ],
+    [
+     143,
+     4
+    ],
+    [
+     148,
+     4
+    ],
+    [
+     153,
+     3
+    ],
+    [
+     314,
+     4
+    ],
+    [
+     319,
+     4
+    ],
+    [
+     324,
+     4
+    ],
+    [
+     443,
+     4
+    ],
+    [
+     448,
+     8
+    ],
+    [
+     486,
+     3
+    ],
+    [
+     490,
+     4
+    ],
+    [
+     495,
+     4
+    ]
+   ]
+  },
+  {
+   "kind": "pre",
+   "text": "\\\\server\\pg_dump\\qy/gp_jq",
+   "holes": [
+    [
+     128,
+     3
+    ],
+    [
+     132,
+     3
+    ],
+    [
+     143,
+     3
+    ],
+    [
+     147,
+     6
+    ],
+    [
+     154,
+     2
+    ],
+    [
+     214,
+     3
+    ],
+    [
+     218,
+     3
+    ],
+    [
+     250,
+     3
+    ],
+    [
+     254,
+     12
+    ],
+    [
+     286,
+     3
+    ],
+    [
+     290,
+     5
+    ],
+    [
+     296,
+     6
+    ],
+    [
+     304,
+     2
+    ],
+    [
+     327,
+     9
+    ],
+    [
+     337,
+     3
+    ],
+    [
+     350,
+     3
+    ],
+    [
+     354,
+     3
+    ]
+   ]
+  },
+  {
+   "kind": "pre",
+   "text": "app/getting-started/fetching-data",
+   "holes": [
+    [
+     14,
+     3
+    ],
+    [
+     18,
+     3
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     32,
+     3
+    ],
+    [
+     58,
+     2
+    ],
+    [
+     61,
+     6
+    ],
+    [
+     68,
+     3
+    ],
+    [
+     143,
+     3
+    ],
+    [
+     147,
+     6
+    ],
+    [
+     154,
+     2
+    ],
+    [
+     386,
+     3
+    ],
+    [
+     390,
+     5
+    ],
+    [
+     396,
+     3
+    ]
+   ]
+  },
+  {
+   "kind": "link",
+   "text": "AAA الْعَرَبِيَّةُ AAA",
+   "holes": [
+    [
+     85,
+     9
+    ]
+   ]
+  },
+  {
+   "kind": "link",
+   "text": "AAA p̥ AAA",
+   "holes": [
+    [
+     60,
+     9
+    ]
+   ]
+  },
+  {
+   "kind": "link",
+   "text": "AAA g̩ AAA",
+   "holes": []
+  },
+  {
+   "kind": "h1",
+   "text": "snake_case/path\\to_file",
+   "holes": [
+    [
+     335,
+     6
+    ],
+    [
+     348,
+     6
+    ]
+   ]
+  },
+  {
+   "kind": "h1",
+   "text": "AAA_g_AAA",
+   "holes": [
+    [
+     139,
+     5
+    ],
+    [
+     147,
+     13
+    ],
+    [
+     168,
+     6
+    ]
+   ]
+  },
+  {
+   "kind": "link",
+   "text": "AAA ℊ‡ AAA",
+   "holes": []
+  },
+  {
+   "kind": "h1",
+   "text": "AAA ℊ†‡ AAA",
+   "holes": []
+  }
+ ]
 }

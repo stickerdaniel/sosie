@@ -2983,7 +2983,10 @@ impl<'a> Engine<'a> {
                         seg.inline,
                         x,
                         (x + seg.x0, x + seg.x1),
-                        (u.gap(style.size, self.scale), style.size / 10.0),
+                        (
+                            u.gap(style.size, self.scale) + baseline - origin,
+                            style.size / 10.0,
+                        ),
                     ) {
                         self.items.push(Item::Fill {
                             shape: Shape {

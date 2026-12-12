@@ -1,5 +1,5 @@
 {
- "source": "Chromium 159.0.8154.6 headless shell (Playwright 1.65.2), logged out, dpr 2, at 390 and 800 px in light and dark, on 2026-12-10. diff-row is the pl-corl span of row 139 of docs/01-app/02-guides/streaming.mdx in the review thread on page. markdown-block puts markdownHtml, the POST /markdown answer (mode gfm, context vercel/next.js) for an md and an mdx block with links, into the first comment body on page. suggestion-row puts the row html, row 139 of that file, into the added row of the suggested change on page. The mono text of these elements uses Liberation Mono from assets/fonts, the face GitHub's font stack reaches on Linux; runs with the page's own macOS mono face gave the same below, thickness and color. Per span: the computed style; per line box: text, below (underline top minus glyph baseline), thickness and inkSkipped (underline columns left out around descenders) in device px, and the color of the underline pixels; hidden marks a line box that the scroll box of its pre clips away. inkSkipped, inkGaps ([start, width] of each run of skipped columns from the line box's left edge) and scan (the columns read, from that edge) are from Chromium 141.0.7390.37 in sosie-ref:stage0 on 2026-12-12, which gave the same below, thickness and color. From scratch probes issue-176/measure.mjs and issue-199/measure.mjs",
+ "source": "Chromium 159.0.8154.6 headless shell (Playwright 1.65.2), logged out, dpr 2, at 390 and 800 px in light and dark, on 2026-12-10. diff-row is the pl-corl span of row 139 of docs/01-app/02-guides/streaming.mdx in the review thread on page. markdown-block puts markdownHtml, the POST /markdown answer (mode gfm, context vercel/next.js) for an md and an mdx block with links, into the first comment body on page. suggestion-row puts the row html, row 139 of that file, into the added row of the suggested change on page. The mono text of these elements uses Liberation Mono from assets/fonts, the face GitHub's font stack reaches on Linux; runs with the page's own macOS mono face gave the same below, thickness and color. Per span: the computed style; per line box: text, below (underline top minus glyph baseline), thickness and inkSkipped (underline columns left out around descenders) in device px, and the color of the underline pixels; hidden marks a line box that the scroll box of its pre clips away. inkSkipped, inkGaps ([start, width] of each run of skipped columns from the line box's left edge) and scan (the columns read, from that edge) are from Chromium 141.0.7390.37 in sosie-ref:stage0 on 2026-12-12, which gave the same below, thickness and color. From scratch probes issue-176/measure.mjs and issue-199/measure.mjs. pageY of markdown-block is the fractional page y of the comment body in each capture: its pl-corl line boxes start at the fractions .203125, .453125, .703125 and .953125 of a CSS px, 0.828125 (390) or 0.328125 (800) below the positions of a body at y 0.",
  "dpr": 2,
  "cases": [
   {
@@ -1407,6 +1407,12 @@
       ]
      }
     ]
+   },
+   "pageY": {
+    "light-390": 0.828125,
+    "dark-390": 0.828125,
+    "light-800": 0.328125,
+    "dark-800": 0.328125
    }
   },
   {

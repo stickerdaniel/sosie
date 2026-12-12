@@ -9,7 +9,9 @@ use sosie_core::github::{
     body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
     Warning, WarningCode,
 };
-use sosie_core::{rasterize, DisplayList, FaceId, Fonts, Item, Limits, Pixmap, Rect, Shape, Theme};
+use sosie_core::{
+    rasterize, DisplayList, FaceId, Fonts, Item, Limits, Pixmap, Rect, Rgba, Shape, Theme,
+};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -390,6 +392,7 @@ fn corl_underlines_draw_like_github() {
                         &Options {
                             dpr,
                             origin: Origin::MarkdownEndpoint,
+                            page_y: case["pageY"][variant].as_f64().unwrap() as f32,
                             ..Options::new(width, theme)
                         },
                     )
@@ -595,6 +598,105 @@ fn underlines_skip_ink_where_chromium_does() {
                 .all(|(r, g)| (r.0 - g.0).abs() <= 1 && (r.1 - g.1).abs() <= 1);
         if !near {
             wrong.push(format!("{text}: cuts {runs:?}, Chromium {want:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn each_line_moves_the_skip_band_with_its_subpixel_top() {
+    let fonts = all_fonts();
+    let measured: Value = common::json("tests/fixtures/github/skip-ink-lines.json");
+    let lines = measured["lines"].as_u64().unwrap() as usize;
+    let mut wrong = Vec::new();
+    for case in measured["cases"].as_array().unwrap() {
+        let dpr = case["dpr"].as_f64().unwrap() as f32;
+        let text = case["text"].as_str().unwrap();
+        let kind = case["kind"].as_str().unwrap();
+        let html = if kind == "pre" {
+            let span = format!(r#"<span class="pl-corl">{text}</span>"#);
+            format!(
+                r#"<div class="highlight highlight-text-md" dir="auto"><pre class="notranslate">{}</pre></div>"#,
+                vec![span; lines].join("\n")
+            )
+        } else {
+            let link = format!(r#"<a href="https://example.com/">{text}</a>"#);
+            format!("<h4>{}</h4><p>Below.</p>", vec![link; lines].join("<br>"))
+        };
+        let opts = Options {
+            dpr,
+            origin: Origin::MarkdownEndpoint,
+            ..Options::new(800.0, Theme::Light)
+        };
+        let list = render_markdown(&fonts, &html, &opts).unwrap().list;
+        let mut rows: Vec<(Rect, Rgba)> = Vec::new();
+        let mut full = list.clone();
+        full.items.retain(|i| match i {
+            Item::Fill { shape, color } if shape.rect.h == 1.0 => {
+                let r = shape.rect;
+                match rows.iter_mut().find(|(row, _)| row.y == r.y) {
+                    Some((row, _)) => {
+                        let right = (row.x + row.w).max(r.x + r.w);
+                        row.x = row.x.min(r.x);
+                        row.w = right - row.x;
+                    }
+                    None => rows.push((r, *color)),
+                }
+                false
+            }
+            _ => true,
+        });
+        for &(rect, color) in &rows {
+            full.items.push(Item::Fill {
+                shape: Shape {
+                    rect,
+                    radii: Default::default(),
+                },
+                color,
+            });
+        }
+        let limits = Limits::default();
+        let on = rasterize(&fonts, &list, dpr, &limits).unwrap();
+        let none = rasterize(&fonts, &full, dpr, &limits).unwrap();
+        assert_eq!(rows.len(), lines, "{kind} at dpr {dpr}");
+        for ((rect, _), want) in rows.iter().zip(case["lines"].as_array().unwrap()) {
+            let left = (rect.x * dpr).round() as i64;
+            let right = ((rect.x + rect.w) * dpr).round() as i64;
+            let top = (rect.y * dpr).round() as u32;
+            let runs = (top..top + dpr as u32)
+                .map(|y| {
+                    let mut runs: Vec<(i64, i64)> = Vec::new();
+                    for x in left..right {
+                        if on.pixel(x as u32, y) == none.pixel(x as u32, y) {
+                            continue;
+                        }
+                        match runs.last_mut() {
+                            Some(run) if run.0 + run.1 == x - left => run.1 += 1,
+                            _ => runs.push((x - left, 1)),
+                        }
+                    }
+                    runs
+                })
+                .max_by_key(|runs| runs.iter().map(|r| r.1).sum::<i64>())
+                .unwrap();
+            let chromium: Vec<(i64, i64)> = want["holes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|h| (h[0].as_i64().unwrap(), h[1].as_i64().unwrap()))
+                .collect();
+            let (got, chromium) = (cuts(&runs), cuts(&chromium));
+            let near = got.len() == chromium.len()
+                && got
+                    .iter()
+                    .zip(&chromium)
+                    .all(|(g, c)| (g.0 - c.0).abs() <= 1 && (g.1 - c.1).abs() <= 1);
+            if !near {
+                wrong.push(format!(
+                    "{kind} at dpr {dpr}, top {}: cuts {got:?}, Chromium {chromium:?}",
+                    want["top"]
+                ));
+            }
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");

@@ -364,7 +364,7 @@ impl Painter<'_> {
                     seg.inline,
                     x,
                     (x0, x1),
-                    (u.gap(size, 1.0), size / 10.0),
+                    (u.gap(size, 1.0) + baseline - origin, size / 10.0),
                 ) {
                     self.items.push(Item::Fill {
                         shape: Shape {

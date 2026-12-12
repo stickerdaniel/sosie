@@ -155,16 +155,18 @@ impl Clip {
         )
     }
 
-    fn missing_emoji(
+    fn emoji_visible(
         self,
         face: &crate::fonts::Face,
         size: f32,
         dpr: f32,
-        x: f32,
-        y: f32,
+        (base_x, base_y): (f32, f32),
+        g: &GlyphPos,
         advance: f32,
     ) -> bool {
-        if let Some(s) = emoji::sprite(face, 0, size * dpr, x, y) {
+        let x = base_x + g.x * dpr;
+        let y = base_y + g.y * dpr;
+        if let Some(s) = emoji::sprite(face, g.id, size * dpr, x, y) {
             let (xs, mut ys) = self.visible(s.left as i64, s.w, s.top as i64, s.h);
             return ys.any(|row| {
                 xs.clone()
@@ -239,23 +241,17 @@ pub(crate) fn visible_notdef(
                 let face = fonts.expect(*face);
                 let base_x = x * dpr;
                 let base_y = (baseline * dpr).round();
-                for n in notdef {
+                for group in notdef.chunk_by(|a, b| a.glyph == b.glyph) {
+                    let n = group[0];
                     let g = &glyphs[n.glyph];
                     let visible = if face.is_emoji() {
-                        clip.missing_emoji(
-                            face,
-                            *size,
-                            dpr,
-                            base_x + g.x * dpr,
-                            base_y + g.y * dpr,
-                            n.advance,
-                        )
+                        clip.emoji_visible(face, *size, dpr, (base_x, base_y), g, n.advance)
                     } else {
                         positioned_glyph(face, floor64(size * dpr), base_x, base_y, dpr, g)
                             .is_some_and(|(b, left, top)| clip.has_ink(&b, left, top, *color))
                     };
                     if visible {
-                        drawn.push(n.ch);
+                        drawn.extend(group.iter().map(|n| n.ch));
                     }
                 }
             }

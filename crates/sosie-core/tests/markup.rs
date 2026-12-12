@@ -1488,6 +1488,35 @@ fn a_box_that_a_code_block_scrolls_out_of_view_is_no_loss() {
 }
 
 #[test]
+fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
+    let fonts = all_fonts();
+    let prefix = "a".repeat(50);
+    for (previous, edge) in [("", 373.0), ("🚲", 388.0)] {
+        for width in [edge, edge + 0.25] {
+            let opts = Options::new(width, Theme::Light);
+            let draw = |end: &str| {
+                let html = format!("<pre>{prefix}{previous}{end}</pre>");
+                render_markdown(&fonts, &html, &opts).unwrap()
+            };
+            let marked = draw("🚲&#x0338;");
+            let pixels = |list| rasterize(&fonts, list, opts.dpr, &opts.limits).unwrap();
+            let visible = pixels(&marked.list) != pixels(&draw("").list);
+            assert_eq!(visible, width > edge, "{width}");
+            let expected: &[&str] = if visible {
+                &["Inherited, 1 character"]
+            } else {
+                &[]
+            };
+            assert_eq!(
+                coded(&marked.report.warnings, WarningCode::GlyphMissing),
+                expected,
+                "{width}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_missing_cjk_pack_is_a_loss_only_where_the_box_has_ink() {
     let fonts = Fonts::new();
     let packed = all_fonts();

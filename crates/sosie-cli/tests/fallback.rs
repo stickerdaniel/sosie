@@ -165,6 +165,14 @@ fn render_counts_only_missing_characters_visible_at_the_clip_edge() {
         ("372", 50, "&#x1FAEA;", None),
         ("374", 50, "&#x1FAEA;", Some("Common, 1 character")),
         ("374", 50, "🙂", None),
+        ("360", 50, "🚲&#x0338;", None),
+        ("374", 50, "🚲&#x0338;", Some("Inherited, 1 character")),
+        (
+            "374",
+            50,
+            "🚲&#x0338;&#x0301;",
+            Some("Inherited, 2 characters"),
+        ),
     ] {
         let line = format!(
             "<pre>{}{text_at_edge}{}</pre>",
@@ -210,6 +218,10 @@ fn render_and_explain_label_only_the_glyph_counts_that_differ_by_theme() {
             &["dark: Thai, 2 characters", "light: Thai, 1 character"][..],
         ),
         (markdown("<p>&#x1FAEA;</p>"), &["Common, 1 character"][..]),
+        (
+            markdown("<p>🚲&#x0338;</p>"),
+            &["Inherited, 1 character"][..],
+        ),
     ] {
         let out = render(&dir, &input, &["--format", "png"]);
         assert_eq!(out.status.code(), Some(3));

@@ -266,6 +266,12 @@ impl TextLayout {
     }
 }
 
+fn is_mark(ch: char) -> bool {
+    use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
+    use icu_properties::CodePointMapData;
+    GeneralCategoryGroup::Mark.contains(CodePointMapData::<GeneralCategory>::new().get(ch))
+}
+
 const OBJECT: char = '\u{fffc}';
 const ZWSP: char = '\u{200b}';
 const RESHAPES_PER_LINE: usize = 4;
@@ -1280,6 +1286,7 @@ impl<'a> Para<'a> {
                 let face = self.fonts.expect(first.face);
                 let mut notdef = Vec::new();
                 let mut last = None;
+                let mut cluster_start = i;
                 let mut x = shift + start;
                 let mut out = Vec::with_capacity(j - i);
                 let mut chars = Vec::with_capacity(j - i);
@@ -1287,6 +1294,7 @@ impl<'a> Para<'a> {
                 for g in i..j {
                     let gl = &glyphs[g];
                     if g == 0 || glyphs[g - 1].cluster != gl.cluster {
+                        cluster_start = g;
                         let before;
                         (before, after) = graphemes(gl.cluster).fold((0.0, 0.0), |(b, a), k| {
                             (b + trims[k - ls].0, a + trims[k - ls].1)
@@ -1318,10 +1326,15 @@ impl<'a> Para<'a> {
                         } {
                             if !face.covers(ch) && !is_default_ignorable(ch) {
                                 glyph = missing.next().unwrap_or(glyph);
+                                let anchor = if face.is_emoji() && is_mark(ch) {
+                                    cluster_start
+                                } else {
+                                    glyph
+                                };
                                 notdef.push(Notdef {
                                     ch,
-                                    glyph: glyph - i,
-                                    advance: glyphs[glyph].adv,
+                                    glyph: anchor - i,
+                                    advance: glyphs[anchor].adv,
                                 });
                             }
                         }

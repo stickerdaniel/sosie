@@ -13,7 +13,7 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{
     decode_image, decode_media, is_svg, media_cost, mip, render_svg, Bitmap, ImageError, Intrinsic,
-    Svg,
+    Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
     layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, OverflowWrap,
@@ -538,10 +538,14 @@ enum Natural {
 }
 
 impl Natural {
-    fn size(self, avail: f32) -> (f32, f32) {
+    fn intrinsic(self) -> Intrinsic {
         match self {
-            Natural::Raster(w, h) => (w as f32, h as f32),
-            Natural::Vector(v) => v.size(avail),
+            Natural::Raster(w, h) => Intrinsic {
+                width: Some(w as f32),
+                height: Some(h as f32),
+                ratio: Some(w as f32 / h as f32),
+            },
+            Natural::Vector(v) => v,
         }
     }
 }
@@ -2610,7 +2614,7 @@ impl<'a> Engine<'a> {
             .or_else(|| tree.attr(img, "src"))
     }
 
-    fn image_size(&self, id: NodeId, ctx: &Ctx, natural: (f32, f32)) -> (f32, f32) {
+    fn image_size(&self, id: NodeId, ctx: &Ctx, natural: Intrinsic) -> (f32, f32) {
         let tree = self.tree;
         let length = |name: &str| {
             tree.attr(id, name)
@@ -2628,27 +2632,28 @@ impl<'a> Engine<'a> {
             .and_then(|v| v.strip_suffix("px"))
             .and_then(|v| v.trim().parse::<f32>().ok())
             .map(|v| v * self.scale);
-        let ratio = natural.0 / natural.1;
+        let ratio = natural.ratio;
+        let (nw, nh) = natural.size(ctx.avail);
         let width = length("width").map(|v| v * self.scale);
         let height = length("height")
             .filter(|_| decl("height") != Some("auto"))
             .map(|v| v * self.scale);
         let (mut w, mut h) = match (width, height) {
             (Some(w), Some(h)) => (w, h),
-            (Some(w), None) => (w, w / ratio),
-            (None, Some(h)) => (h * ratio, h),
-            (None, None) => (natural.0 * self.scale, natural.1 * self.scale),
+            (Some(w), None) => (w, ratio.map_or(nh * self.scale, |r| w / r)),
+            (None, Some(h)) => (ratio.map_or(nw * self.scale, |r| h * r), h),
+            (None, None) => (nw * self.scale, nh * self.scale),
         };
         if decl("max-width") == Some("100%") && w > ctx.avail {
             w = ctx.avail;
-            if height.is_none() {
-                h = w / ratio;
+            if let Some(r) = ratio.filter(|_| height.is_none()) {
+                h = w / r;
             }
         }
         if let Some(m) = max_height.filter(|&m| h > m) {
             h = m;
-            if width.is_none() {
-                w = h * ratio;
+            if let Some(r) = ratio.filter(|_| width.is_none()) {
+                w = h * r;
             }
         }
         (w, h)
@@ -2712,12 +2717,15 @@ impl<'a> Engine<'a> {
 
     fn measure(&mut self, bytes: &[u8]) -> (Result<Natural, Failed>, Option<Bitmap>) {
         if is_svg(bytes) {
-            let found = Svg::parse(bytes, &self.limits.media())
-                .map(|svg| Natural::Vector(svg.intrinsic()))
-                .map_err(|e| match e {
-                    ImageError::Limit(_) => Failed::Absent,
-                    _ => Failed::Broken,
-                });
+            let found = self
+                .charge(bytes.len() as u64 * SVG_BYTE_WORK)
+                .and_then(|()| {
+                    Svg::measure(bytes, &self.limits.media()).map_err(|e| match e {
+                        ImageError::Limit(_) => Failed::Absent,
+                        _ => Failed::Broken,
+                    })
+                })
+                .map(Natural::Vector);
             return (found, None);
         }
         match self.decode(bytes) {
@@ -2796,7 +2804,7 @@ impl<'a> Engine<'a> {
             Err(Failed::Broken) => return self.broken(id),
             Err(Failed::Absent) => return Shown::Absent,
         };
-        let (w, h) = self.image_size(id, ctx, natural.size(ctx.avail));
+        let (w, h) = self.image_size(id, ctx, natural.intrinsic());
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }

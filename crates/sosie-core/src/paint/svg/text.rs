@@ -275,10 +275,8 @@ impl Renderer<'_> {
         clip: Option<&Clip>,
     ) -> Done {
         let laid = self.layout(id, style);
-        let upright = ctm.kx.abs() < 1e-6
-            && ctm.ky.abs() < 1e-6
-            && ctm.sx > 0.0
-            && (ctm.sx - ctm.sy).abs() <= 1e-4 * ctm.sx;
+        let upright = ctm.kx.abs() < 1e-6 && ctm.ky.abs() < 1e-6 && ctm.sx > 0.0 && ctm.sy > 0.0;
+        let stretch = ctm.sx / ctm.sy;
         let groups = laid.groups();
         for (st, glyphs) in laid.styles.iter().zip(&groups) {
             if !st.visible || glyphs.is_empty() {
@@ -289,7 +287,7 @@ impl Renderer<'_> {
                 Paint::Current => Some(st.color),
                 _ => None,
             };
-            let size_dev = (effective_size(st.size) * ctm.sx * 64.0).floor() / 64.0;
+            let size_dev = (effective_size(st.size) * ctm.sy * 64.0).floor() / 64.0;
             let Some(color) = solid.filter(|_| upright && size_dev > 0.0 && size_dev <= 1024.0)
             else {
                 if let Some(p) = self.glyph_path(&laid, glyphs) {
@@ -310,7 +308,7 @@ impl Renderer<'_> {
                 }
                 let xq = glyph::quantize(ctm.sx * g.x + ctm.tx);
                 let yq = (ctm.sy * g.y + ctm.ty).round();
-                let Some(b) = glyph::bitmap(f, g.glyph, size_dev, xq) else {
+                let Some(b) = glyph::bitmap(f, g.glyph, size_dev, stretch, xq) else {
                     continue;
                 };
                 self.budget.spend(u64::from(b.w) * u64::from(b.h))?;

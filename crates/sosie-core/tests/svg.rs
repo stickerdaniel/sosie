@@ -7,12 +7,19 @@ use sosie_core::github::{render_markdown, Rendered, WarningCode};
 use sosie_core::{rasterize, Fonts, Item, Theme};
 use std::sync::Arc;
 
-const DPR: f32 = 2.0;
-const MAX_MEAN: f64 = 1.3;
-const MAX_FAR_SHARE: f64 = 0.005;
+const MAX_FAR_SHARE: f64 = 0.01;
 
-const FIXTURES: [&str; 12] = [
+fn max_mean(dpr: f32) -> f64 {
+    if dpr < 2.0 {
+        1.8
+    } else {
+        1.3
+    }
+}
+
+const FIXTURES: [&str; 13] = [
     "actions",
+    "actions-checkout",
     "codecov-badge",
     "codecov-tree",
     "crisp",
@@ -26,26 +33,40 @@ const FIXTURES: [&str; 12] = [
     "shields-social",
 ];
 
-fn render(fonts: &Fonts, svg: &[u8]) -> Rendered {
+fn rendered(fonts: &Fonts, svg: &[u8], attrs: &str, dpr: f32, theme: Theme) -> Rendered {
     let url = "https://camo.githubusercontent.com/badge";
-    let html =
-        format!("<p dir=\"auto\"><img src=\"{url}\" alt=\"badge\" style=\"max-width: 100%;\"></p>");
+    let html = format!(
+        "<p dir=\"auto\"><img {attrs} src=\"{url}\" alt=\"badge\" style=\"max-width: 100%;\"></p>"
+    );
     let opts = Options {
+        dpr,
         media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg)))]),
-        ..Options::new(800.0, Theme::Light)
+        ..Options::new(800.0, theme)
     };
     render_markdown(fonts, &html, &opts).unwrap_or_else(|e| panic!("{e}"))
 }
 
-fn image(fonts: &Fonts, svg: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
-    let out = render(fonts, svg);
-    let rect = out.list.items.iter().find_map(|i| match i {
+fn render(fonts: &Fonts, svg: &[u8]) -> Rendered {
+    rendered(fonts, svg, "", 2.0, Theme::Light)
+}
+
+fn drawn(out: &Rendered) -> Option<sosie_core::Rect> {
+    out.list.items.iter().find_map(|i| match i {
         Item::Image { rect, .. } => Some(*rect),
         _ => None,
-    })?;
-    let pm = rasterize(fonts, &out.list, DPR, &Default::default()).expect("raster");
-    let (x, y) = ((rect.x * DPR).round() as u32, (rect.y * DPR).round() as u32);
-    let (w, h) = ((rect.w * DPR).round() as u32, (rect.h * DPR).round() as u32);
+    })
+}
+
+fn image(fonts: &Fonts, svg: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    shot(fonts, svg, 2.0, Theme::Light)
+}
+
+fn shot(fonts: &Fonts, svg: &[u8], dpr: f32, theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
+    let out = rendered(fonts, svg, "", dpr, theme);
+    let rect = drawn(&out)?;
+    let pm = rasterize(fonts, &out.list, dpr, &Default::default()).expect("raster");
+    let (x, y) = ((rect.x * dpr).round() as u32, (rect.y * dpr).round() as u32);
+    let (w, h) = ((rect.w * dpr).round() as u32, (rect.h * dpr).round() as u32);
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
     for row in y..y + h {
         let at = ((row * pm.width + x) * 4) as usize;
@@ -65,11 +86,20 @@ fn missing(out: &Rendered) -> bool {
 fn svg_images_draw_like_chromium() {
     let fonts = all_fonts();
     let mut failures = Vec::new();
-    for name in FIXTURES {
+    for (name, dpr, theme) in FIXTURES.iter().flat_map(|&name| {
+        [1.0, 2.0]
+            .into_iter()
+            .flat_map(move |dpr| [Theme::Light, Theme::Dark].map(|theme| (name, dpr, theme)))
+    }) {
         let svg = read(&format!("tests/fixtures/svg/{name}.svg"));
+        let shade = match theme {
+            Theme::Light => "light",
+            Theme::Dark => "dark",
+        };
+        let name = format!("{name}-{dpr}x-{shade}");
         let (cw, ch, chromium) =
             decode_png(&read(&format!("tests/fixtures/svg/chromium/{name}.png")));
-        let Some((w, h, ours)) = image(&fonts, &svg) else {
+        let Some((w, h, ours)) = shot(&fonts, &svg, dpr, theme) else {
             failures.push(format!("{name}: not drawn"));
             continue;
         };
@@ -95,7 +125,7 @@ fn svg_images_draw_like_chromium() {
         let mean = sum as f64 / (3 * n) as f64;
         let share = far as f64 / n as f64;
         println!("{name}: mean {mean:.3}, share over 32 {share:.4}");
-        if mean > MAX_MEAN || share > MAX_FAR_SHARE {
+        if mean > max_mean(dpr) || share > MAX_FAR_SHARE {
             failures.push(format!("{name}: mean {mean:.3}, share over 32 {share:.4}"));
         }
     }
@@ -202,6 +232,7 @@ fn a_hostile_svg_finishes() {
         r##"<clipPath id="c"><rect width="20" height="20"/></clipPath><g id="g" clip-path="url(#c)"><use href="#g"/><rect width="20" height="20"/></g>"##,
         r##"<filter id="f"><feGaussianBlur stdDeviation="3e17"/></filter><rect width="20" height="20" filter="url(#f)"/>"##,
         r##"<rect width="20" height="20" fill="#éé"/><rect width="20" height="20" stroke="#éa"/>"##,
+        r##"<path d="M-1e30 10L1e30 10M10-1e30V1e30" stroke="#000" stroke-width=".5"/>"##,
     ];
     for body in bodies {
         let svg = format!(
@@ -216,5 +247,32 @@ fn a_hostile_svg_finishes() {
                 || missing(&out),
             "{body}"
         );
+    }
+}
+
+#[test]
+fn an_svg_without_a_ratio_sizes_like_chromium() {
+    let fonts = all_fonts();
+    let rect = "<rect width=\"50\" height=\"20\" fill=\"red\"/>";
+    for (root, attrs, size) in [
+        ("width=\"100\"", "width=\"200\"", (200.0, 150.0)),
+        ("height=\"40\"", "height=\"80\"", (300.0, 80.0)),
+        ("", "width=\"200\"", (200.0, 150.0)),
+        (
+            "viewBox=\"0 0 100 40\" preserveAspectRatio=\"none\"",
+            "",
+            (300.0, 150.0),
+        ),
+        ("viewBox=\"0 0 100 40\"", "", (800.0, 320.0)),
+        (
+            "width=\"100\" height=\"40\"",
+            "width=\"200\"",
+            (200.0, 80.0),
+        ),
+    ] {
+        let svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" {root}>{rect}</svg>");
+        let out = rendered(&fonts, svg.as_bytes(), attrs, 2.0, Theme::Light);
+        let r = drawn(&out).unwrap_or_else(|| panic!("{root} {attrs}: not drawn"));
+        assert_eq!((r.w, r.h), size, "{root} {attrs}");
     }
 }

@@ -274,11 +274,17 @@ fn prepare(edges: &[Edge], h: f32) -> Vec<Seg> {
 }
 
 fn collect_edges(path: &Path, out: &mut Vec<Edge>) {
+    let close = |out: &mut Vec<Edge>, cur: Point, start: Point| {
+        if (cur.x, cur.y) != (start.x, start.y) {
+            out.push((cur.x, cur.y, start.x, start.y));
+        }
+    };
     let mut cur = Point::zero();
     let mut start = Point::zero();
     for seg in path.segments() {
         match seg {
             PathSegment::MoveTo(p) => {
+                close(out, cur, start);
                 cur = p;
                 start = p;
             }
@@ -295,11 +301,12 @@ fn collect_edges(path: &Path, out: &mut Vec<Edge>) {
                 cur = p3;
             }
             PathSegment::Close => {
-                out.push((cur.x, cur.y, start.x, start.y));
+                close(out, cur, start);
                 cur = start;
             }
         }
     }
+    close(out, cur, start);
 }
 
 fn dist_to_line(p: Point, a: Point, b: Point) -> f32 {

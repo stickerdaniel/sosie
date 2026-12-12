@@ -375,8 +375,7 @@ impl<'a> Renderer<'a> {
             }
             return Ok(());
         }
-        let mut layer = Canvas::new(canvas.w, canvas.h);
-        self.budget.hold(layer.bytes())?;
+        let mut layer = Canvas::reserve(canvas.w, canvas.h, self.budget)?;
         self.budget
             .spend(u64::from(canvas.w) * u64::from(canvas.h))?;
         self.content(id, tag, style, ctm, &mut layer, None)?;
@@ -495,7 +494,15 @@ impl<'a> Renderer<'a> {
                 self.source(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)
             {
                 self.budget.spend(dash_cost(p, &style.dash))?;
-                if let Some(dev) = self.stroke(p, style, ctm) {
+                let (wx, wy) = (
+                    style.stroke_width * ctm.sx.hypot(ctm.ky),
+                    style.stroke_width * ctm.kx.hypot(ctm.sy),
+                );
+                if !style.crisp && wx <= 1.0 && wy <= 1.0 {
+                    if let Some(dev) = self.dashed(p, style, ctm).and_then(|d| d.transform(ctm)) {
+                        canvas.hairline(&dev, (wx + wy) / 2.0, clip, src.as_ref(), self.budget)?;
+                    }
+                } else if let Some(dev) = self.stroke(p, style, ctm) {
                     canvas.fill(
                         &dev,
                         FillRule::Winding,
@@ -510,16 +517,21 @@ impl<'a> Renderer<'a> {
         Ok(())
     }
 
-    fn stroke(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
+    fn dashed(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
         let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
         let mut dash = style.dash.clone();
         if dash.len() % 2 == 1 {
             dash.extend_from_slice(&style.dash);
         }
-        let dashed = match StrokeDash::new(dash, style.dash_offset) {
-            Some(d) => p.dash(&d, res)?,
-            None => p.clone(),
-        };
+        match StrokeDash::new(dash, style.dash_offset) {
+            Some(d) => p.dash(&d, res),
+            None => Some(p.clone()),
+        }
+    }
+
+    fn stroke(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
+        let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
+        let dashed = self.dashed(p, style, ctm)?;
         let stroke = Stroke {
             width: style.stroke_width,
             miter_limit: style.miter,
@@ -798,9 +810,10 @@ impl<'a> Renderer<'a> {
         bbox: Option<Rect>,
         canvas: &Canvas,
     ) -> Result<Clip, ImageError> {
-        let mut out = Clip(vec![0; canvas.w as usize * canvas.h as usize]);
-        self.budget.hold(out.0.len() as u64)?;
-        self.budget.spend(out.0.len() as u64)?;
+        let size = canvas.w as usize * canvas.h as usize;
+        self.budget.hold(size as u64)?;
+        self.budget.spend(size as u64)?;
+        let mut out = Clip(vec![0; size]);
         let Some(mut space) = self.units_space(id, "clipPathUnits", ctm, bbox) else {
             return Ok(out);
         };
@@ -914,8 +927,7 @@ impl<'a> Renderer<'a> {
         let Some(space) = self.units_space(id, "maskContentUnits", ctm, bbox) else {
             return Ok(Clip(vec![0; size]));
         };
-        let mut layer = Canvas::new(canvas.w, canvas.h);
-        self.budget.hold(layer.bytes())?;
+        let mut layer = Canvas::reserve(canvas.w, canvas.h, self.budget)?;
         let svg = self.svg;
         let base = Style::default().cascade(|p| svg.value(id, p));
         for &k in svg.tree.children(id) {

@@ -15,7 +15,7 @@ pub(crate) const MAX_WORK: u64 = 1 << 28;
 pub(crate) const MAX_VISITS: u64 = 1 << 17;
 const MAX_IMAGE_DEPTH: usize = 2;
 const MAX_CASCADE: usize = 1 << 20;
-const BYTE_WORK: u64 = 16;
+pub(crate) const BYTE_WORK: u64 = 16;
 
 pub(crate) struct Svg {
     tree: Tree,
@@ -74,26 +74,65 @@ pub(crate) fn is_svg(bytes: &[u8]) -> bool {
     }
 }
 
+fn document(bytes: &[u8], limits: &Limits) -> Result<(Tree, NodeId), ImageError> {
+    limits.image_bytes(bytes.len())?;
+    if !is_svg(bytes) {
+        return Err(ImageError::Unsupported);
+    }
+    let text = String::from_utf8_lossy(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes));
+    let tree = html::parse(&text, limits.max_nesting).map_err(|depth| {
+        ImageError::Limit(LimitError::Nesting {
+            depth,
+            max: limits.max_nesting,
+        })
+    })?;
+    let root = tree
+        .children(Tree::ROOT)
+        .iter()
+        .copied()
+        .find(|&k| tree.name(k).is_some())
+        .filter(|&k| tree.name(k) == Some("svg"))
+        .ok_or(ImageError::Unsupported)?;
+    Ok((tree, root))
+}
+
+fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
+    let v = style::numbers(tree.attr(id, "viewBox")?)?;
+    (v.len() == 4 && v[2] > 0.0 && v[3] > 0.0).then(|| [v[0], v[1], v[2], v[3]])
+}
+
+fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
+    let size = |name: &str| {
+        tree.attr(root, name)
+            .filter(|v| !v.trim().ends_with('%'))
+            .and_then(|v| style::length(v, 16.0, 0.0))
+            .filter(|v| *v >= 0.0)
+    };
+    let (width, height) = (size("width"), size("height"));
+    let stretched = tree
+        .attr(root, "preserveAspectRatio")
+        .and_then(|v| v.split_ascii_whitespace().next())
+        == Some("none");
+    let ratio = match (width, height, view_box(tree, root)) {
+        (Some(w), Some(h), _) if h > 0.0 => Some(w / h),
+        (_, _, Some(vb)) if !stretched => Some(vb[2] / vb[3]),
+        _ => None,
+    };
+    Intrinsic {
+        width,
+        height,
+        ratio,
+    }
+}
+
 impl Svg {
+    pub fn measure(bytes: &[u8], limits: &Limits) -> Result<Intrinsic, ImageError> {
+        let (tree, root) = document(bytes, limits)?;
+        Ok(intrinsic(&tree, root))
+    }
+
     pub fn parse(bytes: &[u8], limits: &Limits) -> Result<Svg, ImageError> {
-        limits.image_bytes(bytes.len())?;
-        if !is_svg(bytes) {
-            return Err(ImageError::Unsupported);
-        }
-        let text = String::from_utf8_lossy(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes));
-        let tree = html::parse(&text, limits.max_nesting).map_err(|depth| {
-            ImageError::Limit(LimitError::Nesting {
-                depth,
-                max: limits.max_nesting,
-            })
-        })?;
-        let root = tree
-            .children(Tree::ROOT)
-            .iter()
-            .copied()
-            .find(|&k| tree.name(k).is_some())
-            .filter(|&k| tree.name(k) == Some("svg"))
-            .ok_or(ImageError::Unsupported)?;
+        let (tree, root) = document(bytes, limits)?;
         let mut ids = HashMap::new();
         let mut rules = Vec::new();
         let mut decls = Vec::new();
@@ -210,29 +249,11 @@ impl Svg {
     }
 
     fn view_box(&self, id: NodeId) -> Option<[f32; 4]> {
-        let v = style::numbers(self.tree.attr(id, "viewBox")?)?;
-        (v.len() == 4 && v[2] > 0.0 && v[3] > 0.0).then(|| [v[0], v[1], v[2], v[3]])
+        view_box(&self.tree, id)
     }
 
     pub fn intrinsic(&self) -> Intrinsic {
-        let size = |name: &str| {
-            self.tree
-                .attr(self.root, name)
-                .filter(|v| !v.trim().ends_with('%'))
-                .and_then(|v| style::length(v, 16.0, 0.0))
-                .filter(|v| *v >= 0.0)
-        };
-        let (width, height) = (size("width"), size("height"));
-        let ratio = match (width, height, self.view_box(self.root)) {
-            (Some(w), Some(h), _) if h > 0.0 => Some(w / h),
-            (_, _, Some(vb)) => Some(vb[2] / vb[3]),
-            _ => None,
-        };
-        Intrinsic {
-            width,
-            height,
-            ratio,
-        }
+        intrinsic(&self.tree, self.root)
     }
 }
 

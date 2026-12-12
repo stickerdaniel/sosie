@@ -14,6 +14,7 @@
     <use href="#tri" fill="#fff"/>
   </g>
   <polygon id="star" points="80,4 84,15 96,15 86,22 90,34 80,27 70,34 74,22 64,15 76,15" stroke="#9a6700" stroke-linejoin="round"/>
-  <path d="M100 8a8 8 0 1 0 16 0a8 8 0 1 0-16 0zM104 8a4 4 0 1 1 8 0a4 4 0 1 1-8 0z" fill="#8250df" fill-rule="evenodd"/>
+  <path d="M100 8a8 8 0 1 0 16 0a8 8 0 1 0-16 0zM104 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0z" fill="#8250df" fill-rule="evenodd"/>
+  <path d="M100 24l4-7h8M108 24l4-7h8" fill="#bf3989"/>
   <polyline points="100,36 106,26 112,34 118,24" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linejoin="bevel"/>
 </svg>

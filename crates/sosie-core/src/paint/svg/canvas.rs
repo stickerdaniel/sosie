@@ -108,6 +108,11 @@ impl Canvas {
         self.px.len() as u64
     }
 
+    pub fn reserve(w: u32, h: u32, budget: &mut Budget) -> Result<Canvas, ImageError> {
+        budget.hold(u64::from(w) * u64::from(h) * 4)?;
+        Ok(Canvas::new(w, h))
+    }
+
     pub fn region(&self, path: &Path) -> Option<Region> {
         let b = path.bounds();
         let left = b.left().floor().max(0.0);
@@ -145,9 +150,10 @@ impl Canvas {
         rule: FillRule,
         budget: &mut Budget,
     ) -> Result<Clip, ImageError> {
-        let mut out = vec![0u8; self.w as usize * self.h as usize];
-        budget.hold(out.len() as u64)?;
-        budget.spend(out.len() as u64)?;
+        let size = self.w as usize * self.h as usize;
+        budget.hold(size as u64)?;
+        budget.spend(size as u64)?;
+        let mut out = vec![0u8; size];
         if let Some((r, cov)) = self.coverage(path, rule, budget)? {
             for y in 0..r.h as usize {
                 let at = (r.top as usize + y) * self.w as usize + r.left as usize;
@@ -183,7 +189,96 @@ impl Canvas {
         let Some((r, cov)) = self.coverage(path, rule, budget)? else {
             return Ok(());
         };
+        if crisp {
+            self.blend(&r, &cov, |c| if c >= 128 { 255 } else { 0 }, clip, src);
+        } else {
+            self.blend(&r, &cov, |c| c, clip, src);
+        }
+        Ok(())
+    }
+
+    pub fn hairline(
+        &mut self,
+        path: &Path,
+        alpha: f32,
+        clip: Option<&Clip>,
+        src: &dyn Source,
+        budget: &mut Budget,
+    ) -> Result<(), ImageError> {
+        let lines = polyline(path);
+        budget.spend(lines.len() as u64)?;
+        let b = path.bounds();
+        let left = (b.left().floor() - 1.0).max(0.0);
+        let top = (b.top().floor() - 1.0).max(0.0);
+        let right = (b.right().ceil() + 1.0).min(self.w as f32);
+        let bottom = (b.bottom().ceil() + 1.0).min(self.h as f32);
+        if right <= left || bottom <= top {
+            return Ok(());
+        }
+        let r = Region {
+            left: left as i64,
+            top: top as i64,
+            w: (right - left) as u32,
+            h: (bottom - top) as u32,
+        };
+        let size = r.w as usize * r.h as usize;
+        budget.hold(size as u64)?;
+        budget.spend(size as u64)?;
+        let mut cov = vec![0u8; size];
+        let mut add = |x: f32, y: f32, c: f32| {
+            let (px, py) = (x as i64 - r.left, y as i64 - r.top);
+            if (0..r.w as i64).contains(&px) && (0..r.h as i64).contains(&py) {
+                let i = (py * r.w as i64 + px) as usize;
+                cov[i] = cov[i].saturating_add((c * alpha * 255.0).round() as u8);
+            }
+        };
+        for (a, b) in lines {
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let along_x = dx.abs() >= dy.abs();
+            let (a, b, d, slope) = if along_x {
+                let (a, b) = if a.x <= b.x { (a, b) } else { (b, a) };
+                (a, b, b.x - a.x, if dx == 0.0 { 0.0 } else { dy / dx })
+            } else {
+                let (a, b) = if a.y <= b.y { (a, b) } else { (b, a) };
+                (a, b, b.y - a.y, dx / dy)
+            };
+            if d <= 0.0 {
+                continue;
+            }
+            let (lo, hi) = if along_x {
+                (r.left as f32, (r.left + r.w as i64) as f32)
+            } else {
+                (r.top as f32, (r.top + r.h as i64) as f32)
+            };
+            let (start, end) = if along_x { (a.x, b.x) } else { (a.y, b.y) };
+            let (first, last) = (start.max(lo).floor() as i64, end.min(hi).ceil() as i64);
+            budget.spend(last.saturating_sub(first).max(0) as u64)?;
+            for i in first..last {
+                let i = i as f32;
+                let (c0, c1) = (start.max(i), end.min(i + 1.0));
+                if c1 <= c0 {
+                    continue;
+                }
+                let len = c1 - c0;
+                let mid = (c0 + c1) / 2.0;
+                let cross = if along_x {
+                    a.y + slope * (mid - a.x)
+                } else {
+                    a.x + slope * (mid - a.y)
+                } - 0.5;
+                let row = cross.floor();
+                let f = cross - row;
+                if along_x {
+                    add(i, row, (1.0 - f) * len);
+                    add(i, row + 1.0, f * len);
+                } else {
+                    add(row, i, (1.0 - f) * len);
+                    add(row + 1.0, i, f * len);
+                }
+            }
+        }
         self.blend(&r, &cov, |c| c, clip, src);
+        budget.release(size as u64);
         Ok(())
     }
 
@@ -302,6 +397,59 @@ impl Canvas {
         }
         Ok(())
     }
+}
+
+fn polyline(path: &Path) -> Vec<(Point, Point)> {
+    const STEPS: u32 = 16;
+    let mut out = Vec::new();
+    let (mut cur, mut start) = (Point::zero(), Point::zero());
+    for seg in path.segments() {
+        let to = match seg {
+            PathSegment::MoveTo(p) => {
+                (cur, start) = (p, p);
+                continue;
+            }
+            PathSegment::LineTo(p) => {
+                out.push((cur, p));
+                p
+            }
+            PathSegment::QuadTo(c, p) => {
+                let mut last = cur;
+                for k in 1..=STEPS {
+                    let t = k as f32 / STEPS as f32;
+                    let u = 1.0 - t;
+                    let q = Point::from_xy(
+                        u * u * cur.x + 2.0 * u * t * c.x + t * t * p.x,
+                        u * u * cur.y + 2.0 * u * t * c.y + t * t * p.y,
+                    );
+                    out.push((last, q));
+                    last = q;
+                }
+                p
+            }
+            PathSegment::CubicTo(c1, c2, p) => {
+                let mut last = cur;
+                for k in 1..=STEPS {
+                    let t = k as f32 / STEPS as f32;
+                    let u = 1.0 - t;
+                    let (w0, w1, w2, w3) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+                    let q = Point::from_xy(
+                        w0 * cur.x + w1 * c1.x + w2 * c2.x + w3 * p.x,
+                        w0 * cur.y + w1 * c1.y + w2 * c2.y + w3 * p.y,
+                    );
+                    out.push((last, q));
+                    last = q;
+                }
+                p
+            }
+            PathSegment::Close => {
+                out.push((cur, start));
+                start
+            }
+        };
+        cur = to;
+    }
+    out
 }
 
 fn pixel_snapped(path: &Path) -> Option<Path> {

@@ -434,7 +434,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
                 grapheme(o).is_some_and(|k| self.icu[k])
             })?;
         Some((
-            grapheme(until).unwrap_or(g.len()),
+            ls + g[ls..].partition_point(|g| g.start < a + until),
             breaks.into_iter().filter_map(grapheme).collect(),
         ))
     }

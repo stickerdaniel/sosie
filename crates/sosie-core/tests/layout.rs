@@ -364,7 +364,11 @@ fn equal_adjacent_spans_shape_as_one_run() {
         OverflowWrap::Normal,
         Direction::Auto,
     );
-    for (whole, split) in [("AV", ["A", "V"]), ("مرحبا", ["م", "رحبا"])] {
+    for (whole, split) in [
+        ("AV", ["A", "V"]),
+        ("مرحبا", ["م", "رحبا"]),
+        ("👩‍💻", ["👩\u{200d}", "💻"]),
+    ] {
         let one = layout(&fonts, &p, &pieces(&[whole], WhiteSpace::Normal))
             .unwrap_or_else(|e| panic!("{e}"));
         let two = layout(&fonts, &p, &pieces(&split, WhiteSpace::Normal))

@@ -1515,6 +1515,35 @@ fn a_missing_emoji_draws_the_primary_box_without_replacing_its_neighbors() {
 }
 
 #[test]
+fn an_emoji_joiner_keeps_inline_code_on_its_own_side_of_the_boundary() {
+    let fonts = all_fonts();
+    let opts = opts();
+    let draw = |body: &str| {
+        let html = format!(r#"<p dir="auto">Result {body} after</p>"#);
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let pixels = rasterize(&fonts, &out.list, opts.dpr, &opts.limits).unwrap();
+        (pixels, out.report.warnings)
+    };
+    for emoji in ["🫪", "🙂"] {
+        for joined in [
+            format!("🙂\u{200d}<code class=\"notranslate\">{emoji}</code>"),
+            format!("<code>🙂\u{200d}</code>{emoji}"),
+            format!("<code>{emoji}</code>\u{200d}🙂"),
+        ] {
+            let (pixels, warnings) = draw(&joined);
+            let (separate, _) = draw(&joined.replace('\u{200d}', ""));
+            assert!(pixels == separate, "{joined}");
+            let expected = (emoji == "🫪").then_some("Common, 1 character");
+            assert_eq!(
+                coded(&warnings, WarningCode::GlyphMissing),
+                expected.as_slice(),
+                "{joined}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
     let fonts = all_fonts();
     let prefix = "a".repeat(50);

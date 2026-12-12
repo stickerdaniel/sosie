@@ -276,7 +276,7 @@ const OBJECT: char = '\u{fffc}';
 const ZWSP: char = '\u{200b}';
 const RESHAPES_PER_LINE: usize = 4;
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Style {
     family: FamilyList,
     primary: FaceId,
@@ -695,26 +695,39 @@ impl<'a> Para<'a> {
                 gap_before: 0.0,
             };
             let emoji = fonts.expect(part.face);
-            if emoji.is_emoji() {
+            if emoji.is_emoji() || b > se && crate::fonts::is_emoji_cluster(c) {
                 for (offset, ch) in c.char_indices() {
                     if is_default_ignorable(ch) || is_mark(ch) {
                         continue;
                     }
-                    let face = if emoji.covers(ch) {
+                    let span = span_of[a + offset];
+                    let st = &styles[span];
+                    let face = if !emoji.is_emoji() {
+                        st.primary
+                    } else if emoji.covers(ch) {
                         emoji.id
                     } else if st.primary == emoji.id {
                         fonts.primary(&FamilyList::default(), st.weight, st.italic)
                     } else {
                         st.primary
                     };
-                    if part.face != face && offset > 0 {
+                    let boundary = part.span != span && (st.pad > 0.0 || styles[part.span] != *st);
+                    if offset > 0 && (part.face != face || boundary) {
                         g.push(G {
                             end: a + offset,
-                            pad_after: 0.0,
+                            pad_after: if boundary { styles[part.span].pad } else { 0.0 },
                             ..part
                         });
                         part.start = a + offset;
-                        part.pad_before = 0.0;
+                        part.pad_before = if boundary { st.pad } else { 0.0 };
+                        if boundary {
+                            part.span = span;
+                            part.pad_after = if b == span_ranges[span].1 {
+                                st.pad
+                            } else {
+                                0.0
+                            };
+                        }
                         part.continues_grapheme = true;
                     }
                     part.face = face;

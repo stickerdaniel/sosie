@@ -103,7 +103,15 @@ impl Entry {
 const ROOT: &str = "#root";
 const ROW: &str = "#row";
 
-const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert"];
+const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "details"];
+const HEADING_PARENTS: &[&str] = &[
+    ROOT,
+    "li",
+    "blockquote",
+    "div.markdown-alert",
+    "details",
+    "summary",
+];
 const PROSE: &[&str] = &[
     ROOT,
     "li",
@@ -118,9 +126,33 @@ const TASK_FLOW: &[&str] = &[
     "li.task-list-item",
     "blockquote",
     "div.markdown-alert",
+    "details",
 ];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "del",
+    "s",
+    "strike",
+    "a",
+    "summary",
+];
+const BREAK: &[&str] = &[
+    ROOT,
     "p",
     "li",
     "li.task-list-item",
@@ -162,8 +194,9 @@ const TT_PARENTS: &[&str] = &[
     "strike",
     "a",
     "a.commit-link",
+    "summary",
 ];
-const PHRASE: &[&str] = &[ROOT, "p"];
+const PHRASE: &[&str] = &[ROOT, "p", "summary"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
 const ALIGN: &[&str] = &["left", "center", "right"];
 const CELL: &[(&str, Value)] = &[
@@ -230,6 +263,7 @@ use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
 const MEDIA: Expect = Expect::Conditional(WarningCode::MissingMedia);
 const PX: &str = "<px>";
+const RATIO: &str = "<ratio>";
 const IMAGE: &[(&str, Value)] = &[
     ("alt", Value::Text),
     ("src", Value::Url),
@@ -244,6 +278,9 @@ const IMAGE: &[(&str, Value)] = &[
             ("max-width", &["100%"]),
             ("height", &["auto"]),
             ("max-height", &[PX]),
+            ("aspect-ratio", &[RATIO]),
+            ("background-color", &["var(--bgcolor-muted)"]),
+            ("border-radius", &["6px"]),
         ]),
     ),
 ];
@@ -254,12 +291,24 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block()
         .shape(Shape::AlertTitle),
-    Entry::new("h1", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h2", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h3", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h4", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h5", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h6", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("h1", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h2", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h3", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h4", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h5", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h6", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
     Entry::new("ul", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("ul.contains-task-list", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR])
@@ -275,6 +324,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "details",
             "section.footnotes",
         ],
     )
@@ -303,6 +353,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "details",
             "div.highlight",
             "div.snippet-clipboard-content",
         ],
@@ -392,6 +443,12 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block(),
     Entry::new("markdown-accessiblity-table", Drawn, FLOW).block(),
+    Entry::new("details", Drawn, FLOW)
+        .attrs(&[BLOCK_DIR, ("open", Value::Text)])
+        .block(),
+    Entry::new("summary", Drawn, &["details"])
+        .attrs(&[BLOCK_DIR])
+        .block(),
     Entry::new(
         "table",
         Drawn,
@@ -400,6 +457,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "details",
             "markdown-accessiblity-table",
         ],
     )
@@ -523,7 +581,7 @@ const REGISTRY: &[Entry] = &[
     Entry::new("s", Drawn, INLINE),
     Entry::new("strike", Drawn, INLINE),
     Entry::new("tt", Drawn, TT_PARENTS),
-    Entry::new("br", Drawn, INLINE),
+    Entry::new("br", Drawn, BREAK),
     Entry::new(
         "code",
         Drawn,
@@ -548,6 +606,7 @@ const REGISTRY: &[Entry] = &[
             "strike",
             "a",
             "pre",
+            "summary",
         ],
     )
     .classes(&["notranslate"]),
@@ -555,6 +614,7 @@ const REGISTRY: &[Entry] = &[
         "a",
         Drawn,
         &[
+            ROOT,
             "p",
             "li",
             "li.task-list-item",
@@ -575,6 +635,7 @@ const REGISTRY: &[Entry] = &[
             "strike",
             "sup",
             "p.mb-0",
+            "summary",
         ],
     )
     .attrs(LINK),
@@ -618,7 +679,9 @@ const REGISTRY: &[Entry] = &[
         )
         .classes(&["x", "x-first", "x-last"])
     },
-    Entry::new("img", MEDIA, &["a", "picture"]).attrs(IMAGE),
+    Entry::new("img", MEDIA, &["a", "picture"])
+        .classes(&["js-gh-image-fallback"])
+        .attrs(IMAGE),
     Entry::new("img.emoji", MEDIA, INLINE).attrs(&[
         ("title", Value::Text),
         ("alt", Value::Text),
@@ -627,7 +690,7 @@ const REGISTRY: &[Entry] = &[
         ("height", Value::Integer),
         ("align", Value::Exact(&["absmiddle"])),
     ]),
-    Entry::new("themed-picture", MEDIA, &[ROOT, "p"])
+    Entry::new("themed-picture", MEDIA, &[ROOT, "p", "blockquote"])
         .attrs(&[("data-catalyst-inline", Value::Exact(&["true"]))]),
     Entry::new("picture", MEDIA, &["themed-picture"]),
     Entry::new("source", MEDIA, &["picture"]).attrs(&[
@@ -648,8 +711,6 @@ const REGISTRY: &[Entry] = &[
         ("id", Value::Text),
         ("aria-label", Value::Text),
     ]),
-    Entry::new("details", UNSUPPORTED, FLOW).block(),
-    Entry::new("summary", UNSUPPORTED, &["details"]).block(),
     Entry::new("kbd", UNSUPPORTED, PHRASE),
     Entry::new("math-renderer.js-inline-math", UNSUPPORTED, &["p"]).attrs(&[
         ("data-run-id", Value::Text),
@@ -767,6 +828,12 @@ fn is_px(v: &str) -> bool {
         .is_some_and(|n| n.is_finite() && n >= 0.0)
 }
 
+pub(crate) fn ratio(v: &str) -> Option<(f64, f64)> {
+    let (w, h) = v.split_once('/')?;
+    let (w, h) = (w.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?);
+    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some((w, h))
+}
+
 fn unreviewed(name: &str) -> String {
     format!("unreviewed:{name}")
 }
@@ -816,7 +883,10 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
         Some(Value::Style(allowed)) => {
             let reviewed = |p: &str, v: &str| {
                 allowed.iter().any(|(q, values)| {
-                    *q == p && (values.contains(&v) || (values.contains(&PX) && is_px(v)))
+                    *q == p
+                        && (values.contains(&v)
+                            || (values.contains(&PX) && is_px(v))
+                            || (values.contains(&RATIO) && ratio(v).is_some()))
                 })
             };
             if let Some((p, _)) = every_declaration(raw).find(|(p, v)| !reviewed(p, v)) {
@@ -831,6 +901,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                 .map(|(p, v)| {
                     if is_px(v) {
                         format!("{p}:{PX}")
+                    } else if ratio(v).is_some() {
+                        format!("{p}:{RATIO}")
                     } else {
                         format!("{p}:{v}")
                     }

@@ -181,6 +181,7 @@ fn inks(fonts: &Fonts, face: FaceId, size: f32, id: u32) -> bool {
         x: size,
         baseline: 2.0 * size,
         glyphs: vec![GlyphPos { id, x: 0.0, y: 0.0 }],
+        notdef: Vec::new(),
     });
     let pm = rasterize(fonts, &list, 1.0, &Limits::default()).unwrap_or_else(|e| panic!("{e}"));
     pm.rgba

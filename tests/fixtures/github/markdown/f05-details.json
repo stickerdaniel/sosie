@@ -1,7 +1,7 @@
 {
   "key": "f05-details",
-  "suite": "fallback",
-  "element": "details",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 8,

@@ -8,8 +8,7 @@ pub mod table;
 use output::{OutputError, Targets};
 use serde_json::json;
 use sosie_core::chart::NAME_WIDTH;
-use sosie_core::github::Impact;
-use sosie_core::github::{Instant, Options, Origin};
+use sosie_core::github::{Impact, Instant, Options, Origin, Report, WarningCode};
 use sosie_core::{
     chart, encode, rasterize, Chart, ChartError, Fonts, Format, LimitError, Limits, Pixmap,
     RenderError, Theme, WrappedName,
@@ -279,6 +278,12 @@ impl Fetch for LazyNet {
             .get_or_init(sosie_resolve_net::Net::from_env)
             .fetch(request)
     }
+
+    fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
+        self.0
+            .get_or_init(sosie_resolve_net::Net::from_env)
+            .fetch_all(requests)
+    }
 }
 
 pub fn run(
@@ -503,7 +508,7 @@ fn render_command(
     let (light, light_layout) = draw(&light_opts)?;
     let (dark, dark_layout) = draw(&dark_opts)?;
     write_images(&p.positionals[1], format, [light, dark], stdout)?;
-    let found = draw::findings(&s.resolved, [&light_layout.report, &dark_layout.report]);
+    let found = paired_findings(&s.resolved, &light_layout.report, &dark_layout.report);
     let mut stderr = io::stderr().lock();
     for f in &found {
         let _ = writeln!(stderr, "sosie: warning: {}", shown_finding(f));
@@ -514,6 +519,28 @@ fn render_command(
     } else {
         Status::Done
     })
+}
+
+fn paired_findings(resolved: &Resolved, light: &Report, dark: &Report) -> Vec<Finding> {
+    let mut found = draw::findings(resolved, [light, dark]);
+    for f in &mut found {
+        if f.code != WarningCode::GlyphMissing || f.origin != draw::Source::Render {
+            continue;
+        }
+        let present = |report: &Report| {
+            report
+                .warnings
+                .iter()
+                .any(|w| w.code == f.code && w.element == f.element)
+        };
+        let theme = match (present(light), present(dark)) {
+            (true, false) => "light",
+            (false, true) => "dark",
+            _ => continue,
+        };
+        f.element = format!("{theme}: {}", f.element);
+    }
+    found
 }
 
 fn shown_finding(f: &Finding) -> String {
@@ -529,9 +556,7 @@ fn shown_finding(f: &Finding) -> String {
 fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> Result<(), Error> {
     let s = surface(&p.positionals[0], stdin)?;
     let mut themes = serde_json::Map::new();
-    let mut reports = Vec::new();
-    let mut clipped = 0;
-    for (theme, label) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+    let mut describe = |theme, label: &str| -> Result<Report, Error> {
         let opts = options(p, theme)?;
         let layout = lay_out(&s, &opts)?;
         let (w, h) = (layout.list.width, layout.list.height);
@@ -543,11 +568,12 @@ fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) ->
                 "pixels": [(w * opts.dpr).round(), (h * opts.dpr).round()],
             }),
         );
-        clipped = layout.report.clipped_lines;
-        reports.push(layout.report);
-    }
+        Ok(layout.report)
+    };
+    let light = describe(Theme::Light, "light")?;
+    let dark = describe(Theme::Dark, "dark")?;
     let kind = s.resolved.kind();
-    let warnings: Vec<_> = draw::findings(&s.resolved, &reports)
+    let warnings: Vec<_> = paired_findings(&s.resolved, &light, &dark)
         .iter()
         .map(|f| {
             json!({
@@ -562,7 +588,7 @@ fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) ->
         "kind": kind,
         "themes": themes,
         "warnings": warnings,
-        "clippedLines": clipped,
+        "clippedLines": dark.clipped_lines,
         "resolve": s.resolved.cost(),
     });
     let text = serde_json::to_string_pretty(&report).map_err(|e| failure("stdout", e))?;

@@ -17,8 +17,8 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 111;
-const FALLBACK_FIXTURES: usize = 12;
+const PARITY_FIXTURES: usize = 112;
+const FALLBACK_FIXTURES: usize = 11;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
 const IMAGE_PAINT: f64 = 0.02;
@@ -237,7 +237,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_110_parity_and_12_fallback_bodies() {
+fn fixture_suites_hold_112_parity_and_11_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -348,6 +348,10 @@ fn headings_have_chromiums_bottom_padding() {
     ]);
 }
 
+fn measured<T>(found: &[T], tag: impl Fn(&T) -> &str) -> Vec<&T> {
+    found.iter().filter(|t| tag(t) != "summary").collect()
+}
+
 fn blocks_match_the_captures(keys: &[&str]) {
     let fonts = all_fonts();
     let all = fixtures();
@@ -362,9 +366,7 @@ fn blocks_match_the_captures(keys: &[&str]) {
                 ..f.options(cap.frame.w, theme(variant))
             };
             let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
-            let ours: Vec<(&str, f32, f32)> = out
-                .geometry
-                .blocks
+            let ours: Vec<(&str, f32, f32)> = measured(&out.geometry.blocks, |b| b.tag)
                 .iter()
                 .map(|b| (b.tag, b.rect.y, b.rect.h))
                 .collect();
@@ -504,14 +506,15 @@ fn page_fixtures_within_the_gates() {
                 ));
             }
             let theirs: Vec<&Block> = cap.blocks.iter().collect();
-            if theirs.len() != out.geometry.blocks.len() {
+            let ours = measured(&out.geometry.blocks, |b| b.tag);
+            if theirs.len() != ours.len() {
                 failures.push(format!(
                     "{key}: {} blocks against {}",
-                    out.geometry.blocks.len(),
+                    ours.len(),
                     theirs.len()
                 ));
             } else {
-                for (a, b) in out.geometry.blocks.iter().zip(&theirs) {
+                for (a, b) in ours.iter().zip(&theirs) {
                     let edges = [
                         (a.rect.x, b.rect.x),
                         (a.rect.y, b.rect.y),
@@ -570,14 +573,15 @@ fn page_fixtures_within_the_gates() {
                     ));
                 }
             }
-            if out.geometry.texts.len() != cap.texts.len() {
+            let texts = measured(&out.geometry.texts, |t| t.tag);
+            if texts.len() != cap.texts.len() {
                 failures.push(format!(
                     "{key}: {} text blocks against {}",
-                    out.geometry.texts.len(),
+                    texts.len(),
                     cap.texts.len()
                 ));
             } else {
-                for (a, b) in out.geometry.texts.iter().zip(&cap.texts) {
+                for (a, b) in texts.iter().zip(&cap.texts) {
                     let ours: Vec<String> = a.lines.iter().map(|l| normalize(&l.text)).collect();
                     let chrome: Vec<String> = b.lines.iter().map(|l| normalize(&l.text)).collect();
                     if ours != chrome {
@@ -937,6 +941,7 @@ fn commit_links_draw_like_github() {
                     x,
                     baseline,
                     glyphs,
+                    ..
                 } = item
                 else {
                     continue;
@@ -957,14 +962,23 @@ fn commit_links_draw_like_github() {
                 };
                 assert!(close(*size, want.0), "{at}: size {size}, GitHub {}", want.0);
                 assert_eq!(face.weight(), want.1, "{at}: weight at size {size}");
-                let underlined = out.list.items.iter().any(|u| {
-                    matches!(u, Item::Fill { shape, color: uc }
-                        if *uc == color
-                            && shape.rect.y > *baseline
-                            && shape.rect.y < baseline + size / 2.0
-                            && shape.rect.x <= x + first.x + 0.01
-                            && shape.rect.x + shape.rect.w >= x + last.x)
-                });
+                let pieces: Vec<sosie_core::Rect> = out
+                    .list
+                    .items
+                    .iter()
+                    .filter_map(|u| match u {
+                        Item::Fill { shape, color: uc }
+                            if *uc == color
+                                && shape.rect.y > *baseline
+                                && shape.rect.y < baseline + size / 2.0 =>
+                        {
+                            Some(shape.rect)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let underlined = pieces.iter().any(|r| r.x <= x + first.x + 0.01)
+                    && pieces.iter().any(|r| r.x + r.w >= x + last.x);
                 assert!(underlined, "{at}: no underline at size {size}");
             }
             let (mut boxes, mut text, mut shas) = (0, 0, 0);
@@ -2356,4 +2370,429 @@ fn a_permalink_snippet_paints_nothing_right_of_its_code_column() {
         inked.len(),
         &inked[..inked.len().min(8)]
     );
+}
+
+#[derive(Deserialize)]
+struct Panels {
+    cases: Vec<Panel>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Panel {
+    key: String,
+    body_html: String,
+    github: BTreeMap<String, BTreeMap<String, PanelPage>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PanelPage {
+    page_y: f32,
+    body_width: f32,
+    height: f32,
+    blocks: Vec<Block>,
+    summaries: Vec<PanelSummary>,
+}
+
+#[derive(Deserialize)]
+struct PanelSummary {
+    rect: Rect,
+    color: [u8; 3],
+    lines: Vec<Line>,
+    marker: Ink,
+}
+
+#[derive(Deserialize, Debug, Clone, Copy)]
+struct Ink {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    area: f32,
+    cx: f32,
+    cy: f32,
+    rows: f32,
+}
+
+const INK_COLUMNS: f32 = 12.0;
+
+fn bare(s: &str) -> String {
+    s.split_whitespace().collect()
+}
+const INK_EDGE: f32 = 0.5;
+const INK_AREA: f32 = 0.03;
+const INK_CENTROID: f32 = 0.1;
+const INK_COLOR: u8 = 3;
+
+fn ink(
+    rgba: &[u8],
+    width: u32,
+    at: (f32, f32),
+    size: (f32, f32),
+    color: [u8; 3],
+) -> Option<(Ink, [u8; 3])> {
+    let (x0, y0) = ((at.0 * DPR).round() as u32, (at.1 * DPR).round() as u32);
+    let (w, h) = ((size.0 * DPR) as u32, (size.1 * DPR).round() as u32);
+    let px = |x: u32, y: u32| {
+        let i = (((y0 + y) * width + x0 + x) * 4) as usize;
+        [rgba[i], rgba[i + 1], rgba[i + 2]]
+    };
+    let mut counts: BTreeMap<[u8; 3], usize> = BTreeMap::new();
+    for y in 0..h {
+        for x in 0..w {
+            *counts.entry(px(x, y)).or_default() += 1;
+        }
+    }
+    let bg = counts
+        .iter()
+        .max_by_key(|(_, n)| **n)
+        .map(|(c, _)| *c)
+        .unwrap();
+    let span: Vec<f32> = (0..3).map(|k| color[k] as f32 - bg[k] as f32).collect();
+    let norm: f32 = span.iter().map(|v| v * v).sum();
+    let (mut area, mut cx, mut cy) = (0.0, 0.0, 0.0);
+    let mut bounds: Option<[u32; 4]> = None;
+    let mut darkest = (0.0, bg);
+    for y in 0..h {
+        for x in 0..w {
+            let p = px(x, y);
+            let c = ((0..3)
+                .map(|k| (p[k] as f32 - bg[k] as f32) * span[k])
+                .sum::<f32>()
+                / norm)
+                .clamp(0.0, 1.0);
+            if c > darkest.0 {
+                darkest = (c, p);
+            }
+            if c <= 0.05 {
+                continue;
+            }
+            area += c;
+            cx += c * (x as f32 + 0.5);
+            cy += c * (y as f32 + 0.5);
+            let b = bounds.get_or_insert([x, y, x, y]);
+            *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+        }
+    }
+    let [bx0, by0, bx1, by1] = bounds?;
+    Some((
+        Ink {
+            x: bx0 as f32 / DPR,
+            y: by0 as f32 / DPR,
+            w: (bx1 - bx0 + 1) as f32 / DPR,
+            h: (by1 - by0 + 1) as f32 / DPR,
+            area: area / DPR / DPR,
+            cx: cx / area / DPR,
+            cy: cy / area / DPR,
+            rows: h as f32 / DPR,
+        },
+        darkest.1,
+    ))
+}
+
+#[test]
+fn details_panels_draw_like_github() {
+    let fonts = all_fonts();
+    let fixture: Panels = json("tests/fixtures/github/details.json");
+    let limits = Limits::default();
+    let mut checked = 0;
+    let mut failures: Vec<String> = Vec::new();
+    for case in &fixture.cases {
+        for (surface, variants) in &case.github {
+            for (variant, page) in variants {
+                let at = format!("{} {surface} {variant}", case.key);
+                let opts = Options {
+                    surface: match surface.as_str() {
+                        "issue" => Surface::Issue,
+                        "pull" => Surface::PullRequest,
+                        _ => Surface::PullRequestDescription,
+                    },
+                    page_y: page.page_y,
+                    origin: Origin::MarkdownEndpoint,
+                    ..Options::new(page.body_width, theme(variant))
+                };
+                let out = render_markdown(&fonts, &case.body_html, &opts)
+                    .unwrap_or_else(|e| panic!("{at}: {e}"));
+                if !out.report.warnings.is_empty() {
+                    failures.push(format!("{at}: {:?}", out.report.warnings));
+                }
+                let near = |a: f32, b: f32| (a - b).abs() <= 1.0 / 64.0;
+                if !near(out.report.height, page.height) {
+                    failures.push(format!(
+                        "{at}: height {} against {}",
+                        out.report.height, page.height
+                    ));
+                }
+                let ours: Vec<_> = out
+                    .geometry
+                    .blocks
+                    .iter()
+                    .filter(|b| b.tag != "td" && b.tag != "th")
+                    .map(|b| (b.tag, b.rect.x, b.rect.y, b.rect.w, b.rect.h))
+                    .collect();
+                let theirs: Vec<_> = page
+                    .blocks
+                    .iter()
+                    .map(|b| (b.tag.as_str(), b.rect.x, b.rect.y, b.rect.w, b.rect.h))
+                    .collect();
+                let same = ours.len() == theirs.len()
+                    && ours.iter().zip(&theirs).all(|(a, b)| {
+                        a.0 == b.0
+                            && near(a.1, b.1)
+                            && near(a.2, b.2)
+                            && (a.0 == "table" || near(a.3, b.3))
+                            && near(a.4, b.4)
+                    });
+                if !same {
+                    failures.push(format!("{at}: blocks {ours:?} against {theirs:?}"));
+                }
+                let lines: Vec<_> = out
+                    .geometry
+                    .texts
+                    .iter()
+                    .filter(|t| t.tag == "summary")
+                    .collect();
+                let mut list = out.list.clone();
+                list.height = list.height.ceil();
+                let pm =
+                    rasterize(&fonts, &list, DPR, &limits).unwrap_or_else(|e| panic!("{at}: {e}"));
+                let lift = (page.page_y * DPR).round() / DPR;
+                for s in &page.summaries {
+                    let Some(text) = lines.iter().find(|t| {
+                        t.lines.first().is_some_and(|l| {
+                            s.lines
+                                .first()
+                                .is_some_and(|m| bare(&l.text) == bare(&m.text))
+                        })
+                    }) else {
+                        failures.push(format!(
+                            "{at}: no summary drawn as {:?}",
+                            s.lines.first().map(|l| &l.text)
+                        ));
+                        continue;
+                    };
+                    let lined = text.lines.len() == s.lines.len()
+                        && text.lines.iter().zip(&s.lines).all(|(l, m)| {
+                            bare(&l.text) == bare(&m.text)
+                                && !l.text.starts_with(char::is_whitespace)
+                                && (l.x - m.x).abs() <= LINE_WIDTH
+                                && (l.width - m.w).abs() <= LINE_WIDTH
+                        });
+                    if !lined {
+                        let ours: Vec<_> =
+                            text.lines.iter().map(|l| (&l.text, l.x, l.width)).collect();
+                        let theirs: Vec<_> = s.lines.iter().map(|l| (&l.text, l.x, l.w)).collect();
+                        failures.push(format!("{at}: summary lines {ours:?} against {theirs:?}"));
+                    }
+                    let top = s.rect.y + page.page_y - lift;
+                    let Some((got, color)) = ink(
+                        &pm.rgba,
+                        pm.width,
+                        (s.rect.x, top),
+                        (INK_COLUMNS, s.marker.rows),
+                        s.color,
+                    ) else {
+                        failures.push(format!("{at}: no marker ink"));
+                        continue;
+                    };
+                    let want = s.marker;
+                    let inked = [
+                        (got.x, want.x),
+                        (got.y, want.y),
+                        (got.x + got.w, want.x + want.w),
+                        (got.y + got.h, want.y + want.h),
+                    ]
+                    .iter()
+                    .all(|(a, b)| (a - b).abs() <= INK_EDGE)
+                        && (got.area - want.area).abs() <= INK_AREA * want.area
+                        && (got.cx - want.cx).abs() <= INK_CENTROID
+                        && (got.cy - want.cy).abs() <= INK_CENTROID
+                        && (0..3).all(|k| color[k].abs_diff(s.color[k]) <= INK_COLOR);
+                    if !inked {
+                        failures.push(format!(
+                            "{at}: marker ink {got:?} in {color:?} against {want:?} in {:?}",
+                            s.color
+                        ));
+                    }
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} failures: {failures:#?}",
+        failures.len()
+    );
+    assert!(checked >= 3 * 4 * 12, "{checked} summaries");
+}
+
+#[test]
+fn content_in_a_closed_panel_is_no_loss() {
+    let fonts = all_fonts();
+    let panel = |open: &str| {
+        format!(
+            r#"<details{open}><summary>Keys</summary><p dir="auto">Press <kbd>Ctrl</kbd> <a href="https://example.com/a.png"><img src="https://example.com/a.png" alt="a"></a></p></details>"#
+        )
+    };
+    let lost = |html: &str| -> BTreeSet<(WarningCode, String)> {
+        render_markdown(&fonts, html, &Options::new(454.0, Theme::Light))
+            .unwrap()
+            .report
+            .warnings
+            .into_iter()
+            .filter(|w| w.code.impact() == Impact::Loss)
+            .map(|w| (w.code, w.element))
+            .collect()
+    };
+    assert_eq!(lost(&panel("")), BTreeSet::new());
+    assert_eq!(
+        lost(&panel(r#" open="""#)),
+        BTreeSet::from([
+            (WarningCode::UnsupportedElement, "kbd".to_string()),
+            (WarningCode::MissingMedia, "img".to_string()),
+        ])
+    );
+}
+
+#[test]
+fn a_closed_panel_paints_only_its_summary() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Dark);
+    let paint = |content: &str| {
+        render_markdown(
+            &fonts,
+            &format!("<details><summary>Release notes</summary>{content}</details>\n<p dir=\"auto\">After.</p>"),
+            &opts,
+        )
+        .unwrap()
+        .list
+    };
+    assert_eq!(
+        paint("\n<p dir=\"auto\">Hidden <strong>text</strong>.</p>\n<blockquote>\n<p dir=\"auto\">Quoted.</p>\n</blockquote>\n"),
+        paint("")
+    );
+}
+
+#[test]
+fn any_open_value_opens_the_panel_without_warnings() {
+    let fonts = all_fonts();
+    let panel = |open: &str| {
+        render_markdown(
+            &fonts,
+            &format!(r#"<details{open}><summary>Keys</summary><p dir="auto">Shown.</p></details>"#),
+            &Options::new(454.0, Theme::Light),
+        )
+        .unwrap()
+    };
+    let flag = panel(r#" open="""#);
+    for open in [r#" open="open""#, r#" open="false""#] {
+        let out = panel(open);
+        assert!(
+            out.report.warnings.is_empty(),
+            "{open}: {:?}",
+            out.report.warnings
+        );
+        assert_eq!(out.list, flag.list, "{open}");
+    }
+}
+
+#[derive(Deserialize)]
+struct CodeBlocks {
+    cases: Vec<CodeBlockCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CodeBlockCase {
+    key: String,
+    markdown_html: String,
+    body_html: String,
+    github: BTreeMap<String, BTreeMap<String, CodeBlockPage>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CodeBlockPage {
+    body_width: f32,
+    page_y: f32,
+    height: f32,
+    blocks: Vec<Block>,
+}
+
+#[test]
+fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
+    let fonts = all_fonts();
+    let fixture: CodeBlocks = json("tests/fixtures/github/code-blocks.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= CAPTURE_EDGE;
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for case in &fixture.cases {
+        for (surface, pages) in &case.github {
+            for (variant, page) in pages {
+                for (origin, html) in [
+                    (Origin::Posted, &case.body_html),
+                    (Origin::MarkdownEndpoint, &case.markdown_html),
+                ] {
+                    let at = format!("{} {surface} {variant} {origin:?}", case.key);
+                    let opts = Options {
+                        origin,
+                        page_y: page.page_y,
+                        surface: match surface.as_str() {
+                            "issue" => Surface::Issue,
+                            "pull" => Surface::PullRequest,
+                            _ => Surface::PullRequestDescription,
+                        },
+                        ..Options::new(page.body_width, theme(variant))
+                    };
+                    let out = render_markdown(&fonts, html, &opts)
+                        .unwrap_or_else(|e| panic!("{at}: {e}"));
+                    checked += 1;
+                    if !out.report.warnings.is_empty() {
+                        wrong.push(format!("{at}: {:?}", out.report.warnings));
+                    }
+                    let ours: Vec<_> = out
+                        .geometry
+                        .blocks
+                        .iter()
+                        .map(|b| (b.tag, b.rect.x, b.rect.y, b.rect.w, b.rect.h))
+                        .collect();
+                    let same = ours.len() == page.blocks.len()
+                        && ours.iter().zip(&page.blocks).all(|(a, b)| {
+                            let r = b.rect;
+                            a.0 == b.tag
+                                && near(a.1, r.x)
+                                && near(a.2, r.y)
+                                && near(a.3, r.w)
+                                && near(a.4, r.h)
+                        });
+                    if !same || !near(out.report.height, page.height) {
+                        wrong.push(format!(
+                            "{at}: height {} against {}, blocks {ours:?}",
+                            out.report.height, page.height
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(checked, 15 * 3 * 4 * 2);
+}
+
+#[test]
+fn blank_code_lines_add_no_text_or_width() {
+    let fonts = Fonts::new();
+    let opts = Options::new(454.0, Theme::Light);
+    let lines = |code: &str| {
+        let html = format!("<pre><code>{code}</code></pre>");
+        render_markdown(&fonts, &html, &opts)
+            .unwrap()
+            .geometry
+            .texts
+    };
+    assert!(lines("\n").is_empty());
+    assert!(lines("\n\n").is_empty());
+    assert_eq!(lines("line\n\n"), lines("line\n"));
 }

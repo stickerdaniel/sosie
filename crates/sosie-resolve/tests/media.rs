@@ -1,5 +1,6 @@
 use sosie_core::github::Options;
 use sosie_core::{Fonts, Item, Limits, Theme};
+use sosie_resolve::media::{MEDIA_STOP_BYTES, MEDIA_WAVE};
 use sosie_resolve::model::{
     Author, Event, Html, Image, MarkdownSurface, Origin, ReviewSurface, Thread, MAX_INPUT_BYTES,
 };
@@ -123,17 +124,63 @@ fn a_review_fetches_each_image_once_and_keeps_no_token() {
 }
 
 #[test]
-fn a_resolve_makes_at_most_twenty_media_requests() {
+fn a_body_with_104_images_loads_every_one() {
     let fetch = Fake::new(png);
-    let html: String = (0..25).map(|i| img(&format!("{CAMO}{i}"))).collect();
+    let html: String = (0..104).map(|i| img(&format!("{CAMO}{i}"))).collect();
     let out = with_media(markdown(html), &fetch, &NoCache);
-    assert_eq!(fetch.seen.borrow().len(), 20);
-    let loaded = out
+    assert_eq!(fetch.seen.borrow().len(), 104);
+    assert_eq!(out.images().len(), 104);
+    assert!(out
         .images()
         .values()
-        .filter(|i| matches!(i, Image::Loaded { .. }))
-        .count();
-    assert_eq!((loaded, out.images().len()), (20, 25));
+        .all(|i| matches!(i, Image::Loaded { .. })));
+}
+
+#[test]
+fn the_257th_image_is_not_requested() {
+    let fetch = Fake::new(png);
+    let html: String = (0..257).map(|i| img(&format!("{CAMO}{i}"))).collect();
+    let out = with_media(markdown(html), &fetch, &NoCache);
+    assert_eq!(fetch.seen.borrow().len(), 256);
+    assert!(!fetch.seen.borrow().contains(&format!("{CAMO}256")));
+    assert_eq!(
+        out.images().get(&format!("{CAMO}256")),
+        Some(&Image::Unfetched)
+    );
+}
+
+#[test]
+fn an_image_in_a_closed_details_panel_is_not_fetched() {
+    let fetch = Fake::new(png);
+    let html = format!(
+        "<details><summary>Logs</summary>{}</details><details open><summary>Shown</summary>{}</details>",
+        img(&format!("{CAMO}closed")),
+        img(&format!("{CAMO}open"))
+    );
+    with_media(markdown(html), &fetch, &NoCache);
+    assert_eq!(*fetch.seen.borrow(), [format!("{CAMO}open")]);
+}
+
+#[test]
+fn no_wave_starts_once_the_loaded_bytes_reach_the_threshold() {
+    struct Waves(RefCell<Vec<usize>>);
+    impl Fetch for Waves {
+        fn fetch(&self, _: &Request) -> Result<Response, FetchError> {
+            ok(&vec![0x89u8; MEDIA_STOP_BYTES / MEDIA_WAVE])
+        }
+        fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
+            self.0.borrow_mut().push(requests.len());
+            requests.iter().map(|r| self.fetch(r)).collect()
+        }
+    }
+    let fetch = Waves(RefCell::new(Vec::new()));
+    let html: String = (0..3 * MEDIA_WAVE)
+        .map(|i| img(&format!("{CAMO}{i}")))
+        .collect();
+    let out = with_media(markdown(html), &fetch, &NoCache);
+    assert_eq!(*fetch.0.borrow(), [MEDIA_WAVE]);
+    assert_eq!(out.images().len(), 3 * MEDIA_WAVE);
+    assert!(out.to_json().len() <= MAX_INPUT_BYTES);
 }
 
 #[test]
@@ -274,4 +321,25 @@ fn a_review_s_body_and_threads_share_one_retained_budget() {
         ..Limits::default()
     });
     assert_eq!(two.len(), 2);
+}
+
+#[test]
+fn images_in_a_closed_panel_leave_the_budget_to_visible_ones() {
+    let hidden: String = (0..20).map(|i| img(&format!("{CAMO}hidden-{i}"))).collect();
+    let visible = format!("{CAMO}visible");
+    let html = format!(
+        "<details><summary>Closed</summary>{hidden}</details><details open><summary>Open</summary>{}</details>",
+        img(&visible)
+    );
+    let fetch = Fake::new(png);
+    let out = with_media(markdown(html), &fetch, &NoCache);
+    assert_eq!(*fetch.seen.borrow(), [visible]);
+    let drawn = draw::layout(&out, &Fonts::new(), &Options::new(454.0, Theme::Light)).unwrap();
+    let images = drawn
+        .list
+        .items
+        .iter()
+        .filter(|i| matches!(i, Item::Image { .. }))
+        .count();
+    assert_eq!((images, drawn.report.warnings.len()), (1, 0));
 }

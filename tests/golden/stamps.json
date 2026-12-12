@@ -37,10 +37,15 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [],
-        "date": "2026-11-24",
+        "date": "2026-11-24"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
         "reference": {
           "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
           "host": "box-node-c33340a9fb983189",
@@ -88,10 +93,15 @@
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [],
-        "date": "2026-11-24",
+        "date": "2026-11-24"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
         "reference": {
           "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
           "host": "box-node-c33340a9fb983189",
@@ -132,12 +142,12 @@
       "capture": {
         "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
         "reference": {
-          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
-          "host": "box-node-c33340a9fb983189",
+          "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
+          "host": "box-node-8fef21db82a4143a",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-12T05:34:25.886Z"
+          "date": "2026-12-09T16:16:44.317Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [
@@ -152,10 +162,23 @@
           2
         ],
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [],
         "date": "2026-12-09"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": null
     },
@@ -182,12 +205,12 @@
       "capture": {
         "image": "sha256:7ec5d3b18fb2e007128d2beb25e85c2476f8bc4815b35fcd88d4e842577cb039",
         "reference": {
-          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
-          "host": "box-node-c33340a9fb983189",
+          "image": "sha256:7ec5d3b18fb2e007128d2beb25e85c2476f8bc4815b35fcd88d4e842577cb039",
+          "host": "box-node-4422583b0e677c41",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-12T05:34:25.886Z"
+          "date": "2026-12-05T22:56:58.737Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [
@@ -203,10 +226,23 @@
           3
         ],
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [],
         "date": "2026-12-05"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": null
     },
@@ -233,12 +269,12 @@
       "capture": {
         "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
         "reference": {
-          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
-          "host": "box-node-c33340a9fb983189",
-          "arch": "x86_64",
-          "container": "native",
+          "image": "sha256:ae2c7c99dce8399831dd8ba21e75cb9fbfaee72943b4dd18d84b90409a8b1287",
+          "host": "MacBook-Pro-10.local",
+          "arch": "arm64",
+          "container": "emulated",
           "browser": "141.0.7390.37",
-          "date": "2026-12-12T05:34:25.886Z"
+          "date": "2026-12-08T16:06:03.131Z"
         },
         "browser": "141.0.7390.37",
         "launchArgs": [
@@ -254,10 +290,23 @@
           3
         ],
         "fonts": {
-          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
         },
         "masks": [],
         "date": "2026-12-08"
+      },
+      "compatible": {
+        "fonts": {
+          "assets/fonts.lock.json#reference": "6a9abe42d2dde80ca1bac82b6f428370deb66137c874e4a046f3e72525efaaef"
+        },
+        "reference": {
+          "image": "sha256:7ec54be4db75efa40e990fc9795ce3b7a7bdd9acfb9ecb4f094ca5d26ab17cdf",
+          "host": "box-node-c33340a9fb983189",
+          "arch": "x86_64",
+          "container": "native",
+          "browser": "141.0.7390.37",
+          "date": "2026-12-12T05:34:25.886Z"
+        }
       },
       "bundle": null
     },
@@ -279,7 +328,7 @@
         "tests/fixtures/github/markdown/f02-alert.json": "c36cb019bea7d15d37bb62976c9cbef13d21b5bf3184fe65be428d9a2171942f",
         "tests/fixtures/github/markdown/f03-task-list.json": "71e48e7a0b7b445742224b6df3f4690cdb1a07d200a19c1c62ef9e7f5f7b4cf8",
         "tests/fixtures/github/markdown/f04-image.json": "814908edb0f9c6d792dee158818bc91b03141f9ebd66d3c9b72f820664f73b58",
-        "tests/fixtures/github/markdown/f05-details.json": "bd5492f9778ba464ecad8dbc5958c0f875a7c950529399497c18c8b5a8bde8d4",
+        "tests/fixtures/github/markdown/f05-details.json": "f1033e1af3d68f8f606c4b4ccae2a58a4e1f285bc7aa45f0b1a2d20bbf22e2c9",
         "tests/fixtures/github/markdown/f06-kbd.json": "76c172f07bc6077ee7f163f13ad7555b9b55822e7c4303300673c068190db698",
         "tests/fixtures/github/markdown/f07-math-inline.json": "93cf2f4a359e88d3eec12659c916cdfb1d2c8b67bb8b315c009b7fd04c6e2779",
         "tests/fixtures/github/markdown/f08-math-block.json": "ecdc9f3d1c94010cfde115de7d055650eb3fe82edba8110be024163599274b47",
@@ -990,7 +1039,7 @@
         "tests/fixtures/github/markdown/f02-alert.json": "c36cb019bea7d15d37bb62976c9cbef13d21b5bf3184fe65be428d9a2171942f",
         "tests/fixtures/github/markdown/f03-task-list.json": "71e48e7a0b7b445742224b6df3f4690cdb1a07d200a19c1c62ef9e7f5f7b4cf8",
         "tests/fixtures/github/markdown/f04-image.json": "814908edb0f9c6d792dee158818bc91b03141f9ebd66d3c9b72f820664f73b58",
-        "tests/fixtures/github/markdown/f05-details.json": "bd5492f9778ba464ecad8dbc5958c0f875a7c950529399497c18c8b5a8bde8d4",
+        "tests/fixtures/github/markdown/f05-details.json": "f1033e1af3d68f8f606c4b4ccae2a58a4e1f285bc7aa45f0b1a2d20bbf22e2c9",
         "tests/fixtures/github/markdown/f06-kbd.json": "76c172f07bc6077ee7f163f13ad7555b9b55822e7c4303300673c068190db698",
         "tests/fixtures/github/markdown/f07-math-inline.json": "93cf2f4a359e88d3eec12659c916cdfb1d2c8b67bb8b315c009b7fd04c6e2779",
         "tests/fixtures/github/markdown/f08-math-block.json": "ecdc9f3d1c94010cfde115de7d055650eb3fe82edba8110be024163599274b47",

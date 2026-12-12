@@ -209,13 +209,16 @@ function write() {
   const goldens = {};
   for (const [name, { logs, source, masks, ...rest }] of Object.entries(describe())) {
     const tag = lock.goldens[name];
-    let taken;
-    let compatible = old[name]?.compatible;
-    if (rest.class === "page") {
-      taken = option(source) ? pageCapture(option(source), masks) : old[name]?.capture;
-      compatible = option(source) ? undefined : verify ? { fonts: referenceFonts(), reference: verified(verify) } : compatible;
-    } else if (logs.every((l) => existsSync(l))) taken = capture(logs);
-    else taken = old[name] && { ...old[name].capture, fonts: referenceFonts(), ...(verify ? { reference: verified(verify) } : {}) };
+    let fresh;
+    if (source) {
+      const dir = option(source);
+      if (dir) fresh = pageCapture(dir, masks);
+    } else if (!verify && logs.every((l) => existsSync(l))) fresh = capture(logs);
+    const taken = fresh ?? old[name]?.capture;
+    let compatible;
+    if (!fresh) {
+      compatible = verify ? { fonts: referenceFonts(), reference: verified(verify) } : old[name]?.compatible;
+    }
     if (!taken) throw new Error(`${name}: no capture record; pass ${rest.class === "page" ? `${source} <dir>` : "the capture logs"}`);
     goldens[name] = { ...rest, capture: taken, ...(compatible ? { compatible } : {}), bundle: tag ? { tag, ...lock.bundles[tag] } : null };
   }

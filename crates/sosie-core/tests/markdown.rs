@@ -2402,6 +2402,7 @@ struct Ink {
     area: f32,
     cx: f32,
     cy: f32,
+    rows: f32,
 }
 
 const INK_COLUMNS: f32 = 12.0;
@@ -2420,7 +2421,7 @@ fn ink(
     at: (f32, f32),
     size: (f32, f32),
     color: [u8; 3],
-) -> (Ink, [u8; 3]) {
+) -> Option<(Ink, [u8; 3])> {
     let (x0, y0) = ((at.0 * DPR).round() as u32, (at.1 * DPR).round() as u32);
     let (w, h) = ((size.0 * DPR) as u32, (size.1 * DPR).round() as u32);
     let px = |x: u32, y: u32| {
@@ -2464,8 +2465,8 @@ fn ink(
             *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
         }
     }
-    let [bx0, by0, bx1, by1] = bounds.expect("marker ink");
-    (
+    let [bx0, by0, bx1, by1] = bounds?;
+    Some((
         Ink {
             x: bx0 as f32 / DPR,
             y: by0 as f32 / DPR,
@@ -2474,9 +2475,10 @@ fn ink(
             area: area / DPR / DPR,
             cx: cx / area / DPR,
             cy: cy / area / DPR,
+            rows: h as f32 / DPR,
         },
         darkest.1,
-    )
+    ))
 }
 
 #[test]
@@ -2502,14 +2504,8 @@ fn details_panels_draw_like_github() {
                 };
                 let out = render_markdown(&fonts, &case.body_html, &opts)
                     .unwrap_or_else(|e| panic!("{at}: {e}"));
-                let lost: Vec<_> = out
-                    .report
-                    .warnings
-                    .iter()
-                    .filter(|w| w.code.impact() == Impact::Loss)
-                    .collect();
-                if !lost.is_empty() {
-                    failures.push(format!("{at}: {lost:?}"));
+                if !out.report.warnings.is_empty() {
+                    failures.push(format!("{at}: {:?}", out.report.warnings));
                 }
                 let near = |a: f32, b: f32| (a - b).abs() <= 1.0 / 64.0;
                 if !near(out.report.height, page.height) {
@@ -2579,15 +2575,17 @@ fn details_panels_draw_like_github() {
                         let theirs: Vec<_> = s.lines.iter().map(|l| (&l.text, l.x, l.w)).collect();
                         failures.push(format!("{at}: summary lines {ours:?} against {theirs:?}"));
                     }
-                    let line = s.rect.h.min(21.0);
                     let top = s.rect.y + page.page_y - lift;
-                    let (got, color) = ink(
+                    let Some((got, color)) = ink(
                         &pm.rgba,
                         pm.width,
                         (s.rect.x, top),
-                        (INK_COLUMNS, line),
+                        (INK_COLUMNS, s.marker.rows),
                         s.color,
-                    );
+                    ) else {
+                        failures.push(format!("{at}: no marker ink"));
+                        continue;
+                    };
                     let want = s.marker;
                     let inked = [
                         (got.x, want.x),
@@ -2665,4 +2663,27 @@ fn a_closed_panel_paints_only_its_summary() {
         paint("\n<p dir=\"auto\">Hidden <strong>text</strong>.</p>\n<blockquote>\n<p dir=\"auto\">Quoted.</p>\n</blockquote>\n"),
         paint("")
     );
+}
+
+#[test]
+fn any_open_value_opens_the_panel_without_warnings() {
+    let fonts = all_fonts();
+    let panel = |open: &str| {
+        render_markdown(
+            &fonts,
+            &format!(r#"<details{open}><summary>Keys</summary><p dir="auto">Shown.</p></details>"#),
+            &Options::new(454.0, Theme::Light),
+        )
+        .unwrap()
+    };
+    let flag = panel(r#" open="""#);
+    for open in [r#" open="open""#, r#" open="false""#] {
+        let out = panel(open);
+        assert!(
+            out.report.warnings.is_empty(),
+            "{open}: {:?}",
+            out.report.warnings
+        );
+        assert_eq!(out.list, flag.list, "{open}");
+    }
 }

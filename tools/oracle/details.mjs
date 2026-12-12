@@ -27,7 +27,7 @@ function place({ id, surface, html }) {
   return true;
 }
 
-function measure() {
+function measure(columns) {
   const body = document.querySelector("[data-details]");
   if (!body) return null;
   const cs = getComputedStyle(body);
@@ -66,11 +66,25 @@ function measure() {
     }
     return out.map((l) => ({ text: l.text, x: f(l.left - left), w: f(l.right - l.left) }));
   };
+  const firstLine = (el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const at = n.data.search(/\S/);
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(n, at);
+      range.setEnd(n, at + 1);
+      const q = range.getClientRects()[0];
+      const box = el.getBoundingClientRect();
+      if (q) return (q.left - box.left < columns ? q.top : q.bottom) - box.top;
+    }
+    return px(getComputedStyle(el).lineHeight);
+  };
   const blocks = [...body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,hr,pre,div.highlight,table,details,summary")]
     .map((el) => ({ tag: el.tagName.toLowerCase(), ...rel(el.getBoundingClientRect()) }));
   const summaries = [...body.querySelectorAll("details > summary:first-of-type")]
     .filter((s) => !hidden(s))
-    .map((s) => ({ rect: rel(s.getBoundingClientRect()), line: px(getComputedStyle(s).lineHeight), color: rgb(getComputedStyle(s, "::marker").color), lines: lines(s) }));
+    .map((s) => ({ rect: rel(s.getBoundingClientRect()), line: firstLine(s), color: rgb(getComputedStyle(s, "::marker").color), lines: lines(s) }));
   return { bodyWidth: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), page: { x: left + scrollX, y: top + scrollY }, blocks, summaries };
 }
 
@@ -100,7 +114,7 @@ function marker(png, page, s) {
     box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)];
   }
   const css = (v) => +(v / DPR).toFixed(3);
-  return { x: css(box[0]), y: css(box[1]), w: css(box[2] - box[0] + 1), h: css(box[3] - box[1] + 1), area: +(area / DPR / DPR).toFixed(3), cx: css(cx / area), cy: css(cy / area) };
+  return { x: css(box[0]), y: css(box[1]), w: css(box[2] - box[0] + 1), h: css(box[3] - box[1] + 1), area: +(area / DPR / DPR).toFixed(3), cx: css(cx / area), cy: css(cy / area), rows: css(h) };
 }
 
 const fixture = JSON.parse(readFileSync(FIXTURE, "utf8"));
@@ -122,10 +136,10 @@ for (const [surface, url, target] of SURFACES) {
         if (attempt > ATTEMPTS) throw new Error(`${surface} ${variant} ${c.key}: the page kept replacing the body`);
         if (!(await page.evaluate(place, { ...target, html: c.bodyHtml }))) throw new Error(`${surface} ${variant}: no markdown-body`);
         await clipScrollers(page);
-        const first = await page.evaluate(measure);
+        const first = await page.evaluate(measure, MARKER_COLUMNS);
         await page.waitForTimeout(STABLE_MS);
         const shot = await page.screenshot({ fullPage: true, animations: "disabled", caret: "hide" });
-        const last = await page.evaluate(measure);
+        const last = await page.evaluate(measure, MARKER_COLUMNS);
         if (first && JSON.stringify(first) === JSON.stringify(last)) {
           read = last;
           png = PNG.sync.read(shot);

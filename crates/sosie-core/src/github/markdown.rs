@@ -1305,11 +1305,21 @@ impl<'a> Engine<'a> {
             decorations: Decorations::default(),
             shift: 0.0,
         });
+        let mut headings = Vec::new();
         match summary {
             Some(id) => {
                 self.record(id, Dispatch::Drawn);
                 for &k in self.tree.children(id) {
-                    self.inline(k, &ctx, &mut para);
+                    match self
+                        .tree
+                        .name(k)
+                        .and_then(|n| HEADING_TAGS.iter().position(|&h| h == n))
+                    {
+                        Some(level) => {
+                            headings.push(self.inline_heading(k, level, &ctx, w, &mut para)?)
+                        }
+                        None => self.inline(k, &ctx, &mut para),
+                    }
                 }
             }
             None => self.text(DEFAULT_SUMMARY, &ctx, &mut para),
@@ -1346,9 +1356,77 @@ impl<'a> Engine<'a> {
             });
         }
         self.record_lines("summary", &laid, x);
+        for heading in headings {
+            let Some(placed) = laid
+                .lines
+                .iter()
+                .flat_map(|l| &l.boxes)
+                .find(|b| b.inline == heading.at)
+            else {
+                continue;
+            };
+            let (hx, hy) = (x + placed.x, top + placed.y + heading.margin_top);
+            let index = self.open_box(heading.tag, hx, placed.width, hy);
+            self.paint(&heading.laid, &heading.para, hx, hy);
+            self.record_lines("summary", &heading.laid, hx);
+            self.geometry.blocks[index].rect.h = heading.laid.height;
+        }
         self.geometry.blocks[index].rect.h = laid.height;
         flow.y = top + laid.height;
         Ok(())
+    }
+
+    fn inline_heading(
+        &mut self,
+        id: NodeId,
+        level: usize,
+        parent: &Ctx,
+        w: f32,
+        para: &mut Para,
+    ) -> Result<InlineHeading, MarkdownError> {
+        self.record(id, Dispatch::Drawn);
+        let s = self.scale;
+        let r = &rules::HEADINGS[level];
+        let ctx = Ctx {
+            block: HEADING_TAGS[level],
+            size: r.size * s,
+            line_height: LineHeight::Factor(r.line_height / r.size),
+            weight: r.weight,
+            color: if level == 5 {
+                self.pal.h6
+            } else {
+                parent.color
+            },
+            ..parent.clone()
+        };
+        let mut inner = Para::default();
+        for &k in self.tree.children(id) {
+            self.inline(k, &ctx, &mut inner);
+        }
+        let laid = self.lay(&inner, &ctx, w, OverflowWrap::Anywhere)?;
+        let width = widest(&self.lay(&inner, &ctx, 1.0e6, OverflowWrap::Normal)?).min(w);
+        let below = laid.height - laid.lines.last().map_or(laid.height, |l| l.baseline);
+        let margin_top = rules::HEADING_MARGIN_TOP * s;
+        let at = para.inlines.len();
+        para.inlines.push(Inline::Box(InlineBox {
+            width,
+            height: margin_top + laid.height,
+            margin_left: 0.0,
+            margin_right: 0.0,
+            margin_bottom: r.margin_bottom * s,
+            rise: -below,
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            shift: 0.0,
+        });
+        Ok(InlineHeading {
+            at,
+            tag: HEADING_TAGS[level],
+            margin_top,
+            laid,
+            para: inner,
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3694,6 +3772,18 @@ fn clip_fill(item: Item, clip: Rect) -> Item {
         },
         other => other,
     }
+}
+
+fn widest(laid: &TextLayout) -> f32 {
+    laid.lines.iter().map(|l| l.advance).fold(0.0, f32::max)
+}
+
+struct InlineHeading {
+    at: usize,
+    tag: &'static str,
+    margin_top: f32,
+    laid: TextLayout,
+    para: Para,
 }
 
 const HEADING_TAGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];

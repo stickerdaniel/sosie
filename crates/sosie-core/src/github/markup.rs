@@ -104,6 +104,14 @@ const ROOT: &str = "#root";
 const ROW: &str = "#row";
 
 const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "details"];
+const HEADING_PARENTS: &[&str] = &[
+    ROOT,
+    "li",
+    "blockquote",
+    "div.markdown-alert",
+    "details",
+    "summary",
+];
 const PROSE: &[&str] = &[
     ROOT,
     "li",
@@ -250,12 +258,24 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block()
         .shape(Shape::AlertTitle),
-    Entry::new("h1", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h2", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h3", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h4", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h5", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("h6", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("h1", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h2", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h3", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h4", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h5", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("h6", Drawn, HEADING_PARENTS)
+        .attrs(&[BLOCK_DIR])
+        .block(),
     Entry::new("ul", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("ul.contains-task-list", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR])
@@ -388,7 +408,7 @@ const REGISTRY: &[Entry] = &[
         .block(),
     Entry::new("markdown-accessiblity-table", Drawn, FLOW).block(),
     Entry::new("details", Drawn, FLOW)
-        .attrs(&[BLOCK_DIR, ("open", Value::Flag)])
+        .attrs(&[BLOCK_DIR, ("open", Value::Text)])
         .block(),
     Entry::new("summary", Drawn, &["details"])
         .attrs(&[BLOCK_DIR])

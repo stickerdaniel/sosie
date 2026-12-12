@@ -275,3 +275,24 @@ fn a_review_s_body_and_threads_share_one_retained_budget() {
     });
     assert_eq!(two.len(), 2);
 }
+
+#[test]
+fn images_in_a_closed_panel_leave_the_budget_to_visible_ones() {
+    let hidden: String = (0..20).map(|i| img(&format!("{CAMO}hidden-{i}"))).collect();
+    let visible = format!("{CAMO}visible");
+    let html = format!(
+        "<details><summary>Closed</summary>{hidden}</details><details open><summary>Open</summary>{}</details>",
+        img(&visible)
+    );
+    let fetch = Fake::new(png);
+    let out = with_media(markdown(html), &fetch, &NoCache);
+    assert_eq!(*fetch.seen.borrow(), [visible]);
+    let drawn = draw::layout(&out, &Fonts::new(), &Options::new(454.0, Theme::Light)).unwrap();
+    let images = drawn
+        .list
+        .items
+        .iter()
+        .filter(|i| matches!(i, Item::Image { .. }))
+        .count();
+    assert_eq!((images, drawn.report.warnings.len()), (1, 0));
+}

@@ -1314,9 +1314,15 @@ impl<'a> Para<'a> {
                             .first()
                             .copied()
                             .unwrap_or(end);
-                        let mut missing = (g..j)
-                            .take_while(|&k| glyphs[k].cluster == gl.cluster)
-                            .filter(|&k| glyphs[k].id == 0);
+                        let cluster =
+                            (cluster_start..j).take_while(|&k| glyphs[k].cluster == gl.cluster);
+                        let emoji = face.is_emoji().then(|| {
+                            cluster
+                                .clone()
+                                .find(|&k| glyphs[k].id != 0 && face.has_bitmap(glyphs[k].id))
+                                .unwrap_or(cluster_start)
+                        });
+                        let mut missing = cluster.filter(|&k| glyphs[k].id == 0);
                         let mut glyph = g;
                         let mut chars = self.text[origin + c..origin + next].chars();
                         while let Some(ch) = if first.level % 2 == 1 {
@@ -1326,11 +1332,7 @@ impl<'a> Para<'a> {
                         } {
                             if !face.covers(ch) && !is_default_ignorable(ch) {
                                 glyph = missing.next().unwrap_or(glyph);
-                                let anchor = if face.is_emoji() && is_mark(ch) {
-                                    cluster_start
-                                } else {
-                                    glyph
-                                };
+                                let anchor = emoji.filter(|_| is_mark(ch)).unwrap_or(glyph);
                                 notdef.push(Notdef {
                                     ch,
                                     glyph: anchor - i,

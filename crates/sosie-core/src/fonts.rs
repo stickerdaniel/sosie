@@ -375,6 +375,12 @@ impl Face {
         self.strike_ppem.is_some()
     }
 
+    pub(crate) fn has_bitmap(&self, glyph: u32) -> bool {
+        BitmapStrikes::new(&self.font_ref())
+            .iter()
+            .any(|strike| strike.get(skrifa::GlyphId::new(glyph)).is_some())
+    }
+
     pub(crate) fn covers(&self, c: char) -> bool {
         ShaperFont::new(&self.font)
             .nominal_glyph(c as u32)

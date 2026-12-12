@@ -167,6 +167,14 @@ fn render_counts_only_missing_characters_visible_at_the_clip_edge() {
         ("374", 50, "🙂", None),
         ("360", 50, "🚲&#x0338;", None),
         ("374", 50, "🚲&#x0338;", Some("Inherited, 1 character")),
+        ("416", 50, " שלום 🚲&#x0338; שלום ", None),
+        (
+            "417",
+            50,
+            " שלום 🚲&#x0338; שלום ",
+            Some("Inherited, 1 character"),
+        ),
+        ("416", 50, " שלום 🚲&#x0338;&#x0301; שלום ", None),
         (
             "374",
             50,

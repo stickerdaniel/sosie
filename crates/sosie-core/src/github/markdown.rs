@@ -3259,20 +3259,37 @@ impl<'a> Engine<'a> {
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
         if loose {
-            for p in self.elements(li) {
-                if self.tree.name(p) != Some("p") {
+            let mut flow = Flow {
+                y: text_y,
+                margin: 0.0,
+            };
+            for k in self.elements(li) {
+                if self.tree.name(k) == Some("div") && self.tree.has_class(k, "Box") {
+                    self.permalink(k, &c, text_x, width, &mut flow, (false, false))?;
                     continue;
                 }
-                self.record(p, Dispatch::Drawn);
+                if self.tree.name(k) != Some("p") {
+                    continue;
+                }
+                self.record(k, Dispatch::Drawn);
                 c.block = "p";
-                let para = self.task_text(p, &c);
+                let para = self.task_text(k, &c);
                 let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
-                let at = self.open_box("p", text_x, width, text_y);
+                let top = if laid.height == 0.0 {
+                    flow.y + flow.margin
+                } else {
+                    self.resolve(&mut flow)
+                };
+                let at = self.open_box("p", text_x, width, top);
                 self.geometry.blocks[at].rect.h = laid.height;
-                self.paint(&laid, &para, text_x, text_y);
+                self.paint(&laid, &para, text_x, top);
                 self.record_lines("p", &laid, text_x);
-                text_y += laid.height + rules::PARAGRAPH_MARGIN * s;
+                if laid.height > 0.0 {
+                    flow.y = top + laid.height;
+                }
+                flow.margin = flow.margin.max(rules::PARAGRAPH_MARGIN * s);
             }
+            text_y = flow.y + flow.margin;
         } else {
             c.block = "task";
             let para = self.task_text(li, &c);

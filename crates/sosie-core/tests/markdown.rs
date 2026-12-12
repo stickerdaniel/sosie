@@ -1913,6 +1913,24 @@ fn output_above_the_pixel_limit_fails() {
 #[derive(Deserialize)]
 struct Permalinks {
     cases: Vec<PermalinkCase>,
+    tasks: PermalinkTask,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermalinkTask {
+    body_html: String,
+    github: BTreeMap<String, PermalinkTaskPage>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermalinkTaskPage {
+    body_width: f32,
+    #[serde(rename = "box")]
+    frame: PermalinkRect,
+    after: f32,
+    height: f32,
 }
 
 #[derive(Deserialize)]
@@ -2144,6 +2162,71 @@ fn permalink_snippets_draw_like_github() {
         }
     }
     assert_eq!(checked, 8);
+}
+
+#[test]
+fn permalink_snippets_in_task_items_draw_like_github() {
+    let fonts = all_fonts();
+    let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= 0.01;
+    let mut wrong = Vec::new();
+    for (surface, page) in &fixture.tasks.github {
+        let opts = Options {
+            origin: Origin::MarkdownEndpoint,
+            surface: match surface.as_str() {
+                "issue" => Surface::Issue,
+                "pull" => Surface::PullRequest,
+                _ => Surface::PullRequestDescription,
+            },
+            ..Options::new(page.body_width, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &fixture.tasks.body_html, &opts)
+            .unwrap_or_else(|e| panic!("{surface}: {e}"));
+        let lost: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .filter(|w| w.code.impact() == Impact::Loss)
+            .map(|w| &w.element)
+            .collect();
+        if !lost.is_empty() {
+            wrong.push(format!("{surface}: lost {lost:?}"));
+        }
+        let f = &page.frame;
+        let found = out.geometry.blocks.iter().find(|b| b.tag == "div.Box");
+        if !found.is_some_and(|b| {
+            near(b.rect.x, f.x) && near(b.rect.y, f.y) && near(b.rect.w, f.w) && near(b.rect.h, f.h)
+        }) {
+            wrong.push(format!(
+                "{surface}: box {:?}, GitHub {} {} {} {}",
+                found.map(|b| b.rect),
+                f.x,
+                f.y,
+                f.w,
+                f.h
+            ));
+        }
+        let after = out
+            .geometry
+            .blocks
+            .iter()
+            .find(|b| b.tag == "p" && b.rect.h > 0.0 && b.rect.y > f.y)
+            .map(|b| b.rect.y);
+        if !after.is_some_and(|y| near(y, page.after)) || !near(out.report.height, page.height) {
+            wrong.push(format!(
+                "{surface}: next paragraph at {after:?}, height {}, GitHub {} and {}",
+                out.report.height, page.after, page.height
+            ));
+        }
+        if out.geometry.checkboxes.len() != 1 {
+            wrong.push(format!(
+                "{surface}: {} checkboxes",
+                out.geometry.checkboxes.len()
+            ));
+        }
+    }
+    assert_eq!(fixture.tasks.github.len(), 3);
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]

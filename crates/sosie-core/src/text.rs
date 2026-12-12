@@ -287,6 +287,7 @@ struct Style {
     color: Rgba,
     ws: WhiteSpace,
     pad: f32,
+    empty: bool,
     tab: u32,
     background: Option<InlineBackground>,
     atom: Option<(usize, InlineBox)>,
@@ -426,6 +427,7 @@ fn resolve(fonts: &Fonts, s: &TextStyle) -> Style {
         color: s.color,
         ws: s.white_space,
         pad: s.background.map_or(0.0, |b| floor64(b.padding_x)),
+        empty: false,
         tab: s.tab_size,
         background: s.background,
         atom: None,
@@ -630,7 +632,7 @@ fn collapse(
 
 impl<'a> Para<'a> {
     fn new(fonts: &'a Fonts, para: &Paragraph, inlines: &[Inline]) -> Self {
-        let (text, span_of, styles) = collapse(inlines, &para.strut, fonts);
+        let (text, span_of, mut styles) = collapse(inlines, &para.strut, fonts);
         let mut span_ranges = vec![(usize::MAX, 0usize); styles.len()];
         for (b, &s) in span_of.iter().enumerate().take(text.len()) {
             span_ranges[s].0 = span_ranges[s].0.min(b);
@@ -642,7 +644,10 @@ impl<'a> Para<'a> {
             Direction::Auto => None,
         };
         let bidi = BidiInfo::new(&text, base);
-        let rtl_base = bidi.paragraphs.first().is_some_and(|p| p.level.is_rtl());
+        let rtl_base = bidi
+            .paragraphs
+            .first()
+            .map_or(para.direction == Direction::Rtl, |p| p.level.is_rtl());
         let mut levels = line_levels(&bidi);
         boundary_neutral_levels(&bidi, &mut levels);
         carriage_return_levels(&text, &span_of, &mut levels);
@@ -744,8 +749,9 @@ impl<'a> Para<'a> {
             g.push(part);
         }
         let n = g.len();
-        for (span, st) in styles.iter().enumerate() {
-            if span_ranges[span].0 == usize::MAX && st.pad > 0.0 {
+        for (span, st) in styles.iter_mut().enumerate() {
+            st.empty = span_ranges[span].0 == usize::MAX;
+            if st.empty && st.pad > 0.0 {
                 let k = g.partition_point(|x| x.span < span);
                 if let Some(next) = g.get_mut(k) {
                     next.gap_before += 2.0 * st.pad;
@@ -1181,13 +1187,6 @@ impl<'a> Para<'a> {
         }
     }
 
-    fn breaks(&self) -> Vec<breaker::Break> {
-        if self.g.is_empty() {
-            return Vec::new();
-        }
-        breaker::Breaker::new(self).run()
-    }
-
     fn line(&self, b: &breaker::Break, top: f32) -> Line {
         let (ls, le, spans) = (b.start, b.end, &b.spans);
         let t = self.trail(ls, le);
@@ -1414,10 +1413,44 @@ impl<'a> Para<'a> {
             }
         }
         let mut backgrounds = Vec::new();
+        let mut paint_background = |st: &Style, x0: f32, x1: f32| {
+            if let Some(bg) = st.background {
+                let face = self.fonts.expect(st.primary);
+                let (ascent, descent) = face.rounded_metrics(st.size, self.subpixel);
+                backgrounds.push(Background {
+                    x0: shift + x0,
+                    x1: shift + x1,
+                    ascent,
+                    descent,
+                    padding_y: bg.padding_y,
+                    radius: bg.radius,
+                    color: bg.color,
+                });
+            }
+        };
+        let mut empty = spans
+            .iter()
+            .copied()
+            .filter(|&s| self.styles[s].empty && self.styles[s].pad > 0.0)
+            .peekable();
         let mut segments = Vec::new();
         let mut k = ls;
         while k < t {
-            let span = self.g[k].span;
+            let first = &self.g[k];
+            let span = first.span;
+            let mut gap = first.gap_before;
+            while let Some(i) = empty.next_if(|&i| i < span) {
+                let st = &self.styles[i];
+                let width = 2.0 * st.pad;
+                let (left, right) = vpos[k - ls];
+                let x = if first.level % 2 == 1 {
+                    ceil64(right) + first.pad_before + gap - width
+                } else {
+                    left - first.pad_before - gap
+                };
+                paint_background(st, x, x + width);
+                gap -= width;
+            }
             let s = k;
             while k < t && self.g[k].span == span {
                 k += 1;
@@ -1436,25 +1469,27 @@ impl<'a> Para<'a> {
                     x1: shift + x1,
                 });
             }
-            if let Some(bg) = st.background {
-                let face = self.fonts.expect(st.primary);
-                let (ascent, descent) = face.rounded_metrics(st.size, self.subpixel);
+            if st.background.is_some() {
                 let x0 = (s..k).map(|j| vpos[j - ls].0).fold(f32::INFINITY, f32::min)
                     - self.g[s].pad_before;
                 let x1 = (s..k)
                     .map(|j| vpos[j - ls].1)
                     .fold(f32::NEG_INFINITY, f32::max)
                     + self.g[k - 1].pad_after;
-                backgrounds.push(Background {
-                    x0: shift + x0,
-                    x1: shift + x1,
-                    ascent,
-                    descent,
-                    padding_y: bg.padding_y,
-                    radius: bg.radius,
-                    color: bg.color,
-                });
+                paint_background(st, x0, x1);
             }
+        }
+        let mut advance = full;
+        for i in empty {
+            let st = &self.styles[i];
+            let width = 2.0 * st.pad;
+            let x = if self.rtl_base {
+                full - advance - width
+            } else {
+                advance - trim
+            };
+            paint_background(st, x, x + width);
+            advance += width;
         }
         let range = if le > ls {
             self.g[ls].start..self.g[le - 1].end
@@ -1468,7 +1503,7 @@ impl<'a> Para<'a> {
             height: above + below,
             baseline: top + above,
             ink_width,
-            advance: full,
+            advance,
             boxes,
             segments,
             runs,
@@ -1728,7 +1763,7 @@ pub fn layout(
     let mut p = Para::new(fonts, para, inlines);
     let mut lines = Vec::new();
     let mut top = 0.0f32;
-    let breaks = p.breaks();
+    let breaks = breaker::Breaker::new(&p).run();
     p.place_gaps(&breaks);
     for b in &breaks {
         let line = p.line(b, top);

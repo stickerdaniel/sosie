@@ -1990,6 +1990,32 @@ fn empty_inline_code_keeps_its_padding() {
 }
 
 #[test]
+fn empty_inline_code_paints_the_same_background_as_zero_width_text() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let pixels = |body: &str| {
+        let out = render_markdown(&fonts, body, &opts).unwrap();
+        rasterize(&fonts, &out.list, DPR, &Limits::default())
+            .unwrap()
+            .rgba
+    };
+    for body in [
+        r#"<p>Result 👩<code class="notranslate"></code>💻 after</p>"#,
+        "<p><code></code></p>",
+        "<p>a<code></code><code></code>b</p>",
+        "<p>אב<code></code>גד</p>",
+        "<p>edge<code></code><br><code></code>edge</p>",
+    ] {
+        let empty = pixels(body);
+        assert!(pixels_of(&empty, [240, 241, 242, 255]) > 0, "{body}");
+        assert!(
+            empty == pixels(&body.replace("</code>", "\u{200b}</code>")),
+            "{body}"
+        );
+    }
+}
+
+#[test]
 fn unsupported_elements_inside_pre_and_flattened_blocks_warn() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);

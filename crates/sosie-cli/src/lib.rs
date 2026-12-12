@@ -279,6 +279,12 @@ impl Fetch for LazyNet {
             .get_or_init(sosie_resolve_net::Net::from_env)
             .fetch(request)
     }
+
+    fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
+        self.0
+            .get_or_init(sosie_resolve_net::Net::from_env)
+            .fetch_all(requests)
+    }
 }
 
 pub fn run(

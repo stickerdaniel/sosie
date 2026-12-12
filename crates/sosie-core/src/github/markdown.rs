@@ -3778,7 +3778,8 @@ impl<'a> Engine<'a> {
         let Some(input) = self.checkbox_of(li) else {
             return self.task_bullet(li, ctx, level, (base, edge), y, prev_li, nested);
         };
-        let as_li = level.depth > 0 || base == Base::Mixed || !nested.is_empty();
+        let as_li =
+            !ctx.in_task_label && (level.depth > 0 || base == Base::Mixed || !nested.is_empty());
         let gap = match *prev_li {
             None => 0.0,
             Some(true) if as_li => rules::LIST_ITEM_GAP * ctx.size,
@@ -3812,9 +3813,15 @@ impl<'a> Engine<'a> {
         c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
         let pad = rules::TASK_TEXT_PADDING * s;
         let row = self.open_box("task", check_x, level.right - check_x, top);
+        let nested_row = level.row
+            + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
+        let inner = (nested_row, level.depth + 1);
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
-        if loose || self.elements(li).into_iter().any(|k| self.is_task_block(k)) {
+        if loose
+            || (ctx.in_task_label && !nested.is_empty())
+            || self.elements(li).into_iter().any(|k| self.is_task_block(k))
+        {
             let mut flow = Flow::new(text_y);
             let mut run = c.clone();
             run.block = "task";
@@ -3834,6 +3841,13 @@ impl<'a> Engine<'a> {
                     continue;
                 }
                 if self.is_task_list(k) {
+                    if ctx.in_task_label {
+                        let gap = rules::TASK_ROW_GAP * s;
+                        flow.margin = flow.margin.max(pad + gap);
+                        let start = self.resolve(&mut flow);
+                        flow.y =
+                            self.task_nested(&[k], ctx, inner, (base, edge), start - gap)? - pad;
+                    }
                     continue;
                 }
                 if self.tree.name(k) != Some("p") {
@@ -3875,27 +3889,20 @@ impl<'a> Engine<'a> {
         }
         let height = (text_y + pad - top).max(rules::TASK_ACTIONS * s);
         self.geometry.blocks[row].rect.h = height;
-        if !ctx.in_task_label {
-            let side = rules::TASK_CHECKBOX * s;
-            let rect = Rect {
-                x: self.device(check_x),
-                y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
-                w: side,
-                h: side,
-            };
-            let checked = self.tree.attr(input, "checked").is_some();
-            self.items.extend(checkbox::primer(rect, checked, self.pal));
-            self.geometry.checkboxes.push(Checkbox { rect, checked });
+        if ctx.in_task_label {
+            return Ok(top + height);
         }
-        let row = level.row
-            + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
-        self.task_nested(
-            &nested,
-            ctx,
-            (row, level.depth + 1),
-            (base, edge),
-            top + height,
-        )
+        let side = rules::TASK_CHECKBOX * s;
+        let rect = Rect {
+            x: self.device(check_x),
+            y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
+            w: side,
+            h: side,
+        };
+        let checked = self.tree.attr(input, "checked").is_some();
+        self.items.extend(checkbox::primer(rect, checked, self.pal));
+        self.geometry.checkboxes.push(Checkbox { rect, checked });
+        self.task_nested(&nested, ctx, inner, (base, edge), top + height)
     }
 
     fn task_nested(

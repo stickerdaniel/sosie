@@ -550,6 +550,44 @@ fn an_issue_task_panel_shows_the_nested_label_without_its_checkbox() {
 }
 
 #[test]
+fn a_list_inside_a_task_panel_stays_before_the_following_summary() {
+    let grandchild = task_list(&format!(
+        r#"<li class="task-list-item">{CHECKBOX} Grandchild</li>"#
+    ));
+    let inner = task_list(&format!(
+        r#"<li class="task-list-item"><p>{CHECKBOX} Inner task</p>{grandchild}
+<details open><summary>Panel</summary>Body</details></li>
+<li class="task-list-item"><p>{CHECKBOX} Inner next</p></li>"#
+    ));
+    let html = task_list(&format!(
+        r#"<li class="task-list-item"><p>{CHECKBOX} Task</p>
+<details open><summary>Outer</summary>{inner}</details></li>
+<li class="task-list-item"><p>{CHECKBOX} Next</p></li>"#
+    ));
+    let opts = Options::new(324.0, Theme::Light);
+    let out = render_markdown(&all_fonts(), &html, &opts).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let labels: Vec<_> = out
+        .geometry
+        .texts
+        .iter()
+        .flat_map(|t| &t.lines)
+        .map(|l| l.text.trim())
+        .filter(|t| matches!(*t, "Grandchild" | "Panel" | "Body"))
+        .collect();
+    assert_eq!(labels, ["Grandchild", "Panel", "Body"]);
+    let summaries: Vec<_> = out
+        .geometry
+        .blocks
+        .iter()
+        .filter(|b| b.tag == "summary")
+        .map(|b| b.rect.y)
+        .collect();
+    assert_eq!(summaries, [42.0, 128.0]);
+    assert_eq!(out.report.height, 300.0);
+}
+
+#[test]
 fn task_list_markup_outside_githubs_shapes_is_a_loss() {
     let clean = [
         task_list(&format!(r#"<li class="task-list-item">{CHECKBOX} a</li>"#)),

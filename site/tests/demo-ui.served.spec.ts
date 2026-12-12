@@ -219,7 +219,7 @@ test.describe("T1", () => {
     });
   }
 
-  test("an Enter pressed before the demo is ready renders once it is ready", async ({ page, mock }) => {
+  async function beforeHydration(page: Page, mock: Mock) {
     let hydrate!: () => void;
     const held = new Promise<void>((resolve) => (hydrate = resolve));
     await page.route(/\/_app\/immutable\/nodes\/2\./, async (route) => {
@@ -231,6 +231,11 @@ test.describe("T1", () => {
     await page.goto(`${mock.demo}/`, { waitUntil: "load" });
     await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
     mock.handle(answering(COMMENT));
+    return hydrate;
+  }
+
+  test("an Enter pressed before the demo is ready renders once it is ready", async ({ page, mock }) => {
+    const hydrate = await beforeHydration(page, mock);
     await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
     await page.getByLabel("GitHub link").press("Enter");
     hydrate();
@@ -238,17 +243,7 @@ test.describe("T1", () => {
   });
 
   test("a link typed after an early Enter waits for a new Enter", async ({ page, mock }) => {
-    let hydrate!: () => void;
-    const held = new Promise<void>((resolve) => (hydrate = resolve));
-    await page.route(/\/_app\/immutable\/nodes\/2\./, async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.setViewportSize({ width: 390, height: 810 });
-    await page.clock.setFixedTime(COMMENT.now);
-    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
-    await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
-    mock.handle(answering(COMMENT));
+    const hydrate = await beforeHydration(page, mock);
     await page.getByLabel("GitHub link").press("Enter");
     await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
     hydrate();
@@ -258,6 +253,27 @@ test.describe("T1", () => {
     expect(new URL(page.url()).searchParams.has("url")).toBe(false);
     await page.getByLabel("GitHub link").press("Enter");
     expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+  });
+
+  test("Ctrl+Enter after an edit submits the same link before and after hydration", async ({ page, mock }) => {
+    const field = page.getByLabel("GitHub link");
+    const edit = async () => {
+      await field.press("Enter");
+      await field.fill(linkOf(COMMENT));
+      await field.press("Control+Enter");
+    };
+    const hydrate = await beforeHydration(page, mock);
+    await edit();
+    hydrate();
+    await ready(page);
+    const early = new URL(page.url()).searchParams.get("url");
+    if (early) expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    await ready(page);
+    mock.handle(answering(COMMENT));
+    await edit();
+    expect(early).toBe(new URL(page.url()).searchParams.get("url"));
   });
 
   test("the theme and width toggles redraw without a GitHub request", async ({ page, mock }) => {

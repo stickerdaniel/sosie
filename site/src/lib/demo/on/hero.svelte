@@ -339,6 +339,7 @@
 <CardFrame>
   <div data-demo-ready={mounted || undefined}>
     <form
+      method="dialog"
       novalidate
       class="relative px-2 py-3 min-[900px]:px-[13px]"
       onsubmit={(event) => {
@@ -410,7 +411,7 @@
               <progress max="100" value={strip.percent} aria-label="Progress" aria-valuetext={strip.line} class="meter"></progress>
             </span>
           {/if}
-          <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
+          <button type={mounted ? "submit" : "button"} class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
         </div>
       </div>
       {#if invalid && !refusal}

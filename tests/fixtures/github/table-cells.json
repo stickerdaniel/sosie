@@ -1,0 +1,2059 @@
+{
+ "source": "141.0.7390.37 in sosie-ref, the HTML of POST /markdown or, for bare-lines and wrapped-lines, pre samples from code-blocks.json in the body of comment 7323897794 on https://github.com/stickerdaniel/sosie-canary/issues/8, or for a case with a page the description there as posted at dpr 2, Noto Sans by the fallback of GitHub's font stack, each highlighted pre followed by the div.zeroclipboard-container that GitHub's script adds there, also in table cells as on github/markup#1640; x and y relative to the markdown body; by tools/oracle/table-cells.mjs on 2026-12-12",
+ "cases": [
+  {
+   "key": "paragraphs",
+   "body": "<table>\n<tr><th>Step</th><th>Notes</th></tr>\n<tr><td>Build</td><td>\n\nThe release build runs on every push to main and uploads the archive for each target.\n\nA second paragraph follows the first.\n\n</td></tr>\n</table>",
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<tbody><tr><th>Step</th><th>Notes</th></tr>\n<tr><td>Build</td><td>\n<p dir=\"auto\">The release build runs on every push to main and uploads the archive for each target.</p>\n<p dir=\"auto\">A second paragraph follows the first.</p>\n</td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 127
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 41,
+       "w": 365.40625,
+       "h": 42,
+       "textX": 74.59375
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 99,
+       "w": 365.40625,
+       "h": 21,
+       "textX": 74.59375
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 127
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 41,
+       "w": 365.40625,
+       "h": 42,
+       "textX": 74.59375
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 99,
+       "w": 365.40625,
+       "h": 21,
+       "textX": 74.59375
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 169
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 41,
+       "w": 235.40625,
+       "h": 63,
+       "textX": 74.59375
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 120,
+       "w": 235.40625,
+       "h": 42,
+       "textX": 74.59375
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 169
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 41,
+       "w": 235.40625,
+       "h": 63,
+       "textX": 74.59375
+      },
+      {
+       "tag": "p",
+       "x": 74.59375,
+       "y": 120,
+       "w": 235.40625,
+       "h": 42,
+       "textX": 74.59375
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "lists",
+   "body": "<table>\n<tr><th>Area</th><th>Checks</th></tr>\n<tr><td>Render</td><td>\n\n- Draw each glyph run with its own face\n- Report every loss with its element\n  - nested item under the second\n\n1. First step\n2. Second step\n\n</td></tr>\n</table>",
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<tbody><tr><th>Area</th><th>Checks</th></tr>\n<tr><td>Render</td><td>\n<ul dir=\"auto\">\n<li>Draw each glyph run with its own face</li>\n<li>Report every loss with its element\n<ul dir=\"auto\">\n<li>nested item under the second</li>\n</ul>\n</li>\n</ul>\n<ol dir=\"auto\">\n<li>First step</li>\n<li>Second step</li>\n</ol>\n</td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 380.265625,
+       "h": 176
+      },
+      {
+       "tag": "ul",
+       "x": 88.546875,
+       "y": 41,
+       "w": 277.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 41,
+       "w": 249.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 65.5,
+       "w": 249.71875,
+       "h": 42
+      },
+      {
+       "tag": "ul",
+       "x": 116.546875,
+       "y": 86.5,
+       "w": 249.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 144.546875,
+       "y": 86.5,
+       "w": 221.71875,
+       "h": 21
+      },
+      {
+       "tag": "ol",
+       "x": 88.546875,
+       "y": 123.5,
+       "w": 277.71875,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 123.5,
+       "w": 249.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 148,
+       "w": 249.71875,
+       "h": 21
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 380.265625,
+       "h": 176
+      },
+      {
+       "tag": "ul",
+       "x": 88.546875,
+       "y": 41,
+       "w": 277.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 41,
+       "w": 249.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 65.5,
+       "w": 249.71875,
+       "h": 42
+      },
+      {
+       "tag": "ul",
+       "x": 116.546875,
+       "y": 86.5,
+       "w": 249.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 144.546875,
+       "y": 86.5,
+       "w": 221.71875,
+       "h": 21
+      },
+      {
+       "tag": "ol",
+       "x": 88.546875,
+       "y": 123.5,
+       "w": 277.71875,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 123.5,
+       "w": 249.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 148,
+       "w": 249.71875,
+       "h": 21
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 239
+      },
+      {
+       "tag": "ul",
+       "x": 88.546875,
+       "y": 41,
+       "w": 221.453125,
+       "h": 129.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 41,
+       "w": 193.453125,
+       "h": 42
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 86.5,
+       "w": 193.453125,
+       "h": 84
+      },
+      {
+       "tag": "ul",
+       "x": 116.546875,
+       "y": 128.5,
+       "w": 193.453125,
+       "h": 42
+      },
+      {
+       "tag": "li",
+       "x": 144.546875,
+       "y": 128.5,
+       "w": 165.453125,
+       "h": 42
+      },
+      {
+       "tag": "ol",
+       "x": 88.546875,
+       "y": 186.5,
+       "w": 221.453125,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 186.5,
+       "w": 193.453125,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 211,
+       "w": 193.453125,
+       "h": 21
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 239
+      },
+      {
+       "tag": "ul",
+       "x": 88.546875,
+       "y": 41,
+       "w": 221.453125,
+       "h": 129.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 41,
+       "w": 193.453125,
+       "h": 42
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 86.5,
+       "w": 193.453125,
+       "h": 84
+      },
+      {
+       "tag": "ul",
+       "x": 116.546875,
+       "y": 128.5,
+       "w": 193.453125,
+       "h": 42
+      },
+      {
+       "tag": "li",
+       "x": 144.546875,
+       "y": 128.5,
+       "w": 165.453125,
+       "h": 42
+      },
+      {
+       "tag": "ol",
+       "x": 88.546875,
+       "y": 186.5,
+       "w": 221.453125,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 186.5,
+       "w": 193.453125,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 116.546875,
+       "y": 211,
+       "w": 193.453125,
+       "h": 21
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "code",
+   "body": "<table>\n<thead>\n<tr>\n<td align=\"center\">\n\nHeader text\n\n</td>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>\n\n```go\nvar o NullType\n```\n\n</td>\n</tr>\n<tr>\n<td>\n\n```rust\nfn main() {\n    println!(\"a longer line that may need to scroll inside the cell at narrow widths\");\n}\n```\n\n</td>\n</tr>\n</tbody>\n</table>",
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<td align=\"center\">\n<p dir=\"auto\">Header text</p>\n</td>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>\n<div class=\"highlight highlight-source-go\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-k\">var</span> <span class=\"pl-s1\">o</span> <span class=\"pl-smi\">NullType</span></pre></div>\n</td>\n</tr>\n<tr>\n<td>\n<div class=\"highlight highlight-source-rust\" dir=\"auto\"><pre class=\"notranslate\"><span class=\"pl-k\">fn</span> <span class=\"pl-en\">main</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span> <span class=\"pl-kos\">{</span>\n    <span class=\"pl-en\">println</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">\"a longer line that may need to scroll inside the cell at narrow widths\"</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>\n<span class=\"pl-kos\">}</span></pre></div>\n</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 196.75
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 7,
+       "w": 652.828125,
+       "h": 21,
+       "textX": 301.8125
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52,
+       "textX": 30
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75,
+       "textX": 30
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 196.75
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 7,
+       "w": 652.828125,
+       "h": 21,
+       "textX": 301.8125
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52,
+       "textX": 30
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75,
+       "textX": 30
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 196.75
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 7,
+       "w": 652.828125,
+       "h": 21,
+       "textX": 301.8125
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52,
+       "textX": 30
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75,
+       "textX": 30
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 196.75
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 7,
+       "w": 652.828125,
+       "h": 21,
+       "textX": 301.8125
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 41,
+       "w": 652.828125,
+       "h": 52,
+       "textX": 30
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 106,
+       "w": 652.828125,
+       "h": 83.75,
+       "textX": 30
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "mixed",
+   "body": "<table>\n<tr><th>Before</th><th>After</th></tr>\n<tr><td>\n\nPlain text with `code` and **bold**.\n\n- one\n- two\n\n</td><td>\n\n```sh\ncargo test -p sosie-core\n```\n\nResult line after the block.\n\n</td></tr>\n</table>",
+   "html": "<markdown-accessiblity-table><table role=\"table\">\n<tbody><tr><th>Before</th><th>After</th></tr>\n<tr><td>\n<p dir=\"auto\">Plain text with <code class=\"notranslate\">code</code> and <strong>bold</strong>.</p>\n<ul dir=\"auto\">\n<li>one</li>\n<li>two</li>\n</ul>\n</td><td>\n<div class=\"highlight highlight-source-shell\" dir=\"auto\"><pre class=\"notranslate\">cargo <span class=\"pl-c1\">test</span> -p sosie-core</pre></div>\n<p dir=\"auto\">Result line after the block.</p>\n</td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 152.359375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 41,
+       "w": 195.71875,
+       "h": 42.859375,
+       "textX": 14
+      },
+      {
+       "tag": "ul",
+       "x": 14,
+       "y": 99.859375,
+       "w": 195.71875,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 99.859375,
+       "w": 167.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 124.359375,
+       "w": 167.71875,
+       "h": 21
+      },
+      {
+       "tag": "div",
+       "x": 236.71875,
+       "y": 48.671875,
+       "w": 203.28125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 236.71875,
+       "y": 48.671875,
+       "w": 203.28125,
+       "h": 52,
+       "textX": 252.71875
+      },
+      {
+       "tag": "p",
+       "x": 236.71875,
+       "y": 116.671875,
+       "w": 203.28125,
+       "h": 21,
+       "textX": 236.71875
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 152.359375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 41,
+       "w": 195.71875,
+       "h": 42.859375,
+       "textX": 14
+      },
+      {
+       "tag": "ul",
+       "x": 14,
+       "y": 99.859375,
+       "w": 195.71875,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 99.859375,
+       "w": 167.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 124.359375,
+       "w": 167.71875,
+       "h": 21
+      },
+      {
+       "tag": "div",
+       "x": 236.71875,
+       "y": 48.671875,
+       "w": 203.28125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 236.71875,
+       "y": 48.671875,
+       "w": 203.28125,
+       "h": 52,
+       "textX": 252.71875
+      },
+      {
+       "tag": "p",
+       "x": 236.71875,
+       "y": 116.671875,
+       "w": 203.28125,
+       "h": 21,
+       "textX": 236.71875
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 194.359375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 41,
+       "w": 65.71875,
+       "h": 84.859375,
+       "textX": 14
+      },
+      {
+       "tag": "ul",
+       "x": 14,
+       "y": 141.859375,
+       "w": 65.71875,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 141.859375,
+       "w": 37.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 166.359375,
+       "w": 37.71875,
+       "h": 21
+      },
+      {
+       "tag": "div",
+       "x": 106.71875,
+       "y": 69.671875,
+       "w": 203.28125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 106.71875,
+       "y": 69.671875,
+       "w": 203.28125,
+       "h": 52,
+       "textX": 122.71875
+      },
+      {
+       "tag": "p",
+       "x": 106.71875,
+       "y": 137.671875,
+       "w": 203.28125,
+       "h": 21,
+       "textX": 106.71875
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 194.359375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 41,
+       "w": 65.71875,
+       "h": 84.859375,
+       "textX": 14
+      },
+      {
+       "tag": "ul",
+       "x": 14,
+       "y": 141.859375,
+       "w": 65.71875,
+       "h": 45.5
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 141.859375,
+       "w": 37.71875,
+       "h": 21
+      },
+      {
+       "tag": "li",
+       "x": 42,
+       "y": 166.359375,
+       "w": 37.71875,
+       "h": 21
+      },
+      {
+       "tag": "div",
+       "x": 106.71875,
+       "y": 69.671875,
+       "w": 203.28125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 106.71875,
+       "y": 69.671875,
+       "w": 203.28125,
+       "h": 52,
+       "textX": 122.71875
+      },
+      {
+       "tag": "p",
+       "x": 106.71875,
+       "y": 137.671875,
+       "w": 203.28125,
+       "h": 21,
+       "textX": 106.71875
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "plain-code",
+   "body": "<table><tr><td>\n\n~~~\nhello\nworld\n~~~\n\n</td><td>neighbor</td></tr></table>",
+   "html": "<markdown-accessiblity-table><table role=\"table\"><tbody><tr><td>\n<pre class=\"notranslate\"><code class=\"notranslate\">hello\nworld\n</code></pre>\n</td><td>neighbor</td></tr></tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 182.984375,
+       "h": 80.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 67.6875,
+       "h": 66.5,
+       "textX": 30
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 182.984375,
+       "h": 80.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 67.6875,
+       "h": 66.5,
+       "textX": 30
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 182.984375,
+       "h": 80.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 67.6875,
+       "h": 66.5,
+       "textX": 30
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 182.984375,
+       "h": 80.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 67.6875,
+       "h": 66.5,
+       "textX": 30
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "aligned-code",
+   "body": "<table><tr><td align=\"right\">\n\n~~~sh\necho short\n~~~\n\n</td></tr><tr><td>This column is wider than its code block</td></tr></table>",
+   "html": "<markdown-accessiblity-table><table role=\"table\"><tbody><tr><td align=\"right\">\n<div class=\"highlight highlight-source-shell\"><pre class=\"notranslate\"><span class=\"pl-c1\">echo</span> short</pre></div>\n</td></tr><tr><td>This column is wider than its code block</td></tr></tbody></table></markdown-accessiblity-table>\n",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 288.828125,
+       "h": 100
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52,
+       "textX": 187.453125
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 288.828125,
+       "h": 100
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52,
+       "textX": 187.453125
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 288.828125,
+       "h": 100
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52,
+       "textX": 187.453125
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 288.828125,
+       "h": 100
+      },
+      {
+       "tag": "div",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 260.828125,
+       "h": 52,
+       "textX": 187.453125
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "empty-with-margins",
+   "body": "<table><tr><td><p>first</p><p></p></td><td><p>right A</p><p>right B</p><p>right C</p></td><td></td></tr><tr><td><p></p></td><td><p>sentence</p></td><td>hi</td></tr></table>",
+   "html": "<markdown-accessiblity-table><table role=\"table\"><tbody><tr><td><p>first</p><p></p></td><td><p>right A</p><p>right B</p><p>right C</p></td><td></td></tr><tr><td><p></p></td><td><p>sentence</p></td><td>hi</td></tr></tbody></table></markdown-accessiblity-table>\n",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 179.734375,
+       "h": 143
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 36,
+       "w": 25.984375,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 73,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 7,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 44,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 81,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 125.5,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 115,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 179.734375,
+       "h": 143
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 36,
+       "w": 25.984375,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 73,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 7,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 44,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 81,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 125.5,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 115,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 179.734375,
+       "h": 143
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 36,
+       "w": 25.984375,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 73,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 7,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 44,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 81,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 125.5,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 115,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 179.734375,
+       "h": 143
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 36,
+       "w": 25.984375,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 73,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 7,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 44,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 81,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 125.5,
+       "w": 25.984375,
+       "h": 0
+      },
+      {
+       "tag": "p",
+       "x": 66.984375,
+       "y": 115,
+       "w": 59.484375,
+       "h": 21,
+       "textX": 66.984375
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "task-list",
+   "page": "https://github.com/github/markup/issues/1537",
+   "body": "Further to #364 checkboxes still don't work properly in tables. They do show, but when I tick them they automatically untick and when untick them they automatically tick.\n\nFor example, try ticking or unticking these tick boxes.\n\n| lorem ipsum | dolor salet | \n| ----------|-----------|\n| foo | <ul><li>[x] bar</li><li>[ ] doo</li></ul> |\n\nIs this intended behaviour? If so, I cannot find the docs that explain it. Otherwise, checkboxes should behave uniformally.",
+   "html": "<p dir=\"auto\">Further to <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"42705274\" data-permission-text=\"Title is private\" data-url=\"https://github.com/github/markup/issues/364\" data-hovercard-type=\"issue\" data-hovercard-url=\"/github/markup/issues/364/hovercard\" href=\"https://github.com/github/markup/issues/364\">#364</a> checkboxes still don't work properly in tables. They do show, but when I tick them they automatically untick and when untick them they automatically tick.</p>\n<p dir=\"auto\">For example, try ticking or unticking these tick boxes.</p>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>lorem ipsum</th>\n<th>dolor salet</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>foo</td>\n<td><ul class=\"contains-task-list\"><li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Completed task\" checked=\"\"> bar</li><li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\"> doo</li></ul></td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<p dir=\"auto\">Is this intended behaviour? If so, I cannot find the docs that explain it. Otherwise, checkboxes should behave uniformally.</p>\n",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 63,
+       "textX": 0
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 79,
+       "w": 454,
+       "h": 21,
+       "textX": 0
+      },
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 116,
+       "w": 236.28125,
+       "h": 108
+      },
+      {
+       "tag": "ul",
+       "x": 128.71875,
+       "y": 159,
+       "w": 93.5625,
+       "h": 58
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 240,
+       "w": 454,
+       "h": 42,
+       "textX": 0
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 0,
+       "w": 454,
+       "h": 63,
+       "textX": 0
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 79,
+       "w": 454,
+       "h": 21,
+       "textX": 0
+      },
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 116,
+       "w": 236.28125,
+       "h": 108
+      },
+      {
+       "tag": "ul",
+       "x": 128.71875,
+       "y": 159,
+       "w": 93.5625,
+       "h": 58
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 240,
+       "w": 454,
+       "h": 42,
+       "textX": 0
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 84,
+       "textX": 0
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 100,
+       "w": 324,
+       "h": 42,
+       "textX": 0
+      },
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 158,
+       "w": 236.28125,
+       "h": 108
+      },
+      {
+       "tag": "ul",
+       "x": 128.71875,
+       "y": 201,
+       "w": 93.5625,
+       "h": 58
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 282,
+       "w": 324,
+       "h": 63,
+       "textX": 0
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 0,
+       "w": 324,
+       "h": 84,
+       "textX": 0
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 100,
+       "w": 324,
+       "h": 42,
+       "textX": 0
+      },
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 158,
+       "w": 236.28125,
+       "h": 108
+      },
+      {
+       "tag": "ul",
+       "x": 128.71875,
+       "y": 201,
+       "w": 93.5625,
+       "h": 58
+      },
+      {
+       "tag": "p",
+       "x": 0,
+       "y": 282,
+       "w": 324,
+       "h": 63,
+       "textX": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "bare-lines",
+   "html": "<markdown-accessiblity-table><table role=\"table\"><tbody>\n<tr><td align=\"right\"><pre class=\"notranslate\"><code class=\"notranslate\">plain line\n</code></pre></td></tr>\n<tr><td align=\"center\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre><p dir=\"auto\">Following paragraph</p></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\"></code></pre></td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 304.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 69.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 151.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 185.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 265.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "wrapped-lines",
+   "html": "<markdown-accessiblity-table><table role=\"table\"><tbody>\n<tr><td align=\"right\"><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"plain line\"><pre class=\"notranslate\"><code class=\"notranslate\">plain line\n</code></pre></div></td></tr>\n<tr><td align=\"center\"><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"line\n\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre></div><p dir=\"auto\">Following paragraph</p></td></tr>\n<tr><td><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"\n\"><pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre></div></td></tr>\n<tr><td><div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"\"><pre class=\"notranslate\"><code class=\"notranslate\"></code></pre></div></td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "endpointHtml": "<markdown-accessiblity-table><table role=\"table\"><tbody>\n<tr><td align=\"right\"><pre class=\"notranslate\"><code class=\"notranslate\">plain line\n</code></pre></td></tr>\n<tr><td align=\"center\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n\n</code></pre><p dir=\"auto\">Following paragraph</p></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\">\n\n</code></pre></td></tr>\n<tr><td><pre class=\"notranslate\"><code class=\"notranslate\"></code></pre></td></tr>\n</tbody></table></markdown-accessiblity-table>",
+   "variants": [
+    {
+     "theme": "light",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 800,
+     "width": 454,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "light",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    },
+    {
+     "theme": "dark",
+     "viewport": 390,
+     "width": 324,
+     "font": "14px / 21px \"Mona Sans VF\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans Backtick Fix\", \"Noto Sans\", Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\"",
+     "blocks": [
+      {
+       "tag": "table",
+       "x": 0,
+       "y": 0,
+       "w": 163.71875,
+       "h": 352.25
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 7,
+       "w": 135.71875,
+       "h": 49.25,
+       "textX": 62.359375
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 85.25,
+       "w": 135.71875,
+       "h": 66.5,
+       "textX": 67.578125
+      },
+      {
+       "tag": "p",
+       "x": 14,
+       "y": 167.75,
+       "w": 135.71875,
+       "h": 21,
+       "textX": 14
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 201.75,
+       "w": 135.71875,
+       "h": 66.5
+      },
+      {
+       "tag": "pre",
+       "x": 14,
+       "y": 297.25,
+       "w": 135.71875,
+       "h": 32
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

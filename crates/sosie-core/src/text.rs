@@ -1279,12 +1279,12 @@ impl<'a> Para<'a> {
                 }
                 let face = self.fonts.expect(first.face);
                 let mut notdef = Vec::new();
-                let mut seen = Vec::new();
+                let mut last = None;
                 for gl in &glyphs[i..j] {
-                    if gl.id != 0 || seen.contains(&gl.cluster) {
+                    if gl.id != 0 || last == Some(gl.cluster) {
                         continue;
                     }
-                    seen.push(gl.cluster);
+                    last = Some(gl.cluster);
                     let c = gl.cluster as usize;
                     let next = anchors[anchors.partition_point(|&x| x <= c)..]
                         .first()

@@ -114,6 +114,7 @@ pub enum Dispatch {
     Drawn,
     Consumed { parent: String },
     Fallback(WarningCode),
+    Hidden,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -270,6 +271,7 @@ pub fn render_markdown_with(
         spent: MediaSpent::default(),
         natural: HashMap::new(),
         drawn: HashMap::new(),
+        hidden: false,
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
         let found = markup::check(&row.html, Root::Row, limits.max_nesting).map_err(|depth| {
@@ -525,6 +527,7 @@ struct Engine<'a> {
     spent: MediaSpent,
     natural: HashMap<String, Result<(u32, u32), Failed>>,
     drawn: HashMap<(String, u32, u32), Option<Arc<Bitmap>>>,
+    hidden: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -769,6 +772,12 @@ const ALERT_ICON: f32 = 16.0;
 const ALERT_ICON_GAP: f32 = 8.0;
 const OCTICON_BOX: f32 = 16.0;
 
+const DEFAULT_SUMMARY: &str = "Details";
+const DISCLOSURE_SIDE: f32 = 0.66;
+const DISCLOSURE_GAP: f32 = 0.4;
+const DISCLOSURE_CLOSED: [[f32; 2]; 3] = [[0.0, 0.0], [0.86, 0.5], [0.0, 1.0]];
+const DISCLOSURE_OPEN: [[f32; 2]; 3] = [[0.0, 0.07], [0.5, 0.93], [1.0, 0.07]];
+
 fn floor64(v: f32) -> f32 {
     (v * 64.0).floor() / 64.0
 }
@@ -857,6 +866,14 @@ impl<'a> Engine<'a> {
         let mut out = Vec::new();
         for id in tree.elements() {
             let mut dispatch = match self.outcomes[id].take() {
+                Some(Dispatch::Hidden) => {
+                    out.push(Outcome {
+                        element: markup::element_key(tree, id),
+                        dispatch: Dispatch::Hidden,
+                        losses: Vec::new(),
+                    });
+                    continue;
+                }
                 Some(d) => d,
                 None => {
                     self.warn(id, WarningCode::UnknownElement);
@@ -906,7 +923,32 @@ impl<'a> Engine<'a> {
             avail: w,
             ..ctx.clone()
         };
-        let kids: Vec<NodeId> = self.tree.children(id).to_vec();
+        let mut kids: Vec<NodeId> = self.tree.children(id).to_vec();
+        if self.tree.name(id) == Some("details") {
+            let summary = kids
+                .iter()
+                .copied()
+                .find(|&k| self.tree.name(k) == Some("summary"));
+            kids.retain(|&k| Some(k) != summary);
+            self.summary(id, summary, ctx, x, w, flow)?;
+            if self.tree.attr(id, "open").is_none() {
+                return self.hidden(id, &kids, ctx, x, w, flow.y + flow.margin);
+            }
+        }
+        self.flow(id, &kids, ctx, x, w, flow, edges)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn flow(
+        &mut self,
+        id: NodeId,
+        kids: &[NodeId],
+        ctx: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+        edges: Edges,
+    ) -> Result<(), MarkdownError> {
         let elements: Vec<NodeId> = kids
             .iter()
             .copied()
@@ -921,7 +963,7 @@ impl<'a> Engine<'a> {
             .and_then(|s| s.trim().parse::<i64>().ok())
             .unwrap_or(1);
         let mut para = Para::default();
-        for &k in &kids {
+        for &k in kids {
             if self.tree.has_class(k, "zeroclipboard-container") {
                 self.consume(k, id);
                 continue;
@@ -1134,6 +1176,10 @@ impl<'a> Engine<'a> {
                 self.record(id, Dispatch::Drawn);
                 return self.children(id, &ctx, x, w, flow, Edges::Plain);
             }
+            "details" => {
+                spec.tag = "details";
+                spec.margin_bottom = rules::PARAGRAPH_MARGIN * s;
+            }
             "table" => return self.table(id, &ctx, x, w, flow, zero_bottom),
             _ => {
                 return self.fallback(id, &ctx, x, w, flow);
@@ -1229,6 +1275,120 @@ impl<'a> Engine<'a> {
             rules::PARAGRAPH_MARGIN * s
         };
         Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn summary(
+        &mut self,
+        details: NodeId,
+        summary: Option<NodeId>,
+        parent: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+    ) -> Result<(), MarkdownError> {
+        let ctx = Ctx {
+            block: "summary",
+            ..parent.clone()
+        };
+        let side = floor64(DISCLOSURE_SIDE * ctx.size);
+        let mut para = Para::default();
+        para.inlines.push(Inline::Box(InlineBox {
+            width: 0.0,
+            height: 0.0,
+            margin_left: 0.0,
+            margin_right: side + floor64(DISCLOSURE_GAP * ctx.size),
+            margin_bottom: 0.0,
+            rise: 0.0,
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            shift: 0.0,
+        });
+        match summary {
+            Some(id) => {
+                self.record(id, Dispatch::Drawn);
+                for &k in self.tree.children(id) {
+                    self.inline(k, &ctx, &mut para);
+                }
+            }
+            None => self.text(DEFAULT_SUMMARY, &ctx, &mut para),
+        }
+        for inline in &mut para.inlines[1..] {
+            match inline {
+                Inline::Text { text, style } if style.white_space == WhiteSpace::Normal => {
+                    *text = text.trim_start_matches([' ', '\t', '\n', '\r']).to_string();
+                    if !text.is_empty() {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+        }
+        let laid = self.lay(&para, &ctx, w, OverflowWrap::Anywhere)?;
+        let top = self.resolve(flow);
+        let index = self.open_box("summary", x, w, top);
+        self.marker_at(&laid, top, &ctx);
+        self.paint(&laid, &para, x, top);
+        if let Some(line) = laid.lines.first() {
+            let shape = if self.tree.attr(details, "open").is_some() {
+                DISCLOSURE_OPEN
+            } else {
+                DISCLOSURE_CLOSED
+            };
+            let baseline = self.snap(top + line.top) + line.baseline - line.top;
+            self.items.push(Item::Polygons {
+                polygons: vec![shape
+                    .iter()
+                    .map(|[u, v]| [x + u * side, baseline - side + v * side])
+                    .collect()],
+                color: ctx.color,
+            });
+        }
+        self.record_lines("summary", &laid, x);
+        self.geometry.blocks[index].rect.h = laid.height;
+        flow.y = top + laid.height;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn hidden(
+        &mut self,
+        details: NodeId,
+        kids: &[NodeId],
+        ctx: &Ctx,
+        x: f32,
+        w: f32,
+        top: f32,
+    ) -> Result<(), MarkdownError> {
+        for &k in kids {
+            for e in std::iter::once(k).chain(self.descendants(k)) {
+                self.record(e, Dispatch::Hidden);
+            }
+        }
+        let items = self.items.len();
+        let under = self.under.len();
+        let checkboxes = self.geometry.checkboxes.len();
+        let warnings = self.warnings.clone();
+        let clipped = self.clipped;
+        let markers = std::mem::take(&mut self.markers);
+        let waiting = std::mem::take(&mut self.waiting);
+        let hidden = std::mem::replace(&mut self.hidden, true);
+        let mut flow = Flow {
+            y: top,
+            margin: 0.0,
+        };
+        let result = self.flow(details, kids, ctx, x, w, &mut flow, Edges::Plain);
+        self.resolve_waiting(flow.y + flow.margin);
+        self.hidden = hidden;
+        self.waiting = waiting;
+        self.markers = markers;
+        self.clipped = clipped;
+        self.warnings = warnings;
+        self.geometry.checkboxes.truncate(checkboxes);
+        self.under.truncate(under);
+        self.items.truncate(items);
+        result
     }
 
     fn parent_name(&self, id: NodeId) -> Option<&'a str> {
@@ -2688,6 +2848,9 @@ impl<'a> Engine<'a> {
     }
 
     fn image(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> Shown {
+        if self.hidden {
+            return Shown::Absent;
+        }
         let media = self.media;
         let Some(url) = self.source(id) else {
             return Shown::Absent;

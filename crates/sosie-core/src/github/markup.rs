@@ -103,7 +103,7 @@ impl Entry {
 const ROOT: &str = "#root";
 const ROW: &str = "#row";
 
-const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert"];
+const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "details"];
 const PROSE: &[&str] = &[
     ROOT,
     "li",
@@ -118,6 +118,7 @@ const TASK_FLOW: &[&str] = &[
     "li.task-list-item",
     "blockquote",
     "div.markdown-alert",
+    "details",
 ];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
@@ -140,6 +141,7 @@ const INLINE: &[&str] = &[
     "s",
     "strike",
     "a",
+    "summary",
 ];
 const TT_PARENTS: &[&str] = &[
     "p",
@@ -162,8 +164,9 @@ const TT_PARENTS: &[&str] = &[
     "strike",
     "a",
     "a.commit-link",
+    "summary",
 ];
-const PHRASE: &[&str] = &[ROOT, "p"];
+const PHRASE: &[&str] = &[ROOT, "p", "summary"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
 const ALIGN: &[&str] = &["left", "center", "right"];
 const CELL: &[(&str, Value)] = &[
@@ -268,6 +271,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "details",
             "section.footnotes",
         ],
     )
@@ -296,6 +300,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "details",
             "div.highlight",
             "div.snippet-clipboard-content",
         ],
@@ -382,6 +387,12 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block(),
     Entry::new("markdown-accessiblity-table", Drawn, FLOW).block(),
+    Entry::new("details", Drawn, FLOW)
+        .attrs(&[BLOCK_DIR, ("open", Value::Flag)])
+        .block(),
+    Entry::new("summary", Drawn, &["details"])
+        .attrs(&[BLOCK_DIR])
+        .block(),
     Entry::new(
         "table",
         Drawn,
@@ -390,6 +401,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "details",
             "markdown-accessiblity-table",
         ],
     )
@@ -538,6 +550,7 @@ const REGISTRY: &[Entry] = &[
             "strike",
             "a",
             "pre",
+            "summary",
         ],
     )
     .classes(&["notranslate"]),
@@ -565,6 +578,7 @@ const REGISTRY: &[Entry] = &[
             "strike",
             "sup",
             "p.mb-0",
+            "summary",
         ],
     )
     .attrs(LINK),
@@ -638,8 +652,6 @@ const REGISTRY: &[Entry] = &[
         ("id", Value::Text),
         ("aria-label", Value::Text),
     ]),
-    Entry::new("details", UNSUPPORTED, FLOW).block(),
-    Entry::new("summary", UNSUPPORTED, &["details"]).block(),
     Entry::new("kbd", UNSUPPORTED, PHRASE),
     Entry::new("math-renderer.js-inline-math", UNSUPPORTED, &["p"]).attrs(&[
         ("data-run-id", Value::Text),

@@ -108,13 +108,13 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 
 - Options: width 200 to 2,000 CSS px, dpr 1 to 4, font scale 0.5 to 2, theme light or dark, `page_y` from 0 to below 1. Each value outside its range fails with its code: `width-out-of-range`, `dpr-out-of-range`, `font-scale-out-of-range`, `page-y-out-of-range`.
 - Input limits: at most 1 MiB of HTML (`html-too-large`, checked before parsing) and an element depth of at most 128 (`nesting-too-deep`, checked after every 512 bytes of parsing, so a deeper body stops the parse early). The output limits of Limits apply to the drawn surface (`output-too-large`).
-- Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`, `div.markdown-alert`, `table` with `thead`, `tbody`, `tfoot`, `tr`, `th` and `td`, and the `div.Box` of a permalink snippet. An empty block without padding or border lets its margins collapse with the margins around it, as the empty `p` that GitHub puts after a permalink snippet does. Inline: `strong`, `b`, `em`, `i`, `del`, `s`, `strike`, `code`, `tt`, `a`, `g-emoji`, `br`, `span`, and `img` with its bytes. Top-level lists draw disc and decimal markers, a list inside a list circle and lower roman, deeper lists square and lower alpha.
+- Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`, `div.markdown-alert`, `table` with `thead`, `tbody`, `tfoot`, `tr`, `th` and `td`, `details` with its `summary`, and the `div.Box` of a permalink snippet. An empty block without padding or border lets its margins collapse with the margins around it, as the empty `p` that GitHub puts after a permalink snippet does. Inline: `strong`, `b`, `em`, `i`, `del`, `s`, `strike`, `code`, `tt`, `a`, `g-emoji`, `br`, `span`, and `img` with its bytes. Top-level lists draw disc and decimal markers, a list inside a list circle and lower roman, deeper lists square and lower alpha.
 - Headings: the `.3em` bottom padding of `h1` and `h2` is 0.3 times the heading's scaled font size, truncated to 1/64 px, as Blink 141 converts a fixed length with `LayoutUnit(float)` in `MinimumValueForLength`. At font scale 1, an `h1` gets 8.390625 px, an `h2` 6.296875 px; at 1.875, an `h1` gets 15.75 px. `tests/fixtures/github/heading-padding.json` holds Chromium's heading heights at 159 font scales from 0.5 to 2.
 - Code blocks: the `pl-*` classes of GitHub's highlighter map to the prettylights tokens of `assets/primer-tokens.json`, with the class map of github-markdown-css 5.9.0.
 - Tables: GitHub lays a table out as a block of `width: max-content; max-width: 100%` with collapsed 1 px borders. Each column's minimum is its widest unbreakable run plus padding and border, its maximum its widest unwrapped line. A table whose maximum fits takes the maximum widths; otherwise each column gets its minimum plus a share of the free width in proportion to its maximum minus its minimum, in 1/64 px, with the rest on the last column, as in Blink's `DistributeInlineSizeToComputedInlineSizeAuto`. `th` is bold and centered, cells take `align` or `style="text-align: …"`, cell text is vertically centered in its row, and every even body row takes the muted background. Row groups draw in source order, and every row draws borders for as many cells as the widest row holds; Chromium moves a `tfoot` below the body and draws no borders for missing cells. GitHub's pipe tables give every row the same cells and no `tfoot`. A list marker beside a table that starts its item takes the first row's bottom content edge as its baseline, and a disc, circle or square sits as many px higher as the subpixel ascent of its font is below the whole-pixel ascent, 1 px for Noto Sans at 14 px and a dpr above 1; `tests/fixtures/github/table-markers.json` holds the Chromium rows that `a_list_marker_sits_on_the_first_table_row_baseline` checks.
 - Overflow: GitHub scrolls a code block, a table or a diff row wider than its box, and the page shows the left part. sosie draws that view: the content is clipped at the box edge, each clipped line counts in `clipped_lines`, and the render adds the warning `overflow-clipped` with the element `pre`, `table` or `diff`.
-- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. An `img` or `picture` without decoded bytes for its selected source draws its alt text and adds `missing-media`. When its host answered with an error, or its bytes are corrupt or in no image format, and the `img` has no `width` or `height`, Chromium's 16 px broken-image icon comes first, its top on the top of the line's strut. An SVG image draws its alt text alone. The 12 fallback fixtures (broken image, details, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
-- Every element of a drawn fragment ends in one recorded outcome: drawn, consumed by the parent that draws it, or a fallback with its warning. An element whose tag, class, attribute value, parent or child order is not in the [Markup](#markup) table adds `unknown-element`, also when sosie draws it. Diff and suggestion rows are checked before their spans are read, in `sosie resolve` and in `render`.
+- Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run. It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class. Inside a code block every element except `span` and `code` adds the warning. Inline `code` draws all its text as one padded box; each element inside it except `span` adds the warning. An `img` or `picture` without decoded bytes for its selected source draws its alt text and adds `missing-media`. When its host answered with an error, or its bytes are corrupt or in no image format, and the `img` has no `width` or `height`, Chromium's 16 px broken-image icon comes first, its top on the top of the line's strut. An SVG image draws its alt text alone. The 11 fallback fixtures (broken image, kbd, inline and block math, footnote, sup, sub, dl, ins, samp, var) check this code.
+- Every element of a drawn fragment ends in one recorded outcome: drawn, consumed by the parent that draws it, hidden in a closed `details`, or a fallback with its warning. A hidden element adds no warning, because GitHub does not show it either. An element whose tag, class, attribute value, parent or child order is not in the [Markup](#markup) table adds `unknown-element`, also when sosie draws it. Diff and suggestion rows are checked before their spans are read, in `sosie resolve` and in `render`.
 - Layout runs left to right. The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left. A block whose resolved direction is right to left adds `rtl-unsupported`. The direction follows HTML: `dir="rtl"` and `dir="ltr"` set it, `dir="auto"` takes the first character of bidi class L, R or AL outside descendants with their own `dir` and is left to right without one, and an element without `dir` takes its parent's direction.
 - Images: an `img` with decoded bytes is an inline box at its natural size, sized by its `width` and `height` attributes and by GitHub's `max-width: 100%` and `max-height` style, capped at its container, with its bottom on the baseline. An emoji image (`img.emoji`) aligns its top with the top of the text. A `themed-picture` draws the `source` whose `prefers-color-scheme` matches the theme, else its `img`, also when another theme's source has bytes. The image keys are the URLs without their query.
 - `page_y` is the fractional page y of the surface's top in CSS px. Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body. A standalone render uses 0.
@@ -135,6 +135,7 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 | Inline code backgrounds, block fills and borders snap to whole CSS px on the page | probe | reference probe: code background rows 48 to 85 for layout 48.97 to 86.47 |
 | Commit links: `a.commit-link` and its `tt` take weight 400 and the link color, also inside `strong` and headings; the `tt` keeps the inline code box, and the link's underline runs under it | source, captured | `.commit-link { font-weight: normal }` on github.com; computed styles on github.com on 2026-12-10 in `tests/fixtures/github/commit-links.json`, which `commit_links_draw_like_github` checks |
 | Permalink snippets: GitHub's `body_html` holds a `div.Box` with the file, the line range, the short SHA and each highlighted line when GitHub expands a link to lines of a file, also in the `POST /markdown` answer, so a render needs no extra call. sosie draws it as GitHub does: 8 px vertical margin, a 1 px `borderColor-default` border with radius 6, a header in `bgColor-muted` with 8 by 16 px padding and a 1 px bottom border, the file link at 12 px weight 600 and the range at 12 px in `fgColor-muted` with the SHA link in mono at 90 % in `fgColor-default`, line height 1.25; one 20 px row per line with a line number column of at least 50 px and 16 px padding, numbers right-aligned in `fgColor-muted`, code at 12 px mono with an 8-space tab, unwrapped and clipped at the box edge with `overflow-clipped` for `table`; a pending list marker sits on the first header line. A box directly in an issue body keeps a 1 px bottom border under the rows with rounded corners; a box in a list, quote or pull request comment ends on its own border, as `.Box-body:last-of-type { margin-bottom: -1px }` makes it 1 px shorter | captured | computed styles and boxes on github.com on 2026-12-12 at 390 and 800 px in light and dark, and a `POST /markdown` answer with the snippet at the start of a list item, in `tests/fixtures/github/permalink-snippet.json`, which `permalink_snippets_draw_like_github` checks |
+| Collapsed sections: `details` is a block with GitHub's 16 px bottom margin. Its first `summary` is drawn first, as a block whose first line starts with Chromium's disclosure marker: a triangle in the summary's color, `floor64(0.66 × font size)` wide and tall, its bottom on the line's baseline, pointing right when closed and down when `open`, then a gap of `floor64(0.4 × font size)` before the text; later lines start at the summary's left edge. An `open` panel draws its other children after the summary in normal flow. A closed panel paints nothing else: like Chromium, sosie lays its content out below the summary for the geometry and adds no height, no paint and no warning for it, and decodes none of its images | probe, captured | reference probe of a summary at 13 font sizes from 10 to 32 px: text start, marker area and centroid, closed and open; `tests/fixtures/github/details.json` from `tools/oracle/capture-details.sh`: 10 bodies on an issue comment, a pull request comment and a pull request description at 390 and 800 px in both themes, which `details_panels_draw_like_github` checks; the `f05-details` page capture |
 
 ## GitHub comment
 
@@ -207,6 +208,7 @@ sosie draws the comment box with its header, avatar, author, relative time and b
 - `table`, `th` and `td`: tables with aligned columns, inline content in cells, wrapped and clipped columns, also inside lists and quotes
 - `hr`: horizontal rules
 - `pre` and `div.highlight`: code blocks with GitHub's syntax colors
+- `details` and `summary`: collapsed sections in their initial state, closed or open, also nested, in lists and quotes, with inline formatting in the summary
 - `one-line`, `multi-line` and `across-deleted`: suggested changes on one line, on several lines and across a deleted line
 - `file-one` and `file-three`: suggested changes in a comment on a whole file
 - `insertion`, `deletion`, `identical`, `whitespace`, `tabs`, `crlf` and `two-blocks`: suggested changes that add, remove, keep or reindent lines
@@ -220,7 +222,6 @@ A fallback element draws its text in the style around it, and the render reports
 | Element | Content | Warning |
 | --- | --- | --- |
 | `img` | images without decoded bytes, drawn as their alt text | `missing-media` |
-| `details` | collapsed sections | `unsupported-element` |
 | `kbd` | keyboard keys | `unsupported-element` |
 | `math-renderer` | inline and block math | `unsupported-element` |
 | `section.footnotes` | footnotes | `unsupported-element` |
@@ -274,6 +275,8 @@ A fallback element draws its text in the style around it, and the render reports
 | `path` | consumed |
 | `div.markdown-alert` | drawn |
 | `markdown-accessiblity-table` | drawn |
+| `details` | drawn |
+| `summary` | drawn |
 | `table` | drawn |
 | `thead` | drawn |
 | `tbody` | drawn |
@@ -317,8 +320,6 @@ A fallback element draws its text in the style around it, and the render reports
 | `picture` | drawn with its bytes, else `missing-media` |
 | `source` | drawn with its bytes, else `missing-media` |
 | `input.task-list-item-checkbox` | drawn |
-| `details` | `unsupported-element` |
-| `summary` | `unsupported-element` |
 | `kbd` | `unsupported-element` |
 | `math-renderer.js-inline-math` | `unsupported-element` |
 | `math-renderer.js-display-math` | `unsupported-element` |
@@ -388,7 +389,7 @@ Every gate compares sosie with the Chromium reference of [Goldens](#goldens). Th
 | Suite | Chromium captures |
 | --- | --- |
 | Comments on issue and pull request pages | 216 |
-| Markdown bodies | 444 |
+| Markdown bodies | 448 |
 | Synthetic text and fills | 480 |
 | Review threads and whole reviews on a pull request page | 228 |
 
@@ -447,14 +448,14 @@ Text captures: 384. Fill captures: 96. 2 captures lie above B, none above 1.5 %.
 
 ### Markdown pages
 
-The 111 parity fixtures in 4 variants give 444 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
+The 112 parity fixtures in 4 variants give 448 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. A pool is one theme over both widths, with budget B as for the synthetic suite.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 222 | 0.2709 / 1.1863 % | 0.9905 % (dark-390/m47-link-code) |
-| light | 222 | 0.2591 / 1.6313 % | 1.0156 % (light-390/m47-link-code) |
+| dark | 224 | 0.2709 / 1.1862 % | 0.9905 % (dark-390/m47-link-code) |
+| light | 224 | 0.2591 / 1.6311 % | 1.0156 % (light-390/m47-link-code) |
 
-All 444 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
+All 448 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
 The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 20 % of the device pixels differ by more than 2 levels; the worst is 18.28 % (dark-800/k20-task-mixed-pull-body#0), on Chromium's native checkbox.
 

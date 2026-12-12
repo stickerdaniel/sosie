@@ -174,7 +174,11 @@ const LINK: &[(&str, Value)] = &[
     ("href", Value::Url),
     (
         "rel",
-        Value::Exact(&["noopener noreferrer nofollow", "nofollow"]),
+        Value::Exact(&[
+            "noopener noreferrer nofollow",
+            "noopener noreferrer",
+            "nofollow",
+        ]),
     ),
     ("target", Value::Exact(&["_blank"])),
     ("id", Value::Text),
@@ -182,9 +186,10 @@ const LINK: &[(&str, Value)] = &[
     ("data-footnote-ref", Value::Flag),
     (
         "data-hovercard-type",
-        Value::Exact(&["issue", "pull_request", "user"]),
+        Value::Exact(&["issue", "pull_request", "user", "advisory"]),
     ),
     ("data-hovercard-url", Value::Url),
+    ("title", Value::Text),
 ];
 const HIGHLIGHT: &[&str] = &[
     "notranslate",
@@ -203,8 +208,10 @@ const HIGHLIGHT: &[&str] = &[
     "highlight-source-ts",
     "highlight-source-yaml",
     "highlight-text-adblock",
+    "highlight-text-html-basic",
     "highlight-text-md",
     "highlight-text-restructuredtext",
+    "highlight-text-shell-session",
 ];
 const COPY: (&str, Value) = ("data-snippet-clipboard-copy-content", Value::Text);
 const OCTICON: &[(&str, Value)] = &[
@@ -301,7 +308,10 @@ const REGISTRY: &[Entry] = &[
         ],
     )
     .classes(&["notranslate"])
-    .attrs(&[("lang", Value::Exact(&["suggestion"]))])
+    .attrs(&[(
+        "lang",
+        Value::Exact(&["suggestion", "text", "release-note"]),
+    )])
     .block(),
     Entry::new("div.highlight", Drawn, FLOW)
         .classes(HIGHLIGHT)

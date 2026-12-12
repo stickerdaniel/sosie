@@ -1044,3 +1044,62 @@ fn corl_underlines_end_at_the_edge_of_an_overflowing_block() {
     }
     assert!(checked > 0);
 }
+
+#[test]
+fn metadata_that_github_draws_no_differently_adds_no_loss_and_no_ink() {
+    let fonts = all_fonts();
+    let measured: Value = serde_json::from_slice(
+        &std::fs::read(root().join("tests/fixtures/github/harmless-markup.json")).unwrap(),
+    )
+    .unwrap();
+    let mut failures = Vec::new();
+    for case in measured["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        assert!(
+            ["light", "dark"]
+                .iter()
+                .all(|t| case["github"][t]["samePixels"] == true),
+            "{name}: GitHub draws the bare element differently"
+        );
+        let draw = |html: &str| render_markdown(&fonts, html, &opts()).unwrap();
+        let (real, bare) = (
+            draw(case["html"].as_str().unwrap()),
+            draw(case["bare"].as_str().unwrap()),
+        );
+        let lost = coded(&real.report.warnings, WarningCode::UnknownElement);
+        if !lost.is_empty() {
+            failures.push(format!("{name}: unknown-element {lost:?}"));
+        }
+        if real.list != bare.list {
+            failures.push(format!(
+                "{name}: sosie draws it differently from {}",
+                case["bareIs"]
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn metadata_outside_the_measured_values_stays_a_loss() {
+    for (html, element) in [
+        (
+            r#"<pre lang="mermaid" class="notranslate"><code class="notranslate">graph TD</code></pre>"#,
+            "pre[lang]",
+        ),
+        (
+            r#"<p><a href="https://example.com/" rel="ugc">a</a></p>"#,
+            "a[rel]",
+        ),
+        (
+            r#"<p><a href="https://example.com/" data-hovercard-type="team">a</a></p>"#,
+            "a[data-hovercard-type]",
+        ),
+        (
+            r#"<div class="highlight highlight-source-cobol notranslate position-relative overflow-auto"><pre class="notranslate">a</pre></div>"#,
+            "div.highlight.highlight-source-cobol",
+        ),
+    ] {
+        assert_eq!(unknown(html), [element], "{html}");
+    }
+}

@@ -1452,7 +1452,7 @@ fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
             Vec::new()
         } else {
             vec![format!(
-                "{} ({} characters)",
+                "{}, {} characters",
                 s["script"].as_str().unwrap(),
                 text.chars().count()
             )]
@@ -1496,6 +1496,6 @@ fn a_thread_counts_its_boxes_once_across_rows_and_body() {
     let out = render_thread(&all_fonts(), &author, at, at, &thread, &opts()).unwrap();
     assert_eq!(
         coded(&out.report.warnings, WarningCode::GlyphMissing),
-        ["Thai (17 characters)"]
+        ["Thai, 17 characters"]
     );
 }

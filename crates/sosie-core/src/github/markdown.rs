@@ -3956,7 +3956,7 @@ pub(crate) fn report_notdef(warnings: &mut Vec<Warning>, items: &[Item]) {
     warnings.extend(counts.into_iter().map(|(name, n)| Warning {
         code: WarningCode::GlyphMissing,
         element: format!(
-            "{} ({n} character{})",
+            "{}, {n} character{}",
             name.replace('_', " "),
             if n == 1 { "" } else { "s" }
         ),

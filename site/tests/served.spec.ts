@@ -47,14 +47,22 @@ test("every demo file carries the site headers and the immutable cache rule", as
   }
 });
 
-test("the install scripts serve as UTF-8 plain text with a five-minute cache", async ({ request }) => {
-  for (const path of ["/install", "/install.ps1"]) {
-    const response = await request.get(path);
+for (const path of ["/install", "/install.ps1"]) {
+  test(`${path} wraps as plain text at 390 px without changing the script`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    const response = (await page.goto(path))!;
     expect(response.headers()["content-type"]).toBe("text/plain; charset=utf-8");
     expect(response.headers()["cache-control"]).toBe("public, max-age=300");
-    expect(await response.text()).toBe(readFileSync(`static${path}`, "utf8"));
-  }
-});
+    expect(await response.body()).toEqual(readFileSync(`static${path}`));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect.soft(overflow).toBe(0);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("/git sends git clients to the GitHub repository with their path and query", async ({ request }) => {
   const repository = "https://github.com/stickerdaniel/sosie";

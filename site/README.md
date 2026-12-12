@@ -40,7 +40,7 @@ bun run test
 
 ## Headers
 
-`static/_headers` sets the Content Security Policy, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and HSTS on every path. Files under `/_app/immutable/` carry a content hash in their name and cache for a year as `immutable`. `font-src` allows `data:` for the headline font in the stylesheet. Each Markdown twin is served as `text/markdown` with a canonical `Link` to its page. Files under `/_md/` are served as `text/markdown`: the build copies every Markdown twin there under its page's name, `/index.md` to `/_md/index.html`, and writes `/_md/404.html`, a Markdown not-found page that links `/index.md`, `/llms.txt` and `/sitemap.xml`. Cloudflare Pages answers an unknown path under `/_md/` with that page and status 404. `style-src` allows one inline style by hash: the style attribute of SvelteKit's route announcer.
+`static/_headers` sets the Content Security Policy, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and HSTS on every path. Files under `/_app/immutable/` carry a content hash in their name and cache for a year as `immutable`. `font-src` allows `data:` for the headline font in the stylesheet. Each Markdown twin is served as `text/markdown` with a canonical `Link` to its page. Files under `/_md/` are served as `text/markdown`: the build copies every Markdown twin there under its page's name, `/index.md` to `/_md/index.html`, and writes `/_md/404.html`, a Markdown not-found page that links `/index.md`, `/llms.txt` and `/sitemap.xml`. Cloudflare Pages answers an unknown path under `/_md/` with that page and status 404. `style-src` allows two inline styles by hash: SvelteKit's route announcer style and the style WebKit uses to wrap long lines in plain text.
 
 ## Deploy
 

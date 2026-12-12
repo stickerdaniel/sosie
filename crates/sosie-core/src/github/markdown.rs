@@ -260,6 +260,7 @@ pub fn render_markdown_with(
         batches: 0,
         warnings: BTreeSet::new(),
         clipped: 0,
+        table_clip_right: None,
         geometry: Geometry::default(),
         waiting: Vec::new(),
         markers: Vec::new(),
@@ -527,6 +528,7 @@ struct Engine<'a> {
     batches: usize,
     warnings: BTreeSet<Warning>,
     clipped: usize,
+    table_clip_right: Option<f32>,
     geometry: Geometry,
     waiting: Vec<usize>,
     markers: Vec<Marker>,
@@ -1064,7 +1066,11 @@ impl<'a> Engine<'a> {
         if matches!(parent.block, "td" | "th") && !self.cell_block(id)
             || parent.in_cell && matches!(name, "table" | "markdown-accessiblity-table")
         {
-            return self.fallback(id, &ctx, x, w, flow);
+            self.fallback(id, &ctx, x, w, flow)?;
+            if zero_bottom {
+                flow.margin = 0.0;
+            }
+            return Ok(());
         }
         match name {
             "p" => {
@@ -1859,14 +1865,21 @@ impl<'a> Engine<'a> {
             } else {
                 self.para_widths(&run, ctx)?
             }];
+            let measure_tasks = self.tree.name(k) == Some("ul")
+                && self.is_task_list(k)
+                && (self.surface == Surface::Issue || !self.flat_tasks(k));
             let indent = match self.tree.name(k) {
-                Some("ul") if self.is_task_list(k) => 0.0,
-                Some("ul" | "ol") if !reorder => rules::LIST_INDENT * s,
-                Some("li") if reorder && !self.is_task(k) => REORDER_ITEM_INDENT * s,
+                Some("ul" | "ol") if !reorder && !measure_tasks => rules::LIST_INDENT * s,
+                Some("li") if reorder && self.is_task(k) => {
+                    (REORDER_TASK_PADDING[3] + REORDER_TASK_PADDING[1]
+                        - 2.0 * REORDER_TASK_OVERHANG)
+                        * s
+                }
+                Some("li") if reorder => REORDER_ITEM_INDENT * s,
                 _ => 0.0,
             };
             widths.push(match self.tree.name(k) {
-                Some("ul") if self.is_task_list(k) => self.task_widths(k, ctx)?,
+                Some("ul") if measure_tasks => self.task_widths(k, ctx)?,
                 Some("p" | "ul" | "ol" | "li") => self.flow_widths(k, ctx)?,
                 Some("div") if self.code_wrapper(k) => self.flow_widths(k, ctx)?,
                 Some("pre") => {
@@ -1932,12 +1945,12 @@ impl<'a> Engine<'a> {
         let outer = std::mem::take(&mut self.markers);
         let first = self.geometry.blocks.len();
         let mut flow = Flow { y, margin: 0.0 };
-        let laid = self.children(id, ctx, x, w, &mut flow, Edges::Plain);
+        let laid = self.children(id, ctx, x, w, &mut flow, Edges::Root);
         self.markers = outer;
         let end = self.geometry.blocks[first..]
             .iter()
             .map(|b| b.rect.y + b.rect.h)
-            .fold(flow.y, f32::max);
+            .fold(flow.y + flow.margin, f32::max);
         laid.map(|()| end - y)
     }
 
@@ -2185,30 +2198,19 @@ impl<'a> Engine<'a> {
             self.items.push(Item::ClipText { rect: Some(c) });
         }
         let cells: Vec<&Cell> = rows.iter().flat_map(|r| &r.cells).collect();
-        let mut clipped = 0;
+        self.table_clip_right = clip.map(|c| c.x + c.w);
         for ((placed, cx, cy), cell) in texts.into_iter().zip(cells) {
-            let limit = clip.map_or(f32::INFINITY, |c| c.x + c.w + 0.01);
             match placed {
                 Placed::Text(laid, para) => {
-                    clipped += laid
-                        .lines
-                        .iter()
-                        .filter(|l| l.segments.iter().any(|g| cx + g.x1 > limit))
-                        .count();
                     self.paint(&laid, para, cx, cy);
                     self.record_lines(cell.tag, &laid, cx);
                 }
                 Placed::Blocks(id, cw) => {
-                    let before = self.geometry.texts.len();
                     self.cell_blocks(id, &cell.ctx, cx, cw, cy)?;
-                    clipped += self.geometry.texts[before..]
-                        .iter()
-                        .flat_map(|t| &t.lines)
-                        .filter(|l| l.x + l.width > limit)
-                        .count();
                 }
             }
         }
+        self.table_clip_right = None;
         if let Some(c) = clip {
             for item in &mut self.items[start + 1..] {
                 if let Item::ClipText { rect } = item {
@@ -2222,7 +2224,6 @@ impl<'a> Engine<'a> {
             for entry in &mut self.under[nested..] {
                 entry.2 = clip_fill(entry.2.clone(), c);
             }
-            self.clipped += clipped;
             self.warn_clipped("table");
         }
         self.underlay(paint_at, under);
@@ -3297,6 +3298,13 @@ impl<'a> Engine<'a> {
     }
 
     fn record_lines(&mut self, tag: &'static str, laid: &TextLayout, x: f32) {
+        if let Some(right) = self.table_clip_right {
+            self.clipped += laid
+                .lines
+                .iter()
+                .filter(|l| l.segments.iter().any(|g| x + g.x1 > right + 0.01))
+                .count();
+        }
         let lines = line_boxes(laid, x);
         if !lines.is_empty() {
             self.geometry.texts.push(TextLines { tag, lines });
@@ -3824,7 +3832,8 @@ impl<'a> Engine<'a> {
         } else {
             c.block = "task";
             let para = self.task_text(li, &c);
-            let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+            let mut laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+            align_lines(&mut laid, c.align, width);
             self.paint(&laid, &para, text_x, text_y);
             self.record_lines("task", &laid, text_x);
             text_y += laid.height;

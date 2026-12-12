@@ -1245,6 +1245,14 @@ fn a_table_below_a_cell_is_flattened_once() {
     for depth in [2, 18] {
         let out = render_markdown(&fonts, &nest(depth), &Options::new(454.0, Theme::Light))
             .expect("render");
+        let text: String = out
+            .geometry
+            .texts
+            .iter()
+            .flat_map(|t| &t.lines)
+            .map(|line| line.text.as_str())
+            .collect();
+        assert_eq!(text, "x", "depth {depth}");
         assert!(
             out.report
                 .warnings
@@ -1253,6 +1261,107 @@ fn a_table_below_a_cell_is_flattened_once() {
             "depth {depth}: {:?}",
             out.report.warnings
         );
+    }
+}
+
+#[test]
+fn a_loose_list_keeps_its_last_paragraph_margin_inside_the_cell() {
+    let fonts = all_fonts();
+    let html = "<table><tr><td><ul><li><p>First item.</p></li><li><p>Second item.</p></li>\
+                </ul></td><td>Neighbor</td></tr></table>";
+    for surface in [Surface::Issue, Surface::PullRequestDescription] {
+        let opts = Options {
+            surface,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(out.geometry.blocks[0].rect.h, 104.0, "{surface:?}");
+    }
+}
+
+fn cell_tasks(second: &str) -> String {
+    format!(
+        r#"<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled="" class="task-list-item-checkbox" checked=""> Compile</li>
+<li class="task-list-item"><input type="checkbox" disabled="" class="task-list-item-checkbox"> {second}</li>
+</ul>"#
+    )
+}
+
+#[test]
+fn a_task_column_reserves_the_controls_on_each_surface() {
+    let fonts = all_fonts();
+    let html = format!(
+        "<table><tr><td>{}</td></tr></table>",
+        cell_tasks("Run tests")
+    );
+    for (surface, width, expected) in [
+        (Surface::Issue, 454.0, 157.078125),
+        (Surface::PullRequestDescription, 382.0, 115.921875),
+        (Surface::PullRequest, 382.0, 116.921875),
+    ] {
+        let opts = Options {
+            surface,
+            ..Options::new(width, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(
+            f64::from(out.geometry.blocks[0].rect.w),
+            expected,
+            "{surface:?}"
+        );
+        assert_eq!(out.geometry.checkboxes.len(), 2);
+    }
+}
+
+#[test]
+fn task_labels_align_to_the_right_edge_of_the_cell_before_the_actions() {
+    let fonts = all_fonts();
+    let tasks = cell_tasks("Run a substantially wider test in the terminal");
+    let html = format!("<table><tr><td align=\"right\">{tasks}</td></tr>\
+                        <tr><td>The longest plain text row keeps this cell wide, with spare space for checking task alignment.</td></tr></table>");
+    for (width, expected) in [
+        (454.0, &[353.859375, 114.5][..]),
+        (324.0, &[223.859375, 68.9375, 197.203125][..]),
+    ] {
+        let out = render_markdown(&fonts, &html, &Options::new(width, Theme::Light)).unwrap();
+        let starts: Vec<_> = out
+            .geometry
+            .texts
+            .iter()
+            .filter(|t| t.tag == "task")
+            .flat_map(|t| &t.lines)
+            .map(|l| f64::from(l.x))
+            .collect();
+        assert_eq!(starts, expected, "width {width}");
+    }
+}
+
+#[test]
+fn a_table_counts_code_clipped_after_leading_spaces() {
+    let fonts = all_fonts();
+    let line = format!("{}clipped", " ".repeat(70));
+    let pre = format!("<pre lang=\"text\" class=\"notranslate\"><code class=\"notranslate\">{line}\n</code></pre>");
+    let posted = format!(
+        r#"<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="{line}">{pre}</div>"#
+    );
+    for (origin, block) in [(Origin::MarkdownEndpoint, pre), (Origin::Posted, posted)] {
+        let html = format!("<table><tr><td>{block}</td></tr></table>");
+        let opts = Options {
+            origin,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let warnings: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .map(|w| (w.code, w.element.as_str()))
+            .collect();
+        assert_eq!(warnings, [(WarningCode::OverflowClipped, "table")]);
+        assert_eq!(out.report.clipped_lines, 1, "{origin:?}");
     }
 }
 

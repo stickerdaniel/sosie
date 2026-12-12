@@ -98,6 +98,24 @@ fn an_image_draws_with_its_bytes_and_falls_back_to_its_alt_text_without() {
 }
 
 #[test]
+fn a_linked_image_directly_inside_a_panel_is_visible_only_when_open() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let html = f.body_html.trim().strip_suffix("</p>").unwrap();
+    let link = &html[html.find("<a ").unwrap()..];
+    let opts = Options {
+        media: loaded(&f),
+        ..Options::new(390.0, Theme::Light)
+    };
+    for (open, images) in [("", 0), (" open", 1)] {
+        let body = format!("<details{open}><summary>Panel</summary>{link}</details>");
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        assert_eq!(drawn(&out).len(), images);
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    }
+}
+
+#[test]
 fn a_broken_image_draws_the_icon_unless_it_has_a_size_attribute() {
     let fonts = all_fonts();
     let f = fixture("f04-image");

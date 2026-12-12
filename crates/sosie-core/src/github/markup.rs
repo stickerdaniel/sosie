@@ -653,6 +653,7 @@ const REGISTRY: &[Entry] = &[
             "sup",
             "p.mb-0",
             "summary",
+            "details",
         ],
     )
     .attrs(LINK),

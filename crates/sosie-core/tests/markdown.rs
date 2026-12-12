@@ -1220,6 +1220,28 @@ struct CellCases {
 }
 
 #[test]
+fn a_table_below_a_cell_is_flattened_once() {
+    let fonts = all_fonts();
+    let nest = |depth: usize| {
+        "<table><tbody><tr><td><ul><li>".repeat(depth)
+            + "x"
+            + &"</li></ul></td></tr></tbody></table>".repeat(depth)
+    };
+    for depth in [2, 18] {
+        let out = render_markdown(&fonts, &nest(depth), &Options::new(454.0, Theme::Light))
+            .expect("render");
+        assert!(
+            out.report
+                .warnings
+                .iter()
+                .any(|w| w.code == WarningCode::UnsupportedElement && w.element == "table"),
+            "depth {depth}: {:?}",
+            out.report.warnings
+        );
+    }
+}
+
+#[test]
 fn blocks_inside_table_cells_take_chromiums_boxes() {
     let fonts = all_fonts();
     let probe: CellCases = json("tests/fixtures/github/table-cells.json");

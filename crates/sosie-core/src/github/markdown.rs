@@ -353,6 +353,7 @@ struct Ctx {
     block: &'static str,
     avail: f32,
     align: Align,
+    in_cell: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -381,6 +382,7 @@ impl Ctx {
             block: "div",
             avail: f32::INFINITY,
             align: Align::Left,
+            in_cell: false,
         }
     }
 
@@ -971,7 +973,9 @@ impl<'a> Engine<'a> {
         let mut spec = Spec::new("div");
         let mut edges = Edges::Plain;
         let in_list = !parent.lists.is_empty();
-        if matches!(parent.block, "td" | "th") && !self.cell_block(id) {
+        if matches!(parent.block, "td" | "th") && !self.cell_block(id)
+            || parent.in_cell && matches!(name, "table" | "markdown-accessiblity-table")
+        {
             return self.fallback(id, &ctx, x, w, flow);
         }
         match name {
@@ -1694,6 +1698,7 @@ impl<'a> Engine<'a> {
                 self.record(c, Dispatch::Drawn);
                 let mut ctx = parent.clone();
                 ctx.block = if header { "th" } else { "td" };
+                ctx.in_cell = true;
                 if header {
                     ctx.weight = rules::TABLE_HEADER_WEIGHT;
                 }

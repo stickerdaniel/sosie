@@ -2054,6 +2054,30 @@ fn empty_inline_code_wraps_with_the_letter_before_it() {
 }
 
 #[test]
+fn empty_inline_code_wraps_across_opening_but_not_closing_tags() {
+    let fonts = all_fonts();
+    let mut opts = Options::new(200.0, Theme::Light);
+    opts.origin = Origin::MarkdownEndpoint;
+    for (ending, second) in [
+        ("a<del><code></code></del> b", "a b"),
+        ("<del>a</del><code></code> b", "b"),
+        ("a<del><em><code></code></em></del> b", "a b"),
+        ("<del>a</del><em><code></code></em> b", "b"),
+    ] {
+        let body = format!("<p>ababababababababab אב גד {ending}</p>");
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        assert!(
+            out.report.warnings.is_empty(),
+            "{body}: {:?}",
+            out.report.warnings
+        );
+        let lines = &out.geometry.texts[0].lines;
+        assert_eq!(lines.len(), 2, "{body}");
+        assert_eq!(lines[1].text.trim(), second, "{body}");
+    }
+}
+
+#[test]
 fn empty_inline_code_paints_the_same_background_as_zero_width_text() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);

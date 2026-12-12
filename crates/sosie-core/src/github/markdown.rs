@@ -460,7 +460,7 @@ enum Shown {
 #[derive(Default)]
 struct Para {
     inlines: Vec<Inline>,
-    last_text_parent: Option<NodeId>,
+    pending_text: Option<usize>,
     text_before_empty_code: Vec<usize>,
     deco: Vec<Deco>,
     checks: Vec<(usize, bool)>,
@@ -2870,17 +2870,20 @@ impl<'a> Engine<'a> {
     }
 
     fn inline(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) {
-        let last_text_parent = para.last_text_parent.take();
-        let name = match self.tree.node(id) {
+        match self.tree.node(id) {
             Node::Text(t) => {
-                para.last_text_parent = self.tree.parent(id);
-                let t = t.clone();
-                self.text(&t, ctx, para);
-                return;
+                para.pending_text = Some(para.inlines.len());
+                self.text(t, ctx, para);
             }
-            Node::Element { name, .. } => name.as_str(),
-            _ => return,
-        };
+            Node::Element { name, .. } => {
+                self.inline_element(id, name, ctx, para);
+                para.pending_text = None;
+            }
+            _ => {}
+        }
+    }
+
+    fn inline_element(&mut self, id: NodeId, name: &str, ctx: &Ctx, para: &mut Para) {
         let mut c = ctx.clone();
         if matches!(
             name,
@@ -2943,11 +2946,11 @@ impl<'a> Engine<'a> {
                     c.decorations.code_strike = Some(self.line(&c));
                 }
                 let t = self.tree.text_content(id);
-                if t.is_empty()
-                    && last_text_parent.is_some()
-                    && last_text_parent == self.tree.parent(id)
+                if let Some(index) = para
+                    .pending_text
+                    .filter(|&i| t.is_empty() && i + 1 == para.inlines.len())
                 {
-                    para.text_before_empty_code.push(para.inlines.len() - 1);
+                    para.text_before_empty_code.push(index);
                 }
                 self.text(&t, &c, para);
                 return;

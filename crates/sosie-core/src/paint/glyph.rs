@@ -118,6 +118,107 @@ pub(crate) fn outline_path(face: &Face, glyph: u32, size: f32) -> Option<tiny_sk
     None
 }
 
+pub(crate) fn intercept(
+    face: &Face,
+    glyph: u32,
+    size: f32,
+    band: (f32, f32),
+) -> Option<(f32, f32)> {
+    let outline = face
+        .font_ref()
+        .outline_glyphs()
+        .get(skrifa::GlyphId::new(glyph))?;
+    let mut pen = Band {
+        band,
+        start: (0.0, 0.0),
+        last: (0.0, 0.0),
+        span: None,
+    };
+    outline
+        .draw(
+            DrawSettings::unhinted(Size::new(size), LocationRef::default()),
+            &mut pen,
+        )
+        .ok()?;
+    pen.span
+}
+
+struct Band {
+    band: (f32, f32),
+    start: (f32, f32),
+    last: (f32, f32),
+    span: Option<(f32, f32)>,
+}
+
+const BAND_STEPS: usize = 16;
+
+impl Band {
+    fn include(&mut self, x: f32) {
+        self.span = Some(self.span.map_or((x, x), |(a, b)| (a.min(x), b.max(x))));
+    }
+
+    fn line(&mut self, to: (f32, f32)) {
+        let from = std::mem::replace(&mut self.last, to);
+        let (lo, hi) = if from.1 <= to.1 {
+            (from, to)
+        } else {
+            (to, from)
+        };
+        let (top, bottom) = self.band;
+        if hi.1 < top || lo.1 > bottom {
+            return;
+        }
+        if hi.1 == lo.1 {
+            self.include(lo.0);
+            self.include(hi.0);
+            return;
+        }
+        let at = |y: f32| lo.0 + (hi.0 - lo.0) * (y - lo.1) / (hi.1 - lo.1);
+        self.include(at(lo.1.max(top)));
+        self.include(at(hi.1.min(bottom)));
+    }
+
+    fn curve(&mut self, point: impl Fn(f32) -> (f32, f32)) {
+        for i in 1..=BAND_STEPS {
+            self.line(point(i as f32 / BAND_STEPS as f32));
+        }
+    }
+}
+
+impl OutlinePen for Band {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.start = (x, -y);
+        self.last = (x, -y);
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.line((x, -y));
+    }
+    fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+        let (p0, p1, p2) = (self.last, (cx, -cy), (x, -y));
+        self.curve(|t| {
+            let u = 1.0 - t;
+            (
+                u * u * p0.0 + 2.0 * u * t * p1.0 + t * t * p2.0,
+                u * u * p0.1 + 2.0 * u * t * p1.1 + t * t * p2.1,
+            )
+        });
+    }
+    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        let (p0, p1, p2, p3) = (self.last, (cx0, -cy0), (cx1, -cy1), (x, -y));
+        self.curve(|t| {
+            let u = 1.0 - t;
+            let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+            (
+                a * p0.0 + b * p1.0 + c * p2.0 + d * p3.0,
+                a * p0.1 + b * p1.1 + c * p2.1 + d * p3.1,
+            )
+        });
+    }
+    fn close(&mut self) {
+        self.line(self.start);
+    }
+}
+
 fn synthetic_notdef(font: &skrifa::FontRef<'_>, size: f32) -> Option<tiny_skia::Path> {
     let adv = font
         .glyph_metrics(Size::new(size), LocationRef::default())

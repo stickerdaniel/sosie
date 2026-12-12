@@ -167,6 +167,15 @@ pub struct TextLayout {
     pub warnings: Vec<Warning>,
 }
 
+impl Line {
+    pub fn glyphs(&self, inline: usize) -> impl Iterator<Item = (FaceId, f32, &GlyphPos)> + '_ {
+        self.runs
+            .iter()
+            .filter(move |r| r.inline == inline)
+            .flat_map(|r| r.glyphs.iter().map(move |g| (r.face, r.size, g)))
+    }
+}
+
 impl TextLayout {
     pub fn line_text(&self, line: &Line) -> &str {
         &self.text[line.range.clone()]

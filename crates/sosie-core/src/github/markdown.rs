@@ -2596,14 +2596,14 @@ impl<'a> Engine<'a> {
             .map(|v| v * self.scale);
         let (mut w, mut h) = match (width, height) {
             (Some(w), Some(h)) => (w, h),
-            (Some(w), None) => (w, w / ratio),
+            (Some(w), None) => (w, floor64(w / ratio)),
             (None, Some(h)) => (h * ratio, h),
             (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
         };
         if decl("max-width") == Some("100%") && w > ctx.avail {
             w = ctx.avail;
             if height.is_none() {
-                h = w / ratio;
+                h = floor64(w / ratio);
             }
         }
         if let Some(m) = max_height.filter(|&m| h > m) {

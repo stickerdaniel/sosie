@@ -1,0 +1,278 @@
+{
+ "chromium": "141.0.7390.37",
+ "source": "sosie-ref:stage0, logged out, light, dpr 2: each fragment replaced the body of a github.com comment at a 390 and an 800 px viewport, with every image a red PNG of its natural size",
+ "cases": [
+  {
+   "name": "br-dependabot",
+   "source": "https://github.com/nodejs/node/pull/67026",
+   "removed": "the three details blocks between the first paragraph and the br",
+   "html": "<p dir=\"auto\">Bumps <a href=\"https://github.com/piscinajs/piscina\">piscina</a> from 5.2.0 to 5.3.2.</p>\n<br>\n<p dir=\"auto\"><a href=\"https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores\"><img src=\"https://camo.githubusercontent.com/b9e2814315a2493f75116622d0f5f3cec9490dcdb723ab77e1af383acd2d59a5/68747470733a2f2f646570656e6461626f742d6261646765732e6769746875626170702e636f6d2f6261646765732f636f6d7061746962696c6974795f73636f72653f646570656e64656e63792d6e616d653d70697363696e61267061636b6167652d6d616e616765723d6e706d5f616e645f7961726e2670726576696f75732d76657273696f6e3d352e322e30266e65772d76657273696f6e3d352e332e32\" alt=\"Dependabot compatibility score\" data-canonical-src=\"https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=piscina&amp;package-manager=npm_and_yarn&amp;previous-version=5.2.0&amp;new-version=5.3.2\" style=\"max-width: 100%;\"></a></p>\n<p dir=\"auto\">Dependabot will resolve any conflicts with this PR as long as you don't alter it yourself. You can also trigger a rebase manually by commenting <code class=\"notranslate\">@dependabot rebase</code>.</p>",
+   "media": {
+    "https://camo.githubusercontent.com/b9e2814315a2493f75116622d0f5f3cec9490dcdb723ab77e1af383acd2d59a5/68747470733a2f2f646570656e6461626f742d6261646765732e6769746875626170702e636f6d2f6261646765732f636f6d7061746962696c6974795f73636f72653f646570656e64656e63792d6e616d653d70697363696e61267061636b6167652d6d616e616765723d6e706d5f616e645f7961726e2670726576696f75732d76657273696f6e3d352e322e30266e65772d76657273696f6e3d352e332e32": [
+     134,
+     20
+    ]
+   },
+   "layouts": [
+    {
+     "width": 324,
+     "pageY": 1670.547,
+     "height": 184.859,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 21
+      },
+      {
+       "tag": "p",
+       "y": 58,
+       "h": 26
+      },
+      {
+       "tag": "p",
+       "y": 100,
+       "h": 84.859
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 58,
+       "w": 134,
+       "h": 20
+      }
+     ]
+    },
+    {
+     "width": 454,
+     "pageY": 1434.234,
+     "height": 163.859,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 21
+      },
+      {
+       "tag": "p",
+       "y": 58,
+       "h": 26
+      },
+      {
+       "tag": "p",
+       "y": 100,
+       "h": 63.859
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 58,
+       "w": 134,
+       "h": 20
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a-two-screenshots",
+   "source": "https://github.com/kubernetes/kubernetes/issues/144369",
+   "removed": "the class js-gh-image-fallback and the aspect-ratio, background-color and border-radius declarations on each img, without which Chromium lays out the same",
+   "html": "<p dir=\"auto\">After that, I conducted repeated tests and found that the pod occasionally reported errors. By looking at the information, it could be determined that it indeed failed to read the relevant serviceAccount information.</p>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/291012526/713267693-8bbe3cec-c274-403f-82f9-38a1352e94b7.png\"><img width=\"1331\" height=\"311\" alt=\"image\" src=\"https://private-user-images.githubusercontent.com/291012526/713267693-8bbe3cec-c274-403f-82f9-38a1352e94b7.png\" style=\"max-width: 100%; height: auto; max-height: 311px;\"></a>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/291012526/713267961-6573b758-a085-41e8-a4f3-300f24cc4061.png\"><img width=\"1679\" height=\"555\" alt=\"image\" src=\"https://private-user-images.githubusercontent.com/291012526/713267961-6573b758-a085-41e8-a4f3-300f24cc4061.png\" style=\"max-width: 100%; height: auto; max-height: 555px;\"></a>\n<h3 dir=\"auto\">What did you expect to happen?</h3>",
+   "media": {
+    "https://private-user-images.githubusercontent.com/291012526/713267693-8bbe3cec-c274-403f-82f9-38a1352e94b7.png": [
+     1331,
+     311
+    ],
+    "https://private-user-images.githubusercontent.com/291012526/713267961-6573b758-a085-41e8-a4f3-300f24cc4061.png": [
+     1679,
+     555
+    ]
+   },
+   "layouts": [
+    {
+     "width": 324,
+     "pageY": 1670.547,
+     "height": 361.672,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 105
+      },
+      {
+       "tag": "h3",
+       "y": 339.797,
+       "h": 21.875
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 121,
+       "w": 324,
+       "h": 75.703
+      },
+      {
+       "x": 0,
+       "y": 202.703,
+       "w": 324,
+       "h": 107.094
+      }
+     ]
+    },
+    {
+     "width": 454,
+     "pageY": 1434.234,
+     "height": 414.016,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 84
+      },
+      {
+       "tag": "h3",
+       "y": 392.141,
+       "h": 21.875
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 100,
+       "w": 454,
+       "h": 106.078
+      },
+      {
+       "x": 0,
+       "y": 212.078,
+       "w": 454,
+       "h": 150.063
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a-five-images",
+   "source": "https://github.com/google/fonts/issues/10481",
+   "removed": "the class js-gh-image-fallback and the aspect-ratio, background-color and border-radius declarations on each img, without which Chromium lays out the same",
+   "html": "<p dir=\"auto\"><strong>Images:</strong></p>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/1958977/634031190-0368a00b-977c-473b-a301-85695dde3289.png\"><img width=\"800\" height=\"400\" alt=\"Image\" src=\"https://private-user-images.githubusercontent.com/1958977/634031190-0368a00b-977c-473b-a301-85695dde3289.png\" style=\"max-width: 100%; height: auto; max-height: 400px;\"></a>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/1958977/584530455-99b252c3-9627-41ee-9b9f-bd17de481774.png\"><img width=\"800\" height=\"400\" alt=\"Image\" src=\"https://private-user-images.githubusercontent.com/1958977/584530455-99b252c3-9627-41ee-9b9f-bd17de481774.png\" style=\"max-width: 100%; height: auto; max-height: 400px;\"></a>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/1958977/634029122-b8f1c112-40d9-48d6-9559-3bcb06681a54.png\"><img width=\"800\" height=\"400\" alt=\"Image\" src=\"https://private-user-images.githubusercontent.com/1958977/634029122-b8f1c112-40d9-48d6-9559-3bcb06681a54.png\" style=\"max-width: 100%; height: auto; max-height: 400px;\"></a>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/1958977/584530552-55a4dfe2-e563-4ae6-8117-f3c8ac561b53.png\"><img width=\"800\" height=\"400\" alt=\"Image\" src=\"https://private-user-images.githubusercontent.com/1958977/584530552-55a4dfe2-e563-4ae6-8117-f3c8ac561b53.png\" style=\"max-width: 100%; height: auto; max-height: 400px;\"></a>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/1958977/584530622-bd96ccd4-5445-4b13-a54e-1239a8aee2cb.png\"><img width=\"800\" height=\"400\" alt=\"Image\" src=\"https://private-user-images.githubusercontent.com/1958977/584530622-bd96ccd4-5445-4b13-a54e-1239a8aee2cb.png\" style=\"max-width: 100%; height: auto; max-height: 400px;\"></a>",
+   "media": {
+    "https://private-user-images.githubusercontent.com/1958977/634031190-0368a00b-977c-473b-a301-85695dde3289.png": [
+     800,
+     400
+    ],
+    "https://private-user-images.githubusercontent.com/1958977/584530455-99b252c3-9627-41ee-9b9f-bd17de481774.png": [
+     800,
+     400
+    ],
+    "https://private-user-images.githubusercontent.com/1958977/634029122-b8f1c112-40d9-48d6-9559-3bcb06681a54.png": [
+     800,
+     400
+    ],
+    "https://private-user-images.githubusercontent.com/1958977/584530552-55a4dfe2-e563-4ae6-8117-f3c8ac561b53.png": [
+     800,
+     400
+    ],
+    "https://private-user-images.githubusercontent.com/1958977/584530622-bd96ccd4-5445-4b13-a54e-1239a8aee2cb.png": [
+     800,
+     400
+    ]
+   },
+   "layouts": [
+    {
+     "width": 324,
+     "pageY": 1670.547,
+     "height": 877,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 21
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 37,
+       "w": 324,
+       "h": 162
+      },
+      {
+       "x": 0,
+       "y": 205,
+       "w": 324,
+       "h": 162
+      },
+      {
+       "x": 0,
+       "y": 373,
+       "w": 324,
+       "h": 162
+      },
+      {
+       "x": 0,
+       "y": 541,
+       "w": 324,
+       "h": 162
+      },
+      {
+       "x": 0,
+       "y": 709,
+       "w": 324,
+       "h": 162
+      }
+     ]
+    },
+    {
+     "width": 454,
+     "pageY": 1434.234,
+     "height": 1202,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 21
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 37,
+       "w": 454,
+       "h": 227
+      },
+      {
+       "x": 0,
+       "y": 270,
+       "w": 454,
+       "h": 227
+      },
+      {
+       "x": 0,
+       "y": 503,
+       "w": 454,
+       "h": 227
+      },
+      {
+       "x": 0,
+       "y": 736,
+       "w": 454,
+       "h": 227
+      },
+      {
+       "x": 0,
+       "y": 969,
+       "w": 454,
+       "h": 227
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -3,13 +3,14 @@ mod common;
 use common::{all_fonts, json};
 use serde::Deserialize;
 use sosie_core::github::{render_comment, Comment, Instant, Options, Page, Role};
-use sosie_core::{rasterize, DisplayList, Fonts, Item, Limits, Pixmap, Rect, Theme};
+use sosie_core::{rasterize, Corner, DisplayList, Fonts, Item, Limits, Pixmap, Rect, Theme};
 
 const FIXTURE: &str = "tests/fixtures/github/avatar-ellipse.json";
 const DPR: f32 = 2.0;
 const ROW_TOLERANCE: f32 = 1.0;
 const RING_TOLERANCE: f32 = 0.03;
 const SPREAD: f32 = 1.0;
+const SUB_PIXEL_RING: Corner = Corner { x: 1.3042, y: 13.0 };
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -47,6 +48,7 @@ impl Case {
 struct Avatar {
     rows: Vec<f32>,
     ring: f32,
+    ring_corner: Option<Corner>,
 }
 
 fn red_png() -> Vec<u8> {
@@ -93,6 +95,10 @@ fn render(fonts: &Fonts, case: &Case, png: &[u8], created_at: Instant, now: Inst
         .unwrap()
         .rect;
     let around = |r: Rect| (r.x - (a.x - 1.0)).abs() < 1.0 && (r.y - (a.y - 1.0)).abs() < 1.0;
+    let ring_corner = out.list.items.iter().find_map(|item| match item {
+        Item::Border { shape, .. } if around(shape.rect) => Some(shape.radii.tl),
+        _ => None,
+    });
     let plain = DisplayList {
         items: out
             .list
@@ -133,6 +139,7 @@ fn render(fonts: &Fonts, case: &Case, png: &[u8], created_at: Instant, now: Inst
     Avatar {
         rows: rows[first..last].to_vec(),
         ring,
+        ring_corner,
     }
 }
 
@@ -178,6 +185,23 @@ fn an_issue_avatar_ring_spreads_its_radii_like_a_css_box_shadow() {
                 case.name(),
                 got.ring,
                 case.ring
+            )
+        })
+    });
+}
+
+#[test]
+fn a_ring_around_an_avatar_narrower_than_its_spread_takes_the_css_shadow_radius() {
+    each_case(|case, got| {
+        let sub_pixel = case.avatar.w > 0.0 && case.avatar.w < SPREAD;
+        let near = |c: Corner| {
+            (c.x - SUB_PIXEL_RING.x).abs() < 0.001 && (c.y - SUB_PIXEL_RING.y).abs() < 0.001
+        };
+        (sub_pixel && !got.ring_corner.is_some_and(near)).then(|| {
+            format!(
+                "{}: ring corner {:?}, CSS spreads it to {SUB_PIXEL_RING:?}",
+                case.name(),
+                got.ring_corner
             )
         })
     });

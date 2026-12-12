@@ -1,0 +1,80 @@
+{
+  "source": "Chromium 141.0.7390.37, sosie-ref:stage0, logged out, 2026-12-12, DPR 2, light and dark. Each group is one inline code element in document order. Each row is a getClientRects() fragment: left, top, right, bottom in CSS px relative to the table or blockquote.",
+  "radius": 6,
+  "pull": {
+    "url": "https://github.com/pandas-dev/pandas/pull/28511#issuecomment-533421784",
+    "block": "table[1]",
+    "html": "<table role=\"table\">\n<thead>\n<tr>\n<th><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511?src=pr&amp;el=tree\" rel=\"nofollow\">Impacted Files</a></th>\n<th>Coverage Δ</th>\n<th></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2NvcmUvZnJhbWUucHk=\" rel=\"nofollow\">pandas/core/frame.py</a></td>\n<td><code class=\"notranslate\">35.59% &lt;ø&gt; (-61.28%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2lvL2Zvcm1hdHMvbGF0ZXgucHk=\" rel=\"nofollow\">pandas/io/formats/latex.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-100%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2NvcmUvY2F0ZWdvcmljYWwucHk=\" rel=\"nofollow\">pandas/core/categorical.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-100%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2lvL3Nhcy9zYXNfY29uc3RhbnRzLnB5\" rel=\"nofollow\">pandas/io/sas/sas_constants.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-100%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL3RzZXJpZXMvcGxvdHRpbmcucHk=\" rel=\"nofollow\">pandas/tseries/plotting.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-100%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL3RzZXJpZXMvY29udmVydGVyLnB5\" rel=\"nofollow\">pandas/tseries/converter.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-100%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2lvL2Zvcm1hdHMvaHRtbC5weQ==\" rel=\"nofollow\">pandas/io/formats/html.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-99.35%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2NvcmUvZ3JvdXBieS9jYXRlZ29yaWNhbC5weQ==\" rel=\"nofollow\">pandas/core/groupby/categorical.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-95.46%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2lvL3Nhcy9zYXM3YmRhdC5weQ==\" rel=\"nofollow\">pandas/io/sas/sas7bdat.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-91.17%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td><a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree#diff-cGFuZGFzL2lvL3Nhcy9zYXNfeHBvcnQucHk=\" rel=\"nofollow\">pandas/io/sas/sas_xport.py</a></td>\n<td><code class=\"notranslate\">0% &lt;0%&gt; (-90.15%)</code></td>\n<td>⬇️</td>\n</tr>\n<tr>\n<td>... and <a href=\"https://codecov.io/gh/pandas-dev/pandas/pull/28511/diff?src=pr&amp;el=tree-more\" rel=\"nofollow\">125 more</a></td>\n<td></td>\n<td></td>\n</tr>\n</tbody>\n</table>",
+    "layouts": [
+      {
+        "viewport": 390, "width": 324,
+        "codes": [
+          [[280.21875, 64.625, 334.921875, 83.375], [280.21875, 86.484375, 308.765625, 105.234375], [280.21875, 108.34375, 349.203125, 127.09375]],
+          [[280.21875, 143.203125, 342.0625, 161.953125], [280.21875, 165.0625, 334.921875, 183.8125]],
+          [[280.21875, 199.921875, 342.0625, 218.671875], [280.21875, 221.78125, 334.921875, 240.53125]],
+          [[280.21875, 256.640625, 342.0625, 275.390625], [280.21875, 278.5, 334.921875, 297.25]],
+          [[280.21875, 313.359375, 342.0625, 332.109375], [280.21875, 335.21875, 334.921875, 353.96875]],
+          [[280.21875, 370.078125, 342.0625, 388.828125], [280.21875, 391.9375, 334.921875, 410.6875]],
+          [[280.21875, 426.796875, 342.0625, 445.546875], [280.21875, 448.65625, 349.203125, 467.40625]],
+          [[280.21875, 483.515625, 342.0625, 502.265625], [280.21875, 505.375, 349.203125, 524.125]],
+          [[280.21875, 540.234375, 342.0625, 558.984375], [280.21875, 562.09375, 349.203125, 580.84375]],
+          [[280.21875, 596.953125, 342.0625, 615.703125], [280.21875, 618.8125, 349.203125, 637.5625]]
+        ]
+      },
+      {
+        "viewport": 800, "width": 382,
+        "codes": [
+          [[280.21875, 64.625, 334.921875, 83.375], [280.21875, 86.484375, 308.765625, 105.234375], [280.21875, 108.34375, 349.203125, 127.09375]],
+          [[280.21875, 143.203125, 342.0625, 161.953125], [280.21875, 165.0625, 334.921875, 183.8125]],
+          [[280.21875, 199.921875, 342.0625, 218.671875], [280.21875, 221.78125, 334.921875, 240.53125]],
+          [[280.21875, 256.640625, 342.0625, 275.390625], [280.21875, 278.5, 334.921875, 297.25]],
+          [[280.21875, 313.359375, 342.0625, 332.109375], [280.21875, 335.21875, 334.921875, 353.96875]],
+          [[280.21875, 370.078125, 342.0625, 388.828125], [280.21875, 391.9375, 334.921875, 410.6875]],
+          [[280.21875, 426.796875, 342.0625, 445.546875], [280.21875, 448.65625, 349.203125, 467.40625]],
+          [[280.21875, 483.515625, 342.0625, 502.265625], [280.21875, 505.375, 349.203125, 524.125]],
+          [[280.21875, 540.234375, 342.0625, 558.984375], [280.21875, 562.09375, 349.203125, 580.84375]],
+          [[280.21875, 596.953125, 342.0625, 615.703125], [280.21875, 618.8125, 349.203125, 637.5625]]
+        ]
+      }
+    ]
+  },
+  "issue": {
+    "url": "https://github.com/rust-lang/rust/issues/166163",
+    "block": "blockquote[2]",
+    "html": "<blockquote>\n<p dir=\"auto\"><strong>The following is LLM-generated analysis, quoted as such.</strong></p>\n<p dir=\"auto\">The only change in the range touching the affected code is <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5856382108\" data-permission-text=\"Title is private\" data-url=\"https://github.com/rust-lang/rust/issues/164333\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/rust-lang/rust/pull/164333/hovercard\" href=\"https://github.com/rust-lang/rust/pull/164333\">#164333</a> (compiler-builtins subtree update), which brings in <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5491884618\" data-permission-text=\"Title is private\" data-url=\"https://github.com/rust-lang/compiler-builtins/issues/1321\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/rust-lang/compiler-builtins/pull/1321/hovercard\" href=\"https://github.com/rust-lang/compiler-builtins/pull/1321\">rust-lang/compiler-builtins#1321</a> (\"Rewrite AArch64 outlined atomic functions with asm\"). Before it, the <code class=\"notranslate\">__aarch64_{cas,swp,ldadd,…}*</code> helpers were <code class=\"notranslate\">#[unsafe(naked)]</code> functions, so sanitizer instrumentation never touched them. Now they are ordinary functions containing <code class=\"notranslate\">asm!</code> plus a Rust load of <code class=\"notranslate\">HAVE_LSE_ATOMICS</code>. With <code class=\"notranslate\">-Zbuild-std</code>, <code class=\"notranslate\">compiler_builtins</code> is compiled with <code class=\"notranslate\">-Zsanitizer=thread</code>, so the helpers get <code class=\"notranslate\">__tsan_func_entry</code>/<code class=\"notranslate\">__tsan_func_exit</code>:</p>\n<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"$ objdump -d --no-show-raw-insn target/aarch64-unknown-linux-gnu/debug/tsan-repro | grep -A12 '&lt;__aarch64_swp1_acq&gt;:'\n&lt;__aarch64_swp1_acq&gt;:\n  ...\n  bl  &lt;__tsan_func_entry&gt;\n  bl  &lt;_RNvNtCs..._17compiler_builtins23aarch64_outline_atomics18___aarch64_swp1_acq&gt;\n  bl  &lt;__tsan_func_exit&gt;\"><pre lang=\"text\" class=\"notranslate\"><code class=\"notranslate\">$ objdump -d --no-show-raw-insn target/aarch64-unknown-linux-gnu/debug/tsan-repro | grep -A12 '&lt;__aarch64_swp1_acq&gt;:'\n&lt;__aarch64_swp1_acq&gt;:\n  ...\n  bl  &lt;__tsan_func_entry&gt;\n  bl  &lt;_RNvNtCs..._17compiler_builtins23aarch64_outline_atomics18___aarch64_swp1_acq&gt;\n  bl  &lt;__tsan_func_exit&gt;\n</code></pre></div>\n<p dir=\"auto\">The TSan runtime calls these helpers from <code class=\"notranslate\">__tsan::Initialize</code> before its per-thread state exists, so the instrumented helper faults. <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"5850522980\" data-permission-text=\"Title is private\" data-url=\"https://github.com/rust-lang/compiler-builtins/issues/1354\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/rust-lang/compiler-builtins/pull/1354/hovercard\" href=\"https://github.com/rust-lang/compiler-builtins/pull/1354\">rust-lang/compiler-builtins#1354</a> makes these the only implementation. A fix would be to keep the helpers uninstrumented again (naked, or <code class=\"notranslate\">#[sanitize(thread = \"off\")]</code>).</p>\n</blockquote>",
+    "layouts": [
+      {
+        "viewport": 390, "width": 324,
+        "codes": [
+          [[17, 186.625, 226.296875, 205.375]],
+          [[52.953125, 208.484375, 176.625, 227.234375]],
+          [[90.53125, 272.34375, 128.578125, 291.09375]],
+          [[17, 294.203125, 140.671875, 312.953125]],
+          [[182.046875, 294.203125, 270.046875, 312.953125]],
+          [[17, 316.0625, 147.8125, 334.8125]],
+          [[261.640625, 316.0625, 273.53125, 334.8125], [17, 337.921875, 143.0625, 356.671875]],
+          [[17, 359.78125, 147.8125, 378.53125]],
+          [[153.03125, 359.78125, 276.703125, 378.53125]],
+          [[17, 570.140625, 154.953125, 588.890625]],
+          [[237.796875, 676.0, 249.6875, 694.75], [17, 697.859375, 207.28125, 716.609375]]
+        ]
+      },
+      {
+        "viewport": 800, "width": 454,
+        "codes": [
+          [[17, 123.625, 226.296875, 142.375]],
+          [[318.671875, 123.625, 330.5625, 142.375], [17, 145.484375, 128.796875, 164.234375]],
+          [[17, 188.34375, 55.046875, 207.09375]],
+          [[183.28125, 188.34375, 306.953125, 207.09375]],
+          [[348.328125, 188.34375, 410.171875, 207.09375], [17, 210.203125, 43.171875, 228.953125]],
+          [[50.578125, 210.203125, 181.390625, 228.953125]],
+          [[295.21875, 210.203125, 433.171875, 228.953125]],
+          [[139.0625, 232.0625, 269.875, 250.8125]],
+          [[275.09375, 232.0625, 398.765625, 250.8125]],
+          [[297.265625, 421.421875, 435.21875, 440.171875]],
+          [[237.796875, 506.28125, 385.265625, 525.03125], [17, 528.140625, 71.703125, 546.890625]]
+        ]
+      }
+    ]
+  }
+}

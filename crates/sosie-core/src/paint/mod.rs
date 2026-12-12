@@ -332,7 +332,7 @@ impl Renderer<'_> {
                 ascent,
                 descent,
                 padding_y,
-                radius,
+                radii,
                 color,
             } => {
                 let d = self.dpr;
@@ -350,7 +350,7 @@ impl Renderer<'_> {
                         w: r - l,
                         h: b - t,
                     },
-                    radii: Radii::all(radius * d),
+                    radii: radii.map(|v| v * d),
                 };
                 if let Some(p) = shapes::path(&shape) {
                     self.fill(&p, *color, FillRule::Winding);

@@ -1514,6 +1514,56 @@ fn a_missing_emoji_draws_the_primary_box_without_replacing_its_neighbors() {
     }
 }
 
+fn emoji_row() -> impl Fn(&str) -> (Pixmap, Vec<Warning>) {
+    let fonts = all_fonts();
+    let opts = opts();
+    move |body| {
+        let html = format!(r#"<p dir="auto">Result {body} after</p>"#);
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let pixels = rasterize(&fonts, &out.list, opts.dpr, &opts.limits).unwrap();
+        (pixels, out.report.warnings)
+    }
+}
+
+#[test]
+fn an_emoji_joiner_keeps_inline_code_on_its_own_side_of_the_boundary() {
+    let draw = emoji_row();
+    for emoji in ["🫪", "🙂"] {
+        for joined in [
+            format!("🙂\u{200d}<code class=\"notranslate\">{emoji}</code>"),
+            format!("<code>🙂\u{200d}</code>{emoji}"),
+            format!("<code>{emoji}</code>\u{200d}🙂"),
+        ] {
+            let (pixels, warnings) = draw(&joined);
+            let (separate, _) = draw(&joined.replace('\u{200d}', ""));
+            assert!(pixels == separate, "{joined}");
+            let expected = (emoji == "🫪").then_some("Common, 1 character");
+            assert_eq!(
+                coded(&warnings, WarningCode::GlyphMissing),
+                expected.as_slice(),
+                "{joined}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_link_inside_an_emoji_ligature_has_no_underline_of_its_own() {
+    let draw = emoji_row();
+    let link = r#"<a href="https://example.com" rel="nofollow">💻</a>"#;
+    assert!(draw(&format!("👩\u{200d}{link}")) == draw("👩‍💻"));
+    assert!(draw(&format!("👩{link}")).0 != draw("👩💻").0);
+    assert!(draw("👩\u{200d}<strong>💻</strong>") == draw("👩<strong>💻</strong>"));
+}
+
+#[test]
+fn a_code_span_around_only_the_joiner_keeps_its_background_and_padding() {
+    let draw = emoji_row();
+    let joined = draw("👩<code>\u{200d}</code>💻");
+    assert!(joined == draw("👩<code>\u{200b}</code>💻"));
+    assert!(joined.0 != draw("👩💻").0);
+}
+
 #[test]
 fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
     let fonts = all_fonts();

@@ -416,6 +416,13 @@ const BROKEN_IMAGE_ICON: f32 = 16.0;
 struct Picture {
     at: usize,
     bitmap: Arc<Bitmap>,
+    frame: Frame,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Frame {
+    radius: f32,
+    background: Option<Rgba>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -806,6 +813,7 @@ const ALERT_TITLE_LINE_HEIGHT: f32 = 1.0;
 const ALERT_ICON: f32 = 16.0;
 const ALERT_ICON_GAP: f32 = 8.0;
 const OCTICON_BOX: f32 = 16.0;
+const MUTED: &str = "var(--bgcolor-muted)";
 
 fn floor64(v: f32) -> f32 {
     (v * 64.0).floor() / 64.0
@@ -1491,7 +1499,7 @@ impl<'a> Engine<'a> {
                     rect: self.snapped(rect),
                     radii: Radii::all(rules::PRE_RADIUS * s),
                 },
-                color: self.pal.pre_background,
+                color: self.pal.bg_muted,
             }],
         );
         if clipped > 0 {
@@ -2148,7 +2156,7 @@ impl<'a> Engine<'a> {
                     }),
                     radii: Radii::corners(PERMALINK_RADIUS * s, PERMALINK_RADIUS * s, 0.0, 0.0),
                 },
-                color: self.pal.pre_background,
+                color: self.pal.bg_muted,
             },
             Item::Fill {
                 shape: Shape {
@@ -2681,6 +2689,7 @@ impl<'a> Engine<'a> {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap: bitmap.clone(),
+            frame: Frame::default(),
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: side,
@@ -2707,6 +2716,23 @@ impl<'a> Engine<'a> {
         }
         self.spent.decoded = spent;
         decode_media(bytes, self.limits).map_err(failed)
+    }
+
+    fn frame(&self, id: NodeId) -> Frame {
+        let style = markup::declarations(self.tree.attr(id, "style").unwrap_or_default());
+        let decl = |prop: &str| {
+            style
+                .iter()
+                .find(|(p, _)| p == prop)
+                .map(|(_, v)| v.as_str())
+        };
+        Frame {
+            radius: decl("border-radius")
+                .and_then(|v| v.strip_suffix("px"))
+                .and_then(|v| v.trim().parse::<f32>().ok())
+                .map_or(0.0, |r| r * self.scale),
+            background: (decl("background-color") == Some(MUTED)).then_some(self.pal.bg_muted),
+        }
     }
 
     fn image(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> Shown {
@@ -2775,6 +2801,7 @@ impl<'a> Engine<'a> {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap,
+            frame: self.frame(id),
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: w,
@@ -2904,12 +2931,16 @@ impl<'a> Engine<'a> {
                         w: b.width,
                         h: b.height,
                     });
+                    let shape = Shape {
+                        rect,
+                        radii: Radii::all(picture.frame.radius),
+                    };
+                    if let Some(color) = picture.frame.background {
+                        self.items.push(Item::Fill { shape, color });
+                    }
                     self.items.push(Item::Image {
                         rect,
-                        clip: Shape {
-                            rect,
-                            radii: Radii::default(),
-                        },
+                        clip: shape,
                         bitmap: picture.bitmap.clone(),
                     });
                     continue;

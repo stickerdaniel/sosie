@@ -56,7 +56,7 @@ function licences(root: string): Licence[] {
     .sort()
     .map((name) => read(name.replace(/\.copyright$/, ""), `${FONT_LICENCES}/${name}`));
   const site = SITE_FONTS.map(([title, path]) => read(title, path));
-  return [read("Apache License 2.0", "LICENSE"), read("Notice", "NOTICE"), read("ICU and the Thai and Lao word lists", ICU_LICENCE), ...fonts, ...site];
+  return [read("Apache License 2.0", "LICENSE"), read("Notice", "NOTICE"), read("ICU and the Thai, Lao, Khmer and Burmese word lists", ICU_LICENCE), ...fonts, ...site];
 }
 
 export function licenceText(root: string): string {

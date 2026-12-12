@@ -2,9 +2,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { launch, newPage } from "./lib.mjs";
 
 const SANS = `"Mona Sans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"`;
-const WIDTHS = [0, 60, 120, 240];
-
-const [input, output] = process.argv.slice(2);
+const [input, output, widths = "0,60,120,240"] = process.argv.slice(2);
+const WIDTHS = widths.split(",").map(Number);
 const texts = JSON.parse(readFileSync(input, "utf8"));
 const browser = await launch();
 const { page } = await newPage(browser, { width: 800, height: 600, dpr: 1 });

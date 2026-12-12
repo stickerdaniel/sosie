@@ -18,7 +18,7 @@ fn line_segmenter() -> &'static LineSegmenterBorrowed<'static> {
     S.get_or_init(|| {
         let mut options = icu_segmenter::options::LineBreakOptions::default();
         options.strictness = Some(icu_segmenter::options::LineBreakStrictness::Normal);
-        LineSegmenter::new_auto(options)
+        LineSegmenter::new_for_non_complex_scripts(options)
     })
 }
 

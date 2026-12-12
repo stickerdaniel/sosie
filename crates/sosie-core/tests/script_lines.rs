@@ -10,8 +10,6 @@ use sosie_core::{
 const MONO: &str =
     r#"ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace"#;
 
-const KHMER: &str = "ភាសាខ្មែរ";
-
 #[derive(Deserialize)]
 struct Capture {
     cases: Vec<Case>,
@@ -30,7 +28,6 @@ struct Case {
 fn script_paragraphs_break_and_shape_to_chromiums_line_widths() {
     let capture: Capture = json("crates/sosie-core/tests/script-lines.json");
     let fonts = all_fonts();
-    let mut khmer_breaks = 0;
     let mut wrong = Vec::new();
     for case in &capture.cases {
         let style = TextStyle {
@@ -64,10 +61,6 @@ fn script_paragraphs_break_and_shape_to_chromiums_line_widths() {
         .unwrap_or_else(|e| panic!("{e}"));
         let starts: Vec<usize> = t.lines.iter().skip(1).map(|l| l.range.start).collect();
         let rights: Vec<f32> = t.lines.iter().map(|l| l.ink_width).collect();
-        if starts != case.starts && case.text.starts_with(KHMER) {
-            khmer_breaks += 1;
-            continue;
-        }
         let close = rights.len() == case.rights.len()
             && rights
                 .iter()
@@ -80,10 +73,6 @@ fn script_paragraphs_break_and_shape_to_chromiums_line_widths() {
             ));
         }
     }
-    assert_eq!(
-        khmer_breaks, 4,
-        "Khmer cases whose lines start elsewhere: sosie breaks Khmer with ICU4X's LSTM model, Chromium with ICU's khmerdict (issue 250)"
-    );
     assert!(
         wrong.is_empty(),
         "{} of {} cases differ:\n{}",

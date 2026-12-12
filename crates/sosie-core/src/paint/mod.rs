@@ -7,6 +7,7 @@ mod glyph;
 mod images;
 mod png_stream;
 mod shapes;
+mod svg;
 
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
@@ -15,6 +16,7 @@ use crate::limits::{LimitError, Limits};
 pub use encode::{encode, encode_png, EncodeError, Format, WEBP_MAX_SIDE};
 pub use images::{decode as decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 use std::fmt;
+pub(crate) use svg::{is_svg, render as render_svg, Intrinsic, Svg, BYTE_WORK as SVG_BYTE_WORK};
 use tiny_skia::{FillRule, Path, PathBuilder};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -453,7 +455,7 @@ impl Renderer<'_> {
             }
             let xq = glyph::quantize(base_x + g.x * d);
             let yq = (base_y + g.y * d).round();
-            let Some(b) = glyph::bitmap(f, g.id, size_dev, xq) else {
+            let Some(b) = glyph::bitmap(f, g.id, size_dev, 1.0, xq) else {
                 continue;
             };
             let left = (xq.floor() as i64).saturating_add(b.left as i64);

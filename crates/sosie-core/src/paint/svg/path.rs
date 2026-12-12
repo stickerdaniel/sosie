@@ -1,0 +1,356 @@
+use tiny_skia::{Path, PathBuilder, Rect};
+
+pub(super) fn number_end(s: &[u8]) -> usize {
+    let mut i = 0;
+    if matches!(s.first(), Some(b'+' | b'-')) {
+        i += 1;
+    }
+    let digits = |i: &mut usize| {
+        let start = *i;
+        while s.get(*i).is_some_and(u8::is_ascii_digit) {
+            *i += 1;
+        }
+        *i > start
+    };
+    let mut any = digits(&mut i);
+    if s.get(i) == Some(&b'.') {
+        i += 1;
+        any |= digits(&mut i);
+    }
+    if !any {
+        return 0;
+    }
+    if matches!(s.get(i), Some(b'e' | b'E')) {
+        let mut j = i + 1;
+        if matches!(s.get(j), Some(b'+' | b'-')) {
+            j += 1;
+        }
+        if digits(&mut j) {
+            i = j;
+        }
+    }
+    i
+}
+
+struct Scanner<'a> {
+    s: &'a [u8],
+    at: usize,
+}
+
+impl Scanner<'_> {
+    fn skip(&mut self) {
+        while self
+            .s
+            .get(self.at)
+            .is_some_and(|c| c.is_ascii_whitespace() || *c == b',')
+        {
+            self.at += 1;
+        }
+    }
+
+    fn number(&mut self) -> Option<f32> {
+        self.skip();
+        let n = number_end(&self.s[self.at..]);
+        let v = std::str::from_utf8(&self.s[self.at..self.at + n])
+            .ok()?
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite())?;
+        self.at += n;
+        Some(v)
+    }
+
+    fn flag(&mut self) -> Option<bool> {
+        self.skip();
+        let f = match self.s.get(self.at)? {
+            b'0' => false,
+            b'1' => true,
+            _ => return None,
+        };
+        self.at += 1;
+        Some(f)
+    }
+
+    fn command(&mut self) -> Option<u8> {
+        self.skip();
+        let c = *self.s.get(self.at)?;
+        c.is_ascii_alphabetic().then(|| {
+            self.at += 1;
+            c
+        })
+    }
+}
+
+pub(super) fn parse(d: &str) -> Option<Path> {
+    let mut sc = Scanner {
+        s: d.as_bytes(),
+        at: 0,
+    };
+    let mut pb = PathBuilder::new();
+    let (mut x, mut y) = (0.0f32, 0.0f32);
+    let (mut sx, mut sy) = (0.0f32, 0.0f32);
+    let mut last_ctrl: Option<(f32, f32)> = None;
+    let mut last_quad: Option<(f32, f32)> = None;
+    let mut cmd = sc.command()?;
+    if !matches!(cmd, b'M' | b'm') {
+        return None;
+    }
+    loop {
+        let rel = cmd.is_ascii_lowercase();
+        let (ox, oy) = if rel { (x, y) } else { (0.0, 0.0) };
+        let ok = (|| -> Option<()> {
+            match cmd.to_ascii_uppercase() {
+                b'M' => {
+                    let (nx, ny) = (sc.number()? + ox, sc.number()? + oy);
+                    pb.move_to(nx, ny);
+                    (x, y, sx, sy) = (nx, ny, nx, ny);
+                    cmd = if rel { b'l' } else { b'L' };
+                    last_ctrl = None;
+                    last_quad = None;
+                    return Some(());
+                }
+                b'L' => {
+                    (x, y) = (sc.number()? + ox, sc.number()? + oy);
+                    pb.line_to(x, y);
+                }
+                b'H' => {
+                    x = sc.number()? + ox;
+                    pb.line_to(x, y);
+                }
+                b'V' => {
+                    y = sc.number()? + oy;
+                    pb.line_to(x, y);
+                }
+                b'C' | b'S' => {
+                    let (x1, y1) = if cmd.eq_ignore_ascii_case(&b'C') {
+                        (sc.number()? + ox, sc.number()? + oy)
+                    } else {
+                        last_ctrl.map_or((x, y), |(cx, cy)| (2.0 * x - cx, 2.0 * y - cy))
+                    };
+                    let (x2, y2) = (sc.number()? + ox, sc.number()? + oy);
+                    let (nx, ny) = (sc.number()? + ox, sc.number()? + oy);
+                    pb.cubic_to(x1, y1, x2, y2, nx, ny);
+                    (x, y) = (nx, ny);
+                    last_ctrl = Some((x2, y2));
+                    last_quad = None;
+                    return Some(());
+                }
+                b'Q' | b'T' => {
+                    let (x1, y1) = if cmd.eq_ignore_ascii_case(&b'Q') {
+                        (sc.number()? + ox, sc.number()? + oy)
+                    } else {
+                        last_quad.map_or((x, y), |(cx, cy)| (2.0 * x - cx, 2.0 * y - cy))
+                    };
+                    let (nx, ny) = (sc.number()? + ox, sc.number()? + oy);
+                    pb.quad_to(x1, y1, nx, ny);
+                    (x, y) = (nx, ny);
+                    last_quad = Some((x1, y1));
+                    last_ctrl = None;
+                    return Some(());
+                }
+                b'A' => {
+                    let (rx, ry, rot) = (sc.number()?, sc.number()?, sc.number()?);
+                    let (large, sweep) = (sc.flag()?, sc.flag()?);
+                    let (nx, ny) = (sc.number()? + ox, sc.number()? + oy);
+                    arc(&mut pb, (x, y), rx, ry, rot, large, sweep, (nx, ny));
+                    (x, y) = (nx, ny);
+                }
+                b'Z' => {
+                    pb.close();
+                    (x, y) = (sx, sy);
+                }
+                _ => return None,
+            }
+            last_ctrl = None;
+            last_quad = None;
+            Some(())
+        })();
+        if ok.is_none() {
+            break;
+        }
+        if cmd.eq_ignore_ascii_case(&b'Z') {
+            match sc.command() {
+                Some(c) => cmd = c,
+                None => break,
+            }
+            continue;
+        }
+        sc.skip();
+        match sc.s.get(sc.at) {
+            None => break,
+            Some(c) if c.is_ascii_alphabetic() => cmd = sc.command()?,
+            Some(_) => {}
+        }
+    }
+    pb.finish()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn arc(
+    pb: &mut PathBuilder,
+    (x1, y1): (f32, f32),
+    rx: f32,
+    ry: f32,
+    rotation: f32,
+    large: bool,
+    sweep: bool,
+    (x2, y2): (f32, f32),
+) {
+    let (mut rx, mut ry) = (f64::from(rx.abs()), f64::from(ry.abs()));
+    if (x1 == x2 && y1 == y2) || rx == 0.0 || ry == 0.0 {
+        pb.line_to(x2, y2);
+        return;
+    }
+    let (x1, y1, x2, y2) = (f64::from(x1), f64::from(y1), f64::from(x2), f64::from(y2));
+    let phi = f64::from(rotation) * std::f64::consts::PI / 180.0;
+    let (sin, cos) = libm::sincos(phi);
+    let (dx, dy) = ((x1 - x2) / 2.0, (y1 - y2) / 2.0);
+    let (x1p, y1p) = (cos * dx + sin * dy, -sin * dx + cos * dy);
+    let lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+    if lambda > 1.0 {
+        rx *= lambda.sqrt();
+        ry *= lambda.sqrt();
+    }
+    let num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+    let den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+    let mut coef = (num / den).max(0.0).sqrt();
+    if large == sweep {
+        coef = -coef;
+    }
+    let (cxp, cyp) = (coef * rx * y1p / ry, -coef * ry * x1p / rx);
+    let (cx, cy) = (
+        cos * cxp - sin * cyp + (x1 + x2) / 2.0,
+        sin * cxp + cos * cyp + (y1 + y2) / 2.0,
+    );
+    let angle = |ux: f64, uy: f64, vx: f64, vy: f64| {
+        let a = libm::atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+        if a.is_finite() {
+            a
+        } else {
+            0.0
+        }
+    };
+    let (ux, uy) = ((x1p - cxp) / rx, (y1p - cyp) / ry);
+    let (vx, vy) = ((-x1p - cxp) / rx, (-y1p - cyp) / ry);
+    let theta = angle(1.0, 0.0, ux, uy);
+    let mut delta = angle(ux, uy, vx, vy);
+    if !sweep && delta > 0.0 {
+        delta -= std::f64::consts::TAU;
+    } else if sweep && delta < 0.0 {
+        delta += std::f64::consts::TAU;
+    }
+    let segments = (delta.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0) as usize;
+    let step = delta / segments as f64;
+    let k = 4.0 / 3.0 * libm::tan(step / 4.0);
+    let point = |t: f64| {
+        let (s, c) = libm::sincos(t);
+        (rx * c, ry * s)
+    };
+    let map = |(px, py): (f64, f64)| {
+        (
+            (cos * px - sin * py + cx) as f32,
+            (sin * px + cos * py + cy) as f32,
+        )
+    };
+    let mut t = theta;
+    for i in 0..segments {
+        let (p0, p1) = (point(t), point(t + step));
+        let (s0, c0) = libm::sincos(t);
+        let (s1, c1) = libm::sincos(t + step);
+        let (d0, d1) = ((-rx * s0, ry * c0), (-rx * s1, ry * c1));
+        let c1 = map((p0.0 + k * d0.0, p0.1 + k * d0.1));
+        let c2 = map((p1.0 - k * d1.0, p1.1 - k * d1.1));
+        let end = if i + 1 == segments {
+            (x2 as f32, y2 as f32)
+        } else {
+            map(p1)
+        };
+        pb.cubic_to(c1.0, c1.1, c2.0, c2.1, end.0, end.1);
+        t += step;
+    }
+}
+
+pub(super) fn rect(x: f32, y: f32, w: f32, h: f32, rx: f32, ry: f32) -> Option<Path> {
+    if !(w > 0.0 && h > 0.0) {
+        return None;
+    }
+    let (rx, ry) = (rx.min(w / 2.0), ry.min(h / 2.0));
+    if rx <= 0.0 || ry <= 0.0 {
+        return Some(PathBuilder::from_rect(Rect::from_xywh(x, y, w, h)?));
+    }
+    let (kx, ky) = (
+        rx * super::super::shapes::KAPPA,
+        ry * super::super::shapes::KAPPA,
+    );
+    let (r, b) = (x + w, y + h);
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + rx, y);
+    pb.line_to(r - rx, y);
+    pb.cubic_to(r - rx + kx, y, r, y + ry - ky, r, y + ry);
+    pb.line_to(r, b - ry);
+    pb.cubic_to(r, b - ry + ky, r - rx + kx, b, r - rx, b);
+    pb.line_to(x + rx, b);
+    pb.cubic_to(x + rx - kx, b, x, b - ry + ky, x, b - ry);
+    pb.line_to(x, y + ry);
+    pb.cubic_to(x, y + ry - ky, x + rx - kx, y, x + rx, y);
+    pb.close();
+    pb.finish()
+}
+
+pub(super) fn ellipse(cx: f32, cy: f32, rx: f32, ry: f32) -> Option<Path> {
+    let (kx, ky) = (
+        rx * super::super::shapes::KAPPA,
+        ry * super::super::shapes::KAPPA,
+    );
+    let mut pb = PathBuilder::new();
+    pb.move_to(cx + rx, cy);
+    pb.cubic_to(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry);
+    pb.cubic_to(cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy);
+    pb.cubic_to(cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry);
+    pb.cubic_to(cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy);
+    pb.close();
+    pb.finish()
+}
+
+pub(super) fn poly(points: &[f32], close: bool) -> Option<Path> {
+    let (pairs, _) = points.as_chunks::<2>();
+    let (first, rest) = pairs.split_first()?;
+    let mut pb = PathBuilder::new();
+    pb.move_to(first[0], first[1]);
+    for [x, y] in rest {
+        pb.line_to(*x, *y);
+    }
+    if close {
+        pb.close();
+    }
+    pb.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bounds(d: &str) -> [f32; 4] {
+        let b = parse(d).unwrap().bounds();
+        [b.left(), b.top(), b.right(), b.bottom()]
+    }
+
+    #[test]
+    fn path_data_follows_relative_implicit_and_packed_numbers() {
+        assert_eq!(bounds("M0 0h46.939v20H0z"), [0.0, 0.0, 46.939, 20.0]);
+        assert_eq!(bounds("m1,1l2-.5.5.5"), [1.0, 0.5, 3.5, 1.0]);
+        assert_eq!(bounds("M0 0 10 10"), [0.0, 0.0, 10.0, 10.0]);
+        assert_eq!(bounds("M0 0L10 0L10 10 L oops"), [0.0, 0.0, 10.0, 10.0]);
+    }
+
+    #[test]
+    fn an_arc_with_packed_flags_reaches_its_end_point() {
+        let b = bounds("M0 10a10 10 0 0010 10");
+        assert!(
+            (b[2] - 10.0).abs() < 1e-4 && (b[3] - 20.0).abs() < 1e-4,
+            "{b:?}"
+        );
+        let half = bounds("M0 0A5 5 0 0 1 10 0");
+        assert!((half[1] + 5.0).abs() < 1e-3, "{half:?}");
+    }
+}

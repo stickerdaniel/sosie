@@ -1,0 +1,293 @@
+mod canvas;
+mod draw;
+mod path;
+mod style;
+mod text;
+
+use super::images::{Bitmap, ImageError};
+use crate::fonts::Fonts;
+use crate::github::html::{self, Node, NodeId, Tree};
+use crate::limits::{LimitError, Limits};
+use std::collections::{HashMap, HashSet};
+
+pub(crate) const MAX_ELEMENTS: usize = 100_000;
+pub(crate) const MAX_WORK: u64 = 1 << 28;
+pub(crate) const MAX_VISITS: u64 = 1 << 17;
+const MAX_IMAGE_DEPTH: usize = 2;
+const MAX_CASCADE: usize = 1 << 20;
+pub(crate) const BYTE_WORK: u64 = 16;
+
+pub(crate) struct Svg {
+    tree: Tree,
+    root: NodeId,
+    ids: HashMap<String, NodeId>,
+    decls: Vec<style::Decl>,
+    styles: HashMap<NodeId, Vec<(u8, u32)>>,
+    weights: HashMap<NodeId, u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Intrinsic {
+    pub width: Option<f32>,
+    pub height: Option<f32>,
+    pub ratio: Option<f32>,
+}
+
+impl Intrinsic {
+    pub fn size(&self, avail: f32) -> (f32, f32) {
+        match (self.width, self.height, self.ratio) {
+            (Some(w), Some(h), _) => (w, h),
+            (Some(w), None, Some(r)) => (w, w / r),
+            (None, Some(h), Some(r)) => (h * r, h),
+            (Some(w), None, None) => (w, 150.0),
+            (None, Some(h), None) => (300.0, h),
+            (None, None, Some(r)) => (avail, avail / r),
+            (None, None, None) => (300.0, 150.0),
+        }
+    }
+}
+
+pub(crate) fn is_svg(bytes: &[u8]) -> bool {
+    let mut rest = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    loop {
+        rest = rest.trim_ascii_start();
+        let end = |close: &[u8]| {
+            rest.windows(close.len())
+                .position(|w| w == close)
+                .map(|i| i + close.len())
+        };
+        let skip = if rest.starts_with(b"<?") {
+            end(b"?>")
+        } else if rest.starts_with(b"<!--") {
+            end(b"-->")
+        } else if rest.starts_with(b"<!") {
+            end(b">")
+        } else {
+            return rest.len() > 4
+                && rest[..4].eq_ignore_ascii_case(b"<svg")
+                && matches!(rest[4], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r');
+        };
+        match skip {
+            Some(n) => rest = &rest[n..],
+            None => return false,
+        }
+    }
+}
+
+fn document(bytes: &[u8], limits: &Limits) -> Result<(Tree, NodeId), ImageError> {
+    limits.image_bytes(bytes.len())?;
+    if !is_svg(bytes) {
+        return Err(ImageError::Unsupported);
+    }
+    let text = String::from_utf8_lossy(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes));
+    let tree = html::parse(&text, limits.max_nesting).map_err(|depth| {
+        ImageError::Limit(LimitError::Nesting {
+            depth,
+            max: limits.max_nesting,
+        })
+    })?;
+    let root = tree
+        .children(Tree::ROOT)
+        .iter()
+        .copied()
+        .find(|&k| tree.name(k).is_some())
+        .filter(|&k| tree.name(k) == Some("svg"))
+        .ok_or(ImageError::Unsupported)?;
+    Ok((tree, root))
+}
+
+fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
+    let v = style::numbers(tree.attr(id, "viewBox")?)?;
+    (v.len() == 4 && v[2] > 0.0 && v[3] > 0.0).then(|| [v[0], v[1], v[2], v[3]])
+}
+
+fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
+    let size = |name: &str| {
+        tree.attr(root, name)
+            .filter(|v| !v.trim().ends_with('%'))
+            .and_then(|v| style::length(v, 16.0, 0.0))
+            .filter(|v| *v >= 0.0)
+    };
+    let (width, height) = (size("width"), size("height"));
+    let stretched = tree
+        .attr(root, "preserveAspectRatio")
+        .and_then(|v| v.split_ascii_whitespace().next())
+        == Some("none");
+    let ratio = match (width, height, view_box(tree, root)) {
+        (Some(w), Some(h), _) if h > 0.0 => Some(w / h),
+        (_, _, Some(vb)) if !stretched => Some(vb[2] / vb[3]),
+        _ => None,
+    };
+    Intrinsic {
+        width,
+        height,
+        ratio,
+    }
+}
+
+impl Svg {
+    pub fn measure(bytes: &[u8], limits: &Limits) -> Result<Intrinsic, ImageError> {
+        let (tree, root) = document(bytes, limits)?;
+        Ok(intrinsic(&tree, root))
+    }
+
+    pub fn parse(bytes: &[u8], limits: &Limits) -> Result<Svg, ImageError> {
+        let (tree, root) = document(bytes, limits)?;
+        let mut ids = HashMap::new();
+        let mut rules = Vec::new();
+        let mut decls = Vec::new();
+        let mut count = 0usize;
+        let mut stack = vec![root];
+        let mut order = Vec::new();
+        while let Some(id) = stack.pop() {
+            if !matches!(tree.node(id), Node::Element { .. }) {
+                continue;
+            }
+            count += 1;
+            if count > MAX_ELEMENTS {
+                return Err(ImageError::Limit(LimitError::SvgWork));
+            }
+            if let Some(key) = tree.attr(id, "id") {
+                ids.entry(key.to_string()).or_insert(id);
+            }
+            if tree.name(id) == Some("style") {
+                let css: String = tree
+                    .children(id)
+                    .iter()
+                    .filter_map(|&k| match tree.node(k) {
+                        Node::Text(t) => Some(t.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                style::sheet(&css, &mut rules, &mut decls);
+            }
+            order.push(id);
+            stack.extend(tree.children(id).iter().rev());
+        }
+        let cost: usize = rules.iter().map(|(sel, _, _)| sel.cost()).sum();
+        if order.len().saturating_mul(cost) > MAX_CASCADE {
+            return Err(ImageError::Limit(LimitError::SvgWork));
+        }
+        let mut styles = HashMap::new();
+        for &id in &order {
+            let tag = tree.name(id).unwrap_or_default();
+            let key = tree.attr(id, "id");
+            let classes: HashSet<&str> = tree
+                .attr(id, "class")
+                .unwrap_or_default()
+                .split_ascii_whitespace()
+                .collect();
+            let mut matched: Vec<&style::Rule> = rules
+                .iter()
+                .filter(|(sel, _, _)| sel.matches(tag, key, &classes))
+                .collect();
+            let inline = tree.attr(id, "style");
+            if matched.is_empty() && inline.is_none() {
+                continue;
+            }
+            matched.sort_by_key(|(sel, order, _)| (sel.specificity, *order));
+            let mut slots = [u32::MAX; style::PROPERTIES.len()];
+            let mut take = |range: std::ops::Range<usize>, decls: &[style::Decl]| {
+                for i in range {
+                    slots[decls[i].0 as usize] = i as u32;
+                }
+            };
+            for (_, _, range) in matched {
+                take(range.clone(), &decls);
+            }
+            if let Some(css) = inline {
+                let start = decls.len();
+                style::declarations(css, &mut decls);
+                take(start..decls.len(), &decls);
+            }
+            let own: Vec<(u8, u32)> = (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
+            styles.insert(id, own);
+        }
+        let mut totals: HashMap<NodeId, u64> = HashMap::new();
+        let mut weights = HashMap::new();
+        for &id in order.iter().rev() {
+            let own: u64 = match tree.node(id) {
+                Node::Element { attrs, .. } => attrs.iter().map(|(_, v)| v.len() as u64).sum(),
+                _ => 0,
+            };
+            let (mut text, mut below) = (0u64, 0u64);
+            for &k in tree.children(id) {
+                match tree.node(k) {
+                    Node::Text(t) => text += t.len() as u64,
+                    _ => below += totals.get(&k).copied().unwrap_or(0),
+                }
+            }
+            let total = 1 + own + text + below;
+            totals.insert(id, total);
+            let deep = matches!(
+                tree.name(id),
+                Some("text" | "linearGradient" | "radialGradient")
+            );
+            weights.insert(id, if deep { total } else { 1 + own + text });
+        }
+        Ok(Svg {
+            tree,
+            root,
+            ids,
+            decls,
+            styles,
+            weights,
+        })
+    }
+
+    fn value(&self, id: NodeId, prop: &str) -> Option<&str> {
+        let key = style::property(prop);
+        debug_assert!(key.is_some(), "{prop} is missing from style::PROPERTIES");
+        key.and_then(|k| self.styles.get(&id)?.iter().find(|(p, _)| *p == k))
+            .map(|&(_, i)| self.decls[i as usize].1.as_str())
+            .or_else(|| self.tree.attr(id, prop))
+            .map(str::trim)
+    }
+
+    fn weight(&self, id: NodeId) -> u64 {
+        BYTE_WORK * self.weights.get(&id).copied().unwrap_or(1)
+    }
+
+    fn view_box(&self, id: NodeId) -> Option<[f32; 4]> {
+        view_box(&self.tree, id)
+    }
+
+    pub fn intrinsic(&self) -> Intrinsic {
+        intrinsic(&self.tree, self.root)
+    }
+}
+
+pub(crate) fn render(
+    fonts: &Fonts,
+    bytes: &[u8],
+    size: (f32, f32),
+    target: (u32, u32),
+    limits: &Limits,
+    work: &mut u64,
+) -> Result<Bitmap, ImageError> {
+    let parse = bytes.len() as u64 * BYTE_WORK;
+    *work = work
+        .checked_sub(parse)
+        .ok_or(ImageError::Limit(LimitError::SvgWork))?;
+    let svg = Svg::parse(bytes, limits)?;
+    let (width, height) = target;
+    let pixels = limits.image_size(width, height)?;
+    let allowance = (*work).min(MAX_WORK);
+    let mut budget = canvas::Budget {
+        work: allowance,
+        bytes: limits.max_decoded_bytes,
+        nodes: MAX_VISITS,
+    };
+    budget.hold(pixels)?;
+    let mut canvas = canvas::Canvas::new(width, height);
+    let scale = tiny_skia::Transform::from_scale(width as f32 / size.0, height as f32 / size.1);
+    let drawn =
+        draw::Renderer::new(&svg, fonts, limits, &mut budget, 0).document(scale, size, &mut canvas);
+    *work -= allowance - budget.work;
+    drawn?;
+    Ok(Bitmap {
+        width,
+        height,
+        premultiplied: canvas.px,
+    })
+}

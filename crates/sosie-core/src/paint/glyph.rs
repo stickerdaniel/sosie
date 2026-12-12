@@ -30,6 +30,7 @@ struct Key {
     face: u16,
     glyph: u32,
     size: u32,
+    stretch: u32,
     fx: u8,
 }
 
@@ -65,14 +66,22 @@ fn cache() -> &'static Mutex<Cache> {
     })
 }
 
-pub(crate) fn bitmap(face: &Face, glyph: u32, size: f32, xq: f32) -> Option<Arc<Bitmap>> {
-    if !size.is_finite() || size <= 0.0 || !xq.is_finite() {
+pub(crate) fn bitmap(
+    face: &Face,
+    glyph: u32,
+    size: f32,
+    stretch: f32,
+    xq: f32,
+) -> Option<Arc<Bitmap>> {
+    if !size.is_finite() || size <= 0.0 || !xq.is_finite() || !stretch.is_finite() || stretch <= 0.0
+    {
         return None;
     }
     let key = Key {
         face: face.id,
         glyph,
         size: (size * 64.0).round().clamp(1.0, u32::MAX as f32) as u32,
+        stretch: (stretch * 65536.0).round().clamp(1.0, u32::MAX as f32) as u32,
         fx: subpixel(xq),
     };
     {
@@ -85,6 +94,7 @@ pub(crate) fn bitmap(face: &Face, glyph: u32, size: f32, xq: f32) -> Option<Arc<
         face,
         glyph,
         key.size as f32 / 64.0,
+        key.stretch as f32 / 65536.0,
         key.fx as f32 / SUBPIXEL,
     )?);
     let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
@@ -246,8 +256,13 @@ impl OutlinePen for Pen {
     }
 }
 
-fn rasterize(face: &Face, glyph: u32, size: f32, fx: f32) -> Option<Bitmap> {
+fn rasterize(face: &Face, glyph: u32, size: f32, stretch: f32, fx: f32) -> Option<Bitmap> {
     let path = outline_path(face, glyph, size)?;
+    let path = if stretch == 1.0 {
+        path
+    } else {
+        path.transform(tiny_skia::Transform::from_scale(stretch, 1.0))?
+    };
     let bounds = path.bounds();
     let left = (bounds.left() + fx).floor();
     let top = bounds.top().floor();

@@ -273,15 +273,18 @@ fn images_past_the_retained_budget_are_absent_in_body_order() {
 }
 
 #[test]
-fn an_svg_image_shows_its_alt_text_and_other_markup_the_icon() {
+fn an_svg_image_draws_and_other_markup_shows_the_icon() {
     let fonts = all_fonts();
     let f = fixture("f04-image");
     let answer = |body: &'static [u8]| with(&f, move |_| Some(Fetched::Loaded(Arc::from(body))));
     let svg = answer(b"<!-- logo -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
     let out = render(&fonts, &f, Theme::Light, svg);
-    assert!(missing(&out), "{:?}", out.report.warnings);
-    assert!(drawn(&out).is_empty());
-    assert_eq!(texts(&out), ["An image: octocat"]);
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let empty = drawn(&out);
+    assert_eq!(empty.len(), 1);
+    assert_eq!((empty[0].width, empty[0].height), (600, 300));
+    assert!(empty[0].premultiplied.iter().all(|&v| v == 0));
+    assert_eq!(texts(&out), ["An image: "]);
     let error = answer(b"<?xml version=\"1.0\"?><Error><Code>AccessDenied</Code></Error>");
     let out = render(&fonts, &f, Theme::Light, error);
     assert_eq!(drawn(&out).len(), 1);

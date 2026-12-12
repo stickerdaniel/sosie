@@ -70,6 +70,7 @@ pub enum LimitError {
     ImageSize { width: u32, height: u32 },
     DecodedBytes { bytes: u64, max: u64 },
     DecoderBytes { max: u64 },
+    SvgWork,
 }
 
 impl LimitError {
@@ -89,7 +90,8 @@ impl LimitError {
             LimitError::ImageBytes { .. }
             | LimitError::ImageSize { .. }
             | LimitError::DecodedBytes { .. }
-            | LimitError::DecoderBytes { .. } => "image-too-large",
+            | LimitError::DecoderBytes { .. }
+            | LimitError::SvgWork => "image-too-large",
         }
     }
 }
@@ -135,6 +137,10 @@ impl fmt::Display for LimitError {
             LimitError::DecoderBytes { max } => {
                 write!(f, "the decoder needs more than the {max} bytes left")
             }
+            LimitError::SvgWork => write!(
+                f,
+                "the SVG needs more elements, work or memory than its budget"
+            ),
             LimitError::Bytes { pixels } => {
                 write!(
                     f,

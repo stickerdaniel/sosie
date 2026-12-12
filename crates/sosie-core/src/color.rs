@@ -35,6 +35,9 @@ impl Rgba {
 
     pub fn parse_hex(s: &str) -> Option<Rgba> {
         let s = s.trim().strip_prefix('#')?;
+        if !s.is_ascii() {
+            return None;
+        }
         let n = |i: usize, len: usize| u8::from_str_radix(&s[i..i + len], 16).ok();
         match s.len() {
             3 => {

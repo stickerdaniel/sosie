@@ -1,7 +1,10 @@
 mod common;
 
-use common::{all_fonts, decode_png, decode_webp, hex, json, pixmap, reference_chart, SANS};
+use common::{all_fonts, decode_png, decode_webp, hex, json, pixmap, read, reference_chart, SANS};
 use sha2::{Digest, Sha256};
+use sosie_core::github::markdown::Options;
+use sosie_core::github::media::{Fetched, Media};
+use sosie_core::github::render_markdown;
 use sosie_core::{
     chart, encode, layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Format,
     Inline, OverflowWrap, Paragraph, Pixmap, TextStyle, Theme, WhiteSpace, WordBreak,
@@ -62,6 +65,34 @@ fn render_chart(fonts: &Fonts, theme: Theme) -> Pixmap {
     rasterize(fonts, &rendered.list, 2.0, &Default::default()).expect("render")
 }
 
+fn render_svg(fonts: &Fonts) -> Pixmap {
+    let names = [
+        "shields-link",
+        "shields-ftb",
+        "shields-social",
+        "shields-logo",
+        "actions",
+        "codecov-badge",
+        "shapes",
+        "codecov-tree",
+    ];
+    let url = |name: &str| format!("https://camo.githubusercontent.com/{name}");
+    let html: String = names
+        .iter()
+        .map(|n| format!("<p dir=\"auto\"><img src=\"{}\" alt=\"{n}\"></p>", url(n)))
+        .collect();
+    let media = Media::new(names.iter().map(|n| {
+        let bytes = read(&format!("tests/fixtures/svg/{n}.svg"));
+        (url(n), Fetched::Loaded(bytes.into()))
+    }));
+    let opts = Options {
+        media,
+        ..Options::new(400.0, Theme::Light)
+    };
+    let out = render_markdown(fonts, &html, &opts).unwrap_or_else(|e| panic!("{e}"));
+    rasterize(fonts, &out.list, 2.0, &Default::default()).expect("render")
+}
+
 fn cases(fonts: &Fonts) -> Vec<(String, Pixmap)> {
     let text = CASES
         .iter()
@@ -72,7 +103,10 @@ fn cases(fonts: &Fonts) -> Vec<(String, Pixmap)> {
     let synthetic = synthetic()
         .into_iter()
         .map(|(name, pixmap)| (name.to_string(), pixmap));
-    text.chain(charts).chain(synthetic).collect()
+    text.chain(charts)
+        .chain(synthetic)
+        .chain([("svg".to_string(), render_svg(fonts))])
+        .collect()
 }
 
 fn synthetic() -> [(&'static str, Pixmap); 3] {

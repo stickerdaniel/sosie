@@ -7,7 +7,7 @@ pub(crate) const FLATTEN: f32 = 0.005;
 #[cfg(test)]
 const SUBSAMPLES: u32 = 64;
 
-const MAX_DEPTH: u32 = 8;
+pub(crate) const MAX_DEPTH: u32 = 8;
 
 type Edge = (f32, f32, f32, f32);
 
@@ -28,7 +28,7 @@ pub(crate) fn mask(path: &Path, w: u32, h: u32) -> Option<Vec<u8>> {
     mask_with(path, w, h, SUBSAMPLES, false)
 }
 
-const SMALL_SUBSAMPLES: u32 = 16;
+pub(crate) const SMALL_SUBSAMPLES: u32 = 16;
 
 pub(crate) fn mask_small(
     path: &Path,
@@ -274,11 +274,17 @@ fn prepare(edges: &[Edge], h: f32) -> Vec<Seg> {
 }
 
 fn collect_edges(path: &Path, out: &mut Vec<Edge>) {
+    let close = |out: &mut Vec<Edge>, cur: Point, start: Point| {
+        if (cur.x, cur.y) != (start.x, start.y) {
+            out.push((cur.x, cur.y, start.x, start.y));
+        }
+    };
     let mut cur = Point::zero();
     let mut start = Point::zero();
     for seg in path.segments() {
         match seg {
             PathSegment::MoveTo(p) => {
+                close(out, cur, start);
                 cur = p;
                 start = p;
             }
@@ -295,11 +301,12 @@ fn collect_edges(path: &Path, out: &mut Vec<Edge>) {
                 cur = p3;
             }
             PathSegment::Close => {
-                out.push((cur.x, cur.y, start.x, start.y));
+                close(out, cur, start);
                 cur = start;
             }
         }
     }
+    close(out, cur, start);
 }
 
 fn dist_to_line(p: Point, a: Point, b: Point) -> f32 {

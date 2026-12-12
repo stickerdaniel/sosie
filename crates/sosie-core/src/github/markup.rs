@@ -356,7 +356,7 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block()
         .shape(Shape::Task),
-    Entry::new("blockquote", Drawn, FLOW)
+    Entry::new("blockquote", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
     Entry::new("hr", Drawn, FLOW).block(),

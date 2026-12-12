@@ -588,6 +588,35 @@ fn a_list_inside_a_task_panel_stays_before_the_following_summary() {
 }
 
 #[test]
+fn a_quoted_panel_in_a_task_hides_only_its_closed_body() {
+    let fonts = all_fonts();
+    let opts = Options::new(324.0, Theme::Light);
+    let draw = |open: &str, body: &str| {
+        let html = task_list(&format!(
+            r#"<li class="task-list-item"><p>{CHECKBOX} Task</p>
+<blockquote><p>Quote</p><details{open}><summary>Panel</summary>{body}</details></blockquote>
+</li><li class="task-list-item"><p>{CHECKBOX} Next</p></li>"#
+        ));
+        render_markdown(&fonts, &html, &opts).unwrap()
+    };
+    let closed = draw("", "Hidden");
+    let open = draw(" open", "Visible");
+    assert_eq!(closed.list, draw("", "Other text").list);
+    assert_ne!(open.list, draw(" open", "Other text").list);
+    for (out, height) in [(closed, 56.0), (open, 76.0)] {
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(out.geometry.checkboxes.len(), 2);
+        let quote = out
+            .geometry
+            .blocks
+            .iter()
+            .find(|b| b.tag == "blockquote")
+            .unwrap();
+        assert_eq!((quote.rect.y, quote.rect.h), (42.0, height));
+    }
+}
+
+#[test]
 fn task_list_markup_outside_githubs_shapes_is_a_loss() {
     let clean = [
         task_list(&format!(r#"<li class="task-list-item">{CHECKBOX} a</li>"#)),

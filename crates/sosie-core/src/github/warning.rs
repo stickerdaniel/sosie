@@ -58,6 +58,7 @@ codes! {
     UnsupportedElement = "unsupported-element" => Loss,
     UnknownElement = "unknown-element" => Loss,
     RtlUnsupported = "rtl-unsupported" => Loss,
+    GlyphMissing = "glyph-missing" => Loss,
     MissingMedia = "missing-media" => Loss,
     SuggestionUnresolved = "suggestion-unresolved" => Loss,
     SuggestionWordMarksApproximate = "suggestion-word-marks-approximate" => Loss,

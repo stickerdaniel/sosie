@@ -151,6 +151,7 @@ fn glyphs_far_outside_the_canvas_are_skipped() {
             x,
             baseline,
             glyphs: vec![GlyphPos { id, x: gx, y: 0.0 }],
+            notdef: Vec::new(),
         });
         let px = rasterize(&fonts, &list, 1.0, &Limits::default())
             .unwrap_or_else(|e| panic!("{e}"))

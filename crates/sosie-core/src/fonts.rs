@@ -656,7 +656,7 @@ pub(crate) fn effective_size(size: f32) -> f32 {
     (size * 100.0).floor() / 100.0
 }
 
-fn is_default_ignorable(c: char) -> bool {
+pub(crate) fn is_default_ignorable(c: char) -> bool {
     matches!(
         c,
         '\u{ad}'

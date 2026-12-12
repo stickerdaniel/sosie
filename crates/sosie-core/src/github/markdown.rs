@@ -304,13 +304,14 @@ pub fn render_markdown_with(
     }
     let height = (end - origin).max(1.0 / opts.dpr);
     limits.output(opts.width, height, opts.dpr)?;
-    let warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
+    let mut warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
     engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
     let clipped_lines = engine.clipped;
     let media = engine.spent;
     let mut list = DisplayList::new(opts.width, height, pal.background);
     list.items = engine.merge();
+    report_notdef(&mut warnings, &list.items);
     Ok(Rendered {
         list,
         report: Report {
@@ -3927,4 +3928,39 @@ fn is_svg(bytes: &[u8]) -> bool {
             None => return false,
         }
     }
+}
+
+pub(crate) fn report_notdef(warnings: &mut Vec<Warning>, items: &[Item]) {
+    use icu_properties::props::{GeneralCategory, Script};
+    use icu_properties::{CodePointMapData, PropertyNamesLong};
+    let category = CodePointMapData::<GeneralCategory>::new();
+    let script = CodePointMapData::<Script>::new();
+    let names = PropertyNamesLong::<Script>::new();
+    let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+    let drawn = items.iter().flat_map(|item| match item {
+        Item::Glyphs { notdef, .. } => notdef.as_slice(),
+        _ => &[],
+    });
+    for &c in drawn {
+        if matches!(
+            category.get(c),
+            GeneralCategory::Unassigned | GeneralCategory::PrivateUse
+        ) {
+            continue;
+        }
+        *counts
+            .entry(names.get(script.get(c)).unwrap_or("Unknown"))
+            .or_default() += 1;
+    }
+    warnings.retain(|w| w.code != WarningCode::GlyphMissing);
+    warnings.extend(counts.into_iter().map(|(name, n)| Warning {
+        code: WarningCode::GlyphMissing,
+        element: format!(
+            "{} ({n} character{})",
+            name.replace('_', " "),
+            if n == 1 { "" } else { "s" }
+        ),
+    }));
+    warnings.sort();
+    warnings.dedup();
 }

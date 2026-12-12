@@ -5,6 +5,7 @@ export const WARNING_COPY = {
   "unsupported-element": "Part of the comment uses markup the renderer does not draw yet.",
   "unknown-element": "Part of the comment uses markup the renderer does not know.",
   "rtl-unsupported": "Right-to-left text is drawn left to right.",
+  "glyph-missing": "Some characters have no glyph in the renderer's fonts and are drawn as boxes.",
   "missing-media": "Images are not drawn in the browser demo. The CLI draws them.",
   "suggestion-unresolved": "A suggested change could not be matched to the file and shows without its diff.",
   "suggestion-word-marks-approximate": "The word marks in a suggested change are approximate.",

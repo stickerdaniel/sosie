@@ -1437,3 +1437,65 @@ fn metadata_outside_the_measured_values_stays_a_loss() {
         assert_eq!(unknown(html), [element], "{html}");
     }
 }
+
+#[test]
+fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
+    let measured = common::json::<Value>("tests/fixtures/github/notdef.json");
+    let primary = measured["primary"].as_str().unwrap();
+    for s in measured["samples"].as_array().unwrap() {
+        let text = s["text"].as_str().unwrap();
+        let faces = s["macos"].as_array().unwrap();
+        let github_boxes = faces
+            .iter()
+            .all(|f| f.as_str().unwrap().starts_with(primary));
+        let want: Vec<String> = if github_boxes {
+            Vec::new()
+        } else {
+            vec![format!(
+                "{} ({} characters)",
+                s["script"].as_str().unwrap(),
+                text.chars().count()
+            )]
+        };
+        let found = warnings(&format!("<p>{text}</p>"));
+        assert_eq!(
+            coded(&found, WarningCode::GlyphMissing),
+            want,
+            "{}: Chrome on macOS draws it with {faces:?}",
+            s["id"]
+        );
+    }
+}
+
+#[test]
+fn a_thread_counts_its_boxes_once_across_rows_and_body() {
+    let at = Instant::parse("2026-12-02T12:00:00Z").unwrap();
+    let author = Person {
+        login: "octo",
+        avatar: None,
+        badges: &[],
+    };
+    let rows = [sosie_core::github::DiffRow {
+        kind: RowKind::Context,
+        left: Some(1),
+        right: Some(1),
+        html: "ภาษาไทย".to_string(),
+    }];
+    let thread = Thread {
+        reactions: Default::default(),
+        path: "README.md",
+        rows: &rows,
+        range: None,
+        label: None,
+        collapsed: false,
+        body_html: "<p>ภาษาไทย ไทย</p>",
+        suggestions: &[],
+        replies: &[],
+        edited: false,
+    };
+    let out = render_thread(&all_fonts(), &author, at, at, &thread, &opts()).unwrap();
+    assert_eq!(
+        coded(&out.report.warnings, WarningCode::GlyphMissing),
+        ["Thai (17 characters)"]
+    );
+}

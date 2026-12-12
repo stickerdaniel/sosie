@@ -1,6 +1,6 @@
 use super::markdown::{
-    line_thickness, render_markdown, underline_pieces, Geometry, MarkdownError, Options, Report,
-    Surface, Underline, Warning,
+    line_thickness, render_markdown, report_notdef, underline_pieces, Geometry, MarkdownError,
+    Options, Report, Surface, Underline, Warning,
 };
 use super::octicon;
 use super::reactions::{self, ReactionGeometry, Reactions};
@@ -909,8 +909,7 @@ pub fn render_comment(
     let mut list = DisplayList::new(width, height, chrome.page);
     list.items = items;
     warnings.extend(md.report.warnings);
-    warnings.sort();
-    warnings.dedup();
+    report_notdef(&mut warnings, &list.items);
     let body = Rect {
         x: 1.0 + BODY_INSET + inset,
         y: body_top + inset,

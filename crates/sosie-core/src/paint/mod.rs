@@ -183,6 +183,7 @@ impl Renderer<'_> {
                 x,
                 baseline,
                 glyphs,
+                ..
             } => self.glyphs(*face, *size, *color, *x, *baseline, glyphs),
             Item::ClipText { rect } => {
                 let d = self.dpr;

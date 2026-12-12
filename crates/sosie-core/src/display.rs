@@ -133,6 +133,7 @@ pub enum Item {
         x: f32,
         baseline: f32,
         glyphs: Vec<GlyphPos>,
+        notdef: Vec<char>,
     },
     ClipText {
         rect: Option<Rect>,

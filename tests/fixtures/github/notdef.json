@@ -1,0 +1,90 @@
+{
+  "source": "CSS.getPlatformFontsForNode for each sample in a <p> with GitHub's font stack at 14px: Chromium 141.0.7390.37 in sosie-ref:stage0 and Google Chrome 158.0.8127.108 on macOS 27.2, on 2026-12-12, probe scratch/issue-260/fonts.mjs. stage0 holds only the pinned fonts, so every sample stays in Noto Sans there. On macOS a sample that stays in the primary face .SF NS has no glyph in any installed font, and GitHub draws it as a box too; a sample in another face has a glyph on GitHub.",
+  "primary": ".SF NS (.SFNS-Regular)",
+  "samples": [
+    {
+      "id": "thai",
+      "text": "ภาษาไทย",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x7"
+      ],
+      "macos": [
+        ".ThonburiUI (.ThonburiUI-Regular) x7"
+      ],
+      "script": "Thai"
+    },
+    {
+      "id": "bengali",
+      "text": "বাংলা",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x5"
+      ],
+      "macos": [
+        ".SF Bangla (.SFBangla-Regular_opsz110000_wght) x5"
+      ],
+      "script": "Bengali"
+    },
+    {
+      "id": "devanagari",
+      "text": "हिन्दी",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x6"
+      ],
+      "macos": [
+        ".SF Devanagari (.SFDevanagari-Regular_opsz110000_wght) x5"
+      ],
+      "script": "Devanagari"
+    },
+    {
+      "id": "khmer",
+      "text": "ខ្មែរ",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x5"
+      ],
+      "macos": [
+        "Khmer Sangam MN (KhmerSangamMN) x4"
+      ],
+      "script": "Khmer"
+    },
+    {
+      "id": "latin",
+      "text": "Latin",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x5"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x5"
+      ]
+    },
+    {
+      "id": "unassigned_0378",
+      "text": "͸",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ]
+    },
+    {
+      "id": "private_use_e000",
+      "text": "",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ]
+    },
+    {
+      "id": "noncharacter_fdd0",
+      "text": "﷐",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ]
+    }
+  ]
+}

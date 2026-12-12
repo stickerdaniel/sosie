@@ -77,6 +77,14 @@ sosie render comment.json comment
 
 `sosie <command> --help` lists the options and exit codes. [`examples`](examples) holds a sample input for each command.
 
+## Agent skill
+
+```sh
+npx skills add stickerdaniel/sosie
+```
+
+With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of each GitHub draft, lists what the image leaves out and posts after your OK.
+
 ## License
 
 [Apache-2.0](LICENSE)

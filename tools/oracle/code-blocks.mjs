@@ -24,7 +24,7 @@ function posted(html) {
     if (parent?.matches("div.highlight")) {
       parent.classList.add("notranslate", "position-relative", "overflow-auto");
       parent.setAttribute("data-snippet-clipboard-copy-content", copy);
-    } else if (pre.querySelector(":scope > code") && !parent?.matches("div.snippet-clipboard-content")) {
+    } else if (pre.querySelector(":scope > code:only-child") && !parent?.matches("div.snippet-clipboard-content")) {
       const div = document.createElement("div");
       div.className = "snippet-clipboard-content notranslate position-relative overflow-auto";
       div.setAttribute("data-snippet-clipboard-copy-content", copy);
@@ -32,23 +32,41 @@ function posted(html) {
       div.append(pre);
     }
   }
-  return t.innerHTML;
+  return t;
 }
 
-function wrappers(html) {
-  const t = document.createElement("template");
-  t.innerHTML = html;
-  return [...t.content.querySelectorAll("pre")].map((pre) => (pre.parentElement ?? pre).outerHTML);
+async function withPosted(page, html, read) {
+  const template = await page.evaluateHandle(posted, html);
+  try {
+    return await read(template);
+  } finally {
+    await template.dispose();
+  }
 }
 
-function place({ id, surface, html }) {
+function wrappers(template, bodyHtml) {
+  const actual = document.createElement("template");
+  actual.innerHTML = bodyHtml;
+  return [template, actual].map((t) =>
+    [...t.content.querySelectorAll("pre")].map((pre) => (pre.parentElement ?? pre).outerHTML)
+  );
+}
+
+function fixtureHtml(template) {
+  for (const pre of template.content.querySelectorAll("pre")) {
+    if (pre.firstChild instanceof Text && pre.firstChild.data.startsWith("\n")) pre.prepend("\n");
+  }
+  return template.innerHTML;
+}
+
+function place({ id, surface, template }) {
   const root = surface === "description" ? document.getElementById(`issue-${id}`) ?? document.querySelector('[data-testid="issue-body"]') : document.getElementById(`issuecomment-${id}`);
   const box = surface === "description" ? root : root?.closest(".react-issue-comment, .timeline-comment, .js-timeline-item") ?? root;
   const body = box && [...box.querySelectorAll(".markdown-body")].find((e) => !e.querySelector(".markdown-body"));
   if (!body) return false;
   document.querySelectorAll("[data-code-blocks]").forEach((e) => e.removeAttribute("data-code-blocks"));
   body.setAttribute("data-code-blocks", "");
-  if (html !== null) body.innerHTML = html;
+  if (template) body.replaceChildren(template.content.cloneNode(true));
   return true;
 }
 
@@ -70,9 +88,9 @@ function measure() {
   return { dpr: devicePixelRatio, bodyWidth: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), pageY: top + scrollY, buttons, snippets, blocks };
 }
 
-async function stable(page, target, html) {
+async function stable(page, target, template) {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    if (await page.evaluate(place, { ...target, html })) {
+    if (await page.evaluate(place, { ...target, template })) {
       await clipScrollers(page);
       const first = await page.evaluate(measure);
       await page.waitForTimeout(STABLE_MS);
@@ -85,7 +103,7 @@ async function stable(page, target, html) {
 }
 
 async function markersMatch(page, target) {
-  const read = await stable(page, target, CONTROL);
+  const read = await withPosted(page, CONTROL, (t) => stable(page, target, t));
   if (read?.dpr !== DPR || read.blocks.map((b) => b.tag).join(" ") !== "p ul li p details summary") return false;
   const [paragraph, , item, child, , summary] = read.blocks;
   return paragraph.h > 0 && item.y === child.y && item.h === child.h && child.h === paragraph.h && summary.h === paragraph.h;
@@ -97,7 +115,7 @@ async function captureBatch(browser, url, target, theme, width, cases, label) {
     try {
       await visit(page, url);
       await page.evaluate(() => document.fonts.ready);
-      await page.waitForFunction(place, { ...target, html: null }, { timeout: 60000 });
+      await page.waitForFunction(place, target, { timeout: 60000 });
       await page.waitForTimeout(SETTLE_MS);
       await page.mouse.move(0, 0);
       if (!(await markersMatch(page, target))) {
@@ -106,7 +124,7 @@ async function captureBatch(browser, url, target, theme, width, cases, label) {
       }
       const batch = new Map();
       for (const c of cases) {
-        const read = await stable(page, target, c.bodyHtml);
+        const read = await withPosted(page, c.markdownHtml, (t) => stable(page, target, t));
         if (!read) throw new Error(`${label} ${c.key}: the page kept replacing the body`);
         const { dpr, buttons, snippets, ...geo } = read;
         if (dpr !== DPR) throw new Error(`${label} ${c.key}: expected DPR ${DPR}, got ${dpr}`);
@@ -132,12 +150,11 @@ const browser = await launch();
   await page.setContent("<!doctype html><body></body>");
   let wrappersChecked = 0;
   for (const p of pairs) {
-    const ours = await page.evaluate(wrappers, await page.evaluate(posted, p.markdownHtml));
-    const theirs = await page.evaluate(wrappers, p.bodyHtml);
+    const [ours, theirs] = await withPosted(page, p.markdownHtml, (t) => t.evaluate(wrappers, p.bodyHtml));
     if (JSON.stringify(ours) !== JSON.stringify(theirs)) throw new Error(`${p.key}: the posted form differs from the posted comment\n${ours.join("\n")}\n---\n${theirs.join("\n")}`);
     wrappersChecked += ours.length;
   }
-  for (const c of fixture.cases) c.bodyHtml = await page.evaluate(posted, c.markdownHtml);
+  for (const c of fixture.cases) c.bodyHtml = await withPosted(page, c.markdownHtml, (t) => t.evaluate(fixtureHtml));
   console.error(`posted form matches ${wrappersChecked} code blocks in ${pairs.length} posted comments`);
   await context.close();
 }

@@ -1192,7 +1192,8 @@ impl<'a> Engine<'a> {
                         .tree
                         .children(id)
                         .iter()
-                        .any(|&k| self.tree.name(k) == Some("code"))
+                        .filter_map(|&k| self.tree.name(k))
+                        .eq(["code"])
                 {
                     Pre::Wrapped
                 } else {

@@ -2796,6 +2796,28 @@ fn raw_pre_without_code_has_no_clipboard_margin() {
 }
 
 #[test]
+fn only_a_sole_code_element_gets_the_clipboard_margin() {
+    let fonts = Fonts::new();
+    let render = |html, origin| {
+        let opts = Options {
+            origin,
+            ..Options::new(454.0, Theme::Light)
+        };
+        render_markdown(&fonts, html, &opts).unwrap()
+    };
+    let mixed = "<pre><code>\n</code><p><code>x =<br>\n</code><br>\n</p></pre>";
+    let posted = render(mixed, Origin::Posted);
+    let preview = render(mixed, Origin::MarkdownEndpoint);
+    assert_eq!(preview.report.height, posted.report.height);
+    assert_eq!(preview.report.warnings, posted.report.warnings);
+    assert!(warned(&preview).contains(&"p in pre"));
+
+    let plain = "<pre><code>x</code>\n</pre>";
+    let preview = render(plain, Origin::MarkdownEndpoint);
+    assert_eq!(preview.report.height, 65.25);
+}
+
+#[test]
 fn blank_code_lines_add_no_text_or_width() {
     let fonts = Fonts::new();
     let opts = Options::new(454.0, Theme::Light);

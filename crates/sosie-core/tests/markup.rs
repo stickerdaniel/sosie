@@ -1495,6 +1495,33 @@ fn a_box_that_a_code_block_scrolls_out_of_view_is_no_loss() {
 }
 
 #[test]
+fn a_missing_emoji_draws_the_primary_box_without_replacing_its_neighbors() {
+    let fonts = all_fonts();
+    let opts = opts();
+    for tag in ["p", "pre"] {
+        let draw = |text: &str| {
+            let html = format!("<{tag}>{text}X</{tag}>");
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            let pixels = rasterize(&fonts, &out.list, opts.dpr, &opts.limits).unwrap();
+            (
+                pixels,
+                coded(&out.report.warnings, WarningCode::GlyphMissing),
+            )
+        };
+        for (input, control) in [
+            ("&#x1FAEA;", "&#x0378;"),
+            ("🙂\u{200d}🫪", "🙂&#x0378;"),
+            ("🫪\u{200d}🙂", "&#x0378;🙂"),
+            ("👩‍💻\u{200d}🫪", "👩‍💻&#x0378;"),
+        ] {
+            let (pixels, missing) = draw(input);
+            assert!(pixels == draw(control).0, "{tag}: {input}");
+            assert_eq!(missing, ["Common, 1 character"], "{tag}: {input}");
+        }
+    }
+}
+
+#[test]
 fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
     let fonts = all_fonts();
     let prefix = "a".repeat(50);

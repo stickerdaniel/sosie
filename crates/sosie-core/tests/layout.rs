@@ -131,6 +131,21 @@ fn normal_text_wraps_at_spaces_within_the_width() {
 }
 
 #[test]
+fn a_mixed_emoji_wraps_as_one_grapheme_at_its_fallback_width() {
+    let fonts = all_fonts();
+    let ws = WhiteSpace::Normal;
+    let input = [text("👩‍💻\u{200d}🫪X", ws)];
+    let wrap = |width| {
+        let p = para(width, ws, OverflowWrap::Anywhere, Direction::Ltr);
+        layout(&fonts, &p, &input).unwrap()
+    };
+    assert_eq!(lines(&wrap(35.0)), ["👩‍💻\u{200d}🫪X"]);
+    let narrow = wrap(20.0);
+    assert_eq!(lines(&narrow), ["👩‍💻\u{200d}🫪", "X"]);
+    assert!((narrow.lines[0].ink_width - 25.875).abs() < 1.0 / 64.0);
+}
+
+#[test]
 fn overflow_wrap_decides_whether_a_long_token_breaks() {
     let fonts = Fonts::new();
     let token = [text(

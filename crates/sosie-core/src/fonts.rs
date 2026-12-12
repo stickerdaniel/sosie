@@ -679,6 +679,10 @@ impl Fonts {
         }
     }
 
+    pub(crate) fn is_preflight(&self) -> bool {
+        self.wanted.is_some()
+    }
+
     pub(crate) fn want(&self, text: &str, resolved: &[u16]) {
         let Some(wanted) = &self.wanted else {
             return;

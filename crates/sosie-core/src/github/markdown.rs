@@ -50,6 +50,19 @@ pub struct Options {
 }
 
 impl Options {
+    pub(super) fn canvas(
+        &self,
+        fonts: &Fonts,
+        width: f32,
+        height: f32,
+    ) -> Result<Option<(u32, u32)>, LimitError> {
+        if fonts.is_preflight() {
+            return Ok(None);
+        }
+        let (w, h, _) = self.limits.output(width, height, self.dpr)?;
+        Ok(Some((w, h)))
+    }
+
     pub fn new(width: f32, theme: Theme) -> Options {
         Options {
             width,
@@ -231,7 +244,7 @@ pub fn render_markdown_with(
     }
     limits.surface(opts.width, opts.font_scale)?;
     limits.page_y(opts.page_y)?;
-    limits.output(opts.width, 1.0, opts.dpr)?;
+    opts.canvas(fonts, opts.width, 1.0)?;
     let tree = html::parse(body_html, limits.max_nesting).map_err(|depth| LimitError::Nesting {
         depth,
         max: limits.max_nesting,
@@ -303,7 +316,7 @@ pub fn render_markdown_with(
         r.y -= origin;
     }
     let height = (end - origin).max(1.0 / opts.dpr);
-    let (w, h, _) = limits.output(opts.width, height, opts.dpr)?;
+    let canvas = opts.canvas(fonts, opts.width, height)?;
     let mut warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
     engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
@@ -311,7 +324,7 @@ pub fn render_markdown_with(
     let media = engine.spent;
     let mut list = DisplayList::new(opts.width, height, pal.background);
     list.items = engine.merge();
-    report_notdef(&mut warnings, &list.items, fonts, opts.dpr, (w, h));
+    report_notdef(&mut warnings, &list.items, fonts, opts.dpr, canvas);
     Ok(Rendered {
         list,
         report: Report {
@@ -3945,10 +3958,11 @@ pub(crate) fn report_notdef(
     items: &[Item],
     fonts: &Fonts,
     dpr: f32,
-    canvas: (u32, u32),
+    canvas: Option<(u32, u32)>,
 ) {
     use icu_properties::props::{GeneralCategory, Script};
     use icu_properties::{CodePointMapData, PropertyNamesLong};
+    let Some(canvas) = canvas else { return };
     let category = CodePointMapData::<GeneralCategory>::new();
     let script = CodePointMapData::<Script>::new();
     let names = PropertyNamesLong::<Script>::new();

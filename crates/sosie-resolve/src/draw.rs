@@ -203,11 +203,19 @@ fn thread_text(
 pub fn packs(resolved: &Resolved, limits: &Limits) -> Result<Vec<Pack>, DrawError> {
     text(resolved, limits)?;
     let preflight = Fonts::preflight();
-    let opts = Options {
-        limits: *limits,
-        ..Options::new(800.0, Theme::Light)
+    let mut opts = Options::new(800.0, Theme::Light);
+    opts.limits = Limits {
+        min_width: opts.limits.min_width,
+        max_width: opts.limits.max_width,
+        min_font_scale: opts.limits.min_font_scale,
+        max_font_scale: opts.limits.max_font_scale,
+        ..*limits
     };
     layout(resolved, &preflight, &opts)?;
+    if !resolved.images().is_empty() {
+        opts.theme = Theme::Dark;
+        layout(resolved, &preflight, &opts)?;
+    }
     let mut packs = preflight.wanted();
     let rows = threads(resolved).into_iter().flat_map(|t| {
         let rows = t.rows.iter().map(|r| r.html.as_str());

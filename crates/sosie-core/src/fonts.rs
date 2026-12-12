@@ -40,6 +40,7 @@ impl Pack {
         let mut found = [false; Pack::LAZY.len()];
         let bounds = crate::linebreak::grapheme_boundaries(text);
         for cluster in bounds.windows(2).map(|w| &text[w[0]..w[1]]) {
+            let mut emoji = None;
             for c in cluster.chars() {
                 let pack = match scripts.get(c) {
                     Script::Han
@@ -50,7 +51,11 @@ impl Pack {
                     Script::Arabic => Some(2),
                     Script::Hebrew => Some(3),
                     _ if in_ranges(&emoji_cjk::EMOJI_AND_CJK, c) => {
-                        Some(if is_emoji_cluster(cluster) { 0 } else { 1 })
+                        Some(if *emoji.get_or_insert_with(|| is_emoji_cluster(cluster)) {
+                            0
+                        } else {
+                            1
+                        })
                     }
                     _ if is_emoji_presentation(c)
                         || matches!(c, '\u{fe0f}' | '\u{20e3}' | '\u{1f1e6}'..='\u{1f1ff}')

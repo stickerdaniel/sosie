@@ -1,0 +1,472 @@
+{
+ "source": "The posted body_html of https://github.com/astral-sh/uv/issues/23632#issuecomment-7543678232 read on 2026-12-12; github is that comment read logged out in sosie-ref:stage0 (Chromium 141.0.7390.37) at dpr 2 per theme and viewport width, relative to the comment's markdown-body: block is the div.highlight-text-shell-session, next the paragraph after it, lines the text of each pre line split into its text nodes with their computed color. From scratch probe issue-262/measure.mjs.",
+ "cases": [
+  {
+   "key": "uv-console",
+   "page": "https://github.com/astral-sh/uv/issues/23632#issuecomment-7543678232",
+   "bodyHtml": "<p dir=\"auto\">One more data point on the real project, which sharpens the \"no requirement change needed\" claim above.</p>\n<p dir=\"auto\">On the actual repo (untouched working tree, <code class=\"notranslate\">pyproject.toml</code> unmodified, only re-resolution forced):</p>\n<div class=\"highlight highlight-text-shell-session notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"$ uv lock --upgrade --python 3.14            # uv 0.12.17, clean checkout\nerror: No solution found when resolving dependencies for split (markers: python_full_version &gt;= '3.14' and sys_platform == 'android')\n  cause: Because sherpa-onnx-core==1.13.8 has no `python_full_version &gt;= '3.14'`-compatible wheels ...\n\n$ uvx --from uv==0.12.13 uv lock --upgrade --python 3.14\nUpdated transformers v5.20.2 -&gt; v5.24.1\n...\nResolved 333 packages          # succeeds, and genuinely re-resolves (dozens of upgrades)\"><pre class=\"notranslate\">$ <span class=\"pl-s1\">uv lock --upgrade --python 3.14            <span class=\"pl-c\"><span class=\"pl-c\">#</span> uv 0.12.17, clean checkout</span></span>\n<span class=\"pl-c1\">error: No solution found when resolving dependencies for split (markers: python_full_version &gt;= '3.14' and sys_platform == 'android')</span>\n<span class=\"pl-c1\">  cause: Because sherpa-onnx-core==1.13.8 has no `python_full_version &gt;= '3.14'`-compatible wheels ...</span>\n\n$ <span class=\"pl-s1\">uvx --from uv==0.12.13 uv lock --upgrade --python 3.14</span>\n<span class=\"pl-c1\">Updated transformers v5.20.2 -&gt; v5.24.1</span>\n<span class=\"pl-c1\">...</span>\n<span class=\"pl-c1\">Resolved 333 packages          # succeeds, and genuinely re-resolves (dozens of upgrades)</span></pre></div>\n<p dir=\"auto\">So it is not \"any dependency change breaks it\" — <code class=\"notranslate\">--upgrade</code> alone, with no manifest edit, fails on ≥0.12.14 and succeeds on 0.12.13. And the failure is silent in the default workflow because <code class=\"notranslate\">uv lock</code> on an unchanged manifest short-circuits to the committed lock (and <code class=\"notranslate\">uv lock --check</code> passes), so the project only discovers it when it next needs a new resolution — in our case a one-line <code class=\"notranslate\">browser-harness</code> pin bump that could not be locked.</p>",
+   "github": {
+    "light-390": {
+     "bodyWidth": 324,
+     "block": {
+      "x": 0,
+      "y": 158.859,
+      "w": 324,
+      "h": 170
+     },
+     "next": 344.859,
+     "lines": [
+      [
+       {
+        "text": "$ ",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       },
+       {
+        "text": "uv lock --upgrade --python 3.14            ",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       },
+       {
+        "text": "#",
+        "color": [
+         89,
+         99,
+         110
+        ]
+       },
+       {
+        "text": " uv 0.12.17, clean checkout",
+        "color": [
+         89,
+         99,
+         110
+        ]
+       }
+      ],
+      [
+       {
+        "text": "error: No solution found when resolving dependencies for split (markers: python_full_version >= '3.14' and sys_platform == 'android')",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [
+       {
+        "text": "  cause: Because sherpa-onnx-core==1.13.8 has no `python_full_version >= '3.14'`-compatible wheels ...",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [],
+      [
+       {
+        "text": "$ ",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       },
+       {
+        "text": "uvx --from uv==0.12.13 uv lock --upgrade --python 3.14",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Updated transformers v5.20.2 -> v5.24.1",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [
+       {
+        "text": "...",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Resolved 333 packages          # succeeds, and genuinely re-resolves (dozens of upgrades)",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ]
+     ]
+    },
+    "dark-390": {
+     "bodyWidth": 324,
+     "block": {
+      "x": 0,
+      "y": 158.859,
+      "w": 324,
+      "h": 170
+     },
+     "next": 344.859,
+     "lines": [
+      [
+       {
+        "text": "$ ",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       },
+       {
+        "text": "uv lock --upgrade --python 3.14            ",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       },
+       {
+        "text": "#",
+        "color": [
+         145,
+         152,
+         161
+        ]
+       },
+       {
+        "text": " uv 0.12.17, clean checkout",
+        "color": [
+         145,
+         152,
+         161
+        ]
+       }
+      ],
+      [
+       {
+        "text": "error: No solution found when resolving dependencies for split (markers: python_full_version >= '3.14' and sys_platform == 'android')",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [
+       {
+        "text": "  cause: Because sherpa-onnx-core==1.13.8 has no `python_full_version >= '3.14'`-compatible wheels ...",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [],
+      [
+       {
+        "text": "$ ",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       },
+       {
+        "text": "uvx --from uv==0.12.13 uv lock --upgrade --python 3.14",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Updated transformers v5.20.2 -> v5.24.1",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [
+       {
+        "text": "...",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Resolved 333 packages          # succeeds, and genuinely re-resolves (dozens of upgrades)",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ]
+     ]
+    },
+    "light-800": {
+     "bodyWidth": 454,
+     "block": {
+      "x": 0,
+      "y": 116.859,
+      "w": 454,
+      "h": 170
+     },
+     "next": 302.859,
+     "lines": [
+      [
+       {
+        "text": "$ ",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       },
+       {
+        "text": "uv lock --upgrade --python 3.14            ",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       },
+       {
+        "text": "#",
+        "color": [
+         89,
+         99,
+         110
+        ]
+       },
+       {
+        "text": " uv 0.12.17, clean checkout",
+        "color": [
+         89,
+         99,
+         110
+        ]
+       }
+      ],
+      [
+       {
+        "text": "error: No solution found when resolving dependencies for split (markers: python_full_version >= '3.14' and sys_platform == 'android')",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [
+       {
+        "text": "  cause: Because sherpa-onnx-core==1.13.8 has no `python_full_version >= '3.14'`-compatible wheels ...",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [],
+      [
+       {
+        "text": "$ ",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       },
+       {
+        "text": "uvx --from uv==0.12.13 uv lock --upgrade --python 3.14",
+        "color": [
+         31,
+         35,
+         40
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Updated transformers v5.20.2 -> v5.24.1",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [
+       {
+        "text": "...",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Resolved 333 packages          # succeeds, and genuinely re-resolves (dozens of upgrades)",
+        "color": [
+         5,
+         80,
+         174
+        ]
+       }
+      ]
+     ]
+    },
+    "dark-800": {
+     "bodyWidth": 454,
+     "block": {
+      "x": 0,
+      "y": 116.859,
+      "w": 454,
+      "h": 170
+     },
+     "next": 302.859,
+     "lines": [
+      [
+       {
+        "text": "$ ",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       },
+       {
+        "text": "uv lock --upgrade --python 3.14            ",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       },
+       {
+        "text": "#",
+        "color": [
+         145,
+         152,
+         161
+        ]
+       },
+       {
+        "text": " uv 0.12.17, clean checkout",
+        "color": [
+         145,
+         152,
+         161
+        ]
+       }
+      ],
+      [
+       {
+        "text": "error: No solution found when resolving dependencies for split (markers: python_full_version >= '3.14' and sys_platform == 'android')",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [
+       {
+        "text": "  cause: Because sherpa-onnx-core==1.13.8 has no `python_full_version >= '3.14'`-compatible wheels ...",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [],
+      [
+       {
+        "text": "$ ",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       },
+       {
+        "text": "uvx --from uv==0.12.13 uv lock --upgrade --python 3.14",
+        "color": [
+         240,
+         246,
+         252
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Updated transformers v5.20.2 -> v5.24.1",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [
+       {
+        "text": "...",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ],
+      [
+       {
+        "text": "Resolved 333 packages          # succeeds, and genuinely re-resolves (dozens of upgrades)",
+        "color": [
+         121,
+         192,
+         255
+        ]
+       }
+      ]
+     ]
+    }
+   }
+  }
+ ]
+}

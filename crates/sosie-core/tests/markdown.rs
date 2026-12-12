@@ -2357,3 +2357,142 @@ fn a_permalink_snippet_paints_nothing_right_of_its_code_column() {
         &inked[..inked.len().min(8)]
     );
 }
+
+#[derive(Deserialize)]
+struct ShellSessions {
+    cases: Vec<ShellSessionCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShellSessionCase {
+    key: String,
+    body_html: String,
+    github: BTreeMap<String, ShellSessionPage>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShellSessionPage {
+    body_width: f32,
+    block: Rect,
+    next: f32,
+    lines: Vec<Vec<ShellSessionRun>>,
+}
+
+#[derive(Deserialize)]
+struct ShellSessionRun {
+    text: String,
+    color: [u8; 3],
+}
+
+#[test]
+fn shell_session_blocks_draw_like_github() {
+    let fonts = all_fonts();
+    let fixture: ShellSessions = json("tests/fixtures/github/shell-session.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= 0.01;
+    let mut checked = 0;
+    for case in &fixture.cases {
+        for (variant, page) in &case.github {
+            let at = format!("{} {variant}", case.key);
+            let theme = if variant.starts_with("dark") {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            let out = render_markdown(
+                &fonts,
+                &case.body_html,
+                &Options {
+                    origin: Origin::Posted,
+                    ..Options::new(page.body_width, theme)
+                },
+            )
+            .unwrap_or_else(|e| panic!("{at}: {e}"));
+            let lost: Vec<_> = out
+                .report
+                .warnings
+                .iter()
+                .filter(|w| w.code.impact() == Impact::Loss)
+                .collect();
+            assert!(lost.is_empty(), "{at}: {lost:?}");
+            let block = out
+                .geometry
+                .blocks
+                .iter()
+                .find(|b| b.tag == "pre")
+                .unwrap_or_else(|| panic!("{at}: no code block"));
+            let g = page.block;
+            assert!(
+                near(block.rect.x, g.x)
+                    && near(block.rect.y, g.y)
+                    && near(block.rect.w, g.w)
+                    && near(block.rect.h, g.h),
+                "{at}: sosie {:?}, GitHub {g:?}",
+                block.rect
+            );
+            let next = out
+                .geometry
+                .blocks
+                .iter()
+                .find(|b| b.tag == "p" && b.rect.y > g.y)
+                .unwrap_or_else(|| panic!("{at}: no paragraph after the block"));
+            assert!(
+                near(next.rect.y, page.next),
+                "{at}: next paragraph at {}, GitHub {}",
+                next.rect.y,
+                page.next
+            );
+            let inside = |x: f32, y: f32| x >= g.x && x <= g.x + g.w && y >= g.y && y <= g.y + g.h;
+            let mut rows: BTreeMap<i32, Vec<(f32, [u8; 3])>> = BTreeMap::new();
+            for item in &out.list.items {
+                if let Item::Glyphs {
+                    color,
+                    x,
+                    baseline,
+                    glyphs,
+                    ..
+                } = item
+                {
+                    for glyph in glyphs {
+                        let gx = x + glyph.x;
+                        if inside(gx, *baseline) {
+                            rows.entry((*baseline * 8.0).round() as i32)
+                                .or_default()
+                                .push((gx, [color.r, color.g, color.b]));
+                        }
+                    }
+                }
+            }
+            let want: Vec<Vec<(char, [u8; 3])>> = page
+                .lines
+                .iter()
+                .filter(|l| l.iter().any(|r| !r.text.trim().is_empty()))
+                .map(|l| {
+                    l.iter()
+                        .flat_map(|r| r.text.chars().map(move |c| (c, r.color)))
+                        .collect()
+                })
+                .collect();
+            assert_eq!(rows.len(), want.len(), "{at}: rows");
+            for (i, (row, line)) in rows.values().zip(&want).enumerate() {
+                let mut row = row.clone();
+                row.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let advance = row
+                    .windows(2)
+                    .map(|w| w[1].0 - w[0].0)
+                    .fold(f32::INFINITY, f32::min);
+                let start = g.x + 16.0;
+                for (gx, color) in &row {
+                    let column = ((gx - start) / advance).round() as usize;
+                    let (c, want) = line.get(column).unwrap_or_else(|| {
+                        panic!("{at}: row {i} has a glyph past column {column}")
+                    });
+                    assert_eq!(color, want, "{at}: row {i} column {column} {c:?}");
+                }
+            }
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 4);
+}

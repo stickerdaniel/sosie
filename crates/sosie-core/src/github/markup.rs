@@ -205,6 +205,7 @@ const HIGHLIGHT: &[&str] = &[
     "highlight-text-adblock",
     "highlight-text-md",
     "highlight-text-restructuredtext",
+    "highlight-text-shell-session",
 ];
 const COPY: (&str, Value) = ("data-snippet-clipboard-copy-content", Value::Text);
 const OCTICON: &[(&str, Value)] = &[

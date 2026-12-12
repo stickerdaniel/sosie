@@ -1864,10 +1864,10 @@ impl<'a> Engine<'a> {
             } else {
                 self.para_widths(&run, ctx)?
             }];
-            let measure_tasks = self.tree.name(k) == Some("ul")
-                && self.is_task_list(k)
-                && (self.surface == Surface::Issue || !self.flat_tasks(k));
-            let indent = match self.tree.name(k) {
+            let block = self.tree.name(k).filter(|_| self.cell_block(k));
+            let measure_tasks =
+                self.surface == Surface::Issue && block == Some("ul") && self.is_task_list(k);
+            let indent = match block {
                 Some("ul" | "ol") if !reorder && !measure_tasks => rules::LIST_INDENT * s,
                 Some("li") if reorder && self.is_task(k) => {
                     (REORDER_TASK_PADDING[3] + REORDER_TASK_PADDING[1]
@@ -1877,15 +1877,14 @@ impl<'a> Engine<'a> {
                 Some("li") if reorder => REORDER_ITEM_INDENT * s,
                 _ => 0.0,
             };
-            widths.push(match self.tree.name(k) {
+            widths.push(match block {
                 Some("ul") if measure_tasks => self.task_widths(k, ctx)?,
-                Some("p" | "ul" | "ol" | "li") => self.flow_widths(k, ctx)?,
-                Some("div") if self.code_wrapper(k) => self.flow_widths(k, ctx)?,
                 Some("pre") => {
                     let w = self.pre_width(k, ctx)?;
                     (w, w)
                 }
-                _ => {
+                Some(_) => self.flow_widths(k, ctx)?,
+                None => {
                     let mut text = Para::default();
                     let t = self.tree.text_content(k);
                     self.text(&t, ctx, &mut text);

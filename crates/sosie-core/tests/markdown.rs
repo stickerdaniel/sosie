@@ -10,7 +10,7 @@ use serde_json::json;
 use sosie_core::github::markdown::{Options, Origin};
 use sosie_core::github::markup::{self, Expect};
 use sosie_core::github::media::{Fetched, Media};
-use sosie_core::github::{render_markdown, Impact, MarkdownError, Surface, WarningCode};
+use sosie_core::github::{render_markdown, Dispatch, Impact, MarkdownError, Surface, WarningCode};
 use sosie_core::{rasterize, Family, Fonts, Item, LimitError, Limits, Rgba, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -1336,6 +1336,42 @@ fn cell_tasks(second: &str) -> String {
 <li class="task-list-item"><input type="checkbox" disabled="" class="task-list-item-checkbox"> {second}</li>
 </ul>"#
     )
+}
+
+#[test]
+fn a_mixed_task_cell_measures_only_its_fallback_text() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let render = |cell: &str| {
+        let html = format!("<table><tr><td>{cell}</td><td>Neighbor</td></tr></table>");
+        render_markdown(&fonts, &html, &opts).unwrap()
+    };
+    let tasks = cell_tasks(r#"<strong>Run</strong> <a href="https://example.com/"><img src="https://example.com/badge.png" alt="tests"></a>"#)
+        .replacen("</li>", "</li>\n<li>ordinary</li>", 1);
+    let out = render(&tasks);
+    let plain = render("<p>Compile ordinary Run tests</p>");
+    assert_eq!(out.geometry.blocks[0].rect, plain.geometry.blocks[0].rect);
+    assert_eq!(out.geometry.texts[0].lines, plain.geometry.texts[0].lines);
+    let warnings: Vec<_> = out
+        .report
+        .warnings
+        .iter()
+        .map(|w| (w.code, w.element.as_str()))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            (WarningCode::UnsupportedElement, "img"),
+            (WarningCode::UnsupportedElement, "ul")
+        ]
+    );
+    for tag in ["ul.contains-task-list", "strong", "a", "img"] {
+        assert!(
+            out.outcomes.iter().any(|o| o.element == tag
+                && o.dispatch == Dispatch::Fallback(WarningCode::UnsupportedElement)),
+            "{tag}"
+        );
+    }
 }
 
 #[test]

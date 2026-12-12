@@ -357,6 +357,7 @@ struct Ctx {
     decorations: Decorations,
     shift: f32,
     lists: Vec<ListKind>,
+    in_task_label: bool,
     syntax: Vec<&'static str>,
     block: &'static str,
     avail: f32,
@@ -386,6 +387,7 @@ impl Ctx {
             decorations: Decorations::default(),
             shift: 0.0,
             lists: Vec::new(),
+            in_task_label: false,
             syntax: Vec::new(),
             block: "div",
             avail: f32::INFINITY,
@@ -3797,20 +3799,19 @@ impl<'a> Engine<'a> {
             0.0
         };
         let width = (level.right - reserve - text_x).max(0.0);
-        self.record(input, Dispatch::Drawn);
+        self.record(
+            input,
+            if ctx.in_task_label {
+                Dispatch::Hidden
+            } else {
+                Dispatch::Drawn
+            },
+        );
         let mut c = ctx.clone();
+        c.in_task_label = true;
         c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
         let pad = rules::TASK_TEXT_PADDING * s;
         let row = self.open_box("task", check_x, level.right - check_x, top);
-        let side = rules::TASK_CHECKBOX * s;
-        let rect = Rect {
-            x: self.device(check_x),
-            y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
-            w: side,
-            h: side,
-        };
-        let checked = self.tree.attr(input, "checked").is_some();
-        self.geometry.checkboxes.push(Checkbox { rect, checked });
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
         if loose || self.elements(li).into_iter().any(|k| self.is_task_block(k)) {
@@ -3874,7 +3875,18 @@ impl<'a> Engine<'a> {
         }
         let height = (text_y + pad - top).max(rules::TASK_ACTIONS * s);
         self.geometry.blocks[row].rect.h = height;
-        self.items.extend(checkbox::primer(rect, checked, self.pal));
+        if !ctx.in_task_label {
+            let side = rules::TASK_CHECKBOX * s;
+            let rect = Rect {
+                x: self.device(check_x),
+                y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
+                w: side,
+                h: side,
+            };
+            let checked = self.tree.attr(input, "checked").is_some();
+            self.items.extend(checkbox::primer(rect, checked, self.pal));
+            self.geometry.checkboxes.push(Checkbox { rect, checked });
+        }
         let row = level.row
             + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
         self.task_nested(

@@ -523,22 +523,29 @@ fn a_task_keeps_its_checkbox_and_shows_the_panel_body_only_when_open() {
 }
 
 #[test]
-fn a_task_precedes_the_visible_checkboxes_in_its_panel() {
+fn an_issue_task_panel_shows_the_nested_label_without_its_checkbox() {
     let fonts = all_fonts();
     let nested = task_list(&format!(
         r#"<li class="task-list-item">{CHECKBOX} Nested</li>"#
     ));
-    for (open, count) in [("", 2), (" open", 3)] {
-        let html = task_list(&format!(
-            r#"<li class="task-list-item"><p>{CHECKBOX} Task</p>
-<details{open}><summary>Outer</summary>{nested}</details></li>
+    let html = task_list(&format!(
+        r#"<li class="task-list-item"><p>{CHECKBOX} Task</p>
+<details open><summary>Outer</summary>{nested}</details></li>
 <li class="task-list-item"><p>{CHECKBOX} Next</p></li>"#
-        ));
-        let opts = Options::new(324.0, Theme::Light);
-        let out = render_markdown(&fonts, &html, &opts).unwrap();
-        let boxes = out.geometry.checkboxes;
-        assert_eq!(boxes.len(), count);
-        assert!(boxes.windows(2).all(|pair| pair[0].rect.y < pair[1].rect.y));
+    ));
+    let opts = Options::new(324.0, Theme::Light);
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let boxes = &out.geometry.checkboxes;
+    assert_eq!(boxes.len(), 2);
+    assert_eq!((boxes[0].rect.y, boxes[1].rect.y), (9.0, 121.0));
+    let draw = |body: &str| render_markdown(&fonts, body, &opts).unwrap().list;
+    assert_ne!(out.list, draw(&html.replace("Nested", "Other")));
+    let checked = html.replace("> Nested", " checked> Nested");
+    assert_eq!(out.list, draw(&checked));
+    for surface in [Surface::PullRequest, Surface::PullRequestDescription] {
+        let out = render(&checked, surface);
+        assert_eq!(out.geometry.checkboxes.len(), 3);
+        assert!(out.geometry.checkboxes[1].checked);
     }
 }
 

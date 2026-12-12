@@ -112,7 +112,7 @@ const PROSE: &[&str] = &[
     "div.markdown-alert",
     "details",
 ];
-const TASK_LIST_PARENTS: &[&str] = &[
+const TASK_FLOW: &[&str] = &[
     ROOT,
     "li",
     "li.task-list-item",
@@ -254,10 +254,10 @@ const REGISTRY: &[Entry] = &[
     Entry::new("h5", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("h6", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("ul", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("ul.contains-task-list", Drawn, TASK_LIST_PARENTS)
+    Entry::new("ul.contains-task-list", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
-    Entry::new("ol.contains-task-list", Drawn, TASK_LIST_PARENTS)
+    Entry::new("ol.contains-task-list", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR, ("start", Value::Integer)])
         .block(),
     Entry::new(
@@ -406,7 +406,7 @@ const REGISTRY: &[Entry] = &[
     Entry::new("tr", Drawn, &["thead", "tbody"]).block(),
     Entry::new("th", Drawn, &["tr"]).attrs(CELL).block(),
     Entry::new("td", Drawn, &["tr"]).attrs(CELL).block(),
-    Entry::new(PERMALINK, Drawn, FLOW)
+    Entry::new(PERMALINK, Drawn, TASK_FLOW)
         .classes(&["Box--condensed", "my-2"])
         .block()
         .shape(Shape::Permalink),
@@ -1192,9 +1192,12 @@ fn task(items: &[Item]) -> bool {
     let (head, rest) = match items {
         [first, rest @ ..] if checkbox(first) => (!rest.is_empty(), rest),
         [first, rest @ ..] => (
-            el(first, "p").is_some_and(
-                |p| matches!(p, [c, tail @ ..] if checkbox(c) && !tail.is_empty() && plain(tail)),
-            ),
+            el(first, "p").is_some_and(|p| match p {
+                [c, tail @ ..] if checkbox(c) && plain(tail) => {
+                    !tail.is_empty() || rest.first().is_some_and(|r| el(r, PERMALINK).is_some())
+                }
+                _ => false,
+            }),
             rest,
         ),
         [] => (false, items),

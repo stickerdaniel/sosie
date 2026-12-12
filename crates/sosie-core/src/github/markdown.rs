@@ -3250,7 +3250,12 @@ impl<'a> Engine<'a> {
         };
         let check_x = level.row - pull + (rules::TASK_HANDLE + rules::TASK_HANDLE_GAP) * s;
         let text_x = check_x + (rules::TASK_CHECKBOX + rules::TASK_TEXT_GAP) * s;
-        let width = (level.right - text_x).max(0.0);
+        let reserve = if level.depth > 0 {
+            rules::TASK_ACTIONS_GAP * s
+        } else {
+            0.0
+        };
+        let width = (level.right - reserve - text_x).max(0.0);
         self.record(input, Dispatch::Drawn);
         let mut c = ctx.clone();
         c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
@@ -3258,21 +3263,60 @@ impl<'a> Engine<'a> {
         let row = self.open_box("task", check_x, level.right - check_x, top);
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
-        if loose {
-            for p in self.elements(li) {
-                if self.tree.name(p) != Some("p") {
+        let snippet = self.elements(li).into_iter().any(|k| self.is_permalink(k));
+        if loose || snippet {
+            let mut flow = Flow {
+                y: text_y,
+                margin: 0.0,
+            };
+            let mut run = c.clone();
+            run.block = "task";
+            let mut para = Para::default();
+            for k in self.tree.children(li).to_vec() {
+                if !self.is_block(k) {
+                    if self.is_checkbox(k) {
+                        self.record(k, Dispatch::Drawn);
+                    } else {
+                        self.inline(k, &run, &mut para);
+                    }
                     continue;
                 }
-                self.record(p, Dispatch::Drawn);
+                self.task_run(std::mem::take(&mut para), &run, (text_x, width), &mut flow)?;
+                if self.is_permalink(k) {
+                    self.permalink(k, &c, text_x, width, &mut flow, (false, false))?;
+                    continue;
+                }
+                if self.is_task_list(k) {
+                    continue;
+                }
+                if self.tree.name(k) != Some("p") {
+                    self.flatten(k, WarningCode::UnsupportedElement);
+                    let mut text = Para::default();
+                    let t = self.tree.text_content(k);
+                    self.text(&t, &run, &mut text);
+                    self.task_run(text, &run, (text_x, width), &mut flow)?;
+                    continue;
+                }
+                self.record(k, Dispatch::Drawn);
                 c.block = "p";
-                let para = self.task_text(p, &c);
+                let para = self.task_text(k, &c);
                 let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
-                let at = self.open_box("p", text_x, width, text_y);
+                let top = if laid.height == 0.0 {
+                    flow.y + flow.margin
+                } else {
+                    self.resolve(&mut flow)
+                };
+                let at = self.open_box("p", text_x, width, top);
                 self.geometry.blocks[at].rect.h = laid.height;
-                self.paint(&laid, &para, text_x, text_y);
+                self.paint(&laid, &para, text_x, top);
                 self.record_lines("p", &laid, text_x);
-                text_y += laid.height + rules::PARAGRAPH_MARGIN * s;
+                if laid.height > 0.0 {
+                    flow.y = top + laid.height;
+                }
+                flow.margin = flow.margin.max(rules::PARAGRAPH_MARGIN * s);
             }
+            self.task_run(para, &run, (text_x, width), &mut flow)?;
+            text_y = flow.y + flow.margin;
         } else {
             c.block = "task";
             let para = self.task_text(li, &c);
@@ -3375,6 +3419,28 @@ impl<'a> Engine<'a> {
         )?;
         self.geometry.blocks[at].rect.h = bottom - top;
         Ok(bottom)
+    }
+
+    fn is_permalink(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box")
+    }
+
+    fn task_run(
+        &mut self,
+        para: Para,
+        ctx: &Ctx,
+        (x, width): (f32, f32),
+        flow: &mut Flow,
+    ) -> Result<(), MarkdownError> {
+        if para.is_blank() {
+            return Ok(());
+        }
+        let laid = self.lay(&para, ctx, width, OverflowWrap::Anywhere)?;
+        let top = self.resolve(flow);
+        self.paint(&laid, &para, x, top);
+        self.record_lines("task", &laid, x);
+        flow.y = top + laid.height;
+        Ok(())
     }
 
     fn task_text(&mut self, node: NodeId, ctx: &Ctx) -> Para {

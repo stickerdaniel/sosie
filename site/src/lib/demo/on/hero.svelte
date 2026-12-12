@@ -14,7 +14,7 @@
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
-  import { errorCopy, FALLBACK_COPY, LIMIT_NOTICE, needsSignIn, resetsIn, REVIEW_NOTICE, warningLines } from "./copy.ts";
+  import { errorCopy, fallbackCopy, LIMIT_NOTICE, needsSignIn, resetsIn, REVIEW_NOTICE, warningLines } from "./copy.ts";
   import { accepted } from "./link.ts";
   import Reveal, { type Phase } from "./reveal.svelte";
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
@@ -451,7 +451,7 @@
         {#if banner?.kind === "fallback" && !limited}
           <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
             <span class="text-accent"><Icon name="info" /></span>
-            <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
+            <span class="min-w-0 flex-1">{fallbackCopy(banner.fallback)}</span>
             {#if link}
               <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
             {/if}

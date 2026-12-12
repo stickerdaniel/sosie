@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
-import { CLIP_HINT, ERROR_COPY, FALLBACK_COPY, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { CLIP_HINT, ERROR_COPY, fallbackCopy, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
@@ -529,7 +529,7 @@ test.describe("T3", () => {
     mock.handle(answering(EMOJI));
     await enter(page, linkOf(EMOJI));
     const fallback = page.locator('[data-demo-banner="fallback"]');
-    await expect(fallback).toContainText(FALLBACK_COPY["pack-failed"], { timeout: 30_000 });
+    await expect(fallback).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), { timeout: 30_000 });
     const pull = trace("pull-comment");
     mock.handle(sequence([notFound(pull)]));
     await enter(page, linkOf(pull));
@@ -542,7 +542,7 @@ test.describe("T3", () => {
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(alert(page)).toHaveCount(0);
     await expect.poll(() => mock.requests.length).toBeGreaterThan(sent);
-    await expect(fallback).toContainText(FALLBACK_COPY["pack-failed"], { timeout: 30_000 });
+    await expect(fallback).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), { timeout: 30_000 });
     expect(mock.mismatches).toEqual([]);
   });
 
@@ -833,7 +833,7 @@ test.describe("T6", () => {
         mock.fail(EMOJI_PACK);
         mock.handle(answering(EMOJI));
         await enter(page, linkOf(EMOJI));
-        await expect(page.locator('[data-demo-banner="fallback"]')).toContainText(FALLBACK_COPY["pack-failed"], { timeout: 30_000 });
+        await expect(page.locator('[data-demo-banner="fallback"]')).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), { timeout: 30_000 });
         await scan("fallback");
         const pack = mock.hold(EMOJI_PACK, { firstBytes: 4096 });
         mock.handle(answering(EMOJI));

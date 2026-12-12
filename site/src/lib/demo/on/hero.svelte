@@ -297,8 +297,11 @@
     narrowViewport.addEventListener("change", follow);
     mounted = true;
     account = useAccount();
+    const queued = linkField?.form?.hasAttribute("data-queued") === true;
+    linkField?.form?.removeAttribute("data-queued");
     const values = takeAddress() ? new URL(location.href).searchParams.getAll("url") : [];
     if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, !account.returned);
+    else if (queued) void start(input);
     else warm();
     const forget = onSignOut(() => {
       current += 1;

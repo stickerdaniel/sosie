@@ -219,6 +219,47 @@ test.describe("T1", () => {
     });
   }
 
+  test("an Enter pressed before the demo is ready renders once it is ready", async ({ page, mock }) => {
+    let hydrate!: () => void;
+    const held = new Promise<void>((resolve) => (hydrate = resolve));
+    await page.route(/\/_app\/immutable\/nodes\/2\./, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 390, height: 810 });
+    await page.clock.setFixedTime(COMMENT.now);
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
+    mock.handle(answering(COMMENT));
+    await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
+    await page.getByLabel("GitHub link").press("Enter");
+    hydrate();
+    expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+  });
+
+  test("a link typed after an early Enter waits for a new Enter", async ({ page, mock }) => {
+    let hydrate!: () => void;
+    const held = new Promise<void>((resolve) => (hydrate = resolve));
+    await page.route(/\/_app\/immutable\/nodes\/2\./, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 390, height: 810 });
+    await page.clock.setFixedTime(COMMENT.now);
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
+    mock.handle(answering(COMMENT));
+    await page.getByLabel("GitHub link").press("Enter");
+    await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
+    hydrate();
+    await ready(page);
+    await page.waitForTimeout(500);
+    expect(mock.requests).toEqual([]);
+    expect(new URL(page.url()).searchParams.has("url")).toBe(false);
+    await page.getByLabel("GitHub link").press("Enter");
+    expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+  });
+
   test("the theme and width toggles redraw without a GitHub request", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(answering(COMMENT));
@@ -771,6 +812,7 @@ test.describe("T5", () => {
   for (const query of [`?url=${encodeURIComponent(linkOf(COMMENT))}&url=${encodeURIComponent(linkOf(COMMENT))}`, "?url=not%20a%20link", "?url="]) {
     test(`${query.slice(0, 30)} submits nothing`, async ({ page, mock }) => {
       await page.goto(`${mock.demo}/${query}`, { waitUntil: "load" });
+      await ready(page);
       await page.waitForTimeout(500);
       expect(mock.requests).toEqual([]);
       await expect(page.locator("[data-hero]")).toBeVisible();

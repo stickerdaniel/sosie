@@ -6,7 +6,7 @@
     <link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="32x32" />
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
-    <script>try{var h=Number(localStorage.getItem("sosie-bench"));if(h>=240&&h<=4000)document.documentElement.style.setProperty("--bench-h",h+"px")}catch(e){}</script>
+    <script>try{var h=Number(localStorage.getItem("sosie-bench"));if(h>=240&&h<=4000)document.documentElement.style.setProperty("--bench-h",h+"px")}catch(e){}document.addEventListener("keydown",function(e){var f=e.target.form;if(e.key==="Enter"&&!e.isComposing&&e.target.id==="demo-url"&&!f.querySelector("[type=submit]:enabled"))f.setAttribute("data-queued","")});document.addEventListener("input",function(e){if(e.target.id==="demo-url")e.target.form.removeAttribute("data-queued")})</script>
     %sveltekit.head%
   </head>
   <body class="bg-canvas text-fg font-sans antialiased">

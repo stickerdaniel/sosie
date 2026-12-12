@@ -3,8 +3,10 @@
 // Copyright 2016 The Chromium Authors. BSD-3-Clause; the notice is in NOTICE.
 
 use crate::color::Rgba;
-use crate::display::{DisplayList, GlyphPos, Item};
-use crate::fonts::{effective_size, Around, FaceId, Family, FamilyList, Fonts, ScriptFace};
+use crate::display::{DisplayList, GlyphPos, Item, Notdef};
+use crate::fonts::{
+    effective_size, is_default_ignorable, Around, FaceId, Family, FamilyList, Fonts, ScriptFace,
+};
 use crate::{linebreak, script, shape};
 use std::ops::Range;
 use unicode_bidi::{BidiClass, BidiInfo, Level};
@@ -110,6 +112,8 @@ struct Run {
     size: f32,
     color: Rgba,
     glyphs: Vec<GlyphPos>,
+    chars: Vec<char>,
+    notdef: Vec<Notdef>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -165,6 +169,23 @@ pub struct TextLayout {
     pub lines: Vec<Line>,
     pub height: f32,
     pub warnings: Vec<Warning>,
+}
+
+impl Line {
+    pub fn glyphs(
+        &self,
+        inline: usize,
+    ) -> impl Iterator<Item = (FaceId, f32, &GlyphPos, char)> + '_ {
+        self.runs
+            .iter()
+            .filter(move |r| r.inline == inline)
+            .flat_map(|r| {
+                r.glyphs
+                    .iter()
+                    .zip(&r.chars)
+                    .map(move |(g, &c)| (r.face, r.size, g, c))
+            })
+    }
 }
 
 impl TextLayout {
@@ -240,10 +261,17 @@ impl TextLayout {
                         snap(top) - r.parent
                     }) + shift(r.inline),
                     glyphs: r.glyphs.clone(),
+                    notdef: r.notdef.clone(),
                 });
             }
         }
     }
+}
+
+fn is_mark(ch: char) -> bool {
+    use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
+    use icu_properties::CodePointMapData;
+    GeneralCategoryGroup::Mark.contains(CodePointMapData::<GeneralCategory>::new().get(ch))
 }
 
 const OBJECT: char = '\u{fffc}';
@@ -261,6 +289,7 @@ struct Style {
     color: Rgba,
     ws: WhiteSpace,
     pad: f32,
+    empty: bool,
     tab: u32,
     background: Option<InlineBackground>,
     atom: Option<(usize, InlineBox)>,
@@ -305,6 +334,7 @@ struct G {
     face: FaceId,
     level: u8,
     script: u16,
+    continues_grapheme: bool,
     space: bool,
     tab: bool,
     nl: bool,
@@ -399,6 +429,7 @@ fn resolve(fonts: &Fonts, s: &TextStyle) -> Style {
         color: s.color,
         ws: s.white_space,
         pad: s.background.map_or(0.0, |b| floor64(b.padding_x)),
+        empty: false,
         tab: s.tab_size,
         background: s.background,
         atom: None,
@@ -603,7 +634,7 @@ fn collapse(
 
 impl<'a> Para<'a> {
     fn new(fonts: &'a Fonts, para: &Paragraph, inlines: &[Inline]) -> Self {
-        let (text, span_of, styles) = collapse(inlines, &para.strut, fonts);
+        let (text, span_of, mut styles) = collapse(inlines, &para.strut, fonts);
         let mut span_ranges = vec![(usize::MAX, 0usize); styles.len()];
         for (b, &s) in span_of.iter().enumerate().take(text.len()) {
             span_ranges[s].0 = span_ranges[s].0.min(b);
@@ -615,7 +646,10 @@ impl<'a> Para<'a> {
             Direction::Auto => None,
         };
         let bidi = BidiInfo::new(&text, base);
-        let rtl_base = bidi.paragraphs.first().is_some_and(|p| p.level.is_rtl());
+        let rtl_base = bidi
+            .paragraphs
+            .first()
+            .map_or(para.direction == Direction::Rtl, |p| p.level.is_rtl());
         let mut levels = line_levels(&bidi);
         boundary_neutral_levels(&bidi, &mut levels);
         carriage_return_levels(&text, &span_of, &mut levels);
@@ -646,9 +680,10 @@ impl<'a> Para<'a> {
                 _ => false,
             };
             let (ss, se) = span_ranges[span];
-            g.push(G {
+            let mut part = G {
                 start: a,
                 end: b,
+                continues_grapheme: false,
                 span,
                 face: if space || tab || nl || cr || atom || separator {
                     st.primary
@@ -676,11 +711,60 @@ impl<'a> Para<'a> {
                 pad_before: if a == ss { st.pad } else { 0.0 },
                 pad_after: if b == se { st.pad } else { 0.0 },
                 gap_before: 0.0,
-            });
+            };
+            let emoji = fonts.expect(part.face);
+            if emoji.is_emoji() || b > se && crate::fonts::is_emoji_cluster(c) {
+                for (offset, ch) in c.char_indices() {
+                    let span = span_of[a + offset];
+                    let st = &styles[span];
+                    let padded_joiner = ch == '\u{200d}'
+                        && st.pad > 0.0
+                        && span_ranges[span] == (a + offset, a + offset + ch.len_utf8());
+                    if !padded_joiner && (is_default_ignorable(ch) || is_mark(ch)) {
+                        continue;
+                    }
+                    let face = if padded_joiner || !emoji.is_emoji() {
+                        st.primary
+                    } else if emoji.covers(ch) {
+                        emoji.id
+                    } else if st.primary == emoji.id {
+                        fonts.primary(&FamilyList::default(), st.weight, st.italic)
+                    } else {
+                        st.primary
+                    };
+                    let prev = &styles[part.span];
+                    let boundary = part.span != span
+                        && (prev.pad > 0.0
+                            || st.pad > 0.0
+                            || prev.primary != st.primary
+                            || prev.size != st.size);
+                    if offset > 0 && (part.face != face || boundary) {
+                        g.push(G {
+                            end: a + offset,
+                            pad_after: if boundary { prev.pad } else { 0.0 },
+                            ..part
+                        });
+                        part.start = a + offset;
+                        part.pad_before = if boundary { st.pad } else { 0.0 };
+                        if boundary {
+                            part.span = span;
+                            part.pad_after = if b == span_ranges[span].1 {
+                                st.pad
+                            } else {
+                                0.0
+                            };
+                        }
+                        part.continues_grapheme = true;
+                    }
+                    part.face = face;
+                }
+            }
+            g.push(part);
         }
         let n = g.len();
-        for (span, st) in styles.iter().enumerate() {
-            if span_ranges[span].0 == usize::MAX && st.pad > 0.0 {
+        for (span, st) in styles.iter_mut().enumerate() {
+            st.empty = span_ranges[span].0 == usize::MAX;
+            if st.empty && st.pad > 0.0 {
                 let k = g.partition_point(|x| x.span < span);
                 if let Some(next) = g.get_mut(k) {
                     next.gap_before += 2.0 * st.pad;
@@ -694,6 +778,7 @@ impl<'a> Para<'a> {
             let hard = p.level != q.level || p.tab || q.tab || p.nl || q.nl || p.cr || q.cr;
             item_break[i] = hard && !(p.tab && q.tab && p.level == q.level) || p.span != q.span;
             shape_break[i] = hard
+                || q.continues_grapheme
                 || p.atom
                 || q.atom
                 || p.face != q.face
@@ -771,7 +856,10 @@ impl<'a> Para<'a> {
     fn shape_into(&self, a: usize, b: usize, glyphs: &mut Vec<shape::ShapedGlyph>) {
         let first = &self.g[a];
         let st = &self.styles[first.span];
-        let sub = &self.text[first.start..self.g[b - 1].end];
+        let mut sub = &self.text[first.start..self.g[b - 1].end];
+        if self.g.get(b).is_some_and(|g| g.continues_grapheme) {
+            sub = sub.trim_end_matches('\u{200d}');
+        }
         glyphs.clear();
         shape::shape(
             self.fonts.expect(first.face),
@@ -1112,13 +1200,6 @@ impl<'a> Para<'a> {
         }
     }
 
-    fn breaks(&self) -> Vec<breaker::Break> {
-        if self.g.is_empty() {
-            return Vec::new();
-        }
-        breaker::Breaker::new(self).run()
-    }
-
     fn line(&self, b: &breaker::Break, top: f32) -> Line {
         let (ls, le, spans) = (b.start, b.end, &b.spans);
         let t = self.trail(ls, le);
@@ -1268,12 +1349,18 @@ impl<'a> Para<'a> {
                     }
                     j += 1;
                 }
+                let face = self.fonts.expect(first.face);
+                let mut notdef = Vec::new();
+                let mut last = None;
+                let mut cluster_start = i;
                 let mut x = shift + start;
                 let mut out = Vec::with_capacity(j - i);
+                let mut chars = Vec::with_capacity(j - i);
                 let mut after = 0.0;
                 for g in i..j {
                     let gl = &glyphs[g];
                     if g == 0 || glyphs[g - 1].cluster != gl.cluster {
+                        cluster_start = g;
                         let before;
                         (before, after) = graphemes(gl.cluster).fold((0.0, 0.0), |(b, a), k| {
                             (b + trims[k - ls].0, a + trims[k - ls].1)
@@ -1285,6 +1372,41 @@ impl<'a> Para<'a> {
                         x: x + gl.dx,
                         y: -gl.dy,
                     });
+                    chars.extend(self.text[origin + gl.cluster as usize..].chars().next());
+                    if gl.id == 0 && last != Some(gl.cluster) {
+                        last = Some(gl.cluster);
+                        let c = gl.cluster as usize;
+                        let next = anchors[anchors.partition_point(|&a| a <= c)..]
+                            .first()
+                            .copied()
+                            .unwrap_or(end);
+                        let cluster =
+                            (cluster_start..j).take_while(|&k| glyphs[k].cluster == gl.cluster);
+                        let emoji = face.is_emoji().then(|| {
+                            cluster
+                                .clone()
+                                .find(|&k| glyphs[k].id != 0 && face.has_bitmap(glyphs[k].id))
+                                .unwrap_or(cluster_start)
+                        });
+                        let mut missing = cluster.filter(|&k| glyphs[k].id == 0);
+                        let mut glyph = g;
+                        let mut chars = self.text[origin + c..origin + next].chars();
+                        while let Some(ch) = if first.level % 2 == 1 {
+                            chars.next_back()
+                        } else {
+                            chars.next()
+                        } {
+                            if !face.covers(ch) && !is_default_ignorable(ch) {
+                                glyph = missing.next().unwrap_or(glyph);
+                                let anchor = emoji.filter(|_| is_mark(ch)).unwrap_or(glyph);
+                                notdef.push(Notdef {
+                                    ch,
+                                    glyph: anchor - i,
+                                    advance: glyphs[anchor].adv,
+                                });
+                            }
+                        }
+                    }
                     x += gl.adv;
                     if glyphs.get(g + 1).is_none_or(|h| h.cluster != gl.cluster) {
                         x -= after;
@@ -1297,15 +1419,51 @@ impl<'a> Para<'a> {
                     size: effective_size(st.size),
                     color: self.styles[span].color,
                     glyphs: out,
+                    chars,
+                    notdef,
                 });
                 i = j;
             }
         }
         let mut backgrounds = Vec::new();
+        let mut paint_background = |st: &Style, x0: f32, x1: f32| {
+            if let Some(bg) = st.background {
+                let face = self.fonts.expect(st.primary);
+                let (ascent, descent) = face.rounded_metrics(st.size, self.subpixel);
+                backgrounds.push(Background {
+                    x0: shift + x0,
+                    x1: shift + x1,
+                    ascent,
+                    descent,
+                    padding_y: bg.padding_y,
+                    radius: bg.radius,
+                    color: bg.color,
+                });
+            }
+        };
+        let mut empty = spans
+            .iter()
+            .copied()
+            .filter(|&s| self.styles[s].empty && self.styles[s].pad > 0.0)
+            .peekable();
         let mut segments = Vec::new();
         let mut k = ls;
         while k < t {
-            let span = self.g[k].span;
+            let first = &self.g[k];
+            let span = first.span;
+            let mut gap = first.gap_before;
+            while let Some(i) = empty.next_if(|&i| i < span) {
+                let st = &self.styles[i];
+                let width = 2.0 * st.pad;
+                let (left, right) = vpos[k - ls];
+                let x = if first.level % 2 == 1 {
+                    ceil64(right) + first.pad_before + gap - width
+                } else {
+                    left - first.pad_before - gap
+                };
+                paint_background(st, x, x + width);
+                gap -= width;
+            }
             let s = k;
             while k < t && self.g[k].span == span {
                 k += 1;
@@ -1324,25 +1482,27 @@ impl<'a> Para<'a> {
                     x1: shift + x1,
                 });
             }
-            if let Some(bg) = st.background {
-                let face = self.fonts.expect(st.primary);
-                let (ascent, descent) = face.rounded_metrics(st.size, self.subpixel);
+            if st.background.is_some() {
                 let x0 = (s..k).map(|j| vpos[j - ls].0).fold(f32::INFINITY, f32::min)
                     - self.g[s].pad_before;
                 let x1 = (s..k)
                     .map(|j| vpos[j - ls].1)
                     .fold(f32::NEG_INFINITY, f32::max)
                     + self.g[k - 1].pad_after;
-                backgrounds.push(Background {
-                    x0: shift + x0,
-                    x1: shift + x1,
-                    ascent,
-                    descent,
-                    padding_y: bg.padding_y,
-                    radius: bg.radius,
-                    color: bg.color,
-                });
+                paint_background(st, x0, x1);
             }
+        }
+        let mut advance = full;
+        for i in empty {
+            let st = &self.styles[i];
+            let width = 2.0 * st.pad;
+            let x = if self.rtl_base {
+                full - advance - width
+            } else {
+                advance - trim
+            };
+            paint_background(st, x, x + width);
+            advance += width;
         }
         let range = if le > ls {
             self.g[ls].start..self.g[le - 1].end
@@ -1356,7 +1516,7 @@ impl<'a> Para<'a> {
             height: above + below,
             baseline: top + above,
             ink_width,
-            advance: full,
+            advance,
             boxes,
             segments,
             runs,
@@ -1616,7 +1776,7 @@ pub fn layout(
     let mut p = Para::new(fonts, para, inlines);
     let mut lines = Vec::new();
     let mut top = 0.0f32;
-    let breaks = p.breaks();
+    let breaks = breaker::Breaker::new(&p).run();
     p.place_gaps(&breaks);
     for b in &breaks {
         let line = p.line(b, top);

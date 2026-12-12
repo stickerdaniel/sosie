@@ -7,6 +7,7 @@
   import type { PackFile } from "#lib/sosie/assets.ts";
   import type { Redrawn } from "#lib/sosie/client.ts";
   import type { ErrorFields, Fallback, JobSource, Progress, Theme, View } from "#lib/sosie/job.ts";
+  import { NARROW, WIDE } from "#lib/sosie/views.ts";
   import CardFrame from "#lib/card-frame.svelte";
   import GuideRule from "#lib/guide-rule.svelte";
   import GuideSides from "#lib/guide-sides.svelte";
@@ -27,8 +28,6 @@
 
   let { renders, alt }: HeroProps = $props();
 
-  const NARROW = 390;
-  const WIDE = 1011;
   const THEMES: Record<Theme, string> = { dark: "Dark", light: "Light" };
   const WIDTHS: Record<number, string> = { [NARROW]: "Narrow", [WIDE]: "Wide" };
   const KINDS: Record<string, string> = { comment: "Comment", markdown: "Body only", "review-comment": "Review comment", review: "Review" };
@@ -307,8 +306,11 @@
     narrowViewport.addEventListener("change", follow);
     mounted = true;
     account = useAccount();
+    const queued = linkField?.form?.hasAttribute("data-queued") === true;
+    linkField?.form?.removeAttribute("data-queued");
     const values = takeAddress() ? new URL(location.href).searchParams.getAll("url") : [];
     if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, !account.returned);
+    else if (queued) void start(input);
     else warm();
     const forget = onSignOut(() => {
       current += 1;
@@ -346,6 +348,7 @@
 <CardFrame>
   <div data-demo-ready={mounted || undefined}>
     <form
+      method="dialog"
       novalidate
       class="relative px-2 py-3 min-[900px]:px-[13px]"
       onsubmit={(event) => {
@@ -417,7 +420,7 @@
               <progress max="100" value={strip.percent} aria-label="Progress" aria-valuetext={strip.line} class="meter"></progress>
             </span>
           {/if}
-          <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
+          <button type={mounted ? "submit" : "button"} class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
         </div>
       </div>
       {#if invalid && !refusal}

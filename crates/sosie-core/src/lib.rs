@@ -17,7 +17,7 @@ pub use chart::{
     Chart, ChartError, Metric, MetricError, Palette, Rendered, Theme, Tone, WrappedName,
 };
 pub use color::Rgba;
-pub use display::{Corner, DisplayList, GlyphPos, Item, Radii, Rect, Shape};
+pub use display::{Corner, DisplayList, GlyphPos, Item, Notdef, Radii, Rect, Shape};
 pub use fonts::{FaceId, Family, FamilyList, FontError, Fonts, Pack};
 pub use limits::{LimitError, Limits, MAX_ATOM_PX};
 pub use paint::{

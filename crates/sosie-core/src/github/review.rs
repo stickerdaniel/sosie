@@ -4,8 +4,8 @@ use super::comment::{
     Page, Painter, Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, NAME_CONTENT, SMALL,
 };
 use super::markdown::{
-    code_inlines, line_boxes, render_markdown_with, CodeInlines, Geometry, LineBox, MediaSpent,
-    Options, Report, Underline, Warning,
+    code_inlines, line_boxes, render_markdown_with, report_notdef, CodeInlines, Geometry, LineBox,
+    MediaSpent, Options, Report, Underline, Warning,
 };
 use super::markup::{self, Root};
 use super::octicon;
@@ -807,8 +807,7 @@ impl Ctx<'_> {
         let mut row_rects = Vec::with_capacity(t.rows.len());
         let mut row_lines = Vec::with_capacity(t.rows.len());
         self.opts
-            .limits
-            .output(width, y + min_rows_height(t.rows), self.opts.dpr)?;
+            .canvas(self.fonts, width, y + min_rows_height(t.rows))?;
         if !t.rows.is_empty() {
             let muted_num = self.mono(ROW, diff.muted);
             let strong_num = self.mono(ROW, diff.fg);
@@ -1209,12 +1208,11 @@ fn finish(
     body: Option<BodyGeometry>,
     threads: Vec<ThreadGeometry>,
 ) -> Result<Rendered, CommentError> {
-    ctx.opts.limits.output(width, height, ctx.opts.dpr)?;
+    let canvas = ctx.opts.canvas(ctx.fonts, width, height)?;
     let mut warnings = ctx.warnings;
-    warnings.sort();
-    warnings.dedup();
     let mut list = DisplayList::new(width, height, ctx.chrome.page);
     list.items = p.items;
+    report_notdef(&mut warnings, &list.items, ctx.fonts, ctx.opts.dpr, canvas);
     Ok(Rendered {
         list,
         report: Report {
@@ -1649,7 +1647,7 @@ pub fn render_review(
             tw,
         )?;
         y += g.rect.h + THREAD_GAP;
-        opts.limits.output(width, y, opts.dpr)?;
+        opts.canvas(fonts, width, y)?;
         threads.push(g);
     }
     let height = y;

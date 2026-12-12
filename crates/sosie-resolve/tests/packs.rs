@@ -1,7 +1,8 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::Value;
 use sosie_core::github::{Options, Origin as CoreOrigin};
 use sosie_core::{Fonts, Item, Limits, Pack, Theme};
-use sosie_resolve::model::{Html, MarkdownSurface, Origin};
+use sosie_resolve::model::{Html, Image, MarkdownSurface, Origin};
 use sosie_resolve::{draw, Resolved};
 use std::collections::HashSet;
 
@@ -290,6 +291,121 @@ fn shared_marks_draw_with_the_requested_packs_as_with_all_packs() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+#[test]
+fn only_the_requested_output_has_to_fit_the_pixel_budget() {
+    let resolved = markdown("<p>हिंदी</p>");
+    let limits = Limits {
+        max_pixels: 10_000,
+        ..Limits::web()
+    };
+    let packs = draw::packs(&resolved, &limits).unwrap();
+    assert_eq!(packs, [Pack::Devanagari]);
+    let fonts = fonts_of(&packs);
+    let mut opts = Options {
+        limits,
+        dpr: 1.0,
+        ..Options::new(390.0, Theme::Light)
+    };
+    let out = draw::layout(&resolved, &fonts, &opts).unwrap();
+    assert_eq!(out.report.height, 21.0);
+    opts.dpr = 2.0;
+    assert!(matches!(
+        draw::layout(&resolved, &fonts, &opts),
+        Err(draw::DrawError::Limit(
+            sosie_core::LimitError::Pixels { .. }
+        ))
+    ));
+}
+
+#[test]
+fn a_broken_dark_picture_needs_the_packs_for_its_alt_text() {
+    let mut resolved = markdown(
+        r#"<picture><source media="(prefers-color-scheme: dark)" srcset="dark.png"><img src="light.png" alt="हिंदी 🚀"></picture>"#,
+    );
+    let loaded = Image::Loaded {
+        bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+    };
+    let limits = Limits::web();
+    for url in ["light.png", "dark.png"] {
+        resolved.images_mut().insert(url.into(), loaded.clone());
+    }
+    assert_eq!(draw::packs(&resolved, &limits).unwrap(), []);
+    resolved
+        .images_mut()
+        .insert("dark.png".into(), Image::Broken);
+    let packs = draw::packs(&resolved, &limits).unwrap();
+    assert_eq!(packs, [Pack::Emoji, Pack::Devanagari]);
+    let requested = fonts_of(&packs);
+    let all = all_fonts();
+    for theme in [Theme::Light, Theme::Dark] {
+        let opts = Options::new(390.0, theme);
+        let out = draw::layout(&resolved, &requested, &opts).unwrap();
+        assert!(out.list == draw::layout(&resolved, &all, &opts).unwrap().list);
+    }
+}
+
+#[test]
+fn the_same_packs_cover_a_loaded_picture_and_its_wide_alt_text() {
+    let mut resolved = markdown(
+        r#"<p><themed-picture><picture><img src="a.png" width="1600" style="aspect-ratio: 1 / 18" alt="हिंदी 🙂"></picture></themed-picture>।</p>"#,
+    );
+    resolved.images_mut().insert(
+        "a.png".into(),
+        Image::Loaded {
+            bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+        },
+    );
+    let narrow = Options {
+        limits: Limits::web(),
+        ..Options::new(390.0, Theme::Light)
+    };
+    let wide = Options {
+        limits: Limits::web(),
+        ..Options::new(1011.0, Theme::Dark)
+    };
+    assert_eq!(
+        draw::packs_for(&resolved, &narrow, None).unwrap(),
+        [Pack::Bengali]
+    );
+    assert_eq!(
+        draw::packs_for(&resolved, &wide, None).unwrap(),
+        [Pack::Emoji, Pack::Devanagari]
+    );
+    let packs = draw::packs_for(&resolved, &narrow, Some(&wide)).unwrap();
+    assert_eq!(packs, [Pack::Emoji, Pack::Bengali, Pack::Devanagari]);
+    assert_eq!(draw::packs(&resolved, &Limits::web()).unwrap(), packs);
+    let requested = fonts_of(&packs);
+    let all = all_fonts();
+    for opts in [&narrow, &wide] {
+        let out = draw::layout(&resolved, &requested, opts).unwrap();
+        assert!(out.list == draw::layout(&resolved, &all, opts).unwrap().list);
+    }
+}
+
+#[test]
+fn image_fallback_uses_the_requested_pixel_ratio_and_font_scale() {
+    let mut resolved = markdown(r#"<img src="a.png" width="200" height="12000" alt="हिंदी 🙂">"#);
+    resolved.images_mut().insert(
+        "a.png".into(),
+        Image::Loaded {
+            bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+        },
+    );
+    for (dpr, font_scale, expected) in [
+        (2.0, 1.0, &[][..]),
+        (3.0, 1.0, &[Pack::Emoji, Pack::Devanagari]),
+        (2.0, 1.5, &[Pack::Emoji, Pack::Devanagari]),
+        (4.0, 0.5, &[]),
+    ] {
+        let opts = Options {
+            dpr,
+            font_scale,
+            ..Options::new(390.0, Theme::Light)
+        };
+        assert_eq!(draw::packs_for(&resolved, &opts, None).unwrap(), expected);
+    }
 }
 
 #[test]

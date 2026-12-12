@@ -149,6 +149,48 @@ fn a_themed_picture_draws_the_source_of_the_theme_being_drawn() {
     assert!(drawn(&out).is_empty());
 }
 
+#[test]
+fn a_quoted_themed_picture_reports_only_actual_media_loss() {
+    let fonts = all_fonts();
+    let mut f = fixture("i08-themed-picture");
+    f.body_html = format!("<blockquote>\n{}\n</blockquote>", f.body_html);
+    let present = render(&fonts, &f, Theme::Light, loaded(&f));
+    assert!(
+        present.report.warnings.is_empty(),
+        "{:?}",
+        present.report.warnings
+    );
+    assert_eq!(drawn(&present).len(), 1);
+
+    let absent = render(&fonts, &f, Theme::Light, Media::default());
+    assert!(missing(&absent));
+    assert!(absent
+        .report
+        .warnings
+        .iter()
+        .all(|w| w.code == WarningCode::MissingMedia));
+    assert!(drawn(&absent).is_empty());
+}
+
+#[test]
+fn a_themed_picture_fits_the_comment_body_without_growing_past_its_natural_size() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    for theme in [Theme::Light, Theme::Dark] {
+        for (width, expected) in [(294.0, (293.953125, 88.1875)), (454.0, (320.0, 96.0))] {
+            let opts = Options {
+                media: loaded(&f),
+                ..Options::new(width, theme)
+            };
+            let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+            assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+            let image = out.geometry.images[0];
+            let size = (f64::from(image.w), f64::from(image.h));
+            assert_eq!(size, expected, "{theme:?} at {width}");
+        }
+    }
+}
+
 fn image_rect(key: &str, width: f32) -> Rect {
     let fonts = all_fonts();
     let f = fixture(key);
@@ -168,11 +210,17 @@ fn image_rect(key: &str, width: f32) -> Rect {
 #[test]
 fn an_image_takes_its_attribute_size_and_stays_inside_the_container() {
     let wide = image_rect("i05-wide", 358.0);
-    assert_eq!((wide.w, wide.h), (358.0, 358.0 / 5.0));
+    assert_eq!(
+        (wide.w, wide.h),
+        (358.0, (358.0f32 / 5.0 * 64.0).floor() / 64.0)
+    );
     let natural = image_rect("i02-image-alone", 358.0);
     assert_eq!((natural.w, natural.h), (240.0, 160.0));
     let width = image_rect("i06-raw-width", 358.0);
-    assert_eq!((width.w, width.h), (200.0, 200.0 * 160.0 / 240.0));
+    assert_eq!(
+        (width.w, width.h),
+        (200.0, (200.0f32 * 160.0 / 240.0 * 64.0).floor() / 64.0)
+    );
     let height = image_rect("i07-raw-height", 358.0);
     assert_eq!((height.w, height.h), (75.0, 50.0));
 }

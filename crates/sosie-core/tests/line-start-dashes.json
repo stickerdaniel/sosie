@@ -1,6 +1,6 @@
 {
  "chromium": "141.0.7390.37",
- "source": "sosie-ref:stage1, 14 px sans on 21 px lines, overflow-wrap: anywhere, word-break: normal, one width per distinct line split; lines where sosie before this change started a line after a dash differently from Chromium",
+ "source": "sosie-ref:stage1, 14 px sans on 21 px lines, overflow-wrap: anywhere, word-break: normal, text and width pairs selected in sosie-ref:stage0, one width per distinct line split there",
  "cases": [
   {
    "text": "אבג–2024",

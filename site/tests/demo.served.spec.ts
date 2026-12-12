@@ -167,6 +167,18 @@ test.describe("images", () => {
 });
 
 test.describe("redraw", () => {
+  test("Wide also loads the face for the punctuation next to the Narrow picture", async ({ page }) => {
+    await open(page, { now: T0, frozen: true });
+    const resolved = JSON.stringify({
+      kind: "markdown",
+      body: { origin: "markdown-endpoint", html: '<p><picture><img src="a.png" width="1600" style="aspect-ratio: 1 / 18" alt="हिंदी"></picture>।</p>' },
+      media: { "a.png": { state: "loaded", bytes: readFileSync("../assets/chromium/broken-image.png").toString("base64") } },
+    });
+    const drawn = await page.evaluate((input) => window.demoTest.seams.drawResolved(input, { theme: "dark", width: 1011 }), resolved);
+    expect(drawn.kind).toBe("image");
+    expect(drawn.fetched).toEqual([ASSETS.packs["NotoSansBengali-Regular.ttf"].url, ASSETS.packs["NotoSansDevanagari-Regular.ttf"].url]);
+  });
+
   test("a redraw renders the kept JSON again without a GitHub, module or pack request", async ({ page, mock }) => {
     const t = trace("issue-comment");
     await open(page, { now: t.now, frozen: true });

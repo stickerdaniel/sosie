@@ -25,6 +25,7 @@ const lock: Record<string, string> = JSON.parse(readFileSync(join(root, LOCK), "
 const scratch = () => mkdtempSync(join(tmpdir(), "sosie-site-"));
 
 test("_headers sets the planned policy on every path, caches hashed assets for a year and types the Markdown twins", () => {
+  const webkitPlainText = createHash("sha256").update("word-wrap: break-word; white-space: pre-wrap;").digest("base64");
   expect(headerRules()).toEqual({
     "/*": {
       "content-security-policy": [
@@ -33,7 +34,7 @@ test("_headers sets the planned policy on every path, caches hashed assets for a
         "worker-src 'self'",
         "connect-src 'self' https://api.github.com https://avatars.githubusercontent.com",
         "img-src 'self' blob: data:",
-        "style-src 'self' 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='",
+        `style-src 'self' 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=' 'sha256-${webkitPlainText}'`,
         "font-src 'self' data:",
         "frame-ancestors 'none'",
       ].join("; "),
@@ -123,7 +124,7 @@ test("the static hero links to the repository file that draws it", async ({ page
   expect(href?.startsWith(prefix), href ?? "no link").toBe(true);
   const input = readFileSync(join(root, href!.slice(prefix.length)));
   const sosie = await load(defaults().wasm);
-  registerPacks(sosie, root, input);
+  registerPacks(sosie, root, input, 1011);
   const rendered = sosie.render(input, sosie.Theme.Light, sosie.Format.Png, 1011);
   const bytes = Buffer.from(rendered.bytes);
   rendered.free();

@@ -393,7 +393,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             return true;
         }
         let cr_first = g[k].nl && self.p.text[g[k].start..g[k].end].starts_with('\r');
-        if g[k].nl && !cr_first && g[k - 1].cr {
+        if g[k].continues_grapheme || g[k].nl && !cr_first && g[k - 1].cr {
             return false;
         }
         if self.char_break {

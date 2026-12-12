@@ -260,6 +260,7 @@ pub fn render_markdown_with(
         batches: 0,
         warnings: BTreeSet::new(),
         clipped: 0,
+        table_clip_right: None,
         geometry: Geometry::default(),
         waiting: Vec::new(),
         markers: Vec::new(),
@@ -356,6 +357,8 @@ struct Ctx {
     syntax: Vec<&'static str>,
     block: &'static str,
     avail: f32,
+    align: Align,
+    in_cell: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -383,6 +386,8 @@ impl Ctx {
             syntax: Vec::new(),
             block: "div",
             avail: f32::INFINITY,
+            align: Align::Left,
+            in_cell: false,
         }
     }
 
@@ -524,6 +529,7 @@ struct Engine<'a> {
     batches: usize,
     warnings: BTreeSet<Warning>,
     clipped: usize,
+    table_clip_right: Option<f32>,
     geometry: Geometry,
     waiting: Vec<usize>,
     markers: Vec<Marker>,
@@ -1058,6 +1064,13 @@ impl<'a> Engine<'a> {
         let mut spec = Spec::new("div");
         let mut edges = Edges::Plain;
         let in_list = !parent.lists.is_empty();
+        if parent.in_cell && !self.cell_block(id) {
+            self.fallback(id, &ctx, x, w, flow)?;
+            if zero_bottom {
+                flow.margin = 0.0;
+            }
+            return Ok(());
+        }
         match name {
             "p" => {
                 let alert = self.tree.parent(id).and_then(|p| self.alert(p));
@@ -1187,7 +1200,14 @@ impl<'a> Engine<'a> {
                     .is_some_and(|p| self.tree.has_class(p, "highlight"))
                 {
                     Pre::Highlighted
-                } else if self.endpoint {
+                } else if self.endpoint
+                    && self
+                        .tree
+                        .children(id)
+                        .iter()
+                        .filter_map(|&k| self.tree.name(k))
+                        .eq(["code"])
+                {
                     Pre::Wrapped
                 } else {
                     Pre::Bare { zero_bottom }
@@ -1254,6 +1274,30 @@ impl<'a> Engine<'a> {
         self.boxed(id, &ctx, x, w, flow, spec, edges)?;
         self.markers.truncate(pending);
         Ok(())
+    }
+
+    fn cell_block(&self, id: NodeId) -> bool {
+        match self.tree.name(id) {
+            Some("p" | "pre") => true,
+            Some("li") => matches!(self.parent_name(id), Some("ul" | "ol")),
+            Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
+            Some("ul" | "ol") => true,
+            Some("div") => self.code_wrapper(id),
+            _ => false,
+        }
+    }
+
+    fn code_wrapper(&self, id: NodeId) -> bool {
+        self.tree.has_class(id, "highlight") || self.tree.has_class(id, "snippet-clipboard-content")
+    }
+
+    fn flat_tasks(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("ul")
+            && self.elements(id).into_iter().all(|li| {
+                self.is_task(li)
+                    && self.checkbox_of(li).is_some()
+                    && !self.elements(li).into_iter().any(|k| self.is_block(k))
+            })
     }
 
     fn alert(&self, id: NodeId) -> Option<&'a Alert> {
@@ -1675,24 +1719,14 @@ impl<'a> Engine<'a> {
     ) -> Result<(), MarkdownError> {
         let s = self.scale;
         self.record(id, Dispatch::Drawn);
-        let mut ctx = parent.clone();
-        ctx.font = Font::Mono;
-        ctx.size = rules::PRE_SIZE * parent.size;
-        ctx.line_height = LineHeight::Factor(rules::PRE_LINE_HEIGHT);
-        ctx.ws = WhiteSpace::Pre;
-        ctx.tab = rules::PRE_TAB;
-        ctx.color = self.pal.fg;
-        ctx.syntax.clear();
         let top = self.resolve(flow);
         let index = self.open_box("pre", x, w, top);
         let paint_at = self.items.len();
         let pad = rules::PRE_PADDING * s;
-        ctx.block = "pre";
-        let mut para = Para::default();
-        for &k in self.tree.children(id) {
-            self.inline_pre(k, &ctx, &mut para);
-        }
-        let laid = self.lay(&para, &ctx, (w - 2.0 * pad).max(0.0), OverflowWrap::Normal)?;
+        let (ctx, para) = self.pre_text(id, parent);
+        let inner = (w - 2.0 * pad).max(0.0);
+        let mut laid = self.lay(&para, &ctx, inner, OverflowWrap::Normal)?;
+        align_lines(&mut laid, ctx.align, inner);
         let text_height = laid.height;
         let min_height = match kind {
             Pre::Highlighted => rules::PRE_MIN_HEIGHT * s,
@@ -1746,6 +1780,23 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    fn pre_text(&mut self, id: NodeId, parent: &Ctx) -> (Ctx, Para) {
+        let mut ctx = parent.clone();
+        ctx.font = Font::Mono;
+        ctx.size = rules::PRE_SIZE * parent.size;
+        ctx.line_height = LineHeight::Factor(rules::PRE_LINE_HEIGHT);
+        ctx.ws = WhiteSpace::Pre;
+        ctx.tab = rules::PRE_TAB;
+        ctx.color = self.pal.fg;
+        ctx.syntax.clear();
+        ctx.block = "pre";
+        let mut para = Para::default();
+        for &k in self.tree.children(id) {
+            self.inline_pre(k, &ctx, &mut para);
+        }
+        (ctx, para)
+    }
+
     fn warn_clipped(&mut self, element: &str) {
         self.warnings.insert(Warning {
             code: WarningCode::OverflowClipped,
@@ -1789,15 +1840,155 @@ impl<'a> Engine<'a> {
     fn cell_para(&mut self, id: NodeId, ctx: &Ctx) -> Para {
         let mut para = Para::default();
         for &k in self.tree.children(id) {
-            if self.is_block(k) {
-                self.flatten(k, WarningCode::UnsupportedElement);
-                let t = self.tree.text_content(k);
-                self.text(&t, ctx, &mut para);
-            } else {
-                self.inline(k, ctx, &mut para);
-            }
+            self.inline(k, ctx, &mut para);
         }
         para
+    }
+
+    fn para_widths(&mut self, para: &Para, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
+        let extent =
+            |laid: &TextLayout| laid.lines.iter().map(|l| l.advance).fold(0.0_f32, f32::max);
+        let narrowest = self.lay(para, ctx, 0.0, OverflowWrap::Normal)?;
+        let widest = self.lay(para, ctx, 1.0e6, OverflowWrap::Normal)?;
+        Ok((extent(&narrowest), extent(&widest)))
+    }
+
+    fn flow_widths(&mut self, id: NodeId, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
+        let s = self.scale;
+        let reorder = self.surface == Surface::PullRequestDescription;
+        let mut out = (0.0_f32, 0.0_f32);
+        let mut para = Para::default();
+        for &k in self.tree.children(id) {
+            if self.tree.has_class(k, "zeroclipboard-container") {
+                continue;
+            }
+            if !self.is_block(k) {
+                self.inline(k, ctx, &mut para);
+                continue;
+            }
+            let run = std::mem::take(&mut para);
+            let mut widths = vec![if run.is_blank() {
+                (0.0, 0.0)
+            } else {
+                self.para_widths(&run, ctx)?
+            }];
+            let block = self.tree.name(k).filter(|_| self.cell_block(k));
+            let measure_tasks =
+                self.surface == Surface::Issue && block == Some("ul") && self.is_task_list(k);
+            let indent = match block {
+                Some("ul" | "ol") if !reorder && !measure_tasks => rules::LIST_INDENT * s,
+                Some("li") if reorder && self.is_task(k) => {
+                    (REORDER_TASK_PADDING[3] + REORDER_TASK_PADDING[1]
+                        - 2.0 * REORDER_TASK_OVERHANG)
+                        * s
+                }
+                Some("li") if reorder => REORDER_ITEM_INDENT * s,
+                _ => 0.0,
+            };
+            widths.push(match block {
+                Some("ul") if measure_tasks => self.task_widths(k, ctx)?,
+                Some("pre") => {
+                    let w = self.pre_width(k, ctx)?;
+                    (w, w)
+                }
+                Some(_) => self.flow_widths(k, ctx)?,
+                None => {
+                    let mut text = Para::default();
+                    let t = self.tree.text_content(k);
+                    self.text(&t, ctx, &mut text);
+                    self.para_widths(&text, ctx)?
+                }
+            });
+            widths[1].0 += indent;
+            widths[1].1 += indent;
+            for (lo, hi) in widths {
+                out = (out.0.max(lo), out.1.max(hi));
+            }
+        }
+        if !para.is_blank() {
+            let (lo, hi) = self.para_widths(&para, ctx)?;
+            out = (out.0.max(lo), out.1.max(hi));
+        }
+        Ok(out)
+    }
+
+    fn task_widths(&mut self, id: NodeId, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
+        let row = (rules::TASK_ROW_SHIFT
+            + rules::TASK_HANDLE
+            + rules::TASK_HANDLE_GAP
+            + rules::TASK_CHECKBOX
+            + rules::TASK_TEXT_GAP
+            - rules::TASK_ROW_OVERHANG
+            + rules::TASK_ACTIONS
+            + rules::TASK_ACTIONS_GAP)
+            * self.scale;
+        let mut c = ctx.clone();
+        c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * self.scale);
+        let mut out = (0.0_f32, 0.0_f32);
+        for li in self.elements(id) {
+            let para = self.task_text(li, &c);
+            let (lo, hi) = self.para_widths(&para, &c)?;
+            out = (out.0.max(lo + row), out.1.max(hi + row));
+        }
+        Ok(out)
+    }
+
+    fn pre_width(&mut self, id: NodeId, parent: &Ctx) -> Result<f32, MarkdownError> {
+        let (ctx, para) = self.pre_text(id, parent);
+        let laid = self.lay(&para, &ctx, 1.0e6, OverflowWrap::Normal)?;
+        let text = laid.lines.iter().map(|l| l.advance).fold(0.0_f32, f32::max);
+        Ok(text + 2.0 * rules::PRE_PADDING * self.scale)
+    }
+
+    fn cell_blocks(
+        &mut self,
+        id: NodeId,
+        ctx: &Ctx,
+        x: f32,
+        w: f32,
+        y: f32,
+    ) -> Result<f32, MarkdownError> {
+        let outer = std::mem::take(&mut self.markers);
+        let first = self.geometry.blocks.len();
+        let mut flow = Flow { y, margin: 0.0 };
+        let edges = if ctx.block == "th" {
+            Edges::Plain
+        } else {
+            Edges::Root
+        };
+        let laid = self.children(id, ctx, x, w, &mut flow, edges);
+        self.markers = outer;
+        let end = self.geometry.blocks[first..]
+            .iter()
+            .map(|b| b.rect.y + b.rect.h)
+            .fold(flow.y + flow.margin, f32::max);
+        laid.map(|()| end - y)
+    }
+
+    fn mark(&self) -> Mark {
+        Mark {
+            items: self.items.len(),
+            under: self.under.len(),
+            blocks: self.geometry.blocks.len(),
+            texts: self.geometry.texts.len(),
+            checkboxes: self.geometry.checkboxes.len(),
+            images: self.geometry.images.len(),
+            waiting: self.waiting.len(),
+            clipped: self.clipped,
+            next_suggestion: self.next_suggestion,
+        }
+    }
+
+    fn rewind(&mut self, m: Mark) {
+        self.items.truncate(m.items);
+        self.under.truncate(m.under);
+        self.geometry.blocks.truncate(m.blocks);
+        self.geometry.texts.truncate(m.texts);
+        self.geometry.checkboxes.truncate(m.checkboxes);
+        self.geometry.images.truncate(m.images);
+        self.waiting.truncate(m.waiting);
+        self.clipped = m.clipped;
+        self.next_suggestion = m.next_suggestion;
     }
 
     fn cell_align(&self, id: NodeId, header: bool) -> Align {
@@ -1854,22 +2045,25 @@ impl<'a> Engine<'a> {
                 self.record(c, Dispatch::Drawn);
                 let mut ctx = parent.clone();
                 ctx.block = if header { "th" } else { "td" };
+                ctx.in_cell = true;
                 if header {
                     ctx.weight = rules::TABLE_HEADER_WEIGHT;
                 }
-                let para = self.cell_para(c, &ctx);
-                let widest = self.lay(&para, &ctx, 1.0e6, OverflowWrap::Normal)?;
-                let narrowest = self.lay(&para, &ctx, 0.0, OverflowWrap::Normal)?;
-                let extent = |laid: &TextLayout| {
-                    laid.lines.iter().map(|l| l.advance).fold(0.0_f32, f32::max)
+                ctx.align = self.cell_align(c, header);
+                let blocks = self.tree.children(c).iter().any(|&k| self.is_block(k));
+                let (content, (min, max)) = if blocks {
+                    (Content::Blocks(c), self.flow_widths(c, &ctx)?)
+                } else {
+                    let para = self.cell_para(c, &ctx);
+                    let widths = self.para_widths(&para, &ctx)?;
+                    (Content::Text(para), widths)
                 };
                 cells.push(Cell {
-                    align: self.cell_align(c, header),
-                    min: units(extent(&narrowest)),
-                    max: units(extent(&widest)),
+                    min: units(min),
+                    max: units(max),
                     tag: ctx.block,
                     ctx,
-                    para,
+                    content,
                 });
             }
             rows.push(Row { stripe, cells });
@@ -1912,32 +2106,33 @@ impl<'a> Engine<'a> {
             let mut content = 0.0_f32;
             for (j, cell) in row.cells.iter().enumerate() {
                 let cw = ((widths[j] - frame) as f32 / 64.0).max(0.0);
-                let mut laid = self.lay(&cell.para, &cell.ctx, cw, OverflowWrap::Anywhere)?;
-                for i in 0..laid.lines.len() {
-                    let used = laid.lines[i].advance;
-                    let dx = match cell.align {
-                        Align::Left => 0.0,
-                        Align::Center => floor64(((cw - used) / 2.0).max(0.0)),
-                        Align::Right => (cw - used).max(0.0),
-                    };
-                    if dx != 0.0 {
-                        laid.shift_line(i, dx);
+                let cx = lefts[j] + border + pad_x;
+                let (placed, h) = match &cell.content {
+                    Content::Text(para) => {
+                        let mut laid = self.lay(para, &cell.ctx, cw, OverflowWrap::Anywhere)?;
+                        align_lines(&mut laid, cell.ctx.align, cw);
+                        let h = if laid.lines.is_empty() {
+                            0.0
+                        } else {
+                            laid.height
+                        };
+                        (Placed::Text(laid, para), h)
                     }
-                }
-                let h = if laid.lines.is_empty() {
-                    0.0
-                } else {
-                    laid.height
+                    &Content::Blocks(id) => {
+                        let mark = self.mark();
+                        let h = self.cell_blocks(id, &cell.ctx, cx, cw, 0.0)?;
+                        self.rewind(mark);
+                        (Placed::Blocks(id, cw), h)
+                    }
                 };
                 content = content.max(h);
-                laid_cells.push((laid, h));
+                laid_cells.push((placed, cx, h));
             }
             let row_h = content + 2.0 * pad_y + border;
             row_boxes.push((y, row_h, row.stripe));
-            for (j, (laid, h)) in laid_cells.into_iter().enumerate() {
-                let cx = lefts[j] + border + pad_x;
+            for (placed, cx, h) in laid_cells {
                 let cy = y + border / 2.0 + pad_y + floor64((content - h) / 2.0);
-                texts.push((laid, cx, cy));
+                texts.push((placed, cx, cy));
             }
             y += row_h;
             row_tops.push(y - border / 2.0);
@@ -2009,30 +2204,37 @@ impl<'a> Engine<'a> {
             }
         }
         let start = self.items.len();
+        let nested = self.under.len();
         if let Some(c) = clip {
             self.items.push(Item::ClipText { rect: Some(c) });
         }
         let cells: Vec<&Cell> = rows.iter().flat_map(|r| &r.cells).collect();
-        let mut clipped = 0;
-        for ((laid, cx, cy), cell) in texts.into_iter().zip(cells) {
-            if let Some(c) = clip {
-                clipped += laid
-                    .lines
-                    .iter()
-                    .filter(|l| l.segments.iter().any(|g| cx + g.x1 > c.x + c.w + 0.01))
-                    .count();
-            }
-            self.paint(&laid, &cell.para, cx, cy);
-            if !line_boxes(&laid, cx).is_empty() {
-                self.record_lines(cell.tag, &laid, cx);
+        self.table_clip_right = clip.map(|c| c.x + c.w);
+        for ((placed, cx, cy), cell) in texts.into_iter().zip(cells) {
+            match placed {
+                Placed::Text(laid, para) => {
+                    self.paint(&laid, para, cx, cy);
+                    self.record_lines(cell.tag, &laid, cx);
+                }
+                Placed::Blocks(id, cw) => {
+                    self.cell_blocks(id, &cell.ctx, cx, cw, cy)?;
+                }
             }
         }
+        self.table_clip_right = None;
         if let Some(c) = clip {
+            for item in &mut self.items[start + 1..] {
+                if let Item::ClipText { rect } = item {
+                    *rect = Some(rect.map_or(c, |r| overlap(r, c)));
+                }
+            }
             self.items.push(Item::ClipText { rect: None });
             for item in &mut self.items[start..] {
                 *item = clip_fill(item.clone(), c);
             }
-            self.clipped += clipped;
+            for entry in &mut self.under[nested..] {
+                entry.2 = clip_fill(entry.2.clone(), c);
+            }
             self.warn_clipped("table");
         }
         self.underlay(paint_at, under);
@@ -3093,10 +3295,11 @@ impl<'a> Engine<'a> {
         if para.inlines.is_empty() || para.is_blank() {
             return Ok(());
         }
-        let laid = self.lay(&para, ctx, w, OverflowWrap::Anywhere)?;
+        let mut laid = self.lay(&para, ctx, w, OverflowWrap::Anywhere)?;
         if laid.lines.is_empty() {
             return Ok(());
         }
+        align_lines(&mut laid, ctx.align, w);
         let top = self.resolve(flow);
         self.marker_at(&laid, top, ctx);
         self.paint(&laid, &para, x, top);
@@ -3106,6 +3309,13 @@ impl<'a> Engine<'a> {
     }
 
     fn record_lines(&mut self, tag: &'static str, laid: &TextLayout, x: f32) {
+        if let Some(right) = self.table_clip_right {
+            self.clipped += laid
+                .lines
+                .iter()
+                .filter(|l| l.segments.iter().any(|g| x + g.x1 > right + 0.01))
+                .count();
+        }
         let lines = line_boxes(laid, x);
         if !lines.is_empty() {
             self.geometry.texts.push(TextLines { tag, lines });
@@ -3633,7 +3843,8 @@ impl<'a> Engine<'a> {
         } else {
             c.block = "task";
             let para = self.task_text(li, &c);
-            let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+            let mut laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+            align_lines(&mut laid, c.align, width);
             self.paint(&laid, &para, text_x, text_y);
             self.record_lines("task", &laid, text_x);
             text_y += laid.height;
@@ -3784,20 +3995,55 @@ impl<'a> Engine<'a> {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Align {
     Left,
     Center,
     Right,
 }
 
+fn align_lines(laid: &mut TextLayout, align: Align, w: f32) {
+    for i in 0..laid.lines.len() {
+        let used = laid.lines[i].advance;
+        let dx = match align {
+            Align::Left => 0.0,
+            Align::Center => floor64(((w - used) / 2.0).max(0.0)),
+            Align::Right => (w - used).max(0.0),
+        };
+        if dx != 0.0 {
+            laid.shift_line(i, dx);
+        }
+    }
+}
+
+enum Content {
+    Text(Para),
+    Blocks(NodeId),
+}
+
 struct Cell {
-    align: Align,
     min: i64,
     max: i64,
     tag: &'static str,
     ctx: Ctx,
-    para: Para,
+    content: Content,
+}
+
+enum Placed<'c> {
+    Text(TextLayout, &'c Para),
+    Blocks(NodeId, f32),
+}
+
+struct Mark {
+    items: usize,
+    under: usize,
+    blocks: usize,
+    texts: usize,
+    checkboxes: usize,
+    images: usize,
+    waiting: usize,
+    clipped: usize,
+    next_suggestion: usize,
 }
 
 struct Row {
@@ -3830,6 +4076,16 @@ fn column_widths(min: &[i64], max: &[i64], target: i64) -> Vec<i64> {
         *last += rest;
     }
     out
+}
+
+fn overlap(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.max(b.x), a.y.max(b.y));
+    Rect {
+        x,
+        y,
+        w: ((a.x + a.w).min(b.x + b.w) - x).max(0.0),
+        h: ((a.y + a.h).min(b.y + b.h) - y).max(0.0),
+    }
 }
 
 fn clip_fill(item: Item, clip: Rect) -> Item {

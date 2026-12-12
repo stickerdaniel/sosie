@@ -10,7 +10,7 @@ use serde_json::json;
 use sosie_core::github::markdown::{Options, Origin};
 use sosie_core::github::markup::{self, Expect};
 use sosie_core::github::media::{Fetched, Media};
-use sosie_core::github::{render_markdown, Impact, MarkdownError, Surface, WarningCode};
+use sosie_core::github::{render_markdown, Dispatch, Impact, MarkdownError, Surface, WarningCode};
 use sosie_core::{rasterize, Family, Fonts, Item, LimitError, Limits, Rgba, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -1201,6 +1201,353 @@ fn a_list_marker_sits_on_the_first_table_row_baseline() {
             case.key
         );
     }
+}
+
+#[derive(Deserialize)]
+struct CellBox {
+    tag: String,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    #[serde(rename = "textX")]
+    text_x: Option<f32>,
+}
+
+#[derive(Deserialize)]
+struct CellVariant {
+    theme: String,
+    width: f32,
+    blocks: Vec<CellBox>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CellCase {
+    key: String,
+    html: String,
+    endpoint_html: Option<String>,
+    variants: [CellVariant; 4],
+}
+
+#[derive(Deserialize)]
+struct CellCases {
+    cases: Vec<CellCase>,
+}
+
+#[test]
+fn a_table_below_a_cell_is_flattened_once() {
+    let fonts = all_fonts();
+    let nest = |depth: usize| {
+        "<table><tbody><tr><td><ul><li>".repeat(depth)
+            + "x"
+            + &"</li></ul></td></tr></tbody></table>".repeat(depth)
+    };
+    for depth in [2, 18] {
+        let out = render_markdown(&fonts, &nest(depth), &Options::new(454.0, Theme::Light))
+            .expect("render");
+        let text: String = out
+            .geometry
+            .texts
+            .iter()
+            .flat_map(|t| &t.lines)
+            .map(|line| line.text.as_str())
+            .collect();
+        assert_eq!(text, "x", "depth {depth}");
+        assert!(
+            out.report
+                .warnings
+                .iter()
+                .any(|w| w.code == WarningCode::UnsupportedElement && w.element == "table"),
+            "depth {depth}: {:?}",
+            out.report.warnings
+        );
+    }
+}
+
+#[test]
+fn unsupported_blocks_in_cell_lists_keep_their_text_once() {
+    let fonts = all_fonts();
+    let opts = Options {
+        origin: Origin::MarkdownEndpoint,
+        ..Options::new(454.0, Theme::Light)
+    };
+    for (tag, item, expected) in [
+        (
+            "h2",
+            "<h2>Heading across the table</h2>",
+            &["Heading across the table"][..],
+        ),
+        (
+            "blockquote",
+            "<p>Intro.</p><blockquote>\n<p>A quote within the list item.</p>\n</blockquote>",
+            &["Intro.", "A quote within the list item."][..],
+        ),
+        ("hr", "<p>First item.</p><hr>", &["First item."][..]),
+    ] {
+        let html = format!(
+            r#"<markdown-accessiblity-table><table role="table"><tbody><tr><td>
+<ul><li>{item}</li><li>Final item.</li></ul>
+</td><td>Neighbor</td></tr></tbody></table></markdown-accessiblity-table>"#
+        );
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let warnings: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .map(|w| (w.code, w.element.as_str()))
+            .collect();
+        assert_eq!(warnings, [(WarningCode::UnsupportedElement, tag)]);
+        let lines: Vec<_> = out
+            .geometry
+            .texts
+            .iter()
+            .flat_map(|t| &t.lines)
+            .map(|l| l.text.trim())
+            .collect();
+        assert_eq!(
+            lines,
+            [expected, &["Final item.", "Neighbor"]].concat(),
+            "{tag}"
+        );
+        assert!(!out.geometry.blocks.iter().any(|b| b.tag == tag));
+    }
+}
+
+#[test]
+fn only_table_headers_keep_the_last_blocks_bottom_margin() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    for (block, header, body) in [
+        ("<p>Header</p>", 51.0, 35.0),
+        ("<ul><li>First</li><li>Second</li></ul>", 75.5, 59.5),
+    ] {
+        for (tag, height) in [("th", header), ("td", body)] {
+            let html = format!("<table><tr><{tag}>{block}</{tag}></tr></table>");
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            assert!(out.report.warnings.is_empty(), "{html}");
+            assert_eq!(out.geometry.blocks[0].rect.h, height, "{html}");
+        }
+    }
+}
+
+#[test]
+fn a_loose_list_keeps_its_last_paragraph_margin_inside_the_cell() {
+    let fonts = all_fonts();
+    let html = "<table><tr><td><ul><li><p>First item.</p></li><li><p>Second item.</p></li>\
+                </ul></td><td>Neighbor</td></tr></table>";
+    for surface in [Surface::Issue, Surface::PullRequestDescription] {
+        let opts = Options {
+            surface,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(out.geometry.blocks[0].rect.h, 104.0, "{surface:?}");
+    }
+}
+
+fn cell_tasks(second: &str) -> String {
+    format!(
+        r#"<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled="" class="task-list-item-checkbox" checked=""> Compile</li>
+<li class="task-list-item"><input type="checkbox" disabled="" class="task-list-item-checkbox"> {second}</li>
+</ul>"#
+    )
+}
+
+#[test]
+fn a_mixed_task_cell_measures_only_its_fallback_text() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let render = |cell: &str| {
+        let html = format!("<table><tr><td>{cell}</td><td>Neighbor</td></tr></table>");
+        render_markdown(&fonts, &html, &opts).unwrap()
+    };
+    let tasks = cell_tasks(r#"<strong>Run</strong> <a href="https://example.com/"><img src="https://example.com/badge.png" alt="tests"></a>"#)
+        .replacen("</li>", "</li>\n<li>ordinary</li>", 1);
+    let out = render(&tasks);
+    let plain = render("<p>Compile ordinary Run tests</p>");
+    assert_eq!(out.geometry.blocks[0].rect, plain.geometry.blocks[0].rect);
+    assert_eq!(out.geometry.texts[0].lines, plain.geometry.texts[0].lines);
+    let warnings: Vec<_> = out
+        .report
+        .warnings
+        .iter()
+        .map(|w| (w.code, w.element.as_str()))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            (WarningCode::UnsupportedElement, "img"),
+            (WarningCode::UnsupportedElement, "ul")
+        ]
+    );
+    for tag in ["ul.contains-task-list", "strong", "a", "img"] {
+        assert!(
+            out.outcomes.iter().any(|o| o.element == tag
+                && o.dispatch == Dispatch::Fallback(WarningCode::UnsupportedElement)),
+            "{tag}"
+        );
+    }
+}
+
+#[test]
+fn a_task_column_reserves_the_controls_on_each_surface() {
+    let fonts = all_fonts();
+    let html = format!(
+        "<table><tr><td>{}</td></tr></table>",
+        cell_tasks("Run tests")
+    );
+    for (surface, width, expected) in [
+        (Surface::Issue, 454.0, 157.078125),
+        (Surface::PullRequestDescription, 382.0, 115.921875),
+        (Surface::PullRequest, 382.0, 116.921875),
+    ] {
+        let opts = Options {
+            surface,
+            ..Options::new(width, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(
+            f64::from(out.geometry.blocks[0].rect.w),
+            expected,
+            "{surface:?}"
+        );
+        assert_eq!(out.geometry.checkboxes.len(), 2);
+    }
+}
+
+#[test]
+fn task_labels_align_to_the_right_edge_of_the_cell_before_the_actions() {
+    let fonts = all_fonts();
+    let tasks = cell_tasks("Run a substantially wider test in the terminal");
+    let html = format!("<table><tr><td align=\"right\">{tasks}</td></tr>\
+                        <tr><td>The longest plain text row keeps this cell wide, with spare space for checking task alignment.</td></tr></table>");
+    for (width, expected) in [
+        (454.0, &[353.859375, 114.5][..]),
+        (324.0, &[223.859375, 68.9375, 197.203125][..]),
+    ] {
+        let out = render_markdown(&fonts, &html, &Options::new(width, Theme::Light)).unwrap();
+        let starts: Vec<_> = out
+            .geometry
+            .texts
+            .iter()
+            .filter(|t| t.tag == "task")
+            .flat_map(|t| &t.lines)
+            .map(|l| f64::from(l.x))
+            .collect();
+        assert_eq!(starts, expected, "width {width}");
+    }
+}
+
+#[test]
+fn a_table_counts_code_clipped_after_leading_spaces() {
+    let fonts = all_fonts();
+    let line = format!("{}clipped", " ".repeat(70));
+    let pre = format!("<pre lang=\"text\" class=\"notranslate\"><code class=\"notranslate\">{line}\n</code></pre>");
+    let posted = format!(
+        r#"<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="{line}">{pre}</div>"#
+    );
+    for (origin, block) in [(Origin::MarkdownEndpoint, pre), (Origin::Posted, posted)] {
+        let html = format!("<table><tr><td>{block}</td></tr></table>");
+        let opts = Options {
+            origin,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let warnings: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .map(|w| (w.code, w.element.as_str()))
+            .collect();
+        assert_eq!(warnings, [(WarningCode::OverflowClipped, "table")]);
+        assert_eq!(out.report.clipped_lines, 1, "{origin:?}");
+    }
+}
+
+#[test]
+fn blocks_inside_table_cells_take_chromiums_boxes() {
+    let fonts = all_fonts();
+    let probe: CellCases = json("tests/fixtures/github/table-cells.json");
+    let mut wrong = Vec::new();
+    for case in &probe.cases {
+        for v in &case.variants {
+            let theme = if v.theme == "dark" {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            let opts = Options {
+                dpr: 2.0,
+                ..Options::new(v.width, theme)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).expect("render");
+            let at = format!("{} {} {}", case.key, v.theme, v.width);
+            if let Some(html) = &case.endpoint_html {
+                let opts = Options {
+                    origin: Origin::MarkdownEndpoint,
+                    ..opts
+                };
+                let endpoint = render_markdown(&fonts, html, &opts).expect("render endpoint");
+                assert_eq!(endpoint.geometry, out.geometry, "{at}: endpoint geometry");
+                assert_eq!(
+                    endpoint.report.warnings, out.report.warnings,
+                    "{at}: warnings"
+                );
+            }
+            let lost: Vec<_> = out
+                .report
+                .warnings
+                .iter()
+                .filter(|w| w.code != WarningCode::OverflowClipped)
+                .collect();
+            if !lost.is_empty() {
+                wrong.push(format!("{at}: {lost:?}"));
+            }
+            let got: Vec<_> = out
+                .geometry
+                .blocks
+                .iter()
+                .filter(|b| v.blocks.iter().any(|c| c.tag == b.tag))
+                .collect();
+            let tags = |b: &[&str]| b.join(" ");
+            assert_eq!(
+                tags(&got.iter().map(|b| b.tag).collect::<Vec<_>>()),
+                tags(&v.blocks.iter().map(|b| b.tag.as_str()).collect::<Vec<_>>()),
+                "{at}: blocks"
+            );
+            let starts: Vec<f32> = out
+                .geometry
+                .texts
+                .iter()
+                .filter(|t| matches!(t.tag, "p" | "pre"))
+                .map(|t| t.lines[0].x)
+                .collect();
+            let chromium: Vec<f32> = v.blocks.iter().filter_map(|b| b.text_x).collect();
+            let off = starts.len() != chromium.len()
+                || starts
+                    .iter()
+                    .zip(&chromium)
+                    .any(|(s, c)| (s - c).abs() > 0.01);
+            if off {
+                wrong.push(format!("{at}: text at {starts:?}, Chromium {chromium:?}"));
+            }
+            for (g, c) in got.iter().zip(&v.blocks) {
+                let r = g.rect;
+                let off = [r.x - c.x, r.y - c.y, r.w - c.w, r.h - c.h];
+                if off.iter().any(|d| d.abs() > 0.01) {
+                    wrong.push(format!(
+                        "{at}: {} at ({}, {}, {}, {}), Chromium ({}, {}, {}, {})",
+                        c.tag, r.x, r.y, r.w, r.h, c.x, c.y, c.w, c.h
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[derive(Deserialize)]
@@ -2779,6 +3126,42 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(checked, 15 * 3 * 4 * 2);
+}
+
+#[test]
+fn raw_pre_without_code_has_no_clipboard_margin() {
+    let fonts = Fonts::new();
+    let html = r#"<pre class="notranslate">unittest</pre>"#;
+    for origin in [Origin::Posted, Origin::MarkdownEndpoint] {
+        let opts = Options {
+            origin,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, html, &opts).unwrap();
+        assert_eq!(out.report.height, 49.25, "{origin:?}");
+    }
+}
+
+#[test]
+fn only_a_sole_code_element_gets_the_clipboard_margin() {
+    let fonts = Fonts::new();
+    let render = |html, origin| {
+        let opts = Options {
+            origin,
+            ..Options::new(454.0, Theme::Light)
+        };
+        render_markdown(&fonts, html, &opts).unwrap()
+    };
+    let mixed = "<pre><code>\n</code><p><code>x =<br>\n</code><br>\n</p></pre>";
+    let posted = render(mixed, Origin::Posted);
+    let preview = render(mixed, Origin::MarkdownEndpoint);
+    assert_eq!(preview.report.height, posted.report.height);
+    assert_eq!(preview.report.warnings, posted.report.warnings);
+    assert!(warned(&preview).contains(&"p in pre"));
+
+    let plain = "<pre><code>x</code>\n</pre>";
+    let preview = render(plain, Origin::MarkdownEndpoint);
+    assert_eq!(preview.report.height, 65.25);
 }
 
 #[test]

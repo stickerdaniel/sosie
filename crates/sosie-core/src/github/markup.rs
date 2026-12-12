@@ -104,6 +104,15 @@ const ROOT: &str = "#root";
 const ROW: &str = "#row";
 
 const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "details"];
+const CELL_FLOW: &[&str] = &[
+    ROOT,
+    "li",
+    "blockquote",
+    "div.markdown-alert",
+    "details",
+    "th",
+    "td",
+];
 const HEADING_PARENTS: &[&str] = &[
     ROOT,
     "li",
@@ -119,6 +128,8 @@ const PROSE: &[&str] = &[
     "blockquote",
     "div.markdown-alert",
     "details",
+    "th",
+    "td",
 ];
 const TASK_FLOW: &[&str] = &[
     ROOT,
@@ -309,8 +320,10 @@ const REGISTRY: &[Entry] = &[
     Entry::new("h6", Drawn, HEADING_PARENTS)
         .attrs(&[BLOCK_DIR])
         .block(),
-    Entry::new("ul", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("ul.contains-task-list", Drawn, TASK_FLOW)
+    Entry::new("ul", Drawn, CELL_FLOW)
+        .attrs(&[BLOCK_DIR])
+        .block(),
+    Entry::new("ul.contains-task-list", Drawn, PROSE)
         .attrs(&[BLOCK_DIR])
         .block(),
     Entry::new("ol.contains-task-list", Drawn, TASK_FLOW)
@@ -326,6 +339,8 @@ const REGISTRY: &[Entry] = &[
             "div.markdown-alert",
             "details",
             "section.footnotes",
+            "th",
+            "td",
         ],
     )
     .attrs(&[BLOCK_DIR, ("start", Value::Integer)])
@@ -356,6 +371,8 @@ const REGISTRY: &[Entry] = &[
             "details",
             "div.highlight",
             "div.snippet-clipboard-content",
+            "th",
+            "td",
         ],
     )
     .classes(&["notranslate"])
@@ -364,12 +381,12 @@ const REGISTRY: &[Entry] = &[
         Value::Exact(&["suggestion", "text", "release-note"]),
     )])
     .block(),
-    Entry::new("div.highlight", Drawn, FLOW)
+    Entry::new("div.highlight", Drawn, CELL_FLOW)
         .classes(HIGHLIGHT)
         .attrs(&[BLOCK_DIR, COPY])
         .block()
         .shape(Shape::Wrapper),
-    Entry::new("div.snippet-clipboard-content", Drawn, FLOW)
+    Entry::new("div.snippet-clipboard-content", Drawn, CELL_FLOW)
         .classes(&["notranslate", "position-relative", "overflow-auto"])
         .attrs(&[COPY])
         .block()

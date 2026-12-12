@@ -24,7 +24,7 @@ function posted(html) {
     if (parent?.matches("div.highlight")) {
       parent.classList.add("notranslate", "position-relative", "overflow-auto");
       parent.setAttribute("data-snippet-clipboard-copy-content", copy);
-    } else {
+    } else if (pre.querySelector(":scope > code") && !parent?.matches("div.snippet-clipboard-content")) {
       const div = document.createElement("div");
       div.className = "snippet-clipboard-content notranslate position-relative overflow-auto";
       div.setAttribute("data-snippet-clipboard-copy-content", copy);
@@ -32,7 +32,7 @@ function posted(html) {
       div.append(pre);
     }
   }
-  return { html: t.innerHTML, wrappers: [...t.content.querySelectorAll("pre")].map((pre) => pre.parentElement.outerHTML) };
+  return t.innerHTML;
 }
 
 function wrappers(html) {
@@ -66,7 +66,8 @@ function measure() {
     return { tag: el.tagName.toLowerCase(), x: f(q.left - left), y: f(q.top - top), w: f(q.width), h: f(q.height) };
   });
   const buttons = body.querySelectorAll(".zeroclipboard-container").length;
-  return { dpr: devicePixelRatio, bodyWidth: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), pageY: top + scrollY, buttons, blocks };
+  const snippets = body.querySelectorAll("div.highlight > pre, div.snippet-clipboard-content > pre").length;
+  return { dpr: devicePixelRatio, bodyWidth: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), pageY: top + scrollY, buttons, snippets, blocks };
 }
 
 async function stable(page, target, html) {
@@ -107,10 +108,9 @@ async function captureBatch(browser, url, target, theme, width, cases, label) {
       for (const c of cases) {
         const read = await stable(page, target, c.bodyHtml);
         if (!read) throw new Error(`${label} ${c.key}: the page kept replacing the body`);
-        const { dpr, buttons, ...geo } = read;
+        const { dpr, buttons, snippets, ...geo } = read;
         if (dpr !== DPR) throw new Error(`${label} ${c.key}: expected DPR ${DPR}, got ${dpr}`);
-        const pres = (c.bodyHtml.match(/<pre/g) ?? []).length;
-        if (buttons !== pres) throw new Error(`${label} ${c.key}: ${buttons} copy buttons for ${pres} code blocks`);
+        if (buttons !== snippets) throw new Error(`${label} ${c.key}: ${buttons} copy buttons for ${snippets} snippets`);
         batch.set(c, { ...geo, pageY: +(geo.pageY % 1).toFixed(3) });
       }
       if (await markersMatch(page, target)) return batch;
@@ -132,12 +132,12 @@ const browser = await launch();
   await page.setContent("<!doctype html><body></body>");
   let wrappersChecked = 0;
   for (const p of pairs) {
-    const ours = (await page.evaluate(posted, p.markdownHtml)).wrappers;
+    const ours = await page.evaluate(wrappers, await page.evaluate(posted, p.markdownHtml));
     const theirs = await page.evaluate(wrappers, p.bodyHtml);
     if (JSON.stringify(ours) !== JSON.stringify(theirs)) throw new Error(`${p.key}: the posted form differs from the posted comment\n${ours.join("\n")}\n---\n${theirs.join("\n")}`);
     wrappersChecked += ours.length;
   }
-  for (const c of fixture.cases) c.bodyHtml = (await page.evaluate(posted, c.markdownHtml)).html;
+  for (const c of fixture.cases) c.bodyHtml = await page.evaluate(posted, c.markdownHtml);
   console.error(`posted form matches ${wrappersChecked} code blocks in ${pairs.length} posted comments`);
   await context.close();
 }

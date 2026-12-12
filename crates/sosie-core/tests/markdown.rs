@@ -2782,6 +2782,20 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
 }
 
 #[test]
+fn raw_pre_without_code_has_no_clipboard_margin() {
+    let fonts = Fonts::new();
+    let html = r#"<pre class="notranslate">unittest</pre>"#;
+    for origin in [Origin::Posted, Origin::MarkdownEndpoint] {
+        let opts = Options {
+            origin,
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, html, &opts).unwrap();
+        assert_eq!(out.report.height, 49.25, "{origin:?}");
+    }
+}
+
+#[test]
 fn blank_code_lines_add_no_text_or_width() {
     let fonts = Fonts::new();
     let opts = Options::new(454.0, Theme::Light);

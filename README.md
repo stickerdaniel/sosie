@@ -33,6 +33,15 @@ Archives for each platform are on the [releases page](https://github.com/sticker
 
 ## Quick start
 
+Draw the sample comment in [`examples/comment`](examples/comment). `render` needs no token and no network, so only `curl` goes online:
+
+```sh
+curl -fsSL https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json \
+  | sosie render - comment
+```
+
+`render` writes `comment-light.webp` and `comment-dark.webp`.
+
 `resolve` reads GitHub with a token in `GH_TOKEN`. With the GitHub CLI signed in, in a POSIX shell:
 
 ```sh

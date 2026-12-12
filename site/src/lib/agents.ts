@@ -1,6 +1,6 @@
 export const WHEN_TO_USE = `## When to use sosie
 
-- Get a person's OK before posting. Write the comment as a spec ([example](examples/comment/spec.json)) and run \`sosie resolve spec.json - | sosie render - draft\`. Send them the image and post only after they approve. On exit status 3, also send them the losses that stderr names.
+- Get a person's OK before posting: follow the [sosie skill](skills/sosie/SKILL.md), or install it with \`npx skills add stickerdaniel/sosie\`.
 - Show a posted comment or review elsewhere: run \`sosie resolve <GitHub link> - | sosie render - out --format png\` and attach the PNG to Slack, an email or a social post.
 - Show before and after numbers: run \`sosie chart metrics.json chart\` ([example](examples/chart/metrics.json)).
 

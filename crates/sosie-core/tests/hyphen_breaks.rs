@@ -1,6 +1,6 @@
 mod common;
 
-use common::{all_fonts, hex, json, SANS};
+use common::{all_fonts, hex, inlines, json, LayoutIn, SpanIn, SANS};
 use serde::Deserialize;
 use sosie_core::{
     layout, Advances, Direction, FamilyList, Inline, OverflowWrap, Paragraph, TextStyle,
@@ -143,4 +143,58 @@ fn a_thai_line_after_an_overflow_break_keeps_chromium_s_word_boundaries() {
     .unwrap_or_else(|e| panic!("{e}"));
     let sosie: Vec<&str> = t.lines.iter().map(|l| t.line_text(l).trim()).collect();
     assert_eq!(sosie, capture.lines);
+}
+
+#[derive(Deserialize)]
+struct DashCapture {
+    cases: Vec<DashCase>,
+}
+
+#[derive(Deserialize)]
+struct DashCase {
+    text: String,
+    width: f32,
+    lines: Vec<String>,
+}
+
+#[test]
+fn a_line_that_starts_with_a_dash_breaks_after_it_where_chromium_does() {
+    let capture: DashCapture = json("crates/sosie-core/tests/line-start-dashes.json");
+    let fonts = all_fonts();
+    let mismatches: Vec<String> = capture
+        .cases
+        .iter()
+        .filter_map(|case| {
+            let input = LayoutIn {
+                id: case.text.clone(),
+                stratum: "sans-prose".into(),
+                width: case.width,
+                block: "p".into(),
+                spans: vec![SpanIn {
+                    t: case.text.clone(),
+                    k: "text".into(),
+                    w: 400,
+                    i: false,
+                }],
+            };
+            let (mut para, spans) = inlines(&input, hex("#000000"), hex("#eeeeee"));
+            para.overflow_wrap = OverflowWrap::Anywhere;
+            para.word_break = WordBreak::Normal;
+            para.advances = Advances::FreeType;
+            let t = layout(&fonts, &para, &spans).unwrap_or_else(|e| panic!("{e}"));
+            let sosie: Vec<&str> = t
+                .lines
+                .iter()
+                .map(|l| t.line_text(l).trim_end())
+                .filter(|s| !s.is_empty())
+                .collect();
+            (sosie != case.lines).then(|| {
+                format!(
+                    "{:?} at {} px: sosie {sosie:?}, chromium {:?}",
+                    case.text, case.width, case.lines
+                )
+            })
+        })
+        .collect();
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }

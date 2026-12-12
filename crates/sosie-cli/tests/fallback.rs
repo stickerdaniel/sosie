@@ -154,6 +154,43 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
 }
 
 #[test]
+fn render_counts_only_the_visible_missing_characters_in_a_cluster() {
+    let dir = scratch("clipped-glyphs");
+    for (width, prefix, text_at_edge, expected) in [
+        ("373", 50, "ก", None),
+        ("374", 50, "ก้", Some("Thai, 1 character")),
+        ("378", 50, "ก้", Some("Thai, 1 character")),
+        ("388", 50, "ก้", Some("Thai, 2 characters")),
+        ("454", 61, "ก้", Some("Thai, 1 character")),
+    ] {
+        let line = format!(
+            "<pre>{}{text_at_edge}{}</pre>",
+            "a".repeat(prefix),
+            "a".repeat(50)
+        );
+        let out = render(
+            &dir,
+            &markdown(&line),
+            &["--width", width, "--format", "png"],
+        );
+        let stderr = text(&out.stderr);
+        let status = if expected.is_some() { 3 } else { 0 };
+        assert_eq!(out.status.code(), Some(status), "{width}: {stderr}");
+        assert!(
+            stderr.contains("overflow-clipped: pre"),
+            "{width}: {stderr}"
+        );
+        let missing = stderr
+            .lines()
+            .filter(|line| line.contains("glyph-missing"))
+            .collect::<Vec<_>>();
+        let warning =
+            expected.map(|s| format!("sosie: warning: glyph-missing: {s} (loss, render)"));
+        assert_eq!(missing, warning.as_slice(), "{width}");
+    }
+}
+
+#[test]
 fn legacy_inline_tags_render_with_status_0() {
     let dir = scratch("legacy");
     for key in [

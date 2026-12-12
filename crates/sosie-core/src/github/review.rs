@@ -1209,11 +1209,11 @@ fn finish(
     body: Option<BodyGeometry>,
     threads: Vec<ThreadGeometry>,
 ) -> Result<Rendered, CommentError> {
-    ctx.opts.limits.output(width, height, ctx.opts.dpr)?;
+    let (w, h, _) = ctx.opts.limits.output(width, height, ctx.opts.dpr)?;
     let mut warnings = ctx.warnings;
     let mut list = DisplayList::new(width, height, ctx.chrome.page);
     list.items = p.items;
-    report_notdef(&mut warnings, &list.items);
+    report_notdef(&mut warnings, &list.items, ctx.fonts, ctx.opts.dpr, (w, h));
     Ok(Rendered {
         list,
         report: Report {

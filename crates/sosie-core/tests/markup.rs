@@ -1487,6 +1487,33 @@ fn a_box_that_a_code_block_scrolls_out_of_view_is_no_loss() {
     );
 }
 
+#[test]
+fn a_missing_cjk_pack_is_a_loss_only_where_the_box_has_ink() {
+    let fonts = Fonts::new();
+    let packed = all_fonts();
+    let line = "a".repeat(50);
+    let html = format!("<pre>{line}中{line}</pre>");
+    let control = format!("<pre>{line} {line}</pre>");
+    for dpr in [1.0, 2.0] {
+        let opts = Options {
+            dpr,
+            ..Options::new(373.25, Theme::Light)
+        };
+        let draw = |fonts, html: &str| render_markdown(fonts, html, &opts).unwrap();
+        let out = draw(&fonts, &html);
+        let pixels = |list| rasterize(&fonts, list, dpr, &opts.limits).unwrap();
+        let visible = pixels(&out.list) != pixels(&draw(&fonts, &control).list);
+        assert_eq!(visible, dpr == 2.0);
+        let expected: &[&str] = if visible { &["Han, 1 character"] } else { &[] };
+        assert_eq!(
+            coded(&out.report.warnings, WarningCode::GlyphMissing),
+            expected
+        );
+        let loaded = draw(&packed, &html);
+        assert!(coded(&loaded.report.warnings, WarningCode::GlyphMissing).is_empty());
+    }
+}
+
 fn thread_boxes(row: &str, body: &str) -> Vec<String> {
     let at = Instant::parse("2026-12-02T12:00:00Z").unwrap();
     let author = Person {
@@ -1524,4 +1551,6 @@ fn a_thread_counts_its_boxes_once_across_rows_and_body() {
     );
     let row = format!("{}ก", "a".repeat(120));
     assert_eq!(thread_boxes(&row, "<p>Body</p>"), Vec::<String>::new());
+    let body = format!("<pre>{}ก้</pre>", "a".repeat(42));
+    assert_eq!(thread_boxes("ก", &body), ["Thai, 1 character"]);
 }

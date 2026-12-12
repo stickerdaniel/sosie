@@ -846,7 +846,7 @@ pub fn render_comment(
     };
     let height = md_bottom + after + 1.0;
     let inset = if opts.linked { 1.0 } else { 0.0 };
-    limits.output(width + 2.0 * inset, height + 2.0 * inset, opts.dpr)?;
+    let (w, h, _) = limits.output(width + 2.0 * inset, height + 2.0 * inset, opts.dpr)?;
     let mut items = Vec::with_capacity(p.items.len() + md.list.items.len() + 4);
     let frame = Rect {
         x: 0.0,
@@ -909,7 +909,7 @@ pub fn render_comment(
     let mut list = DisplayList::new(width, height, chrome.page);
     list.items = items;
     warnings.extend(md.report.warnings);
-    report_notdef(&mut warnings, &list.items);
+    report_notdef(&mut warnings, &list.items, fonts, opts.dpr, (w, h));
     let body = Rect {
         x: 1.0 + BODY_INSET + inset,
         y: body_top + inset,

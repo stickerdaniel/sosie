@@ -1306,16 +1306,24 @@ impl<'a> Para<'a> {
                             .first()
                             .copied()
                             .unwrap_or(end);
-                        notdef.extend(
-                            self.text[origin + c..origin + next]
-                                .chars()
-                                .filter(|&ch| !face.covers(ch) && !is_default_ignorable(ch))
-                                .map(|ch| Notdef {
+                        let mut missing = (g..j)
+                            .take_while(|&k| glyphs[k].cluster == gl.cluster)
+                            .filter(|&k| glyphs[k].id == 0);
+                        let mut glyph = g;
+                        let mut chars = self.text[origin + c..origin + next].chars();
+                        while let Some(ch) = if first.level % 2 == 1 {
+                            chars.next_back()
+                        } else {
+                            chars.next()
+                        } {
+                            if !face.covers(ch) && !is_default_ignorable(ch) {
+                                glyph = missing.next().unwrap_or(glyph);
+                                notdef.push(Notdef {
                                     ch,
-                                    x: x + gl.dx,
-                                    advance: gl.adv,
-                                }),
-                        );
+                                    glyph: glyph - i,
+                                });
+                            }
+                        }
                     }
                     x += gl.adv;
                     if glyphs.get(g + 1).is_none_or(|h| h.cluster != gl.cluster) {

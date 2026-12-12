@@ -303,7 +303,7 @@ pub fn render_markdown_with(
         r.y -= origin;
     }
     let height = (end - origin).max(1.0 / opts.dpr);
-    limits.output(opts.width, height, opts.dpr)?;
+    let (w, h, _) = limits.output(opts.width, height, opts.dpr)?;
     let mut warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
     engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
@@ -311,7 +311,7 @@ pub fn render_markdown_with(
     let media = engine.spent;
     let mut list = DisplayList::new(opts.width, height, pal.background);
     list.items = engine.merge();
-    report_notdef(&mut warnings, &list.items);
+    report_notdef(&mut warnings, &list.items, fonts, opts.dpr, (w, h));
     Ok(Rendered {
         list,
         report: Report {
@@ -3932,41 +3932,20 @@ fn is_svg(bytes: &[u8]) -> bool {
 
 const APPLE_LOGO: char = '\u{F8FF}';
 
-pub(crate) fn report_notdef(warnings: &mut Vec<Warning>, items: &[Item]) {
+pub(crate) fn report_notdef(
+    warnings: &mut Vec<Warning>,
+    items: &[Item],
+    fonts: &Fonts,
+    dpr: f32,
+    canvas: (u32, u32),
+) {
     use icu_properties::props::{GeneralCategory, Script};
     use icu_properties::{CodePointMapData, PropertyNamesLong};
     let category = CodePointMapData::<GeneralCategory>::new();
     let script = CodePointMapData::<Script>::new();
     let names = PropertyNamesLong::<Script>::new();
     let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
-    let mut clip = None;
-    let mut drawn = Vec::new();
-    for item in items {
-        match item {
-            Item::ClipText { rect } => clip = *rect,
-            Item::Glyphs {
-                x,
-                baseline,
-                size,
-                notdef,
-                ..
-            } => drawn.extend(
-                notdef
-                    .iter()
-                    .filter(|n| {
-                        clip.is_none_or(|c: Rect| {
-                            x + n.x < c.x + c.w
-                                && x + n.x + n.advance > c.x
-                                && baseline - size < c.y + c.h
-                                && *baseline > c.y
-                        })
-                    })
-                    .map(|n| n.ch),
-            ),
-            _ => {}
-        }
-    }
-    for c in drawn {
+    for c in crate::paint::visible_notdef(fonts, items, dpr, canvas) {
         let boxed_on_github = match category.get(c) {
             GeneralCategory::Unassigned => true,
             GeneralCategory::PrivateUse => c != APPLE_LOGO,

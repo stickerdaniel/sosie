@@ -7,10 +7,10 @@ rows="tests/golden/synthetic/rows"
 stage="target/oracle"
 
 cd "$root"
-id="$(docker image inspect "$image" --format '{{.Id}}')"
+image="$(docker image inspect "$image" --format '{{.Id}}')"
 mkdir -p "$stage"
-tools/oracle/ref/passed.sh "$image" > "$stage/verify-record"
+record="$(tools/oracle/ref/passed.sh "$image")"
 
 docker run --rm --platform linux/amd64 -v "$root:/work" -w /work "$image" \
   node tools/oracle/text-rows.mjs "$rows/cases.json" "$rows/chrome.json" | tee "$stage/rows.log"
-echo "$id" > "$stage/image-id"
+node tools/golden-stamp.mjs --record rows "$record"

@@ -20,7 +20,7 @@
         "tools/oracle/text-parity.mjs": "f250864af4f6b3aa3bb1c6d252af8fff02db6e36fa2ab0ac73331efa05b96028",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/themes.mjs": "ba57d89a05021ef174ec627f41ac8292a88fad48fe3621c0a91f4d3bb3b7f14b",
-        "tools/oracle/capture.sh": "90b7928aca2abd64a71b13eca78f2def46092f050a72369dd88e847c9e64feeb",
+        "tools/oracle/capture.sh": "457f54beaf383ebfaf24bc5580834d12bfb98f45f5376c5c6169df74c7d3c611",
         "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
         "tools/oracle/corpus.mjs": "dbc367a472a28180e6f28ddb791984978a5d6c6b252386356e1f44ec9b5ae3ff"
@@ -76,7 +76,7 @@
         "tools/oracle/text-parity.mjs": "f250864af4f6b3aa3bb1c6d252af8fff02db6e36fa2ab0ac73331efa05b96028",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
         "tools/oracle/themes.mjs": "ba57d89a05021ef174ec627f41ac8292a88fad48fe3621c0a91f4d3bb3b7f14b",
-        "tools/oracle/capture.sh": "90b7928aca2abd64a71b13eca78f2def46092f050a72369dd88e847c9e64feeb",
+        "tools/oracle/capture.sh": "457f54beaf383ebfaf24bc5580834d12bfb98f45f5376c5c6169df74c7d3c611",
         "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1",
         "tools/oracle/paint-cases.mjs": "fbb9573ea8b7b372b2ec5dd30fe616a52f41e348e1d9ef222caa1b5e10cb13eb"
@@ -135,7 +135,7 @@
       "harness": {
         "tools/oracle/inline-parity.mjs": "4f2c218636fe496983a6d1e18dacc9ffd21fb09e08ab12271c42bca8da2becf6",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
-        "tools/oracle/capture-inline.sh": "f1e224ad37051ed4b25091a0d52c6fd0185fe1f5213a6edff41c9c0f315787ac",
+        "tools/oracle/capture-inline.sh": "735d548ab22a4df1edd6915a9eeee427c2b9b71579d9772e06d5b577d33ffa1b",
         "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
@@ -198,7 +198,7 @@
       "harness": {
         "tools/oracle/text-rows.mjs": "8841bb80cc41608ab4d118469d4267709bba98cbabd8bd00f46a19cf964a6fbb",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
-        "tools/oracle/capture-rows.sh": "5c19ac087f4dfdb17ae4f15e0fea8026b81a16c6b7deef4636e1e012934a8cb7",
+        "tools/oracle/capture-rows.sh": "6dfd59b4067e29191d1481e772b26eb26efff3b109da1218c600c5608280a100",
         "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },
@@ -262,7 +262,7 @@
       "harness": {
         "tools/oracle/strike-rows.mjs": "26f6bcfdd61f322cac167eca8a1e1e0468992d957f40a407e80ff00aad4d003d",
         "tools/oracle/lib.mjs": "1388d68843aafd47822688d07cfe763052378a2369ca5c4eb886175e6682a083",
-        "tools/oracle/capture-strike.sh": "98b13b116d6e3ac9f3c4e62f69616b181478f040afd05e64165f79547e96cf33",
+        "tools/oracle/capture-strike.sh": "fd9c054843b612a1bc125d7355a090e1d4c7459509af5c6029fc660c2077dfa7",
         "tools/oracle/ref/Dockerfile": "aea39e7bdc1f4b60e6239b2341c664dd76e3f8ab69ace02588177a4cc1a4a9cc",
         "tools/oracle/ref/fonts.conf": "8e6e356c22859e20571a76eaa94fe1646982e3105a982cb625011425124dc8c1"
       },

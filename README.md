@@ -46,8 +46,15 @@ In PowerShell:
 
 ```powershell
 $fixture = "https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json"
-Invoke-WebRequest -UseBasicParsing -OutFile resolved.json $fixture
-if ($?) { sosie render resolved.json comment } else { throw "Download failed" }
+$sample = New-TemporaryFile -ErrorAction Stop
+try {
+    Invoke-WebRequest -UseBasicParsing -Uri $fixture -OutFile $sample.FullName -ErrorAction Stop
+    sosie render $sample.FullName comment
+} catch {
+    throw
+} finally {
+    Remove-Item -LiteralPath $sample.FullName
+}
 ```
 
 `render` writes `comment-light.webp` and `comment-dark.webp`.

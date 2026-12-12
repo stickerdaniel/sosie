@@ -1964,12 +1964,7 @@ impl<'a> Engine<'a> {
                         w: num_w,
                         h: row_h,
                     }),
-                    radii: Radii {
-                        tl: 0.0,
-                        tr: 0.0,
-                        br: 0.0,
-                        bl: radius,
-                    },
+                    radii: Radii::corners(0.0, 0.0, 0.0, radius),
                 },
                 color: num_bg,
             });
@@ -1981,12 +1976,7 @@ impl<'a> Engine<'a> {
                         w: code_w,
                         h: row_h,
                     }),
-                    radii: Radii {
-                        tl: 0.0,
-                        tr: 0.0,
-                        br: radius,
-                        bl: 0.0,
-                    },
+                    radii: Radii::corners(0.0, 0.0, radius, 0.0),
                 },
                 color: line_bg,
             });
@@ -2118,12 +2108,7 @@ impl<'a> Engine<'a> {
                         w,
                         h: header_h,
                     }),
-                    radii: Radii {
-                        tl: PERMALINK_RADIUS * s,
-                        tr: PERMALINK_RADIUS * s,
-                        br: 0.0,
-                        bl: 0.0,
-                    },
+                    radii: Radii::corners(PERMALINK_RADIUS * s, PERMALINK_RADIUS * s, 0.0, 0.0),
                 },
                 color: self.pal.pre_background,
             },
@@ -2206,12 +2191,7 @@ impl<'a> Engine<'a> {
         }
         let flush = self.surface == Surface::Issue && self.tree.parent(id) == Some(Tree::ROOT);
         let height = if flush {
-            let bottom = Radii {
-                tl: 0.0,
-                tr: 0.0,
-                br: PERMALINK_RADIUS * s,
-                bl: PERMALINK_RADIUS * s,
-            };
+            let bottom = Radii::corners(0.0, 0.0, PERMALINK_RADIUS * s, PERMALINK_RADIUS * s);
             for (h, color) in [
                 (table.h + 1.0, self.diff.border),
                 (table.h, self.pal.background),

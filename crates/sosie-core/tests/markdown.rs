@@ -1007,7 +1007,7 @@ fn commit_links_draw_like_github() {
             for shape in drawn {
                 let r = shape.rect;
                 assert!(
-                    close(shape.radii.tl, tt.radius),
+                    close(shape.radii.tl.x, tt.radius) && close(shape.radii.tl.y, tt.radius),
                     "{at}: radius {:?}",
                     shape.radii
                 );
@@ -2141,7 +2141,7 @@ fn permalink_snippets_draw_like_github() {
                     .filter_map(|i| match i {
                         Item::Fill { shape, .. }
                             if shape.rect.x + shape.rect.w <= f.x
-                                && shape.radii.tl > 0.0
+                                && shape.radii.tl.x > 0.0
                                 && shape.rect.w < 8.0 =>
                         {
                             Some(shape.rect.y + shape.rect.h / 2.0)

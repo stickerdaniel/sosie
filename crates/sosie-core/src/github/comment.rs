@@ -857,12 +857,7 @@ pub fn render_comment(
     items.push(Item::Fill {
         shape: Shape {
             rect: head,
-            radii: Radii {
-                tl: RADIUS,
-                tr: RADIUS,
-                br: 0.0,
-                bl: 0.0,
-            },
+            radii: Radii::corners(RADIUS, RADIUS, 0.0, 0.0),
         },
         color: chrome.header,
     });
@@ -1098,19 +1093,19 @@ fn issue_header(
         h: ISSUE_AVATAR,
     };
     let snapped = p.rect(avatar_rect);
-    let radius = avatar_w.min(ISSUE_AVATAR) / 2.0;
-    let circle = Shape {
+    let (rx, ry) = (avatar_w / 2.0, ISSUE_AVATAR / 2.0);
+    let oval = Shape {
         rect: snapped,
-        radii: Radii::all(radius),
+        radii: Radii::ellipse(rx, ry),
     };
     match avatar {
         Some(bitmap) => p.items.push(Item::Image {
             rect: snapped,
-            clip: circle,
+            clip: oval,
             bitmap,
         }),
         None => p.items.push(Item::Fill {
-            shape: circle,
+            shape: oval,
             color: chrome.placeholder,
         }),
     }
@@ -1122,7 +1117,7 @@ fn issue_header(
                 w: snapped.w + 2.0,
                 h: snapped.h + 2.0,
             },
-            radii: Radii::all(radius + 1.0),
+            radii: Radii::ellipse(rx, ry).spread(1.0),
         },
         width: 1.0,
         color: chrome.avatar_ring,

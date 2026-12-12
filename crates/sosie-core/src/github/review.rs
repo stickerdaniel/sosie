@@ -981,12 +981,7 @@ impl Ctx<'_> {
             w: width,
             h: height,
         };
-        let top_radii = Radii {
-            tl: RADIUS - 1.0,
-            tr: RADIUS - 1.0,
-            br: 0.0,
-            bl: 0.0,
-        };
+        let top_radii = Radii::corners(RADIUS - 1.0, RADIUS - 1.0, 0.0, 0.0);
         self.frame(p, start, under, rect, header, top_radii);
         Ok(ThreadGeometry {
             rect,
@@ -1576,12 +1571,7 @@ pub fn render_review(
                         h: header_h - 1.0,
                         ..header
                     }),
-                    radii: Radii {
-                        tl: RADIUS - 1.0,
-                        tr: RADIUS - 1.0,
-                        br: 0.0,
-                        bl: 0.0,
-                    },
+                    radii: Radii::corners(RADIUS - 1.0, RADIUS - 1.0, 0.0, 0.0),
                 },
                 color: chrome.header,
             });

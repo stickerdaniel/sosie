@@ -646,12 +646,7 @@ impl Row {
                                 w: rect.w - BORDER,
                                 h: rect.h - 2.0 * BORDER,
                             },
-                            radii: Radii {
-                                tl: 0.0,
-                                tr: RADIUS - BORDER,
-                                br: RADIUS - BORDER,
-                                bl: 0.0,
-                            },
+                            radii: Radii::corners(0.0, RADIUS - BORDER, RADIUS - BORDER, 0.0),
                         },
                         clip: track,
                         color: with_alpha(segment.color, STRIPE_ALPHA_PERCENT),
@@ -815,12 +810,7 @@ pub fn render(
         list.push(Item::Fill {
             shape: Shape {
                 rect: band(y, h + BORDER),
-                radii: Radii {
-                    tl: inner_radius,
-                    tr: inner_radius,
-                    br: 0.0,
-                    bl: 0.0,
-                },
+                radii: Radii::corners(inner_radius, inner_radius, 0.0, 0.0),
             },
             color: palette.bg_muted,
         });

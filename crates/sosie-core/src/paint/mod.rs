@@ -130,12 +130,7 @@ fn floor64(v: f32) -> f32 {
 fn scale_shape(s: &Shape, dpr: f32) -> Shape {
     Shape {
         rect: shapes::scale_rect(s.rect, dpr),
-        radii: Radii {
-            tl: s.radii.tl * dpr,
-            tr: s.radii.tr * dpr,
-            br: s.radii.br * dpr,
-            bl: s.radii.bl * dpr,
-        },
+        radii: s.radii.map(|v| v * dpr),
     }
 }
 
@@ -296,12 +291,7 @@ impl Renderer<'_> {
                 w: rect.w - 2.0 * bw,
                 h: rect.h - 2.0 * bw,
             },
-            radii: Radii {
-                tl: (fitted.tl - bw).max(0.0),
-                tr: (fitted.tr - bw).max(0.0),
-                br: (fitted.br - bw).max(0.0),
-                bl: (fitted.bl - bw).max(0.0),
-            },
+            radii: fitted.map(|v| (v - bw).max(0.0)),
         };
         let Some(o) = shapes::path(&outer) else {
             return;
@@ -330,16 +320,7 @@ impl Renderer<'_> {
         let d = self.dpr;
         let outer = shapes::scale_rect(rect, d);
         let r = right_radius * d;
-        let fitted = shapes::scale_radii(
-            outer.w,
-            outer.h,
-            Radii {
-                tl: 0.0,
-                tr: r,
-                br: r,
-                bl: 0.0,
-            },
-        );
+        let fitted = shapes::scale_radii(outer.w, outer.h, Radii::corners(0.0, r, r, 0.0));
         let (Some(ring), Some(c)) = (
             shapes::open_left_ring(outer, fitted.tr, fitted.br, width * d),
             shapes::path(&scale_shape(clip, d)),

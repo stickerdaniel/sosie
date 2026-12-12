@@ -3802,10 +3802,18 @@ impl<'a> Engine<'a> {
         c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
         let pad = rules::TASK_TEXT_PADDING * s;
         let row = self.open_box("task", check_x, level.right - check_x, top);
+        let side = rules::TASK_CHECKBOX * s;
+        let rect = Rect {
+            x: self.device(check_x),
+            y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
+            w: side,
+            h: side,
+        };
+        let checked = self.tree.attr(input, "checked").is_some();
+        self.geometry.checkboxes.push(Checkbox { rect, checked });
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
-        let snippet = self.elements(li).into_iter().any(|k| self.is_permalink(k));
-        if loose || snippet {
+        if loose || self.elements(li).into_iter().any(|k| self.is_task_block(k)) {
             let mut flow = Flow::new(text_y);
             let mut run = c.clone();
             run.block = "task";
@@ -3820,8 +3828,8 @@ impl<'a> Engine<'a> {
                     continue;
                 }
                 self.task_run(std::mem::take(&mut para), &run, (text_x, width), &mut flow)?;
-                if self.is_permalink(k) {
-                    self.permalink(k, &c, text_x, width, &mut flow, (false, false))?;
+                if self.is_task_block(k) {
+                    self.block(k, &c, text_x, width, &mut flow, (false, false), (false, 1))?;
                     continue;
                 }
                 if self.is_task_list(k) {
@@ -3866,16 +3874,7 @@ impl<'a> Engine<'a> {
         }
         let height = (text_y + pad - top).max(rules::TASK_ACTIONS * s);
         self.geometry.blocks[row].rect.h = height;
-        let side = rules::TASK_CHECKBOX * s;
-        let rect = Rect {
-            x: self.device(check_x),
-            y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
-            w: side,
-            h: side,
-        };
-        let checked = self.tree.attr(input, "checked").is_some();
         self.items.extend(checkbox::primer(rect, checked, self.pal));
-        self.geometry.checkboxes.push(Checkbox { rect, checked });
         let row = level.row
             + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
         self.task_nested(
@@ -3960,8 +3959,9 @@ impl<'a> Engine<'a> {
         Ok(bottom)
     }
 
-    fn is_permalink(&self, id: NodeId) -> bool {
-        self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box")
+    fn is_task_block(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("details")
+            || (self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box"))
     }
 
     fn task_run(

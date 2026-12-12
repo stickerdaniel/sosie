@@ -263,6 +263,7 @@ use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
 const MEDIA: Expect = Expect::Conditional(WarningCode::MissingMedia);
 const PX: &str = "<px>";
+const RATIO: &str = "<ratio>";
 const IMAGE: &[(&str, Value)] = &[
     ("alt", Value::Text),
     ("src", Value::Url),
@@ -277,6 +278,9 @@ const IMAGE: &[(&str, Value)] = &[
             ("max-width", &["100%"]),
             ("height", &["auto"]),
             ("max-height", &[PX]),
+            ("aspect-ratio", &[RATIO]),
+            ("background-color", &["var(--bgcolor-muted)"]),
+            ("border-radius", &["6px"]),
         ]),
     ),
 ];
@@ -675,7 +679,9 @@ const REGISTRY: &[Entry] = &[
         )
         .classes(&["x", "x-first", "x-last"])
     },
-    Entry::new("img", MEDIA, &["a", "picture"]).attrs(IMAGE),
+    Entry::new("img", MEDIA, &["a", "picture"])
+        .classes(&["js-gh-image-fallback"])
+        .attrs(IMAGE),
     Entry::new("img.emoji", MEDIA, INLINE).attrs(&[
         ("title", Value::Text),
         ("alt", Value::Text),
@@ -822,6 +828,12 @@ fn is_px(v: &str) -> bool {
         .is_some_and(|n| n.is_finite() && n >= 0.0)
 }
 
+pub(crate) fn ratio(v: &str) -> Option<(f64, f64)> {
+    let (w, h) = v.split_once('/')?;
+    let (w, h) = (w.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?);
+    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some((w, h))
+}
+
 fn unreviewed(name: &str) -> String {
     format!("unreviewed:{name}")
 }
@@ -871,7 +883,10 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
         Some(Value::Style(allowed)) => {
             let reviewed = |p: &str, v: &str| {
                 allowed.iter().any(|(q, values)| {
-                    *q == p && (values.contains(&v) || (values.contains(&PX) && is_px(v)))
+                    *q == p
+                        && (values.contains(&v)
+                            || (values.contains(&PX) && is_px(v))
+                            || (values.contains(&RATIO) && ratio(v).is_some()))
                 })
             };
             if let Some((p, _)) = every_declaration(raw).find(|(p, v)| !reviewed(p, v)) {
@@ -886,6 +901,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                 .map(|(p, v)| {
                     if is_px(v) {
                         format!("{p}:{PX}")
+                    } else if ratio(v).is_some() {
+                        format!("{p}:{RATIO}")
                     } else {
                         format!("{p}:{v}")
                     }

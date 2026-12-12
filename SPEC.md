@@ -440,16 +440,16 @@ A pixel differs when no pixel within 1 px of it in the Chromium PNG lies within 
 
 A pool is one stratum in one theme, over both case sets: 8 pools. Its ratio is the sum of differing pixels over the sum of counted pixels. Budget B is 0.815 % per pool, the largest pooled held-out ratio measured in stage 0, rounded up. The residual comes from curve edges of the analytic AA approximation: `o` and `e` differ on curve pixels, `l`, `H` and `W` match within 8 levels. A single capture may reach 1.5 %.
 
-The gate covers all 480 captures of `goldens-1` (240 authored cases, light and dark), at their recorded box sizes. Cases are keyed by set and case ID. It requires at least 50 text captures, each pool at or below B, each capture at or below 1.5 %, and each case at Chromium's border box size.
+The gate covers all 480 captures of `goldens-1` (240 authored cases, light and dark). Cases are keyed by set and case ID. It requires at least 50 text captures, each pool at or below B, each capture at or below 1.5 %, and each case at Chromium's border box size. The comparison checks the fractional case height (`rawH`) separately from the screenshot height (`h`, rounded up). The case and `pre` backgrounds end at the nearest CSS pixel. The full screenshot counts, including the white page below the case.
 
 | Stratum | Captures | Dark gate / strict | Light gate / strict | Worst capture |
 | --- | --- | --- | --- | --- |
 | sans-prose | 144 | 0.6575 / 2.9489 % | 0.6100 / 4.3379 % | 0.7902 % (set-2/sans-prose-dark-4) |
-| mono-code | 144 | 0.4777 / 3.1385 % | 0.4389 / 3.9189 % | 0.8875 % (set-2/mono-code-dark-pre4) |
+| mono-code | 144 | 0.4544 / 3.0911 % | 0.4276 / 3.8956 % | 0.7970 % (set-1/mono-code-dark-23) |
 | emoji | 96 | 0.2779 / 1.6575 % | 0.2711 / 2.1318 % | 0.4945 % (set-1/emoji-light-22) |
 | borders-fills | 96 | 0.0849 / 0.2163 % | 0.0913 / 0.1832 % | 0.4464 % (set-1/fills-dark-0) |
 
-Text captures: 384. Fill captures: 96. 2 captures lie above B, none above 1.5 %. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
+Text captures: 384. Fill captures: 96. No capture exceeds B. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
 
 ### Markdown pages
 

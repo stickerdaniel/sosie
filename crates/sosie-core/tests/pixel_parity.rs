@@ -2,8 +2,7 @@ mod common;
 
 use common::gates::{BUDGET_B, CAPTURE_LIMIT, SLACK, STRICT_TOLERANCE, TOLERANCE};
 use common::{
-    all_fonts, case_height, decode_png, diff_ratio, json, paint_case, root, write_report, CaseBox,
-    PaintCase, CASE_PADDING, PRE_PADDING,
+    all_fonts, decode_png, diff_ratio, json, paint_case, root, write_report, CaseBox, PaintCase,
 };
 use serde_json::json;
 use sosie_core::{rasterize, Limits};
@@ -60,6 +59,26 @@ fn goldens() -> Option<PathBuf> {
 }
 
 #[test]
+fn fractional_pre_and_case_backgrounds_stop_before_the_clip_edge() {
+    let fonts = all_fonts();
+    let cases: Vec<PaintCase> = json("tests/golden/synthetic/paint/cases-1.json");
+    let case = cases
+        .iter()
+        .find(|c| c.id == "mono-code-dark-pre3")
+        .unwrap();
+    let (list, height) = paint_case(&fonts, case);
+    assert_eq!(height, 134.25);
+    let image = rasterize(&fonts, &list, DPR, &Limits::default()).unwrap();
+    let colors = common::theme(&case.theme);
+    let center = |y| image.pixel(image.width / 2, y).unwrap();
+    assert_eq!(image.height, 270);
+    assert_eq!(center(251), colors.pre);
+    assert_eq!(center(252), colors.bg);
+    assert_eq!(center(267), colors.bg);
+    assert_eq!(center(268), sosie_core::Rgba::WHITE);
+}
+
+#[test]
 fn text_and_fills_raster_within_budget_b() {
     let Some(dir) = goldens() else {
         println!("pixel gate skipped: no bundle at target/goldens");
@@ -95,19 +114,15 @@ fn text_and_fills_raster_within_budget_b() {
         for c in &cases {
             let key = format!("set-{set}/{}", c.id);
             let b = &boxes[&c.id];
-            let extra = if c.block == "pre" {
-                2.0 * PRE_PADDING
-            } else {
-                0.0
-            };
-            let ours = (c.width + extra + 2.0 * CASE_PADDING, case_height(&fonts, c));
-            if ours != (b.w, b.h) {
-                size_mismatches.push(format!("{key}: ours {:?}, chromium {:?}", ours, (b.w, b.h)));
+            let (list, height) = paint_case(&fonts, c);
+            let ours = (list.width, list.height, height);
+            let chromium = (b.w, b.h, b.raw_h);
+            if ours != chromium {
+                size_mismatches.push(format!("{key}: ours {ours:?}, chromium {chromium:?}"));
             }
             let png = std::fs::read(dir.join(set).join(format!("{}.png", c.id)))
                 .unwrap_or_else(|e| panic!("{key}: {e}"));
             let (cw, ch, expected) = decode_png(&png);
-            let list = paint_case(&fonts, c, b.w, b.h);
             let pm =
                 rasterize(&fonts, &list, DPR, &limits).unwrap_or_else(|e| panic!("{key}: {e}"));
             assert_eq!((pm.width, pm.height), (cw, ch), "{key}: raster size");

@@ -8,6 +8,7 @@ use sosie_core::{rasterize, Fonts, Item, Limits, Rect, Rgba, Theme};
 const FIXTURE: &str = "tests/fixtures/github/last-edited.json";
 const TOLERANCE: f32 = 0.5;
 const DPR: f32 = 2.0;
+const ISSUE_EDITS_MARGIN: f32 = 8.0;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -309,5 +310,53 @@ fn a_narrow_issue_header_paints_nothing_of_the_marker_left_of_its_container() {
             ));
         }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn an_author_column_clips_the_login_past_its_width() {
+    let fixture: Fixture = json(FIXTURE);
+    let fonts = all_fonts();
+    let now = Instant::parse(&fixture.clock).unwrap();
+    let created_at = Instant::parse(&fixture.created_at).unwrap();
+    let mut checked = 0;
+    let mut failures = Vec::new();
+    for case in fixture.cases.iter().filter(|c| c.width >= 544.0) {
+        let column = case.edits.x - ISSUE_EDITS_MARGIN - case.author.x;
+        if case.author.w - column < 1.0 {
+            continue;
+        }
+        checked += 1;
+        let comment = issue_comment(case, created_at, now, Some(&case.editor));
+        let out =
+            render_comment(&fonts, &comment, &Options::new(case.width, Theme::Light)).unwrap();
+        let head = out.geometry.header;
+        let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+        let px = |v: f32| (v * DPR).round() as usize;
+        let (x0, x1) = (
+            px(head.x + case.author.x + column.max(0.0)) + 1,
+            px(head.x + case.author.x + case.author.w),
+        );
+        let (y0, y1) = (
+            px(head.y + case.author.y),
+            px(head.y + case.author.y + case.author.h),
+        );
+        let at = |x: usize, y: usize| {
+            let i = (y * pm.width as usize + x) * 4;
+            pm.rgba[i..i + 4].to_vec()
+        };
+        let canvas = at(x0, y0);
+        let inked = (y0..y1)
+            .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+            .filter(|&(x, y)| at(x, y) != canvas)
+            .count();
+        if inked > 0 {
+            failures.push(format!(
+                "{} {} by {} {:?}: {inked} pixels of the login past the {column} px column",
+                case.width, case.login, case.editor, case.labels
+            ));
+        }
+    }
+    assert!(checked > 0);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

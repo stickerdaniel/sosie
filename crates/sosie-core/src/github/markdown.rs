@@ -3286,7 +3286,15 @@ impl<'a> Engine<'a> {
                     self.permalink(k, &c, text_x, width, &mut flow, (false, false))?;
                     continue;
                 }
+                if self.is_task_list(k) {
+                    continue;
+                }
                 if self.tree.name(k) != Some("p") {
+                    self.flatten(k, WarningCode::UnsupportedElement);
+                    let mut text = Para::default();
+                    let t = self.tree.text_content(k);
+                    self.text(&t, &run, &mut text);
+                    self.task_run(text, &run, (text_x, width), &mut flow)?;
                     continue;
                 }
                 self.record(k, Dispatch::Drawn);

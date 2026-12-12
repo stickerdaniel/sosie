@@ -1911,6 +1911,7 @@ fn output_above_the_pixel_limit_fails() {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Permalinks {
     cases: Vec<PermalinkCase>,
     tasks: Vec<PermalinkTask>,
@@ -2257,6 +2258,58 @@ fn permalink_snippets_in_task_items_draw_like_github() {
     }
     assert_eq!(checked, 39);
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_task_keeps_the_text_of_blocks_after_its_permalink() {
+    let fonts = all_fonts();
+    let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");
+    let tight = &fixture
+        .tasks
+        .iter()
+        .find(|t| t.key == "tight-only")
+        .unwrap()
+        .body_html;
+    let end = tight.rfind("</li>").unwrap();
+    for (block, element, word) in [
+        (
+            "\n<pre lang=\"text\" class=\"notranslate\"><code class=\"notranslate\">CodeWord\n</code></pre>\n",
+            "pre",
+            "CodeWord",
+        ),
+        (
+            "\n<ul dir=\"auto\">\n<li>NestedPlain</li>\n</ul>\n",
+            "ul",
+            "NestedPlain",
+        ),
+    ] {
+        let body = format!("{}{block}{}", &tight[..end], &tight[end..]);
+        let opts = Options {
+            origin: Origin::MarkdownEndpoint,
+            ..Options::new(324.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        assert!(
+            out.geometry.blocks.iter().any(|b| b.tag == "div.Box"),
+            "{element}: no snippet box"
+        );
+        let words: Vec<&str> = out
+            .geometry
+            .texts
+            .iter()
+            .flat_map(|t| &t.lines)
+            .flat_map(|l| l.text.split_whitespace())
+            .collect();
+        assert!(words.contains(&word), "{element}: no {word}, drew {words:?}");
+        assert!(
+            out.report
+                .warnings
+                .iter()
+                .any(|w| w.code == WarningCode::UnsupportedElement && w.element == element),
+            "{element}: {:?}",
+            out.report.warnings
+        );
+    }
 }
 
 #[test]

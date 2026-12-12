@@ -168,11 +168,17 @@ fn image_rect(key: &str, width: f32) -> Rect {
 #[test]
 fn an_image_takes_its_attribute_size_and_stays_inside_the_container() {
     let wide = image_rect("i05-wide", 358.0);
-    assert_eq!((wide.w, wide.h), (358.0, 358.0 / 5.0));
+    assert_eq!(
+        (wide.w, wide.h),
+        (358.0, (358.0f32 / 5.0 * 64.0).floor() / 64.0)
+    );
     let natural = image_rect("i02-image-alone", 358.0);
     assert_eq!((natural.w, natural.h), (240.0, 160.0));
     let width = image_rect("i06-raw-width", 358.0);
-    assert_eq!((width.w, width.h), (200.0, 200.0 * 160.0 / 240.0));
+    assert_eq!(
+        (width.w, width.h),
+        (200.0, (200.0f32 * 160.0 / 240.0 * 64.0).floor() / 64.0)
+    );
     let height = image_rect("i07-raw-height", 358.0);
     assert_eq!((height.w, height.h), (75.0, 50.0));
 }

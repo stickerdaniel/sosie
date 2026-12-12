@@ -9,7 +9,9 @@ use sosie_core::github::{
     body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
     Warning, WarningCode,
 };
-use sosie_core::{rasterize, FaceId, Fonts, Item, Limits, Rect, Theme};
+use sosie_core::{
+    rasterize, DisplayList, FaceId, Fonts, Item, Limits, Pixmap, Rect, Rgba, Shape, Theme,
+};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -94,7 +96,7 @@ fn row_and_suggestion(
     html: &str,
     theme: Theme,
     width: f32,
-) -> [(Vec<Item>, Vec<Warning>); 2] {
+) -> [(DisplayList, Vec<Warning>); 2] {
     let at = Instant::parse("2026-12-02T12:00:00Z").unwrap();
     let author = Person {
         login: "octo",
@@ -145,7 +147,7 @@ fn row_and_suggestion(
     };
     [diff, suggested].map(|t| {
         let out = render_thread(fonts, &author, at, at, &t, &endpoint).unwrap();
-        (out.list.items, out.report.warnings)
+        (out.list, out.report.warnings)
     })
 }
 
@@ -220,7 +222,7 @@ fn heading_token_stacks_draw_like_github() {
                     let lost = coded(&warnings, WarningCode::UnknownElement);
                     assert!(lost.is_empty(), "{stack:?} {name}: {lost:?}");
                     assert!(
-                        mono_runs(&fonts, &items).contains(&(color, file)),
+                        mono_runs(&fonts, &items.items).contains(&(color, file)),
                         "{stack:?} {name} {width}"
                     );
                 }
@@ -231,7 +233,67 @@ fn heading_token_stacks_draw_like_github() {
     assert_eq!(drawn, 4 * 15);
 }
 
-fn underlined_lines(items: &[Item], dpr: f32, below: f32, thickness: f32) -> Vec<(usize, [u8; 3])> {
+struct Underlined {
+    top: f32,
+    color: [u8; 3],
+    shown: f32,
+    pieces: Vec<(f32, f32)>,
+}
+
+fn is_underline(item: &Item, dpr: f32, thickness: f32) -> bool {
+    matches!(item, Item::Fill { shape, .. } | Item::ClippedFill { shape, .. }
+        if (shape.rect.h * dpr).round() == thickness)
+}
+
+fn underlines(
+    items: &[Item],
+    cells: &[(f32, f32, f32)],
+    dpr: f32,
+    (below, thickness): (f32, f32),
+    hole: f32,
+) -> Vec<Underlined> {
+    let mut pieces: Vec<(f32, [u8; 3], f32, f32, f32)> = items
+        .iter()
+        .filter(|i| is_underline(i, dpr, thickness))
+        .filter_map(|item| {
+            let (shape, color, shown) = match item {
+                Item::Fill { shape, color } => (shape, color, f32::INFINITY),
+                Item::ClippedFill { shape, color, clip } => {
+                    (shape, color, clip.rect.x + clip.rect.w)
+                }
+                _ => return None,
+            };
+            let r = shape.rect;
+            let top = (r.y * dpr).round();
+            cells
+                .iter()
+                .any(|&(x, advance, base)| {
+                    top - base == below && x < r.x + r.w && x + advance > r.x
+                })
+                .then_some((r.y, [color.r, color.g, color.b], r.x, r.x + r.w, shown))
+        })
+        .collect();
+    pieces.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.total_cmp(&b.2)));
+    let mut lines: Vec<Underlined> = Vec::new();
+    for (top, color, x0, x1, shown) in pieces {
+        match lines.last_mut() {
+            Some(l)
+                if l.top == top && l.color == color && x0 - l.pieces.last().unwrap().1 <= hole =>
+            {
+                l.pieces.push((x0, x1))
+            }
+            _ => lines.push(Underlined {
+                top,
+                color,
+                shown,
+                pieces: vec![(x0, x1)],
+            }),
+        }
+    }
+    lines
+}
+
+fn glyph_cells(items: &[Item], dpr: f32) -> Vec<(f32, f32, f32)> {
     let step = |face: &FaceId, size: f32| {
         items.iter().find_map(|item| match item {
             Item::Glyphs {
@@ -243,7 +305,7 @@ fn underlined_lines(items: &[Item], dpr: f32, below: f32, thickness: f32) -> Vec
             _ => None,
         })
     };
-    let glyphs: Vec<(f32, f32, f32)> = items
+    items
         .iter()
         .flat_map(|item| match item {
             Item::Glyphs {
@@ -255,43 +317,30 @@ fn underlined_lines(items: &[Item], dpr: f32, below: f32, thickness: f32) -> Vec
                 ..
             } => {
                 let advance = step(face, *size).unwrap_or(0.0);
+                let base = (baseline * dpr + 0.5).floor();
                 glyphs
                     .iter()
-                    .map(|g| (x + g.x, x + g.x + advance, (baseline * dpr + 0.5).floor()))
-                    .collect()
+                    .map(|g| (x + g.x, advance, base))
+                    .collect::<Vec<_>>()
             }
             _ => Vec::new(),
         })
-        .collect();
-    let mut lines: Vec<(usize, [u8; 3])> = items
-        .iter()
-        .filter_map(|item| match item {
-            Item::Fill { shape, color } | Item::ClippedFill { shape, color, .. }
-                if (shape.rect.h * dpr).round() == thickness =>
-            {
-                let r = shape.rect;
-                let top = (r.y * dpr).round();
-                let cells: Vec<(f32, f32)> = glyphs
-                    .iter()
-                    .filter(|&&(x0, x1, base)| top - base == below && x0 < r.x + r.w && x1 > r.x)
-                    .map(|&(x0, x1, _)| (x0, x1))
-                    .collect();
-                let start = cells.iter().map(|c| c.0).fold(f32::INFINITY, f32::min);
-                let end = cells.iter().map(|c| c.1).fold(f32::NEG_INFINITY, f32::max);
-                assert!(
-                    cells.is_empty()
-                        || ((start - r.x).abs() < 0.01 && (end - r.x - r.w).abs() < 0.01),
-                    "underline {}..{} under glyphs {start}..{end}",
-                    r.x,
-                    r.x + r.w
-                );
-                (!cells.is_empty()).then_some((cells.len(), [color.r, color.g, color.b]))
-            }
-            _ => None,
-        })
-        .collect();
-    lines.sort();
-    lines
+        .collect()
+}
+
+fn skipped_runs(on: &Pixmap, off: &Pixmap, y: u32, left: i64, scan: (i64, i64)) -> Vec<(i64, i64)> {
+    let mut runs: Vec<(i64, i64)> = Vec::new();
+    for dx in scan.0..scan.1 {
+        let x = (left + dx) as u32;
+        if on.pixel(x, y) != off.pixel(x, y) {
+            continue;
+        }
+        match runs.last_mut() {
+            Some(run) if run.0 + run.1 == dx => run.1 += 1,
+            _ => runs.push((dx, 1)),
+        }
+    }
+    runs
 }
 
 #[test]
@@ -302,10 +351,13 @@ fn corl_underlines_draw_like_github() {
     )
     .unwrap();
     let dpr = measured["dpr"].as_f64().unwrap() as f32;
+    let limits = Limits::default();
     let mut checked = 0;
+    let mut wrong = Vec::new();
     for case in measured["cases"].as_array().unwrap() {
         let key = case["key"].as_str().unwrap();
         for (variant, spans) in case["variants"].as_object().unwrap() {
+            let at = format!("{key} {variant}");
             let (name, width) = variant.split_once('-').unwrap();
             let theme = if name == "dark" {
                 Theme::Dark
@@ -314,14 +366,7 @@ fn corl_underlines_draw_like_github() {
             };
             let width: f32 = width.parse().unwrap();
             let spans = spans.as_array().unwrap();
-            let shown = spans
-                .iter()
-                .flat_map(|s| s["lines"].as_array().unwrap())
-                .find(|l| l.get("below").is_some())
-                .unwrap();
-            let px = |field: &str| shown[field].as_f64().unwrap() as f32;
-            let (below, thickness) = (px("below"), px("thickness"));
-            let mut want: Vec<(usize, [u8; 3])> = spans
+            let want: Vec<(&Value, [u8; 3])> = spans
                 .iter()
                 .flat_map(|s| {
                     let c = |i: usize| s["color"][i].as_u64().unwrap() as u8;
@@ -330,11 +375,16 @@ fn corl_underlines_draw_like_github() {
                         .as_array()
                         .unwrap()
                         .iter()
-                        .map(move |l| (l["text"].as_str().unwrap().len(), color))
+                        .map(move |l| (l, color))
                 })
                 .collect();
-            want.sort();
-            let (items, warnings) = match key {
+            let shown = want
+                .iter()
+                .find(|(l, _)| l.get("below").is_some())
+                .unwrap()
+                .0;
+            let thickness = shown["thickness"].as_f64().unwrap() as f32;
+            let (list, warnings) = match key {
                 "markdown-block" => {
                     let out = render_markdown(
                         &fonts,
@@ -342,11 +392,12 @@ fn corl_underlines_draw_like_github() {
                         &Options {
                             dpr,
                             origin: Origin::MarkdownEndpoint,
+                            page_y: case["pageY"][variant].as_f64().unwrap() as f32,
                             ..Options::new(width, theme)
                         },
                     )
                     .unwrap();
-                    (out.list.items, out.report.warnings)
+                    (out.list, out.report.warnings)
                 }
                 _ => {
                     let path = case["path"].as_str().unwrap();
@@ -361,17 +412,294 @@ fn corl_underlines_draw_like_github() {
             };
             assert!(
                 coded(&warnings, WarningCode::UnknownElement).is_empty(),
-                "{key} {variant}"
+                "{at}"
             );
-            assert_eq!(
-                underlined_lines(&items, dpr, below, thickness),
-                want,
-                "{key} {variant}"
-            );
-            checked += 1;
+            let below = shown["below"].as_f64().unwrap() as f32;
+            let cells = glyph_cells(&list.items, dpr);
+            let advance = cells.iter().map(|c| c.1).fold(0.0, f32::max);
+            let got = underlines(&list.items, &cells, dpr, (below, thickness), 3.0 * advance);
+            assert_eq!(got.len(), want.len(), "{at}: underlined lines");
+            let mut bare = list.clone();
+            bare.items.retain(|i| {
+                !matches!(i, Item::Fill { shape, .. } | Item::ClippedFill { shape, .. }
+                    if got.iter().any(|l| l.top == shape.rect.y && l.pieces.contains(&(shape.rect.x, shape.rect.x + shape.rect.w))))
+            });
+            let on = rasterize(&fonts, &list, dpr, &limits).unwrap();
+            let off = rasterize(&fonts, &bare, dpr, &limits).unwrap();
+            for (line, (l, color)) in got.iter().zip(&want) {
+                let text = l["text"].as_str().unwrap();
+                let left = line.pieces[0].0;
+                let Some(&(_, advance, _)) = cells.iter().find(|c| (c.0 - left).abs() < 0.01)
+                else {
+                    wrong.push(format!(
+                        "{at} {text}: underline starts at {left}, off a glyph"
+                    ));
+                    continue;
+                };
+                let right = left + text.chars().count() as f32 * advance;
+                let end = line.pieces.last().unwrap().1;
+                if line.color != *color || end > right + 0.01 {
+                    wrong.push(format!(
+                        "{at} {text}: color {:?} ends at {end}, GitHub {color:?} ends at {right}",
+                        line.color
+                    ));
+                }
+                let Some(gaps) = l.get("inkGaps") else {
+                    continue;
+                };
+                let gaps: Vec<(i64, i64)> = gaps
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|g| (g[0].as_i64().unwrap(), g[1].as_i64().unwrap()))
+                    .collect();
+                let origin = (left * dpr).round() as i64;
+                let shown = ((line.shown * dpr).round() as i64 - origin)
+                    .min(l["scan"][1].as_i64().unwrap());
+                let scan = (l["scan"][0].as_i64().unwrap(), shown);
+                if scan.1 <= scan.0 {
+                    continue;
+                }
+                let gaps: Vec<(i64, i64)> = gaps
+                    .into_iter()
+                    .filter(|g| g.0 < shown)
+                    .map(|g| (g.0, g.1.min(shown - g.0)))
+                    .collect();
+                let y = (line.top * dpr).round() as u32;
+                let runs = skipped_runs(&on, &off, y, origin, scan);
+                let near = runs.len() == gaps.len()
+                    && runs
+                        .iter()
+                        .zip(&gaps)
+                        .all(|(r, g)| (r.0 - g.0).abs() <= 1 && (r.0 + r.1 - g.0 - g.1).abs() <= 1);
+                if !near {
+                    wrong.push(format!("{at} {text}: gaps {runs:?}, GitHub {gaps:?}"));
+                }
+                checked += 1;
+            }
         }
     }
-    assert_eq!(checked, 3 * 4);
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    assert_eq!(checked, 42);
+}
+
+fn cuts(runs: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    let mut out: Vec<(i64, i64)> = Vec::new();
+    for &(start, width) in runs {
+        match out.last_mut() {
+            Some(cut) if start - cut.1 <= 4 => cut.1 = start + width,
+            _ => out.push((start, start + width)),
+        }
+    }
+    out
+}
+
+#[test]
+fn underlines_skip_ink_where_chromium_does() {
+    let fonts = all_fonts();
+    let measured: Value = common::json("tests/fixtures/github/skip-ink-exceptions.json");
+    let dpr = measured["dpr"].as_f64().unwrap() as f32;
+    let limits = Limits::default();
+    let opts = Options {
+        dpr,
+        origin: Origin::MarkdownEndpoint,
+        ..Options::new(800.0, Theme::Light)
+    };
+    let mut wrong = Vec::new();
+    for s in measured["samples"].as_array().unwrap() {
+        let text = s["text"].as_str().unwrap();
+        let html = match s["kind"].as_str().unwrap() {
+            "pre" => format!(
+                r#"<div class="highlight highlight-text-md" dir="auto"><pre class="notranslate"><span class="pl-corl">{text}</span></pre></div>"#
+            ),
+            "h1" => format!(r#"<h1><a href="https://example.com/">{text}</a></h1>"#),
+            _ => format!(r#"<p><a href="https://example.com/">{text}</a></p>"#),
+        };
+        let thickness = if s["kind"] == "h1" { 4.0 } else { 2.0 };
+        let list = render_markdown(&fonts, &html, &opts).unwrap().list;
+        let cells = glyph_cells(&list.items, dpr);
+        let line = |i: &Item| match i {
+            Item::Fill { shape, .. } if (shape.rect.h * dpr).round() == thickness => {
+                Some(shape.rect)
+            }
+            _ => None,
+        };
+        let below = list
+            .items
+            .iter()
+            .filter_map(line)
+            .find_map(|r| {
+                let top = (r.y * dpr).round();
+                cells
+                    .iter()
+                    .find(|&&(x, advance, _)| x < r.x + r.w && x + advance.max(1.0) > r.x)
+                    .map(|c| top - c.2)
+            })
+            .unwrap();
+        let got = underlines(&list.items, &cells, dpr, (below, thickness), f32::INFINITY);
+        assert_eq!(got.len(), 1, "{text}");
+        let pieces = &got[0].pieces;
+        let x0 = pieces[0].0;
+        let x1 = match s["kind"].as_str().unwrap() {
+            "pre" => x0 + text.chars().count() as f32 * cells[0].1,
+            _ => pieces.last().unwrap().1,
+        };
+        let mut full = list.clone();
+        let mut drawn = None;
+        full.items.retain(|i| match i {
+            Item::Fill { shape, color }
+                if shape.rect.y == got[0].top
+                    && pieces.contains(&(shape.rect.x, shape.rect.x + shape.rect.w)) =>
+            {
+                drawn = Some((shape.rect, *color));
+                false
+            }
+            _ => true,
+        });
+        let (rect, color) = drawn.unwrap();
+        full.items.push(Item::Fill {
+            shape: Shape {
+                rect: Rect {
+                    x: x0,
+                    w: x1 - x0,
+                    ..rect
+                },
+                radii: Default::default(),
+            },
+            color,
+        });
+        let on = rasterize(&fonts, &list, dpr, &limits).unwrap();
+        let none = rasterize(&fonts, &full, dpr, &limits).unwrap();
+        let want: Vec<(i64, i64)> = s["holes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| (h[0].as_i64().unwrap(), h[1].as_i64().unwrap()))
+            .collect();
+        let left = (x0 * dpr).round() as i64;
+        let width = (x1 * dpr).round() as i64 - left;
+        let y = (got[0].top * dpr).round() as u32;
+        let mut runs: Vec<(i64, i64)> = Vec::new();
+        for dx in 0..width {
+            let x = (left + dx) as u32;
+            if on.pixel(x, y) == none.pixel(x, y) {
+                continue;
+            }
+            match runs.last_mut() {
+                Some(run) if run.0 + run.1 == dx => run.1 += 1,
+                _ => runs.push((dx, 1)),
+            }
+        }
+        let (runs, want) = (cuts(&runs), cuts(&want));
+        let near = runs.len() == want.len()
+            && runs
+                .iter()
+                .zip(&want)
+                .all(|(r, g)| (r.0 - g.0).abs() <= 1 && (r.1 - g.1).abs() <= 1);
+        if !near {
+            wrong.push(format!("{text}: cuts {runs:?}, Chromium {want:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn each_line_moves_the_skip_band_with_its_subpixel_top() {
+    let fonts = all_fonts();
+    let measured: Value = common::json("tests/fixtures/github/skip-ink-lines.json");
+    let lines = measured["lines"].as_u64().unwrap() as usize;
+    let mut wrong = Vec::new();
+    for case in measured["cases"].as_array().unwrap() {
+        let dpr = case["dpr"].as_f64().unwrap() as f32;
+        let text = case["text"].as_str().unwrap();
+        let kind = case["kind"].as_str().unwrap();
+        let html = if kind == "pre" {
+            let span = format!(r#"<span class="pl-corl">{text}</span>"#);
+            format!(
+                r#"<div class="highlight highlight-text-md" dir="auto"><pre class="notranslate">{}</pre></div>"#,
+                vec![span; lines].join("\n")
+            )
+        } else {
+            let link = format!(r#"<a href="https://example.com/">{text}</a>"#);
+            format!("<h4>{}</h4><p>Below.</p>", vec![link; lines].join("<br>"))
+        };
+        let opts = Options {
+            dpr,
+            origin: Origin::MarkdownEndpoint,
+            ..Options::new(800.0, Theme::Light)
+        };
+        let list = render_markdown(&fonts, &html, &opts).unwrap().list;
+        let mut rows: Vec<(Rect, Rgba)> = Vec::new();
+        let mut full = list.clone();
+        full.items.retain(|i| match i {
+            Item::Fill { shape, color } if shape.rect.h == 1.0 => {
+                let r = shape.rect;
+                match rows.iter_mut().find(|(row, _)| row.y == r.y) {
+                    Some((row, _)) => {
+                        let right = (row.x + row.w).max(r.x + r.w);
+                        row.x = row.x.min(r.x);
+                        row.w = right - row.x;
+                    }
+                    None => rows.push((r, *color)),
+                }
+                false
+            }
+            _ => true,
+        });
+        for &(rect, color) in &rows {
+            full.items.push(Item::Fill {
+                shape: Shape {
+                    rect,
+                    radii: Default::default(),
+                },
+                color,
+            });
+        }
+        let limits = Limits::default();
+        let on = rasterize(&fonts, &list, dpr, &limits).unwrap();
+        let none = rasterize(&fonts, &full, dpr, &limits).unwrap();
+        assert_eq!(rows.len(), lines, "{kind} at dpr {dpr}");
+        for ((rect, _), want) in rows.iter().zip(case["lines"].as_array().unwrap()) {
+            let left = (rect.x * dpr).round() as i64;
+            let right = ((rect.x + rect.w) * dpr).round() as i64;
+            let top = (rect.y * dpr).round() as u32;
+            let runs = (top..top + dpr as u32)
+                .map(|y| {
+                    let mut runs: Vec<(i64, i64)> = Vec::new();
+                    for x in left..right {
+                        if on.pixel(x as u32, y) == none.pixel(x as u32, y) {
+                            continue;
+                        }
+                        match runs.last_mut() {
+                            Some(run) if run.0 + run.1 == x - left => run.1 += 1,
+                            _ => runs.push((x - left, 1)),
+                        }
+                    }
+                    runs
+                })
+                .max_by_key(|runs| runs.iter().map(|r| r.1).sum::<i64>())
+                .unwrap();
+            let chromium: Vec<(i64, i64)> = want["holes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|h| (h[0].as_i64().unwrap(), h[1].as_i64().unwrap()))
+                .collect();
+            let (got, chromium) = (cuts(&runs), cuts(&chromium));
+            let near = got.len() == chromium.len()
+                && got
+                    .iter()
+                    .zip(&chromium)
+                    .all(|(g, c)| (g.0 - c.0).abs() <= 1 && (g.1 - c.1).abs() <= 1);
+            if !near {
+                wrong.push(format!(
+                    "{kind} at dpr {dpr}, top {}: cuts {got:?}, Chromium {chromium:?}",
+                    want["top"]
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]
@@ -435,9 +763,15 @@ fn dispatch_and_review_are_independent_facts() {
             vec![WarningCode::UnknownElement],
         ),
         (
-            "<details><summary>s</summary><p>x</p></details>",
-            "details",
+            r#"<p dir="auto"><kbd>x</kbd></p>"#,
+            "kbd",
             Dispatch::Fallback(WarningCode::UnsupportedElement),
+            vec![],
+        ),
+        (
+            r#"<details><summary>s</summary><p dir="auto"><kbd>x</kbd> <x-widget>y</x-widget></p></details>"#,
+            "x-widget",
+            Dispatch::Hidden,
             vec![],
         ),
         (

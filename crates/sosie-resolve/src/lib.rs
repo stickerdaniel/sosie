@@ -100,6 +100,10 @@ impl fmt::Display for FetchError {
 
 pub trait Fetch {
     fn fetch(&self, request: &Request) -> Result<Response, FetchError>;
+
+    fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
+        requests.iter().map(|r| self.fetch(r)).collect()
+    }
 }
 
 pub trait Cache {

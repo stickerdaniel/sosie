@@ -1117,7 +1117,7 @@ fn issue_header(
                 w: snapped.w + 2.0,
                 h: snapped.h + 2.0,
             },
-            radii: Radii::ellipse(rx + 1.0, ry + 1.0),
+            radii: Radii::ellipse(rx, ry).spread(1.0),
         },
         width: 1.0,
         color: chrome.avatar_ring,

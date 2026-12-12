@@ -62,6 +62,13 @@ impl Radii {
         }
     }
 
+    pub fn spread(self, s: f32) -> Radii {
+        self.map(|r| match r >= s {
+            true => r + s,
+            false => r + s * (1.0 + (r / s - 1.0).powi(3)),
+        })
+    }
+
     pub fn map(self, f: impl Fn(f32) -> f32) -> Radii {
         Radii {
             tl: self.tl.map(&f),

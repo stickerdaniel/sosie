@@ -3,11 +3,13 @@ mod common;
 use common::{all_fonts, json};
 use serde::Deserialize;
 use sosie_core::github::{render_comment, Comment, Instant, Options, Page, Role};
-use sosie_core::{rasterize, Limits, Theme};
+use sosie_core::{rasterize, DisplayList, Fonts, Item, Limits, Pixmap, Rect, Theme};
 
 const FIXTURE: &str = "tests/fixtures/github/avatar-ellipse.json";
 const DPR: f32 = 2.0;
 const ROW_TOLERANCE: f32 = 1.0;
+const RING_TOLERANCE: f32 = 0.03;
+const SPREAD: f32 = 1.0;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -23,10 +25,31 @@ struct Case {
     login: String,
     editor: Option<String>,
     labels: Vec<String>,
+    avatar: Size,
     rows: Vec<f32>,
+    ring: f32,
 }
 
-fn red_avatar() -> Vec<u8> {
+#[derive(Deserialize)]
+struct Size {
+    w: f32,
+}
+
+impl Case {
+    fn name(&self) -> String {
+        format!(
+            "{} {} by {:?} {:?}",
+            self.width, self.login, self.editor, self.labels
+        )
+    }
+}
+
+struct Avatar {
+    rows: Vec<f32>,
+    ring: f32,
+}
+
+fn red_png() -> Vec<u8> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, 24, 24);
     encoder.set_color(png::ColorType::Rgb);
@@ -38,12 +61,20 @@ fn red_avatar() -> Vec<u8> {
     out
 }
 
-fn red_rows(case: &Case, avatar: &[u8], created_at: Instant, now: Instant) -> Vec<f32> {
-    let fonts = all_fonts();
+fn device(v: f32) -> usize {
+    (v * DPR).max(0.0) as usize
+}
+
+fn pixel(pm: &Pixmap, x: usize, y: usize) -> &[u8] {
+    let i = (y * pm.width as usize + x) * 4;
+    &pm.rgba[i..i + 3]
+}
+
+fn render(fonts: &Fonts, case: &Case, png: &[u8], created_at: Instant, now: Instant) -> Avatar {
     let comment = Comment {
         page: Page::Issue,
         login: &case.login,
-        avatar: Some(avatar),
+        avatar: Some(png),
         created_at,
         now,
         badges: &case.labels,
@@ -53,7 +84,7 @@ fn red_rows(case: &Case, avatar: &[u8], created_at: Instant, now: Instant) -> Ve
         edited: case.editor.is_some(),
         editor: case.editor.as_deref(),
     };
-    let out = render_comment(&fonts, &comment, &Options::new(case.width, Theme::Light)).unwrap();
+    let out = render_comment(fonts, &comment, &Options::new(case.width, Theme::Light)).unwrap();
     let a = out
         .geometry
         .parts
@@ -61,16 +92,27 @@ fn red_rows(case: &Case, avatar: &[u8], created_at: Instant, now: Instant) -> Ve
         .find(|p| p.role == Role::Avatar)
         .unwrap()
         .rect;
-    let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
-    let px = |v: f32| (v * DPR).max(0.0) as usize;
-    let (x0, x1) = (px(a.x - 2.0), px(a.x + a.w + 2.0) + 1);
-    let (y0, y1) = (px(a.y - 2.0), px(a.y + a.h + 2.0) + 1);
-    let rows: Vec<f32> = (y0..y1)
+    let around = |r: Rect| (r.x - (a.x - 1.0)).abs() < 1.0 && (r.y - (a.y - 1.0)).abs() < 1.0;
+    let plain = DisplayList {
+        items: out
+            .list
+            .items
+            .iter()
+            .filter(|item| !matches!(item, Item::Border { shape, .. } if around(shape.rect)))
+            .cloned()
+            .collect(),
+        ..out.list.clone()
+    };
+    let raster = |list: &DisplayList| rasterize(fonts, list, DPR, &Limits::default()).unwrap();
+    let (pm, bare) = (raster(&out.list), raster(&plain));
+
+    let (x0, x1) = (device(a.x - 2.0), device(a.x + a.w + 2.0) + 1);
+    let rows: Vec<f32> = (device(a.y - 2.0)..device(a.y + a.h + 2.0) + 1)
         .map(|y| {
             (x0..x1)
                 .map(|x| {
-                    let i = (y * pm.width as usize + x) * 4;
-                    f32::from(pm.rgba[i].saturating_sub(pm.rgba[i + 1])) / 255.0
+                    let p = pixel(&pm, x, y);
+                    f32::from(p[0].saturating_sub(p[1])) / 255.0
                 })
                 .sum()
         })
@@ -80,30 +122,63 @@ fn red_rows(case: &Case, avatar: &[u8], created_at: Instant, now: Instant) -> Ve
         .iter()
         .rposition(|&n| n >= 0.05)
         .map_or(first, |i| i + 1);
-    rows[first..last].to_vec()
+
+    let ring = (device(a.y - 4.0)..device(a.y + a.h + 4.0))
+        .flat_map(|y| (device(a.x - 4.0)..device(a.x + a.w + 4.0)).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            let (p, q) = (pixel(&pm, x, y), pixel(&bare, x, y));
+            f32::from((0..3).map(|c| p[c].abs_diff(q[c])).max().unwrap()) / 255.0
+        })
+        .sum();
+    Avatar {
+        rows: rows[first..last].to_vec(),
+        ring,
+    }
+}
+
+fn each_case(check: impl Fn(&Case, &Avatar) -> Option<String>) {
+    let fixture: Fixture = json(FIXTURE);
+    let fonts = all_fonts();
+    let now = Instant::parse(&fixture.clock).unwrap();
+    let created_at = Instant::parse(&fixture.created_at).unwrap();
+    let png = red_png();
+    let failures: Vec<String> = fixture
+        .cases
+        .iter()
+        .filter_map(|case| check(case, &render(&fonts, case, &png, created_at, now)))
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
 fn a_shrunken_issue_avatar_clips_to_an_ellipse_like_github() {
-    let fixture: Fixture = json(FIXTURE);
-    let now = Instant::parse(&fixture.clock).unwrap();
-    let created_at = Instant::parse(&fixture.created_at).unwrap();
-    let avatar = red_avatar();
-    let mut failures = Vec::new();
-    for case in &fixture.cases {
-        let got = red_rows(case, &avatar, created_at, now);
+    each_case(|case, got| {
         let want = &case.rows;
-        let rows = got.len().max(want.len());
         let at = |v: &[f32], i: usize| v.get(i).copied().unwrap_or(0.0);
-        let off = (0..rows)
-            .filter(|&i| (at(&got, i) - at(want, i)).abs() > ROW_TOLERANCE)
+        let off = (0..got.rows.len().max(want.len()))
+            .filter(|&i| (at(&got.rows, i) - at(want, i)).abs() > ROW_TOLERANCE)
             .count();
-        if got.len().abs_diff(want.len()) > 1 || off > 0 {
-            failures.push(format!(
-                "{} {} by {:?} {:?}: {off} rows off by more than {ROW_TOLERANCE} px\n  sosie  {got:.2?}\n  github {want:.2?}",
-                case.width, case.login, case.editor, case.labels
-            ));
-        }
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+        (got.rows.len().abs_diff(want.len()) > 1 || off > 0).then(|| {
+            format!(
+                "{}: {off} rows off by more than {ROW_TOLERANCE} px\n  sosie  {:.2?}\n  github {want:.2?}",
+                case.name(),
+                got.rows
+            )
+        })
+    });
+}
+
+#[test]
+fn an_issue_avatar_ring_spreads_its_radii_like_a_css_box_shadow() {
+    each_case(|case, got| {
+        let spread = case.avatar.w < SPREAD;
+        (spread && (got.ring - case.ring).abs() > RING_TOLERANCE * case.ring).then(|| {
+            format!(
+                "{}: ring ink {:.2}, github {:.2}",
+                case.name(),
+                got.ring,
+                case.ring
+            )
+        })
+    });
 }

@@ -1,5 +1,5 @@
 {
- "source": "markdownHtml is the POST /markdown answer (mode gfm, context stickerdaniel/sosie-canary) for markdown. bodyHtml is the same answer in the form GitHub posts: tools/oracle/code-blocks.mjs adds the copy-content attribute and the classes to each div.highlight and wraps every other pre in div.snippet-clipboard-content, and first checks that form against every code block of the posted comments in tests/fixtures/github/markdown. tools/oracle/capture-code-blocks.sh puts each bodyHtml into the markdown-body of an issue comment (issues/16), a pull request comment and a pull request description (pull/17) on stickerdaniel/sosie-canary, read logged out in the reference image at dpr 2 per theme and viewport width, waits until GitHub has added one copy button per code block, and measures the blocks by getBoundingClientRect relative to that markdown-body.",
+ "source": "markdownHtml is the POST /markdown answer (mode gfm, context stickerdaniel/sosie-canary) for markdown. bodyHtml is the same answer in the form GitHub posts: tools/oracle/code-blocks.mjs adds the copy-content attribute and the classes to each div.highlight and wraps every other pre in div.snippet-clipboard-content, and first checks that form against every code block of the posted comments in tests/fixtures/github/markdown. tools/oracle/capture-code-blocks.sh puts each bodyHtml into the markdown-body of an issue comment (issues/16), a pull request comment and a pull request description (pull/17) on stickerdaniel/sosie-canary, read logged out in the reference image at native DPR 2 per theme and viewport width, waits until GitHub has added one copy button per code block, and measures the blocks by getBoundingClientRect relative to that markdown-body. Each batch starts and ends with an independent paragraph, list and summary control.",
  "cases": [
   {
    "key": "plain",
@@ -39,7 +39,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 123.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -95,7 +95,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 123.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -382,7 +382,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 102.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -424,7 +424,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 102.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -648,7 +648,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 103.5,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -690,7 +690,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 103.5,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -921,7 +921,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 123.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -977,7 +977,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 123.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -1278,7 +1278,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 126,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -1348,7 +1348,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 126,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -1705,7 +1705,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 89,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -1761,7 +1761,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 89,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -2055,7 +2055,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 103.5,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "div",
@@ -2111,7 +2111,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 103.5,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "div",
@@ -2426,7 +2426,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 171.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "ul",
@@ -2524,7 +2524,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 171.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "ul",
@@ -3014,7 +3014,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 139.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "blockquote",
@@ -3084,7 +3084,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 139.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "blockquote",
@@ -3440,7 +3440,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 106,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -3496,7 +3496,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 106,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -3790,7 +3790,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 123.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -3846,7 +3846,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 123.25,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "p",
@@ -4134,7 +4134,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 133,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -4176,7 +4176,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 133,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -4400,7 +4400,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 128.375,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -4442,7 +4442,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 128.375,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -4666,7 +4666,7 @@
      "light-800": {
       "bodyWidth": 454,
       "height": 128.375,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -4708,7 +4708,7 @@
      "dark-800": {
       "bodyWidth": 454,
       "height": 128.375,
-      "pageY": 0.25,
+      "pageY": 0,
       "blocks": [
        {
         "tag": "pre",
@@ -4893,6 +4893,440 @@
         "tag": "h3",
         "x": 0,
         "y": 106.5,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "key": "details-open",
+   "markdown": "<details open>\n<summary>More</summary>\n\n```\nline\n```\n\n</details>\n\n### After",
+   "markdownHtml": "<details open=\"\">\n<summary>More</summary>\n<pre class=\"notranslate\"><code class=\"notranslate\">line\n</code></pre>\n</details>\n<h3 dir=\"auto\">After</h3>",
+   "bodyHtml": "<details open=\"\">\n<summary>More</summary>\n<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"line\"><pre class=\"notranslate\"><code class=\"notranslate\">line\n</code></pre></div>\n</details>\n<h3 dir=\"auto\">After</h3>",
+   "github": {
+    "issue": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 132.125,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 324,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 454,
+      "height": 132.125,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 454,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 454,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 132.125,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 324,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 454,
+      "height": 132.125,
+      "pageY": 0,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 454,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 454,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 454,
+        "h": 21.875
+       }
+      ]
+     }
+    },
+    "pull": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 132.125,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 324,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 382,
+      "height": 132.125,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 382,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 132.125,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 324,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 382,
+      "height": 132.125,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 382,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     }
+    },
+    "description": {
+     "light-390": {
+      "bodyWidth": 324,
+      "height": 132.125,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 324,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "light-800": {
+      "bodyWidth": 382,
+      "height": 132.125,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 382,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 382,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-390": {
+      "bodyWidth": 324,
+      "height": 132.125,
+      "pageY": 0.953,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 324,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 324,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
+        "w": 324,
+        "h": 21.875
+       }
+      ]
+     },
+     "dark-800": {
+      "bodyWidth": 382,
+      "height": 132.125,
+      "pageY": 0.453,
+      "blocks": [
+       {
+        "tag": "details",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 86.25
+       },
+       {
+        "tag": "summary",
+        "x": 0,
+        "y": 0,
+        "w": 382,
+        "h": 21
+       },
+       {
+        "tag": "pre",
+        "x": 0,
+        "y": 21,
+        "w": 382,
+        "h": 49.25
+       },
+       {
+        "tag": "h3",
+        "x": 0,
+        "y": 110.25,
         "w": 382,
         "h": 21.875
        }

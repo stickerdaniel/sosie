@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BUILDS } from "./plugins/demo.ts";
+import { type Build, BUILDS } from "./plugins/demo.ts";
 
 const port = BUILDS.flag.port;
 const SERVED = /(served|pages)\.spec\.ts$/;
+const serve = ({ staged, port }: Build) =>
+  `wrangler pages dev ${staged} --ip 127.0.0.1 --port ${port} --inspector-port 0 --show-interactive-dev-session=false`;
 
 export default defineConfig({
   testDir: "tests",
@@ -17,14 +19,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `bun tests/stage.ts && wrangler pages dev ${BUILDS.flag.staged} --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`,
+      command: `bun tests/stage.ts && ${serve(BUILDS.flag)}`,
       url: `http://127.0.0.1:${port}/`,
       env: { WRANGLER_SEND_METRICS: "false" },
       reuseExistingServer: false,
       timeout: 60_000,
     },
     {
-      command: `until curl -sf http://127.0.0.1:${port}/ > /dev/null; do sleep 0.3; done; wrangler pages dev ${BUILDS.other.staged} --ip 127.0.0.1 --port ${BUILDS.other.port} --show-interactive-dev-session=false`,
+      command: `until curl -sf http://127.0.0.1:${port}/ > /dev/null; do sleep 0.3; done; ${serve(BUILDS.other)}`,
       url: `http://127.0.0.1:${BUILDS.other.port}/`,
       env: { WRANGLER_SEND_METRICS: "false" },
       reuseExistingServer: false,

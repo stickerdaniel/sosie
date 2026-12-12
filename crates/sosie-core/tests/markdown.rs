@@ -1909,3 +1909,285 @@ fn output_above_the_pixel_limit_fails() {
         "{got:?}"
     );
 }
+
+#[derive(Deserialize)]
+struct Permalinks {
+    cases: Vec<PermalinkCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermalinkCase {
+    key: String,
+    origin: String,
+    body_html: String,
+    github: BTreeMap<String, PermalinkPage>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermalinkPage {
+    body_width: f32,
+    #[serde(rename = "box")]
+    frame: PermalinkRect,
+    border: [u8; 3],
+    header: PermalinkHeader,
+    file: PermalinkText,
+    range: PermalinkRange,
+    rows: Vec<PermalinkRow>,
+    after: f32,
+    bullet: Option<PermalinkBullet>,
+}
+
+#[derive(Deserialize)]
+struct PermalinkBullet {
+    top: f32,
+    bottom: f32,
+}
+
+#[derive(Deserialize)]
+struct PermalinkRect {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+#[derive(Deserialize)]
+struct PermalinkHeader {
+    background: [u8; 3],
+}
+
+#[derive(Deserialize)]
+struct PermalinkText {
+    x: f32,
+    color: [u8; 3],
+    size: f32,
+}
+
+#[derive(Deserialize)]
+struct PermalinkRange {
+    text: String,
+    color: [u8; 3],
+    sha: PermalinkSha,
+}
+
+#[derive(Deserialize)]
+struct PermalinkSha {
+    color: [u8; 3],
+    size: f32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermalinkRow {
+    number_right: f32,
+    number_color: [u8; 3],
+    code_x: f32,
+    code_color: [u8; 3],
+}
+
+#[test]
+fn permalink_snippets_draw_like_github() {
+    let fonts = all_fonts();
+    let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");
+    let rgba = |[r, g, b]: [u8; 3]| Rgba { r, g, b, a: 255 };
+    let near = |a: f32, b: f32| (a - b).abs() <= 0.01;
+    let mut checked = 0;
+    for case in &fixture.cases {
+        for (variant, page) in &case.github {
+            let at = format!("{} {variant}", case.key);
+            let theme = if variant.starts_with("dark") {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            let opts = Options {
+                origin: match case.origin.as_str() {
+                    "posted" => Origin::Posted,
+                    _ => Origin::MarkdownEndpoint,
+                },
+                ..Options::new(page.body_width, theme)
+            };
+            let out = render_markdown(&fonts, &case.body_html, &opts)
+                .unwrap_or_else(|e| panic!("{at}: {e}"));
+            let lost: Vec<_> = out
+                .report
+                .warnings
+                .iter()
+                .filter(|w| w.code.impact() == Impact::Loss)
+                .collect();
+            assert!(lost.is_empty(), "{at}: {lost:?}");
+            let boxed = out
+                .geometry
+                .blocks
+                .iter()
+                .find(|b| b.tag == "div.Box")
+                .unwrap_or_else(|| panic!("{at}: no snippet box"));
+            let f = &page.frame;
+            assert!(
+                near(boxed.rect.x, f.x)
+                    && near(boxed.rect.y, f.y)
+                    && near(boxed.rect.w, f.w)
+                    && near(boxed.rect.h, f.h),
+                "{at}: sosie {:?}, GitHub {} {} {} {}",
+                boxed.rect,
+                f.x,
+                f.y,
+                f.w,
+                f.h
+            );
+            let after = out
+                .geometry
+                .blocks
+                .iter()
+                .find(|b| b.tag == "p" && b.rect.h > 0.0 && b.rect.y > f.y)
+                .unwrap_or_else(|| panic!("{at}: no paragraph after the snippet"));
+            assert!(
+                near(after.rect.y, page.after),
+                "{at}: next paragraph at {}, GitHub {}",
+                after.rect.y,
+                page.after
+            );
+            let lines = |tag: &str| -> Vec<(String, f32, f32)> {
+                out.geometry
+                    .texts
+                    .iter()
+                    .filter(|t| t.tag == tag)
+                    .flat_map(|t| &t.lines)
+                    .map(|l| (l.text.trim().to_string(), l.x, l.x + l.width))
+                    .collect()
+            };
+            let header = lines("p");
+            let range = header
+                .iter()
+                .find(|l| l.0 == page.range.text)
+                .unwrap_or_else(|| panic!("{at}: {header:?}"));
+            assert!(near(range.1, page.file.x), "{at}: range at {}", range.1);
+            let numbers = lines("td.blob-num");
+            let code = lines("td");
+            assert_eq!(numbers.len(), page.rows.len(), "{at}: line numbers");
+            assert_eq!(code.len(), page.rows.len(), "{at}: code lines");
+            for ((row, number), line) in page.rows.iter().zip(&numbers).zip(&code) {
+                assert!(
+                    near(number.2, row.number_right),
+                    "{at}: number {} ends at {}, GitHub {}",
+                    number.0,
+                    number.2,
+                    row.number_right
+                );
+                assert!(
+                    near(line.1, row.code_x),
+                    "{at}: code starts at {}, GitHub {}",
+                    line.1,
+                    row.code_x
+                );
+            }
+            let glyphs: BTreeSet<([u8; 3], u32)> = out
+                .list
+                .items
+                .iter()
+                .filter_map(|i| match i {
+                    Item::Glyphs { color, size, .. } => {
+                        Some(([color.r, color.g, color.b], (size * 100.0).round() as u32))
+                    }
+                    _ => None,
+                })
+                .collect();
+            let row = &page.rows[0];
+            for (what, color, size) in [
+                ("file link", page.file.color, page.file.size),
+                ("range", page.range.color, page.file.size),
+                ("sha", page.range.sha.color, page.range.sha.size),
+                ("line number", row.number_color, page.file.size),
+                ("code", row.code_color, page.file.size),
+            ] {
+                assert!(
+                    glyphs.contains(&(color, (size * 100.0).round() as u32)),
+                    "{at}: no {what} glyphs in {color:?} at {size} px"
+                );
+            }
+            let fills = |c: [u8; 3]| {
+                out.list.items.iter().any(|i| {
+                    matches!(i, Item::Fill { color, .. } | Item::Border { color, .. } if *color == rgba(c))
+                })
+            };
+            if let Some(bullet) = &page.bullet {
+                let discs: Vec<f32> = out
+                    .list
+                    .items
+                    .iter()
+                    .filter_map(|i| match i {
+                        Item::Fill { shape, .. }
+                            if shape.rect.x + shape.rect.w <= f.x
+                                && shape.radii.tl > 0.0
+                                && shape.rect.w < 8.0 =>
+                        {
+                            Some(shape.rect.y + shape.rect.h / 2.0)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let want = (bullet.top + bullet.bottom) / 2.0;
+                assert!(
+                    matches!(discs[..], [y] if (y - want).abs() <= 1.0),
+                    "{at}: bullet centers {discs:?}, GitHub {want}"
+                );
+            }
+            assert!(fills(page.border), "{at}: border {:?}", page.border);
+            assert!(
+                fills(page.header.background),
+                "{at}: header {:?}",
+                page.header.background
+            );
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 8);
+}
+
+#[test]
+fn a_permalink_snippet_paints_nothing_right_of_its_code_column() {
+    let fonts = all_fonts();
+    let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");
+    let case = &fixture.cases[0];
+    let html = format!("<blockquote>{}</blockquote>", case.body_html);
+    let opts = Options {
+        origin: Origin::Posted,
+        ..Options::new(324.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(out.report.clipped_lines > 0);
+    let snippet = out
+        .geometry
+        .blocks
+        .iter()
+        .find(|b| b.tag == "div.Box")
+        .unwrap()
+        .rect;
+    let rows = 2.0 * 20.0;
+    let bottom = snippet.y + snippet.h - 1.0;
+    let corner = 6.0;
+    let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+    let px = |v: f32| (v * DPR).round() as u32;
+    let page = [255, 255, 255, 255];
+    let border = [209, 217, 224, 255];
+    let inked: Vec<(u32, u32)> = (px(bottom - rows)..px(bottom - corner))
+        .flat_map(|y| (px(snippet.x + snippet.w - 1.0)..pm.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let i = ((y * pm.width + x) * 4) as usize;
+            let want = if x < px(snippet.x + snippet.w) {
+                border
+            } else {
+                page
+            };
+            pm.rgba[i..i + 4] != want
+        })
+        .collect();
+    assert!(
+        inked.is_empty(),
+        "{} pixels right of the code: {:?}",
+        inked.len(),
+        &inked[..inked.len().min(8)]
+    );
+}

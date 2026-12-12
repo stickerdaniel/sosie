@@ -460,7 +460,7 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block(),
     Entry::new("markdown-accessiblity-table", Drawn, FLOW).block(),
-    Entry::new("details", Drawn, TASK_FLOW)
+    Entry::new("details", Drawn, PROSE)
         .attrs(&[BLOCK_DIR, ("open", Value::Text)])
         .block(),
     Entry::new("summary", Drawn, &["details"])

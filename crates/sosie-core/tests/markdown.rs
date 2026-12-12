@@ -1315,6 +1315,96 @@ fn unsupported_blocks_in_cell_lists_keep_their_text_once() {
 }
 
 #[test]
+fn details_in_table_cells_size_and_paint_only_visible_content() {
+    let fonts = all_fonts();
+    for origin in [Origin::MarkdownEndpoint, Origin::Posted] {
+        let opts = Options {
+            origin,
+            ..Options::new(324.0, Theme::Light)
+        };
+        for (tag, height) in [("td", 35.0), ("th", 51.0)] {
+            let render = |open: &str, body: &str| {
+                let html = format!(
+                    r#"<markdown-accessiblity-table><table role="table"><tbody><tr><{tag}><details{open}><summary>Cell title</summary>{body}</details></{tag}></tr></tbody></table></markdown-accessiblity-table>"#
+                );
+                let out = render_markdown(&fonts, &html, &opts).unwrap();
+                assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+                out
+            };
+            let body = "<p>Hidden cell body</p>";
+            let closed = render("", body);
+            let open = render(" open", body);
+            let table = closed.geometry.blocks[0].rect;
+            assert_eq!(table.h, height);
+            assert_eq!(closed.list, render("", "<p></p>").list);
+            assert_eq!(open.geometry.blocks[0].rect.h, 72.0);
+            assert_eq!(open.geometry.texts[1].lines[0].text, "Hidden cell body");
+            let title_width = 14.828125 + closed.geometry.texts[0].lines[0].width;
+            assert_eq!(table.w, 28.0 + (title_width * 64.0).ceil() / 64.0);
+            for out in [&closed, &open] {
+                let line = &out.geometry.texts[0].lines[0];
+                assert_eq!(line.text, "Cell title");
+                let marker = out
+                    .list
+                    .items
+                    .iter()
+                    .find_map(|item| match item {
+                        Item::Polygons { polygons, .. } => Some(polygons[0][0][0]),
+                        _ => None,
+                    })
+                    .unwrap();
+                let space = out.geometry.blocks[0].rect.w - 28.0 - title_width;
+                let offset = if tag == "th" {
+                    (space * 32.0).floor() / 64.0
+                } else {
+                    0.0
+                };
+                assert_eq!(marker, 14.0 + offset);
+                assert_eq!(line.x - marker, 14.828125);
+            }
+        }
+    }
+}
+
+#[test]
+fn wrapped_summary_headings_follow_the_cell_alignment() {
+    let fonts = all_fonts();
+    let opts = Options::new(324.0, Theme::Light);
+    let title = "A summary heading long enough to wrap at the narrow width and at the wide width of the comment box";
+    for (tag, align, expected) in [
+        ("td", "", [14.0, 14.0, 14.0]),
+        ("th", "", [17.21875, 35.796875, 69.578125]),
+        ("td", " align=right", [20.4375, 57.59375, 125.171875]),
+    ] {
+        let html = format!(
+            "<table><tr><{tag}{align}><details><summary><h4 dir=auto>{title}</h4></summary></details></{tag}></tr></table>"
+        );
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let lines = &out.geometry.texts[0].lines;
+        assert_eq!(lines.len(), expected.len());
+        for (line, x) in lines.iter().zip(expected) {
+            assert!(
+                (line.x - x).abs() < 1.0 / 64.0,
+                "{tag}{align}: {} vs {x}",
+                line.x
+            );
+        }
+    }
+}
+
+#[test]
+fn a_summary_heading_wraps_inside_a_cell_list() {
+    let fonts = all_fonts();
+    let html = "<table><tr><td><ul><li><details><summary><h3>Release notes for the next stable version</h3></summary>Hidden</details></li></ul></td></tr></table>";
+    let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let title = &out.geometry.texts[0];
+    assert_eq!(title.tag, "summary");
+    assert_eq!(title.lines.len(), 2);
+    assert_eq!(title.lines[0].x, 42.0);
+}
+
+#[test]
 fn only_table_headers_keep_the_last_blocks_bottom_margin() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);

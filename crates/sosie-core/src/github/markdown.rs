@@ -5,6 +5,7 @@ use super::markup::{self, Expect, Root};
 use super::media::{Fetched, Media};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
+use super::skip_ink;
 use super::warning::WarningCode;
 use crate::chart::Theme;
 use crate::color::Rgba;
@@ -569,6 +570,7 @@ impl Underline {
     }
 }
 
+const INK_SKIP_INSET: f32 = 0.5;
 const INK_SKIP_MAX_DILATION: f32 = 13.0;
 
 pub(crate) fn underline_pieces(
@@ -577,15 +579,15 @@ pub(crate) fn underline_pieces(
     inline: usize,
     x: f32,
     (x0, x1): (f32, f32),
-    (top, thickness, baseline): (f32, f32, f32),
-    dpr: f32,
+    (offset, thickness): (f32, f32),
 ) -> Vec<(f32, f32)> {
-    let inset = 0.5 / dpr;
-    let band = (top + inset - baseline, top + thickness - inset - baseline);
-    let dilation = thickness.min(INK_SKIP_MAX_DILATION / dpr);
+    let band = (offset + INK_SKIP_INSET, offset + thickness - INK_SKIP_INSET);
+    let dilation = thickness.min(INK_SKIP_MAX_DILATION);
     let mut holes: Vec<(f32, f32)> = line
         .glyphs(inline)
-        .filter_map(|(face, size, g)| {
+        .filter(|&(.., c)| skip_ink::skips_ink(c))
+        .filter_map(|(face, size, g, _)| {
+            let band = (band.0 - g.y, band.1 - g.y);
             let (a, b) = crate::paint::intercept(fonts.face(face)?, g.id, size, band)?;
             Some((x + g.x + a - dilation, x + g.x + b + dilation))
         })
@@ -2981,8 +2983,7 @@ impl<'a> Engine<'a> {
                         seg.inline,
                         x,
                         (x + seg.x0, x + seg.x1),
-                        (top, thickness, origin),
-                        self.dpr,
+                        (u.gap(style.size, self.scale), style.size / 10.0),
                     ) {
                         self.items.push(Item::Fill {
                             shape: Shape {

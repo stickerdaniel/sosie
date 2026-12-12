@@ -110,6 +110,7 @@ struct Run {
     size: f32,
     color: Rgba,
     glyphs: Vec<GlyphPos>,
+    chars: Vec<char>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -168,11 +169,19 @@ pub struct TextLayout {
 }
 
 impl Line {
-    pub fn glyphs(&self, inline: usize) -> impl Iterator<Item = (FaceId, f32, &GlyphPos)> + '_ {
+    pub fn glyphs(
+        &self,
+        inline: usize,
+    ) -> impl Iterator<Item = (FaceId, f32, &GlyphPos, char)> + '_ {
         self.runs
             .iter()
             .filter(move |r| r.inline == inline)
-            .flat_map(|r| r.glyphs.iter().map(move |g| (r.face, r.size, g)))
+            .flat_map(|r| {
+                r.glyphs
+                    .iter()
+                    .zip(&r.chars)
+                    .map(move |(g, &c)| (r.face, r.size, g, c))
+            })
     }
 }
 
@@ -1268,6 +1277,7 @@ impl<'a> Para<'a> {
                 }
                 let mut x = shift + start;
                 let mut out = Vec::with_capacity(j - i);
+                let mut chars = Vec::with_capacity(j - i);
                 let mut after = 0.0;
                 for g in i..j {
                     let gl = &glyphs[g];
@@ -1283,6 +1293,7 @@ impl<'a> Para<'a> {
                         x: x + gl.dx,
                         y: -gl.dy,
                     });
+                    chars.extend(self.text[origin + gl.cluster as usize..].chars().next());
                     x += gl.adv;
                     if glyphs.get(g + 1).is_none_or(|h| h.cluster != gl.cluster) {
                         x -= after;
@@ -1295,6 +1306,7 @@ impl<'a> Para<'a> {
                     size: effective_size(st.size),
                     color: self.styles[span].color,
                     glyphs: out,
+                    chars,
                 });
                 i = j;
             }

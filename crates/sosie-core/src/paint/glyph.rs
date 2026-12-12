@@ -128,11 +128,11 @@ pub(crate) fn intercept(
         .font_ref()
         .outline_glyphs()
         .get(skrifa::GlyphId::new(glyph))?;
-    let mut pen = Band {
-        band,
-        start: (0.0, 0.0),
-        last: (0.0, 0.0),
-        span: None,
+    let mut pen = Gap {
+        band: (f64::from(band.0), f64::from(band.1)),
+        start: [0.0; 2],
+        last: [0.0; 2],
+        gap: (f64::MAX, f64::MIN),
     };
     outline
         .draw(
@@ -140,78 +140,135 @@ pub(crate) fn intercept(
             &mut pen,
         )
         .ok()?;
-    pen.span
+    let (left, right) = pen.gap;
+    (left < right).then_some((left as f32, right as f32))
 }
 
-struct Band {
-    band: (f32, f32),
-    start: (f32, f32),
-    last: (f32, f32),
-    span: Option<(f32, f32)>,
+struct Gap {
+    band: (f64, f64),
+    start: [f64; 2],
+    last: [f64; 2],
+    gap: (f64, f64),
 }
 
-const BAND_STEPS: usize = 16;
-
-impl Band {
-    fn include(&mut self, x: f32) {
-        self.span = Some(self.span.map_or((x, x), |(a, b)| (a.min(x), b.max(x))));
+impl Gap {
+    fn expand(&mut self, x: f64) {
+        self.gap = (self.gap.0.min(x), self.gap.1.max(x));
     }
 
-    fn line(&mut self, to: (f32, f32)) {
-        let from = std::mem::replace(&mut self.last, to);
-        let (lo, hi) = if from.1 <= to.1 {
-            (from, to)
-        } else {
-            (to, from)
-        };
+    fn segment(&mut self, points: &[[f64; 2]], crossings: impl Fn(f64) -> Vec<f64>) {
         let (top, bottom) = self.band;
-        if hi.1 < top || lo.1 > bottom {
+        let ys = points.iter().map(|p| p[1]);
+        let low = ys.clone().fold(f64::MAX, f64::min);
+        let high = ys.fold(f64::MIN, f64::max);
+        if !(top <= high && low <= bottom) {
             return;
         }
-        if hi.1 == lo.1 {
-            self.include(lo.0);
-            self.include(hi.0);
-            return;
+        for x in crossings(top).into_iter().chain(crossings(bottom)) {
+            self.expand(x);
         }
-        let at = |y: f32| lo.0 + (hi.0 - lo.0) * (y - lo.1) / (hi.1 - lo.1);
-        self.include(at(lo.1.max(top)));
-        self.include(at(hi.1.min(bottom)));
+        for p in points {
+            if top < p[1] && p[1] < bottom {
+                self.expand(p[0]);
+            }
+        }
     }
 
-    fn curve(&mut self, point: impl Fn(f32) -> (f32, f32)) {
-        for i in 1..=BAND_STEPS {
-            self.line(point(i as f32 / BAND_STEPS as f32));
-        }
+    fn line(&mut self, to: [f64; 2]) {
+        let from = std::mem::replace(&mut self.last, to);
+        self.segment(&[from, to], |y| {
+            let t = (y - from[1]) / (to[1] - from[1]);
+            if (0.0..1.0).contains(&t) {
+                vec![from[0] + t * (to[0] - from[0])]
+            } else {
+                Vec::new()
+            }
+        });
     }
 }
 
-impl OutlinePen for Band {
+fn unit_roots(coefficients: &[f64]) -> Vec<f64> {
+    let eval = |t: f64| coefficients.iter().fold(0.0, |acc, c| acc * t + c);
+    const STEPS: usize = 64;
+    let mut roots = Vec::new();
+    let mut a = 0.0;
+    for i in 1..=STEPS {
+        let b = i as f64 / STEPS as f64;
+        let (fa, fb) = (eval(a), eval(b));
+        if fa == 0.0 {
+            roots.push(a);
+        } else if fa * fb < 0.0 {
+            let (mut lo, mut hi) = (a, b);
+            for _ in 0..60 {
+                let mid = 0.5 * (lo + hi);
+                if (eval(lo) < 0.0) == (eval(mid) < 0.0) {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            roots.push(0.5 * (lo + hi));
+        }
+        if i == STEPS && fb == 0.0 {
+            roots.push(b);
+        }
+        a = b;
+    }
+    roots
+}
+
+impl OutlinePen for Gap {
     fn move_to(&mut self, x: f32, y: f32) {
-        self.start = (x, -y);
-        self.last = (x, -y);
+        self.start = [f64::from(x), -f64::from(y)];
+        self.last = self.start;
     }
     fn line_to(&mut self, x: f32, y: f32) {
-        self.line((x, -y));
+        self.line([f64::from(x), -f64::from(y)]);
     }
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
-        let (p0, p1, p2) = (self.last, (cx, -cy), (x, -y));
-        self.curve(|t| {
+        let p = [
+            self.last,
+            [f64::from(cx), -f64::from(cy)],
+            [f64::from(x), -f64::from(y)],
+        ];
+        self.last = p[2];
+        let at = |t: f64, k: usize| {
             let u = 1.0 - t;
-            (
-                u * u * p0.0 + 2.0 * u * t * p1.0 + t * t * p2.0,
-                u * u * p0.1 + 2.0 * u * t * p1.1 + t * t * p2.1,
-            )
+            u * u * p[0][k] + 2.0 * u * t * p[1][k] + t * t * p[2][k]
+        };
+        self.segment(&p, |y| {
+            let a = p[0][1] - 2.0 * p[1][1] + p[2][1];
+            let b = 2.0 * (p[1][1] - p[0][1]);
+            unit_roots(&[a, b, p[0][1] - y])
+                .into_iter()
+                .map(|t| at(t, 0))
+                .collect()
         });
     }
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        let (p0, p1, p2, p3) = (self.last, (cx0, -cy0), (cx1, -cy1), (x, -y));
-        self.curve(|t| {
+        let p = [
+            self.last,
+            [f64::from(cx0), -f64::from(cy0)],
+            [f64::from(cx1), -f64::from(cy1)],
+            [f64::from(x), -f64::from(y)],
+        ];
+        self.last = p[3];
+        let at = |t: f64, k: usize| {
             let u = 1.0 - t;
-            let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
-            (
-                a * p0.0 + b * p1.0 + c * p2.0 + d * p3.0,
-                a * p0.1 + b * p1.1 + c * p2.1 + d * p3.1,
-            )
+            u * u * u * p[0][k]
+                + 3.0 * u * u * t * p[1][k]
+                + 3.0 * u * t * t * p[2][k]
+                + t * t * t * p[3][k]
+        };
+        self.segment(&p, |y| {
+            let c = |k: usize| p[k][1];
+            let a = -c(0) + 3.0 * c(1) - 3.0 * c(2) + c(3);
+            let b = 3.0 * c(0) - 6.0 * c(1) + 3.0 * c(2);
+            let d = -3.0 * c(0) + 3.0 * c(1);
+            unit_roots(&[a, b, d, c(0) - y])
+                .into_iter()
+                .map(|t| at(t, 0))
+                .collect()
         });
     }
     fn close(&mut self) {

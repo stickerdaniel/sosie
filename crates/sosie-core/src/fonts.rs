@@ -26,6 +26,8 @@ pub enum Pack {
     MonoBoldItalic,
     ThaiWords,
     LaoWords,
+    KhmerWords,
+    BurmeseWords,
     Armenian,
     Bengali,
     Devanagari,
@@ -37,7 +39,7 @@ pub enum Pack {
 }
 
 impl Pack {
-    pub const LAZY: [Pack; 16] = [
+    pub const LAZY: [Pack; 18] = [
         Pack::Emoji,
         Pack::Cjk,
         Pack::Arabic,
@@ -46,6 +48,8 @@ impl Pack {
         Pack::MonoBoldItalic,
         Pack::ThaiWords,
         Pack::LaoWords,
+        Pack::KhmerWords,
+        Pack::BurmeseWords,
         Pack::Armenian,
         Pack::Bengali,
         Pack::Devanagari,
@@ -68,6 +72,8 @@ impl Pack {
             Pack::MonoBoldItalic => Some("assets/fonts/LiberationMono-BoldItalic.ttf"),
             Pack::ThaiWords => Some("assets/chromium/icu/thaidict.dict"),
             Pack::LaoWords => Some("assets/chromium/icu/laodict.dict"),
+            Pack::KhmerWords => Some("assets/chromium/icu/khmerdict.dict"),
+            Pack::BurmeseWords => Some("assets/chromium/icu/burmesedict.dict"),
             Pack::Armenian => Some("assets/fonts/NotoSansArmenian-Regular.ttf"),
             Pack::Bengali => Some("assets/fonts/NotoSansBengali-Regular.ttf"),
             Pack::Devanagari => Some("assets/fonts/NotoSansDevanagari-Regular.ttf"),
@@ -109,6 +115,8 @@ impl Pack {
                 match Language::of(c) {
                     Some(Language::Thai) => need(Pack::ThaiWords),
                     Some(Language::Lao) => need(Pack::LaoWords),
+                    Some(Language::Khmer) => need(Pack::KhmerWords),
+                    Some(Language::Burmese) => need(Pack::BurmeseWords),
                     None => {}
                 }
                 let pack = match scripts.get(c) {
@@ -619,7 +627,7 @@ pub(crate) struct WordList {
     language: Language,
 }
 
-pub(crate) static WORD_LISTS: [WordList; 2] = [
+pub(crate) static WORD_LISTS: [WordList; 4] = [
     WordList {
         file: "thaidict.dict",
         sha256: "ea47ae521cea65077bf047a75d1e9d28c495ec2f8cf4d2734fcb65a888229be9",
@@ -632,11 +640,23 @@ pub(crate) static WORD_LISTS: [WordList; 2] = [
         pack: Pack::LaoWords,
         language: Language::Lao,
     },
+    WordList {
+        file: "khmerdict.dict",
+        sha256: "583ef4cbb9bb4fe67f9e66e3a55257b3502ac894ab809bd36b8ea93196b67eb6",
+        pack: Pack::KhmerWords,
+        language: Language::Khmer,
+    },
+    WordList {
+        file: "burmesedict.dict",
+        sha256: "99f1b2afe6672bc495a872e85dd5ed2be5ffc4d9b8377deff2dbc18a2b4538e5",
+        pack: Pack::BurmeseWords,
+        language: Language::Burmese,
+    },
 ];
 
 pub struct Fonts {
     faces: Vec<Option<Face>>,
-    dictionaries: [Option<Dictionary>; 2],
+    dictionaries: [Option<Dictionary>; 4],
     wanted: Option<AtomicU32>,
 }
 
@@ -661,7 +681,7 @@ impl Fonts {
             .collect();
         Fonts {
             faces,
-            dictionaries: [None, None],
+            dictionaries: [None, None, None, None],
             wanted: None,
         }
     }

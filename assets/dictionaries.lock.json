@@ -16,6 +16,18 @@
    "pack": "lao-words",
    "bytes": 52112,
    "sha256": "528583dd3b7fb12ad703ce193d39a81d0147f776e8d2823d2eb8eaf30251b85e"
+  },
+  {
+   "file": "khmerdict.dict",
+   "pack": "khmer-words",
+   "bytes": 94240,
+   "sha256": "583ef4cbb9bb4fe67f9e66e3a55257b3502ac894ab809bd36b8ea93196b67eb6"
+  },
+  {
+   "file": "burmesedict.dict",
+   "pack": "burmese-words",
+   "bytes": 254448,
+   "sha256": "99f1b2afe6672bc495a872e85dd5ed2be5ffc4d9b8377deff2dbc18a2b4538e5"
   }
  ]
 }

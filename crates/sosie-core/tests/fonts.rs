@@ -129,7 +129,7 @@ fn dictionary_lock_pins_every_shipped_word_list() {
         assert_eq!(pack.file(), Some(e.file.as_str()));
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.dictionaries.len(), 2);
+    assert_eq!(lock.dictionaries.len(), 4);
 }
 
 #[test]

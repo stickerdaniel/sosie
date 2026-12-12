@@ -41,6 +41,8 @@
     "LiberationMono-BoldItalic.ttf": "the bold italic code font",
     "thaidict.dict": "the Thai word list",
     "laodict.dict": "the Lao word list",
+    "khmerdict.dict": "the Khmer word list",
+    "burmesedict.dict": "the Burmese word list",
     "NotoSansArmenian-Regular.ttf": "the Armenian font",
     "NotoSansBengali-Regular.ttf": "the Bengali font",
     "NotoSansDevanagari-Regular.ttf": "the Devanagari font",

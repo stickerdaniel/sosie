@@ -2872,21 +2872,27 @@ impl<'a> Engine<'a> {
             .and_then(markup::ratio)
             .unwrap_or((f64::from(natural.0), f64::from(natural.1)));
         let ratio = (across / down) as f32;
-        let tall = |w: f32| ((f64::from(w) * down / across * 64.0).floor() / 64.0) as f32;
+        let scaled = |length: f32, to: f64, from: f64| {
+            ((f64::from(length) * to / from * 64.0).floor() / 64.0) as f32
+        };
         let width = length("width").map(|v| v * self.scale);
         let height = length("height")
             .filter(|_| decl("height") != Some("auto"))
             .map(|v| v * self.scale);
         let (mut w, mut h) = match (width, height) {
             (Some(w), Some(h)) => (w, h),
-            (Some(w), None) => (w, tall(w)),
+            (Some(w), None) => (w, scaled(w, down, across)),
             (None, Some(h)) => (h * ratio, h),
             (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
         };
-        if decl("max-width") == Some("100%") && w > ctx.avail {
+        let picture = self.parent_name(id) == Some("picture") && !matches!(ctx.block, "th" | "td");
+        if (picture || decl("max-width") == Some("100%")) && w > ctx.avail {
             w = ctx.avail;
             if height.is_none() {
-                h = tall(w);
+                h = scaled(w, down, across);
+                if picture && width.is_none() {
+                    w = scaled(h, across, down);
+                }
             }
         }
         if let Some(m) = max_height.filter(|&m| h > m) {

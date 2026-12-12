@@ -149,6 +149,25 @@ fn a_themed_picture_draws_the_source_of_the_theme_being_drawn() {
     assert!(drawn(&out).is_empty());
 }
 
+#[test]
+fn a_themed_picture_fits_the_comment_body_without_growing_past_its_natural_size() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    for theme in [Theme::Light, Theme::Dark] {
+        for (width, expected) in [(294.0, (293.953125, 88.1875)), (454.0, (320.0, 96.0))] {
+            let opts = Options {
+                media: loaded(&f),
+                ..Options::new(width, theme)
+            };
+            let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+            assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+            let image = out.geometry.images[0];
+            let size = (f64::from(image.w), f64::from(image.h));
+            assert_eq!(size, expected, "{theme:?} at {width}");
+        }
+    }
+}
+
 fn image_rect(key: &str, width: f32) -> Rect {
     let fonts = all_fonts();
     let f = fixture(key);

@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "source": {
+  "chromium": "141.0.7390.37",
+  "icudtl": "5070de99fbd8a48378543511fb7a072f85bf36f94b4f4e1d420d54be1435d6f1"
+ },
+ "dictionaries": [
+  {
+   "file": "thaidict.dict",
+   "pack": "thai-words",
+   "bytes": 126144,
+   "sha256": "ea47ae521cea65077bf047a75d1e9d28c495ec2f8cf4d2734fcb65a888229be9"
+  },
+  {
+   "file": "laodict.dict",
+   "pack": "lao-words",
+   "bytes": 52112,
+   "sha256": "528583dd3b7fb12ad703ce193d39a81d0147f776e8d2823d2eb8eaf30251b85e"
+  }
+ ]
+}

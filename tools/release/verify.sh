@@ -23,7 +23,7 @@ if [ ${#entries[@]} -ne 1 ] || [ ! -d "${entries[0]}" ]; then
 fi
 top="${entries[0]}"
 bin="$top/sosie$exe"
-for f in "$bin" "$top/LICENSE" "$top/NOTICE"; do
+for f in "$bin" "$top/LICENSE" "$top/NOTICE" "$top/assets/chromium/icu/LICENSE"; do
   [ -f "$f" ] || fail "$archive: lacks ${f#"$top"/}"
 done
 [ -n "$(ls -A "$top/assets/fonts/licenses" 2>/dev/null)" ] || fail "$archive: lacks assets/fonts/licenses/"

@@ -1,4 +1,4 @@
-import init, { chart, Format, packs, register_font, render, SosieError, Theme } from "/pkg/sosie_web.js";
+import init, { chart, Format, packs, register_pack, render, SosieError, Theme } from "/pkg/sosie_web.js";
 import type { FormatName, Job, Outcome, Reply, Request, ThemeName, Warning } from "./protocol.ts";
 
 const THEMES: Record<ThemeName, Theme> = { light: Theme.Light, dark: Theme.Dark };
@@ -11,9 +11,10 @@ async function load(resolved: Uint8Array): Promise<string[]> {
   const files = packs(resolved);
   for (const file of files) {
     if (registered.has(file)) continue;
-    const response = await fetch(`/fonts/${file}`);
-    if (!response.ok) throw new Error(`/fonts/${file}: HTTP ${response.status}`);
-    register_font(new Uint8Array(await response.arrayBuffer()));
+    const url = `/${file.endsWith(".dict") ? "dictionaries" : "fonts"}/${file}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    register_pack(new Uint8Array(await response.arrayBuffer()));
     registered.add(file);
   }
   return files;

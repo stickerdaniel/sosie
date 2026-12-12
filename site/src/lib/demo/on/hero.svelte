@@ -14,7 +14,7 @@
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
-  import { errorCopy, FALLBACK_COPY, LIMIT_NOTICE, needsSignIn, resetsIn, REVIEW_NOTICE, warningLines } from "./copy.ts";
+  import { errorCopy, fallbackCopy, LIMIT_NOTICE, needsSignIn, resetsIn, REVIEW_NOTICE, warningLines } from "./copy.ts";
   import { accepted } from "./link.ts";
   import Reveal, { type Phase } from "./reveal.svelte";
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
@@ -39,6 +39,8 @@
     "NotoSansHebrew-Regular.ttf": "the Hebrew font",
     "LiberationMono-Italic.ttf": "the italic code font",
     "LiberationMono-BoldItalic.ttf": "the bold italic code font",
+    "thaidict.dict": "the Thai word list",
+    "laodict.dict": "the Lao word list",
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
   const QUIET = new Set(["url-unsupported"]);
@@ -128,7 +130,7 @@
       strip = { line: `Fetching from GitHub, ${requests(update.fetches)}`, short: requests(update.fetches), percent: Math.min(90, 70 + 4 * update.fetches) };
       said = "Fetching from GitHub";
     } else if (update.stage === "text") {
-      strip = { line: `Loading ${PACKS[update.pending[0]!]}`, short: "Fonts", percent: strip?.percent ?? 70 };
+      strip = { line: `Loading ${PACKS[update.pending[0]!]}`, short: update.pending.every((file) => file.endsWith(".dict")) ? "Words" : "Fonts", percent: strip?.percent ?? 70 };
       said = `Loading ${PACKS[update.pending[0]!]}`;
     } else if (update.stage === "pack") {
       strip = { line: `Loading ${PACKS[update.file]}, ${mb(update.loaded)} of ${mb(update.total)} MB`, short: `${mb(update.loaded)} of ${mb(update.total)} MB`, percent: Math.max(strip?.percent ?? 0, Math.round(70 + (24 * update.loaded) / update.total)) };
@@ -449,7 +451,7 @@
         {#if banner?.kind === "fallback" && !limited}
           <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
             <span class="text-accent"><Icon name="info" /></span>
-            <span class="min-w-0 flex-1">{FALLBACK_COPY[banner.fallback.reason]}</span>
+            <span class="min-w-0 flex-1">{fallbackCopy(banner.fallback)}</span>
             {#if link}
               <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
             {/if}

@@ -365,6 +365,23 @@ for (const { key, packs } of ITALIC_CODE) {
   });
 }
 
+const THAI_LAO: { resolved: unknown; width: number; png: Record<ThemeName, string> } = JSON.parse(read("crates/sosie-web/tests/thai-lao.json"));
+
+test("a fresh worker loads the Thai and Lao word lists and breaks their lines like the native binary", async ({ page }) => {
+  const errors = await open(page);
+  const input = JSON.stringify(THAI_LAO.resolved);
+  const file = test.info().outputPath("thai-lao.json");
+  writeFileSync(file, input);
+  expect(native(file, THAI_LAO.width)).toEqual(THAI_LAO.png);
+  const skip: Job = { kind: "render", input, theme: "light", format: "png", width: THAI_LAO.width, packs: "skip" };
+  expect(await run(page, skip)).toMatchObject({ ok: false, code: "pack-missing", trapped: false });
+  for (const theme of THEMES) {
+    const outcome = await run(page, job("render", input, theme, "png", THAI_LAO.width));
+    expect.soft(outcome, theme).toMatchObject({ ok: true, sha256: THAI_LAO.png[theme], packs: ["thaidict.dict", "laodict.dict"] });
+  }
+  expect(errors).toEqual([]);
+});
+
 const ARABIC = "مرحبا";
 const DIRECTIONS: readonly string[] = [
   JSON.parse(read("examples/comment/resolved.json")).body.html,

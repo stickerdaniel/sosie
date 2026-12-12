@@ -77,15 +77,18 @@ export const ERROR_COPY: Record<string, string> = {
   "module-failed": "The renderer could not load. Check your connection and try again.",
   "worker-failed": "The renderer stopped. Try again.",
   "png-invalid": "The image could not be shown.",
-  "pack-unknown": "The comment needs a font the site does not publish.",
-  "pack-missing": "The comment needs a font that did not load. Try again.",
+  "pack-unknown": "The comment needs a font or word list the site does not publish.",
+  "pack-missing": "The comment needs a font or word list that did not load. Try again.",
 };
 
-export const FALLBACK_COPY = {
-  "pack-failed": "The font for these characters could not be loaded, so the comment shows as text.",
-  "pack-invalid": "The font for these characters did not match its checksum, so the comment shows as text.",
-  "pack-stopped": "The font for these characters was not loaded, so the comment shows as text.",
+const FALLBACK_REASON = {
+  "pack-failed": "could not be loaded",
+  "pack-invalid": "did not match its checksum",
+  "pack-stopped": "was not loaded",
 } as const satisfies Record<Fallback["reason"], string>;
+
+export const fallbackCopy = ({ file, reason }: Pick<Fallback, "file" | "reason">): string =>
+  `The ${file.endsWith(".dict") ? "word list" : "font"} for these characters ${FALLBACK_REASON[reason]}, so the comment shows as text.`;
 
 export const CLIP_HINT = "Try Wide for a wider image.";
 

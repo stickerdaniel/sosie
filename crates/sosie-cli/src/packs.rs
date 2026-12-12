@@ -7,6 +7,8 @@ const HEBREW: &[u8] = include_bytes!("../../../assets/fonts/NotoSansHebrew-Regul
 const MONO_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/LiberationMono-Italic.ttf");
 const MONO_BOLD_ITALIC: &[u8] =
     include_bytes!("../../../assets/fonts/LiberationMono-BoldItalic.ttf");
+const THAI_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/thaidict.dict");
+const LAO_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/laodict.dict");
 
 pub fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, FontError> {
     let mut fonts = Fonts::new();
@@ -18,6 +20,8 @@ pub fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, FontError> {
             Pack::Hebrew => HEBREW,
             Pack::MonoItalic => MONO_ITALIC,
             Pack::MonoBoldItalic => MONO_BOLD_ITALIC,
+            Pack::ThaiWords => THAI_WORDS,
+            Pack::LaoWords => LAO_WORDS,
             Pack::Core => continue,
         };
         fonts.register_static(bytes)?;

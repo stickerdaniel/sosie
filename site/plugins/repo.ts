@@ -12,6 +12,7 @@ import { hero, ogImage, slotData } from "./slots.ts";
 type Licence = { title: string; path: string; text: string };
 
 const FONT_LICENCES = "assets/fonts/licenses";
+export const ICU_LICENCE = "assets/chromium/icu/LICENSE";
 const SITE_FONTS = [
   ["Sosie Sans, a subset of Mona Sans, site font", "site/src/lib/fonts/mona-sans-OFL.txt"],
   ["JetBrains Mono, site font", "site/src/lib/fonts/jetbrains-mono-OFL.txt"],
@@ -55,7 +56,7 @@ function licences(root: string): Licence[] {
     .sort()
     .map((name) => read(name.replace(/\.copyright$/, ""), `${FONT_LICENCES}/${name}`));
   const site = SITE_FONTS.map(([title, path]) => read(title, path));
-  return [read("Apache License 2.0", "LICENSE"), read("Notice", "NOTICE"), ...fonts, ...site];
+  return [read("Apache License 2.0", "LICENSE"), read("Notice", "NOTICE"), read("ICU and the Thai and Lao word lists", ICU_LICENCE), ...fonts, ...site];
 }
 
 export function licenceText(root: string): string {

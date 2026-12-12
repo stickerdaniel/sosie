@@ -81,19 +81,10 @@ fn side(s: &str) -> Side {
 }
 
 fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, Box<dyn Error>> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut fonts = Fonts::new();
-    for pack in packs {
-        let file = match pack {
-            Pack::Emoji => "NotoColorEmoji.ttf",
-            Pack::Cjk => "NotoSansCJK-Regular.ttc",
-            Pack::Arabic => "NotoSansArabic-Regular.ttf",
-            Pack::Hebrew => "NotoSansHebrew-Regular.ttf",
-            Pack::MonoItalic => "LiberationMono-Italic.ttf",
-            Pack::MonoBoldItalic => "LiberationMono-BoldItalic.ttf",
-            Pack::Core => continue,
-        };
-        fonts.register(std::fs::read(dir.join(file))?)?;
+    for asset in packs.into_iter().filter_map(Pack::asset) {
+        fonts.register(std::fs::read(root.join(asset))?)?;
     }
     Ok(fonts)
 }

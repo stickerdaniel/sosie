@@ -45,6 +45,11 @@ fn break_all_lines_start_where_chromium_starts_them_around_unicode_hyphens() {
     );
 }
 
+#[test]
+fn thai_and_lao_lines_start_where_chromium_starts_them() {
+    assert_lines_match("thai-lao-breaks.json", WordBreak::Normal, SANS, 16.0);
+}
+
 fn assert_lines_match(fixture: &str, word_break: WordBreak, family: &str, size: f32) {
     let capture: Capture = json(&format!("crates/sosie-core/tests/{fixture}"));
     let fonts = all_fonts();

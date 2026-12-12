@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PackFile } from "../src/lib/sosie/assets.ts";
+import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
+import { fallbackCopy } from "../src/lib/demo/on/copy.ts";
 import type { Progress, View } from "../src/lib/sosie/job.ts";
 import type { Setup, Summary } from "./demo/page.ts";
 import { expect, HELD, sequence, test, type Exchange, type Mock } from "./mock.ts";
@@ -11,6 +13,7 @@ const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "rende
 const EMOJI_TEXT = readFileSync(join(TRACES, "issue-comment-emoji.text.txt"), "utf8");
 const EMOJI_BYTES = JSON.parse(readFileSync("../assets/fonts.lock.json", "utf8")).fonts.find((f: { file: string }) => f.file === "NotoColorEmoji.ttf").bytes as number;
 const EMOJI: PackFile = "NotoColorEmoji.ttf";
+const THAI_LAO: { resolved: unknown; width: number; png: Record<View["theme"], string> } = JSON.parse(readFileSync("../crates/sosie-web/tests/thai-lao.json", "utf8"));
 const LIGHT: View = { theme: "light", width: 390 };
 const T0 = 1_800_000_000_000;
 const S0 = T0 / 1000;
@@ -115,6 +118,24 @@ test.describe("images", () => {
     expect(seen.at(-1)).toEqual({ stage: "render", view: LIGHT, at: expect.any(Number) });
     test.info().annotations.push({ type: "wasmBytes", description: `${browserName}: ${shown.wasmBytes}` });
     expect(shown.wasmBytes).toBeGreaterThan(0);
+  });
+
+  test("Thai and Lao text loads both word lists and draws the native binary's lines", async ({ page }) => {
+    test.setTimeout(60_000);
+    await open(page, { now: T0, frozen: true });
+    const resolved = JSON.stringify(THAI_LAO.resolved);
+    for (const theme of ["light", "dark"] as const) {
+      const drawn = await page.evaluate(([resolved, view]) => window.demoTest.seams.drawResolved(resolved, view), [resolved, { theme, width: THAI_LAO.width }] as const);
+      expect(drawn).toEqual({ kind: "image", sha256: THAI_LAO.png[theme], fetched: [ASSETS.packs["thaidict.dict"].url, ASSETS.packs["laodict.dict"].url] });
+    }
+  });
+
+  test("a Thai word list that fails to load shows the text with a word list notice", async ({ page }) => {
+    await open(page, { now: T0, frozen: true });
+    const resolved = JSON.stringify(THAI_LAO.resolved);
+    const drawn = await page.evaluate(([resolved, view]) => window.demoTest.seams.drawResolved(resolved, view, "thaidict.dict"), [resolved, { theme: "light", width: THAI_LAO.width }] as const);
+    expect(drawn.fetched).toEqual([ASSETS.packs["thaidict.dict"].url]);
+    expect(fallbackCopy(drawn.fallback!)).toBe("The word list for these characters could not be loaded, so the comment shows as text.");
   });
 
   test("the real clock reports the network time of the link in resolve.ms", async ({ page, mock }) => {

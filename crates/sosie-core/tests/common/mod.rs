@@ -5,23 +5,14 @@ pub mod gates;
 use serde::Deserialize;
 use sosie_core::{
     layout, Advances, Chart, Direction, DisplayList, FamilyList, Fonts, Inline, InlineBackground,
-    Item, Metric, OverflowWrap, Paragraph, Pixmap, Radii, Rect, Rgba, Shape, TextLayout, TextStyle,
-    WhiteSpace, WordBreak,
+    Item, Metric, OverflowWrap, Pack, Paragraph, Pixmap, Radii, Rect, Rgba, Shape, TextLayout,
+    TextStyle, WhiteSpace, WordBreak,
 };
 use std::path::{Path, PathBuf};
 
 pub const SANS: &str = r#""Mona Sans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji""#;
 pub const MONO: &str =
     r#"ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace"#;
-pub const LAZY_FONTS: [&str; 6] = [
-    "NotoColorEmoji.ttf",
-    "NotoSansCJK-Regular.ttc",
-    "NotoSansArabic-Regular.ttf",
-    "NotoSansHebrew-Regular.ttf",
-    "LiberationMono-Italic.ttf",
-    "LiberationMono-BoldItalic.ttf",
-];
-
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -37,10 +28,10 @@ pub fn json<T: for<'de> Deserialize<'de>>(rel: &str) -> T {
 
 pub fn all_fonts() -> Fonts {
     let mut fonts = Fonts::new();
-    for f in LAZY_FONTS {
+    for asset in Pack::LAZY.into_iter().filter_map(Pack::asset) {
         fonts
-            .register(read(&format!("assets/fonts/{f}")))
-            .unwrap_or_else(|e| panic!("{f}: {e}"));
+            .register(read(asset))
+            .unwrap_or_else(|e| panic!("{asset}: {e}"));
     }
     fonts
 }

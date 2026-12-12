@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { release } from "../plugins/readme.ts";
-import { installTabs } from "../plugins/repo.ts";
+import { ICU_LICENCE, installTabs } from "../plugins/repo.ts";
 import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { OPERATOR } from "../src/lib/legal.ts";
 import { PAGES } from "../src/lib/pages.ts";
-import { defaults, generate, load, verify } from "../scripts/renders.ts";
+import { defaults, generate, load, registerPacks, verify } from "../scripts/renders.ts";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
 import { BUILDS, variant } from "../plugins/demo.ts";
@@ -64,6 +64,7 @@ test("the build holds _headers, the home and 404 pages, the agent files and no t
   expect(llms.replace(WHEN_TO_USE, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
   const licences = readFileSync("build/licences.txt", "utf8");
   for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("src/lib/fonts", file), "utf8").trimEnd());
+  expect(licences).toContain(readFileSync(join(root, ICU_LICENCE), "utf8").trimEnd());
   for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\b(src=|type="application\/ld\+json"))[^>]*>/);
   expect(readFileSync("build/robots.txt", "utf8")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://sosie.page/sitemap.xml\n");
   const sitemap = readFileSync("build/sitemap.xml", "utf8");
@@ -122,7 +123,7 @@ test("the static hero links to the repository file that draws it", async ({ page
   expect(href?.startsWith(prefix), href ?? "no link").toBe(true);
   const input = readFileSync(join(root, href!.slice(prefix.length)));
   const sosie = await load(defaults().wasm);
-  for (const pack of sosie.packs(input)) sosie.register_font(readFileSync(join(root, "assets/fonts", pack)));
+  registerPacks(sosie, root, input);
   const rendered = sosie.render(input, sosie.Theme.Light, sosie.Format.Png, 1011);
   const bytes = Buffer.from(rendered.bytes);
   rendered.free();
@@ -210,7 +211,10 @@ test("each engine project lists the served spec files, and only the bench config
 });
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const fontLock: { fonts: Array<{ file: string; bytes: number; sha256: string }> } = JSON.parse(readFileSync(join(root, "assets/fonts.lock.json"), "utf8"));
+const lazyRows = [
+  ...JSON.parse(readFileSync(join(root, "assets/fonts.lock.json"), "utf8")).fonts,
+  ...JSON.parse(readFileSync(join(root, "assets/dictionaries.lock.json"), "utf8")).dictionaries,
+] as Array<{ file: string; bytes: number; sha256: string }>;
 
 function planned(wasm: string): Assets {
   const script = `import { defaults, plan } from "./scripts/demo.ts"; const p = await plan({ ...defaults(), wasm: ${JSON.stringify(wasm)} }); console.log(JSON.stringify(p.assets));`;
@@ -225,7 +229,7 @@ function glueCopy(): string {
   return dir;
 }
 
-test("build/demo holds exactly the files ASSETS names, each named by its own hash or its font lock row", () => {
+test("build/demo holds exactly the files ASSETS names, each named by its own hash or its lock row", () => {
   const files = readdirSync("build/demo").toSorted();
   const named = [ASSETS.worker, ASSETS.wasm.url, ...PACK_FILES.map((file) => ASSETS.packs[file].url)].map((url) => url.slice("/demo/".length));
   expect(files).toEqual(named.toSorted());
@@ -235,7 +239,7 @@ test("build/demo holds exactly the files ASSETS names, each named by its own has
   }
   expect(sha256(readFileSync(join("build", ASSETS.wasm.url)))).toBe(ASSETS.wasm.sha256);
   for (const file of PACK_FILES) {
-    const row = fontLock.fonts.find((font) => font.file === file)!;
+    const row = lazyRows.find((r) => r.file === file)!;
     const bytes = readFileSync(join("build", ASSETS.packs[file].url));
     expect({ bytes: bytes.length, sha256: sha256(bytes) }, file).toEqual({ bytes: row.bytes, sha256: row.sha256 });
     expect(ASSETS.packs[file]).toMatchObject({ bytes: row.bytes, sha256: row.sha256 });

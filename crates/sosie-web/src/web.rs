@@ -104,18 +104,6 @@ thread_local! {
     static SETS: RefCell<HashMap<Vec<Pack>, Rc<Fonts>>> = RefCell::new(HashMap::new());
 }
 
-fn file(pack: Pack) -> Option<&'static str> {
-    match pack {
-        Pack::Core => None,
-        Pack::Emoji => Some("NotoColorEmoji.ttf"),
-        Pack::Cjk => Some("NotoSansCJK-Regular.ttc"),
-        Pack::Arabic => Some("NotoSansArabic-Regular.ttf"),
-        Pack::Hebrew => Some("NotoSansHebrew-Regular.ttf"),
-        Pack::MonoItalic => Some("LiberationMono-Italic.ttf"),
-        Pack::MonoBoldItalic => Some("LiberationMono-BoldItalic.ttf"),
-    }
-}
-
 fn parse(json: &[u8]) -> Result<Resolved, SosieError> {
     Resolved::parse(json).map_err(|e| SosieError::new(e.code(), e))
 }
@@ -168,7 +156,7 @@ fn fonts_for(packs: Vec<Pack>) -> Result<Rc<Fonts>, SosieError> {
         let missing: Vec<_> = packs
             .iter()
             .filter(|p| !loaded.contains_key(p))
-            .filter_map(|p| file(*p))
+            .filter_map(|p| p.file())
             .collect();
         if missing.is_empty() {
             Ok(packs
@@ -204,13 +192,13 @@ pub fn text(resolved: &[u8]) -> Result<String, SosieError> {
 pub fn packs(resolved: &[u8]) -> Result<Vec<String>, SosieError> {
     Ok(needed(&parse(resolved)?)?
         .into_iter()
-        .filter_map(file)
+        .filter_map(Pack::file)
         .map(String::from)
         .collect())
 }
 
 #[wasm_bindgen]
-pub fn register_font(bytes: Vec<u8>) -> Result<(), SosieError> {
+pub fn register_pack(bytes: Vec<u8>) -> Result<(), SosieError> {
     let pack = Fonts::new().register(bytes.clone()).map_err(font_error)?;
     PACKS.with_borrow_mut(|loaded| {
         loaded.entry(pack).or_insert_with(|| Vec::leak(bytes));

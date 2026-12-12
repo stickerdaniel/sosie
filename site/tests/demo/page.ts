@@ -1,11 +1,12 @@
+import * as glue from "../../static/wasm/sosie_web.js";
 import { byPack, type Assets, type DemoUrl, type PackFile } from "../../src/lib/sosie/assets.ts";
 import { ASSETS } from "../../src/lib/sosie/assets.gen.ts";
 import { demo, type Demo, type Redrawn, type Shown } from "../../src/lib/sosie/client.ts";
-import { drawFirst, type Painter } from "../../src/lib/sosie/draw.ts";
+import { drawFirst, painter, type Painter } from "../../src/lib/sosie/draw.ts";
 import { loadPacks } from "../../src/lib/sosie/fonts.ts";
 import type { JobWorker } from "../../src/lib/sosie/cooldown.ts";
-import type { Drawn, FromWorker, Progress, ToWorker, View } from "../../src/lib/sosie/job.ts";
-import { loadModule } from "../../src/lib/sosie/load.ts";
+import { fields, type Drawn, type Fallback, type FromWorker, type Progress, type ToWorker, type View } from "../../src/lib/sosie/job.ts";
+import { loadModule, type Sosie } from "../../src/lib/sosie/load.ts";
 
 export type Setup = {
   now?: number;
@@ -321,6 +322,24 @@ const seams = {
       onProgress: () => undefined,
     });
     return { outcome, fetched };
+  },
+
+  async drawResolved(resolved: string, view: View, missing?: PackFile): Promise<{ kind: Drawn["kind"]; sha256?: string; code?: string; fallback?: Fallback; fetched: string[] }> {
+    const { sosie, memory } = await loadModule(() => Promise.resolve(glue satisfies Sosie), ASSETS.wasm.url);
+    const fetched: string[] = [];
+    const drawn = await drawFirst(painter(sosie, memory, (error) => fields(error, sosie)), new TextEncoder().encode(resolved), { view, assets: ASSETS }, {
+      fetch: (url, init) => {
+        fetched.push(url);
+        return missing && url === ASSETS.packs[missing].url ? Promise.resolve(new Response(null, { status: 404 })) : fetch(url, init);
+      },
+      digest: (bytes) => crypto.subtle.digest("SHA-256", bytes),
+      signal: new AbortController().signal,
+      phase: { value: "packs" },
+      progress: () => undefined,
+    });
+    if (drawn.kind === "image") return { kind: "image", sha256: hex(await crypto.subtle.digest("SHA-256", drawn.png)), fetched };
+    if (drawn.kind === "text") return { kind: "text", fallback: drawn.fallback, fetched };
+    return { kind: drawn.kind, code: drawn.error.code, fetched };
   },
 
   async lateCompile(): Promise<{ error: string; compileStarted: boolean; initialized: boolean }> {

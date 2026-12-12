@@ -1,5 +1,6 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
+use crate::fonts::Fonts;
 use icu_properties::props::LineBreak;
 use icu_properties::CodePointMapData;
 use icu_segmenter::{
@@ -7,6 +8,10 @@ use icu_segmenter::{
     LineSegmenterBorrowed,
 };
 use std::sync::OnceLock;
+
+mod dictionary;
+
+pub(crate) use dictionary::{Dictionary, Language};
 
 fn line_segmenter() -> &'static LineSegmenterBorrowed<'static> {
     static S: OnceLock<LineSegmenterBorrowed<'static>> = OnceLock::new();
@@ -29,19 +34,19 @@ fn ascii_break(bytes: &[u8], i: usize) -> bool {
     }
 }
 
-pub fn line_breaks(text: &str) -> Vec<usize> {
+pub fn line_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
     let mut out = Vec::new();
     if table_breaks(text, &mut out) {
         return out;
     }
     out.clear();
-    general_breaks(text, &mut out);
+    general_breaks(text, fonts, &mut out);
     out
 }
 
-pub fn break_all_breaks(text: &str) -> Vec<usize> {
+pub fn break_all_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
     let classes = CodePointMapData::<LineBreak>::new();
-    let mut out = line_breaks(text);
+    let mut out = line_breaks(text, fonts);
     let mut last = None;
     for (i, ch) in text.char_indices() {
         if matches!(ch, ' ' | '\t' | '\n') {
@@ -114,15 +119,12 @@ fn table_breaks(text: &str, out: &mut Vec<usize>) -> bool {
     true
 }
 
-fn general_breaks(text: &str, out: &mut Vec<usize>) {
+fn general_breaks(text: &str, fonts: &Fonts, out: &mut Vec<usize>) {
     use crate::blink_ascii::{FIRST, LAST};
     let len = text.len();
     let bytes = text.as_bytes();
     let in_table = |b: u8| (FIRST..=LAST).contains(&b);
-    let mut icu = line_segmenter()
-        .segment_str(text)
-        .filter(|&i| i > 0 && i < len)
-        .peekable();
+    let mut icu = segmenter_breaks(text, fonts).into_iter().peekable();
     let mut i = 1;
     while i < len {
         let (a, b) = (bytes[i - 1], bytes[i]);
@@ -146,6 +148,40 @@ fn general_breaks(text: &str, out: &mut Vec<usize>) {
         }
         i += 1;
     }
+}
+
+pub fn dictionary_restart(
+    text: &str,
+    fonts: &Fonts,
+    converged: impl Fn(usize) -> bool,
+) -> Option<(usize, Vec<usize>)> {
+    dictionary::restart(text, fonts, converged)
+}
+
+fn segmenter_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
+    let len = text.len();
+    let runs = dictionary::runs(text, fonts);
+    let mut runs = runs.into_iter().peekable();
+    let mut out = Vec::new();
+    for i in line_segmenter()
+        .segment_str(text)
+        .filter(|&i| i > 0 && i < len)
+    {
+        let mut joined = false;
+        while let Some((run, breaks)) = runs.next_if(|(run, _)| run.end <= i) {
+            joined = run.end == i;
+            out.extend(breaks);
+        }
+        if runs
+            .peek()
+            .is_some_and(|(run, _)| run.start < i || (joined && run.start == i))
+        {
+            continue;
+        }
+        out.push(i);
+    }
+    out.extend(runs.flat_map(|(_, breaks)| breaks));
+    out
 }
 
 fn joins_word_initial_hyphen(text: &str, i: usize, out: &[usize]) -> bool {
@@ -209,14 +245,14 @@ mod tests {
             let decided = table_breaks(text, &mut table);
             let general = {
                 let mut out = Vec::new();
-                general_breaks(text, &mut out);
+                general_breaks(text, &Fonts::new(), &mut out);
                 out
             };
             if decided {
                 assert_eq!(table, general, "disagreement on {text:?}");
             }
             assert_eq!(
-                line_breaks(text),
+                line_breaks(text, &Fonts::new()),
                 general,
                 "line_breaks disagrees on {text:?}"
             );
@@ -247,7 +283,7 @@ mod tests {
             let decided = table_breaks(text, &mut table);
             let general = {
                 let mut out = Vec::new();
-                general_breaks(text, &mut out);
+                general_breaks(text, &Fonts::new(), &mut out);
                 out
             };
             let ascii = text.is_ascii();
@@ -261,7 +297,7 @@ mod tests {
                 assert_eq!(table, general, "disagreement on {text:?}");
             }
             assert_eq!(
-                line_breaks(text),
+                line_breaks(text, &Fonts::new()),
                 general,
                 "line_breaks disagrees on {text:?}"
             );
@@ -272,7 +308,7 @@ mod tests {
     fn break_all_breaks_where_chromium_does_after_a_hebrew_letter() {
         for text in ["\u{5d0}|\u{5d0}", "\u{5d0}|\u{e01}", "\u{5d0}|\u{a7}"] {
             assert!(
-                break_all_breaks(text).contains(&3),
+                break_all_breaks(text, &Fonts::new()).contains(&3),
                 "no break-all break in {text:?}"
             );
         }

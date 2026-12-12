@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isPackFile, packSource } from "../src/lib/sosie/assets.ts";
 import { compare, images, LOCK, sha256, SLOTS, slots } from "../../tools/slots.mjs";
 
 type Lock = Record<string, string>;
@@ -21,7 +22,7 @@ interface Rendered {
 interface Module {
   initSync(options: { module: Uint8Array }): unknown;
   packs(resolved: Uint8Array): string[];
-  register_font(bytes: Uint8Array): void;
+  register_pack(bytes: Uint8Array): void;
   text(resolved: Uint8Array): string;
   render(resolved: Uint8Array, theme: number, format: number, width: number): Rendered;
   chart(metrics: Uint8Array, theme: number, format: number, width: number): Uint8Array;
@@ -39,7 +40,6 @@ export interface Options {
 }
 
 const SITE = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const FONTS = "assets/fonts";
 
 export const defaults = (): Options => ({
   root: resolve(SITE, ".."),
@@ -65,6 +65,13 @@ export function verify(dir: string, lock: Lock): string[] {
   return compare(lock, hashes(dir)).map((error) => `${dir}/${error}`);
 }
 
+export function registerPacks(sosie: Module, root: string, input: Uint8Array): void {
+  for (const pack of sosie.packs(input)) {
+    if (!isPackFile(pack)) throw new Error(`${pack} is no published pack`);
+    sosie.register_pack(readFileSync(join(root, packSource(pack))));
+  }
+}
+
 export async function generate(options: Options): Promise<number> {
   const sosie = await load(options.wasm);
   const list = options.list ?? slots(options.root, options.slots ?? SLOTS);
@@ -78,7 +85,7 @@ export async function generate(options: Options): Promise<number> {
       writeFileSync(join(options.out, file), sosie.chart(input, theme[name], format[encoding], width));
       continue;
     }
-    for (const pack of sosie.packs(input)) sosie.register_font(readFileSync(join(options.root, FONTS, pack)));
+    registerPacks(sosie, options.root, input);
     const rendered = sosie.render(input, theme[name], format[encoding], width);
     const { bytes, warnings } = rendered;
     rendered.free();

@@ -331,6 +331,7 @@ struct G {
     face: FaceId,
     level: u8,
     script: u16,
+    continues_grapheme: bool,
     space: bool,
     tab: bool,
     nl: bool,
@@ -671,9 +672,10 @@ impl<'a> Para<'a> {
                 _ => false,
             };
             let (ss, se) = span_ranges[span];
-            g.push(G {
+            let mut part = G {
                 start: a,
                 end: b,
+                continues_grapheme: false,
                 span,
                 face: if space || tab || nl || cr || atom || separator {
                     st.primary
@@ -691,7 +693,34 @@ impl<'a> Para<'a> {
                 pad_before: if a == ss { st.pad } else { 0.0 },
                 pad_after: if b == se { st.pad } else { 0.0 },
                 gap_before: 0.0,
-            });
+            };
+            let emoji = fonts.expect(part.face);
+            if emoji.is_emoji() {
+                for (offset, ch) in c.char_indices() {
+                    if is_default_ignorable(ch) || is_mark(ch) {
+                        continue;
+                    }
+                    let face = if emoji.covers(ch) {
+                        emoji.id
+                    } else if st.primary == emoji.id {
+                        fonts.primary(&FamilyList::default(), st.weight, st.italic)
+                    } else {
+                        st.primary
+                    };
+                    if part.face != face && offset > 0 {
+                        g.push(G {
+                            end: a + offset,
+                            pad_after: 0.0,
+                            ..part
+                        });
+                        part.start = a + offset;
+                        part.pad_before = 0.0;
+                        part.continues_grapheme = true;
+                    }
+                    part.face = face;
+                }
+            }
+            g.push(part);
         }
         let n = g.len();
         for (span, st) in styles.iter().enumerate() {
@@ -786,7 +815,10 @@ impl<'a> Para<'a> {
     fn shape_into(&self, a: usize, b: usize, glyphs: &mut Vec<shape::ShapedGlyph>) {
         let first = &self.g[a];
         let st = &self.styles[first.span];
-        let sub = &self.text[first.start..self.g[b - 1].end];
+        let mut sub = &self.text[first.start..self.g[b - 1].end];
+        if self.g.get(b).is_some_and(|g| g.continues_grapheme) {
+            sub = sub.trim_end_matches('\u{200d}');
+        }
         glyphs.clear();
         shape::shape(
             self.fonts.expect(first.face),

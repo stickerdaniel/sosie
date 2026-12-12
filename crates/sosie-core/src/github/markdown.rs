@@ -1063,9 +1063,7 @@ impl<'a> Engine<'a> {
         let mut spec = Spec::new("div");
         let mut edges = Edges::Plain;
         let in_list = !parent.lists.is_empty();
-        if matches!(parent.block, "td" | "th") && !self.cell_block(id)
-            || parent.in_cell && matches!(name, "table" | "markdown-accessiblity-table")
-        {
+        if parent.in_cell && !self.cell_block(id) {
             self.fallback(id, &ctx, x, w, flow)?;
             if zero_bottom {
                 flow.margin = 0.0;
@@ -1273,6 +1271,7 @@ impl<'a> Engine<'a> {
     fn cell_block(&self, id: NodeId) -> bool {
         match self.tree.name(id) {
             Some("p" | "pre") => true,
+            Some("li") => matches!(self.parent_name(id), Some("ul" | "ol")),
             Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
             Some("ul" | "ol") => true,
             Some("div") => self.code_wrapper(id),

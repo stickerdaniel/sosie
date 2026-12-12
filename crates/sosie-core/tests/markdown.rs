@@ -1265,6 +1265,55 @@ fn a_table_below_a_cell_is_flattened_once() {
 }
 
 #[test]
+fn unsupported_blocks_in_cell_lists_keep_their_text_once() {
+    let fonts = all_fonts();
+    let opts = Options {
+        origin: Origin::MarkdownEndpoint,
+        ..Options::new(454.0, Theme::Light)
+    };
+    for (tag, item, expected) in [
+        (
+            "h2",
+            "<h2>Heading across the table</h2>",
+            &["Heading across the table"][..],
+        ),
+        (
+            "blockquote",
+            "<p>Intro.</p><blockquote>\n<p>A quote within the list item.</p>\n</blockquote>",
+            &["Intro.", "A quote within the list item."][..],
+        ),
+        ("hr", "<p>First item.</p><hr>", &["First item."][..]),
+    ] {
+        let html = format!(
+            r#"<markdown-accessiblity-table><table role="table"><tbody><tr><td>
+<ul><li>{item}</li><li>Final item.</li></ul>
+</td><td>Neighbor</td></tr></tbody></table></markdown-accessiblity-table>"#
+        );
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let warnings: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .map(|w| (w.code, w.element.as_str()))
+            .collect();
+        assert_eq!(warnings, [(WarningCode::UnsupportedElement, tag)]);
+        let lines: Vec<_> = out
+            .geometry
+            .texts
+            .iter()
+            .flat_map(|t| &t.lines)
+            .map(|l| l.text.trim())
+            .collect();
+        assert_eq!(
+            lines,
+            [expected, &["Final item.", "Neighbor"]].concat(),
+            "{tag}"
+        );
+        assert!(!out.geometry.blocks.iter().any(|b| b.tag == tag));
+    }
+}
+
+#[test]
 fn a_loose_list_keeps_its_last_paragraph_margin_inside_the_cell() {
     let fonts = all_fonts();
     let html = "<table><tr><td><ul><li><p>First item.</p></li><li><p>Second item.</p></li>\

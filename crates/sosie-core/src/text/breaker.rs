@@ -451,8 +451,11 @@ impl<'b, 'a> Breaker<'b, 'a> {
         if end < ls + 2 {
             return None;
         }
-        let hyphen = matches!(&self.p.text[g[ls].start..g[ls].end], "-" | "\u{2010}");
-        if self.p.word_break == WordBreak::Normal && !hyphen {
+        let dash = self.p.text[g[ls].start..]
+            .chars()
+            .next()
+            .is_some_and(linebreak::dash);
+        if self.p.word_break == WordBreak::Normal && !dash {
             return None;
         }
         let a = g[ls].start;

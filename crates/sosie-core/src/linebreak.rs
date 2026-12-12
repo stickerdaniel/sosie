@@ -34,6 +34,22 @@ fn ascii_break(bytes: &[u8], i: usize) -> bool {
     }
 }
 
+fn chromium_class(ch: char) -> LineBreak {
+    match ch {
+        '+' => LineBreak::Alphabetic,
+        '\u{058a}' | '\u{05be}' | '\u{1400}' | '\u{2010}' | '\u{2e17}' | '\u{2e40}'
+        | '\u{2e5d}' | '\u{10ead}' => LineBreak::BreakAfter,
+        _ => CodePointMapData::<LineBreak>::new().get(ch),
+    }
+}
+
+pub fn dash(ch: char) -> bool {
+    matches!(
+        chromium_class(ch),
+        LineBreak::Hyphen | LineBreak::BreakAfter
+    )
+}
+
 pub fn line_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
     let mut out = Vec::new();
     if table_breaks(text, &mut out) {
@@ -45,19 +61,13 @@ pub fn line_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
 }
 
 pub fn break_all_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
-    let classes = CodePointMapData::<LineBreak>::new();
     let mut out = line_breaks(text, fonts);
     let mut last = None;
     for (i, ch) in text.char_indices() {
         if matches!(ch, ' ' | '\t' | '\n') {
             continue;
         }
-        let class = match ch {
-            '+' => LineBreak::Alphabetic,
-            '\u{058a}' | '\u{05be}' | '\u{1400}' | '\u{2010}' | '\u{2e17}' | '\u{2e40}'
-            | '\u{2e5d}' => LineBreak::BreakAfter,
-            _ => classes.get(ch),
-        };
+        let class = chromium_class(ch);
         if last.is_some_and(|last| break_all_after(last, class)) {
             out.push(i);
         }

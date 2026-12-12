@@ -1,0 +1,15559 @@
+{
+ "chromium": "141.0.7390.37",
+ "source": "sosie-ref:stage0, 14 px sans on 21 px lines, overflow-wrap: anywhere, word-break: normal, one width per distinct line split; lines where sosie before this change started a line after a dash differently from Chromium",
+ "cases": [
+  {
+   "text": "אבג–2024",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "–",
+    "2",
+    "0",
+    "2",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג–2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג–2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "–",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג–report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "–",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג–report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "–",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג–report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג–§next",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "–",
+    "§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג–§next",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "–",
+    "§n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג–§next",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "אבג–§next",
+   "width": 24,
+   "lines": [
+    "אבג",
+    "–",
+    "§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג–Översättning",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג–Översättning",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "–",
+    "Öve",
+    "rsät",
+    "tnin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג–แสดงผล",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "–",
+    "แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "אבג–แสดงผล",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "אבג–แสดงผล",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "–",
+    "แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג–123/456",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "–",
+    "1",
+    "2",
+    "3/",
+    "4",
+    "5",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג–123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג–123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "–",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג֊2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג֊2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "֊",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג֊report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "֊",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג֊report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "֊",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג֊report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג֊§next",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "֊",
+    "§n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג֊§next",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "אבג֊§next",
+   "width": 24,
+   "lines": [
+    "אבג",
+    "֊",
+    "§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג֊Översättning",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג֊Översättning",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "֊",
+    "Öve",
+    "rsät",
+    "tnin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג֊แสดงผล",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "אבג֊แสดงผล",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "֊",
+    "แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג֊123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג֊123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "֊",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג֊123/456",
+   "width": 30,
+   "lines": [
+    "אבג",
+    "֊",
+    "123/",
+    "456"
+   ]
+  },
+  {
+   "text": "אבג־2024",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "2",
+    "0",
+    "2",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג־2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג־2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "־",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג־report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג־report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג־report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג־§next",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג־§next",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "§n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג־§next",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "אבג־§next",
+   "width": 24,
+   "lines": [
+    "אבג",
+    "־",
+    "§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג־Översättning",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג־Översättning",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג־Översättning",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "־",
+    "Öve",
+    "rsät",
+    "tnin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג־แสดงผล",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "אבג־แสดงผล",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "אבג־แสดงผล",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "־",
+    "แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג־123/456",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "־",
+    "1",
+    "2",
+    "3/",
+    "4",
+    "5",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג־123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג־123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "־",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג᐀2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג᐀2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "᐀",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג᐀report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "᐀",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג᐀report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "᐀",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג᐀report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג᐀§next",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "᐀",
+    "§n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג᐀§next",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "אבג᐀§next",
+   "width": 24,
+   "lines": [
+    "אבג",
+    "᐀",
+    "§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג᐀Översättning",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג᐀Översättning",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "᐀",
+    "Öve",
+    "rsät",
+    "tnin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג᐀แสดงผล",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "אבג᐀แสดงผล",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "᐀",
+    "แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג᐀123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג᐀123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "᐀",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג᐀123/456",
+   "width": 30,
+   "lines": [
+    "אבג",
+    "᐀",
+    "123/",
+    "456"
+   ]
+  },
+  {
+   "text": "אבג⸗2024",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "2",
+    "0",
+    "2",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג⸗2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג⸗2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "⸗",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג⸗report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג⸗report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⸗report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג⸗§next",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג⸗§next",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "§n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⸗§next",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "אבג⸗§next",
+   "width": 24,
+   "lines": [
+    "אבג",
+    "⸗",
+    "§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג⸗Översättning",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⸗Översättning",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⸗Översättning",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "⸗",
+    "Öve",
+    "rsät",
+    "tnin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⸗แสดงผล",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "אבג⸗แสดงผล",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "אבג⸗แสดงผล",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "⸗",
+    "แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג⸗123/456",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⸗",
+    "1",
+    "2",
+    "3/",
+    "4",
+    "5",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג⸗123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג⸗123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "⸗",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג⹀2024",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "2",
+    "0",
+    "2",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג⹀2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג⹀2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "⹀",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג⹀report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג⹀report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⹀report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג⹀§next",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג⹀§next",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "§n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⹀§next",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "אבג⹀§next",
+   "width": 24,
+   "lines": [
+    "אבג",
+    "⹀",
+    "§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג⹀Översättning",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⹀Översättning",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⹀Översättning",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "⹀",
+    "Öve",
+    "rsät",
+    "tnin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⹀แสดงผล",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "אבג⹀แสดงผล",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "אבג⹀แสดงผล",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "⹀",
+    "แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג⹀123/456",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⹀",
+    "1",
+    "2",
+    "3/",
+    "4",
+    "5",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג⹀123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג⹀123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "⹀",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג⹝2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג⹝2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "⹝",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג⹝report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "⹝",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג⹝report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "⹝",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⹝report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג⹝§next",
+   "width": 16,
+   "lines": [
+    "א",
+    "בג",
+    "⹝",
+    "§n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⹝§next",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "אבג⹝§next",
+   "width": 24,
+   "lines": [
+    "אבג",
+    "⹝",
+    "§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "אבג⹝Översättning",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⹝Översättning",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "⹝",
+    "Öve",
+    "rsät",
+    "tnin",
+    "g"
+   ]
+  },
+  {
+   "text": "אבג⹝แสดงผล",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "אבג⹝แสดงผล",
+   "width": 26,
+   "lines": [
+    "אבג",
+    "⹝",
+    "แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג⹝123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג⹝123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "⹝",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג⹝123/456",
+   "width": 30,
+   "lines": [
+    "אבג",
+    "⹝",
+    "123/",
+    "456"
+   ]
+  },
+  {
+   "text": "humboldt‐́report",
+   "width": 14,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "humboldt‐́report",
+   "width": 15,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́r",
+    "e",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt‐́report",
+   "width": 17,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́r",
+    "ep",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt‐́report",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "‐́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "humboldt‐́report",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt‐́report",
+   "width": 27,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "humboldt‐́report",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "‐́repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 14,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 16,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́§",
+    "n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 17,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "‐́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 29,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "‐́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt‐́§next",
+   "width": 36,
+   "lines": [
+    "hum",
+    "boldt",
+    "‐́§nex",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 16,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 27,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́Öv",
+    "ers",
+    "ättn",
+    "ing"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 29,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́Öv",
+    "ersä",
+    "ttni",
+    "ng"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "‐́Öve",
+    "rsätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 37,
+   "lines": [
+    "hum",
+    "boldt",
+    "‐́Över",
+    "sättni",
+    "ng"
+   ]
+  },
+  {
+   "text": "humboldt‐́Översättning",
+   "width": 65,
+   "lines": [
+    "humboldt",
+    "‐́Översätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "humboldt‐́แสดงผล",
+   "width": 14,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt‐́แสดงผล",
+   "width": 17,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "‐́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt‐́แสดงผล",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "‐́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt‐́แสดงผล",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́แส",
+    "ดงผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt‐́แสดงผล",
+   "width": 30,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "‐́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "humboldt‐́แสดงผล",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "‐́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "report‐́report",
+   "width": 12,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "report‐́report",
+   "width": 14,
+   "lines": [
+    "re",
+    "p",
+    "o",
+    "rt",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "report‐́report",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "‐́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "report‐́report",
+   "width": 23,
+   "lines": [
+    "rep",
+    "ort",
+    "‐́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "report‐́report",
+   "width": 42,
+   "lines": [
+    "report",
+    "‐́repor",
+    "t"
+   ]
+  },
+  {
+   "text": "report‐́§next",
+   "width": 12,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "‐́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "report‐́§next",
+   "width": 13,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "‐́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "report‐́§next",
+   "width": 14,
+   "lines": [
+    "re",
+    "p",
+    "o",
+    "rt",
+    "‐́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "report‐́§next",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "‐́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "report‐́Översättning",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "‐́Ö",
+    "ver",
+    "sät",
+    "tni",
+    "ng"
+   ]
+  },
+  {
+   "text": "report‐́Översättning",
+   "width": 23,
+   "lines": [
+    "rep",
+    "ort",
+    "‐́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "report‐́Översättning",
+   "width": 42,
+   "lines": [
+    "report",
+    "‐́Över",
+    "sättni",
+    "ng"
+   ]
+  },
+  {
+   "text": "report‐́Översättning",
+   "width": 43,
+   "lines": [
+    "report",
+    "‐́Övers",
+    "ättnin",
+    "g"
+   ]
+  },
+  {
+   "text": "report‐́แสดงผล",
+   "width": 13,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "‐́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "report‐́แสดงผล",
+   "width": 14,
+   "lines": [
+    "re",
+    "p",
+    "o",
+    "rt",
+    "‐́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "report‐́แสดงผล",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "‐́แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "deploy‐́report",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "‐́r",
+    "e",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy‐́report",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "‐́r",
+    "ep",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy‐́report",
+   "width": 18,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "‐́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "deploy‐́report",
+   "width": 45,
+   "lines": [
+    "deploy",
+    "‐́repor",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy‐́§next",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "‐́§",
+    "n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy‐́§next",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "‐́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "deploy‐́Översättning",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "deploy‐́Översättning",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "deploy‐́Översättning",
+   "width": 18,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "deploy‐́Översättning",
+   "width": 45,
+   "lines": [
+    "deploy",
+    "‐́Övers",
+    "ättnin",
+    "g"
+   ]
+  },
+  {
+   "text": "deploy‐́Översättning",
+   "width": 48,
+   "lines": [
+    "deploy",
+    "‐́Övers",
+    "ättning"
+   ]
+  },
+  {
+   "text": "deploy‐́แสดงผล",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "‐́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "deploy‐́แสดงผล",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "‐́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "456‐́report",
+   "width": 12,
+   "lines": [
+    "4",
+    "5",
+    "6",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "456‐́report",
+   "width": 25,
+   "lines": [
+    "456",
+    "‐́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "456‐́report",
+   "width": 27,
+   "lines": [
+    "456",
+    "‐́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "456‐́§next",
+   "width": 12,
+   "lines": [
+    "4",
+    "5",
+    "6",
+    "‐́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "456‐́§next",
+   "width": 25,
+   "lines": [
+    "456",
+    "‐́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "456‐́Översättning",
+   "width": 25,
+   "lines": [
+    "456",
+    "‐́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "456‐́Översättning",
+   "width": 27,
+   "lines": [
+    "456",
+    "‐́Öv",
+    "ers",
+    "ättn",
+    "ing"
+   ]
+  },
+  {
+   "text": "456‐́แสดงผล",
+   "width": 25,
+   "lines": [
+    "456",
+    "‐́แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "456‐́แสดงผล",
+   "width": 26,
+   "lines": [
+    "456",
+    "‐́แส",
+    "ดงผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "John‐́report",
+   "width": 12,
+   "lines": [
+    "J",
+    "o",
+    "h",
+    "n",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "John‐́report",
+   "width": 13,
+   "lines": [
+    "Jo",
+    "h",
+    "n",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "John‐́report",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "‐́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "John‐́report",
+   "width": 30,
+   "lines": [
+    "John",
+    "‐́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "John‐́§next",
+   "width": 12,
+   "lines": [
+    "J",
+    "o",
+    "h",
+    "n",
+    "‐́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "John‐́§next",
+   "width": 13,
+   "lines": [
+    "Jo",
+    "h",
+    "n",
+    "‐́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "John‐́§next",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "‐́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "John‐́§next",
+   "width": 30,
+   "lines": [
+    "John",
+    "‐́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "John‐́Översättning",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "John‐́Översättning",
+   "width": 30,
+   "lines": [
+    "John",
+    "‐́Öv",
+    "ersä",
+    "ttni",
+    "ng"
+   ]
+  },
+  {
+   "text": "John‐́Översättning",
+   "width": 31,
+   "lines": [
+    "John",
+    "‐́Öve",
+    "rsätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "John‐́แสดงผล",
+   "width": 13,
+   "lines": [
+    "Jo",
+    "h",
+    "n",
+    "‐́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "John‐́แสดงผล",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "‐́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "John‐́แสดงผล",
+   "width": 30,
+   "lines": [
+    "John",
+    "‐́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "Übung‐́report",
+   "width": 12,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "Übung‐́report",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "‐́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "Übung‐́report",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "‐́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "Übung‐́report",
+   "width": 27,
+   "lines": [
+    "Üb",
+    "ung",
+    "‐́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "Übung‐́report",
+   "width": 45,
+   "lines": [
+    "Übung",
+    "‐́repor",
+    "t"
+   ]
+  },
+  {
+   "text": "Übung‐́§next",
+   "width": 12,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "‐́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "Übung‐́§next",
+   "width": 13,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "‐́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "Übung‐́§next",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "‐́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "Übung‐́§next",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "‐́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "Übung‐́Översättning",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "Übung‐́Översättning",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "‐́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "Übung‐́Översättning",
+   "width": 27,
+   "lines": [
+    "Üb",
+    "ung",
+    "‐́Öv",
+    "ers",
+    "ättn",
+    "ing"
+   ]
+  },
+  {
+   "text": "Übung‐́Översättning",
+   "width": 45,
+   "lines": [
+    "Übung",
+    "‐́Övers",
+    "ättnin",
+    "g"
+   ]
+  },
+  {
+   "text": "Übung‐́Översättning",
+   "width": 48,
+   "lines": [
+    "Übung",
+    "‐́Övers",
+    "ättning"
+   ]
+  },
+  {
+   "text": "Übung‐́แสดงผล",
+   "width": 13,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "‐́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "Übung‐́แสดงผล",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "‐́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "Übung‐́แสดงผล",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "‐́แส",
+    "ดงผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "אבג‐́2024",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‐́",
+    "2",
+    "0",
+    "2",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג‐́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‐́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג‐́2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‐́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג‐́123/456",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‐́",
+    "1",
+    "2",
+    "3/",
+    "4",
+    "5",
+    "6"
+   ]
+  },
+  {
+   "text": "אבג‐́123/456",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‐́",
+    "12",
+    "3/4",
+    "56"
+   ]
+  },
+  {
+   "text": "אבג‐́123/456",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‐́",
+    "123",
+    "/45",
+    "6"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́report",
+   "width": 12,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́report",
+   "width": 15,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́r",
+    "e",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́report",
+   "width": 17,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́r",
+    "ep",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́report",
+   "width": 18,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́report",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "‐́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́report",
+   "width": 35,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "‐́repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́§next",
+   "width": 12,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́§next",
+   "width": 13,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́§next",
+   "width": 16,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́§",
+    "n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́§next",
+   "width": 17,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́§next",
+   "width": 21,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́§next",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "‐́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́§next",
+   "width": 36,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "‐́§nex",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́Översättning",
+   "width": 16,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́Översättning",
+   "width": 18,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́Översättning",
+   "width": 21,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́Ö",
+    "ver",
+    "sät",
+    "tni",
+    "ng"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́Översättning",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "‐́Öve",
+    "rsätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́Översättning",
+   "width": 37,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "‐́Över",
+    "sättni",
+    "ng"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́แสดงผล",
+   "width": 13,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́แสดงผล",
+   "width": 17,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "‐́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "ការកាត់‐́แสดงผล",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "‐́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "humboldt-́report",
+   "width": 14,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "humboldt-́report",
+   "width": 15,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́r",
+    "e",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt-́report",
+   "width": 17,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́r",
+    "ep",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt-́report",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "-́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "humboldt-́report",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt-́report",
+   "width": 27,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "humboldt-́report",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "-́repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 14,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 16,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́§",
+    "n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 17,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "-́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 29,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "-́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "humboldt-́§next",
+   "width": 36,
+   "lines": [
+    "hum",
+    "boldt",
+    "-́§nex",
+    "t"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 16,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 27,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́Öv",
+    "ers",
+    "ättn",
+    "ing"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 29,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́Öv",
+    "ersä",
+    "ttni",
+    "ng"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "-́Öve",
+    "rsätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 37,
+   "lines": [
+    "hum",
+    "boldt",
+    "-́Över",
+    "sättni",
+    "ng"
+   ]
+  },
+  {
+   "text": "humboldt-́Översättning",
+   "width": 65,
+   "lines": [
+    "humboldt",
+    "-́Översätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "humboldt-́แสดงผล",
+   "width": 14,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt-́แสดงผล",
+   "width": 17,
+   "lines": [
+    "h",
+    "u",
+    "m",
+    "b",
+    "ol",
+    "dt",
+    "-́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt-́แสดงผล",
+   "width": 18,
+   "lines": [
+    "hu",
+    "m",
+    "bo",
+    "ldt",
+    "-́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt-́แสดงผล",
+   "width": 26,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́แส",
+    "ดงผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "humboldt-́แสดงผล",
+   "width": 30,
+   "lines": [
+    "hu",
+    "mb",
+    "oldt",
+    "-́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "humboldt-́แสดงผล",
+   "width": 35,
+   "lines": [
+    "hum",
+    "boldt",
+    "-́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "report-́report",
+   "width": 12,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "report-́report",
+   "width": 14,
+   "lines": [
+    "re",
+    "p",
+    "o",
+    "rt",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "report-́report",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "-́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "report-́report",
+   "width": 23,
+   "lines": [
+    "rep",
+    "ort",
+    "-́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "report-́report",
+   "width": 42,
+   "lines": [
+    "report",
+    "-́repor",
+    "t"
+   ]
+  },
+  {
+   "text": "report-́§next",
+   "width": 12,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "-́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "report-́§next",
+   "width": 13,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "-́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "report-́§next",
+   "width": 14,
+   "lines": [
+    "re",
+    "p",
+    "o",
+    "rt",
+    "-́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "report-́§next",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "-́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "report-́Översättning",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "-́Ö",
+    "ver",
+    "sät",
+    "tni",
+    "ng"
+   ]
+  },
+  {
+   "text": "report-́Översättning",
+   "width": 23,
+   "lines": [
+    "rep",
+    "ort",
+    "-́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "report-́Översättning",
+   "width": 42,
+   "lines": [
+    "report",
+    "-́Över",
+    "sättni",
+    "ng"
+   ]
+  },
+  {
+   "text": "report-́Översättning",
+   "width": 43,
+   "lines": [
+    "report",
+    "-́Övers",
+    "ättnin",
+    "g"
+   ]
+  },
+  {
+   "text": "report-́แสดงผล",
+   "width": 13,
+   "lines": [
+    "r",
+    "e",
+    "p",
+    "o",
+    "rt",
+    "-́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "report-́แสดงผล",
+   "width": 14,
+   "lines": [
+    "re",
+    "p",
+    "o",
+    "rt",
+    "-́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "report-́แสดงผล",
+   "width": 22,
+   "lines": [
+    "rep",
+    "ort",
+    "-́แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "deploy-́report",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "-́r",
+    "e",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy-́report",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "-́r",
+    "ep",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy-́report",
+   "width": 18,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "-́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "deploy-́report",
+   "width": 45,
+   "lines": [
+    "deploy",
+    "-́repor",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy-́§next",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "-́§",
+    "n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "deploy-́§next",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "-́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "deploy-́Översättning",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "deploy-́Översättning",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "deploy-́Översättning",
+   "width": 18,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "deploy-́Översättning",
+   "width": 45,
+   "lines": [
+    "deploy",
+    "-́Övers",
+    "ättnin",
+    "g"
+   ]
+  },
+  {
+   "text": "deploy-́Översättning",
+   "width": 48,
+   "lines": [
+    "deploy",
+    "-́Övers",
+    "ättning"
+   ]
+  },
+  {
+   "text": "deploy-́แสดงผล",
+   "width": 16,
+   "lines": [
+    "d",
+    "e",
+    "pl",
+    "oy",
+    "-́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "deploy-́แสดงผล",
+   "width": 17,
+   "lines": [
+    "de",
+    "pl",
+    "oy",
+    "-́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "456-́report",
+   "width": 12,
+   "lines": [
+    "4",
+    "5",
+    "6",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "456-́report",
+   "width": 25,
+   "lines": [
+    "456",
+    "-́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "456-́report",
+   "width": 27,
+   "lines": [
+    "456",
+    "-́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "456-́§next",
+   "width": 12,
+   "lines": [
+    "4",
+    "5",
+    "6",
+    "-́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "456-́§next",
+   "width": 25,
+   "lines": [
+    "456",
+    "-́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "456-́Översättning",
+   "width": 25,
+   "lines": [
+    "456",
+    "-́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "456-́Översättning",
+   "width": 27,
+   "lines": [
+    "456",
+    "-́Öv",
+    "ers",
+    "ättn",
+    "ing"
+   ]
+  },
+  {
+   "text": "456-́แสดงผล",
+   "width": 25,
+   "lines": [
+    "456",
+    "-́แส",
+    "ดง",
+    "ผล"
+   ]
+  },
+  {
+   "text": "456-́แสดงผล",
+   "width": 26,
+   "lines": [
+    "456",
+    "-́แส",
+    "ดงผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "John-́report",
+   "width": 12,
+   "lines": [
+    "J",
+    "o",
+    "h",
+    "n",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "John-́report",
+   "width": 13,
+   "lines": [
+    "Jo",
+    "h",
+    "n",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "John-́report",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "-́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "John-́report",
+   "width": 30,
+   "lines": [
+    "John",
+    "-́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "John-́§next",
+   "width": 12,
+   "lines": [
+    "J",
+    "o",
+    "h",
+    "n",
+    "-́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "John-́§next",
+   "width": 13,
+   "lines": [
+    "Jo",
+    "h",
+    "n",
+    "-́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "John-́§next",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "-́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "John-́§next",
+   "width": 30,
+   "lines": [
+    "John",
+    "-́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "John-́Översättning",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "John-́Översättning",
+   "width": 30,
+   "lines": [
+    "John",
+    "-́Öv",
+    "ersä",
+    "ttni",
+    "ng"
+   ]
+  },
+  {
+   "text": "John-́Översättning",
+   "width": 31,
+   "lines": [
+    "John",
+    "-́Öve",
+    "rsätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "John-́แสดงผล",
+   "width": 13,
+   "lines": [
+    "Jo",
+    "h",
+    "n",
+    "-́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "John-́แสดงผล",
+   "width": 18,
+   "lines": [
+    "Jo",
+    "hn",
+    "-́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "John-́แสดงผล",
+   "width": 30,
+   "lines": [
+    "John",
+    "-́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "Übung-́report",
+   "width": 12,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "Übung-́report",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "-́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "Übung-́report",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "-́re",
+    "por",
+    "t"
+   ]
+  },
+  {
+   "text": "Übung-́report",
+   "width": 27,
+   "lines": [
+    "Üb",
+    "ung",
+    "-́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "Übung-́report",
+   "width": 45,
+   "lines": [
+    "Übung",
+    "-́repor",
+    "t"
+   ]
+  },
+  {
+   "text": "Übung-́§next",
+   "width": 12,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "-́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "Übung-́§next",
+   "width": 13,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "-́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "Übung-́§next",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "-́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "Übung-́§next",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "-́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "Übung-́Översättning",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "Übung-́Översättning",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "-́Öv",
+    "ers",
+    "ätt",
+    "nin",
+    "g"
+   ]
+  },
+  {
+   "text": "Übung-́Översättning",
+   "width": 27,
+   "lines": [
+    "Üb",
+    "ung",
+    "-́Öv",
+    "ers",
+    "ättn",
+    "ing"
+   ]
+  },
+  {
+   "text": "Übung-́Översättning",
+   "width": 45,
+   "lines": [
+    "Übung",
+    "-́Övers",
+    "ättnin",
+    "g"
+   ]
+  },
+  {
+   "text": "Übung-́Översättning",
+   "width": 48,
+   "lines": [
+    "Übung",
+    "-́Övers",
+    "ättning"
+   ]
+  },
+  {
+   "text": "Übung-́แสดงผล",
+   "width": 13,
+   "lines": [
+    "Ü",
+    "b",
+    "u",
+    "n",
+    "g",
+    "-́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "Übung-́แสดงผล",
+   "width": 18,
+   "lines": [
+    "Ü",
+    "bu",
+    "ng",
+    "-́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "Übung-́แสดงผล",
+   "width": 26,
+   "lines": [
+    "Üb",
+    "ung",
+    "-́แส",
+    "ดงผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "ការកាត់-́report",
+   "width": 12,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́r",
+    "e",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "ការកាត់-́report",
+   "width": 15,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́r",
+    "e",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់-́report",
+   "width": 17,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́r",
+    "ep",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់-́report",
+   "width": 18,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "ការកាត់-́report",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "-́rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "ការកាត់-́report",
+   "width": 35,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "-́repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "ការកាត់-́§next",
+   "width": 12,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́§",
+    "n",
+    "e",
+    "x",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់-́§next",
+   "width": 13,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́§",
+    "n",
+    "e",
+    "xt"
+   ]
+  },
+  {
+   "text": "ការកាត់-́§next",
+   "width": 16,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́§",
+    "n",
+    "ex",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់-́§next",
+   "width": 17,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́§",
+    "ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "ការកាត់-́§next",
+   "width": 21,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́§n",
+    "ext"
+   ]
+  },
+  {
+   "text": "ការកាត់-́§next",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "-́§ne",
+    "xt"
+   ]
+  },
+  {
+   "text": "ការកាត់-́§next",
+   "width": 36,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "-́§nex",
+    "t"
+   ]
+  },
+  {
+   "text": "ការកាត់-́Översättning",
+   "width": 16,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ät",
+    "tn",
+    "in",
+    "g"
+   ]
+  },
+  {
+   "text": "ការកាត់-́Översättning",
+   "width": 18,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́Ö",
+    "ve",
+    "rs",
+    "ätt",
+    "ni",
+    "ng"
+   ]
+  },
+  {
+   "text": "ការកាត់-́Översättning",
+   "width": 21,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́Ö",
+    "ver",
+    "sät",
+    "tni",
+    "ng"
+   ]
+  },
+  {
+   "text": "ការកាត់-́Översättning",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "-́Öve",
+    "rsätt",
+    "ning"
+   ]
+  },
+  {
+   "text": "ការកាត់-́Översättning",
+   "width": 37,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "-́Över",
+    "sättni",
+    "ng"
+   ]
+  },
+  {
+   "text": "ការកាត់-́แสดงผล",
+   "width": 13,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́แ",
+    "ส",
+    "ด",
+    "ง",
+    "ผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "ការកាត់-́แสดงผล",
+   "width": 17,
+   "lines": [
+    "កា",
+    "រ",
+    "កា",
+    "ត់",
+    "-́แ",
+    "สด",
+    "งผ",
+    "ล"
+   ]
+  },
+  {
+   "text": "ការកាត់-́แสดงผล",
+   "width": 34,
+   "lines": [
+    "ការ",
+    "កាត់",
+    "-́แสด",
+    "งผล"
+   ]
+  },
+  {
+   "text": "אבג|́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "|́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה|́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "|́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה|́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה|́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "|́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג|́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "|́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה|́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "|́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה|́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "|́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה|́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה|́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה|́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "|́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה|́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג|́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "|́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה|́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "|́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה|́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "|́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה|́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה|́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה|́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "|́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה|́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג|́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "|́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה|́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "|́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה|́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "|́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה|́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה|́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה|́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "|́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה|́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג֊́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה֊2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה֊́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה֊2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה֊́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה֊2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה֊́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג֊́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה֊report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה֊report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "֊",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה֊́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה֊́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "֊́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה֊report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה֊report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "֊",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה֊́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה֊́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "֊́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה֊report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה֊report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "֊",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה֊́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה֊́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "֊́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג֊123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג֊́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה֊123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה֊123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "֊",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "תקלה֊́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה֊́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "֊́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה֊123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה֊123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "֊",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה֊́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה֊́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "֊́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה֊123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה֊123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "֊",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה֊́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה֊́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "֊́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג֊https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג֊́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "֊́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה֊https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה֊https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "֊",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה֊́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "֊́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה֊́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "֊́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה֊https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה֊https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "֊",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה֊́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "֊́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה֊́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "֊́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה֊https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה֊https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "֊",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה֊́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "֊́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה֊́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "֊́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג־́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה־́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "־́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה־́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "־́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה־́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "־́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג־́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה־́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "־́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה־́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "־́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה־report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "־",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה־́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "־́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה־́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "־́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה־́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "־́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה־́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "־́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג־123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג־́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה־́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "־́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה־́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "־́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה־123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "־",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה־́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "־́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה־́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "־́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה־́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "־́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה־́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "־́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג־https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג־́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "־́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה־́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "־́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה־́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "־́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה־https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "־",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה־́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "־́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה־́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "־́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה־́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "־́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה־́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "־́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג।2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג।́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה।2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה।́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה।2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה।́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה।2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה।́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג।report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג।́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה।report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה।report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "।",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה।́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה।́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "।́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה।report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה।report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "।",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה।́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה।́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "।́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה।report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה।report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "।",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה।́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה।́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "।́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג।123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג।́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה।123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה।123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "।",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "תקלה।́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה।́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "।́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה।123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה।123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "।",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה।́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה।́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "।́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה।123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה।123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "।",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה।́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה।́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "।́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג।https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג।́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "।́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה।https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה।https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "।",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה।́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "।́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה।́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "।́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה।https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה।https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "।",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה।́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "।́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה।́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "।́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה।https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה।https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "।",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה।́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "।́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה।́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "।́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג᐀́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה᐀2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה᐀́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה᐀2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה᐀́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה᐀2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה᐀́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג᐀́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה᐀report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה᐀report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "᐀",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה᐀́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה᐀́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "᐀́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה᐀report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה᐀report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "᐀",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה᐀́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה᐀́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "᐀́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה᐀report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה᐀report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "᐀",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה᐀́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה᐀́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "᐀́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג᐀123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג᐀́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה᐀123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה᐀123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "᐀",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "תקלה᐀́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה᐀́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "᐀́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה᐀123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה᐀123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "᐀",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה᐀́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה᐀́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "᐀́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה᐀123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה᐀123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "᐀",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה᐀́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה᐀́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "᐀́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג᐀https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג᐀́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "᐀́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה᐀https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה᐀https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "᐀",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה᐀́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "᐀́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה᐀́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "᐀́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה᐀https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה᐀https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "᐀",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה᐀́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "᐀́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה᐀́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "᐀́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה᐀https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה᐀https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "᐀",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה᐀́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "᐀́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה᐀́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "᐀́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג‐́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‐́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‐́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "‐́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג‒2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג‒́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה‒2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה‒́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה‒2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה‒́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה‒2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה‒́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג‒report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג‒́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה‒report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה‒report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "‒",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה‒́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה‒́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה‒report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה‒report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה‒́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה‒́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה‒report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה‒report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה‒́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה‒́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג‒123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג‒́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה‒123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה‒123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "‒",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "תקלה‒́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה‒́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה‒123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‒123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה‒́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‒́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה‒123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה‒123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה‒́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה‒́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג‒https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג‒́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‒́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‒https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‒https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "‒",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "‒́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה‒https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה‒https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה‒́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה‒́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‒https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‒https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג–́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה–2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה–́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה–2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה–́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה–2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה–́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג–́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה–report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה–report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "–",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה–́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה–́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "–́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה–report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה–report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "–",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה–́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה–́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "–́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה–report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה–report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "–",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה–́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה–́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "–́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג–123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג–́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה–123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה–123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "–",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "תקלה–́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה–́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "–́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה–123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה–123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "–",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה–́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה–́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "–́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה–123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה–123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "–",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה–́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה–́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "–́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג–https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג–́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "–́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה–https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה–https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "–",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה–́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "–́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה–́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "–́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה–https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה–https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "–",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה–́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "–́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה–́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "–́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה–https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה–https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "–",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה–́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "–́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה–́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "–́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג‧2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג‧́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג‧report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג‧́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג‧123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג‧́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג‧https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג‧́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "‧́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג⸗́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג⸗́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה⸗report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⸗",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה⸗́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⸗́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⸗123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג⸗́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה⸗123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⸗",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה⸗́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⸗́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג⸗https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג⸗́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⸗́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⸗https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⸗",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⸗́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⸗́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג⹀́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג⹀́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה⹀report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹀",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה⹀́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹀́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⹀123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג⹀́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה⹀123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹀",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה⹀́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹀́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג⹀https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג⹀́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹀́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⹀https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹀",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⹀́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹀́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג⹝́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה⹝2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה⹝́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה⹝2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה⹝́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה⹝2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה⹝́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג⹝́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה⹝report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה⹝report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "⹝",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה⹝́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה⹝́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "⹝́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה⹝report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה⹝report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹝",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה⹝́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה⹝́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹝́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה⹝report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה⹝report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "⹝",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה⹝́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה⹝́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "⹝́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג⹝123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג⹝́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה⹝123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה⹝123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "⹝",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "תקלה⹝́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה⹝́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "⹝́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה⹝123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה⹝123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹝",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה⹝́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה⹝́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹝́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה⹝123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה⹝123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "⹝",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה⹝́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה⹝́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "⹝́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג⹝https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג⹝́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "⹝́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה⹝https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה⹝https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "⹝",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה⹝́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "⹝́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה⹝́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "⹝́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⹝https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⹝https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹝",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⹝́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "⹝́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה⹝́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "⹝́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה⹝https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה⹝https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "⹝",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה⹝́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "⹝́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה⹝́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "⹝́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג𐺭2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג𐺭́2024",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה𐺭2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́2024",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́2024",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́2024",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "אבג𐺭report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "אבג𐺭́report",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́report",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́report",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭́",
+    "rep",
+    "ort"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג𐺭123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג𐺭́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה𐺭123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה𐺭123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́123456789012345678901234567890",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́123456789012345678901234567890",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "12345",
+    "67890",
+    "12345",
+    "67890",
+    "12345",
+    "67890"
+   ]
+  },
+  {
+   "text": "אבג𐺭https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג𐺭́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 23,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "mp",
+    "le.",
+    "org",
+    "/re",
+    "por",
+    "ts/",
+    "20",
+    "24-",
+    "12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 41,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג|́2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "|́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "תקלה|́2024",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "|́",
+    "2024"
+   ]
+  },
+  {
+   "text": "בדיקה|́2024",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "בדיקה|́2024",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "2024"
+   ]
+  },
+  {
+   "text": "See תקלה|́2024",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "2024"
+   ]
+  },
+  {
+   "text": "אבג|́report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "|́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג|́report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "|́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה|́report",
+   "width": 14,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "|́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה|́report",
+   "width": 15,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "|́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה|́report",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "|́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה|́report",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "|́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה|́report",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "|́",
+    "report"
+   ]
+  },
+  {
+   "text": "בדיקה|́report",
+   "width": 14,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "|́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה|́report",
+   "width": 15,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "|́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה|́report",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה|́report",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "report"
+   ]
+  },
+  {
+   "text": "See תקלה|́report",
+   "width": 14,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "|́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה|́report",
+   "width": 15,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "|́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה|́report",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "|́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה|́report",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה|́report",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "report"
+   ]
+  },
+  {
+   "text": "אבג|́123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "|́",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "תקלה|́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "|́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה|́123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "בדיקה|́123456789012345678901234567890",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה|́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג|́https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "|́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "אבג|́https://example.org/reports/2024-12-12",
+   "width": 27,
+   "lines": [
+    "אבג",
+    "|́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה|́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "|́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "תקלה|́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "|́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה|́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "|́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה|́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "בדיקה|́https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "|́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "בדיקה|́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה|́https://example.org/reports/2024-12-12",
+   "width": 44,
+   "lines": [
+    "בדיקה",
+    "|́",
+    "https:/",
+    "/exam",
+    "ple.or",
+    "g/rep",
+    "orts/2",
+    "024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "See תקלה|́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "|́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "See תקלה|́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה|́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "|́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "אבג‒2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‒",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג‒́2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‒́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "תקלה‒2024",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒",
+    "2024"
+   ]
+  },
+  {
+   "text": "תקלה‒́2024",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "2024"
+   ]
+  },
+  {
+   "text": "בדיקה‒2024",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "בדיקה‒2024",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "2024"
+   ]
+  },
+  {
+   "text": "בדיקה‒́2024",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "בדיקה‒́2024",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "2024"
+   ]
+  },
+  {
+   "text": "See תקלה‒2024",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "2024"
+   ]
+  },
+  {
+   "text": "See תקלה‒́2024",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "2024"
+   ]
+  },
+  {
+   "text": "אבג‒report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‒",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג‒report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "‒",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג‒́report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‒́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג‒́report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "‒́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה‒report",
+   "width": 14,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה‒report",
+   "width": 15,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה‒report",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "‒",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה‒report",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה‒report",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "‒",
+    "report"
+   ]
+  },
+  {
+   "text": "תקלה‒́report",
+   "width": 14,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה‒́report",
+   "width": 15,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה‒́report",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "‒́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה‒́report",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה‒́report",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "report"
+   ]
+  },
+  {
+   "text": "בדיקה‒report",
+   "width": 14,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "‒",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה‒report",
+   "width": 15,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "‒",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה‒report",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה‒report",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "report"
+   ]
+  },
+  {
+   "text": "בדיקה‒́report",
+   "width": 14,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "‒́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה‒́report",
+   "width": 15,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "‒́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה‒́report",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה‒́report",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "report"
+   ]
+  },
+  {
+   "text": "See תקלה‒report",
+   "width": 14,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה‒report",
+   "width": 15,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה‒report",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה‒report",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה‒report",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "report"
+   ]
+  },
+  {
+   "text": "See תקלה‒́report",
+   "width": 14,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה‒́report",
+   "width": 15,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "‒́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה‒́report",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה‒́report",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה‒́report",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "report"
+   ]
+  },
+  {
+   "text": "אבג‒123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‒",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "אבג‒́123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‒́",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "תקלה‒123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה‒́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‒123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "בדיקה‒123456789012345678901234567890",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‒́123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "בדיקה‒́123456789012345678901234567890",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה‒123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה‒́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג‒https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‒",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "אבג‒https://example.org/reports/2024-12-12",
+   "width": 27,
+   "lines": [
+    "אבג",
+    "‒",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג‒́https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‒́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "אבג‒́https://example.org/reports/2024-12-12",
+   "width": 27,
+   "lines": [
+    "אבג",
+    "‒́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‒https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "‒",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "תקלה‒https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‒https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "‒",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "‒́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "‒́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה‒https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "בדיקה‒https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "בדיקה‒https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה‒https://example.org/reports/2024-12-12",
+   "width": 44,
+   "lines": [
+    "בדיקה",
+    "‒",
+    "https:/",
+    "/exam",
+    "ple.or",
+    "g/rep",
+    "orts/2",
+    "024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה‒́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "בדיקה‒́https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "‒́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "בדיקה‒́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה‒́https://example.org/reports/2024-12-12",
+   "width": 44,
+   "lines": [
+    "בדיקה",
+    "‒́",
+    "https:/",
+    "/exam",
+    "ple.or",
+    "g/rep",
+    "orts/2",
+    "024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "See תקלה‒https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "See תקלה‒https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‒https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "See תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "‒́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "See תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‒́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "‒́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "אבג‧2024",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧",
+    "2",
+    "0",
+    "2",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג‧2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‧",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג‧́2024",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧́",
+    "2",
+    "0",
+    "2",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג‧́2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‧́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "תקלה‧2024",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧",
+    "2024"
+   ]
+  },
+  {
+   "text": "תקלה‧́2024",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧́",
+    "2024"
+   ]
+  },
+  {
+   "text": "בדיקה‧2024",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה‧́2024",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה‧2024",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧",
+    "2024"
+   ]
+  },
+  {
+   "text": "See תקלה‧́2024",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧́",
+    "2024"
+   ]
+  },
+  {
+   "text": "אבג‧report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג‧report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "‧",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג‧́report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג‧́report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "‧́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה‧report",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה‧́report",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה‧report",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה‧report",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‧",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה‧́report",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה‧́report",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‧́",
+    "repor",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה‧report",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה‧́report",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג‧123456789012345678901234567890",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0"
+   ]
+  },
+  {
+   "text": "אבג‧123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‧",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "אבג‧́123456789012345678901234567890",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧́",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0"
+   ]
+  },
+  {
+   "text": "אבג‧́123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‧́",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "תקלה‧123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה‧́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‧123456789012345678901234567890",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‧123456789012345678901234567890",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‧",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‧́123456789012345678901234567890",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה‧́123456789012345678901234567890",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‧́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה‧123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה‧́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג‧https://example.org/reports/2024-12-12",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧",
+    "ht",
+    "tp",
+    "s:",
+    "//",
+    "e",
+    "x",
+    "a",
+    "m",
+    "pl",
+    "e.",
+    "o",
+    "r",
+    "g/",
+    "re",
+    "p",
+    "o",
+    "rt",
+    "s/",
+    "2",
+    "0",
+    "2",
+    "4-",
+    "1",
+    "2-",
+    "1",
+    "2"
+   ]
+  },
+  {
+   "text": "אבג‧https://example.org/reports/2024-12-12",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "‧",
+    "ht",
+    "tp",
+    "s:",
+    "//",
+    "e",
+    "x",
+    "a",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/",
+    "re",
+    "p",
+    "or",
+    "ts",
+    "/2",
+    "0",
+    "2",
+    "4-",
+    "1",
+    "2-",
+    "1",
+    "2"
+   ]
+  },
+  {
+   "text": "אבג‧https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‧",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "אבג‧́https://example.org/reports/2024-12-12",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "‧́",
+    "ht",
+    "tp",
+    "s:",
+    "//",
+    "e",
+    "x",
+    "a",
+    "m",
+    "pl",
+    "e.",
+    "o",
+    "r",
+    "g/",
+    "re",
+    "p",
+    "o",
+    "rt",
+    "s/",
+    "2",
+    "0",
+    "2",
+    "4-",
+    "1",
+    "2-",
+    "1",
+    "2"
+   ]
+  },
+  {
+   "text": "אבג‧́https://example.org/reports/2024-12-12",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "‧́",
+    "ht",
+    "tp",
+    "s:",
+    "//",
+    "e",
+    "x",
+    "a",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/",
+    "re",
+    "p",
+    "or",
+    "ts",
+    "/2",
+    "0",
+    "2",
+    "4-",
+    "1",
+    "2-",
+    "1",
+    "2"
+   ]
+  },
+  {
+   "text": "אבג‧́https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "‧́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "תקלה‧https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה‧́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "‧́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה‧https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "בדיקה‧https://example.org/reports/2024-12-12",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‧",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "בדיקה‧́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "‧́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "בדיקה‧́https://example.org/reports/2024-12-12",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "‧́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/r",
+    "eport",
+    "s/202",
+    "4-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‧https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה‧́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "‧́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג𐺭2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "אבג𐺭́2024",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "תקלה𐺭2024",
+   "width": 17,
+   "lines": [
+    "ת",
+    "קל",
+    "ה",
+    "𐺭",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה𐺭2024",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "2024"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́2024",
+   "width": 17,
+   "lines": [
+    "ת",
+    "קל",
+    "ה",
+    "𐺭́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́2024",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "2024"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭2024",
+   "width": 17,
+   "lines": [
+    "בד",
+    "יק",
+    "ה",
+    "𐺭",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭2024",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭2024",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "2024"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́2024",
+   "width": 17,
+   "lines": [
+    "בד",
+    "יק",
+    "ה",
+    "𐺭́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́2024",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "202",
+    "4"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́2024",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "2024"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭2024",
+   "width": 17,
+   "lines": [
+    "Se",
+    "e",
+    "ת",
+    "קל",
+    "ה",
+    "𐺭",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭2024",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "2024"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́2024",
+   "width": 17,
+   "lines": [
+    "Se",
+    "e",
+    "ת",
+    "קל",
+    "ה",
+    "𐺭́",
+    "20",
+    "24"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́2024",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "2024"
+   ]
+  },
+  {
+   "text": "אבג𐺭report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "𐺭",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג𐺭report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "𐺭",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "אבג𐺭́report",
+   "width": 14,
+   "lines": [
+    "א",
+    "בג",
+    "𐺭́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "אבג𐺭́report",
+   "width": 15,
+   "lines": [
+    "א",
+    "בג",
+    "𐺭́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 14,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 15,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 17,
+   "lines": [
+    "ת",
+    "קל",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה𐺭report",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "report"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 14,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 15,
+   "lines": [
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 17,
+   "lines": [
+    "ת",
+    "קל",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́report",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "report"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭report",
+   "width": 14,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭report",
+   "width": 15,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭report",
+   "width": 17,
+   "lines": [
+    "בד",
+    "יק",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭report",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭report",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "report"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́report",
+   "width": 14,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́report",
+   "width": 15,
+   "lines": [
+    "ב",
+    "די",
+    "ק",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́report",
+   "width": 17,
+   "lines": [
+    "בד",
+    "יק",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́report",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́report",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "report"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 14,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 15,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 17,
+   "lines": [
+    "Se",
+    "e",
+    "ת",
+    "קל",
+    "ה",
+    "𐺭",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭report",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "report"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 14,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "o",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 15,
+   "lines": [
+    "S",
+    "e",
+    "e",
+    "ת",
+    "ק",
+    "ל",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 17,
+   "lines": [
+    "Se",
+    "e",
+    "ת",
+    "קל",
+    "ה",
+    "𐺭́",
+    "re",
+    "p",
+    "or",
+    "t"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭́",
+    "re",
+    "po",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "repo",
+    "rt"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́report",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "report"
+   ]
+  },
+  {
+   "text": "אבג𐺭123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "אבג𐺭́123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "תקלה𐺭123456789012345678901234567890",
+   "width": 17,
+   "lines": [
+    "ת",
+    "קל",
+    "ה",
+    "𐺭",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה𐺭123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́123456789012345678901234567890",
+   "width": 17,
+   "lines": [
+    "ת",
+    "קל",
+    "ה",
+    "𐺭́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭123456789012345678901234567890",
+   "width": 17,
+   "lines": [
+    "בד",
+    "יק",
+    "ה",
+    "𐺭",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭123456789012345678901234567890",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́123456789012345678901234567890",
+   "width": 17,
+   "lines": [
+    "בד",
+    "יק",
+    "ה",
+    "𐺭́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́123456789012345678901234567890",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "123",
+    "456",
+    "789",
+    "012",
+    "345",
+    "678",
+    "901",
+    "234",
+    "567",
+    "890"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́123456789012345678901234567890",
+   "width": 39,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭123456789012345678901234567890",
+   "width": 17,
+   "lines": [
+    "Se",
+    "e",
+    "ת",
+    "קל",
+    "ה",
+    "𐺭",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́123456789012345678901234567890",
+   "width": 17,
+   "lines": [
+    "Se",
+    "e",
+    "ת",
+    "קל",
+    "ה",
+    "𐺭́",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90",
+    "12",
+    "34",
+    "56",
+    "78",
+    "90"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́123456789012345678901234567890",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "1234",
+    "5678",
+    "9012",
+    "3456",
+    "7890",
+    "1234",
+    "5678",
+    "90"
+   ]
+  },
+  {
+   "text": "אבג𐺭https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "אבג𐺭https://example.org/reports/2024-12-12",
+   "width": 27,
+   "lines": [
+    "אבג",
+    "𐺭",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "אבג𐺭́https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "אבג𐺭́https://example.org/reports/2024-12-12",
+   "width": 27,
+   "lines": [
+    "אבג",
+    "𐺭́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "𐺭",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "תק",
+    "לה",
+    "𐺭́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "תקלה",
+    "𐺭́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭https://example.org/reports/2024-12-12",
+   "width": 44,
+   "lines": [
+    "בדיקה",
+    "𐺭",
+    "https:/",
+    "/exam",
+    "ple.or",
+    "g/rep",
+    "orts/2",
+    "024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́https://example.org/reports/2024-12-12",
+   "width": 25,
+   "lines": [
+    "בדי",
+    "קה",
+    "𐺭́",
+    "htt",
+    "ps:/",
+    "/ex",
+    "am",
+    "ple.",
+    "org",
+    "/re",
+    "por",
+    "ts/2",
+    "024",
+    "-12",
+    "-12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "בדיקה𐺭́https://example.org/reports/2024-12-12",
+   "width": 44,
+   "lines": [
+    "בדיקה",
+    "𐺭́",
+    "https:/",
+    "/exam",
+    "ple.or",
+    "g/rep",
+    "orts/2",
+    "024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 20,
+   "lines": [
+    "Se",
+    "e",
+    "תק",
+    "לה",
+    "𐺭́",
+    "htt",
+    "ps:",
+    "//e",
+    "xa",
+    "m",
+    "pl",
+    "e.",
+    "or",
+    "g/r",
+    "ep",
+    "ort",
+    "s/2",
+    "02",
+    "4-",
+    "12",
+    "-1",
+    "2"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 35,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "https",
+    "://ex",
+    "ampl",
+    "e.org",
+    "/rep",
+    "orts/",
+    "2024",
+    "-12-",
+    "12"
+   ]
+  },
+  {
+   "text": "See תקלה𐺭́https://example.org/reports/2024-12-12",
+   "width": 42,
+   "lines": [
+    "See",
+    "תקלה",
+    "𐺭́",
+    "https:",
+    "//exa",
+    "mple.",
+    "org/re",
+    "ports/",
+    "2024-",
+    "12-12"
+   ]
+  }
+ ]
+}

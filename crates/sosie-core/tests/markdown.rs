@@ -1190,6 +1190,106 @@ fn a_list_marker_sits_on_the_first_table_row_baseline() {
 }
 
 #[derive(Deserialize)]
+struct CellBox {
+    tag: String,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    #[serde(rename = "textX")]
+    text_x: Option<f32>,
+}
+
+#[derive(Deserialize)]
+struct CellVariant {
+    theme: String,
+    width: f32,
+    blocks: Vec<CellBox>,
+}
+
+#[derive(Deserialize)]
+struct CellCase {
+    key: String,
+    html: String,
+    variants: Vec<CellVariant>,
+}
+
+#[derive(Deserialize)]
+struct CellCases {
+    cases: Vec<CellCase>,
+}
+
+#[test]
+fn blocks_inside_table_cells_take_chromiums_boxes() {
+    let fonts = all_fonts();
+    let probe: CellCases = json("tests/fixtures/github/table-cells.json");
+    let mut wrong = Vec::new();
+    for case in &probe.cases {
+        for v in &case.variants {
+            let theme = if v.theme == "dark" {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            let opts = Options {
+                dpr: 2.0,
+                ..Options::new(v.width, theme)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).expect("render");
+            let at = format!("{} {} {}", case.key, v.theme, v.width);
+            let lost: Vec<_> = out
+                .report
+                .warnings
+                .iter()
+                .filter(|w| w.code != WarningCode::OverflowClipped)
+                .collect();
+            if !lost.is_empty() {
+                wrong.push(format!("{at}: {lost:?}"));
+            }
+            let got: Vec<_> = out
+                .geometry
+                .blocks
+                .iter()
+                .filter(|b| v.blocks.iter().any(|c| c.tag == b.tag))
+                .collect();
+            let tags = |b: &[&str]| b.join(" ");
+            assert_eq!(
+                tags(&got.iter().map(|b| b.tag).collect::<Vec<_>>()),
+                tags(&v.blocks.iter().map(|b| b.tag.as_str()).collect::<Vec<_>>()),
+                "{at}: blocks"
+            );
+            let starts: Vec<f32> = out
+                .geometry
+                .texts
+                .iter()
+                .filter(|t| t.tag == "p")
+                .map(|t| t.lines[0].x)
+                .collect();
+            let chromium: Vec<f32> = v.blocks.iter().filter_map(|b| b.text_x).collect();
+            let off = starts.len() != chromium.len()
+                || starts
+                    .iter()
+                    .zip(&chromium)
+                    .any(|(s, c)| (s - c).abs() > 0.01);
+            if off {
+                wrong.push(format!("{at}: p text at {starts:?}, Chromium {chromium:?}"));
+            }
+            for (g, c) in got.iter().zip(&v.blocks) {
+                let r = g.rect;
+                let off = [r.x - c.x, r.y - c.y, r.w - c.w, r.h - c.h];
+                if off.iter().any(|d| d.abs() > 0.01) {
+                    wrong.push(format!(
+                        "{at}: {} at ({}, {}, {}, {}), Chromium ({}, {}, {}, {})",
+                        c.tag, r.x, r.y, r.w, r.h, c.x, c.y, c.w, c.h
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[derive(Deserialize)]
 struct HeadingCases {
     cases: Vec<HeadingCase>,
 }

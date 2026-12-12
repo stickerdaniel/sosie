@@ -104,6 +104,7 @@ const ROOT: &str = "#root";
 const ROW: &str = "#row";
 
 const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert"];
+const CELL_FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "th", "td"];
 const PROSE: &[&str] = &[
     ROOT,
     "li",
@@ -111,6 +112,8 @@ const PROSE: &[&str] = &[
     "blockquote",
     "div.markdown-alert",
     "details",
+    "th",
+    "td",
 ];
 const TASK_FLOW: &[&str] = &[
     ROOT,
@@ -260,7 +263,9 @@ const REGISTRY: &[Entry] = &[
     Entry::new("h4", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("h5", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("h6", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
-    Entry::new("ul", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("ul", Drawn, CELL_FLOW)
+        .attrs(&[BLOCK_DIR])
+        .block(),
     Entry::new("ul.contains-task-list", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
@@ -276,6 +281,8 @@ const REGISTRY: &[Entry] = &[
             "blockquote",
             "div.markdown-alert",
             "section.footnotes",
+            "th",
+            "td",
         ],
     )
     .attrs(&[BLOCK_DIR, ("start", Value::Integer)])
@@ -313,7 +320,7 @@ const REGISTRY: &[Entry] = &[
         Value::Exact(&["suggestion", "text", "release-note"]),
     )])
     .block(),
-    Entry::new("div.highlight", Drawn, FLOW)
+    Entry::new("div.highlight", Drawn, CELL_FLOW)
         .classes(HIGHLIGHT)
         .attrs(&[BLOCK_DIR, COPY])
         .block()

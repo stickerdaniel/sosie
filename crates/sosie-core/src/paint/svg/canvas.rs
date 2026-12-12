@@ -26,11 +26,16 @@ impl Budget {
         Ok(())
     }
 
+    fn check_bytes(&self, bytes: u64) -> Result<(), ImageError> {
+        if bytes > self.bytes {
+            return Err(ImageError::Limit(LimitError::SvgWork));
+        }
+        Ok(())
+    }
+
     pub fn hold(&mut self, bytes: u64) -> Result<(), ImageError> {
-        self.bytes = self
-            .bytes
-            .checked_sub(bytes)
-            .ok_or(ImageError::Limit(LimitError::SvgWork))?;
+        self.check_bytes(bytes)?;
+        self.bytes -= bytes;
         Ok(())
     }
 
@@ -96,21 +101,18 @@ pub(super) struct Region {
 }
 
 impl Canvas {
-    pub fn new(w: u32, h: u32) -> Canvas {
-        Canvas {
+    pub fn reserve(w: u32, h: u32, budget: &mut Budget) -> Result<Canvas, ImageError> {
+        let bytes = u64::from(w) * u64::from(h) * 4;
+        budget.hold(bytes)?;
+        Ok(Canvas {
             w,
             h,
-            px: vec![0; w as usize * h as usize * 4],
-        }
+            px: vec![0; bytes as usize],
+        })
     }
 
     pub fn bytes(&self) -> u64 {
         self.px.len() as u64
-    }
-
-    pub fn reserve(w: u32, h: u32, budget: &mut Budget) -> Result<Canvas, ImageError> {
-        budget.hold(u64::from(w) * u64::from(h) * 4)?;
-        Ok(Canvas::new(w, h))
     }
 
     pub fn region(&self, path: &Path) -> Option<Region> {
@@ -137,7 +139,9 @@ impl Canvas {
         let Some(r) = self.region(path) else {
             return Ok(None);
         };
-        budget.spend(u64::from(r.w) * u64::from(r.h) + scan_cost(path, r.h))?;
+        let pixels = u64::from(r.w) * u64::from(r.h);
+        budget.spend(pixels + scan_cost(path, r.h))?;
+        budget.check_bytes(pixels)?;
         Ok(
             coverage::mask_small(path, r.w, r.h, rule, r.left as f32, r.top as f32)
                 .map(|cov| (r, cov)),
@@ -205,8 +209,6 @@ impl Canvas {
         src: &dyn Source,
         budget: &mut Budget,
     ) -> Result<(), ImageError> {
-        let lines = polyline(path);
-        budget.spend(lines.len() as u64)?;
         let b = path.bounds();
         let left = (b.left().floor() - 1.0).max(0.0);
         let top = (b.top().floor() - 1.0).max(0.0);
@@ -232,7 +234,8 @@ impl Canvas {
                 cov[i] = cov[i].saturating_add((c * alpha * 255.0).round() as u8);
             }
         };
-        for (a, b) in lines {
+        polyline(path, |a, b| {
+            budget.spend(1)?;
             let (dx, dy) = (b.x - a.x, b.y - a.y);
             let along_x = dx.abs() >= dy.abs();
             let (a, b, d, slope) = if along_x {
@@ -243,7 +246,7 @@ impl Canvas {
                 (a, b, b.y - a.y, dx / dy)
             };
             if d <= 0.0 {
-                continue;
+                return Ok(());
             }
             let (lo, hi) = if along_x {
                 (r.left as f32, (r.left + r.w as i64) as f32)
@@ -276,7 +279,8 @@ impl Canvas {
                     add(row + 1.0, i, f * len);
                 }
             }
-        }
+            Ok(())
+        })?;
         self.blend(&r, &cov, |c| c, clip, src);
         budget.release(size as u64);
         Ok(())
@@ -386,7 +390,9 @@ impl Canvas {
         budget.spend(6 * rw as u64 * rh as u64)?;
         let stride = self.w as usize * 4;
         let base = y0 as usize * stride + x0 as usize * 4;
-        let mut line = Vec::new();
+        let longest = rw.max(rh);
+        budget.check_bytes((4 * longest * std::mem::size_of::<[u32; 4]>()) as u64)?;
+        let mut line = Vec::with_capacity(longest);
         for y in 0..rh {
             let at = base + y * stride;
             blur_line(&mut self.px[at..], rw, 4, sx, &mut line);
@@ -399,9 +405,11 @@ impl Canvas {
     }
 }
 
-fn polyline(path: &Path) -> Vec<(Point, Point)> {
+fn polyline(
+    path: &Path,
+    mut line: impl FnMut(Point, Point) -> Result<(), ImageError>,
+) -> Result<(), ImageError> {
     const STEPS: u32 = 16;
-    let mut out = Vec::new();
     let (mut cur, mut start) = (Point::zero(), Point::zero());
     for seg in path.segments() {
         let to = match seg {
@@ -410,7 +418,7 @@ fn polyline(path: &Path) -> Vec<(Point, Point)> {
                 continue;
             }
             PathSegment::LineTo(p) => {
-                out.push((cur, p));
+                line(cur, p)?;
                 p
             }
             PathSegment::QuadTo(c, p) => {
@@ -422,7 +430,7 @@ fn polyline(path: &Path) -> Vec<(Point, Point)> {
                         u * u * cur.x + 2.0 * u * t * c.x + t * t * p.x,
                         u * u * cur.y + 2.0 * u * t * c.y + t * t * p.y,
                     );
-                    out.push((last, q));
+                    line(last, q)?;
                     last = q;
                 }
                 p
@@ -437,19 +445,19 @@ fn polyline(path: &Path) -> Vec<(Point, Point)> {
                         w0 * cur.x + w1 * c1.x + w2 * c2.x + w3 * p.x,
                         w0 * cur.y + w1 * c1.y + w2 * c2.y + w3 * p.y,
                     );
-                    out.push((last, q));
+                    line(last, q)?;
                     last = q;
                 }
                 p
             }
             PathSegment::Close => {
-                out.push((cur, start));
+                line(cur, start)?;
                 start
             }
         };
         cur = to;
     }
-    out
+    Ok(())
 }
 
 fn pixel_snapped(path: &Path) -> Option<Path> {

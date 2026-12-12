@@ -375,9 +375,9 @@ impl<'a> Renderer<'a> {
             }
             return Ok(());
         }
-        let mut layer = Canvas::reserve(canvas.w, canvas.h, self.budget)?;
         self.budget
             .spend(u64::from(canvas.w) * u64::from(canvas.h))?;
+        let mut layer = Canvas::reserve(canvas.w, canvas.h, self.budget)?;
         self.content(id, tag, style, ctm, &mut layer, None)?;
         if let Some((sx, sy, region)) = blur {
             layer.blur(sx, sy, region, self.budget)?;
@@ -996,7 +996,13 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             return Ok(());
         }
-        let Some(bytes) = self.attr(id, "href").and_then(data_uri) else {
+        let Some(data) = self
+            .attr(id, "href")
+            .and_then(|s| s.trim().strip_prefix("data:"))
+        else {
+            return Ok(());
+        };
+        let Some((meta, payload)) = data.split_once(',') else {
             return Ok(());
         };
         let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
@@ -1011,18 +1017,42 @@ impl<'a> Renderer<'a> {
             return Ok(());
         };
         let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
+        let capacity = payload.len() as u64;
+        self.budget.hold(capacity)?;
+        let bytes = if meta.ends_with(";base64") {
+            base64(payload)
+        } else {
+            Some(percent(payload))
+        };
+        if let Some(bytes) = bytes {
+            self.embedded(&bytes, frame, par, ctm, canvas, clip)?;
+        }
+        self.budget.release(capacity);
+        Ok(())
+    }
+
+    fn embedded(
+        &mut self,
+        bytes: &[u8],
+        frame: Rect,
+        par: &str,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let (x, y, w, h) = (frame.x(), frame.y(), frame.width(), frame.height());
         let Some(dev) = rect_path(frame).transform(ctm) else {
             return Ok(());
         };
         let media = self.limits.media();
-        if super::is_svg(&bytes) {
+        if super::is_svg(bytes) {
             if self.depth + 1 > MAX_IMAGE_DEPTH {
                 return Ok(());
             }
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
-            let Ok(inner) = Svg::parse(&bytes, &media) else {
+            let Ok(inner) = Svg::parse(bytes, &media) else {
                 self.budget.release(weight);
                 return Ok(());
             };
@@ -1046,12 +1076,12 @@ impl<'a> Renderer<'a> {
             self.budget.release(weight);
             return Ok(());
         }
-        let Ok(cost) = images::media_cost(&bytes, &media) else {
+        let Ok(cost) = images::media_cost(bytes, &media) else {
             return Ok(());
         };
         self.budget.spend(cost)?;
         self.budget.hold(cost)?;
-        let Ok(bitmap) = images::decode_media(&bytes, &media) else {
+        let Ok(bitmap) = images::decode_media(bytes, &media) else {
             self.budget.release(cost);
             return Ok(());
         };
@@ -1119,16 +1149,6 @@ fn fraction(s: &str) -> Option<f32> {
     match s.strip_suffix('%') {
         Some(p) => style::number(p).map(|v| v / 100.0),
         None => style::number(s),
-    }
-}
-
-fn data_uri(href: &str) -> Option<Vec<u8>> {
-    let rest = href.trim().strip_prefix("data:")?;
-    let (meta, payload) = rest.split_once(',')?;
-    if meta.ends_with(";base64") {
-        base64(payload)
-    } else {
-        Some(percent(payload))
     }
 }
 

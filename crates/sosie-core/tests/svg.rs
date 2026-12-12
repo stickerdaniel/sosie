@@ -7,15 +7,8 @@ use sosie_core::github::{render_markdown, Rendered, WarningCode};
 use sosie_core::{rasterize, Fonts, Item, Pack, Theme};
 use std::sync::Arc;
 
-const MAX_FAR_SHARE: f64 = 0.01;
-
-fn max_mean(dpr: f32) -> f64 {
-    if dpr < 2.0 {
-        1.8
-    } else {
-        1.3
-    }
-}
+const MAX_MEAN: f64 = 1.3;
+const MAX_FAR_SHARE: f64 = 0.005;
 
 const FIXTURES: [&str; 13] = [
     "actions",
@@ -125,7 +118,7 @@ fn svg_images_draw_like_chromium() {
         let mean = sum as f64 / (3 * n) as f64;
         let share = far as f64 / n as f64;
         println!("{name}: mean {mean:.3}, share over 32 {share:.4}");
-        if mean > max_mean(dpr) || share > MAX_FAR_SHARE {
+        if mean > MAX_MEAN || share > MAX_FAR_SHARE {
             failures.push(format!("{name}: mean {mean:.3}, share over 32 {share:.4}"));
         }
     }
@@ -278,7 +271,7 @@ fn a_hostile_svg_finishes() {
 }
 
 #[test]
-fn an_svg_without_a_ratio_sizes_like_chromium() {
+fn svg_intrinsic_sizes_match_chromium() {
     let fonts = all_fonts();
     let rect = "<rect width=\"50\" height=\"20\" fill=\"red\"/>";
     for (root, attrs, size) in [
@@ -297,10 +290,16 @@ fn an_svg_without_a_ratio_sizes_like_chromium() {
             (200.0, 80.0),
         ),
     ] {
-        let svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" {root}>{rect}</svg>");
-        let out = rendered(&fonts, svg.as_bytes(), attrs, 2.0, Theme::Light);
-        let r = drawn(&out).unwrap_or_else(|| panic!("{root} {attrs}: not drawn"));
-        assert_eq!((r.w, r.h), size, "{root} {attrs}");
+        let svg = format!(
+            r#"<?xml version="1.0"?><!-- > --><svg xmlns="http://www.w3.org/2000/svg" aria-label="x > y" data-title='a > b' {root}>{rect}</svg>"#
+        );
+        for dpr in [1.0, 2.0] {
+            for theme in [Theme::Light, Theme::Dark] {
+                let out = rendered(&fonts, svg.as_bytes(), attrs, dpr, theme);
+                let r = drawn(&out).unwrap_or_else(|| panic!("{root} {attrs}: not drawn"));
+                assert_eq!((r.w, r.h), size, "{root} {attrs} {dpr} {theme:?}");
+            }
+        }
     }
 }
 
@@ -312,4 +311,23 @@ fn svg_height_rounds_after_scaling_the_view_box() {
         let out = rendered(&fonts, svg.as_bytes(), "width='324'", 2.0, Theme::Light);
         assert_eq!(out.geometry.images[0].h, expected, "{size}");
     }
+}
+
+#[test]
+fn an_svg_fill_needs_room_for_the_coverage_mask() {
+    let fonts = all_fonts();
+    let svg = br#"<svg width="100" height="100"><rect width="100" height="100"/></svg>"#;
+    let url = "https://camo.githubusercontent.com/fill";
+    let html = format!(r#"<p dir="auto"><img src="{url}" alt="fill"></p>"#);
+    let mut opts = Options {
+        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_slice())))]),
+        ..Options::new(800.0, Theme::Light)
+    };
+    let pixels = 200 * 200;
+    opts.limits.max_decoded_bytes = 4 * pixels;
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(missing(&out) && drawn(&out).is_none());
+    opts.limits.max_decoded_bytes = 6 * pixels;
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(drawn(&out).is_some());
 }

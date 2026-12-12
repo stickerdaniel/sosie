@@ -49,6 +49,10 @@ impl Intrinsic {
 }
 
 pub(crate) fn is_svg(bytes: &[u8]) -> bool {
+    svg_start(bytes).is_some()
+}
+
+fn svg_start(bytes: &[u8]) -> Option<&[u8]> {
     let mut rest = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     loop {
         rest = rest.trim_ascii_start();
@@ -64,23 +68,18 @@ pub(crate) fn is_svg(bytes: &[u8]) -> bool {
         } else if rest.starts_with(b"<!") {
             end(b">")
         } else {
-            return rest.len() > 4
+            return (rest.len() > 4
                 && rest[..4].eq_ignore_ascii_case(b"<svg")
-                && matches!(rest[4], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r');
+                && matches!(rest[4], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r'))
+            .then_some(rest);
         };
-        match skip {
-            Some(n) => rest = &rest[n..],
-            None => return false,
-        }
+        rest = &rest[skip?..];
     }
 }
 
 fn document(bytes: &[u8], limits: &Limits) -> Result<(Tree, NodeId), ImageError> {
     limits.image_bytes(bytes.len())?;
-    if !is_svg(bytes) {
-        return Err(ImageError::Unsupported);
-    }
-    let text = String::from_utf8_lossy(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes));
+    let text = String::from_utf8_lossy(svg_start(bytes).ok_or(ImageError::Unsupported)?);
     let tree = html::parse(&text, limits.max_nesting).map_err(|depth| {
         ImageError::Limit(LimitError::Nesting {
             depth,
@@ -128,7 +127,22 @@ fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
 
 impl Svg {
     pub fn measure(bytes: &[u8], limits: &Limits) -> Result<Intrinsic, ImageError> {
-        let (tree, root) = document(bytes, limits)?;
+        limits.image_bytes(bytes.len())?;
+        let tag = svg_start(bytes).ok_or(ImageError::Unsupported)?;
+        let mut quote = None;
+        let end = tag
+            .iter()
+            .position(|&b| {
+                match quote {
+                    Some(q) if q == b => quote = None,
+                    None if matches!(b, b'\'' | b'"') => quote = Some(b),
+                    None if b == b'>' => return true,
+                    _ => {}
+                }
+                false
+            })
+            .ok_or(ImageError::Unsupported)?;
+        let (tree, root) = document(&tag[..=end], limits)?;
         Ok(intrinsic(&tree, root))
     }
 
@@ -272,15 +286,14 @@ pub(crate) fn render(
         .ok_or(ImageError::Limit(LimitError::SvgWork))?;
     let svg = Svg::parse(bytes, limits)?;
     let (width, height) = target;
-    let pixels = limits.image_size(width, height)?;
+    limits.image_size(width, height)?;
     let allowance = (*work).min(MAX_WORK);
     let mut budget = canvas::Budget {
         work: allowance,
         bytes: limits.max_decoded_bytes,
         nodes: MAX_VISITS,
     };
-    budget.hold(pixels)?;
-    let mut canvas = canvas::Canvas::new(width, height);
+    let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?;
     let scale = tiny_skia::Transform::from_scale(width as f32 / size.0, height as f32 / size.1);
     let drawn =
         draw::Renderer::new(&svg, fonts, limits, &mut budget, 0).document(scale, size, &mut canvas);

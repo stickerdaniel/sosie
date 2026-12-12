@@ -2777,5 +2777,5 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(checked, 11 * 3 * 4 * 2);
+    assert_eq!(checked, 12 * 3 * 4 * 2);
 }

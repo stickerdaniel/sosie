@@ -59,12 +59,24 @@ function measure() {
   const left = r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft);
   const top = r.top + px(cs.borderTopWidth) + px(cs.paddingTop);
   const f = (v) => +v.toFixed(3);
-  const blocks = [...body.querySelectorAll("p,ul,li,blockquote,pre,div.highlight")].map((el) => {
+  const blocks = [...body.querySelectorAll("p,h3,ul,li,blockquote,pre,div.highlight")].map((el) => {
     const q = el.getBoundingClientRect();
     return { tag: el.tagName.toLowerCase(), x: f(q.left - left), y: f(q.top - top), w: f(q.width), h: f(q.height) };
   });
   const buttons = body.querySelectorAll(".zeroclipboard-container").length;
   return { bodyWidth: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), pageY: top + scrollY, buttons, blocks };
+}
+
+async function resetMarkerMetrics(page, session) {
+  for (const deviceScaleFactor of [1, 2]) {
+    await session.send("Emulation.setDeviceMetricsOverride", { ...page.viewportSize(), deviceScaleFactor, mobile: false });
+    const dpr = await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return devicePixelRatio;
+    });
+    if (dpr !== deviceScaleFactor) throw new Error(`Expected DPR ${deviceScaleFactor}, got ${dpr}`);
+  }
 }
 
 const fixture = JSON.parse(readFileSync(FIXTURE, "utf8"));
@@ -91,6 +103,7 @@ for (const [surface, url, target] of SURFACES) {
   for (const [theme, width] of VARIANTS) {
     const variant = `${theme}-${width}`;
     const { context, page } = await newPage(browser, { width, height: 900, dpr: 2, theme });
+    const session = await context.newCDPSession(page);
     await visit(page, url);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(place, { ...target, html: null }, { timeout: 60000 });
@@ -102,6 +115,7 @@ for (const [surface, url, target] of SURFACES) {
         if (attempt > ATTEMPTS) throw new Error(`${surface} ${variant} ${c.key}: the page kept replacing the body`);
         if (!(await page.evaluate(place, { ...target, html: c.bodyHtml }))) throw new Error(`${surface} ${variant}: no markdown-body`);
         await clipScrollers(page);
+        await resetMarkerMetrics(page, session);
         const first = await page.evaluate(measure);
         await page.waitForTimeout(STABLE_MS);
         const last = await page.evaluate(measure);

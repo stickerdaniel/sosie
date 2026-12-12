@@ -150,6 +150,29 @@ fn a_themed_picture_draws_the_source_of_the_theme_being_drawn() {
 }
 
 #[test]
+fn a_quoted_themed_picture_reports_only_actual_media_loss() {
+    let fonts = all_fonts();
+    let mut f = fixture("i08-themed-picture");
+    f.body_html = format!("<blockquote>\n{}\n</blockquote>", f.body_html);
+    let present = render(&fonts, &f, Theme::Light, loaded(&f));
+    assert!(
+        present.report.warnings.is_empty(),
+        "{:?}",
+        present.report.warnings
+    );
+    assert_eq!(drawn(&present).len(), 1);
+
+    let absent = render(&fonts, &f, Theme::Light, Media::default());
+    assert!(missing(&absent));
+    assert!(absent
+        .report
+        .warnings
+        .iter()
+        .all(|w| w.code == WarningCode::MissingMedia));
+    assert!(drawn(&absent).is_empty());
+}
+
+#[test]
 fn a_themed_picture_fits_the_comment_body_without_growing_past_its_natural_size() {
     let fonts = all_fonts();
     let f = fixture("i08-themed-picture");

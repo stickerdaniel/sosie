@@ -690,7 +690,7 @@ const REGISTRY: &[Entry] = &[
         ("height", Value::Integer),
         ("align", Value::Exact(&["absmiddle"])),
     ]),
-    Entry::new("themed-picture", MEDIA, &[ROOT, "p"])
+    Entry::new("themed-picture", MEDIA, &[ROOT, "p", "blockquote"])
         .attrs(&[("data-catalyst-inline", Value::Exact(&["true"]))]),
     Entry::new("picture", MEDIA, &["themed-picture"]),
     Entry::new("source", MEDIA, &["picture"]).attrs(&[

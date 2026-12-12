@@ -209,6 +209,86 @@ fn a_themed_picture_fits_the_comment_body_without_growing_past_its_natural_size(
     }
 }
 
+#[test]
+fn themed_pictures_fit_chromiums_table_cells() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let picture = f.body_html.replace('\n', "");
+    let body = |content: &str| format!("<tr><th>heading</th></tr><tr><td>{content}</td></tr>");
+    let head =
+        format!("<tr><th>{picture}</th><th>heading</th></tr><tr><td>left</td><td>right</td></tr>");
+    let pipe = |other: &str| {
+        format!(
+            "<thead><tr><th>heading</th><th>other</th></tr></thead>\
+                 <tbody><tr><td>{picture}</td><td>{other}</td></tr></tbody>"
+        )
+    };
+    let fixed = picture.replace("<img ", "<img height=\"120\" ");
+    let paragraph = body(&format!("<p dir=\"auto\">{picture}</p>"));
+    for (rows, width, expected, overflow) in [
+        (body(&picture), 294.0, (265.984375, 79.796875), false),
+        (head, 294.0, (181.875, 54.5625), false),
+        (pipe("more"), 294.0, (200.40625, 60.125), false),
+        (body(&picture), 454.0, (320.0, 96.0), false),
+        (body(&fixed), 294.0, (266.0, 120.0), false),
+        (paragraph, 294.0, (265.984375, 79.796875), false),
+        (
+            pipe(&"unbreakable".repeat(7)),
+            294.0,
+            (57.078125, 17.125),
+            true,
+        ),
+    ] {
+        let html = format!("<markdown-accessiblity-table><table role=\"table\">{rows}</table></markdown-accessiblity-table>");
+        for theme in [Theme::Light, Theme::Dark] {
+            let opts = Options {
+                media: loaded(&f),
+                ..Options::new(width, theme)
+            };
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            let image = out.geometry.images[0];
+            let size = (f64::from(image.w), f64::from(image.h));
+            assert_eq!(size, expected, "{theme:?} at {width}");
+            let warnings: Vec<_> = out
+                .report
+                .warnings
+                .iter()
+                .map(|w| (w.code, w.element.as_str()))
+                .collect();
+            let clipped = [(WarningCode::OverflowClipped, "table")];
+            assert_eq!(warnings, if overflow { &clipped[..] } else { &[] });
+        }
+    }
+}
+
+#[test]
+fn two_columns_share_one_decode_but_size_the_picture_independently() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let picture = f.body_html.replace('\n', "");
+    let html = format!(
+        "<table><thead><tr><th>heading</th><th>other</th></tr></thead>\
+         <tbody><tr><td>{picture}</td><td>{picture}</td></tr></tbody></table>"
+    );
+    let opts = Options {
+        media: loaded(&f),
+        limits: Limits {
+            max_media_decoded: 320 * 96 * 4,
+            ..Limits::default()
+        },
+        ..Options::new(294.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let sizes: Vec<_> = out
+        .geometry
+        .images
+        .iter()
+        .map(|r| (f64::from(r.w), f64::from(r.h)))
+        .collect();
+    assert_eq!(sizes, [(126.296875, 37.890625), (112.65625, 33.796875)]);
+}
+
 fn image_rect(key: &str, width: f32) -> Rect {
     let fonts = all_fonts();
     let f = fixture(key);

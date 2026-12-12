@@ -17,6 +17,7 @@ use crate::text::{
     layout_with_text_nodes, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError,
     OverflowWrap, Paragraph, TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::sync::{Arc, OnceLock};
@@ -444,6 +445,12 @@ struct Picture {
     at: usize,
     bitmap: Arc<Bitmap>,
     frame: Frame,
+    cell: Option<CellPicture>,
+}
+
+struct CellPicture {
+    id: NodeId,
+    natural: (u32, u32),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -3149,7 +3156,7 @@ impl<'a> Engine<'a> {
             .or_else(|| tree.attr(img, "src"))
     }
 
-    fn image_size(&self, id: NodeId, ctx: &Ctx, natural: (u32, u32)) -> (f32, f32) {
+    fn image_size(&self, id: NodeId, avail: f32, natural: (u32, u32)) -> (f32, f32) {
         let tree = self.tree;
         let length = |name: &str| {
             tree.attr(id, name)
@@ -3184,9 +3191,9 @@ impl<'a> Engine<'a> {
             (None, Some(h)) => (h * ratio, h),
             (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
         };
-        let picture = self.parent_name(id) == Some("picture") && !matches!(ctx.block, "th" | "td");
-        if (picture || decl("max-width") == Some("100%")) && w > ctx.avail {
-            w = ctx.avail;
+        let picture = self.parent_name(id) == Some("picture");
+        if (picture || decl("max-width") == Some("100%")) && w > avail {
+            w = avail;
             if height.is_none() {
                 h = scaled(w, down, across);
                 if picture && width.is_none() {
@@ -3228,6 +3235,7 @@ impl<'a> Engine<'a> {
             at: para.inlines.len(),
             bitmap: bitmap.clone(),
             frame: Frame::default(),
+            cell: None,
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: side,
@@ -3299,12 +3307,19 @@ impl<'a> Engine<'a> {
                 found
             }
         };
-        let (width, height) = match natural {
+        let natural = match natural {
             Ok(size) => size,
             Err(Failed::Broken) => return self.broken(id),
             Err(Failed::Absent) => return Shown::Absent,
         };
-        let (w, h) = self.image_size(id, ctx, (width, height));
+        let cell = (ctx.cell.is_some() && self.parent_name(id) == Some("picture"))
+            .then_some(CellPicture { id, natural });
+        let avail = if cell.is_some() {
+            f32::INFINITY
+        } else {
+            ctx.avail
+        };
+        let (w, h) = self.image_size(id, avail, natural);
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
@@ -3343,6 +3358,7 @@ impl<'a> Engine<'a> {
             at: para.inlines.len(),
             bitmap,
             frame: self.frame(id),
+            cell,
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: w,
@@ -3377,10 +3393,21 @@ impl<'a> Engine<'a> {
             dpr: self.dpr,
             advances: Advances::FreeType,
         };
+        let mut inlines = Cow::Borrowed(para.inlines.as_slice());
+        for picture in &para.images {
+            let Some(cell) = &picture.cell else { continue };
+            let Inline::Box(mut b) = inlines[picture.at] else {
+                continue;
+            };
+            if b.width > width {
+                (b.width, b.height) = self.image_size(cell.id, width, cell.natural);
+                inlines.to_mut()[picture.at] = Inline::Box(b);
+            }
+        }
         Ok(layout_with_text_nodes(
             self.fonts,
             &p,
-            &para.inlines,
+            &inlines,
             &para.text_before_empty_code,
         )?)
     }

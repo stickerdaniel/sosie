@@ -13,7 +13,7 @@ pub const MEDIA_HOSTS: [&str; 4] = [
 ];
 pub const MEDIA_REQUESTS: usize = 256;
 pub const MEDIA_WAVE: usize = 8;
-pub const MEDIA_BYTES: usize = MAX_INPUT_BYTES / 4 * 3;
+pub const MEDIA_STOP_BYTES: usize = MAX_INPUT_BYTES / 4 * 3;
 
 pub fn is_media(url: &str) -> bool {
     MEDIA_HOSTS.iter().any(|host| url.starts_with(host))
@@ -81,7 +81,7 @@ pub fn with_media(resolved: Resolved, fetch: &dyn Fetch, cache: &dyn Cache) -> R
         .collect();
     let mut fetched = 0;
     for wave in wanted.chunks(MEDIA_WAVE) {
-        if fetched >= MEDIA_BYTES {
+        if fetched >= MEDIA_STOP_BYTES {
             break;
         }
         let requests: Vec<Request> = wave

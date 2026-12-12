@@ -1,6 +1,6 @@
 use sosie_core::github::Options;
 use sosie_core::{Fonts, Item, Limits, Theme};
-use sosie_resolve::media::{MEDIA_BYTES, MEDIA_WAVE};
+use sosie_resolve::media::{MEDIA_STOP_BYTES, MEDIA_WAVE};
 use sosie_resolve::model::{
     Author, Event, Html, Image, MarkdownSurface, Origin, ReviewSurface, Thread, MAX_INPUT_BYTES,
 };
@@ -137,6 +137,19 @@ fn a_body_with_104_images_loads_every_one() {
 }
 
 #[test]
+fn the_257th_image_is_not_requested() {
+    let fetch = Fake::new(png);
+    let html: String = (0..257).map(|i| img(&format!("{CAMO}{i}"))).collect();
+    let out = with_media(markdown(html), &fetch, &NoCache);
+    assert_eq!(fetch.seen.borrow().len(), 256);
+    assert!(!fetch.seen.borrow().contains(&format!("{CAMO}256")));
+    assert_eq!(
+        out.images().get(&format!("{CAMO}256")),
+        Some(&Image::Unfetched)
+    );
+}
+
+#[test]
 fn an_image_in_a_closed_details_panel_is_not_fetched() {
     let fetch = Fake::new(png);
     let html = format!(
@@ -149,11 +162,11 @@ fn an_image_in_a_closed_details_panel_is_not_fetched() {
 }
 
 #[test]
-fn no_wave_starts_once_the_fetched_bytes_reach_the_budget() {
+fn no_wave_starts_once_the_loaded_bytes_reach_the_threshold() {
     struct Waves(RefCell<Vec<usize>>);
     impl Fetch for Waves {
         fn fetch(&self, _: &Request) -> Result<Response, FetchError> {
-            ok(&vec![0x89u8; MEDIA_BYTES / MEDIA_WAVE])
+            ok(&vec![0x89u8; MEDIA_STOP_BYTES / MEDIA_WAVE])
         }
         fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
             self.0.borrow_mut().push(requests.len());

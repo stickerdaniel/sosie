@@ -288,16 +288,18 @@ port's LICENSE-LIBWEBP file:
 
 ICU
 
-linebreak/dictionary.rs ports the Thai and Lao word break engines of ICU
-74.2, https://github.com/unicode-org/icu, icu4c/source/common/dictbe.cpp
-(ThaiBreakEngine, LaoBreakEngine, PossibleWord), the dictionary matching of
-dictionarydata.cpp and the BytesTrie stepping of bytestrie.cpp and
+linebreak/dictionary.rs ports the Thai, Lao, Khmer and Burmese word break
+engines of ICU 74.2, https://github.com/unicode-org/icu,
+icu4c/source/common/dictbe.cpp (ThaiBreakEngine, LaoBreakEngine,
+KhmerBreakEngine, BurmeseBreakEngine, PossibleWord), the dictionary matching
+of dictionarydata.cpp and the BytesTrie stepping of bytestrie.cpp and
 unicode/bytestrie.h. Changes: the engines read code point indices of one
 run, may stop at a given break, and a byte that falls outside the trie ends
-the match. assets/chromium/icu holds Chromium 141.0.7390.37's thaidict.dict
-and laodict.dict unchanged. ICU code and data are under the Unicode License
-V3; assets/chromium/icu/LICENSE carries it and the terms of the Lao word
-list.
+the match; the Khmer engine takes the combine thresholds 10 and 5 of
+Chromium's patches/khmer-dictbe.patch. assets/chromium/icu holds Chromium 141.0.7390.37's thaidict.dict,
+laodict.dict, khmerdict.dict and burmesedict.dict unchanged. ICU code and
+data are under the Unicode License V3; assets/chromium/icu/LICENSE carries
+it and the terms of the Lao and Burmese word lists.
 
 Reaction images
 

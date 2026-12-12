@@ -1,4 +1,4 @@
-export const PACK_FILES = ["NotoColorEmoji.ttf", "NotoSansCJK-Regular.ttc", "NotoSansArabic-Regular.ttf", "NotoSansHebrew-Regular.ttf", "LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf", "thaidict.dict", "laodict.dict", "NotoSansArmenian-Regular.ttf", "NotoSansBengali-Regular.ttf", "NotoSansDevanagari-Regular.ttf", "NotoSansGeorgian-Regular.ttf", "NotoSansKhmer-Regular.ttf", "NotoSansLao-Regular.ttf", "NotoSansTamil-Regular.ttf", "NotoSansThai-Regular.ttf"] as const;
+export const PACK_FILES = ["NotoColorEmoji.ttf", "NotoSansCJK-Regular.ttc", "NotoSansArabic-Regular.ttf", "NotoSansHebrew-Regular.ttf", "LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf", "thaidict.dict", "laodict.dict", "khmerdict.dict", "burmesedict.dict", "NotoSansArmenian-Regular.ttf", "NotoSansBengali-Regular.ttf", "NotoSansDevanagari-Regular.ttf", "NotoSansGeorgian-Regular.ttf", "NotoSansKhmer-Regular.ttf", "NotoSansLao-Regular.ttf", "NotoSansTamil-Regular.ttf", "NotoSansThai-Regular.ttf"] as const;
 
 export type PackFile = (typeof PACK_FILES)[number];
 
@@ -22,6 +22,8 @@ export function byPack<T>(make: (file: PackFile) => T): Record<PackFile, T> {
     "LiberationMono-BoldItalic.ttf": make("LiberationMono-BoldItalic.ttf"),
     "thaidict.dict": make("thaidict.dict"),
     "laodict.dict": make("laodict.dict"),
+    "khmerdict.dict": make("khmerdict.dict"),
+    "burmesedict.dict": make("burmesedict.dict"),
     "NotoSansArmenian-Regular.ttf": make("NotoSansArmenian-Regular.ttf"),
     "NotoSansBengali-Regular.ttf": make("NotoSansBengali-Regular.ttf"),
     "NotoSansDevanagari-Regular.ttf": make("NotoSansDevanagari-Regular.ttf"),

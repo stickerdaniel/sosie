@@ -17,6 +17,8 @@ const TAMIL: &[u8] = include_bytes!("../../../assets/fonts/NotoSansTamil-Regular
 const THAI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansThai-Regular.ttf");
 const THAI_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/thaidict.dict");
 const LAO_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/laodict.dict");
+const KHMER_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/khmerdict.dict");
+const BURMESE_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/burmesedict.dict");
 
 pub fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, FontError> {
     let mut fonts = Fonts::new();
@@ -30,6 +32,8 @@ pub fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, FontError> {
             Pack::MonoBoldItalic => MONO_BOLD_ITALIC,
             Pack::ThaiWords => THAI_WORDS,
             Pack::LaoWords => LAO_WORDS,
+            Pack::KhmerWords => KHMER_WORDS,
+            Pack::BurmeseWords => BURMESE_WORDS,
             Pack::Armenian => ARMENIAN,
             Pack::Bengali => BENGALI,
             Pack::Devanagari => DEVANAGARI,

@@ -2696,3 +2696,86 @@ fn any_open_value_opens_the_panel_without_warnings() {
         assert_eq!(out.list, flag.list, "{open}");
     }
 }
+
+#[derive(Deserialize)]
+struct CodeBlocks {
+    cases: Vec<CodeBlockCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CodeBlockCase {
+    key: String,
+    markdown_html: String,
+    body_html: String,
+    github: BTreeMap<String, BTreeMap<String, CodeBlockPage>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CodeBlockPage {
+    body_width: f32,
+    page_y: f32,
+    height: f32,
+    blocks: Vec<Block>,
+}
+
+#[test]
+fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
+    let fonts = all_fonts();
+    let fixture: CodeBlocks = json("tests/fixtures/github/code-blocks.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= CAPTURE_EDGE;
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for case in &fixture.cases {
+        for (surface, pages) in &case.github {
+            for (variant, page) in pages {
+                for (origin, html) in [
+                    (Origin::Posted, &case.body_html),
+                    (Origin::MarkdownEndpoint, &case.markdown_html),
+                ] {
+                    let at = format!("{} {surface} {variant} {origin:?}", case.key);
+                    let opts = Options {
+                        origin,
+                        page_y: page.page_y,
+                        surface: match surface.as_str() {
+                            "issue" => Surface::Issue,
+                            "pull" => Surface::PullRequest,
+                            _ => Surface::PullRequestDescription,
+                        },
+                        ..Options::new(page.body_width, theme(variant))
+                    };
+                    let out = render_markdown(&fonts, html, &opts)
+                        .unwrap_or_else(|e| panic!("{at}: {e}"));
+                    checked += 1;
+                    if !out.report.warnings.is_empty() {
+                        wrong.push(format!("{at}: {:?}", out.report.warnings));
+                    }
+                    let ours: Vec<_> = out
+                        .geometry
+                        .blocks
+                        .iter()
+                        .map(|b| (b.tag, b.rect.x, b.rect.y, b.rect.w, b.rect.h))
+                        .collect();
+                    let same = ours.len() == page.blocks.len()
+                        && ours.iter().zip(&page.blocks).all(|(a, b)| {
+                            let r = b.rect;
+                            a.0 == b.tag
+                                && near(a.1, r.x)
+                                && near(a.2, r.y)
+                                && near(a.3, r.w)
+                                && near(a.4, r.h)
+                        });
+                    if !same || !near(out.report.height, page.height) {
+                        wrong.push(format!(
+                            "{at}: height {} against {}, blocks {ours:?}",
+                            out.report.height, page.height
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(checked, 12 * 3 * 4 * 2);
+}

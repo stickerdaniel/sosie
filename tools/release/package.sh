@@ -14,10 +14,11 @@ bin="$repo_root/target/release/sosie$exe"
 dist="$repo_root/dist"
 stage="$dist/stage/$name"
 rm -rf "${stage:?}" "${dist:?}/$archive"
-mkdir -p "$stage/assets/fonts"
+mkdir -p "$stage/assets/fonts" "$stage/assets/chromium/icu"
 cp "$bin" "$stage/"
 cp "$repo_root/LICENSE" "$repo_root/NOTICE" "$stage/"
 cp -R "$repo_root/assets/fonts/licenses" "$stage/assets/fonts/licenses"
+cp "$repo_root/assets/chromium/icu/LICENSE" "$stage/assets/chromium/icu/LICENSE"
 
 case "$archive" in
   *.zip) (cd "$dist/stage" && 7z a -tzip -bd "../$archive" "$name" >/dev/null) ;;

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { release } from "../plugins/readme.ts";
-import { installTabs } from "../plugins/repo.ts";
+import { ICU_LICENCE, installTabs } from "../plugins/repo.ts";
 import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { OPERATOR } from "../src/lib/legal.ts";
 import { PAGES } from "../src/lib/pages.ts";
@@ -64,6 +64,7 @@ test("the build holds _headers, the home and 404 pages, the agent files and no t
   expect(llms.replace(WHEN_TO_USE, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
   const licences = readFileSync("build/licences.txt", "utf8");
   for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("src/lib/fonts", file), "utf8").trimEnd());
+  expect(licences).toContain(readFileSync(join(root, ICU_LICENCE), "utf8").trimEnd());
   for (const page of html) expect(readFileSync(join("build", page), "utf8")).not.toMatch(/<script(?![^>]*\b(src=|type="application\/ld\+json"))[^>]*>/);
   expect(readFileSync("build/robots.txt", "utf8")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://sosie.page/sitemap.xml\n");
   const sitemap = readFileSync("build/sitemap.xml", "utf8");

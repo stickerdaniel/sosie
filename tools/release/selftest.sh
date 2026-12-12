@@ -41,6 +41,11 @@ top="$(ls "$work/unpack")"
 rm "$work/unpack/$top/NOTICE"
 tar -czf "$work/no-notice.tar.gz" -C "$work/unpack" "$top"
 refuse "archive without NOTICE" "$verify" "$work/no-notice.tar.gz" "$version" "$target"
+mkdir "$work/no-icu"
+tar -xzf "$genuine" -C "$work/no-icu"
+rm "$work/no-icu/$top/assets/chromium/icu/LICENSE"
+tar -czf "$work/no-icu.tar.gz" -C "$work/no-icu" "$top"
+refuse "archive without the ICU licence" "$verify" "$work/no-icu.tar.gz" "$version" "$target"
 
 set_dir() {
   rm -rf "$work/set"

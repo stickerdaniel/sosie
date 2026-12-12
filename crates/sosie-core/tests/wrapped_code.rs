@@ -30,8 +30,8 @@ fn inline_code_uses_the_box_direction_and_the_last_visible_line() {
     let fonts = all_fonts();
     let opts = Options::new(200.0, Theme::Light);
     let ink = theme("light").code;
-    let corners = |text: &str| {
-        let html = format!("<p><code>{text}</code></p>");
+    let corners = |prefix: &str, text: &str| {
+        let html = format!("<p>{prefix}<code>{text}</code></p>");
         let out = render_markdown(&fonts, &html, &opts).unwrap();
         out.list
             .items
@@ -49,9 +49,11 @@ fn inline_code_uses_the_box_direction_and_the_last_visible_line() {
         "שלום hello שלום hello שלום hello שלום hello",
         "abc&#10;def",
     ] {
-        assert_eq!(corners(text), [left, right], "{text}");
+        assert_eq!(corners("", text), [left, right], "{text}");
     }
-    assert_eq!(corners("abc&#10;"), [Radii::all(6.0)]);
+    assert_eq!(corners("", "abc&#10;"), [Radii::all(6.0)]);
+    assert_eq!(corners("", "abc&#10;&#10;")[0], left);
+    assert_eq!(corners("a", "\u{301}abc"), [Radii::all(6.0)]);
 }
 
 #[test]

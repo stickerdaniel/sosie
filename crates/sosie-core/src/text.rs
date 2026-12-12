@@ -1492,12 +1492,9 @@ impl<'a> Para<'a> {
                     .map(|j| vpos[j - ls].1)
                     .fold(f32::NEG_INFINITY, f32::max)
                     + self.g[k - 1].pad_after;
-                let opens = st.pad == 0.0 || first.pad_before > 0.0;
-                let closes = st.pad == 0.0
-                    || self.g[k..]
-                        .iter()
-                        .take_while(|g| g.span == span)
-                        .all(|g| g.nl);
+                let opens = st.pad == 0.0 || s == 0 || self.g[s - 1].span != span;
+                let end = k + usize::from(b.forced && k == le);
+                let closes = st.pad == 0.0 || self.g.get(end).is_none_or(|g| g.span != span);
                 let (left, right) = if self.rtl_base {
                     (closes, opens)
                 } else {

@@ -597,6 +597,19 @@ fn explain_reads_the_input_before_the_options_and_render_checks_the_options_firs
 }
 
 #[test]
+fn khmer_thai_and_lao_render_without_diagnostics() {
+    let dir = scratch("dictionary-scripts");
+    let input = r#"{"kind":"markdown","body":{"origin":"markdown-endpoint","html":"<p>ភាសាខ្មែរ ภาษาไทย ພາສາລາວ</p>"}}"#;
+    let out = sosie_with_stdin(
+        &dir,
+        &["render", "-", "out", "--format", "png"],
+        Some(input),
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stderr), "");
+}
+
+#[test]
 fn a_comment_renders_at_the_narrowest_page_width() {
     let dir = scratch("narrow");
     for page in ["issue", "pull"] {

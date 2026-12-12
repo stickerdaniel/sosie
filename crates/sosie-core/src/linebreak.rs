@@ -168,15 +168,43 @@ pub fn dictionary_restart(
     dictionary::restart(text, fonts, converged)
 }
 
+fn rule_breaks(text: &str, mut emit: impl FnMut(usize)) {
+    let segmenter = line_segmenter();
+    let classes = CodePointMapData::<LineBreak>::new();
+    let mut previous = None;
+    let cuts = text.char_indices().filter_map(|(i, c)| {
+        if c != '\u{19da}' && classes.get(c) != LineBreak::ComplexContext {
+            previous = None;
+            return None;
+        }
+        let script = match c {
+            '\u{ea3}' => None,
+            _ => Language::of(c),
+        };
+        previous.replace(script).map(|left| (i, left != script))
+    });
+    let mut start = 0;
+    for (end, script_break) in cuts.chain([(text.len(), false)]) {
+        let slice = &text[start..end];
+        if slice.chars().nth(1).is_some() {
+            for offset in segmenter.segment_str(slice) {
+                if offset > 0 && offset < slice.len() {
+                    emit(start + offset);
+                }
+            }
+        }
+        if script_break {
+            emit(end);
+        }
+        start = end;
+    }
+}
+
 fn segmenter_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
-    let len = text.len();
     let runs = dictionary::runs(text, fonts);
     let mut runs = runs.into_iter().peekable();
     let mut out = Vec::new();
-    for i in line_segmenter()
-        .segment_str(text)
-        .filter(|&i| i > 0 && i < len)
-    {
+    rule_breaks(text, |i| {
         let mut joined = false;
         while let Some((run, breaks)) = runs.next_if(|(run, _)| run.end <= i) {
             joined = run.end == i;
@@ -186,10 +214,10 @@ fn segmenter_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
             .peek()
             .is_some_and(|(run, _)| run.start < i || (joined && run.start == i))
         {
-            continue;
+            return;
         }
         out.push(i);
-    }
+    });
     out.extend(runs.flat_map(|(_, breaks)| breaks));
     out
 }
@@ -234,6 +262,17 @@ pub fn grapheme_boundaries(text: &str) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_dictionaries_keep_icu_script_boundaries() {
+        let fonts = Fonts::new();
+        for text in ["កក", "ກກ", "กกก"] {
+            assert!(line_breaks(text, &fonts).is_empty(), "{text}");
+        }
+        for text in ["กក", "กခ", "ກ\u{ea3}", "ก\u{19da}"] {
+            assert_eq!(line_breaks(text, &fonts), [3], "{text}");
+        }
+    }
 
     #[test]
     fn table_pass_agrees_with_the_general_pass() {

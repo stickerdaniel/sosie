@@ -303,14 +303,15 @@ pub fn render_markdown_with(
         r.y -= origin;
     }
     let height = (end - origin).max(1.0 / opts.dpr);
-    limits.output(opts.width, height, opts.dpr)?;
-    let warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
+    let (w, h, _) = limits.output(opts.width, height, opts.dpr)?;
+    let mut warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
     engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
     let clipped_lines = engine.clipped;
     let media = engine.spent;
     let mut list = DisplayList::new(opts.width, height, pal.background);
     list.items = engine.merge();
+    report_notdef(&mut warnings, &list.items, fonts, opts.dpr, (w, h));
     Ok(Rendered {
         list,
         report: Report {
@@ -3935,4 +3936,45 @@ fn is_svg(bytes: &[u8]) -> bool {
             None => return false,
         }
     }
+}
+
+const APPLE_LOGO: char = '\u{F8FF}';
+
+pub(crate) fn report_notdef(
+    warnings: &mut Vec<Warning>,
+    items: &[Item],
+    fonts: &Fonts,
+    dpr: f32,
+    canvas: (u32, u32),
+) {
+    use icu_properties::props::{GeneralCategory, Script};
+    use icu_properties::{CodePointMapData, PropertyNamesLong};
+    let category = CodePointMapData::<GeneralCategory>::new();
+    let script = CodePointMapData::<Script>::new();
+    let names = PropertyNamesLong::<Script>::new();
+    let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+    for c in crate::paint::visible_notdef(fonts, items, dpr, canvas) {
+        let boxed_on_github = match category.get(c) {
+            GeneralCategory::Unassigned => true,
+            GeneralCategory::PrivateUse => c != APPLE_LOGO,
+            _ => false,
+        };
+        if boxed_on_github {
+            continue;
+        }
+        *counts
+            .entry(names.get(script.get(c)).unwrap_or("Unknown"))
+            .or_default() += 1;
+    }
+    warnings.retain(|w| w.code != WarningCode::GlyphMissing);
+    warnings.extend(counts.into_iter().map(|(name, n)| Warning {
+        code: WarningCode::GlyphMissing,
+        element: format!(
+            "{}, {n} character{}",
+            name.replace('_', " "),
+            if n == 1 { "" } else { "s" }
+        ),
+    }));
+    warnings.sort();
+    warnings.dedup();
 }

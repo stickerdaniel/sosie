@@ -1437,3 +1437,149 @@ fn metadata_outside_the_measured_values_stays_a_loss() {
         assert_eq!(unknown(html), [element], "{html}");
     }
 }
+
+#[test]
+fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
+    let measured = common::json::<Value>("tests/fixtures/github/notdef.json");
+    let primary = measured["primary"].as_str().unwrap();
+    let notdef_box = &measured["box"];
+    for s in measured["samples"].as_array().unwrap() {
+        let text = s["text"].as_str().unwrap();
+        let faces = s["macos"].as_array().unwrap();
+        let github_boxes = faces
+            .iter()
+            .all(|f| f.as_str().unwrap().starts_with(primary))
+            && s["macosInk"] == notdef_box["ink"]
+            && s["macosWidth"] == notdef_box["width"];
+        let n = text.chars().count();
+        let want: Vec<String> = match s["script"].as_str() {
+            Some(script) if !github_boxes => {
+                vec![format!(
+                    "{script}, {n} character{}",
+                    if n == 1 { "" } else { "s" }
+                )]
+            }
+            _ => Vec::new(),
+        };
+        let found = warnings(&format!("<p>{text}</p>"));
+        assert_eq!(
+            coded(&found, WarningCode::GlyphMissing),
+            want,
+            "{}: Chrome on macOS draws it with {faces:?}",
+            s["id"]
+        );
+    }
+}
+
+#[test]
+fn a_box_that_a_code_block_scrolls_out_of_view_is_no_loss() {
+    let line = "a".repeat(120);
+    let hidden = warnings(&format!("<pre>{line}ก</pre>"));
+    assert_eq!(
+        coded(&hidden, WarningCode::GlyphMissing),
+        Vec::<String>::new()
+    );
+    assert!(!coded(&hidden, WarningCode::OverflowClipped).is_empty());
+    let shown = warnings(&format!("<pre>ก{line}</pre>"));
+    assert_eq!(
+        coded(&shown, WarningCode::GlyphMissing),
+        ["Thai, 1 character"]
+    );
+}
+
+#[test]
+fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
+    let fonts = all_fonts();
+    let prefix = "a".repeat(50);
+    for (previous, edge) in [("", 373.0), ("🚲", 388.0)] {
+        for width in [edge, edge + 0.25] {
+            let opts = Options::new(width, Theme::Light);
+            let draw = |end: &str| {
+                let html = format!("<pre>{prefix}{previous}{end}</pre>");
+                render_markdown(&fonts, &html, &opts).unwrap()
+            };
+            let marked = draw("🚲&#x0338;");
+            let pixels = |list| rasterize(&fonts, list, opts.dpr, &opts.limits).unwrap();
+            let visible = pixels(&marked.list) != pixels(&draw("").list);
+            assert_eq!(visible, width > edge, "{width}");
+            let expected: &[&str] = if visible {
+                &["Inherited, 1 character"]
+            } else {
+                &[]
+            };
+            assert_eq!(
+                coded(&marked.report.warnings, WarningCode::GlyphMissing),
+                expected,
+                "{width}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_missing_cjk_pack_is_a_loss_only_where_the_box_has_ink() {
+    let fonts = Fonts::new();
+    let packed = all_fonts();
+    let line = "a".repeat(50);
+    let html = format!("<pre>{line}中{line}</pre>");
+    let control = format!("<pre>{line} {line}</pre>");
+    for dpr in [1.0, 2.0] {
+        let opts = Options {
+            dpr,
+            ..Options::new(373.25, Theme::Light)
+        };
+        let draw = |fonts, html: &str| render_markdown(fonts, html, &opts).unwrap();
+        let out = draw(&fonts, &html);
+        let pixels = |list| rasterize(&fonts, list, dpr, &opts.limits).unwrap();
+        let visible = pixels(&out.list) != pixels(&draw(&fonts, &control).list);
+        assert_eq!(visible, dpr == 2.0);
+        let expected: &[&str] = if visible { &["Han, 1 character"] } else { &[] };
+        assert_eq!(
+            coded(&out.report.warnings, WarningCode::GlyphMissing),
+            expected
+        );
+        let loaded = draw(&packed, &html);
+        assert!(coded(&loaded.report.warnings, WarningCode::GlyphMissing).is_empty());
+    }
+}
+
+fn thread_boxes(row: &str, body: &str) -> Vec<String> {
+    let at = Instant::parse("2026-12-02T12:00:00Z").unwrap();
+    let author = Person {
+        login: "octo",
+        avatar: None,
+        badges: &[],
+    };
+    let rows = [sosie_core::github::DiffRow {
+        kind: RowKind::Context,
+        left: Some(1),
+        right: Some(1),
+        html: row.to_string(),
+    }];
+    let thread = Thread {
+        reactions: Default::default(),
+        path: "src/example.rs",
+        rows: &rows,
+        range: None,
+        label: None,
+        collapsed: false,
+        body_html: body,
+        suggestions: &[],
+        replies: &[],
+        edited: false,
+    };
+    let out = render_thread(&all_fonts(), &author, at, at, &thread, &opts()).unwrap();
+    coded(&out.report.warnings, WarningCode::GlyphMissing)
+}
+
+#[test]
+fn a_thread_counts_its_boxes_once_across_rows_and_body() {
+    assert_eq!(
+        thread_boxes("ภาษาไทย", "<p>ภาษาไทย ไทย</p>"),
+        ["Thai, 17 characters"]
+    );
+    let row = format!("{}ก", "a".repeat(120));
+    assert_eq!(thread_boxes(&row, "<p>Body</p>"), Vec::<String>::new());
+    let body = format!("<pre>{}ก้</pre>", "a".repeat(42));
+    assert_eq!(thread_boxes("ก", &body), ["Thai, 1 character"]);
+}

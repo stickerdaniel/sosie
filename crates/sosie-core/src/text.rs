@@ -3,8 +3,8 @@
 // Copyright 2016 The Chromium Authors. BSD-3-Clause; the notice is in NOTICE.
 
 use crate::color::Rgba;
-use crate::display::{DisplayList, GlyphPos, Item};
-use crate::fonts::{effective_size, FaceId, Family, FamilyList, Fonts};
+use crate::display::{DisplayList, GlyphPos, Item, Notdef};
+use crate::fonts::{effective_size, is_default_ignorable, FaceId, Family, FamilyList, Fonts};
 use crate::{linebreak, script, shape};
 use std::ops::Range;
 use unicode_bidi::{BidiClass, BidiInfo, Level};
@@ -111,6 +111,7 @@ struct Run {
     color: Rgba,
     glyphs: Vec<GlyphPos>,
     chars: Vec<char>,
+    notdef: Vec<Notdef>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -258,10 +259,17 @@ impl TextLayout {
                         snap(top) - r.parent
                     }) + shift(r.inline),
                     glyphs: r.glyphs.clone(),
+                    notdef: r.notdef.clone(),
                 });
             }
         }
     }
+}
+
+fn is_mark(ch: char) -> bool {
+    use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
+    use icu_properties::CodePointMapData;
+    GeneralCategoryGroup::Mark.contains(CodePointMapData::<GeneralCategory>::new().get(ch))
 }
 
 const OBJECT: char = '\u{fffc}';
@@ -1275,6 +1283,10 @@ impl<'a> Para<'a> {
                     }
                     j += 1;
                 }
+                let face = self.fonts.expect(first.face);
+                let mut notdef = Vec::new();
+                let mut last = None;
+                let mut cluster_start = i;
                 let mut x = shift + start;
                 let mut out = Vec::with_capacity(j - i);
                 let mut chars = Vec::with_capacity(j - i);
@@ -1282,6 +1294,7 @@ impl<'a> Para<'a> {
                 for g in i..j {
                     let gl = &glyphs[g];
                     if g == 0 || glyphs[g - 1].cluster != gl.cluster {
+                        cluster_start = g;
                         let before;
                         (before, after) = graphemes(gl.cluster).fold((0.0, 0.0), |(b, a), k| {
                             (b + trims[k - ls].0, a + trims[k - ls].1)
@@ -1294,6 +1307,40 @@ impl<'a> Para<'a> {
                         y: -gl.dy,
                     });
                     chars.extend(self.text[origin + gl.cluster as usize..].chars().next());
+                    if gl.id == 0 && last != Some(gl.cluster) {
+                        last = Some(gl.cluster);
+                        let c = gl.cluster as usize;
+                        let next = anchors[anchors.partition_point(|&a| a <= c)..]
+                            .first()
+                            .copied()
+                            .unwrap_or(end);
+                        let cluster =
+                            (cluster_start..j).take_while(|&k| glyphs[k].cluster == gl.cluster);
+                        let emoji = face.is_emoji().then(|| {
+                            cluster
+                                .clone()
+                                .find(|&k| glyphs[k].id != 0 && face.has_bitmap(glyphs[k].id))
+                                .unwrap_or(cluster_start)
+                        });
+                        let mut missing = cluster.filter(|&k| glyphs[k].id == 0);
+                        let mut glyph = g;
+                        let mut chars = self.text[origin + c..origin + next].chars();
+                        while let Some(ch) = if first.level % 2 == 1 {
+                            chars.next_back()
+                        } else {
+                            chars.next()
+                        } {
+                            if !face.covers(ch) && !is_default_ignorable(ch) {
+                                glyph = missing.next().unwrap_or(glyph);
+                                let anchor = emoji.filter(|_| is_mark(ch)).unwrap_or(glyph);
+                                notdef.push(Notdef {
+                                    ch,
+                                    glyph: anchor - i,
+                                    advance: glyphs[anchor].adv,
+                                });
+                            }
+                        }
+                    }
                     x += gl.adv;
                     if glyphs.get(g + 1).is_none_or(|h| h.cluster != gl.cluster) {
                         x -= after;
@@ -1307,6 +1354,7 @@ impl<'a> Para<'a> {
                     color: self.styles[span].color,
                     glyphs: out,
                     chars,
+                    notdef,
                 });
                 i = j;
             }

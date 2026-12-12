@@ -93,7 +93,7 @@ pub fn rasterize(
         },
         dpr,
         fonts,
-        clip: None,
+        clip: Clip::new((width, height), None, dpr),
     };
     for item in &list.items {
         r.item(item);
@@ -121,7 +121,144 @@ struct Renderer<'a> {
     pm: Pixmap,
     dpr: f32,
     fonts: &'a Fonts,
-    clip: Option<[i64; 4]>,
+    clip: Clip,
+}
+
+#[derive(Clone, Copy)]
+struct Clip([i64; 4]);
+
+impl Clip {
+    fn new((width, height): (u32, u32), rect: Option<Rect>, d: f32) -> Self {
+        let (w, h) = (i64::from(width), i64::from(height));
+        Self(match rect {
+            None => [0, 0, w, h],
+            Some(r) => [
+                ((r.x * d).round() as i64).max(0),
+                ((r.y * d).round() as i64).max(0),
+                (((r.x + r.w) * d).round() as i64).min(w),
+                (((r.y + r.h) * d).round() as i64).min(h),
+            ],
+        })
+    }
+
+    fn visible(
+        self,
+        left: i64,
+        w: u32,
+        top: i64,
+        h: u32,
+    ) -> (std::ops::Range<i64>, std::ops::Range<i64>) {
+        let [x0, y0, x1, y1] = self.0;
+        (
+            visible(left - x0, w, x1 - x0),
+            visible(top - y0, h, y1 - y0),
+        )
+    }
+
+    fn emoji_visible(
+        self,
+        face: &crate::fonts::Face,
+        size: f32,
+        dpr: f32,
+        (base_x, base_y): (f32, f32),
+        g: &GlyphPos,
+        advance: f32,
+    ) -> bool {
+        let x = base_x + g.x * dpr;
+        let y = base_y + g.y * dpr;
+        if let Some(s) = emoji::sprite(face, g.id, size * dpr, x, y) {
+            let (xs, mut ys) = self.visible(s.left as i64, s.w, s.top as i64, s.h);
+            return ys.any(|row| {
+                xs.clone()
+                    .any(|col| s.data[(row * i64::from(s.w) + col) as usize * 4 + 3] != 0)
+            });
+        }
+        let [left, top, right, bottom] = self.0;
+        let (ascent, descent) = face.rounded_metrics(size, dpr > 1.0);
+        let x = glyph::quantize(x);
+        let y = y.round();
+        x.max(left as f32) < (x + advance * dpr).min(right as f32)
+            && (y - ascent * dpr).max(top as f32) < (y + descent * dpr).min(bottom as f32)
+    }
+
+    fn has_ink(self, b: &glyph::Bitmap, left: i64, top: i64, color: Rgba) -> bool {
+        let (xs, mut ys) = self.visible(left, b.w, top, b.h);
+        let lut = glyph::gamma_table(color);
+        !xs.is_empty()
+            && ys.any(|y| {
+                xs.clone().any(|x| {
+                    let raw = b.data[(y * i64::from(b.w) + x) as usize];
+                    coverage_alpha(raw, color.a, Some(lut)) != 0
+                })
+            })
+    }
+}
+
+fn coverage_alpha(raw: u8, alpha: u8, lut: Option<&[u8; 256]>) -> u32 {
+    let cv = lut.map_or(raw, |t| t[raw as usize]);
+    (u32::from(alpha) * u32::from(cv) + 127) / 255
+}
+
+fn positioned_glyph(
+    face: &crate::fonts::Face,
+    size: f32,
+    base_x: f32,
+    base_y: f32,
+    dpr: f32,
+    g: &GlyphPos,
+) -> Option<(std::sync::Arc<glyph::Bitmap>, i64, i64)> {
+    if size > 1024.0 || !g.x.is_finite() || !g.y.is_finite() {
+        return None;
+    }
+    let xq = glyph::quantize(base_x + g.x * dpr);
+    let yq = (base_y + g.y * dpr).round();
+    let b = glyph::bitmap(face, g.id, size, xq)?;
+    let left = (xq.floor() as i64).saturating_add(b.left as i64);
+    let top = (yq as i64).saturating_add(b.top as i64);
+    Some((b, left, top))
+}
+
+pub(crate) fn visible_notdef(
+    fonts: &Fonts,
+    items: &[Item],
+    dpr: f32,
+    canvas: (u32, u32),
+) -> Vec<char> {
+    let mut clip = Clip::new(canvas, None, dpr);
+    let mut drawn = Vec::new();
+    for item in items {
+        match item {
+            Item::ClipText { rect } => clip = Clip::new(canvas, *rect, dpr),
+            Item::Glyphs {
+                face,
+                size,
+                color,
+                x,
+                baseline,
+                glyphs,
+                notdef,
+            } if !notdef.is_empty() && color.a != 0 => {
+                let face = fonts.expect(*face);
+                let base_x = x * dpr;
+                let base_y = (baseline * dpr).round();
+                for group in notdef.chunk_by(|a, b| a.glyph == b.glyph) {
+                    let n = group[0];
+                    let g = &glyphs[n.glyph];
+                    let visible = if face.is_emoji() {
+                        clip.emoji_visible(face, *size, dpr, (base_x, base_y), g, n.advance)
+                    } else {
+                        positioned_glyph(face, floor64(size * dpr), base_x, base_y, dpr, g)
+                            .is_some_and(|(b, left, top)| clip.has_ink(&b, left, top, *color))
+                    };
+                    if visible {
+                        drawn.extend(group.iter().map(|n| n.ch));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    drawn
 }
 
 fn floor64(v: f32) -> f32 {
@@ -183,17 +320,10 @@ impl Renderer<'_> {
                 x,
                 baseline,
                 glyphs,
+                ..
             } => self.glyphs(*face, *size, *color, *x, *baseline, glyphs),
             Item::ClipText { rect } => {
-                let d = self.dpr;
-                self.clip = rect.map(|r| {
-                    [
-                        (r.x * d).round() as i64,
-                        (r.y * d).round() as i64,
-                        ((r.x + r.w) * d).round() as i64,
-                        ((r.y + r.h) * d).round() as i64,
-                    ]
-                });
+                self.clip = Clip::new((self.pm.width, self.pm.height), *rect, self.dpr);
             }
             Item::TextBackground {
                 x0,
@@ -248,7 +378,7 @@ impl Renderer<'_> {
         };
         let (sx, sy) = (bitmap.width as f32 / dev.w, bitmap.height as f32 / dev.h);
         let pw = self.pm.width as i64;
-        let (xs, ys) = self.visible(r.left as i64, r.w, r.top as i64, r.h);
+        let (xs, ys) = self.clip.visible(r.left as i64, r.w, r.top as i64, r.h);
         for y in ys {
             let py = r.top as i64 + y;
             let fy = (py as f32 + 0.5 - dev.y) * sy - 0.5;
@@ -444,21 +574,11 @@ impl Renderer<'_> {
             return;
         }
         let size_dev = floor64(size * d);
-        if size_dev > 1024.0 {
-            return;
-        }
         let lut = glyph::gamma_table(color);
         for g in glyphs {
-            if !g.x.is_finite() || !g.y.is_finite() {
-                continue;
-            }
-            let xq = glyph::quantize(base_x + g.x * d);
-            let yq = (base_y + g.y * d).round();
-            let Some(b) = glyph::bitmap(f, g.id, size_dev, xq) else {
+            let Some((b, left, top)) = positioned_glyph(f, size_dev, base_x, base_y, d, g) else {
                 continue;
             };
-            let left = (xq.floor() as i64).saturating_add(b.left as i64);
-            let top = (yq as i64).saturating_add(b.top as i64);
             self.blit(&b.data, b.w, b.h, left, top, color, Some(lut));
         }
     }
@@ -474,15 +594,14 @@ impl Renderer<'_> {
         c: Rgba,
         lut: Option<&[u8; 256]>,
     ) {
-        let (xs, ys) = self.visible(left, w, top, h);
+        let (xs, ys) = self.clip.visible(left, w, top, h);
         let pw = self.pm.width as i64;
         for y in ys {
             let py = top + y;
             for x in xs.clone() {
                 let px = left + x;
                 let raw = cov[(y * w as i64 + x) as usize];
-                let cv = lut.map_or(raw, |t| t[raw as usize]) as u32;
-                let a = (c.a as u32 * cv + 127) / 255;
+                let a = coverage_alpha(raw, c.a, lut);
                 if a == 0 {
                     continue;
                 }
@@ -496,26 +615,9 @@ impl Renderer<'_> {
         }
     }
 
-    fn visible(
-        &self,
-        left: i64,
-        w: u32,
-        top: i64,
-        h: u32,
-    ) -> (std::ops::Range<i64>, std::ops::Range<i64>) {
-        let [x0, y0, x1, y1] =
-            self.clip
-                .unwrap_or([0, 0, self.pm.width as i64, self.pm.height as i64]);
-        let x1 = x1.min(self.pm.width as i64);
-        let y1 = y1.min(self.pm.height as i64);
-        let xs = visible(left - x0.max(0), w, x1 - x0.max(0));
-        let ys = visible(top - y0.max(0), h, y1 - y0.max(0));
-        (xs, ys)
-    }
-
     fn blit_premul(&mut self, src: &[u8], w: u32, h: u32, left: i64, top: i64) {
         let pw = self.pm.width as i64;
-        let (xs, ys) = self.visible(left, w, top, h);
+        let (xs, ys) = self.clip.visible(left, w, top, h);
         for y in ys {
             let py = top + y;
             for x in xs.clone() {

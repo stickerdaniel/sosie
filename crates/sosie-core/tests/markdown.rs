@@ -941,6 +941,7 @@ fn commit_links_draw_like_github() {
                     x,
                     baseline,
                     glyphs,
+                    ..
                 } = item
                 else {
                     continue;

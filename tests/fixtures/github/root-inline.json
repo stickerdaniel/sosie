@@ -273,6 +273,60 @@
      ]
     }
    ]
+  },
+  {
+   "name": "a-ratio-step",
+   "source": "https://github.com/kubernetes/kubernetes/issues/144369",
+   "removed": "the second screenshot, and the first one's class js-gh-image-fallback and aspect-ratio, background-color and border-radius declarations; its width and height are 336 and 315 in place of 1331 and 311",
+   "html": "<p dir=\"auto\">After that, I conducted repeated tests and found that the pod occasionally reported errors. By looking at the information, it could be determined that it indeed failed to read the relevant serviceAccount information.</p>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/291012526/713267693-8bbe3cec-c274-403f-82f9-38a1352e94b7.png\"><img width=\"336\" height=\"315\" alt=\"image\" src=\"https://private-user-images.githubusercontent.com/291012526/713267693-8bbe3cec-c274-403f-82f9-38a1352e94b7.png\" style=\"max-width: 100%; height: auto; max-height: 315px;\"></a>",
+   "media": {
+    "https://private-user-images.githubusercontent.com/291012526/713267693-8bbe3cec-c274-403f-82f9-38a1352e94b7.png": [
+     336,
+     315
+    ]
+   },
+   "layouts": [
+    {
+     "width": 324,
+     "pageY": 1670.547,
+     "height": 430.75,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 105
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 121,
+       "w": 324,
+       "h": 303.75
+      }
+     ]
+    },
+    {
+     "width": 454,
+     "pageY": 1434.234,
+     "height": 421,
+     "blocks": [
+      {
+       "tag": "p",
+       "y": 0,
+       "h": 84
+      }
+     ],
+     "images": [
+      {
+       "x": 0,
+       "y": 100,
+       "w": 336,
+       "h": 315
+      }
+     ]
+    }
+   ]
   }
  ]
 }

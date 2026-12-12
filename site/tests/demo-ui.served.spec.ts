@@ -116,10 +116,13 @@ const probe = (page: Page): Promise<Probe> =>
     scripts: document.scripts.length,
   }));
 
+const ready = (page: Page) => expect(page.getByRole("button", { name: "Render", exact: true })).toBeEnabled();
+
 async function open(page: Page, mock: Mock, { query = "", now = COMMENT.now, width = 390 as 390 | 1011 } = {}): Promise<void> {
   await page.clock.setFixedTime(now);
   await page.goto(`${mock.demo}/${query}`, { waitUntil: "load" });
   await expect(page.locator('meta[name="sosie-demo"]')).toHaveAttribute("content", "on");
+  await ready(page);
   await page.getByRole("radio", { name: "Light" }).click();
   await page.getByRole("radio", { name: width === 390 ? "Narrow" : "Wide" }).click();
 }
@@ -127,6 +130,7 @@ async function open(page: Page, mock: Mock, { query = "", now = COMMENT.now, wid
 const warmed = (mock: Mock) => expect.poll(() => mock.demoHits.filter((path) => path === ASSETS.wasm.url).length).toBe(1);
 
 async function enter(page: Page, link: string, how: "Enter" | "Render" = "Enter"): Promise<void> {
+  await ready(page);
   await page.getByLabel("GitHub link").fill(link);
   if (how === "Enter") await page.getByLabel("GitHub link").press("Enter");
   else await page.getByRole("button", { name: "Render", exact: true }).click();
@@ -441,6 +445,7 @@ test.describe("T3", () => {
   test("the limit notice ends at GitHub's reset and brings back the image drawn before it", async ({ page, mock }) => {
     await page.clock.install({ time: COMMENT.now });
     await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    await ready(page);
     await page.getByRole("radio", { name: "Light" }).click();
     await page.getByRole("radio", { name: "Narrow" }).click();
     mock.handle(sequence(COMMENT.exchanges));

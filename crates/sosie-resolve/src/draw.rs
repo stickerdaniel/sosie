@@ -201,20 +201,38 @@ fn thread_text(
 }
 
 pub fn packs(resolved: &Resolved, limits: &Limits) -> Result<Vec<Pack>, DrawError> {
+    let view = |width, dpr, font_scale| Options {
+        limits: *limits,
+        dpr,
+        font_scale,
+        ..Options::new(width, Theme::Light)
+    };
+    let small = view(limits.min_width, limits.min_dpr, limits.min_font_scale);
+    let large = view(limits.max_width, limits.max_dpr, limits.max_font_scale);
+    packs_for(resolved, &large, Some(&small))
+}
+
+pub fn packs_for(
+    resolved: &Resolved,
+    opts: &Options,
+    redraw: Option<&Options>,
+) -> Result<Vec<Pack>, DrawError> {
+    let limits = &opts.limits;
     text(resolved, limits)?;
     let preflight = Fonts::preflight();
-    let mut opts = Options::new(800.0, Theme::Light);
-    opts.limits = Limits {
-        min_width: opts.limits.min_width,
-        max_width: opts.limits.max_width,
-        min_font_scale: opts.limits.min_font_scale,
-        max_font_scale: opts.limits.max_font_scale,
-        ..*limits
-    };
-    layout(resolved, &preflight, &opts)?;
-    if !resolved.images().is_empty() {
-        opts.theme = Theme::Dark;
-        layout(resolved, &preflight, &opts)?;
+    for view in std::iter::once(opts).chain(redraw) {
+        limits.dpr(view.dpr).map_err(DrawError::Limit)?;
+        let mut view = Options {
+            limits: *limits,
+            theme: Theme::Light,
+            ..view.clone()
+        };
+        layout(resolved, &preflight, &view)?;
+        if resolved.images().is_empty() {
+            break;
+        }
+        view.theme = Theme::Dark;
+        layout(resolved, &preflight, &view)?;
     }
     let mut packs = preflight.wanted();
     let rows = threads(resolved).into_iter().flat_map(|t| {

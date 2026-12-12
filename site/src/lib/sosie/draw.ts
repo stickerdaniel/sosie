@@ -3,10 +3,11 @@ import { loadPacks, stopped, type PackDeps } from "./fonts.ts";
 import type { Draw, Drawn, ErrorFields, Progress, View } from "./job.ts";
 import type { Sosie } from "./load.ts";
 import { pngSize } from "./png.ts";
+import { NARROW, WIDE } from "./views.ts";
 
 export type Painter = {
   text(resolved: Uint8Array): string;
-  packs(resolved: Uint8Array): string[];
+  packs(resolved: Uint8Array, width: number): string[];
   register(bytes: Uint8Array): string | undefined;
   render(resolved: Uint8Array, view: View): Drawn;
   fail(error: unknown): ErrorFields;
@@ -16,7 +17,10 @@ export function painter(sosie: Sosie, memory: WebAssembly.Memory, fail: (error: 
   const themes = { light: sosie.Theme.Light, dark: sosie.Theme.Dark };
   return {
     text: (resolved) => sosie.text(resolved),
-    packs: (resolved) => sosie.packs(resolved),
+    packs(resolved, width) {
+      const redraw = width === NARROW ? WIDE : width === WIDE ? NARROW : undefined;
+      return sosie.packs(resolved, width, redraw);
+    },
     register(bytes) {
       try {
         sosie.register_pack(bytes);
@@ -61,7 +65,7 @@ export async function drawFirst(painter: Painter, resolved: Uint8Array, draw: Dr
   let files: PackFile[];
   try {
     text = painter.text(resolved);
-    const names = painter.packs(resolved);
+    const names = painter.packs(resolved, draw.view.width);
     const unknown = names.find((name) => !isPackFile(name));
     if (unknown !== undefined) return { kind: "error", error: { code: "pack-unknown", message: `${unknown} is no published pack`, sosieError: false } };
     files = names.filter(isPackFile);

@@ -347,6 +347,68 @@ fn a_broken_dark_picture_needs_the_packs_for_its_alt_text() {
 }
 
 #[test]
+fn the_same_packs_cover_a_loaded_picture_and_its_wide_alt_text() {
+    let mut resolved = markdown(
+        r#"<p><themed-picture><picture><img src="a.png" width="1600" style="aspect-ratio: 1 / 18" alt="हिंदी 🙂"></picture></themed-picture>।</p>"#,
+    );
+    resolved.images_mut().insert(
+        "a.png".into(),
+        Image::Loaded {
+            bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+        },
+    );
+    let narrow = Options {
+        limits: Limits::web(),
+        ..Options::new(390.0, Theme::Light)
+    };
+    let wide = Options {
+        limits: Limits::web(),
+        ..Options::new(1011.0, Theme::Dark)
+    };
+    assert_eq!(
+        draw::packs_for(&resolved, &narrow, None).unwrap(),
+        [Pack::Bengali]
+    );
+    assert_eq!(
+        draw::packs_for(&resolved, &wide, None).unwrap(),
+        [Pack::Emoji, Pack::Devanagari]
+    );
+    let packs = draw::packs_for(&resolved, &narrow, Some(&wide)).unwrap();
+    assert_eq!(packs, [Pack::Emoji, Pack::Bengali, Pack::Devanagari]);
+    assert_eq!(draw::packs(&resolved, &Limits::web()).unwrap(), packs);
+    let requested = fonts_of(&packs);
+    let all = all_fonts();
+    for opts in [&narrow, &wide] {
+        let out = draw::layout(&resolved, &requested, opts).unwrap();
+        assert!(out.list == draw::layout(&resolved, &all, opts).unwrap().list);
+    }
+}
+
+#[test]
+fn image_fallback_uses_the_requested_pixel_ratio_and_font_scale() {
+    let mut resolved = markdown(r#"<img src="a.png" width="200" height="12000" alt="हिंदी 🙂">"#);
+    resolved.images_mut().insert(
+        "a.png".into(),
+        Image::Loaded {
+            bytes: STANDARD.encode(read("assets/chromium/broken-image.png")),
+        },
+    );
+    for (dpr, font_scale, expected) in [
+        (2.0, 1.0, &[][..]),
+        (3.0, 1.0, &[Pack::Emoji, Pack::Devanagari]),
+        (2.0, 1.5, &[Pack::Emoji, Pack::Devanagari]),
+        (4.0, 0.5, &[]),
+    ] {
+        let opts = Options {
+            dpr,
+            font_scale,
+            ..Options::new(390.0, Theme::Light)
+        };
+        assert_eq!(draw::packs_for(&resolved, &opts, None).unwrap(), expected);
+    }
+}
+
+#[test]
 fn a_zero_width_space_needs_no_script_pack() {
     let packs = draw::packs(&markdown("<p>hello\u{200b}world</p>"), &Limits::default()).unwrap();
     assert_eq!(packs, []);

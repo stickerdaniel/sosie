@@ -205,6 +205,8 @@ pub struct PaintCase {
     pub block: String,
     pub width: f32,
     #[serde(default)]
+    pub height: f32,
+    #[serde(default)]
     pub spans: Vec<SpanIn>,
     #[serde(default)]
     pub boxes: Vec<BoxIn>,
@@ -215,24 +217,32 @@ pub struct CaseBox {
     pub id: String,
     pub w: f32,
     pub h: f32,
+    #[serde(rename = "rawH")]
+    pub raw_h: f32,
 }
 
-pub const CASE_PADDING: f32 = 8.0;
-pub const PRE_PADDING: f32 = 16.0;
+const CASE_PADDING: f32 = 8.0;
+const PRE_PADDING: f32 = 16.0;
 
-pub fn case_height(fonts: &Fonts, c: &PaintCase) -> f32 {
-    match c.kind.as_str() {
-        "shapes" => 160.0 + 2.0 * CASE_PADDING,
-        _ => {
-            let t = theme(&c.theme);
-            let (para, spans) = inlines(&layout_in(c), t.fg, t.code);
-            let text = layout(fonts, &para, &spans)
-                .unwrap_or_else(|e| panic!("{e}"))
-                .height;
-            let pad = if c.block == "pre" { PRE_PADDING } else { 0.0 };
-            (text + 2.0 * pad + 2.0 * CASE_PADDING).ceil()
-        }
+fn case_frame(width: f32, height: f32, bg: Rgba) -> DisplayList {
+    let clip = height.ceil();
+    let bottom = height.round();
+    if bottom == clip {
+        return DisplayList::new(width, clip, bg);
     }
+    let mut list = DisplayList::new(width, clip, Rgba::WHITE);
+    list.push(Item::Fill {
+        shape: Shape {
+            rect: Rect {
+                w: width,
+                h: bottom,
+                ..Rect::default()
+            },
+            radii: Radii::default(),
+        },
+        color: bg,
+    });
+    list
 }
 
 pub fn layout_in(c: &PaintCase) -> LayoutIn {
@@ -245,11 +255,12 @@ pub fn layout_in(c: &PaintCase) -> LayoutIn {
     }
 }
 
-pub fn paint_case(fonts: &Fonts, c: &PaintCase, width: f32, height: f32) -> DisplayList {
+pub fn paint_case(fonts: &Fonts, c: &PaintCase) -> (DisplayList, f32) {
     let t = theme(&c.theme);
-    let mut list = DisplayList::new(width, height, t.bg);
     let o = CASE_PADDING;
     if c.kind == "shapes" {
+        let height = c.height + 2.0 * o;
+        let mut list = case_frame(c.width + 2.0 * o, height, t.bg);
         for b in &c.boxes {
             let shape = Shape {
                 rect: Rect {
@@ -272,11 +283,14 @@ pub fn paint_case(fonts: &Fonts, c: &PaintCase, width: f32, height: f32) -> Disp
                 });
             }
         }
-        return list;
+        return (list, height);
     }
     let (para, spans) = inlines(&layout_in(c), t.fg, t.code);
     let text = layout(fonts, &para, &spans).unwrap_or_else(|e| panic!("{e}"));
     let pre = c.block == "pre";
+    let inset = if pre { o + PRE_PADDING } else { o };
+    let height = text.height + 2.0 * inset;
+    let mut list = case_frame(c.width + 2.0 * inset, height, t.bg);
     if pre {
         list.push(Item::Fill {
             shape: Shape {
@@ -284,16 +298,15 @@ pub fn paint_case(fonts: &Fonts, c: &PaintCase, width: f32, height: f32) -> Disp
                     x: o,
                     y: o,
                     w: c.width + 2.0 * PRE_PADDING,
-                    h: height - 2.0 * o,
+                    h: (text.height + 2.0 * PRE_PADDING).round(),
                 },
                 radii: Radii::all(6.0),
             },
             color: t.pre,
         });
     }
-    let inset = if pre { o + PRE_PADDING } else { o };
     text.paint(&mut list, inset, inset);
-    list
+    (list, height)
 }
 
 pub fn decode_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {

@@ -446,10 +446,14 @@ fn drawn(e: DrawError, name: &str) -> Error {
     }
 }
 
-fn surface(path: &OsStr, stdin: &mut dyn Read, opts: &Options) -> Result<Surface, Error> {
+fn surface(path: &OsStr, stdin: &mut dyn Read, opts: Option<&Options>) -> Result<Surface, Error> {
     let (bytes, name) = read_input(path, stdin, Some(model::MAX_INPUT_BYTES))?;
     let resolved = Resolved::parse(&bytes).map_err(|e| input(&name, e))?;
-    let needed = draw::packs_for(&resolved, opts, None).map_err(|e| drawn(e, &name))?;
+    let needed = match opts {
+        Some(opts) => draw::packs_for(&resolved, opts, None),
+        None => draw::packs(&resolved, &Limits::default()),
+    }
+    .map_err(|e| drawn(e, &name))?;
     let fonts = packs::fonts_for(needed).map_err(|e| failure("fonts", e))?;
     Ok(Surface {
         resolved,
@@ -495,7 +499,7 @@ fn render_command(
     let format = p.format()?;
     let light_opts = options(p, Theme::Light)?;
     let dark_opts = options(p, Theme::Dark)?;
-    let s = surface(&p.positionals[0], stdin, &light_opts)?;
+    let s = surface(&p.positionals[0], stdin, Some(&light_opts))?;
     let draw = |opts: &Options| -> Result<(Pixmap, Layout), Error> {
         let layout = lay_out(&s, opts)?;
         let pixmap =
@@ -554,9 +558,10 @@ fn shown_finding(f: &Finding) -> String {
 }
 
 fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> Result<(), Error> {
-    let light_opts = options(p, Theme::Light)?;
+    let light_opts = options(p, Theme::Light);
+    let s = surface(&p.positionals[0], stdin, light_opts.as_ref().ok())?;
+    let light_opts = light_opts?;
     let dark_opts = options(p, Theme::Dark)?;
-    let s = surface(&p.positionals[0], stdin, &light_opts)?;
     let mut themes = serde_json::Map::new();
     let mut describe = |opts: &Options, label: &str| -> Result<Report, Error> {
         let layout = lay_out(&s, opts)?;

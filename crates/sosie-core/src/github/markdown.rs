@@ -57,6 +57,7 @@ impl Options {
         height: f32,
     ) -> Result<Option<(u32, u32)>, LimitError> {
         if fonts.is_preflight() {
+            self.limits.dpr(self.dpr)?;
             return Ok(None);
         }
         let (w, h, _) = self.limits.output(width, height, self.dpr)?;

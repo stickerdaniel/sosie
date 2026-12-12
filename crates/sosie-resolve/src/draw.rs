@@ -221,7 +221,6 @@ pub fn packs_for(
     text(resolved, limits)?;
     let preflight = Fonts::preflight();
     for view in std::iter::once(opts).chain(redraw) {
-        limits.dpr(view.dpr).map_err(DrawError::Limit)?;
         let mut view = Options {
             limits: *limits,
             theme: Theme::Light,

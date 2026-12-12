@@ -235,7 +235,7 @@ impl Limits {
         Ok(())
     }
 
-    pub fn dpr(&self, dpr: f32) -> Result<(), LimitError> {
+    pub(crate) fn dpr(&self, dpr: f32) -> Result<(), LimitError> {
         if !(dpr.is_finite() && dpr >= self.min_dpr && dpr <= self.max_dpr) {
             return Err(LimitError::Dpr {
                 dpr,

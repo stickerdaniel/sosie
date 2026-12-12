@@ -290,6 +290,7 @@ struct Style {
     ws: WhiteSpace,
     pad: f32,
     empty: bool,
+    text_node: bool,
     tab: u32,
     background: Option<InlineBackground>,
     atom: Option<(usize, InlineBox)>,
@@ -430,6 +431,7 @@ fn resolve(fonts: &Fonts, s: &TextStyle) -> Style {
         ws: s.white_space,
         pad: s.background.map_or(0.0, |b| floor64(b.padding_x)),
         empty: false,
+        text_node: false,
         tab: s.tab_size,
         background: s.background,
         atom: None,
@@ -1767,6 +1769,15 @@ pub fn layout(
     para: &Paragraph,
     inlines: &[Inline],
 ) -> Result<TextLayout, LayoutError> {
+    layout_with_text_nodes(fonts, para, inlines, &[])
+}
+
+pub(crate) fn layout_with_text_nodes(
+    fonts: &Fonts,
+    para: &Paragraph,
+    inlines: &[Inline],
+    text_nodes: &[usize],
+) -> Result<TextLayout, LayoutError> {
     check_size(para.strut.size)?;
     for inline in inlines {
         if let Inline::Text { style, .. } = inline {
@@ -1774,6 +1785,9 @@ pub fn layout(
         }
     }
     let mut p = Para::new(fonts, para, inlines);
+    for &i in text_nodes {
+        p.styles[i].text_node = true;
+    }
     let mut lines = Vec::new();
     let mut top = 0.0f32;
     let breaks = breaker::Breaker::new(&p).run();

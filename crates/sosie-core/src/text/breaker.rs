@@ -917,10 +917,11 @@ impl<'b, 'a> Breaker<'b, 'a> {
         let k = it.b;
         let after_space = k > 0 && bsp(&g[k - 1]) && !self.zw[k];
         if was {
-            let only_after_space = matches!(
-                self.p.strut_ws,
-                WhiteSpace::PreWrap | WhiteSpace::BreakSpaces
-            );
+            let only_after_space = self.p.styles[it.span].text_node
+                || matches!(
+                    self.p.strut_ws,
+                    WhiteSpace::PreWrap | WhiteSpace::BreakSpaces
+                );
             self.res[ri].cba = g.get(k).is_some_and(bsp) && (!only_after_space || after_space);
             return;
         }

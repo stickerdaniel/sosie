@@ -8,9 +8,9 @@ paint="tests/golden/synthetic/paint"
 stage="target/oracle"
 
 cd "$root"
-id="$(docker image inspect "$image" --format '{{.Id}}')"
+image="$(docker image inspect "$image" --format '{{.Id}}')"
 mkdir -p "$text" "$paint" "$stage"
-tools/oracle/ref/passed.sh "$image" > "$stage/verify-record"
+record="$(tools/oracle/ref/passed.sh "$image")"
 
 node tools/oracle/corpus.mjs 20261124 "$text/corpus-1.json"
 node tools/oracle/corpus.mjs 777 "$text/corpus-2.json"
@@ -28,4 +28,4 @@ for set in 1 2; do
   oracle paint "$paint/cases-$set.json" "$stage/paint-$set" | tee "$stage/paint-$set.log"
   mv "$stage/paint-$set/boxes.json" "$paint/boxes-$set.json"
 done
-echo "$id" > "$stage/image-id"
+node tools/golden-stamp.mjs --record text,paint "$record"

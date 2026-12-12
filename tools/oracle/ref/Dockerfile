@@ -10,7 +10,7 @@ RUN apt-get update --snapshot ${SNAPSHOT} \
     libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libxshmfence1 \
     fonts-noto-core fonts-noto-color-emoji fonts-noto-cjk fonts-liberation \
  && rm -rf /var/lib/apt/lists/*
-RUN set -e; keep='NotoSans-|NotoSansArabic-|NotoSansHebrew-|NotoColorEmoji|NotoSansCJK-|LiberationMono-'; \
+RUN set -e; keep='NotoSans-|NotoSansArabic-|NotoSansHebrew-|NotoSansDevanagari-|NotoSansBengali-|NotoSansTamil-|NotoSansThai-|NotoSansLao-|NotoSansKhmer-|NotoSansGeorgian-|NotoSansArmenian-|NotoColorEmoji|NotoSansCJK-|LiberationMono-'; \
     find /usr/share/fonts -type f \( -name '*.ttf' -o -name '*.otf' -o -name '*.ttc' \) | grep -Ev "/($keep)" | xargs rm -f; \
     find /usr/share/fonts -type f | sort > /fonts.list
 RUN curl -fsSL https://nodejs.org/dist/v22.11.0/node-v22.11.0-linux-x64.tar.xz | tar -xJ -C /opt \

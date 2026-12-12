@@ -1438,6 +1438,13 @@ fn metadata_outside_the_measured_values_stays_a_loss() {
     }
 }
 
+fn warnings_without_packs(html: &str) -> Vec<Warning> {
+    render_markdown(&Fonts::new(), html, &opts())
+        .unwrap()
+        .report
+        .warnings
+}
+
 #[test]
 fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
     let measured = common::json::<Value>("tests/fixtures/github/notdef.json");
@@ -1461,7 +1468,7 @@ fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
             }
             _ => Vec::new(),
         };
-        let found = warnings(&format!("<p>{text}</p>"));
+        let found = warnings_without_packs(&format!("<p>{text}</p>"));
         assert_eq!(
             coded(&found, WarningCode::GlyphMissing),
             want,
@@ -1474,13 +1481,13 @@ fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
 #[test]
 fn a_box_that_a_code_block_scrolls_out_of_view_is_no_loss() {
     let line = "a".repeat(120);
-    let hidden = warnings(&format!("<pre>{line}ก</pre>"));
+    let hidden = warnings_without_packs(&format!("<pre>{line}ก</pre>"));
     assert_eq!(
         coded(&hidden, WarningCode::GlyphMissing),
         Vec::<String>::new()
     );
     assert!(!coded(&hidden, WarningCode::OverflowClipped).is_empty());
-    let shown = warnings(&format!("<pre>ก{line}</pre>"));
+    let shown = warnings_without_packs(&format!("<pre>ก{line}</pre>"));
     assert_eq!(
         coded(&shown, WarningCode::GlyphMissing),
         ["Thai, 1 character"]
@@ -1645,7 +1652,7 @@ fn thread_boxes(row: &str, body: &str) -> Vec<String> {
         replies: &[],
         edited: false,
     };
-    let out = render_thread(&all_fonts(), &author, at, at, &thread, &opts()).unwrap();
+    let out = render_thread(&Fonts::new(), &author, at, at, &thread, &opts()).unwrap();
     coded(&out.report.warnings, WarningCode::GlyphMissing)
 }
 

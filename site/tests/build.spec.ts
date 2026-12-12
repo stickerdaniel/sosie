@@ -124,7 +124,7 @@ test("the static hero links to the repository file that draws it", async ({ page
   expect(href?.startsWith(prefix), href ?? "no link").toBe(true);
   const input = readFileSync(join(root, href!.slice(prefix.length)));
   const sosie = await load(defaults().wasm);
-  registerPacks(sosie, root, input);
+  registerPacks(sosie, root, input, 1011);
   const rendered = sosie.render(input, sosie.Theme.Light, sosie.Format.Png, 1011);
   const bytes = Buffer.from(rendered.bytes);
   rendered.free();

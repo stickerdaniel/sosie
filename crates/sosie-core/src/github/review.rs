@@ -807,8 +807,7 @@ impl Ctx<'_> {
         let mut row_rects = Vec::with_capacity(t.rows.len());
         let mut row_lines = Vec::with_capacity(t.rows.len());
         self.opts
-            .limits
-            .output(width, y + min_rows_height(t.rows), self.opts.dpr)?;
+            .canvas(self.fonts, width, y + min_rows_height(t.rows))?;
         if !t.rows.is_empty() {
             let muted_num = self.mono(ROW, diff.muted);
             let strong_num = self.mono(ROW, diff.fg);
@@ -1209,11 +1208,11 @@ fn finish(
     body: Option<BodyGeometry>,
     threads: Vec<ThreadGeometry>,
 ) -> Result<Rendered, CommentError> {
-    let (w, h, _) = ctx.opts.limits.output(width, height, ctx.opts.dpr)?;
+    let canvas = ctx.opts.canvas(ctx.fonts, width, height)?;
     let mut warnings = ctx.warnings;
     let mut list = DisplayList::new(width, height, ctx.chrome.page);
     list.items = p.items;
-    report_notdef(&mut warnings, &list.items, ctx.fonts, ctx.opts.dpr, (w, h));
+    report_notdef(&mut warnings, &list.items, ctx.fonts, ctx.opts.dpr, canvas);
     Ok(Rendered {
         list,
         report: Report {
@@ -1648,7 +1647,7 @@ pub fn render_review(
             tw,
         )?;
         y += g.rect.h + THREAD_GAP;
-        opts.limits.output(width, y, opts.dpr)?;
+        opts.canvas(fonts, width, y)?;
         threads.push(g);
     }
     let height = y;

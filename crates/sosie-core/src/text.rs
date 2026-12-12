@@ -4,7 +4,9 @@
 
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Notdef};
-use crate::fonts::{effective_size, is_default_ignorable, FaceId, Family, FamilyList, Fonts};
+use crate::fonts::{
+    effective_size, is_default_ignorable, Around, FaceId, Family, FamilyList, Fonts, ScriptFace,
+};
 use crate::{linebreak, script, shape};
 use std::ops::Range;
 use unicode_bidi::{BidiClass, BidiInfo, Level};
@@ -647,6 +649,7 @@ impl<'a> Para<'a> {
         boundary_neutral_levels(&bidi, &mut levels);
         carriage_return_levels(&text, &span_of, &mut levels);
         let scripts = script::resolve(&text);
+        fonts.want(&text, &scripts);
         let mut gbs = linebreak::grapheme_boundaries(&text);
         gbs.extend(
             text.match_indices("\r\n")
@@ -680,7 +683,17 @@ impl<'a> Para<'a> {
                 face: if space || tab || nl || cr || atom || separator {
                     st.primary
                 } else {
-                    fonts.select(st.primary, &st.family, st.weight, st.italic, c)
+                    fonts.select(
+                        st.primary,
+                        &st.family,
+                        st.weight,
+                        st.italic,
+                        c,
+                        Around {
+                            script: ScriptFace::of(scripts[a]).map(ScriptFace::family),
+                            previous: g.last().map_or(st.primary, |prev: &G| prev.face),
+                        },
+                    )
                 },
                 level: levels[a].number(),
                 script: scripts[a],

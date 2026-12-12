@@ -88,18 +88,13 @@ fn lock_file_pins_every_shipped_face() {
             .unwrap_or_else(|err| panic!("{}: {err}", e.file));
         assert_eq!(format!("{pack:?}").to_lowercase(), e.pack, "{}", e.file);
     }
-    for pack in [
-        Pack::Core,
-        Pack::Emoji,
-        Pack::Cjk,
-        Pack::Arabic,
-        Pack::Hebrew,
-        Pack::MonoItalic,
-        Pack::MonoBoldItalic,
-    ] {
+    let font_packs = Pack::LAZY
+        .into_iter()
+        .filter(|p| p.asset().is_some_and(|a| a.starts_with("assets/fonts/")));
+    for pack in std::iter::once(Pack::Core).chain(font_packs) {
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.fonts.len(), 12);
+    assert_eq!(lock.fonts.len(), 20);
 }
 
 #[derive(Deserialize)]

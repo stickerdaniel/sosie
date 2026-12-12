@@ -50,6 +50,7 @@ $sample = New-TemporaryFile -ErrorAction Stop
 try {
     Invoke-WebRequest -UseBasicParsing -Uri $fixture -OutFile $sample.FullName -ErrorAction Stop
     sosie render $sample.FullName comment
+    if ($LASTEXITCODE -ne 0) { throw "sosie render exited with $LASTEXITCODE" }
 } catch {
     throw
 } finally {

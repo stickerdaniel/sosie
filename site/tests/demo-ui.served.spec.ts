@@ -1217,10 +1217,14 @@ test("without JavaScript the form cannot submit the link to the host", async ({ 
   const page = await context.newPage();
   await page.goto(`${mock.demo}/`);
   await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
+  const navigations: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) navigations.push(request.method());
+  });
   await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
   await page.getByLabel("GitHub link").press("Enter");
   await page.waitForTimeout(300);
-  expect(new URL(page.url()).search).toBe("");
+  expect(navigations).toEqual([]);
   await context.close();
 });
 

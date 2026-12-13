@@ -2129,7 +2129,7 @@ impl<'a> Engine<'a> {
         rows: &[(NodeId, bool)],
         parent: &Ctx,
         width: f32,
-        pass: impl Fn(usize) -> CellPass,
+        pass: CellPass,
     ) -> Result<Vec<f32>, MarkdownError> {
         let mut widths = Vec::new();
         let tree = self.tree;
@@ -2143,7 +2143,7 @@ impl<'a> Engine<'a> {
                 if j == widths.len() {
                     widths.push(width);
                 }
-                let ctx = self.cell_context(id, parent, pass(j));
+                let ctx = self.cell_context(id, parent, pass);
                 let (min, _) = self.flow_widths(id, &ctx)?;
                 widths[j] = widths[j].max(units(min) as f32 / 64.0);
             }
@@ -2170,15 +2170,14 @@ impl<'a> Engine<'a> {
         let nodes = self.descendants(id);
         let mut bounds = Vec::new();
         if nodes.iter().any(|&k| self.tree.name(k) == Some("picture")) {
-            bounds = self.picture_widths(&source, parent, w, |_| CellPass::Minimum)?;
+            bounds = self.picture_widths(&source, parent, w, CellPass::Minimum)?;
             if bounds.iter().any(|&width| width > w)
                 && nodes.iter().any(|&k| {
                     self.tree.name(k) == Some("img") && self.parent_name(k) != Some("picture")
                 })
             {
-                bounds = self.picture_widths(&source, parent, w, |j| CellPass::Validate {
-                    table_width: bounds[j],
-                })?;
+                bounds =
+                    self.picture_widths(&source, parent, w, CellPass::Validate { table_width: w })?;
                 self.reservations = Reservations::default();
             }
         }

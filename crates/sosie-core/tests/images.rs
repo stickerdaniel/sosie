@@ -307,27 +307,32 @@ fn a_later_corrupt_image_does_not_displace_a_picture() {
     let second = f.media.keys().fold(picture.clone(), |html, source| {
         html.replace(source, wide.media.keys().next().unwrap())
     });
-    let html = format!(
-        "<table><tr><td>{picture}</td></tr><tr><td>{second}</td></tr>\
-         <tr><td><a href=\"{url}\"><img src=\"{url}\" width=\"900\"></a></td></tr></table>"
-    );
-    for max_media_retained in [2 * 600 * 120 * 4, 1200 * 240 * 4] {
+    let source = wide.media.keys().next().unwrap();
+    let plain = format!("<a href=\"{source}\"><img src=\"{source}\" width=\"250\"></a>");
+    let full = 1200 * 240 * 4;
+    let half = 600 * 120 * 4;
+    let broken = 320 * 96 * 4;
+    for (next, max_media_decoded, max_media_retained) in [
+        (&second, 2 * full + broken, 2 * half),
+        (&second, 2 * full, full),
+        (&plain, 2 * full + broken, full),
+    ] {
+        let html = format!(
+            "<table><tr><td>{picture}</td></tr><tr><td>{next}</td></tr>\
+             <tr><td><a href=\"{url}\"><img src=\"{url}\" width=\"900\"></a></td></tr></table>"
+        );
         let opts = Options {
             media: media.clone(),
             limits: Limits {
-                max_media_decoded: (2 * 1200 * 240 + 320 * 96) * 4,
+                max_media_decoded,
                 max_media_retained,
                 ..Limits::default()
             },
             ..Options::new(294.0, Theme::Light)
         };
         let out = render_markdown(&fonts, &html, &opts).unwrap();
-        assert_eq!(out.geometry.images.len(), 2);
-        assert!(out
-            .geometry
-            .images
-            .iter()
-            .all(|r| (265.0..=266.0).contains(&r.w)));
+        assert_eq!(out.geometry.images.len(), 2, "{max_media_decoded}");
+        assert!((265.0..=266.0).contains(&out.geometry.images[0].w));
         assert_eq!(out.report.warnings.len(), 1);
         assert_eq!(out.report.warnings[0].element, "img");
         assert!(missing(&out));

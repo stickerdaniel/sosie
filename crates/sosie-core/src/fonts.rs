@@ -944,9 +944,13 @@ pub(crate) fn is_emoji_cluster(cluster: &str) -> bool {
         return false;
     };
     if cluster.contains('\u{fe0f}') {
-        use icu_properties::props::Emoji;
-        use icu_properties::CodePointSetData;
-        return CodePointSetData::new::<Emoji>().contains(first);
+        use icu_properties::props::{Emoji, GraphemeClusterBreak};
+        use icu_properties::{CodePointMapData, CodePointSetData};
+        let breaks = CodePointMapData::<GraphemeClusterBreak>::new();
+        return cluster
+            .chars()
+            .find(|&c| breaks.get(c) != GraphemeClusterBreak::Prepend)
+            .is_some_and(|base| CodePointSetData::new::<Emoji>().contains(base));
     }
     if cluster.contains('\u{20e3}') {
         return true;

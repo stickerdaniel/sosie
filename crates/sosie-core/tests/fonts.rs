@@ -250,6 +250,17 @@ fn vs16_requests_emoji_only_for_an_emoji_base() {
 }
 
 #[test]
+fn vs16_keeps_the_warning_sign_in_emoji_after_a_grapheme_prefix() {
+    let text = "\u{0d4e}⚠️";
+    let packs = Pack::needed_by(text);
+    assert_eq!(packs, [Pack::Emoji]);
+    assert_eq!(
+        faces(&with_packs(&packs), text, style(SANS, 400, false)),
+        ["NotoSans-Regular.ttf", "NotoColorEmoji.ttf"]
+    );
+}
+
+#[test]
 fn khmer_with_vs16_and_thai_fit_on_one_line_like_chromium() {
     let fonts = all_fonts();
     let style = TextStyle {

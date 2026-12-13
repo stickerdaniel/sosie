@@ -92,25 +92,38 @@ type GifFrame = (u32, u32, usize, usize, usize, usize);
 type GifHeader<'b> = (gif::Decoder<Cursor<&'b [u8]>>, GifFrame);
 type JpegHeader<'b> = (JpegDecoder<Cursor<&'b [u8]>>, u32, u32);
 
+#[derive(Clone, Copy)]
+pub(crate) struct MediaInfo {
+    pub size: (u32, u32),
+    pub cost: u64,
+}
+
 pub fn media_cost(bytes: &[u8], limits: &Limits) -> Result<u64, ImageError> {
+    Ok(media_info(bytes, limits)?.cost)
+}
+
+pub(crate) fn media_info(bytes: &[u8], limits: &Limits) -> Result<MediaInfo, ImageError> {
     let limits = limits.media();
     limits.image_bytes(bytes.len())?;
-    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+    let (size, cost) = if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
         let (_, (width, height, _, _, fw, fh)) = gif_header(bytes, &limits)?;
-        Ok((u64::from(width) * u64::from(height) + fw as u64 * fh as u64) * 4)
+        let pixels = u64::from(width) * u64::from(height) + fw as u64 * fh as u64;
+        ((width, height), pixels * 4)
     } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         let decoder = webp::WebPDecoder::new(Cursor::new(bytes))
             .map_err(|e| ImageError::Corrupt(e.to_string()))?;
         let (width, height) = decoder.dimensions();
-        Ok(limits.image_size(width, height)?)
+        ((width, height), limits.image_size(width, height)?)
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Ok(png_plan(bytes, &limits)?.rgba)
+        let plan = png_plan(bytes, &limits)?;
+        ((plan.width, plan.height), plan.rgba)
     } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
         let (_, width, height) = jpeg_header(bytes, &limits)?;
-        Ok(limits.image_size(width, height)?)
+        ((width, height), limits.image_size(width, height)?)
     } else {
-        Err(ImageError::Unsupported)
-    }
+        return Err(ImageError::Unsupported);
+    };
+    Ok(MediaInfo { size, cost })
 }
 
 fn gif_corrupt(e: gif::DecodingError) -> ImageError {
@@ -365,8 +378,16 @@ fn premultiply(mut rgba: Vec<u8>) -> Vec<u8> {
     rgba
 }
 
+pub(crate) fn mip_size(mut size: (u32, u32), target: (u32, u32)) -> (u32, u32) {
+    while size.0 / 2 >= target.0.max(1) && size.1 / 2 >= target.1.max(1) {
+        size = (size.0 / 2, size.1 / 2);
+    }
+    size
+}
+
 pub fn mip(mut bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
-    while bitmap.width / 2 >= width.max(1) && bitmap.height / 2 >= height.max(1) {
+    let size = mip_size((bitmap.width, bitmap.height), (width, height));
+    while bitmap.width > size.0 {
         bitmap = half(&bitmap);
     }
     bitmap

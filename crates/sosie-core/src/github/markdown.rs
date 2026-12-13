@@ -12,11 +12,12 @@ use crate::color::Rgba;
 use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
-use crate::paint::{decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
+use crate::paint::{decode_image, decode_media, media_info, mip, Bitmap, ImageError, MediaInfo};
 use crate::text::{
     layout_with_text_nodes, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError,
     OverflowWrap, Paragraph, TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::sync::{Arc, OnceLock};
@@ -291,8 +292,9 @@ pub fn render_markdown_with(
         media: &opts.media,
         limits,
         spent: MediaSpent::default(),
-        natural: HashMap::new(),
+        headers: HashMap::new(),
         drawn: HashMap::new(),
+        reservations: Reservations::default(),
         hidden: false,
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
@@ -444,6 +446,12 @@ struct Picture {
     at: usize,
     bitmap: Arc<Bitmap>,
     frame: Frame,
+    cell: Option<CellPicture>,
+}
+
+struct CellPicture {
+    id: NodeId,
+    natural: (u32, u32),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -481,10 +489,12 @@ impl Para {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum CellPass {
-    Measure,
-    Paint,
+    Minimum,
+    Validate { table_width: f32 },
+    Measure { table_width: f32 },
+    Paint { table_width: f32 },
 }
 
 struct Flow {
@@ -579,9 +589,16 @@ struct Engine<'a> {
     media: &'a Media,
     limits: &'a Limits,
     spent: MediaSpent,
-    natural: HashMap<String, Result<(u32, u32), Failed>>,
-    drawn: HashMap<(String, u32, u32), Option<Arc<Bitmap>>>,
+    headers: HashMap<&'a str, Result<MediaInfo, Failed>>,
+    drawn: HashMap<(&'a str, u32, u32), Option<Arc<Bitmap>>>,
+    reservations: Reservations<'a>,
     hidden: bool,
+}
+
+#[derive(Default)]
+struct Reservations<'a> {
+    pictures: std::collections::HashSet<(&'a str, u32, u32)>,
+    bytes: MediaSpent,
 }
 
 #[derive(Clone, Copy)]
@@ -1022,7 +1039,7 @@ impl<'a> Engine<'a> {
             kids.retain(|&k| Some(k) != summary);
             self.summary(id, summary, ctx, x, w, flow)?;
             if self.tree.attr(id, "open").is_none() {
-                if ctx.cell == Some(CellPass::Measure) {
+                if matches!(ctx.cell, Some(CellPass::Measure { .. })) {
                     return Ok(());
                 }
                 return self.hidden(id, &kids, ctx, x, w, flow.y + flow.margin);
@@ -2095,6 +2112,45 @@ impl<'a> Engine<'a> {
         }
     }
 
+    fn cell_context(&self, id: NodeId, parent: &Ctx, pass: CellPass) -> Ctx {
+        let header = self.tree.name(id) == Some("th");
+        let mut ctx = parent.clone();
+        ctx.block = if header { "th" } else { "td" };
+        ctx.cell = Some(pass);
+        if header {
+            ctx.weight = rules::TABLE_HEADER_WEIGHT;
+        }
+        ctx.align = self.cell_align(id, header);
+        ctx
+    }
+
+    fn picture_widths(
+        &mut self,
+        rows: &[(NodeId, bool)],
+        parent: &Ctx,
+        width: f32,
+        pass: CellPass,
+    ) -> Result<Vec<f32>, MarkdownError> {
+        let mut widths = Vec::new();
+        let tree = self.tree;
+        for &(row, _) in rows {
+            let cells = tree
+                .children(row)
+                .iter()
+                .copied()
+                .filter(|&id| matches!(tree.name(id), Some("td" | "th")));
+            for (j, id) in cells.enumerate() {
+                if j == widths.len() {
+                    widths.push(width);
+                }
+                let ctx = self.cell_context(id, parent, pass);
+                let (min, _) = self.flow_widths(id, &ctx)?;
+                widths[j] = widths[j].max(units(min) as f32 / 64.0);
+            }
+        }
+        Ok(widths)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn table(
         &mut self,
@@ -2110,27 +2166,37 @@ impl<'a> Engine<'a> {
         let pad_x = rules::TABLE_CELL_PADDING_X * s;
         let border = rules::TABLE_BORDER * s;
         self.record(id, Dispatch::Drawn);
+        let source = self.table_rows(id);
+        let nodes = self.descendants(id);
+        let mut bounds = Vec::new();
+        if nodes.iter().any(|&k| self.tree.name(k) == Some("picture")) {
+            bounds = self.picture_widths(&source, parent, w, CellPass::Minimum)?;
+            if bounds.iter().any(|&width| width > w)
+                && nodes.iter().any(|&k| {
+                    self.tree.name(k) == Some("img") && self.parent_name(k) != Some("picture")
+                })
+            {
+                bounds =
+                    self.picture_widths(&source, parent, w, CellPass::Validate { table_width: w })?;
+                self.reservations = Reservations::default();
+            }
+        }
+        let bitmap_width = |j: usize| bounds.get(j).copied().unwrap_or(w);
         let mut rows: Vec<Row> = Vec::new();
-        for (row, stripe) in self.table_rows(id) {
+        for (row, stripe) in source {
             let mut cells = Vec::new();
             for &c in self.tree.children(row) {
-                let header = match self.tree.name(c) {
-                    Some("th") => true,
-                    Some("td") => false,
+                match self.tree.name(c) {
+                    Some("th" | "td") => {}
                     Some(_) => {
                         self.flatten(c, WarningCode::UnsupportedElement);
                         continue;
                     }
                     None => continue,
-                };
-                self.record(c, Dispatch::Drawn);
-                let mut ctx = parent.clone();
-                ctx.block = if header { "th" } else { "td" };
-                ctx.cell = Some(CellPass::Paint);
-                if header {
-                    ctx.weight = rules::TABLE_HEADER_WEIGHT;
                 }
-                ctx.align = self.cell_align(c, header);
+                self.record(c, Dispatch::Drawn);
+                let table_width = bitmap_width(cells.len());
+                let ctx = self.cell_context(c, parent, CellPass::Paint { table_width });
                 let blocks = self.tree.children(c).iter().any(|&k| self.is_block(k));
                 let (content, (min, max)) = if blocks {
                     (Content::Blocks(c), self.flow_widths(c, &ctx)?)
@@ -2182,11 +2248,12 @@ impl<'a> Engine<'a> {
         let mut row_tops = vec![top];
         let mut texts = Vec::new();
         let mut row_boxes = Vec::new();
+        let cell_width = |j: usize| ((widths[j] - frame) as f32 / 64.0).max(0.0);
         for row in &rows {
             let mut laid_cells = Vec::new();
             let mut content = 0.0_f32;
             for (j, cell) in row.cells.iter().enumerate() {
-                let cw = ((widths[j] - frame) as f32 / 64.0).max(0.0);
+                let cw = cell_width(j);
                 let cx = lefts[j] + border + pad_x;
                 let (placed, h) = match &cell.content {
                     Content::Text(para) => {
@@ -2202,7 +2269,9 @@ impl<'a> Engine<'a> {
                     &Content::Blocks(id) => {
                         let mark = self.mark();
                         let ctx = Ctx {
-                            cell: Some(CellPass::Measure),
+                            cell: Some(CellPass::Measure {
+                                table_width: bitmap_width(j),
+                            }),
                             ..cell.ctx.clone()
                         };
                         let h = self.cell_blocks(id, &ctx, cx, cw, 0.0)?;
@@ -3096,10 +3165,15 @@ impl<'a> Engine<'a> {
                     }
                     return;
                 }
-                for k in self.descendants(id) {
-                    self.record(k, Dispatch::Drawn);
+                if !matches!(
+                    ctx.cell,
+                    Some(CellPass::Minimum | CellPass::Validate { .. })
+                ) {
+                    for k in self.descendants(id) {
+                        self.record(k, Dispatch::Drawn);
+                    }
+                    self.record(id, Dispatch::Drawn);
                 }
-                self.record(id, Dispatch::Drawn);
                 return;
             }
             _ => {
@@ -3149,7 +3223,7 @@ impl<'a> Engine<'a> {
             .or_else(|| tree.attr(img, "src"))
     }
 
-    fn image_size(&self, id: NodeId, ctx: &Ctx, natural: (u32, u32)) -> (f32, f32) {
+    fn image_size(&self, id: NodeId, avail: f32, natural: (u32, u32)) -> (f32, f32) {
         let tree = self.tree;
         let length = |name: &str| {
             tree.attr(id, name)
@@ -3184,9 +3258,9 @@ impl<'a> Engine<'a> {
             (None, Some(h)) => (h * ratio, h),
             (None, None) => (natural.0 as f32 * self.scale, natural.1 as f32 * self.scale),
         };
-        let picture = self.parent_name(id) == Some("picture") && !matches!(ctx.block, "th" | "td");
-        if (picture || decl("max-width") == Some("100%")) && w > ctx.avail {
-            w = ctx.avail;
+        let picture = self.parent_name(id) == Some("picture");
+        if (picture || decl("max-width") == Some("100%")) && w > avail {
+            w = avail;
             if height.is_none() {
                 h = scaled(w, down, across);
                 if picture && width.is_none() {
@@ -3228,6 +3302,7 @@ impl<'a> Engine<'a> {
             at: para.inlines.len(),
             bitmap: bitmap.clone(),
             frame: Frame::default(),
+            cell: None,
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: side,
@@ -3239,21 +3314,6 @@ impl<'a> Engine<'a> {
             decorations: Decorations::default(),
             shift: 0.0,
         });
-    }
-
-    fn decode(&mut self, bytes: &[u8]) -> Result<Bitmap, Failed> {
-        let failed = |e: ImageError| match e {
-            ImageError::Corrupt(_) => Failed::Broken,
-            ImageError::Unsupported if !is_svg(bytes) => Failed::Broken,
-            _ => Failed::Absent,
-        };
-        let cost = media_cost(bytes, self.limits).map_err(failed)?;
-        let spent = self.spent.decoded.saturating_add(cost);
-        if spent > self.limits.max_media_decoded {
-            return Err(Failed::Absent);
-        }
-        self.spent.decoded = spent;
-        decode_media(bytes, self.limits).map_err(failed)
     }
 
     fn frame(&self, id: NodeId) -> Frame {
@@ -3286,40 +3346,99 @@ impl<'a> Engine<'a> {
             Some(Fetched::Broken) => return self.broken(id),
             None => return Shown::Absent,
         };
-        let mut decoded = None;
-        let natural = match self.natural.get(url) {
-            Some(&known) => known,
-            None => {
-                let found = self.decode(bytes).map(|bitmap| {
-                    let size = (bitmap.width, bitmap.height);
-                    decoded = Some(bitmap);
-                    size
-                });
-                self.natural.insert(url.to_string(), found);
-                found
-            }
+        let failed = |e: ImageError| match e {
+            ImageError::Corrupt(_) => Failed::Broken,
+            ImageError::Unsupported if !is_svg(bytes) => Failed::Broken,
+            _ => Failed::Absent,
         };
-        let (width, height) = match natural {
-            Ok(size) => size,
+        let header = self
+            .headers
+            .entry(url)
+            .or_insert_with(|| media_info(bytes, self.limits).map_err(failed));
+        let MediaInfo {
+            size: natural,
+            cost,
+        } = match *header {
+            Ok(info) => info,
             Err(Failed::Broken) => return self.broken(id),
             Err(Failed::Absent) => return Shown::Absent,
         };
-        let (w, h) = self.image_size(id, ctx, (width, height));
+        let cell = (ctx.cell.is_some() && self.parent_name(id) == Some("picture"))
+            .then_some(CellPicture { id, natural });
+        let avail = if cell.is_some() {
+            f32::INFINITY
+        } else {
+            ctx.avail
+        };
+        let (w, h) = self.image_size(id, avail, natural);
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
-        let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
-        let at = (url.to_string(), target.0, target.1);
+        let (bw, bh) = match ctx.cell {
+            Some(CellPass::Minimum) => {
+                para.inlines.push(Inline::Box(InlineBox {
+                    width: if cell.is_some() { 0.0 } else { w },
+                    ..InlineBox::default()
+                }));
+                return Shown::Drawn;
+            }
+            Some(
+                CellPass::Validate { table_width }
+                | CellPass::Measure { table_width }
+                | CellPass::Paint { table_width },
+            ) if cell.is_some() => self.image_size(id, table_width, natural),
+            _ => (w, h),
+        };
+        let target = (
+            (bw * self.dpr).round() as u32,
+            (bh * self.dpr).round() as u32,
+        );
+        let (width, height) = crate::paint::mip_size(natural, target);
+        let at = (url, width, height);
+        if matches!(ctx.cell, Some(CellPass::Validate { .. })) {
+            let reserved = &mut self.reservations;
+            let retained = u64::from(width) * u64::from(height) * 4;
+            if cell.is_some() {
+                if !self.drawn.contains_key(&at)
+                    && self.spent.decoded + reserved.bytes.decoded + cost
+                        <= self.limits.max_media_decoded
+                    && self.spent.retained + reserved.bytes.retained + retained
+                        <= self.limits.max_media_retained
+                    && reserved.pictures.insert(at)
+                {
+                    reserved.bytes.decoded += cost;
+                    reserved.bytes.retained += retained;
+                }
+                para.inlines.push(Inline::Box(InlineBox::default()));
+                return Shown::Drawn;
+            }
+            if reserved.pictures.remove(&at) {
+                reserved.bytes.decoded -= cost;
+                reserved.bytes.retained -= retained;
+            }
+        }
         let bitmap = match self.drawn.get(&at) {
             Some(Some(bitmap)) => bitmap.clone(),
             Some(None) => return Shown::Absent,
             None => {
-                let Some(full) = decoded.or_else(|| self.decode(bytes).ok()) else {
+                let spent = self.spent.decoded.saturating_add(cost);
+                if spent > self.limits.max_media_decoded - self.reservations.bytes.decoded {
                     return Shown::Absent;
+                }
+                self.spent.decoded = spent;
+                let full = match decode_media(bytes, self.limits).map_err(failed) {
+                    Ok(bitmap) => bitmap,
+                    Err(error) => {
+                        self.headers.insert(url, Err(error));
+                        return match error {
+                            Failed::Broken => self.broken(id),
+                            Failed::Absent => Shown::Absent,
+                        };
+                    }
                 };
                 let bitmap = mip(full, target.0, target.1);
                 let retained = self.spent.retained + bitmap.premultiplied.len() as u64;
-                if retained > self.limits.max_media_retained {
+                if retained > self.limits.max_media_retained - self.reservations.bytes.retained {
                     self.drawn.insert(at, None);
                     return Shown::Absent;
                 }
@@ -3343,6 +3462,7 @@ impl<'a> Engine<'a> {
             at: para.inlines.len(),
             bitmap,
             frame: self.frame(id),
+            cell,
         });
         para.inlines.push(Inline::Box(InlineBox {
             width: w,
@@ -3377,10 +3497,21 @@ impl<'a> Engine<'a> {
             dpr: self.dpr,
             advances: Advances::FreeType,
         };
+        let mut inlines = Cow::Borrowed(para.inlines.as_slice());
+        for picture in &para.images {
+            let Some(cell) = &picture.cell else { continue };
+            let Inline::Box(mut b) = inlines[picture.at] else {
+                continue;
+            };
+            if b.width > width {
+                (b.width, b.height) = self.image_size(cell.id, width, cell.natural);
+                inlines.to_mut()[picture.at] = Inline::Box(b);
+            }
+        }
         Ok(layout_with_text_nodes(
             self.fonts,
             &p,
-            &para.inlines,
+            &inlines,
             &para.text_before_empty_code,
         )?)
     }

@@ -15,6 +15,7 @@ use crate::limits::{LimitError, Limits};
 pub use encode::{encode, encode_png, EncodeError, Format, WEBP_MAX_SIDE};
 pub(crate) use glyph::intercept;
 pub use images::{decode as decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
+pub(crate) use images::{media_info, mip_size, MediaInfo};
 use std::fmt;
 use tiny_skia::{FillRule, Path, PathBuilder};
 

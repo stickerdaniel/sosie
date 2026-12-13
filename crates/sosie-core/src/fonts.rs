@@ -107,6 +107,9 @@ impl Pack {
         };
         let bounds = crate::linebreak::grapheme_boundaries(text);
         for (start, cluster) in bounds.windows(2).map(|w| (w[0], &text[w[0]..w[1]])) {
+            if is_acute_minus(cluster) {
+                need(Pack::Cjk);
+            }
             let emoji = std::cell::LazyCell::new(|| emoji_prefix(cluster).is_some());
             for (offset, c) in cluster.char_indices() {
                 if let Some(pack) = script_pack(c, ScriptFace::of(resolved[start + offset]))
@@ -157,6 +160,10 @@ impl Pack {
             .filter_map(|(p, f)| f.then_some(p))
             .collect()
     }
+}
+
+fn is_acute_minus(cluster: &str) -> bool {
+    matches!(cluster, "−\u{301}" | "−\u{341}")
 }
 
 fn script_pack(c: char, face: Option<&ScriptFace>) -> Option<Pack> {
@@ -451,11 +458,14 @@ const SYSTEM_FALLBACK: [Family; 14] = [
 ];
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct FamilyList(Vec<Family>);
+pub struct FamilyList {
+    expanded: Vec<Family>,
+    named_cjk_end: Option<usize>,
+}
 
 impl FamilyList {
     pub fn parse(css: &str) -> FamilyList {
-        let mut out = Vec::new();
+        let mut out = FamilyList::default();
         for name in css.split(',') {
             let name = name.trim().trim_matches(|c| c == '"' || c == '\'').trim();
             let found: &[Family] = match name.to_ascii_lowercase().as_str() {
@@ -483,16 +493,30 @@ impl FamilyList {
                 _ => &[],
             };
             for f in found {
-                if !out.contains(f) {
-                    out.push(*f);
+                if !out.expanded.contains(f) {
+                    out.expanded.push(*f);
                 }
             }
+            if found == [Family::NotoSansCjk] {
+                out.named_cjk_end.get_or_insert(out.expanded.len());
+            }
         }
-        FamilyList(out)
+        out
     }
 
     pub fn families(&self) -> &[Family] {
-        &self.0
+        &self.expanded
+    }
+
+    fn minus_families(&self) -> impl Iterator<Item = &Family> {
+        let (before, after) = self
+            .expanded
+            .split_at(self.named_cjk_end.unwrap_or(self.expanded.len()));
+        before
+            .iter()
+            .filter(|&&f| f != Family::NotoSansCjk)
+            .chain(self.named_cjk_end.map(|_| &Family::NotoSansCjk))
+            .chain(after)
     }
 }
 
@@ -831,7 +855,7 @@ impl Fonts {
 
     pub(crate) fn primary(&self, families: &FamilyList, weight: u16, italic: bool) -> FaceId {
         families
-            .0
+            .families()
             .iter()
             .find_map(|f| self.matching(*f, weight, italic))
             .unwrap_or(0)
@@ -872,6 +896,31 @@ impl Fonts {
         if ignorable {
             return if covers(previous) { previous } else { primary };
         }
+        let covering = |&family: &Family| {
+            self.matching(family, weight, italic)
+                .filter(|&id| covers(id))
+        };
+        let preferred = if is_acute_minus(cluster) {
+            Some(Family::NotoSansCjk)
+        } else if cluster == "−" {
+            script.filter(|f| {
+                matches!(
+                    f,
+                    Family::NotoSansBengali | Family::NotoSansDevanagari | Family::NotoSansTamil
+                )
+            })
+        } else {
+            None
+        };
+        if let Some(family) = preferred {
+            if let Some(id) = families
+                .minus_families()
+                .chain([&family])
+                .find_map(covering)
+            {
+                return id;
+            }
+        }
         let marked = required
             .iter()
             .skip(1)
@@ -880,12 +929,11 @@ impl Fonts {
             !marked || script.is_none() || !SCRIPT_FACES.iter().any(|face| face.family == family)
         });
         families
-            .0
+            .families()
             .iter()
             .chain(script.iter())
             .chain(system)
-            .filter_map(|f| self.matching(*f, weight, italic))
-            .find(|&id| covers(id))
+            .find_map(covering)
             .unwrap_or(primary)
     }
 }

@@ -13,6 +13,8 @@ mod emoji_cjk;
 mod emoji_only;
 mod script_cover;
 
+const COMBINING_DIACRITICS: std::ops::RangeInclusive<char> = '\u{300}'..='\u{36f}';
+
 pub type FaceId = u16;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -589,6 +591,23 @@ impl Face {
             .is_some()
     }
 
+    fn covers_text(&self, c: char) -> bool {
+        use harfrust::unicode::{decompose, Decomposed};
+        if self.covers(c) {
+            return true;
+        }
+        if !COMBINING_DIACRITICS.contains(&c) {
+            return false;
+        }
+        let font = ShaperFont::new(&self.font);
+        let has = |cp| font.nominal_glyph(cp).is_some();
+        match decompose(c as u32) {
+            Some(Decomposed::Singleton(a)) => has(a),
+            Some(Decomposed::Pair(a, b)) => has(a) && has(b),
+            None => false,
+        }
+    }
+
     pub fn rounded_metrics(&self, size: f32, subpixel: bool) -> (f32, f32) {
         let size = effective_size(size);
         let descent = self.descent * size / self.upem;
@@ -833,29 +852,36 @@ impl Fonts {
                 return e;
             }
         }
-        let chars: Vec<char> = cluster
+        let mut required: Vec<char> = cluster
             .chars()
-            .filter(|&c| !('\u{300}'..='\u{36f}').contains(&c))
-            .collect();
-        let visible: Vec<char> = chars
-            .iter()
-            .copied()
             .filter(|&c| !is_default_ignorable(c))
             .collect();
-        let ignorable = visible.is_empty();
-        let base = if ignorable { chars } else { visible };
-        let covers = |id: FaceId| base.iter().all(|&c| self.expect(id).covers(c));
-        if base.is_empty() || covers(primary) {
+        let ignorable = required.is_empty();
+        if ignorable {
+            required.extend(cluster.chars());
+        }
+        let covers = |id: FaceId| {
+            let face = self.expect(id);
+            required.iter().all(|&c| face.covers_text(c))
+        };
+        if covers(primary) {
             return primary;
         }
         if ignorable {
             return if covers(previous) { previous } else { primary };
         }
+        let marked = required
+            .iter()
+            .skip(1)
+            .any(|c| COMBINING_DIACRITICS.contains(c));
+        let system = SYSTEM_FALLBACK.iter().filter(|&&family| {
+            !marked || script.is_none() || !SCRIPT_FACES.iter().any(|face| face.family == family)
+        });
         families
             .0
             .iter()
             .chain(script.iter())
-            .chain(SYSTEM_FALLBACK.iter())
+            .chain(system)
             .filter_map(|f| self.matching(*f, weight, italic))
             .find(|&id| covers(id))
             .unwrap_or(primary)

@@ -1479,6 +1479,34 @@ fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
 }
 
 #[test]
+fn equivalent_accents_draw_the_same_georgian_and_han_characters() {
+    let fonts = all_fonts();
+    let opts = opts();
+    let draw = |text: &str| {
+        let out = render_markdown(&fonts, &format!("<p>{text}</p>"), &opts).unwrap();
+        let missing = coded(&out.report.warnings, WarningCode::GlyphMissing);
+        assert!(missing.is_empty(), "{text:?}: {missing:?}");
+        rasterize(&fonts, &out.list, opts.dpr, &opts.limits).unwrap()
+    };
+    for (input, control) in [
+        ("ა\u{341}", "ა\u{301}"),
+        ("ა\u{344}", "ა\u{308}\u{301}"),
+        ("漢\u{340}", "漢\u{300}"),
+        ("漢\u{341}", "漢\u{301}"),
+    ] {
+        assert!(draw(input) == draw(control), "{input:?}");
+    }
+}
+
+#[test]
+fn an_acute_cluster_reports_the_character_that_draws_as_a_box() {
+    let losses = |html| coded(&warnings(html), WarningCode::GlyphMissing);
+    assert_eq!(losses("<p>ក\u{301}</p>"), ["Khmer, 1 character"]);
+    assert_eq!(losses("<p>a\u{1ace}</p>"), ["Inherited, 1 character"]);
+    assert!(losses("<p>ა\u{301}</p>").is_empty());
+}
+
+#[test]
 fn a_box_that_a_code_block_scrolls_out_of_view_is_no_loss() {
     let line = "a".repeat(120);
     let hidden = warnings_without_packs(&format!("<pre>{line}ก</pre>"));

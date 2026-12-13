@@ -260,8 +260,7 @@ fn vs16_keeps_the_warning_sign_in_emoji_after_a_grapheme_prefix() {
     );
 }
 
-#[test]
-fn khmer_with_vs16_and_thai_fit_on_one_line_like_chromium() {
+fn khmer_line(text: &str) -> sosie_core::TextLayout {
     let fonts = all_fonts();
     let style = TextStyle {
         size: 16.0,
@@ -278,10 +277,34 @@ fn khmer_with_vs16_and_thai_fit_on_one_line_like_chromium() {
         advances: Advances::FreeType,
     };
     let text = Inline::Text {
-        text: "ក\u{fe0f}ภาษาไทย".into(),
+        text: text.into(),
         style,
     };
-    let t = layout(&fonts, &para, &[text]).unwrap();
+    layout(&fonts, &para, &[text]).unwrap()
+}
+
+#[test]
+fn an_armenian_full_stop_with_an_acute_keeps_its_face_with_georgian_loaded() {
+    let text = "։\u{301}";
+    for input in [text, "։\u{301}\nქართული"] {
+        let fonts = with_packs(&Pack::needed_by(input));
+        assert_eq!(
+            faces(&fonts, text, style(SANS, 400, false)),
+            ["NotoSans-Regular.ttf"]
+        );
+    }
+}
+
+#[test]
+fn khmer_with_an_acute_and_thai_fit_on_one_line_like_chromium() {
+    let t = khmer_line("ក\u{301}ภาษาไทย");
+    assert_eq!(t.lines.len(), 1);
+    assert!((t.lines[0].ink_width - 66.59375).abs() <= 1.0 / 64.0);
+}
+
+#[test]
+fn khmer_with_vs16_and_thai_fit_on_one_line_like_chromium() {
+    let t = khmer_line("ក\u{fe0f}ภาษาไทย");
     assert_eq!(t.lines.len(), 1);
     assert!((t.lines[0].ink_width - 67.171875).abs() <= 1.0 / 64.0);
     assert!(t.lines[0].glyphs(0).all(|(_, _, glyph, _)| glyph.id != 0));

@@ -114,6 +114,9 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   for (const tab of installTabs(root)) expect(markdown).toContain(`### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``);
   expect(markdown).toContain("```powershell\nirm https://sosie.page/install.ps1 | iex\n```");
   expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
+  for (const guide of [markdown, readFileSync("build/llms.txt", "utf8")]) {
+    expect(guide).toContain("https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#before-each-run");
+  }
 });
 
 test("the static hero links to the repository file that draws it", async ({ page }) => {
@@ -465,11 +468,9 @@ test("each script tab pipes a script that the site serves into its shell", () =>
   }
 });
 
-test("a README without a script line, or a docs/install.md Cargo line off the Cargo.toml version, fails the install tabs", () => {
+test("the install tabs require both scripts and follow stable releases independently of the workspace version", () => {
   const copy = scratch();
-  mkdirSync(join(copy, "crates/sosie-cli"), { recursive: true });
   mkdirSync(join(copy, "docs"));
-  copyFileSync(join(root, "crates/sosie-cli/Cargo.toml"), join(copy, "crates/sosie-cli/Cargo.toml"));
   const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
   const readme = readFileSync(join(root, "README.md"), "utf8");
   const install = readFileSync(join(root, "docs/install.md"), "utf8");
@@ -483,9 +484,9 @@ test("a README without a script line, or a docs/install.md Cargo line off the Ca
   expect(() => installTabs(copy)).toThrow(`the Install section lacks "irm https://sosie.page/install.ps1 | iex"`);
   writeFileSync(join(copy, "README.md"), readme);
   writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
-  expect(() => installTabs(copy)).toThrow(`docs/install.md: "cargo install --git https://sosie.page/git --tag v${version} --locked" installs no v${next}`);
-  writeFileSync(join(copy, "docs/install.md"), install.replaceAll(`v${version}`, `v${next}`).replaceAll(`sosie-${version}-`, `sosie-${next}-`));
-  expect(installTabs(copy).length).toBe(3);
+  expect(installTabs(copy)).toEqual(installTabs(root));
+  writeFileSync(join(copy, "docs/install.md"), install.replace('--tag "$tag"', `--tag v${version}`));
+  expect(() => installTabs(copy)).toThrow("use the latest release instead of a fixed version");
   rmSync(copy, { recursive: true, force: true });
 });
 

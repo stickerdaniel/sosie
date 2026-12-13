@@ -73,6 +73,9 @@ const CASES = {
   "site/tests/transport.served.spec.ts": SITE,
   "site/tests/replay/worker.ts": SITE,
   "site/static/_headers": WEB_SITE,
+  "site/static/install": SITE,
+  "site/static/install.ps1": SITE,
+  "site/tests/windows-install.mjs": SITE,
   "site/package.json": SITE,
   "site/renders.json": WEB_SITE,
   "site/chart.json": WEB_SITE,
@@ -199,7 +202,16 @@ const ON = { rust: true, web: true, site: true };
 
 const rust = (result) => ({ check: result, test: result, determinism: result });
 
-const done = (result) => ({ ...rust(result), wasm: result, site: result });
+const done = (result) => ({ ...rust(result), wasm: result, site: result, "windows-install": result });
+
+test("installer changes require the Windows job, unrelated changes allow it to skip", () => {
+  const { "windows-install": windows, ...others } = done("success");
+  assert.deepEqual(verdict(needs(SITE, others)), ["windows-install: missing while site is true"]);
+  for (const result of ["skipped", "failure", "cancelled"]) {
+    assert.deepEqual(verdict(needs(SITE, { ...others, "windows-install": result })), [`windows-install: ${result} while site is true`]);
+  }
+  assert.deepEqual(verdict(needs({ ...ON, site: false }, { ...others, "windows-install": "skipped" })), []);
+});
 
 test("ci passes when every job succeeded", () => {
   assert.deepEqual(verdict(needs(ON, done("success"))), []);
@@ -244,6 +256,7 @@ test("ci fails when changes did not succeed", () => {
     "determinism: skipped while rust is unset",
     "wasm: skipped while web is unset",
     "site: skipped while site is unset",
+    "windows-install: skipped while site is unset",
   ]);
 });
 

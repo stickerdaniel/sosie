@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { INSTALL, install, installLines, shownLines } from "../../tools/check-docs.mjs";
+import { INSTALL, install, POWERSHELL, SHELL } from "../../tools/check-docs.mjs";
 import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { HOME, ORIGIN } from "../src/lib/home.ts";
 import { PAGES, pagesFor, type Inline, type Page } from "../src/lib/pages.ts";
@@ -19,29 +19,11 @@ const SITE_FONTS = [
 ] as const;
 const RENDERS = "site/static/renders";
 
-function installBlocks(root: string): string[][] {
-  const errors = install(root);
-  if (errors.length) throw new Error(errors.join("\n"));
-  const blocks = installLines(root);
-  if (blocks.length === 0 || blocks.some((block) => block.length === 0)) {
-    throw new Error("README.md: the Install section holds no command block");
-  }
-  return blocks;
-}
-
-const SHELL = "curl -fsSL https://sosie.page/install | sh";
-const POWERSHELL = "irm https://sosie.page/install.ps1 | iex";
-
 type InstallTab = { label: string; command: string; shell: "sh" | "powershell" };
 
 export function installTabs(root: string): InstallTab[] {
-  const { version } = release(root);
-  const lines = installBlocks(root).flat();
-  for (const line of [SHELL, POWERSHELL]) {
-    if (!lines.includes(line)) throw new Error(`README.md: the Install section lacks "${line}"`);
-  }
-  const cargo = shownLines(root, INSTALL).find((line) => line.startsWith("cargo install "));
-  if (!cargo?.includes(` --tag ${version} `)) throw new Error(`${INSTALL}: "${cargo}" installs no ${version}`);
+  const errors = install(root);
+  if (errors.length) throw new Error(errors.join("\n"));
   return [
     { label: "macOS", command: SHELL, shell: "sh" },
     { label: "Linux", command: SHELL, shell: "sh" },
@@ -77,7 +59,7 @@ export function homeMarkdown(root: string): string {
     HOME.lede,
     `The example on the page is a review comment on ${path}, drawn by sosie from [its resolved input](${example}).`,
     "## Install",
-    `[${version} is out](${url}).`,
+    `[${version} is out](${url}). [Check for the latest stable release before each automated run](${repository}/blob/main/${INSTALL}#before-each-run).\n\nInteractive installs:`,
     ...installTabs(root).map((tab) => `### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``),
     `## ${HOME.surfaces.heading}`,
     HOME.surfaces.text,

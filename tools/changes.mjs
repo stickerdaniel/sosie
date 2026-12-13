@@ -53,7 +53,7 @@ const SITE = [
   "tests/golden/page/comment/",
 ];
 
-export const GATES = { check: "rust", test: "rust", determinism: "rust", wasm: "web", site: "site" };
+export const GATES = { check: "rust", test: "rust", determinism: "rust", wasm: "web", site: "site", "windows-install": "site" };
 
 const matches = (path, patterns) => patterns.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p));
 

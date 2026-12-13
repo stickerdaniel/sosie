@@ -848,11 +848,18 @@ impl Fonts {
         if ignorable {
             return if covers(previous) { previous } else { primary };
         }
+        let marked = required
+            .iter()
+            .skip(1)
+            .any(|c| ('\u{300}'..='\u{36f}').contains(c));
+        let system = SYSTEM_FALLBACK.iter().filter(|&&family| {
+            !marked || script.is_none() || !SCRIPT_FACES.iter().any(|face| face.family == family)
+        });
         families
             .0
             .iter()
             .chain(script.iter())
-            .chain(SYSTEM_FALLBACK.iter())
+            .chain(system)
             .filter_map(|f| self.matching(*f, weight, italic))
             .find(|&id| covers(id))
             .unwrap_or(primary)

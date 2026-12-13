@@ -284,6 +284,18 @@ fn khmer_line(text: &str) -> sosie_core::TextLayout {
 }
 
 #[test]
+fn an_armenian_full_stop_with_an_acute_keeps_its_face_with_georgian_loaded() {
+    let text = "։\u{301}";
+    for input in [text, "։\u{301}\nქართული"] {
+        let fonts = with_packs(&Pack::needed_by(input));
+        assert_eq!(
+            faces(&fonts, text, style(SANS, 400, false)),
+            ["NotoSans-Regular.ttf"]
+        );
+    }
+}
+
+#[test]
 fn khmer_with_an_acute_and_thai_fit_on_one_line_like_chromium() {
     let t = khmer_line("ក\u{301}ภาษาไทย");
     assert_eq!(t.lines.len(), 1);

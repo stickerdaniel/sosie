@@ -225,6 +225,58 @@ fn characters_fall_back_per_cluster_in_chromium_order() {
 }
 
 #[test]
+fn vs16_requests_emoji_only_for_an_emoji_base() {
+    let all = all_fonts();
+    for (text, packs, face) in [
+        (
+            "ក\u{fe0f}",
+            &[Pack::KhmerWords, Pack::Khmer][..],
+            "NotoSansKhmer-Regular.ttf",
+        ),
+        ("A\u{fe0f}", &[], "NotoSans-Regular.ttf"),
+        ("©️", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+        ("⚠️", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+        ("1️⃣", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+    ] {
+        assert_eq!(Pack::needed_by(text), packs, "{text:?}");
+        for fonts in [&all, &with_packs(packs)] {
+            assert_eq!(
+                faces(fonts, text, style(SANS, 400, false)),
+                [face],
+                "{text:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn khmer_with_vs16_and_thai_fit_on_one_line_like_chromium() {
+    let fonts = all_fonts();
+    let style = TextStyle {
+        size: 16.0,
+        line_height: 24.0,
+        ..style(SANS, 400, false)
+    };
+    let para = Paragraph {
+        width: 72.0,
+        strut: style.clone(),
+        overflow_wrap: OverflowWrap::Normal,
+        word_break: WordBreak::Normal,
+        direction: Direction::Ltr,
+        dpr: 1.0,
+        advances: Advances::FreeType,
+    };
+    let text = Inline::Text {
+        text: "ក\u{fe0f}ภาษาไทย".into(),
+        style,
+    };
+    let t = layout(&fonts, &para, &[text]).unwrap();
+    assert_eq!(t.lines.len(), 1);
+    assert!((t.lines[0].ink_width - 67.171875).abs() <= 1.0 / 64.0);
+    assert!(t.lines[0].glyphs(0).all(|(_, _, glyph, _)| glyph.id != 0));
+}
+
+#[test]
 fn an_unloaded_pack_leaves_its_characters_on_the_primary_face() {
     let fonts = Fonts::new();
     assert_eq!(

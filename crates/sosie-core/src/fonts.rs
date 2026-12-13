@@ -105,7 +105,7 @@ impl Pack {
         };
         let bounds = crate::linebreak::grapheme_boundaries(text);
         for (start, cluster) in bounds.windows(2).map(|w| (w[0], &text[w[0]..w[1]])) {
-            let mut emoji = None;
+            let emoji = std::cell::LazyCell::new(|| is_emoji_cluster(cluster));
             for (offset, c) in cluster.char_indices() {
                 if let Some(pack) = script_pack(c, ScriptFace::of(resolved[start + offset]))
                     .filter(|_| !is_default_ignorable(c))
@@ -128,14 +128,11 @@ impl Pack {
                     Script::Arabic => Some(Pack::Arabic),
                     Script::Hebrew => Some(Pack::Hebrew),
                     _ if in_ranges(&emoji_cjk::EMOJI_AND_CJK, c) => {
-                        Some(if *emoji.get_or_insert_with(|| is_emoji_cluster(cluster)) {
-                            Pack::Emoji
-                        } else {
-                            Pack::Cjk
-                        })
+                        Some(if *emoji { Pack::Emoji } else { Pack::Cjk })
                     }
+                    _ if matches!(c, '\u{fe0f}' | '\u{20e3}') => (*emoji).then_some(Pack::Emoji),
                     _ if is_emoji_presentation(c)
-                        || matches!(c, '\u{fe0f}' | '\u{20e3}' | '\u{1f1e6}'..='\u{1f1ff}')
+                        || ('\u{1f1e6}'..='\u{1f1ff}').contains(&c)
                         || only_emoji_covers(c) =>
                     {
                         Some(Pack::Emoji)
@@ -946,7 +943,12 @@ pub(crate) fn is_emoji_cluster(cluster: &str) -> bool {
     let Some(first) = cluster.chars().next() else {
         return false;
     };
-    if cluster.contains('\u{fe0f}') || cluster.contains('\u{20e3}') {
+    if cluster.contains('\u{fe0f}') {
+        use icu_properties::props::Emoji;
+        use icu_properties::CodePointSetData;
+        return CodePointSetData::new::<Emoji>().contains(first);
+    }
+    if cluster.contains('\u{20e3}') {
         return true;
     }
     if cluster.contains('\u{fe0e}') {

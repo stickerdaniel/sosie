@@ -299,18 +299,20 @@ struct Style {
 fn keycap_split(cluster: &str, spans: &[usize], styles: &[Style]) -> Option<usize> {
     use icu_properties::{props::EmojiModifier, CodePointSetData};
     let (prefix, _) = cluster.split_once('\u{20e3}')?;
-    let tail = prefix.strip_prefix(|c| matches!(c, '0'..='9' | '#' | '*'))?;
-    if matches!(tail, "" | "\u{fe0e}") {
-        let base = &styles[spans[0]];
-        let mark = &styles[spans[prefix.len()]];
-        return (base.primary != mark.primary || base.size != mark.size).then_some(prefix.len());
+    if let Some(modifiers) = prefix
+        .strip_prefix(|c| matches!(c, '0'..='9' | '#' | '*'))
+        .and_then(|tail| tail.strip_prefix('\u{fe0e}'))
+    {
+        let set = CodePointSetData::new::<EmojiModifier>();
+        if !modifiers.is_empty() && modifiers.chars().all(|c| set.contains(c)) {
+            return Some(prefix.len() - modifiers.len());
+        }
     }
-    let modifiers = tail.strip_prefix('\u{fe0e}')?;
-    let set = CodePointSetData::new::<EmojiModifier>();
-    modifiers
-        .chars()
-        .all(|c| set.contains(c))
-        .then_some(prefix.len() - modifiers.len())
+    let before = &styles[*spans[..prefix.len()].last()?];
+    let mark = &styles[spans[prefix.len()]];
+    ((before.primary != mark.primary || before.size != mark.size)
+        && crate::fonts::emoji_prefix(cluster).is_none())
+    .then_some(prefix.len())
 }
 
 fn clamp_trim(a: f32, (lead, tail): &mut (f32, f32)) -> f32 {

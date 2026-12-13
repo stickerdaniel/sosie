@@ -290,6 +290,10 @@ fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
     };
     for tag in ["code", "em"] {
         let mark = format!("<{tag}>&#x20E3;</{tag}>");
+        for prefix in ["x ", "x"] {
+            let (glyphs, _) = draw(&format!("<p>{prefix}{mark}</p>"));
+            assert_eq!(glyphs.last(), Some(&("NotoColorEmoji.ttf", 1)));
+        }
         let (glyphs, plain) = draw(&format!("<p>0{mark}</p>"));
         assert_eq!(
             glyphs,

@@ -294,6 +294,7 @@ pub fn render_markdown_with(
         spent: MediaSpent::default(),
         headers: HashMap::new(),
         drawn: HashMap::new(),
+        reservations: Reservations::default(),
         hidden: false,
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
@@ -491,6 +492,7 @@ impl Para {
 #[derive(Clone, Copy)]
 enum CellPass {
     Minimum,
+    Validate { table_width: f32 },
     Measure { table_width: f32 },
     Paint { table_width: f32 },
 }
@@ -588,8 +590,15 @@ struct Engine<'a> {
     limits: &'a Limits,
     spent: MediaSpent,
     headers: HashMap<&'a str, Result<MediaInfo, Failed>>,
-    drawn: HashMap<(String, u32, u32), Option<Arc<Bitmap>>>,
+    drawn: HashMap<(&'a str, u32, u32), Option<Arc<Bitmap>>>,
+    reservations: Reservations<'a>,
     hidden: bool,
+}
+
+#[derive(Default)]
+struct Reservations<'a> {
+    pictures: std::collections::HashSet<(&'a str, u32, u32)>,
+    bytes: MediaSpent,
 }
 
 #[derive(Clone, Copy)]
@@ -2120,6 +2129,7 @@ impl<'a> Engine<'a> {
         rows: &[(NodeId, bool)],
         parent: &Ctx,
         width: f32,
+        pass: impl Fn(usize) -> CellPass,
     ) -> Result<Vec<f32>, MarkdownError> {
         let mut widths = Vec::new();
         let tree = self.tree;
@@ -2133,7 +2143,7 @@ impl<'a> Engine<'a> {
                 if j == widths.len() {
                     widths.push(width);
                 }
-                let ctx = self.cell_context(id, parent, CellPass::Minimum);
+                let ctx = self.cell_context(id, parent, pass(j));
                 let (min, _) = self.flow_widths(id, &ctx)?;
                 widths[j] = widths[j].max(units(min) as f32 / 64.0);
             }
@@ -2157,15 +2167,21 @@ impl<'a> Engine<'a> {
         let border = rules::TABLE_BORDER * s;
         self.record(id, Dispatch::Drawn);
         let source = self.table_rows(id);
-        let bounds = if self
-            .descendants(id)
-            .iter()
-            .any(|&k| self.tree.name(k) == Some("picture"))
-        {
-            self.picture_widths(&source, parent, w)?
-        } else {
-            Vec::new()
-        };
+        let nodes = self.descendants(id);
+        let mut bounds = Vec::new();
+        if nodes.iter().any(|&k| self.tree.name(k) == Some("picture")) {
+            bounds = self.picture_widths(&source, parent, w, |_| CellPass::Minimum)?;
+            if bounds.iter().any(|&width| width > w)
+                && nodes.iter().any(|&k| {
+                    self.tree.name(k) == Some("img") && self.parent_name(k) != Some("picture")
+                })
+            {
+                bounds = self.picture_widths(&source, parent, w, |j| CellPass::Validate {
+                    table_width: bounds[j],
+                })?;
+                self.reservations = Reservations::default();
+            }
+        }
         let bitmap_width = |j: usize| bounds.get(j).copied().unwrap_or(w);
         let mut rows: Vec<Row> = Vec::new();
         for (row, stripe) in source {
@@ -3150,7 +3166,10 @@ impl<'a> Engine<'a> {
                     }
                     return;
                 }
-                if !matches!(ctx.cell, Some(CellPass::Minimum)) {
+                if !matches!(
+                    ctx.cell,
+                    Some(CellPass::Minimum | CellPass::Validate { .. })
+                ) {
                     for k in self.descendants(id) {
                         self.record(k, Dispatch::Drawn);
                     }
@@ -3364,11 +3383,11 @@ impl<'a> Engine<'a> {
                 }));
                 return Shown::Drawn;
             }
-            Some(CellPass::Measure { table_width } | CellPass::Paint { table_width })
-                if cell.is_some() =>
-            {
-                self.image_size(id, table_width, natural)
-            }
+            Some(
+                CellPass::Validate { table_width }
+                | CellPass::Measure { table_width }
+                | CellPass::Paint { table_width },
+            ) if cell.is_some() => self.image_size(id, table_width, natural),
             _ => (w, h),
         };
         let target = (
@@ -3376,13 +3395,35 @@ impl<'a> Engine<'a> {
             (bh * self.dpr).round() as u32,
         );
         let (width, height) = crate::paint::mip_size(natural, target);
-        let at = (url.to_string(), width, height);
+        let at = (url, width, height);
+        if matches!(ctx.cell, Some(CellPass::Validate { .. })) {
+            let reserved = &mut self.reservations;
+            let retained = u64::from(width) * u64::from(height) * 4;
+            if cell.is_some() {
+                if !self.drawn.contains_key(&at)
+                    && self.spent.decoded + reserved.bytes.decoded + cost
+                        <= self.limits.max_media_decoded
+                    && self.spent.retained + reserved.bytes.retained + retained
+                        <= self.limits.max_media_retained
+                    && reserved.pictures.insert(at)
+                {
+                    reserved.bytes.decoded += cost;
+                    reserved.bytes.retained += retained;
+                }
+                para.inlines.push(Inline::Box(InlineBox::default()));
+                return Shown::Drawn;
+            }
+            if reserved.pictures.remove(&at) {
+                reserved.bytes.decoded -= cost;
+                reserved.bytes.retained -= retained;
+            }
+        }
         let bitmap = match self.drawn.get(&at) {
             Some(Some(bitmap)) => bitmap.clone(),
             Some(None) => return Shown::Absent,
             None => {
                 let spent = self.spent.decoded.saturating_add(cost);
-                if spent > self.limits.max_media_decoded {
+                if spent > self.limits.max_media_decoded - self.reservations.bytes.decoded {
                     return Shown::Absent;
                 }
                 self.spent.decoded = spent;
@@ -3398,7 +3439,7 @@ impl<'a> Engine<'a> {
                 };
                 let bitmap = mip(full, target.0, target.1);
                 let retained = self.spent.retained + bitmap.premultiplied.len() as u64;
-                if retained > self.limits.max_media_retained {
+                if retained > self.limits.max_media_retained - self.reservations.bytes.retained {
                     self.drawn.insert(at, None);
                     return Shown::Absent;
                 }

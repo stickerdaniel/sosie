@@ -287,6 +287,54 @@ fn a_wide_picture_fits_the_table_within_one_decode_and_a_reduced_bitmap_budget()
 }
 
 #[test]
+fn a_later_corrupt_image_does_not_displace_a_picture() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let wide = fixture("i05-wide");
+    let bytes = Arc::<[u8]>::from(pinned(wide.media.values().next().unwrap()));
+    let mut corrupt = pinned(f.media.values().next().unwrap());
+    let crc = corrupt.len() - 13;
+    corrupt[crc] ^= 0xff;
+    let url = "https://camo.githubusercontent.com/broken.png";
+    let media = Media::new(
+        f.media
+            .keys()
+            .chain(wide.media.keys())
+            .map(|u| (u.clone(), Fetched::Loaded(bytes.clone())))
+            .chain([(url.to_string(), Fetched::Loaded(corrupt.into()))]),
+    );
+    let picture = f.body_html.replace('\n', "");
+    let second = f.media.keys().fold(picture.clone(), |html, source| {
+        html.replace(source, wide.media.keys().next().unwrap())
+    });
+    let html = format!(
+        "<table><tr><td>{picture}</td></tr><tr><td>{second}</td></tr>\
+         <tr><td><a href=\"{url}\"><img src=\"{url}\" width=\"900\"></a></td></tr></table>"
+    );
+    for max_media_retained in [2 * 600 * 120 * 4, 1200 * 240 * 4] {
+        let opts = Options {
+            media: media.clone(),
+            limits: Limits {
+                max_media_decoded: (2 * 1200 * 240 + 320 * 96) * 4,
+                max_media_retained,
+                ..Limits::default()
+            },
+            ..Options::new(294.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(out.geometry.images.len(), 2);
+        assert!(out
+            .geometry
+            .images
+            .iter()
+            .all(|r| (265.0..=266.0).contains(&r.w)));
+        assert_eq!(out.report.warnings.len(), 1);
+        assert_eq!(out.report.warnings[0].element, "img");
+        assert!(missing(&out));
+    }
+}
+
+#[test]
 fn a_clipped_table_keeps_the_resolution_of_the_visible_picture_area() {
     let fonts = all_fonts();
     let f = fixture("i08-themed-picture");

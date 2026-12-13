@@ -310,9 +310,9 @@ fn keycap_split(cluster: &str, spans: &[usize], styles: &[Style]) -> Option<usiz
     }
     let before = &styles[*spans[..prefix.len()].last()?];
     let mark = &styles[spans[prefix.len()]];
-    ((before.primary != mark.primary || before.size != mark.size)
-        && crate::fonts::emoji_prefix(cluster).is_none())
-    .then_some(prefix.len())
+    let separate =
+        before.primary != mark.primary || before.italic != mark.italic || before.size != mark.size;
+    (separate && crate::fonts::emoji_prefix(cluster).is_none()).then_some(prefix.len())
 }
 
 fn clamp_trim(a: f32, (lead, tail): &mut (f32, f32)) -> f32 {

@@ -271,7 +271,12 @@ fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
     let draw = |html: &str| {
         let preflight = Fonts::preflight();
         render_markdown(&preflight, html, &opts).unwrap();
-        let fonts = with_packs(&preflight.wanted());
+        let mut packs = preflight.wanted();
+        packs.extend(sosie_core::github::style_packs(
+            html,
+            opts.limits.max_nesting,
+        ));
+        let fonts = with_packs(&packs);
         let out = render_markdown(&fonts, html, &opts).unwrap();
         assert!(out.report.warnings.is_empty(), "{html}");
         let glyphs: Vec<_> = out
@@ -303,6 +308,11 @@ fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
         let (_, vs15) = draw(&format!("<p>0&#xFE0E;{mark}</p>"));
         assert!(plain == vs15, "{tag}");
     }
+    let (glyphs, _) = draw(
+        r#"<div class="highlight highlight-text-restructuredtext"><pre>*<span class="pl-mi">&#x20E3;italic</span>*</pre></div>"#,
+    );
+    assert!(glyphs.contains(&("NotoColorEmoji.ttf", 1)));
+    assert!(glyphs.contains(&("LiberationMono-Italic.ttf", 6)));
 }
 
 #[test]

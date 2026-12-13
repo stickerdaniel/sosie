@@ -57,6 +57,18 @@ param([switch]$NoPath)
     }
   }
 
+  function Get-Sha256($path) {
+    $hash = [Security.Cryptography.SHA256]::Create()
+    $stream = $null
+    try {
+      $stream = [IO.File]::OpenRead($path)
+      return [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-', '')
+    } finally {
+      if ($stream) { $stream.Dispose() }
+      $hash.Dispose()
+    }
+  }
+
   function Publish-File($source, $destination) {
     if ([IO.File]::Exists($destination)) {
       [IO.File]::Replace($source, $destination, [NullString]::Value)
@@ -93,11 +105,11 @@ param([switch]$NoPath)
     $want = $Matches[1]
 
     if ($hasCache) { [IO.File]::Copy($cache, $snapshot) }
-    $download = -not $hasCache -or (Get-FileHash -LiteralPath $snapshot -Algorithm SHA256).Hash -ne $want
+    $download = -not $hasCache -or (Get-Sha256 $snapshot) -ne $want
     if ($download) {
       Write-Host "sosie install: downloading $archive"
       Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $snapshot
-      $got = (Get-FileHash -LiteralPath $snapshot -Algorithm SHA256).Hash
+      $got = Get-Sha256 $snapshot
       if ($got -ne $want) {
         throw "sosie install: $archive has SHA-256 $got, SHA256SUMS lists $want"
       }
@@ -113,7 +125,7 @@ param([switch]$NoPath)
       $zip.Dispose()
     }
 
-    $reuse = $hasExe -and (Get-FileHash -LiteralPath $installed).Hash -eq (Get-FileHash -LiteralPath $exe).Hash
+    $reuse = $hasExe -and (Get-Sha256 $installed) -eq (Get-Sha256 $exe)
     $candidate = if ($reuse) { $installed } else { $exe }
     $output = @(& $candidate --version)
     if ($LASTEXITCODE -ne 0 -or $output.Count -ne 1 -or $output[0] -cne "sosie $version") {

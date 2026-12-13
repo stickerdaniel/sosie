@@ -157,8 +157,8 @@ main() {
   installed="$dir/sosie"
   cache="$dir/.sosie.tar.gz"
   for file in "$installed" "$cache"; do
-    if [ -L "$file" ] || { [ -e "$file" ] && [ ! -f "$file" ]; }; then
-      die "$file is not a regular file"
+    if [ -e "$file" ] || [ -L "$file" ]; then
+      [ "$(find "$file" -prune -type f -links 1 -print)" = "$file" ] || die "expected a regular file with one link at $file"
     fi
   done
   if [ -z "$version" ]; then

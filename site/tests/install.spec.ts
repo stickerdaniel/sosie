@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -153,6 +153,12 @@ test("each machine gets the archive of its system and CPU", async () => {
   }
 });
 
+function cachedArchive(dir: string) {
+  const matches = readdirSync(dir).map((name) => join(dir, name)).filter((file) => readFileSync(file).equals(assets.get(asset(LATEST))!));
+  expect(matches).toHaveLength(1);
+  return matches[0]!;
+}
+
 test("a verified archive repairs changed bytes without running them and a damaged archive is downloaded again", async () => {
   const dir = mkdtempSync(join(work, "repair bin "));
   const run = () => install(LINUX, [], { SOSIE_INSTALL_DIR: dir });
@@ -169,9 +175,7 @@ test("a verified archive repairs changed bytes without running them and a damage
   expect((await run()).status).toBe(0);
   expect(readFileSync(exe)).toEqual(original);
   expect(requests).not.toContain(asset(LATEST));
-  const cache = readdirSync(dir).find((name) => readFileSync(join(dir, name)).equals(assets.get(asset(LATEST))!));
-  expect(cache).toBeDefined();
-  writeFileSync(join(dir, cache!), "corrupt");
+  writeFileSync(cachedArchive(dir), "corrupt");
   expect((await run()).status).toBe(0);
   expect(requests.filter((url) => url.endsWith(".tar.gz"))).toEqual([asset(LATEST)]);
   expect(readFileSync(exe)).toEqual(original);
@@ -214,6 +218,22 @@ test("failed updates leave a working installation intact", async () => {
   expect((await run()).status).toBe(0);
   expect(spawnSync(exe, ["--version"], { encoding: "utf8" }).stdout).toBe(`sosie ${LATEST}\n`);
 });
+
+for (const destination of ["executable", "archive"]) {
+  test(`a hard-linked ${destination} is not a private installation`, async () => {
+    const dir = mkdtempSync(join(work, "linked-"));
+    const run = () => install(LINUX, [], { SOSIE_INSTALL_DIR: dir });
+    expect((await run()).status).toBe(0);
+    const file = destination === "executable" ? join(dir, "sosie") : cachedArchive(dir);
+    const alias = join(dir, "alias");
+    linkSync(file, alias);
+    requests.length = 0;
+    const result = await run();
+    expect(result.status, result.stdout).not.toBe(0);
+    expect(requests).toEqual([]);
+    expect(statSync(alias).nlink).toBe(2);
+  });
+}
 
 test("a directory or link at the executable path never receives a staged file", async () => {
   for (const link of [false, true]) {

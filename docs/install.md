@@ -6,7 +6,9 @@ Each run checks the release and its `SHA256SUMS`. The installer reuses a matchin
 
 ## Before each run
 
-Run the full block before each automated use. Reserve its install directory for automation. Replace `--version` with your arguments. Download the full script first because `curl | sh` can hide a failed download.
+Run the full block before each automated use, replacing `--version` with your arguments. Reserve the directory exclusively for the official installer’s default latest stable release. Use other directories for manual installs, source builds, specific versions and any other tools that write files.
+
+Download the full script first because `curl | sh` can hide a failed download.
 
 On macOS and Linux:
 

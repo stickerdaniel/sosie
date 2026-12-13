@@ -268,11 +268,12 @@ fn keycaps_and_vs16_request_the_faces_they_draw_with() {
 #[test]
 fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
     let opts = Options::new(454.0, Theme::Light);
-    for html in ["<p>0<code>&#x20E3;</code></p>", "<p>0<em>&#x20E3;</em></p>"] {
+    let draw = |html: &str| {
         let preflight = Fonts::preflight();
         render_markdown(&preflight, html, &opts).unwrap();
         let fonts = with_packs(&preflight.wanted());
         let out = render_markdown(&fonts, html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{html}");
         let glyphs: Vec<_> = out
             .list
             .items
@@ -284,11 +285,19 @@ fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
                 _ => None,
             })
             .collect();
+        let pixels = sosie_core::rasterize(&fonts, &out.list, opts.dpr, &opts.limits).unwrap();
+        (glyphs, pixels)
+    };
+    for tag in ["code", "em"] {
+        let mark = format!("<{tag}>&#x20E3;</{tag}>");
+        let (glyphs, plain) = draw(&format!("<p>0{mark}</p>"));
         assert_eq!(
             glyphs,
             [("NotoSans-Regular.ttf", 1), ("NotoColorEmoji.ttf", 1)],
-            "{html}"
+            "{tag}"
         );
+        let (_, vs15) = draw(&format!("<p>0&#xFE0E;{mark}</p>"));
+        assert!(plain == vs15, "{tag}");
     }
 }
 

@@ -22,6 +22,20 @@ if [ "$mode" = --library ]; then
   [ $# -eq 0 ] || usage
   cargo build --release --locked --manifest-path "$root/Cargo.toml" -p sosie-core --example chart --example comment --example review
   examples="$root/target/release/examples"
+  mkdir "$work/keycap"
+  for mark in 20E3 0378; do
+    jq --arg mark "$mark" '.threads = [] | .body.html = "<p>0<em>&#x\($mark);</em></p>"' \
+      "$root/examples/review/resolved.json" > "$work/keycap/$mark.json"
+    "$examples/review" "$work/keycap/$mark.json" "$work/keycap/$mark" --format png >/dev/null
+  done
+  for theme in light dark; do
+    status=0
+    cmp -s "$work/keycap/20E3-$theme.png" "$work/keycap/0378-$theme.png" || status=$?
+    if [ "$status" -ne 1 ]; then
+      echo "review: expected distinct $theme PNGs for the keycap mark and the missing glyph" >&2
+      exit 1
+    fi
+  done
   cat > "$work/bin/sosie" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail

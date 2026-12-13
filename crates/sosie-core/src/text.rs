@@ -300,14 +300,16 @@ fn keycap_split(cluster: &str, spans: &[usize], styles: &[Style]) -> Option<usiz
     use icu_properties::{props::EmojiModifier, CodePointSetData};
     let (prefix, _) = cluster.split_once('\u{20e3}')?;
     let tail = prefix.strip_prefix(|c| matches!(c, '0'..='9' | '#' | '*'))?;
-    if tail.is_empty() {
+    if matches!(tail, "" | "\u{fe0e}") {
         let base = &styles[spans[0]];
         let mark = &styles[spans[prefix.len()]];
         return (base.primary != mark.primary || base.size != mark.size).then_some(prefix.len());
     }
     let modifiers = tail.strip_prefix('\u{fe0e}')?;
     let set = CodePointSetData::new::<EmojiModifier>();
-    (!modifiers.is_empty() && modifiers.chars().all(|c| set.contains(c)))
+    modifiers
+        .chars()
+        .all(|c| set.contains(c))
         .then_some(prefix.len() - modifiers.len())
 }
 

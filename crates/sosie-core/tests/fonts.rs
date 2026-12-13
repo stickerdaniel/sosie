@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use sosie_core::github::markdown::Options;
 use sosie_core::github::render_markdown;
 use sosie_core::{
-    layout, Advances, Direction, DisplayList, FamilyList, FontError, Fonts, Inline, Item,
+    layout, Advances, Direction, DisplayList, Family, FamilyList, FontError, Fonts, Inline, Item,
     OverflowWrap, Pack, Paragraph, TextStyle, Theme, WhiteSpace, WordBreak,
 };
 
@@ -370,6 +370,199 @@ fn khmer_line(text: &str) -> sosie_core::TextLayout {
         style,
     };
     layout(&fonts, &para, &[text]).unwrap()
+}
+
+fn check_minus(fonts: &Fonts, stack: &str, text: &str, expected: Family, width: f32) {
+    let style = style(stack, 400, false);
+    let para = Paragraph {
+        width: 454.0,
+        strut: style.clone(),
+        overflow_wrap: OverflowWrap::Anywhere,
+        word_break: WordBreak::Normal,
+        direction: Direction::Auto,
+        dpr: 2.0,
+        advances: Advances::FreeType,
+    };
+    let inline = Inline::Text {
+        text: text.into(),
+        style,
+    };
+    let result = layout(fonts, &para, &[inline]).unwrap();
+    assert!(result.warnings.is_empty());
+    assert_eq!(result.lines.len(), 1);
+    let line = &result.lines[0];
+    let minus = ['−', '\u{301}', '\u{341}'];
+    let mut count = 0;
+    for (face, _, glyph, ch) in line.glyphs(0) {
+        assert_ne!(glyph.id, 0, "{text:?} in {stack}");
+        if minus.contains(&ch) {
+            assert_eq!(
+                fonts.face(face).unwrap().family(),
+                expected,
+                "{text:?} in {stack}"
+            );
+            count += 1;
+        }
+    }
+    assert_eq!(count, text.matches(minus).count(), "{text:?} in {stack}");
+    assert!(
+        (line.ink_width - width).abs() <= 1.0 / 64.0,
+        "{text:?} in {stack}: {} vs {width}",
+        line.ink_width
+    );
+}
+
+#[test]
+fn minus_respects_the_first_named_cjk_position_after_sans_serif() {
+    use Family::{LiberationMono, NotoSansBengali, NotoSansCjk};
+    let all = all_fonts();
+    let bengali = (NotoSansBengali, 40.453125);
+    let cjk = (NotoSansCjk, 39.9375);
+    let mono = (LiberationMono, 40.5625);
+    for (stack, plain, acute) in [
+        ("sans-serif, monospace, Noto Sans CJK JP", mono, mono),
+        ("sans-serif, Noto Sans CJK JP, monospace", cjk, cjk),
+        (
+            "sans-serif, Noto Sans Bengali, Noto Sans CJK JP",
+            bengali,
+            cjk,
+        ),
+        ("sans-serif, Noto Sans CJK JP, Noto Sans Bengali", cjk, cjk),
+        ("sans-serif, monospace", mono, mono),
+        ("sans-serif", bengali, cjk),
+        ("Noto Sans, Noto Sans CJK JP, Noto Color Emoji", cjk, cjk),
+        (
+            "Noto Sans, Noto Sans Bengali, Noto Sans CJK JP",
+            bengali,
+            cjk,
+        ),
+        ("Noto Sans CJK JP, monospace", cjk, cjk),
+        (MONO, mono, mono),
+    ] {
+        for (minus, (family, width)) in [("−", plain), ("−\u{301}", acute), ("−\u{341}", acute)]
+        {
+            check_minus(&all, stack, &format!("{minus}বাংলা"), family, width);
+        }
+    }
+    let only = with_packs(&Pack::needed_by("−বাংলা"));
+    let stack = "sans-serif, Noto Sans CJK JP, monospace";
+    check_minus(&only, stack, "−বাংলা", LiberationMono, 40.5625);
+    check_minus(
+        &only,
+        "sans-serif, Noto Sans CJK JP",
+        "−বাংলা",
+        NotoSansBengali,
+        40.453125,
+    );
+    check_minus(&only, SANS, "−\u{301}বাংলা", LiberationMono, 40.5625);
+}
+
+#[test]
+fn minus_stacks_can_differ_despite_equal_expanded_families() {
+    for (a, b) in [
+        (
+            "sans-serif",
+            "Noto Sans, Noto Sans CJK JP, Noto Color Emoji",
+        ),
+        (
+            "sans-serif, monospace, Noto Sans CJK JP",
+            "sans-serif, Noto Sans CJK JP, monospace",
+        ),
+        (
+            "sans-serif, Noto Sans Bengali, Noto Sans CJK JP",
+            "sans-serif, Noto Sans CJK JP, Noto Sans Bengali",
+        ),
+    ] {
+        let (a, b) = (style(a, 400, false), style(b, 400, false));
+        assert_eq!(a.family.families(), b.family.families());
+        assert_ne!(a, b);
+    }
+    assert_eq!(
+        FamilyList::parse("sans-serif, Noto Sans CJK JP, monospace"),
+        FamilyList::parse("sans-serif, Noto Sans CJK JP, monospace, Noto Sans CJK JP")
+    );
+}
+
+#[test]
+fn only_an_exact_acute_minus_requests_cjk() {
+    for text in ["−\u{300}", "−\u{301}\u{300}", "+\u{301}", "বাংলা"] {
+        assert!(!Pack::needed_by(text).contains(&Pack::Cjk), "{text:?}");
+    }
+    for minus in ["−\u{301}", "−\u{341}"] {
+        assert_eq!(Pack::needed_by(minus), [Pack::Cjk, Pack::Bengali]);
+    }
+    let plain = with_packs(&[Pack::Bengali]);
+    let mixed = with_packs(&Pack::needed_by("−\u{301}"));
+    for (text, old_width, cjk_width) in [
+        ("−", 8.288, 7.78125),
+        ("A−B", 26.334, 25.828125),
+        ("1−2", 24.304, 23.796875),
+    ] {
+        assert_eq!(Pack::needed_by(text), [Pack::Bengali]);
+        check_minus(&plain, SANS, text, Family::NotoSansBengali, old_width);
+        check_minus(&mixed, SANS, text, Family::NotoSansCjk, cjk_width);
+    }
+}
+
+#[test]
+fn minus_keeps_its_face_and_pixels_when_another_paragraph_loads_cjk() {
+    use Family::{NotoSansBengali, NotoSansCjk, NotoSansDevanagari, NotoSansTamil};
+    let all = all_fonts();
+    let mut requested = std::collections::HashMap::new();
+    for (text, family, width) in [
+        ("−বাংলা", NotoSansBengali, 40.453125),
+        ("বাংলা−", NotoSansBengali, 40.453125),
+        ("−अ", NotoSansDevanagari, 18.421875),
+        ("अ−", NotoSansDevanagari, 18.421875),
+        ("−அ", NotoSansTamil, 23.703125),
+        ("அ−", NotoSansTamil, 23.703125),
+        ("−\u{301}", NotoSansCjk, 7.78125),
+        ("−\u{341}", NotoSansCjk, 7.78125),
+        ("−\u{301}বাংলা", NotoSansCjk, 39.9375),
+        ("বাংলা−\u{301}", NotoSansCjk, 39.9375),
+        ("−\u{341}বাংলা", NotoSansCjk, 39.9375),
+        ("বাংলা−\u{341}", NotoSansCjk, 39.9375),
+    ] {
+        for theme in [Theme::Light, Theme::Dark] {
+            let opts = Options::new(200.0, theme);
+            let mut first = None;
+            for tail in [
+                "",
+                "<p>漢</p>",
+                "<p>−\u{301}</p>",
+                "<p>−\u{341}</p>",
+                "<p>−\u{301}</p><p>漢</p>",
+                "<p>−\u{341}</p><p>漢</p>",
+            ] {
+                let html = format!("<p>{text}</p>{tail}");
+                let preflight = Fonts::preflight();
+                render_markdown(&preflight, &html, &opts).unwrap();
+                let packs = preflight.wanted();
+                let only = requested
+                    .entry(packs.clone())
+                    .or_insert_with(|| with_packs(&packs));
+                for fonts in [&*only, &all] {
+                    check_minus(fonts, SANS, text, family, width);
+                    let out = render_markdown(fonts, &html, &opts).unwrap();
+                    assert!(out.report.warnings.is_empty(), "{html}");
+                    let line = &out.geometry.texts[0].lines[0];
+                    assert_eq!(line.text, text);
+                    assert!(
+                        (line.width - width).abs() <= 1.0 / 64.0,
+                        "{html}: {}",
+                        line.width
+                    );
+                    let pixels =
+                        sosie_core::rasterize(fonts, &out.list, opts.dpr, &opts.limits).unwrap();
+                    let crop = &pixels.rgba[..400 * 42 * 4];
+                    assert!(
+                        first.get_or_insert_with(|| crop.to_vec()) == crop,
+                        "{html} {theme:?} {packs:?}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]

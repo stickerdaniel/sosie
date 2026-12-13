@@ -833,19 +833,16 @@ impl Fonts {
                 return e;
             }
         }
-        let chars: Vec<char> = cluster
+        let mut required: Vec<char> = cluster
             .chars()
-            .filter(|&c| !('\u{300}'..='\u{36f}').contains(&c))
-            .collect();
-        let visible: Vec<char> = chars
-            .iter()
-            .copied()
             .filter(|&c| !is_default_ignorable(c))
             .collect();
-        let ignorable = visible.is_empty();
-        let base = if ignorable { chars } else { visible };
-        let covers = |id: FaceId| base.iter().all(|&c| self.expect(id).covers(c));
-        if base.is_empty() || covers(primary) {
+        let ignorable = required.is_empty();
+        if ignorable {
+            required.extend(cluster.chars());
+        }
+        let covers = |id: FaceId| required.iter().all(|&c| self.expect(id).covers(c));
+        if covers(primary) {
             return primary;
         }
         if ignorable {

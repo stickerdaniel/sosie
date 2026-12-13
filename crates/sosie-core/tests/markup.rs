@@ -1479,6 +1479,14 @@ fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
 }
 
 #[test]
+fn an_acute_cluster_reports_the_character_that_draws_as_a_box() {
+    let losses = |html| coded(&warnings(html), WarningCode::GlyphMissing);
+    assert_eq!(losses("<p>ក\u{301}</p>"), ["Khmer, 1 character"]);
+    assert_eq!(losses("<p>a\u{1ace}</p>"), ["Inherited, 1 character"]);
+    assert!(losses("<p>ა\u{301}</p>").is_empty());
+}
+
+#[test]
 fn a_box_that_a_code_block_scrolls_out_of_view_is_no_loss() {
     let line = "a".repeat(120);
     let hidden = warnings_without_packs(&format!("<pre>{line}ก</pre>"));

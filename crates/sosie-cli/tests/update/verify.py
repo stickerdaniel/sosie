@@ -101,6 +101,33 @@ class Releases(BaseHTTPRequestHandler):
             self.send_error(404)
 
 
+def windows_owners(*paths, prepare=False):
+    shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    script = r"""
+    $ErrorActionPreference = 'Stop'
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    foreach ($path in $env:SOSIE_FIXTURE_PATHS.Split([char]10)) {
+        $type = if ([IO.Directory]::Exists($path)) { [IO.Directory] } else { [IO.File] }
+        $acl = $type::GetAccessControl($path)
+        if ($env:SOSIE_PREPARE -eq '1' -and $acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) {
+            $acl.SetOwner($sid)
+            $type::SetAccessControl($path, $acl)
+            $acl = $type::GetAccessControl($path)
+        }
+        $acl.GetOwner([Security.Principal.SecurityIdentifier]) -eq $sid
+    }
+    """
+    environment = dict(os.environ, SOSIE_FIXTURE_PATHS="\n".join(map(str, paths)), SOSIE_PREPARE=str(int(prepare)))
+    result = subprocess.run([shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
+                            env=environment, stdout=subprocess.PIPE, text=True, check=True, timeout=30)
+    owners = result.stdout.splitlines()
+    assert len(owners) == len(paths) and set(owners) <= {"True", "False"}, owners
+    owned = [owner == "True" for owner in owners]
+    if prepare:
+        assert all(owned), (paths, owned)
+    return owned
+
+
 def install(location=reserved, version=old, binary=previous):
     global exe, cache
     folder = root / location
@@ -111,6 +138,15 @@ def install(location=reserved, version=old, binary=previous):
     exe.chmod(0o755)
     cache.write_bytes(assets[archive(version)])
     requests.clear()
+    if windows:
+        paths = root, folder.parent, folder, exe, cache
+        if location == reserved:
+            owners = windows_owners(*paths)
+            if not all(owners):
+                assert "installation owner" in rejected(2, []).stderr
+                assert windows_owners(*paths) == owners
+                print("foreign owner refused before lookup", flush=True)
+        windows_owners(*paths, prepare=True)
 
 
 def pair():
@@ -200,6 +236,8 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
     verify(latest, [lookup, sums(latest), archive(latest), sums(old)])
     assert exe.read_bytes() == current.read_bytes()
     assert cache.read_bytes() == assets[archive(latest)]
+    if windows:
+        assert all(windows_owners(exe, cache))
     assert not (root / "resolved.json").exists()
     assert not list(root.glob("preview-*"))
     print(f"{target}: live {old} -> {latest}, no pinned archive", flush=True)
@@ -344,6 +382,8 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
             assert waiting.wait(30)
             replacement = root / "replacement"
             shutil.copyfile(cache, replacement)
+            if windows:
+                windows_owners(replacement, prepare=True)
             replacement.replace(cache)
         finally:
             resume.set()
@@ -364,10 +404,19 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
             assert not leftovers
             assert cache.read_bytes() == assets[archive(old)]
             assert "Restored" in result.stderr
+            if windows:
+                assert all(windows_owners(exe, cache))
+            requests.clear()
+            release = old
+            verify(old, [lookup, sums(old)])
+            print("warm after rollback: original release verified without archive download", flush=True)
+            release = latest
         else:
             recovery, = leftovers
             backup = recovery / "original"
             assert backup.read_bytes() == assets[archive(old)]
+            if windows:
+                assert all(windows_owners(backup))
             assert str(backup) in result.stderr
             shutil.rmtree(recovery)
     print("failed image publication restored cache or reported intact recovery copy", flush=True)

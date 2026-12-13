@@ -7,6 +7,7 @@ pub const CACHE: &str = ".sosie.zip";
 pub const EXE: &str = "sosie.exe";
 const REPARSE_POINT: u32 = 0x400;
 const OPEN_REPARSE_POINT: u32 = 0x00200000;
+const FILE_SHARE_READ: u32 = 1;
 
 pub fn root() -> io::Result<PathBuf> {
     SHGetKnownFolderPath(&co::KNOWNFOLDERID::LocalAppData, co::KF::DEFAULT, None)
@@ -77,12 +78,58 @@ pub fn check_owner(dir: &Path, root: &Path) -> io::Result<()> {
         .env("TMP", dir)
         .arg(r#"$ErrorActionPreference = 'Stop'
         $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        foreach ($file in @($env:SOSIE_ROOT, (Split-Path $pwd.Path), $pwd.Path, '.\sosie.exe', '.\.sosie.zip')) {
-            if ((Get-Acl -LiteralPath $file).GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) { exit 1 }
+        $dir = $pwd.Path
+        foreach ($path in @($env:SOSIE_ROOT, [IO.Path]::GetDirectoryName($dir), $dir, "$dir\sosie.exe", "$dir\.sosie.zip")) {
+            $acl = if ([IO.Directory]::Exists($path)) { [IO.Directory]::GetAccessControl($path) } else { [IO.File]::GetAccessControl($path) }
+            if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) { exit 1 }
         }
         exit 0"#).output()?;
     if !result.status.success() {
         return Err(refuse("could not verify the installation owner"));
+    }
+    Ok(())
+}
+
+pub fn prepare_publication(latest: &Path, original: &Path) -> io::Result<()> {
+    let mut cmd = powershell()?;
+    let mut held_files = Vec::new();
+    for (key, path) in [
+        ("SOSIE_IMAGE", latest.join(EXE)),
+        ("SOSIE_ARCHIVE", latest.join(CACHE)),
+        ("SOSIE_BACKUP", original.to_owned()),
+    ] {
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .custom_flags(OPEN_REPARSE_POINT)
+            .open(&path)?;
+        identity(&file)?;
+        held_files.push(file);
+        cmd.env(key, path);
+    }
+    let result = cmd
+        .current_dir(latest)
+        .env("TEMP", latest)
+        .env("TMP", latest)
+        .arg(
+            r#"$ErrorActionPreference = 'Stop'
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $sid = $identity.User
+        foreach ($path in @($env:SOSIE_IMAGE, $env:SOSIE_ARCHIVE, $env:SOSIE_BACKUP)) {
+            $acl = [IO.File]::GetAccessControl($path)
+            $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier])
+            if ($owner -eq $sid) { continue }
+            if ($owner -ne $identity.Owner) { exit 1 }
+            $acl.SetOwner($sid)
+            [IO.File]::SetAccessControl($path, $acl)
+            $acl = [IO.File]::GetAccessControl($path)
+            if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) { exit 1 }
+        }
+        exit 0"#,
+        )
+        .output()?;
+    if !result.status.success() {
+        return Err(refuse("could not verify the staged file owner"));
     }
     Ok(())
 }

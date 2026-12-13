@@ -183,6 +183,8 @@ fn apply(
         Ordering::Greater => {
             let previous = work.join("previous");
             stage(&previous, &original, Some(installed))?;
+            #[cfg(windows)]
+            platform::prepare_publication(&latest, &original)?;
             previous
         }
     };

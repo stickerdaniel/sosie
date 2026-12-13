@@ -136,6 +136,7 @@ pub fn prepare_publication(latest: &Path, original: &Path) -> io::Result<()> {
 
 pub fn installer() -> io::Result<Command> {
     let mut cmd = powershell()?;
+    cmd.env("PATHEXT", ".EXE");
     cmd.arg(concat!(
         "$ErrorActionPreference = 'Stop'\ntry { & {\n",
         include_str!("../../../../site/static/install.ps1"),

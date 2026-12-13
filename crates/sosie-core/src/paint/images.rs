@@ -365,8 +365,16 @@ fn premultiply(mut rgba: Vec<u8>) -> Vec<u8> {
     rgba
 }
 
+pub(crate) fn mip_size(mut size: (u32, u32), target: (u32, u32)) -> (u32, u32) {
+    while size.0 / 2 >= target.0.max(1) && size.1 / 2 >= target.1.max(1) {
+        size = (size.0 / 2, size.1 / 2);
+    }
+    size
+}
+
 pub fn mip(mut bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
-    while bitmap.width / 2 >= width.max(1) && bitmap.height / 2 >= height.max(1) {
+    let size = mip_size((bitmap.width, bitmap.height), (width, height));
+    while bitmap.width > size.0 {
         bitmap = half(&bitmap);
     }
     bitmap

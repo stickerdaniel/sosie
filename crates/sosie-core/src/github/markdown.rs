@@ -2144,7 +2144,7 @@ impl<'a> Engine<'a> {
                 } else {
                     let para = self.cell_para(c, &ctx);
                     let widths = self.para_widths(&para, &ctx)?;
-                    (Content::Text(para), widths)
+                    (Content::Text(c, para), widths)
                 };
                 cells.push(Cell {
                     min: units(min),
@@ -2189,14 +2189,31 @@ impl<'a> Engine<'a> {
         let mut row_tops = vec![top];
         let mut texts = Vec::new();
         let mut row_boxes = Vec::new();
+        let cell_width = |j: usize| ((widths[j] - frame) as f32 / 64.0).max(0.0);
+        if inner + outer > avail {
+            for row in &mut rows {
+                for (j, cell) in row.cells.iter_mut().enumerate() {
+                    let cw = cell_width(j);
+                    if cw <= w {
+                        continue;
+                    }
+                    cell.ctx.cell = Some(CellPass::Paint { table_width: cw });
+                    if let Content::Text(id, para) = &mut cell.content {
+                        if para.images.iter().any(|picture| picture.cell.is_some()) {
+                            *para = self.cell_para(*id, &cell.ctx);
+                        }
+                    }
+                }
+            }
+        }
         for row in &rows {
             let mut laid_cells = Vec::new();
             let mut content = 0.0_f32;
             for (j, cell) in row.cells.iter().enumerate() {
-                let cw = ((widths[j] - frame) as f32 / 64.0).max(0.0);
+                let cw = cell_width(j);
                 let cx = lefts[j] + border + pad_x;
                 let (placed, h) = match &cell.content {
-                    Content::Text(para) => {
+                    Content::Text(_, para) => {
                         let mut laid = self.lay(para, &cell.ctx, cw, OverflowWrap::Anywhere)?;
                         align_lines(&mut laid, cell.ctx.align, cw);
                         let h = if laid.lines.is_empty() {
@@ -2209,7 +2226,9 @@ impl<'a> Engine<'a> {
                     &Content::Blocks(id) => {
                         let mark = self.mark();
                         let ctx = Ctx {
-                            cell: Some(CellPass::Measure { table_width: w }),
+                            cell: Some(CellPass::Measure {
+                                table_width: w.max(cw),
+                            }),
                             ..cell.ctx.clone()
                         };
                         let h = self.cell_blocks(id, &ctx, cx, cw, 0.0)?;
@@ -3334,7 +3353,8 @@ impl<'a> Engine<'a> {
             (bw * self.dpr).round() as u32,
             (bh * self.dpr).round() as u32,
         );
-        let at = (url.to_string(), target.0, target.1);
+        let (width, height) = crate::paint::mip_size(natural, target);
+        let at = (url.to_string(), width, height);
         let bitmap = match self.drawn.get(&at) {
             Some(Some(bitmap)) => bitmap.clone(),
             Some(None) => return Shown::Absent,
@@ -4169,7 +4189,7 @@ fn align_lines(laid: &mut TextLayout, align: Align, w: f32) {
 }
 
 enum Content {
-    Text(Para),
+    Text(NodeId, Para),
     Blocks(NodeId),
 }
 

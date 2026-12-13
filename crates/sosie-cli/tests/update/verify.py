@@ -273,10 +273,12 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
     lock = exe.parent / ".sosie.lock"
     if windows:
         lock.unlink(missing_ok=True)
-        os.link(cache, lock)
-        invoke("update", status=2)
+        other = root / "other"
+        other.write_bytes(b"untouched")
+        os.link(other, lock)
+        rejected(2, [])
+        assert other.read_bytes() == b"untouched" and other.samefile(lock)
         lock.unlink()
-        assert not requests
         folder = exe.parent
         saved = root / "real"
         folder.rename(saved)

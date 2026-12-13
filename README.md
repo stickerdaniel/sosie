@@ -17,6 +17,10 @@ sosie draws issue comments, review threads and whole reviews the way github.com 
 
 ## Install
 
+[Check for the latest stable release before each automated run](docs/install.md#before-each-run).
+
+Interactive installs:
+
 On macOS and Linux:
 
 ```sh

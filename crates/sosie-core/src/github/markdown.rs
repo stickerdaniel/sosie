@@ -739,7 +739,7 @@ pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
             Some(Item::TextBackground {
                 x1: prev_x1,
                 baseline: prev_baseline,
-                radius: prev_radius,
+                radii: prev_radii,
                 color: prev_color,
                 ..
             }),
@@ -747,14 +747,14 @@ pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
                 x0,
                 x1,
                 baseline,
-                radius,
+                radii,
                 color,
                 ..
             },
         ) = (items.last_mut(), &item)
         {
-            if *radius > 0.0
-                && prev_radius == radius
+            if *radii != Radii::default()
+                && prev_radii == radii
                 && prev_color == color
                 && prev_baseline == baseline
                 && (*prev_x1 - x0).abs() <= 1.0 / 64.0
@@ -3448,7 +3448,7 @@ impl<'a> Engine<'a> {
                     ascent,
                     descent,
                     padding_y,
-                    radius,
+                    radii,
                     color,
                 } => {
                     let pad = floor64(padding_y);
@@ -3461,7 +3461,7 @@ impl<'a> Engine<'a> {
                                 w: x1 - x0,
                                 h: baseline + descent + pad - top,
                             }),
-                            radii: Radii::all(radius),
+                            radii,
                         },
                         color,
                     }

@@ -3,7 +3,7 @@
 // Copyright 2016 The Chromium Authors. BSD-3-Clause; the notice is in NOTICE.
 
 use crate::color::Rgba;
-use crate::display::{DisplayList, GlyphPos, Item, Notdef};
+use crate::display::{DisplayList, GlyphPos, Item, Notdef, Radii};
 use crate::fonts::{
     effective_size, is_default_ignorable, Around, FaceId, Family, FamilyList, Fonts, ScriptFace,
 };
@@ -123,7 +123,7 @@ struct Background {
     ascent: f32,
     descent: f32,
     padding_y: f32,
-    radius: f32,
+    radii: Radii,
     color: Rgba,
 }
 
@@ -246,7 +246,7 @@ impl TextLayout {
                     ascent: b.ascent,
                     descent: b.descent,
                     padding_y: b.padding_y,
-                    radius: b.radius,
+                    radii: b.radii,
                     color: b.color,
                 });
             }
@@ -1428,17 +1428,18 @@ impl<'a> Para<'a> {
             }
         }
         let mut backgrounds = Vec::new();
-        let mut paint_background = |st: &Style, x0: f32, x1: f32| {
+        let mut paint_background = |st: &Style, x0: f32, x1: f32, left: bool, right: bool| {
             if let Some(bg) = st.background {
                 let face = self.fonts.expect(st.primary);
                 let (ascent, descent) = face.rounded_metrics(st.size, self.subpixel);
+                let r = |round: bool| if round { bg.radius } else { 0.0 };
                 backgrounds.push(Background {
                     x0: shift + x0,
                     x1: shift + x1,
                     ascent,
                     descent,
                     padding_y: bg.padding_y,
-                    radius: bg.radius,
+                    radii: Radii::corners(r(left), r(right), r(right), r(left)),
                     color: bg.color,
                 });
             }
@@ -1463,7 +1464,7 @@ impl<'a> Para<'a> {
                 } else {
                     left - first.pad_before - gap
                 };
-                paint_background(st, x, x + width);
+                paint_background(st, x, x + width, true, true);
                 gap -= width;
             }
             let s = k;
@@ -1491,7 +1492,15 @@ impl<'a> Para<'a> {
                     .map(|j| vpos[j - ls].1)
                     .fold(f32::NEG_INFINITY, f32::max)
                     + self.g[k - 1].pad_after;
-                paint_background(st, x0, x1);
+                let opens = st.pad == 0.0 || s == 0 || self.g[s - 1].span != span;
+                let end = k + usize::from(b.forced && k == le);
+                let closes = st.pad == 0.0 || self.g.get(end).is_none_or(|g| g.span != span);
+                let (left, right) = if self.rtl_base {
+                    (closes, opens)
+                } else {
+                    (opens, closes)
+                };
+                paint_background(st, x0, x1, left, right);
             }
         }
         let mut advance = full;
@@ -1503,7 +1512,7 @@ impl<'a> Para<'a> {
             } else {
                 advance - trim
             };
-            paint_background(st, x, x + width);
+            paint_background(st, x, x + width, true, true);
             advance += width;
         }
         let range = if le > ls {

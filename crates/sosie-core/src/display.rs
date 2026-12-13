@@ -152,7 +152,7 @@ pub enum Item {
         ascent: f32,
         descent: f32,
         padding_y: f32,
-        radius: f32,
+        radii: Radii,
         color: Rgba,
     },
     Image {

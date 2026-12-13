@@ -9,7 +9,7 @@ use sosie_core::github::review::{
     VERIFIED_THREADS,
 };
 use sosie_core::github::{Instant, Options, Origin, Report, Role};
-use sosie_core::{Item, Theme};
+use sosie_core::{Item, Radii, Theme};
 
 const DEPTH: usize = 128;
 
@@ -302,7 +302,9 @@ fn touching_word_marks_draw_one_box() {
         .items
         .iter()
         .filter_map(|i| match i {
-            Item::TextBackground { x0, x1, radius, .. } if *radius > 0.0 => Some((*x0, *x1)),
+            Item::TextBackground { x0, x1, radii, .. } if *radii != Radii::default() => {
+                Some((*x0, *x1))
+            }
             _ => None,
         })
         .collect();

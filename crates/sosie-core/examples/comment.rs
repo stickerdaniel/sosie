@@ -2,7 +2,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::Deserialize;
 use sosie_core::github::{self, render_comment, Comment, Instant, Options, Origin, Page};
-use sosie_core::{encode, rasterize, Fonts, Format, Limits, Pack, Theme};
+use sosie_core::{encode, rasterize, Fonts, Format, Pack, Theme};
 use std::error::Error;
 use std::path::Path;
 
@@ -53,17 +53,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => return Err("usage: comment <resolved.json> <out-prefix> [--format png]".into()),
     };
     let r: Resolved = serde_json::from_slice(&std::fs::read(input)?)?;
-    let limits = Limits::default();
-    let text = format!(
-        "{} {} {} {}",
-        r.author.login,
-        r.author.badges.join(" "),
-        github::body_text(&r.body.html, limits.max_nesting),
-        r.app.as_deref().unwrap_or_default()
-    );
-    let mut packs = Pack::needed_by(&text);
-    packs.extend(github::style_packs(&r.body.html, limits.max_nesting));
-    let fonts = fonts_for(packs)?;
     let avatar = r.author.avatar.map(|a| STANDARD.decode(a)).transpose()?;
     let comment = Comment {
         reactions: Default::default(),
@@ -87,11 +76,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         Origin::Posted
     };
+    let mut options = Options {
+        origin,
+        ..Options::new(WIDTH, Theme::Light)
+    };
+    let preflight = Fonts::preflight();
+    render_comment(&preflight, &comment, &options)?;
+    let mut packs = preflight.wanted();
+    packs.extend(github::style_packs(
+        comment.body_html,
+        options.limits.max_nesting,
+    ));
+    let fonts = fonts_for(packs)?;
     for (theme, name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
-        let options = Options {
-            origin,
-            ..Options::new(WIDTH, theme)
-        };
+        options.theme = theme;
         let out = render_comment(&fonts, &comment, &options)?;
         let pixmap = rasterize(&fonts, &out.list, options.dpr, &options.limits)?;
         let path = format!("{prefix}-{name}.{}", format.extension());

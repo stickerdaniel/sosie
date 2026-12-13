@@ -66,7 +66,7 @@ stderr names; 2 when the input is wrong (usage, JSON, an unknown field, kind
 or warning code, a limit, a refusal); 1 for file, encoder, network and
 GitHub errors.";
 
-pub const COMMANDS: [Command; 4] = [
+pub const COMMANDS: [Command; 5] = [
     Command {
         name: "chart",
         positionals: &["<metrics.json>", "<out-prefix>"],
@@ -139,6 +139,13 @@ description as a markdown body. A review comment
 pull request's head. A link makes at most 4 calls, 20 for a review comment
 and 30 for a review. Replies and other URLs are refused."#,
     },
+    Command {
+        name: "update",
+        positionals: &[],
+        options: &[],
+        summary: "Verify or update the standalone CLI to the latest stable release",
+        details: "Checks the running executable and its cached archive against GitHub Releases.\nUpdates only the standard installer directory or the reserved latest directory.\nPrints the verified version and absolute path. Other locations need the\ninstaller or their package manager.",
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static Command> {
@@ -155,7 +162,11 @@ pub fn global_usage() -> String {
 }
 
 pub fn usage(c: &Command) -> String {
-    let mut out = format!("Usage: sosie {} {}", c.name, c.positionals.join(" "));
+    let mut out = format!("Usage: sosie {}", c.name);
+    for positional in c.positionals {
+        out.push(' ');
+        out.push_str(positional);
+    }
     if !c.options.is_empty() {
         out.push_str(" [options]");
     }

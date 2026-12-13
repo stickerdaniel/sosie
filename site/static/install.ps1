@@ -89,6 +89,7 @@ param([switch]$NoPath)
   try {
     $hasExe = Test-RegularFile $installed
     $hasCache = Test-RegularFile $cache
+    if ($env:SOSIE_CACHE_ONLY -eq '1' -and !$env:SOSIE_VERSION) { throw "sosie install: cache verification needs SOSIE_VERSION" }
     $version = if ($env:SOSIE_VERSION) { $env:SOSIE_VERSION -replace '^v', '' } else { Get-LatestVersion }
     if ($version -notmatch '\A[0-9][0-9A-Za-z.+-]*\z') {
       throw "sosie install: `"$version`" is no sosie version"
@@ -107,6 +108,7 @@ param([switch]$NoPath)
     if ($hasCache) { [IO.File]::Copy($cache, $snapshot) }
     $download = -not $hasCache -or (Get-Sha256 $snapshot) -ne $want
     if ($download) {
+      if ($env:SOSIE_CACHE_ONLY -eq '1') { throw "sosie install: the cached archive does not match $archive" }
       Write-Host "sosie install: downloading $archive"
       Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $snapshot
       $got = Get-Sha256 $snapshot

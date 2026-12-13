@@ -160,6 +160,8 @@ jobs:
           uname -m
       - name: Determinism
         run: cargo test -p sosie-core --release --locked --test determinism
+      - name: Standalone CLI update
+        run: cargo test -p sosie-cli --release --locked --test update
 
   wasm:
     needs: changes

@@ -73,8 +73,8 @@ const CASES = {
   "site/tests/transport.served.spec.ts": SITE,
   "site/tests/replay/worker.ts": SITE,
   "site/static/_headers": WEB_SITE,
-  "site/static/install": SITE,
-  "site/static/install.ps1": SITE,
+  "site/static/install": RUST_SITE,
+  "site/static/install.ps1": RUST_SITE,
   "site/tests/windows-install.mjs": SITE,
   "site/package.json": SITE,
   "site/renders.json": WEB_SITE,
@@ -211,6 +211,14 @@ test("installer changes require the Windows job, unrelated changes allow it to s
     assert.deepEqual(verdict(needs(SITE, { ...others, "windows-install": result })), [`windows-install: ${result} while site is true`]);
   }
   assert.deepEqual(verdict(needs({ ...ON, site: false }, { ...others, "windows-install": "skipped" })), []);
+});
+
+test("the updater and its embedded installers require native tests", () => {
+  for (const path of ["crates/sosie-cli/src/update/mod.rs", "site/static/install", "site/static/install.ps1"]) {
+    assert.deepEqual(verdict(needs(flags([path]), { ...done("success"), determinism: "skipped" })), [
+      "determinism: skipped while rust is true",
+    ]);
+  }
 });
 
 test("ci passes when every job succeeded", () => {

@@ -1,0 +1,386 @@
+import concurrent.futures
+import hashlib
+import io
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+current, production, scratch = map(Path, sys.argv[1:])
+old = "9.9.0"
+latest = "9.10.0"
+
+
+def build(version, fail=False):
+    command = [os.environ["CARGO"], "rustc", "-p", "sosie-cli", "--offline", "--locked", "--test", "update", "--message-format=json"]
+    if current.parent.parent.name == "release":
+        command.append("--release")
+    command.extend(["--", "-C", f"metadata=fixture{version}{fail}"])
+    environment = {k: v for k, v in os.environ.items() if not k.startswith(("CARGO_PKG_", "CARGO_MANIFEST_"))}
+    environment["SOSIE_TEST_VERSION"] = version
+    if fail:
+        environment["SOSIE_TEST_FAIL"] = "1"
+    result = subprocess.run(command, cwd="../..", env=environment,
+                            stdout=subprocess.PIPE, text=True, check=True)
+    return next(Path(row["executable"]) for row in map(json.loads, result.stdout.splitlines())
+                if row.get("executable") and row["target"]["name"] == "update")
+
+
+previous = build(old)
+nonzero = build(old, fail=True)
+windows = os.name == "nt"
+machine = "arm64" if platform.machine().lower() in ("aarch64", "arm64") else "x64"
+target = "win32-x64" if windows else f"{sys.platform}-{machine}"
+program = "sosie.exe" if windows else "sosie"
+suffix = ".zip" if windows else ".tar.gz"
+default = "sosie/bin" if windows else ".local/bin"
+reserved = "sosie/latest" if windows else ".local/share/sosie/latest"
+lookup = "/releases/latest"
+requests = []
+assets = {}
+release = latest
+waiting = threading.Event()
+resume = threading.Event()
+resume.set()
+
+
+def sums(version):
+    return f"/releases/download/v{version}/SHA256SUMS"
+
+
+def archive(version):
+    return f"/releases/download/v{version}/sosie-{version}-{target}{suffix}"
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def package(version, binary):
+    data = io.BytesIO()
+    member = f"sosie-{version}-{target}/{program}"
+    if windows:
+        with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+            z.write(binary, member)
+    else:
+        with tarfile.open(fileobj=data, mode="w:gz", compresslevel=1) as tar:
+            tar.add(binary, member)
+    blob = data.getvalue()
+    name = archive(version)
+    assets[name] = blob
+    assets[sums(version)] = f"{digest(blob)}  {Path(name).name}\n".encode()
+
+
+class Releases(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        requests.append(self.path)
+        if self.path == lookup:
+            waiting.set()
+            assert resume.wait(60)
+            self.send_response(302)
+            self.send_header("Location", f"{endpoint}/tag/v{release}")
+            self.end_headers()
+        elif self.path in assets:
+            blob = assets[self.path]
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(blob)))
+            self.end_headers()
+            self.wfile.write(blob)
+        else:
+            self.send_error(404)
+
+
+def install(location=reserved, version=old, binary=previous):
+    global exe, cache
+    folder = root / location
+    folder.mkdir(parents=True, exist_ok=True)
+    exe = folder / program
+    cache = folder / (".sosie" + suffix)
+    shutil.copyfile(binary, exe)
+    exe.chmod(0o755)
+    cache.write_bytes(assets[archive(version)])
+    requests.clear()
+
+
+def pair():
+    return [(digest(p.read_bytes()), p.stat().st_ino, p.stat().st_mtime_ns) for p in (exe, cache)]
+
+
+def invoke(*args, status=0):
+    out = subprocess.run([exe, *args], cwd=root, env=env, capture_output=True, text=True, timeout=90)
+    assert out.returncode == status, (args, out.returncode, out.stdout, out.stderr, requests)
+    if status:
+        assert not out.stdout and out.stderr, out
+    return out
+
+
+def chain():
+    path = exe
+    for args in (["update"], ["resolve", "draft.json", "resolved.json"], ["render", "resolved.json", "preview"]):
+        out = subprocess.run([path, *args], cwd=root, env=env, capture_output=True, text=True, timeout=90)
+        if out.returncode:
+            return out
+    return out
+
+
+def verify(version, expected):
+    result = invoke("update")
+    assert result.stdout == f"sosie {version} {exe}\n", result
+    assert ".sosie-update" not in result.stderr
+    assert requests == expected, requests
+    assert not list(exe.parent.glob(".sosie-update-*"))
+    assert (exe.parent / ".sosie.lock").exists() == windows
+    requests.clear()
+
+
+def rejected(status, expected):
+    before = pair()
+    out = invoke("update", status=status)
+    assert pair() == before, out
+    assert requests == expected, (out, requests)
+    assert not list(exe.parent.glob(".sosie-update-*"))
+    requests.clear()
+    return out
+
+
+package(old, previous)
+package(latest, current)
+server = ThreadingHTTPServer(("127.0.0.1", 0), Releases)
+endpoint = f"http://127.0.0.1:{server.server_port}/releases"
+threading.Thread(target=server.serve_forever, daemon=True).start()
+with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as home:
+    root = Path(home).resolve()
+    decoy = root / "decoy"
+    decoy.mkdir()
+    (decoy / program).write_bytes(b"#!/bin/sh\nexit 77\n")
+    (decoy / program).chmod(0o755)
+    hook = root / "startup"
+    hook.write_text('touch "inherited-hook"\nexit 77\n')
+    env = dict(SOSIE_TEST_ROOT=str(root), SOSIE_TEST_PORT=str(server.server_port),
+               SOSIE_INSTALL_DIR=str(decoy), SOSIE_RELEASES_URL=f"{endpoint}/wrong",
+               SOSIE_VERSION="0.0.1", SOSIE_CACHE_ONLY="1", PATH=str(decoy),
+               GH_TOKEN="fixture", GITHUB_TOKEN="fixture", CURL_HOME=str(decoy),
+               BASH_ENV=str(hook), ENV=str(hook), HTTPS_PROXY="http://127.0.0.1:1",
+               HOME=str(root), LOCALAPPDATA=str(root), TMPDIR=home, TEMP=home, TMP=home)
+    if windows:
+        import winreg
+
+        def user_path():
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+                try:
+                    return winreg.QueryValueEx(key, "Path")
+                except FileNotFoundError:
+                    return None
+
+        before_path = user_path()
+        env["SystemRoot"] = os.environ["SystemRoot"]
+    install()
+    before = pair()
+    for args in (["update", "--help"], ["help", "update"]):
+        assert invoke(*args).stdout.startswith("Usage: sosie update\n")
+    invoke("update", "--latest", status=2)
+    invoke("update", "resolve", status=2)
+    assert not requests and before == pair()
+    release = old
+    verify(old, [lookup, sums(old)])
+    assert pair() == before
+    print("current: fresh sums, no archive, same files", flush=True)
+    release = latest
+    verify(latest, [lookup, sums(latest), archive(latest), sums(old)])
+    assert exe.read_bytes() == current.read_bytes()
+    assert cache.read_bytes() == assets[archive(latest)]
+    assert not (root / "resolved.json").exists()
+    assert not list(root.glob("preview-*"))
+    print(f"{target}: live {old} -> {latest}, no pinned archive", flush=True)
+    before = pair()
+    (root / "draft.json").write_text(json.dumps({"repo": "stickerdaniel/sosie-canary", "body": "Hello"}))
+    out = chain()
+    assert out.returncode == 0 and out.stdout == "preview-light.webp\npreview-dark.webp\n", out
+    assert pair() == before
+    assert requests == [lookup, sums(latest)], requests
+    requests.clear()
+    assert json.loads((root / "resolved.json").read_text())["kind"] == "markdown"
+    for theme in ("light", "dark"):
+        assert (root / f"preview-{theme}.webp").read_bytes()[8:12] == b"WEBP"
+    (root / "resolved.json").unlink()
+    for image in root.glob("preview-*.webp"):
+        image.unlink()
+    assert (decoy / program).read_bytes() == b"#!/bin/sh\nexit 77\n"
+    print("warm: no archive, same absolute resolve and render, two WebP files", flush=True)
+
+    fetch_latest = [lookup, sums(latest), archive(latest)]
+    upgrade = [*fetch_latest, sums(old)]
+    release = old
+    rejected(2, [lookup, sums(old), archive(old)])
+    out = chain()
+    assert out.returncode == 2 and "downgrade" in out.stderr, out
+    assert not (root / "resolved.json").exists() and not list(root.glob("preview-*"))
+    requests.clear()
+    release = latest
+    (root / "draft.json").write_text("{")
+    out = chain()
+    assert out.returncode == 2 and "draft.json" in out.stderr, out
+    assert not list(root.glob("preview-*"))
+    requests.clear()
+    cache.write_bytes(b"damaged")
+    rejected(2, fetch_latest)
+    install(default)
+    cache.write_bytes(b"damaged")
+    rejected(1, upgrade)
+    print("damaged current and previous caches: refused, no pinned download", flush=True)
+
+    install(default)
+    good = assets.copy()
+    for manifest in (b"", 2 * good[sums(latest)]):
+        assets[sums(latest)] = manifest
+        rejected(1, [lookup, sums(latest)])
+    assets = good.copy()
+    assets[archive(latest)] = b"bad digest"
+    rejected(1, fetch_latest)
+    assets = good.copy()
+    del assets[sums(latest)]
+    rejected(1, [lookup, sums(latest)])
+    package(latest, previous)
+    rejected(1, fetch_latest)
+    release = old
+    package(old, nonzero)
+    rejected(1, [lookup, sums(old), archive(old)])
+    assets = good.copy()
+    release = "9.11.0-rc.1"
+    rejected(1, [lookup])
+    release = latest
+    assets[sums(old)] = b""
+    rejected(1, upgrade)
+    assets = good.copy()
+    print("downgrade, digest, network, candidate version and exit failures preserved both files", flush=True)
+
+    for field in (exe, cache):
+        alias = root / "alias"
+        os.link(field, alias)
+        rejected(2, [])
+        alias.unlink()
+    lock = exe.parent / ".sosie.lock"
+    if windows:
+        lock.unlink(missing_ok=True)
+        os.link(cache, lock)
+        invoke("update", status=2)
+        lock.unlink()
+        assert not requests
+        folder = exe.parent
+        saved = root / "real"
+        folder.rename(saved)
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", folder, saved], check=True)
+        rejected(2, [])
+        folder.rmdir()
+        saved.rename(folder)
+    else:
+        for field in (exe, cache):
+            saved = field.with_suffix(".saved")
+            field.rename(saved)
+            field.symlink_to(saved)
+            rejected(2, [])
+            field.unlink()
+            saved.rename(field)
+        lock.symlink_to(root / "absent")
+        rejected(1, [])
+        lock.unlink()
+        folder = exe.parent
+        saved = root / "real"
+        folder.rename(saved)
+        folder.symlink_to(saved)
+        rejected(2, [])
+        folder.unlink()
+        saved.rename(folder)
+    cache.unlink()
+    invoke("update", status=2)
+    assert not requests and not cache.exists()
+    install("custom")
+    rejected(2, [])
+    install(default, binary=production)
+    rejected(2, [])
+    print("ineligible paths, links, missing cache and spoofed user root: no requests", flush=True)
+    install(default, old, nonzero)
+    release = old
+    rejected(2, [lookup, sums(old)])
+    release = latest
+    rejected(2, upgrade)
+    print("same-version drift and mismatching prior image refused", flush=True)
+
+    install(default)
+    release = old
+    waiting.clear()
+    resume.clear()
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        first = pool.submit(invoke, "update")
+        try:
+            assert waiting.wait(30)
+            busy = invoke("update", status=1)
+            assert "busy" in busy.stderr and requests == [lookup], busy
+        finally:
+            resume.set()
+        first.result()
+    assert requests == [lookup, sums(old)]
+    print("concurrent update: second process reported busy before lookup", flush=True)
+
+    requests.clear()
+    waiting.clear()
+    resume.clear()
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        first = pool.submit(invoke, "update", status=2)
+        try:
+            assert waiting.wait(30)
+            replacement = root / "replacement"
+            shutil.copyfile(cache, replacement)
+            replacement.replace(cache)
+        finally:
+            resume.set()
+        assert "installation" in first.result().stderr
+    assert requests == [lookup, sums(old)]
+    print("intervening cache replacement rejected under lock", flush=True)
+
+    release = latest
+    for fault in ("image", "rollback"):
+        install(default)
+        env["SOSIE_TEST_FAULT"] = fault
+        result = invoke("update", status=1)
+        del env["SOSIE_TEST_FAULT"]
+        assert requests == upgrade
+        assert exe.read_bytes() == previous.read_bytes()
+        leftovers = list(exe.parent.glob(".sosie-update-*"))
+        if fault == "image":
+            assert not leftovers
+            assert cache.read_bytes() == assets[archive(old)]
+            assert "Restored" in result.stderr
+        else:
+            recovery, = leftovers
+            backup = recovery / "original"
+            assert backup.read_bytes() == assets[archive(old)]
+            assert str(backup) in result.stderr
+            shutil.rmtree(recovery)
+    print("failed image publication restored cache or reported intact recovery copy", flush=True)
+    install(default)
+    reader, writer = os.pipe()
+    os.close(reader)
+    with os.fdopen(writer, "wb") as closed:
+        report = subprocess.run([exe, "update"], env=env, cwd=root, stdout=closed,
+                                stderr=subprocess.PIPE, text=True, timeout=90)
+    assert report.returncode == 1 and "verified sosie" in report.stderr, report
+    assert exe.read_bytes() == current.read_bytes() and requests == upgrade
+    requests.clear()
+    verify(latest, [lookup, sums(latest)])
+    if windows:
+        assert before_path == user_path()
+    print("closed stdout: reported committed upgrade, next verification warm", flush=True)
+server.shutdown()
+server.server_close()

@@ -122,6 +122,7 @@ path_hint() {
 main() {
   version="${SOSIE_VERSION:-}"
   dir="${SOSIE_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}"
+  if [ "${SOSIE_CACHE_ONLY:-}" = 1 ] && [ -z "$version" ]; then die "cache verification needs SOSIE_VERSION"; fi
   while [ $# -gt 0 ]; do
     case "$1" in
       --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift 2 ;;
@@ -186,6 +187,7 @@ main() {
   if [ -f "$cache" ] && cp "$cache" "$snapshot" && [ "$(sha256 "$snapshot")" = "$want" ]; then
     downloaded=no
   else
+    [ "${SOSIE_CACHE_ONLY:-}" != 1 ] || die "the cached archive does not match $archive"
     say "downloading $archive"
     fetch "$base/$archive" "$snapshot"
     got=$(sha256 "$snapshot")

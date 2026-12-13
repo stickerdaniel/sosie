@@ -298,13 +298,25 @@ fn a_clipped_table_keeps_the_resolution_of_the_visible_picture_area() {
         ..Options::new(294.0, Theme::Light)
     };
     let heading = "W".repeat(96);
+    let one = 1200 * 240 * 4;
     for body in [picture.clone(), format!("<p>{picture}</p>")] {
         let html = format!(
-            "<table><tbody><tr><th>{heading}</th></tr><tr><td>{body}</td></tr></tbody></table>"
+            "<table><tbody><tr><td>{body}</td></tr><tr><th>{heading}</th></tr></tbody></table>"
         );
-        let out = render_markdown(&fonts, &html, &opts).unwrap();
-        assert!(out.geometry.images[0].w > 600.0);
-        assert_eq!(*drawn(&out)[0], decode_media(&bytes, &opts.limits).unwrap());
+        for (decoded, retained) in [(one, 2 * one), (2 * one, one)] {
+            let opts = Options {
+                limits: Limits {
+                    max_media_decoded: decoded,
+                    max_media_retained: retained,
+                    ..Limits::default()
+                },
+                ..opts.clone()
+            };
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            assert!(!missing(&out), "{decoded} decoded, {retained} retained");
+            assert!(out.geometry.images[0].w > 600.0);
+            assert_eq!(*drawn(&out)[0], decode_media(&bytes, &opts.limits).unwrap());
+        }
     }
 }
 

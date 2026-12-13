@@ -107,7 +107,7 @@ impl Pack {
         };
         let bounds = crate::linebreak::grapheme_boundaries(text);
         for (start, cluster) in bounds.windows(2).map(|w| (w[0], &text[w[0]..w[1]])) {
-            let emoji = std::cell::LazyCell::new(|| is_emoji_cluster(cluster));
+            let emoji = std::cell::LazyCell::new(|| emoji_prefix(cluster).is_some());
             for (offset, c) in cluster.char_indices() {
                 if let Some(pack) = script_pack(c, ScriptFace::of(resolved[start + offset]))
                     .filter(|_| !is_default_ignorable(c))
@@ -847,10 +847,12 @@ impl Fonts {
         around: Around,
     ) -> FaceId {
         let Around { script, previous } = around;
-        if is_emoji_cluster(cluster) {
+        if emoji_prefix(cluster).is_some() {
             if let Some(e) = self.matching(Family::NotoColorEmoji, 400, false) {
                 return e;
             }
+        } else if cluster.contains('\u{20e3}') {
+            return primary;
         }
         let mut required: Vec<char> = cluster
             .chars()
@@ -965,31 +967,38 @@ pub(crate) fn is_default_ignorable(c: char) -> bool {
     )
 }
 
-pub(crate) fn is_emoji_cluster(cluster: &str) -> bool {
-    let Some(first) = cluster.chars().next() else {
-        return false;
-    };
-    if cluster.contains('\u{fe0f}') {
-        use icu_properties::props::{Emoji, GraphemeClusterBreak};
+pub(crate) fn emoji_prefix(cluster: &str) -> Option<&str> {
+    let first = cluster.chars().next()?;
+    let keycap = cluster.contains('\u{20e3}');
+    if keycap || cluster.contains('\u{fe0f}') {
+        use icu_properties::props::{Emoji, EmojiModifier, GraphemeClusterBreak};
         use icu_properties::{CodePointMapData, CodePointSetData};
         let breaks = CodePointMapData::<GraphemeClusterBreak>::new();
-        return cluster
-            .chars()
-            .find(|&c| breaks.get(c) != GraphemeClusterBreak::Prepend)
-            .is_some_and(|base| CodePointSetData::new::<Emoji>().contains(base));
-    }
-    if cluster.contains('\u{20e3}') {
-        return true;
+        let mut chars = cluster.chars();
+        let base = chars.find(|&c| breaks.get(c) != GraphemeClusterBreak::Prepend)?;
+        if keycap && matches!(base, '0'..='9' | '#' | '*') {
+            let modifiers = CodePointSetData::new::<EmojiModifier>();
+            let tail = chars
+                .as_str()
+                .strip_prefix('\u{fe0f}')?
+                .trim_start_matches(|c| modifiers.contains(c));
+            return Some(if tail.starts_with('\u{20e3}') {
+                cluster
+            } else {
+                &cluster[..cluster.len() - tail.len()]
+            });
+        }
+        return (first == '\u{20e3}' || CodePointSetData::new::<Emoji>().contains(base))
+            .then_some(cluster);
     }
     if cluster.contains('\u{fe0e}') {
-        return false;
+        return None;
     }
-    if ('\u{1f1e6}'..='\u{1f1ff}').contains(&first) {
-        return true;
-    }
-    is_emoji_presentation(first)
+    (('\u{1f1e6}'..='\u{1f1ff}').contains(&first)
+        || is_emoji_presentation(first)
         || is_emoji_modifier_base(first)
-        || (cluster.contains('\u{200d}') && cluster.chars().any(is_emoji_presentation))
+        || (cluster.contains('\u{200d}') && cluster.chars().any(is_emoji_presentation)))
+    .then_some(cluster)
 }
 
 #[cfg(test)]

@@ -225,7 +225,7 @@ fn characters_fall_back_per_cluster_in_chromium_order() {
 }
 
 #[test]
-fn vs16_requests_emoji_only_for_an_emoji_base() {
+fn keycaps_and_vs16_request_the_faces_they_draw_with() {
     let all = all_fonts();
     for (text, packs, face) in [
         (
@@ -237,6 +237,22 @@ fn vs16_requests_emoji_only_for_an_emoji_base() {
         ("©️", &[Pack::Emoji], "NotoColorEmoji.ttf"),
         ("⚠️", &[Pack::Emoji], "NotoColorEmoji.ttf"),
         ("1️⃣", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+        (
+            "0\u{fe0f}\u{1f3fd}\u{20e3}",
+            &[Pack::Emoji],
+            "NotoColorEmoji.ttf",
+        ),
+        ("1\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        ("#\u{fe0e}\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        ("*\u{20e3}\u{fe0f}", &[], "NotoSans-Regular.ttf"),
+        ("A\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        ("0\u{301}\u{fe0f}\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        (
+            "\u{600}\u{20e3}\u{fe0f}",
+            &[Pack::Arabic],
+            "NotoSans-Regular.ttf",
+        ),
+        ("\u{20e3}", &[Pack::Emoji], "NotoColorEmoji.ttf"),
     ] {
         assert_eq!(Pack::needed_by(text), packs, "{text:?}");
         for fonts in [&all, &with_packs(packs)] {
@@ -246,6 +262,56 @@ fn vs16_requests_emoji_only_for_an_emoji_base() {
                 "{text:?}"
             );
         }
+    }
+}
+
+#[test]
+fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
+    let opts = Options::new(454.0, Theme::Light);
+    for html in ["<p>0<code>&#x20E3;</code></p>", "<p>0<em>&#x20E3;</em></p>"] {
+        let preflight = Fonts::preflight();
+        render_markdown(&preflight, html, &opts).unwrap();
+        let fonts = with_packs(&preflight.wanted());
+        let out = render_markdown(&fonts, html, &opts).unwrap();
+        let glyphs: Vec<_> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Glyphs { face, glyphs, .. } => {
+                    Some((fonts.face(*face)?.file(), glyphs.len()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            glyphs,
+            [("NotoSans-Regular.ttf", 1), ("NotoColorEmoji.ttf", 1)],
+            "{html}"
+        );
+    }
+}
+
+#[test]
+fn vs15_separates_the_keycap_digit_from_the_emoji_modifier_and_mark() {
+    let fonts = with_packs(&[Pack::Emoji]);
+    let draw = |text| faces(&fonts, text, style(SANS, 400, false));
+    assert_eq!(draw("0\u{1f3fd}\u{20e3}"), ["NotoSans-Regular.ttf"]);
+    assert_eq!(
+        draw("0\u{fe0e}\u{1f3fd}\u{20e3}"),
+        ["NotoSans-Regular.ttf", "NotoColorEmoji.ttf"]
+    );
+}
+
+#[test]
+fn an_interrupted_keycap_keeps_the_emoji_digit_and_a_text_mark() {
+    for text in ["0\u{fe0f}\u{34f}\u{20e3}", "0\u{fe0f}\u{301}\u{20e3}"] {
+        let fonts = with_packs(&Pack::needed_by(text));
+        assert_eq!(
+            faces(&fonts, text, style(SANS, 400, false)),
+            ["NotoColorEmoji.ttf", "NotoSans-Regular.ttf"],
+            "{text:?}"
+        );
     }
 }
 

@@ -296,6 +296,21 @@ struct Style {
     atom: Option<(usize, InlineBox)>,
 }
 
+fn keycap_split(cluster: &str, spans: &[usize], styles: &[Style]) -> Option<usize> {
+    use icu_properties::{props::EmojiModifier, CodePointSetData};
+    let (prefix, _) = cluster.split_once('\u{20e3}')?;
+    let tail = prefix.strip_prefix(|c| matches!(c, '0'..='9' | '#' | '*'))?;
+    if tail.is_empty() {
+        let base = &styles[spans[0]];
+        let mark = &styles[spans[prefix.len()]];
+        return (base.primary != mark.primary || base.size != mark.size).then_some(prefix.len());
+    }
+    let modifiers = tail.strip_prefix('\u{fe0e}')?;
+    let set = CodePointSetData::new::<EmojiModifier>();
+    (!modifiers.is_empty() && modifiers.chars().all(|c| set.contains(c)))
+        .then_some(prefix.len() - modifiers.len())
+}
+
 fn clamp_trim(a: f32, (lead, tail): &mut (f32, f32)) -> f32 {
     let room = a.max(0.0);
     if *lead + *tail > room {
@@ -664,10 +679,17 @@ impl<'a> Para<'a> {
                 .filter(|&i| span_of[i - 1] != span_of[i]),
         );
         gbs.sort_unstable();
-        let mut g = Vec::new();
-        for w in gbs.windows(2) {
+        let parts = gbs.windows(2).flat_map(|w| {
             let (a, b) = (w[0], w[1]);
+            let split = keycap_split(&text[a..b], &span_of[a..b], &styles).map(|i| a + i);
+            std::iter::once((a, split.unwrap_or(b), false)).chain(split.map(|i| (i, b, true)))
+        });
+        let mut g = Vec::new();
+        for (a, b, continues_grapheme) in parts {
             let c = &text[a..b];
+            if continues_grapheme {
+                fonts.want(c, &scripts[a..b]);
+            }
             let span = span_of[a];
             let st = &styles[span];
             let space = c == " ";
@@ -685,7 +707,7 @@ impl<'a> Para<'a> {
             let mut part = G {
                 start: a,
                 end: b,
-                continues_grapheme: false,
+                continues_grapheme,
                 span,
                 face: if space || tab || nl || cr || atom || separator {
                     st.primary
@@ -715,17 +737,22 @@ impl<'a> Para<'a> {
                 gap_before: 0.0,
             };
             let emoji = fonts.expect(part.face);
-            if emoji.is_emoji() || b > se && crate::fonts::is_emoji_cluster(c) {
+            let prefix = std::cell::LazyCell::new(|| crate::fonts::emoji_prefix(c));
+            if emoji.is_emoji() || b > se && prefix.is_some() {
+                let emoji_end = prefix.unwrap_or(c).len();
                 for (offset, ch) in c.char_indices() {
                     let span = span_of[a + offset];
                     let st = &styles[span];
                     let padded_joiner = ch == '\u{200d}'
                         && st.pad > 0.0
                         && span_ranges[span] == (a + offset, a + offset + ch.len_utf8());
-                    if !padded_joiner && (is_default_ignorable(ch) || is_mark(ch)) {
+                    if offset < emoji_end
+                        && !padded_joiner
+                        && (is_default_ignorable(ch) || is_mark(ch))
+                    {
                         continue;
                     }
-                    let face = if padded_joiner || !emoji.is_emoji() {
+                    let face = if offset >= emoji_end || padded_joiner || !emoji.is_emoji() {
                         st.primary
                     } else if emoji.covers(ch) {
                         emoji.id

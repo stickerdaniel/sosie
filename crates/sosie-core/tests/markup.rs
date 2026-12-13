@@ -1479,6 +1479,29 @@ fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
 }
 
 #[test]
+fn text_keycaps_draw_and_report_the_missing_mark_beside_an_emoji_keycap() {
+    let fonts = all_fonts();
+    let render = |text| {
+        let html = format!("<p>{text} 1️⃣</p>");
+        let out = render_markdown(&fonts, &html, &opts()).unwrap();
+        let pixels = rasterize(&fonts, &out.list, 2.0, &Limits::default()).unwrap();
+        (
+            pixels.rgba,
+            coded(&out.report.warnings, WarningCode::GlyphMissing),
+        )
+    };
+    let (reference, _) = render("1\u{378}");
+    for text in ["1\u{20e3}", "1\u{fe0e}\u{20e3}"] {
+        let (pixels, missing) = render(text);
+        assert!(pixels == reference, "{text:?}");
+        assert_eq!(missing, ["Inherited, 1 character"]);
+    }
+    let (emoji, missing) = render("1️⃣");
+    assert!(emoji != reference);
+    assert!(missing.is_empty());
+}
+
+#[test]
 fn equivalent_accents_draw_the_same_georgian_and_han_characters() {
     let fonts = all_fonts();
     let opts = opts();

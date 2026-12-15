@@ -16,7 +16,7 @@ When the repository belongs to someone else, follow [contributing.md](contributi
      '{repo: "owner/name", issue: 12, body: $body, preview: {login: "their-login", author_association: "MEMBER"}}' > spec.json
    ```
 
-   `author_association` is the person's role in that repository: `OWNER`, `MEMBER`, `COLLABORATOR`, `CONTRIBUTOR` or `NONE`. The spec holds the body alone: for a new issue or pull request, leave `issue` out and send the title as text with the image. For a review or a review comment, build the spec from [reviews.md](reviews.md).
+   `author_association` is the person's role in that repository: `OWNER`, `MEMBER`, `COLLABORATOR`, `CONTRIBUTOR` or `NONE`. Keep titles out of the spec; omit `issue` for a new issue or pull request. When you create one or change its title, send the exact title as text with the image. For a review or a review comment, build the spec from [reviews.md](reviews.md).
 
 2. `resolve` sends the body to GitHub's Markdown API, so resolve no draft that GitHub must not see.
 

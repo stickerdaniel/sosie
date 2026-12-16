@@ -168,20 +168,20 @@ fn render_counts_only_missing_characters_visible_at_the_clip_edge() {
         ("388", 50, "🙂\u{200d}🫪", None),
         ("389", 50, "🙂\u{200d}🫪", Some("Common, 1 character")),
         ("374", 50, "🙂", None),
-        ("360", 50, "🚲&#x0338;", None),
-        ("374", 50, "🚲&#x0338;", Some("Inherited, 1 character")),
-        ("416", 50, " שלום 🚲&#x0338; שלום ", None),
+        ("360", 50, "🚲&#x20D0;", None),
+        ("374", 50, "🚲&#x20D0;", Some("Inherited, 1 character")),
+        ("416", 50, " שלום 🚲&#x20D0; שלום ", None),
         (
             "417",
             50,
-            " שלום 🚲&#x0338; שלום ",
+            " שלום 🚲&#x20D0; שלום ",
             Some("Inherited, 1 character"),
         ),
-        ("416", 50, " שלום 🚲&#x0338;&#x0301; שלום ", None),
+        ("416", 50, " שלום 🚲&#x20D0;&#x20D1; שלום ", None),
         (
             "374",
             50,
-            "🚲&#x0338;&#x0301;",
+            "🚲&#x20D0;&#x20D1;",
             Some("Inherited, 2 characters"),
         ),
     ] {
@@ -230,7 +230,7 @@ fn render_and_explain_label_only_the_glyph_counts_that_differ_by_theme() {
         ),
         (markdown("<p>&#x1FAEA;</p>"), &["Common, 1 character"][..]),
         (
-            markdown("<p>🚲&#x0338;</p>"),
+            markdown("<p>🚲&#x20D0;</p>"),
             &["Inherited, 1 character"][..],
         ),
     ] {

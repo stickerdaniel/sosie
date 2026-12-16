@@ -744,15 +744,43 @@ impl<'a> Para<'a> {
             let prefix = std::cell::LazyCell::new(|| crate::fonts::emoji_prefix(c));
             if emoji.is_emoji() || b > se && prefix.is_some() {
                 let emoji_end = prefix.unwrap_or(c).len();
+                let text_face = |st: &Style| {
+                    if st.primary == emoji.id {
+                        fonts.primary(&FamilyList::default(), st.weight, st.italic)
+                    } else {
+                        st.primary
+                    }
+                };
+                let trailing = if emoji.is_emoji() {
+                    let tail = c[..emoji_end]
+                        .char_indices()
+                        .rev()
+                        .take_while(|&(offset, ch)| {
+                            is_default_ignorable(ch)
+                                || is_mark(ch)
+                                    && !emoji.covers(ch)
+                                    && fonts
+                                        .expect(text_face(&styles[span_of[a + offset]]))
+                                        .covers_text(ch)
+                        })
+                        .last()
+                        .map_or(emoji_end, |(offset, _)| offset);
+                    c[tail..emoji_end]
+                        .find(|ch: char| !is_default_ignorable(ch))
+                        .map_or(emoji_end, |offset| tail + offset)
+                } else {
+                    emoji_end
+                };
                 for (offset, ch) in c.char_indices() {
                     let span = span_of[a + offset];
                     let st = &styles[span];
                     let padded_joiner = ch == '\u{200d}'
                         && st.pad > 0.0
                         && span_ranges[span] == (a + offset, a + offset + ch.len_utf8());
+                    let trailing_mark = (trailing..emoji_end).contains(&offset);
                     if offset < emoji_end
                         && !padded_joiner
-                        && (is_default_ignorable(ch) || is_mark(ch))
+                        && (is_default_ignorable(ch) || is_mark(ch) && !trailing_mark)
                     {
                         continue;
                     }
@@ -760,14 +788,13 @@ impl<'a> Para<'a> {
                         st.primary
                     } else if emoji.covers(ch) {
                         emoji.id
-                    } else if st.primary == emoji.id {
-                        fonts.primary(&FamilyList::default(), st.weight, st.italic)
                     } else {
-                        st.primary
+                        text_face(st)
                     };
                     let prev = &styles[part.span];
                     let boundary = part.span != span
-                        && (prev.pad > 0.0
+                        && (trailing_mark
+                            || prev.pad > 0.0
                             || st.pad > 0.0
                             || prev.primary != st.primary
                             || prev.size != st.size);

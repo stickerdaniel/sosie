@@ -234,6 +234,25 @@ test.describe("sign-in in the page", () => {
     expect(new URL(page.url()).searchParams.get("url")).toBe(link);
   });
 
+  test("the review notice's Sign in shows the arrow cursor while it waits for the sign-in setup", async ({ page, auth, api }) => {
+    auth.stub.authorize = "deny";
+    await open(page);
+    api.handle(sequence(CANARY.exchanges));
+    await submit(page, "link" in CANARY.input ? CANARY.input.link : "");
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    const signIn = notice(page).getByRole("button", { name: "Sign in", exact: true });
+    await expect(signIn).toHaveCSS("cursor", "pointer");
+    const config = auth.proxy.hold("/auth/config", "before");
+    await authorize(page, async () => {
+      await signIn.click();
+      await expect(signIn).toBeDisabled();
+      await expect(signIn).toHaveCSS("cursor", "default");
+      await config.reached;
+      config.release();
+    });
+    await expect(tab(page)).toHaveAttribute("data-auth-notice", "cancelled", { timeout: 15_000 });
+  });
+
   test("a signed-in review asks GraphQL with the bearer and draws its reactions and resolved threads", async ({ page, auth, api }) => {
     await signIn(page, api);
     await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });

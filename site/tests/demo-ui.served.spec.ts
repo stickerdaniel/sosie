@@ -651,6 +651,30 @@ test.describe("T3", () => {
     });
   }
 
+  test("the actions of a drawn review show the hand cursor", async ({ page, mock }) => {
+    const review = trace("review-comment-file");
+    await open(page, mock, { now: review.now });
+    mock.handle(answering(review));
+    await enter(page, linkOf(review));
+    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+    const full = page.getByRole("button", { name: "Open full size" });
+    for (const action of [signInNotice(page).getByRole("button", { name: "Sign in", exact: true }), full, page.getByRole("link", { name: "Download PNG" })]) {
+      await expect(action).toHaveCSS("cursor", "pointer");
+    }
+    await full.click();
+    await expect(page.getByRole("dialog", { name: "Full-size image" }).getByRole("button", { name: "Close", exact: true })).toHaveCSS("cursor", "pointer");
+  });
+
+  test("Try again shows the hand cursor and the unavailable download of a text fallback the arrow", async ({ page, mock }) => {
+    await open(page, mock, { now: EMOJI.now });
+    mock.fail(EMOJI_PACK);
+    mock.handle(answering(EMOJI));
+    await enter(page, linkOf(EMOJI));
+    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCSS("cursor", "pointer");
+    await expect(page.locator('a[download][aria-disabled="true"]')).toHaveCSS("cursor", "default");
+  });
+
   test("a clipped code line suggests Wide only in the Narrow view", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML))));

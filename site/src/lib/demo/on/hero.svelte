@@ -458,7 +458,7 @@
           <Banner icon="info" role="status" class="py-2 pr-2" data-demo-banner="sign-in">
             {notice}
             {#snippet action()}
-              <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={busy} onclick={() => link && signIn(link)}
+              <button type="button" class="render-download h-[30px] shrink-0 disabled:opacity-60" data-auth="sign-in" disabled={busy} onclick={() => link && signIn(link)}
                 ><Icon name="github" size={14} />Sign in</button
               >
             {/snippet}

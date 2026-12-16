@@ -234,7 +234,7 @@
 }
 
 @utility render-download {
-  @apply inline-flex h-8 items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg;
+  @apply inline-flex h-8 cursor-pointer items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg disabled:cursor-default aria-disabled:cursor-default;
 }
 
 @utility demo-chip {

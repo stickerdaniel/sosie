@@ -368,3 +368,29 @@ fn a_ratio_only_svg_fills_its_table_cell_like_chromium() {
     let out = render_markdown(&fonts, &table(head), &tight).unwrap();
     assert!(missing(&out), "{:?}", out.report.warnings);
 }
+
+#[test]
+fn a_ratio_only_svg_picture_floors_its_height_like_chromium() {
+    let fonts = all_fonts();
+    let url = "https://camo.githubusercontent.com/standalone";
+    let html = format!(
+        r#"<p dir="auto"><themed-picture data-catalyst-inline="true"><picture><img alt="badge" src="{url}"></picture></themed-picture></p>"#
+    );
+    for (view_box, size) in [
+        ("0 0 100 40", (390.96875, 156.390625)),
+        ("0 0 1000 1", (390.625, 0.390625)),
+    ] {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_box}"><rect width="100" height="40" fill="red"/></svg>"#
+        );
+        let opts = Options {
+            dpr: 2.0,
+            media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+            ..Options::new(391.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert!(!missing(&out), "{view_box}: {:?}", out.report.warnings);
+        let r = out.geometry.images[0];
+        assert_eq!((f64::from(r.w), f64::from(r.h)), size, "{view_box}");
+    }
+}

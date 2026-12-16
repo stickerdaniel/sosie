@@ -107,6 +107,10 @@ impl Pack {
         };
         let bounds = crate::linebreak::grapheme_boundaries(text);
         for (start, cluster) in bounds.windows(2).map(|w| (w[0], &text[w[0]..w[1]])) {
+            if is_acute_armenian_stop(cluster) {
+                need(Pack::Armenian);
+                continue;
+            }
             if is_acute_minus(cluster) {
                 need(Pack::Cjk);
             }
@@ -164,6 +168,10 @@ impl Pack {
 
 fn is_acute_minus(cluster: &str) -> bool {
     matches!(cluster, "−\u{301}" | "−\u{341}")
+}
+
+fn is_acute_armenian_stop(cluster: &str) -> bool {
+    matches!(cluster, "։\u{301}" | "։\u{341}")
 }
 
 fn script_pack(c: char, face: Option<&ScriptFace>) -> Option<Pack> {
@@ -921,6 +929,12 @@ impl Fonts {
                 return id;
             }
         }
+        let script = match script {
+            Some(Family::NotoSansGeorgian) if is_acute_armenian_stop(cluster) => {
+                Some(Family::NotoSansArmenian)
+            }
+            _ => script,
+        };
         let marked = required
             .iter()
             .skip(1)

@@ -578,6 +578,130 @@ fn an_armenian_full_stop_with_an_acute_keeps_its_face_with_georgian_loaded() {
 }
 
 #[test]
+fn the_missing_armenian_full_stop_keeps_its_visible_acute_beside_georgian() {
+    use sosie_core::github::{markdown::Warning, WarningCode};
+    let all = all_fonts();
+    let georgian = (Family::NotoSansGeorgian, false);
+    let missing = (Family::NotoSans, true);
+    let acute = (Family::NotoSans, false);
+    for (body, width, expected) in [
+        ("<p>ა։</p>", 16.09375, &[georgian, missing, acute][..]),
+        ("<p>։ა</p>", 16.09375, &[missing, acute, georgian]),
+        ("<p>։</p>", 8.40625, &[missing, acute]),
+        ("<p>։</p><p>ა</p>", 8.40625, &[missing, acute, georgian]),
+    ] {
+        for theme in [Theme::Light, Theme::Dark] {
+            let opts = Options::new(200.0, theme);
+            for stop in ["։\u{301}", "։\u{341}"] {
+                let html = body.replace('։', stop);
+                let preflight = Fonts::preflight();
+                render_markdown(&preflight, &html, &opts).unwrap();
+                let packs = preflight.wanted();
+                let only = with_packs(&packs);
+                for fonts in [&only, &all] {
+                    let out = render_markdown(fonts, &html, &opts).unwrap();
+                    let actual = out.geometry.texts[0].lines[0].width;
+                    assert!(
+                        (actual - width).abs() <= 1.0 / 64.0,
+                        "{html}: {actual} vs {width}"
+                    );
+                    let mut drawn = Vec::new();
+                    for item in &out.list.items {
+                        if let Item::Glyphs { face, glyphs, .. } = item {
+                            let family = fonts.face(*face).unwrap().family();
+                            drawn.extend(glyphs.iter().map(|g| (family, g.id == 0)));
+                        }
+                    }
+                    assert_eq!(drawn, expected, "{html}");
+                    assert_eq!(
+                        out.report.warnings,
+                        [Warning {
+                            code: WarningCode::GlyphMissing,
+                            element: "Armenian, 1 character".into(),
+                        }],
+                        "{html}"
+                    );
+                    let draw = |list: &DisplayList| {
+                        sosie_core::rasterize(fonts, list, opts.dpr, &opts.limits).unwrap()
+                    };
+                    let control = |text: &str| {
+                        let reference = body.replace('։', text);
+                        draw(&render_markdown(fonts, &reference, &opts).unwrap().list)
+                    };
+                    let pixels = draw(&out.list);
+                    assert!(pixels == control("\u{378}\u{301}"), "{html} {theme:?}");
+                    assert!(pixels != control("\u{378}"), "{html} {theme:?}");
+                }
+                let mut wanted = vec![Pack::Armenian];
+                if body.contains('ა') {
+                    wanted.push(Pack::Georgian);
+                }
+                assert_eq!(packs, wanted, "{html}");
+            }
+        }
+    }
+}
+
+#[test]
+fn only_the_acute_armenian_full_stop_changes_the_georgian_fallback() {
+    for stop in ["։\u{301}", "։\u{341}"] {
+        assert_eq!(Pack::needed_by(stop), [Pack::Armenian]);
+        for text in [format!("ა{stop}"), format!("{stop}ა")] {
+            assert_eq!(
+                Pack::needed_by(&text),
+                [Pack::Armenian, Pack::Georgian],
+                "{text:?}"
+            );
+        }
+    }
+    let fonts = with_packs(&[Pack::Georgian, Pack::Armenian]);
+    let georgian = ["NotoSansGeorgian-Regular.ttf"];
+    for text in [
+        "ა։",
+        "ა\u{301}",
+        "ა\u{341}",
+        "ა։\u{308}",
+        "ა։\u{301}\u{308}",
+    ] {
+        assert_eq!(Pack::needed_by(text), [Pack::Georgian], "{text:?}");
+        assert_eq!(
+            faces(&fonts, text, style(SANS, 400, false)),
+            georgian,
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn the_armenian_stop_respects_other_scripts_and_explicit_faces() {
+    let fonts = with_packs(&[Pack::Armenian, Pack::Georgian]);
+    let draw = |text: &str, stack: &str| faces(&fonts, text, style(stack, 400, false));
+    let georgian = "NotoSansGeorgian-Regular.ttf";
+    let armenian = "NotoSansArmenian-Regular.ttf";
+    for stop in ["։\u{301}", "։\u{341}"] {
+        assert_eq!(
+            draw(&format!("Ⰰ{stop}"), SANS),
+            ["NotoSans-Regular.ttf", georgian]
+        );
+        for stack in [
+            "Noto Sans Georgian, Noto Sans Armenian",
+            "Noto Sans Armenian, Noto Sans Georgian",
+            "sans-serif, Noto Sans Georgian",
+        ] {
+            assert_eq!(draw(&format!("ა{stop}"), stack), [georgian], "{stack}");
+        }
+    }
+    assert_eq!(
+        draw("։\u{308}", "Noto Sans Georgian, Noto Sans Armenian"),
+        [georgian]
+    );
+    assert_eq!(
+        draw("։\u{308}", "Noto Sans Armenian, Noto Sans Georgian"),
+        [armenian]
+    );
+}
+
+#[test]
 fn khmer_with_an_acute_and_thai_fit_on_one_line_like_chromium() {
     let t = khmer_line("ក\u{301}ภาษาไทย");
     assert_eq!(t.lines.len(), 1);

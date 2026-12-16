@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
-import { CLIP_HINT, ERROR_COPY, fallbackCopy, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { CLIP_HINT, ERROR_COPY, fallbackCopy, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
@@ -620,30 +620,36 @@ test.describe("T3", () => {
     await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([WARNING_COPY["missing-media"]!]);
   });
 
-  const REVIEW = trace("review-6151527002");
-  const reviewNotice = (page: Page) => page.locator('[data-demo-banner="sign-in"]');
-  test("a signed-out whole review shows the sign-in notice on top of the preview in place of the sign-in warning line", async ({ page, mock }) => {
-    await open(page, mock, { now: REVIEW.now });
-    mock.handle(answering(REVIEW));
-    await enter(page, linkOf(REVIEW));
-    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
-    const notice = reviewNotice(page);
-    await expect(notice).toHaveRole("status");
-    await expect(notice).toContainText(REVIEW_NOTICE);
-    await expect(notice.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
-    const [top, preview] = await Promise.all([notice.boundingBox(), page.getByRole("region", { name: "Image preview" }).boundingBox()]);
-    expect(top!.y + top!.height).toBeLessThanOrEqual(preview!.y + 1);
-    await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`]);
-  });
+  const CLIPPED = `${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`;
+  const SIGN_IN_CASES = [
+    { kind: "whole review", trace: trace("review-6151527002"), notice: REVIEW_NOTICE, lines: [CLIPPED], unsupported: [CLIPPED, SIGN_IN_WARNING] },
+    { kind: "review comment", trace: trace("review-comment-file"), notice: SIGN_IN_NOTICE["thread-state-unknown"], lines: [], unsupported: [WARNING_COPY["thread-state-unknown"]] },
+  ];
+  const signInNotice = (page: Page) => page.locator('[data-demo-banner="sign-in"]');
+  for (const { kind, trace: t, notice: text, lines, unsupported } of SIGN_IN_CASES) {
+    test(`a signed-out ${kind} shows its sign-in notice on top of the preview in place of the sign-in warning lines`, async ({ page, mock }) => {
+      await open(page, mock, { now: t.now });
+      mock.handle(answering(t));
+      await enter(page, linkOf(t));
+      await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+      const notice = signInNotice(page);
+      await expect(notice).toHaveRole("status");
+      await expect(notice).toContainText(text);
+      await expect(notice.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+      const [top, preview] = await Promise.all([notice.boundingBox(), page.getByRole("region", { name: "Image preview" }).boundingBox()]);
+      expect(top!.y + top!.height).toBeLessThanOrEqual(preview!.y + 1);
+      await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText(lines);
+    });
 
-  test("a whole review in a browser that cannot sign in keeps the sign-in warning line and shows no notice", async ({ page, mock }) => {
-    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined }));
-    await open(page, mock, { now: REVIEW.now });
-    mock.handle(answering(REVIEW));
-    await enter(page, linkOf(REVIEW));
-    await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`, SIGN_IN_WARNING], { timeout: 30_000 });
-    await expect(reviewNotice(page)).toHaveCount(0);
-  });
+    test(`a ${kind} in a browser that cannot sign in keeps its sign-in warning line and shows no notice`, async ({ page, mock }) => {
+      await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined }));
+      await open(page, mock, { now: t.now });
+      mock.handle(answering(t));
+      await enter(page, linkOf(t));
+      await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText(unsupported, { timeout: 30_000 });
+      await expect(signInNotice(page)).toHaveCount(0);
+    });
+  }
 
   test("a clipped code line suggests Wide only in the Narrow view", async ({ page, mock }) => {
     await open(page, mock);

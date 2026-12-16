@@ -5,6 +5,7 @@ use winsafe::{co, GetSystemDirectory, SHGetKnownFolderPath};
 pub const LOCATIONS: [&str; 2] = [r"sosie\bin", r"sosie\latest"];
 pub const CACHE: &str = ".sosie.zip";
 pub const EXE: &str = "sosie.exe";
+const BACKUP: &str = ".sosie.old.exe";
 const REPARSE_POINT: u32 = 0x400;
 const OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_SHARE_READ: u32 = 1;
@@ -49,7 +50,40 @@ pub fn locked<T>(path: &Path, action: impl FnOnce() -> io::Result<T>) -> io::Res
         .open(path)
         .map_err(|e| io::Error::other(format!("installer busy or lock unavailable: {e}")))?;
     identity(&lock)?;
+    let _ = fs::remove_file(path.with_file_name(BACKUP));
     action()
+}
+
+pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
+    let exe = dir.join(EXE);
+    let backup = dir.join(BACKUP);
+    if fs::symlink_metadata(&backup).is_ok() {
+        return Err(io::Error::other(format!(
+            "{} remains from an earlier update. Close running sosie processes and retry",
+            backup.display()
+        )));
+    }
+    rename(&exe, &backup)?;
+    let Err(e) = rename(latest.join(EXE), &exe) else {
+        return Ok(());
+    };
+    let restored = match fs::symlink_metadata(&exe) {
+        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(_) => rename(&backup, &exe),
+    };
+    let Err(restore) = restored else {
+        return Err(e);
+    };
+    let dir = dir.display().to_string();
+    let _ = writeln!(
+        io::stderr(),
+        "sosie: repair {dir} in PowerShell: $env:SOSIE_INSTALL_DIR = '{}'; & ([scriptblock]::Create((irm https://sosie.page/install.ps1))) -NoPath",
+        dir.replace('\'', "''")
+    );
+    Err(io::Error::other(format!(
+        "{e}. Could not restore it from {}: {restore}",
+        backup.display()
+    )))
 }
 
 fn powershell() -> io::Result<Command> {

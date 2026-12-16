@@ -207,7 +207,7 @@ fn apply(
             return Err(refuse("expected a distinct, unchanged release candidate"));
         }
         rename(latest.join(CACHE), &cache)?;
-        if let Err(e) = rename(latest.join(EXE), &exe) {
+        if let Err(e) = platform::publish(&latest, dir) {
             if let Err(rollback) = rename(&original, &cache) {
                 *retain = true;
                 return Err(io::Error::other(format!(

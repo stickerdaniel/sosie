@@ -153,6 +153,22 @@ def pair():
     return [(digest(p.read_bytes()), p.stat().st_ino, p.stat().st_mtime_ns) for p in (exe, cache)]
 
 
+def outdated():
+    return exe.parent / ".sosie.old.exe"
+
+
+def reinstall(**pin):
+    system = Path(os.environ["SystemRoot"]) / "System32"
+    shell = system / "WindowsPowerShell/v1.0"
+    environment = dict(SystemRoot=os.environ["SystemRoot"], PATH=str(system), PSModulePath=str(shell / "Modules"),
+                       PROCESSOR_ARCHITECTURE="AMD64", PATHEXT=".EXE", TEMP=home, TMP=home, SOSIE_RELEASES_URL=endpoint,
+                       SOSIE_INSTALL_DIR=str(exe.parent), **pin)
+    out = subprocess.run([shell / "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                          "Bypass", "-File", Path("../../site/static/install.ps1").resolve(), "-NoPath"],
+                         cwd=root, env=environment, capture_output=True, text=True, timeout=90)
+    assert out.returncode == 0 and out.stdout.splitlines()[-1] == f"sosie {pin.get('SOSIE_VERSION', latest)}", out
+
+
 def invoke(*args, status=0):
     out = subprocess.run([exe, *args], cwd=root, env=env, capture_output=True, text=True, timeout=90)
     assert out.returncode == status, (args, out.returncode, out.stdout, out.stderr, requests)
@@ -249,6 +265,7 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
     assert cache.read_bytes() == assets[archive(latest)]
     if windows:
         assert all(windows_owners(exe, cache))
+        assert outdated().read_bytes() == previous.read_bytes()
     assert json.loads((root / "resolved.json").read_text())["kind"] == "markdown"
     for theme in ("light", "dark"):
         assert (root / f"preview-{theme}.webp").read_bytes()[8:12] == b"WEBP"
@@ -259,6 +276,8 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
     before = pair()
     verify(latest, [lookup, sums(latest)])
     assert pair() == before
+    if windows:
+        assert not outdated().exists()
     assert (decoy / program).read_bytes() == b"#!/bin/sh\nexit 77\n"
     print("warm: fresh sums, no archive, same files", flush=True)
 
@@ -397,14 +416,27 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
     print("intervening cache replacement rejected under lock", flush=True)
 
     release = latest
-    for fault in ("image", "rollback"):
+    for fault in ("image", "rollback", "restore") if windows else ("image", "rollback"):
         install(default)
         env["SOSIE_TEST_FAULT"] = fault
         result = invoke("update", status=1)
         del env["SOSIE_TEST_FAULT"]
         assert requests == upgrade
-        assert exe.read_bytes() == previous.read_bytes()
         leftovers = list(exe.parent.glob(".sosie-update-*"))
+        if fault == "restore":
+            assert not exe.exists() and outdated().read_bytes() == previous.read_bytes()
+            assert not leftovers and cache.read_bytes() == assets[archive(old)]
+            repair = f"$env:SOSIE_INSTALL_DIR = '{exe.parent}'; & ([scriptblock]::Create((irm https://sosie.page/install.ps1))) -NoPath\n"
+            assert repair in result.stderr and str(outdated()) in result.stderr, result
+            requests.clear()
+            reinstall()
+            assert requests == fetch_latest and exe.read_bytes() == current.read_bytes() and not outdated().exists()
+            requests.clear()
+            print("failed restore: kept the old image, printed repair command, installer repaired", flush=True)
+            continue
+        assert exe.read_bytes() == previous.read_bytes()
+        if windows:
+            assert not outdated().exists()
         if fault == "image":
             assert not leftovers
             assert cache.read_bytes() == assets[archive(old)]
@@ -425,6 +457,16 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
             assert str(backup) in result.stderr
             shutil.rmtree(recovery)
     print("failed image publication restored cache or reported intact recovery copy", flush=True)
+    if windows:
+        install(default)
+        verify(latest, upgrade)
+        assert outdated().read_bytes() == previous.read_bytes()
+        reinstall(SOSIE_VERSION=old)
+        assert requests == [sums(old), archive(old)], requests
+        requests.clear()
+        assert invoke("--version").stdout == f"sosie {old}\n" and not outdated().exists()
+        assert f"prior fixture image {old}" in invoke("resolve", "draft.json", "resolved.json", status=1).stderr
+        print("installer pin after update: pinned image runs, outdated image removed", flush=True)
     install(default)
     reader, writer = os.pipe()
     os.close(reader)

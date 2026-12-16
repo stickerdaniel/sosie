@@ -83,7 +83,8 @@ pub fn local_releases(cmd: &mut Command) {
 pub fn rename(from: impl AsRef<Path>, to: &Path) -> io::Result<()> {
     let from = from.as_ref();
     let fault = env::var("SOSIE_TEST_FAULT").unwrap_or_default();
-    if (to.ends_with(super::EXE) && matches!(fault.as_str(), "image" | "rollback"))
+    if (from.ends_with(Path::new("latest").join(super::EXE)) && !fault.is_empty())
+        || (to.ends_with(super::EXE) && fault == "restore")
         || (from.ends_with("original") && fault == "rollback")
     {
         return Err(io::ErrorKind::PermissionDenied.into());

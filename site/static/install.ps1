@@ -136,6 +136,7 @@ param([switch]$NoPath)
 
     if ($download) { Publish-File $snapshot $cache }
     if (-not $reuse) { Publish-File $exe $installed }
+    try { [IO.File]::Delete((Join-Path $dir '.sosie.old.exe')) } catch {}
   } finally {
     Remove-Item -LiteralPath $snapshot, $exe, $sums -Force -ErrorAction SilentlyContinue
     $lock.Dispose()

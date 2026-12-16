@@ -144,7 +144,7 @@ and 30 for a review. Replies and other URLs are refused."#,
         positionals: &[],
         options: &[],
         summary: "Verify or update the standalone CLI to the latest stable release",
-        details: "Checks the running executable and its cached archive against GitHub Releases.\nUpdates only the standard installer directory or the reserved latest directory.\nPrints the verified version and absolute path. Other locations need the\ninstaller or their package manager.",
+        details: "Checks the running executable and its cached archive against GitHub Releases.\nUpdates only the standard installer directory or the reserved latest directory.\nPrints the verified version and absolute path. Other locations need the\ninstaller or their package manager. On Windows the replaced executable stays\nas .sosie.old.exe until the next update or installer run removes it.",
     },
 ];
 

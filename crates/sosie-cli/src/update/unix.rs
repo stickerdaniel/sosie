@@ -56,6 +56,10 @@ pub fn locked<T>(path: &Path, action: impl FnOnce() -> io::Result<T>) -> io::Res
     result
 }
 
+pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
+    rename(latest.join(EXE), dir.join(EXE).as_path())
+}
+
 pub fn installer() -> io::Result<Command> {
     let mut cmd = Command::new("/bin/sh");
     cmd.env_clear()

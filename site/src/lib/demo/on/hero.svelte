@@ -15,7 +15,7 @@
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
-  import { errorCopy, fallbackCopy, LIMIT_NOTICE, needsSignIn, resetsIn, REVIEW_NOTICE, warningLines } from "./copy.ts";
+  import { errorCopy, fallbackCopy, LIMIT_NOTICE, resetsIn, signInNotice, warningLines } from "./copy.ts";
   import { accepted } from "./link.ts";
   import Reveal, { type Phase } from "./reveal.svelte";
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
@@ -98,7 +98,7 @@
   const offered = $derived(refusal !== undefined && account?.offer(refusal) === true);
   const settled = $derived(stage.kind === "image" && phase === "done");
   const controlsReady = $derived((stage.kind === "hero" || stage.kind === "image") && !limited);
-  const reviewNotice = $derived(stage.kind === "image" && !limited && banner?.kind === "warnings" && needsSignIn(banner.codes) && account?.canSignIn === true);
+  const notice = $derived(stage.kind === "image" && !limited && banner?.kind === "warnings" && account?.canSignIn === true ? signInNotice(banner.codes) : undefined);
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
   const prebuilt = $derived(renders.images[width ?? WIDE]![theme ?? "light"]);
   const narrow = $derived(renders.images[NARROW]!);
@@ -452,10 +452,12 @@
         data-demo-frame
       >
         <Notices />
-        {#if reviewNotice && account}
+        {#if notice && account}
           <div role="status" class="demo-banner bg-accent-muted py-2 pr-2" data-demo-banner="sign-in">
-            <span class="self-start pt-px text-accent"><Icon name="info" /></span>
-            <span class="min-w-0 flex-1">{REVIEW_NOTICE}</span>
+            <span class="flex min-w-0 flex-1 items-start gap-2.5">
+              <span class="mt-px text-accent"><Icon name="info" /></span>
+              <span class="min-w-0">{notice}</span>
+            </span>
             <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={account.view.busy} onclick={() => link && signIn(link)}
               ><Icon name="github" size={14} />Sign in</button
             >
@@ -525,7 +527,7 @@
           {/if}
 
           {#if settled && !limited && banner?.kind === "warnings"}
-            {@const lines = warningLines(banner.codes, { signedIn: account?.login !== undefined, noticed: reviewNotice, narrow: shownWidth === NARROW })}
+            {@const lines = warningLines(banner.codes, { signedIn: account?.login !== undefined, noticed: notice !== undefined, narrow: shownWidth === NARROW })}
             {#if lines.length}
               <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
                 <Icon name="alert" />

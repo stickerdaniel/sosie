@@ -7,6 +7,7 @@ mod glyph;
 mod images;
 mod png_stream;
 mod shapes;
+mod svg;
 
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
@@ -17,6 +18,7 @@ pub(crate) use glyph::intercept;
 pub use images::{decode as decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 pub(crate) use images::{media_info, mip_size, MediaInfo};
 use std::fmt;
+pub(crate) use svg::{is_svg, render as render_svg, Intrinsic, Svg, BYTE_WORK as SVG_BYTE_WORK};
 use tiny_skia::{FillRule, Path, PathBuilder};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -213,7 +215,7 @@ fn positioned_glyph(
     }
     let xq = glyph::quantize(base_x + g.x * dpr);
     let yq = (base_y + g.y * dpr).round();
-    let b = glyph::bitmap(face, g.id, size, xq)?;
+    let b = glyph::bitmap(face, g.id, size, 1.0, xq)?;
     let left = (xq.floor() as i64).saturating_add(b.left as i64);
     let top = (yq as i64).saturating_add(b.top as i64);
     Some((b, left, top))

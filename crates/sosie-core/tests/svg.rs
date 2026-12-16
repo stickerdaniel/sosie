@@ -1,0 +1,396 @@
+mod common;
+
+use common::{all_fonts, decode_png, read};
+use sosie_core::github::markdown::Options;
+use sosie_core::github::media::{Fetched, Media};
+use sosie_core::github::{render_markdown, Rendered, WarningCode};
+use sosie_core::{rasterize, Fonts, Item, Pack, Theme};
+use std::sync::Arc;
+
+const MAX_MEAN: f64 = 1.3;
+const MAX_FAR_SHARE: f64 = 0.005;
+
+const FIXTURES: [&str; 13] = [
+    "actions",
+    "actions-checkout",
+    "codecov-badge",
+    "codecov-tree",
+    "crisp",
+    "rtd",
+    "shapes",
+    "shields-flat-square",
+    "shields-ftb",
+    "shields-link",
+    "shields-logo",
+    "shields-plastic",
+    "shields-social",
+];
+
+fn rendered(fonts: &Fonts, svg: &[u8], attrs: &str, dpr: f32, theme: Theme) -> Rendered {
+    let url = "https://camo.githubusercontent.com/badge";
+    let html = format!(
+        "<p dir=\"auto\"><img {attrs} src=\"{url}\" alt=\"badge\" style=\"max-width: 100%;\"></p>"
+    );
+    let opts = Options {
+        dpr,
+        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg)))]),
+        ..Options::new(800.0, theme)
+    };
+    render_markdown(fonts, &html, &opts).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn render(fonts: &Fonts, svg: &[u8]) -> Rendered {
+    rendered(fonts, svg, "", 2.0, Theme::Light)
+}
+
+fn drawn(out: &Rendered) -> Option<sosie_core::Rect> {
+    out.list.items.iter().find_map(|i| match i {
+        Item::Image { rect, .. } => Some(*rect),
+        _ => None,
+    })
+}
+
+fn image(fonts: &Fonts, svg: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    shot(fonts, svg, 2.0, Theme::Light)
+}
+
+fn shot(fonts: &Fonts, svg: &[u8], dpr: f32, theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
+    let out = rendered(fonts, svg, "", dpr, theme);
+    let rect = drawn(&out)?;
+    let pm = rasterize(fonts, &out.list, dpr, &Default::default()).expect("raster");
+    let (x, y) = ((rect.x * dpr).round() as u32, (rect.y * dpr).round() as u32);
+    let (w, h) = ((rect.w * dpr).round() as u32, (rect.h * dpr).round() as u32);
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for row in y..y + h {
+        let at = ((row * pm.width + x) * 4) as usize;
+        rgba.extend_from_slice(&pm.rgba[at..at + (w * 4) as usize]);
+    }
+    Some((w, h, rgba))
+}
+
+fn missing(out: &Rendered) -> bool {
+    out.report
+        .warnings
+        .iter()
+        .any(|w| w.code == WarningCode::MissingMedia)
+}
+
+#[test]
+fn svg_images_draw_like_chromium() {
+    let fonts = all_fonts();
+    let mut failures = Vec::new();
+    for (name, dpr, theme) in FIXTURES.iter().flat_map(|&name| {
+        [1.0, 2.0]
+            .into_iter()
+            .flat_map(move |dpr| [Theme::Light, Theme::Dark].map(|theme| (name, dpr, theme)))
+    }) {
+        let svg = read(&format!("tests/fixtures/svg/{name}.svg"));
+        let shade = match theme {
+            Theme::Light => "light",
+            Theme::Dark => "dark",
+        };
+        let name = format!("{name}-{dpr}x-{shade}");
+        let (cw, ch, chromium) =
+            decode_png(&read(&format!("tests/fixtures/svg/chromium/{name}.png")));
+        let Some((w, h, ours)) = shot(&fonts, &svg, dpr, theme) else {
+            failures.push(format!("{name}: not drawn"));
+            continue;
+        };
+        if (w, h) != (cw, ch) {
+            failures.push(format!("{name}: {w}x{h} px, Chromium {cw}x{ch} px"));
+            continue;
+        }
+        let (mut sum, mut far, mut n) = (0u64, 0u64, 0u64);
+        for (a, b) in ours
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(chromium.as_chunks::<4>().0)
+        {
+            let d = (0..3)
+                .map(|k| a[k].abs_diff(b[k]) as u64)
+                .max()
+                .unwrap_or(0);
+            sum += (0..3).map(|k| a[k].abs_diff(b[k]) as u64).sum::<u64>();
+            far += u64::from(d > 32);
+            n += 1;
+        }
+        let mean = sum as f64 / (3 * n) as f64;
+        let share = far as f64 / n as f64;
+        println!("{name}: mean {mean:.3}, share over 32 {share:.4}");
+        if mean > MAX_MEAN || share > MAX_FAR_SHARE {
+            failures.push(format!("{name}: mean {mean:.3}, share over 32 {share:.4}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn svg_text_draws_shared_marks_with_the_pack_it_requests() {
+    let svg = r#"<svg width="200" height="70"><text y="48" font-size="44">தமிழ்<tspan x="150">।</tspan></text></svg>"#.as_bytes();
+    let preflight = Fonts::preflight();
+    let fallback = image(&preflight, svg).unwrap();
+    assert_eq!(preflight.wanted(), [Pack::Tamil]);
+    let mut fonts = Fonts::new();
+    for pack in preflight.wanted() {
+        fonts.register(read(pack.asset().unwrap())).unwrap();
+    }
+    let drawn = image(&fonts, svg).unwrap();
+    assert!(drawn != fallback);
+    assert!(drawn == image(&all_fonts(), svg).unwrap());
+}
+
+#[test]
+fn svg_fallback_keeps_the_accent_with_its_base() {
+    let fonts = all_fonts();
+    let draw = |family: &str| {
+        let svg = format!(
+            "<svg width='80' height='48'><text y='36' font-size='32' font-family='{family}'>ა\u{301}</text></svg>"
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    assert!(draw("sans-serif") == draw("Noto Sans Georgian"));
+}
+
+#[test]
+fn an_svg_draws_nothing_from_outside_its_bytes() {
+    let fonts = all_fonts();
+    let plain = br##"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20" fill="#4c1"/><text x="4" y="14" fill="#fff" font-size="11">ok</text></svg>"##;
+    let reaching = br##"<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="60" height="20">
+<style>@import url(https://example.com/a.css); rect { fill: url(https://example.com/p.svg#g) #4c1 }</style>
+<script>document.body.innerHTML = "x"</script>
+<rect width="60" height="20" fill="#4c1"/>
+<image href="https://example.com/a.png" width="60" height="20"/>
+<image xlink:href="file:///etc/passwd" width="60" height="20"/>
+<use href="https://example.com/s.svg#shape"/>
+<foreignObject width="60" height="20"><p>html</p></foreignObject>
+<text x="4" y="14" fill="#fff" font-size="11">ok</text></svg>"##;
+    let a = image(&fonts, plain).expect("plain draws");
+    let b = image(&fonts, reaching).expect("the reaching SVG draws");
+    assert!(a == b, "external references changed the image");
+}
+
+fn fanned(size: u32, leaf: &str, levels: usize) -> String {
+    let mut svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{size}\" height=\"{size}\"><defs>{leaf}"
+    );
+    for level in 1..=levels {
+        svg.push_str(&format!("<g id=\"a{level}\">"));
+        for _ in 0..10 {
+            svg.push_str(&format!("<use href=\"#a{}\"/>", level - 1));
+        }
+        svg.push_str("</g>");
+    }
+    svg.push_str(&format!("</defs><use href=\"#a{levels}\"/></svg>"));
+    svg
+}
+
+#[test]
+fn an_svg_past_its_budget_draws_as_absent() {
+    let fonts = all_fonts();
+    let visits = fanned(20, "<g id=\"a0\"/>", 7);
+    let zigzag = "L1 1L2 0".repeat(2_500);
+    let heavy = fanned(20, &format!("<path id=\"a0\" d=\"M0 0{zigzag}\"/>"), 3);
+    let viewports = fanned(800, "<svg id=\"a0\" width=\"1\" height=\"1\"/>", 4);
+    let lines: String = (0..2_000)
+        .map(|i| format!("M{} 0V800", i as f32 * 0.4))
+        .collect();
+    let tall = fanned(800, &format!("<path id=\"a0\" d=\"{lines}\"/>"), 1);
+    let deep = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\">{}<rect width=\"20\" height=\"20\"/>{}</svg>",
+        "<g>".repeat(200),
+        "</g>".repeat(200)
+    );
+    let cascade = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><style>{}</style>{}</svg>",
+        ".a{fill:red}".repeat(2_000),
+        "<rect class=\"a\" width=\"1\" height=\"1\"/>".repeat(1_000)
+    );
+    for (name, svg) in [
+        ("visits", visits),
+        ("heavy", heavy),
+        ("viewports", viewports),
+        ("tall", tall),
+        ("deep", deep),
+        ("cascade", cascade),
+    ] {
+        let out = render(&fonts, svg.as_bytes());
+        assert!(missing(&out), "{name}: {:?}", out.report.warnings);
+    }
+}
+
+#[test]
+fn the_svgs_of_one_body_share_one_budget() {
+    let fonts = all_fonts();
+    let zigzag = "L1 1L2 0".repeat(5_000);
+    let svg = fanned(20, &format!("<path id=\"a0\" d=\"M0 0{zigzag}\"/>"), 2);
+    let url = "https://camo.githubusercontent.com/heavy";
+    let html: String = [20, 21, 22]
+        .map(|w| format!("<p><img src=\"{url}\" alt=\"heavy\" width=\"{w}\"></p>"))
+        .concat();
+    let opts = Options {
+        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+        ..Options::new(800.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap_or_else(|e| panic!("{e}"));
+    let drawn = out
+        .list
+        .items
+        .iter()
+        .filter(|i| matches!(i, Item::Image { .. }))
+        .count();
+    assert_eq!(drawn, 2);
+    assert!(missing(&out), "{:?}", out.report.warnings);
+}
+
+#[test]
+fn a_hostile_svg_finishes() {
+    let fonts = all_fonts();
+    let bodies = [
+        r##"<mask id="m"><rect width="20" height="20" fill="#fff" mask="url(#m)"/></mask><rect width="20" height="20" mask="url(#m)"/>"##,
+        r##"<clipPath id="c"><rect width="20" height="20"/></clipPath><g id="g" clip-path="url(#c)"><use href="#g"/><rect width="20" height="20"/></g>"##,
+        r##"<filter id="f"><feGaussianBlur stdDeviation="3e17"/></filter><rect width="20" height="20" filter="url(#f)"/>"##,
+        r##"<rect width="20" height="20" fill="#éé"/><rect width="20" height="20" stroke="#éa"/>"##,
+        r##"<path d="M-1e30 10L1e30 10M10-1e30V1e30" stroke="#000" stroke-width=".5"/>"##,
+    ];
+    for body in bodies {
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\">{body}</svg>"
+        );
+        let out = render(&fonts, svg.as_bytes());
+        assert!(
+            out.list
+                .items
+                .iter()
+                .any(|i| matches!(i, Item::Image { .. }))
+                || missing(&out),
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn svg_intrinsic_sizes_match_chromium() {
+    let fonts = all_fonts();
+    let rect = "<rect width=\"50\" height=\"20\" fill=\"red\"/>";
+    for (root, attrs, size) in [
+        ("width=\"100\"", "width=\"200\"", (200.0, 150.0)),
+        ("height=\"40\"", "height=\"80\"", (300.0, 80.0)),
+        ("", "width=\"200\"", (200.0, 150.0)),
+        (
+            "viewBox=\"0 0 100 40\" preserveAspectRatio=\"none\"",
+            "",
+            (300.0, 150.0),
+        ),
+        ("viewBox=\"0 0 100 40\"", "", (800.0, 320.0)),
+        (
+            "width=\"100\" height=\"40\"",
+            "width=\"200\"",
+            (200.0, 80.0),
+        ),
+    ] {
+        let svg = format!(
+            r#"<?xml version="1.0"?><!-- > --><svg xmlns="http://www.w3.org/2000/svg" aria-label="x > y" data-title='a > b' {root}>{rect}</svg>"#
+        );
+        for dpr in [1.0, 2.0] {
+            for theme in [Theme::Light, Theme::Dark] {
+                let out = rendered(&fonts, svg.as_bytes(), attrs, dpr, theme);
+                let r = drawn(&out).unwrap_or_else(|| panic!("{root} {attrs}: not drawn"));
+                assert_eq!((r.w, r.h), size, "{root} {attrs} {dpr} {theme:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn svg_height_rounds_after_scaling_the_view_box() {
+    let fonts = Fonts::new();
+    for (size, expected) in [("336 315", 303.75), ("1331 311", 75.703125)] {
+        let svg = format!("<svg viewBox='0 0 {size}'/>");
+        let out = rendered(&fonts, svg.as_bytes(), "width='324'", 2.0, Theme::Light);
+        assert_eq!(out.geometry.images[0].h, expected, "{size}");
+    }
+}
+
+#[test]
+fn an_svg_fill_needs_room_for_the_coverage_mask() {
+    let fonts = all_fonts();
+    let svg = br#"<svg width="100" height="100"><rect width="100" height="100"/></svg>"#;
+    let url = "https://camo.githubusercontent.com/fill";
+    let html = format!(r#"<p dir="auto"><img src="{url}" alt="fill"></p>"#);
+    let mut opts = Options {
+        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_slice())))]),
+        ..Options::new(800.0, Theme::Light)
+    };
+    let pixels = 200 * 200;
+    opts.limits.max_decoded_bytes = 4 * pixels;
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(missing(&out) && drawn(&out).is_none());
+    opts.limits.max_decoded_bytes = 6 * pixels;
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(drawn(&out).is_some());
+}
+
+#[test]
+fn a_ratio_only_svg_fills_its_table_cell_like_chromium() {
+    let fonts = all_fonts();
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="100" height="40" fill="red"/></svg>"#;
+    let url = "https://camo.githubusercontent.com/review";
+    let head = "<thead><tr><th>Build result</th><th>Status</th></tr></thead>";
+    let table = |header: &str| {
+        format!(
+            r#"<table>{header}<tbody><tr><td><picture><img src="{url}" alt="badge" style="max-width: 100%;"></picture></td><td>passing</td></tr></tbody></table>"#
+        )
+    };
+    let opts = Options {
+        dpr: 2.0,
+        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_slice())))]),
+        ..Options::new(390.0, Theme::Light)
+    };
+    for (header, size) in [(head, (80.46875, 32.1875)), ("", (0.0, 0.0))] {
+        let out = render_markdown(&fonts, &table(header), &opts).unwrap();
+        assert!(!missing(&out), "{header}: {:?}", out.report.warnings);
+        let r = out.geometry.images[0];
+        assert_eq!((r.w, r.h), size, "{header}");
+        let drawn = out.list.items.iter().find_map(|i| match i {
+            Item::Image { rect, bitmap, .. } => Some((
+                ((rect.w * 2.0).round() as u32, (rect.h * 2.0).round() as u32),
+                (bitmap.width, bitmap.height),
+            )),
+            _ => None,
+        });
+        let (box_px, bitmap_px) = drawn.unwrap_or_default();
+        assert_eq!(bitmap_px, box_px, "{header}");
+    }
+    let mut tight = opts.clone();
+    tight.limits.max_media_decoded = 4096;
+    let out = render_markdown(&fonts, &table(head), &tight).unwrap();
+    assert!(missing(&out), "{:?}", out.report.warnings);
+}
+
+#[test]
+fn a_ratio_only_svg_picture_floors_its_height_like_chromium() {
+    let fonts = all_fonts();
+    let url = "https://camo.githubusercontent.com/standalone";
+    let html = format!(
+        r#"<p dir="auto"><themed-picture data-catalyst-inline="true"><picture><img alt="badge" src="{url}"></picture></themed-picture></p>"#
+    );
+    for (view_box, size) in [
+        ("0 0 100 40", (390.96875, 156.390625)),
+        ("0 0 1000 1", (390.625, 0.390625)),
+    ] {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_box}"><rect width="100" height="40" fill="red"/></svg>"#
+        );
+        let opts = Options {
+            dpr: 2.0,
+            media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+            ..Options::new(391.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert!(!missing(&out), "{view_box}: {:?}", out.report.warnings);
+        let r = out.geometry.images[0];
+        assert_eq!((f64::from(r.w), f64::from(r.h)), size, "{view_box}");
+    }
+}

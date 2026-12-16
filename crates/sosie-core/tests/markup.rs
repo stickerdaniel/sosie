@@ -1479,6 +1479,15 @@ fn characters_github_draws_and_sosie_draws_as_boxes_are_a_loss_by_script() {
 }
 
 #[test]
+fn hexagons_are_no_loss_in_prose_and_code() {
+    let found = warnings_without_packs("<p>⬡ open ⬢ done</p><p><code>⬢⬡</code></p>");
+    assert_eq!(
+        coded(&found, WarningCode::GlyphMissing),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
 fn text_keycaps_draw_and_report_the_missing_mark_beside_an_emoji_keycap() {
     let fonts = all_fonts();
     let render = |text| {

@@ -272,6 +272,7 @@ pub enum Family {
     NotoSansLao,
     NotoSansTamil,
     NotoSansThai,
+    NotoSansSymbols2,
 }
 
 pub(crate) struct Spec {
@@ -315,7 +316,7 @@ macro_rules! lazy_face {
     };
 }
 
-pub(crate) static SPECS: [Spec; 20] = [
+pub(crate) static SPECS: [Spec; 21] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -446,9 +447,16 @@ pub(crate) static SPECS: [Spec; 20] = [
         Pack::Thai,
         Family::NotoSansThai
     ),
+    core_face!(
+        "NotoSansSymbols2-Subset.ttf",
+        "c1ecf106046207ade33ba39ea16fd14158495b6cf6e953e4c876e85a3756c290",
+        Family::NotoSansSymbols2,
+        400,
+        false
+    ),
 ];
 
-const SYSTEM_FALLBACK: [Family; 14] = [
+const SYSTEM_FALLBACK: [Family; 15] = [
     Family::NotoSans,
     Family::NotoSansCjk,
     Family::NotoSansArabic,
@@ -463,6 +471,7 @@ const SYSTEM_FALLBACK: [Family; 14] = [
     Family::NotoSansThai,
     Family::LiberationMono,
     Family::NotoColorEmoji,
+    Family::NotoSansSymbols2,
 ];
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]

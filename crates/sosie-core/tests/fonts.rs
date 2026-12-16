@@ -94,7 +94,7 @@ fn lock_file_pins_every_shipped_face() {
     for pack in std::iter::once(Pack::Core).chain(font_packs) {
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.fonts.len(), 20);
+    assert_eq!(lock.fonts.len(), 21);
 }
 
 #[derive(Deserialize)]
@@ -222,6 +222,18 @@ fn characters_fall_back_per_cluster_in_chromium_order() {
         faces(&fonts, "Привет", style(MONO, 400, false)),
         ["LiberationMono-Regular.ttf"]
     );
+}
+
+#[test]
+fn hexagons_draw_in_noto_sans_symbols2_without_a_pack() {
+    let fonts = Fonts::new();
+    for family in [SANS, MONO] {
+        assert_eq!(
+            faces(&fonts, "⬡⬢", style(family, 400, false)),
+            ["NotoSansSymbols2-Subset.ttf"],
+            "{family}"
+        );
+    }
 }
 
 #[test]

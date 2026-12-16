@@ -379,7 +379,7 @@
             {#if offered && account}
               <button
                 type="button"
-                class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12.5px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
+                class="sign-in-fill h-7 shrink-0 px-2.5 text-[12.5px]"
                 data-auth="sign-in"
                 disabled={account.view.busy}
                 onclick={() => signIn(input)}><Icon name="github" size={14} />Sign in with GitHub</button
@@ -390,7 +390,7 @@
         {/if}
         <div
           class={[
-            "relative flex h-[42px] items-center gap-2 overflow-hidden bg-inset pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
+            "field-surface relative gap-2 overflow-hidden pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
             invalid ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-[inset_0_0_0_1px_var(--color-line-muted)]",
             refusal ? "rounded-b-[11px]" : "rounded-[11px]",
           ]}
@@ -445,12 +445,12 @@
     <p role="status" class="sr-only">{said}</p>
     <GuideRule resize={{ edge: "top", frame: () => frame }} />
 
-    <div class="relative px-2 py-[7px] min-[900px]:px-[13px] min-[900px]:py-3">
+    <div class="preview-shell">
       <GuideSides />
       <div
         data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
         bind:this={frame}
-        class="dot-grid flex h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] flex-col overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:h-[var(--bench-h,472px)]"
+        class="preview-panel h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] flex-col overflow-hidden min-[900px]:h-[var(--bench-h,472px)]"
         data-demo-frame
       >
         <Notices />
@@ -491,7 +491,7 @@
                   <p class="mt-1.5 text-[13px] leading-[1.45] text-fg-muted">{LIMIT_NOTICE.lead}{#if resetsIn(limitLeft)}{" "}{resetsIn(limitLeft)}{/if}</p>
                   <button
                     type="button"
-                    class="mt-3.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-3 text-[13px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
+                    class="sign-in-fill mt-3.5 h-8 px-3 text-[13px]"
                     data-auth="sign-in"
                     disabled={account.view.busy}
                     onclick={() => signIn(input)}><Icon name="github" size={14} />{LIMIT_NOTICE.action}</button

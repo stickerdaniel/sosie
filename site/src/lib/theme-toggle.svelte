@@ -8,7 +8,7 @@
   checked={mode.current === "dark"}
   onCheckedChange={(dark) => setMode(dark ? "dark" : "light")}
   aria-label="Dark theme"
-  class="inline-flex size-10 cursor-pointer items-center justify-center rounded-[9px] text-fg hover:bg-hairline"
+  class="header-icon cursor-pointer"
 >
   <span class="hidden dark:inline"><Icon name="sun" size={22} /></span>
   <span class="dark:hidden"><Icon name="moon" size={20} /></span>

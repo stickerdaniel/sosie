@@ -331,3 +331,40 @@ fn an_svg_fill_needs_room_for_the_coverage_mask() {
     let out = render_markdown(&fonts, &html, &opts).unwrap();
     assert!(drawn(&out).is_some());
 }
+
+#[test]
+fn a_ratio_only_svg_fills_its_table_cell_like_chromium() {
+    let fonts = all_fonts();
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="100" height="40" fill="red"/></svg>"#;
+    let url = "https://camo.githubusercontent.com/review";
+    let head = "<thead><tr><th>Build result</th><th>Status</th></tr></thead>";
+    let table = |header: &str| {
+        format!(
+            r#"<table>{header}<tbody><tr><td><picture><img src="{url}" alt="badge" style="max-width: 100%;"></picture></td><td>passing</td></tr></tbody></table>"#
+        )
+    };
+    let opts = Options {
+        dpr: 2.0,
+        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_slice())))]),
+        ..Options::new(390.0, Theme::Light)
+    };
+    for (header, size) in [(head, (80.46875, 32.1875)), ("", (0.0, 0.0))] {
+        let out = render_markdown(&fonts, &table(header), &opts).unwrap();
+        assert!(!missing(&out), "{header}: {:?}", out.report.warnings);
+        let r = out.geometry.images[0];
+        assert_eq!((r.w, r.h), size, "{header}");
+        let drawn = out.list.items.iter().find_map(|i| match i {
+            Item::Image { rect, bitmap, .. } => Some((
+                ((rect.w * 2.0).round() as u32, (rect.h * 2.0).round() as u32),
+                (bitmap.width, bitmap.height),
+            )),
+            _ => None,
+        });
+        let (box_px, bitmap_px) = drawn.unwrap_or_default();
+        assert_eq!(bitmap_px, box_px, "{header}");
+    }
+    let mut tight = opts.clone();
+    tight.limits.max_media_decoded = 4096;
+    let out = render_markdown(&fonts, &table(head), &tight).unwrap();
+    assert!(missing(&out), "{:?}", out.report.warnings);
+}

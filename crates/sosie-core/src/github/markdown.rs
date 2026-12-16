@@ -456,6 +456,7 @@ struct Picture {
 struct CellPicture {
     id: NodeId,
     natural: Intrinsic,
+    fill: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -1595,7 +1596,8 @@ impl<'a> Engine<'a> {
             self.inline(k, &ctx, &mut inner);
         }
         let laid = self.lay(&inner, &ctx, w, OverflowWrap::Anywhere)?;
-        let width = widest(&self.lay(&inner, &ctx, 1.0e6, OverflowWrap::Normal)?).min(w);
+        let width =
+            widest(&self.lay_filling(&inner, &ctx, 1.0e6, OverflowWrap::Normal, 0.0)?).min(w);
         let below = laid.height - laid.lines.last().map_or(laid.height, |l| l.baseline);
         let margin_top = rules::HEADING_MARGIN_TOP * s;
         let at = para.inlines.len();
@@ -1950,7 +1952,13 @@ impl<'a> Engine<'a> {
     }
 
     fn para_width(&self, para: &Para, ctx: &Ctx, width: f32) -> Result<f32, MarkdownError> {
-        Ok(widest(&self.lay(para, ctx, width, OverflowWrap::Normal)?))
+        Ok(widest(&self.lay_filling(
+            para,
+            ctx,
+            width,
+            OverflowWrap::Normal,
+            0.0,
+        )?))
     }
 
     fn para_widths(&self, para: &Para, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
@@ -3285,6 +3293,7 @@ impl<'a> Engine<'a> {
         let height = length("height")
             .filter(|_| decl("height") != Some("auto"))
             .map(|v| v * self.scale);
+        let picture = self.parent_name(id) == Some("picture");
         let (mut w, mut h) = match (width, height) {
             (Some(w), Some(h)) => (w, h),
             (Some(w), None) => (
@@ -3292,9 +3301,19 @@ impl<'a> Engine<'a> {
                 ratio.map_or(nh * self.scale, |(across, down)| scaled(w, down, across)),
             ),
             (None, Some(h)) => (ratio.map_or(nw * self.scale, |r| wide(h, r)), h),
-            (None, None) => (nw * self.scale, nh * self.scale),
+            (None, None) => match (natural.width, natural.height, ratio) {
+                (None, None, Some((across, down))) => {
+                    let h = scaled(avail, down, across);
+                    let w = if picture {
+                        scaled(h, across, down)
+                    } else {
+                        avail
+                    };
+                    (w, h)
+                }
+                _ => (nw * self.scale, nh * self.scale),
+            },
         };
-        let picture = self.parent_name(id) == Some("picture");
         if (picture || decl("max-width") == Some("100%")) && w > avail {
             w = avail;
             if let Some((across, down)) = ratio.filter(|_| height.is_none()) {
@@ -3460,14 +3479,39 @@ impl<'a> Engine<'a> {
             Err(Failed::Absent) => return Shown::Absent,
         };
         let natural = found.intrinsic();
-        let cell = (ctx.cell.is_some() && self.parent_name(id) == Some("picture"))
-            .then_some(CellPicture { id, natural });
-        let avail = if cell.is_some() {
-            f32::INFINITY
-        } else {
-            ctx.avail
-        };
+        let in_cell = ctx.cell.is_some() && self.parent_name(id) == Some("picture");
+        let avail = if in_cell { f32::INFINITY } else { ctx.avail };
         let (w, h) = self.image_size(id, avail, natural);
+        let cell = in_cell.then_some(CellPicture {
+            id,
+            natural,
+            fill: !w.is_finite(),
+        });
+        if cell.as_ref().is_some_and(|c| c.fill) {
+            if !matches!(
+                ctx.cell,
+                Some(CellPass::Minimum | CellPass::Validate { .. })
+            ) {
+                self.record(id, Dispatch::Drawn);
+                para.images.push(Picture {
+                    at: para.inlines.len(),
+                    bitmap: Arc::new(Bitmap {
+                        width: 0,
+                        height: 0,
+                        premultiplied: Vec::new(),
+                    }),
+                    svg: Some(id),
+                    frame: self.frame(id),
+                    cell,
+                });
+                para.deco.push(Deco {
+                    decorations: Decorations::default(),
+                    shift: 0.0,
+                });
+            }
+            para.inlines.push(Inline::Box(InlineBox::default()));
+            return Shown::Drawn;
+        }
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
@@ -3584,6 +3628,17 @@ impl<'a> Engine<'a> {
         width: f32,
         wrap: OverflowWrap,
     ) -> Result<TextLayout, MarkdownError> {
+        self.lay_filling(para, ctx, width, wrap, width)
+    }
+
+    fn lay_filling(
+        &self,
+        para: &Para,
+        ctx: &Ctx,
+        width: f32,
+        wrap: OverflowWrap,
+        fill: f32,
+    ) -> Result<TextLayout, MarkdownError> {
         let strut = self.style(&Ctx {
             background: None,
             ..ctx.clone()
@@ -3603,8 +3658,9 @@ impl<'a> Engine<'a> {
             let Inline::Box(mut b) = inlines[picture.at] else {
                 continue;
             };
-            if b.width > width {
-                (b.width, b.height) = self.image_size(cell.id, width, cell.natural);
+            if cell.fill || b.width > width {
+                let avail = if cell.fill { fill } else { width };
+                (b.width, b.height) = self.image_size(cell.id, avail, cell.natural);
                 inlines.to_mut()[picture.at] = Inline::Box(b);
             }
         }
@@ -3733,7 +3789,11 @@ impl<'a> Engine<'a> {
                                 && target.1 > 0
                                 && target != (picture.bitmap.width, picture.bitmap.height) =>
                         {
-                            self.redraw(id, (b.width, b.height), target)
+                            let drawn = self.redraw(id, (b.width, b.height), target);
+                            if drawn.is_none() && picture.bitmap.width == 0 {
+                                self.warn(id, WarningCode::MissingMedia);
+                            }
+                            drawn
                         }
                         _ => None,
                     }

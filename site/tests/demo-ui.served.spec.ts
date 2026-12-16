@@ -612,6 +612,15 @@ test.describe("T3", () => {
     expect(mock.mismatches).toEqual([]);
   });
 
+  test("the theme and width choices are disabled while a text fallback shows", async ({ page, mock }) => {
+    await open(page, mock, { now: EMOJI.now });
+    mock.fail(EMOJI_PACK);
+    mock.handle(answering(EMOJI));
+    await enter(page, linkOf(EMOJI));
+    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible({ timeout: 30_000 });
+    for (const name of ["Dark", "Light", "Narrow", "Wide"]) await expect(page.getByRole("radio", { name, exact: true })).toBeDisabled();
+  });
+
   test("an image in the comment shows the missing-media warning below the drawn comment", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
@@ -1446,6 +1455,7 @@ test("the controls share one row at 390 px and the action labels expand with roo
     download.boundingBox(),
   ]);
   if (!imageBox || !themeBox || !widthBox || !fullBox || !downloadBox) throw new Error("The image and all render controls must be visible");
+  expect(await page.getByRole("group", { name: "Render theme" }).evaluate((group: HTMLElement) => [group.offsetWidth, group.offsetHeight])).toEqual([92, 32]);
   const controls = [themeBox, widthBox, fullBox, downloadBox];
   expect(Math.min(...controls.map((box) => box.y))).toBeGreaterThanOrEqual(imageBox.y + imageBox.height);
   expect(Math.max(...controls.map((box) => box.y))).toBeLessThan(Math.min(...controls.map((box) => box.y + box.height)));

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Dialog, ToggleGroup } from "bits-ui";
+  import { Dialog } from "bits-ui";
   import { mode, systemPrefersMode } from "mode-watcher";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
@@ -12,6 +12,7 @@
   import GuideRule from "#lib/guide-rule.svelte";
   import GuideSides from "#lib/guide-sides.svelte";
   import Icon from "#lib/icon.svelte";
+  import Segmented from "#lib/segmented.svelte";
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
@@ -30,7 +31,7 @@
   let { renders, alt }: HeroProps = $props();
 
   const THEMES: Record<Theme, string> = { dark: "Dark", light: "Light" };
-  const WIDTHS: Record<number, string> = { [NARROW]: "Narrow", [WIDE]: "Wide" };
+  const WIDTHS = { [NARROW]: "Narrow", [WIDE]: "Wide" };
   const KINDS: Record<string, string> = { comment: "Comment", markdown: "Body only", "review-comment": "Review comment", review: "Review" };
   const PACKS: Record<PackFile, string> = {
     "NotoColorEmoji.ttf": "the emoji font",
@@ -547,38 +548,30 @@
     <div class="@container relative flex flex-wrap items-center justify-between gap-2.5 px-2 py-2.5 max-[480px]:gap-1.5 min-[900px]:px-[13px]">
       <GuideSides />
       <div class="flex max-w-full flex-wrap items-center gap-2 min-[900px]:gap-3.5 @max-[416px]:gap-1.5" class:opacity-50={!controlsReady}>
-        <ToggleGroup.Root
-          type="single"
+        <Segmented
+          items={THEMES}
+          label="Render theme"
           bind:value={() => shownTheme ?? "", (value) => {
             const selected = value || (pendingView && shownTheme);
             if (selected !== "light" && selected !== "dark") return;
             chosenTheme = selected;
             void changeView({ theme: selected });
           }}
-          aria-label="Render theme"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[416px]:p-0.5"
-        >
-          {#each ["dark", "light"] as const as item (item)}
-            <ToggleGroup.Item value={item} class="render-toggle @max-[416px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
-        <ToggleGroup.Root
-          type="single"
+          compact
+        />
+        <Segmented
+          items={WIDTHS}
+          label="Render width"
           bind:value={() => shownWidth?.toString() ?? "", (value) => {
             const selected = value || (pendingView && shownWidth?.toString());
             if (selected !== String(NARROW) && selected !== String(WIDE)) return;
             chosenWidth = Number(selected);
             void changeView({ width: chosenWidth });
           }}
-          aria-label="Render width"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[416px]:p-0.5"
-        >
-          {#each [NARROW, WIDE] as item (item)}
-            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[416px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
+          compact
+        />
       </div>
       <div class="flex shrink-0 items-center gap-2 @max-[416px]:gap-1.5">
         {#if settled && stage.kind === "image" && !limited}

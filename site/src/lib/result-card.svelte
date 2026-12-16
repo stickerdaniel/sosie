@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { ToggleGroup } from "bits-ui";
   import { mode, systemPrefersMode } from "mode-watcher";
   import { onMount, type Snippet } from "svelte";
   import type { Slot, Theme } from "../../plugins/slots.ts";
   import GuideRule from "#lib/guide-rule.svelte";
   import GuideSides from "#lib/guide-sides.svelte";
   import Icon from "#lib/icon.svelte";
+  import Segmented from "#lib/segmented.svelte";
 
   let { renders, alt, header }: { renders: Slot; alt: Record<Theme, string>; header: Snippet } = $props();
 
@@ -58,23 +58,14 @@
   <GuideRule />
   <div class="relative flex items-center justify-between gap-2.5 px-2 py-2.5 min-[900px]:px-[13px]">
     <GuideSides />
-    <ToggleGroup.Root
-      type="single"
+    <Segmented
+      items={NAMES}
+      label="Render theme"
       value={theme}
       onValueChange={(value) => {
         if (value === "light" || value === "dark") chosen = value;
       }}
-      aria-label="Render theme"
-      class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px]"
-    >
-      {#each ["dark", "light"] as const as item (item)}
-        <ToggleGroup.Item
-          value={item}
-          class="render-toggle"
-          >{NAMES[item]}</ToggleGroup.Item
-        >
-      {/each}
-    </ToggleGroup.Root>
+    />
     {#each [{ images: narrow, only: "min-[900px]:hidden" }, { images: wide, only: "max-[899px]:hidden" }] as size (size.only)}
       <a
         href={size.images[theme ?? FALLBACK].png}

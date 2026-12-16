@@ -77,7 +77,7 @@ pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
     let dir = dir.display().to_string();
     let _ = writeln!(
         io::stderr(),
-        "sosie: repair {dir} in PowerShell: $env:SOSIE_INSTALL_DIR = '{}'; & ([scriptblock]::Create((irm https://sosie.page/install.ps1))) -NoPath",
+        "sosie: repair {dir} in PowerShell: $env:SOSIE_VERSION = $null; $env:SOSIE_RELEASES_URL = $null; $env:SOSIE_INSTALL_DIR = '{}'; & ([scriptblock]::Create((irm https://sosie.page/install.ps1))) -NoPath",
         dir.replace('\'', "''")
     );
     Err(io::Error::other(format!(

@@ -43,6 +43,7 @@ program = "sosie.exe" if windows else "sosie"
 suffix = ".zip" if windows else ".tar.gz"
 default = "sosie/bin" if windows else ".local/bin"
 reserved = "sosie/latest" if windows else ".local/share/sosie/latest"
+installer = Path("../../site/static/install.ps1").resolve()
 lookup = "/releases/latest"
 requests = []
 assets = {}
@@ -157,16 +158,20 @@ def outdated():
     return exe.parent / ".sosie.old.exe"
 
 
-def reinstall(**pin):
+def quote(path):
+    return "'" + str(path).replace("'", "''") + "'"
+
+
+def powershell(command, **extra):
     system = Path(os.environ["SystemRoot"]) / "System32"
     shell = system / "WindowsPowerShell/v1.0"
     environment = dict(SystemRoot=os.environ["SystemRoot"], PATH=str(system), PSModulePath=str(shell / "Modules"),
-                       PROCESSOR_ARCHITECTURE="AMD64", PATHEXT=".EXE", TEMP=home, TMP=home, SOSIE_RELEASES_URL=endpoint,
-                       SOSIE_INSTALL_DIR=str(exe.parent), **pin)
+                       PROCESSOR_ARCHITECTURE="AMD64", PATHEXT=".EXE", TEMP=home, TMP=home, **extra)
     out = subprocess.run([shell / "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                          "Bypass", "-File", Path("../../site/static/install.ps1").resolve(), "-NoPath"],
-                         cwd=root, env=environment, capture_output=True, text=True, timeout=90)
-    assert out.returncode == 0 and out.stdout.splitlines()[-1] == f"sosie {pin.get('SOSIE_VERSION', latest)}", out
+                          "Bypass", "-Command", command], cwd=root, env=environment, capture_output=True, text=True,
+                         timeout=90)
+    assert out.returncode == 0, out
+    return out.stdout.splitlines()[-1]
 
 
 def invoke(*args, status=0):
@@ -212,7 +217,7 @@ package(latest, current)
 server = ThreadingHTTPServer(("127.0.0.1", 0), Releases)
 endpoint = f"http://127.0.0.1:{server.server_port}/releases"
 threading.Thread(target=server.serve_forever, daemon=True).start()
-with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as home:
+with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'quotes ") as home:
     root = Path(home).resolve()
     decoy = root / "decoy"
     decoy.mkdir()
@@ -426,10 +431,16 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
         if fault == "restore":
             assert not exe.exists() and outdated().read_bytes() == previous.read_bytes()
             assert not leftovers and cache.read_bytes() == assets[archive(old)]
-            repair = f"$env:SOSIE_INSTALL_DIR = '{exe.parent}'; & ([scriptblock]::Create((irm https://sosie.page/install.ps1))) -NoPath\n"
-            assert repair in result.stderr and str(outdated()) in result.stderr, result
+            hint = next(line for line in result.stderr.splitlines() if line.startswith("sosie: repair "))
+            command = hint.split(" in PowerShell: ", 1)[1]
+            fetch = "(irm https://sosie.page/install.ps1)"
+            assert command.count(fetch) == 1 and str(outdated()) in result.stderr, result
+            official = root / "official.ps1"
+            official.write_text(installer.read_text().replace("https://github.com/stickerdaniel/sosie/releases", endpoint))
             requests.clear()
-            reinstall()
+            installed = powershell(command.replace(fetch, f"(Get-Content -Raw -LiteralPath {quote(official)})"),
+                                   SOSIE_VERSION=old, SOSIE_RELEASES_URL=f"{endpoint}/wrong")
+            assert installed == f"sosie {latest}", installed
             assert requests == fetch_latest and exe.read_bytes() == current.read_bytes() and not outdated().exists()
             requests.clear()
             print("failed restore: kept the old image, printed repair command, installer repaired", flush=True)
@@ -461,7 +472,8 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
         install(default)
         verify(latest, upgrade)
         assert outdated().read_bytes() == previous.read_bytes()
-        reinstall(SOSIE_VERSION=old)
+        assert powershell(f"& {quote(installer)} -NoPath", SOSIE_RELEASES_URL=endpoint,
+                          SOSIE_INSTALL_DIR=str(exe.parent), SOSIE_VERSION=old) == f"sosie {old}"
         assert requests == [sums(old), archive(old)], requests
         requests.clear()
         assert invoke("--version").stdout == f"sosie {old}\n" and not outdated().exists()

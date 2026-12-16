@@ -1633,7 +1633,7 @@ fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
                 let html = format!("<pre>{prefix}{previous}{end}</pre>");
                 render_markdown(&fonts, &html, &opts).unwrap()
             };
-            let marked = draw("🚲&#x0338;");
+            let marked = draw("🚲&#x20D0;");
             let pixels = |list| rasterize(&fonts, list, opts.dpr, &opts.limits).unwrap();
             let visible = pixels(&marked.list) != pixels(&draw("").list);
             assert_eq!(visible, width > edge, "{width}");

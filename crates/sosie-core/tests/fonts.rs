@@ -328,11 +328,248 @@ fn vs15_separates_the_keycap_digit_from_the_emoji_modifier_and_mark() {
 
 #[test]
 fn an_interrupted_keycap_keeps_the_emoji_digit_and_a_text_mark() {
-    for text in ["0\u{fe0f}\u{34f}\u{20e3}", "0\u{fe0f}\u{301}\u{20e3}"] {
+    for text in [
+        "0\u{fe0f}\u{34f}\u{20e3}",
+        "0\u{fe0f}\u{301}\u{20e3}",
+        "0\u{fe0f}\u{341}\u{20e3}",
+    ] {
         let fonts = with_packs(&Pack::needed_by(text));
         assert_eq!(
             faces(&fonts, text, style(SANS, 400, false)),
             ["NotoColorEmoji.ttf", "NotoSans-Regular.ttf"],
+            "{text:?}"
+        );
+    }
+}
+
+fn noto_line(
+    fonts: &Fonts,
+    spans: &[(&str, bool)],
+    dark: bool,
+    width: f32,
+    overflow_wrap: OverflowWrap,
+) -> (sosie_core::TextLayout, DisplayList) {
+    let (fg, bg) = if dark {
+        ("#f0f6fc", "#0d1117")
+    } else {
+        ("#1f2328", "#ffffff")
+    };
+    let strut = TextStyle {
+        family: FamilyList::parse(r#""Noto Sans", sans-serif"#),
+        color: hex(fg),
+        line_height: 24.0,
+        ..style(SANS, 400, false)
+    };
+    let para = Paragraph {
+        width,
+        strut: strut.clone(),
+        overflow_wrap,
+        word_break: WordBreak::Normal,
+        direction: Direction::Ltr,
+        dpr: 2.0,
+        advances: Advances::FreeType,
+    };
+    let inlines: Vec<Inline> = spans
+        .iter()
+        .map(|&(text, italic)| Inline::Text {
+            text: text.into(),
+            style: TextStyle {
+                italic,
+                ..strut.clone()
+            },
+        })
+        .collect();
+    let text = layout(fonts, &para, &inlines).unwrap();
+    let mut list = DisplayList::new(100.0, text.height.max(24.0), hex(bg));
+    text.paint(&mut list, 0.0, 0.0);
+    (text, list)
+}
+
+fn changed(a: &sosie_core::Pixmap, b: &sosie_core::Pixmap) -> (usize, [u32; 4]) {
+    let mut count = 0;
+    let mut bounds = [u32::MAX, u32::MAX, 0, 0];
+    for (i, (p, q)) in a.rgba.chunks(4).zip(b.rgba.chunks(4)).enumerate() {
+        if p != q {
+            let (x, y) = (i as u32 % a.width, i as u32 / a.width);
+            count += 1;
+            bounds = [
+                bounds[0].min(x),
+                bounds[1].min(y),
+                bounds[2].max(x + 1),
+                bounds[3].max(y + 1),
+            ];
+        }
+    }
+    (count, bounds)
+}
+
+#[test]
+fn an_acute_after_an_emoji_draws_in_the_text_face_where_chromium_draws_it() {
+    let limits = sosie_core::Limits::default();
+    let all = all_fonts();
+    for fonts in [&with_packs(&[Pack::Emoji]), &all] {
+        for base in ["👍", "👍🏽", "⚠️", "👨‍👩‍👧", "1️⃣", "🇩🇪"] {
+            for dark in [false, true] {
+                let line = |text: &str| {
+                    noto_line(fonts, &[(text, false)], dark, 100.0, OverflowWrap::Normal)
+                };
+                let (plain, list) = line(base);
+                let before = sosie_core::rasterize(fonts, &list, 2.0, &limits).unwrap();
+                let emoji: Vec<u32> = plain.lines[0].glyphs(0).map(|(_, _, g, _)| g.id).collect();
+                let mut drawn = Vec::new();
+                for (mark, bounds) in [('\u{301}', [25, 10, 32, 15]), ('\u{341}', [33, 10, 40, 15])]
+                {
+                    let text = format!("{base}{mark}");
+                    assert_eq!(Pack::needed_by(&text), [Pack::Emoji], "{text:?}");
+                    let (marked, list) = line(&text);
+                    assert_eq!(marked.lines.len(), 1, "{text:?}");
+                    assert_eq!(
+                        marked.lines[0].ink_width, plain.lines[0].ink_width,
+                        "{text:?}"
+                    );
+                    let glyphs: Vec<_> = marked.lines[0]
+                        .glyphs(0)
+                        .map(|(face, _, g, ch)| (fonts.face(face).unwrap().family(), g.id, ch))
+                        .collect();
+                    let (last, first) = glyphs.split_last().unwrap();
+                    assert!(
+                        first.iter().all(|g| g.0 == Family::NotoColorEmoji),
+                        "{text:?}"
+                    );
+                    assert_eq!(
+                        first.iter().map(|g| g.1).collect::<Vec<_>>(),
+                        emoji,
+                        "{text:?}"
+                    );
+                    assert_eq!((last.0, last.2), (Family::NotoSans, mark), "{text:?}");
+                    assert_ne!(last.1, 0, "{text:?}");
+                    let after = sosie_core::rasterize(fonts, &list, 2.0, &limits).unwrap();
+                    assert_eq!(
+                        changed(&before, &after),
+                        (21, bounds),
+                        "{text:?} dark {dark}"
+                    );
+                    drawn.push(after);
+                }
+                assert_eq!(
+                    changed(&drawn[0], &drawn[1]),
+                    (42, [25, 10, 40, 15]),
+                    "{base:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_text_acute_keeps_its_own_style_and_line_after_an_emoji() {
+    let all = all_fonts();
+    let emoji = with_packs(&[Pack::Emoji]);
+    for mark in ['\u{301}', '\u{341}'] {
+        for (body, file) in [
+            (format!("<p>👍{mark}</p>"), "NotoSans-Regular.ttf"),
+            (format!("<p>👍<em>{mark}</em></p>"), "NotoSans-Italic.ttf"),
+            (format!("<p><em>👍</em>{mark}</p>"), "NotoSans-Regular.ttf"),
+            (format!("<p><em>👍{mark}</em></p>"), "NotoSans-Italic.ttf"),
+        ] {
+            for theme in [Theme::Light, Theme::Dark] {
+                let opts = Options::new(200.0, theme);
+                let preflight = Fonts::preflight();
+                render_markdown(&preflight, &body, &opts).unwrap();
+                assert_eq!(preflight.wanted(), [Pack::Emoji], "{body}");
+                for fonts in [&emoji, &all] {
+                    let out = render_markdown(fonts, &body, &opts).unwrap();
+                    assert!(out.report.warnings.is_empty(), "{body}");
+                    let width = out.geometry.texts[0].lines[0].width;
+                    assert!((width - 17.46875).abs() <= 1.0 / 64.0, "{body}: {width}");
+                    let files: Vec<_> = out
+                        .list
+                        .items
+                        .iter()
+                        .filter_map(|item| match item {
+                            Item::Glyphs { face, .. } => Some(fonts.face(*face)?.file()),
+                            _ => None,
+                        })
+                        .collect();
+                    assert_eq!(files, ["NotoColorEmoji.ttf", file], "{body}");
+                }
+            }
+        }
+        let red = hex("#cf222e");
+        let base = style(r#""Noto Sans", sans-serif"#, 400, false);
+        let para = Paragraph {
+            width: 100.0,
+            strut: base.clone(),
+            overflow_wrap: OverflowWrap::Normal,
+            word_break: WordBreak::Normal,
+            direction: Direction::Ltr,
+            dpr: 2.0,
+            advances: Advances::FreeType,
+        };
+        let spans = [
+            Inline::Text {
+                text: "👍".into(),
+                style: base.clone(),
+            },
+            Inline::Text {
+                text: mark.to_string(),
+                style: TextStyle {
+                    color: red,
+                    ..base.clone()
+                },
+            },
+        ];
+        let text = layout(&emoji, &para, &spans).unwrap();
+        let mut list = DisplayList::new(100.0, 24.0, hex("#ffffff"));
+        text.paint(&mut list, 0.0, 0.0);
+        let colors: Vec<_> = list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Glyphs { face, color, .. } => Some((emoji.face(*face)?.file(), *color)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            colors,
+            [
+                ("NotoColorEmoji.ttf", base.color),
+                ("NotoSans-Regular.ttf", red)
+            ]
+        );
+        for wrap in [OverflowWrap::Normal, OverflowWrap::Anywhere] {
+            for words in [format!("x 👍{mark} y"), format!("xx👍{mark}yy")] {
+                let (text, _) = noto_line(&emoji, &[(&words, false)], false, 1.0, wrap);
+                let at = words.find(mark).unwrap();
+                let line = text.lines.iter().find(|l| l.range.contains(&at)).unwrap();
+                assert!(
+                    line.range.contains(&(at - "👍".len())),
+                    "{words:?} {wrap:?}"
+                );
+                assert!(
+                    line.glyphs(0).any(|(_, _, g, ch)| ch == mark && g.id != 0),
+                    "{words:?} {wrap:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn marks_the_text_face_lacks_or_inside_a_sequence_stay_reported_with_the_emoji() {
+    let opts = Options::new(200.0, Theme::Light);
+    let fonts = with_packs(&[Pack::Emoji]);
+    for text in ["👍\u{20d0}", "👍\u{301}\u{20d0}", "👨\u{301}\u{200d}👩"] {
+        assert_eq!(
+            faces(&fonts, text, style(SANS, 400, false)),
+            ["NotoColorEmoji.ttf"],
+            "{text:?}"
+        );
+        let out = render_markdown(&fonts, &format!("<p>{text}</p>"), &opts).unwrap();
+        let codes: Vec<_> = out.report.warnings.iter().map(|w| w.code).collect();
+        assert_eq!(
+            codes,
+            [sosie_core::github::WarningCode::GlyphMissing],
             "{text:?}"
         );
     }

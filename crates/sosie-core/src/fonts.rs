@@ -623,7 +623,7 @@ impl Face {
             .is_some()
     }
 
-    fn covers_text(&self, c: char) -> bool {
+    pub(crate) fn covers_text(&self, c: char) -> bool {
         use harfrust::unicode::{decompose, Decomposed};
         if self.covers(c) {
             return true;

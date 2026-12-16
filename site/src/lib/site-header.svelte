@@ -9,7 +9,7 @@
     <Icon name="logo" size={22} />sosie
   </a>
   <div class="flex items-center gap-1">
-    <a href={release.repository} aria-label="sosie on GitHub" class="inline-flex size-10 items-center justify-center rounded-[9px] text-fg hover:bg-hairline">
+    <a href={release.repository} aria-label="sosie on GitHub" class="header-icon">
       <Icon name="github" size={20} />
     </a>
     <ThemeToggle />

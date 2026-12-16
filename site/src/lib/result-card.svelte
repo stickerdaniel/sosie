@@ -29,11 +29,11 @@
     {@render header()}
   </div>
   <GuideRule />
-  <div class="relative px-2 py-[7px] min-[900px]:px-[13px] min-[900px]:py-3">
+  <div class="preview-shell">
     <GuideSides />
     <div
       data-render-theme={theme}
-      class="dot-grid flex justify-center rounded-[15px] bg-canvas-muted px-4 py-7 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14"
+      class="preview-panel justify-center px-4 py-7 min-[900px]:px-10 min-[900px]:pt-[52px] min-[900px]:pb-14"
     >
       <picture>
         {#if forced}

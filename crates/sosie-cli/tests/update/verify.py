@@ -163,15 +163,16 @@ def invoke(*args, status=0):
 
 def chain():
     path = exe
+    outs = []
     for args in (["update"], ["resolve", "draft.json", "resolved.json"], ["render", "resolved.json", "preview"]):
-        out = subprocess.run([path, *args], cwd=root, env=env, capture_output=True, text=True, timeout=90)
-        if out.returncode:
-            return out
-    return out
+        outs.append(subprocess.run([path, *args], cwd=root, env=env, capture_output=True, text=True, timeout=90))
+        if outs[-1].returncode:
+            break
+    return outs
 
 
-def verify(version, expected):
-    result = invoke("update")
+def verify(version, expected, result=None):
+    result = result or invoke("update")
     assert result.stdout == f"sosie {version} {exe}\n", result
     assert ".sosie-update" not in result.stderr
     assert requests == expected, requests
@@ -232,42 +233,46 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces ") as h
     verify(old, [lookup, sums(old)])
     assert pair() == before
     print("current: fresh sums, no archive, same files", flush=True)
+    (root / "draft.json").write_text(json.dumps({"repo": "stickerdaniel/sosie-canary", "body": "Hello"}))
+    for args in (["resolve", "draft.json", "resolved.json"], ["render", "resolved.json", "preview"]):
+        assert f"prior fixture image {old}" in invoke(*args, status=1).stderr
+    assert not (root / "resolved.json").exists() and not list(root.glob("preview-*"))
     release = latest
-    verify(latest, [lookup, sums(latest), archive(latest), sums(old)])
+    outs = chain()
+    assert [out.returncode for out in outs] == [0, 0, 0], outs
+    update, resolved, rendered = outs
+    verify(latest, [lookup, sums(latest), archive(latest), sums(old)], update)
+    assert resolved.stdout == "resolved.json\n", resolved
+    assert rendered.stdout == "preview-light.webp\npreview-dark.webp\n", rendered
+    assert invoke("--version").stdout == f"sosie {latest}\n"
     assert exe.read_bytes() == current.read_bytes()
     assert cache.read_bytes() == assets[archive(latest)]
     if windows:
         assert all(windows_owners(exe, cache))
-    assert not (root / "resolved.json").exists()
-    assert not list(root.glob("preview-*"))
-    print(f"{target}: live {old} -> {latest}, no pinned archive", flush=True)
-    before = pair()
-    (root / "draft.json").write_text(json.dumps({"repo": "stickerdaniel/sosie-canary", "body": "Hello"}))
-    out = chain()
-    assert out.returncode == 0 and out.stdout == "preview-light.webp\npreview-dark.webp\n", out
-    assert pair() == before
-    assert requests == [lookup, sums(latest)], requests
-    requests.clear()
     assert json.loads((root / "resolved.json").read_text())["kind"] == "markdown"
     for theme in ("light", "dark"):
         assert (root / f"preview-{theme}.webp").read_bytes()[8:12] == b"WEBP"
     (root / "resolved.json").unlink()
     for image in root.glob("preview-*.webp"):
         image.unlink()
+    print(f"{target}: cold {old} -> {latest}, then resolve and render at one absolute path, two WebP files", flush=True)
+    before = pair()
+    verify(latest, [lookup, sums(latest)])
+    assert pair() == before
     assert (decoy / program).read_bytes() == b"#!/bin/sh\nexit 77\n"
-    print("warm: no archive, same absolute resolve and render, two WebP files", flush=True)
+    print("warm: fresh sums, no archive, same files", flush=True)
 
     fetch_latest = [lookup, sums(latest), archive(latest)]
     upgrade = [*fetch_latest, sums(old)]
     release = old
     rejected(2, [lookup, sums(old), archive(old)])
-    out = chain()
+    out, = chain()
     assert out.returncode == 2 and "downgrade" in out.stderr, out
     assert not (root / "resolved.json").exists() and not list(root.glob("preview-*"))
     requests.clear()
     release = latest
     (root / "draft.json").write_text("{")
-    out = chain()
+    _, out = chain()
     assert out.returncode == 2 and "draft.json" in out.stderr, out
     assert not list(root.glob("preview-*"))
     requests.clear()

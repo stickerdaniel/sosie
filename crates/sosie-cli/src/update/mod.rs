@@ -12,7 +12,7 @@ use platform::{identity, CACHE, EXE};
 
 #[cfg(test)]
 #[path = "../../tests/update/fixture.rs"]
-mod fixture;
+pub(super) mod fixture;
 #[cfg(test)]
 use fixture::rename;
 #[cfg(not(test))]

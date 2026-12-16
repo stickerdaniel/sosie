@@ -419,8 +419,9 @@ test("the footer shows the visitor's current year, also when the build is from a
 test.describe(() => {
   test.use({ baseURL: OFF });
 
-  test("Download PNG saves the render of the shown theme", async ({ page }) => {
+  test("Download PNG shows the hand cursor and saves the render of the shown theme", async ({ page }) => {
     await visit(page, "/", "dark", 1440);
+    await expect(page.getByRole("link", { name: "Download PNG" })).toHaveCSS("cursor", "pointer");
     for (const theme of ["light", "dark"] as const) {
       await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark" }).click();
       const download = page.waitForEvent("download");

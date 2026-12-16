@@ -24,6 +24,7 @@
   import Account from "./account.svelte";
   import { type Account as Session, useAccount } from "./account.svelte.ts";
   import Notices from "./notices.svelte";
+  import Banner from "./banner.svelte";
   import { onSignOut } from "./session.ts";
 
   let { renders, alt }: HeroProps = $props();
@@ -453,24 +454,25 @@
       >
         <Notices />
         {#if notice && account}
-          <div role="status" class="demo-banner bg-accent-muted py-2 pr-2" data-demo-banner="sign-in">
-            <span class="flex min-w-0 flex-1 items-start gap-2.5">
-              <span class="mt-px text-accent"><Icon name="info" /></span>
-              <span class="min-w-0">{notice}</span>
-            </span>
-            <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={account.view.busy} onclick={() => link && signIn(link)}
-              ><Icon name="github" size={14} />Sign in</button
-            >
-          </div>
+          {@const busy = account.view.busy}
+          <Banner icon="info" role="status" class="py-2 pr-2" data-demo-banner="sign-in">
+            {notice}
+            {#snippet action()}
+              <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={busy} onclick={() => link && signIn(link)}
+                ><Icon name="github" size={14} />Sign in</button
+              >
+            {/snippet}
+          </Banner>
         {/if}
         {#if banner?.kind === "fallback" && !limited}
-          <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
-            <span class="text-accent"><Icon name="info" /></span>
-            <span class="min-w-0 flex-1">{fallbackCopy(banner.fallback)}</span>
-            {#if link}
-              <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
-            {/if}
-          </div>
+          <Banner icon="info" data-demo-banner="fallback">
+            {fallbackCopy(banner.fallback)}
+            {#snippet action()}
+              {#if link}
+                <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
+              {/if}
+            {/snippet}
+          </Banner>
         {/if}
 
         <div

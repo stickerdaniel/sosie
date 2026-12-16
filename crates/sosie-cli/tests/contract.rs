@@ -156,7 +156,7 @@ fn global_help_lists_every_command_and_version_prints_the_version() {
     fails(
         &sosie(&dir, &[]),
         2,
-        "sosie: command: missing, one of chart, render, explain, resolve",
+        "sosie: command: missing, one of chart, render, explain, resolve, update",
         "no command",
     );
     fails(
@@ -660,4 +660,37 @@ fn character_references_load_the_same_fonts_as_literal_text() {
             "{theme}"
         );
     }
+}
+
+#[test]
+fn update_takes_no_arguments_and_only_the_standalone_program_can_run_it() {
+    let dir = scratch("update");
+    let global = sosie(&dir, &["--help"]);
+    assert!(text(&global.stdout)
+        .lines()
+        .any(|l| l.starts_with("  update ")));
+    for args in [["update", "--help"], ["help", "update"], ["update", "-h"]] {
+        let out = sosie(&dir, &args);
+        assert!(out.status.success());
+        assert!(text(&out.stdout).starts_with("Usage: sosie update\n\n"));
+        assert!(out.stderr.is_empty());
+    }
+    fails(
+        &sosie(&dir, &["update", "--latest"]),
+        2,
+        "sosie: --latest: unknown option",
+        "update",
+    );
+    fails(
+        &sosie(&dir, &["update", "draft.json"]),
+        2,
+        "sosie: update: takes no arguments",
+        "update",
+    );
+    let out = sosie(&dir, &["update"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("installer"));
+    let e = sosie_cli::run(["update".into()], &mut Vec::new()).unwrap_err();
+    assert_eq!(e.exit_code(), 2);
+    assert!(e.to_string().contains("standalone"));
 }

@@ -209,6 +209,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocation, Error> 
             _ => positionals.push(arg),
         }
     }
+    if command.positionals.is_empty() && !positionals.is_empty() {
+        return Err(usage(Some(command), command.name, "takes no arguments"));
+    }
     if positionals.len() != command.positionals.len() {
         return Err(usage(
             Some(command),
@@ -331,6 +334,7 @@ pub fn run_with(
             "render" => return render_command(&p, stdin, stdout),
             "explain" => explain_command(&p, stdin, stdout),
             "resolve" => resolve_command(&p, stdin, stdout, fetch, clock),
+            "update" => Err(input("update", "run the standalone sosie executable")),
             other => unreachable!("command {other} has no handler"),
         },
     };

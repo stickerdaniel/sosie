@@ -59,7 +59,7 @@ const matches = (path, patterns) => patterns.some((p) => (p.endsWith("/") ? path
 
 export function classify(path) {
   return {
-    rust: !path.startsWith("site/"),
+    rust: !path.startsWith("site/") || path === "site/static/install" || path === "site/static/install.ps1",
     web: matches(path, WEB),
     site: matches(path, SITE) || !matches(path, NOT_SITE),
   };

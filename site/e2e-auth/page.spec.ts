@@ -143,6 +143,26 @@ test.describe("sign-in in the page", () => {
     expect(auth.proxy.auth()).toEqual([]);
   });
 
+  test("a sign-out that loses its tombstone asks to sign out again, with the button below the message on a 200 px screen", async ({ page, context, auth, api }) => {
+    await signIn(page, api);
+    auth.proxy.hold("/auth/logout", "drop");
+    await control(page, "sign-out").dispatchEvent("click");
+    await expect(tab(page)).toHaveAttribute("data-auth-out", "unconfirmed");
+    await context.clearCookies({ name: "sosie_out" });
+    await control(page, "retry").click();
+    const banner = page.locator('[data-auth-banner="out"]');
+    await expect(banner).toContainText("Sign-out is not confirmed in this tab.");
+    for (const { width, height, below } of [
+      { width: 280, height: 221.063, below: false },
+      { width: 200, height: 194.688, below: true },
+    ]) {
+      await page.setViewportSize({ width, height: 844 });
+      const [box, link, button] = await Promise.all([banner.boundingBox(), banner.getByRole("link", { name: "GitHub settings" }).boundingBox(), control(page, "sign-out-again").boundingBox()]);
+      expect(box!.height, `banner height at ${width} px`).toBeCloseTo(height, 0);
+      expect(button!.y >= link!.y + link!.height, `Sign out again below the message at ${width} px`).toBe(below);
+    }
+  });
+
   test("landing URLs that match no stored attempt lose their OAuth parameters and send no exchange", async ({ page, auth }) => {
     const nested = encodeURIComponent("https://example.com/?code=x#discussion_r1");
     for (const query of [`code=c&state=${"a".repeat(32)}`, "code=c", `state=s&state=t`, `state=${"b".repeat(32)}&error=access_denied`]) {

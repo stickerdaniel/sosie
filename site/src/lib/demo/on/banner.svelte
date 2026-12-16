@@ -15,7 +15,7 @@
 </script>
 
 <div {role} class={["demo-banner bg-accent-muted", extra]} {...data}>
-  <span class="flex min-w-0 flex-1 items-start gap-2.5">
+  <span class="flex min-w-6.5 flex-1 items-start gap-2.5">
     <span class="mt-px text-accent"><Icon name={icon} /></span>
     <span class="min-w-0">{@render children()}</span>
   </span>

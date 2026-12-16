@@ -17,6 +17,10 @@ sosie draws issue comments, review threads and whole reviews the way github.com 
 
 ## Install
 
+[Check for the latest stable release before each automated run](docs/install.md#before-each-run).
+
+Interactive installs:
+
 On macOS and Linux:
 
 ```sh
@@ -32,6 +36,33 @@ irm https://sosie.page/install.ps1 | iex
 Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). Checksums, a manual install and a build from source: [docs/install.md](docs/install.md).
 
 ## Quick start
+
+Draw the sample comment in [`examples/comment`](examples/comment). `render` needs no token and no network, so only the download goes online.
+
+In a POSIX shell:
+
+```sh
+curl -fsSL https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json \
+  | sosie render - comment
+```
+
+In PowerShell:
+
+```powershell
+$fixture = "https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json"
+$sample = New-TemporaryFile -ErrorAction Stop
+try {
+    Invoke-WebRequest -UseBasicParsing -Uri $fixture -OutFile $sample.FullName -ErrorAction Stop
+    sosie render $sample.FullName comment
+    if ($LASTEXITCODE -ne 0) { throw "sosie render exited with $LASTEXITCODE" }
+} catch {
+    throw
+} finally {
+    Remove-Item -LiteralPath $sample.FullName
+}
+```
+
+`render` writes `comment-light.webp` and `comment-dark.webp`.
 
 `resolve` reads GitHub with a token in `GH_TOKEN`. With the GitHub CLI signed in, in a POSIX shell:
 

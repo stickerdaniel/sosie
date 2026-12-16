@@ -179,8 +179,12 @@ fn fonts_for(packs: Vec<Pack>) -> Result<Rc<Fonts>, SosieError> {
     Ok(fonts)
 }
 
-fn needed(resolved: &Resolved) -> Result<Vec<Pack>, SosieError> {
-    draw::packs(resolved, &Limits::web()).map_err(drawn)
+fn options(width: f32, theme: Theme) -> Options {
+    Options {
+        dpr: DPR,
+        limits: Limits::web(),
+        ..Options::new(width, theme.into())
+    }
 }
 
 #[wasm_bindgen]
@@ -189,8 +193,18 @@ pub fn text(resolved: &[u8]) -> Result<String, SosieError> {
 }
 
 #[wasm_bindgen]
-pub fn packs(resolved: &[u8]) -> Result<Vec<String>, SosieError> {
-    Ok(needed(&parse(resolved)?)?
+pub fn packs(
+    resolved: &[u8],
+    width: Option<f32>,
+    redraw_width: Option<f32>,
+) -> Result<Vec<String>, SosieError> {
+    let resolved = parse(resolved)?;
+    let limits = Limits::web();
+    let opts = options(width.unwrap_or(limits.max_width), Theme::Light);
+    let redraw = redraw_width.or_else(|| width.is_none().then_some(limits.min_width));
+    let redraw = redraw.map(|w| options(w, Theme::Light));
+    Ok(draw::packs_for(&resolved, &opts, redraw.as_ref())
+        .map_err(drawn)?
         .into_iter()
         .filter_map(Pack::file)
         .map(String::from)
@@ -266,12 +280,8 @@ pub fn render(
     width: f32,
 ) -> Result<Rendered, SosieError> {
     let resolved = parse(resolved)?;
-    let fonts = fonts_for(needed(&resolved)?)?;
-    let opts = Options {
-        dpr: DPR,
-        limits: Limits::web(),
-        ..Options::new(width, theme.into())
-    };
+    let opts = options(width, theme);
+    let fonts = fonts_for(draw::packs_for(&resolved, &opts, None).map_err(drawn)?)?;
     let layout = draw::layout(&resolved, &fonts, &opts).map_err(drawn)?;
     let pixmap = rasterize(&fonts, &layout.list, DPR, &opts.limits).map_err(rastered)?;
     Ok(Rendered {

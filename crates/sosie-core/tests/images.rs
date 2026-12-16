@@ -98,6 +98,24 @@ fn an_image_draws_with_its_bytes_and_falls_back_to_its_alt_text_without() {
 }
 
 #[test]
+fn a_linked_image_directly_inside_a_panel_is_visible_only_when_open() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let html = f.body_html.trim().strip_suffix("</p>").unwrap();
+    let link = &html[html.find("<a ").unwrap()..];
+    let opts = Options {
+        media: loaded(&f),
+        ..Options::new(390.0, Theme::Light)
+    };
+    for (open, images) in [("", 0), (" open", 1)] {
+        let body = format!("<details{open}><summary>Panel</summary>{link}</details>");
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        assert_eq!(drawn(&out).len(), images);
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    }
+}
+
+#[test]
 fn a_broken_image_draws_the_icon_unless_it_has_a_size_attribute() {
     let fonts = all_fonts();
     let f = fixture("f04-image");
@@ -149,6 +167,240 @@ fn a_themed_picture_draws_the_source_of_the_theme_being_drawn() {
     assert!(drawn(&out).is_empty());
 }
 
+#[test]
+fn a_quoted_themed_picture_reports_only_actual_media_loss() {
+    let fonts = all_fonts();
+    let mut f = fixture("i08-themed-picture");
+    f.body_html = format!("<blockquote>\n{}\n</blockquote>", f.body_html);
+    let present = render(&fonts, &f, Theme::Light, loaded(&f));
+    assert!(
+        present.report.warnings.is_empty(),
+        "{:?}",
+        present.report.warnings
+    );
+    assert_eq!(drawn(&present).len(), 1);
+
+    let absent = render(&fonts, &f, Theme::Light, Media::default());
+    assert!(missing(&absent));
+    assert!(absent
+        .report
+        .warnings
+        .iter()
+        .all(|w| w.code == WarningCode::MissingMedia));
+    assert!(drawn(&absent).is_empty());
+}
+
+#[test]
+fn a_themed_picture_fits_the_comment_body_without_growing_past_its_natural_size() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    for theme in [Theme::Light, Theme::Dark] {
+        for (width, expected) in [(294.0, (293.953125, 88.1875)), (454.0, (320.0, 96.0))] {
+            let opts = Options {
+                media: loaded(&f),
+                ..Options::new(width, theme)
+            };
+            let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+            assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+            let image = out.geometry.images[0];
+            let size = (f64::from(image.w), f64::from(image.h));
+            assert_eq!(size, expected, "{theme:?} at {width}");
+        }
+    }
+}
+
+#[test]
+fn themed_pictures_fit_chromiums_table_cells() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let picture = f.body_html.replace('\n', "");
+    let body = |content: &str| format!("<tr><th>heading</th></tr><tr><td>{content}</td></tr>");
+    let head =
+        format!("<tr><th>{picture}</th><th>heading</th></tr><tr><td>left</td><td>right</td></tr>");
+    let pipe = |other: &str| {
+        format!(
+            "<thead><tr><th>heading</th><th>other</th></tr></thead>\
+                 <tbody><tr><td>{picture}</td><td>{other}</td></tr></tbody>"
+        )
+    };
+    let fixed = picture.replace("<img ", "<img height=\"120\" ");
+    let paragraph = body(&format!("<p dir=\"auto\">{picture}</p>"));
+    for (rows, width, expected, overflow) in [
+        (body(&picture), 294.0, (265.984375, 79.796875), false),
+        (head, 294.0, (181.875, 54.5625), false),
+        (pipe("more"), 294.0, (200.40625, 60.125), false),
+        (body(&picture), 454.0, (320.0, 96.0), false),
+        (body(&fixed), 294.0, (266.0, 120.0), false),
+        (paragraph, 294.0, (265.984375, 79.796875), false),
+        (
+            pipe(&"unbreakable".repeat(7)),
+            294.0,
+            (57.078125, 17.125),
+            true,
+        ),
+    ] {
+        let html = format!("<markdown-accessiblity-table><table role=\"table\">{rows}</table></markdown-accessiblity-table>");
+        for theme in [Theme::Light, Theme::Dark] {
+            let opts = Options {
+                media: loaded(&f),
+                ..Options::new(width, theme)
+            };
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            let image = out.geometry.images[0];
+            let size = (f64::from(image.w), f64::from(image.h));
+            assert_eq!(size, expected, "{theme:?} at {width}");
+            let warnings: Vec<_> = out
+                .report
+                .warnings
+                .iter()
+                .map(|w| (w.code, w.element.as_str()))
+                .collect();
+            let clipped = [(WarningCode::OverflowClipped, "table")];
+            assert_eq!(warnings, if overflow { &clipped[..] } else { &[] });
+        }
+    }
+}
+
+#[test]
+fn a_wide_picture_fits_the_table_within_one_decode_and_a_reduced_bitmap_budget() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let wide = fixture("i05-wide");
+    let bytes = pinned(wide.media.values().next().unwrap());
+    let picture = f.body_html.replace('\n', "");
+    let table = format!(
+        "<table><tbody><tr><td>{picture}</td><td><p>{picture}</p></td></tr></tbody></table>"
+    );
+    let html = format!("{table}<blockquote>{table}</blockquote>");
+    let opts = Options {
+        media: with(&f, |_| Some(Fetched::Loaded(bytes.clone().into()))),
+        limits: Limits {
+            max_media_decoded: 1200 * 240 * 4,
+            max_media_retained: 600 * 120 * 4,
+            ..Limits::default()
+        },
+        ..Options::new(294.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    assert_eq!(out.geometry.images.len(), 4);
+}
+
+#[test]
+fn a_later_corrupt_image_does_not_displace_a_picture() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let wide = fixture("i05-wide");
+    let bytes = Arc::<[u8]>::from(pinned(wide.media.values().next().unwrap()));
+    let mut corrupt = pinned(f.media.values().next().unwrap());
+    let crc = corrupt.len() - 13;
+    corrupt[crc] ^= 0xff;
+    let url = "https://camo.githubusercontent.com/broken.png";
+    let media = Media::new(
+        f.media
+            .keys()
+            .chain(wide.media.keys())
+            .map(|u| (u.clone(), Fetched::Loaded(bytes.clone())))
+            .chain([(url.to_string(), Fetched::Loaded(corrupt.into()))]),
+    );
+    let picture = f.body_html.replace('\n', "");
+    let second = f.media.keys().fold(picture.clone(), |html, source| {
+        html.replace(source, wide.media.keys().next().unwrap())
+    });
+    let source = wide.media.keys().next().unwrap();
+    let plain = format!("<a href=\"{source}\"><img src=\"{source}\" width=\"250\"></a>");
+    let full = 1200 * 240 * 4;
+    let half = 600 * 120 * 4;
+    let broken = 320 * 96 * 4;
+    for (next, max_media_decoded, max_media_retained) in [
+        (&second, 2 * full + broken, 2 * half),
+        (&second, 2 * full, full),
+        (&plain, 2 * full + broken, full),
+    ] {
+        let html = format!(
+            "<table><tr><td>{picture}</td></tr><tr><td>{next}</td></tr>\
+             <tr><td><a href=\"{url}\"><img src=\"{url}\" width=\"900\"></a></td></tr></table>"
+        );
+        let opts = Options {
+            media: media.clone(),
+            limits: Limits {
+                max_media_decoded,
+                max_media_retained,
+                ..Limits::default()
+            },
+            ..Options::new(294.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(out.geometry.images.len(), 2, "{max_media_decoded}");
+        assert!((265.0..=266.0).contains(&out.geometry.images[0].w));
+        assert_eq!(out.report.warnings.len(), 1);
+        assert_eq!(out.report.warnings[0].element, "img");
+        assert!(missing(&out));
+    }
+}
+
+#[test]
+fn a_clipped_table_keeps_the_resolution_of_the_visible_picture_area() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let wide = fixture("i05-wide");
+    let bytes = pinned(wide.media.values().next().unwrap());
+    let picture = f.body_html.replace('\n', "");
+    let opts = Options {
+        media: with(&f, |_| Some(Fetched::Loaded(bytes.clone().into()))),
+        ..Options::new(294.0, Theme::Light)
+    };
+    let heading = "W".repeat(96);
+    let one = 1200 * 240 * 4;
+    for body in [picture.clone(), format!("<p>{picture}</p>")] {
+        let html = format!(
+            "<table><tbody><tr><td>{body}</td></tr><tr><th>{heading}</th></tr></tbody></table>"
+        );
+        for (decoded, retained) in [(one, 2 * one), (2 * one, one)] {
+            let opts = Options {
+                limits: Limits {
+                    max_media_decoded: decoded,
+                    max_media_retained: retained,
+                    ..Limits::default()
+                },
+                ..opts.clone()
+            };
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            assert!(!missing(&out), "{decoded} decoded, {retained} retained");
+            assert!(out.geometry.images[0].w > 600.0);
+            assert_eq!(*drawn(&out)[0], decode_media(&bytes, &opts.limits).unwrap());
+        }
+    }
+}
+
+#[test]
+fn two_columns_share_one_decode_but_size_the_picture_independently() {
+    let fonts = all_fonts();
+    let f = fixture("i08-themed-picture");
+    let picture = f.body_html.replace('\n', "");
+    let html = format!(
+        "<table><thead><tr><th>heading</th><th>other</th></tr></thead>\
+         <tbody><tr><td>{picture}</td><td>{picture}</td></tr></tbody></table>"
+    );
+    let opts = Options {
+        media: loaded(&f),
+        limits: Limits {
+            max_media_decoded: 320 * 96 * 4,
+            ..Limits::default()
+        },
+        ..Options::new(294.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let sizes: Vec<_> = out
+        .geometry
+        .images
+        .iter()
+        .map(|r| (f64::from(r.w), f64::from(r.h)))
+        .collect();
+    assert_eq!(sizes, [(126.296875, 37.890625), (112.65625, 33.796875)]);
+}
+
 fn image_rect(key: &str, width: f32) -> Rect {
     let fonts = all_fonts();
     let f = fixture(key);
@@ -168,11 +420,17 @@ fn image_rect(key: &str, width: f32) -> Rect {
 #[test]
 fn an_image_takes_its_attribute_size_and_stays_inside_the_container() {
     let wide = image_rect("i05-wide", 358.0);
-    assert_eq!((wide.w, wide.h), (358.0, 358.0 / 5.0));
+    assert_eq!(
+        (wide.w, wide.h),
+        (358.0, (358.0f32 / 5.0 * 64.0).floor() / 64.0)
+    );
     let natural = image_rect("i02-image-alone", 358.0);
     assert_eq!((natural.w, natural.h), (240.0, 160.0));
     let width = image_rect("i06-raw-width", 358.0);
-    assert_eq!((width.w, width.h), (200.0, 200.0 * 160.0 / 240.0));
+    assert_eq!(
+        (width.w, width.h),
+        (200.0, (200.0f32 * 160.0 / 240.0 * 64.0).floor() / 64.0)
+    );
     let height = image_rect("i07-raw-height", 358.0);
     assert_eq!((height.w, height.h), (75.0, 50.0));
 }
@@ -326,6 +584,29 @@ fn a_refused_image_repeated_spends_no_further_decode() {
     let images = drawn(&out);
     assert_eq!(images.len(), 1);
     assert_eq!((images[0].width, images[0].height), (64, 64));
+}
+
+#[test]
+fn a_closed_panel_in_a_cell_spends_no_media_budget() {
+    let fonts = all_fonts();
+    let f = fixture("f04-image");
+    let opts = Options {
+        media: loaded(&f),
+        ..Options::new(324.0, Theme::Light)
+    };
+    for (open, bytes) in [("", 0), (" open", 64 * 64 * 4)] {
+        let html = format!(
+            "<table><tr><td><details{open}><summary>Image</summary>{}</details></td></tr></table>",
+            f.body_html
+        );
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        assert_eq!(out.media.decoded, bytes);
+        assert_eq!(out.media.retained, bytes);
+        assert_eq!(drawn(&out).len(), usize::from(bytes > 0));
+        let image = out.outcomes.iter().find(|o| o.element == "img").unwrap();
+        assert_eq!(image.dispatch == Dispatch::Hidden, open.is_empty());
+    }
 }
 
 #[test]

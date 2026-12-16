@@ -1,11 +1,12 @@
 use super::canvas::{Canvas, Clip, Region, Solid};
 use super::draw::{premul, Done, Renderer};
 use super::style::{self, Anchor, Paint, Style};
-use crate::fonts::{effective_size, FaceId, FamilyList};
+use crate::fonts::{effective_size, Around, FaceId, FamilyList, ScriptFace};
 use crate::github::html::{Node, NodeId};
 use crate::paint::glyph;
 use crate::shape::{shape, ShapedGlyph};
 use crate::text::Advances;
+use crate::{linebreak, script};
 use tiny_skia::{Path, PathBuilder, Rect, Transform};
 
 pub(super) struct Placed {
@@ -119,6 +120,44 @@ impl Renderer<'_> {
             first.x.get_or_insert(0.0);
             first.y.get_or_insert(0.0);
         }
+        let text: String = chars.iter().map(|ch| ch.c).collect();
+        let scripts = script::resolve(&text);
+        self.fonts.want(&text, &scripts);
+        let mut selected = Vec::with_capacity(chars.len());
+        let mut previous = None;
+        let mut stack = None;
+        for bounds in linebreak::grapheme_boundaries(&text).windows(2) {
+            let start = bounds[0];
+            let cluster = &text[start..bounds[1]];
+            let index = chars[selected.len()].style;
+            let st = &styles[index];
+            if !matches!(stack, Some((i, _, _)) if i == index) {
+                let families = FamilyList::parse(&st.family);
+                let primary = self.fonts.primary(&families, st.weight, st.italic);
+                stack = Some((index, families, primary));
+            }
+            let (_, families, primary) = stack.as_ref().unwrap();
+            let code = scripts[start];
+            let face = if cluster == " " {
+                *primary
+            } else {
+                self.fonts.select(
+                    *primary,
+                    families,
+                    st.weight,
+                    st.italic,
+                    cluster,
+                    Around {
+                        script: ScriptFace::of(code).map(ScriptFace::family),
+                        previous: previous.unwrap_or(*primary),
+                    },
+                )
+            };
+            previous = Some(face);
+            for (offset, _) in cluster.char_indices() {
+                selected.push((start + offset, face, code));
+            }
+        }
         let mut glyphs = Vec::new();
         let mut owner = Vec::new();
         let mut chunks: Vec<(usize, f32, Anchor)> = Vec::new();
@@ -135,19 +174,7 @@ impl Renderer<'_> {
             pen_x += ch.dx.unwrap_or(0.0);
             pen_y += ch.dy.unwrap_or(0.0);
             let st = &styles[ch.style];
-            let families = FamilyList::parse(&st.family);
-            let primary = self.fonts.primary(&families, st.weight, st.italic);
-            let face_of = |c: char| {
-                let mut buf = [0u8; 4];
-                self.fonts.select(
-                    primary,
-                    &families,
-                    st.weight,
-                    st.italic,
-                    c.encode_utf8(&mut buf),
-                )
-            };
-            let face = face_of(ch.c);
+            let (start, face, code) = selected[i];
             let mut j = i + 1;
             while j < chars.len() {
                 let n = &chars[j];
@@ -156,27 +183,27 @@ impl Renderer<'_> {
                     || n.y.is_some()
                     || n.dx.is_some()
                     || n.dy.is_some()
-                    || face_of(n.c) != face
+                    || selected[j].1 != face
+                    || selected[j].2 != code
                 {
                     break;
                 }
                 j += 1;
             }
-            let text: String = chars[i..j].iter().map(|c| c.c).collect();
-            let starts: Vec<usize> = text.char_indices().map(|(b, _)| b).collect();
+            let end = selected.get(j).map_or(text.len(), |s| s.0);
             shaped.clear();
             shape(
                 self.fonts.expect(face),
-                &text,
+                &text[start..end],
                 st.size,
                 Advances::FreeType,
                 false,
-                None,
+                script::hb_script(code),
                 &mut shaped,
             );
             for g in &shaped {
-                let k = starts
-                    .partition_point(|&b| b <= g.cluster as usize)
+                let k = selected[i..j]
+                    .partition_point(|&(b, _, _)| b <= start + g.cluster as usize)
                     .saturating_sub(1);
                 glyphs.push(Placed {
                     face,

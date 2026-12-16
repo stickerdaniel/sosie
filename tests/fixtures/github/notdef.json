@@ -1,0 +1,135 @@
+{
+  "source": "CSS.getPlatformFontsForNode for each sample in a <p> with GitHub's font stack at 14px: Chromium 141.0.7390.37 in sosie-ref:stage0 and Google Chrome 158.0.8127.108 on macOS 27.2, on 2026-12-12, probe scratch/issue-260/pua/fonts2.mjs. stage0 holds only the pinned fonts, so every sample stays in Noto Sans there. macosInk counts canvas pixels with alpha above 0 and macosWidth is the measureText width at 24px in the same stack in Chrome 158, probe scratch/issue-260/pua/ink.mjs. I classified a sample as a box only if it used .SF NS alone and matched both metrics of the .notdef rectangle: 572 pixels and 24.0703125 px for U+0378, U+E000, U+FDD0 and U+F0000. Latin and U+F8FF also used .SF NS, but their metrics differed: 413 pixels and 50.90625 px for Latin, 215 pixels and 16.78125 px for the Apple logo.",
+  "primary": ".SF NS (.SFNS-Regular)",
+  "box": {
+    "ink": 572,
+    "width": 24.0703125
+  },
+  "samples": [
+    {
+      "id": "thai",
+      "text": "ภาษาไทย",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x7"
+      ],
+      "macos": [
+        ".ThonburiUI (.ThonburiUI-Regular) x7"
+      ],
+      "script": "Thai",
+      "macosInk": 825,
+      "macosWidth": 97.1898193359375
+    },
+    {
+      "id": "bengali",
+      "text": "বাংলা",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x5"
+      ],
+      "macos": [
+        ".SF Bangla (.SFBangla-Regular_opsz110000_wght) x5"
+      ],
+      "script": "Bengali",
+      "macosInk": 546,
+      "macosWidth": 55.645050048828125
+    },
+    {
+      "id": "devanagari",
+      "text": "हिन्दी",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x6"
+      ],
+      "macos": [
+        ".SF Devanagari (.SFDevanagari-Regular_opsz110000_wght) x5"
+      ],
+      "script": "Devanagari",
+      "macosInk": 573,
+      "macosWidth": 44.39561462402344
+    },
+    {
+      "id": "khmer",
+      "text": "ខ្មែរ",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x5"
+      ],
+      "macos": [
+        "Khmer Sangam MN (KhmerSangamMN) x4"
+      ],
+      "script": "Khmer",
+      "macosInk": 378,
+      "macosWidth": 32.49609375
+    },
+    {
+      "id": "latin",
+      "text": "Latin",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x5"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x5"
+      ],
+      "macosInk": 413,
+      "macosWidth": 50.90625
+    },
+    {
+      "id": "unassigned_0378",
+      "text": "͸",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
+    },
+    {
+      "id": "private_use_e000",
+      "text": "",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
+    },
+    {
+      "id": "noncharacter_fdd0",
+      "text": "﷐",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
+    },
+    {
+      "id": "private_use_f8ff",
+      "text": "",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ],
+      "script": "Unknown",
+      "macosInk": 215,
+      "macosWidth": 16.78125
+    },
+    {
+      "id": "private_use_f0000",
+      "text": "󰀀",
+      "stage0": [
+        "Noto Sans (NotoSans-Regular) x1"
+      ],
+      "macos": [
+        ".SF NS (.SFNS-Regular) x1"
+      ],
+      "macosInk": 572,
+      "macosWidth": 24.0703125
+    }
+  ]
+}

@@ -11,6 +11,7 @@ pub mod reactions;
 pub mod review;
 #[rustfmt::skip]
 mod rules;
+mod skip_ink;
 mod soft_wrap;
 pub mod time;
 pub mod warning;

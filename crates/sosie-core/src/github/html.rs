@@ -37,6 +37,13 @@ impl Tree {
         &self.children[id]
     }
 
+    pub fn summary(&self, details: NodeId) -> Option<NodeId> {
+        self.children(details)
+            .iter()
+            .copied()
+            .find(|&k| self.name(k) == Some("summary"))
+    }
+
     pub fn parent(&self, id: NodeId) -> Option<NodeId> {
         self.parents[id]
     }

@@ -1,10 +1,10 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::Deserialize;
-use sosie_core::github::code::{text_of, CodeRow, RowKind, Suggestion};
+use sosie_core::github::code::{CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{render_review, DiffRow, Event, Person, Review, Side, Thread};
 use sosie_core::github::{self, Instant, Options, Origin};
-use sosie_core::{encode, rasterize, Fonts, Format, Limits, Pack, Theme};
+use sosie_core::{encode, rasterize, Fonts, Format, Pack, Theme};
 use std::error::Error;
 use std::path::Path;
 
@@ -99,39 +99,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => return Err("usage: review <resolved.json> <out-prefix> [--format png]".into()),
     };
     let r: Resolved = serde_json::from_slice(&std::fs::read(input)?)?;
-    let limits = Limits::default();
-    let depth = limits.max_nesting;
-    let mut text = format!("{} {}", r.author.login, r.author.badges.join(" "));
-    for t in &r.threads {
-        text.push(' ');
-        text.push_str(&t.path);
-        text.push(' ');
-        text.push_str(&github::body_text(&t.body.html, depth));
-        for row in t.rows.iter().chain(t.suggestions.iter().flatten()) {
-            text.push(' ');
-            text.push_str(&text_of(&row.html, depth).unwrap_or_default());
-        }
-    }
-    if let Some(b) = &r.body {
-        text.push(' ');
-        text.push_str(&github::body_text(&b.html, depth));
-    }
-    let mut packs = Pack::needed_by(&text);
-    let bodies = r.body.iter().chain(r.threads.iter().map(|t| &t.body));
-    let rows = r
-        .threads
-        .iter()
-        .flat_map(|t| t.rows.iter().chain(t.suggestions.iter().flatten()));
-    let styled = bodies
-        .map(|b| &b.html)
-        .chain(rows.map(|row| &row.html))
-        .flat_map(|html| github::style_packs(html, depth));
-    for pack in styled {
-        if !packs.contains(pack) {
-            packs.push(*pack);
-        }
-    }
-    let fonts = fonts_for(packs)?;
     let avatar = r
         .author
         .avatar
@@ -220,11 +187,30 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         Origin::Posted
     };
+    let mut options = Options {
+        origin,
+        ..Options::new(WIDTH, Theme::Light)
+    };
+    let preflight = Fonts::preflight();
+    render_review(&preflight, &review, &options)?;
+    let mut packs = preflight.wanted();
+    let bodies = r.body.iter().chain(r.threads.iter().map(|t| &t.body));
+    let rows = r
+        .threads
+        .iter()
+        .flat_map(|t| t.rows.iter().chain(t.suggestions.iter().flatten()));
+    let styled = bodies
+        .map(|b| &b.html)
+        .chain(rows.map(|row| &row.html))
+        .flat_map(|html| github::style_packs(html, options.limits.max_nesting));
+    for pack in styled {
+        if !packs.contains(pack) {
+            packs.push(*pack);
+        }
+    }
+    let fonts = fonts_for(packs)?;
     for (theme, name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
-        let options = Options {
-            origin,
-            ..Options::new(WIDTH, theme)
-        };
+        options.theme = theme;
         let out = render_review(&fonts, &review, &options)?;
         let pixmap = rasterize(&fonts, &out.list, options.dpr, &options.limits)?;
         let path = format!("{prefix}-{name}.{}", format.extension());

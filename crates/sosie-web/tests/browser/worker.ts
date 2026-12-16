@@ -7,8 +7,8 @@ const FORMATS: Record<FormatName, Format> = { png: Format.Png, webp: Format.Webp
 const ready = init({ module_or_path: "/pkg/sosie_web_bg.wasm" });
 const registered = new Set<string>();
 
-async function load(resolved: Uint8Array): Promise<string[]> {
-  const files = packs(resolved);
+async function load(resolved: Uint8Array, width: number): Promise<string[]> {
+  const files = packs(resolved, width);
   for (const file of files) {
     if (registered.has(file)) continue;
     const url = `/${file.endsWith(".dict") ? "dictionaries" : "fonts"}/${file}`;
@@ -29,7 +29,7 @@ async function run(job: Job): Promise<Outcome> {
   try {
     await ready;
     const input = new TextEncoder().encode(job.input);
-    const files = job.kind === "render" && job.packs === "load" ? await load(input) : [];
+    const files = job.kind === "render" && job.packs === "load" ? await load(input, job.width) : [];
     const start = performance.now();
     let image: Uint8Array;
     let warnings: Warning[] = [];

@@ -9,6 +9,7 @@ const LINK = "link" in COMMENT.input ? COMMENT.input.link : "";
 
 const tab = (page: Page) => page.locator("[data-auth-tab]");
 const control = (page: Page, name: string) => page.locator(`[data-auth="${name}"]`);
+const authorizations = (auth: Servers) => auth.stub.calls.filter((call) => call === "GET /login/oauth/authorize");
 const held = (page: Page) => page.evaluate(async () => (await navigator.locks.query()).held?.length ?? 0);
 
 async function open(page: Page, path = "/"): Promise<void> {
@@ -49,12 +50,13 @@ test.describe("sign-in states in the page", () => {
     await open(page);
     await refused(page, api);
     await control(page, "sign-in").click();
-    await expect.poll(() => auth.stub.calls.filter((call) => call === "GET /login/oauth/authorize").length).toBe(1);
+    await expect.poll(() => authorizations(auth)).toHaveLength(1);
     await expect(tab(page)).toHaveAttribute("data-auth-busy", "false");
     await expect(control(page, "sign-in")).toBeEnabled();
     expect(await held(page)).toBe(0);
     await control(page, "sign-in").click();
-    await expect.poll(() => auth.proxy.count("/auth/config")).toBe(2);
+    await expect.poll(() => authorizations(auth)).toHaveLength(2);
+    expect(auth.proxy.count("/auth/config")).toBe(2);
     expect(auth.proxy.count("/auth/session")).toBe(0);
   });
 
@@ -73,7 +75,7 @@ test.describe("sign-in states in the page", () => {
     await landed(page);
     await expect(tab(page)).toHaveAttribute("data-auth-tab", "signed-in");
     expect(auth.proxy.count("/auth/config")).toBe(1);
-    expect(auth.stub.calls.filter((call) => call === "GET /login/oauth/authorize")).toHaveLength(1);
+    expect(authorizations(auth)).toHaveLength(1);
   });
 
   test("a failed exchange leaves no session, shows the notice, and a new click signs in", async ({ page, context, auth, api }) => {

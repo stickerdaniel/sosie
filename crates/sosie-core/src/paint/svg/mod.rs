@@ -30,12 +30,13 @@ pub(crate) struct Svg {
 pub(crate) struct Intrinsic {
     pub width: Option<f32>,
     pub height: Option<f32>,
-    pub ratio: Option<f32>,
+    pub ratio: Option<(f64, f64)>,
 }
 
 impl Intrinsic {
     pub fn size(&self, avail: f32) -> (f32, f32) {
-        match (self.width, self.height, self.ratio) {
+        let ratio = self.ratio.map(|(w, h)| (w / h) as f32);
+        match (self.width, self.height, ratio) {
             (Some(w), Some(h), _) => (w, h),
             (Some(w), None, Some(r)) => (w, w / r),
             (None, Some(h), Some(r)) => (h * r, h),
@@ -114,8 +115,8 @@ fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
         .and_then(|v| v.split_ascii_whitespace().next())
         == Some("none");
     let ratio = match (width, height, view_box(tree, root)) {
-        (Some(w), Some(h), _) if h > 0.0 => Some(w / h),
-        (_, _, Some(vb)) if !stretched => Some(vb[2] / vb[3]),
+        (Some(w), Some(h), _) if w > 0.0 && h > 0.0 => Some((f64::from(w), f64::from(h))),
+        (_, _, Some(vb)) if !stretched => Some((f64::from(vb[2]), f64::from(vb[3]))),
         _ => None,
     };
     Intrinsic {

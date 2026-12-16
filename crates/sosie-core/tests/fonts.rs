@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use sosie_core::github::markdown::Options;
 use sosie_core::github::render_markdown;
 use sosie_core::{
-    layout, Advances, Direction, DisplayList, FamilyList, FontError, Fonts, Inline, Item,
+    layout, Advances, Direction, DisplayList, Family, FamilyList, FontError, Fonts, Inline, Item,
     OverflowWrap, Pack, Paragraph, TextStyle, Theme, WhiteSpace, WordBreak,
 };
 
@@ -88,18 +88,13 @@ fn lock_file_pins_every_shipped_face() {
             .unwrap_or_else(|err| panic!("{}: {err}", e.file));
         assert_eq!(format!("{pack:?}").to_lowercase(), e.pack, "{}", e.file);
     }
-    for pack in [
-        Pack::Core,
-        Pack::Emoji,
-        Pack::Cjk,
-        Pack::Arabic,
-        Pack::Hebrew,
-        Pack::MonoItalic,
-        Pack::MonoBoldItalic,
-    ] {
+    let font_packs = Pack::LAZY
+        .into_iter()
+        .filter(|p| p.asset().is_some_and(|a| a.starts_with("assets/fonts/")));
+    for pack in std::iter::once(Pack::Core).chain(font_packs) {
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.fonts.len(), 12);
+    assert_eq!(lock.fonts.len(), 20);
 }
 
 #[derive(Deserialize)]
@@ -134,7 +129,7 @@ fn dictionary_lock_pins_every_shipped_word_list() {
         assert_eq!(pack.file(), Some(e.file.as_str()));
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.dictionaries.len(), 2);
+    assert_eq!(lock.dictionaries.len(), 4);
 }
 
 #[test]
@@ -227,6 +222,374 @@ fn characters_fall_back_per_cluster_in_chromium_order() {
         faces(&fonts, "Привет", style(MONO, 400, false)),
         ["LiberationMono-Regular.ttf"]
     );
+}
+
+#[test]
+fn keycaps_and_vs16_request_the_faces_they_draw_with() {
+    let all = all_fonts();
+    for (text, packs, face) in [
+        (
+            "ក\u{fe0f}",
+            &[Pack::KhmerWords, Pack::Khmer][..],
+            "NotoSansKhmer-Regular.ttf",
+        ),
+        ("A\u{fe0f}", &[], "NotoSans-Regular.ttf"),
+        ("©️", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+        ("⚠️", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+        ("1️⃣", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+        (
+            "0\u{fe0f}\u{1f3fd}\u{20e3}",
+            &[Pack::Emoji],
+            "NotoColorEmoji.ttf",
+        ),
+        ("1\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        ("#\u{fe0e}\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        ("*\u{20e3}\u{fe0f}", &[], "NotoSans-Regular.ttf"),
+        ("A\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        ("0\u{301}\u{fe0f}\u{20e3}", &[], "NotoSans-Regular.ttf"),
+        (
+            "\u{600}\u{20e3}\u{fe0f}",
+            &[Pack::Arabic],
+            "NotoSans-Regular.ttf",
+        ),
+        ("\u{20e3}", &[Pack::Emoji], "NotoColorEmoji.ttf"),
+    ] {
+        assert_eq!(Pack::needed_by(text), packs, "{text:?}");
+        for fonts in [&all, &with_packs(packs)] {
+            assert_eq!(
+                faces(fonts, text, style(SANS, 400, false)),
+                [face],
+                "{text:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
+    let opts = Options::new(454.0, Theme::Light);
+    let draw = |html: &str| {
+        let preflight = Fonts::preflight();
+        render_markdown(&preflight, html, &opts).unwrap();
+        let mut packs = preflight.wanted();
+        packs.extend(sosie_core::github::style_packs(
+            html,
+            opts.limits.max_nesting,
+        ));
+        let fonts = with_packs(&packs);
+        let out = render_markdown(&fonts, html, &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{html}");
+        let glyphs: Vec<_> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Glyphs { face, glyphs, .. } => {
+                    Some((fonts.face(*face)?.file(), glyphs.len()))
+                }
+                _ => None,
+            })
+            .collect();
+        let pixels = sosie_core::rasterize(&fonts, &out.list, opts.dpr, &opts.limits).unwrap();
+        (glyphs, pixels)
+    };
+    for tag in ["code", "em"] {
+        let mark = format!("<{tag}>&#x20E3;</{tag}>");
+        for prefix in ["x ", "x"] {
+            let (glyphs, _) = draw(&format!("<p>{prefix}{mark}</p>"));
+            assert_eq!(glyphs.last(), Some(&("NotoColorEmoji.ttf", 1)));
+        }
+        let (glyphs, plain) = draw(&format!("<p>0{mark}</p>"));
+        assert_eq!(
+            glyphs,
+            [("NotoSans-Regular.ttf", 1), ("NotoColorEmoji.ttf", 1)],
+            "{tag}"
+        );
+        let (_, vs15) = draw(&format!("<p>0&#xFE0E;{mark}</p>"));
+        assert!(plain == vs15, "{tag}");
+    }
+    let (glyphs, _) = draw(
+        r#"<div class="highlight highlight-text-restructuredtext"><pre>*<span class="pl-mi">&#x20E3;italic</span>*</pre></div>"#,
+    );
+    assert!(glyphs.contains(&("NotoColorEmoji.ttf", 1)));
+    assert!(glyphs.contains(&("LiberationMono-Italic.ttf", 6)));
+}
+
+#[test]
+fn vs15_separates_the_keycap_digit_from_the_emoji_modifier_and_mark() {
+    let fonts = with_packs(&[Pack::Emoji]);
+    let draw = |text| faces(&fonts, text, style(SANS, 400, false));
+    assert_eq!(draw("0\u{1f3fd}\u{20e3}"), ["NotoSans-Regular.ttf"]);
+    assert_eq!(
+        draw("0\u{fe0e}\u{1f3fd}\u{20e3}"),
+        ["NotoSans-Regular.ttf", "NotoColorEmoji.ttf"]
+    );
+}
+
+#[test]
+fn an_interrupted_keycap_keeps_the_emoji_digit_and_a_text_mark() {
+    for text in ["0\u{fe0f}\u{34f}\u{20e3}", "0\u{fe0f}\u{301}\u{20e3}"] {
+        let fonts = with_packs(&Pack::needed_by(text));
+        assert_eq!(
+            faces(&fonts, text, style(SANS, 400, false)),
+            ["NotoColorEmoji.ttf", "NotoSans-Regular.ttf"],
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn vs16_keeps_the_warning_sign_in_emoji_after_a_grapheme_prefix() {
+    let text = "\u{0d4e}⚠️";
+    let packs = Pack::needed_by(text);
+    assert_eq!(packs, [Pack::Emoji]);
+    assert_eq!(
+        faces(&with_packs(&packs), text, style(SANS, 400, false)),
+        ["NotoSans-Regular.ttf", "NotoColorEmoji.ttf"]
+    );
+}
+
+fn khmer_line(text: &str) -> sosie_core::TextLayout {
+    let fonts = all_fonts();
+    let style = TextStyle {
+        size: 16.0,
+        line_height: 24.0,
+        ..style(SANS, 400, false)
+    };
+    let para = Paragraph {
+        width: 72.0,
+        strut: style.clone(),
+        overflow_wrap: OverflowWrap::Normal,
+        word_break: WordBreak::Normal,
+        direction: Direction::Ltr,
+        dpr: 1.0,
+        advances: Advances::FreeType,
+    };
+    let text = Inline::Text {
+        text: text.into(),
+        style,
+    };
+    layout(&fonts, &para, &[text]).unwrap()
+}
+
+fn check_minus(fonts: &Fonts, stack: &str, text: &str, expected: Family, width: f32) {
+    let style = style(stack, 400, false);
+    let para = Paragraph {
+        width: 454.0,
+        strut: style.clone(),
+        overflow_wrap: OverflowWrap::Anywhere,
+        word_break: WordBreak::Normal,
+        direction: Direction::Auto,
+        dpr: 2.0,
+        advances: Advances::FreeType,
+    };
+    let inline = Inline::Text {
+        text: text.into(),
+        style,
+    };
+    let result = layout(fonts, &para, &[inline]).unwrap();
+    assert!(result.warnings.is_empty());
+    assert_eq!(result.lines.len(), 1);
+    let line = &result.lines[0];
+    let minus = ['−', '\u{301}', '\u{341}'];
+    let mut count = 0;
+    for (face, _, glyph, ch) in line.glyphs(0) {
+        assert_ne!(glyph.id, 0, "{text:?} in {stack}");
+        if minus.contains(&ch) {
+            assert_eq!(
+                fonts.face(face).unwrap().family(),
+                expected,
+                "{text:?} in {stack}"
+            );
+            count += 1;
+        }
+    }
+    assert_eq!(count, text.matches(minus).count(), "{text:?} in {stack}");
+    assert!(
+        (line.ink_width - width).abs() <= 1.0 / 64.0,
+        "{text:?} in {stack}: {} vs {width}",
+        line.ink_width
+    );
+}
+
+#[test]
+fn minus_respects_the_first_named_cjk_position_after_sans_serif() {
+    use Family::{LiberationMono, NotoSansBengali, NotoSansCjk};
+    let all = all_fonts();
+    let bengali = (NotoSansBengali, 40.453125);
+    let cjk = (NotoSansCjk, 39.9375);
+    let mono = (LiberationMono, 40.5625);
+    for (stack, plain, acute) in [
+        ("sans-serif, monospace, Noto Sans CJK JP", mono, mono),
+        ("sans-serif, Noto Sans CJK JP, monospace", cjk, cjk),
+        (
+            "sans-serif, Noto Sans Bengali, Noto Sans CJK JP",
+            bengali,
+            cjk,
+        ),
+        ("sans-serif, Noto Sans CJK JP, Noto Sans Bengali", cjk, cjk),
+        ("sans-serif, monospace", mono, mono),
+        ("sans-serif", bengali, cjk),
+        ("Noto Sans, Noto Sans CJK JP, Noto Color Emoji", cjk, cjk),
+        (
+            "Noto Sans, Noto Sans Bengali, Noto Sans CJK JP",
+            bengali,
+            cjk,
+        ),
+        ("Noto Sans CJK JP, monospace", cjk, cjk),
+        (MONO, mono, mono),
+    ] {
+        for (minus, (family, width)) in [("−", plain), ("−\u{301}", acute), ("−\u{341}", acute)]
+        {
+            check_minus(&all, stack, &format!("{minus}বাংলা"), family, width);
+        }
+    }
+    let only = with_packs(&Pack::needed_by("−বাংলা"));
+    let stack = "sans-serif, Noto Sans CJK JP, monospace";
+    check_minus(&only, stack, "−বাংলা", LiberationMono, 40.5625);
+    check_minus(
+        &only,
+        "sans-serif, Noto Sans CJK JP",
+        "−বাংলা",
+        NotoSansBengali,
+        40.453125,
+    );
+    check_minus(&only, SANS, "−\u{301}বাংলা", LiberationMono, 40.5625);
+}
+
+#[test]
+fn minus_stacks_can_differ_despite_equal_expanded_families() {
+    for (a, b) in [
+        (
+            "sans-serif",
+            "Noto Sans, Noto Sans CJK JP, Noto Color Emoji",
+        ),
+        (
+            "sans-serif, monospace, Noto Sans CJK JP",
+            "sans-serif, Noto Sans CJK JP, monospace",
+        ),
+        (
+            "sans-serif, Noto Sans Bengali, Noto Sans CJK JP",
+            "sans-serif, Noto Sans CJK JP, Noto Sans Bengali",
+        ),
+    ] {
+        let (a, b) = (style(a, 400, false), style(b, 400, false));
+        assert_eq!(a.family.families(), b.family.families());
+        assert_ne!(a, b);
+    }
+    assert_eq!(
+        FamilyList::parse("sans-serif, Noto Sans CJK JP, monospace"),
+        FamilyList::parse("sans-serif, Noto Sans CJK JP, monospace, Noto Sans CJK JP")
+    );
+}
+
+#[test]
+fn only_an_exact_acute_minus_requests_cjk() {
+    for text in ["−\u{300}", "−\u{301}\u{300}", "+\u{301}", "বাংলা"] {
+        assert!(!Pack::needed_by(text).contains(&Pack::Cjk), "{text:?}");
+    }
+    for minus in ["−\u{301}", "−\u{341}"] {
+        assert_eq!(Pack::needed_by(minus), [Pack::Cjk, Pack::Bengali]);
+    }
+    let plain = with_packs(&[Pack::Bengali]);
+    let mixed = with_packs(&Pack::needed_by("−\u{301}"));
+    for (text, old_width, cjk_width) in [
+        ("−", 8.288, 7.78125),
+        ("A−B", 26.334, 25.828125),
+        ("1−2", 24.304, 23.796875),
+    ] {
+        assert_eq!(Pack::needed_by(text), [Pack::Bengali]);
+        check_minus(&plain, SANS, text, Family::NotoSansBengali, old_width);
+        check_minus(&mixed, SANS, text, Family::NotoSansCjk, cjk_width);
+    }
+}
+
+#[test]
+fn minus_keeps_its_face_and_pixels_when_another_paragraph_loads_cjk() {
+    use Family::{NotoSansBengali, NotoSansCjk, NotoSansDevanagari, NotoSansTamil};
+    let all = all_fonts();
+    let mut requested = std::collections::HashMap::new();
+    for (text, family, width) in [
+        ("−বাংলা", NotoSansBengali, 40.453125),
+        ("বাংলা−", NotoSansBengali, 40.453125),
+        ("−अ", NotoSansDevanagari, 18.421875),
+        ("अ−", NotoSansDevanagari, 18.421875),
+        ("−அ", NotoSansTamil, 23.703125),
+        ("அ−", NotoSansTamil, 23.703125),
+        ("−\u{301}", NotoSansCjk, 7.78125),
+        ("−\u{341}", NotoSansCjk, 7.78125),
+        ("−\u{301}বাংলা", NotoSansCjk, 39.9375),
+        ("বাংলা−\u{301}", NotoSansCjk, 39.9375),
+        ("−\u{341}বাংলা", NotoSansCjk, 39.9375),
+        ("বাংলা−\u{341}", NotoSansCjk, 39.9375),
+    ] {
+        for theme in [Theme::Light, Theme::Dark] {
+            let opts = Options::new(200.0, theme);
+            let mut first = None;
+            for tail in [
+                "",
+                "<p>漢</p>",
+                "<p>−\u{301}</p>",
+                "<p>−\u{341}</p>",
+                "<p>−\u{301}</p><p>漢</p>",
+                "<p>−\u{341}</p><p>漢</p>",
+            ] {
+                let html = format!("<p>{text}</p>{tail}");
+                let preflight = Fonts::preflight();
+                render_markdown(&preflight, &html, &opts).unwrap();
+                let packs = preflight.wanted();
+                let only = requested
+                    .entry(packs.clone())
+                    .or_insert_with(|| with_packs(&packs));
+                for fonts in [&*only, &all] {
+                    check_minus(fonts, SANS, text, family, width);
+                    let out = render_markdown(fonts, &html, &opts).unwrap();
+                    assert!(out.report.warnings.is_empty(), "{html}");
+                    let line = &out.geometry.texts[0].lines[0];
+                    assert_eq!(line.text, text);
+                    assert!(
+                        (line.width - width).abs() <= 1.0 / 64.0,
+                        "{html}: {}",
+                        line.width
+                    );
+                    let pixels =
+                        sosie_core::rasterize(fonts, &out.list, opts.dpr, &opts.limits).unwrap();
+                    let crop = &pixels.rgba[..400 * 42 * 4];
+                    assert!(
+                        first.get_or_insert_with(|| crop.to_vec()) == crop,
+                        "{html} {theme:?} {packs:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_armenian_full_stop_with_an_acute_keeps_its_face_with_georgian_loaded() {
+    let text = "։\u{301}";
+    for input in [text, "։\u{301}\nქართული"] {
+        let fonts = with_packs(&Pack::needed_by(input));
+        assert_eq!(
+            faces(&fonts, text, style(SANS, 400, false)),
+            ["NotoSans-Regular.ttf"]
+        );
+    }
+}
+
+#[test]
+fn khmer_with_an_acute_and_thai_fit_on_one_line_like_chromium() {
+    let t = khmer_line("ក\u{301}ภาษาไทย");
+    assert_eq!(t.lines.len(), 1);
+    assert!((t.lines[0].ink_width - 66.59375).abs() <= 1.0 / 64.0);
+}
+
+#[test]
+fn khmer_with_vs16_and_thai_fit_on_one_line_like_chromium() {
+    let t = khmer_line("ក\u{fe0f}ภาษาไทย");
+    assert_eq!(t.lines.len(), 1);
+    assert!((t.lines[0].ink_width - 67.171875).abs() <= 1.0 / 64.0);
+    assert!(t.lines[0].glyphs(0).all(|(_, _, glyph, _)| glyph.id != 0));
 }
 
 #[test]

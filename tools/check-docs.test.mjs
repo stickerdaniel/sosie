@@ -198,53 +198,33 @@ test("reports a README image outside the checked outputs and the banner", () => 
   ]);
 });
 
-const crates = {
+const installation = {
   "Cargo.toml": '[workspace.package]\nversion = "1.2.4"\nrepository = "https://github.com/o/r"\n',
+  "README.md": "## Install\n\n```sh\ncurl -fsSL https://sosie.page/install | sh\n```\n\n```powershell\nirm https://sosie.page/install.ps1 | iex\n```\n",
+  "docs/install.md": "[release](https://github.com/o/r/releases/latest)\n",
 };
 
-test("accepts the short-URL install line for the linked release", () => {
-  const root = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
-  assert.deepEqual(install(root), []);
+test("installation follows the latest release and ignores hidden examples", () => {
+  const guide = installation["docs/install.md"] + '<!-- --version 1.2.3 -->\n```sh\ncargo install --git https://sosie.page/git --tag "$tag" --locked\n```\n';
+  assert.deepEqual(install(repo({ ...installation, "docs/install.md": guide })), []);
+  for (const hidden of ["<!--" + guide, guide.replace("github.com", "github-com")]) {
+    assert.deepEqual(install(repo({ ...installation, "docs/install.md": hidden })), ["docs/install.md: lacks a link to https://github.com/o/r/releases/latest"]);
+  }
 });
 
-test("reports an install page without a release link", () => {
-  const root = repo({ ...crates, "docs/install.md": "```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
-  assert.deepEqual(install(root), ["docs/install.md: lacks a link to a release of https://github.com/o/r"]);
-  const typo = repo({ ...crates, "docs/install.md": "[release](https://github-com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
-  assert.deepEqual(install(typo), ["docs/install.md: lacks a link to a release of https://github.com/o/r"]);
+test("reports fixed versions even alongside the latest commands", () => {
+  for (const doc of ["README.md", "docs/install.md"]) {
+    for (const pin of ["--version 1.2.3", "--version=v1.2.3", "SOSIE_VERSION=1.2.3", "--tag v1.2.3", "sosie-1.2.3-darwin-arm64.tar.gz", "/releases/tag/v1.2.3"]) {
+      const root = repo({ ...installation, [doc]: installation[doc] + "\n`" + pin + "`\n" });
+      assert.deepEqual(install(root), [`${doc}: use the latest release instead of a fixed version`], pin);
+    }
+  }
 });
 
-test("reports a missing or changed install line", () => {
-  const wrong = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli\n```\n" });
-  assert.deepEqual(install(wrong), [
-    'docs/install.md: "cargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie-cli" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-    'docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-  ]);
-  const stale = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.2 --locked\n```\n" });
-  assert.deepEqual(install(stale), [
-    'docs/install.md: "cargo install --git https://sosie.page/git --tag v1.2.2 --locked" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-    'docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-  ]);
-  const hidden = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n<!--\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n-->\n" });
-  assert.deepEqual(install(hidden), ['docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"']);
-});
-
-test("reports an archive name of another release", () => {
-  const block = (version) => `[release](https://github.com/o/r/releases/tag/v1.2.3)\n\`\`\`sh\ntar -xzf sosie-${version}-darwin-arm64.tar.gz &&\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n\`\`\`\n`;
-  assert.deepEqual(install(repo({ ...crates, "docs/install.md": block("1.2.3") })), []);
-  assert.deepEqual(install(repo({ ...crates, "docs/install.md": block("1.2.2") })), [
-    'docs/install.md: "tar -xzf sosie-1.2.2-darwin-arm64.tar.gz &&" names sosie-1.2.2- instead of sosie-1.2.3-',
-  ]);
-});
-
-test("reads code blocks as shown: comment markers inside a fence stay, an unclosed comment hides the rest", () => {
-  const literal = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n```sh\ncargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie<!-- x -->-cli\n```\n" });
-  assert.deepEqual(install(literal), [
-    'docs/install.md: "cargo install --git https://github.com/o/r --tag v1.2.3 --locked sosie<!-- x -->-cli" differs from "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-    'docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"',
-  ]);
-  const unclosed = repo({ ...crates, "docs/install.md": "[release](https://github.com/o/r/releases/tag/v1.2.3)\n<!--\n```sh\ncargo install --git https://sosie.page/git --tag v1.2.3 --locked\n```\n" });
-  assert.deepEqual(install(unclosed), ['docs/install.md: lacks the install line "cargo install --git https://sosie.page/git --tag v1.2.3 --locked"']);
+test("a source build without a tag would install the development branch", () => {
+  const line = "cargo install --git https://sosie.page/git --locked";
+  const guide = installation["docs/install.md"] + "```sh\n" + line + "\n```\n";
+  assert.deepEqual(install(repo({ ...installation, "docs/install.md": guide })), [`docs/install.md: build the latest stable tag instead of "${line}"`]);
 });
 
 test("installLines returns the command blocks of the Install section in order", () => {

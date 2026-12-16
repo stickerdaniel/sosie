@@ -393,7 +393,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             return true;
         }
         let cr_first = g[k].nl && self.p.text[g[k].start..g[k].end].starts_with('\r');
-        if g[k].nl && !cr_first && g[k - 1].cr {
+        if g[k].continues_grapheme || g[k].nl && !cr_first && g[k - 1].cr {
             return false;
         }
         if self.char_break {
@@ -451,8 +451,11 @@ impl<'b, 'a> Breaker<'b, 'a> {
         if end < ls + 2 {
             return None;
         }
-        let hyphen = matches!(&self.p.text[g[ls].start..g[ls].end], "-" | "\u{2010}");
-        if self.p.word_break == WordBreak::Normal && !hyphen {
+        let dash = self.p.text[g[ls].start..]
+            .chars()
+            .next()
+            .is_some_and(linebreak::dash);
+        if self.p.word_break == WordBreak::Normal && !dash {
             return None;
         }
         let a = g[ls].start;
@@ -914,10 +917,11 @@ impl<'b, 'a> Breaker<'b, 'a> {
         let k = it.b;
         let after_space = k > 0 && bsp(&g[k - 1]) && !self.zw[k];
         if was {
-            let only_after_space = matches!(
-                self.p.strut_ws,
-                WhiteSpace::PreWrap | WhiteSpace::BreakSpaces
-            );
+            let only_after_space = self.p.styles[it.span].text_node
+                || matches!(
+                    self.p.strut_ws,
+                    WhiteSpace::PreWrap | WhiteSpace::BreakSpaces
+                );
             self.res[ri].cba = g.get(k).is_some_and(bsp) && (!only_after_space || after_space);
             return;
         }

@@ -539,9 +539,34 @@ fn explain_reads_the_input_before_the_options_and_render_checks_the_options_firs
         comment_with(&[("page", "issue".into()), ("author.avatar", "!".into())]),
     )
     .unwrap();
+    fs::write(
+        dir.join("time.json"),
+        comment_with(&[("createdAt", "bad".into())]),
+    )
+    .unwrap();
     for (args, first) in [
         (
-            &["explain", "avatar.json", "--width", "abc"][..],
+            &["explain", "time.json", "--width", "abc"][..],
+            "sosie: --width: needs a number",
+        ),
+        (
+            &["explain", "time.json", "--dpr", "5"],
+            "sosie: time.json: invalid-input: createdAt:",
+        ),
+        (
+            &[
+                "render",
+                "comment.json",
+                "out",
+                "--width",
+                "199",
+                "--dpr",
+                "5",
+            ],
+            "sosie: --width: width-out-of-range:",
+        ),
+        (
+            &["explain", "avatar.json", "--width", "abc"],
             "sosie: avatar.json: invalid-input: author.avatar:",
         ),
         (
@@ -569,6 +594,19 @@ fn explain_reads_the_input_before_the_options_and_render_checks_the_options_firs
         .filter(|name| name.ends_with(".webp") || name.ends_with(".png"))
         .collect();
     assert!(images.is_empty(), "{images:?}");
+}
+
+#[test]
+fn khmer_thai_and_lao_render_without_diagnostics() {
+    let dir = scratch("dictionary-scripts");
+    let input = r#"{"kind":"markdown","body":{"origin":"markdown-endpoint","html":"<p>ភាសាខ្មែរ ภาษาไทย ພາສາລາວ</p>"}}"#;
+    let out = sosie_with_stdin(
+        &dir,
+        &["render", "-", "out", "--format", "png"],
+        Some(input),
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stderr), "");
 }
 
 #[test]

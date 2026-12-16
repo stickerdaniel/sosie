@@ -32,7 +32,7 @@ export interface Sosie {
   };
   SosieError: typeof GeneratedError;
   text(resolved: Uint8Array): string;
-  packs(resolved: Uint8Array): string[];
+  packs(resolved: Uint8Array, width: number, redrawWidth?: number): string[];
   register_pack(bytes: Uint8Array): void;
   render(resolved: Uint8Array, theme: number, format: number, width: number): Rendered;
   Theme: { readonly Light: number; readonly Dark: number };

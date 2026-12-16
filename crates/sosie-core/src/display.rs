@@ -12,20 +12,69 @@ pub struct Rect {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Corner {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Corner {
+    pub const fn round(r: f32) -> Corner {
+        Corner { x: r, y: r }
+    }
+
+    pub fn map(self, f: impl Fn(f32) -> f32) -> Corner {
+        Corner {
+            x: f(self.x),
+            y: f(self.y),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Radii {
-    pub tl: f32,
-    pub tr: f32,
-    pub br: f32,
-    pub bl: f32,
+    pub tl: Corner,
+    pub tr: Corner,
+    pub br: Corner,
+    pub bl: Corner,
 }
 
 impl Radii {
     pub const fn all(r: f32) -> Radii {
+        Radii::ellipse(r, r)
+    }
+
+    pub const fn ellipse(x: f32, y: f32) -> Radii {
+        let c = Corner { x, y };
         Radii {
-            tl: r,
-            tr: r,
-            br: r,
-            bl: r,
+            tl: c,
+            tr: c,
+            br: c,
+            bl: c,
+        }
+    }
+
+    pub const fn corners(tl: f32, tr: f32, br: f32, bl: f32) -> Radii {
+        Radii {
+            tl: Corner::round(tl),
+            tr: Corner::round(tr),
+            br: Corner::round(br),
+            bl: Corner::round(bl),
+        }
+    }
+
+    pub fn spread(self, s: f32) -> Radii {
+        self.map(|r| match r >= s {
+            true => r + s,
+            false => r + s * (1.0 + (r / s - 1.0).powi(3)),
+        })
+    }
+
+    pub fn map(self, f: impl Fn(f32) -> f32) -> Radii {
+        Radii {
+            tl: self.tl.map(&f),
+            tr: self.tr.map(&f),
+            br: self.br.map(&f),
+            bl: self.bl.map(&f),
         }
     }
 }
@@ -41,6 +90,13 @@ pub struct GlyphPos {
     pub id: u32,
     pub x: f32,
     pub y: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Notdef {
+    pub ch: char,
+    pub glyph: usize,
+    pub advance: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +140,7 @@ pub enum Item {
         x: f32,
         baseline: f32,
         glyphs: Vec<GlyphPos>,
+        notdef: Vec<Notdef>,
     },
     ClipText {
         rect: Option<Rect>,
@@ -95,7 +152,7 @@ pub enum Item {
         ascent: f32,
         descent: f32,
         padding_y: f32,
-        radius: f32,
+        radii: Radii,
         color: Rgba,
     },
     Image {

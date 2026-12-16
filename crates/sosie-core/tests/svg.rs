@@ -4,7 +4,7 @@ use common::{all_fonts, decode_png, read};
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Rendered, WarningCode};
-use sosie_core::{rasterize, Fonts, Item, Theme};
+use sosie_core::{rasterize, Fonts, Item, Pack, Theme};
 use std::sync::Arc;
 
 const MAX_FAR_SHARE: f64 = 0.01;
@@ -130,6 +130,33 @@ fn svg_images_draw_like_chromium() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn svg_text_draws_shared_marks_with_the_pack_it_requests() {
+    let svg = r#"<svg width="200" height="70"><text y="48" font-size="44">தமிழ்<tspan x="150">।</tspan></text></svg>"#.as_bytes();
+    let preflight = Fonts::preflight();
+    let fallback = image(&preflight, svg).unwrap();
+    assert_eq!(preflight.wanted(), [Pack::Tamil]);
+    let mut fonts = Fonts::new();
+    for pack in preflight.wanted() {
+        fonts.register(read(pack.asset().unwrap())).unwrap();
+    }
+    let drawn = image(&fonts, svg).unwrap();
+    assert!(drawn != fallback);
+    assert!(drawn == image(&all_fonts(), svg).unwrap());
+}
+
+#[test]
+fn svg_fallback_keeps_the_accent_with_its_base() {
+    let fonts = all_fonts();
+    let draw = |family: &str| {
+        let svg = format!(
+            "<svg width='80' height='48'><text y='36' font-size='32' font-family='{family}'>ა\u{301}</text></svg>"
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    assert!(draw("sans-serif") == draw("Noto Sans Georgian"));
 }
 
 #[test]
@@ -274,5 +301,15 @@ fn an_svg_without_a_ratio_sizes_like_chromium() {
         let out = rendered(&fonts, svg.as_bytes(), attrs, 2.0, Theme::Light);
         let r = drawn(&out).unwrap_or_else(|| panic!("{root} {attrs}: not drawn"));
         assert_eq!((r.w, r.h), size, "{root} {attrs}");
+    }
+}
+
+#[test]
+fn svg_height_rounds_after_scaling_the_view_box() {
+    let fonts = Fonts::new();
+    for (size, expected) in [("336 315", 303.75), ("1331 311", 75.703125)] {
+        let svg = format!("<svg viewBox='0 0 {size}'/>");
+        let out = rendered(&fonts, svg.as_bytes(), "width='324'", 2.0, Theme::Light);
+        assert_eq!(out.geometry.images[0].h, expected, "{size}");
     }
 }

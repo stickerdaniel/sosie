@@ -59,7 +59,7 @@ export function homeMarkdown(root: string): string {
     HOME.lede,
     `The example on the page is a review comment on ${path}, drawn by sosie from [its resolved input](${example}).`,
     "## Install",
-    `[${version} is out](${url}). [Check for the latest stable release before each automated run](${repository}/blob/main/${INSTALL}#before-each-run).\n\nInteractive installs:`,
+    `[${version} is out](${url}). [Update with \`sosie update\`](${repository}/blob/main/${INSTALL}#update).\n\nInteractive installs:`,
     ...installTabs(root).map((tab) => `### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``),
     `## ${HOME.surfaces.heading}`,
     HOME.surfaces.text,

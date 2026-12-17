@@ -305,30 +305,6 @@ test("an unsupported system, CPU or libc is refused before any download", async 
   expect(requests).toEqual([]);
 });
 
-test("the documented before-use command stops on a failed transfer and runs only the verified path", async () => {
-  const command = readFileSync("../docs/install.md", "utf8").match(/```sh\n([\s\S]*?)```/)![1]!;
-  const home = mkdtempSync(join(work, "automation "));
-  const normal = join(home, ".local/bin");
-  const latest = join(home, ".local/share/sosie/latest");
-  for (const dir of [normal, latest]) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "sosie"), "#!/bin/sh\necho old\n", { mode: 0o755 });
-  }
-  writeFileSync(join(home, ".curlrc"), "ignore-content-length\n");
-  const env = { HOME: home, CURL_HOME: home, PATH: `${normal}:/usr/bin:/bin`, SOSIE_INSTALL_DIR: normal, SOSIE_VERSION: PINNED, SOSIE_RELEASES_URL: `${releases}/wrong` };
-  const run = (route: string, action = "--version") => install(LINUX, [], env, command.replace("https://sosie.page/install", new URL(route, releases).href).replace("--version", action));
-  assets.set("/empty", Buffer.alloc(0));
-  assets.set("/install", Buffer.from(SCRIPT.replace("https://github.com/stickerdaniel/sosie/releases", releases)));
-  for (const [route, status] of [["/missing", 22], ["/short", 18], ["/empty", 1]] as const) {
-    expect(await run(route)).toMatchObject({ status, stdout: "" });
-  }
-  expect(await run("/install")).toMatchObject({ status: 0, stdout: `sosie ${LATEST}\n` });
-  expect(await run("/install", "action3")).toMatchObject({ status: 3, stdout: "" });
-  expect(spawnSync(join(normal, "sosie"), { encoding: "utf8" }).stdout).toBe("old\n");
-  location = "/invalid";
-  expect(await run("/install")).toMatchObject({ status: 1, stdout: "" });
-});
-
 test("a version with a path or shell character is refused", async () => {
   for (const version of ["../1.0.0", "1.0.0/x", "1.0;id"]) {
     const run = await install(LINUX, ["--version", version]);

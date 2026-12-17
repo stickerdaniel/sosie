@@ -17,7 +17,13 @@ sosie draws issue comments, review threads and whole reviews the way github.com 
 
 ## Install
 
-[Check for the latest stable release before each automated run](docs/install.md#before-each-run).
+```sh
+npx skills add stickerdaniel/sosie
+```
+
+With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of each GitHub draft before it is posted.
+
+## Manual install
 
 Interactive installs:
 
@@ -33,7 +39,9 @@ On Windows, in PowerShell:
 irm https://sosie.page/install.ps1 | iex
 ```
 
-Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). Checksums, a manual install and a build from source: [docs/install.md](docs/install.md).
+Update this install to the latest stable release with [`sosie update`](docs/install.md#update).
+
+Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). A manual install and a build from source: [docs/install.md](docs/install.md).
 
 ## Quick start
 

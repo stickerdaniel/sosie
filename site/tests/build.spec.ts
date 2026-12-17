@@ -115,7 +115,7 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   expect(markdown).toContain("```powershell\nirm https://sosie.page/install.ps1 | iex\n```");
   expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
   for (const guide of [markdown, readFileSync("build/llms.txt", "utf8")]) {
-    expect(guide).toContain("https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#before-each-run");
+    expect(guide).toContain("https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#update");
   }
 });
 
@@ -481,7 +481,7 @@ test("the install tabs require both scripts and follow stable releases independe
   writeFileSync(join(copy, "docs/install.md"), install);
   expect(installTabs(copy).length).toBe(3);
   writeFileSync(join(copy, "README.md"), readme.replace("irm https://sosie.page/install.ps1 | iex", "irm https://example.com/install.ps1 | iex"));
-  expect(() => installTabs(copy)).toThrow(`the Install section lacks "irm https://sosie.page/install.ps1 | iex"`);
+  expect(() => installTabs(copy)).toThrow(`the Manual install section lacks "irm https://sosie.page/install.ps1 | iex"`);
   writeFileSync(join(copy, "README.md"), readme);
   writeFileSync(join(copy, "Cargo.toml"), cargo.replace(`version = "${version}"`, `version = "${next}"`));
   expect(installTabs(copy)).toEqual(installTabs(root));

@@ -15,7 +15,7 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 ### Fixed
 
-- `b`, `i`, `s`, `strike`, `tt` and links with `rel="nofollow"` raise no `unknown-element`. ([#98](https://github.com/stickerdaniel/sosie/pull/98) by @stickerdaniel)
+- `b`, `i`, `s`, `strike`, text-only `tt` and nofollow links raise no `unknown-element`. ([#98](https://github.com/stickerdaniel/sosie/pull/98) by @stickerdaniel)
 - Code and `tt` inside `em` or `i` draw in italic monospace, as on github.com. ([#107](https://github.com/stickerdaniel/sosie/pull/107) by @stickerdaniel)
 - Strike lines keep the text color over links and sit as on github.com over inline code. ([#111](https://github.com/stickerdaniel/sosie/pull/111) by @stickerdaniel)
 - Lines with inline code are as tall as on github.com, also at fractional font scales. ([#118](https://github.com/stickerdaniel/sosie/pull/118) by @stickerdaniel)
@@ -66,7 +66,7 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 - Devanagari, Bengali, Tamil, Thai, Lao, Khmer, Georgian and Armenian get glyphs, not boxes. ([#272](https://github.com/stickerdaniel/sosie/pull/272) by @stickerdaniel)
 - `br` and linked images at the comment root lay out like GitHub, without a loss. ([#273](https://github.com/stickerdaniel/sosie/pull/273) by @stickerdaniel)
 - `sosie resolve` requests up to 256 images per resolve, up from 20. ([#276](https://github.com/stickerdaniel/sosie/pull/276) by @stickerdaniel)
-- Characters without a glyph report a `glyph-missing` loss with their script and count. ([#279](https://github.com/stickerdaniel/sosie/pull/279) by @stickerdaniel)
+- Visible characters without a glyph report a `glyph-missing` loss with script and count. ([#279](https://github.com/stickerdaniel/sosie/pull/279) by @stickerdaniel)
 - Khmer and Burmese lines break where Chromium breaks them. ([#281](https://github.com/stickerdaniel/sosie/pull/281) by @stickerdaniel)
 - Private upload images have round corners and a muted background, as on GitHub. ([#283](https://github.com/stickerdaniel/sosie/pull/283) by @stickerdaniel)
 - Plain code blocks have GitHub's height and margin, posted or from `POST /markdown`. ([#284](https://github.com/stickerdaniel/sosie/pull/284) by @stickerdaniel)

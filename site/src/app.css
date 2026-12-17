@@ -79,6 +79,7 @@
   --site-string: #0a3069;
   --site-shadow-card: 0 1px 0 1px #1f23280a, 0 1px 3px #1f232814;
   --site-shadow-mini: 0 1px 0 #1f23281a;
+  --site-shadow-float: 0 6px 12px -3px #25292e0a, 0 6px 18px 0 #25292e1f;
   --site-attention-muted: #fff8c5;
   --site-selection-bg: #c9dfff;
 }
@@ -94,6 +95,7 @@
   --site-string: #a5d6ff;
   --site-shadow-card: 0 2px 0 1px #0104098c;
   --site-shadow-mini: 0 1px 0 1px #01040973;
+  --site-shadow-float: 0 6px 12px -3px #01040966, 0 6px 18px 0 #01040966;
   --site-attention-muted: #bb800926;
   --site-selection-bg: #284976;
 }
@@ -125,6 +127,7 @@
   --color-line-muted: var(--borderColor-muted);
   --shadow-card: var(--site-shadow-card);
   --shadow-mini: var(--site-shadow-mini);
+  --shadow-float: var(--site-shadow-float);
 }
 
 @layer base {
@@ -251,6 +254,10 @@
 
 @utility auth-ghost {
   @apply cursor-pointer px-0.5 text-[13px] font-semibold whitespace-nowrap text-accent disabled:cursor-default disabled:opacity-60;
+}
+
+@utility account-item {
+  @apply flex h-8 w-full cursor-pointer items-center rounded-[7px] px-2.5 font-[550] text-fg hover:bg-hairline focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-60;
 }
 
 @utility auth-link {

@@ -89,26 +89,20 @@ sosie render thread.json thread --width 1011
 
 `render` writes `thread-light.webp` and `thread-dark.webp`.
 
-To see a comment before you post it, save it as `spec.json`, with your repository and issue number in place of `owner/name` and `1`:
-
-```json
-{
-  "repo": "owner/name",
-  "issue": 1,
-  "body": "Looks good to me :rocket:",
-  "preview": { "author_association": "OWNER" }
-}
-```
+To see a comment before you post it, save its Markdown as `body.md` and run, with your repository and issue number in place of `owner/name` and `1`:
 
 ```sh
-sosie resolve spec.json comment.json
-sosie render comment.json comment
+sosie preview body.md --repo owner/name --issue 1 \
+  --author-association OWNER
 ```
+
+`preview` sends the body to GitHub's Markdown API and posts nothing. It prints the paths of the light and dark image in a new `sosie-preview-N` directory in the system temp directory.
 
 ## Commands
 
 | Command | Does |
 | --- | --- |
+| `sosie preview <input>` | Draws a draft, spec.json or link in light and dark in one step |
 | `sosie resolve <link> <resolved.json>` | Gets GitHub's HTML for a link or spec.json |
 | `sosie render <resolved.json> <out-prefix>` | Draws the light and dark image, offline |
 | `sosie chart <metrics.json> <out-prefix>` | Draws before and after numbers as bars |

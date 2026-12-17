@@ -9,7 +9,7 @@ struct Cmd {
     options: &'static [(&'static str, &'static str)],
 }
 
-const COMMANDS: [Cmd; 4] = [
+const COMMANDS: [Cmd; 5] = [
     Cmd {
         name: "chart",
         positionals: &["<metrics.json>", "<out-prefix>"],
@@ -35,6 +35,17 @@ const COMMANDS: [Cmd; 4] = [
         name: "resolve",
         positionals: &["<spec.json>", "<resolved.json>"],
         options: &[],
+    },
+    Cmd {
+        name: "preview",
+        positionals: &["<input>"],
+        options: &[
+            ("--width", "800"),
+            ("--dpr", "2"),
+            ("--font-scale", "1"),
+            ("--format", "webp"),
+            ("--fast", "off"),
+        ],
     },
 ];
 
@@ -100,7 +111,7 @@ fn first_line(out: &Output) -> String {
 fn input_for(cmd: &str) -> &'static str {
     match cmd {
         "chart" => "metrics.json",
-        "resolve" => "spec.json",
+        "resolve" | "preview" => "spec.json",
         _ => "markdown.json",
     }
 }
@@ -156,7 +167,7 @@ fn global_help_lists_every_command_and_version_prints_the_version() {
     fails(
         &sosie(&dir, &[]),
         2,
-        "sosie: command: missing, one of chart, render, explain, resolve, update",
+        "sosie: command: missing, one of chart, render, explain, resolve, preview, update",
         "no command",
     );
     fails(
@@ -424,7 +435,10 @@ fn stdin_gives_the_same_bytes_as_a_file() {
 #[test]
 fn defaults_equal_the_stated_values() {
     let dir = scratch("defaults");
-    for cmd in COMMANDS.iter().filter(|c| c.name != "resolve") {
+    for cmd in COMMANDS
+        .iter()
+        .filter(|c| !["resolve", "preview"].contains(&c.name))
+    {
         let input = input_for(cmd.name);
         let stated: Vec<&str> = cmd
             .options

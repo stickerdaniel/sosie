@@ -16,6 +16,10 @@ name = "resolve_process"
 harness = false
 
 [[test]]
+name = "preview"
+harness = false
+
+[[test]]
 name = "update"
 harness = false
 

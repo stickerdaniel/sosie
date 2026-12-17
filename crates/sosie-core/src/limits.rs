@@ -220,7 +220,7 @@ impl Limits {
         }
     }
 
-    pub(crate) fn surface(&self, width: f32, font_scale: f32) -> Result<(), LimitError> {
+    pub fn surface(&self, width: f32, font_scale: f32) -> Result<(), LimitError> {
         if !(width.is_finite() && width >= self.min_width && width <= self.max_width) {
             return Err(LimitError::SurfaceWidth {
                 width,
@@ -241,7 +241,7 @@ impl Limits {
         Ok(())
     }
 
-    pub(crate) fn dpr(&self, dpr: f32) -> Result<(), LimitError> {
+    pub fn dpr(&self, dpr: f32) -> Result<(), LimitError> {
         if !(dpr.is_finite() && dpr >= self.min_dpr && dpr <= self.max_dpr) {
             return Err(LimitError::Dpr {
                 dpr,

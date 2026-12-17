@@ -92,7 +92,7 @@ sosie render resolved.json comment
 
 `render` writes `comment-light.webp` and `comment-dark.webp`.
 
-`resolve` reads GitHub with a token in `GH_TOKEN`. Draw a posted review comment from its link, with the GitHub CLI signed in, in a POSIX shell:
+`resolve` reads GitHub with a token in `GH_TOKEN`. Draw a comment from its link, with the GitHub CLI signed in:
 
 ```sh
 export GH_TOKEN=$(gh auth token)
@@ -102,7 +102,7 @@ sosie resolve \
 sosie render thread.json thread --width 1011
 ```
 
-To see a comment before you post it, save its Markdown as `body.md`. Put your repository and issue number in place of `owner/name` and `1`:
+To see a comment before you post it, save its Markdown as `body.md`:
 
 ```sh
 sosie preview body.md --repo owner/name --issue 1 --author-association OWNER

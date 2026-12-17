@@ -16,7 +16,8 @@ use sosie_core::{
 use sosie_resolve::draw::{self, DrawError, Finding, Layout};
 use sosie_resolve::model;
 use sosie_resolve::{
-    AnySpec, Clock, Fetch, FetchError, NoCache, Request, Resolved, Response, Target,
+    AnySpec, Clock, Fetch, FetchError, NoCache, Request, ResolveError, Resolved, Response, Spec,
+    Target,
 };
 use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
@@ -334,6 +335,7 @@ pub fn run_with(
             "render" => return render_command(&p, stdin, stdout),
             "explain" => explain_command(&p, stdin, stdout),
             "resolve" => resolve_command(&p, stdin, stdout, fetch, clock),
+            "preview" => return preview_command(&p, stdin, stdout, fetch, clock),
             "update" => Err(input("update", "run the standalone sosie executable")),
             other => unreachable!("command {other} has no handler"),
         },
@@ -377,12 +379,12 @@ fn output_paths(prefix: &OsStr, format: Format) -> [PathBuf; 2] {
 }
 
 fn write_images(
-    prefix: &OsStr,
+    paths: [PathBuf; 2],
     format: Format,
     pixmaps: [Pixmap; 2],
     stdout: &mut impl Write,
 ) -> Result<(), Error> {
-    let targets = Targets::check(output_paths(prefix, format))?;
+    let targets = Targets::check(paths)?;
     let paths = targets.paths();
     let [light, dark] = std::array::from_fn(|i| {
         encode(&pixmaps[i], format).map_err(|e| match e {
@@ -428,7 +430,12 @@ fn chart_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> R
     };
     let (light, wrapped) = draw(Theme::Light)?;
     let (dark, _) = draw(Theme::Dark)?;
-    write_images(&p.positionals[1], format, [light, dark], stdout)?;
+    write_images(
+        output_paths(&p.positionals[1], format),
+        format,
+        [light, dark],
+        stdout,
+    )?;
     let mut stderr = io::stderr().lock();
     for WrappedName { index, lines } in wrapped {
         let metric = &chart.metrics()[index].name;
@@ -501,10 +508,22 @@ fn render_command(
     stdout: &mut impl Write,
 ) -> Result<Status, Error> {
     let format = p.format()?;
-    let light_opts = options(p, Theme::Light)?;
-    let dark_opts = options(p, Theme::Dark)?;
+    let opts = [options(p, Theme::Light)?, options(p, Theme::Dark)?];
     let (resolved, name) = read_resolved(&p.positionals[0], stdin)?;
-    let s = surface(resolved, name, &light_opts)?;
+    let paths = output_paths(&p.positionals[1], format);
+    draw_pair(p, format, &opts, resolved, name, paths, stdout)
+}
+
+fn draw_pair(
+    p: &Parsed,
+    format: Format,
+    [light_opts, dark_opts]: &[Options; 2],
+    resolved: Resolved,
+    name: String,
+    paths: [PathBuf; 2],
+    stdout: &mut impl Write,
+) -> Result<Status, Error> {
+    let s = surface(resolved, name, light_opts)?;
     let draw = |opts: &Options| -> Result<(Pixmap, Layout), Error> {
         let layout = lay_out(&s, opts)?;
         let pixmap =
@@ -514,9 +533,9 @@ fn render_command(
             })?;
         Ok((pixmap, layout))
     };
-    let (light, light_layout) = draw(&light_opts)?;
-    let (dark, dark_layout) = draw(&dark_opts)?;
-    write_images(&p.positionals[1], format, [light, dark], stdout)?;
+    let (light, light_layout) = draw(light_opts)?;
+    let (dark, dark_layout) = draw(dark_opts)?;
+    write_images(paths, format, [light, dark], stdout)?;
     let found = paired_findings(&s.resolved, &light_layout.report, &dark_layout.report);
     let mut stderr = io::stderr().lock();
     for f in &found {
@@ -631,6 +650,44 @@ enum Source {
     Link(Target),
 }
 
+fn read_source(source: &OsStr, stdin: &mut dyn Read) -> Result<(String, Source), Error> {
+    match source.to_str().filter(|s| {
+        let s = s.to_ascii_lowercase();
+        s.starts_with("https://") || s.starts_with("http://")
+    }) {
+        Some(link) => Ok((
+            link.to_string(),
+            Source::Link(Target::parse(link).map_err(|e| input(link, e))?),
+        )),
+        None => {
+            let (bytes, name) = read_input(source, stdin, Some(sosie_resolve::MAX_SPEC_BYTES))?;
+            let spec = AnySpec::parse(&bytes).map_err(|e| input(&name, e))?;
+            Ok((name, Source::Spec(spec)))
+        }
+    }
+}
+
+fn resolve_source(
+    source: &Source,
+    fetch: &dyn Fetch,
+    clock: &dyn Clock,
+) -> Result<Resolved, ResolveError> {
+    match source {
+        Source::Spec(spec) => sosie_resolve::resolve_any_with_media(spec, fetch, &NoCache, clock),
+        Source::Link(target) => {
+            sosie_resolve::resolve_url_with_media(target, fetch, &NoCache, clock)
+        }
+    }
+}
+
+fn resolve_error(name: &str, e: ResolveError) -> Error {
+    if e.is_input() {
+        input(name, e)
+    } else {
+        failure(name, e)
+    }
+}
+
 fn resolve_command(
     p: &Parsed,
     stdin: &mut dyn Read,
@@ -638,40 +695,14 @@ fn resolve_command(
     fetch: &dyn Fetch,
     clock: &dyn Clock,
 ) -> Result<(), Error> {
-    let source = &p.positionals[0];
-    let (name, request) = match source.to_str().filter(|s| {
-        let s = s.to_ascii_lowercase();
-        s.starts_with("https://") || s.starts_with("http://")
-    }) {
-        Some(link) => (
-            link.to_string(),
-            Source::Link(Target::parse(link).map_err(|e| input(link, e))?),
-        ),
-        None => {
-            let (bytes, name) = read_input(source, stdin, Some(sosie_resolve::MAX_SPEC_BYTES))?;
-            let spec = AnySpec::parse(&bytes).map_err(|e| input(&name, e))?;
-            (name, Source::Spec(spec))
-        }
-    };
+    let (name, request) = read_source(&p.positionals[0], stdin)?;
     let target = &p.positionals[1];
     let targets = if target == "-" {
         None
     } else {
         Some(Targets::check([PathBuf::from(target)])?)
     };
-    let resolved = match &request {
-        Source::Spec(spec) => sosie_resolve::resolve_any_with_media(spec, fetch, &NoCache, clock),
-        Source::Link(target) => {
-            sosie_resolve::resolve_url_with_media(target, fetch, &NoCache, clock)
-        }
-    }
-    .map_err(|e| {
-        if e.is_input() {
-            input(&name, e)
-        } else {
-            failure(&name, e)
-        }
-    })?;
+    let resolved = resolve_source(&request, fetch, clock).map_err(|e| resolve_error(&name, e))?;
     let json = resolved.to_json();
     match targets {
         None => stdout
@@ -700,4 +731,143 @@ fn resolve_command(
         );
     }
     Ok(())
+}
+
+const ASSOCIATIONS: [&str; 5] = ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR", "NONE"];
+
+fn preview_command(
+    p: &Parsed,
+    stdin: &mut dyn Read,
+    stdout: &mut impl Write,
+    fetch: &dyn Fetch,
+    clock: &dyn Clock,
+) -> Result<Status, Error> {
+    let format = p.format()?;
+    let opts = [options(p, Theme::Light)?, options(p, Theme::Dark)?];
+    let [first, _] = &opts;
+    first
+        .limits
+        .surface(first.width, first.font_scale)
+        .and_then(|()| first.limits.dpr(first.dpr))
+        .map_err(|e| limit(&e, p.command.name))?;
+    let drafted = p.value("--repo").is_some();
+    let (name, source) = if drafted {
+        let (name, spec) = draft_spec(p, stdin)?;
+        (name, Source::Spec(AnySpec::Comment(spec)))
+    } else {
+        if let Some(flag) = ["--issue", "--login", "--author-association"]
+            .into_iter()
+            .find(|flag| p.value(flag).is_some())
+        {
+            return Err(usage(Some(p.command), flag, "needs --repo"));
+        }
+        read_source(&p.positionals[0], stdin)?
+    };
+    let (paths, reserved) = match p.value("--out") {
+        Some(prefix) => (absolute(output_paths(prefix, format))?, None),
+        None => {
+            let dir = reserve_dir()?;
+            let prefix = dir.join("draft");
+            (
+                absolute(output_paths(prefix.as_os_str(), format))?,
+                Some(dir),
+            )
+        }
+    };
+    let drawn = resolve_source(&source, fetch, clock)
+        .map_err(|e| match e {
+            ResolveError::LoginRequired if drafted => input(
+                &name,
+                format!(
+                    "{}: set GH_TOKEN or --login to name the comment's author",
+                    e.code()
+                ),
+            ),
+            e => resolve_error(&name, e),
+        })
+        .and_then(|resolved| draw_pair(p, format, &opts, resolved, name, paths, stdout));
+    if let (Err(_), Some(dir)) = (&drawn, reserved) {
+        let _ = std::fs::remove_dir(dir);
+    }
+    drawn
+}
+
+fn draft_spec(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Spec), Error> {
+    let given = |flag| p.value(flag).map(|_| p.text(flag)).transpose();
+    let repo = given("--repo")?;
+    let login = given("--login")?;
+    let association = given("--author-association")?;
+    if association
+        .as_deref()
+        .is_some_and(|a| !ASSOCIATIONS.contains(&a))
+    {
+        return Err(usage(
+            Some(p.command),
+            "--author-association",
+            "needs OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR or NONE",
+        ));
+    }
+    let issue = given("--issue")?
+        .map(|n| n.parse::<u64>())
+        .transpose()
+        .map_err(|_| usage(Some(p.command), "--issue", "needs a whole number"))?;
+    let (bytes, name) = read_input(
+        &p.positionals[0],
+        stdin,
+        Some(sosie_resolve::MAX_SPEC_BYTES),
+    )?;
+    let body = String::from_utf8(bytes)
+        .map_err(|_| input(&name, "invalid-input: the Markdown body is not UTF-8"))?;
+    let object = |fields: Vec<(&str, Option<serde_json::Value>)>| {
+        serde_json::Value::Object(
+            fields
+                .into_iter()
+                .filter_map(|(key, value)| Some((key.to_string(), value?)))
+                .collect(),
+        )
+    };
+    let preview = (login.is_some() || association.is_some()).then(|| {
+        object(vec![
+            ("login", login.map(Into::into)),
+            ("author_association", association.map(Into::into)),
+        ])
+    });
+    let spec = object(vec![
+        ("repo", repo.map(Into::into)),
+        ("issue", issue.map(Into::into)),
+        ("body", Some(body.into())),
+        ("preview", preview),
+    ]);
+    let spec = Spec::parse(spec.to_string().as_bytes()).map_err(|e| input(&name, e))?;
+    Ok((name, spec))
+}
+
+fn absolute(paths: [PathBuf; 2]) -> Result<[PathBuf; 2], Error> {
+    let [light, dark] =
+        paths.map(|path| std::path::absolute(&path).map_err(|e| failure(shown(&path), e)));
+    Ok([light?, dark?])
+}
+
+fn reserve_dir() -> Result<PathBuf, Error> {
+    let temp = std::env::temp_dir();
+    let mut n = 1u64;
+    loop {
+        let dir = temp.join(format!("sosie-preview-{n}"));
+        match private_dir(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => n += 1,
+            Err(e) => return Err(failure(shown(&dir), e)),
+        }
+    }
+}
+
+#[cfg(unix)]
+fn private_dir(dir: &Path) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().mode(0o700).create(dir)
+}
+
+#[cfg(not(unix))]
+fn private_dir(dir: &Path) -> io::Result<()> {
+    std::fs::create_dir(dir)
 }

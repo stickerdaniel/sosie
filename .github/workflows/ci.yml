@@ -162,6 +162,8 @@ jobs:
         run: cargo test -p sosie-core --release --locked --test determinism
       - name: Standalone CLI update
         run: cargo test -p sosie-cli --release --locked --test update
+      - name: Preview directories
+        run: cargo test -p sosie-cli --release --locked --test preview
 
   wasm:
     needs: changes

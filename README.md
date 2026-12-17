@@ -41,7 +41,7 @@ On Windows, in PowerShell:
 irm https://sosie.page/install.ps1 | iex
 ```
 
-Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). Checksums, a manual install and a build from source: [docs/install.md](docs/install.md).
+Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). A manual install and a build from source: [docs/install.md](docs/install.md).
 
 ## Quick start
 

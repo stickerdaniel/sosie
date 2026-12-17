@@ -61,12 +61,12 @@ const PAGE_WIDTH: Opt = Opt {
 };
 
 pub const EXIT: &str = "Exit status: 0 on success, also with warnings that lose nothing; 3 when
-render wrote both images but simplified content, as each loss warning on
-stderr names; 2 when the input is wrong (usage, JSON, an unknown field, kind
-or warning code, a limit, a refusal); 1 for file, encoder, network and
-GitHub errors.";
+render or preview wrote both images but simplified content, as each loss
+warning on stderr names; 2 when the input is wrong (usage, JSON, an unknown
+field, kind or warning code, a limit, a refusal); 1 for file, encoder,
+network and GitHub errors.";
 
-pub const COMMANDS: [Command; 5] = [
+pub const COMMANDS: [Command; 6] = [
     Command {
         name: "chart",
         positionals: &["<metrics.json>", "<out-prefix>"],
@@ -138,6 +138,85 @@ description as a markdown body. A review comment
 (https://github.com/owner/name/pull/3#pullrequestreview-5) resolve at the
 pull request's head. A link makes at most 4 calls, 20 for a review comment
 and 30 for a review. Replies and other URLs are refused."#,
+    },
+    Command {
+        name: "preview",
+        positionals: &["<input>"],
+        options: &[
+            Opt {
+                name: "--repo",
+                value: "<owner/name>",
+                default: "none",
+                help: "read <input> as the Markdown body of a draft in this repository",
+            },
+            Opt {
+                name: "--issue",
+                value: "<number>",
+                default: "the body of a new issue or pull request",
+                help: "draw a comment on this issue or pull request",
+            },
+            Opt {
+                name: "--login",
+                value: "<login>",
+                default: "the GH_TOKEN account",
+                help: "the comment's author",
+            },
+            Opt {
+                name: "--author-association",
+                value: "<role>",
+                default: "unknown, a loss warning",
+                help: "OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR or NONE for the role badge",
+            },
+            Opt {
+                name: "--out",
+                value: "<prefix>",
+                default: "a new sosie-preview-N directory in the temp directory",
+                help: "write <prefix>-light.<ext> and <prefix>-dark.<ext>",
+            },
+            PAGE_WIDTH,
+            DPR,
+            FONT_SCALE,
+            FORMAT,
+            FAST,
+            ALLOW_FALLBACK,
+        ],
+        summary: "Resolve and render a draft in light and dark in one step",
+        details: concat!(
+            r#"Resolves <input> as resolve does and draws it as render does, without a
+resolved.json in between. It creates nothing on GitHub.
+
+With --repo, <input> is the Markdown body of a draft, and preview sends it
+to GitHub's Markdown API (POST /markdown) in the context of that
+repository. Only with --repo do --issue, --login and --author-association
+apply. Without --repo, <input> is anything resolve reads: a spec.json of a
+comment, review or review comment, or a GitHub link. An <input> of - reads
+Markdown from stdin with --repo and JSON without.
+
+Without --out, preview creates a new directory sosie-preview-N in the
+system temp directory and writes draft-light.<ext> and draft-dark.<ext>
+there, so each run gets new files and nothing lands in the working
+directory. A run that fails before writing leaves no directory. stdout
+holds the absolute light path, then the absolute dark path.
+
+A comment or review without an author association has no role badge:
+stderr warns author-association-unknown, and preview exits 3 unless the
+run has --allow-fallback. The Author badge marks the opener of the issue or
+pull request. A new issue or pull request body has no author and no badge.
+stderr names each warning once, as render does.
+
+Examples:
+  A comment on issue 12:
+    sosie preview body.md --repo owner/name --issue 12 --login octocat --author-association MEMBER
+  A new issue or pull request body, an image without the title:
+    sosie preview body.md --repo owner/name
+  A review or review comment spec:
+    sosie preview spec.json
+  A posted comment:
+    sosie preview https://github.com/owner/name/pull/3#issuecomment-2
+
+"#,
+            png_receivers!()
+        ),
     },
     Command {
         name: "update",

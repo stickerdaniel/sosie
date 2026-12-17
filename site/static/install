@@ -76,7 +76,9 @@ check_glibc() {
   case "$major$minor" in
     "" | *[!0-9]*) die "could not read the glibc version from \"$found\"" ;;
   esac
-  if [ "$major" -lt 2 ] || { [ "$major" -eq 2 ] && [ "$minor" -lt 35 ]; }; then
+  floor_major="${glibc_floor%%.*}"
+  floor_minor="${glibc_floor#*.}"
+  if [ "$major" -lt "$floor_major" ] || { [ "$major" -eq "$floor_major" ] && [ "$minor" -lt "$floor_minor" ]; }; then
     die "the Linux build of sosie needs glibc $glibc_floor or newer, and this system has glibc $found"
   fi
 }

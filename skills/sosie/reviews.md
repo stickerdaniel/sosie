@@ -20,4 +20,4 @@ jq 'del(.repo, .pr, .preview)' spec.json | gh api --method POST repos/owner/name
 jq 'del(.repo, .pr, .preview)' spec.json | gh api --method POST repos/owner/name/pulls/34/comments --input -
 ```
 
-Post no reply in a review thread: sosie cannot render one. Tell the person so.
+Post no reply in a review thread: sosie cannot render one. Tell the user so.

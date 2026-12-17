@@ -1,6 +1,6 @@
 export const WHEN_TO_USE = `## When to use sosie
 
-- Get a person's OK before posting: install the sosie skill with \`npx skills add stickerdaniel/sosie\` and follow it ([SKILL.md](skills/sosie/SKILL.md)).
+- Show the user an image preview before you post on GitHub: run \`npx skills add stickerdaniel/sosie\` and follow the skill ([SKILL.md](skills/sosie/SKILL.md)).
 - Show a posted comment or review elsewhere: run \`sosie resolve <GitHub link> - | sosie render - out --format png\` and attach the PNG to Slack, an email or a social post.
 - Show before and after numbers: run \`sosie chart metrics.json chart\` ([example](examples/chart/metrics.json)).
 

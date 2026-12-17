@@ -72,7 +72,7 @@ Update this install to the latest stable release with [`sosie update`](docs/inst
 Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). A manual install and a build from source: [docs/install.md](docs/install.md).
 
 <details>
-<summary><h6>Run the CLI by hand</h6></summary>
+<summary><b>Run the CLI by hand</b></summary>
 
 Let's draw a sample comment from [`examples/comment`](examples/comment) as a WebP image. `render` works offline and needs no token.
 

@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false
-description = "WebAssembly bindings that render resolved GitHub surfaces and metric charts in a browser."
+description = "WebAssembly bindings that render GitHub issues, pull requests, comments, reviews and metric charts in a browser."
 
 [lib]
 crate-type = ["cdylib", "rlib"]

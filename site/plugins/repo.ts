@@ -83,8 +83,10 @@ export const pageMarkdown = (page: Page) =>
     ...page.blocks.flatMap((block) => [`## ${block.heading}`, ...block.paragraphs.map((paragraph) => paragraph.map(inline).join(""))]),
   ].join("\n\n") + "\n";
 
+const BADGES = /^(?:\[!\[[^\]]*\]\([^)\s]*\)\]\([^)\s]*\)\n)+\n/m;
+
 export function llmsTxt(root: string): string {
-  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const readme = readFileSync(join(root, "README.md"), "utf8").replace(BADGES, "");
   const at = readme.indexOf("\n## Install\n") + 1;
   if (at === 0) throw new Error("README.md: no Install section to put the agent guidance before");
   return absoluteLinks(root, readme.slice(0, at) + WHEN_TO_USE + readme.slice(at));

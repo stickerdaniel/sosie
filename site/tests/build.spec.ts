@@ -62,7 +62,8 @@ test("the build holds _headers, the home and 404 pages, the agent files and no t
   const repository = /https:\/\/(github\.com\/stickerdaniel\/sosie\/(blob|tree)|raw\.githubusercontent\.com\/stickerdaniel\/sosie)\/main\//g;
   const llms = readFileSync("build/llms.txt", "utf8").replace(repository, "");
   expect(llms).toContain(`${WHEN_TO_USE}## Install`);
-  expect(llms.replace(WHEN_TO_USE, "")).toBe(readFileSync(join(root, "README.md"), "utf8"));
+  expect(llms).not.toMatch(/^\[!\[/m);
+  expect(llms.replace(WHEN_TO_USE, "")).toBe(readFileSync(join(root, "README.md"), "utf8").replace(/^(?:\[!\[.*\n)+\n/m, ""));
   const licences = readFileSync("build/licences.txt", "utf8");
   for (const file of ["mona-sans-OFL.txt", "jetbrains-mono-OFL.txt"]) expect(licences).toContain(readFileSync(join("src/lib/fonts", file), "utf8").trimEnd());
   expect(licences).toContain(readFileSync(join(root, ICU_LICENCE), "utf8").trimEnd());
@@ -113,7 +114,7 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   for (const text of texts) expect(markdown).toContain(text.trim());
   for (const tab of installTabs(root)) expect(markdown).toContain(`### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``);
   expect(markdown).toContain("```powershell\nirm https://sosie.page/install.ps1 | iex\n```");
-  expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
+  expect(markdown).toMatch(/^---\ntitle: "sosie: Render GitHub comments, reviews and PRs as images"\n/);
   for (const guide of [markdown, readFileSync("build/llms.txt", "utf8")]) {
     expect(guide).toContain("https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#update");
   }
@@ -138,7 +139,7 @@ test("the home page head names its canonical URL, Markdown twin, social image an
   const html = readFileSync("build/index.html", "utf8");
   await page.setContent(html.replace(/<script(?![^>]*type="application\/ld\+json")\b[\s\S]*?<\/script>/g, ""));
   const head = page.locator("head");
-  expect(await page.title()).toBe("sosie: GitHub → Image");
+  expect(await page.title()).toBe("sosie: Render GitHub comments, reviews and PRs as images");
   await expect(head.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://sosie.page/");
   await expect(head.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute("href", "https://sosie.page/index.md");
   await expect(head.locator('link[rel="alternate"][href="https://sosie.page/llms.txt"]')).toHaveCount(1);
@@ -147,8 +148,8 @@ test("the home page head names its canonical URL, Markdown twin, social image an
   );
   expect(og).toMatchObject({
     "og:url": "https://sosie.page/",
-    "og:title": "sosie: GitHub → Image",
-    "twitter:title": "sosie: GitHub → Image",
+    "og:title": "sosie: Render GitHub comments, reviews and PRs as images",
+    "twitter:title": "sosie: Render GitHub comments, reviews and PRs as images",
     "og:image": "https://sosie.page/renders/hero-1011-light.png",
     "twitter:card": "summary_large_image",
     "twitter:image": "https://sosie.page/renders/hero-1011-light.png",

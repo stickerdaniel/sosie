@@ -162,6 +162,15 @@ test("a positive answer that leaves the tombstone allows exactly one follow-up s
   assert.equal(h.controller.view().out, "unconfirmed");
 });
 
+test("a positive answer whose tombstone leaves the jar a moment later confirms with one logout", async () => {
+  const h = harness({ marker: SID });
+  h.controller.signOut();
+  (await h.nextCall()).answer(ok({ cleared: true }), () => setTimeout(() => (h.jar.out = false), 15));
+  await h.idle();
+  assert.deepEqual(h.calls.map((call) => call.route), ["/auth/logout"]);
+  assert.equal(h.controller.view().out, "confirmed");
+});
+
 test("a vanished tombstone with no valid answer ends unknown, never confirmed (P42-02)", async () => {
   const h = harness({ marker: SID, out: true });
   h.controller.signOut();

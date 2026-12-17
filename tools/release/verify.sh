@@ -55,6 +55,14 @@ esac
 [ "$format $machine" = "$want_format $want_machine" ] \
   || fail "$archive: binary is $format $machine, $target needs $want_format $want_machine"
 
+if [ "$format" = ELF ]; then
+  floor="$(sed -n 's/^glibc_floor=//p' "$repo_root/site/static/install")"
+  [ -n "$floor" ] || fail "site/static/install sets no glibc_floor"
+  needed="$(objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -V | tail -1)"
+  [ "$(printf '%s\n%s\n' "$needed" "$floor" | sort -V | tail -1)" = "$floor" ] \
+    || fail "$archive: binary needs glibc $needed, the installer allows glibc $floor"
+fi
+
 printed="$("$bin" --version)"
 [ "$printed" = "sosie $version" ] || fail "$archive: --version prints '$printed', want 'sosie $version'"
 

@@ -2,6 +2,12 @@
 
 This file lists the changes in each release of the `sosie` CLI. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each pull request adds its entry to [`changelog.d/`](../changelog.d/README.md), and the version bump folds the entries into a new section.
 
+## [0.5.1] - 2026-12-17
+
+### Fixed
+
+- Linux archives run on glibc 2.35 again, as the installer promises. ([#362](https://github.com/stickerdaniel/sosie/pull/362) by @stickerdaniel)
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
@@ -160,6 +166,7 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 - PNG rows compress on all cores: a render p50 of 6 to 11 ms, against 15 to 23 ms before. ([#15](https://github.com/stickerdaniel/sosie/pull/15) by @stickerdaniel)
 
+[0.5.1]: https://github.com/stickerdaniel/sosie/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/stickerdaniel/sosie/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/stickerdaniel/sosie/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stickerdaniel/sosie/compare/v0.2.0...v0.3.0

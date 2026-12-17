@@ -5,26 +5,20 @@ description: Show the user an image preview of each GitHub text before you post 
 
 # sosie
 
-The user approves every GitHub text you post for them, from sosie's image of that exact draft. If `sosie` is missing, install it from https://sosie.page.
+The user approves every GitHub text you post for them, from sosie's image of that exact draft.
 
 When the repository belongs to someone else, follow [contributing.md](contributing.md) before you draft.
 
-1. Save the draft to `body.md` and build the spec from it, so image and post share the same bytes:
+1. `sosie preview --help` must succeed in the environment that runs the command; otherwise install sosie with the official installer from https://sosie.page (or its package manager) and check again with the executable the installer names. No version parsing.
+2. Create one private directory per draft outside the repository checkout (`mktemp -d` on Unix, or the host's scratch location) and keep `body.md`, a review's `spec.json` and its inline comment files there, so drafts never get committed and a second draft never replaces the first. Keep that directory's absolute path and the printed image paths in the conversation until the user decides; on the next turn post from that path. When the source is missing or its identity is uncertain, preview again and get a new yes.
+3. Preview no draft GitHub must not see: `preview` sends it to GitHub. Keep a title out of `body.md` and send it as exact text with the image.
 
    ```sh
-   jq -n --rawfile body body.md \
-     '{repo: "owner/name", issue: 12, body: $body, preview: {login: "their-login", author_association: "MEMBER"}}' > spec.json
+   sosie preview body.md --repo owner/name --issue 12 --login their-login --author-association MEMBER
    ```
 
-   `author_association` is the author's role in that repository: `OWNER`, `MEMBER`, `COLLABORATOR`, `CONTRIBUTOR` or `NONE`. Keep titles out of the spec; omit `issue` for a new issue or pull request. When you create one or change its title, send the exact title as text with the image. For a review or a review comment, build the spec from [reviews.md](reviews.md).
+   Pass `--author-association`, or `preview.author_association` in a review spec, only with a confirmed value; otherwise omit it.
 
-2. `resolve` sends the body to GitHub's Markdown API, so resolve no draft that GitHub must not see.
-
-   ```sh
-   rm -f draft-light.webp draft-dark.webp
-   sosie resolve spec.json draft.json && sosie render draft.json draft
-   ```
-
-3. Send the user `draft-light.webp` only when this command exits 0 or 3. On 3, list every loss line from stderr under the image.
-4. Post only after the user explicitly says yes to the image of this draft. The yes covers the title, `body.md`, each inline comment file and each review field; any change to one, even a typo fix, needs a new render and a new yes.
-5. Post the approved draft unchanged, for example with `--body-file body.md`.
+4. Show the user the light image the last call printed, as an image (for example `![GitHub draft](<printed light path>)`), only on exit 0 or 3; on 3, list every loss line under it. Exit 1 or 2 shows nothing. Never use `--allow-fallback` for approval.
+5. Post only after the user explicitly says yes to the image of this draft. The yes covers the title, `body.md`, each inline comment file and each review field. After any edit, rerun the identical command; the new image needs a new yes. Post `body.md` unchanged with `--body-file`.
+6. Reviews and review comments: build the spec with jq as [reviews.md](reviews.md) shows, preview the whole spec with `sosie preview spec.json`, and after the yes post the spec without `repo`, `pr` and `preview` to the matching endpoint. Any change to head, event, body or inline fields needs a new preview and yes.

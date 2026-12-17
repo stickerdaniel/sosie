@@ -84,7 +84,8 @@ sosie render thread.json thread --width 1011
 To see a comment before you post it, save its Markdown as `body.md` and run, with your repository and issue number in place of `owner/name` and `1`:
 
 ```sh
-sosie preview body.md --repo owner/name --issue 1 --author-association OWNER
+sosie preview body.md --repo owner/name --issue 1 \
+  --author-association OWNER
 ```
 
 `preview` sends the body to GitHub's Markdown API and posts nothing. It prints the paths of the light and dark image in a new `sosie-preview-N` directory in the system temp directory.

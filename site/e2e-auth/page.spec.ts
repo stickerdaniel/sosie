@@ -96,16 +96,19 @@ test.describe("sign-in in the page", () => {
     await expect(tab(second)).toHaveAttribute("data-auth-tab", "signed-in");
   });
 
-  test("the header pill signs in, shows the login, and its menu signs out; the preview toolbar has no account row", async ({ page, api }) => {
+  test("the header shows no account pill signed out; signed in through the review notice, the pill shows the login and its menu signs out", async ({ page, api }) => {
+    const link = "link" in CANARY.input ? CANARY.input.link : "";
     await open(page);
     await landed(page);
     const pill = page.getByRole("banner").locator('[data-auth="account"]');
-    await expect(pill).toHaveText("Sign in");
-    api.handle(sequence(COMMENT.exchanges));
-    await authorize(page, () => pill.click());
+    await expect(pill).toBeHidden();
+    api.handle(sequence(CANARY.exchanges));
+    await submit(page, link);
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    await expect(pill).toBeHidden();
+    await authorize(page, () => notice(page).getByRole("button", { name: "Sign in", exact: true }).click());
     await landed(page);
     await expect(pill).toHaveText("octocat");
-    await expect(page.locator("[data-demo-ready]").getByText("Signed in as")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden();
     await pill.click();
     const menu = page.locator("#account-menu");
@@ -117,7 +120,7 @@ test.describe("sign-in in the page", () => {
     await pill.click();
     await menu.getByRole("button", { name: "Sign out" }).click();
     await expect(tab(page)).toHaveAttribute("data-auth-out", "confirmed");
-    await expect(pill).toHaveText("Sign in");
+    await expect(pill).toBeHidden();
   });
 
   test("the link submitted before sign-in resolves after the landing with the bearer on api.github.com only", async ({ page, auth, api }) => {

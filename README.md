@@ -39,7 +39,7 @@ On Windows, in PowerShell:
 irm https://sosie.page/install.ps1 | iex
 ```
 
-Run [`sosie update`](docs/install.md#update) before each automated run to move this install to the latest stable release.
+Update this install to the latest stable release with [`sosie update`](docs/install.md#update).
 
 Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). A manual install and a build from source: [docs/install.md](docs/install.md).
 

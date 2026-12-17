@@ -6,19 +6,7 @@ Each run checks the release and its `SHA256SUMS`. The installer reuses a matchin
 
 ## Update
 
-Run `sosie update` to move an install from the official installer to the latest stable release, for example before each automated run. The command checks the running executable and the archive the installer cached against GitHub Releases. It prints the verified version and the absolute path.
-
-Chain the run, so it stops when the update fails. In `sh`:
-
-```sh
-sosie update && sosie preview body.md --repo owner/name
-```
-
-In PowerShell:
-
-```powershell
-sosie update; if ($?) { sosie preview body.md --repo owner/name }
-```
+Run `sosie update` to move an install from the official installer to the latest stable release. The command checks the running executable and the archive the installer cached against GitHub Releases. It prints the verified version and the absolute path.
 
 Outside `PATH`, run the executable by its absolute path, such as `~/.local/share/sosie/latest/sosie update`.
 

@@ -744,6 +744,12 @@ fn preview_command(
 ) -> Result<Status, Error> {
     let format = p.format()?;
     let opts = [options(p, Theme::Light)?, options(p, Theme::Dark)?];
+    let [first, _] = &opts;
+    first
+        .limits
+        .surface(first.width, first.font_scale)
+        .and_then(|()| first.limits.dpr(first.dpr))
+        .map_err(|e| limit(&e, p.command.name))?;
     let drafted = p.value("--repo").is_some();
     let (name, source) = if drafted {
         let (name, spec) = draft_spec(p, stdin)?;

@@ -459,6 +459,20 @@ fn wrong_input_exits_2_before_any_fetch() {
             vec!["preview", &latin1, "--repo", CANARY],
             latin1_line.as_str(),
         ),
+        (
+            vec![
+                "preview", &body, "--repo", CANARY, "--issue", "3", "--dpr", "5",
+            ],
+            "sosie: --dpr: dpr-out-of-range: dpr 5 is outside 1 to 4",
+        ),
+        (
+            vec!["preview", &spec, "--width", "199"],
+            "sosie: --width: width-out-of-range: width 199 px is outside 200 to 2000 px",
+        ),
+        (
+            vec!["preview", &spec, "--font-scale", "3"],
+            "sosie: --font-scale: font-scale-out-of-range: font scale 3 is outside 0.5 to 2",
+        ),
     ] {
         let run = case.run(&args, b"", &[]);
         assert_eq!(run.code, Some(2), "{args:?}: {}", run.stderr);

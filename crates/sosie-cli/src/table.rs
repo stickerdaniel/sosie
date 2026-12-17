@@ -193,10 +193,10 @@ comment, review or review comment, or a GitHub link. An <input> of - reads
 Markdown from stdin with --repo and JSON without.
 
 Without --out, preview creates a new directory sosie-preview-N in the
-system temp directory and writes draft-light.<ext> and draft-dark.<ext>
-there, so each run gets new files and nothing lands in the working
-directory. A run that fails before writing leaves no directory. stdout
-holds the absolute light path, then the absolute dark path.
+system temp directory (TMPDIR on Unix, TMP or TEMP on Windows) and writes
+draft-light.<ext> and draft-dark.<ext> there, so each run gets new files.
+A run that fails before writing leaves no directory. stdout holds the
+absolute light path, then the absolute dark path.
 
 A comment or review without an author association has no role badge:
 stderr warns author-association-unknown, and preview exits 3 unless the

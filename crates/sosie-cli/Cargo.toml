@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
-description = "Command line for sosie: GitHub surfaces and metric bar charts as WebP or PNG."
+description = "Command line for sosie: GitHub issues, pull requests, comments, reviews and metric bar charts as PNG or WebP images."
 
 [[bin]]
 name = "sosie"

@@ -25,8 +25,6 @@ With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of 
 
 ## Manual install
 
-[Check for the latest stable release before each automated run](docs/install.md#before-each-run).
-
 Interactive installs:
 
 On macOS and Linux:
@@ -40,6 +38,8 @@ On Windows, in PowerShell:
 ```powershell
 irm https://sosie.page/install.ps1 | iex
 ```
+
+Run [`sosie update`](docs/install.md#update) before each automated run to move an install in the installer's default directory to the latest stable release.
 
 Archives for each platform are on the [releases page](https://github.com/stickerdaniel/sosie/releases/latest). A manual install and a build from source: [docs/install.md](docs/install.md).
 

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -66,7 +66,6 @@ public class Program_${id} {
     File.AppendAllText(Environment.GetEnvironmentVariable("TRACE_FILE"), path + Environment.NewLine);
     Console.WriteLine("sosie ${id === "wrong" ? old : version}");
     ${id === "extra" ? 'Console.WriteLine("extra");' : ""}
-    if (Path.GetFileName(path) == "sosie.exe" && Environment.GetEnvironmentVariable("EXIT_THREE") == "1") return 3;
     return ${id === "nonzero" ? 1 : 0};
   }
 }
@@ -145,7 +144,7 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
   writeFileSync(join(root, "driver.ps1"), driver);
   const oldExe = readFileSync(join(root, "old.exe"));
   const newExe = readFileSync(join(root, "current.exe"));
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(SOSIE_.*|LOCALAPPDATA|PATH|HOLD_EXE|TEST_ARCH|EXIT_THREE)$/i.test(key)));
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(SOSIE_.*|LOCALAPPDATA|PATH|HOLD_EXE|TEST_ARCH)$/i.test(key)));
   function cachedArchive(bin) {
     const paths = readdirSync(bin).map((file) => join(bin, file));
     const matches = paths.filter((file) => readFileSync(file).equals(assets.get(download(old))));
@@ -335,50 +334,6 @@ try {
 `);
       success(await run(shell, file, env));
       assert.deepEqual(requests, ["/install.ps1", latest, sums(old)]);
-    });
-
-    await t.test(`${shell} runs the documented command only after a complete installer and propagates native exit 3`, async () => {
-      const { home, bin, exe, env, trace } = setup();
-      const guide = readFileSync(new URL("../../docs/install.md", import.meta.url), "utf8");
-      const block = /^```powershell\r?\n([\s\S]*?)^```/m.exec(guide)?.[1];
-      const endpoint = "https://sosie.page/install.ps1";
-      assert.ok(block?.includes(endpoint));
-      const file = join(home, "before-use.ps1");
-      const earlier = join(home, "earlier");
-      const reserved = join(home, "sosie", "latest", "sosie.exe");
-      for (const dir of [earlier, bin, join(home, "sosie", "latest")]) mkdirSync(dir, { recursive: true });
-      copyFileSync(join(root, "pinned.exe"), join(earlier, "sosie.exe"));
-      writeFileSync(exe, oldExe);
-      writeFileSync(reserved, oldExe);
-      location = `${releases}/tag/v${current}`;
-      function beforeUse(route, overrides) {
-        requests.length = 0;
-        writeFileSync(trace, "");
-        writeFileSync(file, block.replace(endpoint, origin + route));
-        return run(shell, file, {
-          ...env, PATH: [earlier, bin, env.PATH].join(delimiter),
-          SOSIE_INSTALL_DIR: bin, SOSIE_VERSION: old, SOSIE_RELEASES_URL: `${origin}/wrong`, ...overrides,
-        });
-      }
-      for (const route of ["/missing", "/empty", "/short"]) {
-        failure(await beforeUse(route));
-        assert.deepEqual(requests, [route]);
-        assert.equal(readFileSync(trace, "utf8"), "");
-        assert.deepEqual(readFileSync(reserved), oldExe);
-      }
-      const result = await beforeUse("/install.ps1", { EXIT_THREE: "1" });
-      assert.equal(result.status, 3, result.stdout + result.stderr);
-      assert.deepEqual(requests, ["/install.ps1", latest, sums(current), download(current)]);
-      assert.deepEqual(readFileSync(reserved), newExe);
-      assert.ok(success(await beforeUse("/install.ps1")).includes(`sosie ${current}`));
-      assert.deepEqual(requests, ["/install.ps1", latest, sums(current)]);
-      assert.equal(readFileSync(trace, "utf8").trim().split(/\r?\n/).at(-1), reserved);
-      location = undefined;
-      failure(await beforeUse("/install.ps1"));
-      assert.deepEqual(requests, ["/install.ps1", latest]);
-      assert.equal(readFileSync(trace, "utf8"), "");
-      assert.deepEqual(readFileSync(exe), oldExe);
-      assert.deepEqual(readFileSync(join(earlier, "sosie.exe")), readFileSync(join(root, "pinned.exe")));
     });
   }
 });

@@ -4,40 +4,16 @@ Interactive: [install the latest stable release](../README.md#manual-install). T
 
 Each run checks the release and its `SHA256SUMS`. The installer reuses a matching executable and downloads the archive only if the cached copy is missing or fails verification.
 
-## Before each run
+## Update
 
-Run the full block before each automated use, replacing `--version` with your arguments. Reserve the directory exclusively for the official installer’s default latest stable release. Use other directories for manual installs, source builds, specific versions and any other tools that write files.
+Run `sosie update` to move a standalone install to the latest stable release, for example before each automated run. The command checks the running executable and its cached archive against GitHub Releases. It prints the verified version and the absolute path.
 
-Download the full script first because `curl | sh` can hide a failed download.
+`sosie update` updates an install only in these directories:
 
-On macOS and Linux:
+- macOS and Linux: `~/.local/bin` or `~/.local/share/sosie/latest`
+- Windows: `%LOCALAPPDATA%\sosie\bin` or `%LOCALAPPDATA%\sosie\latest`
 
-```sh
-(
-  unset SOSIE_VERSION SOSIE_RELEASES_URL &&
-  export SOSIE_INSTALL_DIR="$HOME/.local/share/sosie/latest" &&
-  installer=$(curl -q -fsSL https://sosie.page/install) &&
-  test -n "$installer" &&
-  sh -c "$installer" >&2 &&
-  "$SOSIE_INSTALL_DIR/sosie" --version
-)
-```
-
-Windows: save as `latest.ps1` and run `powershell.exe -NoProfile -File latest.ps1` or `pwsh -NoProfile -File latest.ps1`. `-NoPath` leaves your user `PATH` unchanged.
-
-```powershell
-$ErrorActionPreference = 'Stop'
-$env:SOSIE_VERSION = $null
-$env:SOSIE_RELEASES_URL = $null
-$env:SOSIE_INSTALL_DIR = Join-Path $env:LOCALAPPDATA 'sosie\latest'
-$installer = Invoke-RestMethod -Uri https://sosie.page/install.ps1
-if ([string]::IsNullOrWhiteSpace($installer)) { throw 'Empty installer' }
-& ([scriptblock]::Create($installer)) -NoPath
-& (Join-Path $env:SOSIE_INSTALL_DIR 'sosie.exe') --version
-exit $LASTEXITCODE
-```
-
-For offline use, run the installed `sosie` directly.
+An install in another location, such as your own `SOSIE_INSTALL_DIR`, needs the installer or its package manager.
 
 ## By hand
 

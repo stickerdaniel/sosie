@@ -115,7 +115,7 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   expect(markdown).toContain("```powershell\nirm https://sosie.page/install.ps1 | iex\n```");
   expect(markdown).toMatch(/^---\ntitle: "sosie: GitHub → Image"\n/);
   for (const guide of [markdown, readFileSync("build/llms.txt", "utf8")]) {
-    expect(guide).toContain("https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#before-each-run");
+    expect(guide).toContain("https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#update");
   }
 });
 

@@ -15,6 +15,14 @@ sosie draws issue comments, review threads and whole reviews the way github.com 
   </picture>
 </p>
 
+## Agent skill
+
+```sh
+npx skills add stickerdaniel/sosie
+```
+
+With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of each GitHub draft sosie can render, lists any losses and posts only after your OK.
+
 ## Install
 
 [Check for the latest stable release before each automated run](docs/install.md#before-each-run).
@@ -107,14 +115,6 @@ sosie render comment.json comment
 | `sosie explain <resolved.json>` | Prints the layout and its warnings as JSON |
 
 `sosie <command> --help` lists the options and exit codes. [`examples`](examples) holds a sample input for each command.
-
-## Agent skill
-
-```sh
-npx skills add stickerdaniel/sosie
-```
-
-With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of each GitHub draft sosie can render, lists any losses and posts only after your OK.
 
 ## License
 

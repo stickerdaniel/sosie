@@ -203,7 +203,7 @@ export function install(root) {
   const errors = [];
   const blocks = installLines(root);
   for (const command of [SHELL, POWERSHELL]) {
-    if (!blocks.some((block) => block.length === 1 && block[0] === command)) errors.push(`README.md: the Install section lacks "${command}"`);
+    if (!blocks.some((block) => block.length === 1 && block[0] === command)) errors.push(`README.md: the Manual install section lacks "${command}"`);
   }
   const repository = readFileSync(join(root, "Cargo.toml"), "utf8").match(/^repository = "(.+)"$/m)?.[1];
   const latest = `${repository}/releases/latest`;
@@ -231,7 +231,7 @@ export function installLines(root, readme = "README.md") {
   }));
   const outside = (index) => !fences.some((f) => index >= f.start && index < f.end);
   const heads = [...text.matchAll(/^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$/gm)].filter((m) => outside(m.index));
-  const at = heads.findIndex((m) => m[1] === "##" && m[2] === "Install");
+  const at = heads.findIndex((m) => m[1] === "##" && m[2] === "Manual install");
   if (at < 0) return [];
   const end = heads.slice(at + 1).find((m) => m[1].length <= 2)?.index ?? text.length;
   return fences.filter((f) => f.start > heads[at].index && f.start < end).map((f) => f.lines);

@@ -15,7 +15,7 @@ sosie draws issue comments, review threads and whole reviews the way github.com 
   </picture>
 </p>
 
-## Agent skill
+## Install
 
 ```sh
 npx skills add stickerdaniel/sosie
@@ -23,7 +23,7 @@ npx skills add stickerdaniel/sosie
 
 With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of each GitHub draft before it is posted.
 
-## Install
+## Manual install
 
 [Check for the latest stable release before each automated run](docs/install.md#before-each-run).
 

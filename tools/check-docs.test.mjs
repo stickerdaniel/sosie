@@ -200,7 +200,7 @@ test("reports a README image outside the checked outputs and the banner", () => 
 
 const installation = {
   "Cargo.toml": '[workspace.package]\nversion = "1.2.4"\nrepository = "https://github.com/o/r"\n',
-  "README.md": "## Install\n\n```sh\ncurl -fsSL https://sosie.page/install | sh\n```\n\n```powershell\nirm https://sosie.page/install.ps1 | iex\n```\n",
+  "README.md": "## Manual install\n\n```sh\ncurl -fsSL https://sosie.page/install | sh\n```\n\n```powershell\nirm https://sosie.page/install.ps1 | iex\n```\n",
   "docs/install.md": "[release](https://github.com/o/r/releases/latest)\n",
 };
 
@@ -227,12 +227,12 @@ test("a source build without a tag would install the development branch", () => 
   assert.deepEqual(install(repo({ ...installation, "docs/install.md": guide })), [`docs/install.md: build the latest stable tag instead of "${line}"`]);
 });
 
-test("installLines returns the command blocks of the Install section in order", () => {
+test("installLines returns the command blocks of the Manual install section in order", () => {
   const root = repo({
     "README.md": [
       "# Tool",
       "```sh\nbefore --install\n```",
-      "## Install",
+      "## Manual install",
       "Download:",
       "```sh\ncurl -fsSLO https://example.com/a.tar.gz\n\ntar -xzf a.tar.gz\n```",
       "<!--\n```sh\nhidden --line\n```\n-->",
@@ -248,7 +248,7 @@ test("installLines returns the command blocks of the Install section in order", 
   ]);
 });
 
-test("installLines returns nothing without an Install section", () => {
+test("installLines returns nothing without a Manual install section", () => {
   assert.deepEqual(installLines(repo({ "README.md": "# Tool\n\n## Installing\n\n```sh\ntool\n```\n" })), []);
-  assert.deepEqual(installLines(repo({ "README.md": "# Tool\n\n```md\n## Install\n```\n\n```sh\ntool\n```\n" })), []);
+  assert.deepEqual(installLines(repo({ "README.md": "# Tool\n\n```md\n## Manual install\n```\n\n```sh\ntool\n```\n" })), []);
 });

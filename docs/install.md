@@ -1,6 +1,6 @@
 # Install sosie
 
-Interactive: [install the latest stable release](../README.md#install). The default directory is `~/.local/bin` or `%LOCALAPPDATA%\sosie\bin` on Windows. Set `SOSIE_INSTALL_DIR` to change it.
+Interactive: [install the latest stable release](../README.md#manual-install). The default directory is `~/.local/bin` or `%LOCALAPPDATA%\sosie\bin` on Windows. Set `SOSIE_INSTALL_DIR` to change it.
 
 Each run checks the release and its `SHA256SUMS`. The installer reuses a matching executable and downloads the archive only if the cached copy is missing or fails verification.
 

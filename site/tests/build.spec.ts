@@ -114,7 +114,7 @@ test("index.md carries the home page's headings, lede, tiles and every install c
   for (const text of texts) expect(markdown).toContain(text.trim());
   for (const tab of installTabs(root)) expect(markdown).toContain(`### ${tab.label}\n\n\`\`\`${tab.shell}\n${tab.command}\n\`\`\``);
   expect(markdown).toContain("```powershell\nirm https://sosie.page/install.ps1 | iex\n```");
-  expect(markdown).toMatch(/^---\ntitle: "sosie: Render GitHub comments, reviews and PRs as images"\n/);
+  expect(markdown).toMatch(/^---\ntitle: "sosie: Render GitHub issues, pull requests, comments and reviews as images"\n/);
   for (const guide of [markdown, readFileSync("build/llms.txt", "utf8")]) {
     expect(guide).toContain("https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#update");
   }
@@ -139,7 +139,7 @@ test("the home page head names its canonical URL, Markdown twin, social image an
   const html = readFileSync("build/index.html", "utf8");
   await page.setContent(html.replace(/<script(?![^>]*type="application\/ld\+json")\b[\s\S]*?<\/script>/g, ""));
   const head = page.locator("head");
-  expect(await page.title()).toBe("sosie: Render GitHub comments, reviews and PRs as images");
+  expect(await page.title()).toBe("sosie: Render GitHub issues, pull requests, comments and reviews as images");
   await expect(head.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://sosie.page/");
   await expect(head.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute("href", "https://sosie.page/index.md");
   await expect(head.locator('link[rel="alternate"][href="https://sosie.page/llms.txt"]')).toHaveCount(1);
@@ -148,8 +148,8 @@ test("the home page head names its canonical URL, Markdown twin, social image an
   );
   expect(og).toMatchObject({
     "og:url": "https://sosie.page/",
-    "og:title": "sosie: Render GitHub comments, reviews and PRs as images",
-    "twitter:title": "sosie: Render GitHub comments, reviews and PRs as images",
+    "og:title": "sosie: Render GitHub issues, pull requests, comments and reviews as images",
+    "twitter:title": "sosie: Render GitHub issues, pull requests, comments and reviews as images",
     "og:image": "https://sosie.page/renders/hero-1011-light.png",
     "twitter:card": "summary_large_image",
     "twitter:image": "https://sosie.page/renders/hero-1011-light.png",

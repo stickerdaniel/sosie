@@ -1,6 +1,6 @@
 # sosie
 
-Render GitHub comments, reviews and PRs as PNG or WebP images.
+Render GitHub issues, pull requests, comments and reviews as PNG or WebP images.
 
 [![release](https://img.shields.io/github/v/release/stickerdaniel/sosie?sort=semver)](https://github.com/stickerdaniel/sosie/releases/latest)
 [![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)

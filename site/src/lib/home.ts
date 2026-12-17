@@ -1,7 +1,7 @@
 export const ORIGIN = "https://sosie.page";
 
 export const HOME = {
-  title: "sosie: Render GitHub comments, reviews and PRs as images",
+  title: "sosie: Render GitHub issues, pull requests, comments and reviews as images",
   description: "sosie draws GitHub comments, reviews and metric charts as images in one Rust binary. No browser, no screenshots. Preview what your agents post before it goes live.",
   headline: "GitHub → Image",
   lede: "One Rust binary draws comments, reviews and charts. No browser, no screenshots. Preview what your agents post before it goes live.",

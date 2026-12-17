@@ -1,12 +1,12 @@
 # sosie
 
-Render GitHub issues, pull requests, comments and reviews as PNG or WebP images.
+Render GitHub issues, pull requests, comments and reviews as images, so maintainers get the contributions they wish for.
 
 [![release](https://img.shields.io/github/v/release/stickerdaniel/sosie?sort=semver)](https://github.com/stickerdaniel/sosie/releases/latest)
 [![ci](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stickerdaniel/sosie/actions/workflows/ci.yml?query=branch%3Amain)
 [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-sosie draws issue comments, review threads, whole reviews and pull request descriptions as they look on github.com. You can also draw the body of an issue or pull request you haven't opened yet. If an agent writes on GitHub for you, it can send you the image first and post once you're happy with it. sosie is a single Rust binary and needs no browser.
+Agents show contributors a draft exactly as GitHub will show it, before they post. Pull requests carry before and after charts for the numbers they change. sosie is a single Rust binary and needs no browser.
 
 <p align="center">
   <picture>
@@ -21,7 +21,7 @@ sosie draws issue comments, review threads, whole reviews and pull request descr
 npx skills add stickerdaniel/sosie
 ```
 
-This adds the [sosie skill](skills/sosie/SKILL.md) to your agent. Your agent then shows you each GitHub comment, issue or pull request as an image before it posts.
+This adds the [sosie skill](skills/sosie/SKILL.md) to your agent.
 
 ## Ask your agent
 

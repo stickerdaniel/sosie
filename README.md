@@ -45,55 +45,38 @@ Archives for each platform are on the [releases page](https://github.com/sticker
 
 ## Quick start
 
-Draw the sample comment in [`examples/comment`](examples/comment). `render` needs no token and no network, so only the download goes online.
+Draw the sample comment in [`examples/comment`](examples/comment). `render` works offline and needs no token.
 
-In a POSIX shell:
+On macOS and Linux:
 
 ```sh
 curl -fsSL https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json \
   | sosie render - comment
 ```
 
-In PowerShell:
+On Windows:
 
 ```powershell
-$fixture = "https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json"
-$sample = New-TemporaryFile -ErrorAction Stop
-try {
-    Invoke-WebRequest -UseBasicParsing -Uri $fixture -OutFile $sample.FullName -ErrorAction Stop
-    sosie render $sample.FullName comment
-    if ($LASTEXITCODE -ne 0) { throw "sosie render exited with $LASTEXITCODE" }
-} catch {
-    throw
-} finally {
-    Remove-Item -LiteralPath $sample.FullName
-}
+curl.exe -fLO https://github.com/stickerdaniel/sosie/raw/main/examples/comment/resolved.json
+sosie render resolved.json comment
 ```
 
 `render` writes `comment-light.webp` and `comment-dark.webp`.
 
-`resolve` reads GitHub with a token in `GH_TOKEN`. With the GitHub CLI signed in, in a POSIX shell:
+`resolve` reads GitHub with a token in `GH_TOKEN`. Draw a posted review comment from its link, with the GitHub CLI signed in, in a POSIX shell:
 
 ```sh
 export GH_TOKEN=$(gh auth token)
-```
-
-Draw a posted review comment from its link:
-
-```sh
 sosie resolve \
   "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159498" \
   thread.json
 sosie render thread.json thread --width 1011
 ```
 
-`render` writes `thread-light.webp` and `thread-dark.webp`.
-
-To see a comment before you post it, save its Markdown as `body.md` and run, with your repository and issue number in place of `owner/name` and `1`:
+To see a comment before you post it, save its Markdown as `body.md`. Put your repository and issue number in place of `owner/name` and `1`:
 
 ```sh
-sosie preview body.md --repo owner/name --issue 1 \
-  --author-association OWNER
+sosie preview body.md --repo owner/name --issue 1 --author-association OWNER
 ```
 
 `preview` sends the body to GitHub's Markdown API and posts nothing. It prints the paths of the light and dark image in a new `sosie-preview-N` directory in the system temp directory.

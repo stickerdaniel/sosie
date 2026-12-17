@@ -143,6 +143,26 @@ test.describe("sign-in in the page", () => {
     expect(auth.proxy.auth()).toEqual([]);
   });
 
+  test("a sign-out that loses its tombstone asks to sign out again, with the button below the message on a 200 px screen", async ({ page, context, auth, api }) => {
+    await signIn(page, api);
+    auth.proxy.hold("/auth/logout", "drop");
+    await control(page, "sign-out").dispatchEvent("click");
+    await expect(tab(page)).toHaveAttribute("data-auth-out", "unconfirmed");
+    await context.clearCookies({ name: "sosie_out" });
+    await control(page, "retry").click();
+    const banner = page.locator('[data-auth-banner="out"]');
+    await expect(banner).toContainText("Sign-out is not confirmed in this tab.");
+    for (const { width, height, below } of [
+      { width: 280, height: 221.063, below: false },
+      { width: 200, height: 194.688, below: true },
+    ]) {
+      await page.setViewportSize({ width, height: 844 });
+      const [box, link, button] = await Promise.all([banner.boundingBox(), banner.getByRole("link", { name: "GitHub settings" }).boundingBox(), control(page, "sign-out-again").boundingBox()]);
+      expect(box!.height, `banner height at ${width} px`).toBeCloseTo(height, 0);
+      expect(button!.y >= link!.y + link!.height, `Sign out again below the message at ${width} px`).toBe(below);
+    }
+  });
+
   test("landing URLs that match no stored attempt lose their OAuth parameters and send no exchange", async ({ page, auth }) => {
     const nested = encodeURIComponent("https://example.com/?code=x#discussion_r1");
     for (const query of [`code=c&state=${"a".repeat(32)}`, "code=c", `state=s&state=t`, `state=${"b".repeat(32)}&error=access_denied`]) {
@@ -212,6 +232,25 @@ test.describe("sign-in in the page", () => {
     await authorize(page, () => notice(page).getByRole("button", { name: "Sign in", exact: true }).click());
     await expect(tab(page)).toHaveAttribute("data-auth-notice", "cancelled", { timeout: 15_000 });
     expect(new URL(page.url()).searchParams.get("url")).toBe(link);
+  });
+
+  test("the review notice's Sign in shows the arrow cursor while it waits for the sign-in setup", async ({ page, auth, api }) => {
+    auth.stub.authorize = "deny";
+    await open(page);
+    api.handle(sequence(CANARY.exchanges));
+    await submit(page, "link" in CANARY.input ? CANARY.input.link : "");
+    await expect(review(page)).toBeVisible({ timeout: 30_000 });
+    const signIn = notice(page).getByRole("button", { name: "Sign in", exact: true });
+    await expect(signIn).toHaveCSS("cursor", "pointer");
+    const config = auth.proxy.hold("/auth/config", "before");
+    await authorize(page, async () => {
+      await signIn.click();
+      await expect(signIn).toBeDisabled();
+      await expect(signIn).toHaveCSS("cursor", "default");
+      await config.reached;
+      config.release();
+    });
+    await expect(tab(page)).toHaveAttribute("data-auth-notice", "cancelled", { timeout: 15_000 });
   });
 
   test("a signed-in review asks GraphQL with the bearer and draws its reactions and resolved threads", async ({ page, auth, api }) => {

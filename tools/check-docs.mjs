@@ -196,21 +196,29 @@ function images(markdown) {
   return found.filter(Boolean);
 }
 
-export function install(root, doc = INSTALL) {
-  const field = (file, name) => readFileSync(join(root, file), "utf8").match(new RegExp(`^${name} = "(.+)"$`, "m"))?.[1];
-  const repository = field("Cargo.toml", "repository");
-  const text = stripComments(readFileSync(join(root, doc), "utf8"));
-  const release = `${repository}/releases/tag/`;
-  const tag = targets(text).find((target) => target.startsWith(release))?.slice(release.length);
-  if (!tag) return [`${doc}: lacks a link to a release of ${repository}`];
-  const want = `cargo install --git https://sosie.page/git --tag ${tag} --locked`;
-  const lines = shownLines(root, doc);
-  const shown = lines.filter((l) => l.startsWith("cargo install"));
-  const errors = shown.filter((l) => l !== want).map((l) => `${doc}: "${l}" differs from "${want}"`);
-  const archive = `sosie-${tag.replace(/^v/, "")}-`;
-  const stale = lines.flatMap((l) => (l.match(/sosie-\d+\.\d+\.\d+-/g) ?? []).filter((name) => name !== archive).map((name) => [l, name]));
-  errors.push(...stale.map(([l, name]) => `${doc}: "${l}" names ${name} instead of ${archive}`));
-  if (!shown.includes(want)) errors.push(`${doc}: lacks the install line "${want}"`);
+export const SHELL = "curl -fsSL https://sosie.page/install | sh";
+export const POWERSHELL = "irm https://sosie.page/install.ps1 | iex";
+
+export function install(root) {
+  const errors = [];
+  const blocks = installLines(root);
+  for (const command of [SHELL, POWERSHELL]) {
+    if (!blocks.some((block) => block.length === 1 && block[0] === command)) errors.push(`README.md: the Install section lacks "${command}"`);
+  }
+  const repository = readFileSync(join(root, "Cargo.toml"), "utf8").match(/^repository = "(.+)"$/m)?.[1];
+  const latest = `${repository}/releases/latest`;
+  for (const doc of ["README.md", INSTALL]) {
+    const text = stripComments(readFileSync(join(root, doc), "utf8"));
+    if (doc === INSTALL && !targets(text).includes(latest)) errors.push(`${doc}: lacks a link to ${latest}`);
+    if (/sosie-\d+\.\d+\.\d+-|\/releases\/tag\/v?\d|--(?:tag|version)[=\s]+["']?v?\d|SOSIE_VERSION\s*=\s*["']?v?\d/.test(text)) {
+      errors.push(`${doc}: use the latest release instead of a fixed version`);
+    }
+    for (const line of fencedLines(text)) {
+      if (line.startsWith("cargo install ") && line !== 'cargo install --git https://sosie.page/git --tag "$tag" --locked') {
+        errors.push(`${doc}: build the latest stable tag instead of "${line}"`);
+      }
+    }
+  }
   return errors;
 }
 
@@ -236,5 +244,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(errors.join("\n"));
     process.exit(1);
   }
-  console.log(`docs ok: ${DOCS.join(", ")}; README.md runs only lines of ${COMMANDS}, ${OUTPUTS} matches ${EXPECTED}, and ${INSTALL} holds the install line`);
+  console.log(`docs ok: ${DOCS.join(", ")}; README.md runs only lines of ${COMMANDS}, ${OUTPUTS} matches ${EXPECTED}, and the install examples use the latest release`);
 }

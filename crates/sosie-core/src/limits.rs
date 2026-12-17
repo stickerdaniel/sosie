@@ -70,6 +70,7 @@ pub enum LimitError {
     ImageSize { width: u32, height: u32 },
     DecodedBytes { bytes: u64, max: u64 },
     DecoderBytes { max: u64 },
+    SvgWork,
 }
 
 impl LimitError {
@@ -89,7 +90,8 @@ impl LimitError {
             LimitError::ImageBytes { .. }
             | LimitError::ImageSize { .. }
             | LimitError::DecodedBytes { .. }
-            | LimitError::DecoderBytes { .. } => "image-too-large",
+            | LimitError::DecoderBytes { .. }
+            | LimitError::SvgWork => "image-too-large",
         }
     }
 }
@@ -135,6 +137,10 @@ impl fmt::Display for LimitError {
             LimitError::DecoderBytes { max } => {
                 write!(f, "the decoder needs more than the {max} bytes left")
             }
+            LimitError::SvgWork => write!(
+                f,
+                "the SVG needs more elements, work or memory than its budget"
+            ),
             LimitError::Bytes { pixels } => {
                 write!(
                     f,
@@ -235,12 +241,7 @@ impl Limits {
         Ok(())
     }
 
-    pub(crate) fn output(
-        &self,
-        width: f32,
-        height: f32,
-        dpr: f32,
-    ) -> Result<(u32, u32, usize), LimitError> {
+    pub(crate) fn dpr(&self, dpr: f32) -> Result<(), LimitError> {
         if !(dpr.is_finite() && dpr >= self.min_dpr && dpr <= self.max_dpr) {
             return Err(LimitError::Dpr {
                 dpr,
@@ -248,6 +249,16 @@ impl Limits {
                 max: self.max_dpr,
             });
         }
+        Ok(())
+    }
+
+    pub(crate) fn output(
+        &self,
+        width: f32,
+        height: f32,
+        dpr: f32,
+    ) -> Result<(u32, u32, usize), LimitError> {
+        self.dpr(dpr)?;
         if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
             return Err(LimitError::Size { width, height });
         }

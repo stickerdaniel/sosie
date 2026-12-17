@@ -11,7 +11,9 @@ pub const MEDIA_HOSTS: [&str; 4] = [
     "https://user-images.githubusercontent.com/",
     "https://github.githubassets.com/",
 ];
-pub const MEDIA_REQUESTS: usize = 20;
+pub const MEDIA_REQUESTS: usize = 256;
+pub const MEDIA_WAVE: usize = 8;
+pub const MEDIA_STOP_BYTES: usize = MAX_INPUT_BYTES / 4 * 3;
 
 pub fn is_media(url: &str) -> bool {
     MEDIA_HOSTS.iter().any(|host| url.starts_with(host))
@@ -63,45 +65,63 @@ pub fn with_media(resolved: Resolved, fetch: &dyn Fetch, cache: &dyn Cache) -> R
             }
         }
     }
-    let mut resolved = redacted(resolved);
-    let mut requests = 0;
-    for url in urls {
-        let image = if !is_media(&url) || requests == MEDIA_REQUESTS {
-            Image::Unfetched
-        } else {
-            let cached = format!("media:{}", key(&url));
-            match cache.get(&cached) {
-                Some(bytes) => Image::Loaded {
-                    bytes: STANDARD.encode(&bytes),
-                },
-                None => {
-                    requests += 1;
-                    load(fetch, cache, &url, &cached, &limits)
+    let mut images: Vec<Option<Image>> = urls
+        .iter()
+        .map(|url| match cache.get(&cached(url)) {
+            _ if !is_media(url) => Some(Image::Unfetched),
+            Some(bytes) => Some(Image::Loaded {
+                bytes: STANDARD.encode(&bytes),
+            }),
+            None => None,
+        })
+        .collect();
+    let wanted: Vec<usize> = (0..urls.len())
+        .filter(|&i| images[i].is_none())
+        .take(MEDIA_REQUESTS)
+        .collect();
+    let mut fetched = 0;
+    for wave in wanted.chunks(MEDIA_WAVE) {
+        if fetched >= MEDIA_STOP_BYTES {
+            break;
+        }
+        let requests: Vec<Request> = wave
+            .iter()
+            .map(|&i| Request {
+                method: Method::Get,
+                url: urls[i].clone(),
+                body: None,
+                accept: Accept::Any,
+            })
+            .collect();
+        for (&i, answer) in wave.iter().zip(fetch.fetch_all(&requests)) {
+            images[i] = Some(match answer {
+                Ok(r)
+                    if (200..300).contains(&r.status) && r.body.len() <= limits.max_media_bytes =>
+                {
+                    fetched += r.body.len();
+                    cache.put(&cached(&urls[i]), &r.body);
+                    Image::Loaded {
+                        bytes: STANDARD.encode(&r.body),
+                    }
                 }
-            }
-        };
-        admit(&mut resolved, key(&url).to_string(), image);
+                Ok(r) if r.status >= 400 => Image::Broken,
+                _ => Image::Unfetched,
+            });
+        }
+    }
+    let mut resolved = redacted(resolved);
+    for (url, image) in urls.iter().zip(images) {
+        admit(
+            &mut resolved,
+            key(url).to_string(),
+            image.unwrap_or(Image::Unfetched),
+        );
     }
     resolved
 }
 
-fn load(fetch: &dyn Fetch, cache: &dyn Cache, url: &str, cached: &str, limits: &Limits) -> Image {
-    let request = Request {
-        method: Method::Get,
-        url: url.to_string(),
-        body: None,
-        accept: Accept::Any,
-    };
-    match fetch.fetch(&request) {
-        Ok(r) if (200..300).contains(&r.status) && r.body.len() <= limits.max_media_bytes => {
-            cache.put(cached, &r.body);
-            Image::Loaded {
-                bytes: STANDARD.encode(&r.body),
-            }
-        }
-        Ok(r) if r.status >= 400 => Image::Broken,
-        _ => Image::Unfetched,
-    }
+fn cached(url: &str) -> String {
+    format!("media:{}", key(url))
 }
 
 fn admit(resolved: &mut Resolved, key: String, image: Image) {

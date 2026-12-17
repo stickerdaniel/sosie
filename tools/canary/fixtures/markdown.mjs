@@ -93,7 +93,7 @@ export const FALLBACK = [
   { key: "f02-alert", suite: "parity", body: "> [!NOTE]\n> An alert draws an octicon and a colored bar." },
   { key: "f03-task-list", suite: "parity", body: "- [x] seed the fixtures\n- [ ] capture them" },
   { key: "f04-image", suite: "parity", body: "An image: ![octocat](https://github.githubassets.com/images/icons/emoji/octocat.png)" },
-  { key: "f05-details", element: "details", body: "<details>\n<summary>Closed details</summary>\n\nHidden text.\n\n</details>" },
+  { key: "f05-details", suite: "parity", body: "<details>\n<summary>Closed details</summary>\n\nHidden text.\n\n</details>" },
   { key: "f06-kbd", element: "kbd", body: "Press <kbd>Ctrl</kbd> to continue." },
   { key: "f07-math-inline", element: "math-renderer", body: "Inline math $a^2 + b^2 = c^2$ in a sentence." },
   { key: "f08-math-block", element: "math-renderer", body: "$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$" },

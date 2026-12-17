@@ -5,6 +5,7 @@ export const WARNING_COPY = {
   "unsupported-element": "Part of the comment uses markup the renderer does not draw yet.",
   "unknown-element": "Part of the comment uses markup the renderer does not know.",
   "rtl-unsupported": "Right-to-left text is drawn left to right.",
+  "glyph-missing": "Some characters have no glyph in the renderer's fonts, so their shapes are missing.",
   "missing-media": "Images are not drawn in the browser demo. The CLI draws them.",
   "suggestion-unresolved": "A suggested change could not be matched to the file and shows without its diff.",
   "suggestion-word-marks-approximate": "The word marks in a suggested change are approximate.",
@@ -94,7 +95,12 @@ export const CLIP_HINT = "Try Wide for a wider image.";
 
 const warningCopy = (code: string): string => (Object.hasOwn(WARNING_COPY, code) ? WARNING_COPY[code as keyof typeof WARNING_COPY] : `Something went wrong (${code})`);
 
-const NEED_SIGN_IN: readonly string[] = ["reactions-unknown", "thread-state-unknown"] satisfies (keyof typeof WARNING_COPY)[];
+export const SIGN_IN_NOTICE = {
+  "reactions-unknown": "Sign in to show the review's reactions.",
+  "thread-state-unknown": "Sign in to show which threads are resolved.",
+} as const satisfies Partial<Record<keyof typeof WARNING_COPY, string>>;
+
+const NEED_SIGN_IN: readonly string[] = Object.keys(SIGN_IN_NOTICE);
 
 export const SIGN_IN_WARNING = "Review reactions and resolved threads need a GitHub sign-in. This image shows no review reactions and draws every thread open.";
 
@@ -106,7 +112,11 @@ export const LIMIT_NOTICE = {
   action: "Sign in for 5,000 an hour",
 } as const;
 
-export const needsSignIn = (codes: readonly string[]): boolean => NEED_SIGN_IN.every((code) => codes.includes(code));
+export function signInNotice(codes: readonly string[]): string | undefined {
+  const [only, ...more] = new Set(codes.filter((code): code is keyof typeof SIGN_IN_NOTICE => Object.hasOwn(SIGN_IN_NOTICE, code)));
+  if (only === undefined) return undefined;
+  return more.length ? REVIEW_NOTICE : SIGN_IN_NOTICE[only];
+}
 
 export function resetsIn(seconds: number | undefined): string {
   if (seconds === undefined || seconds <= 0) return "";
@@ -115,9 +125,10 @@ export function resetsIn(seconds: number | undefined): string {
 }
 
 export function warningLines(codes: readonly string[], { signedIn, noticed, narrow }: { signedIn: boolean; noticed: boolean; narrow: boolean }): string[] {
-  const merged = !signedIn && needsSignIn(codes);
+  const merged = !signedIn && NEED_SIGN_IN.every((code) => codes.includes(code));
   const line = (code: string) => {
-    if (merged && NEED_SIGN_IN.includes(code)) return noticed ? undefined : SIGN_IN_WARNING;
+    if (noticed && NEED_SIGN_IN.includes(code)) return undefined;
+    if (merged && NEED_SIGN_IN.includes(code)) return SIGN_IN_WARNING;
     return code === "overflow-clipped" && narrow ? `${warningCopy(code)} ${CLIP_HINT}` : warningCopy(code);
   };
   return [...new Set(codes.map(line).filter((text) => text !== undefined))];

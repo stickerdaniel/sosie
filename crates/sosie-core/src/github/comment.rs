@@ -1,6 +1,6 @@
 use super::markdown::{
-    line_thickness, render_markdown, Geometry, MarkdownError, Options, Report, Surface, Underline,
-    Warning,
+    line_thickness, render_markdown, report_notdef, underline_pieces, Geometry, MarkdownError,
+    Options, Report, Surface, Underline, Warning,
 };
 use super::octicon;
 use super::reactions::{self, ReactionGeometry, Reactions};
@@ -351,27 +351,34 @@ impl Painter<'_> {
                 let Some(&Some(u)) = underlines.get(seg.inline) else {
                     continue;
                 };
-                let Some(face) = self.fonts.face(seg.face) else {
-                    continue;
-                };
                 let (x0, x1) = (x + seg.x0, (x + seg.x1).min(right));
                 if x0 >= right {
                     continue;
                 }
-                let ascent = face.rounded_metrics(size, self.dpr > 1.0).0;
-                let text_top = self.snap(baseline + seg.parent) - seg.parent - ascent;
-                self.items.push(Item::Fill {
-                    shape: Shape {
-                        rect: Rect {
-                            x: x0,
-                            y: self.snap(text_top + ascent + u.gap(size, 1.0)),
-                            w: x1 - x0,
-                            h: line_thickness(size),
+                let origin = self.snap(baseline + seg.parent) - seg.parent;
+                let top = self.snap(origin + u.gap(size, 1.0));
+                let thickness = line_thickness(size);
+                for (a, b) in underline_pieces(
+                    self.fonts,
+                    line,
+                    seg.inline,
+                    x,
+                    (x0, x1),
+                    (u.gap(size, 1.0) + baseline - origin, size / 10.0),
+                ) {
+                    self.items.push(Item::Fill {
+                        shape: Shape {
+                            rect: Rect {
+                                x: a,
+                                y: top,
+                                w: b - a,
+                                h: thickness,
+                            },
+                            radii: Radii::default(),
                         },
-                        radii: Radii::default(),
-                    },
-                    color: u.color,
-                });
+                        color: u.color,
+                    });
+                }
             }
         }
     }
@@ -839,7 +846,7 @@ pub fn render_comment(
     };
     let height = md_bottom + after + 1.0;
     let inset = if opts.linked { 1.0 } else { 0.0 };
-    limits.output(width + 2.0 * inset, height + 2.0 * inset, opts.dpr)?;
+    let canvas = opts.canvas(fonts, width + 2.0 * inset, height + 2.0 * inset)?;
     let mut items = Vec::with_capacity(p.items.len() + md.list.items.len() + 4);
     let frame = Rect {
         x: 0.0,
@@ -857,12 +864,7 @@ pub fn render_comment(
     items.push(Item::Fill {
         shape: Shape {
             rect: head,
-            radii: Radii {
-                tl: RADIUS,
-                tr: RADIUS,
-                br: 0.0,
-                bl: 0.0,
-            },
+            radii: Radii::corners(RADIUS, RADIUS, 0.0, 0.0),
         },
         color: chrome.header,
     });
@@ -907,8 +909,7 @@ pub fn render_comment(
     let mut list = DisplayList::new(width, height, chrome.page);
     list.items = items;
     warnings.extend(md.report.warnings);
-    warnings.sort();
-    warnings.dedup();
+    report_notdef(&mut warnings, &list.items, fonts, opts.dpr, canvas);
     let body = Rect {
         x: 1.0 + BODY_INSET + inset,
         y: body_top + inset,
@@ -1098,19 +1099,19 @@ fn issue_header(
         h: ISSUE_AVATAR,
     };
     let snapped = p.rect(avatar_rect);
-    let radius = avatar_w.min(ISSUE_AVATAR) / 2.0;
-    let circle = Shape {
+    let (rx, ry) = (avatar_w / 2.0, ISSUE_AVATAR / 2.0);
+    let oval = Shape {
         rect: snapped,
-        radii: Radii::all(radius),
+        radii: Radii::ellipse(rx, ry),
     };
     match avatar {
         Some(bitmap) => p.items.push(Item::Image {
             rect: snapped,
-            clip: circle,
+            clip: oval,
             bitmap,
         }),
         None => p.items.push(Item::Fill {
-            shape: circle,
+            shape: oval,
             color: chrome.placeholder,
         }),
     }
@@ -1122,7 +1123,7 @@ fn issue_header(
                 w: snapped.w + 2.0,
                 h: snapped.h + 2.0,
             },
-            radii: Radii::all(radius + 1.0),
+            radii: Radii::ellipse(rx, ry).spread(1.0),
         },
         width: 1.0,
         color: chrome.avatar_ring,

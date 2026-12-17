@@ -13,7 +13,7 @@
 />
 
 <article class="mx-auto max-w-[640px] px-4 pt-[52px] pb-[88px] min-[900px]:pt-[100px] min-[900px]:pb-[120px]">
-  <h1 class="text-[38px] leading-[1.05] font-[660] tracking-[-0.03em] min-[900px]:text-[52px]">{page.headline}</h1>
+  <h1 class="page-title">{page.headline}</h1>
   {#each page.blocks as block (block.heading)}
     <section class="mt-10 min-[900px]:mt-12">
       <h2 class="text-[21px] leading-[1.2] font-[650] tracking-[-0.02em]">{block.heading}</h2>

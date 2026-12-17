@@ -1,7 +1,7 @@
 mod checkbox;
 pub mod code;
 pub mod comment;
-mod html;
+pub(crate) mod html;
 pub mod markdown;
 pub mod marks;
 pub mod markup;
@@ -11,6 +11,7 @@ pub mod reactions;
 pub mod review;
 #[rustfmt::skip]
 mod rules;
+mod skip_ink;
 mod soft_wrap;
 pub mod time;
 pub mod warning;

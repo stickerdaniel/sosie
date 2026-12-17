@@ -4,7 +4,7 @@ set -eu
 releases="${SOSIE_RELEASES_URL:-https://github.com/stickerdaniel/sosie/releases}"
 glibc_floor=2.35
 tmp=
-stage=
+lock=
 
 say() { printf 'sosie install: %s\n' "$*"; }
 die() {
@@ -14,10 +14,10 @@ die() {
 
 usage() {
   cat <<'EOF'
-usage: curl -fsSL https://sosie.page/install | sh -s -- [--version <version>]
+usage: curl -fsSL https://sosie.page/install | sh
 
-Installs the latest sosie release, or the release that --version or SOSIE_VERSION names,
-into SOSIE_INSTALL_DIR (default: $HOME/.local/bin).
+Install the latest stable release in SOSIE_INSTALL_DIR (default: $HOME/.local/bin).
+Run again to check for updates and reuse the verified download.
 EOF
 }
 
@@ -28,11 +28,11 @@ fetch() {
 latest() {
   location="$(curl -q --proto "$proto" --tlsv1.2 -fsS -o /dev/null -w '%{redirect_url}' "$releases/latest")" ||
     die "could not reach $releases/latest"
-  tag="${location##*/}"
-  if [ -z "$location" ] || [ "$tag" = "$location" ]; then
-    die "$releases/latest names no release"
+  stable=${location##*/v}
+  if [ "$location" != "$releases/tag/v$stable" ] || ! printf '%s\n' "$stable" | LC_ALL=C grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+    die "$releases/latest names no stable release"
   fi
-  printf '%s\n' "${tag#v}"
+  printf '%s\n' "$stable"
 }
 
 valid_version() {
@@ -47,7 +47,7 @@ target() {
   case "$arch" in
     arm64 | aarch64) arch=arm64 ;;
     x86_64 | amd64) arch=x64 ;;
-    *) die "sosie has no build for the $arch CPU; build from source: cargo install --git https://sosie.page/git --locked" ;;
+    *) die "sosie has no build for the $arch CPU; see https://github.com/stickerdaniel/sosie/blob/main/docs/install.md#build-from-source" ;;
   esac
   case "$os" in
     Darwin)
@@ -83,18 +83,28 @@ check_glibc() {
 
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | cut -d ' ' -f 1
+    digest=$(sha256sum < "$1") || return 1
   elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 "$1" | cut -d ' ' -f 1
+    digest=$(shasum -a 256 < "$1") || return 1
   else
     die "found neither sha256sum nor shasum to check the download"
   fi
+  printf '%s\n' "${digest%% *}"
+}
+
+cleanup() {
+  if [ -n "$tmp" ]; then rm -rf "$tmp" || :; fi
+  if [ -n "$lock" ]; then rmdir "$lock" || :; fi
 }
 
 path_hint() {
-  case ":${PATH}:" in
-    *":$1:"*) return ;;
-  esac
+  selected=$(command -v sosie || :)
+  if [ "$selected" = "$1/sosie" ]; then return; fi
+  if [ -n "$selected" ]; then
+    say "sosie resolves to $selected. Run $1/sosie instead."
+    return
+  fi
+  [ -n "${HOME:-}" ] || return 0
   case "${SHELL:-}" in
     */zsh) rc="$HOME/.zshrc" ;;
     */bash) rc="$HOME/.bashrc" ;;
@@ -112,6 +122,7 @@ path_hint() {
 main() {
   version="${SOSIE_VERSION:-}"
   dir="${SOSIE_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}"
+  if [ "${SOSIE_CACHE_ONLY:-}" = 1 ] && [ -z "$version" ]; then die "cache verification needs SOSIE_VERSION"; fi
   while [ $# -gt 0 ]; do
     case "$1" in
       --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift 2 ;;
@@ -129,6 +140,28 @@ main() {
   esac
 
   platform="$(target)"
+  case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac
+  mkdir -p "$dir"
+  [ -w "$dir" ] || die "cannot write to $dir"
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  remaining=60
+  until mkdir "$dir/.sosie.lock" 2>/dev/null; do
+    if [ -L "$dir/.sosie.lock" ] || [ -f "$dir/.sosie.lock" ]; then die "could not lock $dir"; fi
+    [ "$remaining" -gt 0 ] || die "installer busy: remove $dir/.sosie.lock only if no installer is running"
+    remaining=$((remaining - 1))
+    sleep 1
+  done
+  lock="$dir/.sosie.lock"
+  installed="$dir/sosie"
+  cache="$dir/.sosie.tar.gz"
+  for file in "$installed" "$cache"; do
+    if [ -e "$file" ] || [ -L "$file" ]; then
+      [ "$(find "$file" -prune -type f -links 1 -print)" = "$file" ] || die "expected a regular file with one link at $file"
+    fi
+  done
   if [ -z "$version" ]; then
     version="$(latest)"
   fi
@@ -139,33 +172,44 @@ main() {
   archive="$name.tar.gz"
   base="$releases/download/v$version"
 
-  tmp="$(mktemp -d 2>/dev/null || mktemp -d -t sosie)"
-  trap 'rm -rf "$tmp" ${stage:+"$stage"}' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-
-  say "downloading $archive"
-  fetch "$base/$archive" "$tmp/$archive"
+  tmp=$(mktemp -d "$dir/.sosie.XXXXXX")
   fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"
+  want=$(LC_ALL=C awk -v file="$archive" '
+    { sub(/\r$/, "") }
+    $2 == file || $2 == "*" file {
+      count++
+      if (NF == 2 && length($1) == 64 && $1 ~ /^[[:xdigit:]]+$/) hash = tolower($1)
+    }
+    END { if (count != 1 || !hash) exit 1; print hash }
+  ' "$tmp/SHA256SUMS") || die "expected one SHA-256 for $archive in SHA256SUMS"
 
-  want="$(awk -v file="$archive" 'NF == 2 && ($2 == file || $2 == "*" file) { print $1; exit }' "$tmp/SHA256SUMS")"
-  [ -n "$want" ] || die "SHA256SUMS of v$version lists no $archive"
-  got="$(sha256 "$tmp/$archive")"
-  [ "$got" = "$want" ] || die "$archive has SHA-256 $got, SHA256SUMS lists $want; nothing was installed"
+  snapshot="$tmp/$archive"
+  if [ -f "$cache" ] && cp "$cache" "$snapshot" && [ "$(sha256 "$snapshot")" = "$want" ]; then
+    downloaded=no
+  else
+    [ "${SOSIE_CACHE_ONLY:-}" != 1 ] || die "the cached archive does not match $archive"
+    say "downloading $archive"
+    fetch "$base/$archive" "$snapshot"
+    got=$(sha256 "$snapshot")
+    [ "$got" = "$want" ] || die "$archive has SHA-256 $got, SHA256SUMS lists $want; nothing was installed"
+    downloaded=yes
+  fi
 
-  tar -xzf "$tmp/$archive" -C "$tmp"
-  [ -f "$tmp/$name/sosie" ] || die "$archive holds no $name/sosie"
-
-  mkdir -p "$dir"
-  stage="$(mktemp "$dir/.sosie.XXXXXX")"
-  cp "$tmp/$name/sosie" "$stage"
+  stage="$tmp/sosie"
+  tar -xOzf "$snapshot" "$name/sosie" > "$stage" || die "could not extract $name/sosie"
   chmod 755 "$stage"
-  mv -f "$stage" "$dir/sosie"
-  stage=
+  "$stage" --version > "$tmp/version" || die "could not run sosie $version"
+  printf 'sosie %s\n' "$version" | cmp -s - "$tmp/version" || die "expected sosie $version"
 
-  say "installed $dir/sosie"
-  "$dir/sosie" --version
-  path_hint "$dir"
+  if [ "$downloaded" = yes ]; then mv -f "$snapshot" "$cache"; fi
+  if [ -x "$installed" ] && cmp -s "$stage" "$installed"; then
+    say "verified $installed"
+  else
+    mv -f "$stage" "$installed"
+    say "installed $installed"
+  fi
+  printf 'sosie %s\n' "$version"
+  path_hint "$dir" || :
 }
 
 { main "$@"; }

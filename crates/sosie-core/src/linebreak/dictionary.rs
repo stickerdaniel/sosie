@@ -5,8 +5,6 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 const LOOKAHEAD: usize = 3;
-const ROOT_COMBINE_THRESHOLD: usize = 3;
-const PREFIX_COMBINE_THRESHOLD: usize = 3;
 const MAX_CANDIDATES: usize = 20;
 const PAIYANNOI: char = '\u{e2f}';
 const MAIYAMOK: char = '\u{e46}';
@@ -15,6 +13,8 @@ const MAIYAMOK: char = '\u{e46}';
 pub(crate) enum Language {
     Thai,
     Lao,
+    Khmer,
+    Burmese,
 }
 
 impl Language {
@@ -25,6 +25,8 @@ impl Language {
         match CodePointMapData::<Script>::new().get(c) {
             Script::Thai => Some(Language::Thai),
             Script::Lao => Some(Language::Lao),
+            Script::Khmer => Some(Language::Khmer),
+            Script::Myanmar => Some(Language::Burmese),
             _ => None,
         }
     }
@@ -32,7 +34,21 @@ impl Language {
     fn min_run(self) -> usize {
         match self {
             Language::Thai => 5,
-            Language::Lao => 4,
+            Language::Lao | Language::Khmer | Language::Burmese => 4,
+        }
+    }
+
+    fn root_combine_threshold(self) -> usize {
+        match self {
+            Language::Khmer => 10,
+            _ => 3,
+        }
+    }
+
+    fn prefix_combine_threshold(self) -> usize {
+        match self {
+            Language::Khmer => 5,
+            _ => 3,
         }
     }
 
@@ -40,6 +56,8 @@ impl Language {
         match self {
             Language::Thai => c != '\u{e31}' && !('\u{e40}'..='\u{e44}').contains(&c),
             Language::Lao => !('\u{ec0}'..='\u{ec4}').contains(&c),
+            Language::Khmer => c != '\u{17d2}',
+            Language::Burmese => true,
         }
     }
 
@@ -49,6 +67,8 @@ impl Language {
             Language::Lao => {
                 matches!(c, '\u{e81}'..='\u{eae}' | '\u{edc}'..='\u{edd}' | '\u{ec0}'..='\u{ec4}')
             }
+            Language::Khmer => ('\u{1780}'..='\u{17b3}').contains(&c),
+            Language::Burmese => ('\u{1000}'..='\u{102a}').contains(&c),
         }
     }
 }
@@ -400,10 +420,10 @@ fn divide(
             word_length = length;
             found += 1;
         }
-        if pos < end && word_length < ROOT_COMBINE_THRESHOLD {
+        if pos < end && word_length < language.root_combine_threshold() {
             let w = found % LOOKAHEAD;
             if words[w].candidates(&mut pos, run, dictionary) == 0
-                && (length == 0 || words[w].prefix < PREFIX_COMBINE_THRESHOLD)
+                && (length == 0 || words[w].prefix < language.prefix_combine_threshold())
             {
                 let mut remaining = end - (current + length);
                 let mut chars = 0;

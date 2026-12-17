@@ -1,0 +1,109 @@
+{
+ "chromium": "141.0.7390.37",
+ "captured": "2026-12-12, logged out, 800 px, dpr 2, light and dark, in the body of https://github.com/cli/cli/issues/12172#issuecomment-3562556145",
+ "note": "samePixels compares a screenshot of the comment body with html and with bare; sameComputedStyles compares every computed style of every element; for pre[lang] only -webkit-locale differs",
+ "cases": [
+  {
+   "name": "a-rel",
+   "source": "https://github.com/github/markup/issues/1687",
+   "html": "<p dir=\"auto\">Here's a concrete, real life example:<br>\n<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://private-user-images.githubusercontent.com/6527137/235281107-3bea7153-0646-49ea-b8c6-6d87e6e3dc16.png\"><img src=\"https://private-user-images.githubusercontent.com/6527137/235281107-3bea7153-0646-49ea-b8c6-6d87e6e3dc16.png\" alt=\"image\" style=\"max-width: 100%;\"></a></p>",
+   "bare": "<p dir=\"auto\">Here's a concrete, real life example:<br>\n<a target=\"_blank\" href=\"https://private-user-images.githubusercontent.com/6527137/235281107-3bea7153-0646-49ea-b8c6-6d87e6e3dc16.png\"><img src=\"https://private-user-images.githubusercontent.com/6527137/235281107-3bea7153-0646-49ea-b8c6-6d87e6e3dc16.png\" alt=\"image\" style=\"max-width: 100%;\"></a></p>",
+   "bareIs": "rel removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "pre-lang-release-note",
+   "source": "https://github.com/kubernetes/kubernetes/pull/144638",
+   "html": "<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"NONE\"><pre lang=\"release-note\" class=\"notranslate\"><code class=\"notranslate\">NONE\n</code></pre></div>",
+   "bare": "<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"NONE\"><pre class=\"notranslate\"><code class=\"notranslate\">NONE\n</code></pre></div>",
+   "bareIs": "lang removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": false
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": false
+    }
+   }
+  },
+  {
+   "name": "pre-lang-text",
+   "source": "https://github.com/kubernetes/kubernetes/issues/144709",
+   "html": "<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"output=&quot;names=pear/plum/!&quot; err=&lt;nil&gt;\noutput=&quot;&quot; err=not in range, nothing to end\"><pre lang=\"text\" class=\"notranslate\"><code class=\"notranslate\">output=\"names=pear/plum/!\" err=&lt;nil&gt;\noutput=\"\" err=not in range, nothing to end\n</code></pre></div>",
+   "bare": "<div class=\"snippet-clipboard-content notranslate position-relative overflow-auto\" data-snippet-clipboard-copy-content=\"output=&quot;names=pear/plum/!&quot; err=&lt;nil&gt;\noutput=&quot;&quot; err=not in range, nothing to end\"><pre class=\"notranslate\"><code class=\"notranslate\">output=\"names=pear/plum/!\" err=&lt;nil&gt;\noutput=\"\" err=not in range, nothing to end\n</code></pre></div>",
+   "bareIs": "lang removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": false
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": false
+    }
+   }
+  },
+  {
+   "name": "advisory",
+   "source": "https://github.com/react/react/pull/38221",
+   "html": "<p dir=\"auto\">node-fetch &lt; 2.6.7 is affected by <a title=\"GHSA-r683-j2x4-v87g\" data-hovercard-type=\"advisory\" data-hovercard-url=\"/advisories/GHSA-r683-j2x4-v87g/hovercard\" href=\"https://github.com/advisories/GHSA-r683-j2x4-v87g\">GHSA-r683-j2x4-v87g</a>. node-fetch@1 has no patched release. It reaches the DevTools tree only through isomorphic-fetch@2 under old fbjs releases:</p>",
+   "bare": "<p dir=\"auto\">node-fetch &lt; 2.6.7 is affected by <a href=\"https://github.com/advisories/GHSA-r683-j2x4-v87g\">GHSA-r683-j2x4-v87g</a>. node-fetch@1 has no patched release. It reaches the DevTools tree only through isomorphic-fetch@2 under old fbjs releases:</p>",
+   "bareIs": "hovercard and title removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "shell-session",
+   "source": "https://github.com/github/markup/issues/1203",
+   "html": "<div class=\"highlight highlight-text-shell-session notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"Refused to load the image 'https://img.shields.io/github/issues/detail/s/GimmerBot/Gimmer/84.svg' because it violates the following Content Security Policy directive: &quot;img-src data: 'self' data: assets-cdn.github.com identicons.github.com collector.githubapp.com github-cloud.s3.amazonaws.com *.githubusercontent.com&quot;.\"><pre class=\"notranslate\"><span class=\"pl-c1\">Refused to load the image 'https://img.shields.io/github/issues/detail/s/GimmerBot/Gimmer/84.svg' because it violates the following Content Security Policy directive: \"img-src data: 'self' data: assets-cdn.github.com identicons.github.com collector.githubapp.com github-cloud.s3.amazonaws.com *.githubusercontent.com\".</span></pre></div>",
+   "bare": "<div class=\"highlight notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"Refused to load the image 'https://img.shields.io/github/issues/detail/s/GimmerBot/Gimmer/84.svg' because it violates the following Content Security Policy directive: &quot;img-src data: 'self' data: assets-cdn.github.com identicons.github.com collector.githubapp.com github-cloud.s3.amazonaws.com *.githubusercontent.com&quot;.\"><pre class=\"notranslate\"><span class=\"pl-c1\">Refused to load the image 'https://img.shields.io/github/issues/detail/s/GimmerBot/Gimmer/84.svg' because it violates the following Content Security Policy directive: \"img-src data: 'self' data: assets-cdn.github.com identicons.github.com collector.githubapp.com github-cloud.s3.amazonaws.com *.githubusercontent.com\".</span></pre></div>",
+   "bareIs": "language class removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "html-basic",
+   "source": "https://github.com/remarkjs/remark-math/issues/85",
+   "html": "<div class=\"highlight highlight-text-html-basic notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"&lt;mjx-container classname=&quot;MathJax&quot; jax=&quot;CHTML&quot;&gt;\n  &lt;mjx-math classname=&quot;MJX-TEX&quot;&gt;\n    &lt;mjx-mo classname=&quot;mjx-n&quot;&gt;\n      &lt;mjx-c classname=&quot;mjx-c3D&quot;&gt;&lt;/mjx-c&gt;\"><pre class=\"notranslate\"><span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-container</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">MathJax</span>\" <span class=\"pl-c1\">jax</span>=\"<span class=\"pl-s\">CHTML</span>\"<span class=\"pl-kos\">&gt;</span>\n  <span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-math</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">MJX-TEX</span>\"<span class=\"pl-kos\">&gt;</span>\n    <span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-mo</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">mjx-n</span>\"<span class=\"pl-kos\">&gt;</span>\n      <span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-c</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">mjx-c3D</span>\"<span class=\"pl-kos\">&gt;</span><span class=\"pl-kos\">&lt;/</span><span class=\"pl-ent\">mjx-c</span><span class=\"pl-kos\">&gt;</span>\n</pre></div>",
+   "bare": "<div class=\"highlight notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"&lt;mjx-container classname=&quot;MathJax&quot; jax=&quot;CHTML&quot;&gt;\n  &lt;mjx-math classname=&quot;MJX-TEX&quot;&gt;\n    &lt;mjx-mo classname=&quot;mjx-n&quot;&gt;\n      &lt;mjx-c classname=&quot;mjx-c3D&quot;&gt;&lt;/mjx-c&gt;\"><pre class=\"notranslate\"><span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-container</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">MathJax</span>\" <span class=\"pl-c1\">jax</span>=\"<span class=\"pl-s\">CHTML</span>\"<span class=\"pl-kos\">&gt;</span>\n  <span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-math</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">MJX-TEX</span>\"<span class=\"pl-kos\">&gt;</span>\n    <span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-mo</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">mjx-n</span>\"<span class=\"pl-kos\">&gt;</span>\n      <span class=\"pl-kos\">&lt;</span><span class=\"pl-ent\">mjx-c</span> <span class=\"pl-c1\">classname</span>=\"<span class=\"pl-s\">mjx-c3D</span>\"<span class=\"pl-kos\">&gt;</span><span class=\"pl-kos\">&lt;/</span><span class=\"pl-ent\">mjx-c</span><span class=\"pl-kos\">&gt;</span>\n</pre></div>",
+   "bareIs": "language class removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  }
+ ]
+}

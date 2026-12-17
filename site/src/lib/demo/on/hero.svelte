@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Dialog, ToggleGroup } from "bits-ui";
+  import { Dialog } from "bits-ui";
   import { mode, systemPrefersMode } from "mode-watcher";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
@@ -7,14 +7,16 @@
   import type { PackFile } from "#lib/sosie/assets.ts";
   import type { Redrawn } from "#lib/sosie/client.ts";
   import type { ErrorFields, Fallback, JobSource, Progress, Theme, View } from "#lib/sosie/job.ts";
+  import { NARROW, WIDE } from "#lib/sosie/views.ts";
   import CardFrame from "#lib/card-frame.svelte";
   import GuideRule from "#lib/guide-rule.svelte";
   import GuideSides from "#lib/guide-sides.svelte";
   import Icon from "#lib/icon.svelte";
+  import Segmented from "#lib/segmented.svelte";
   import type { HeroProps } from "../seam.ts";
   import { cachedImage, saveImage, type CachedImage } from "./cache.ts";
   import { CHIPS } from "./chips.ts";
-  import { errorCopy, fallbackCopy, LIMIT_NOTICE, needsSignIn, resetsIn, REVIEW_NOTICE, warningLines } from "./copy.ts";
+  import { errorCopy, fallbackCopy, LIMIT_NOTICE, resetsIn, signInNotice, warningLines } from "./copy.ts";
   import { accepted } from "./link.ts";
   import Reveal, { type Phase } from "./reveal.svelte";
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
@@ -23,14 +25,13 @@
   import Account from "./account.svelte";
   import { type Account as Session, useAccount } from "./account.svelte.ts";
   import Notices from "./notices.svelte";
+  import Banner from "./banner.svelte";
   import { onSignOut } from "./session.ts";
 
   let { renders, alt }: HeroProps = $props();
 
-  const NARROW = 390;
-  const WIDE = 1011;
   const THEMES: Record<Theme, string> = { dark: "Dark", light: "Light" };
-  const WIDTHS: Record<number, string> = { [NARROW]: "Narrow", [WIDE]: "Wide" };
+  const WIDTHS = { [NARROW]: "Narrow", [WIDE]: "Wide" };
   const KINDS: Record<string, string> = { comment: "Comment", markdown: "Body only", "review-comment": "Review comment", review: "Review" };
   const PACKS: Record<PackFile, string> = {
     "NotoColorEmoji.ttf": "the emoji font",
@@ -41,6 +42,16 @@
     "LiberationMono-BoldItalic.ttf": "the bold italic code font",
     "thaidict.dict": "the Thai word list",
     "laodict.dict": "the Lao word list",
+    "khmerdict.dict": "the Khmer word list",
+    "burmesedict.dict": "the Burmese word list",
+    "NotoSansArmenian-Regular.ttf": "the Armenian font",
+    "NotoSansBengali-Regular.ttf": "the Bengali font",
+    "NotoSansDevanagari-Regular.ttf": "the Devanagari font",
+    "NotoSansGeorgian-Regular.ttf": "the Georgian font",
+    "NotoSansKhmer-Regular.ttf": "the Khmer font",
+    "NotoSansLao-Regular.ttf": "the Lao font",
+    "NotoSansTamil-Regular.ttf": "the Tamil font",
+    "NotoSansThai-Regular.ttf": "the Thai font",
   };
   const RATE = new Set(["rate-limited", "rate-limited-secondary"]);
   const QUIET = new Set(["url-unsupported"]);
@@ -89,7 +100,7 @@
   const offered = $derived(refusal !== undefined && account?.offer(refusal) === true);
   const settled = $derived(stage.kind === "image" && phase === "done");
   const controlsReady = $derived((stage.kind === "hero" || stage.kind === "image") && !limited);
-  const reviewNotice = $derived(stage.kind === "image" && !limited && banner?.kind === "warnings" && needsSignIn(banner.codes) && account?.canSignIn === true);
+  const notice = $derived(stage.kind === "image" && !limited && banner?.kind === "warnings" && account?.canSignIn === true ? signInNotice(banner.codes) : undefined);
   const forced = $derived(chosenWidth !== undefined || (theme && systemPrefersMode.current && theme !== systemPrefersMode.current));
   const prebuilt = $derived(renders.images[width ?? WIDE]![theme ?? "light"]);
   const narrow = $derived(renders.images[NARROW]!);
@@ -297,8 +308,11 @@
     narrowViewport.addEventListener("change", follow);
     mounted = true;
     account = useAccount();
+    const queued = linkField?.form?.hasAttribute("data-queued") === true;
+    linkField?.form?.removeAttribute("data-queued");
     const values = takeAddress() ? new URL(location.href).searchParams.getAll("url") : [];
     if (values.length === 1 && accepted(values[0]!)) void start(values[0]!, !account.returned);
+    else if (queued) void start(input);
     else warm();
     const forget = onSignOut(() => {
       current += 1;
@@ -336,6 +350,7 @@
 <CardFrame>
   <div data-demo-ready={mounted || undefined}>
     <form
+      method="dialog"
       novalidate
       class="relative px-2 py-3 min-[900px]:px-[13px]"
       onsubmit={(event) => {
@@ -364,7 +379,7 @@
             {#if offered && account}
               <button
                 type="button"
-                class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12.5px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
+                class="sign-in-fill h-7 shrink-0 px-2.5 text-[12.5px]"
                 data-auth="sign-in"
                 disabled={account.view.busy}
                 onclick={() => signIn(input)}><Icon name="github" size={14} />Sign in with GitHub</button
@@ -375,7 +390,7 @@
         {/if}
         <div
           class={[
-            "relative flex h-[42px] items-center gap-2 overflow-hidden bg-inset pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
+            "field-surface relative gap-2 overflow-hidden pr-1 pl-3 text-fg-muted transition-shadow duration-150 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent",
             invalid ? "shadow-[inset_0_0_0_1px_var(--color-danger)]" : "shadow-[inset_0_0_0_1px_var(--color-line-muted)]",
             refusal ? "rounded-b-[11px]" : "rounded-[11px]",
           ]}
@@ -407,7 +422,7 @@
               <progress max="100" value={strip.percent} aria-label="Progress" aria-valuetext={strip.line} class="meter"></progress>
             </span>
           {/if}
-          <button type="submit" class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
+          <button type={mounted ? "submit" : "button"} class="demo-render focus-visible:-outline-offset-4 focus-visible:outline-canvas" disabled={!mounted}>Render</button>
         </div>
       </div>
       {#if invalid && !refusal}
@@ -430,32 +445,35 @@
     <p role="status" class="sr-only">{said}</p>
     <GuideRule resize={{ edge: "top", frame: () => frame }} />
 
-    <div class="relative px-2 py-[7px] min-[900px]:px-[13px] min-[900px]:py-3">
+    <div class="preview-shell">
       <GuideSides />
       <div
         data-render-theme={stage.kind === "image" ? stage.view.theme : theme}
         bind:this={frame}
-        class="dot-grid flex h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] flex-col overflow-hidden rounded-[15px] bg-canvas-muted min-[900px]:h-[var(--bench-h,472px)]"
+        class="preview-panel h-[var(--bench-h,342px)] max-h-[max(90svh,240px)] min-h-[240px] flex-col overflow-hidden min-[900px]:h-[var(--bench-h,472px)]"
         data-demo-frame
       >
         <Notices />
-        {#if reviewNotice && account}
-          <div role="status" class="demo-banner bg-accent-muted py-2 pr-2" data-demo-banner="sign-in">
-            <span class="self-start pt-px text-accent"><Icon name="info" /></span>
-            <span class="min-w-0 flex-1">{REVIEW_NOTICE}</span>
-            <button type="button" class="render-download h-[30px] shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-60" data-auth="sign-in" disabled={account.view.busy} onclick={() => link && signIn(link)}
-              ><Icon name="github" size={14} />Sign in</button
-            >
-          </div>
+        {#if notice && account}
+          {@const busy = account.view.busy}
+          <Banner icon="info" role="status" class="py-2 pr-2" data-demo-banner="sign-in">
+            {notice}
+            {#snippet action()}
+              <button type="button" class="render-download h-[30px] shrink-0 disabled:opacity-60" data-auth="sign-in" disabled={busy} onclick={() => link && signIn(link)}
+                ><Icon name="github" size={14} />Sign in</button
+              >
+            {/snippet}
+          </Banner>
         {/if}
         {#if banner?.kind === "fallback" && !limited}
-          <div class="demo-banner bg-accent-muted" data-demo-banner="fallback">
-            <span class="text-accent"><Icon name="info" /></span>
-            <span class="min-w-0 flex-1">{fallbackCopy(banner.fallback)}</span>
-            {#if link}
-              <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
-            {/if}
-          </div>
+          <Banner icon="info" data-demo-banner="fallback">
+            {fallbackCopy(banner.fallback)}
+            {#snippet action()}
+              {#if link}
+                <button type="button" class="render-download h-[30px]" onclick={() => link && void start(link)}>Try again</button>
+              {/if}
+            {/snippet}
+          </Banner>
         {/if}
 
         <div
@@ -473,7 +491,7 @@
                   <p class="mt-1.5 text-[13px] leading-[1.45] text-fg-muted">{LIMIT_NOTICE.lead}{#if resetsIn(limitLeft)}{" "}{resetsIn(limitLeft)}{/if}</p>
                   <button
                     type="button"
-                    class="mt-3.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-fg px-3 text-[13px] leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60"
+                    class="sign-in-fill mt-3.5 h-8 px-3 text-[13px]"
                     data-auth="sign-in"
                     disabled={account.view.busy}
                     onclick={() => signIn(input)}><Icon name="github" size={14} />{LIMIT_NOTICE.action}</button
@@ -512,7 +530,7 @@
           {/if}
 
           {#if settled && !limited && banner?.kind === "warnings"}
-            {@const lines = warningLines(banner.codes, { signedIn: account?.login !== undefined, noticed: reviewNotice, narrow: shownWidth === NARROW })}
+            {@const lines = warningLines(banner.codes, { signedIn: account?.login !== undefined, noticed: notice !== undefined, narrow: shownWidth === NARROW })}
             {#if lines.length}
               <div class="mx-auto mt-3 flex w-fit max-w-full gap-2 rounded-[10px] border border-line-muted bg-canvas px-3 py-2.5 text-[13px] leading-[1.4] text-attention" data-demo-banner="warnings">
                 <Icon name="alert" />
@@ -530,38 +548,30 @@
     <div class="@container relative flex flex-wrap items-center justify-between gap-2.5 px-2 py-2.5 max-[480px]:gap-1.5 min-[900px]:px-[13px]">
       <GuideSides />
       <div class="flex max-w-full flex-wrap items-center gap-2 min-[900px]:gap-3.5 @max-[416px]:gap-1.5" class:opacity-50={!controlsReady}>
-        <ToggleGroup.Root
-          type="single"
+        <Segmented
+          items={THEMES}
+          label="Render theme"
           bind:value={() => shownTheme ?? "", (value) => {
             const selected = value || (pendingView && shownTheme);
             if (selected !== "light" && selected !== "dark") return;
             chosenTheme = selected;
             void changeView({ theme: selected });
           }}
-          aria-label="Render theme"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[416px]:p-0.5"
-        >
-          {#each ["dark", "light"] as const as item (item)}
-            <ToggleGroup.Item value={item} class="render-toggle @max-[416px]:px-1.5">{THEMES[item]}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
-        <ToggleGroup.Root
-          type="single"
+          compact
+        />
+        <Segmented
+          items={WIDTHS}
+          label="Render width"
           bind:value={() => shownWidth?.toString() ?? "", (value) => {
             const selected = value || (pendingView && shownWidth?.toString());
             if (selected !== String(NARROW) && selected !== String(WIDE)) return;
             chosenWidth = Number(selected);
             void changeView({ width: chosenWidth });
           }}
-          aria-label="Render width"
           disabled={!controlsReady}
-          class="inline-flex rounded-[9px] border border-line-muted bg-inset p-[3px] @max-[416px]:p-0.5"
-        >
-          {#each [NARROW, WIDE] as item (item)}
-            <ToggleGroup.Item value={String(item)} class="render-toggle @max-[416px]:px-1.5">{WIDTHS[item]}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
+          compact
+        />
       </div>
       <div class="flex shrink-0 items-center gap-2 @max-[416px]:gap-1.5">
         {#if settled && stage.kind === "image" && !limited}

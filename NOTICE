@@ -13,9 +13,12 @@ Every file below has its source comments removed. The other changes per file:
 
 Copied, code unchanged
   blink_ascii.rs        from blink_ascii.rs
-  script.rs             from script.rs
 
 Adapted
+  script.rs             from script.rs, Script_Extensions resolved per
+                        character: a character continues a run whose
+                        script it lists, and a Common or Inherited
+                        character waits for the next script it lists
   linebreak.rs          from linebreak.rs, line break strictness set to
                         Normal (CSS line-break: auto), the ASCII pair
                         lookup and the rule for '-' before a digit in one
@@ -285,16 +288,18 @@ port's LICENSE-LIBWEBP file:
 
 ICU
 
-linebreak/dictionary.rs ports the Thai and Lao word break engines of ICU
-74.2, https://github.com/unicode-org/icu, icu4c/source/common/dictbe.cpp
-(ThaiBreakEngine, LaoBreakEngine, PossibleWord), the dictionary matching of
-dictionarydata.cpp and the BytesTrie stepping of bytestrie.cpp and
+linebreak/dictionary.rs ports the Thai, Lao, Khmer and Burmese word break
+engines of ICU 74.2, https://github.com/unicode-org/icu,
+icu4c/source/common/dictbe.cpp (ThaiBreakEngine, LaoBreakEngine,
+KhmerBreakEngine, BurmeseBreakEngine, PossibleWord), the dictionary matching
+of dictionarydata.cpp and the BytesTrie stepping of bytestrie.cpp and
 unicode/bytestrie.h. Changes: the engines read code point indices of one
 run, may stop at a given break, and a byte that falls outside the trie ends
-the match. assets/chromium/icu holds Chromium 141.0.7390.37's thaidict.dict
-and laodict.dict unchanged. ICU code and data are under the Unicode License
-V3; assets/chromium/icu/LICENSE carries it and the terms of the Lao word
-list.
+the match; the Khmer engine takes the combine thresholds 10 and 5 of
+Chromium's patches/khmer-dictbe.patch. assets/chromium/icu holds Chromium 141.0.7390.37's thaidict.dict,
+laodict.dict, khmerdict.dict and burmesedict.dict unchanged. ICU code and
+data are under the Unicode License V3; assets/chromium/icu/LICENSE carries
+it and the terms of the Lao and Burmese word lists.
 
 Reaction images
 
@@ -314,6 +319,7 @@ License 1.1, not Apache-2.0:
   Noto Sans CJK                                    fonts-noto-cjk
   Noto Color Emoji                                 fonts-noto-color-emoji
   Liberation Mono                                  fonts-liberation
+  Noto Sans Symbols2, subset to U+2B21 and U+2B22  fonts-noto-core
 
 The package copyright files with the full license texts are in
 assets/fonts/licenses.

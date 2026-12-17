@@ -156,7 +156,7 @@ fn global_help_lists_every_command_and_version_prints_the_version() {
     fails(
         &sosie(&dir, &[]),
         2,
-        "sosie: command: missing, one of chart, render, explain, resolve",
+        "sosie: command: missing, one of chart, render, explain, resolve, update",
         "no command",
     );
     fails(
@@ -539,9 +539,34 @@ fn explain_reads_the_input_before_the_options_and_render_checks_the_options_firs
         comment_with(&[("page", "issue".into()), ("author.avatar", "!".into())]),
     )
     .unwrap();
+    fs::write(
+        dir.join("time.json"),
+        comment_with(&[("createdAt", "bad".into())]),
+    )
+    .unwrap();
     for (args, first) in [
         (
-            &["explain", "avatar.json", "--width", "abc"][..],
+            &["explain", "time.json", "--width", "abc"][..],
+            "sosie: --width: needs a number",
+        ),
+        (
+            &["explain", "time.json", "--dpr", "5"],
+            "sosie: time.json: invalid-input: createdAt:",
+        ),
+        (
+            &[
+                "render",
+                "comment.json",
+                "out",
+                "--width",
+                "199",
+                "--dpr",
+                "5",
+            ],
+            "sosie: --width: width-out-of-range:",
+        ),
+        (
+            &["explain", "avatar.json", "--width", "abc"],
             "sosie: avatar.json: invalid-input: author.avatar:",
         ),
         (
@@ -569,6 +594,19 @@ fn explain_reads_the_input_before_the_options_and_render_checks_the_options_firs
         .filter(|name| name.ends_with(".webp") || name.ends_with(".png"))
         .collect();
     assert!(images.is_empty(), "{images:?}");
+}
+
+#[test]
+fn khmer_thai_and_lao_render_without_diagnostics() {
+    let dir = scratch("dictionary-scripts");
+    let input = r#"{"kind":"markdown","body":{"origin":"markdown-endpoint","html":"<p>ភាសាខ្មែរ ภาษาไทย ພາສາລາວ</p>"}}"#;
+    let out = sosie_with_stdin(
+        &dir,
+        &["render", "-", "out", "--format", "png"],
+        Some(input),
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stderr), "");
 }
 
 #[test]
@@ -622,4 +660,37 @@ fn character_references_load_the_same_fonts_as_literal_text() {
             "{theme}"
         );
     }
+}
+
+#[test]
+fn update_takes_no_arguments_and_only_the_standalone_program_can_run_it() {
+    let dir = scratch("update");
+    let global = sosie(&dir, &["--help"]);
+    assert!(text(&global.stdout)
+        .lines()
+        .any(|l| l.starts_with("  update ")));
+    for args in [["update", "--help"], ["help", "update"], ["update", "-h"]] {
+        let out = sosie(&dir, &args);
+        assert!(out.status.success());
+        assert!(text(&out.stdout).starts_with("Usage: sosie update\n\n"));
+        assert!(out.stderr.is_empty());
+    }
+    fails(
+        &sosie(&dir, &["update", "--latest"]),
+        2,
+        "sosie: --latest: unknown option",
+        "update",
+    );
+    fails(
+        &sosie(&dir, &["update", "draft.json"]),
+        2,
+        "sosie: update: takes no arguments",
+        "update",
+    );
+    let out = sosie(&dir, &["update"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("installer"));
+    let e = sosie_cli::run(["update".into()], &mut Vec::new()).unwrap_err();
+    assert_eq!(e.exit_code(), 2);
+    assert!(e.to_string().contains("standalone"));
 }

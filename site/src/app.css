@@ -234,7 +234,7 @@
 }
 
 @utility render-download {
-  @apply inline-flex h-8 items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg;
+  @apply inline-flex h-8 cursor-pointer items-center gap-2 rounded-[7px] border border-line px-3 text-[13px] leading-none font-semibold tracking-[0.01em] whitespace-nowrap text-fg disabled:cursor-default aria-disabled:cursor-default;
 }
 
 @utility demo-chip {
@@ -255,6 +255,30 @@
 
 @utility auth-link {
   @apply font-semibold text-accent underline underline-offset-2;
+}
+
+@utility sign-in-fill {
+  @apply inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-fg leading-none font-semibold whitespace-nowrap text-canvas disabled:cursor-default disabled:opacity-60;
+}
+
+@utility preview-shell {
+  @apply relative px-2 py-[7px] min-[900px]:px-[13px] min-[900px]:py-3;
+}
+
+@utility preview-panel {
+  @apply dot-grid flex rounded-[15px] bg-canvas-muted;
+}
+
+@utility field-surface {
+  @apply flex h-[42px] items-center bg-inset;
+}
+
+@utility header-icon {
+  @apply inline-flex size-10 items-center justify-center rounded-[9px] text-fg hover:bg-hairline;
+}
+
+@utility page-title {
+  @apply text-[38px] leading-[1.05] font-[660] tracking-[-0.03em] min-[900px]:text-[52px];
 }
 
 @utility icon-line {

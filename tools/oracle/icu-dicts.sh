@@ -13,7 +13,7 @@ mkdir -p "$out"
 python3 - "$stage/icudtl.dat" "$out" "$root/assets/dictionaries.lock.json" <<'PY'
 import hashlib, json, struct, sys
 data = open(sys.argv[1], "rb").read()
-packs = {"thaidict.dict": "thai-words", "laodict.dict": "lao-words"}
+packs = {"thaidict.dict": "thai-words", "laodict.dict": "lao-words", "khmerdict.dict": "khmer-words", "burmesedict.dict": "burmese-words"}
 locked = []
 toc = struct.unpack_from("<H", data, 0)[0]
 count = struct.unpack_from("<I", data, toc)[0]

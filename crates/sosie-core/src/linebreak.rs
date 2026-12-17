@@ -18,7 +18,7 @@ fn line_segmenter() -> &'static LineSegmenterBorrowed<'static> {
     S.get_or_init(|| {
         let mut options = icu_segmenter::options::LineBreakOptions::default();
         options.strictness = Some(icu_segmenter::options::LineBreakStrictness::Normal);
-        LineSegmenter::new_auto(options)
+        LineSegmenter::new_for_non_complex_scripts(options)
     })
 }
 
@@ -34,6 +34,22 @@ fn ascii_break(bytes: &[u8], i: usize) -> bool {
     }
 }
 
+fn chromium_class(ch: char) -> LineBreak {
+    match ch {
+        '+' => LineBreak::Alphabetic,
+        '\u{058a}' | '\u{05be}' | '\u{1400}' | '\u{2010}' | '\u{2e17}' | '\u{2e40}'
+        | '\u{2e5d}' | '\u{10ead}' => LineBreak::BreakAfter,
+        _ => CodePointMapData::<LineBreak>::new().get(ch),
+    }
+}
+
+pub fn dash(ch: char) -> bool {
+    matches!(
+        chromium_class(ch),
+        LineBreak::Hyphen | LineBreak::BreakAfter
+    )
+}
+
 pub fn line_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
     let mut out = Vec::new();
     if table_breaks(text, &mut out) {
@@ -45,19 +61,13 @@ pub fn line_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
 }
 
 pub fn break_all_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
-    let classes = CodePointMapData::<LineBreak>::new();
     let mut out = line_breaks(text, fonts);
     let mut last = None;
     for (i, ch) in text.char_indices() {
         if matches!(ch, ' ' | '\t' | '\n') {
             continue;
         }
-        let class = match ch {
-            '+' => LineBreak::Alphabetic,
-            '\u{058a}' | '\u{05be}' | '\u{1400}' | '\u{2010}' | '\u{2e17}' | '\u{2e40}'
-            | '\u{2e5d}' => LineBreak::BreakAfter,
-            _ => classes.get(ch),
-        };
+        let class = chromium_class(ch);
         if last.is_some_and(|last| break_all_after(last, class)) {
             out.push(i);
         }
@@ -158,15 +168,43 @@ pub fn dictionary_restart(
     dictionary::restart(text, fonts, converged)
 }
 
+fn rule_breaks(text: &str, mut emit: impl FnMut(usize)) {
+    let segmenter = line_segmenter();
+    let classes = CodePointMapData::<LineBreak>::new();
+    let mut previous = None;
+    let cuts = text.char_indices().filter_map(|(i, c)| {
+        if c != '\u{19da}' && classes.get(c) != LineBreak::ComplexContext {
+            previous = None;
+            return None;
+        }
+        let script = match c {
+            '\u{ea3}' => None,
+            _ => Language::of(c),
+        };
+        previous.replace(script).map(|left| (i, left != script))
+    });
+    let mut start = 0;
+    for (end, script_break) in cuts.chain([(text.len(), false)]) {
+        let slice = &text[start..end];
+        if slice.chars().nth(1).is_some() {
+            for offset in segmenter.segment_str(slice) {
+                if offset > 0 && offset < slice.len() {
+                    emit(start + offset);
+                }
+            }
+        }
+        if script_break {
+            emit(end);
+        }
+        start = end;
+    }
+}
+
 fn segmenter_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
-    let len = text.len();
     let runs = dictionary::runs(text, fonts);
     let mut runs = runs.into_iter().peekable();
     let mut out = Vec::new();
-    for i in line_segmenter()
-        .segment_str(text)
-        .filter(|&i| i > 0 && i < len)
-    {
+    rule_breaks(text, |i| {
         let mut joined = false;
         while let Some((run, breaks)) = runs.next_if(|(run, _)| run.end <= i) {
             joined = run.end == i;
@@ -176,10 +214,10 @@ fn segmenter_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
             .peek()
             .is_some_and(|(run, _)| run.start < i || (joined && run.start == i))
         {
-            continue;
+            return;
         }
         out.push(i);
-    }
+    });
     out.extend(runs.flat_map(|(_, breaks)| breaks));
     out
 }
@@ -224,6 +262,17 @@ pub fn grapheme_boundaries(text: &str) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_dictionaries_keep_icu_script_boundaries() {
+        let fonts = Fonts::new();
+        for text in ["កក", "ກກ", "กกก"] {
+            assert!(line_breaks(text, &fonts).is_empty(), "{text}");
+        }
+        for text in ["กក", "กခ", "ກ\u{ea3}", "ก\u{19da}"] {
+            assert_eq!(line_breaks(text, &fonts), [3], "{text}");
+        }
+    }
 
     #[test]
     fn table_pass_agrees_with_the_general_pass() {

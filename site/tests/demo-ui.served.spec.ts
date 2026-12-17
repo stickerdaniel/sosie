@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
-import { CLIP_HINT, ERROR_COPY, fallbackCopy, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { CLIP_HINT, ERROR_COPY, fallbackCopy, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
 import { expect, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
@@ -219,6 +219,63 @@ test.describe("T1", () => {
     });
   }
 
+  async function beforeHydration(page: Page, mock: Mock) {
+    let hydrate!: () => void;
+    const held = new Promise<void>((resolve) => (hydrate = resolve));
+    await page.route(/\/_app\/immutable\/nodes\/2\./, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 390, height: 810 });
+    await page.clock.setFixedTime(COMMENT.now);
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
+    mock.handle(answering(COMMENT));
+    return hydrate;
+  }
+
+  test("an Enter pressed before the demo is ready renders once it is ready", async ({ page, mock }) => {
+    const hydrate = await beforeHydration(page, mock);
+    await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
+    await page.getByLabel("GitHub link").press("Enter");
+    hydrate();
+    expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+  });
+
+  test("a link typed after an early Enter waits for a new Enter", async ({ page, mock }) => {
+    const hydrate = await beforeHydration(page, mock);
+    await page.getByLabel("GitHub link").press("Enter");
+    await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
+    hydrate();
+    await ready(page);
+    await page.waitForTimeout(500);
+    expect(mock.requests).toEqual([]);
+    expect(new URL(page.url()).searchParams.has("url")).toBe(false);
+    await page.getByLabel("GitHub link").press("Enter");
+    expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+  });
+
+  test("Ctrl+Enter after an edit submits the same link before and after hydration", async ({ page, mock }) => {
+    const field = page.getByLabel("GitHub link");
+    const edit = async () => {
+      await field.press("Enter");
+      await field.fill(linkOf(COMMENT));
+      await field.press("Control+Enter");
+    };
+    const hydrate = await beforeHydration(page, mock);
+    await edit();
+    hydrate();
+    await ready(page);
+    const early = new URL(page.url()).searchParams.get("url");
+    if (early) expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
+
+    await page.goto(`${mock.demo}/`, { waitUntil: "load" });
+    await ready(page);
+    mock.handle(answering(COMMENT));
+    await edit();
+    expect(early).toBe(new URL(page.url()).searchParams.get("url"));
+  });
+
   test("the theme and width toggles redraw without a GitHub request", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(answering(COMMENT));
@@ -383,8 +440,12 @@ test.describe("T3", () => {
     await expect(field).toHaveAccessibleDescription(copy);
     await expect(page.getByRole("group", { name: "Example links" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-    const [top, box] = await Promise.all([bar.boundingBox(), page.locator("[data-demo-field]").boundingBox()]);
+    const [top, box] = await bar.evaluate((node) =>
+      [node, document.querySelector("[data-demo-field]")!].map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
     expect(Math.abs(top!.y + top!.height - 1 - box!.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(top!.x - box!.x) + Math.abs(top!.width - box!.width)).toBeLessThanOrEqual(1);
     await field.press("End");
@@ -551,6 +612,15 @@ test.describe("T3", () => {
     expect(mock.mismatches).toEqual([]);
   });
 
+  test("the theme and width choices are disabled while a text fallback shows", async ({ page, mock }) => {
+    await open(page, mock, { now: EMOJI.now });
+    mock.fail(EMOJI_PACK);
+    mock.handle(answering(EMOJI));
+    await enter(page, linkOf(EMOJI));
+    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible({ timeout: 30_000 });
+    for (const name of ["Dark", "Light", "Narrow", "Wide"]) await expect(page.getByRole("radio", { name, exact: true })).toBeDisabled();
+  });
+
   test("an image in the comment shows the missing-media warning below the drawn comment", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
@@ -559,29 +629,59 @@ test.describe("T3", () => {
     await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([WARNING_COPY["missing-media"]!]);
   });
 
-  const REVIEW = trace("review-6151527002");
-  const reviewNotice = (page: Page) => page.locator('[data-demo-banner="sign-in"]');
-  test("a signed-out whole review shows the sign-in notice on top of the preview in place of the sign-in warning line", async ({ page, mock }) => {
-    await open(page, mock, { now: REVIEW.now });
-    mock.handle(answering(REVIEW));
-    await enter(page, linkOf(REVIEW));
+  const CLIPPED = `${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`;
+  const SIGN_IN_CASES = [
+    { kind: "whole review", trace: trace("review-6151527002"), notice: REVIEW_NOTICE, lines: [CLIPPED], unsupported: [CLIPPED, SIGN_IN_WARNING] },
+    { kind: "review comment", trace: trace("review-comment-file"), notice: SIGN_IN_NOTICE["thread-state-unknown"], lines: [], unsupported: [WARNING_COPY["thread-state-unknown"]] },
+  ];
+  const signInNotice = (page: Page) => page.locator('[data-demo-banner="sign-in"]');
+  for (const { kind, trace: t, notice: text, lines, unsupported } of SIGN_IN_CASES) {
+    test(`a signed-out ${kind} shows its sign-in notice on top of the preview in place of the sign-in warning lines`, async ({ page, mock }) => {
+      await open(page, mock, { now: t.now });
+      mock.handle(answering(t));
+      await enter(page, linkOf(t));
+      await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+      const notice = signInNotice(page);
+      await expect(notice).toHaveRole("status");
+      await expect(notice).toContainText(text);
+      await expect(notice.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+      const [top, preview] = await Promise.all([notice.boundingBox(), page.getByRole("region", { name: "Image preview" }).boundingBox()]);
+      expect(top!.y + top!.height).toBeLessThanOrEqual(preview!.y + 1);
+      await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText(lines);
+    });
+
+    test(`a ${kind} in a browser that cannot sign in keeps its sign-in warning line and shows no notice`, async ({ page, mock }) => {
+      await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined }));
+      await open(page, mock, { now: t.now });
+      mock.handle(answering(t));
+      await enter(page, linkOf(t));
+      await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText(unsupported, { timeout: 30_000 });
+      await expect(signInNotice(page)).toHaveCount(0);
+    });
+  }
+
+  test("the actions of a drawn review show the hand cursor", async ({ page, mock }) => {
+    const review = trace("review-comment-file");
+    await open(page, mock, { now: review.now });
+    mock.handle(answering(review));
+    await enter(page, linkOf(review));
     await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
-    const notice = reviewNotice(page);
-    await expect(notice).toHaveRole("status");
-    await expect(notice).toContainText(REVIEW_NOTICE);
-    await expect(notice.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
-    const [top, preview] = await Promise.all([notice.boundingBox(), page.getByRole("region", { name: "Image preview" }).boundingBox()]);
-    expect(top!.y + top!.height).toBeLessThanOrEqual(preview!.y + 1);
-    await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`]);
+    const full = page.getByRole("button", { name: "Open full size" });
+    for (const action of [signInNotice(page).getByRole("button", { name: "Sign in", exact: true }), full, page.getByRole("link", { name: "Download PNG" })]) {
+      await expect(action).toHaveCSS("cursor", "pointer");
+    }
+    await full.click();
+    await expect(page.getByRole("dialog", { name: "Full-size image" }).getByRole("button", { name: "Close", exact: true })).toHaveCSS("cursor", "pointer");
   });
 
-  test("a whole review in a browser that cannot sign in keeps the sign-in warning line and shows no notice", async ({ page, mock }) => {
-    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined }));
-    await open(page, mock, { now: REVIEW.now });
-    mock.handle(answering(REVIEW));
-    await enter(page, linkOf(REVIEW));
-    await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`, SIGN_IN_WARNING], { timeout: 30_000 });
-    await expect(reviewNotice(page)).toHaveCount(0);
+  test("Try again shows the hand cursor and the unavailable download of a text fallback the arrow", async ({ page, mock }) => {
+    await open(page, mock, { now: EMOJI.now });
+    mock.fail(EMOJI_PACK);
+    mock.handle(answering(EMOJI));
+    await enter(page, linkOf(EMOJI));
+    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCSS("cursor", "pointer");
+    await expect(page.locator('a[download][aria-disabled="true"]')).toHaveCSS("cursor", "default");
   });
 
   test("a clipped code line suggests Wide only in the Narrow view", async ({ page, mock }) => {
@@ -767,6 +867,7 @@ test.describe("T5", () => {
   for (const query of [`?url=${encodeURIComponent(linkOf(COMMENT))}&url=${encodeURIComponent(linkOf(COMMENT))}`, "?url=not%20a%20link", "?url="]) {
     test(`${query.slice(0, 30)} submits nothing`, async ({ page, mock }) => {
       await page.goto(`${mock.demo}/${query}`, { waitUntil: "load" });
+      await ready(page);
       await page.waitForTimeout(500);
       expect(mock.requests).toEqual([]);
       await expect(page.locator("[data-hero]")).toBeVisible();
@@ -1155,10 +1256,14 @@ test("without JavaScript the form cannot submit the link to the host", async ({ 
   const page = await context.newPage();
   await page.goto(`${mock.demo}/`);
   await expect(page.getByRole("button", { name: "Render", exact: true })).toBeDisabled();
+  const navigations: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) navigations.push(request.method());
+  });
   await page.getByLabel("GitHub link").fill(linkOf(COMMENT));
   await page.getByLabel("GitHub link").press("Enter");
   await page.waitForTimeout(300);
-  expect(new URL(page.url()).search).toBe("");
+  expect(navigations).toEqual([]);
   await context.close();
 });
 
@@ -1350,6 +1455,7 @@ test("the controls share one row at 390 px and the action labels expand with roo
     download.boundingBox(),
   ]);
   if (!imageBox || !themeBox || !widthBox || !fullBox || !downloadBox) throw new Error("The image and all render controls must be visible");
+  expect(await page.getByRole("group", { name: "Render theme" }).evaluate((group: HTMLElement) => [group.offsetWidth, group.offsetHeight])).toEqual([92, 32]);
   const controls = [themeBox, widthBox, fullBox, downloadBox];
   expect(Math.min(...controls.map((box) => box.y))).toBeGreaterThanOrEqual(imageBox.y + imageBox.height);
   expect(Math.max(...controls.map((box) => box.y))).toBeLessThan(Math.min(...controls.map((box) => box.y + box.height)));

@@ -1,10 +1,13 @@
-thaidict.dict and laodict.dict are copied unchanged from icudtl.dat of Chromium
-141.0.7390.37 (ICU 74 data) by tools/oracle/icu-dicts.sh.
+thaidict.dict, laodict.dict, khmerdict.dict and burmesedict.dict are copied
+unchanged from icudtl.dat of Chromium 141.0.7390.37 (ICU 74 data) by
+tools/oracle/icu-dicts.sh.
 
-thaidict.dict  SHA-256 ea47ae521cea65077bf047a75d1e9d28c495ec2f8cf4d2734fcb65a888229be9
-laodict.dict   SHA-256 528583dd3b7fb12ad703ce193d39a81d0147f776e8d2823d2eb8eaf30251b85e
+thaidict.dict     SHA-256 ea47ae521cea65077bf047a75d1e9d28c495ec2f8cf4d2734fcb65a888229be9
+laodict.dict      SHA-256 528583dd3b7fb12ad703ce193d39a81d0147f776e8d2823d2eb8eaf30251b85e
+khmerdict.dict    SHA-256 583ef4cbb9bb4fe67f9e66e3a55257b3502ac894ab809bd36b8ea93196b67eb6
+burmesedict.dict  SHA-256 99f1b2afe6672bc495a872e85dd5ed2be5ffc4d9b8377deff2dbc18a2b4538e5
 
-Both are ICU data under the Unicode License V3:
+All four are ICU data under the Unicode License V3:
 
 UNICODE LICENSE V3
 
@@ -88,3 +91,44 @@ Lao Word Break Dictionary Data (laodict.txt)
  # OF THE POSSIBILITY OF SUCH DAMAGE.
  #  --------------------------------------------------------------------------
 
+burmesedict.dict also carries the terms of its word list, from ICU 74.2 LICENSE:
+
+Burmese Word Break Dictionary Data (burmesedict.txt)
+
+ #  Copyright (c) 2014 International Business Machines Corporation
+ #  and others. All Rights Reserved.
+ #
+ #  This list is part of a project hosted at:
+ #    github.com/kanyawtech/myanmar-karen-word-lists
+ #
+ #  --------------------------------------------------------------------------
+ #  Copyright (c) 2013, LeRoy Benjamin Sharon
+ #  All rights reserved.
+ #
+ #  Redistribution and use in source and binary forms, with or without
+ #  modification, are permitted provided that the following conditions
+ #  are met: Redistributions of source code must retain the above
+ #  copyright notice, this list of conditions and the following
+ #  disclaimer.  Redistributions in binary form must reproduce the
+ #  above copyright notice, this list of conditions and the following
+ #  disclaimer in the documentation and/or other materials provided
+ #  with the distribution.
+ #
+ #    Neither the name Myanmar Karen Word Lists, nor the names of its
+ #    contributors may be used to endorse or promote products derived
+ #    from this software without specific prior written permission.
+ #
+ #  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+ #  CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+ #  INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+ #  MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ #  DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
+ #  BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ #  EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+ #  TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ #  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ #  ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+ #  TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF
+ #  THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ #  SUCH DAMAGE.
+ #  --------------------------------------------------------------------------

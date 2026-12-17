@@ -181,3 +181,33 @@ fn a_png_decode_never_allocates_past_its_budget() {
         println!("{name}: smallest budget {high} bytes");
     }
 }
+
+#[test]
+fn an_oversized_svg_is_rejected_without_allocating_its_descendants() {
+    use sosie_core::github::markdown::Options;
+    use sosie_core::github::media::{Fetched, Media};
+    use sosie_core::github::{render_markdown, WarningCode};
+    use sosie_core::{Fonts, Theme};
+
+    let fonts = Fonts::new();
+    let svg = format!(
+        r#"<svg width="5000" height="20">{}</svg>"#,
+        "<g/>".repeat(20_000)
+    );
+    let url = "https://camo.githubusercontent.com/large";
+    let html = format!(r#"<p dir="auto"><img src="{url}" alt=""></p>"#);
+    let opts = Options {
+        media: Media::new([(url.to_string(), Fetched::Loaded(svg.into_bytes().into()))]),
+        ..Options::new(800.0, Theme::Light)
+    };
+    LIVE.with(|l| l.set(0));
+    PEAK.with(|p| p.set(0));
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let peak = PEAK.with(Cell::get);
+    assert!(out
+        .report
+        .warnings
+        .iter()
+        .any(|w| w.code == WarningCode::MissingMedia));
+    assert!(peak < 1 << 20, "peak {peak} bytes");
+}

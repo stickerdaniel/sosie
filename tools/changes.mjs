@@ -53,13 +53,13 @@ const SITE = [
   "tests/golden/page/comment/",
 ];
 
-export const GATES = { check: "rust", test: "rust", determinism: "rust", wasm: "web", site: "site" };
+export const GATES = { check: "rust", test: "rust", determinism: "rust", wasm: "web", site: "site", "windows-install": "site" };
 
 const matches = (path, patterns) => patterns.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p));
 
 export function classify(path) {
   return {
-    rust: !path.startsWith("site/"),
+    rust: !path.startsWith("site/") || path === "site/static/install" || path === "site/static/install.ps1",
     web: matches(path, WEB),
     site: matches(path, SITE) || !matches(path, NOT_SITE),
   };

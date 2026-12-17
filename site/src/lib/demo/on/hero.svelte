@@ -22,7 +22,6 @@
   import { cancel, redraw, run, takeAddress, warm } from "./session.ts";
   import { slot } from "./slot.ts";
   import Stop from "./stop.svelte";
-  import Account from "./account.svelte";
   import { type Account as Session, useAccount } from "./account.svelte.ts";
   import Notices from "./notices.svelte";
   import Banner from "./banner.svelte";
@@ -601,7 +600,6 @@
         ><Icon name="download" size={14} /><span class="@max-[334px]:hidden @min-[576px]:hidden">PNG</span><span class="hidden @min-[576px]:inline">Download PNG</span></a>
       </div>
     </div>
-    <Account />
   </div>
 </CardFrame>
 

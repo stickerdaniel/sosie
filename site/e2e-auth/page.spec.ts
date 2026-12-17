@@ -96,6 +96,30 @@ test.describe("sign-in in the page", () => {
     await expect(tab(second)).toHaveAttribute("data-auth-tab", "signed-in");
   });
 
+  test("the header pill signs in, shows the login, and its menu signs out; the preview toolbar has no account row", async ({ page, api }) => {
+    await open(page);
+    await landed(page);
+    const pill = page.getByRole("banner").locator('[data-auth="account"]');
+    await expect(pill).toHaveText("Sign in");
+    api.handle(sequence(COMMENT.exchanges));
+    await authorize(page, () => pill.click());
+    await landed(page);
+    await expect(pill).toHaveText("octocat");
+    await expect(page.locator("[data-demo-ready]").getByText("Signed in as")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden();
+    await pill.click();
+    const menu = page.locator("#account-menu");
+    await expect(menu).toBeVisible();
+    await expect(menu).toContainText("Signed in as octocat");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(pill).toBeFocused();
+    await pill.click();
+    await menu.getByRole("button", { name: "Sign out" }).click();
+    await expect(tab(page)).toHaveAttribute("data-auth-out", "confirmed");
+    await expect(pill).toHaveText("Sign in");
+  });
+
   test("the link submitted before sign-in resolves after the landing with the bearer on api.github.com only", async ({ page, auth, api }) => {
     await signIn(page, api);
     const token = auth.stub.pairs.at(-1)!.access;

@@ -111,6 +111,7 @@ test.describe("sign-in states in the page", () => {
       Object.assign(window, { tabsSeen: seen });
       new MutationObserver(() => seen.push(node.getAttribute("data-auth-tab") ?? "")).observe(node, { attributes: true, attributeFilter: ["data-auth-tab"] });
     });
+    await control(page, "account").click();
     await control(page, "sign-out").click();
     await expect(tab(page)).toHaveAttribute("data-auth-out", "clicked");
     restore.release();

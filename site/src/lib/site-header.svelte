@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Account } from "virtual:sosie/demo";
   import { release } from "virtual:sosie/identity";
   import Icon from "#lib/icon.svelte";
   import ThemeToggle from "#lib/theme-toggle.svelte";
@@ -13,5 +14,6 @@
       <Icon name="github" size={20} />
     </a>
     <ThemeToggle />
+    {#if Account}<Account />{/if}
   </div>
 </header>

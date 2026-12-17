@@ -1,7 +1,8 @@
 import type { Variant } from "../seam.ts";
+import Account from "./account.svelte";
 import Hero from "./hero.svelte";
 
-export { Hero };
+export { Account, Hero };
 
 export { init } from "./init.ts";
 

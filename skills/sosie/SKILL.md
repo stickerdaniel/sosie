@@ -9,9 +9,9 @@ The user approves every GitHub text you post for them, from sosie's image of tha
 
 When the repository belongs to someone else, follow [contributing.md](contributing.md) before you draft.
 
-1. `sosie preview --help` must succeed in the environment that runs the command; otherwise install sosie with the official installer from https://sosie.page (or its package manager) and check again with the executable the installer names. No version parsing. Then, before the first preview, run `sosie update` with that executable; continue only when it succeeds or refuses with `expected the standalone executable in a standard installer directory`, otherwise show the user its error and stop.
+1. `sosie preview --help` must succeed in the environment that runs the command; otherwise install sosie with the official installer from https://sosie.page (or its package manager) and check again with the executable the installer names. No version parsing.
 2. Create one private directory per draft outside the repository checkout (`mktemp -d` on Unix, or the host's scratch location) and keep `body.md`, a review's `spec.json` and its inline comment files there, so drafts never get committed and a second draft never replaces the first. Keep that directory's absolute path and the printed image paths in the conversation until the user decides; on the next turn post from that path. When the source is missing or its identity is uncertain, preview again and get a new yes.
-3. Preview no draft GitHub must not see: `preview` sends it to GitHub. Keep a title out of `body.md` and send it as exact text with the image.
+3. Preview no draft GitHub must not see: `preview` sends it to GitHub. Keep a title out of `body.md` and send it as exact text with the image. Right before your first preview of a session, run `sosie update` with the same executable; continue only when it succeeds or refuses with `expected the standalone executable in a standard installer directory`, otherwise show its error and stop.
 
    ```sh
    sosie preview body.md --repo owner/name --issue 12 --login their-login --author-association MEMBER

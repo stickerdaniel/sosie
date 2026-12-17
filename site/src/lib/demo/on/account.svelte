@@ -13,15 +13,8 @@
   });
 
   const view = $derived(account?.view);
-  const kind = $derived(view?.tab.kind ?? "anon");
-  const menu = $derived(kind === "signed-in" || kind === "unavailable");
-  const open = $derived(expanded && menu);
-  const hidden = $derived(account !== undefined && kind === "anon" && !account.canSignIn);
-
-  function press(): void {
-    if (menu) expanded = !open;
-    else account?.signIn();
-  }
+  const shown = $derived(view?.tab.kind === "signed-in" || view?.tab.kind === "unavailable");
+  const open = $derived(expanded && shown);
 
   function close(focus: boolean): void {
     expanded = false;
@@ -42,7 +35,7 @@
 
 <div
   bind:this={root}
-  {hidden}
+  hidden={!shown}
   class="relative mr-2 ml-1.5 min-[900px]:mr-0"
   data-auth-tab={view?.tab.kind}
   data-auth-out={view?.out}
@@ -56,25 +49,20 @@
   <button
     bind:this={pill}
     type="button"
-    class="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-canvas-muted px-4 text-[13px] leading-[1.3] font-medium whitespace-nowrap text-fg shadow-mini hover:bg-hairline disabled:cursor-default aria-expanded:bg-hairline"
+    class="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-canvas-muted px-4 text-[13px] leading-[1.3] font-medium whitespace-nowrap text-fg shadow-mini hover:bg-hairline aria-expanded:bg-hairline"
     data-auth="account"
-    aria-expanded={menu ? open : undefined}
-    aria-controls={menu ? "account-menu" : undefined}
-    disabled={kind === "restoring" || (kind === "anon" && view?.busy)}
-    onclick={press}
+    aria-expanded={open}
+    aria-controls="account-menu"
+    onclick={() => (expanded = !open)}
   >
     {#if view?.tab.kind === "signed-in"}
       <span class="max-w-[104px] truncate min-[900px]:max-w-[160px]">{view.tab.login}</span>
-    {:else if kind === "unavailable"}
-      Account
     {:else}
-      Sign in
+      Account
     {/if}
-    {#if menu}
-      <span class="inline-flex rotate-90 text-fg-muted"><Icon name="chev" size={12} /></span>
-    {/if}
+    <span class="inline-flex rotate-90 text-fg-muted"><Icon name="chev" size={12} /></span>
   </button>
-  {#if account && view && menu}
+  {#if account && view && shown}
     <div
       id="account-menu"
       hidden={!open}

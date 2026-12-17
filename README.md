@@ -25,8 +25,6 @@ With the [sosie skill](skills/sosie/SKILL.md), your agent sends you an image of 
 
 ## Ask your agent
 
-After the install, paste one of these prompts into your coding agent.
-
 `sosie preview` shows a reply before it is posted:
 
 ```text

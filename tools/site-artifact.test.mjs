@@ -601,7 +601,7 @@ function served({ origin = {}, health, healthDrop = "", nopeStatus = 404, nopeHe
 function deployCheck(name, options) {
   const step = steps(deploy).find((candidate) => candidate.name === name);
   const site = served(options);
-  return runStep(step, { DEPLOYED_URL: UPLOADED, HEAD_SHA: SHA, ...site.env }, "exit 9", site.bins, site.setup);
+  return runStep(step, { DEPLOYED_URL: UPLOADED, HEAD_SHA: SHA, AUTH_WAIT_SECONDS: "0", ...site.env }, "exit 9", site.bins, site.setup);
 }
 
 const RELEASE = ["deployed", "fresh", "deploy", "Served bytes and headers", "Auth worker of this commit"];

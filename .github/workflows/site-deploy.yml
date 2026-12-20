@@ -222,11 +222,12 @@ jobs:
           fi
           curl -fsS --retry 5 --retry-all-errors -o /dev/null -D - "$URL/auth/health" |
             node tools/site-artifact.mjs headers "$RUNNER_TEMP/site/build/_headers" /auth/health
-          deadline=$((SECONDS + 60))
+          wait=${AUTH_WAIT_SECONDS:-60}
+          deadline=$((SECONDS + wait))
           until status=$(curl -sS --retry 5 -o /dev/null -D "$RUNNER_TEMP/nope.headers" -w '%{http_code}' "$URL/auth/nope") &&
             [ "$status" = 404 ] && grep -qix 'cache-control: no-store'$'\r' "$RUNNER_TEMP/nope.headers"; do
             if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::/auth/nope answers $status without the worker's Cache-Control: no-store for 60 s"
+              echo "::error::/auth/nope answers $status without the worker's Cache-Control: no-store for $wait s"
               exit 1
             fi
             sleep 2

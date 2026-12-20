@@ -15,17 +15,20 @@
   const view = $derived(account?.view);
   const shown = $derived(view?.tab.kind === "signed-in" || view?.tab.kind === "unavailable");
   const open = $derived(expanded && shown);
-  let refocus = false;
+  let refocus: "off" | "armed" | "restoring" = "off";
 
   $effect(() => {
-    if (!refocus || !view || view.tab.kind === "restoring") return;
-    refocus = false;
-    if (shown) pill?.focus();
+    const restoring = view?.tab.kind === "restoring";
+    if (refocus === "armed" && restoring) refocus = "restoring";
+    else if (refocus === "restoring" && !restoring) {
+      refocus = "off";
+      if (shown) pill?.focus();
+    }
   });
 
   function retry(): void {
     expanded = false;
-    refocus = true;
+    refocus = "armed";
     account?.retry();
   }
 

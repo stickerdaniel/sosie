@@ -15,6 +15,22 @@
   const view = $derived(account?.view);
   const shown = $derived(view?.tab.kind === "signed-in" || view?.tab.kind === "unavailable");
   const open = $derived(expanded && shown);
+  let refocus: "off" | "armed" | "restoring" = "off";
+
+  $effect(() => {
+    const restoring = view?.tab.kind === "restoring";
+    if (refocus === "armed" && restoring) refocus = "restoring";
+    else if (refocus === "restoring" && !restoring) {
+      refocus = "off";
+      if (shown && (!document.activeElement || document.activeElement === document.body)) pill?.focus();
+    }
+  });
+
+  function retry(): void {
+    expanded = false;
+    refocus = "armed";
+    account?.retry();
+  }
 
   function close(focus: boolean): void {
     expanded = false;
@@ -81,7 +97,7 @@
       {/if}
       <hr class="-mx-1 mt-0.5 mb-1 border-hairline" />
       {#if view.tab.kind === "unavailable"}
-        <button type="button" class="account-item" data-auth="retry" disabled={view.busy} onclick={account.retry}>Retry</button>
+        <button type="button" class="account-item" data-auth="retry" disabled={view.busy} onclick={retry}>Retry</button>
       {/if}
       <button type="button" class="account-item" data-auth="sign-out"
         onclick={() => {

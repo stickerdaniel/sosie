@@ -52,7 +52,7 @@ export const CONTACT = {
   blocks: [
     {
       heading: "Email",
-      paragraphs: [[`Write to ${shownEmail}. I read every email myself, and there is no one else to forward it to.`]],
+      paragraphs: [[`Write to ${shownEmail}.`]],
     },
     {
       heading: "A render looks wrong",
@@ -60,7 +60,7 @@ export const CONTACT = {
         [
           "Open an issue with the ",
           { text: "issue form", href: `${REPOSITORY}/issues/new/choose` },
-          ". Include the public GitHub link, or a small example without private data, and your sosie version so I can diff it against github.com.",
+          ". Include the public GitHub link, or a small example, and your sosie version so I can diff it against github.com.",
         ],
       ],
     },
@@ -70,7 +70,7 @@ export const CONTACT = {
         [
           "Report vulnerabilities privately on GitHub as ",
           { text: "SECURITY.md", href: `${REPOSITORY}/blob/main/.github/SECURITY.md` },
-          " describes. Keep them out of public issues.",
+          " describes.",
         ],
       ],
     },
@@ -131,7 +131,7 @@ export const privacyPage = (demo: boolean) =>
   blocks: [
     {
       heading: "The short answer",
-      paragraphs: [[`${demo ? shortOn : shortOff} I keep no visitor records. The law still asks for the details, so here they are.`]],
+      paragraphs: [[`${demo ? shortOn : shortOff} I keep no visitor records.`]],
     },
     {
       heading: "Who is responsible?",

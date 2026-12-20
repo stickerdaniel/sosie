@@ -11,14 +11,14 @@ const postal = [postalLines.join(", ") + "."];
 export const ABOUT = {
   path: "/about",
   title: "About sosie: Human-in-the-loop GitHub contributions",
-  description: "Why Daniel Sticker built sosie for maintainers dealing with unreviewed AI contributions, how it builds on xeet and its Apache-2.0 license.",
+  description: "Why sosie exists, who builds it and what it costs. Maintainers get AI-generated issues and pull requests that no human read.",
   headline: "About sosie",
   blocks: [
     {
       heading: "Why it exists",
       paragraphs: [
-        ["Maintainers get AI-generated issues, pull requests and comments that no human ever read. That is why the sosie skill exists, and how my own agents ask me on Telegram."],
-        ["Line breaking, text layout and paint code adapt ", { text: "xeet", href: "https://github.com/rauchg/xeet" }, ", Guillermo Rauch's renderer for X posts."],
+        ["Maintainers get AI-generated issues, pull requests and comments that no human read before they were posted. The sosie skill has an agent show its user each draft as GitHub will draw it, and post only after an explicit yes. My own agents ask me that way on Telegram."],
+        ["sosie builds on ", { text: "xeet", href: "https://github.com/rauchg/xeet" }, ", Guillermo Rauch's renderer for X posts, and adapts its line breaking, text layout and paint code."],
       ],
     },
     {

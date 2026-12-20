@@ -6,7 +6,7 @@
   import type { Snippet } from "svelte";
   import SiteFooter from "#lib/site-footer.svelte";
   import SiteHeader from "#lib/site-header.svelte";
-  import { enabled } from "virtual:sosie/demo";
+  import { enabled, Status } from "virtual:sosie/demo";
   import { build, release } from "virtual:sosie/identity";
 
   let { children }: { children: Snippet } = $props();
@@ -22,6 +22,7 @@
 
 <div class="flex min-h-dvh flex-col">
   <SiteHeader />
+  {#if Status}<Status />{/if}
   <main class="flex-1">
     {@render children()}
   </main>

@@ -160,6 +160,7 @@ test.describe("sign-in in the page", () => {
     await expect(tab(other)).toHaveAttribute("data-auth-tab", "signed-in");
     await control(page, "sign-out").dispatchEvent("click");
     await expect(tab(page)).toHaveAttribute("data-auth-out", "confirmed");
+    await expect(page.locator('[data-auth-banner="out"]')).toHaveCount(1);
     await expect(tab(other)).toHaveAttribute("data-auth-tab", "anon");
     await expect(tab(other)).toHaveAttribute("data-auth-out", "none");
     expect(await observe(context)).toEqual({});
@@ -180,14 +181,44 @@ test.describe("sign-in in the page", () => {
     const banner = page.locator('[data-auth-banner="out"]');
     await expect(banner).toContainText("Sign-out is not confirmed in this tab.");
     for (const { width, height, below } of [
-      { width: 280, height: 221.063, below: false },
-      { width: 200, height: 194.688, below: true },
+      { width: 280, height: 131.125, below: false },
+      { width: 200, height: 159.313, below: true },
     ]) {
       await page.setViewportSize({ width, height: 844 });
       const [box, link, button] = await Promise.all([banner.boundingBox(), banner.getByRole("link", { name: "GitHub settings" }).boundingBox(), control(page, "sign-out-again").boundingBox()]);
       expect(box!.height, `banner height at ${width} px`).toBeCloseTo(height, 0);
       expect(button!.y >= link!.y + link!.height, `Sign out again below the message at ${width} px`).toBe(below);
     }
+  });
+
+  test.describe("sign-out from the pill on /about", () => {
+    const banner = (page: Page) => page.locator('[data-auth-banner="out"]');
+
+    async function signOutOnAbout(page: Page, api: Mock): Promise<void> {
+      await signIn(page, api);
+      await page.goto("/about", { waitUntil: "load" });
+      await landed(page);
+      await page.getByRole("banner").locator('[data-auth="account"]').click();
+      await page.locator("#account-menu").getByRole("button", { name: "Sign out" }).click();
+    }
+
+    test("a held answer shows Signing out, then Signed out with the GitHub settings link", async ({ page, auth, api }) => {
+      const held = auth.proxy.hold("/auth/logout", "before");
+      await signOutOnAbout(page, api);
+      await held.reached;
+      await expect(banner(page)).toHaveText("Signing out…");
+      held.release();
+      await expect(banner(page)).toContainText("Signed out.");
+      await expect(banner(page).getByRole("link", { name: "GitHub settings" })).toBeVisible();
+      await expect(banner(page)).toHaveCount(1);
+    });
+
+    test("a dropped answer shows Retry", async ({ page, auth, api }) => {
+      auth.proxy.hold("/auth/logout", "drop");
+      await signOutOnAbout(page, api);
+      await expect(banner(page)).toContainText("Sign-out is not confirmed yet.");
+      await expect(banner(page).getByRole("button", { name: "Retry" })).toBeVisible();
+    });
   });
 
   test("landing URLs that match no stored attempt lose their OAuth parameters and send no exchange", async ({ page, auth }) => {

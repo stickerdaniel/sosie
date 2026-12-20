@@ -1,11 +1,14 @@
 export const ORIGIN = "https://sosie.page";
 
 export const HOME = {
-  title: "sosie: Render GitHub issues, pull requests, comments and reviews as images",
-  description: "sosie renders GitHub issues, pull requests, comments, reviews and metric charts as images in one Rust binary. No browser, no screenshots. Preview what your agents post before it goes live.",
-  headline: "GitHub → Image",
-  lede: "One Rust binary draws issues, pull requests, comments, reviews and charts. No browser, no screenshots. Preview what your agents post before it goes live.",
-  surfaces: { heading: "What can it draw?", text: "Five surfaces from GitHub's API, and one chart that needs no API at all." },
+  title: "sosie: Render GitHub PRs and issues for human approval",
+  description: "Render draft GitHub issues, pull requests, comments and reviews as images so a human approves them before an agent posts. One Rust binary, no browser.",
+  headline: "Preview your GitHub drafts",
+  lede: "Render draft issues, pull requests, comments and reviews as images so a human approves them before an agent posts. One Rust binary, no browser.",
+  surfaces: {
+    heading: "What sosie renders",
+    text: "Five views from GitHub's API, plus metric charts.",
+  },
 } as const;
 
 export const heroAlt = (path: string, theme: "light" | "dark") =>

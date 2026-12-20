@@ -1551,8 +1551,11 @@ async function joints(page: Page): Promise<Buffer[]> {
   const top = Math.min(...centers.map(({ y }) => y)) - 14;
   const right = Math.max(...centers.map(({ x }) => x)) + 2;
   const bottom = Math.max(...centers.map(({ y }) => y)) + 14;
-  const shot = await page.screenshot({ clip: { x: left, y: top, width: right - left, height: bottom - top }, scale: "css" });
-  return Promise.all(centers.map(({ x, y }) => sharp(shot).extract({ left: x - 2 - left, top: y - 14 - top, width: 4, height: 28 }).greyscale().raw().toBuffer()));
+  const ratio = await page.evaluate(() => devicePixelRatio);
+  const shot = await page.screenshot({ clip: { x: left, y: top, width: right - left, height: bottom - top }, scale: "device" });
+  return Promise.all(
+    centers.map(({ x, y }) => sharp(shot).extract({ left: (x - 2 - left) * ratio, top: (y - 14 - top) * ratio, width: 4 * ratio, height: 28 * ratio }).greyscale().raw().toBuffer()),
+  );
 }
 
 function drift(before: Buffer[], after: Buffer[]): number {

@@ -23,6 +23,7 @@ declare module "virtual:sosie/demo" {
   type Variant = import("./lib/demo/seam.ts").Variant;
   export const Hero: Variant["Hero"];
   export const Account: Variant["Account"];
+  export const Status: Variant["Status"];
   export const init: Variant["init"];
   export const enabled: Variant["enabled"];
 }

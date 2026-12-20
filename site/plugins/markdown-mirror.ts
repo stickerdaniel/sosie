@@ -7,7 +7,7 @@ export const MIRROR = "_md";
 export const NOT_FOUND = [
   "# 404 Not Found",
   "",
-  "Nothing lives at this address.",
+  "There's no page at this address.",
   "",
   "- [Read the home page as Markdown](https://sosie.page/index.md)",
   "- [Read the page index for agents](https://sosie.page/llms.txt)",

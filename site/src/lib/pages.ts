@@ -10,14 +10,14 @@ const postal = [postalLines.join(", ") + "."];
 
 export const ABOUT = {
   path: "/about",
-  title: "About sosie: Human-in-the-loop GitHub contributions",
-  description: "Why sosie exists, who builds it and what it costs. Maintainers get AI-generated issues and pull requests that no human read.",
+  title: "About sosie: GitHub draft previews for maintainers",
+  description: "Why Daniel Sticker built sosie: maintainers keep getting AI-generated GitHub issues and pull requests that nobody read first.",
   headline: "About sosie",
   blocks: [
     {
       heading: "Why it exists",
       paragraphs: [
-        ["Maintainers get AI-generated issues, pull requests and comments that no human read before they were posted. The sosie skill has an agent show its user each draft as GitHub will draw it, and post only after an explicit yes. My own agents ask me that way on Telegram."],
+        ["Maintainers keep getting AI-generated issues, pull requests and comments that nobody read first. With the sosie skill, your agent shows you the preview image and waits for a yes before posting. My own agents send me that preview on Telegram before they touch GitHub."],
         ["sosie builds on ", { text: "xeet", href: "https://github.com/rauchg/xeet" }, ", Guillermo Rauch's renderer for X posts, and adapts its line breaking, text layout and paint code."],
       ],
     },
@@ -47,12 +47,12 @@ export const ABOUT = {
 export const CONTACT = {
   path: "/contact",
   title: "Contact sosie: Email, bug reports and security",
-  description: "Email Daniel Sticker, report a GitHub rendering difference, disclose a vulnerability or contribute to sosie.",
+  description: "Email Daniel Sticker, report a rendering bug, disclose a security issue or contribute to sosie.",
   headline: "How do I reach you?",
   blocks: [
     {
-      heading: "Email",
-      paragraphs: [[`Write to ${shownEmail}.`]],
+      heading: "Who runs this site?",
+      paragraphs: [postal, [`Email: ${shownEmail}.`]],
     },
     {
       heading: "A render looks wrong",
@@ -60,7 +60,7 @@ export const CONTACT = {
         [
           "Open an issue with the ",
           { text: "issue form", href: `${REPOSITORY}/issues/new/choose` },
-          ". Include the public GitHub link, or a small example, and your sosie version so I can diff it against github.com.",
+          ". Include a public GitHub link or a small example, plus your sosie version, so I can compare it with github.com.",
         ],
       ],
     },
@@ -68,9 +68,9 @@ export const CONTACT = {
       heading: "A security problem",
       paragraphs: [
         [
-          "Report vulnerabilities privately on GitHub as ",
+          "Follow ",
           { text: "SECURITY.md", href: `${REPOSITORY}/blob/main/.github/SECURITY.md` },
-          " describes.",
+          " to report a vulnerability privately on GitHub.",
         ],
       ],
     },
@@ -83,10 +83,6 @@ export const CONTACT = {
           " lists the toolchain and checks. sosie tests its output against Chromium, so most debates end in a pixel diff.",
         ],
       ],
-    },
-    {
-      heading: "Who runs this site?",
-      paragraphs: [postal, [`Email: ${shownEmail}.`]],
     },
   ],
 } as const satisfies Page;
@@ -125,7 +121,7 @@ const shortOn = "sosie.page runs no analytics and sets cookies only when you sig
 export const privacyPage = (demo: boolean) =>
   ({
   path: "/privacy",
-  title: "sosie Privacy: What sosie.page logs and stores",
+  title: "Privacy on sosie.page",
   description: `${demo ? shortOn : shortOff} What Cloudflare logs and what stays in your browser.`,
   headline: "What happens to my data?",
   blocks: [

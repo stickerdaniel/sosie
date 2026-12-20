@@ -122,7 +122,7 @@ export const privacyPage = (demo: boolean) =>
   ({
   path: "/privacy",
   title: "Privacy on sosie.page",
-  description: `${demo ? shortOn : shortOff} What Cloudflare logs and what stays in your browser.`,
+  description: `${demo ? shortOn : shortOff} What Cloudflare receives and what stays in your browser.`,
   headline: "What happens to my data?",
   blocks: [
     {

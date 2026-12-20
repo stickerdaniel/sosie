@@ -221,6 +221,34 @@ test.describe("sign-in in the page", () => {
     });
   });
 
+  test("Retry in the account menu keeps keyboard focus on the pill after a failed and a successful restore", async ({ page, api }) => {
+    await signIn(page, api);
+    let fail = true;
+    let release = () => {};
+    let pause = Promise.resolve();
+    await page.route("**/auth/session", async (route) => {
+      await pause;
+      if (fail) await route.fulfill({ status: 503, json: { signedIn: null } });
+      else await route.continue();
+    });
+    await page.reload();
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "unavailable");
+    const pill = control(page, "account");
+    for (const outcome of ["unavailable", "signed-in"] as const) {
+      await pill.focus();
+      await page.keyboard.press("Enter");
+      await control(page, "retry").focus();
+      fail = outcome === "unavailable";
+      pause = new Promise((resolve) => (release = resolve));
+      await page.keyboard.press("Enter");
+      await expect(tab(page)).toHaveAttribute("data-auth-tab", "restoring");
+      release();
+      await expect(tab(page)).toHaveAttribute("data-auth-tab", outcome);
+      await expect(pill).toBeFocused();
+      await expect(pill).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
   test("landing URLs that match no stored attempt lose their OAuth parameters and send no exchange", async ({ page, auth }) => {
     const nested = encodeURIComponent("https://example.com/?code=x#discussion_r1");
     for (const query of [`code=c&state=${"a".repeat(32)}`, "code=c", `state=s&state=t`, `state=${"b".repeat(32)}&error=access_denied`]) {

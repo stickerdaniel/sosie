@@ -249,6 +249,33 @@ test.describe("sign-in in the page", () => {
     }
   });
 
+  test("Retry leaves keyboard focus on the GitHub link field when the user moves there during the restore", async ({ page, api }) => {
+    await signIn(page, api);
+    let release = () => {};
+    let pause = Promise.resolve();
+    await page.route("**/auth/session", async (route) => {
+      await pause;
+      await route.fulfill({ status: 503, json: { signedIn: null } });
+    });
+    await open(page);
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "unavailable");
+    await control(page, "account").focus();
+    await page.keyboard.press("Enter");
+    await control(page, "retry").focus();
+    pause = new Promise((resolve) => (release = resolve));
+    await page.keyboard.press("Enter");
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "restoring");
+    const field = page.getByLabel("GitHub link");
+    await field.fill("");
+    await field.focus();
+    await page.keyboard.type("abc");
+    release();
+    await expect(tab(page)).toHaveAttribute("data-auth-tab", "unavailable");
+    await page.keyboard.type("d");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("abcd");
+  });
+
   test("landing URLs that match no stored attempt lose their OAuth parameters and send no exchange", async ({ page, auth }) => {
     const nested = encodeURIComponent("https://example.com/?code=x#discussion_r1");
     for (const query of [`code=c&state=${"a".repeat(32)}`, "code=c", `state=s&state=t`, `state=${"b".repeat(32)}&error=access_denied`]) {

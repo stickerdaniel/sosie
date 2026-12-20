@@ -22,7 +22,7 @@
     if (refocus === "armed" && restoring) refocus = "restoring";
     else if (refocus === "restoring" && !restoring) {
       refocus = "off";
-      if (shown) pill?.focus();
+      if (shown && (!document.activeElement || document.activeElement === document.body)) pill?.focus();
     }
   });
 

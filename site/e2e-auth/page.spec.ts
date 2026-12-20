@@ -231,7 +231,7 @@ test.describe("sign-in in the page", () => {
       if (fail) await route.fulfill({ status: 503, json: { signedIn: null } });
       else await route.continue();
     });
-    await page.reload();
+    await open(page);
     await expect(tab(page)).toHaveAttribute("data-auth-tab", "unavailable");
     const pill = control(page, "account");
     for (const outcome of ["unavailable", "signed-in"] as const) {

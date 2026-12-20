@@ -59,8 +59,8 @@ const ATTEMPT_KEY = "sosie-attempt";
 const OAUTH = ["code", "state", "error", "error_description", "error_uri"] as const;
 const FRESH_MS = 300_000;
 const USABLE_MS = 60_000;
-const MARKER_SHOWN_MS = 1_000;
-const MARKER_POLL_MS = 10;
+const SHOWN_MS = 1_000;
+const SHOWN_POLL_MS = 10;
 
 const hex = (bytes: Uint8Array) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -161,13 +161,14 @@ export function createController(deps: Deps) {
     } catch {
       answer = { kind: "none", why: "network" };
     }
+    const positive = answer.kind === "answer" && answer.status === 200 && object(answer.body)?.cleared === true;
+    if (positive) await shown((seen) => !seen.out);
     let after: Seen;
     try {
       after = deps.jar.read();
     } catch {
       after = { marker: undefined, out: true, attempt: undefined };
     }
-    const positive = answer.kind === "answer" && answer.status === 200 && object(answer.body)?.cleared === true;
     let result: Settle;
     if (positive && !after.out && !after.marker && !after.attempt) {
       followedUp = false;
@@ -275,9 +276,14 @@ export function createController(deps: Deps) {
     return "done";
   }
 
-  async function markerShown(): Promise<void> {
-    for (let waited = 0; !deps.jar.read().marker && waited < MARKER_SHOWN_MS; waited += MARKER_POLL_MS) {
-      await new Promise((resolve) => setTimeout(resolve, MARKER_POLL_MS));
+  async function shown(done: (seen: Seen) => boolean): Promise<void> {
+    for (const deadline = performance.now() + SHOWN_MS; performance.now() < deadline; ) {
+      try {
+        if (done(deps.jar.read())) return;
+      } catch {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, SHOWN_POLL_MS));
     }
   }
 
@@ -525,7 +531,7 @@ export function createController(deps: Deps) {
       const end = await hold(generation, async (markSent) => {
         markSent();
         answer = await send("/auth/exchange", { code: codes[0], verifier: attempt.verifier, attempt: attempt.a });
-        if (exchanged(answer)) await markerShown();
+        if (exchanged(answer)) await shown((seen) => Boolean(seen.marker));
         return answer;
       });
       if (end.kind === "cancelled") return;

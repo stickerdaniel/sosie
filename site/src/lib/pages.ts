@@ -10,38 +10,40 @@ const postal = [postalLines.join(", ") + "."];
 
 export const ABOUT = {
   path: "/about",
-  title: "About sosie",
-  description: "What sosie is, who builds it and what it costs.",
-  headline: "Who makes sosie?",
+  title: "About sosie: Human-approved GitHub contributions",
+  description: "How sosie helps maintainers get better AI-assisted contributions by rendering GitHub drafts for human approval. Open source, built by Daniel Sticker.",
+  headline: "Why sosie puts a human in the GitHub loop",
   blocks: [
     {
-      heading: "What is sosie?",
+      heading: "How does sosie improve GitHub contribution quality?",
       paragraphs: [
-        ["sosie is a command-line tool that turns GitHub into images. It draws issues, pull requests, comments, review threads, whole reviews and Markdown bodies, plus metric charts in GitHub's colors."],
-        ["One Rust binary does the work. It starts no browser and takes no screenshot, so it runs anywhere a shell runs, CI and agent sandboxes included."],
-        ["sosie builds on ", { text: "xeet", href: "https://github.com/rauchg/xeet" }, ", Guillermo Rauch's renderer for X posts, and adapts its line breaking, text layout and paint code."],
+        ["sosie renders draft issues, pull requests, comments and reviews as exact GitHub images so a contributor approves every post before their agent sends it. That puts at least one human in the loop, instead of handing maintainers raw agent output to clean up."],
+        ["One Rust binary does the work. It starts no browser and takes no screenshot, so it runs in CI, local shells and agent sandboxes. You can also render posted comments as PNGs or draw before-and-after metric charts offline."],
+        ["Under the hood, sosie builds on ", { text: "xeet", href: "https://github.com/rauchg/xeet" }, ", Guillermo Rauch's renderer for X posts, adapting its line breaking, text layout and paint code."],
       ],
     },
     {
-      heading: "Why does it exist?",
+      heading: "Why build this for AI-generated pull requests?",
       paragraphs: [
-        ["An agent can send you an image of a draft comment, review or PR description and wait for your OK before posting. My own agents ask me that way on Telegram."],
-        ["You can also share a GitHub comment as a PNG in Slack, in an email or on a social card."],
+        ["Maintainers shouldn't have to review AI-generated pull requests, issues and comments that the contributor never even looked at. The sosie skill tells an agent to preview the exact draft, wait for an explicit yes and re-preview after any edit."],
+        ["My own agents ask me that way on Telegram before posting anything to GitHub. Seeing the real GitHub layout makes it obvious when a draft shouldn't ship yet."],
       ],
     },
     {
-      heading: "Who builds it?",
+      heading: "Who builds sosie?",
       paragraphs: [
-        [`I'm ${OPERATOR.name}, and I build sosie on my own in Aachen, Germany. That's one person matching github.com pixel by pixel, which is exactly as relaxing as it sounds.`],
+        [`I'm ${OPERATOR.name}, and I build sosie on my own in Aachen, Germany. That's one person matching github.com pixel by pixel so your agent's draft looks right, which is exactly as relaxing as it sounds.`],
       ],
     },
     {
       heading: "What does it cost?",
       paragraphs: [
         [
-          "Nothing. sosie is open source under the Apache License 2.0. The ",
+          "Nothing. sosie is free and open source under the Apache License 2.0. The ",
           { text: "source", href: REPOSITORY },
-          ", the issues and every ",
+          ", the ",
+          { text: "agent skill", href: `${REPOSITORY}/blob/main/skills/sosie/SKILL.md` },
+          " and every ",
           { text: "release", href: `${REPOSITORY}/releases` },
           " live on GitHub.",
         ],
@@ -52,21 +54,21 @@ export const ABOUT = {
 
 export const CONTACT = {
   path: "/contact",
-  title: "Contact: sosie",
-  description: "How to reach the person behind sosie, report a bug or a vulnerability.",
+  title: "Contact sosie: Report a bug or reach Daniel Sticker",
+  description: "Reach Daniel Sticker by email, report a GitHub rendering bug, send a security report or open a pull request on sosie.",
   headline: "How do I reach you?",
   blocks: [
     {
       heading: "Email",
-      paragraphs: [[`Write to ${shownEmail}. I read every email myself, and there is no one else to forward it to.`]],
+      paragraphs: [[`Write to ${shownEmail}. I read every email myself, mostly because there's nobody else here to forward it to.`]],
     },
     {
-      heading: "A render looks wrong",
+      heading: "A GitHub render looks wrong",
       paragraphs: [
         [
           "Open an issue with the ",
           { text: "issue form", href: `${REPOSITORY}/issues/new/choose` },
-          ". Add the public GitHub link, or a small example that holds nothing private, and the sosie version. With those I can draw the same image and compare it with github.com.",
+          ". Include the public GitHub link, or a small example with nothing private in it, plus your sosie version. I'll render the same input and diff it against github.com.",
         ],
       ],
     },
@@ -74,19 +76,19 @@ export const CONTACT = {
       heading: "A security problem",
       paragraphs: [
         [
-          "Report a vulnerability through GitHub's private vulnerability reporting, as ",
+          "Report vulnerabilities privately on GitHub, as ",
           { text: "SECURITY.md", href: `${REPOSITORY}/blob/main/.github/SECURITY.md` },
-          " describes. Please keep it out of public issues.",
+          " explains. Please keep security bugs out of public issues.",
         ],
       ],
     },
     {
-      heading: "I want to change sosie",
+      heading: "I want to contribute to sosie",
       paragraphs: [
         [
-          "Pull requests are welcome. ",
+          "Pull requests are welcome, as long as a human approved them. ",
           { text: "CONTRIBUTING.md", href: `${REPOSITORY}/blob/main/.github/CONTRIBUTING.md` },
-          " lists the toolchain and the checks. sosie measures its output against Chromium, so most debates end in a pixel diff.",
+          " lists the toolchain and checks. sosie tests its output against Chromium, so most style debates end in a pixel diff.",
         ],
       ],
     },
@@ -131,13 +133,13 @@ const shortOn = "sosie.page runs no analytics and sets cookies only when you sig
 export const privacyPage = (demo: boolean) =>
   ({
   path: "/privacy",
-  title: "Privacy: sosie",
-  description: `${demo ? shortOn : shortOff} What the host sees and what stays in your browser.`,
+  title: "sosie Privacy: What sosie.page stores and sends",
+  description: `${demo ? shortOn : shortOff} See what Cloudflare logs and what stays in your browser.`,
   headline: "What happens to my data?",
   blocks: [
     {
       heading: "The short answer",
-      paragraphs: [[`${demo ? shortOn : shortOff} I keep no records about visitors. The law still asks for the details, so here they are.`]],
+      paragraphs: [[`${demo ? shortOn : shortOff} I keep no visitor records and have nothing to sell. The law still wants the full paperwork, so here's every detail.`]],
     },
     {
       heading: "Who is responsible?",

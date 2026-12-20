@@ -525,7 +525,7 @@
           {:else if stage.kind === "text"}
             <div class="mx-auto w-full max-w-[640px] rounded-[10px] border border-line-muted bg-canvas px-3.5 py-3 text-sm leading-normal whitespace-pre-wrap text-fg" data-demo-text>{stage.text}</div>
           {:else}
-            <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image.</p>
+            <p class="grid h-full place-items-center text-[13px] text-fg-muted">No image yet. Paste a GitHub link above.</p>
           {/if}
 
           {#if settled && !limited && banner?.kind === "warnings"}

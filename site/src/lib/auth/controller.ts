@@ -277,7 +277,7 @@ export function createController(deps: Deps) {
   }
 
   async function shown(done: (seen: Seen) => boolean): Promise<void> {
-    for (let waited = 0; waited < SHOWN_MS; waited += SHOWN_POLL_MS) {
+    for (const deadline = performance.now() + SHOWN_MS; performance.now() < deadline; ) {
       try {
         if (done(deps.jar.read())) return;
       } catch {

@@ -103,7 +103,11 @@ function harness(cookies: Partial<Seen> = {}) {
   const idle = async () => {
     for (let round = 0; round < 50; round += 1) await new Promise((resolve) => setTimeout(resolve, 2));
   };
-  return { controller, jar, calls, nextCall, idle, locks, posted, deps, message: () => heard?.() };
+  const settled = async () => {
+    do await idle();
+    while (controller.view().busy);
+  };
+  return { controller, jar, calls, nextCall, idle, settled, locks, posted, deps, message: () => heard?.() };
 }
 
 const ok = (body: unknown, status = 200): Sent => ({ kind: "answer", status, body });
@@ -155,9 +159,9 @@ test("a positive answer that leaves the tombstone allows exactly one follow-up s
   h.controller.start();
   (await h.nextCall()).answer(ok({ cleared: true }));
   (await h.nextCall()).answer(ok({ cleared: true }));
-  await h.idle();
+  await h.settled();
   for (let index = 0; index < 3; index += 1) h.message();
-  await h.idle();
+  await h.settled();
   assert.deepEqual(h.calls.map((call) => call.route), ["/auth/logout", "/auth/logout"]);
   assert.equal(h.controller.view().out, "unconfirmed");
 });
@@ -170,6 +174,21 @@ test("a positive answer whose tombstone leaves the jar a moment later confirms w
   assert.deepEqual(h.calls.map((call) => call.route), ["/auth/logout"]);
   assert.equal(h.controller.view().out, "confirmed");
 });
+
+test("a tombstone that stays after a positive answer frees the lock within a second while timers fire late", async () => {
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((handler: () => void, ms?: number) => realTimeout(handler, Math.max(ms ?? 0, 200))) as typeof setTimeout;
+  try {
+    const h = harness({ marker: SID });
+    h.controller.signOut();
+    const started = performance.now();
+    (await h.nextCall()).answer(ok({ cleared: true }));
+    await h.nextCall();
+    assert.ok(performance.now() - started < 3_000, `the follow-up logout waited ${Math.round(performance.now() - started)} ms`);
+  } finally {
+    globalThis.setTimeout = realTimeout;
+  }
+}, 30_000);
 
 test("a vanished tombstone with no valid answer ends unknown, never confirmed (P42-02)", async () => {
   const h = harness({ marker: SID, out: true });

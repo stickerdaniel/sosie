@@ -31,6 +31,12 @@ const COLOR_TOLERANCE: u8 = 2;
 const MIN_BOXES: usize = 1_000;
 const BOX_RADIUS: f32 = 6.0;
 const BOX_TOLERANCE: u8 = 16;
+const STRONG: u8 = 32;
+const STRAY: usize = 16;
+const BUTTON: &str = "View reviewed changes";
+const MARKER: [f32; 2] = [100.0, 20.0];
+const ARROW: f32 = 14.0;
+const ICON: f32 = 16.0;
 const PAST_RADIUS: [i32; 4] = [8, 11, 14, 20];
 const CORPORA: [&str; 2] = ["review", "review-tasks"];
 
@@ -771,6 +777,33 @@ fn wrong_bottom_corners(ours: &[u8], theirs: &[u8], w: u32, boxes: &[[i32; 4]]) 
     wrong
 }
 
+fn ink(rgba: &[u8], w: u32, part: Rect) -> [u8; 3] {
+    let device = |v: f32| (v * DPR).round() as i32;
+    let page = pixel(rgba, w, device(part.x), device(part.y));
+    let contrast = |p: &[u8; 3]| p.iter().zip(page).map(|(a, b)| a.abs_diff(b) as u32).sum();
+    (device(part.y)..device(part.y + part.h))
+        .flat_map(|y| (device(part.x)..device(part.x + part.w)).map(move |x| (x, y)))
+        .map(|(x, y)| pixel(rgba, w, x, y))
+        .max_by_key(|p| -> u32 { contrast(p) })
+        .unwrap()
+}
+
+fn strong_pixels(ours: &[u8], theirs: &[u8], w: u32, part: Rect) -> usize {
+    let device = |v: f32| (v * DPR).round() as i32;
+    let near =
+        |x: i32, y: i32| (y - 1..=y + 1).flat_map(move |y| (x - 1..=x + 1).map(move |x| (x, y)));
+    (device(part.y)..device(part.y + part.h))
+        .flat_map(|y| (device(part.x)..device(part.x + part.w)).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let a = pixel(ours, w, x, y);
+            !near(x, y).any(|(x, y)| {
+                let b = pixel(theirs, w, x, y);
+                a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= STRONG)
+            })
+        })
+        .count()
+}
+
 struct Case {
     key: String,
     kind: String,
@@ -1157,6 +1190,38 @@ fn review_pages_within_the_gates() {
                 let rounded = rounded_boxes(&list);
                 boxes += rounded.len();
                 geometry.extend(wrong_bottom_corners(&pm.rgba, &expected, w, &rounded));
+                let markers = g.threads.iter().flat_map(|t| &t.rows).map(|r| Rect {
+                    x: r.x + MARKER[0],
+                    w: MARKER[1],
+                    ..*r
+                });
+                let arrows = g.threads.iter().map(|t| Rect {
+                    x: t.header.x + ARROW,
+                    y: t.header.y + ARROW,
+                    w: ICON,
+                    h: ICON,
+                });
+                for part in markers.chain(arrows) {
+                    let off = strong_pixels(&pm.rgba, &expected, w, part);
+                    if off > 0 {
+                        geometry.push(format!("{off} strong pixels in the part at {part:?}"));
+                    }
+                }
+                if let Some(line) = g.summary {
+                    let off = strong_pixels(&pm.rgba, &expected, w, line);
+                    if off > STRAY {
+                        geometry.push(format!("{off} strong pixels in the summary line"));
+                    }
+                }
+                for button in g.parts.iter().filter(|p| p.text == BUTTON) {
+                    let (ours, page) = (
+                        ink(&pm.rgba, w, button.rect),
+                        ink(&expected, w, button.rect),
+                    );
+                    if ours != page {
+                        geometry.push(format!("button text {ours:?} against {page:?}"));
+                    }
+                }
                 unmatched.extend(shapes.unmatched.into_iter().map(|m| format!("{key}: {m}")));
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
                 seen.push((key.clone(), ratio));

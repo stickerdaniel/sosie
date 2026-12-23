@@ -207,7 +207,9 @@ const NUM_WIDTH: f32 = 50.0;
 const NUM_PADDING: f32 = 10.0;
 const CODE_PADDING: f32 = 22.0;
 const CODE_PADDING_RIGHT: f32 = 10.0;
+const ICON: f32 = 16.0;
 const MARKER_X: f32 = 8.0;
+const MARKER_TOP: f32 = 1.0;
 const CODE_SIZE: f32 = 12.0;
 const CODE_TAB: u32 = 4;
 const MARK_RADIUS: f32 = 3.0;
@@ -233,6 +235,7 @@ const SUMMARY_X: f32 = 41.0;
 const SUMMARY_TOP: f32 = 21.0;
 const SUMMARY_BOTTOM: f32 = 16.0;
 const BUTTON_HEIGHT: f32 = 28.0;
+const BUTTON_LINE: f32 = 19.5;
 const BUTTON_PADDING: f32 = 8.0;
 const BUTTON_BORDER: f32 = 1.0;
 const BUTTON_GAP: f32 = 16.0;
@@ -292,6 +295,18 @@ fn fill(p: &mut Painter<'_>, r: Rect, radii: Radii, color: Rgba) {
 
 fn icon(p: &mut Painter<'_>, d: &str, x: f32, y: f32, color: Rgba) {
     let polygons = octicon::polygons(d, 1.0, x, p.snap(y + p.origin));
+    p.items.push(Item::Polygons { polygons, color });
+}
+
+fn arrow(p: &mut Painter<'_>, collapsed: bool, x: f32, y: f32, color: Rgba) {
+    let y = p.snap(y + p.origin);
+    let mut polygons = octicon::polygons(octicon::CHEVRON_RIGHT, 1.0, x, y);
+    if !collapsed {
+        let [cx, cy] = [x + ICON / 2.0, y + ICON / 2.0];
+        for point in polygons.iter_mut().flatten() {
+            *point = [cx + cy - point[1], cy - cx + point[0]];
+        }
+    }
     p.items.push(Item::Polygons { polygons, color });
 }
 
@@ -713,12 +728,7 @@ impl Ctx<'_> {
             w: inner,
             h: header_h,
         };
-        let chevron = if t.collapsed {
-            octicon::CHEVRON_RIGHT
-        } else {
-            octicon::CHEVRON_DOWN
-        };
-        icon(p, chevron, x0 + 15.0, y0 + 15.0, chrome.muted);
+        arrow(p, t.collapsed, x0 + 15.0, y0 + 15.0, chrome.muted);
         let span_top = y0 + 9.0 + (content - span_h) / 2.0;
         p.paint_text(&path, x0 + PATH_X, span_top + path_dy, None);
         let tag = match (tag, tag_at) {
@@ -894,7 +904,7 @@ impl Ctx<'_> {
                 if let Some(m) = marker {
                     let style = self.mono(ROW, diff.fg);
                     let mt = p.text(m, style.clone(), style)?;
-                    p.paint_text(&mt, code_x + MARKER_X, text_top, None);
+                    p.paint_text(&mt, code_x + MARKER_X, text_top + MARKER_TOP, None);
                 }
                 self.code_row(p, &text, &underlines, text_x, text_top, right);
                 row_lines.push(line_boxes(&text.laid, text_x));
@@ -1371,7 +1381,7 @@ pub fn render_review(
     let action = summary_action(review.event, review.reviewer_is_author);
 
     let body_w = width - SUMMARY_X;
-    let button_style = p.style(12.0, 18.0, 500, chrome.fg);
+    let button_style = p.style(12.0, BUTTON_LINE, 500, chrome.button_fg);
     let button = p.text("View reviewed changes", button_style.clone(), button_style)?;
     let button_w = button.width + 2.0 * (BUTTON_PADDING + BUTTON_BORDER);
     let text_w = if wide {
@@ -1409,11 +1419,10 @@ pub fn render_review(
     fill(&mut p, badge, Radii::all(BADGE / 2.0), badge_bg);
     icon(&mut p, path, badge.x + 8.0, badge.y + 8.0, icon_color);
     line.paint(&mut p, chrome, SUMMARY_X, text_top, &label);
-    let button_line = button.laid.lines.first().map_or(18.0, |l| l.height);
     p.paint_text(
         &button,
         button_at.0 + BUTTON_BORDER + BUTTON_PADDING,
-        button_at.1 + ((BUTTON_HEIGHT - button_line) / 2.0).floor(),
+        button_at.1 + (BUTTON_HEIGHT - BUTTON_LINE) / 2.0,
         None,
     );
     p.part(

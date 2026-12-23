@@ -1,7 +1,7 @@
 {
   "key": "f11-sub",
-  "suite": "fallback",
-  "element": "sub",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 9,

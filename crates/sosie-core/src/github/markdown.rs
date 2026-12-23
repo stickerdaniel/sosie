@@ -18,7 +18,8 @@ use crate::paint::{
 };
 use crate::text::{
     layout_with_text_nodes, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError,
-    OverflowWrap, Paragraph, TextLayout, TextStyle, WhiteSpace, WordBreak,
+    Offset, OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout, TextStyle, WhiteSpace,
+    WordBreak,
 };
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
@@ -168,28 +169,36 @@ pub(crate) fn line_boxes(laid: &TextLayout, x: f32) -> Vec<LineBox> {
     laid.lines
         .iter()
         .map(|l| {
+            let (generated, authored): (Vec<&Segment>, Vec<&Segment>) = l
+                .segments
+                .iter()
+                .partition(|s| laid.generated.binary_search(&s.inline).is_ok());
             let start = l.range.start;
             let text: String = laid
                 .line_text(l)
                 .char_indices()
-                .filter(|&(i, _)| !l.boxes.iter().any(|b| b.at == start + i))
+                .map(|(i, c)| (start + i, c))
+                .filter(|&(i, _)| !l.boxes.iter().any(|b| b.at == i))
+                .filter(|(i, _)| !generated.iter().any(|s| (s.start..s.end).contains(i)))
                 .map(|(_, c)| c)
                 .collect();
-            (l, text)
-        })
-        .filter(|(_, text)| !text.trim_end_matches(['\n', '\r']).is_empty())
-        .map(|(l, text)| {
-            let a = l
-                .segments
-                .iter()
-                .map(|s| s.x0)
-                .fold(f32::INFINITY, f32::min);
+            let extent = |segments: &[&Segment]| {
+                segments
+                    .iter()
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), s| {
+                        (a.min(s.x0), b.max(s.x1))
+                    })
+            };
+            let (left, right) = extent(&authored);
+            let (outer_left, outer_right) = extent(&generated);
+            let hidden = (left - outer_left).max(0.0) + (outer_right - right).max(0.0);
             LineBox {
                 text,
-                x: if a.is_finite() { x + a } else { x },
-                width: l.ink_width,
+                x: if left.is_finite() { x + left } else { x },
+                width: l.ink_width - if left.is_finite() { hidden } else { 0.0 },
             }
         })
+        .filter(|l| !l.text.trim_end_matches(['\n', '\r']).is_empty())
         .collect()
 }
 
@@ -381,7 +390,7 @@ struct Ctx {
     tab: u32,
     background: Option<InlineBackground>,
     decorations: Decorations,
-    shift: f32,
+    offset: Offset,
     lists: Vec<ListKind>,
     in_task_label: bool,
     syntax: Vec<&'static str>,
@@ -411,7 +420,7 @@ impl Ctx {
             tab: 8,
             background: None,
             decorations: Decorations::default(),
-            shift: 0.0,
+            offset: Offset::default(),
             lists: Vec::new(),
             in_task_label: false,
             syntax: Vec::new(),
@@ -440,6 +449,7 @@ struct Line {
 #[derive(Clone, Copy, Default)]
 struct Decorations {
     underline: Option<Underline>,
+    underline_relative: f32,
     strike: Option<Line>,
     code_strike: Option<Line>,
     dotted_border: Option<Rgba>,
@@ -448,7 +458,7 @@ struct Decorations {
 #[derive(Clone, Copy)]
 struct Deco {
     decorations: Decorations,
-    shift: f32,
+    offset: Offset,
 }
 
 const BROKEN_IMAGE_ICON: f32 = 16.0;
@@ -488,6 +498,7 @@ struct Para {
     deco: Vec<Deco>,
     checks: Vec<(usize, bool)>,
     images: Vec<Picture>,
+    generated: Vec<usize>,
 }
 
 impl Para {
@@ -539,6 +550,7 @@ struct Spec {
     margin_top: f32,
     margin_bottom: f32,
     padding: [f32; 4],
+    border_top: Option<(f32, Rgba)>,
     border_left: Option<(f32, Rgba)>,
     border_bottom: Option<(f32, Rgba)>,
     background: Option<(Rgba, f32)>,
@@ -553,6 +565,7 @@ impl Spec {
             margin_top: 0.0,
             margin_bottom: 0.0,
             padding: [0.0; 4],
+            border_top: None,
             border_left: None,
             border_bottom: None,
             background: None,
@@ -894,6 +907,12 @@ pub(crate) fn code_inlines(
 }
 
 const KEYWORD_BORDER: f32 = 1.0;
+const SCRIPT_SIZE: f32 = 0.75;
+const SUB_BOTTOM: f32 = 0.25;
+const SUP_TOP: f32 = 0.5;
+const FOOTNOTES_SIZE: f32 = 12.0;
+const FOOTNOTES_BORDER: f32 = 1.0;
+const FOOTNOTES_INDENT: f32 = 16.0;
 const SUGGESTION_MARGIN: f32 = 8.0;
 const SUGGESTION_HEADER_SIZE: f32 = 12.0;
 const SUGGESTION_HEADER_LINE: f32 = 15.0;
@@ -1204,6 +1223,11 @@ impl<'a> Engine<'a> {
             }
             return Ok(());
         }
+        let in_footnotes = self.within(id, "section");
+        if in_footnotes && name == "ul" {
+            self.warn(id, WarningCode::UnsupportedElement);
+            self.record(id, Dispatch::Fallback(WarningCode::UnsupportedElement));
+        }
         match name {
             "p" => {
                 let alert = self.tree.parent(id).and_then(|p| self.alert(p));
@@ -1217,6 +1241,10 @@ impl<'a> Engine<'a> {
                 if self.parent_name(id) == Some("li") {
                     spec.margin_top = rules::LIST_PARAGRAPH_MARGIN_TOP * s;
                 }
+            }
+            "h2" if in_footnotes && self.tree.has_class(id, "sr-only") => {
+                self.consume(id, self.tree.parent(id).unwrap_or(Tree::ROOT));
+                return Ok(());
             }
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 let level = (name.as_bytes()[1] - b'1') as usize;
@@ -1245,7 +1273,11 @@ impl<'a> Engine<'a> {
             "ul" | "ol" => {
                 spec.tag = if name == "ul" { "ul" } else { "ol" };
                 if !reorder {
-                    spec.padding[3] = rules::LIST_INDENT * s;
+                    spec.padding[3] = s * if in_footnotes {
+                        FOOTNOTES_INDENT
+                    } else {
+                        rules::LIST_INDENT
+                    };
                 }
                 if !in_list {
                     spec.margin_bottom = rules::LIST_MARGIN * s;
@@ -1377,6 +1409,12 @@ impl<'a> Engine<'a> {
             "details" => {
                 spec.tag = "details";
                 spec.margin_bottom = rules::PARAGRAPH_MARGIN * s;
+            }
+            "section" if self.tree.has_class(id, "footnotes") => {
+                spec.tag = "section";
+                spec.border_top = Some((FOOTNOTES_BORDER * s, self.pal.table_border));
+                ctx.size = FOOTNOTES_SIZE * s;
+                ctx.color = self.pal.muted;
             }
             "table" => return self.table(id, &ctx, x, w, flow, zero_bottom),
             _ => {
@@ -1521,7 +1559,7 @@ impl<'a> Engine<'a> {
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
-            shift: 0.0,
+            offset: Offset::default(),
         });
         let mut headings = Vec::new();
         match summary {
@@ -1654,7 +1692,7 @@ impl<'a> Engine<'a> {
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
-            shift: 0.0,
+            offset: Offset::default(),
         });
         Ok(InlineHeading {
             at,
@@ -1752,13 +1790,14 @@ impl<'a> Engine<'a> {
         let index = self.open_box(spec.tag, x, w, f32::NAN);
         let paint_at = self.items.len();
         let [pt, pr, pb, pl] = spec.padding;
+        let bt = spec.border_top.map_or(0.0, |b| b.0);
         let bl = spec.border_left.map_or(0.0, |b| b.0);
         let bb = spec.border_bottom.map_or(0.0, |b| b.0);
-        let top_edge = pt > 0.0 || spec.min_height > 0.0;
+        let top_edge = pt + bt > 0.0 || spec.min_height > 0.0;
         let top = if top_edge {
             let t = self.resolve(flow);
             self.geometry.blocks[index].rect.y = t;
-            flow.y += pt;
+            flow.y += pt + bt;
             if ctx.cell.is_some() && self.task_handles && self.is_task(id) {
                 flow.float_bottom = flow
                     .float_bottom
@@ -1811,6 +1850,15 @@ impl<'a> Engine<'a> {
                 shape: Shape {
                     rect,
                     radii: Radii::all(radius),
+                },
+                color,
+            });
+        }
+        if let Some((width, color)) = spec.border_top {
+            under.push(Item::Fill {
+                shape: Shape {
+                    rect: Rect { h: width, ..rect },
+                    radii: Radii::default(),
                 },
                 color,
             });
@@ -2582,7 +2630,7 @@ impl<'a> Engine<'a> {
                 }],
                 deco: vec![Deco {
                     decorations: Decorations::default(),
-                    shift: 0.0,
+                    offset: Offset::default(),
                 }],
                 ..Para::default()
             };
@@ -2643,7 +2691,7 @@ impl<'a> Engine<'a> {
                     underline,
                     ..Decorations::default()
                 },
-                shift: 0.0,
+                offset: Offset::default(),
             })
             .collect();
         Ok(Para {
@@ -2882,7 +2930,7 @@ impl<'a> Engine<'a> {
         head.syntax.clear();
         head.background = None;
         head.decorations = Decorations::default();
-        head.shift = 0.0;
+        head.offset = Offset::default();
         head.block = "p";
         let [pad_y, pad_x] = PERMALINK_HEADER_PADDING.map(|v| v * s);
         let text_x = x + 1.0 + pad_x;
@@ -2946,7 +2994,7 @@ impl<'a> Engine<'a> {
         code.syntax.clear();
         code.background = None;
         code.decorations = Decorations::default();
-        code.shift = 0.0;
+        code.offset = Offset::default();
         code.block = "td";
         let mut numbers = Vec::new();
         for row in &rows {
@@ -3123,7 +3171,7 @@ impl<'a> Engine<'a> {
         });
         para.deco.push(Deco {
             decorations: ctx.decorations,
-            shift: ctx.shift,
+            offset: ctx.offset,
         });
     }
 
@@ -3193,6 +3241,8 @@ impl<'a> Engine<'a> {
                 | "g-emoji"
                 | "br"
                 | "span"
+                | "sub"
+                | "sup"
         ) {
             self.record(id, Dispatch::Drawn);
         }
@@ -3266,12 +3316,13 @@ impl<'a> Engine<'a> {
                     color: c.color,
                     auto: false,
                 });
+                c.decorations.underline_relative = ctx.offset.relative;
             }
             "g-emoji" => {
                 c.font = Font::Emoji;
                 c.size = ctx.size * rules::EMOJI_SIZE;
                 c.line_height = LineHeight::Factor(1.0);
-                c.shift = ctx.shift - rules::EMOJI_VERTICAL_ALIGN * c.size;
+                c.offset.aligned = ctx.offset.aligned - rules::EMOJI_VERTICAL_ALIGN * c.size;
                 c.decorations = Decorations::default();
             }
             "br" => {
@@ -3285,6 +3336,15 @@ impl<'a> Engine<'a> {
                 if self.tree.has_class(id, "issue-keyword") {
                     c.decorations.dotted_border = Some(self.pal.table_border);
                 }
+            }
+            "sub" | "sup" => {
+                c.size = ctx.size * SCRIPT_SIZE;
+                c.line_height = LineHeight::Factor(0.0);
+                c.offset.relative += if name == "sub" {
+                    floor64(SUB_BOTTOM * c.size)
+                } else {
+                    -floor64(SUP_TOP * c.size)
+                };
             }
             "input" if self.surface != Surface::Issue && self.is_checkbox(id) => {
                 self.record(id, Dispatch::Drawn);
@@ -3308,7 +3368,7 @@ impl<'a> Engine<'a> {
                 }));
                 para.deco.push(Deco {
                     decorations: Decorations::default(),
-                    shift: 0.0,
+                    offset: ctx.offset,
                 });
                 return;
             }
@@ -3370,6 +3430,10 @@ impl<'a> Engine<'a> {
                 return;
             }
         }
+        let reference = name == "a" && self.tree.attr(id, "data-footnote-ref").is_some();
+        if reference {
+            self.generated("[", &c, para);
+        }
         for &k in self.tree.children(id) {
             if self.is_block(k) {
                 self.flatten(k, WarningCode::UnsupportedElement);
@@ -3379,6 +3443,14 @@ impl<'a> Engine<'a> {
                 self.inline(k, &c, para);
             }
         }
+        if reference {
+            self.generated("]", &c, para);
+        }
+    }
+
+    fn generated(&mut self, t: &str, ctx: &Ctx, para: &mut Para) {
+        para.generated.push(para.inlines.len());
+        self.text(t, ctx, para);
     }
 
     fn source(&self, img: NodeId) -> Option<&'a str> {
@@ -3505,7 +3577,7 @@ impl<'a> Engine<'a> {
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
-            shift: 0.0,
+            offset: ctx.offset,
         });
     }
 
@@ -3712,7 +3784,7 @@ impl<'a> Engine<'a> {
                 });
                 para.deco.push(Deco {
                     decorations: Decorations::default(),
-                    shift: 0.0,
+                    offset: ctx.offset,
                 });
             }
             para.inlines.push(Inline::Box(InlineBox::default()));
@@ -3791,7 +3863,7 @@ impl<'a> Engine<'a> {
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
-            shift: 0.0,
+            offset: ctx.offset,
         });
         Shown::Drawn
     }
@@ -3839,12 +3911,10 @@ impl<'a> Engine<'a> {
                 inlines.to_mut()[picture.at] = Inline::Box(b);
             }
         }
-        Ok(layout_with_text_nodes(
-            self.fonts,
-            &p,
-            &inlines,
-            &para.text_before_empty_code,
-        )?)
+        let mut laid =
+            layout_with_text_nodes(self.fonts, &p, &inlines, &para.text_before_empty_code)?;
+        laid.generated.clone_from(&para.generated);
+        Ok(laid)
     }
 
     fn paragraph(
@@ -3895,7 +3965,7 @@ impl<'a> Engine<'a> {
             &mut list,
             x,
             y,
-            |i| para.deco.get(i).map_or(0.0, |d| d.shift),
+            |i| para.deco.get(i).map(|d| d.offset).unwrap_or_default(),
             |v| self.snap(v),
         );
         if marks {
@@ -3933,7 +4003,15 @@ impl<'a> Engine<'a> {
             self.items.push(item);
         }
         for line in &laid.lines {
-            for b in &line.boxes {
+            for placed in &line.boxes {
+                let relative = para
+                    .deco
+                    .get(placed.inline)
+                    .map_or(0.0, |d| d.offset.relative);
+                let b = PlacedBox {
+                    y: placed.y + relative,
+                    ..*placed
+                };
                 if let Some(picture) = para.images.iter().find(|p| p.at == b.inline) {
                     self.geometry.images.push(Rect {
                         x: x + b.x,
@@ -3998,13 +4076,14 @@ impl<'a> Engine<'a> {
                     .extend(checkbox::native(painted, checked, self.theme));
                 self.geometry.checkboxes.push(Checkbox { rect, checked });
             }
-            let baseline = y + line.baseline;
             for seg in &line.segments {
                 let Some(d) = para.deco.get(seg.inline) else {
                     continue;
                 };
+                let baseline = y + line.baseline + d.offset.relative;
                 let Decorations {
                     underline,
+                    underline_relative,
                     strike,
                     code_strike,
                     dotted_border,
@@ -4039,8 +4118,10 @@ impl<'a> Engine<'a> {
                             color,
                         }));
                 }
-                let origin = self.snap(baseline + seg.parent) - seg.parent;
+                let line_baseline = y + line.baseline + underline_relative;
+                let origin = self.snap(line_baseline + seg.parent) - seg.parent;
                 let text_top = origin - ascent;
+                let below_glyphs = underline_relative - d.offset.relative;
                 let underline = underline.map(|u| {
                     (
                         u,
@@ -4056,7 +4137,7 @@ impl<'a> Engine<'a> {
                         x,
                         (x + seg.x0, x + seg.x1),
                         (
-                            u.gap(style.size, self.scale) + baseline - origin,
+                            u.gap(style.size, self.scale) + line_baseline - origin + below_glyphs,
                             style.size / 10.0,
                         ),
                     ) {
@@ -4115,7 +4196,7 @@ impl<'a> Engine<'a> {
             }],
             deco: vec![Deco {
                 decorations: Decorations::default(),
-                shift: 0.0,
+                offset: Offset::default(),
             }],
             ..Para::default()
         };
@@ -4209,7 +4290,7 @@ impl<'a> Engine<'a> {
                     }],
                     deco: vec![Deco {
                         decorations: Decorations::default(),
-                        shift: 0.0,
+                        offset: Offset::default(),
                     }],
                     ..Para::default()
                 };

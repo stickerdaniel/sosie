@@ -125,11 +125,14 @@ struct Background {
     padding_y: f32,
     radii: Radii,
     color: Rgba,
+    inline: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Segment {
     pub inline: usize,
+    pub start: usize,
+    pub end: usize,
     pub parent: f32,
     pub face: FaceId,
     pub x0: f32,
@@ -163,12 +166,19 @@ impl Warning {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Offset {
+    pub relative: f32,
+    pub aligned: f32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLayout {
     pub text: String,
     pub lines: Vec<Line>,
     pub height: f32,
     pub warnings: Vec<Warning>,
+    pub generated: Vec<usize>,
 }
 
 impl Line {
@@ -214,7 +224,7 @@ impl TextLayout {
     }
 
     pub fn paint(&self, list: &mut DisplayList, x: f32, y: f32) {
-        self.emit(list, x, y, |_| 0.0, None);
+        self.emit(list, x, y, |_| Offset::default(), None);
     }
 
     pub fn paint_snapped(
@@ -222,10 +232,10 @@ impl TextLayout {
         list: &mut DisplayList,
         x: f32,
         y: f32,
-        shift: impl Fn(usize) -> f32,
+        offset: impl Fn(usize) -> Offset,
         snap: impl Fn(f32) -> f32,
     ) {
-        self.emit(list, x, y, shift, Some(&snap));
+        self.emit(list, x, y, offset, Some(&snap));
     }
 
     fn emit(
@@ -233,7 +243,7 @@ impl TextLayout {
         list: &mut DisplayList,
         x: f32,
         y: f32,
-        shift: impl Fn(usize) -> f32,
+        offset: impl Fn(usize) -> Offset,
         snap: Option<&dyn Fn(f32) -> f32>,
     ) {
         for line in &self.lines {
@@ -242,7 +252,7 @@ impl TextLayout {
                 list.push(Item::TextBackground {
                     x0: x + b.x0,
                     x1: x + b.x1,
-                    baseline,
+                    baseline: baseline + offset(b.inline).relative,
                     ascent: b.ascent,
                     descent: b.descent,
                     padding_y: b.padding_y,
@@ -251,6 +261,8 @@ impl TextLayout {
                 });
             }
             for r in &line.runs {
+                let Offset { relative, aligned } = offset(r.inline);
+                let baseline = baseline + relative;
                 list.push(Item::Glyphs {
                     face: r.face,
                     size: r.size,
@@ -259,7 +271,7 @@ impl TextLayout {
                     baseline: snap.map_or(baseline, |snap| {
                         let top = baseline + r.parent;
                         snap(top) - r.parent
-                    }) + shift(r.inline),
+                    }) + aligned,
                     glyphs: r.glyphs.clone(),
                     notdef: r.notdef.clone(),
                 });
@@ -1497,7 +1509,8 @@ impl<'a> Para<'a> {
             }
         }
         let mut backgrounds = Vec::new();
-        let mut paint_background = |st: &Style, x0: f32, x1: f32, left: bool, right: bool| {
+        let mut paint_background = |inline: usize, x0: f32, x1: f32, left: bool, right: bool| {
+            let st = &self.styles[inline];
             if let Some(bg) = st.background {
                 let face = self.fonts.expect(st.primary);
                 let (ascent, descent) = face.rounded_metrics(st.size, self.subpixel);
@@ -1510,6 +1523,7 @@ impl<'a> Para<'a> {
                     padding_y: bg.padding_y,
                     radii: Radii::corners(r(left), r(right), r(right), r(left)),
                     color: bg.color,
+                    inline,
                 });
             }
         };
@@ -1533,7 +1547,7 @@ impl<'a> Para<'a> {
                 } else {
                     left - first.pad_before - gap
                 };
-                paint_background(st, x, x + width, true, true);
+                paint_background(i, x, x + width, true, true);
                 gap -= width;
             }
             let s = k;
@@ -1541,14 +1555,22 @@ impl<'a> Para<'a> {
                 k += 1;
             }
             let st = &self.styles[span];
-            let inked =
-                (s..k.min(t)).filter(|&j| !(self.g[j].nl || self.g[j].cr || self.g[j].atom));
+            let shown = s..k.min(t);
+            let inked = shown
+                .clone()
+                .filter(|&j| !(self.g[j].nl || self.g[j].cr || self.g[j].atom));
             let (x0, x1) = inked.fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), j| {
                 (a.min(vpos[j - ls].0), b.max(vpos[j - ls].1))
             });
             if x0 < x1 {
                 segments.push(Segment {
                     inline: span,
+                    start: shown
+                        .clone()
+                        .map(|j| self.g[j].start)
+                        .min()
+                        .unwrap_or_default(),
+                    end: shown.map(|j| self.g[j].end).max().unwrap_or_default(),
                     parent: parent(span),
                     face: st.primary,
                     x0: shift + x0,
@@ -1574,7 +1596,7 @@ impl<'a> Para<'a> {
                 } else {
                     (opens, closes)
                 };
-                paint_background(st, x0, x1, left, right);
+                paint_background(span, x0, x1, left, right);
             }
         }
         let mut advance = full;
@@ -1586,7 +1608,7 @@ impl<'a> Para<'a> {
             } else {
                 advance - trim
             };
-            paint_background(st, x, x + width, true, true);
+            paint_background(i, x, x + width, true, true);
             advance += width;
         }
         let range = if le > ls {
@@ -1895,5 +1917,6 @@ pub(crate) fn layout_with_text_nodes(
             .then_some(Warning::SyntheticBoldUnsupported)
             .into_iter()
             .collect(),
+        generated: Vec::new(),
     })
 }

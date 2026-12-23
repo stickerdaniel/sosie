@@ -17,8 +17,8 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 113;
-const FALLBACK_FIXTURES: usize = 11;
+const PARITY_FIXTURES: usize = 116;
+const FALLBACK_FIXTURES: usize = 8;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
 const IMAGE_PAINT: f64 = 0.02;
@@ -87,6 +87,12 @@ struct TaskBox {
     rect: Rect,
 }
 
+impl Block {
+    fn screen_reader_only(&self) -> bool {
+        self.tag == "h2" && self.rect.w == 1.0
+    }
+}
+
 #[derive(Deserialize)]
 struct Capture {
     #[serde(rename = "box")]
@@ -137,18 +143,22 @@ impl Fixture {
     }
 
     fn media(&self) -> Media {
-        Media::new(self.media.iter().map(|(url, file)| {
-            let fetched = match file.as_str() {
-                "broken" => Fetched::Broken,
-                _ => Fetched::Loaded(
-                    std::fs::read(root().join("tests/fixtures/github/media").join(file))
-                        .unwrap_or_else(|e| panic!("{}: {file}: {e}", self.key))
-                        .into(),
-                ),
-            };
-            (url.clone(), fetched)
-        }))
+        pinned(&self.media)
     }
+}
+
+fn pinned(media: &BTreeMap<String, String>) -> Media {
+    Media::new(media.iter().map(|(url, file)| {
+        let fetched = match file.as_str() {
+            "broken" => Fetched::Broken,
+            _ => Fetched::Loaded(
+                std::fs::read(root().join("tests/fixtures/github/media").join(file))
+                    .unwrap_or_else(|e| panic!("{file}: {e}"))
+                    .into(),
+            ),
+        };
+        (url.clone(), fetched)
+    }))
 }
 
 fn outside(r: &Rect, w: u32, h: u32) -> Vec<bool> {
@@ -233,7 +243,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_113_parity_and_11_fallback_bodies() {
+fn fixture_suites_hold_116_parity_and_8_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -502,7 +512,12 @@ fn page_fixtures_within_the_gates() {
                     out.report.height, cap.frame.h
                 ));
             }
-            let theirs: Vec<&Block> = cap.blocks.iter().collect();
+            let theirs: Vec<&Block> = cap
+                .blocks
+                .iter()
+                .filter(|b| !b.screen_reader_only())
+                .collect();
+            let unseen = cap.blocks.len() - theirs.len();
             let ours = measured(&out.geometry.blocks, |b| b.tag);
             if theirs.len() != ours.len() {
                 failures.push(format!(
@@ -596,14 +611,19 @@ fn page_fixtures_within_the_gates() {
                 }
             }
             let texts = measured(&out.geometry.texts, |t| t.tag);
-            if texts.len() != cap.texts.len() {
+            let seen: Vec<&Text> = cap
+                .texts
+                .iter()
+                .filter(|t| unseen == 0 || t.tag != "h2")
+                .collect();
+            if texts.len() != seen.len() {
                 failures.push(format!(
                     "{key}: {} text blocks against {}",
                     texts.len(),
-                    cap.texts.len()
+                    seen.len()
                 ));
             } else {
-                for (a, b) in texts.iter().zip(&cap.texts) {
+                for (a, b) in texts.iter().zip(&seen) {
                     let ours: Vec<String> = a.lines.iter().map(|l| normalize(&l.text)).collect();
                     let chrome: Vec<String> = b.lines.iter().map(|l| normalize(&l.text)).collect();
                     if ours != chrome {
@@ -2118,6 +2138,171 @@ fn a_keyword_wider_than_its_table_draws_only_the_dots_in_sight() {
     }
 }
 
+#[derive(Deserialize)]
+struct Script {
+    #[serde(rename = "fontSize")]
+    font_size: f32,
+    rects: Vec<[f32; 4]>,
+}
+
+#[derive(Deserialize)]
+struct ScriptPage {
+    width: f32,
+    #[serde(rename = "pageY")]
+    page_y: f32,
+    height: f32,
+    blocks: Vec<Block>,
+    #[serde(default)]
+    texts: Vec<Text>,
+    #[serde(default)]
+    images: Vec<Rect>,
+    scripts: Vec<Script>,
+}
+
+#[derive(Deserialize)]
+struct ScriptLines {
+    underline: f32,
+    strikes: Vec<f32>,
+}
+
+#[derive(Deserialize)]
+struct ScriptCase {
+    key: String,
+    html: String,
+    github: BTreeMap<String, ScriptPage>,
+    lines: Option<ScriptLines>,
+    #[serde(default)]
+    media: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+struct Scripts {
+    cases: Vec<ScriptCase>,
+}
+
+#[test]
+fn scripts_and_footnotes_sit_where_github_draws_them() {
+    let fonts = all_fonts();
+    let fixture: Scripts = json("tests/fixtures/github/scripts-footnotes.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= CAPTURE_EDGE;
+    for case in &fixture.cases {
+        for (surface, page) in &case.github {
+            let at = format!("{} {surface}", case.key);
+            let opts = Options {
+                page_y: page.page_y,
+                surface: if surface.starts_with("description") {
+                    Surface::PullRequestDescription
+                } else {
+                    Surface::Issue
+                },
+                media: pinned(&case.media),
+                ..Options::new(page.width, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+            assert!(warned(&out).is_empty(), "{at}: {:?}", warned(&out));
+            assert!(
+                near(out.report.height, page.height),
+                "{at}: height {} against {}",
+                out.report.height,
+                page.height
+            );
+            let blocks: Vec<&Block> = page
+                .blocks
+                .iter()
+                .filter(|b| !b.screen_reader_only())
+                .collect();
+            let ours = &out.geometry.blocks;
+            assert_eq!(ours.len(), blocks.len(), "{at}: blocks");
+            for (a, b) in ours.iter().zip(&blocks) {
+                assert!(
+                    a.tag == b.tag
+                        && near(a.rect.x, b.rect.x)
+                        && near(a.rect.y, b.rect.y)
+                        && near(a.rect.w, b.rect.w)
+                        && near(a.rect.h, b.rect.h),
+                    "{at}: {} {:?} against {} {:?}",
+                    a.tag,
+                    a.rect,
+                    b.tag,
+                    b.rect
+                );
+            }
+            if !page.texts.is_empty() {
+                assert_eq!(out.geometry.texts.len(), page.texts.len(), "{at}: texts");
+            }
+            for (a, b) in out.geometry.texts.iter().zip(&page.texts) {
+                let shown: Vec<String> = a.lines.iter().map(|l| normalize(&l.text)).collect();
+                let github: Vec<String> = b.lines.iter().map(|l| normalize(&l.text)).collect();
+                assert_eq!(shown, github, "{at}");
+                for (l, m) in a.lines.iter().zip(&b.lines) {
+                    assert!(
+                        (l.width - m.w).abs() <= LINE_WIDTH,
+                        "{at}: {:?} is {} px wide, on GitHub {}",
+                        m.text,
+                        l.width,
+                        m.w
+                    );
+                }
+            }
+            let images = &out.geometry.images;
+            assert_eq!(images.len(), page.images.len(), "{at}: images");
+            for (a, b) in images.iter().zip(&page.images) {
+                assert!(
+                    near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h),
+                    "{at}: image {a:?} against {b:?}"
+                );
+            }
+            let lift = (page.page_y * DPR).round() / DPR;
+            for script in &page.scripts {
+                for [x, y, ..] in &script.rects {
+                    let top = (y + page.page_y + 0.5).floor() - lift;
+                    let found = out.list.items.iter().any(|item| match item {
+                        Item::Glyphs {
+                            face,
+                            size,
+                            x: origin,
+                            baseline,
+                            glyphs,
+                            ..
+                        } => {
+                            let face = fonts.face(*face).expect("face");
+                            let ascent = face.rounded_metrics(*size, true).0;
+                            near(*size, script.font_size)
+                                && near(baseline - ascent, top)
+                                && glyphs
+                                    .iter()
+                                    .any(|g| (origin + g.x - x).abs() <= LINE_WIDTH)
+                        }
+                        _ => false,
+                    });
+                    assert!(
+                        found,
+                        "{at}: no {} px text at ({x}, {top})",
+                        script.font_size
+                    );
+                }
+            }
+            if let Some(lines) = &case.lines {
+                let rows = |color: Rgba| -> BTreeSet<u32> {
+                    decoration_fills(&out.list.items, color)
+                        .iter()
+                        .map(|r| r.y as u32)
+                        .collect()
+                };
+                let [fg, accent] =
+                    [[31, 35, 40], [9, 105, 218]].map(|[r, g, b]| Rgba { r, g, b, a: 255 });
+                assert_eq!(
+                    rows(accent),
+                    BTreeSet::from([lines.underline as u32]),
+                    "{at}"
+                );
+                let strikes = lines.strikes.iter().map(|y| *y as u32).collect();
+                assert_eq!(rows(fg), strikes, "{at}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_closing_keyword_draws_the_same_with_and_without_its_tooltip() {
     let fonts = all_fonts();
@@ -2134,6 +2319,14 @@ fn a_closing_keyword_draws_the_same_with_and_without_its_tooltip() {
     assert_eq!(plain.list, tooltip.list);
     let unreviewed = render(r#"class="tooltipped""#);
     assert_eq!(warned(&unreviewed), ["span in p"]);
+}
+
+#[test]
+fn a_bulleted_list_in_a_footnote_is_a_loss() {
+    let fonts = all_fonts();
+    let body = r##"<section data-footnotes="" class="footnotes"><h2 id="footnote-label" class="sr-only" dir="auto">Footnotes</h2><ol dir="auto"><li id="user-content-fn-1"><p dir="auto">Note</p><ul dir="auto"><li>first</li></ul></li></ol></section>"##;
+    let out = render_markdown(&fonts, body, &Options::new(324.0, Theme::Light)).unwrap();
+    assert_eq!(warned(&out), ["ul"]);
 }
 
 #[test]

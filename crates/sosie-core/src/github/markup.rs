@@ -161,6 +161,8 @@ const INLINE: &[&str] = &[
     "strike",
     "a",
     "summary",
+    "sub",
+    "sup",
 ];
 const BREAK: &[&str] = &[
     ROOT,
@@ -183,6 +185,8 @@ const BREAK: &[&str] = &[
     "s",
     "strike",
     "a",
+    "sub",
+    "sup",
 ];
 const TT_PARENTS: &[&str] = &[
     "p",
@@ -206,6 +210,34 @@ const TT_PARENTS: &[&str] = &[
     "a",
     "a.commit-link",
     "summary",
+    "sub",
+    "sup",
+];
+const SCRIPT_PARENTS: &[&str] = &[
+    ROOT,
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "del",
+    "s",
+    "strike",
+    "a",
+    "a.data-footnote-backref",
+    "summary",
+    "sub",
+    "sup",
 ];
 const PHRASE: &[&str] = &[ROOT, "p", "summary"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
@@ -624,6 +656,8 @@ const REGISTRY: &[Entry] = &[
             "a",
             "pre",
             "summary",
+            "sub",
+            "sup",
         ],
     )
     .classes(&["notranslate"]),
@@ -650,6 +684,7 @@ const REGISTRY: &[Entry] = &[
             "del",
             "s",
             "strike",
+            "sub",
             "sup",
             "p.mb-0",
             "summary",
@@ -745,19 +780,19 @@ const REGISTRY: &[Entry] = &[
         ("data-run-id", Value::Text),
         ("style", Value::Style(&[("display", &["block"])])),
     ]),
-    Entry::new("section.footnotes", UNSUPPORTED, &[ROOT])
+    Entry::new("section.footnotes", Drawn, &[ROOT])
         .attrs(&[("data-footnotes", Value::Flag)])
         .block(),
-    Entry::new("h2.sr-only", UNSUPPORTED, &["section.footnotes"])
+    Entry::new("h2.sr-only", Consumed, &["section.footnotes"])
         .attrs(&[BLOCK_DIR, ("id", Value::Text)])
         .block(),
-    Entry::new("a.data-footnote-backref", UNSUPPORTED, &["p"]).attrs(&[
+    Entry::new("a.data-footnote-backref", Drawn, &["p", "li"]).attrs(&[
         ("href", Value::Url),
         ("aria-label", Value::Text),
         ("data-footnote-backref", Value::Flag),
     ]),
-    Entry::new("sup", UNSUPPORTED, PHRASE),
-    Entry::new("sub", UNSUPPORTED, PHRASE),
+    Entry::new("sup", Drawn, SCRIPT_PARENTS),
+    Entry::new("sub", Drawn, SCRIPT_PARENTS),
     Entry::new("ins", UNSUPPORTED, PHRASE),
     Entry::new("samp", UNSUPPORTED, PHRASE),
     Entry::new("var", UNSUPPORTED, PHRASE),

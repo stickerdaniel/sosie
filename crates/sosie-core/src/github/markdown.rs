@@ -502,10 +502,10 @@ impl Para {
 
 #[derive(Clone, Copy)]
 enum CellPass {
-    Minimum,
+    Headers,
     Validate { table_width: f32 },
-    Measure { table_width: f32 },
-    Paint { table_width: f32 },
+    Measure { column: f32 },
+    Paint { column: f32 },
 }
 
 struct Flow {
@@ -611,6 +611,12 @@ struct Engine<'a> {
 struct Reservations<'a> {
     pictures: std::collections::HashSet<(&'a str, u32, u32)>,
     bytes: MediaSpent,
+}
+
+struct Resolution {
+    target: (u32, u32),
+    size: (u32, u32),
+    cost: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -2254,31 +2260,26 @@ impl<'a> Engine<'a> {
         ctx
     }
 
-    fn picture_widths(
+    fn cell_widths(
         &mut self,
         rows: &[(NodeId, bool)],
         parent: &Ctx,
-        width: f32,
         pass: CellPass,
-    ) -> Result<Vec<f32>, MarkdownError> {
-        let mut widths = Vec::new();
+    ) -> Result<Vec<Vec<(i64, i64)>>, MarkdownError> {
         let tree = self.tree;
+        let mut out = Vec::with_capacity(rows.len());
         for &(row, _) in rows {
-            let cells = tree
-                .children(row)
-                .iter()
-                .copied()
-                .filter(|&id| matches!(tree.name(id), Some("td" | "th")));
-            for (j, id) in cells.enumerate() {
-                if j == widths.len() {
-                    widths.push(width);
+            let mut cells = Vec::new();
+            for &id in tree.children(row) {
+                if matches!(tree.name(id), Some("td" | "th")) {
+                    let ctx = self.cell_context(id, parent, pass);
+                    let (min, max) = self.flow_widths(id, &ctx)?;
+                    cells.push((units(min), units(max)));
                 }
-                let ctx = self.cell_context(id, parent, pass);
-                let (min, _) = self.flow_widths(id, &ctx)?;
-                widths[j] = widths[j].max(units(min) as f32 / 64.0);
             }
+            out.push(cells);
         }
-        Ok(widths)
+        Ok(out)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2298,20 +2299,27 @@ impl<'a> Engine<'a> {
         self.record(id, Dispatch::Drawn);
         let source = self.table_rows(id);
         let nodes = self.descendants(id);
-        let mut bounds = Vec::new();
+        let frame = units(2.0 * pad_x + border);
+        let outer = units(border);
+        let avail = (w * 64.0).floor() as i64;
+        let inside = |width: i64| ((width - frame) as f32 / 64.0).max(0.0);
+        let mut planned: Vec<f32> = Vec::new();
         if nodes.iter().any(|&k| self.tree.name(k) == Some("picture")) {
-            bounds = self.picture_widths(&source, parent, w, CellPass::Minimum)?;
-            if bounds.iter().any(|&width| width > w)
+            let plan = |cells: Vec<Vec<(i64, i64)>>| -> Vec<f32> {
+                let widths = table_columns(&cells, frame, avail - outer);
+                widths.into_iter().map(inside).collect()
+            };
+            planned = plan(self.cell_widths(&source, parent, CellPass::Headers)?);
+            if planned.iter().any(|&width| width > w)
                 && nodes.iter().any(|&k| {
                     self.tree.name(k) == Some("img") && self.parent_name(k) != Some("picture")
                 })
             {
-                bounds =
-                    self.picture_widths(&source, parent, w, CellPass::Validate { table_width: w })?;
+                let pass = CellPass::Validate { table_width: w };
+                planned = plan(self.cell_widths(&source, parent, pass)?);
                 self.reservations = Reservations::default();
             }
         }
-        let bitmap_width = |j: usize| bounds.get(j).copied().unwrap_or(w);
         let mut rows: Vec<Row> = Vec::new();
         for (row, stripe) in source {
             let mut cells = Vec::new();
@@ -2325,8 +2333,8 @@ impl<'a> Engine<'a> {
                     None => continue,
                 }
                 self.record(c, Dispatch::Drawn);
-                let table_width = bitmap_width(cells.len());
-                let ctx = self.cell_context(c, parent, CellPass::Paint { table_width });
+                let column = planned.get(cells.len()).copied().unwrap_or(w);
+                let ctx = self.cell_context(c, parent, CellPass::Paint { column });
                 let blocks = self.tree.children(c).iter().any(|&k| self.is_block(k));
                 let (content, (min, max)) = if blocks {
                     (Content::Blocks(c), self.flow_widths(c, &ctx)?)
@@ -2345,22 +2353,23 @@ impl<'a> Engine<'a> {
             }
             rows.push(Row { stripe, cells });
         }
-        let columns = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
-        let frame = units(2.0 * pad_x + border);
-        let mut min = vec![0_i64; columns];
-        let mut max = vec![0_i64; columns];
-        for row in &rows {
-            for (j, cell) in row.cells.iter().enumerate() {
-                min[j] = min[j].max(cell.min + frame);
-                max[j] = max[j].max(cell.max + frame);
+        let cells: Vec<Vec<(i64, i64)>> = rows
+            .iter()
+            .map(|r| r.cells.iter().map(|c| (c.min, c.max)).collect())
+            .collect();
+        let widths = table_columns(&cells, frame, avail - outer);
+        let columns = widths.len();
+        for row in &mut rows {
+            for (j, cell) in row.cells.iter_mut().enumerate() {
+                let column = inside(widths[j]);
+                if planned.get(j).is_some_and(|&width| column > width) {
+                    cell.ctx.cell = Some(CellPass::Paint { column });
+                    if let Content::Text(para) = &mut cell.content {
+                        self.sharpen(para, column);
+                    }
+                }
             }
         }
-        for j in 0..columns {
-            max[j] = max[j].max(min[j]);
-        }
-        let outer = units(border);
-        let avail = (w * 64.0).floor() as i64;
-        let widths = column_widths(&min, &max, avail - outer);
         let inner: i64 = widths.iter().sum();
         let table_w = (inner + outer) as f32 / 64.0;
         let block_w = table_w.min(w);
@@ -2378,7 +2387,7 @@ impl<'a> Engine<'a> {
         let mut row_tops = vec![top];
         let mut texts = Vec::new();
         let mut row_boxes = Vec::new();
-        let cell_width = |j: usize| ((widths[j] - frame) as f32 / 64.0).max(0.0);
+        let cell_width = |j: usize| inside(widths[j]);
         for row in &rows {
             let mut laid_cells = Vec::new();
             let mut content = 0.0_f32;
@@ -2398,10 +2407,12 @@ impl<'a> Engine<'a> {
                     }
                     &Content::Blocks(id) => {
                         let mark = self.mark();
+                        let column = match cell.ctx.cell {
+                            Some(CellPass::Paint { column }) => column,
+                            _ => w,
+                        };
                         let ctx = Ctx {
-                            cell: Some(CellPass::Measure {
-                                table_width: bitmap_width(j),
-                            }),
+                            cell: Some(CellPass::Measure { column }),
                             ..cell.ctx.clone()
                         };
                         let h = self.cell_blocks(id, &ctx, cx, cw, 0.0)?;
@@ -3297,7 +3308,7 @@ impl<'a> Engine<'a> {
                 }
                 if !matches!(
                     ctx.cell,
-                    Some(CellPass::Minimum | CellPass::Validate { .. })
+                    Some(CellPass::Headers | CellPass::Validate { .. })
                 ) {
                     for k in self.descendants(id) {
                         self.record(k, Dispatch::Drawn);
@@ -3542,6 +3553,79 @@ impl<'a> Engine<'a> {
         }
     }
 
+    fn sized(&self, para: &mut Para, (width, height): (f32, f32), cell: Option<CellPicture>) {
+        para.images.push(Picture {
+            at: para.inlines.len(),
+            bitmap: Arc::default(),
+            svg: None,
+            frame: Frame::default(),
+            cell,
+        });
+        para.inlines.push(Inline::Box(InlineBox {
+            width,
+            height,
+            ..InlineBox::default()
+        }));
+    }
+
+    fn resolution(&self, found: Natural, (w, h): (f32, f32)) -> Result<Resolution, Failed> {
+        let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
+        let (size, cost) = match found {
+            Natural::Raster(info) => (mip_size(info.size, target), info.cost),
+            Natural::Vector(_) => {
+                let cost = self.limits.media().image_size(target.0, target.1);
+                (target, cost.map_err(|_| Failed::Absent)?)
+            }
+        };
+        Ok(Resolution { target, size, cost })
+    }
+
+    fn load(
+        &mut self,
+        url: &'a str,
+        found: Natural,
+        size: (f32, f32),
+    ) -> Result<Arc<Bitmap>, Failed> {
+        let level = self.resolution(found, size)?;
+        let at = (url, level.size.0, level.size.1);
+        if let Some(known) = self.drawn.get(&at) {
+            return known.clone().ok_or(Failed::Absent);
+        }
+        let media = self.media;
+        let Some(Fetched::Loaded(bytes)) = media.get(url) else {
+            return Err(Failed::Absent);
+        };
+        self.charge(level.cost)?;
+        let drawn = match found {
+            Natural::Raster(_) => match decode_media(bytes, self.limits) {
+                Ok(full) => Some(mip(full, level.target.0, level.target.1)),
+                Err(e) => {
+                    let error = Failed::from(e);
+                    self.headers.insert(url, Err(error));
+                    return Err(error);
+                }
+            },
+            Natural::Vector(_) => self.vector(bytes, size, level.target),
+        };
+        self.retain(at, drawn).ok_or(Failed::Absent)
+    }
+
+    fn sharpen(&mut self, para: &mut Para, column: f32) {
+        for picture in &mut para.images {
+            let Some(cell) = &picture.cell else { continue };
+            let Some(url) = self.source(cell.id) else {
+                continue;
+            };
+            let Some(&Ok(found @ Natural::Raster(_))) = self.headers.get(url) else {
+                continue;
+            };
+            let size = self.image_size(cell.id, column, cell.natural);
+            if let Ok(finer) = self.load(url, found, size) {
+                picture.bitmap = finer;
+            }
+        }
+    }
+
     fn image(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> Shown {
         if self.hidden {
             return Shown::Absent;
@@ -3580,16 +3664,12 @@ impl<'a> Engine<'a> {
         if cell.as_ref().is_some_and(|c| c.fill) {
             if !matches!(
                 ctx.cell,
-                Some(CellPass::Minimum | CellPass::Validate { .. })
+                Some(CellPass::Headers | CellPass::Validate { .. })
             ) {
                 self.record(id, Dispatch::Drawn);
                 para.images.push(Picture {
                     at: para.inlines.len(),
-                    bitmap: Arc::new(Bitmap {
-                        width: 0,
-                        height: 0,
-                        premultiplied: Vec::new(),
-                    }),
+                    bitmap: Arc::default(),
                     svg: Some(id),
                     frame: self.frame(id),
                     cell,
@@ -3605,81 +3685,50 @@ impl<'a> Engine<'a> {
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
-        let (bw, bh) = match ctx.cell {
-            Some(CellPass::Minimum) => {
-                para.inlines.push(Inline::Box(InlineBox {
-                    width: if cell.is_some() { 0.0 } else { w },
-                    ..InlineBox::default()
-                }));
+        let size = match ctx.cell {
+            Some(CellPass::Headers) => {
+                self.sized(para, (w, h), cell);
                 return Shown::Drawn;
             }
             Some(
-                CellPass::Validate { table_width }
-                | CellPass::Measure { table_width }
-                | CellPass::Paint { table_width },
-            ) if cell.is_some() => self.image_size(id, table_width, natural),
+                CellPass::Validate {
+                    table_width: column,
+                }
+                | CellPass::Measure { column }
+                | CellPass::Paint { column },
+            ) if cell.is_some() => self.image_size(id, column, natural),
             _ => (w, h),
         };
-        let target = (
-            (bw * self.dpr).round() as u32,
-            (bh * self.dpr).round() as u32,
-        );
-        let ((width, height), cost) = match found {
-            Natural::Raster(info) => (mip_size(info.size, target), info.cost),
-            Natural::Vector(_) => match self.limits.media().image_size(target.0, target.1) {
-                Ok(cost) => (target, cost),
-                Err(_) => return Shown::Absent,
-            },
-        };
-        let at = (url, width, height);
         if matches!(ctx.cell, Some(CellPass::Validate { .. })) {
+            let Ok(level) = self.resolution(found, size) else {
+                return Shown::Absent;
+            };
+            let at = (url, level.size.0, level.size.1);
+            let retained = u64::from(level.size.0) * u64::from(level.size.1) * 4;
             let reserved = &mut self.reservations;
-            let retained = u64::from(width) * u64::from(height) * 4;
             if cell.is_some() {
                 if !self.drawn.contains_key(&at)
-                    && self.spent.decoded + reserved.bytes.decoded + cost
+                    && self.spent.decoded + reserved.bytes.decoded + level.cost
                         <= self.limits.max_media_decoded
                     && self.spent.retained + reserved.bytes.retained + retained
                         <= self.limits.max_media_retained
                     && reserved.pictures.insert(at)
                 {
-                    reserved.bytes.decoded += cost;
+                    reserved.bytes.decoded += level.cost;
                     reserved.bytes.retained += retained;
                 }
-                para.inlines.push(Inline::Box(InlineBox::default()));
+                self.sized(para, (w, h), cell);
                 return Shown::Drawn;
             }
             if reserved.pictures.remove(&at) {
-                reserved.bytes.decoded -= cost;
+                reserved.bytes.decoded -= level.cost;
                 reserved.bytes.retained -= retained;
             }
         }
-        let bitmap = match self.drawn.get(&at) {
-            Some(Some(bitmap)) => bitmap.clone(),
-            Some(None) => return Shown::Absent,
-            None => {
-                if self.charge(cost).is_err() {
-                    return Shown::Absent;
-                }
-                let drawn = match found {
-                    Natural::Raster(_) => match decode_media(bytes, self.limits) {
-                        Ok(full) => Some(mip(full, target.0, target.1)),
-                        Err(e) => {
-                            let error = Failed::from(e);
-                            self.headers.insert(url, Err(error));
-                            return match error {
-                                Failed::Broken => self.broken(id),
-                                Failed::Absent => Shown::Absent,
-                            };
-                        }
-                    },
-                    Natural::Vector(_) => self.vector(bytes, (bw, bh), target),
-                };
-                match self.retain(at, drawn) {
-                    Some(bitmap) => bitmap,
-                    None => return Shown::Absent,
-                }
-            }
+        let bitmap = match self.load(url, found, size) {
+            Ok(bitmap) => bitmap,
+            Err(Failed::Broken) => return self.broken(id),
+            Err(Failed::Absent) => return Shown::Absent,
         };
         self.record(id, Dispatch::Drawn);
         let rise = if self.tree.has_class(id, "emoji") {
@@ -4566,6 +4615,22 @@ struct Row {
 
 fn units(v: f32) -> i64 {
     (v * 64.0).ceil() as i64
+}
+
+fn table_columns(rows: &[Vec<(i64, i64)>], frame: i64, target: i64) -> Vec<i64> {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let mut min = vec![0_i64; columns];
+    let mut max = vec![0_i64; columns];
+    for row in rows {
+        for (j, &(lo, hi)) in row.iter().enumerate() {
+            min[j] = min[j].max(lo + frame);
+            max[j] = max[j].max(hi + frame);
+        }
+    }
+    for j in 0..columns {
+        max[j] = max[j].max(min[j]);
+    }
+    column_widths(&min, &max, target)
 }
 
 fn column_widths(min: &[i64], max: &[i64], target: i64) -> Vec<i64> {

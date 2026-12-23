@@ -286,6 +286,85 @@ fn a_wide_picture_fits_the_table_within_one_decode_and_a_reduced_bitmap_budget()
     assert_eq!(out.geometry.images.len(), 4);
 }
 
+fn flat_png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, width, height);
+    encoder.set_color(png::ColorType::Grayscale);
+    encoder.set_compression(png::Compression::Fast);
+    let mut writer = encoder.write_header().unwrap();
+    writer
+        .write_image_data(&vec![0x80; width as usize * height as usize])
+        .unwrap();
+    writer.finish().unwrap();
+    out
+}
+
+fn picture(url: &str) -> String {
+    format!(
+        r#"<themed-picture data-catalyst-inline="true"><picture><img alt="card" src="{url}"></picture></themed-picture>"#
+    )
+}
+
+fn row(cells: &[String]) -> String {
+    let cells: String = cells.iter().map(|c| format!("<td>{c}</td>")).collect();
+    format!("<table><tbody><tr>{cells}</tr></tbody></table>")
+}
+
+#[test]
+fn three_large_pictures_in_one_row_all_draw_at_the_size_of_their_column() {
+    let fonts = all_fonts();
+    let bytes = Arc::<[u8]>::from(flat_png(4096, 3900));
+    let urls = ["a", "b", "c"].map(|n| format!("https://camo.githubusercontent.com/{n}"));
+    let opts = Options {
+        media: Media::new(
+            urls.iter()
+                .map(|u| (u.clone(), Fetched::Loaded(bytes.clone()))),
+        ),
+        ..Options::new(1200.0, Theme::Light)
+    };
+    for wrap in ["", "p"] {
+        let cells = urls.each_ref().map(|u| match wrap {
+            "" => picture(u),
+            tag => format!("<{tag}>{}</{tag}>", picture(u)),
+        });
+        let out = render_markdown(&fonts, &row(&cells), &opts).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        let widths: Vec<_> = out.geometry.images.iter().map(|r| r.w.round()).collect();
+        assert_eq!(widths, [373.0; 3], "{wrap}");
+        let sizes: Vec<_> = drawn(&out).iter().map(|b| (b.width, b.height)).collect();
+        assert_eq!(sizes, [(1024, 975); 3], "{wrap}");
+    }
+}
+
+#[test]
+fn a_picture_sharpens_when_a_corrupt_neighbour_leaves_it_more_room() {
+    let fonts = all_fonts();
+    let good = flat_png(1200, 240);
+    let mut corrupt = good.clone();
+    let crc = corrupt.len() - 13;
+    corrupt[crc] ^= 0xff;
+    let urls = ["good", "bad"].map(|n| format!("https://camo.githubusercontent.com/{n}"));
+    let media = Media::new(
+        urls.iter()
+            .cloned()
+            .zip([good, corrupt].map(|b| Fetched::Loaded(b.into()))),
+    );
+    let opts = Options {
+        media,
+        ..Options::new(600.0, Theme::Light)
+    };
+    for wrap in [["", ""], ["<p>", "</p>"]] {
+        let cells = urls
+            .each_ref()
+            .map(|u| format!("{}{}{}", wrap[0], picture(u), wrap[1]));
+        let out = render_markdown(&fonts, &row(&cells), &opts).unwrap();
+        assert!(missing(&out));
+        let shown = out.geometry.images[0].w * 2.0;
+        assert!(shown > 600.0, "{shown}");
+        assert_eq!(drawn(&out)[0].width, 1200, "{wrap:?} at {shown} px");
+    }
+}
+
 #[test]
 fn a_later_corrupt_image_does_not_displace_a_picture() {
     let fonts = all_fonts();

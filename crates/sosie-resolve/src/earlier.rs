@@ -416,6 +416,7 @@ pub(crate) fn earlier_threads(
                 &pull.head,
                 &comments,
                 later - open.len() as u32,
+                None,
                 &|i, err| misplaced(open[i].id, err),
                 warnings,
             )?;
@@ -479,6 +480,7 @@ pub(crate) fn earlier_threads(
                     commit,
                     Base::Known(base),
                     after,
+                    None,
                     warnings,
                 )?;
                 for (&i, thread) in members.iter().zip(threads) {

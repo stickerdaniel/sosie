@@ -120,31 +120,6 @@ pub trait Fetch {
     fn open_avatars(&self) {}
 }
 
-struct Batch<'a> {
-    fetch: &'a dyn Fetch,
-    answers: RefCell<Vec<(Request, Result<Response, FetchError>)>>,
-}
-
-impl<'a> Batch<'a> {
-    fn send(fetch: &'a dyn Fetch, requests: Vec<Request>) -> Self {
-        let answers = fetch.fetch_all(&requests);
-        Batch {
-            fetch,
-            answers: RefCell::new(requests.into_iter().zip(answers).collect()),
-        }
-    }
-}
-
-impl Fetch for Batch<'_> {
-    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
-        let mut answers = self.answers.borrow_mut();
-        match answers.iter().position(|(sent, _)| sent == request) {
-            Some(i) => answers.remove(i).1,
-            None => self.fetch.fetch(request),
-        }
-    }
-}
-
 pub trait Cache {
     fn get(&self, key: &str) -> Option<Vec<u8>>;
     fn put(&self, key: &str, value: &[u8]);
@@ -471,8 +446,11 @@ pub(crate) enum Policy<'a> {
     Link { cap: u32, clock: &'a dyn Clock },
 }
 
+type Answered = (Request, Result<Response, FetchError>);
+
 pub(crate) struct Session<'a> {
     fetch: &'a dyn Fetch,
+    ahead: RefCell<Vec<Answered>>,
     cache: &'a dyn Cache,
     calls: Cell<u32>,
     extra: Cell<u32>,
@@ -483,6 +461,7 @@ impl<'a> Session<'a> {
     pub(crate) fn new(fetch: &'a dyn Fetch, cache: &'a dyn Cache, policy: Policy<'a>) -> Self {
         Session {
             fetch,
+            ahead: RefCell::default(),
             cache,
             calls: Cell::new(0),
             extra: Cell::new(0),
@@ -499,6 +478,28 @@ impl<'a> Session<'a> {
 
     pub(crate) fn grant(&self, calls: u32) {
         self.extra.set(self.extra.get() + calls);
+    }
+
+    pub(crate) fn ahead(&self, round: impl IntoIterator<Item = Request>) {
+        if self.cap().is_none() {
+            let round: Vec<Request> = round.into_iter().collect();
+            let answers = self.fetch.fetch_all(&round);
+            self.ahead
+                .borrow_mut()
+                .extend(round.into_iter().zip(answers));
+        }
+    }
+
+    fn answer(&self, request: &Request) -> Result<Response, FetchError> {
+        let mut ahead = self.ahead.borrow_mut();
+        match ahead.iter().position(|(sent, _)| sent == request) {
+            Some(i) => ahead.remove(i).1,
+            None => self.fetch.fetch(request),
+        }
+    }
+
+    pub(crate) fn uncached(&self, key: &str, request: Request) -> Option<Request> {
+        self.cache.get(key).is_none().then_some(request)
     }
 
     pub(crate) fn send(&self, request: Request) -> Result<Response, ResolveError> {
@@ -524,7 +525,7 @@ impl<'a> Session<'a> {
             }
         }
         self.calls.set(calls);
-        let response = self.fetch.fetch(&request).map_err(|e| {
+        let response = self.answer(&request).map_err(|e| {
             if e.code == "fetch-refused" {
                 self.calls.set(calls - 1);
             }
@@ -614,7 +615,7 @@ impl<'a> Session<'a> {
     }
 }
 
-fn get_request(url: String, accept: Accept) -> Request {
+pub(crate) fn get_request(url: String, accept: Accept) -> Request {
     Request {
         method: Method::Get,
         url,
@@ -623,7 +624,7 @@ fn get_request(url: String, accept: Accept) -> Request {
     }
 }
 
-fn markdown_request(repo: &str, text: &str) -> Request {
+pub(crate) fn markdown_request(repo: &str, text: &str) -> Request {
     let body = serde_json::json!({ "text": text, "mode": "gfm", "context": repo });
     Request {
         method: Method::Post,
@@ -705,6 +706,10 @@ fn person_url(preview: &Preview) -> String {
     }
 }
 
+pub(crate) fn person_request(preview: &Preview) -> Request {
+    get_request(person_url(preview), Accept::Json)
+}
+
 pub(crate) fn person(session: &Session<'_>, preview: &Preview) -> Result<Person, ResolveError> {
     let url = person_url(preview);
     let user = match session.json(url.clone()) {
@@ -720,12 +725,15 @@ pub(crate) fn person(session: &Session<'_>, preview: &Preview) -> Result<Person,
     })
 }
 
-pub(crate) fn avatar(session: &Session<'_>, avatar_url: &str) -> Result<String, ResolveError> {
+pub(crate) fn avatar_request(avatar_url: &str) -> (String, Request) {
     let sep = if avatar_url.contains('?') { '&' } else { '?' };
     let url = format!("{avatar_url}{sep}size={AVATAR_SIZE}");
-    let bytes = session.cached(&format!("avatar:{url}"), || {
-        session.fetch(url.clone(), Accept::Any).map(|r| r.body)
-    })?;
+    (format!("avatar:{url}"), get_request(url, Accept::Any))
+}
+
+pub(crate) fn avatar(session: &Session<'_>, avatar_url: &str) -> Result<String, ResolveError> {
+    let (key, request) = avatar_request(avatar_url);
+    let bytes = session.cached(&key, || session.send(request).map(|r| r.body))?;
     Limits::default()
         .image_bytes(bytes.len())
         .map_err(ResolveError::Limit)?;
@@ -798,12 +806,9 @@ fn surface(
     let repo_url = format!("{API}/repos/{}", spec.repo);
     let markdown = markdown_request(&spec.repo, &spec.body);
     let mut warnings = Vec::new();
+    let session = Session::new(fetch, cache, Policy::Spec);
     let Some(number) = spec.issue else {
-        let batch = Batch::send(
-            fetch,
-            vec![get_request(repo_url.clone(), Accept::Json), markdown],
-        );
-        let session = Session::new(&batch, cache, Policy::Spec);
+        session.ahead([get_request(repo_url.clone(), Accept::Json), markdown]);
         session.get(repo_url)?;
         let html = body_html(&session, &spec.repo, &spec.body, &mut warnings, 0)?;
         return Ok(Resolved::Markdown(MarkdownSurface {
@@ -818,15 +823,11 @@ fn surface(
     };
     let issue_url = format!("{repo_url}/issues/{number}");
     fetch.open_avatars();
-    let batch = Batch::send(
-        fetch,
-        vec![
-            get_request(issue_url.clone(), Accept::Json),
-            get_request(person_url(&spec.preview), Accept::Json),
-            markdown,
-        ],
-    );
-    let session = Session::new(&batch, cache, Policy::Spec);
+    session.ahead([
+        get_request(issue_url.clone(), Accept::Json),
+        person_request(&spec.preview),
+        markdown,
+    ]);
     let issue = session.json(issue_url.clone())?;
     let page = if issue.get("pull_request").is_some_and(|p| !p.is_null()) {
         PageKind::Pull

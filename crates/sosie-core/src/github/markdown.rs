@@ -606,7 +606,7 @@ struct Reservations<'a> {
     bytes: MediaSpent,
 }
 
-struct Level {
+struct Resolution {
     target: (u32, u32),
     size: (u32, u32),
     cost: u64,
@@ -3478,7 +3478,7 @@ impl<'a> Engine<'a> {
         }));
     }
 
-    fn level(&self, found: Natural, (w, h): (f32, f32)) -> Result<Level, Failed> {
+    fn resolution(&self, found: Natural, (w, h): (f32, f32)) -> Result<Resolution, Failed> {
         let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
         let (size, cost) = match found {
             Natural::Raster(info) => (mip_size(info.size, target), info.cost),
@@ -3487,7 +3487,7 @@ impl<'a> Engine<'a> {
                 (target, cost.map_err(|_| Failed::Absent)?)
             }
         };
-        Ok(Level { target, size, cost })
+        Ok(Resolution { target, size, cost })
     }
 
     fn load(
@@ -3496,7 +3496,7 @@ impl<'a> Engine<'a> {
         found: Natural,
         size: (f32, f32),
     ) -> Result<Arc<Bitmap>, Failed> {
-        let level = self.level(found, size)?;
+        let level = self.resolution(found, size)?;
         let at = (url, level.size.0, level.size.1);
         if let Some(known) = self.drawn.get(&at) {
             return known.clone().ok_or(Failed::Absent);
@@ -3610,7 +3610,7 @@ impl<'a> Engine<'a> {
             _ => (w, h),
         };
         if matches!(ctx.cell, Some(CellPass::Validate { .. })) {
-            let Ok(level) = self.level(found, size) else {
+            let Ok(level) = self.resolution(found, size) else {
                 return Shown::Absent;
             };
             let at = (url, level.size.0, level.size.1);

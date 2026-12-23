@@ -205,11 +205,22 @@ def invoke(*args, status=0):
     return out
 
 
-def blocked():
-    process = subprocess.Popen([exe, "update"], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def start():
+    return subprocess.Popen([exe, "update"], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def blocked(process):
     notice = process.stderr.readline()
     assert "waiting up to 30 seconds" in notice, (notice, process.communicate(timeout=90))
     return process
+
+
+def staged_program(process):
+    while process.poll() is None:
+        for path in exe.parent.glob(".sosie-update-*/latest/sosie.exe"):
+            return path
+        time.sleep(0.01)
+    raise AssertionError(process.communicate())
 
 
 def finish(process):
@@ -233,12 +244,17 @@ def chain():
     return outs
 
 
+def strays():
+    return [path for path in exe.parent.iterdir()
+            if path.name not in (program, cache.name, ".sosie.lock", ".sosie.old.exe") and path.suffix != ".saved"]
+
+
 def verify(version, expected, result=None):
     result = result or invoke("update")
     assert result.stdout == f"sosie {version} {exe}\n", result
     assert ".sosie-update" not in result.stderr
     assert requests == expected, requests
-    assert not list(exe.parent.glob(".sosie-update-*"))
+    assert not strays(), strays()
     assert (exe.parent / ".sosie.lock").exists() == windows
     requests.clear()
 
@@ -248,7 +264,7 @@ def rejected(status, expected):
     out = invoke("update", status=status)
     assert pair() == before, out
     assert requests == expected, (out, requests)
-    assert not list(exe.parent.glob(".sosie-update-*"))
+    assert not strays(), strays()
     requests.clear()
     return out
 
@@ -518,41 +534,58 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
         for name in (cache.name, program):
             install(default)
             with open(exe.parent / name, "rb"):
-                process = blocked()
+                process = blocked(start())
             upgraded(process)
         install(default)
-        identity = cache.stat().st_ino
-        with open(cache, "rb"):
-            process = blocked()
-            staged, = exe.parent.glob(".sosie-update-*/latest/sosie.exe")
-            lock = open(staged, "rb")
-        with lock:
-            while cache.stat().st_ino == identity and process.poll() is None:
-                time.sleep(0.05)
-            time.sleep(0.5)
+        process = start()
+        with open(staged_program(process), "rb"):
+            blocked(process)
         upgraded(process)
         print("archive, program and new program in use: update waited and finished", flush=True)
 
         install(default)
+        before = pair()
         with open(cache, "rb"):
-            process = blocked()
+            process = blocked(start())
             staged, = exe.parent.glob(".sosie-update-*/latest/sosie.exe")
-            try:
-                staged.open("r+b").close()
-            except PermissionError:
-                pass
-            else:
-                raise AssertionError("the new program is writable during the wait")
+            for mode in ("rb", "r+b"):
+                try:
+                    staged.open(mode).close()
+                except PermissionError:
+                    continue
+                raise AssertionError(f"the new program opens as {mode} during the wait")
             staged.rename(staged.with_name("moved"))
             shutil.copyfile(previous, staged)
         result = finish(process)
-        assert result.returncode == 1 and "changed before its move" in result.stderr, result
-        assert exe.read_bytes() == previous.read_bytes() and cache.read_bytes() == assets[archive(old)]
-        assert requests == upgrade
-        assert not list(exe.parent.glob(".sosie-update-*"))
+        assert result.returncode == 2 and "unchanged release candidate" in result.stderr, result
+        assert pair() == before and requests == upgrade and not strays()
         requests.clear()
-        with open(cache, "rb"):
-            assert "still has a file" in rejected(1, upgrade).stderr
+
+        process = start()
+        with open(staged_program(process), "rb"):
+            blocked(process)
+            while process.poll() is None:
+                assert exe.exists() and not outdated().exists(), "the installed program moved during the wait"
+        result = finish(process)
+        assert result.returncode == 1 and "still has a file" in result.stderr, result
+        assert pair() == before and requests == upgrade, requests
+        blocked_folder, = strays()
+        assert f"could not clean up {blocked_folder}" in result.stderr, result
+        shutil.rmtree(blocked_folder)
+        requests.clear()
+        print("new program in use for 30 seconds: the installed program stayed in place", flush=True)
+
+        with open(exe, "rb"):
+            process = blocked(start())
+            process.kill()
+            process.communicate()
+        for path in strays():
+            shutil.rmtree(path)
+        requests.clear()
+        verify(latest, upgrade)
+        print("stopped during the wait: next update works", flush=True)
+
+        install(default)
         allow = deny(cache, "DE"), deny(cache.parent, "DC")
         try:
             result = rejected(1, upgrade)
@@ -561,7 +594,7 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
                 undo()
         assert "os error 5" in result.stderr and "waiting" not in result.stderr, result
         verify(latest, upgrade)
-        print("exchanged program, long lock and missing permission: refused, next update works", flush=True)
+        print("exchanged program and missing permission: refused, next update works", flush=True)
 
         install(default)
         verify(latest, upgrade)

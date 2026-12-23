@@ -64,17 +64,7 @@ pub fn pin(path: &Path) -> io::Result<fs::File> {
     fs::File::open(path)
 }
 
-pub fn replace(from: &Path, to: &Path) -> io::Result<()> {
-    rename(from, to)
-}
-
-pub fn publish(
-    _: &Wait,
-    latest: &Path,
-    new: &FileState,
-    dir: &Path,
-    old: &FileState,
-) -> io::Result<()> {
+pub fn publish(latest: &Path, new: &FileState, dir: &Path, old: &FileState) -> io::Result<()> {
     step(&latest.join(EXE), new, &dir.join(EXE), Some(old))
 }
 

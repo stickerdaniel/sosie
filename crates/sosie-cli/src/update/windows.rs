@@ -172,7 +172,9 @@ pub fn installer() -> io::Result<Command> {
     let mut cmd = powershell()?;
     cmd.env("PATHEXT", ".EXE");
     cmd.arg(concat!(
-        "$ErrorActionPreference = 'Stop'\ntry { & {\n",
+        "$ErrorActionPreference = 'Stop'\ntry { ",
+        r#"Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Management", "$PSHOME\Modules\Microsoft.PowerShell.Utility""#,
+        "\n& {\n",
         include_str!("../../../../site/static/install.ps1"),
         "\n} -NoPath\nexit 0\n} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
     ));

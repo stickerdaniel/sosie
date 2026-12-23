@@ -1,4 +1,5 @@
 import concurrent.futures
+import contextlib
 import hashlib
 import io
 import json
@@ -161,6 +162,20 @@ def pair():
     return [(digest(p.read_bytes()), p.stat().st_ino, p.stat().st_mtime_ns) for p in (exe, cache)]
 
 
+@contextlib.contextmanager
+def foreign_module():
+    if not windows or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        yield
+        return
+    folder = Path(os.environ["ProgramFiles"]) / "WindowsPowerShell/Modules/sosie-fixture"
+    folder.mkdir()
+    try:
+        (folder / "sosie-fixture.psm1").write_text("function Join-Path { throw 'foreign module' }\n")
+        yield
+    finally:
+        shutil.rmtree(folder)
+
+
 def outdated():
     return exe.parent / ".sosie.old.exe"
 
@@ -286,7 +301,8 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
         image.unlink()
     print(f"{target}: cold {old} -> {latest}, then resolve and render at one absolute path, two WebP files", flush=True)
     before = pair()
-    verify(latest, [lookup, sums(latest)])
+    with foreign_module():
+        verify(latest, [lookup, sums(latest)])
     assert pair() == before
     if windows:
         assert not outdated().exists()

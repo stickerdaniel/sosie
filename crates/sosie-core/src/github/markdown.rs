@@ -3709,6 +3709,7 @@ impl<'a> Engine<'a> {
     }
 
     fn vector(&mut self, bytes: &[u8], size: (f32, f32), target: (u32, u32)) -> Option<Bitmap> {
+        let mut missing = BTreeSet::new();
         let left = (self.limits.max_media_decoded - self.reservations.bytes.decoded)
             .saturating_sub(self.spent.decoded);
         let mut work = left;
@@ -3719,8 +3720,14 @@ impl<'a> Engine<'a> {
             target,
             &self.limits.media(),
             &mut work,
+            &mut missing,
         );
         self.spent.decoded += left - work;
+        self.warnings
+            .extend(missing.into_iter().map(|prop| Warning {
+                code: WarningCode::UnsupportedElement,
+                element: format!("svg[{prop}]"),
+            }));
         drawn.ok()
     }
 

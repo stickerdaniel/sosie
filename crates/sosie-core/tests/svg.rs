@@ -10,11 +10,12 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 13] = [
+const FIXTURES: [&str; 14] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
     "codecov-tree",
+    "colors",
     "crisp",
     "rtd",
     "shapes",
@@ -126,6 +127,92 @@ fn svg_images_draw_like_chromium() {
 }
 
 #[test]
+fn svg_colors_match_chromium() {
+    const MAX_OFF: u8 = 6;
+    let fonts = Fonts::new();
+    let svg = read("tests/fixtures/svg/colors.svg");
+    for (dpr, theme, name) in [
+        (1.0, Theme::Light, "1x-light"),
+        (1.0, Theme::Dark, "1x-dark"),
+        (2.0, Theme::Light, "2x-light"),
+        (2.0, Theme::Dark, "2x-dark"),
+    ] {
+        let path = format!("tests/fixtures/svg/chromium/colors-{name}.png");
+        let (w, h, chromium) = decode_png(&read(&path));
+        let (ow, oh, ours) = shot(&fonts, &svg, dpr, theme).expect("the colors draw");
+        assert_eq!((ow, oh), (w, h), "{name}");
+        let off = (0..ours.len()).filter(|&i| ours[i].abs_diff(chromium[i]) > MAX_OFF);
+        let at: Vec<(usize, usize)> = off
+            .map(|i| ((i / 4) % w as usize, i / 4 / w as usize))
+            .collect();
+        assert!(at.is_empty(), "{name}: {} px, first {:?}", at.len(), at[0]);
+    }
+}
+
+fn unread(fonts: &Fonts, body: &str) -> (Vec<String>, Vec<u8>) {
+    let svg = format!(r#"<svg width="20" height="20">{body}</svg>"#);
+    let out = render(fonts, svg.as_bytes());
+    let elements = out
+        .report
+        .warnings
+        .iter()
+        .filter(|w| w.code == WarningCode::UnsupportedElement)
+        .map(|w| w.element.clone())
+        .collect();
+    (elements, image(fonts, svg.as_bytes()).expect("drawn").2)
+}
+
+#[test]
+fn a_color_sosie_cannot_read_adds_a_warning() {
+    let fonts = Fonts::new();
+    let green = unread(&fonts, r##"<rect width="20" height="20" fill="#1a7f37"/>"##).1;
+    let nested = "PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiPjxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgc3R5bGU9ImZpbGw6IzFhN2YzNztmaWxsOmNvbG9yKHh5eiAwIDEgMCkiLz48L3N2Zz4=";
+    for (body, warnings) in [
+        (
+            r##"<rect width="20" height="20" style="fill:#1a7f37;fill:color(a98-rgb 0 1 0)"/>"##.to_string(),
+            vec!["svg[fill]"],
+        ),
+        (
+            r##"<style>.a{fill:#1a7f37;fill:color-mix(in srgb, red, blue)}</style><rect class="a" width="20" height="20"/>"##.to_string(),
+            vec!["svg[fill]"],
+        ),
+        (
+            r##"<path d="M0 10H20" stroke-width="20" style="stroke:#1a7f37;stroke:light-dark(red, blue)"/>"##.to_string(),
+            vec!["svg[stroke]"],
+        ),
+        (
+            r##"<linearGradient id="g"><stop style="stop-color:#1a7f37;stop-color:oklch(from red l c h)"/></linearGradient><rect width="20" height="20" fill="url(#g)"/>"##.to_string(),
+            vec!["svg[stop-color]"],
+        ),
+        (
+            r##"<g style="color:#1a7f37;color:var(--x)"><rect width="20" height="20" fill="currentColor"/></g>"##.to_string(),
+            vec!["svg[color]"],
+        ),
+        (
+            format!(r#"<image width="20" height="20" href="data:image/svg+xml;base64,{nested}"/>"#),
+            vec!["svg[fill]"],
+        ),
+        (
+            r##"<rect width="20" height="20" style="fill:var(--x);fill:#1a7f37"/>"##.to_string(),
+            vec![],
+        ),
+        (
+            r##"<rect width="20" height="20" style="fill:#1a7f37;fill:color(display-p3 1 0)"/>"##.to_string(),
+            vec![],
+        ),
+    ] {
+        let (elements, pixels) = unread(&fonts, &body);
+        assert_eq!(elements, warnings, "{body}");
+        assert!(pixels == green, "{body}");
+    }
+    let (elements, _) = unread(
+        &fonts,
+        r#"<rect width="20" height="20" fill="color(xyz 0 1 0)"/>"#,
+    );
+    assert_eq!(elements, ["svg[fill]"]);
+}
+
+#[test]
 fn svg_text_draws_shared_marks_with_the_pack_it_requests() {
     let svg = r#"<svg width="200" height="70"><text y="48" font-size="44">தமிழ்<tspan x="150">।</tspan></text></svg>"#.as_bytes();
     let preflight = Fonts::preflight();
@@ -207,6 +294,17 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ".a{fill:red}".repeat(2_000),
         "<rect class=\"a\" width=\"1\" height=\"1\"/>".repeat(1_000)
     );
+    let gradients = format!(
+        "<svg width=\"20\" height=\"20\"><linearGradient id=\"g\"><stop stop-color=\"lab(50 9 9)\"/>{}</linearGradient>{}</svg>",
+        "<stop/>".repeat(100),
+        "<rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>".repeat(100)
+    );
+    let styled = format!(
+        "<svg width=\"20\" height=\"20\"><style>.s{{stop-color:rgb(1 2{}3)}}</style><linearGradient id=\"g\">{}</linearGradient>{}</svg>",
+        " ".repeat(10_000),
+        "<stop class=\"s\"/>".repeat(100),
+        "<rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>".repeat(100)
+    );
     for (name, svg) in [
         ("visits", visits),
         ("heavy", heavy),
@@ -214,6 +312,8 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ("tall", tall),
         ("deep", deep),
         ("cascade", cascade),
+        ("gradients", gradients),
+        ("styled stops", styled),
     ] {
         let out = render(&fonts, svg.as_bytes());
         assert!(missing(&out), "{name}: {:?}", out.report.warnings);

@@ -1064,11 +1064,14 @@ fn a_comment_of_another_repository_with_the_same_number_is_a_link_mismatch() {
 }
 
 #[test]
-fn a_fenced_body_without_spans_at_the_cap_is_not_asked_again() {
+fn a_lost_body_at_the_cap_is_not_asked_again() {
     let f = fixture("r4-fenced-body");
     let body = f.spec["body"].as_str().unwrap().to_string();
+    let lost = r#"<p dir="auto">Consider a constant:</p>
+<pre lang="ts" class="notranslate"><code class="notranslate">const TIMEOUT_MS = 10_000;
+</code></pre>"#;
     let mut canary = Canary::new(Spans::Always);
-    canary.bodies.remove(&body);
+    canary.bodies.insert(body.clone(), lost.to_string());
     *canary.file_pages.borrow_mut() = Some(padded(7, 1050));
     let c = by_link(&canary, &link_of(comment_id(&f))).unwrap();
     assert_eq!(canary.calls(), CAP);
@@ -1081,7 +1084,7 @@ fn a_fenced_body_without_spans_at_the_cap_is_not_asked_again() {
     assert_eq!(markdown(&canary.seen.borrow()), 2);
 
     let mut spec = Canary::new(Spans::Always);
-    spec.bodies.remove(&body);
+    spec.bodies.insert(body, lost.to_string());
     resolve_single(&spec, &single_spec(&f, &spec.head)).unwrap();
     assert_eq!(markdown(&spec.seen.borrow()), 3);
 }

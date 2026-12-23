@@ -28,7 +28,19 @@ pub const LINK_HOSTS: [&str; 2] = [
 ];
 pub const MAX_SPEC_BYTES: usize = 1 << 20;
 const AVATAR_SIZE: u32 = 48;
-const SPAN_FREE: [&str; 2] = ["suggestion", "txt"];
+const NEVER_COLOURED: [&str; 11] = [
+    "log",
+    "mermaid",
+    "none",
+    "output",
+    "plain",
+    "plaintext",
+    "release-note",
+    "release-notes",
+    "suggestion",
+    "terminal",
+    "text",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Method {
@@ -613,26 +625,11 @@ fn markdown_request(repo: &str, text: &str) -> Request {
     }
 }
 
-fn fenced_info_strings(markdown: &str) -> Vec<String> {
-    use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
-    Parser::new(markdown)
-        .filter_map(|event| match event {
-            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) => {
-                info.split_whitespace().next().map(str::to_ascii_lowercase)
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-fn wants_highlight(markdown: &str) -> bool {
-    fenced_info_strings(markdown)
-        .iter()
-        .any(|info| !SPAN_FREE.contains(&info.as_str()))
-}
-
-fn highlighted(html: &str) -> bool {
-    html.contains("<span class=\"pl-")
+fn lost_highlight(html: &str) -> bool {
+    html.split("<pre lang=\"").skip(1).any(|rest| {
+        let lang = rest.split('"').next().unwrap_or_default();
+        !NEVER_COLOURED.iter().any(|n| lang.eq_ignore_ascii_case(n))
+    })
 }
 
 pub(crate) fn body_html(
@@ -643,7 +640,7 @@ pub(crate) fn body_html(
     floor: u32,
 ) -> Result<String, ResolveError> {
     let first = session.markdown(repo, text)?;
-    if !wants_highlight(text) || highlighted(&first) {
+    if !lost_highlight(&first) {
         return Ok(first);
     }
     if !session.fits(1 + floor) {
@@ -654,7 +651,7 @@ pub(crate) fn body_html(
         return Ok(first);
     }
     let second = session.markdown(repo, text)?;
-    if !highlighted(&second) {
+    if lost_highlight(&second) {
         warnings.push(Note {
             code: WarningCode::HighlightUnavailable,
             element: "pre".to_string(),

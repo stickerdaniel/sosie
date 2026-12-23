@@ -14,7 +14,7 @@
     {
       "accept": "application/vnd.github+json",
       "body": {
-        "text": "<div class=\"highlight highlight-source-rust\"><pre>fn main() {}</pre></div>"
+        "text": "<pre lang=\"rust\" class=\"notranslate\"><code class=\"notranslate\">fn main() {}\n</code></pre>"
       },
       "headers": {},
       "method": "POST",

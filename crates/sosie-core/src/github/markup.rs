@@ -376,10 +376,7 @@ const REGISTRY: &[Entry] = &[
         ],
     )
     .classes(&["notranslate"])
-    .attrs(&[(
-        "lang",
-        Value::Exact(&["suggestion", "text", "release-note"]),
-    )])
+    .attrs(&[("lang", Value::Text)])
     .block(),
     Entry::new("div.highlight", Drawn, CELL_FLOW)
         .classes(HIGHLIGHT)

@@ -46,25 +46,11 @@ fn rendered(body: &str) -> Response {
     }
 }
 
-fn unhighlighted_rust() -> Response {
-    let html = String::from_utf8(fixture("api/markdown-rust.html")).unwrap();
-    let mut plain = String::new();
-    let mut rest = html.as_str();
-    while let Some(start) = rest.find("<span class=\"pl-") {
-        plain.push_str(&rest[..start]);
-        let after = &rest[start..];
-        let open_end = after.find('>').unwrap() + 1;
-        let close = after.find("</span>").unwrap();
-        plain.push_str(&after[open_end..close]);
-        rest = &after[close + "</span>".len()..];
-    }
-    plain.push_str(rest);
-    assert!(!plain.contains("pl-"), "{plain}");
-    Response {
-        status: 200,
-        body: plain.into_bytes(),
-        rate: Rate::default(),
-    }
+const LOST_RUST: &str = r#"<pre lang="rust" class="notranslate"><code class="notranslate">fn f7c2a97adc2() {}
+</code></pre>"#;
+
+fn lost_rust() -> Response {
+    rendered(LOST_RUST)
 }
 
 fn markdown_request(text: &str, context: &str) -> Request {
@@ -391,7 +377,7 @@ fn markdown_only(answers: Vec<Response>) -> (Resolved, usize) {
 
 #[test]
 fn a_body_that_lost_its_highlighting_is_rendered_once_more() {
-    let (resolved, posts) = markdown_only(vec![unhighlighted_rust(), ok("api/markdown-rust.html")]);
+    let (resolved, posts) = markdown_only(vec![lost_rust(), ok("api/markdown-rust.html")]);
     assert_eq!(posts, 2);
     assert_eq!(warnings(&resolved), Vec::<String>::new());
     match resolved {
@@ -404,7 +390,7 @@ fn a_body_that_lost_its_highlighting_is_rendered_once_more() {
 
 #[test]
 fn a_second_loss_keeps_the_body_and_warns_highlight_unavailable() {
-    let (resolved, posts) = markdown_only(vec![unhighlighted_rust(), unhighlighted_rust()]);
+    let (resolved, posts) = markdown_only(vec![lost_rust(), lost_rust()]);
     assert_eq!(posts, 2);
     assert_eq!(
         resolved.cost().map(|c| c.warnings.clone()),
@@ -596,55 +582,58 @@ fn markdown_body(body: &str, answers: Vec<Response>) -> (Resolved, usize) {
     (resolved, posts)
 }
 
-fn with_prefix(prefix: &str, answer: Response) -> Response {
-    let mut body = prefix.as_bytes().to_vec();
-    body.extend(answer.body);
-    Response {
-        status: 200,
-        body,
-        rate: Rate::default(),
-    }
-}
-
 #[test]
-fn fences_inside_quotes_and_lists_ask_for_highlighting() {
-    for body in [
-        "> ```rust\n> fn main() {}\n> ```",
-        "- item\n\n  ```rust\n  fn main() {}\n  ```",
-        "1. item\n   ```rust\n   fn main() {}\n   ```",
-    ] {
-        let (resolved, posts) =
-            markdown_body(body, vec![unhighlighted_rust(), unhighlighted_rust()]);
-        assert_eq!(posts, 2, "{body}");
-        assert_eq!(warnings(&resolved), ["highlight-unavailable"], "{body}");
-    }
-}
-
-#[test]
-fn a_fence_ends_with_its_quote() {
-    let body = "> ~~~txt\n> literal\n\n~~~rust\nfn main() {}\n~~~";
-    let (resolved, posts) = markdown_body(body, vec![unhighlighted_rust(), unhighlighted_rust()]);
-    assert_eq!(posts, 2);
-    assert_eq!(warnings(&resolved), ["highlight-unavailable"]);
-}
-
-#[test]
-fn an_indented_fence_is_literal_code() {
-    let body = "    ~~~rust\n    fn main() {}\n    ~~~";
-    let (resolved, posts) = markdown_body(body, vec![unhighlighted_rust()]);
+fn code_without_colours_keeps_the_first_answer() {
+    let shell = r#"<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">npm install foo</pre></div>"#;
+    let (resolved, posts) = markdown_body("```sh\nnpm install foo\n```", vec![rendered(shell)]);
     assert_eq!(posts, 1);
     assert_eq!(warnings(&resolved), Vec::<String>::new());
 }
 
 #[test]
-fn prose_that_mentions_a_pl_class_is_no_highlighting() {
-    let body = "class=\"pl-fake\n\n```rust\nfn main() {}\n```";
-    let prose = "<p>class=\"pl-fake</p>\n";
+fn a_language_github_never_colours_keeps_the_first_answer() {
+    for lang in [
+        "log",
+        "mermaid",
+        "none",
+        "output",
+        "plain",
+        "plaintext",
+        "release-note",
+        "release-notes",
+        "suggestion",
+        "terminal",
+        "text",
+        "TEXT",
+    ] {
+        let html = format!(
+            r#"<pre lang="{lang}" class="notranslate"><code class="notranslate">hi
+</code></pre>"#
+        );
+        let (resolved, posts) =
+            markdown_body(&format!("```{lang}\nhi\n```"), vec![rendered(&html)]);
+        assert_eq!(posts, 1, "{lang}");
+        assert_eq!(warnings(&resolved), Vec::<String>::new(), "{lang}");
+    }
+}
+
+#[test]
+fn prose_that_shows_a_pre_tag_is_no_lost_highlighting() {
+    let html =
+        r#"<p dir="auto">He wrote <code class="notranslate">&lt;pre lang="rust"&gt;</code></p>"#;
+    let (resolved, posts) = markdown_body("He wrote `<pre lang=\"rust\">`", vec![rendered(html)]);
+    assert_eq!(posts, 1);
+    assert_eq!(warnings(&resolved), Vec::<String>::new());
+}
+
+#[test]
+fn one_lost_block_beside_a_coloured_one_is_rendered_once_more() {
+    let coloured = String::from_utf8(fixture("api/markdown-rust.html")).unwrap();
     let (resolved, posts) = markdown_body(
-        body,
+        "two blocks",
         vec![
-            with_prefix(prose, unhighlighted_rust()),
-            with_prefix(prose, ok("api/markdown-rust.html")),
+            rendered(&format!("{coloured}\n{LOST_RUST}")),
+            rendered(&format!("{coloured}\n{coloured}")),
         ],
     );
     assert_eq!(posts, 2);

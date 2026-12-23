@@ -2784,7 +2784,6 @@ impl<'a> Engine<'a> {
         let inner_w = w - 2.0;
         let code_x = inner_x + num_w;
         let code_w = (inner_w - num_w).max(0.0);
-        let last = rows.len().saturating_sub(1);
         for (k, row) in rows.iter().enumerate() {
             let (line_bg, num_bg, word, marker) = match row.kind {
                 RowKind::Deletion => (
@@ -2809,35 +2808,17 @@ impl<'a> Engine<'a> {
             )?;
             let text_h = laid.height.max(ctx.line_px());
             let row_h = cpt + text_h + cpb;
-            let radius = if k == last {
-                SUGGESTION_RADIUS * s - 1.0
-            } else {
-                0.0
-            };
-            under.push(Item::Fill {
-                shape: Shape {
-                    rect: self.snapped(Rect {
-                        x: inner_x,
-                        y,
-                        w: num_w,
-                        h: row_h,
-                    }),
-                    radii: Radii::corners(0.0, 0.0, 0.0, radius),
-                },
-                color: num_bg,
-            });
-            under.push(Item::Fill {
-                shape: Shape {
-                    rect: self.snapped(Rect {
-                        x: code_x,
-                        y,
-                        w: code_w,
-                        h: row_h,
-                    }),
-                    radii: Radii::corners(0.0, 0.0, radius, 0.0),
-                },
-                color: line_bg,
-            });
+            let odd = (k % 2 == 0).then_some((inner_x, inner_w, self.pal.background));
+            let cells = [(inner_x, num_w, num_bg), (code_x, code_w, line_bg)];
+            for (x, w, color) in odd.into_iter().chain(cells) {
+                under.push(Item::Fill {
+                    shape: Shape {
+                        rect: self.snapped(Rect { x, y, w, h: row_h }),
+                        radii: Radii::default(),
+                    },
+                    color,
+                });
+            }
             if let Some(n) = row.number {
                 let mut num = Para::default();
                 self.text(&n.to_string(), &ctx, &mut num);
@@ -2869,14 +2850,15 @@ impl<'a> Engine<'a> {
             w,
             h: height,
         };
-        under.push(Item::Border {
+        let border = Item::Border {
             shape: Shape {
                 rect: self.snapped(rect),
                 radii: Radii::all(SUGGESTION_RADIUS * s),
             },
             width: 1.0,
             color: self.diff.border,
-        });
+        };
+        under.insert(0, border);
         self.underlay(paint_at, under);
         self.geometry.blocks[index].rect.h = height;
         flow.y = top + height;

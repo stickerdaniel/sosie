@@ -14,7 +14,7 @@ use sosie_core::github::review::{
     render_review, render_thread, DiffRow, Event, Person, Review, Side, Thread,
 };
 use sosie_core::github::{Geometry, Instant, LineBox, Options, Origin};
-use sosie_core::{rasterize, DisplayList, Item, Limits, Rect, Rgba, Theme};
+use sosie_core::{rasterize, DisplayList, Item, Limits, Radii, Rect, Rgba, Theme};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -28,6 +28,9 @@ const MIN_WRAPPED: usize = 10;
 const MIN_CORNERS: usize = 5_000;
 const MARK_HEIGHT: f32 = 17.0;
 const COLOR_TOLERANCE: u8 = 2;
+const MIN_BOXES: usize = 1_000;
+const BOX_RADIUS: f32 = 6.0;
+const BOX_TOLERANCE: u8 = 16;
 const PAST_RADIUS: [i32; 4] = [8, 11, 14, 20];
 const CORPORA: [&str; 2] = ["review", "review-tasks"];
 
@@ -748,6 +751,42 @@ fn compare_corners(ours: &[u8], theirs: &[u8], w: u32, marks: &[[i32; 4]]) -> Co
     out
 }
 
+fn rounded_boxes(list: &DisplayList) -> Vec<[i32; 4]> {
+    list.items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Border { shape, .. } if shape.radii == Radii::all(BOX_RADIUS) => {
+                let r = shape.rect;
+                Some([r.x, r.y, r.x + r.w, r.y + r.h].map(|v| (v * DPR).round() as i32))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn wrong_bottom_corners(ours: &[u8], theirs: &[u8], w: u32, boxes: &[[i32; 4]]) -> Vec<String> {
+    let side = (BOX_RADIUS * DPR) as i32;
+    let mut wrong = Vec::new();
+    for &[x0, _, x1, y1] in boxes {
+        for left in [x0, x1 - side] {
+            let off = (y1 - side..y1)
+                .flat_map(|y| (left..left + side).map(move |x| (x, y)))
+                .flat_map(|(x, y)| {
+                    let [a, b] = [ours, theirs].map(|p| pixel(p, w, x, y));
+                    [0, 1, 2].map(|c| a[c].abs_diff(b[c]))
+                })
+                .max()
+                .unwrap_or(0);
+            if off > BOX_TOLERANCE {
+                wrong.push(format!(
+                    "box corner at ({left}, {y1}) is {off} levels off GitHub's"
+                ));
+            }
+        }
+    }
+    wrong
+}
+
 struct Case {
     key: String,
     kind: String,
@@ -896,6 +935,7 @@ fn review_pages_within_the_gates() {
     let mut seen: Vec<(String, f64)> = Vec::new();
     let mut pr14 = 0;
     let mut corners = 0;
+    let mut boxes = 0;
     let mut unmatched = Vec::new();
     let mut classes = Classes::default();
     for variant in VARIANTS {
@@ -1130,6 +1170,9 @@ fn review_pages_within_the_gates() {
                 let shapes = compare_corners(&pm.rgba, &expected, w, &marks);
                 corners += shapes.same;
                 geometry.extend(shapes.wrong);
+                let rounded = rounded_boxes(&list);
+                boxes += rounded.len();
+                geometry.extend(wrong_bottom_corners(&pm.rgba, &expected, w, &rounded));
                 unmatched.extend(shapes.unmatched.into_iter().map(|m| format!("{key}: {m}")));
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
                 seen.push((key.clone(), ratio));
@@ -1189,11 +1232,12 @@ fn review_pages_within_the_gates() {
         .filter(|(_, r)| *r > CAPTURE_LIMIT)
         .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
         .collect();
-    println!("word mark corners: {corners}");
+    println!("word mark corners: {corners}, rounded boxes: {boxes}");
     for m in &unmatched {
         println!("  no corner {m}");
     }
     assert!(corners >= MIN_CORNERS, "{corners} word mark corners");
+    assert!(boxes >= MIN_BOXES, "{boxes} rounded boxes");
     assert_eq!(unmatched.len(), 0, "word mark corners without a match");
     assert!(pr14 >= 2 * MIN_THREADS * VARIANTS.len());
     assert_eq!(

@@ -208,6 +208,7 @@ const NUM_PADDING: f32 = 10.0;
 const CODE_PADDING: f32 = 22.0;
 const CODE_PADDING_RIGHT: f32 = 10.0;
 const MARKER_X: f32 = 8.0;
+const MARKER_TOP: f32 = 1.0;
 const CODE_SIZE: f32 = 12.0;
 const CODE_TAB: u32 = 4;
 const MARK_RADIUS: f32 = 3.0;
@@ -894,7 +895,7 @@ impl Ctx<'_> {
                 if let Some(m) = marker {
                     let style = self.mono(ROW, diff.fg);
                     let mt = p.text(m, style.clone(), style)?;
-                    p.paint_text(&mt, code_x + MARKER_X, text_top, None);
+                    p.paint_text(&mt, code_x + MARKER_X, text_top + MARKER_TOP, None);
                 }
                 self.code_row(p, &text, &underlines, text_x, text_top, right);
                 row_lines.push(line_boxes(&text.laid, text_x));

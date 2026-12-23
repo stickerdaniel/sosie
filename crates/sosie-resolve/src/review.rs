@@ -4,8 +4,9 @@ use crate::model::{
     ReviewCommentSurface, ReviewSurface, RowKind, Side, SuggestionRow, Thread,
 };
 use crate::{
-    body_html, check_preview, check_repo, cost, person, string, Person, Preview, ResolveError,
-    Session, API, MAX_SPEC_BYTES,
+    avatar_request, body_html, check_preview, check_repo, cost, get_request, markdown_request,
+    person, person_request, string, Accept, Person, Preview, Request, ResolveError, Session, API,
+    MAX_SPEC_BYTES,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -598,15 +599,12 @@ impl Highlighter<'_, '_> {
         });
     }
 
-    fn call(&mut self, blocks: &[&Block]) -> Result<Option<Vec<Vec<Vec<Run>>>>, ResolveError> {
-        let mut text: Vec<String> = blocks.iter().map(|b| b.markdown()).collect();
-        text.push(fence(&[SENTINEL.to_string()], "rust"));
-        let text = text.join("\n\n");
+    fn call(&mut self, text: &str) -> Result<Option<Vec<Vec<Vec<Run>>>>, ResolveError> {
         for _ in 0..2 {
             if !self.session.fits(1 + self.floor) {
                 return Ok(None);
             }
-            let html = self.session.markdown(self.repo, &text)?;
+            let html = self.session.markdown(self.repo, text)?;
             let max = Limits::default().max_nesting;
             let answer = code::highlighted_blocks(&html, max).unwrap_or_default();
             if answer.last().is_some_and(|s| spanned(s)) {
@@ -627,6 +625,7 @@ impl Highlighter<'_, '_> {
     pub(crate) fn run(
         &mut self,
         blocks: &[Block],
+        then: Vec<Request>,
     ) -> Result<Vec<Option<Vec<Vec<Run>>>>, ResolveError> {
         let mut out: Vec<Option<Vec<Vec<Run>>>> = vec![None; blocks.len()];
         let sentinel = fence(&[SENTINEL.to_string()], "rust").len() + 2;
@@ -654,13 +653,22 @@ impl Highlighter<'_, '_> {
         if !batch.is_empty() {
             batches.push(batch);
         }
-        for batch in batches {
-            let sent: Vec<&Block> = batch.iter().map(|&i| &blocks[i]).collect();
-            let Some(answer) = self.call(&sent)? else {
+        let texts: Vec<String> = batches
+            .iter()
+            .map(|batch| {
+                let mut text: Vec<String> = batch.iter().map(|&i| blocks[i].markdown()).collect();
+                text.push(fence(&[SENTINEL.to_string()], "rust"));
+                text.join("\n\n")
+            })
+            .collect();
+        let first = texts.iter().map(|text| markdown_request(self.repo, text));
+        self.session.ahead(first.chain(then));
+        for (batch, text) in batches.iter().zip(&texts) {
+            let Some(answer) = self.call(text)? else {
                 self.warn("pre");
                 continue;
             };
-            if answer.len() != sent.len() + 1 {
+            if answer.len() != batch.len() + 1 {
                 self.warn("pre");
                 continue;
             }
@@ -696,19 +704,26 @@ fn encode_path(path: &str) -> String {
     out
 }
 
+fn content_request(repo: &str, path: &str, sha: &str) -> (String, Request) {
+    let url = format!(
+        "{API}/repos/{repo}/contents/{}?ref={sha}",
+        encode_path(path)
+    );
+    (
+        format!("content:{repo}:{sha}:{path}"),
+        get_request(url, Accept::Json),
+    )
+}
+
 pub(crate) fn content(
     session: &Session<'_>,
     repo: &str,
     path: &str,
     sha: &str,
 ) -> Result<Option<Vec<String>>, ResolveError> {
-    let url = format!(
-        "{API}/repos/{repo}/contents/{}?ref={sha}",
-        encode_path(path)
-    );
-    let bytes = session.cached(&format!("content:{repo}:{sha}:{path}"), || {
-        session.get(url.clone())
-    })?;
+    let (key, request) = content_request(repo, path, sha);
+    let url = request.url.clone();
+    let bytes = session.cached(&key, || session.send(request).map(|r| r.body))?;
     let answer: Value = serde_json::from_slice(&bytes).map_err(|e| ResolveError::Answer {
         url: url.clone(),
         reason: e.to_string(),
@@ -841,6 +856,7 @@ pub(crate) fn threads(
     commit_id: &str,
     comments: &[&Comment<'_>],
     tail: u32,
+    then: Option<Request>,
     misplaced: &dyn Fn(usize, ResolveError) -> ResolveError,
     warnings: &mut Vec<Note>,
 ) -> Result<Vec<Thread>, ResolveError> {
@@ -878,6 +894,7 @@ pub(crate) fn threads(
         commit_id,
         Base::Merge(pull),
         tail,
+        then,
         warnings,
     )
 }
@@ -889,6 +906,7 @@ pub(crate) fn start_of(placement: &Placement) -> Option<u32> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw(
     session: &Session<'_>,
     repo: &str,
@@ -896,6 +914,7 @@ pub(crate) fn draw(
     commit_id: &str,
     base: Base<'_>,
     tail: u32,
+    then: Option<Request>,
     warnings: &mut Vec<Note>,
 ) -> Result<Vec<Thread>, ResolveError> {
     let later = placed.len() as u32 + tail;
@@ -927,6 +946,26 @@ pub(crate) fn draw(
         Base::Merge(_) => None,
         Base::Known(sha) => sha,
     };
+    let source = |path: &str, side: Side| match side {
+        Side::Right => (path.to_string(), Some(commit_id)),
+        Side::Left => {
+            let previous = placed
+                .iter()
+                .find(|p| p.comment.target.path == path)
+                .and_then(|p| p.files.get(path)?.previous.clone());
+            (
+                previous.unwrap_or_else(|| path.to_string()),
+                base.as_deref(),
+            )
+        }
+    };
+    if highlight {
+        session.ahead(sides.keys().filter_map(|(path, side)| {
+            let (name, sha) = source(path, *side);
+            let (key, request) = content_request(repo, &name, sha?);
+            session.uncached(&key, request)
+        }));
+    }
     let mut blocks = Vec::new();
     let mut side_block: HashMap<(String, Side), usize> = HashMap::new();
     for ((path, side), numbers) in &sides {
@@ -937,22 +976,9 @@ pub(crate) fn draw(
             });
             continue;
         }
-        let files = placed
-            .iter()
-            .find(|p| p.comment.target.path == path)
-            .map(|p| p.files);
-        let (name, sha) = match side {
-            Side::Right => (path.as_str(), Some(commit_id)),
-            Side::Left => (
-                files
-                    .and_then(|f| f.get(path))
-                    .and_then(|f| f.previous.as_deref())
-                    .unwrap_or(path),
-                base.as_deref(),
-            ),
-        };
+        let (name, sha) = source(path, *side);
         let lines = match sha {
-            Some(sha) => content(session, repo, name, sha)?,
+            Some(sha) => content(session, repo, &name, sha)?,
             None => None,
         };
         let fits = lines
@@ -967,7 +993,7 @@ pub(crate) fn draw(
         };
         side_block.insert((path.clone(), *side), blocks.len());
         blocks.push(Block {
-            info: info_string(name),
+            info: info_string(&name),
             lines,
         });
     }
@@ -1016,13 +1042,16 @@ pub(crate) fn draw(
     }
 
     let highlighted = if highlight {
+        let bodies = placed
+            .iter()
+            .map(|p| markdown_request(repo, p.comment.body));
         Highlighter {
             session,
             repo,
             warnings,
             floor: later,
         }
-        .run(&blocks)?
+        .run(&blocks, bodies.chain(then).collect())?
     } else {
         if !blocks.is_empty() {
             warnings.push(Note {
@@ -1207,6 +1236,13 @@ pub(crate) enum Reviewer<'a> {
 }
 
 impl Reviewer<'_> {
+    fn request(&self) -> Option<Request> {
+        match self {
+            Reviewer::Preview(preview) => Some(person_request(preview)),
+            Reviewer::Posted(_) => None,
+        }
+    }
+
     pub(crate) fn calls(&self) -> u32 {
         match self {
             Reviewer::Preview(_) => WHO_CALLS,
@@ -1219,6 +1255,7 @@ pub(crate) fn who(
     session: &Session<'_>,
     reviewer: Reviewer<'_>,
     pull_author: &str,
+    then: Option<Request>,
     clock: &dyn crate::Clock,
     warnings: &mut Vec<Note>,
 ) -> Result<Who, ResolveError> {
@@ -1261,6 +1298,11 @@ pub(crate) fn who(
             element: "header".to_string(),
         });
     }
+    let avatar = avatar_url.as_deref().and_then(|url| {
+        let (key, request) = avatar_request(url);
+        session.uncached(&key, request)
+    });
+    session.ahead(avatar.into_iter().chain(then));
     let avatar = avatar_url
         .map(|url| crate::avatar(session, &url))
         .transpose()?;
@@ -1337,6 +1379,7 @@ pub(crate) fn review_surface(
             review.commit_id,
             &comments.iter().collect::<Vec<_>>(),
             tail,
+            review.reviewer.request(),
             &|_, e| e,
             &mut warnings,
         )?,
@@ -1355,7 +1398,15 @@ pub(crate) fn review_surface(
             },
         )?,
     };
-    let w = who(session, review.reviewer, &pull.author, clock, &mut warnings)?;
+    let summary = body.then(|| markdown_request(review.repo, review.body));
+    let w = who(
+        session,
+        review.reviewer,
+        &pull.author,
+        summary,
+        clock,
+        &mut warnings,
+    )?;
     let body = if body {
         Some(Html {
             html: body_html(session, review.repo, review.body, &mut warnings, 0)?,
@@ -1463,6 +1514,7 @@ pub(crate) fn resolve_review_comment(
         &spec.commit_id,
         &[&comment],
         WHO_CALLS,
+        Some(person_request(&spec.preview)),
         &|_, e| e,
         &mut warnings,
     )?;
@@ -1470,6 +1522,7 @@ pub(crate) fn resolve_review_comment(
         session,
         Reviewer::Preview(&spec.preview),
         &pull.author,
+        None,
         clock,
         &mut warnings,
     )?;

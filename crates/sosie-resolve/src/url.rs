@@ -613,6 +613,7 @@ fn review_comment(
         session,
         Reviewer::Posted(author),
         &pull.author,
+        None,
         clock,
         &mut warnings,
     )?;

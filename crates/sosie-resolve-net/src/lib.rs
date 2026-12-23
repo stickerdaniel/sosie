@@ -23,6 +23,7 @@ const EARLY_TIMEOUT: Duration = Duration::from_secs(3);
 pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_BODY: u64 = 16 << 20;
 pub const WORKERS: usize = 8;
+pub const API_WORKERS: usize = 6;
 
 pub fn is_public(ip: IpAddr) -> bool {
     match ip {
@@ -427,11 +428,19 @@ impl Fetch for Net {
     }
 
     fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
-        parallel(requests, WORKERS, |r| self.fetch(r))
+        parallel(requests, workers(requests), |r| self.fetch(r))
     }
 
     fn open_avatars(&self) {
         let _ = self.connect_early();
+    }
+}
+
+fn workers(requests: &[Request]) -> usize {
+    if requests.iter().any(|r| sends_token(&r.url)) {
+        API_WORKERS
+    } else {
+        WORKERS
     }
 }
 
@@ -955,6 +964,20 @@ mod tests {
         assert_eq!(out, items.iter().map(|i| i * 2).collect::<Vec<_>>());
         let most = most.load(Ordering::SeqCst);
         assert!(most > 1 && most <= WORKERS, "{most} at once");
+    }
+
+    #[test]
+    fn github_s_api_gets_at_most_six_requests_at_once() {
+        let request = |url: &str| Request {
+            method: Method::Get,
+            url: url.to_string(),
+            body: None,
+            accept: Accept::Json,
+        };
+        let image = request("https://camo.githubusercontent.com/a");
+        let api = request("https://api.github.com/user");
+        assert_eq!(workers(&vec![image.clone(); 20]), WORKERS);
+        assert_eq!(workers(&[vec![image; 20], vec![api; 20]].concat()), 6);
     }
 
     #[test]

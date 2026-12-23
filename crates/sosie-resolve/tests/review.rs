@@ -7,9 +7,10 @@ use sosie_resolve::model::{
     Event, Note, ReviewCommentSurface, ReviewSurface, RowKind, Side, Thread, ThreadLabel,
 };
 use sosie_resolve::{
-    resolve_any, resolve_url, Accept, AnySpec, Method, NoCache, Rate, ResolveError, Resolved,
-    Target,
+    resolve_any, resolve_url, Accept, AnySpec, Fetch, FetchError, Method, NoCache, Rate, Request,
+    ResolveError, Resolved, Response, Target,
 };
+use std::cell::RefCell;
 
 mod common;
 use common::canary::*;
@@ -217,6 +218,121 @@ fn a_file_side_that_fails_the_guard_or_the_limit_stays_plain() {
     let c = resolve_single(&big, &single_spec(&f, &head)).unwrap();
     assert!(!right_rows_hold_spans(&c.thread));
     assert!(warnings(&c).contains(&("highlight-unavailable".to_string(), format!("{path} RIGHT"))));
+}
+
+struct Rounds {
+    github: Canary,
+    failing: Vec<usize>,
+    sizes: RefCell<Vec<usize>>,
+}
+
+impl Fetch for Rounds {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        self.fetch_all(std::slice::from_ref(request)).remove(0)
+    }
+
+    fn fetch_all(&self, round: &[Request]) -> Vec<Result<Response, FetchError>> {
+        let before: usize = self.sizes.borrow().iter().sum();
+        if !round.is_empty() {
+            self.sizes.borrow_mut().push(round.len());
+        }
+        let answer = |(i, request)| match before + i {
+            n if self.failing.contains(&n) => Ok(Response {
+                status: 500 + n as u16,
+                body: Vec::new(),
+                rate: Rate::default(),
+            }),
+            _ => self.github.fetch(request),
+        };
+        round.iter().enumerate().map(answer).collect()
+    }
+}
+
+fn rounds(failing: &[usize]) -> Rounds {
+    Rounds {
+        github: Canary::new(Spans::Always),
+        failing: failing.to_vec(),
+        sizes: RefCell::default(),
+    }
+}
+
+fn in_rounds(spec: &AnySpec, failing: &[usize]) -> (Vec<usize>, Result<Resolved, ResolveError>) {
+    let fetch = rounds(failing);
+    let resolved = resolve_any(spec, &fetch, &NoCache, &FixedClock);
+    (fetch.sizes.into_inner(), resolved)
+}
+
+fn round_specs() -> [(AnySpec, Vec<usize>); 4] {
+    let head = Canary::new(Spans::Always).head;
+    let example = include_str!("../../../examples/review/spec.json");
+    let example: Value = serde_json::from_str(example).unwrap();
+    let mut summary = example.clone();
+    summary["comments"] = json!([]);
+    [
+        (example, vec![1, 1, 1, 2, 5, 2]),
+        (summary, vec![1, 1, 1, 2]),
+        (
+            single_spec(&fixture("r1-across-deleted"), &head),
+            vec![1, 1, 1, 2, 3, 1],
+        ),
+        (
+            single_spec(&fixture("s1-file-one"), &head),
+            vec![1, 1, 3, 1],
+        ),
+    ]
+    .map(|(spec, rounds)| (AnySpec::parse(spec.to_string().as_bytes()).unwrap(), rounds))
+}
+
+#[test]
+fn a_review_spec_sends_each_request_with_the_others_it_can_name_by_then() {
+    for (spec, rounds) in round_specs() {
+        let (sizes, resolved) = in_rounds(&spec, &[]);
+        assert_eq!(sizes, rounds);
+        let calls = match resolved.unwrap() {
+            Resolved::Review(r) => r.resolve.unwrap().calls,
+            Resolved::ReviewComment(c) => c.resolve.unwrap().calls,
+            other => panic!("not a review: {}", other.kind()),
+        };
+        assert_eq!(calls as usize, rounds.iter().sum::<usize>());
+    }
+}
+
+#[test]
+fn a_review_link_and_a_review_comment_link_send_one_request_at_a_time() {
+    let comment = link_of(comment_id(&fixture("r1-across-deleted")));
+    for link in [comment, review_link(6147756268)] {
+        let fetch = rounds(&[]);
+        resolve_url(
+            &Target::parse(&link).unwrap(),
+            &fetch,
+            &NoCache,
+            &FixedClock,
+        )
+        .unwrap();
+        let sizes = fetch.sizes.into_inner();
+        assert!(sizes.len() > 9, "{link}: {sizes:?}");
+        assert!(sizes.iter().all(|&n| n == 1), "{link}: {sizes:?}");
+    }
+}
+
+#[test]
+fn a_failed_request_of_a_review_names_the_error_and_no_round_follows_it() {
+    for (spec, rounds) in round_specs() {
+        let total: usize = rounds.iter().sum();
+        for first in 0..total {
+            for second in first..total {
+                let (sizes, resolved) = in_rounds(&spec, &[first, second]);
+                let status = match resolved.unwrap_err() {
+                    ResolveError::Status { status, .. } => status as usize,
+                    other => panic!("{other}"),
+                };
+                assert_eq!(status, 500 + first, "{first} and {second} failed");
+                let before: usize = sizes[..sizes.len() - 1].iter().sum();
+                assert!(before <= first, "{first} failed, sent {sizes:?}");
+                assert_eq!(sizes, rounds[..sizes.len()]);
+            }
+        }
+    }
 }
 
 #[test]

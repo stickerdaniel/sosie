@@ -236,7 +236,7 @@ export async function startMock(pages: string, on = pages): Promise<Mock & { clo
     }
     response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "content-security-policy": csp }).end(readFileSync(file));
   });
-  const held: Record<string, string> = { [HELD.pack]: "demo/NotoColorEmoji", [HELD.long]: "demo/NotoColorEmoji", [HELD.module]: "demo/sosie_web_bg" };
+  const held: Record<string, string> = { [HELD.pack]: "demo/NotoColorEmoji", [HELD.long]: "demo/NotoColorEmoji", [HELD.module]: "demo/sosie_web" };
   const demo = http((request, response) => {
     const path = new URL(request.url ?? "/", "http://x").pathname;
     mock.demoHits.push(path);

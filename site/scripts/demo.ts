@@ -71,7 +71,7 @@ export async function plan(input: Input): Promise<Planned> {
 
   const wasmBytes = readFileSync(module);
   const wasmHash = sha256(wasmBytes);
-  const wasm = asset(named("sosie_web_bg", wasmHash, ".wasm"), wasmBytes, wasmHash);
+  const wasm = asset(named("sosie_web", wasmHash, ".wasm"), wasmBytes, wasmHash);
 
   const lazy = lazyRows(input.root);
   const listed = lazy.map((row) => row.file).sort();

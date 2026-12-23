@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { extract, missingHeaders, ROUTES, validate } from "./site-artifact.mjs";
+import { brotliDecompressSync } from "node:zlib";
+import { checkModule, expectedHeaders, extract, missingHeaders, ROUTES, validate } from "./site-artifact.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
@@ -201,15 +202,15 @@ test("the canonical ci.yml run passes the identity step and lists its artifacts"
   assert.deepEqual(calls.at(-1), "api repos/stickerdaniel/sosie/actions/runs/42/artifacts?name=site-build");
 });
 
-test("only steps 6a and 7 see Cloudflare values, and neither calls gh", () => {
+test("only the project lookup, the rehearsal and the production deploy see Cloudflare values, and none calls gh", () => {
   const all = steps(deploy);
-  const cloudflare = all.filter((step) => step.id === "deployed" || step.id === "deploy");
-  assert.equal(cloudflare.length, 2);
+  const cloudflare = all.filter((step) => ["deployed", "rehearsal", "deploy"].includes(step.id));
+  assert.equal(cloudflare.length, 3);
   deploy.split("\n").forEach((line, i) => {
     if (!/CLOUDFLARE_|secrets\./.test(line)) return;
     assert.ok(
       cloudflare.some((step) => i >= step.first && i <= step.last),
-      `line ${i + 1} outside steps 6a and 7: ${line.trim()}`,
+      `line ${i + 1} outside the three steps: ${line.trim()}`,
     );
   });
   for (const step of all) {
@@ -346,6 +347,7 @@ test("the preview deploy refuses the production branch before Wrangler runs", ()
   assert.ok(calls.every((call) => !call.startsWith("npx ")), calls.join("\n"));
 });
 
+const MODULE = "demo/sosie_web.0123456789abcdef.wasm";
 const BUILD = {
   "_headers": readFileSync(join(root, "site/static/_headers")),
   "index.html": "<!doctype html><title>sosie</title>\n",
@@ -353,6 +355,7 @@ const BUILD = {
   "favicon.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>\n",
   "_app/immutable/entry/start.Bx1-z_9.js": "export {};\n",
   "wasm/sosie_web_bg.3f9a.wasm": Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+  [MODULE]: Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x00, 0x02, 0x01, 0x78]),
   "_worker.js": "export default { fetch: () => new Response() };\n",
   "_routes.json": ROUTES,
 };
@@ -391,6 +394,94 @@ test("a staged build passes and extracts to build/ and manifest.sha256", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("packing changes only the module and adds its Content-Encoding", () => {
+  const zip = artifact();
+  const dir = mkdtempSync(join(tmpdir(), "site-pack-"));
+  try {
+    extract(zip, digest(zip), dir, true);
+    const at = (path) => readFileSync(join(dir, "build", path));
+    assert.deepEqual(brotliDecompressSync(at(MODULE)), BUILD[MODULE]);
+    for (const [path, bytes] of Object.entries(BUILD)) if (![MODULE, "_headers"].includes(path)) assert.deepEqual(at(path), Buffer.from(bytes), path);
+    const headers = (rules, path) => Object.fromEntries(expectedHeaders(rules.toString(), path));
+    assert.deepEqual(headers(at("_headers"), `/${MODULE}`), { ...headers(BUILD._headers, `/${MODULE}`), "content-encoding": "br" });
+    const preserved = headers(at("_headers"), "/demo/sosie_web.fedcba9876543210.wasm");
+    assert.equal(preserved["content-encoding"], "br", "Pages serves a module of an earlier deployment with these rules");
+    for (const path of ["/", "/demo/worker.0123456789abcdef.js", "/demo/sosie_web_bg.0123456789abcdef.wasm"]) assert.deepEqual(headers(at("_headers"), path), headers(BUILD._headers, path));
+    const listed = createHash("sha256").update(BUILD[MODULE]).digest("hex");
+    assert.ok(readFileSync(join(dir, "manifest.sha256"), "utf8").includes(`${listed}  ${MODULE}\n`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("packing fails unless the module is the only file under its rule", () => {
+  const { [MODULE]: module, ...without } = BUILD;
+  const refused = [
+    without,
+    { ...without, "demo/sosie_web_bg.0123456789abcdef.wasm": module },
+    { ...BUILD, "demo/sosie_web.fedcba9876543210.wasm": module },
+    { ...BUILD, "demo/sosie_web.0123456789abcdef.js": "export {};\n" },
+    { ...without, "demo/sosie_web.wasm": module },
+  ];
+  for (const files of refused) {
+    const zip = artifact({ files });
+    const dir = mkdtempSync(join(tmpdir(), "site-pack-"));
+    try {
+      assert.throws(() => extract(zip, digest(zip), dir, true), /expected only the module demo\/sosie_web\.<hash>\.wasm under the rule/, Object.keys(files).join(" "));
+      assert.deepEqual(readdirSync(dir), []);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("packing fails when the build already has a rule for the module", () => {
+  const zip = artifact({ files: { ...BUILD, "_headers": `${BUILD._headers}\n/demo/sosie_web.*\n  Content-Encoding: br\n` } });
+  const dir = mkdtempSync(join(tmpdir(), "site-pack-"));
+  try {
+    assert.throws(() => extract(zip, digest(zip), dir, true), /already has a rule/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the module check fails when the manifest lists no module", () => {
+  const dir = mkdtempSync(join(tmpdir(), "site-module-"));
+  try {
+    writeFileSync(join(dir, "manifest.sha256"), `${"0".repeat(64)}  index.html\n`);
+    assert.throws(() => checkModule(UPLOADED, dir), /lists no module/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the preview and the production deploy pack the module, and ci.yml leaves it as built", () => {
+  const named = (text, name) => steps(text).find((step) => step.name === name);
+  const encoding = (step, built, setup) => {
+    const run = `cd "$RUNNER_TEMP/repo"\n${step.run}\ngrep -c Content-Encoding "${built}/build/_headers" || true`;
+    const zip = artifact();
+    const result = runStep({ run }, { DIGEST: digest(zip) }, "exit 9", {}, (dir) => {
+      mkdirSync(join(dir, "repo/tools"), { recursive: true });
+      copyFileSync(join(root, "tools/site-artifact.mjs"), join(dir, "repo/tools/site-artifact.mjs"));
+      setup(dir, zip);
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim().split("\n").at(-1);
+  };
+  for (const workflow of [preview, deploy]) {
+    const download = (dir, zip) => {
+      mkdirSync(join(dir, "site-zip"));
+      writeFileSync(join(dir, "site-zip/site-build.zip"), zip);
+    };
+    assert.equal(encoding(named(workflow, "Validate and extract"), "$RUNNER_TEMP/site", download), "1");
+  }
+  const staged = (dir, zip) => {
+    writeFileSync(join(dir, "staged.zip"), zip);
+    execFileSync("unzip", ["-q", join(dir, "staged.zip"), "-d", join(dir, "repo/site-build")]);
+  };
+  assert.equal(encoding(named(ci, "Validate the staged artifact"), "$RUNNER_TEMP/site-check", staged), "0");
 });
 
 test("a wrong expected digest fails", () => {
@@ -531,22 +622,24 @@ test("a served response missing a _headers value is reported", () => {
 
 const FAKE_CURL = `import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { expectedHeaders } from ${JSON.stringify(join(root, "tools/site-artifact.mjs"))};
 const args = process.argv.slice(2);
 const takes = new Set(["-o", "-D", "-w", "-H", "--retry"]);
-let out, dump, format, head = false, url;
+let out, dump, format, accept, head = false, url;
 for (let i = 0; i < args.length; i++) {
   if (takes.has(args[i])) {
     const value = args[++i];
     if (args[i - 1] === "-o") out = value;
     if (args[i - 1] === "-D") dump = value;
     if (args[i - 1] === "-w") format = value;
+    if (args[i - 1] === "-H" && value.startsWith("Accept-Encoding: ")) accept = value.slice(17);
   } else if (/^-[a-zA-Z]+$/.test(args[i]) && args[i].includes("I")) head = true;
   else if (/^https?:\\/\\//.test(args[i])) url = new URL(args[i]);
 }
 const env = process.env;
 const site = join(env.RUNNER_TEMP, "site/build");
-let status = 200, headers = "", body;
+let status = 200, headers = "", encoding = "", body;
 if (head) {
   process.stdout.write("HTTP/2 200\\r\\n" + [...expectedHeaders(readFileSync(join(site, "_headers"), "utf8"), url.pathname)].map(([k, v]) => k + ": " + v + "\\r\\n").join(""));
   process.exit(0);
@@ -561,18 +654,27 @@ else {
   const file = join(env.RUNNER_TEMP, "origin", url.pathname === "/" ? "index.html" : url.pathname.slice(1));
   if (!existsSync(file)) process.exit(22);
   body = readFileSync(file);
+  if (accept) {
+    const pack = { br: brotliCompressSync, gzip: gzipSync, identity: (bytes) => bytes };
+    const [host, client, fault] = (env.FAKE_MODULE ?? "").split(" ");
+    const broken = host === url.hostname && client === accept;
+    if (broken && fault === "packed-twice") body = brotliCompressSync(body);
+    encoding = broken && fault === "unasked" ? "br" : accept;
+    body = pack[encoding](body);
+    if (encoding === "identity") encoding = "";
+  }
 }
 if (dump === "-") process.stdout.write("HTTP/2 " + status + "\\r\\n" + headers + "\\r\\n");
 else if (dump) writeFileSync(dump, "HTTP/2 " + status + "\\r\\n" + headers);
 if (out) writeFileSync(out, body);
 else process.stdout.write(body);
-if (format) process.stdout.write(format.replace("%{http_code}", String(status)));
+if (format) process.stdout.write(format.replace("%{http_code}", String(status)).replace("%header{content-encoding}", encoding));
 `;
 
 const SHA = "a".repeat(40);
 const UPLOADED = "https://0123abcd.sosie-2zn.pages.dev";
 
-function served({ origin = {}, health, healthDrop = "", nopeStatus = 404, nopeHeaders = "cache-control: no-store\r\ncontent-type: application/json; charset=utf-8\r\n" } = {}) {
+function served({ origin = {}, module = "", health, healthDrop = "", nopeStatus = 404, nopeHeaders = "cache-control: no-store\r\ncontent-type: application/json; charset=utf-8\r\n" } = {}) {
   const files = { ...BUILD, "_worker.js": "export default {};\n" };
   return {
     env: {
@@ -580,6 +682,7 @@ function served({ origin = {}, health, healthDrop = "", nopeStatus = 404, nopeHe
       FAKE_HEALTH_DROP: healthDrop,
       FAKE_NOPE_STATUS: String(nopeStatus),
       FAKE_NOPE_HEADERS: nopeHeaders,
+      FAKE_MODULE: module,
     },
     bins: { curl: 'exec node "$RUNNER_TEMP/fake-curl.mjs" "$@"' },
     setup(dir) {
@@ -604,7 +707,9 @@ function deployCheck(name, options) {
   return runStep(step, { DEPLOYED_URL: UPLOADED, HEAD_SHA: SHA, AUTH_WAIT_SECONDS: "0", ...site.env }, "exit 9", site.bins, site.setup);
 }
 
-const RELEASE = ["deployed", "fresh", "deploy", "Served bytes and headers", "Auth worker of this commit"];
+const REHEARSED = "https://fedcba98.sosie-2zn.pages.dev";
+const UPLOADS = ["rehearsal", "Served module before production", "deploy"];
+const RELEASE = ["deployed", "fresh", ...UPLOADS, "Served bytes and headers", "Auth worker of this commit"];
 
 function release({ production, compare = "ahead", ...options }) {
   const site = served(options);
@@ -615,7 +720,8 @@ function release({ production, compare = "ahead", ...options }) {
       canonical_deployment: production && { environment: "production", url: production.url, deployment_trigger: { metadata: { commit_hash: production.commit } } },
     },
   };
-  const upload = JSON.stringify({ type: "pages-deploy-detailed", environment: "production", deployment_trigger: { metadata: { commit_hash: SHA } }, url: UPLOADED });
+  const upload = (environment, url) => JSON.stringify({ type: "pages-deploy-detailed", environment, deployment_trigger: { metadata: { commit_hash: SHA } }, url });
+  const npx = `case "$*" in *--branch=main*) echo '${upload("production", UPLOADED)}' ;; *) echo '${upload("preview", REHEARSED)}' ;; esac > "$WRANGLER_OUTPUT_FILE_PATH"`;
   const ctx = {
     github: { token: "ghs_test", repository: "stickerdaniel/sosie" },
     secrets: { CLOUDFLARE_API_TOKEN: "fake-token-for-test" },
@@ -627,7 +733,7 @@ function release({ production, compare = "ahead", ...options }) {
   for (const step of steps(deploy).filter((candidate) => RELEASE.includes(candidate.id ?? candidate.name))) {
     if (step.if && !evaluate(step.if, ctx)) continue;
     const env = Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, resolve(v, ctx).replace(/^undefined$/, "")]));
-    const result = runStep(step, { HEAD_SHA: SHA, ...site.env, FAKE_PROJECT: JSON.stringify(project), ...env }, `echo ${compare}`, { ...site.bins, npx: `echo '${upload}' > "$WRANGLER_OUTPUT_FILE_PATH"` }, site.setup);
+    const result = runStep(step, { HEAD_SHA: SHA, ...site.env, FAKE_PROJECT: JSON.stringify(project), ...env }, `echo ${compare}`, { ...site.bins, npx }, site.setup);
     ran.push(step.id ?? step.name);
     calls.push(...result.calls);
     if (result.status !== 0) return { failed: step.id ?? step.name, ran, calls };
@@ -636,9 +742,29 @@ function release({ production, compare = "ahead", ...options }) {
   return { failed: null, ran, calls };
 }
 
+const uploads = (run) => run.calls.filter((call) => call.startsWith("npx ") && call.includes("--branch=main")).length;
+
+test("a module that a client cannot unpack on the preview stops the deploy before production", () => {
+  const production = { commit: "b".repeat(40), url: "https://89abcdef.sosie-2zn.pages.dev" };
+  const healthy = release({ production });
+  assert.equal(healthy.failed, null, JSON.stringify(healthy));
+  assert.deepEqual(healthy.ran.slice(2, 5), UPLOADS);
+  assert.equal(uploads(healthy), 1);
+  for (const fault of ["br packed-twice", "gzip packed-twice", "identity packed-twice", "gzip unasked", "identity unasked"]) {
+    const stopped = release({ production, module: `${new URL(REHEARSED).hostname} ${fault}` });
+    assert.equal(stopped.failed, "Served module before production", fault);
+    assert.equal(uploads(stopped), 0, fault);
+  }
+});
+
+test("a module that differs on the deployment or on sosie.page fails the check after the deploy", () => {
+  for (const host of [new URL(UPLOADED).hostname, "sosie.page"]) {
+    assert.equal(release({ production: null, module: `${host} br packed-twice` }).failed, "Served bytes and headers", host);
+  }
+});
+
 test("a retry of the commit production already serves uploads nothing and runs every check against that deployment", () => {
   const checks = ["Served bytes and headers", "Auth worker of this commit"];
-  const uploads = (run) => run.calls.filter((call) => call.startsWith("npx ")).length;
   const broken = { health: JSON.stringify({ sha: SHA, defaults: true, origins: {}, secrets: false }) };
 
   const first = release({ production: null, ...broken });
@@ -664,7 +790,7 @@ test("a retry of the commit production already serves uploads nothing and runs e
 test("the served-bytes loop skips exactly _headers, _worker.js and _routes.json and fetches every other manifest file", () => {
   const ok = deployCheck("Served bytes and headers");
   assert.equal(ok.status, 0, ok.stderr);
-  const fetched = ok.calls.filter((call) => call.startsWith("curl ") && !/ -fsSI /.test(call)).map((call) => new URL(call.split(" ").at(-1)).pathname.slice(1));
+  const fetched = ok.calls.filter((call) => /^curl --compressed /.test(call)).map((call) => new URL(call.split(" ").at(-1)).pathname.slice(1));
   assert.deepEqual(fetched.sort(), Object.keys(BUILD).filter((path) => !["_headers", "_worker.js", "_routes.json"].includes(path)).sort());
   assert.notEqual(deployCheck("Served bytes and headers", { origin: { "llms.txt": null } }).status, 0);
   assert.notEqual(deployCheck("Served bytes and headers", { origin: { "llms.txt": "changed\n" } }).status, 0);

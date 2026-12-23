@@ -6,6 +6,7 @@ import { createServer } from "node:https";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
+import { MODULE } from "../../tools/site-artifact.mjs";
 import { headersFor, typeOf } from "./headers.ts";
 
 export const PACE_PORT = 8790;
@@ -106,7 +107,7 @@ export function serve(pages: string, port = PACE_PORT): void {
       encoding = recorded.encoding;
       type = recorded.type;
     } else if (record?.mode === "calibrate" && COMPRESSED.has(ext) && accepts.includes("br")) {
-      const cached = compressed.get(file) ?? brotli(body, record.quality);
+      const cached = compressed.get(file) ?? brotli(body, MODULE.test(url.pathname.slice(1)) ? 11 : record.quality);
       compressed.set(file, cached);
       body = cached;
       encoding = "br";

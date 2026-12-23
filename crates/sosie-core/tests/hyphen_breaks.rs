@@ -60,6 +60,11 @@ fn burmese_lines_start_where_chromium_starts_them() {
     assert_lines_match("burmese-breaks.json", WordBreak::Normal, SANS, 16.0);
 }
 
+#[test]
+fn a_number_and_the_sign_after_its_slash_or_bracket_break_where_chromium_does() {
+    assert_lines_match("number-signs.json", WordBreak::Normal, SANS, 14.0);
+}
+
 fn assert_lines_match(fixture: &str, word_break: WordBreak, family: &str, size: f32) {
     let capture: Capture = json(&format!("crates/sosie-core/tests/{fixture}"));
     let fonts = all_fonts();

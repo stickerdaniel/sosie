@@ -4,6 +4,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 #[cfg_attr(unix, path = "unix.rs")]
 #[cfg_attr(windows, path = "windows.rs")]
@@ -65,6 +66,50 @@ fn regular(path: &Path) -> io::Result<FileState> {
 struct Pair {
     image: FileState,
     archive: FileState,
+}
+
+const LIMIT: Duration = Duration::from_secs(30);
+
+fn hold(dir: &Path, paths: &[&Path]) -> io::Result<Vec<fs::File>> {
+    let mut since = None;
+    let mut held = Vec::new();
+    while let Some(path) = paths.get(held.len()) {
+        let error = match platform::pin(path) {
+            Err(e) if platform::in_use(&e) => e,
+            result => {
+                held.push(result?);
+                continue;
+            }
+        };
+        let since = since.get_or_insert_with(|| {
+            let _ = writeln!(
+                io::stderr(),
+                "sosie: waiting up to {} seconds for another program to close a file in {}",
+                LIMIT.as_secs(),
+                dir.display()
+            );
+            Instant::now()
+        });
+        if since.elapsed() >= LIMIT {
+            return Err(io::Error::other(format!(
+                "another program still has a file in {} open, close that program and retry: {error}",
+                dir.display()
+            )));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Ok(held)
+}
+
+fn step(from: &Path, source: &FileState, to: &Path, target: Option<&FileState>) -> io::Result<()> {
+    let found = match fs::symlink_metadata(to) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        _ => Some(regular(to)?),
+    };
+    if regular(from)? != *source || found.as_ref() != target {
+        return Err(refuse("a file changed before its move"));
+    }
+    rename(from, to)
 }
 
 fn inspect(root: &Path, dir: &Path) -> io::Result<Pair> {
@@ -188,6 +233,11 @@ fn apply(
             previous
         }
     };
+    let mut held = Vec::new();
+    if version != installed {
+        let new = [&latest.join(EXE), &latest.join(CACHE)];
+        held = hold(dir, &[new[0], new[1], &original, &exe, &cache])?;
+    }
     if inspect(root, dir)? != before {
         return Err(refuse("the installation changed during verification"));
     }
@@ -206,9 +256,16 @@ fn apply(
         {
             return Err(refuse("expected a distinct, unchanged release candidate"));
         }
-        rename(latest.join(CACHE), &cache)?;
-        if let Err(e) = platform::publish(&latest, dir) {
-            if let Err(rollback) = rename(&original, &cache) {
+        let saved = regular(&original)?;
+        held.pop();
+        step(
+            &latest.join(CACHE),
+            &candidate.archive,
+            &cache,
+            Some(&before.archive),
+        )?;
+        if let Err(e) = platform::publish(&latest, &candidate.image, dir, &before.image) {
+            if let Err(rollback) = step(&original, &saved, &cache, Some(&candidate.archive)) {
                 *retain = true;
                 return Err(io::Error::other(format!(
                     "could not replace {}: {e}. Cache rollback failed: {rollback}. Restore {} from {}",

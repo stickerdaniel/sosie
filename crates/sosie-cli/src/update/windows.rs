@@ -9,6 +9,10 @@ const BACKUP: &str = ".sosie.old.exe";
 const REPARSE_POINT: u32 = 0x400;
 const OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_SHARE_READ: u32 = 1;
+const FILE_SHARE_DELETE: u32 = 4;
+const GENERIC_READ: u32 = 0x80000000;
+const DELETE: u32 = 0x00010000;
+const SHARING_VIOLATION: i32 = 32;
 
 pub fn root() -> io::Result<PathBuf> {
     SHGetKnownFolderPath(&co::KNOWNFOLDERID::LocalAppData, co::KF::DEFAULT, None)
@@ -54,7 +58,19 @@ pub fn locked<T>(path: &Path, action: impl FnOnce() -> io::Result<T>) -> io::Res
     action()
 }
 
-pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
+pub fn in_use(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(SHARING_VIOLATION)
+}
+
+pub fn pin(path: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .access_mode(GENERIC_READ | DELETE)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
+        .custom_flags(OPEN_REPARSE_POINT)
+        .open(path)
+}
+
+pub fn publish(latest: &Path, new: &FileState, dir: &Path, old: &FileState) -> io::Result<()> {
     let exe = dir.join(EXE);
     let backup = dir.join(BACKUP);
     if fs::symlink_metadata(&backup).is_ok() {
@@ -63,15 +79,11 @@ pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
             backup.display()
         )));
     }
-    rename(&exe, &backup)?;
-    let Err(e) = rename(latest.join(EXE), &exe) else {
+    step(&exe, old, &backup, None)?;
+    let Err(e) = step(&latest.join(EXE), new, &exe, None) else {
         return Ok(());
     };
-    let restored = match fs::symlink_metadata(&exe) {
-        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
-        Err(_) => rename(&backup, &exe),
-    };
-    let Err(restore) = restored else {
+    let Err(restore) = step(&backup, old, &exe, None) else {
         return Err(e);
     };
     let dir = dir.display().to_string();

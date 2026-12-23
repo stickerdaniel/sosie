@@ -69,28 +69,33 @@ param([switch]$NoPath)
     }
   }
 
-  function Publish-File($source, $destination, $sha256) {
+  function Invoke-WhenFree($busy, $step) {
     $sharingViolation = 0x80070020
     $wait = $null
     while ($true) {
       try {
-        if ((Get-Sha256 $source) -ne $sha256) { throw "sosie install: $source changed after its check" }
-        if (Test-RegularFile $destination) {
-          [IO.File]::Replace($source, $destination, [NullString]::Value)
-        } else {
-          [IO.File]::Move($source, $destination)
-        }
-        return
+        return & $step
       } catch [IO.IOException] {
         if ($_.Exception.GetBaseException().HResult -ne $sharingViolation) { throw }
       }
       if (-not $wait) {
         $wait = [Diagnostics.Stopwatch]::StartNew()
-        Write-Host "sosie install: waiting up to 30 seconds for another program to close $source or $destination"
+        Write-Host "sosie install: waiting up to 30 seconds for another program to close $busy"
       } elseif ($wait.Elapsed.TotalSeconds -ge 30) {
-        throw "sosie install: another program still has $source or $destination open. Close that program and retry."
+        throw "sosie install: another program still has $busy open. Close that program and retry."
       }
       Start-Sleep -Milliseconds 100
+    }
+  }
+
+  function Publish-File($source, $destination, $sha256) {
+    Invoke-WhenFree "$source or $destination" {
+      if ((Get-Sha256 $source) -ne $sha256) { throw "sosie install: $source changed after its check" }
+      if (Test-RegularFile $destination) {
+        [IO.File]::Replace($source, $destination, [NullString]::Value)
+      } else {
+        [IO.File]::Move($source, $destination)
+      }
     }
   }
 
@@ -98,7 +103,8 @@ param([switch]$NoPath)
   $installed = Join-Path $dir 'sosie.exe'
   $cache = Join-Path $dir '.sosie.zip'
   $stage = Join-Path $dir ('.sosie-' + [guid]::NewGuid().ToString('N'))
-  $snapshot = "$stage.zip"
+  $previous = "$stage.old.zip"
+  $fresh = "$stage.zip"
   $exe = "$stage.exe"
   $sums = "$stage.txt"
   [IO.Directory]::CreateDirectory($dir) | Out-Null
@@ -122,29 +128,36 @@ param([switch]$NoPath)
     }
     $want = $Matches[1]
 
-    if ($hasCache) { [IO.File]::Copy($cache, $snapshot) }
-    $download = -not $hasCache -or (Get-Sha256 $snapshot) -ne $want
+    $cached = if ($hasCache) {
+      Invoke-WhenFree "$cache or $previous" {
+        [IO.File]::Copy($cache, $previous, $true)
+        Get-Sha256 $previous
+      }
+    }
+    $download = $cached -ne $want
+    $snapshot = if ($download) { $fresh } else { $previous }
     if ($download) {
       if ($env:SOSIE_CACHE_ONLY -eq '1') { throw "sosie install: the cached archive does not match $archive" }
       Write-Host "sosie install: downloading $archive"
       Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $snapshot
-      $got = Get-Sha256 $snapshot
+      $got = Invoke-WhenFree $snapshot { Get-Sha256 $snapshot }
       if ($got -ne $want) {
         throw "sosie install: $archive has SHA-256 $got, SHA256SUMS lists $want"
       }
     }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip = [IO.Compression.ZipFile]::OpenRead($snapshot)
-    try {
-      $programs = @($zip.Entries | Where-Object { $_.FullName -ceq "$name/sosie.exe" })
-      if ($programs.Count -ne 1) { throw "sosie install: expected one $name/sosie.exe in $archive" }
-      [IO.Compression.ZipFileExtensions]::ExtractToFile($programs[0], $exe)
-    } finally {
-      $zip.Dispose()
+    $extracted = Invoke-WhenFree "$snapshot or $exe" {
+      $zip = [IO.Compression.ZipFile]::OpenRead($snapshot)
+      try {
+        $programs = @($zip.Entries | Where-Object { $_.FullName -ceq "$name/sosie.exe" })
+        if ($programs.Count -ne 1) { throw "sosie install: expected one $name/sosie.exe in $archive" }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($programs[0], $exe, $true)
+      } finally {
+        $zip.Dispose()
+      }
+      Get-Sha256 $exe
     }
-
-    $extracted = Get-Sha256 $exe
     $reuse = $hasExe -and (Get-Sha256 $installed) -eq $extracted
     $candidate = if ($reuse) { $installed } else { $exe }
     $output = @(& $candidate --version)
@@ -152,11 +165,20 @@ param([switch]$NoPath)
       throw "sosie install: expected $archive to report sosie $version"
     }
 
-    if ($download) { Publish-File $snapshot $cache $want }
-    if (-not $reuse) { Publish-File $exe $installed $extracted }
+    $restore = $false
+    try {
+      if ($download) {
+        Publish-File $snapshot $cache $want
+        $restore = $hasCache
+      }
+      if (-not $reuse) { Publish-File $exe $installed $extracted }
+      $restore = $false
+    } finally {
+      if ($restore) { Publish-File $previous $cache $cached }
+    }
     try { [IO.File]::Delete((Join-Path $dir '.sosie.old.exe')) } catch {}
   } finally {
-    Remove-Item -LiteralPath $snapshot, $exe, $sums -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $previous, $fresh, $exe, $sums -Force -ErrorAction SilentlyContinue
     $lock.Dispose()
   }
 

@@ -10,7 +10,7 @@ use serde_json::json;
 use sosie_core::chart::NAME_WIDTH;
 use sosie_core::github::{Impact, Instant, Options, Origin, Report, WarningCode};
 use sosie_core::{
-    chart, encode, rasterize, Chart, ChartError, Fonts, Format, LimitError, Limits, Pixmap,
+    chart, encode, rasterize, Chart, ChartError, EncodeError, Fonts, Format, LimitError, Limits,
     RenderError, Theme, WrappedName,
 };
 use sosie_resolve::draw::{self, DrawError, Finding, Layout};
@@ -378,23 +378,43 @@ fn output_paths(prefix: &OsStr, format: Format) -> [PathBuf; 2] {
     })
 }
 
+const THEME_STACK_BYTES: usize = 8 << 20;
+
+fn at_once<T: Send>(draw: impl Fn(Theme) -> T + Sync) -> [T; 2] {
+    std::thread::scope(|s| {
+        let dark = std::thread::Builder::new()
+            .stack_size(THEME_STACK_BYTES)
+            .spawn_scoped(s, || draw(Theme::Dark));
+        let light = draw(Theme::Light);
+        let dark = match dark {
+            Ok(dark) => match dark.join() {
+                Ok(dark) => dark,
+                Err(panic) => std::panic::resume_unwind(panic),
+            },
+            Err(_) => draw(Theme::Dark),
+        };
+        [light, dark]
+    })
+}
+
+type Encoded = Result<Vec<u8>, EncodeError>;
+
 fn write_images(
     paths: [PathBuf; 2],
-    format: Format,
-    pixmaps: [Pixmap; 2],
+    [light, dark]: [Encoded; 2],
     stdout: &mut impl Write,
 ) -> Result<(), Error> {
     let targets = Targets::check(paths)?;
     let paths = targets.paths();
-    let [light, dark] = std::array::from_fn(|i| {
-        encode(&pixmaps[i], format).map_err(|e| match e {
-            e @ sosie_core::EncodeError::TooLarge { .. } => {
-                failure(shown(&paths[i]), format!("{e}; PNG has no such limit"))
+    let written = |image: Encoded, path: &Path| {
+        image.map_err(|e| match e {
+            e @ EncodeError::TooLarge { .. } => {
+                failure(shown(path), format!("{e}; PNG has no such limit"))
             }
-            e => failure(shown(&paths[i]), e),
+            e => failure(shown(path), e),
         })
-    });
-    let bytes = [light?, dark?];
+    };
+    let bytes = [written(light, &paths[0])?, written(dark, &paths[1])?];
     let stale = targets.write(
         bytes.each_ref().map(Vec::as_slice),
         |from: &Path, to: &Path| std::fs::rename(from, to),
@@ -419,20 +439,19 @@ fn chart_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> R
     let parsed = input::parse(&json).map_err(|why| input(&name, why))?;
     let chart = Chart::new(parsed.title, parsed.metrics).map_err(|e| input(&name, e))?;
     let fonts = Fonts::new();
-    let draw = |theme: Theme| -> Result<(Pixmap, Vec<WrappedName>), Error> {
+    let [light, dark] = at_once(|theme| -> Result<(Encoded, Vec<WrappedName>), Error> {
         let rendered = chart::render(&fonts, &chart, theme, width).map_err(|e| match e {
             ChartError::Width { .. } => input("--width", e),
             e => input(&name, e),
         })?;
         let pixmap = rasterize(&fonts, &rendered.list, 2.0, &Default::default())
             .map_err(|e| input(&name, e))?;
-        Ok((pixmap, rendered.wrapped))
-    };
-    let (light, wrapped) = draw(Theme::Light)?;
-    let (dark, _) = draw(Theme::Dark)?;
+        Ok((encode(&pixmap, format), rendered.wrapped))
+    });
+    let (light, wrapped) = light?;
+    let (dark, _) = dark?;
     write_images(
         output_paths(&p.positionals[1], format),
-        format,
         [light, dark],
         stdout,
     )?;
@@ -524,19 +543,23 @@ fn draw_pair(
     stdout: &mut impl Write,
 ) -> Result<Status, Error> {
     let s = surface(resolved, name, light_opts)?;
-    let draw = |opts: &Options| -> Result<(Pixmap, Layout), Error> {
-        let layout = lay_out(&s, opts)?;
-        let pixmap =
-            rasterize(&s.fonts, &layout.list, opts.dpr, &opts.limits).map_err(|e| match e {
-                RenderError::Limit(l) => limit(&l, &s.name),
-                e => input(&s.name, e),
-            })?;
-        Ok((pixmap, layout))
-    };
-    let (light, light_layout) = draw(light_opts)?;
-    let (dark, dark_layout) = draw(dark_opts)?;
-    write_images(paths, format, [light, dark], stdout)?;
-    let found = paired_findings(&s.resolved, &light_layout.report, &dark_layout.report);
+    let [light, dark] = at_once(|theme| -> Result<(Encoded, Report), Error> {
+        let opts = match theme {
+            Theme::Light => light_opts,
+            Theme::Dark => dark_opts,
+        };
+        let Layout { list, report } = lay_out(&s, opts)?;
+        let pixmap = rasterize(&s.fonts, &list, opts.dpr, &opts.limits).map_err(|e| match e {
+            RenderError::Limit(l) => limit(&l, &s.name),
+            e => input(&s.name, e),
+        })?;
+        drop(list);
+        Ok((encode(&pixmap, format), report))
+    });
+    let (light, light_report) = light?;
+    let (dark, dark_report) = dark?;
+    write_images(paths, [light, dark], stdout)?;
+    let found = paired_findings(&s.resolved, &light_report, &dark_report);
     let mut stderr = io::stderr().lock();
     for f in &found {
         let _ = writeln!(stderr, "sosie: warning: {}", shown_finding(f));
@@ -870,4 +893,26 @@ fn private_dir(dir: &Path) -> io::Result<()> {
 #[cfg(not(unix))]
 fn private_dir(dir: &Path) -> io::Result<()> {
     std::fs::create_dir(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Condvar, Mutex};
+    use std::time::Duration;
+
+    #[test]
+    fn each_theme_is_drawn_while_the_other_one_is() {
+        let (drawing, joined) = (Mutex::new(0), Condvar::new());
+        let met = at_once(|_| {
+            let mut drawing = drawing.lock().unwrap();
+            *drawing += 1;
+            joined.notify_all();
+            let (drawing, _) = joined
+                .wait_timeout_while(drawing, Duration::from_secs(10), |n| *n < 2)
+                .unwrap();
+            *drawing == 2
+        });
+        assert_eq!(met, [true, true]);
+    }
 }

@@ -258,6 +258,80 @@ fn render_and_explain_label_only_the_glyph_counts_that_differ_by_theme() {
     }
 }
 
+fn tall(light: usize, dark: usize) -> Value {
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+    let loaded = json!({ "state": "loaded", "bytes": png });
+    let missing = json!({ "state": "unfetched" });
+    let picture = |theme: &str, words: usize| {
+        format!(
+            r#"<themed-picture><picture><source media="(prefers-color-scheme: dark)" srcset="https://example.com/{theme}-dark.png"><img src="https://example.com/{theme}-light.png" alt="{}"></picture></themed-picture>"#,
+            "tall ".repeat(words)
+        )
+    };
+    let mut input = markdown(&format!(
+        "<p>{}{}</p>",
+        picture("light", light),
+        picture("dark", dark)
+    ));
+    input["media"] = json!({
+        "https://example.com/light-light.png": missing,
+        "https://example.com/light-dark.png": loaded,
+        "https://example.com/dark-light.png": loaded,
+        "https://example.com/dark-dark.png": missing
+    });
+    input
+}
+
+const NARROW: [&str; 4] = ["--width", "200", "--dpr", "1"];
+
+#[test]
+fn a_picture_that_loads_in_one_theme_gives_each_image_its_own_height() {
+    let dir = scratch("themed-height");
+    for (light, dark) in [(60, 1), (1, 60)] {
+        let input = tall(light, dark);
+        let args = [&NARROW[..], &["--format", "png"]].concat();
+        assert_eq!(render(&dir, &input, &args).status.code(), Some(3));
+        let out = run(&dir, &[&["explain", "in.json"][..], &NARROW].concat(), b"");
+        let themes = serde_json::from_slice::<Value>(&out.stdout).unwrap()["themes"].take();
+        let height = |theme: &str| {
+            let png = fs::read(dir.join(format!("out-{theme}.png"))).unwrap();
+            let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
+            assert_eq!(themes[theme]["pixels"][1].as_f64(), Some(f64::from(height)));
+            height
+        };
+        assert_eq!(height("light") > height("dark"), light > dark);
+        assert_ne!(height("light"), height("dark"));
+    }
+}
+
+#[test]
+fn of_two_failed_themes_the_error_is_the_first_of_drawing_target_and_encoding() {
+    let dir = scratch("themed-errors");
+    fs::create_dir(dir.join("taken-dark.webp")).unwrap();
+    let drawing = |px: u32| {
+        format!("sosie: in.json: output-too-large: output height {px} px exceeds 32768 px\n")
+    };
+    let encoding = |theme: &str| {
+        format!("sosie: out-{theme}.webp: WebP allows at most 16383 px per side, the pixmap is 200 by 31500 px; PNG has no such limit\n")
+    };
+    let taken = "sosie: taken-dark.webp: exists and is not a regular file\n".to_string();
+    for (light, dark, prefix, code, error) in [
+        (13_000, 14_000, "taken", 2, drawing(34_125)),
+        (12_000, 13_000, "taken", 2, drawing(34_125)),
+        (12_000, 12_000, "taken", 1, taken),
+        (12_000, 12_000, "out", 1, encoding("light")),
+        (1, 12_000, "out", 1, encoding("dark")),
+    ] {
+        write(&dir, "in.json", &tall(light, dark));
+        let args = [&["render", "in.json", prefix][..], &NARROW].concat();
+        let out = run(&dir, &args, b"");
+        assert_eq!(text(&out.stderr), error, "{light} and {dark} words");
+        assert_eq!(out.status.code(), Some(code), "{light} and {dark} words");
+        assert_eq!(text(&out.stdout), "");
+        assert!(!dir.join("out-light.webp").exists());
+    }
+}
+
 #[test]
 fn legacy_inline_tags_render_with_status_0() {
     let dir = scratch("legacy");

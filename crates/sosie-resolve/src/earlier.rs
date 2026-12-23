@@ -14,7 +14,7 @@ const REACTIONS: &str = "query($id:ID!){node(id:$id){...on PullRequestReview{las
 
 const EDITOR: &str = "query($id:ID!){node(id:$id){...on IssueComment{editor{login}}}}";
 
-fn graphql(session: &Session<'_>, query: &Value) -> Result<Option<Value>, ResolveError> {
+pub(crate) fn graphql(session: &Session<'_>, query: &Value) -> Result<Option<Value>, ResolveError> {
     let url = format!("{API}/graphql");
     let answer = match session.post(url.clone(), query) {
         Ok(answer) => answer,

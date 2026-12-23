@@ -51,7 +51,7 @@ pub fn sources(body_html: &str, max_depth: usize) -> Vec<String> {
         .collect()
 }
 
-fn hidden(tree: &html::Tree, id: html::NodeId) -> bool {
+pub(super) fn hidden(tree: &html::Tree, id: html::NodeId) -> bool {
     let mut child = id;
     while let Some(parent) = tree.parent(child) {
         if tree.name(parent) == Some("details")

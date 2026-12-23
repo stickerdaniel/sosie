@@ -877,7 +877,8 @@ impl<'b, 'a> Breaker<'b, 'a> {
         let ri = self.add(ii, it.b);
         let w = self.rel(it.a, it.b);
         self.res[ri].w = w;
-        self.res[ri].cba = self.auto_wrap;
+        let glued = self.p.styles[it.span].atom.is_some_and(|(_, b)| b.glued);
+        self.res[ri].cba = self.auto_wrap && !glued;
         self.res[ri].lb = true;
         self.position += w;
         self.leading = false;

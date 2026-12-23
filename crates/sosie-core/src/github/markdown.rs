@@ -471,6 +471,12 @@ struct Picture {
     cell: Option<CellPicture>,
 }
 
+struct StateIcon {
+    at: usize,
+    paths: Vec<&'static str>,
+    color: Rgba,
+}
+
 struct CellPicture {
     id: NodeId,
     natural: Intrinsic,
@@ -498,6 +504,7 @@ struct Para {
     deco: Vec<Deco>,
     checks: Vec<(usize, bool)>,
     images: Vec<Picture>,
+    states: Vec<StateIcon>,
     generated: Vec<usize>,
 }
 
@@ -951,6 +958,7 @@ const ALERT_TITLE_LINE_HEIGHT: f32 = 1.0;
 const ALERT_ICON: f32 = 16.0;
 const ALERT_ICON_GAP: f32 = 8.0;
 const OCTICON_BOX: f32 = 16.0;
+const STATE_ICON_GAP: f32 = 4.0;
 
 const COPY_BUTTON: [f32; 2] = [34.0, 35.0];
 const COPY_BUTTON_MARGIN: f32 = 8.0;
@@ -1556,6 +1564,7 @@ impl<'a> Engine<'a> {
             margin_right: side + floor64(DISCLOSURE_GAP * ctx.size),
             margin_bottom: 0.0,
             rise: 0.0,
+            glued: false,
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
@@ -1689,6 +1698,7 @@ impl<'a> Engine<'a> {
             margin_right: 0.0,
             margin_bottom: r.margin_bottom * s,
             rise: -below,
+            glued: false,
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
@@ -3336,6 +3346,19 @@ impl<'a> Engine<'a> {
                 if self.tree.has_class(id, "issue-keyword") {
                     c.decorations.dotted_border = Some(self.pal.table_border);
                 }
+                if self.surface != Surface::Issue {
+                    if self.tree.has_class(id, "reference") {
+                        c.weight = rules::STRONG_WEIGHT;
+                    }
+                    if self.tree.has_class(id, "issue-shorthand") {
+                        c.weight = 400;
+                        c.color = self.pal.muted;
+                    }
+                }
+            }
+            "svg" if self.is_state_icon(id) => {
+                self.state_icon(id, ctx, para);
+                return;
             }
             "sub" | "sup" => {
                 c.size = ctx.size * SCRIPT_SIZE;
@@ -3365,6 +3388,7 @@ impl<'a> Engine<'a> {
                     margin_right: rules::TASK_NATIVE_MARGIN_RIGHT * ctx.size,
                     margin_bottom,
                     rise: margin_bottom - shift,
+                    glued: false,
                 }));
                 para.deco.push(Deco {
                     decorations: Decorations::default(),
@@ -3573,6 +3597,58 @@ impl<'a> Engine<'a> {
             width: side,
             height: side,
             rise: above - side,
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            offset: ctx.offset,
+        });
+    }
+
+    fn is_state_icon(&self, id: NodeId) -> bool {
+        self.tree
+            .parent(id)
+            .is_some_and(|p| self.tree.has_class(p, "reference"))
+    }
+
+    fn state_icon(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) {
+        self.consume(id, self.tree.parent(id).unwrap_or(Tree::ROOT));
+        let alert = |class: &str| {
+            let found = self.pal.alerts.iter().find(|a| a.class == class);
+            found.map_or(ctx.color, |a| a.title)
+        };
+        let color = if self.tree.has_class(id, "fgColor-open") {
+            alert("markdown-alert-tip")
+        } else if self.tree.has_class(id, "fgColor-done") {
+            alert("markdown-alert-important")
+        } else if self.tree.has_class(id, "fgColor-closed") {
+            alert("markdown-alert-caution")
+        } else {
+            self.pal.muted
+        };
+        let paths = self
+            .descendants(id)
+            .into_iter()
+            .filter_map(|p| self.tree.attr(p, "d"))
+            .filter_map(|d| octicon::IN_BODIES.into_iter().find(|&known| known == d))
+            .collect();
+        let style = self.style(ctx);
+        let face = self
+            .fonts
+            .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
+        let (_, descent) = face.rounded_metrics(ctx.size, self.dpr > 1.0);
+        let side = OCTICON_BOX * self.scale;
+        para.states.push(StateIcon {
+            at: para.inlines.len(),
+            paths,
+            color,
+        });
+        para.inlines.push(Inline::Box(InlineBox {
+            width: side,
+            height: side,
+            margin_right: STATE_ICON_GAP * self.scale,
+            rise: -descent,
+            glued: self.surface != Surface::Issue,
             ..InlineBox::default()
         }));
         para.deco.push(Deco {
@@ -4056,6 +4132,19 @@ impl<'a> Engine<'a> {
                         clip: shape,
                         bitmap,
                     });
+                    continue;
+                }
+                if let Some(icon) = para.states.iter().find(|s| s.at == b.inline) {
+                    let rect = self.snapped(Rect {
+                        x: x + b.x,
+                        y: y + b.y,
+                        w: b.width,
+                        h: b.height,
+                    });
+                    self.items.extend(icon.paths.iter().map(|d| Item::Polygons {
+                        polygons: octicon::polygons(d, rect.w / OCTICON_BOX, rect.x, rect.y),
+                        color: icon.color,
+                    }));
                     continue;
                 }
                 let Some(&(_, checked)) = para.checks.iter().find(|c| c.0 == b.inline) else {

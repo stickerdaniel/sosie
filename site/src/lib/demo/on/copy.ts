@@ -19,6 +19,7 @@ export const WARNING_COPY = {
   "thread-state-unknown": "GitHub told the demo nothing about resolved threads, so every thread is drawn open.",
   "outdated-hunk-partial": "An outdated thread's diff came without its full hunk, so word marks may differ.",
   "reactions-unknown": "GitHub told the demo nothing about the review's reactions, so the review box shows none.",
+  "reference-title-unknown": "GitHub told the demo nothing about a reference in a list, so it shows as a plain number.",
   "overflow-clipped": "Some content was wider than the image and is clipped.",
   "review-summary-derived": "The review summary is rebuilt from its comments.",
   "review-size-unverified": "The review's size could not be checked against GitHub.",
@@ -98,9 +99,14 @@ const warningCopy = (code: string): string => (Object.hasOwn(WARNING_COPY, code)
 export const SIGN_IN_NOTICE = {
   "reactions-unknown": "Sign in to show the review's reactions.",
   "thread-state-unknown": "Sign in to show which threads are resolved.",
+  "reference-title-unknown": "Sign in to show titles for references in a list.",
 } as const satisfies Partial<Record<keyof typeof WARNING_COPY, string>>;
 
 const NEED_SIGN_IN: readonly string[] = Object.keys(SIGN_IN_NOTICE);
+
+const REVIEW_CODES: readonly string[] = ["reactions-unknown", "thread-state-unknown"] satisfies (keyof typeof SIGN_IN_NOTICE)[];
+
+const wholeReview = (codes: readonly string[]): boolean => REVIEW_CODES.every((code) => codes.includes(code));
 
 export const SIGN_IN_WARNING = "Review reactions and resolved threads need a GitHub sign-in. This image shows no review reactions and draws every thread open.";
 
@@ -113,9 +119,9 @@ export const LIMIT_NOTICE = {
 } as const;
 
 export function signInNotice(codes: readonly string[]): string | undefined {
-  const [only, ...more] = new Set(codes.filter((code): code is keyof typeof SIGN_IN_NOTICE => Object.hasOwn(SIGN_IN_NOTICE, code)));
-  if (only === undefined) return undefined;
-  return more.length ? REVIEW_NOTICE : SIGN_IN_NOTICE[only];
+  const merged = wholeReview(codes);
+  const single = Object.entries(SIGN_IN_NOTICE).filter(([code]) => codes.includes(code) && !(merged && REVIEW_CODES.includes(code)));
+  return [...(merged ? [REVIEW_NOTICE] : []), ...single.map(([, text]) => text)].join(" ") || undefined;
 }
 
 export function resetsIn(seconds: number | undefined): string {
@@ -125,10 +131,10 @@ export function resetsIn(seconds: number | undefined): string {
 }
 
 export function warningLines(codes: readonly string[], { signedIn, noticed, narrow }: { signedIn: boolean; noticed: boolean; narrow: boolean }): string[] {
-  const merged = !signedIn && NEED_SIGN_IN.every((code) => codes.includes(code));
+  const merged = !signedIn && wholeReview(codes);
   const line = (code: string) => {
     if (noticed && NEED_SIGN_IN.includes(code)) return undefined;
-    if (merged && NEED_SIGN_IN.includes(code)) return SIGN_IN_WARNING;
+    if (merged && REVIEW_CODES.includes(code)) return SIGN_IN_WARNING;
     return code === "overflow-clipped" && narrow ? `${warningCopy(code)} ${CLIP_HINT}` : warningCopy(code);
   };
   return [...new Set(codes.map(line).filter((text) => text !== undefined))];

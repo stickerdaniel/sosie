@@ -486,6 +486,15 @@ impl Resolved {
         }
     }
 
+    pub(crate) fn cost_mut(&mut self) -> Option<&mut Cost> {
+        match self {
+            Resolved::Markdown(m) => m.resolve.as_mut(),
+            Resolved::Comment(c) => c.resolve.as_mut(),
+            Resolved::Review(r) => r.resolve.as_mut(),
+            Resolved::ReviewComment(r) => r.resolve.as_mut(),
+        }
+    }
+
     pub fn images(&self) -> &Images {
         match self {
             Resolved::Markdown(m) => &m.media,
@@ -514,6 +523,13 @@ impl Resolved {
                 .chain(r.threads.iter_mut().flat_map(Thread::bodies_mut))
                 .collect(),
             Resolved::ReviewComment(r) => r.thread.bodies_mut().collect(),
+        }
+    }
+
+    pub(crate) fn titled_bodies_mut(&mut self) -> Vec<&mut Html> {
+        match self {
+            Resolved::Review(r) => r.threads.iter_mut().flat_map(Thread::bodies_mut).collect(),
+            _ => self.bodies_mut(),
         }
     }
 

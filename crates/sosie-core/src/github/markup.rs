@@ -163,6 +163,8 @@ const INLINE: &[&str] = &[
     "summary",
     "sub",
     "sup",
+    "a.issue-link",
+    REFERENCE,
 ];
 const BREAK: &[&str] = &[
     ROOT,
@@ -239,6 +241,7 @@ const SCRIPT_PARENTS: &[&str] = &[
     "sub",
     "sup",
 ];
+const REFERENCE: &str = "span.reference";
 const PHRASE: &[&str] = &[ROOT, "p", "summary"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
 const ALIGN: &[&str] = &["left", "center", "right"];
@@ -297,6 +300,7 @@ const OCTICON: &[(&str, Value)] = &[
     ("height", Value::Exact(&["16"])),
     ("aria-hidden", Value::Exact(&["true"])),
     ("data-component", Value::Exact(&["Octicon"])),
+    ("title", Value::Text),
     ("data-view-component", Value::Exact(&["true"])),
 ];
 const BLOB: &str = "div.js-suggested-changes-blob";
@@ -451,10 +455,28 @@ const REGISTRY: &[Entry] = &[
     Entry::new(
         "svg.octicon",
         Consumed,
-        &["p.markdown-alert-title", "clipboard-copy"],
+        &["p.markdown-alert-title", "clipboard-copy", REFERENCE],
     )
     .classes(&[
+        "mr-1",
         "mr-2",
+        "octicon-issue-opened",
+        "octicon-issue-closed",
+        "octicon-issue-draft",
+        "octicon-skip",
+        "octicon-git-pull-request",
+        "octicon-git-pull-request-draft",
+        "octicon-git-pull-request-closed",
+        "octicon-git-merge",
+        "octicon-comment-discussion",
+        "open",
+        "draft",
+        "merged",
+        "closed",
+        "fgColor-open",
+        "fgColor-done",
+        "fgColor-closed",
+        "fgColor-muted",
         "octicon-info",
         "octicon-light-bulb",
         "octicon-report",
@@ -468,16 +490,8 @@ const REGISTRY: &[Entry] = &[
         "d-none",
     ])
     .attrs(OCTICON),
-    Entry::new("path", Consumed, &["svg.octicon"]).attrs(&[(
-        "d",
-        Value::Exact(&[
-            octicon::INFO,
-            octicon::LIGHT_BULB,
-            octicon::REPORT,
-            octicon::ALERT,
-            octicon::STOP,
-        ]),
-    )]),
+    Entry::new("path", Consumed, &["svg.octicon"])
+        .attrs(&[("d", Value::Exact(&octicon::IN_BODIES))]),
     Entry::new("div.markdown-alert", Drawn, FLOW)
         .classes(&[
             "markdown-alert-note",
@@ -651,6 +665,7 @@ const REGISTRY: &[Entry] = &[
             "s",
             "strike",
             "a",
+            "a.issue-link",
             "pre",
             "summary",
             "sub",
@@ -698,6 +713,8 @@ const REGISTRY: &[Entry] = &[
             ("data-octo-click", Value::Exact(&["hovercard-link-click"])),
             ("data-octo-dimensions", Value::Exact(&["link_type:self"])),
         ]),
+    Entry::new(REFERENCE, Drawn, INLINE),
+    Entry::new("span.issue-shorthand", Drawn, &["a.issue-link"]),
     Entry::new("a.issue-link", Drawn, INLINE)
         .classes(&["js-issue-link"])
         .attrs(&[
@@ -705,7 +722,7 @@ const REGISTRY: &[Entry] = &[
             ("data-error-text", Value::Text),
             (
                 "data-hovercard-type",
-                Value::Exact(&["issue", "pull_request"]),
+                Value::Exact(&["issue", "pull_request", "discussion"]),
             ),
             ("data-hovercard-url", Value::Url),
             ("data-id", Value::Text),

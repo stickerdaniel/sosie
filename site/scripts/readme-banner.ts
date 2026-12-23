@@ -15,7 +15,7 @@ const BANNER = { width: 830, padding: 2, gap: 12, art: 190 };
 if (!existsSync(join(BUILD, "index.html"))) throw new Error(`${BUILD}: no site build, run bun run build first`);
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--font-render-hinting=none", "--disable-lcd-text"] });
 for (const theme of THEMES) {
   const page = await browser.newPage({ viewport: { width: 1012, height: 900 }, deviceScaleFactor: 3, colorScheme: theme });
   await page.route("**/*", (route) => {

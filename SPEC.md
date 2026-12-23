@@ -144,7 +144,8 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 | Commit links: `a.commit-link` and its `tt` take weight 400 and the link color, also inside `strong` and headings; the `tt` keeps the inline code box, and the link's underline runs under it | source, captured | `.commit-link { font-weight: normal }` on github.com; computed styles on github.com on 2026-12-10 in `tests/fixtures/github/commit-links.json`, which `commit_links_draw_like_github` checks |
 | Permalink snippets: GitHub's `body_html` holds a `div.Box` with the file, the line range, the short SHA and each highlighted line when GitHub expands a link to lines of a file, also in the `POST /markdown` answer, so a render needs no extra call. sosie draws it as GitHub does: 8 px vertical margin, a 1 px `borderColor-default` border with radius 6, a header in `bgColor-muted` with 8 by 16 px padding and a 1 px bottom border, the file link at 12 px weight 600 and the range at 12 px in `fgColor-muted` with the SHA link in mono at 90 % in `fgColor-default`, line height 1.25; one 20 px row per line with a line number column of at least 50 px and 16 px padding, numbers right-aligned in `fgColor-muted`, code at 12 px mono with an 8-space tab, unwrapped and clipped at the box edge with `overflow-clipped` for `table`; a pending list marker sits on the first header line. A box directly in an issue body keeps a 1 px bottom border under the rows with rounded corners; a box in a list, quote or pull request comment ends on its own border, as `.Box-body:last-of-type { margin-bottom: -1px }` makes it 1 px shorter | captured | computed styles and boxes on github.com on 2026-12-12 at 390 and 800 px in light and dark, and a `POST /markdown` answer with the snippet at the start of a list item, in `tests/fixtures/github/permalink-snippet.json`, which `permalink_snippets_draw_like_github` checks |
 | Collapsed sections: `details` is a block with GitHub's 16 px bottom margin. Its first `summary` is drawn first, as a block whose first line starts with Chromium's disclosure marker: a triangle in the summary's color in a box `floor64(0.66 × font size)` wide and tall, the box bottom on the line's baseline, pointing right when closed and down when `open` (at 14 px its ink is 8 × 9.5 px closed and 9.5 × 8.5 px open), then a gap of `floor64(0.4 × font size)` before the text; later lines start at the summary's left edge. A heading `h1` to `h6` in the summary is an inline block in the heading's font and color without border or padding: as wide as its text up to the summary width, with its 24 px top margin and its bottom margin inside the line, and the marker on its last baseline. A heading wider than the space after the marker starts on the next line. An `open` panel draws its other children after the summary in normal flow. A closed panel paints nothing else: like Chromium, sosie lays its content out below the summary for the geometry and adds no height, no paint and no warning for it, and fetches and decodes none of its images | probe, captured | reference probe of a summary at 13 font sizes from 10 to 32 px: text start, marker area and centroid, closed and open; `tests/fixtures/github/details.json` from `tools/oracle/capture-details.sh`: 13 bodies on an issue comment, a pull request comment and a pull request description at 390 and 800 px in both themes, which `details_panels_draw_like_github` checks; the `f05-details` page capture |
-| Code blocks: a `pre` in a `div.highlight` is at least 52 px tall, because GitHub's page adds a copy button after it; any other `pre` has no minimum height, so an empty one is 32 px and one line at 14 px is 49.25 px. Each newline ends a line, including a blank one, without adding width. Both `line\n\n` and `\n\n` are 66.5 px tall at 14 px. Outside a `div.highlight`, GitHub adds a scrolling `snippet-clipboard-content` wrapper when `code` is the only element child of `pre`. A newline after `</code>` does not count as an element. The 16 px bottom margin stays inside that block, even at the end of a list item or quote. Before a heading, those 16 px add to the heading's 24 px top margin. A `pre` without a wrapper follows normal block margin rules | source, captured | github.com `repository-*.css`, `.markdown-body .highlight pre:has(+.zeroclipboard-container){min-height:52px}`; `tests/fixtures/github/code-blocks.json` from `tools/oracle/capture-code-blocks.sh`: 15 bodies in their posted form on an issue comment, a pull request comment and a pull request description at 390 and 800 px in both themes, which `code_blocks_draw_like_the_posted_comment_from_either_origin` checks with the posted body and the `POST /markdown` answer |
+| Code blocks: a `pre` in a `div.highlight` is at least 52 px tall, because GitHub's page adds a copy button after it; any other `pre` has no minimum height, so an empty one is 32 px and one line at 14 px is 49.25 px. Each newline ends a line, including a blank one, without adding width. Both `line\n\n` and `\n\n` are 66.5 px tall at 14 px. Outside a `div.highlight`, GitHub adds a scrolling `snippet-clipboard-content` wrapper when `code` is the only element child of `pre`. A newline after `</code>` does not count as an element. The 16 px bottom margin stays inside that block, even at the end of a list item or quote. Before a heading, those 16 px add to the heading's 24 px top margin. A `pre` without a wrapper follows normal block margin rules | source, captured | github.com `repository-*.css`, `.markdown-body .highlight pre:has(+.zeroclipboard-container){min-height:52px}`; `tests/fixtures/github/code-blocks.json` from `tools/oracle/capture-code-blocks.sh`: 24 bodies in their posted form on an issue comment, a pull request comment and a pull request description at 390 and 800 px in both themes, which `code_blocks_draw_like_the_posted_comment_from_either_origin` checks with the posted body and the `POST /markdown` answer |
+| Copy button: GitHub's page script adds a copy button to each `div.highlight` and `div.snippet-clipboard-content` and shows it logged out and without hover. `body_html` and the `POST /markdown` answer hold no button, so sosie draws one on each block that has a wrapper on the page, for either origin. The button is 34 × 35 px and sits 8 px from the top and right edges of the block, with a 1 px `button-default-borderColor-rest` border, a radius of 6 px, a `button-default-bgColor-rest` fill and the 16 px `copy` octicon in `fgColor-muted` at (9, 9). The fill is opaque and covers the code under it. A block narrower than 42 px in a table cell cuts off the button's left side, and a clipped table cuts it at the table's right edge. A `pre` without a wrapper, a closed `details` panel, a permalink snippet, a diff row and a suggested change have no button | source, captured | github.com `core-fd2d5e6207800fa9.js` and the template `snippet-clipboard-copy-button` on 2026-12-23; the `buttons` of `tests/fixtures/github/code-blocks.json`, which `code_blocks_draw_like_the_posted_comment_from_either_origin` checks; the `clipboard-copy` boxes in the PNGs of the page captures, which `page_fixtures_within_the_gates` checks; `a_copy_button_stays_inside_its_block_and_table` checks the two cuts |
 
 ## GitHub comment
 
@@ -216,7 +217,7 @@ sosie draws the comment box with its header, avatar, author, relative time and b
 - `div.markdown-alert`: alerts; the page captures cover the note kind, and a raster test checks the border color, octicon and title color of all five kinds against github.com
 - `table`, `th` and `td`: tables with aligned columns, inline content in cells, wrapped and clipped columns, also inside lists and quotes
 - `hr`: horizontal rules
-- `pre` and `div.highlight`: code blocks with GitHub's syntax colors
+- `pre` and `div.highlight`: code blocks with GitHub's syntax colors and copy button
 - `details` and `summary`: collapsed sections in their initial state, closed or open, also nested, in lists and quotes, with inline formatting or a heading in the summary
 - `one-line`, `multi-line` and `across-deleted`: suggested changes on one line, on several lines and across a deleted line
 - `file-one` and `file-three`: suggested changes in a comment on a whole file
@@ -464,8 +465,8 @@ The 112 parity fixtures in 4 variants give 448 captures. A capture passes when i
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 224 | 0.2709 / 1.1862 % | 0.9905 % (dark-390/m47-link-code) |
-| light | 224 | 0.2591 / 1.6311 % | 1.0156 % (light-390/m47-link-code) |
+| dark | 224 | 0.2700 / 1.1826 % | 0.9905 % (dark-390/m47-link-code) |
+| light | 224 | 0.2583 / 1.6274 % | 1.0156 % (light-390/m47-link-code) |
 
 All 448 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
@@ -473,18 +474,20 @@ The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 
 
 The 48 drawn images in the image captures each have the box Chromium gives them, within 0.5 px per edge. In each image box, at most 2 % of the device pixels differ by more than 8 levels; the worst is 1.69 % (light-800/i10-emoji-image#0). Chromium samples a scaled image from the half-size level that still covers the drawn size, bilinearly, and sosie keeps that level, within the 64 MiB a render retains.
 
+The masks leave the copy buttons out of these ratios, so the same PNGs give each button a check of its own. The 68 copy buttons in the captures each have the box Chromium gives them, within 0.5 px per edge. In each button's box plus 1 px on each side, at most 1 % of the device pixels differ by more than 8 levels; the worst is 0.69 % (light-800/m43-pre-long-line#0), at the code cut off by the button's edges.
+
 ### Comment pages
 
 The 54 comments in 4 variants give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body marked as `POST /markdown` output (`markdown-endpoint`): 432 captures. A capture passes when the surface width and the header and body edges are within 0.5 px, the surface height within 1 px, the author and time label x within 0.5 px and their widths within 4/64 px, the body's line breaks, line widths and block edges pass the Markdown page gates, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. A pool is one origin in one theme over both pages and widths, with budget B.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 108 | 0.1930 / 0.9486 % | 0.4203 % (dark-390/m07-inline-code) |
-| posted light | 108 | 0.1849 / 1.2159 % | 0.3907 % (light-390/m07-inline-code) |
-| markdown-endpoint dark | 108 | 0.1930 / 0.9486 % | 0.4203 % (dark-390/m07-inline-code) |
-| markdown-endpoint light | 108 | 0.1849 / 1.2159 % | 0.3907 % (light-390/m07-inline-code) |
+| posted dark | 108 | 0.1927 / 0.9469 % | 0.4203 % (dark-390/m07-inline-code) |
+| posted light | 108 | 0.1846 / 1.2142 % | 0.3907 % (light-390/m07-inline-code) |
+| markdown-endpoint dark | 108 | 0.1927 / 0.9469 % | 0.4203 % (dark-390/m07-inline-code) |
+| markdown-endpoint light | 108 | 0.1846 / 1.2142 % | 0.3907 % (light-390/m07-inline-code) |
 
-All 432 captures pass every geometry gate. The largest masked share is 3.02 %.
+All 432 captures pass every geometry gate. The largest masked share is 3.02 %. The copy button check of the Markdown pages covers the 28 buttons of these captures from both origins; the worst is 0.41 % (markdown-endpoint/light-800/m37-go#0). The review captures have no mask over the copy button of `r4-fenced-body`, so its pixels count in the review pools.
 
 ### Review pages
 
@@ -492,14 +495,14 @@ The 51 parity threads and the 3 whole reviews whose threads are all in the parit
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.2829 / 1.1992 % | 1.4250 % (dark-390/r4-fenced-body) |
-| posted thread light | 102 | 0.2553 / 1.3105 % | 0.4821 % (light-390/r3-no-newline) |
-| posted review dark | 6 | 0.3018 / 1.1220 % | 0.3511 % (dark-390/review-6147768842) |
-| posted review light | 6 | 0.2606 / 1.2138 % | 0.2812 % (light-390/review-6151527002) |
-| markdown-endpoint thread dark | 102 | 0.2829 / 1.1992 % | 1.4250 % (dark-390/r4-fenced-body) |
-| markdown-endpoint thread light | 102 | 0.2553 / 1.3105 % | 0.4821 % (light-390/r3-no-newline) |
-| markdown-endpoint review dark | 6 | 0.3018 / 1.1220 % | 0.3511 % (dark-390/review-6147768842) |
-| markdown-endpoint review light | 6 | 0.2606 / 1.2138 % | 0.2812 % (light-390/review-6151527002) |
+| posted thread dark | 102 | 0.2670 / 1.1823 % | 0.4875 % (dark-390/r3-no-newline) |
+| posted thread light | 102 | 0.2547 / 1.3069 % | 0.4821 % (light-390/r3-no-newline) |
+| posted review dark | 6 | 0.2506 / 1.0507 % | 0.2691 % (dark-390/review-6147764557) |
+| posted review light | 6 | 0.2350 / 1.1753 % | 0.2617 % (light-390/review-6147764557) |
+| markdown-endpoint thread dark | 102 | 0.2670 / 1.1823 % | 0.4875 % (dark-390/r3-no-newline) |
+| markdown-endpoint thread light | 102 | 0.2547 / 1.3069 % | 0.4821 % (light-390/r3-no-newline) |
+| markdown-endpoint review dark | 6 | 0.2506 / 1.0507 % | 0.2691 % (dark-390/review-6147764557) |
+| markdown-endpoint review light | 6 | 0.2350 / 1.1753 % | 0.2617 % (light-390/review-6147764557) |
 
 `review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.30 to 0.94 % (`r1-deletion`), 0.51 to 3.10 % (`r1-wrap`) and 0.56 to 3.31 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.29 to 0.63 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
 
@@ -509,12 +512,12 @@ Pull request 18 has its own pools, so its captures leave the pools of pull reque
 | --- | --- | --- | --- |
 | posted thread dark | 4 | 0.2453 / 1.1811 % | 0.2830 % (dark-390/t1-task-thread) |
 | posted thread light | 4 | 0.2260 / 1.4725 % | 0.2618 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.5071 / 1.5715 % | 0.5092 % (dark-800/review-6199623565) |
-| posted review light | 2 | 0.4678 / 1.8805 % | 0.4702 % (light-800/review-6199623565) |
+| posted review dark | 2 | 0.4180 / 1.4012 % | 0.4247 % (dark-800/review-6199623565) |
+| posted review light | 2 | 0.3762 / 1.7312 % | 0.3838 % (light-800/review-6199623565) |
 | markdown-endpoint thread dark | 4 | 0.2453 / 1.1811 % | 0.2830 % (dark-390/t1-task-thread) |
 | markdown-endpoint thread light | 4 | 0.2260 / 1.4725 % | 0.2618 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.5071 / 1.5715 % | 0.5092 % (dark-800/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.4678 / 1.8805 % | 0.4702 % (light-800/review-6199623565) |
+| markdown-endpoint review dark | 2 | 0.4180 / 1.4012 % | 0.4247 % (dark-800/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.3762 / 1.7312 % | 0.3838 % (light-800/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

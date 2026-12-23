@@ -45,6 +45,8 @@ pub(crate) struct Palette {
     pub task_check: Rgba,
     pub task_unchecked: Rgba,
     pub task_unchecked_border: Rgba,
+    pub button: Rgba,
+    pub button_border: Rgba,
     pub syntax: &'static [Syntax],
     pub alerts: [Alert; 5],
 }
@@ -164,6 +166,8 @@ pub(crate) const LIGHT: Palette = Palette {
     task_check: Rgba { r: 255, g: 255, b: 255, a: 255 },
     task_unchecked: Rgba { r: 239, g: 242, b: 245, a: 255 },
     task_unchecked_border: Rgba { r: 129, g: 139, b: 152, a: 26 },
+    button: Rgba { r: 246, g: 248, b: 250, a: 255 },
+    button_border: Rgba { r: 209, g: 217, b: 224, a: 255 },
     syntax: &[
         Syntax { class: "pl-c", color: Rgba { r: 89, g: 99, b: 110, a: 255 }, background: None, weight: 400, italic: false, underline: false },
         Syntax { class: "pl-c1", color: Rgba { r: 5, g: 80, b: 174, a: 255 }, background: None, weight: 400, italic: false, underline: false },
@@ -220,6 +224,8 @@ pub(crate) const DARK: Palette = Palette {
     task_check: Rgba { r: 1, g: 4, b: 9, a: 255 },
     task_unchecked: Rgba { r: 33, g: 40, b: 48, a: 255 },
     task_unchecked_border: Rgba { r: 101, g: 108, b: 118, a: 26 },
+    button: Rgba { r: 33, g: 40, b: 48, a: 255 },
+    button_border: Rgba { r: 61, g: 68, b: 77, a: 255 },
     syntax: &[
         Syntax { class: "pl-c", color: Rgba { r: 145, g: 152, b: 161, a: 255 }, background: None, weight: 400, italic: false, underline: false },
         Syntax { class: "pl-c1", color: Rgba { r: 121, g: 192, b: 255, a: 255 }, background: None, weight: 400, italic: false, underline: false },

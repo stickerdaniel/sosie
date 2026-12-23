@@ -79,13 +79,22 @@ function measure() {
   const left = r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft);
   const top = r.top + px(cs.borderTopWidth) + px(cs.paddingTop);
   const f = (v) => +v.toFixed(3);
-  const blocks = [...body.querySelectorAll("p,h3,ul,li,blockquote,pre,div.highlight,details,summary")].map((el) => {
+  const rel = (el) => {
     const q = el.getBoundingClientRect();
-    return { tag: el.tagName.toLowerCase(), x: f(q.left - left), y: f(q.top - top), w: f(q.width), h: f(q.height) };
-  });
-  const buttons = body.querySelectorAll(".zeroclipboard-container").length;
+    return { x: f(q.left - left), y: f(q.top - top), w: f(q.width), h: f(q.height) };
+  };
+  const blocks = [...body.querySelectorAll("p,h3,ul,li,blockquote,pre,div.highlight,table,details,summary")].map((el) => ({ tag: el.tagName.toLowerCase(), ...rel(el) }));
+  const added = body.querySelectorAll(".zeroclipboard-container").length;
+  const buttons = [...body.querySelectorAll("clipboard-copy")]
+    .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .map((el) => {
+      const svg = el.querySelector("svg.octicon-copy");
+      const [box, icon, css] = [rel(el), rel(svg), getComputedStyle(el)];
+      const look = { icon: { ...icon, x: f(icon.x - box.x), y: f(icon.y - box.y) }, background: css.backgroundColor, border: css.borderTopColor, borderWidth: css.borderTopWidth, radius: css.borderTopLeftRadius, iconColor: getComputedStyle(svg).fill };
+      return { box, look };
+    });
   const snippets = body.querySelectorAll("div.highlight > pre, div.snippet-clipboard-content > pre").length;
-  return { dpr: devicePixelRatio, bodyWidth: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), pageY: top + scrollY, buttons, snippets, blocks };
+  return { dpr: devicePixelRatio, bodyWidth: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), pageY: top + scrollY, added, snippets, blocks, buttons };
 }
 
 async function stable(page, target, template) {
@@ -126,10 +135,11 @@ async function captureBatch(browser, url, target, theme, width, cases, label) {
       for (const c of cases) {
         const read = await withPosted(page, c.markdownHtml, (t) => stable(page, target, t));
         if (!read) throw new Error(`${label} ${c.key}: the page kept replacing the body`);
-        const { dpr, buttons, snippets, ...geo } = read;
+        const { dpr, added, snippets, buttons, ...geo } = read;
         if (dpr !== DPR) throw new Error(`${label} ${c.key}: expected DPR ${DPR}, got ${dpr}`);
-        if (buttons !== snippets) throw new Error(`${label} ${c.key}: ${buttons} copy buttons for ${snippets} snippets`);
-        batch.set(c, { ...geo, pageY: +(geo.pageY % 1).toFixed(3) });
+        if (added !== snippets) throw new Error(`${label} ${c.key}: ${added} copy buttons for ${snippets} snippets`);
+        for (const { look } of buttons) if (JSON.stringify((looks[theme] ??= look)) !== JSON.stringify(look)) throw new Error(`${label} ${c.key}: a copy button is ${JSON.stringify(look)}, another ${JSON.stringify(looks[theme])}`);
+        batch.set(c, { ...geo, pageY: +(geo.pageY % 1).toFixed(3), buttons: buttons.map((b) => b.box) });
       }
       if (await markersMatch(page, target)) return batch;
       console.error(`${label}: marker control failed after batch ${attempt}`);
@@ -144,6 +154,7 @@ const fixture = JSON.parse(readFileSync(FIXTURE, "utf8"));
 const pairs = readdirSync(PAIRS)
   .map((name) => JSON.parse(readFileSync(`${PAIRS}/${name}`, "utf8")))
   .filter((p) => p.markdownHtml?.includes("<pre"));
+const looks = {};
 const browser = await launch();
 {
   const { context, page } = await newPage(browser, { width: 800, height: 900, dpr: DPR, theme: "light" });
@@ -170,6 +181,7 @@ for (const [surface, url, target] of SURFACES) {
     }
   }
 }
+fixture.button = looks;
 fixture.browser = browser.version();
 fixture.recorded = new Date().toISOString().slice(0, 10);
 await browser.close();

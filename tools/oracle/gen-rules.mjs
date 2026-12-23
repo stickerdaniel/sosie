@@ -206,6 +206,8 @@ function palette(theme) {
     task_check: ${c("task check::before", "backgroundColor")},
     task_unchecked: ${c("task unchecked", "backgroundColor")},
     task_unchecked_border: ${c("task unchecked", "borderTopColor")},
+    button: ${rgba(hex(t["button-default-bgColor-rest"]))},
+    button_border: ${rgba(hex(t["button-default-borderColor-rest"]))},
     syntax: &[
 ${syntax.join("\n")}
     ],
@@ -278,6 +280,8 @@ pub(crate) struct Palette {
     pub task_check: Rgba,
     pub task_unchecked: Rgba,
     pub task_unchecked_border: Rgba,
+    pub button: Rgba,
+    pub button_border: Rgba,
     pub syntax: &'static [Syntax],
     pub alerts: [Alert; ${ALERTS.length}],
 }

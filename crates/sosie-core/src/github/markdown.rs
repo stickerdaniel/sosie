@@ -211,6 +211,7 @@ pub struct Geometry {
     pub texts: Vec<TextLines>,
     pub checkboxes: Vec<Checkbox>,
     pub images: Vec<Rect>,
+    pub copy_buttons: Vec<Rect>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -322,7 +323,8 @@ pub fn render_markdown_with(
     for c in &mut engine.geometry.checkboxes {
         c.rect.y -= origin;
     }
-    for r in &mut engine.geometry.images {
+    let geometry = &mut engine.geometry;
+    for r in geometry.images.iter_mut().chain(&mut geometry.copy_buttons) {
         r.y -= origin;
     }
     let height = (end - origin).max(1.0 / opts.dpr);
@@ -913,6 +915,13 @@ const ALERT_TITLE_LINE_HEIGHT: f32 = 1.0;
 const ALERT_ICON: f32 = 16.0;
 const ALERT_ICON_GAP: f32 = 8.0;
 const OCTICON_BOX: f32 = 16.0;
+
+const COPY_BUTTON: [f32; 2] = [34.0, 35.0];
+const COPY_BUTTON_MARGIN: f32 = 8.0;
+const COPY_BUTTON_BORDER: f32 = 1.0;
+const COPY_BUTTON_RADIUS: f32 = 6.0;
+const COPY_BUTTON_ICON_INSET: f32 = 9.0;
+
 const MUTED: &str = "var(--bgcolor-muted)";
 
 const DEFAULT_SUMMARY: &str = "Details";
@@ -1640,6 +1649,7 @@ impl<'a> Engine<'a> {
         let items = self.items.len();
         let under = self.under.len();
         let checkboxes = self.geometry.checkboxes.len();
+        let copy_buttons = self.geometry.copy_buttons.len();
         let warnings = self.warnings.clone();
         let clipped = self.clipped;
         let markers = std::mem::take(&mut self.markers);
@@ -1654,6 +1664,7 @@ impl<'a> Engine<'a> {
         self.clipped = clipped;
         self.warnings = warnings;
         self.geometry.checkboxes.truncate(checkboxes);
+        self.geometry.copy_buttons.truncate(copy_buttons);
         self.under.truncate(under);
         self.items.truncate(items);
         result
@@ -1872,6 +1883,9 @@ impl<'a> Engine<'a> {
                 color: self.pal.bg_muted,
             }],
         );
+        if !matches!(kind, Pre::Bare { .. }) {
+            self.copy_button(rect);
+        }
         if clipped > 0 {
             self.clipped += clipped;
             self.warn_clipped("pre");
@@ -1884,6 +1898,54 @@ impl<'a> Engine<'a> {
             Pre::Bare { zero_bottom: false } => (top + height, margin),
         };
         Ok(())
+    }
+
+    fn copy_button(&mut self, block: Rect) {
+        let s = self.scale;
+        let [w, h] = COPY_BUTTON.map(|v| v * s);
+        let margin = COPY_BUTTON_MARGIN * s;
+        let button = Rect {
+            x: block.x + block.w - margin - w,
+            y: block.y + margin,
+            w,
+            h,
+        };
+        self.geometry.copy_buttons.push(button);
+        let rect = self.snapped(button);
+        let left = self.snapped(block).x.max(rect.x);
+        self.items.push(Item::ClipText {
+            rect: Some(Rect {
+                x: left,
+                w: rect.x + rect.w - left,
+                ..rect
+            }),
+        });
+        let border = COPY_BUTTON_BORDER * s;
+        let radius = COPY_BUTTON_RADIUS * s;
+        let inner = Rect {
+            x: rect.x + border,
+            y: rect.y + border,
+            w: rect.w - 2.0 * border,
+            h: rect.h - 2.0 * border,
+        };
+        for (rect, radius, color) in [
+            (rect, radius, self.pal.button_border),
+            (inner, radius - border, self.pal.button),
+        ] {
+            self.items.push(Item::Fill {
+                shape: Shape {
+                    rect,
+                    radii: Radii::all(radius),
+                },
+                color,
+            });
+        }
+        let inset = COPY_BUTTON_ICON_INSET * s;
+        self.items.push(Item::Polygons {
+            polygons: octicon::polygons(octicon::COPY, s, rect.x + inset, rect.y + inset),
+            color: self.pal.muted,
+        });
+        self.items.push(Item::ClipText { rect: None });
     }
 
     fn pre_text(&mut self, id: NodeId, parent: &Ctx) -> (Ctx, Para) {
@@ -2111,6 +2173,7 @@ impl<'a> Engine<'a> {
             texts: self.geometry.texts.len(),
             checkboxes: self.geometry.checkboxes.len(),
             images: self.geometry.images.len(),
+            copy_buttons: self.geometry.copy_buttons.len(),
             waiting: self.waiting.len(),
             clipped: self.clipped,
             next_suggestion: self.next_suggestion,
@@ -2124,6 +2187,7 @@ impl<'a> Engine<'a> {
         self.geometry.texts.truncate(m.texts);
         self.geometry.checkboxes.truncate(m.checkboxes);
         self.geometry.images.truncate(m.images);
+        self.geometry.copy_buttons.truncate(m.copy_buttons);
         self.waiting.truncate(m.waiting);
         self.clipped = m.clipped;
         self.next_suggestion = m.next_suggestion;
@@ -4462,6 +4526,7 @@ struct Mark {
     texts: usize,
     checkboxes: usize,
     images: usize,
+    copy_buttons: usize,
     waiting: usize,
     clipped: usize,
     next_suggestion: usize,

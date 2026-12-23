@@ -1,10 +1,10 @@
 mod common;
 
 use common::gates::{
-    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, SLACK, STRICT_TOLERANCE,
-    SURFACE_HEIGHT, TOLERANCE,
+    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, COPY_BUTTON_PAINT, LINE_WIDTH, MASKED_SHARE, SLACK,
+    STRICT_TOLERANCE, SURFACE_HEIGHT, TOLERANCE,
 };
-use common::{all_fonts, decode_png, json, root, write_report};
+use common::{all_fonts, decode_png, json, outside, root, write_report};
 use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::comment::{badges, box_width, Role};
@@ -17,6 +17,7 @@ const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const MIN_COMMENTS: usize = 30;
 const MIN_PULL_COMMENTS: usize = 8;
+const COPY_BUTTONS: usize = 2 * 28;
 const PAGES: [&str; 8] = [
     "https://github.com/stickerdaniel/sosie-canary/issues/3",
     "https://github.com/stickerdaniel/sosie-canary/issues/4",
@@ -92,6 +93,7 @@ struct TaskBox {
 
 #[derive(Deserialize)]
 struct Mask {
+    sel: String,
     #[serde(flatten)]
     rect: Rect,
 }
@@ -329,6 +331,7 @@ fn page_comments_within_the_gates() {
     let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
     let mut failures: Vec<String> = Vec::new();
     let mut captures_seen = Vec::new();
+    let mut button_paint: Vec<(String, f64)> = Vec::new();
     for variant in VARIANTS {
         for cap in captures(variant) {
             let f = fixture(&cap.key);
@@ -450,6 +453,19 @@ fn page_comments_within_the_gates() {
                         ));
                     }
                 }
+                let copies: Vec<&Rect> = cap
+                    .masks
+                    .iter()
+                    .filter(|m| m.sel == "clipboard-copy")
+                    .map(|m| &m.rect)
+                    .collect();
+                if md.copy_buttons.len() != copies.len() {
+                    failures.push(format!(
+                        "{key}: {} copy buttons against {}",
+                        md.copy_buttons.len(),
+                        copies.len()
+                    ));
+                }
                 if md.blocks.len() != cap.blocks.len() {
                     failures.push(format!(
                         "{key}: {} blocks against {}",
@@ -522,6 +538,12 @@ fn page_comments_within_the_gates() {
                     masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
                 let ratio = gate as f64 / pixels.max(1) as f64;
                 captures_seen.push((key.clone(), ratio));
+                for (i, r) in copies.iter().enumerate() {
+                    let outside = outside([r.x, r.y, r.w, r.h], DPR, w, h);
+                    let (diff, area) =
+                        masked_diff(&pm.rgba, &expected, w, h, &outside, TOLERANCE, 0);
+                    button_paint.push((format!("{key}#{i}"), diff as f64 / area.max(1) as f64));
+                }
                 let pool = pools
                     .entry(format!(
                         "{origin}/comment/{}",
@@ -571,6 +593,20 @@ fn page_comments_within_the_gates() {
     for (k, r) in sorted.iter().take(10) {
         println!("  {k}: {:.4} %", 100.0 * r);
     }
+    println!(
+        "copy button paint: {} buttons, worst {:?}",
+        button_paint.len(),
+        button_paint.iter().max_by(|a, b| a.1.total_cmp(&b.1))
+    );
+    assert_eq!(button_paint.len(), COPY_BUTTONS);
+    let misdrawn: Vec<&(String, f64)> = button_paint
+        .iter()
+        .filter(|(_, share)| *share > COPY_BUTTON_PAINT)
+        .collect();
+    assert!(
+        misdrawn.is_empty(),
+        "copy buttons above {COPY_BUTTON_PAINT}: {misdrawn:#?}"
+    );
     assert!(captures_seen.len() >= 2 * MIN_COMMENTS * VARIANTS.len());
     assert!(
         failures.is_empty(),

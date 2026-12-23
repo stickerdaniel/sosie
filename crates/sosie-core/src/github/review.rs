@@ -634,12 +634,11 @@ impl Ctx<'_> {
             w: (clip_right - x).max(0.0),
             h: text.laid.height.max(ROW),
         };
-        let start = p.items.len();
         p.items.push(Item::ClipText { rect: Some(clip) });
+        let start = p.items.len();
         p.paint_text(text, x, top, None);
-        super::markdown::merge_marks(&mut p.items, start + 1);
+        super::markdown::merge_marks(&mut p.items, start);
         p.items.push(Item::ClipText { rect: None });
-        clip_marks(&mut p.items, start, clip_right);
         p.paint_underlines(text, x, top, CODE_SIZE, underlines, clip_right);
     }
 
@@ -1171,19 +1170,6 @@ struct Group {
     markdown: Geometry,
     end: f32,
     reactions: Option<ReactionGeometry>,
-}
-
-fn clip_marks(items: &mut Vec<Item>, start: usize, right: f32) {
-    let tail: Vec<Item> = items.drain(start..).collect();
-    for mut item in tail {
-        if let Item::TextBackground { x0, x1, .. } = &mut item {
-            if *x0 >= right {
-                continue;
-            }
-            *x1 = x1.min(right);
-        }
-        items.push(item);
-    }
 }
 
 fn decode(

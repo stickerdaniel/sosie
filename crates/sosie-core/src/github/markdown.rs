@@ -9,7 +9,7 @@ use super::skip_ink;
 use super::warning::WarningCode;
 use crate::chart::Theme;
 use crate::color::Rgba;
-use crate::display::{DisplayList, Item, Radii, Rect, Shape};
+use crate::display::{Corner, DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{
@@ -816,13 +816,15 @@ pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
             },
         ) = (items.last_mut(), &item)
         {
-            if *radii != Radii::default()
-                && prev_radii == radii
+            let square =
+                [prev_radii.tr, prev_radii.br, radii.tl, radii.bl] == [Corner::default(); 4];
+            if square
                 && prev_color == color
                 && prev_baseline == baseline
                 && (*prev_x1 - x0).abs() <= 1.0 / 64.0
             {
                 *prev_x1 = *x1;
+                (prev_radii.tr, prev_radii.br) = (radii.tr, radii.br);
                 continue;
             }
         }
@@ -2768,7 +2770,16 @@ impl<'a> Engine<'a> {
             self.text(marker, &ctx, &mut mark);
             let ml = self.lay(&mark, &ctx, cpl, OverflowWrap::Normal)?;
             self.paint(&ml, &mark, code_x + SUGGESTION_MARKER_X * s, y + cpt);
+            self.items.push(Item::ClipText {
+                rect: Some(Rect {
+                    x: code_x,
+                    y,
+                    w: code_w,
+                    h: row_h,
+                }),
+            });
             self.paint_with(&laid, &para, code_x + cpl, y + cpt, true);
+            self.items.push(Item::ClipText { rect: None });
             self.record_lines("td", &laid, code_x + cpl);
             y += row_h;
         }

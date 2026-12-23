@@ -1303,7 +1303,18 @@ impl<'a> Para<'a> {
         if let Some(p) = pos.last_mut() {
             p.1 -= trim;
         }
-        let vpos = self.visual(ls, t, le, (hang_pad, hang_run), (skip, &b.collapsed), &pos);
+        let mut vpos = self.visual(ls, t, le, (hang_pad, hang_run), (skip, &b.collapsed), &pos);
+        let hanging = |k: usize| {
+            let st = &self.styles[self.g[k].span];
+            st.ws == WhiteSpace::PreWrap && st.background.is_some()
+        };
+        let drawn = if !self.rtl_base && (t..le).any(hanging) {
+            let adv = [adv.as_slice(), &self.shape_range(t, le).0].concat();
+            vpos.extend_from_slice(&self.walk(ls, le, &adv).1[t - ls..]);
+            le
+        } else {
+            t
+        };
         let ink: Vec<usize> = (ls..t)
             .filter(|&k| !self.g[k].space && !self.g[k].tab && !self.g[k].cr && !self.g[k].atom)
             .collect();
@@ -1509,7 +1520,7 @@ impl<'a> Para<'a> {
             .peekable();
         let mut segments = Vec::new();
         let mut k = ls;
-        while k < t {
+        while k < drawn {
             let first = &self.g[k];
             let span = first.span;
             let mut gap = first.gap_before;
@@ -1526,11 +1537,12 @@ impl<'a> Para<'a> {
                 gap -= width;
             }
             let s = k;
-            while k < t && self.g[k].span == span {
+            while k < drawn && self.g[k].span == span {
                 k += 1;
             }
             let st = &self.styles[span];
-            let inked = (s..k).filter(|&j| !(self.g[j].nl || self.g[j].cr || self.g[j].atom));
+            let inked =
+                (s..k.min(t)).filter(|&j| !(self.g[j].nl || self.g[j].cr || self.g[j].atom));
             let (x0, x1) = inked.fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), j| {
                 (a.min(vpos[j - ls].0), b.max(vpos[j - ls].1))
             });
@@ -1550,9 +1562,13 @@ impl<'a> Para<'a> {
                     .map(|j| vpos[j - ls].1)
                     .fold(f32::NEG_INFINITY, f32::max)
                     + self.g[k - 1].pad_after;
-                let opens = st.pad == 0.0 || s == 0 || self.g[s - 1].span != span;
+                let joined = |other: usize| {
+                    other == span
+                        || (st.pad == 0.0 && self.styles[other].background == st.background)
+                };
+                let opens = s == 0 || !joined(self.g[s - 1].span);
                 let end = k + usize::from(b.forced && k == le);
-                let closes = st.pad == 0.0 || self.g.get(end).is_none_or(|g| g.span != span);
+                let closes = self.g.get(end).is_none_or(|g| !joined(g.span));
                 let (left, right) = if self.rtl_base {
                     (closes, opens)
                 } else {

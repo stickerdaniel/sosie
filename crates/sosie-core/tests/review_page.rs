@@ -14,7 +14,7 @@ use sosie_core::github::review::{
     render_review, render_thread, DiffRow, Event, Person, Review, Side, Thread,
 };
 use sosie_core::github::{Geometry, Instant, LineBox, Options, Origin};
-use sosie_core::{rasterize, Limits, Rect, Theme};
+use sosie_core::{rasterize, DisplayList, Item, Limits, Rect, Rgba, Theme};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -25,6 +25,10 @@ const LAUNCH: [&str; 3] = ["r1-one-line", "r1-multi-line", "r1-across-deleted"];
 const MIN_THREADS: usize = 40;
 const MIN_REVIEWS: usize = 3;
 const MIN_WRAPPED: usize = 10;
+const MIN_CORNERS: usize = 5_000;
+const MARK_HEIGHT: f32 = 17.0;
+const COLOR_TOLERANCE: u8 = 2;
+const PAST_RADIUS: [i32; 4] = [8, 11, 14, 20];
 const CORPORA: [&str; 2] = ["review", "review-tasks"];
 
 #[derive(Deserialize, Clone, Copy, Debug)]
@@ -615,6 +619,135 @@ fn masked_diff(
     (diff, counted)
 }
 
+fn mark_boxes(list: &DisplayList, dark: bool) -> Vec<[i32; 4]> {
+    let words = match dark {
+        true => [
+            Rgba {
+                r: 46,
+                g: 160,
+                b: 67,
+                a: 102,
+            },
+            Rgba {
+                r: 248,
+                g: 81,
+                b: 73,
+                a: 102,
+            },
+        ],
+        false => [
+            Rgba {
+                r: 172,
+                g: 238,
+                b: 187,
+                a: 255,
+            },
+            Rgba {
+                r: 255,
+                g: 206,
+                b: 203,
+                a: 255,
+            },
+        ],
+    };
+    let mut clip: Option<Rect> = None;
+    let mut boxes = Vec::new();
+    for item in &list.items {
+        let [x0, y0, x1, y1] = match item {
+            Item::ClipText { rect } => {
+                clip = *rect;
+                continue;
+            }
+            Item::TextBackground {
+                x0,
+                x1,
+                baseline,
+                ascent,
+                descent,
+                color,
+                ..
+            } if words.contains(color) => {
+                let base = (baseline * DPR).round();
+                let [top, bottom] = [(base - ascent * DPR).ceil(), (base + descent * DPR).floor()];
+                [(x0 * DPR).round(), top, (x1 * DPR).round(), bottom]
+            }
+            Item::Fill { shape, color } if words.contains(color) && shape.rect.h < MARK_HEIGHT => {
+                let r = shape.rect;
+                [r.x, r.y, r.x + r.w, r.y + r.h].map(|v| (v * DPR).round())
+            }
+            _ => continue,
+        };
+        let right = clip.map_or(x1, |c| x1.min(((c.x + c.w) * DPR).round()));
+        if x0 < right {
+            boxes.push([x0, y0, right, y1].map(|v| v as i32));
+        }
+    }
+    boxes
+}
+
+fn pixel(rgba: &[u8], w: u32, x: i32, y: i32) -> [u8; 3] {
+    let at = ((y * w as i32 + x) * 4) as usize;
+    [rgba[at], rgba[at + 1], rgba[at + 2]]
+}
+
+fn is_square(
+    rgba: &[u8],
+    w: u32,
+    mark: [u8; 3],
+    corner: (i32, i32),
+    inward: (i32, i32),
+) -> Option<bool> {
+    let on = |x: i32, y: i32| {
+        let p = pixel(rgba, w, x, y);
+        p.iter()
+            .zip(mark)
+            .all(|(a, b)| a.abs_diff(b) <= COLOR_TOLERANCE)
+    };
+    let (sx, sy) = inward;
+    let edge = |x: i32, y: i32, along: (i32, i32), out: (i32, i32)| {
+        PAST_RADIUS.iter().any(|d| {
+            let (x, y) = (x + d * along.0, y + d * along.1);
+            on(x, y) && !on(x + out.0, y + out.1)
+        })
+    };
+    [0, -1, 1]
+        .into_iter()
+        .flat_map(|dy| [0, -1, 1].map(|dx| (corner.0 + dx, corner.1 + dy)))
+        .find(|&(x, y)| edge(x, y, (sx, 0), (0, -sy)) && edge(x, y, (0, sy), (-sx, 0)))
+        .map(|(x, y)| on(x, y))
+}
+
+#[derive(Default)]
+struct Corners {
+    same: usize,
+    wrong: Vec<String>,
+    unmatched: Vec<String>,
+}
+
+fn compare_corners(ours: &[u8], theirs: &[u8], w: u32, marks: &[[i32; 4]]) -> Corners {
+    let mut out = Corners::default();
+    for &[x0, y0, x1, y1] in marks {
+        for (corner, inward) in [
+            ((x0, y0), (1, 1)),
+            ((x1 - 1, y0), (-1, 1)),
+            ((x0, y1 - 1), (1, -1)),
+            ((x1 - 1, y1 - 1), (-1, -1)),
+        ] {
+            let mark = pixel(ours, w, corner.0 + PAST_RADIUS[0] * inward.0, corner.1);
+            let [a, b] = [ours, theirs].map(|p| is_square(p, w, mark, corner, inward));
+            match (a, b) {
+                (Some(a), Some(b)) if a == b => out.same += 1,
+                (Some(a), Some(_)) => out.wrong.push(format!(
+                    "mark corner at {corner:?} is {}, GitHub draws the other shape",
+                    if a { "square" } else { "round" }
+                )),
+                _ => out.unmatched.push(format!("{corner:?} {a:?} {b:?}")),
+            }
+        }
+    }
+    out
+}
+
 struct Case {
     key: String,
     kind: String,
@@ -762,6 +895,8 @@ fn review_pages_within_the_gates() {
     let mut fallback: Vec<String> = Vec::new();
     let mut seen: Vec<(String, f64)> = Vec::new();
     let mut pr14 = 0;
+    let mut corners = 0;
+    let mut unmatched = Vec::new();
     let mut classes = Classes::default();
     for variant in VARIANTS {
         for cap in captures(variant) {
@@ -991,6 +1126,11 @@ fn review_pages_within_the_gates() {
                     }
                     continue;
                 }
+                let marks = mark_boxes(&list, variant.starts_with("dark"));
+                let shapes = compare_corners(&pm.rgba, &expected, w, &marks);
+                corners += shapes.same;
+                geometry.extend(shapes.wrong);
+                unmatched.extend(shapes.unmatched.into_iter().map(|m| format!("{key}: {m}")));
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
                 seen.push((key.clone(), ratio));
                 if cap.corpus == "review" {
@@ -1049,6 +1189,12 @@ fn review_pages_within_the_gates() {
         .filter(|(_, r)| *r > CAPTURE_LIMIT)
         .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
         .collect();
+    println!("word mark corners: {corners}");
+    for m in &unmatched {
+        println!("  no corner {m}");
+    }
+    assert!(corners >= MIN_CORNERS, "{corners} word mark corners");
+    assert_eq!(unmatched.len(), 0, "word mark corners without a match");
     assert!(pr14 >= 2 * MIN_THREADS * VARIANTS.len());
     assert_eq!(
         classes.syntax, classes.rows,

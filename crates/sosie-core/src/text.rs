@@ -62,6 +62,14 @@ pub struct TextStyle {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum BoxAlign {
+    #[default]
+    Bottom,
+    Middle,
+    LineTop,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct InlineBox {
     pub width: f32,
     pub height: f32,
@@ -69,7 +77,17 @@ pub struct InlineBox {
     pub margin_right: f32,
     pub margin_bottom: f32,
     pub rise: f32,
+    pub align: BoxAlign,
     pub glued: bool,
+}
+
+impl InlineBox {
+    fn raised(&self) -> f32 {
+        match self.align {
+            BoxAlign::Bottom | BoxAlign::LineTop => self.rise,
+            BoxAlign::Middle => self.rise - floor64(self.height / 2.0),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1342,6 +1360,7 @@ impl<'a> Para<'a> {
         };
         let (mut above, mut below) = self.strut;
         let mut prev = None;
+        let mut tallest = 0.0f32;
         let graphemes = (ls..le).map(|k| self.g[k].span);
         for span in graphemes.chain(spans.iter().copied()) {
             if prev == Some(span) {
@@ -1350,7 +1369,14 @@ impl<'a> Para<'a> {
             prev = Some(span);
             let st = &self.styles[span];
             let (a, b) = match st.atom {
-                Some((_, bx)) => (bx.height + bx.rise, (bx.margin_bottom - bx.rise).max(0.0)),
+                Some((_, bx)) if bx.align == BoxAlign::LineTop => {
+                    tallest = tallest.max(bx.height + bx.margin_bottom);
+                    continue;
+                }
+                Some((_, bx)) => {
+                    let rise = bx.raised();
+                    (bx.height + rise, (bx.margin_bottom - rise).max(0.0))
+                }
                 None => half_leading(
                     self.fonts,
                     st.primary,
@@ -1362,6 +1388,7 @@ impl<'a> Para<'a> {
             above = above.max(a);
             below = below.max(b);
         }
+        below = below.max(tallest - above);
         if let Some(last) = trims.last_mut() {
             if self.g[t - 1].level % 2 == 1 {
                 last.0 += trim;
@@ -1394,7 +1421,10 @@ impl<'a> Para<'a> {
                     inline,
                     at: first.start,
                     x: shift + vpos[a - ls].0 + bx.margin_left,
-                    y: top + above - bx.rise - bx.height,
+                    y: match bx.align {
+                        BoxAlign::LineTop => top,
+                        _ => top + above - bx.raised() - bx.height,
+                    },
                     width: bx.width,
                     height: bx.height,
                 });

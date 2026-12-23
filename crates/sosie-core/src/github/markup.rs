@@ -317,6 +317,7 @@ const IMAGE: &[(&str, Value)] = &[
     ("title", Value::Text),
     ("data-canonical-src", Value::Url),
     ("data-animated-image", Value::Flag),
+    ("align", Value::Exact(&["top", "middle", "absmiddle"])),
     ("width", Value::Integer),
     ("height", Value::Integer),
     (
@@ -749,7 +750,7 @@ const REGISTRY: &[Entry] = &[
         )
         .classes(&["x", "x-first", "x-last"])
     },
-    Entry::new("img", MEDIA, &["a", "picture"])
+    Entry::new("img", MEDIA, &["a", "sup", "picture"])
         .classes(&["js-gh-image-fallback"])
         .attrs(IMAGE),
     Entry::new("img.emoji", MEDIA, INLINE).attrs(&[
@@ -763,7 +764,18 @@ const REGISTRY: &[Entry] = &[
     Entry::new(
         "themed-picture",
         MEDIA,
-        &[ROOT, "p", "blockquote", "td", "th"],
+        &[
+            ROOT,
+            "p",
+            "h2",
+            "h3",
+            "blockquote",
+            "td",
+            "th",
+            "a",
+            "strong",
+            "sup",
+        ],
     )
     .attrs(&[("data-catalyst-inline", Value::Exact(&["true"]))]),
     Entry::new("picture", MEDIA, &["themed-picture"]),

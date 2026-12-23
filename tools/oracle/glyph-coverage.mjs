@@ -18,7 +18,7 @@ const GLYPHS = [
   ["sans", "600", "−"],
   ["sans", "700", "−"],
 ];
-const FALLBACK = ["−", "→", "●", "├", "►", "漢", "لا", "ש", "Հ", "ক্ষ", "हिं", "ქ", "ខ្មែ", "ທີ່", "கொ", "ที่", "⬡"];
+const TEXT = ["o", "S", "8", "g", "○", "あ", "−", "→", "●", "├", "►", "漢", "لا", "ש", "Հ", "ক্ষ", "हिं", "ქ", "ខ្មែ", "ທີ່", "கொ", "ที่", "⬡"];
 const STYLES = ["400", "600", "italic 400", "italic 700"];
 
 const [output] = process.argv.slice(2);
@@ -27,7 +27,7 @@ if (!output) {
   process.exit(2);
 }
 const rects = GLYPHS.flatMap(([stack, style, glyphs]) => [...glyphs].flatMap((glyph) => SIZES.map((size) => ({ stack, style, glyph, size }))));
-const styled = STYLES.flatMap((style) => FALLBACK.map((glyph) => ({ stack: "sans", style, glyph, size: 14 })));
+const styled = STYLES.flatMap((style) => TEXT.map((glyph) => ({ stack: "sans", style, glyph, size: 14 })));
 const browser = await launch();
 const rows = [];
 for (const dpr of DPRS) {

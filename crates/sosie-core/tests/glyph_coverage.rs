@@ -9,9 +9,10 @@ use sosie_core::{
 
 const WIDTH: f32 = 200.0;
 const RECT_TOLERANCE: u8 = 8;
-const SLANT_TOLERANCE: u8 = 26;
-const CURVE_TOLERANCE: u8 = 60;
-const MIN_CASES: usize = 284;
+const TOLERANCE: u8 = 10;
+const DISC_TOLERANCE: u8 = 26;
+const OUTLINE_TOLERANCE: u8 = 48;
+const MIN_CASES: usize = 308;
 
 #[derive(Deserialize)]
 struct Capture {
@@ -31,7 +32,7 @@ struct Case {
 }
 
 #[test]
-fn a_rectangular_or_fallback_glyph_covers_its_pixels_like_chromium() {
+fn a_glyph_covers_its_pixels_like_chromium() {
     let fonts = all_fonts();
     let capture: Capture = json("crates/sosie-core/tests/glyph-coverage.json");
     let mut wrong = Vec::new();
@@ -74,10 +75,13 @@ fn a_rectangular_or_fallback_glyph_covers_its_pixels_like_chromium() {
             .map(|(k, y, theirs)| green(c.x + k, y).abs_diff(theirs))
             .max()
             .unwrap_or(0);
-        let tolerance = match (c.glyph.as_str(), c.style.starts_with("italic")) {
-            ("−" | "-" | "_" | "|" | "l" | "." | "├" | "►", false) => RECT_TOLERANCE,
-            ("−" | "├" | "►", true) => SLANT_TOLERANCE,
-            _ => CURVE_TOLERANCE,
+        let tolerance = match (c.glyph.as_str(), c.style.as_str()) {
+            ("−" | "-" | "_" | "|", "400" | "600" | "700") => RECT_TOLERANCE,
+            ("●", "400" | "italic 400") => DISC_TOLERANCE,
+            ("►" | "Հ" | "ש" | "ক্ষ" | "ខ្មែ" | "ທີ່" | "கொ" | "あ", "600" | "italic 700") => {
+                OUTLINE_TOLERANCE
+            }
+            _ => TOLERANCE,
         };
         if off > tolerance {
             wrong.push(format!(

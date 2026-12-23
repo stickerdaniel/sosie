@@ -46,10 +46,8 @@ Adapted
                         device size checked against Limits before allocation,
                         and a clipped fill that multiplies the fill's coverage
                         mask with its clip's coverage mask, written for sosie
-  paint/glyph.rs        from paint/glyph.rs, outline y snapped to 1/4 px,
-                        quadratics chopped at y extrema and flattened with
-                        Skia subdivision counts, embedded Skia mask gamma
-                        tables
+  paint/glyph.rs        from paint/glyph.rs, outlines flattened by
+                        paint/curve.rs, embedded Skia mask gamma tables
   paint/shapes.rs       from paint/shapes.rs, squircles removed
 
 html5ever
@@ -122,10 +120,12 @@ https://github.com/primer/octicons, build/data.json, unchanged. Its license:
 
 Skia
 
-paint/glyph.rs follows Skia's quadratic subdivision (cheap_distance and
-diff_to_shift in src/core/SkEdge.cpp). The code was ported from the Rust
-port of those two functions in tiny-skia 0.11.4, src/edge.rs (crates.io),
-and keeps their integer arithmetic with accuracy shift 2.
+paint/curve.rs is a port of SkAnalyticQuadraticEdge and
+SkAnalyticCubicEdge in src/core/SkAnalyticEdge.cpp, of SkQuadraticEdge and
+SkCubicEdge in src/core/SkEdge.cpp, and of the cuts at y extrema in
+src/core/SkGeometry.cpp, read at Skia revision 5eefbe51. It keeps their
+integer arithmetic with accuracy shift 2 and returns lines in place of
+edges.
 
 paint/glyph.rs covers a rectangular glyph as try_blit_fat_anti_rect in
 src/core/SkScan_AAAPath.cpp and blitFatAntiRect in src/core/SkBlitter.cpp

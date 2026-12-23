@@ -1,6 +1,7 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
 mod coverage;
+mod curve;
 mod emoji;
 mod encode;
 mod glyph;

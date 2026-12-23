@@ -17,7 +17,7 @@ use sosie_core::github::comment::badges;
 use sosie_core::github::Instant;
 use sosie_core::github::WarningCode;
 use sosie_core::{LimitError, Limits};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 pub use url::{resolve_url, resolve_url_with_media, Item, Repo, Target};
 
@@ -103,6 +103,31 @@ pub trait Fetch {
 
     fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
         requests.iter().map(|r| self.fetch(r)).collect()
+    }
+}
+
+struct Batch<'a> {
+    fetch: &'a dyn Fetch,
+    answers: RefCell<Vec<(Request, Result<Response, FetchError>)>>,
+}
+
+impl<'a> Batch<'a> {
+    fn send(fetch: &'a dyn Fetch, requests: Vec<Request>) -> Self {
+        let answers = fetch.fetch_all(&requests);
+        Batch {
+            fetch,
+            answers: RefCell::new(requests.into_iter().zip(answers).collect()),
+        }
+    }
+}
+
+impl Fetch for Batch<'_> {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        let mut answers = self.answers.borrow_mut();
+        match answers.iter().position(|(sent, _)| sent == request) {
+            Some(i) => answers.remove(i).1,
+            None => self.fetch.fetch(request),
+        }
     }
 }
 
@@ -522,12 +547,7 @@ impl<'a> Session<'a> {
     }
 
     pub(crate) fn fetch(&self, url: String, accept: Accept) -> Result<Response, ResolveError> {
-        self.send(Request {
-            method: Method::Get,
-            url,
-            body: None,
-            accept,
-        })
+        self.send(get_request(url, accept))
     }
 
     pub(crate) fn get(&self, url: String) -> Result<Vec<u8>, ResolveError> {
@@ -562,22 +582,34 @@ impl<'a> Session<'a> {
     }
 
     pub(crate) fn markdown(&self, repo: &str, text: &str) -> Result<String, ResolveError> {
-        let url = format!("{API}/markdown");
-        let body = serde_json::json!({ "text": text, "mode": "gfm", "context": repo });
-        let bytes = self
-            .send(Request {
-                method: Method::Post,
-                url: url.clone(),
-                body: Some(body.to_string().into_bytes()),
-                accept: Accept::Json,
-            })?
-            .body;
+        let request = markdown_request(repo, text);
+        let url = request.url.clone();
+        let bytes = self.send(request)?.body;
         let html = String::from_utf8(bytes).map_err(|e| ResolveError::Answer {
             url,
             reason: e.to_string(),
         })?;
         Limits::default().html(&html).map_err(ResolveError::Limit)?;
         Ok(html)
+    }
+}
+
+fn get_request(url: String, accept: Accept) -> Request {
+    Request {
+        method: Method::Get,
+        url,
+        body: None,
+        accept,
+    }
+}
+
+fn markdown_request(repo: &str, text: &str) -> Request {
+    let body = serde_json::json!({ "text": text, "mode": "gfm", "context": repo });
+    Request {
+        method: Method::Post,
+        url: format!("{API}/markdown"),
+        body: Some(body.to_string().into_bytes()),
+        accept: Accept::Json,
     }
 }
 
@@ -658,22 +690,23 @@ pub(crate) struct Person {
     pub bot: bool,
 }
 
-pub(crate) fn person(session: &Session<'_>, preview: &Preview) -> Result<Person, ResolveError> {
-    let (user, url) = match &preview.login {
+fn person_url(preview: &Preview) -> String {
+    match &preview.login {
         Some(login) => {
             let segment = login.replace('[', "%5B").replace(']', "%5D");
-            let url = format!("{API}/users/{segment}");
-            (session.json(url.clone())?, url)
+            format!("{API}/users/{segment}")
         }
-        None => {
-            let url = format!("{API}/user");
-            match session.json(url.clone()) {
-                Err(ResolveError::Status { status: 401, .. }) => {
-                    return Err(ResolveError::LoginRequired)
-                }
-                other => (other?, url),
-            }
+        None => format!("{API}/user"),
+    }
+}
+
+pub(crate) fn person(session: &Session<'_>, preview: &Preview) -> Result<Person, ResolveError> {
+    let url = person_url(preview);
+    let user = match session.json(url.clone()) {
+        Err(ResolveError::Status { status: 401, .. }) if preview.login.is_none() => {
+            return Err(ResolveError::LoginRequired)
         }
+        other => other?,
     };
     Ok(Person {
         login: string(&user, &["login"], &url)?,
@@ -756,10 +789,16 @@ fn surface(
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
-    let session = Session::new(fetch, cache, Policy::Spec);
+    let repo_url = format!("{API}/repos/{}", spec.repo);
+    let markdown = markdown_request(&spec.repo, &spec.body);
     let mut warnings = Vec::new();
     let Some(number) = spec.issue else {
-        session.get(format!("{API}/repos/{}", spec.repo))?;
+        let batch = Batch::send(
+            fetch,
+            vec![get_request(repo_url.clone(), Accept::Json), markdown],
+        );
+        let session = Session::new(&batch, cache, Policy::Spec);
+        session.get(repo_url)?;
         let html = body_html(&session, &spec.repo, &spec.body, &mut warnings, 0)?;
         return Ok(Resolved::Markdown(MarkdownSurface {
             page: None,
@@ -771,7 +810,16 @@ fn surface(
             media: Default::default(),
         }));
     };
-    let issue_url = format!("{API}/repos/{}/issues/{number}", spec.repo);
+    let issue_url = format!("{repo_url}/issues/{number}");
+    let batch = Batch::send(
+        fetch,
+        vec![
+            get_request(issue_url.clone(), Accept::Json),
+            get_request(person_url(&spec.preview), Accept::Json),
+            markdown,
+        ],
+    );
+    let session = Session::new(&batch, cache, Policy::Spec);
     let issue = session.json(issue_url.clone())?;
     let page = if issue.get("pull_request").is_some_and(|p| !p.is_null()) {
         PageKind::Pull

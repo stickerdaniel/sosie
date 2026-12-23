@@ -38,6 +38,14 @@ fn status(status: u16, name: &str) -> Response {
     }
 }
 
+fn rendered(body: &str) -> Response {
+    Response {
+        status: 200,
+        body: body.as_bytes().to_vec(),
+        rate: Rate::default(),
+    }
+}
+
 fn unhighlighted_rust() -> Response {
     let html = String::from_utf8(fixture("api/markdown-rust.html")).unwrap();
     let mut plain = String::new();
@@ -88,35 +96,69 @@ fn get(url: impl Into<String>) -> Request {
 
 struct Recorded {
     answers: RefCell<Vec<(Request, Response)>>,
-    seen: RefCell<Vec<Request>>,
+    batches: RefCell<Vec<Vec<Request>>>,
 }
 
 impl Recorded {
     fn new(answers: Vec<(Request, Response)>) -> Self {
         Recorded {
             answers: RefCell::new(answers),
-            seen: RefCell::new(Vec::new()),
+            batches: RefCell::new(Vec::new()),
         }
     }
 
-    fn seen(&self) -> Vec<(Method, String)> {
-        self.seen
+    fn batches(&self) -> Vec<Vec<(Method, String)>> {
+        self.batches
             .borrow()
             .iter()
-            .map(|r| (r.method, r.url.clone()))
+            .map(|batch| batch.iter().map(|r| (r.method, r.url.clone())).collect())
             .collect()
     }
-}
 
-impl Fetch for Recorded {
-    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
-        self.seen.borrow_mut().push(request.clone());
+    fn seen(&self) -> Vec<(Method, String)> {
+        self.batches().concat()
+    }
+
+    fn answer(&self, request: &Request) -> Result<Response, FetchError> {
         let mut answers = self.answers.borrow_mut();
         let i = answers
             .iter()
             .position(|(r, _)| r == request)
             .unwrap_or_else(|| panic!("no recorded answer for {request:?}"));
         Ok(answers.remove(i).1)
+    }
+}
+
+impl Fetch for Recorded {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        self.batches.borrow_mut().push(vec![request.clone()]);
+        self.answer(request)
+    }
+
+    fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
+        self.batches.borrow_mut().push(requests.to_vec());
+        requests.iter().map(|r| self.answer(r)).collect()
+    }
+}
+
+struct TimesOut<'a> {
+    urls: &'a [String],
+    rest: Recorded,
+}
+
+impl Fetch for TimesOut<'_> {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        if self.urls.contains(&request.url) {
+            return Err(timeout(&request.url));
+        }
+        self.rest.fetch(request)
+    }
+}
+
+fn timeout(url: &str) -> FetchError {
+    FetchError {
+        code: "fetch-timeout",
+        reason: url.to_string(),
     }
 }
 
@@ -153,6 +195,81 @@ fn warnings(resolved: &Resolved) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+fn draft(issue: Option<u64>) -> (Spec, Vec<(Request, Response)>) {
+    let mut json = serde_json::json!({ "repo": CANARY, "body": RUST });
+    let mut answers = vec![(markdown_request(RUST, CANARY), ok("api/markdown-rust.html"))];
+    let Some(n) = issue else {
+        answers.push((get(format!("{API}/repos/{CANARY}")), ok("api/repo.json")));
+        return (spec(json), answers);
+    };
+    json["issue"] = n.into();
+    json["preview"] = serde_json::json!({ "login": "stickerdaniel" });
+    answers.extend([
+        (
+            get(format!("{API}/repos/{CANARY}/issues/{n}")),
+            ok(&format!("api/issue-{n}.json")),
+        ),
+        (
+            get(format!("{API}/users/stickerdaniel")),
+            ok("api/user-stickerdaniel.json"),
+        ),
+        (get(AVATAR), ok(AVATAR_FILE)),
+    ]);
+    (spec(json), answers)
+}
+
+#[test]
+fn a_draft_sends_every_request_it_can_name_in_its_first_batch() {
+    let repo = (Method::Get, format!("{API}/repos/{CANARY}"));
+    let issue = |n| (Method::Get, format!("{API}/repos/{CANARY}/issues/{n}"));
+    let user = (Method::Get, format!("{API}/users/stickerdaniel"));
+    let avatar = (Method::Get, AVATAR.to_string());
+    let markdown = (Method::Post, format!("{API}/markdown"));
+    for (number, calls, batches) in [
+        (None, 2, vec![vec![repo, markdown.clone()]]),
+        (
+            Some(10),
+            3,
+            vec![vec![issue(10), user.clone(), markdown.clone()]],
+        ),
+        (
+            Some(3),
+            4,
+            vec![vec![issue(3), user, markdown], vec![avatar]],
+        ),
+    ] {
+        let (spec, answers) = draft(number);
+        let fetch = Recorded::new(answers);
+        let resolved =
+            resolve(&spec, &fetch, &NoCache, &FixedClock).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(fetch.batches(), batches, "{number:?}");
+        assert_eq!(resolved.cost().map(|c| c.calls), Some(calls), "{number:?}");
+    }
+}
+
+#[test]
+fn of_several_failed_requests_the_earliest_read_names_the_error() {
+    let markdown = format!("{API}/markdown");
+    let repo = vec![format!("{API}/repos/{CANARY}"), markdown.clone()];
+    let issue = vec![
+        format!("{API}/repos/{CANARY}/issues/3"),
+        format!("{API}/users/stickerdaniel"),
+        AVATAR.to_string(),
+        markdown,
+    ];
+    for (number, order) in [(None, repo), (Some(3), issue)] {
+        for first in 0..order.len() {
+            let (spec, answers) = draft(number);
+            let fetch = TimesOut {
+                urls: &order[first..],
+                rest: Recorded::new(answers),
+            };
+            let err = resolve(&spec, &fetch, &NoCache, &FixedClock).unwrap_err();
+            assert_eq!(err, ResolveError::Fetch(timeout(&order[first])));
+        }
+    }
 }
 
 #[test]
@@ -307,10 +424,20 @@ fn a_highlighted_first_answer_is_not_repeated() {
 
 #[test]
 fn a_missing_issue_fails_with_its_404() {
-    let fetch = Recorded::new(vec![(
-        get(format!("{API}/repos/{CANARY}/issues/999999")),
-        status(404, "api/issue-999999.404.json"),
-    )]);
+    let fetch = Recorded::new(vec![
+        (
+            get(format!("{API}/repos/{CANARY}/issues/999999")),
+            status(404, "api/issue-999999.404.json"),
+        ),
+        (
+            get(format!("{API}/users/stickerdaniel")),
+            ok("api/user-stickerdaniel.json"),
+        ),
+        (
+            markdown_request("Hi", CANARY),
+            rendered("<p dir=\"auto\">Hi</p>"),
+        ),
+    ]);
     let err = resolve(
         &spec(serde_json::json!({ "repo": CANARY, "issue": 999999, "body": "Hi", "preview": { "login": "stickerdaniel" } })),
         &fetch,
@@ -326,16 +453,19 @@ fn a_missing_issue_fails_with_its_404() {
         }
     );
     assert!(!err.is_input());
-    assert_eq!(fetch.seen().len(), 1);
+    assert_eq!(fetch.seen().len(), 3);
 }
 
 #[test]
-fn a_missing_context_repository_fails_before_any_render() {
+fn a_missing_context_repository_fails_although_the_body_renders() {
     let missing = "stickerdaniel/sosie-canary-missing-zz";
-    let fetch = Recorded::new(vec![(
-        get(format!("{API}/repos/{missing}")),
-        status(404, "api/repo-missing.404.json"),
-    )]);
+    let fetch = Recorded::new(vec![
+        (
+            get(format!("{API}/repos/{missing}")),
+            status(404, "api/repo-missing.404.json"),
+        ),
+        (markdown_request("Hello", missing), rendered("<p>Hello</p>")),
+    ]);
     let err = resolve(
         &spec(serde_json::json!({ "repo": missing, "body": "Hello" })),
         &fetch,
@@ -348,7 +478,7 @@ fn a_missing_context_repository_fails_before_any_render() {
         err.to_string(),
         format!("github-status: GitHub answered HTTP 404 for {API}/repos/{missing}")
     );
-    assert_eq!(fetch.seen().len(), 1);
+    assert_eq!(fetch.seen().len(), 2);
 }
 
 #[test]
@@ -359,6 +489,10 @@ fn without_token_or_login_the_author_is_unknown() {
             ok("api/issue-3.json"),
         ),
         (get(format!("{API}/user")), status(401, "api/user.401.json")),
+        (
+            markdown_request("Hi", CANARY),
+            rendered("<p dir=\"auto\">Hi</p>"),
+        ),
     ]);
     let err = resolve(
         &spec(serde_json::json!({ "repo": CANARY, "issue": 3, "body": "Hi" })),
@@ -557,6 +691,10 @@ fn an_answer_above_the_render_limits_fails_before_any_output() {
                 body: vec![0; (5 << 20) + 1],
                 rate: Rate::default(),
             },
+        ),
+        (
+            markdown_request("x", CANARY),
+            rendered("<p dir=\"auto\">x</p>"),
         ),
     ]);
     let err = resolve(

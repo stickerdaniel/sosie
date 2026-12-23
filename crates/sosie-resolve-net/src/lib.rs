@@ -5,7 +5,7 @@ use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use ureq::http::Uri;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
@@ -70,6 +70,17 @@ impl fmt::Display for Refusal {
     }
 }
 
+impl std::error::Error for Refusal {}
+
+impl From<Refusal> for FetchError {
+    fn from(refusal: Refusal) -> FetchError {
+        FetchError {
+            code: "fetch-refused",
+            reason: refusal.0,
+        }
+    }
+}
+
 pub fn check_addresses(host: &str, addrs: &[SocketAddr], allow: &[IpAddr]) -> Result<(), Refusal> {
     match addrs
         .iter()
@@ -107,7 +118,6 @@ pub fn sends_token(url: &str) -> bool {
 #[derive(Debug)]
 struct PolicyResolver {
     allow: Vec<IpAddr>,
-    refusal: Arc<Mutex<Option<Refusal>>>,
 }
 
 impl Resolver for PolicyResolver {
@@ -119,12 +129,8 @@ impl Resolver for PolicyResolver {
     ) -> Result<ResolvedSocketAddrs, ureq::Error> {
         let addrs = DefaultResolver::default().resolve(uri, config, timeout)?;
         let host = uri.host().unwrap_or_default();
-        if let Err(refusal) = check_addresses(host, &addrs, &self.allow) {
-            if let Ok(mut slot) = self.refusal.lock() {
-                *slot = Some(refusal);
-            }
-            return Err(ureq::Error::HostNotFound);
-        }
+        check_addresses(host, &addrs, &self.allow)
+            .map_err(|refusal| ureq::Error::Other(Box::new(refusal)))?;
         Ok(addrs)
     }
 }
@@ -151,10 +157,6 @@ pub fn follow(
     deadline: Instant,
     mut send: impl FnMut(&Hop<'_>) -> Result<Raw, FetchError>,
 ) -> Result<Response, FetchError> {
-    let refused = |r: Refusal| FetchError {
-        code: "fetch-refused",
-        reason: r.0,
-    };
     let media = is_media(&request.url);
     let api = check_url(&request.url).is_ok_and(|host| host == API_HOST);
     let mut url = request.url.clone();
@@ -162,12 +164,13 @@ pub fn follow(
     let mut body = request.body.clone();
     for hop in 0..=MAX_REDIRECTS {
         if media && !is_media(&url) {
-            return Err(refused(Refusal(format!(
+            return Err(Refusal(format!(
                 "{} redirects outside the image hosts",
                 redact(&request.url)
-            ))));
+            ))
+            .into());
         }
-        let host = check_url(&url).map_err(refused)?;
+        let host = check_url(&url)?;
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(FetchError {
@@ -201,7 +204,7 @@ pub fn follow(
             code: "fetch-redirect",
             reason: format!("{}: HTTP {} without a Location", redact(&url), raw.status),
         })?;
-        let next = resolve_location(&url, &location).map_err(refused)?;
+        let next = resolve_location(&url, &location)?;
         if raw.status == 303 || (method == Method::Post && matches!(raw.status, 301 | 302)) {
             method = Method::Get;
             body = None;
@@ -241,32 +244,22 @@ pub struct Net {
     agent: Agent,
     token: Option<String>,
     deadline: Instant,
-    refusal: Arc<Mutex<Option<Refusal>>>,
     user_agent: String,
 }
 
 impl Net {
     pub fn new(token: Option<String>, allow: Vec<IpAddr>) -> Net {
-        let refusal = Arc::new(Mutex::new(None));
         let config = Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
             .https_only(true)
             .proxy(None)
             .build();
-        let agent = Agent::with_parts(
-            config,
-            DefaultConnector::new(),
-            PolicyResolver {
-                allow,
-                refusal: refusal.clone(),
-            },
-        );
+        let agent = Agent::with_parts(config, DefaultConnector::new(), PolicyResolver { allow });
         Net {
             agent,
             token: token.filter(|t| !t.is_empty()),
             deadline: Instant::now() + TOTAL_TIMEOUT,
-            refusal,
             user_agent: format!("sosie/{}", env!("CARGO_PKG_VERSION")),
         }
     }
@@ -280,18 +273,12 @@ impl Net {
     }
 
     fn send(&self, hop: &Hop<'_>) -> Result<Raw, FetchError> {
-        let fail = |e: ureq::Error| {
-            let refused = self.refusal.lock().ok().and_then(|mut r| r.take());
-            match refused {
-                Some(r) => FetchError {
-                    code: "fetch-refused",
-                    reason: r.0,
-                },
-                None => FetchError {
-                    code: "fetch-failed",
-                    reason: format!("{}: {e}", redact(hop.url)),
-                },
-            }
+        let fail = |e: ureq::Error| match &e {
+            ureq::Error::Other(cause) if cause.is::<Refusal>() => Refusal(cause.to_string()).into(),
+            _ => FetchError {
+                code: "fetch-failed",
+                reason: format!("{}: {e}", redact(hop.url)),
+            },
         };
         let accept = hop.accept.media_type();
         let mut response = match (hop.method, hop.body) {
@@ -438,6 +425,23 @@ mod tests {
             })
             .unwrap_err();
         assert_eq!(err.code, "fetch-refused", "{err}");
+    }
+
+    #[test]
+    fn every_request_of_a_batch_keeps_its_own_refusal() {
+        let net = Net::new(None, Vec::new());
+        let request = Request {
+            method: Method::Get,
+            url: "https://localhost/".to_string(),
+            body: None,
+            accept: Accept::Json,
+        };
+        let other = net
+            .fetch_all(&vec![request; 4000])
+            .into_iter()
+            .map(|answer| answer.unwrap_err())
+            .find(|e| e.code != "fetch-refused");
+        assert_eq!(other, None);
     }
 
     #[test]
@@ -613,7 +617,6 @@ mod tests {
     }
 
     fn plain_http(allow: IpAddr) -> Net {
-        let refusal = Arc::new(Mutex::new(None));
         let config = Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
@@ -623,14 +626,10 @@ mod tests {
             agent: Agent::with_parts(
                 config,
                 DefaultConnector::new(),
-                PolicyResolver {
-                    allow: vec![allow],
-                    refusal: refusal.clone(),
-                },
+                PolicyResolver { allow: vec![allow] },
             ),
             token: None,
             deadline: Instant::now() + TOTAL_TIMEOUT,
-            refusal,
             user_agent: "sosie/test".to_string(),
         }
     }

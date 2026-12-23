@@ -31,6 +31,7 @@ struct Key {
     glyph: u32,
     size: u32,
     stretch: u32,
+    bold: u32,
     fx: u8,
 }
 
@@ -70,6 +71,7 @@ pub(crate) fn bitmap(
     face: &Face,
     glyph: u32,
     size: f32,
+    scale: f32,
     stretch: f32,
     xq: f32,
 ) -> Option<Arc<Bitmap>> {
@@ -77,11 +79,13 @@ pub(crate) fn bitmap(
     {
         return None;
     }
+    let bold = face.bold_stroke(size / scale).map_or(0.0, |w| w * scale);
     let key = Key {
         face: face.id,
         glyph,
         size: (size * 64.0).round().clamp(1.0, u32::MAX as f32) as u32,
         stretch: (stretch * 65536.0).round().clamp(1.0, u32::MAX as f32) as u32,
+        bold: (bold * 65536.0).round() as u32,
         fx: subpixel(xq),
     };
     {
@@ -95,6 +99,7 @@ pub(crate) fn bitmap(
         glyph,
         key.size as f32 / 64.0,
         key.stretch as f32 / 65536.0,
+        bold,
         key.fx as f32 / SUBPIXEL,
     )?);
     let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
@@ -108,6 +113,16 @@ pub(crate) fn bitmap(
 }
 
 pub(crate) fn outline_path(face: &Face, glyph: u32, size: f32) -> Option<tiny_skia::Path> {
+    outline(face, glyph, size, face.bold_stroke(size).unwrap_or(0.0))
+}
+
+fn outline(face: &Face, glyph: u32, size: f32, bold: f32) -> Option<tiny_skia::Path> {
+    if bold > 0.0 {
+        if let Some([l, t, r, b]) = rect_outline(face, glyph, size, bold) {
+            let rect = tiny_skia::Rect::from_ltrb(l, snap_y(t), r, snap_y(b))?;
+            return Some(PathBuilder::from_rect(rect));
+        }
+    }
     let font = face.font_ref();
     let glyphs = font.outline_glyphs();
     let drawn = glyphs.get(skrifa::GlyphId::new(glyph)).and_then(|g| {
@@ -414,8 +429,113 @@ impl OutlinePen for Pen {
     }
 }
 
-fn rasterize(face: &Face, glyph: u32, size: f32, stretch: f32, fx: f32) -> Option<Bitmap> {
-    let path = outline_path(face, glyph, size)?;
+#[derive(Default)]
+struct Corners {
+    points: Vec<(f32, f32)>,
+    contours: usize,
+    curved: bool,
+}
+
+impl Corners {
+    fn rect(mut self) -> Option<[f32; 4]> {
+        if self.points.len() == 5 && self.points[0] == self.points[4] {
+            self.points.pop();
+        }
+        let &[a, b, c, d] = self.points.as_slice() else {
+            return None;
+        };
+        let upright = |a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32)| {
+            a.0 == b.0 && b.1 == c.1 && c.0 == d.0 && d.1 == a.1
+        };
+        let rect = [a.0.min(c.0), a.1.min(c.1), a.0.max(c.0), a.1.max(c.1)];
+        (self.contours == 1 && !self.curved && (upright(a, b, c, d) || upright(b, c, d, a)))
+            .then_some(rect)
+    }
+}
+
+impl OutlinePen for Corners {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.contours += 1;
+        self.points.push((x, -y));
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.points.push((x, -y));
+    }
+    fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
+        self.curved = true;
+    }
+    fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {
+        self.curved = true;
+    }
+    fn close(&mut self) {}
+}
+
+fn rect_outline(face: &Face, glyph: u32, size: f32, bold: f32) -> Option<[f32; 4]> {
+    let mut corners = Corners::default();
+    face.font_ref()
+        .outline_glyphs()
+        .get(skrifa::GlyphId::new(glyph))?
+        .draw(
+            DrawSettings::unhinted(Size::new(size), LocationRef::default()),
+            &mut corners,
+        )
+        .ok()?;
+    let [l, t, r, b] = corners.rect()?;
+    let side = bold / 2.0;
+    Some([l - side, t - side, r + side, b + side])
+}
+
+const FAT_RECT: std::ops::RangeInclusive<u32> = 3..=32;
+const FAT_RECT_BYTES: u32 = 1024;
+
+fn fat_rect([left, top, right, bottom]: [f32; 4]) -> Option<Bitmap> {
+    let (x0, y0, x1, y1) = (left.floor(), top.floor(), right.ceil(), bottom.ceil());
+    let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
+    if !FAT_RECT.contains(&w) || h == 0 || h > FAT_RECT_BYTES / w.next_multiple_of(4) {
+        return None;
+    }
+    let across = |x: u32| match x {
+        0 => x0 + 1.0 - left,
+        x if x == w - 1 => right - (x1 - 1.0),
+        _ => 1.0,
+    };
+    let down = |y: u32| match y {
+        _ if h == 1 => bottom - top,
+        0 => y0 + 1.0 - top,
+        y if y == h - 1 => bottom - (y1 - 1.0),
+        _ => 1.0,
+    };
+    let alpha = |coverage: f32| match (coverage * 255.0) as u8 {
+        0..8 => 0,
+        248.. => 255,
+        a => a,
+    };
+    Some(Bitmap {
+        w,
+        h,
+        left: x0 as i32,
+        top: y0 as i32,
+        data: (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .map(|(x, y)| alpha(across(x) * down(y)))
+            .collect(),
+    })
+}
+
+fn rasterize(
+    face: &Face,
+    glyph: u32,
+    size: f32,
+    stretch: f32,
+    bold: f32,
+    fx: f32,
+) -> Option<Bitmap> {
+    let rect = rect_outline(face, glyph, size, bold)
+        .map(|[l, t, r, b]| [l * stretch + fx, t, r * stretch + fx, b]);
+    if let Some(bitmap) = rect.and_then(fat_rect) {
+        return Some(bitmap);
+    }
+    let path = outline(face, glyph, size, bold)?;
     let path = if stretch == 1.0 {
         path
     } else {

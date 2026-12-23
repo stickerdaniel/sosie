@@ -233,7 +233,7 @@ fn positioned_glyph(
     }
     let xq = glyph::quantize(base_x + g.x * dpr);
     let yq = (base_y + g.y * dpr).round();
-    let b = glyph::bitmap(face, g.id, size, 1.0, xq)?;
+    let b = glyph::bitmap(face, g.id, size, dpr, 1.0, xq)?;
     let left = (xq.floor() as i64).saturating_add(b.left as i64);
     let top = (yq as i64).saturating_add(b.top as i64);
     Some((b, left, top))

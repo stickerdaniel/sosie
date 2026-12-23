@@ -127,6 +127,12 @@ diff_to_shift in src/core/SkEdge.cpp). The code was ported from the Rust
 port of those two functions in tiny-skia 0.11.4, src/edge.rs (crates.io),
 and keeps their integer arithmetic with accuracy shift 2.
 
+paint/glyph.rs covers a rectangular glyph as try_blit_fat_anti_rect in
+src/core/SkScan_AAAPath.cpp and blitFatAntiRect in src/core/SkBlitter.cpp
+do, both read at Skia revision 5eefbe51.
+The outline of a bold minus in fonts.rs is as wide as in
+useStrokeForFakeBold in src/core/SkScalerContext.cpp of that revision.
+
 The 8 mask gamma tables in paint/glyph.rs follow Skia's preblend gamma,
 apply_contrast and the correcting LUT of src/core/SkMaskGamma.cpp. They
 were generated in f32 with contrast 0.2, power gamma 1.2 and source

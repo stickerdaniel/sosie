@@ -2209,6 +2209,11 @@ fn list_references_sit_where_github_draws_them() {
     sits_where_github_draws_it("list-references");
 }
 
+#[test]
+fn aligned_images_sit_where_github_draws_them() {
+    sits_where_github_draws_it("aligned-images");
+}
+
 fn sits_where_github_draws_it(file: &str) {
     let fonts = all_fonts();
     let fixture: PlacedCases = json(&format!("tests/fixtures/github/{file}.json"));
@@ -2246,7 +2251,8 @@ fn sits_where_github_draws_it(file: &str) {
                 .iter()
                 .filter(|b| !b.screen_reader_only())
                 .collect();
-            let ours = &out.geometry.blocks;
+            let drawn = out.geometry.blocks.iter();
+            let ours: Vec<_> = drawn.filter(|b| b.tag != "summary").collect();
             assert_eq!(ours.len(), blocks.len(), "{at}: blocks");
             for (a, b) in ours.iter().zip(&blocks) {
                 assert!(
@@ -2262,10 +2268,12 @@ fn sits_where_github_draws_it(file: &str) {
                     b.rect
                 );
             }
+            let drawn = out.geometry.texts.iter();
+            let texts: Vec<_> = drawn.filter(|t| t.tag != "summary").collect();
             if !page.texts.is_empty() {
-                assert_eq!(out.geometry.texts.len(), page.texts.len(), "{at}: texts");
+                assert_eq!(texts.len(), page.texts.len(), "{at}: texts");
             }
-            for (a, b) in out.geometry.texts.iter().zip(&page.texts) {
+            for (a, b) in texts.iter().zip(&page.texts) {
                 let shown: Vec<String> = a.lines.iter().map(|l| normalize(&l.text)).collect();
                 let github: Vec<String> = b.lines.iter().map(|l| normalize(&l.text)).collect();
                 assert_eq!(shown, github, "{at}");

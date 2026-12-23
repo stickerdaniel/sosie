@@ -17,9 +17,9 @@ use crate::paint::{
     Bitmap, ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
-    layout_with_text_nodes, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError,
-    Offset, OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout, TextStyle, WhiteSpace,
-    WordBreak,
+    layout_with_text_nodes, Advances, BoxAlign, Direction, Inline, InlineBackground, InlineBox,
+    LayoutError, Offset, OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout, TextStyle,
+    WhiteSpace, WordBreak,
 };
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
@@ -1564,7 +1564,7 @@ impl<'a> Engine<'a> {
             margin_right: side + floor64(DISCLOSURE_GAP * ctx.size),
             margin_bottom: 0.0,
             rise: 0.0,
-            glued: false,
+            ..InlineBox::default()
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
@@ -1698,7 +1698,7 @@ impl<'a> Engine<'a> {
             margin_right: 0.0,
             margin_bottom: r.margin_bottom * s,
             rise: -below,
-            glued: false,
+            ..InlineBox::default()
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
@@ -3179,6 +3179,28 @@ impl<'a> Engine<'a> {
         }
     }
 
+    fn half_x(&self, ctx: &Ctx) -> f32 {
+        let style = self.style(ctx);
+        let face = self
+            .fonts
+            .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
+        (face.x_height * ctx.size / face.upem * 32.0).round() / 64.0
+    }
+
+    fn aligned(&self, img: NodeId, ctx: &Ctx) -> InlineBox {
+        let (align, rise) = match self.tree.attr(img, "align") {
+            Some("top") => (BoxAlign::LineTop, 0.0),
+            Some("middle") => (BoxAlign::Middle, 0.0),
+            Some("absmiddle") => (BoxAlign::Middle, self.half_x(ctx)),
+            _ => (BoxAlign::Bottom, 0.0),
+        };
+        InlineBox {
+            align,
+            rise,
+            ..InlineBox::default()
+        }
+    }
+
     fn within(&self, id: NodeId, tag: &str) -> bool {
         std::iter::successors(self.tree.parent(id), |&p| self.tree.parent(p))
             .any(|p| self.tree.name(p) == Some(tag))
@@ -3355,12 +3377,7 @@ impl<'a> Engine<'a> {
                 self.record(id, Dispatch::Drawn);
                 let side = rules::TASK_NATIVE_CHECKBOX * self.scale;
                 let margin_bottom = rules::TASK_NATIVE_MARGIN_BOTTOM * ctx.size;
-                let style = self.style(ctx);
-                let face =
-                    self.fonts
-                        .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
-                let half_x = (face.x_height * ctx.size / face.upem * 32.0).round() / 64.0;
-                let shift = (side + margin_bottom) / 2.0 - half_x;
+                let shift = (side + margin_bottom) / 2.0 - self.half_x(ctx);
                 para.checks
                     .push((para.inlines.len(), self.tree.attr(id, "checked").is_some()));
                 para.inlines.push(Inline::Box(InlineBox {
@@ -3370,7 +3387,7 @@ impl<'a> Engine<'a> {
                     margin_right: rules::TASK_NATIVE_MARGIN_RIGHT * ctx.size,
                     margin_bottom,
                     rise: margin_bottom - shift,
-                    glued: false,
+                    ..InlineBox::default()
                 }));
                 para.deco.push(Deco {
                     decorations: Decorations::default(),
@@ -3845,7 +3862,7 @@ impl<'a> Engine<'a> {
                     offset: ctx.offset,
                 });
             }
-            para.inlines.push(Inline::Box(InlineBox::default()));
+            para.inlines.push(Inline::Box(self.aligned(id, ctx)));
             return Shown::Drawn;
         }
         if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
@@ -3897,14 +3914,17 @@ impl<'a> Engine<'a> {
             Err(Failed::Absent) => return Shown::Absent,
         };
         self.record(id, Dispatch::Drawn);
-        let rise = if self.tree.has_class(id, "emoji") {
+        let placed = if self.tree.has_class(id, "emoji") {
             let style = self.style(ctx);
             let face = self
                 .fonts
                 .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
-            face.rounded_metrics(ctx.size, self.dpr > 1.0).0 - h
+            InlineBox {
+                rise: face.rounded_metrics(ctx.size, self.dpr > 1.0).0 - h,
+                ..InlineBox::default()
+            }
         } else {
-            0.0
+            self.aligned(id, ctx)
         };
         para.images.push(Picture {
             at: para.inlines.len(),
@@ -3916,8 +3936,7 @@ impl<'a> Engine<'a> {
         para.inlines.push(Inline::Box(InlineBox {
             width: w,
             height: h,
-            rise,
-            ..InlineBox::default()
+            ..placed
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),

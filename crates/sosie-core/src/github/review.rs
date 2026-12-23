@@ -207,6 +207,7 @@ const NUM_WIDTH: f32 = 50.0;
 const NUM_PADDING: f32 = 10.0;
 const CODE_PADDING: f32 = 22.0;
 const CODE_PADDING_RIGHT: f32 = 10.0;
+const ICON: f32 = 16.0;
 const MARKER_X: f32 = 8.0;
 const MARKER_TOP: f32 = 1.0;
 const CODE_SIZE: f32 = 12.0;
@@ -294,6 +295,18 @@ fn fill(p: &mut Painter<'_>, r: Rect, radii: Radii, color: Rgba) {
 
 fn icon(p: &mut Painter<'_>, d: &str, x: f32, y: f32, color: Rgba) {
     let polygons = octicon::polygons(d, 1.0, x, p.snap(y + p.origin));
+    p.items.push(Item::Polygons { polygons, color });
+}
+
+fn arrow(p: &mut Painter<'_>, collapsed: bool, x: f32, y: f32, color: Rgba) {
+    let y = p.snap(y + p.origin);
+    let mut polygons = octicon::polygons(octicon::CHEVRON_RIGHT, 1.0, x, y);
+    if !collapsed {
+        let [cx, cy] = [x + ICON / 2.0, y + ICON / 2.0];
+        for point in polygons.iter_mut().flatten() {
+            *point = [cx + cy - point[1], cy - cx + point[0]];
+        }
+    }
     p.items.push(Item::Polygons { polygons, color });
 }
 
@@ -715,12 +728,7 @@ impl Ctx<'_> {
             w: inner,
             h: header_h,
         };
-        let chevron = if t.collapsed {
-            octicon::CHEVRON_RIGHT
-        } else {
-            octicon::CHEVRON_DOWN
-        };
-        icon(p, chevron, x0 + 15.0, y0 + 15.0, chrome.muted);
+        arrow(p, t.collapsed, x0 + 15.0, y0 + 15.0, chrome.muted);
         let span_top = y0 + 9.0 + (content - span_h) / 2.0;
         p.paint_text(&path, x0 + PATH_X, span_top + path_dy, None);
         let tag = match (tag, tag_at) {

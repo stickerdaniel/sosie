@@ -35,6 +35,8 @@ const STRONG: u8 = 32;
 const STRAY: usize = 16;
 const BUTTON: &str = "View reviewed changes";
 const MARKER: [f32; 2] = [100.0, 20.0];
+const ARROW: f32 = 14.0;
+const ICON: f32 = 16.0;
 const PAST_RADIUS: [i32; 4] = [8, 11, 14, 20];
 const CORPORA: [&str; 2] = ["review", "review-tasks"];
 
@@ -1193,10 +1195,16 @@ fn review_pages_within_the_gates() {
                     w: MARKER[1],
                     ..*r
                 });
-                for part in markers {
+                let arrows = g.threads.iter().map(|t| Rect {
+                    x: t.header.x + ARROW,
+                    y: t.header.y + ARROW,
+                    w: ICON,
+                    h: ICON,
+                });
+                for part in markers.chain(arrows) {
                     let off = strong_pixels(&pm.rgba, &expected, w, part);
                     if off > 0 {
-                        geometry.push(format!("{off} strong pixels in the marker at {part:?}"));
+                        geometry.push(format!("{off} strong pixels in the part at {part:?}"));
                     }
                 }
                 if let Some(line) = g.summary {

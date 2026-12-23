@@ -173,7 +173,7 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 
 `github::render_thread(fonts, author, created_at, now, thread, options)` draws one review thread as the Conversation tab of a pull request page shows it. `github::render_review(fonts, review, options)` draws a whole review: the summary line, the optional body, and each thread. Both take the pull request page's box width (GitHub comment).
 
-- Thread box: 40 px inside the review's timeline item, 16 px between threads, a 6 px radius. The header holds a chevron and the path at x 45 on the subtle canvas. The path is 12 px mono on 18 px lines with `white-space: normal` and `word-break: break-all`, as GitHub's `wb-break-all` link: it fills a box 15 px narrower than the header's inner width right of x 45, 8 px less than the text column for the link's right margin, and takes as many lines as it needs. The chevron stays at the top of the header. A range adds the label row "Comment on lines +16 to +18", 35 px tall.
+- Thread box: 40 px inside the review's timeline item, 16 px between threads, a 6 px radius. The header holds the `chevron-right` octicon, turned by 90° in an open thread, and the path at x 45 on the subtle canvas. The path is 12 px mono on 18 px lines with `white-space: normal` and `word-break: break-all`, as GitHub's `wb-break-all` link: it fills a box 15 px narrower than the header's inner width right of x 45, 8 px less than the text column for the link's right margin, and takes as many lines as it needs. The chevron stays at the top of the header. A range adds the label row "Comment on lines +16 to +18", 35 px tall.
 - Thread state: a thread may carry the label "Outdated" (`fgColor-attention` text, `borderColor-attention-emphasis` border) or "Resolved" (muted text, default border), a 20 px pill 8 px right of the path, or on its own line below the path when the two do not fit in one line or the path takes more than one, as GitHub's wrapping flex row places it. A collapsed thread draws its header alone, with the chevron pointing right, as GitHub loads a resolved thread on the pull request page.
 - Replies: each reply of a thread follows the first comment in the same box with its own avatar, author, time label, badges and body. The first comment has 16 px above its header and 8 px below its body, a reply 8 px above and the last one 16 px below. A 3 px line in the header color runs 31 px below the top of each comment but the last, 23 px right of the box edge, under the avatars. These numbers come from read-only captures of github.com at 390 and 800 px in light and dark (`vercel/next.js` pull request 103084, `cli/cli` pull request 15223, `renovatebot/osv-offline` pull request 2084, 2026-12-10).
 - Edited marker: the first comment and each reply of a thread draw the marker of GitHub comment when GitHub reports an edit, as a flex item after the time label. The review body box draws it after "left a comment".
@@ -504,33 +504,33 @@ All 432 captures pass every geometry gate. The largest masked share is 3.02 %. T
 
 ### Review pages
 
-The 51 parity threads and the 3 whole reviews whose threads are all in the parity suite, in 4 variants, give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body and suggested changes from `POST /markdown` (`markdown-endpoint`): 432 gate runs. A capture passes when the surface width is within 0.5 px and its height within 1 px, the edges of the summary line and of each thread's box, path header, comment header, body and label are within 0.5 px, each diff row's y and height are within 0.5 px, each diff row's, each body's and each suggested row's line breaks match and its line widths are within 4/64 px, the body's block edges are within 0.5 px, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. For every diff row and suggested row, the set of `pl-*` classes and the word marks of each character equal the page's. Each corner of a word mark is on the device pixel of the page's, round or square as there. The bottom corners of each box with a 6 px radius are within 16 of 255 levels of the page's. Each pixel around the `+` and `-` of a diff row is within 32 levels of a pixel of the page at most one device pixel away. At most 16 pixels of a summary line are not. The text of its button has the page's color. A pool is one origin in one theme over both widths, with threads and whole reviews in separate pools and budget B.
+The 51 parity threads and the 3 whole reviews whose threads are all in the parity suite, in 4 variants, give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body and suggested changes from `POST /markdown` (`markdown-endpoint`): 432 gate runs. A capture passes when the surface width is within 0.5 px and its height within 1 px, the edges of the summary line and of each thread's box, path header, comment header, body and label are within 0.5 px, each diff row's y and height are within 0.5 px, each diff row's, each body's and each suggested row's line breaks match and its line widths are within 4/64 px, the body's block edges are within 0.5 px, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. For every diff row and suggested row, the set of `pl-*` classes and the word marks of each character equal the page's. Each corner of a word mark is on the device pixel of the page's, round or square as there. The bottom corners of each box with a 6 px radius are within 16 of 255 levels of the page's. Each pixel of a thread's arrow and around the `+` and `-` of a diff row is within 32 levels of a pixel of the page at most one device pixel away. At most 16 pixels of a summary line are not. The text of its button has the page's color. A pool is one origin in one theme over both widths, with threads and whole reviews in separate pools and budget B.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.2246 / 1.0983 % | 0.2966 % (dark-800/r2-long-range) |
-| posted thread light | 102 | 0.2171 / 1.2283 % | 0.2961 % (light-390/r5-plain-context) |
-| posted review dark | 6 | 0.2110 / 0.9786 % | 0.2285 % (dark-800/review-6147768842) |
-| posted review light | 6 | 0.1995 / 1.0953 % | 0.2155 % (light-800/review-6147768842) |
-| markdown-endpoint thread dark | 102 | 0.2246 / 1.0983 % | 0.2966 % (dark-800/r2-long-range) |
-| markdown-endpoint thread light | 102 | 0.2171 / 1.2283 % | 0.2961 % (light-390/r5-plain-context) |
-| markdown-endpoint review dark | 6 | 0.2110 / 0.9786 % | 0.2285 % (dark-800/review-6147768842) |
-| markdown-endpoint review light | 6 | 0.1995 / 1.0953 % | 0.2155 % (light-800/review-6147768842) |
+| posted thread dark | 102 | 0.2209 / 1.0828 % | 0.2928 % (dark-800/r2-long-range) |
+| posted thread light | 102 | 0.2128 / 1.2128 % | 0.2891 % (light-390/r5-plain-context) |
+| posted review dark | 6 | 0.2081 / 0.9660 % | 0.2259 % (dark-800/review-6147768842) |
+| posted review light | 6 | 0.1961 / 1.0827 % | 0.2125 % (light-800/review-6147768842) |
+| markdown-endpoint thread dark | 102 | 0.2209 / 1.0828 % | 0.2928 % (dark-800/r2-long-range) |
+| markdown-endpoint thread light | 102 | 0.2128 / 1.2128 % | 0.2891 % (light-390/r5-plain-context) |
+| markdown-endpoint review dark | 6 | 0.2081 / 0.9660 % | 0.2259 % (dark-800/review-6147768842) |
+| markdown-endpoint review light | 6 | 0.1961 / 1.0827 % | 0.2125 % (light-800/review-6147768842) |
 
-`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.28 to 0.88 % (`r1-deletion`), 0.27 to 2.78 % (`r1-wrap`) and 0.26 to 2.95 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.21 to 0.53 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
+`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.27 to 0.87 % (`r1-deletion`), 0.27 to 2.78 % (`r1-wrap`) and 0.26 to 2.95 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.21 to 0.52 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
 
 Pull request 18 has its own pools, so its captures leave the pools of pull request 14 unchanged. Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 gate runs.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.2351 / 1.1332 % | 0.2721 % (dark-390/t1-task-thread) |
-| posted thread light | 4 | 0.2163 / 1.4294 % | 0.2516 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.3251 / 1.2337 % | 0.3363 % (dark-800/review-6199623565) |
-| posted review light | 2 | 0.2873 / 1.5386 % | 0.3004 % (light-800/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.2351 / 1.1332 % | 0.2721 % (dark-390/t1-task-thread) |
-| markdown-endpoint thread light | 4 | 0.2163 / 1.4294 % | 0.2516 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.3251 / 1.2337 % | 0.3363 % (dark-800/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.2873 / 1.5386 % | 0.3004 % (light-800/review-6199623565) |
+| posted thread dark | 4 | 0.2314 / 1.1174 % | 0.2680 % (dark-390/t1-task-thread) |
+| posted thread light | 4 | 0.2121 / 1.4136 % | 0.2469 % (light-390/t1-task-thread) |
+| posted review dark | 2 | 0.3234 / 1.2261 % | 0.3346 % (dark-800/review-6199623565) |
+| posted review light | 2 | 0.2853 / 1.5311 % | 0.2985 % (light-800/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.2314 / 1.1174 % | 0.2680 % (dark-390/t1-task-thread) |
+| markdown-endpoint thread light | 4 | 0.2121 / 1.4136 % | 0.2469 % (light-390/t1-task-thread) |
+| markdown-endpoint review dark | 2 | 0.3234 / 1.2261 % | 0.3346 % (dark-800/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.2853 / 1.5311 % | 0.2985 % (light-800/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

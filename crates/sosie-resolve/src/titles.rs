@@ -1,10 +1,12 @@
 use crate::earlier::graphql;
 use crate::model::{Note, Resolved};
-use crate::{valid_part, Clock, Session};
+use crate::{post_request, valid_part, Clock, Request, Session, API};
+use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd};
 use serde_json::{json, Value};
 use sosie_core::github::reference::{expand, listed, Link, State, Title};
 use sosie_core::github::WarningCode;
 use sosie_core::Limits;
+use std::ops::Range;
 
 const TITLES: usize = 100;
 const HOME: &str = "repository{visibility nameWithOwner}";
@@ -12,15 +14,57 @@ const ISSUE: &str = "__typename titleHTML state stateReason";
 const STATUS: &str = "status{name category{key}}";
 const PULL: &str = "__typename titleHTML state isDraft";
 
-#[derive(Clone, Copy, PartialEq)]
-struct Target<'a> {
+const GITHUB: [&str; 2] = ["//github.com/", "//www.github.com/"];
+
+type Shown = Option<(State, String)>;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Target<'a> {
     owner: &'a str,
     name: &'a str,
     discussion: bool,
     number: i32,
 }
 
+impl PartialEq for Target<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        (self.discussion, self.number) == (other.discussion, other.number)
+            && self.owner.eq_ignore_ascii_case(other.owner)
+            && self.name.eq_ignore_ascii_case(other.name)
+    }
+}
+
 impl<'a> Target<'a> {
+    fn new(owner: &'a str, name: &'a str, discussion: bool, number: &str) -> Option<Target<'a>> {
+        (valid_part(owner) && valid_part(name)).then_some(Target {
+            owner,
+            name,
+            discussion,
+            number: number.parse().ok().filter(|n| *n > 0)?,
+        })
+    }
+
+    fn written(word: &'a str, context: &'a str) -> Option<Target<'a>> {
+        let word = word.trim_end_matches('.');
+        if let Some(path) = GITHUB.iter().find_map(|host| word.strip_prefix(host)) {
+            return match path.split(['/', '#']).collect::<Vec<_>>()[..] {
+                [owner, name, "issues" | "pull", number, ..] => {
+                    Target::new(owner, name, false, number)
+                }
+                [owner, name, "discussions", number, ..] => Target::new(owner, name, true, number),
+                _ => None,
+            };
+        }
+        let short = word
+            .split_once('-')
+            .filter(|(mark, _)| mark.eq_ignore_ascii_case("GH"))
+            .map(|(_, number)| ("", number));
+        let (repo, number) = word.split_once('#').or(short)?;
+        let repo = if repo.is_empty() { context } else { repo };
+        let (owner, name) = repo.split_once('/')?;
+        Target::new(owner, name, false, number)
+    }
+
     fn parse(link: &'a Link, context: &'a str) -> Option<Target<'a>> {
         let path = link.href.strip_prefix("https://github.com/")?;
         let path = path.split(['#', '?']).next()?;
@@ -38,12 +82,7 @@ impl<'a> Target<'a> {
             "discussions" => true,
             _ => return None,
         };
-        (valid_part(owner) && valid_part(name)).then_some(Target {
-            owner,
-            name,
-            discussion,
-            number: number.parse().ok()?,
-        })
+        Target::new(owner, name, discussion, number)
     }
 
     fn query(&self, status: &str) -> String {
@@ -124,23 +163,58 @@ fn refuses_status(answer: &Value) -> bool {
             .any(|path| path.iter().any(|step| step == "status"))
 }
 
-fn ask(
-    session: &Session<'_>,
-    targets: &[Target<'_>],
-    context: &str,
-) -> Vec<Option<(State, String)>> {
+fn distinct<'a>(found: impl Iterator<Item = Target<'a>>) -> Vec<Target<'a>> {
+    let mut targets = Vec::new();
+    for target in found {
+        if targets.len() < TITLES && !targets.contains(&target) {
+            targets.push(target);
+        }
+    }
+    targets
+}
+
+pub(crate) fn named<'a>(markdown: &'a str, context: &'a str) -> Vec<Target<'a>> {
+    let (mut items, mut code, mut labeled) = (0, false, false);
+    let mut runs: Vec<Range<usize>> = Vec::new();
+    for (event, range) in Parser::new(markdown).into_offset_iter() {
+        match event {
+            Event::Start(Tag::Item) => items += 1,
+            Event::End(TagEnd::Item) => items -= 1,
+            Event::Start(Tag::CodeBlock(_)) => code = true,
+            Event::End(TagEnd::CodeBlock) => code = false,
+            Event::Start(Tag::Link { link_type, .. }) => labeled = link_type != LinkType::Autolink,
+            Event::End(TagEnd::Link) => labeled = false,
+            Event::Text(_) if items > 0 && !code && !labeled => match runs.last_mut() {
+                Some(run) if run.end == range.start => run.end = range.end,
+                _ => runs.push(range),
+            },
+            _ => {}
+        }
+    }
+    let apart = |c: char| !c.is_ascii_alphanumeric() && !"-_./#&".contains(c);
+    let words = runs.into_iter().flat_map(|run| markdown[run].split(apart));
+    distinct(words.filter_map(|word| Target::written(word, context)))
+}
+
+fn query(targets: &[Target<'_>], status: &str) -> Value {
+    let fields: String = targets
+        .iter()
+        .enumerate()
+        .map(|(i, t)| format!("r{i}:{} ", t.query(status)))
+        .collect();
+    json!({ "query": format!("{{{fields}}}") })
+}
+
+pub(crate) fn request(targets: &[Target<'_>]) -> Option<Request> {
+    (!targets.is_empty()).then(|| post_request(format!("{API}/graphql"), &query(targets, STATUS)))
+}
+
+fn ask(session: &Session<'_>, targets: &[Target<'_>], context: &str) -> Vec<Shown> {
     let none = || vec![None; targets.len()];
     if targets.is_empty() || !session.fits(1) {
         return none();
     }
-    let send = |status: &str| {
-        let fields: String = targets
-            .iter()
-            .enumerate()
-            .map(|(i, t)| format!("r{i}:{} ", t.query(status)))
-            .collect();
-        graphql(session, &json!({ "query": format!("{{{fields}}}") }))
-    };
+    let send = |status: &str| graphql(session, &query(targets, status));
     let answer = match send(STATUS) {
         Ok(Some(answer)) if refuses_status(&answer) => {
             session.grant(1);
@@ -167,6 +241,7 @@ fn ask(
 
 pub(crate) fn titled(
     mut resolved: Resolved,
+    named: &[Target<'_>],
     session: &Session<'_>,
     clock: &dyn Clock,
     start: u64,
@@ -179,23 +254,28 @@ pub(crate) fn titled(
         .iter()
         .flat_map(|b| listed(&b.html, limits.max_nesting))
         .collect();
-    if links.is_empty() {
+    if links.is_empty() && named.is_empty() {
         return resolved;
     }
-    let mut targets: Vec<Target<'_>> = Vec::new();
-    for target in links.iter().filter_map(|link| Target::parse(link, context)) {
-        if targets.len() < TITLES && !targets.contains(&target) {
-            targets.push(target);
-        }
-    }
     let calls = session.calls.get();
-    let titles = ask(session, &targets, context);
+    let first = ask(session, named, context);
+    let targets = distinct(links.iter().filter_map(|link| Target::parse(link, context)));
+    let missed: Vec<Target<'_>> = targets
+        .into_iter()
+        .filter(|target| !named.contains(target))
+        .collect();
+    let late = ask(session, &missed, context);
+    let known: Vec<(&Target<'_>, Shown)> = named
+        .iter()
+        .chain(&missed)
+        .zip(first.into_iter().chain(late))
+        .collect();
     let mut plain = Vec::new();
     for body in &mut bodies {
         let (html, untitled) = expand(&body.html, limits.max_nesting, |link| {
             let target = Target::parse(link, context)?;
-            let at = targets.iter().position(|t| *t == target)?;
-            let (state, html) = titles[at].clone()?;
+            let (_, shown) = known.iter().find(|(t, _)| **t == target)?;
+            let (state, html) = shown.clone()?;
             Some(Title {
                 state,
                 html,
@@ -277,7 +357,7 @@ mod tests {
         let fetch = Titles(RefCell::default(), home);
         let session = Session::new(&fetch, &NoCache, Policy::Spec);
         let parsed = Resolved::parse(value.to_string().as_bytes()).unwrap();
-        let out = titled(parsed, &session, &Epoch, 0);
+        let out = titled(parsed, &[], &session, &Epoch, 0);
         let sent = fetch.0.into_inner();
         (
             out,
@@ -287,6 +367,104 @@ mod tests {
 
     fn cost() -> Value {
         json!({ "calls": 2, "ms": 0, "context": "o/r", "origin": "posted" })
+    }
+
+    #[test]
+    fn a_draft_names_the_references_in_its_list_items() {
+        for (markdown, found) in [
+            ("See #1\n\n> #2", vec![]),
+            ("- See #1, (#2) and #1.", vec!["o/r#1", "o/r#2"]),
+            ("1. **#3**: _#4_\n   - [x] GH-5", vec!["o/r#3", "o/r#4", "o/r#5"]),
+            ("- a/b_c.d#6 and O/R#7 and #7", vec!["a/b_c.d#6", "O/R#7"]),
+            (
+                "- https://github.com/a/b/pull/8#issuecomment-1\n- <https://github.com/a/b/issues/9>",
+                vec!["a/b#8", "a/b#9"],
+            ),
+            (
+                "- https://github.com/a/b/discussions/10?sort=new",
+                vec!["discussion a/b#10"],
+            ),
+            (
+                "- `#11` [#12](https://a.b) a#13 #x #-14 don&#39;t https://a.b/c/d/issues/15",
+                vec![],
+            ),
+            ("- a\n\n  ```\n  #16\n  ```\n\n<!--\n- #17\n-->", vec![]),
+        ] {
+            let targets: Vec<String> = named(markdown, "o/r")
+                .iter()
+                .map(|t| {
+                    let kind = if t.discussion { "discussion " } else { "" };
+                    format!("{kind}{}/{}#{}", t.owner, t.name, t.number)
+                })
+                .collect();
+            assert_eq!(targets, found, "{markdown}");
+        }
+    }
+
+    struct Draft(RefCell<Vec<Vec<String>>>, String);
+
+    impl Fetch for Draft {
+        fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+            self.fetch_all(std::slice::from_ref(request)).remove(0)
+        }
+
+        fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
+            let titles = Titles(
+                RefCell::default(),
+                json!({ "nameWithOwner": "o/r", "visibility": "PUBLIC" }),
+            );
+            let mut sent = Vec::new();
+            let answers = requests
+                .iter()
+                .map(|request| {
+                    let path = request.url.strip_prefix(API).unwrap();
+                    if path == "/graphql" {
+                        let answer = titles.fetch(request);
+                        let query = titles.0.borrow_mut().remove(0);
+                        let numbers = query.split("(number:").skip(1);
+                        sent.extend(numbers.map(|n| n.split(')').next().unwrap().to_string()));
+                        return answer;
+                    }
+                    sent.push(path.to_string());
+                    Ok(Response {
+                        status: 200,
+                        body: self.1.clone().into_bytes(),
+                        rate: Rate::default(),
+                    })
+                })
+                .collect();
+            self.0.borrow_mut().push(sent);
+            answers
+        }
+    }
+
+    #[test]
+    fn a_draft_asks_for_titles_in_its_first_batch_and_again_only_for_a_missed_one() {
+        let discussion = list(2..=2).replace("issues", "discussions");
+        let both = format!("{}{discussion}", list(1..=1));
+        for (body, html, batches, calls) in [
+            ("a", String::new(), vec![vec!["/markdown"]], 2),
+            ("- #1", list(1..=1), vec![vec!["/markdown", "1"]], 3),
+            (
+                "- #1\n- #2",
+                both,
+                vec![vec!["/markdown", "1", "2"], vec!["2"]],
+                4,
+            ),
+            ("- #1", String::new(), vec![vec!["/markdown", "1"]], 3),
+        ] {
+            let fetch = Draft(RefCell::default(), html.clone());
+            let spec = json!({ "repo": "o/r", "body": body });
+            let spec = crate::Spec::parse(spec.to_string().as_bytes()).unwrap();
+            let out = crate::resolve(&spec, &fetch, &NoCache, &Epoch).unwrap();
+            let mut sent = fetch.0.into_inner();
+            assert_eq!(sent[0].remove(0), "/repos/o/r");
+            assert_eq!(sent, batches, "{body}");
+            assert_eq!(out.cost().unwrap().calls, calls, "{body}");
+            let titled = out.bodies()[0].matches("issue-shorthand").count();
+            assert_eq!(titled, html.matches("<li>").count(), "{body}");
+            assert!(out.cost().unwrap().warnings.is_empty(), "{body}");
+        }
     }
 
     #[test]
@@ -343,7 +521,7 @@ mod tests {
                 "resolve": cost(),
             });
             let parsed = Resolved::parse(body.to_string().as_bytes()).unwrap();
-            titled(parsed, &session, &Epoch, 0);
+            titled(parsed, &[], &session, &Epoch, 0);
             let (owner, name) = repo;
             let asked =
                 format!("repository(owner:\"{owner}\",name:\"{name}\"){{item:discussion(number:7)");
@@ -389,7 +567,7 @@ mod tests {
                 "resolve": cost(),
             });
             let parsed = Resolved::parse(body.to_string().as_bytes()).unwrap();
-            let out = titled(parsed, &session, &Epoch, 0);
+            let out = titled(parsed, &[], &session, &Epoch, 0);
             assert_eq!(fetch.0 .0.borrow().len(), sent, "{field}");
             let drawn = out.bodies()[0].matches("octicon-issue-opened").count();
             assert_eq!(drawn, titled_links, "{field}");

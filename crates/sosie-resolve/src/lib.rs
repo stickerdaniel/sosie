@@ -594,12 +594,7 @@ impl<'a> Session<'a> {
     }
 
     pub(crate) fn post(&self, url: String, body: &Value) -> Result<Response, ResolveError> {
-        self.send(Request {
-            method: Method::Post,
-            url,
-            body: Some(body.to_string().into_bytes()),
-            accept: Accept::Json,
-        })
+        self.send(post_request(url, body))
     }
 
     pub(crate) fn markdown(&self, repo: &str, text: &str) -> Result<String, ResolveError> {
@@ -624,14 +619,18 @@ pub(crate) fn get_request(url: String, accept: Accept) -> Request {
     }
 }
 
-pub(crate) fn markdown_request(repo: &str, text: &str) -> Request {
-    let body = serde_json::json!({ "text": text, "mode": "gfm", "context": repo });
+pub(crate) fn post_request(url: String, body: &Value) -> Request {
     Request {
         method: Method::Post,
-        url: format!("{API}/markdown"),
+        url,
         body: Some(body.to_string().into_bytes()),
         accept: Accept::Json,
     }
+}
+
+pub(crate) fn markdown_request(repo: &str, text: &str) -> Request {
+    let body = serde_json::json!({ "text": text, "mode": "gfm", "context": repo });
+    post_request(format!("{API}/markdown"), &body)
 }
 
 fn lost_highlight(html: &str) -> bool {
@@ -777,14 +776,18 @@ fn any(
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
     let session = Session::new(fetch, cache, Policy::Spec);
+    let named = match spec {
+        AnySpec::Comment(s) => titles::named(&s.body, &s.repo),
+        AnySpec::Review(_) | AnySpec::ReviewComment(_) => Vec::new(),
+    };
     let resolved = match spec {
-        AnySpec::Comment(s) => surface(s, fetch, cache, clock)?,
+        AnySpec::Comment(s) => surface(s, &session, titles::request(&named), clock, start)?,
         AnySpec::Review(s) => Resolved::Review(review::resolve_review(s, &session, clock, start)?),
         AnySpec::ReviewComment(s) => {
             Resolved::ReviewComment(review::resolve_review_comment(s, &session, clock, start)?)
         }
     };
-    Ok(titled(resolved, &session, clock, start))
+    Ok(titled(resolved, &named, &session, clock, start))
 }
 
 pub fn resolve(
@@ -798,36 +801,34 @@ pub fn resolve(
 
 fn surface(
     spec: &Spec,
-    fetch: &dyn Fetch,
-    cache: &dyn Cache,
+    session: &Session<'_>,
+    titles: Option<Request>,
     clock: &dyn Clock,
+    start: u64,
 ) -> Result<Resolved, ResolveError> {
-    let start = clock.millis();
     let repo_url = format!("{API}/repos/{}", spec.repo);
     let markdown = markdown_request(&spec.repo, &spec.body);
     let mut warnings = Vec::new();
-    let session = Session::new(fetch, cache, Policy::Spec);
     let Some(number) = spec.issue else {
-        session.ahead([get_request(repo_url.clone(), Accept::Json), markdown]);
+        let repo = get_request(repo_url.clone(), Accept::Json);
+        session.ahead([repo, markdown].into_iter().chain(titles));
         session.get(repo_url)?;
-        let html = body_html(&session, &spec.repo, &spec.body, &mut warnings, 0)?;
+        let html = body_html(session, &spec.repo, &spec.body, &mut warnings, 0)?;
         return Ok(Resolved::Markdown(MarkdownSurface {
             page: None,
             body: Html {
                 html,
                 origin: Origin::MarkdownEndpoint,
             },
-            resolve: Some(cost(&session, clock, start, &spec.repo, warnings)),
+            resolve: Some(cost(session, clock, start, &spec.repo, warnings)),
             media: Default::default(),
         }));
     };
     let issue_url = format!("{repo_url}/issues/{number}");
-    fetch.open_avatars();
-    session.ahead([
-        get_request(issue_url.clone(), Accept::Json),
-        person_request(&spec.preview),
-        markdown,
-    ]);
+    session.fetch.open_avatars();
+    let issue = get_request(issue_url.clone(), Accept::Json);
+    let user = person_request(&spec.preview);
+    session.ahead([issue, user, markdown].into_iter().chain(titles));
     let issue = session.json(issue_url.clone())?;
     let page = if issue.get("pull_request").is_some_and(|p| !p.is_null()) {
         PageKind::Pull
@@ -839,7 +840,7 @@ fn surface(
         login,
         avatar_url,
         bot,
-    } = person(&session, &spec.preview)?;
+    } = person(session, &spec.preview)?;
     let is_author = login.eq_ignore_ascii_case(&issue_author);
     let association = spec.preview.author_association.clone();
     if association.is_none() {
@@ -849,10 +850,10 @@ fn surface(
         });
     }
     let avatar = match page {
-        PageKind::Issue => Some(avatar(&session, &avatar_url)?),
+        PageKind::Issue => Some(avatar(session, &avatar_url)?),
         PageKind::Pull => None,
     };
-    let html = body_html(&session, &spec.repo, &spec.body, &mut warnings, 0)?;
+    let html = body_html(session, &spec.repo, &spec.body, &mut warnings, 0)?;
     let now = match &spec.preview.now {
         Some(t) => t.clone(),
         None => clock.now().to_string(),
@@ -880,7 +881,7 @@ fn surface(
         edited: false,
         editor: None,
         linked: false,
-        resolve: Some(cost(&session, clock, start, &spec.repo, warnings)),
+        resolve: Some(cost(session, clock, start, &spec.repo, warnings)),
         media: Default::default(),
     }))
 }

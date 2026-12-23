@@ -104,7 +104,7 @@ jobs:
             echo "::error::expected one downloaded archive, found ${#zips[@]}"
             exit 1
           fi
-          node tools/site-artifact.mjs "${zips[0]}" "$DIGEST" "$RUNNER_TEMP/site"
+          node tools/site-artifact.mjs "${zips[0]}" "$DIGEST" "$RUNNER_TEMP/site" --pack
 
       - id: headers
         if: steps.artifact.outputs.found == 'true'
@@ -153,6 +153,12 @@ jobs:
             exit 1
           fi
           printf 'url=%s\nversion=%s\n' "$url" "$version" >> "$GITHUB_OUTPUT"
+
+      - if: steps.artifact.outputs.found == 'true'
+        name: Served module
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: node tools/site-artifact.mjs module "$URL" "$RUNNER_TEMP/site"
 
   lighthouse:
     needs: preview

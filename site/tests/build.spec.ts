@@ -9,6 +9,7 @@ import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { OPERATOR } from "../src/lib/legal.ts";
 import { PAGES } from "../src/lib/pages.ts";
 import { defaults, generate, load, registerPacks, verify } from "../scripts/renders.ts";
+import { MODULE, PACKED } from "../../tools/site-artifact.mjs";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
 import { BUILDS, variant } from "../plugins/demo.ts";
@@ -46,7 +47,6 @@ test("_headers sets the planned policy on every path, caches hashed assets for a
     "/install.ps1": { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
     "/_app/immutable/*": { "cache-control": "public, max-age=31536000, immutable" },
     "/demo/*": { "cache-control": "public, max-age=31536000, immutable" },
-    "/demo/sosie_web.*": { "content-encoding": "br" },
     "/index.md": { "content-type": "text/markdown; charset=utf-8", link: '<https://sosie.page/>; rel="canonical"' },
     "/_md/*": { "content-type": "text/markdown; charset=utf-8" },
     ...Object.fromEntries(
@@ -244,6 +244,8 @@ test("build/demo holds exactly the files ASSETS names, each named by its own has
     expect(url, url).toContain(`.${sha256(bytes).slice(0, 16)}.`);
   }
   expect(sha256(readFileSync(join("build", ASSETS.wasm.url)))).toBe(ASSETS.wasm.sha256);
+  expect(ASSETS.wasm.url.slice(1), "the deploy packs the module under this name").toMatch(MODULE);
+  expect(files.filter((file) => `demo/${file}`.startsWith(PACKED)), "files that the deploy serves with Content-Encoding: br").toEqual([ASSETS.wasm.url.slice("/demo/".length)]);
   for (const file of PACK_FILES) {
     const row = lazyRows.find((r) => r.file === file)!;
     const bytes = readFileSync(join("build", ASSETS.packs[file].url));

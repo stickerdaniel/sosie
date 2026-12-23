@@ -1,15 +1,19 @@
 import { isUtf8 } from "node:buffer";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { crc32, inflateRawSync } from "node:zlib";
+import { brotliCompressSync, brotliDecompressSync, crc32, gunzipSync, inflateRawSync } from "node:zlib";
 
 const MAX_BYTES = 1 << 30;
 const SEGMENT = /^[A-Za-z0-9._@+~-]+$/;
 const RESERVED = /^(functions|_worker\.js|_routes\.json)(\/|$)/;
 const RUNTIME_FILES = new Set(["_worker.js", "_routes.json"]);
 export const ROUTES = '{"version":1,"include":["/auth/*"],"exclude":[]}';
+export const PACKED = "demo/sosie_web.";
+export const MODULE = /^demo\/sosie_web\.[0-9a-f]{16}\.wasm$/;
+const DECODE = { "": (bytes) => bytes, br: brotliDecompressSync, gzip: gunzipSync };
 const MANIFEST_LINE = /^([0-9a-f]{64}) {2}(.+)$/;
 const ALLOWED_FLAGS = 0x080e;
 const UNIX = 3;
@@ -191,9 +195,20 @@ export function validate(zip, digest) {
   return { files, manifest };
 }
 
-export function extract(zip, digest, dir) {
+function packModule(files) {
+  const found = [...files.keys()].filter((path) => path.startsWith(PACKED));
+  if (found.length !== 1 || !MODULE.test(found[0])) {
+    throw new Error(`build/: expected only the module ${PACKED}<hash>.wasm under the rule /${PACKED}*, found ${found.join(", ") || "nothing"}`);
+  }
+  if (files.get("_headers").includes(PACKED)) throw new Error(`build/_headers: already has a rule for ${PACKED}*`);
+  files.set(found[0], brotliCompressSync(files.get(found[0])));
+  files.set("_headers", Buffer.concat([files.get("_headers"), Buffer.from(`\n/${PACKED}*\n  Content-Encoding: br\n`)]));
+}
+
+export function extract(zip, digest, dir, pack = false) {
   const { files, manifest } = validate(zip, digest);
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} is not empty`);
+  if (pack) packModule(files);
   for (const [path, bytes] of files) {
     const target = join(dir, "build", path);
     mkdirSync(dirname(target), { recursive: true });
@@ -201,6 +216,24 @@ export function extract(zip, digest, dir) {
   }
   writeFileSync(join(dir, "manifest.sha256"), manifest);
   return files.size;
+}
+
+export function checkModule(origin, dir) {
+  const manifest = readManifest(readFileSync(join(dir, "manifest.sha256"), "utf8"));
+  const path = [...manifest.keys()].find((path) => MODULE.test(path));
+  if (!path) throw new Error(`manifest.sha256 lists no module ${PACKED}<hash>.wasm`);
+  const url = `${origin}/${path}`;
+  const body = join(dir, "served-module");
+  for (const accept of ["br", "gzip", "identity"]) {
+    const encoding = execFileSync(
+      "curl",
+      ["-fsS", "--retry", "6", "--retry-all-errors", "-H", `Accept-Encoding: ${accept}`, "-o", body, "-w", "%header{content-encoding}", url],
+      { encoding: "utf8" },
+    );
+    if (encoding && encoding !== accept) throw new Error(`${url}: a client that accepts ${accept} got Content-Encoding ${encoding}`);
+    if (sha256(DECODE[encoding](readFileSync(body))) !== manifest.get(path)) throw new Error(`${url}: a client that accepts ${accept} got another module than the build`);
+  }
+  return url;
 }
 
 function pattern(rule) {
@@ -250,11 +283,16 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       for (const line of missing) console.error(line);
       process.exit(missing.length ? 1 : 0);
     }
-    if (args.length !== 3) {
-      console.error("usage: node tools/site-artifact.mjs <zip> <sha256:digest> <dir> | headers <_headers> <path> < response");
+    if (args[0] === "module" && args.length === 3) {
+      console.log(`site-artifact: ${checkModule(args[1], args[2])} is the module as built, with Brotli, gzip and no compression`);
+      process.exit(0);
+    }
+    const pack = args[3] === "--pack";
+    if (args.length !== (pack ? 4 : 3)) {
+      console.error("usage: node tools/site-artifact.mjs <zip> <sha256:digest> <dir> [--pack] | module <origin> <dir> | headers <_headers> <path> < response");
       process.exit(2);
     }
-    const count = extract(readFileSync(args[0]), args[1], args[2]);
+    const count = extract(readFileSync(args[0]), args[1], args[2], pack);
     console.log(`site-artifact: ${count} files match manifest.sha256, extracted to ${args[2]}`);
   } catch (error) {
     console.error(`site-artifact: ${error.message}`);

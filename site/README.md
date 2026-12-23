@@ -44,9 +44,11 @@ bun run test
 
 ## Deploy
 
-A push to `main` that runs the `site` job uploads `build/` and its `manifest.sha256` as the artifact `site-build`. After that `ci` run succeeds, `.github/workflows/site-deploy.yml` deploys the artifact to the Pages project `sosie`. It first checks the run, the artifact digest and the manifest, and it deploys only a commit ahead of the one in production. It then compares the served bytes and headers with the manifest. The Cloudflare token lives in the `production` environment, which only `main` can use.
+A push to `main` that runs the `site` job uploads `build/` and its `manifest.sha256` as the artifact `site-build`. After that `ci` run succeeds, `.github/workflows/site-deploy.yml` deploys the artifact to the Pages project `sosie`. It first checks the run, the artifact digest and the manifest, and it deploys only a commit ahead of the one in production. Before production it deploys the same files to a preview named `rehearsal` and fetches the demo's module there. After the deploy it compares the served bytes and headers with the manifest. The Cloudflare token lives in the `production` environment, which only `main` can use.
 
-`static/_headers` has the rule `Content-Encoding: br` for `/demo/sosie_web.*`, a name that no file has yet. The module gets that name when a deploy packs it with Brotli. Pages answers with the rules of the previous deployment for a minute or more after a deploy, so the rule goes live one deploy earlier.
+Both deploy workflows pack the module `/demo/sosie_web.<hash>.wasm` with Brotli 11 and add `Content-Encoding: br` for `/demo/sosie_web.*` to `_headers`. The rule names no hash, because Pages serves a module of an earlier deployment with the rules of the current one. No other file in `demo/` may match it. For a minute or more after a deploy, Pages also answers with the rules of the previous deployment. A rule that a new file needs therefore goes live one deploy before the file. A rollback goes back to [#419](https://github.com/stickerdaniel/sosie/pull/419) at most: an older deployment has no rule, and an open page then gets raw Brotli bytes. Cloudflare compresses a plain file with a faster setting, which makes it 36 % larger. It unpacks the file for a client without Brotli. `node tools/site-artifact.mjs module <origin> <dir>` fetches the module with Brotli, with gzip and without compression and compares the unpacked bytes with the manifest. `build/` keeps the plain file, because `wrangler pages dev` packs it a second time.
+
+Browsers keep the module and its headers for a year. A change to how it is served needs a new name in `scripts/demo.ts`, because the hash in the name is the hash of the plain file.
 
 ## Markdown negotiation
 

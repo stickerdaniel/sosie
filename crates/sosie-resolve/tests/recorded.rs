@@ -83,6 +83,7 @@ fn get(url: impl Into<String>) -> Request {
 struct Recorded {
     answers: RefCell<Vec<(Request, Response)>>,
     batches: RefCell<Vec<Vec<Request>>>,
+    opened_after: RefCell<Vec<usize>>,
 }
 
 impl Recorded {
@@ -90,6 +91,7 @@ impl Recorded {
         Recorded {
             answers: RefCell::new(answers),
             batches: RefCell::new(Vec::new()),
+            opened_after: RefCell::new(Vec::new()),
         }
     }
 
@@ -124,6 +126,12 @@ impl Fetch for Recorded {
     fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
         self.batches.borrow_mut().push(requests.to_vec());
         requests.iter().map(|r| self.answer(r)).collect()
+    }
+
+    fn open_avatars(&self) {
+        self.opened_after
+            .borrow_mut()
+            .push(self.batches.borrow().len());
     }
 }
 
@@ -232,6 +240,16 @@ fn a_draft_sends_every_request_it_can_name_in_its_first_batch() {
             resolve(&spec, &fetch, &NoCache, &FixedClock).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(fetch.batches(), batches, "{number:?}");
         assert_eq!(resolved.cost().map(|c| c.calls), Some(calls), "{number:?}");
+    }
+}
+
+#[test]
+fn a_draft_on_a_page_opens_the_avatar_host_before_its_first_batch() {
+    for (number, opened_after) in [(None, vec![]), (Some(10), vec![0]), (Some(3), vec![0])] {
+        let (spec, answers) = draft(number);
+        let fetch = Recorded::new(answers);
+        resolve(&spec, &fetch, &NoCache, &FixedClock).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(*fetch.opened_after.borrow(), opened_after, "{number:?}");
     }
 }
 

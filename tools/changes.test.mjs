@@ -193,6 +193,32 @@ test("a missing or zero base sets every flag", (t) => {
   assert.deepEqual(flagsFor(r, "1".repeat(40), head), ALL);
 });
 
+const lastGreen = (r, head, ...greens) => execFileSync("node", [script, "--last-green", head, ...greens], { cwd: r.root, encoding: "utf8" }).trim();
+
+test("a push covers every commit since the last green one", (t) => {
+  const r = repo({ "keep.txt": "x" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const cancelled = commit(r, () => r.write("crates/sosie-core/src/lib.rs", "x"));
+  const head = commit(r, () => r.write("docs/install.md", "x"));
+  assert.equal(lastGreen(r, head, r.base), r.base);
+  assert.deepEqual(flagsFor(r, lastGreen(r, head, r.base), head), ALL);
+  assert.equal(lastGreen(r, head, cancelled, r.base), cancelled);
+});
+
+test("a repeated run ignores its own green commit, newer ones and other branches", (t) => {
+  const r = repo({ "keep.txt": "x" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  r.run("checkout", "-qb", "topic");
+  const other = commit(r, () => r.write("topic.txt", "x"));
+  r.run("checkout", "-q", "main");
+  const head = commit(r, () => r.write("site/index.html", "x"));
+  const newer = commit(r, () => r.write("site/index.html", "y"));
+  assert.equal(lastGreen(r, head, newer, head, other, "1".repeat(40), r.base), r.base);
+  assert.equal(lastGreen(r, head, newer, head), "");
+  assert.equal(lastGreen(r, head), "");
+  assert.deepEqual(flagsFor(r, lastGreen(r, head), head), ALL);
+});
+
 const needs = ({ rust, web, site }, results) => ({
   changes: { result: "success", outputs: { rust: String(rust), web: String(web), site: String(site) } },
   ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])),

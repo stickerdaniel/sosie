@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -15,10 +16,12 @@ const latest = "/releases/latest";
 const archive = (version) => `sosie-${version}-win32-x64.zip`;
 const download = (version) => `/releases/download/v${version}/${archive(version)}`;
 const sums = (version) => `/releases/download/v${version}/SHA256SUMS`;
+const waiting = "waiting up to 30 seconds";
+const inUse = /another\s+program\s+still\s+has/;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const script = readFileSync(new URL("../static/install.ps1", import.meta.url), "utf8");
 
-function run(shell, file, env, ready) {
+function run(shell, file, env, seen = {}) {
   const child = spawn(shell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file], {
     env, timeout: 120_000,
   });
@@ -26,7 +29,11 @@ function run(shell, file, env, ready) {
   let stderr = "";
   child.stdout.setEncoding("utf8").on("data", (data) => {
     stdout += data;
-    if (stdout.includes("starting installer")) ready?.();
+    for (const [text, notify] of Object.entries(seen)) {
+      if (!stdout.includes(text)) continue;
+      delete seen[text];
+      notify();
+    }
   });
   child.stderr.setEncoding("utf8").on("data", (data) => (stderr += data));
   return new Promise((resolve, reject) => {
@@ -58,12 +65,43 @@ $exe = Join-Path $PSScriptRoot '${id}.exe'
 Add-Type -OutputAssembly $exe -OutputType ConsoleApplication -TypeDefinition @'
 using System;
 using System.IO;
+using System.IO.Pipes;
 using System.Reflection;
 public class Program_${id} {
+  static int Hold(string name, bool change) {
+    using (var pipe = new NamedPipeServerStream(name)) {
+      Console.WriteLine("ready");
+      pipe.WaitForConnection();
+      string path = new StreamReader(pipe).ReadLine();
+      using (File.Open(path, FileMode.Open, FileAccess.Read, change ? FileShare.ReadWrite : FileShare.Read)) {
+        pipe.WriteByte(1);
+        Console.ReadLine();
+        while (change) {
+          try {
+            using (var file = File.Open(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) file.WriteByte(1);
+            change = false;
+          } catch (IOException) {
+            System.Threading.Thread.Sleep(10);
+          }
+        }
+      }
+    }
+    return 0;
+  }
   public static int Main(string[] args) {
+    if (args.Length == 3 && args[0] == "hold") return Hold(args[1], args[2] == "change");
     if (args.Length != 1 || args[0] != "--version") return 2;
     string path = Assembly.GetExecutingAssembly().Location;
     File.AppendAllText(Environment.GetEnvironmentVariable("TRACE_FILE"), path + Environment.NewLine);
+    string holder = Environment.GetEnvironmentVariable("HOLDER");
+    if (holder != null) {
+      using (var pipe = new NamedPipeClientStream(holder)) {
+        pipe.Connect(30000);
+        byte[] line = System.Text.Encoding.UTF8.GetBytes(path + "\\n");
+        pipe.Write(line, 0, line.Length);
+        pipe.ReadByte();
+      }
+    }
     Console.WriteLine("sosie ${id === "wrong" ? old : version}");
     ${id === "extra" ? 'Console.WriteLine("extra");' : ""}
     return ${id === "nonzero" ? 1 : 0};
@@ -144,7 +182,7 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
   writeFileSync(join(root, "driver.ps1"), driver);
   const oldExe = readFileSync(join(root, "old.exe"));
   const newExe = readFileSync(join(root, "current.exe"));
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(SOSIE_.*|LOCALAPPDATA|PATH|HOLD_EXE|TEST_ARCH)$/i.test(key)));
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(SOSIE_.*|LOCALAPPDATA|PATH|HOLD_EXE|HOLDER|TEST_ARCH)$/i.test(key)));
   function cachedArchive(bin) {
     const paths = readdirSync(bin).map((file) => join(bin, file));
     const matches = paths.filter((file) => readFileSync(file).equals(assets.get(download(old))));
@@ -161,7 +199,7 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
       const exe = join(bin, "sosie.exe");
       const trace = join(home, "trace.txt");
       const env = { ...inherited, LOCALAPPDATA: home, PATH: process.env.PATH, TRACE_FILE: trace, SOSIE_RELEASES_URL: releases };
-      const install = (overrides = {}, ready) => run(shell, join(root, "driver.ps1"), { ...env, ...overrides }, ready);
+      const install = (overrides = {}, seen) => run(shell, join(root, "driver.ps1"), { ...env, ...overrides }, seen);
       return { home, bin, exe, env, install, trace };
     }
 
@@ -217,10 +255,12 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
       const files = readdirSync(bin);
       async function rejected(expected, overrides) {
         requests.length = 0;
-        failure(await install(overrides));
+        const result = await install(overrides);
+        failure(result);
         assert.deepEqual(requests, expected);
         assert.deepEqual(readFileSync(exe), oldExe);
         assert.deepEqual(readdirSync(bin), files);
+        return result;
       }
       for (location of [undefined, "/other/tag/v9.10.0", "/releases/tag/v9.10.0-rc.1", `${origin}/tag/v9.10.0`]) {
         await rejected([latest]);
@@ -252,11 +292,60 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
         await rejected([latest, sums(version), download(version)]);
       }
       location = `${releases}/tag/v${current}`;
-      await rejected([latest, sums(current), download(current)], { HOLD_EXE: exe });
+      const { stderr } = await rejected([latest, sums(current), download(current)], { HOLD_EXE: exe });
+      assert.match(stderr, inUse);
       requests.length = 0;
       success(await install());
       assert.deepEqual(requests, [latest, sums(current)]);
       assert.deepEqual(readFileSync(exe), newExe);
+    });
+
+    async function holding(mode, use) {
+      const name = `sosie-${randomUUID()}`;
+      const child = spawn(join(root, "old.exe"), ["hold", name, mode], { stdio: ["pipe", "pipe", "inherit"] });
+      const closed = once(child, "close");
+      await once(child.stdout, "data");
+      try {
+        return await use({ HOLDER: name }, () => child.stdin.end("\n"));
+      } finally {
+        child.kill();
+        await closed;
+      }
+    }
+
+    await t.test(`${shell} waits while another program has the new program open`, async () => {
+      const { bin, exe, install } = setup();
+      for (const [version, bytes] of [[old, oldExe], [current, newExe]]) {
+        location = `${releases}/tag/v${version}`;
+        const stdout = success(await holding("read", (env, release) => install(env, { [waiting]: release })));
+        assert.ok(stdout.includes(waiting), stdout);
+        assert.deepEqual(readFileSync(exe), bytes);
+        assert.deepEqual(readdirSync(bin).sort(), [".sosie.lock", ".sosie.zip", "sosie.exe"]);
+      }
+    });
+
+    await t.test(`${shell} keeps the old program and a usable cache if the new program stays open`, async () => {
+      const { exe, install } = setup();
+      success(await install());
+      location = `${releases}/tag/v${current}`;
+      const result = await holding("read", (env) => install(env));
+      failure(result);
+      assert.match(result.stderr, inUse);
+      assert.deepEqual(readFileSync(exe), oldExe);
+      requests.length = 0;
+      success(await install());
+      assert.deepEqual(requests, [latest, sums(current)]);
+      assert.deepEqual(readFileSync(exe), newExe);
+    });
+
+    await t.test(`${shell} refuses a new program that changes during the wait`, async () => {
+      const { exe, install } = setup();
+      success(await install());
+      location = `${releases}/tag/v${current}`;
+      const result = await holding("change", (env, release) => install(env, { [waiting]: release }));
+      failure(result);
+      assert.match(result.stderr.replace(/[\s|]+/g, " "), /changed after its check/);
+      assert.deepEqual(readFileSync(exe), oldExe);
     });
 
     await t.test(`${shell} refuses directories and links at the program and cache destinations`, async () => {
@@ -294,7 +383,7 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
         const send = await Promise.race([blocked.promise, first.then((result) => assert.fail(result.stderr))]);
         hold = undefined;
         location = `${releases}/tag/v${next}`;
-        const second = install({}, ready.resolve);
+        const second = install({}, { "starting installer": ready.resolve });
         try {
           await Promise.race([ready.promise, second.then((result) => assert.fail(result.stderr))]);
           await Promise.race([second, delay(500)]);

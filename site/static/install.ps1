@@ -69,11 +69,28 @@ param([switch]$NoPath)
     }
   }
 
-  function Publish-File($source, $destination) {
-    if ([IO.File]::Exists($destination)) {
-      [IO.File]::Replace($source, $destination, [NullString]::Value)
-    } else {
-      [IO.File]::Move($source, $destination)
+  function Publish-File($source, $destination, $sha256) {
+    $sharingViolation = 0x80070020
+    $wait = $null
+    while ($true) {
+      try {
+        if ((Get-Sha256 $source) -ne $sha256) { throw "sosie install: $source changed after its check" }
+        if (Test-RegularFile $destination) {
+          [IO.File]::Replace($source, $destination, [NullString]::Value)
+        } else {
+          [IO.File]::Move($source, $destination)
+        }
+        return
+      } catch [IO.IOException] {
+        if ($_.Exception.GetBaseException().HResult -ne $sharingViolation) { throw }
+      }
+      if (-not $wait) {
+        $wait = [Diagnostics.Stopwatch]::StartNew()
+        Write-Host "sosie install: waiting up to 30 seconds for another program to close $source or $destination"
+      } elseif ($wait.Elapsed.TotalSeconds -ge 30) {
+        throw "sosie install: another program still has $source or $destination open. Close that program and retry."
+      }
+      Start-Sleep -Milliseconds 100
     }
   }
 
@@ -127,15 +144,16 @@ param([switch]$NoPath)
       $zip.Dispose()
     }
 
-    $reuse = $hasExe -and (Get-Sha256 $installed) -eq (Get-Sha256 $exe)
+    $extracted = Get-Sha256 $exe
+    $reuse = $hasExe -and (Get-Sha256 $installed) -eq $extracted
     $candidate = if ($reuse) { $installed } else { $exe }
     $output = @(& $candidate --version)
     if ($LASTEXITCODE -ne 0 -or $output.Count -ne 1 -or $output[0] -cne "sosie $version") {
       throw "sosie install: expected $archive to report sosie $version"
     }
 
-    if ($download) { Publish-File $snapshot $cache }
-    if (-not $reuse) { Publish-File $exe $installed }
+    if ($download) { Publish-File $snapshot $cache $want }
+    if (-not $reuse) { Publish-File $exe $installed $extracted }
     try { [IO.File]::Delete((Join-Path $dir '.sosie.old.exe')) } catch {}
   } finally {
     Remove-Item -LiteralPath $snapshot, $exe, $sums -Force -ErrorAction SilentlyContinue

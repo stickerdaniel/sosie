@@ -1,4 +1,5 @@
 mod canvas;
+mod color;
 mod draw;
 mod path;
 mod style;
@@ -8,7 +9,7 @@ use super::images::{Bitmap, ImageError};
 use crate::fonts::Fonts;
 use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
@@ -24,6 +25,7 @@ pub(crate) struct Svg {
     decls: Vec<style::Decl>,
     styles: HashMap<NodeId, Vec<(u8, u32)>>,
     weights: HashMap<NodeId, u64>,
+    missing: BTreeSet<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -184,6 +186,7 @@ impl Svg {
             return Err(ImageError::Limit(LimitError::SvgWork));
         }
         let mut styles = HashMap::new();
+        let mut missing = BTreeSet::new();
         for &id in &order {
             let tag = tree.name(id).unwrap_or_default();
             let key = tree.attr(id, "id");
@@ -198,13 +201,14 @@ impl Svg {
                 .collect();
             let inline = tree.attr(id, "style");
             if matched.is_empty() && inline.is_none() {
+                missing.extend(style::missing_colors(|p| tree.attr(id, p)));
                 continue;
             }
             matched.sort_by_key(|(sel, order, _)| (sel.specificity, *order));
             let mut slots = [u32::MAX; style::PROPERTIES.len()];
             let mut take = |range: std::ops::Range<usize>, decls: &[style::Decl]| {
                 for i in range {
-                    slots[decls[i].0 as usize] = i as u32;
+                    slots[decls[i].prop as usize] = i as u32;
                 }
             };
             for (_, _, range) in matched {
@@ -216,15 +220,26 @@ impl Svg {
                 take(start..decls.len(), &decls);
             }
             let own: Vec<(u8, u32)> = (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
+            let lost = own.iter().filter(|(_, i)| decls[*i as usize].missing);
+            missing.extend(lost.map(|&(k, _)| style::PROPERTIES[k as usize]));
+            missing.extend(style::missing_colors(|p| {
+                let styled = style::property(p).is_some_and(|k| own.iter().any(|o| o.0 == k));
+                tree.attr(id, p).filter(|_| !styled)
+            }));
             styles.insert(id, own);
         }
         let mut totals: HashMap<NodeId, u64> = HashMap::new();
         let mut weights = HashMap::new();
         for &id in order.iter().rev() {
-            let own: u64 = match tree.node(id) {
+            let attrs: u64 = match tree.node(id) {
                 Node::Element { attrs, .. } => attrs.iter().map(|(_, v)| v.len() as u64).sum(),
                 _ => 0,
             };
+            let styled = styles.get(&id).into_iter().flatten();
+            let rules: u64 = styled
+                .map(|&(_, i): &(u8, u32)| decls[i as usize].value.len() as u64)
+                .sum();
+            let own = attrs + rules;
             let (mut text, mut below) = (0u64, 0u64);
             for &k in tree.children(id) {
                 match tree.node(k) {
@@ -247,6 +262,7 @@ impl Svg {
             decls,
             styles,
             weights,
+            missing,
         })
     }
 
@@ -254,7 +270,7 @@ impl Svg {
         let key = style::property(prop);
         debug_assert!(key.is_some(), "{prop} is missing from style::PROPERTIES");
         key.and_then(|k| self.styles.get(&id)?.iter().find(|(p, _)| *p == k))
-            .map(|&(_, i)| self.decls[i as usize].1.as_str())
+            .map(|&(_, i)| self.decls[i as usize].value.as_str())
             .or_else(|| self.tree.attr(id, prop))
             .map(str::trim)
     }
@@ -279,6 +295,7 @@ pub(crate) fn render(
     target: (u32, u32),
     limits: &Limits,
     work: &mut u64,
+    missing: &mut BTreeSet<&'static str>,
 ) -> Result<Bitmap, ImageError> {
     let parse = bytes.len() as u64 * BYTE_WORK;
     *work = work
@@ -295,8 +312,11 @@ pub(crate) fn render(
     };
     let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?;
     let scale = tiny_skia::Transform::from_scale(width as f32 / size.0, height as f32 / size.1);
-    let drawn =
-        draw::Renderer::new(&svg, fonts, limits, &mut budget, 0).document(scale, size, &mut canvas);
+    let drawn = draw::Renderer::new(&svg, fonts, limits, &mut budget, missing, 0).document(
+        scale,
+        size,
+        &mut canvas,
+    );
     *work -= allowance - budget.work;
     drawn?;
     Ok(Bitmap {

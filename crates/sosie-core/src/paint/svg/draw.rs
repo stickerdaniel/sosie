@@ -1,4 +1,5 @@
 use super::canvas::{Budget, Canvas, Clip, Solid, Source};
+use super::color::{self, Color};
 use super::style::{self, Paint, Style};
 use super::{path, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
@@ -7,6 +8,7 @@ use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
 use crate::paint::images::{self, Bitmap};
 use crate::paint::ImageError;
+use std::collections::BTreeSet;
 use tiny_skia::{FillRule, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform};
 
 const MAX_USE_DEPTH: usize = 8;
@@ -38,6 +40,7 @@ pub(super) struct Renderer<'a> {
     pub fonts: &'a Fonts,
     limits: &'a Limits,
     pub budget: &'a mut Budget,
+    missing: &'a mut BTreeSet<&'static str>,
     depth: usize,
     level: usize,
     uses: Vec<NodeId>,
@@ -98,6 +101,36 @@ fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
 
 fn mapped(r: Rect, t: Transform) -> Option<Rect> {
     rect_path(r).transform(t).map(|p| p.bounds())
+}
+
+const OKLAB_STEPS: usize = 256;
+const OKLAB_WORK: u64 = 200 * OKLAB_STEPS as u64;
+
+fn ramp(stops: &[(f32, Color)]) -> Vec<(f32, [f32; 4])> {
+    let flat = |(offset, c): (f32, Color)| {
+        let [r, g, b] = c.srgb.map(|v| v.clamp(0.0, 1.0));
+        (offset, [r, g, b, c.alpha])
+    };
+    if stops.iter().all(|(_, c)| c.legacy) {
+        return stops.iter().copied().map(flat).collect();
+    }
+    let between = |pair: &[(f32, Color)]| {
+        let ((o0, c0), (o1, c1)) = (pair[0], pair[1]);
+        let (a, b) = (c0.oklab(), c1.oklab());
+        (0..OKLAB_STEPS).map(move |k| {
+            let t = k as f32 / OKLAB_STEPS as f32;
+            let lab = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * f64::from(t));
+            let alpha = c0.alpha + (c1.alpha - c0.alpha) * t;
+            (o0 + (o1 - o0) * t, Color::from_oklab(lab, alpha))
+        })
+    };
+    let last = stops.last().copied();
+    stops
+        .windows(2)
+        .flat_map(between)
+        .chain(last)
+        .map(flat)
+        .collect()
 }
 
 struct Gradient {
@@ -187,13 +220,16 @@ impl<'a> Renderer<'a> {
         fonts: &'a Fonts,
         limits: &'a Limits,
         budget: &'a mut Budget,
+        missing: &'a mut BTreeSet<&'static str>,
         depth: usize,
     ) -> Renderer<'a> {
+        missing.extend(&svg.missing);
         Renderer {
             svg,
             fonts,
             limits,
             budget,
+            missing,
             depth,
             level: 0,
             uses: Vec::new(),
@@ -206,15 +242,36 @@ impl<'a> Renderer<'a> {
         self.budget.spend(self.svg.weight(id))
     }
 
+    fn gradient(&self, id: NodeId) -> Option<NodeId> {
+        let tag = self.svg.tree.name(id)?;
+        ["linearGradient", "radialGradient"]
+            .contains(&tag)
+            .then_some(id)
+    }
+
+    fn template(&self, id: NodeId) -> Option<NodeId> {
+        self.gradient(self.href(id)?)
+    }
+
     fn charge_paint(&mut self, paint: &Paint) -> Done {
         let Paint::Server(key, _) = paint else {
             return Ok(());
         };
-        let mut at = self.svg.ids.get(key.as_str()).copied();
+        let server = self.svg.ids.get(key.as_str());
+        let mut at = server.and_then(|&id| self.gradient(id));
         for _ in 0..MAX_HREF_DEPTH {
             let Some(g) = at else { break };
             self.budget.spend(self.svg.weight(g))?;
-            at = self.href(g);
+            let stops = self.svg.tree.children(g);
+            let oklab = stops
+                .iter()
+                .filter_map(|&k| self.svg.value(k, "stop-color"))
+                .filter_map(|v| color::read(v).color())
+                .any(|c| !c.legacy);
+            if oklab {
+                self.budget.spend(stops.len() as u64 * OKLAB_WORK)?;
+            }
+            at = self.template(g);
         }
         Ok(())
     }
@@ -639,7 +696,7 @@ impl<'a> Renderer<'a> {
             if let Some(v) = self.attr(at, name) {
                 return Some(v);
             }
-            at = self.href(at)?;
+            at = self.template(at)?;
         }
         None
     }
@@ -670,7 +727,7 @@ impl<'a> Renderer<'a> {
             "radialGradient" => true,
             _ => return fallback(),
         };
-        let mut stops = Vec::new();
+        let mut stops: Vec<(f32, Color)> = Vec::new();
         let mut at = Some(id);
         for _ in 0..MAX_HREF_DEPTH {
             let Some(g) = at else { break };
@@ -684,36 +741,27 @@ impl<'a> Renderer<'a> {
                     .unwrap_or(0.0);
                 let offset = stops.last().map_or(offset, |&(o, _)| offset.max(o));
                 let color = match self.svg.value(k, "stop-color") {
-                    Some("currentColor" | "currentcolor") => Some(current),
-                    Some(v) => style::color(v),
-                    None => Some(Rgba::BLACK),
+                    Some("currentColor" | "currentcolor") => Some(current.into()),
+                    Some(v) => color::read(v).color(),
+                    None => None,
                 }
-                .unwrap_or(Rgba::BLACK);
+                .unwrap_or(Rgba::BLACK.into());
                 let alpha = self
                     .svg
                     .value(k, "stop-opacity")
                     .and_then(style::opacity)
                     .unwrap_or(1.0);
-                let c = [color.r, color.g, color.b].map(|v| v as f32 / 255.0);
-                stops.push((offset, [c[0], c[1], c[2], color.a as f32 / 255.0 * alpha]));
+                let alpha = color.alpha * alpha;
+                stops.push((offset, Color { alpha, ..color }));
             }
             if !stops.is_empty() {
                 break;
             }
-            at = self.href(g);
+            at = self.template(g);
         }
         match stops.len() {
             0 => return None,
-            1 => {
-                let c = stops[0].1;
-                let rgba = Rgba {
-                    r: (c[0] * 255.0).round() as u8,
-                    g: (c[1] * 255.0).round() as u8,
-                    b: (c[2] * 255.0).round() as u8,
-                    a: (c[3] * 255.0).round() as u8,
-                };
-                return solid(rgba);
-            }
+            1 => return solid(stops[0].1.into()),
             _ => {}
         }
         let user = self.inherited(id, "gradientUnits") == Some("userSpaceOnUse");
@@ -755,15 +803,7 @@ impl<'a> Renderer<'a> {
                 .inherited(id, "fy")
                 .map_or(cy, |_| coord("fy", "50%", vh));
             if r <= 0.0 {
-                return solid({
-                    let c = stops[stops.len() - 1].1;
-                    Rgba {
-                        r: (c[0] * 255.0).round() as u8,
-                        g: (c[1] * 255.0).round() as u8,
-                        b: (c[2] * 255.0).round() as u8,
-                        a: (c[3] * 255.0).round() as u8,
-                    }
-                });
+                return solid(stops[stops.len() - 1].1.into());
             }
             ([0.0; 4], Some([cx, cy, r, fx, fy]))
         } else {
@@ -781,7 +821,7 @@ impl<'a> Renderer<'a> {
             inv,
             radial,
             line,
-            stops,
+            stops: ramp(&stops),
             spread,
             opacity,
         }))
@@ -1067,8 +1107,14 @@ impl<'a> Renderer<'a> {
             let t = ctm
                 .pre_concat(Transform::from_translate(x, y))
                 .pre_concat(view_box(vb, par, w, h));
-            let mut nested =
-                Renderer::new(&inner, self.fonts, self.limits, self.budget, self.depth + 1);
+            let mut nested = Renderer::new(
+                &inner,
+                self.fonts,
+                self.limits,
+                self.budget,
+                self.missing,
+                self.depth + 1,
+            );
             nested.viewport = (vb[2], vb[3]);
             nested.level = self.level;
             nested.node(inner.root, &Style::default(), t, canvas, Some(&window))?;

@@ -148,6 +148,10 @@ fn general_breaks(text: &str, fonts: &Fonts, out: &mut Vec<usize>) {
                 out.push(i);
             }
         } else if joins_word_initial_hyphen(text, i, out) {
+        } else if let Some(breaks) = breaks_before_sign(text, i) {
+            if breaks {
+                out.push(i);
+            }
         } else {
             while icu.peek().is_some_and(|&p| p < i) {
                 icu.next();
@@ -220,6 +224,34 @@ fn segmenter_breaks(text: &str, fonts: &Fonts) -> Vec<usize> {
     });
     out.extend(runs.flat_map(|(_, breaks)| breaks));
     out
+}
+
+fn breaks_before_sign(text: &str, i: usize) -> Option<bool> {
+    use LineBreak as L;
+    const MIDDLE_DOT: char = '\u{b7}';
+    let classes = CodePointMapData::<LineBreak>::new();
+    let (head, tail) = text.split_at_checked(i)?;
+    let sign = tail.chars().next()?;
+    if !matches!(classes.get(sign), L::PrefixNumeric | L::PostfixNumeric) {
+        return None;
+    }
+    let latin1 = |c: char| c <= '\u{ff}';
+    let pair = latin1(sign) && head.chars().next_back().is_some_and(latin1);
+    let mut before = head
+        .chars()
+        .rev()
+        .filter(|&c| classes.get(c) != L::CombiningMark)
+        .peekable();
+    let closing = |&c: &char| matches!(classes.get(c), L::ClosePunctuation | L::CloseParenthesis);
+    let separator =
+        |&c: &char| c != MIDDLE_DOT && matches!(classes.get(c), L::BreakSymbols | L::InfixNumeric);
+    if before.next_if(closing).is_none() && !before.peek().is_some_and(separator) {
+        return None;
+    }
+    let number = before
+        .find(|c| !separator(c))
+        .is_some_and(|c| classes.get(c) == L::Numeric);
+    Some(pair || !number)
 }
 
 fn joins_word_initial_hyphen(text: &str, i: usize, out: &[usize]) -> bool {

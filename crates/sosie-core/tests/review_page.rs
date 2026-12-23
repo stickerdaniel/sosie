@@ -34,6 +34,7 @@ const BOX_TOLERANCE: u8 = 16;
 const STRONG: u8 = 32;
 const STRAY: usize = 16;
 const BUTTON: &str = "View reviewed changes";
+const BADGES: [f32; 3] = [160.0, 44.0, 37.0];
 const MARKER: [f32; 2] = [100.0, 20.0];
 const ARROW: f32 = 14.0;
 const ICON: f32 = 16.0;
@@ -125,6 +126,8 @@ struct ThreadIn {
 #[derive(Deserialize)]
 struct SummaryIn {
     body: Option<Area>,
+    #[serde(rename = "box")]
+    frame: Option<Area>,
     markdown: Option<MarkdownIn>,
 }
 
@@ -1205,6 +1208,18 @@ fn review_pages_within_the_gates() {
                     let off = strong_pixels(&pm.rgba, &expected, w, part);
                     if off > 0 {
                         geometry.push(format!("{off} strong pixels in the part at {part:?}"));
+                    }
+                }
+                if let Some(b) = cap.summary.as_ref().and_then(|s| s.frame) {
+                    let badges = Rect {
+                        x: b.x + b.w - BADGES[0],
+                        y: b.y,
+                        w: BADGES[0] - BADGES[1],
+                        h: BADGES[2],
+                    };
+                    let off = strong_pixels(&pm.rgba, &expected, w, badges);
+                    if off > STRAY {
+                        geometry.push(format!("{off} strong pixels in the review's badges"));
                     }
                 }
                 if let Some(line) = g.summary {

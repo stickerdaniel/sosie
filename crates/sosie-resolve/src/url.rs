@@ -315,7 +315,7 @@ fn link(
         Item::ReviewComment(id) => review_comment(target, id, &session, clock, start),
         Item::Review(id) => review(target, id, &session, clock, start),
     }?;
-    Ok(titled(resolved.linked(), &session, clock, start))
+    Ok(titled(resolved.linked(), &[], &session, clock, start))
 }
 
 fn description(

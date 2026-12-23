@@ -14,8 +14,8 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits};
 use crate::paint::{decode_image, Bitmap, ImageError};
 use crate::text::{
-    layout, Advances, Direction, Inline, InlineBox, OverflowWrap, Paragraph, TextLayout, TextStyle,
-    WhiteSpace, WordBreak,
+    layout, Advances, Direction, Inline, InlineBox, Offset, OverflowWrap, Paragraph, TextLayout,
+    TextStyle, WhiteSpace, WordBreak,
 };
 use std::fmt;
 use std::sync::Arc;
@@ -327,7 +327,7 @@ impl Painter<'_> {
         let mut list = DisplayList::new(0.0, 0.0, Rgba::TRANSPARENT);
         let y = top + self.origin;
         t.laid
-            .paint_snapped(&mut list, x, y, |_| 0.0, |v| self.snap(v));
+            .paint_snapped(&mut list, x, y, |_| Offset::default(), |v| self.snap(v));
         self.items.extend(list.items);
         if let Some((size, color)) = underline {
             let u = Underline { color, auto: false };

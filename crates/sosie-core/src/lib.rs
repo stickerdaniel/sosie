@@ -25,7 +25,7 @@ pub use paint::{
     Format, ImageError, Pixmap, RenderError, WEBP_MAX_SIDE,
 };
 pub use text::{
-    layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, Line,
+    layout, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError, Line, Offset,
     OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout, TextStyle, Warning, WhiteSpace,
     WordBreak, MAX_FONT_SIZE, MIN_FONT_SIZE,
 };

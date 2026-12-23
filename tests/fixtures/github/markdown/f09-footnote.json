@@ -1,7 +1,7 @@
 {
   "key": "f09-footnote",
-  "suite": "fallback",
-  "element": "section.footnotes",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 8,

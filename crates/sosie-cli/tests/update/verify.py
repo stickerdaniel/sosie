@@ -103,27 +103,34 @@ class Releases(BaseHTTPRequestHandler):
 
 
 def windows_owners(*paths, prepare=False):
-    shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    script = r"""
-    $ErrorActionPreference = 'Stop'
-    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
-    foreach ($path in $env:SOSIE_FIXTURE_PATHS.Split([char]10)) {
-        $type = if ([IO.Directory]::Exists($path)) { [IO.Directory] } else { [IO.File] }
-        $acl = $type::GetAccessControl($path)
-        if ($env:SOSIE_PREPARE -eq '1' -and $acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) {
-            $acl.SetOwner($sid)
-            $type::SetAccessControl($path, $acl)
-            $acl = $type::GetAccessControl($path)
-        }
-        $acl.GetOwner([Security.Principal.SecurityIdentifier]) -eq $sid
-    }
-    """
-    environment = dict(os.environ, SOSIE_FIXTURE_PATHS="\n".join(map(str, paths)), SOSIE_PREPARE=str(int(prepare)))
-    result = subprocess.run([shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
-                            env=environment, stdout=subprocess.PIPE, text=True, check=True, timeout=30)
-    owners = result.stdout.splitlines()
-    assert len(owners) == len(paths) and set(owners) <= {"True", "False"}, owners
-    owned = [owner == "True" for owner in owners]
+    import ctypes
+    from ctypes import byref, wintypes
+
+    token_query, token_user, file_object, owner_information = 8, 1, 1, 1
+    security = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    def check(succeeded, error=None):
+        if not succeeded:
+            raise ctypes.WinError(ctypes.get_last_error() if error is None else error)
+
+    token = wintypes.HANDLE()
+    check(security.OpenProcessToken(wintypes.HANDLE(-1), token_query, byref(token)))
+    identity = ctypes.create_string_buffer(256)
+    check(security.GetTokenInformation(token, token_user, identity, len(identity), byref(wintypes.DWORD())))
+    check(kernel.CloseHandle(token))
+    user = ctypes.c_void_p.from_buffer(identity)
+    owned = []
+    for path in map(str, paths):
+        if prepare:
+            error = security.SetNamedSecurityInfoW(path, file_object, owner_information, user, None, None, None)
+            check(error == 0, error)
+        owner, descriptor = ctypes.c_void_p(), ctypes.c_void_p()
+        error = security.GetNamedSecurityInfoW(path, file_object, owner_information, byref(owner),
+                                               None, None, None, byref(descriptor))
+        check(error == 0, error)
+        owned.append(bool(security.EqualSid(owner, user)))
+        kernel.LocalFree(descriptor)
     if prepare:
         assert all(owned), (paths, owned)
     return owned

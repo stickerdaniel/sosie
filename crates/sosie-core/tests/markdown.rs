@@ -2146,7 +2146,21 @@ struct Script {
 }
 
 #[derive(Deserialize)]
-struct ScriptPage {
+struct Colored {
+    x: f32,
+    y: f32,
+    color: [u8; 3],
+}
+
+impl Colored {
+    fn rgba(&self) -> Rgba {
+        let [r, g, b] = self.color;
+        Rgba { r, g, b, a: 255 }
+    }
+}
+
+#[derive(Deserialize)]
+struct PlacedPage {
     width: f32,
     #[serde(rename = "pageY")]
     page_y: f32,
@@ -2156,7 +2170,12 @@ struct ScriptPage {
     texts: Vec<Text>,
     #[serde(default)]
     images: Vec<Rect>,
+    #[serde(default)]
     scripts: Vec<Script>,
+    #[serde(default)]
+    icons: Vec<Colored>,
+    #[serde(default)]
+    numbers: Vec<Colored>,
 }
 
 #[derive(Deserialize)]
@@ -2166,37 +2185,53 @@ struct ScriptLines {
 }
 
 #[derive(Deserialize)]
-struct ScriptCase {
+struct PlacedCase {
     key: String,
     html: String,
-    github: BTreeMap<String, ScriptPage>,
+    github: BTreeMap<String, PlacedPage>,
     lines: Option<ScriptLines>,
     #[serde(default)]
     media: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
-struct Scripts {
-    cases: Vec<ScriptCase>,
+struct PlacedCases {
+    cases: Vec<PlacedCase>,
 }
 
 #[test]
 fn scripts_and_footnotes_sit_where_github_draws_them() {
+    sits_where_github_draws_it("scripts-footnotes");
+}
+
+#[test]
+fn list_references_sit_where_github_draws_them() {
+    sits_where_github_draws_it("list-references");
+}
+
+fn sits_where_github_draws_it(file: &str) {
     let fonts = all_fonts();
-    let fixture: Scripts = json("tests/fixtures/github/scripts-footnotes.json");
+    let fixture: PlacedCases = json(&format!("tests/fixtures/github/{file}.json"));
     let near = |a: f32, b: f32| (a - b).abs() <= CAPTURE_EDGE;
     for case in &fixture.cases {
         for (surface, page) in &case.github {
             let at = format!("{} {surface}", case.key);
             let opts = Options {
                 page_y: page.page_y,
-                surface: if surface.starts_with("description") {
-                    Surface::PullRequestDescription
-                } else {
-                    Surface::Issue
+                surface: match surface.split('-').next() {
+                    Some("description") => Surface::PullRequestDescription,
+                    Some("pull") => Surface::PullRequest,
+                    _ => Surface::Issue,
                 },
                 media: pinned(&case.media),
-                ..Options::new(page.width, Theme::Light)
+                ..Options::new(
+                    page.width,
+                    if surface.contains("dark") {
+                        Theme::Dark
+                    } else {
+                        Theme::Light
+                    },
+                )
             };
             let out = render_markdown(&fonts, &case.html, &opts).unwrap();
             assert!(warned(&out).is_empty(), "{at}: {:?}", warned(&out));
@@ -2281,6 +2316,46 @@ fn scripts_and_footnotes_sit_where_github_draws_them() {
                         script.font_size
                     );
                 }
+            }
+            for icon in &page.icons {
+                let (left, top) = (icon.x.round(), (icon.y + page.page_y + 0.5).floor() - lift);
+                let inside = |[x, y]: [f32; 2]| {
+                    (-0.01..=16.01).contains(&(x - left)) && (-0.01..=16.01).contains(&(y - top))
+                };
+                let drawn = out.list.items.iter().any(|item| match item {
+                    Item::Polygons { polygons, color } => {
+                        *color == icon.rgba() && polygons.iter().flatten().all(|&p| inside(p))
+                    }
+                    _ => false,
+                });
+                assert!(
+                    drawn,
+                    "{at}: no icon in {:?} at ({left}, {top})",
+                    icon.color
+                );
+            }
+            for number in &page.numbers {
+                let drawn = out.list.items.iter().any(|item| match item {
+                    Item::Glyphs {
+                        color,
+                        x,
+                        baseline,
+                        glyphs,
+                        ..
+                    } => {
+                        *color == number.rgba()
+                            && (0.0..19.0).contains(&(baseline - number.y))
+                            && glyphs
+                                .iter()
+                                .any(|g| (x + g.x - number.x).abs() <= LINE_WIDTH)
+                    }
+                    _ => false,
+                });
+                assert!(
+                    drawn,
+                    "{at}: no number in {:?} at ({}, {})",
+                    number.color, number.x, number.y
+                );
             }
             if let Some(lines) = &case.lines {
                 let rows = |color: Rgba| -> BTreeSet<u32> {

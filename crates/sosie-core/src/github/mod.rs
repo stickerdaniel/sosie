@@ -8,6 +8,7 @@ pub mod markup;
 pub mod media;
 mod octicon;
 pub mod reactions;
+pub mod reference;
 pub mod review;
 #[rustfmt::skip]
 mod rules;

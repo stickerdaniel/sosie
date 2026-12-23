@@ -5,6 +5,7 @@ mod earlier;
 pub mod media;
 pub mod model;
 pub mod review;
+mod titles;
 pub mod url;
 
 pub use media::{redacted, with_media, MEDIA_HOSTS};
@@ -19,6 +20,7 @@ use sosie_core::github::WarningCode;
 use sosie_core::{LimitError, Limits};
 use std::cell::{Cell, RefCell};
 use std::fmt;
+use titles::titled;
 pub use url::{resolve_url, resolve_url_with_media, Item, Repo, Target};
 
 pub const API: &str = "https://api.github.com";
@@ -473,6 +475,7 @@ pub(crate) struct Session<'a> {
     fetch: &'a dyn Fetch,
     cache: &'a dyn Cache,
     calls: Cell<u32>,
+    extra: Cell<u32>,
     policy: Policy<'a>,
 }
 
@@ -482,6 +485,7 @@ impl<'a> Session<'a> {
             fetch,
             cache,
             calls: Cell::new(0),
+            extra: Cell::new(0),
             policy,
         }
     }
@@ -489,8 +493,12 @@ impl<'a> Session<'a> {
     fn cap(&self) -> Option<u32> {
         match self.policy {
             Policy::Spec => None,
-            Policy::Link { cap, .. } => Some(cap),
+            Policy::Link { cap, .. } => Some(cap + self.extra.get()),
         }
+    }
+
+    pub(crate) fn grant(&self, calls: u32) {
+        self.extra.set(self.extra.get() + calls);
     }
 
     pub(crate) fn send(&self, request: Request) -> Result<Response, ResolveError> {
@@ -761,13 +769,14 @@ fn any(
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
     let session = Session::new(fetch, cache, Policy::Spec);
-    Ok(match spec {
+    let resolved = match spec {
         AnySpec::Comment(s) => surface(s, fetch, cache, clock)?,
         AnySpec::Review(s) => Resolved::Review(review::resolve_review(s, &session, clock, start)?),
         AnySpec::ReviewComment(s) => {
             Resolved::ReviewComment(review::resolve_review_comment(s, &session, clock, start)?)
         }
-    })
+    };
+    Ok(titled(resolved, &session, clock, start))
 }
 
 pub fn resolve(
@@ -776,7 +785,7 @@ pub fn resolve(
     cache: &dyn Cache,
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
-    checked(redacted(surface(spec, fetch, cache, clock)?))
+    resolve_any(&AnySpec::Comment(spec.clone()), fetch, cache, clock)
 }
 
 fn surface(

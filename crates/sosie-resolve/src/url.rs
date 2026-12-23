@@ -8,6 +8,7 @@ use crate::review::{
     self, as_placed, Comment, Comments, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source,
     SubjectType,
 };
+use crate::titles::titled;
 use crate::{
     avatar, checked, cost, field, parse_json, string, until, valid_part, Accept, Answer, Cache,
     Clock, Fetch, LinkRefusal, PageKind, Policy, Preview, ResolveError, Resolved, Response,
@@ -83,7 +84,8 @@ impl Item {
 
     pub fn cap(self) -> u32 {
         match self {
-            Item::Comment(_) => self.budget() + 1,
+            Item::Description => self.budget() + 1,
+            Item::Comment(_) => self.budget() + 2,
             _ => self.budget(),
         }
     }
@@ -307,13 +309,13 @@ fn link(
             clock,
         },
     );
-    match target.item {
+    let resolved = match target.item {
         Item::Description => description(target, &session, clock, start),
         Item::Comment(id) => comment(target, id, &session, clock, start),
         Item::ReviewComment(id) => review_comment(target, id, &session, clock, start),
         Item::Review(id) => review(target, id, &session, clock, start),
-    }
-    .map(Resolved::linked)
+    }?;
+    Ok(titled(resolved.linked(), &session, clock, start))
 }
 
 fn description(

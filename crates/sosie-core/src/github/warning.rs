@@ -72,6 +72,7 @@ codes! {
     ThreadStateUnknown = "thread-state-unknown" => Loss,
     OutdatedHunkPartial = "outdated-hunk-partial" => Loss,
     ReactionsUnknown = "reactions-unknown" => Loss,
+    ReferenceTitleUnknown = "reference-title-unknown" => Loss,
     OverflowClipped = "overflow-clipped" => Info,
     ReviewSummaryDerived = "review-summary-derived" => Info,
     ReviewSizeUnverified = "review-size-unverified" => Info,

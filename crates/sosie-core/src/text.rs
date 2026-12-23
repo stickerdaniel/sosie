@@ -69,6 +69,7 @@ pub struct InlineBox {
     pub margin_right: f32,
     pub margin_bottom: f32,
     pub rise: f32,
+    pub glued: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

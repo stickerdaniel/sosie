@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { GRAPHS, PUBLISHED_JS, SCRIPTS, sealGraph, writeGraph, type Graph } from "../plugins/chunk-graph.ts";
 import { demoFlag, variant, type Variant } from "../plugins/demo.ts";
 import { MIRROR } from "../plugins/markdown-mirror.ts";
-import { ERROR_COPY, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
+import { ERROR_COPY, REVIEW_NOTICE, SIGN_IN_NOTICE, signInNotice, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { codeMethods, errorCodes, warningCodes } from "./codes.ts";
 
 const site = resolve(".");
@@ -156,6 +156,13 @@ test("T14: ERROR_COPY covers every top-level error code, and dropping a delegate
 
 test("T14: WARNING_COPY holds exactly the warning codes of SPEC.md", () => {
   const codes = warningCodes(root);
-  expect(codes).toHaveLength(23);
+  expect(codes).toHaveLength(24);
   expect(Object.keys(WARNING_COPY).toSorted()).toEqual(codes.toSorted());
+});
+
+test("the sign-in notice names issue titles beside what a review lacks", () => {
+  const titles = SIGN_IN_NOTICE["reference-title-unknown"];
+  expect(signInNotice(["overflow-clipped"])).toBeUndefined();
+  expect(signInNotice(["overflow-clipped", "reference-title-unknown"])).toBe(titles);
+  expect(signInNotice(["reactions-unknown", "reference-title-unknown", "thread-state-unknown"])).toBe(`${REVIEW_NOTICE} ${titles}`);
 });

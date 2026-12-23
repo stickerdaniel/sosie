@@ -4,8 +4,8 @@ use super::comment::{
     Page, Painter, Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, NAME_CONTENT, SMALL,
 };
 use super::markdown::{
-    code_inlines, line_boxes, render_markdown_with, report_notdef, CodeInlines, Geometry, LineBox,
-    MediaSpent, Options, Report, Underline, Warning,
+    code_inlines, line_boxes, merge_marks, render_markdown_with, report_notdef, snap_background,
+    CodeInlines, Geometry, LineBox, MediaSpent, Options, Report, Underline, Warning,
 };
 use super::markup::{self, Root};
 use super::octicon;
@@ -637,7 +637,13 @@ impl Ctx<'_> {
         p.items.push(Item::ClipText { rect: Some(clip) });
         let start = p.items.len();
         p.paint_text(text, x, top, None);
-        super::markdown::merge_marks(&mut p.items, start);
+        merge_marks(&mut p.items, start);
+        let row = p.items.split_off(start);
+        let row = row
+            .into_iter()
+            .map(|item| snap_background(item, |v| p.snap(v)));
+        let row: Vec<Item> = row.collect();
+        p.items.extend(row);
         p.items.push(Item::ClipText { rect: None });
         p.paint_underlines(text, x, top, CODE_SIZE, underlines, clip_right);
     }

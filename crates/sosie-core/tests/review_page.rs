@@ -661,19 +661,6 @@ fn mark_boxes(list: &DisplayList, dark: bool) -> Vec<[i32; 4]> {
                 clip = *rect;
                 continue;
             }
-            Item::TextBackground {
-                x0,
-                x1,
-                baseline,
-                ascent,
-                descent,
-                color,
-                ..
-            } if words.contains(color) => {
-                let base = (baseline * DPR).round();
-                let [top, bottom] = [(base - ascent * DPR).ceil(), (base + descent * DPR).floor()];
-                [(x0 * DPR).round(), top, (x1 * DPR).round(), bottom]
-            }
             Item::Fill { shape, color } if words.contains(color) && shape.rect.h < MARK_HEIGHT => {
                 let r = shape.rect;
                 [r.x, r.y, r.x + r.w, r.y + r.h].map(|v| (v * DPR).round())
@@ -713,11 +700,8 @@ fn is_square(
             on(x, y) && !on(x + out.0, y + out.1)
         })
     };
-    [0, -1, 1]
-        .into_iter()
-        .flat_map(|dy| [0, -1, 1].map(|dx| (corner.0 + dx, corner.1 + dy)))
-        .find(|&(x, y)| edge(x, y, (sx, 0), (0, -sy)) && edge(x, y, (0, sy), (-sx, 0)))
-        .map(|(x, y)| on(x, y))
+    let (x, y) = corner;
+    (edge(x, y, (sx, 0), (0, -sy)) && edge(x, y, (0, sy), (-sx, 0))).then(|| on(x, y))
 }
 
 #[derive(Default)]

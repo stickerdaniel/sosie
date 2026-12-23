@@ -395,7 +395,7 @@ checksum = "913a7d294ad056474749152107309fdee3ec17d2482d1ab70fdc61a81c64b9a3"
 [[package]]
 name = "image-webp"
 version = "0.2.4"
-source = "git+https://github.com/stickerdaniel/image-webp?rev=f99a7c20abce962bfcc7950792fe27e1d1a9b6bc#f99a7c20abce962bfcc7950792fe27e1d1a9b6bc"
+source = "git+https://github.com/stickerdaniel/image-webp?rev=bc242cbb2614e4f52756a0e637173ec5306a59b5#bc242cbb2614e4f52756a0e637173ec5306a59b5"
 dependencies = [
  "byteorder-lite",
  "quick-error",

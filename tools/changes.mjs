@@ -100,6 +100,11 @@ export function changes(cwd, base, head) {
   return flags(changedPaths(git(cwd, "diff", "--name-status", "-z", "-M", `${base}...${head}`)));
 }
 
+export function lastGreen(cwd, head, greens) {
+  const below = (rev) => isCommit(cwd, rev) && git(cwd, "merge-base", rev, head).trim() === rev && git(cwd, "rev-parse", head).trim() !== rev;
+  return greens.find(below) ?? "";
+}
+
 export function verdict(needs) {
   const errors = [];
   const { changes: job, ...rest } = needs;
@@ -120,9 +125,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     for (const error of errors) console.error(error);
     process.exit(errors.length ? 1 : 0);
   }
+  if (process.argv[2] === "--last-green") {
+    const [head, ...greens] = process.argv.slice(3);
+    console.log(lastGreen(process.cwd(), head, greens));
+    process.exit(0);
+  }
   const [base, head] = process.argv.slice(2);
   if (base === undefined || !head) {
-    console.error("usage: node tools/changes.mjs <base> <head> | --verdict");
+    console.error("usage: node tools/changes.mjs <base> <head> | --last-green <head> <green>... | --verdict");
     process.exit(2);
   }
   for (const [flag, value] of Object.entries(changes(process.cwd(), base, head))) console.log(`${flag}=${value}`);

@@ -18,6 +18,9 @@ env:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       rust: ${{ steps.paths.outputs.rust }}
       web: ${{ steps.paths.outputs.web }}
@@ -32,9 +35,17 @@ jobs:
       - id: paths
         name: Changed paths
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=20
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node tools/changes.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            greens=$(gh api "$RUNS" --jq '.workflow_runs[].head_sha') || greens=
+            BASE=$(xargs node tools/changes.mjs --last-green "$HEAD" <<< "$greens")
+            echo "last green commit on main: ${BASE:-none, so every job runs}"
+          fi
+          node tools/changes.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
 
   check:
     needs: changes

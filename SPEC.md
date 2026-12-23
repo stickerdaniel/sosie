@@ -136,6 +136,7 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 | Text y: the top of the text's parent box, the line box or a `code` box, rounds to whole CSS px on the page, then the integer ascent is added | source, probe | Blink `PhysicalBoxRect`, `core/paint/text_fragment_painter.cc:60` to 87, parent offset `core/paint/box_fragment_painter.cc:735` to 747 and 2096 to 2108; reference probe: 16 of 16 predicted glyph rows |
 | Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
 | Glyph edge y snapped to 1/4 device px with halves rounded down the page | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.h:52`; `tests/golden/synthetic/rows`: 1,248 of 1,248 first rows |
+| A glyph whose outline is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes. Coverage below 8 of 255 is 0 and above 247 is 255. Other glyphs snap as in the row above. | source, captured | Skia `try_blit_fat_anti_rect` in `src/core/SkScan_AAAPath.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 180 cases of `−`, `-`, `_`, `|`, `l` and `.` within 8 of 255 levels, captured by `tools/oracle/capture-glyph-coverage.sh` |
 | Each inline item starts at the sum of the earlier items' widths, each rounded up to 1/64 px, with FreeType advances | source, probe | Blink `ShapeResult::SnappedWidth`, `platform/fonts/shaping/shape_result.h:173`, `core/layout/inline/line_breaker.cc:1437` to 1454; reference probe: `del` starts at 84.671875 and 203.296875 px |
 | Underline at ascent + round(`text-underline-offset`), thickness `floor(size / 10)` at least 1 px, y snapped with `floor(y + 0.5)` on the page grid. Each line starts at the text top of the run it crosses. An underline takes its color from its link and its size and ascent from the run. A `g-emoji` is an inline block on github.com and takes no line-through or underline from its parents. A `pl-corl` span in a code block, diff row or suggested change has `text-underline-offset: auto`. Its underline sits at ascent + max(1, ceil(size / 20)) in its token color, on every line it wraps to. Every underline skips ink, as `text-decoration-skip-ink: auto` does. The band reaches from offset + 0.5 to offset + size / 10 − 0.5 CSS px below the baseline, with the unrounded thickness size / 10, and moves with each glyph's vertical offset. A glyph whose outline crosses the band, or has a point inside it, cuts the line from the leftmost to the rightmost such x, widened on both sides by size / 10, at most 13 CSS px. Glyphs of `/`, `\`, `_`, of CJK ideographs and symbols, of emoji presentation characters and of the Hangul and Linear B blocks cut nothing. The band also moves by the distance from the unrounded top of the text's parent box to its whole-px top on the page, so an h4 link over a `g` cuts on a line at y 32.5 and not on a line at y 15 | source, probe, captured | Blink `core/paint/text_decoration_info.cc:79`, `core/paint/decoration_line_painter.cc:19` to 27, `core/layout/text_decoration_offset.cc:16` to 34 and 105 to 108, `core/paint/text_decoration_info.cc:342` to 352 (`OffsetFromDecoratingBox`), `core/paint/text_painter.cc:46` and 578 to 615, `platform/text/character.cc:220` to 244 with `platform/text/character_property_data.h:12` to 140; Skia `src/core/SkGlyph.cpp` `calculate_path_gap` and `src/core/SkTextBlob.cpp` `get_glyph_run_intercepts`; computed styles and underline pixels on github.com on 2026-12-10, and the skipped columns of each line in Chromium 141 on 2026-12-12, in `tests/fixtures/github/corl-underline.json`, which `corl_underlines_draw_like_github` checks, and the cuts of `pl-corl` spans, links and h1 links with these characters in `tests/fixtures/github/skip-ink-exceptions.json`, which `underlines_skip_ink_where_chromium_does` checks, and the cuts of six lines at y fractions 0, .25, .5 and .75 in `tests/fixtures/github/skip-ink-lines.json`, which `each_line_moves_the_skip_band_with_its_subpixel_top` checks |
 | Line-through at 2 × ascent / 3 − max(1, size / 10) / 2 below the text top of the run it crosses, thickness `floor(size / 10)` at least 1 px. The text top is the parent box top rounded on the page plus the run's offset in it; the line's y is that value plus the offset, snapped with `floor(y + 0.5)` on the page, so a line at exactly half a pixel goes down. A line-through takes its color, size and ascent from its `del`, `s` or `strike`, also over a nested link or inline code. An inline `code` whose parent is `del`, `s` or `strike` inside a `del` draws a second line-through from its own font (`.markdown-body del code { text-decoration: inherit }`) | source, captured | Blink `core/paint/text_fragment_painter.cc:78` to 81, `core/paint/text_decoration_painter.cc:102` to 108, `core/paint/text_decoration_info.cc:207` to 272, 400 and 464 to 485, `core/paint/decoration_line_painter.cc:23` to 27; `tests/golden/synthetic/strike`: 1,908 of 1,908 cases |
@@ -464,9 +465,9 @@ The gate covers all 480 captures of `goldens-1` (240 authored cases, light and d
 
 | Stratum | Captures | Dark gate / strict | Light gate / strict | Worst capture |
 | --- | --- | --- | --- | --- |
-| sans-prose | 144 | 0.6575 / 2.9489 % | 0.6100 / 4.3379 % | 0.7902 % (set-2/sans-prose-dark-4) |
-| mono-code | 144 | 0.4489 / 3.0797 % | 0.4230 / 3.8843 % | 0.7690 % (set-1/mono-code-dark-23) |
-| emoji | 96 | 0.2779 / 1.6575 % | 0.2711 / 2.1318 % | 0.4945 % (set-1/emoji-light-22) |
+| sans-prose | 144 | 0.6544 / 2.9334 % | 0.6081 / 4.3241 % | 0.7883 % (set-2/sans-prose-dark-4) |
+| mono-code | 144 | 0.4358 / 3.0673 % | 0.4105 / 3.8772 % | 0.7463 % (set-1/mono-code-dark-23) |
+| emoji | 96 | 0.2773 / 1.6515 % | 0.2711 / 2.1259 % | 0.4945 % (set-1/emoji-light-22) |
 | borders-fills | 96 | 0.0849 / 0.2163 % | 0.0913 / 0.1832 % | 0.4464 % (set-1/fills-dark-0) |
 
 Text captures: 384. Fill captures: 96. No capture exceeds B. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
@@ -477,8 +478,8 @@ The 116 parity fixtures in 4 variants give 464 captures. A capture passes when i
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 232 | 0.2709 / 1.1883 % | 0.9905 % (dark-390/m47-link-code) |
-| light | 232 | 0.2592 / 1.6379 % | 1.0156 % (light-390/m47-link-code) |
+| dark | 232 | 0.2661 / 1.1775 % | 0.9590 % (dark-390/m11-emoji-codes) |
+| light | 232 | 0.2548 / 1.6314 % | 0.9654 % (light-390/m47-link-code) |
 
 All 464 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
@@ -494,10 +495,10 @@ The 54 comments in 4 variants give 216 captures. Each runs twice, once with the 
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 108 | 0.1927 / 0.9469 % | 0.4203 % (dark-390/m07-inline-code) |
-| posted light | 108 | 0.1846 / 1.2142 % | 0.3907 % (light-390/m07-inline-code) |
-| markdown-endpoint dark | 108 | 0.1927 / 0.9469 % | 0.4203 % (dark-390/m07-inline-code) |
-| markdown-endpoint light | 108 | 0.1846 / 1.2142 % | 0.3907 % (light-390/m07-inline-code) |
+| posted dark | 108 | 0.1899 / 0.9391 % | 0.3919 % (dark-390/m06-del) |
+| posted light | 108 | 0.1823 / 1.2093 % | 0.3757 % (light-390/m05-strong-em) |
+| markdown-endpoint dark | 108 | 0.1899 / 0.9391 % | 0.3919 % (dark-390/m06-del) |
+| markdown-endpoint light | 108 | 0.1823 / 1.2093 % | 0.3757 % (light-390/m05-strong-em) |
 
 All 432 captures pass every geometry gate. The largest masked share is 3.02 %. The copy button check of the Markdown pages covers the 28 buttons of these captures from both origins; the worst is 0.41 % (markdown-endpoint/light-800/m37-go#0). The review captures have no mask over the copy button of `r4-fenced-body`, so its pixels count in the review pools.
 
@@ -507,29 +508,29 @@ The 51 parity threads and the 3 whole reviews whose threads are all in the parit
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.2442 / 1.1366 % | 0.3144 % (dark-800/r2-long-range) |
-| posted thread light | 102 | 0.2311 / 1.2589 % | 0.3027 % (light-390/r2-long-range) |
-| posted review dark | 6 | 0.2334 / 1.0207 % | 0.2482 % (dark-800/review-6147768842) |
-| posted review light | 6 | 0.2174 / 1.1437 % | 0.2281 % (light-800/review-6147768842) |
-| markdown-endpoint thread dark | 102 | 0.2442 / 1.1366 % | 0.3144 % (dark-800/r2-long-range) |
-| markdown-endpoint thread light | 102 | 0.2311 / 1.2589 % | 0.3027 % (light-390/r2-long-range) |
-| markdown-endpoint review dark | 6 | 0.2334 / 1.0207 % | 0.2482 % (dark-800/review-6147768842) |
-| markdown-endpoint review light | 6 | 0.2174 / 1.1437 % | 0.2281 % (light-800/review-6147768842) |
+| posted thread dark | 102 | 0.2340 / 1.1171 % | 0.3113 % (dark-800/r2-long-range) |
+| posted thread light | 102 | 0.2263 / 1.2448 % | 0.2998 % (light-800/r2-long-range) |
+| posted review dark | 6 | 0.2250 / 1.0047 % | 0.2372 % (dark-800/review-6147768842) |
+| posted review light | 6 | 0.2133 / 1.1317 % | 0.2243 % (light-800/review-6147768842) |
+| markdown-endpoint thread dark | 102 | 0.2340 / 1.1171 % | 0.3113 % (dark-800/r2-long-range) |
+| markdown-endpoint thread light | 102 | 0.2263 / 1.2448 % | 0.2998 % (light-800/r2-long-range) |
+| markdown-endpoint review dark | 6 | 0.2250 / 1.0047 % | 0.2372 % (dark-800/review-6147768842) |
+| markdown-endpoint review light | 6 | 0.2133 / 1.1317 % | 0.2243 % (light-800/review-6147768842) |
 
-`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.29 to 0.93 % (`r1-deletion`), 0.28 to 2.81 % (`r1-wrap`) and 0.27 to 2.96 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.24 to 0.56 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
+`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.29 to 0.90 % (`r1-deletion`), 0.28 to 2.79 % (`r1-wrap`) and 0.27 to 2.96 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.23 to 0.55 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
 
 Pull request 18 has its own pools, so its captures leave the pools of pull request 14 unchanged. Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 gate runs.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.2451 / 1.1585 % | 0.2830 % (dark-390/t1-task-thread) |
-| posted thread light | 4 | 0.2257 / 1.4505 % | 0.2618 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.4180 / 1.4012 % | 0.4247 % (dark-800/review-6199623565) |
-| posted review light | 2 | 0.3762 / 1.7312 % | 0.3838 % (light-800/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.2451 / 1.1585 % | 0.2830 % (dark-390/t1-task-thread) |
-| markdown-endpoint thread light | 4 | 0.2257 / 1.4505 % | 0.2618 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.4180 / 1.4012 % | 0.4247 % (dark-800/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.3762 / 1.7312 % | 0.3838 % (light-800/review-6199623565) |
+| posted thread dark | 4 | 0.2448 / 1.1544 % | 0.2828 % (dark-390/t1-task-thread) |
+| posted thread light | 4 | 0.2257 / 1.4481 % | 0.2618 % (light-390/t1-task-thread) |
+| posted review dark | 2 | 0.4179 / 1.3978 % | 0.4246 % (dark-800/review-6199623565) |
+| posted review light | 2 | 0.3762 / 1.7282 % | 0.3838 % (light-800/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.2448 / 1.1544 % | 0.2828 % (dark-390/t1-task-thread) |
+| markdown-endpoint thread light | 4 | 0.2257 / 1.4481 % | 0.2618 % (light-390/t1-task-thread) |
+| markdown-endpoint review dark | 2 | 0.4179 / 1.3978 % | 0.4246 % (dark-800/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.3762 / 1.7282 % | 0.3838 % (light-800/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

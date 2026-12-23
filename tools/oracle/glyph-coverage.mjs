@@ -1,0 +1,65 @@
+import { writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { launch, newPage } from "./lib.mjs";
+
+const { PNG } = createRequire("/oracle/package.json")("pngjs");
+
+const STACKS = {
+  sans: `"Mona Sans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"`,
+  mono: `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`,
+};
+const SIZES = [9, 12, 14, 17.5, 24, 40];
+const DPRS = [1, 2, 3];
+const LINE = 60;
+const LEFT = 10;
+const GLYPHS = [
+  ["sans", 400, "−-_|l"],
+  ["mono", 400, "−-_|."],
+];
+
+const [output] = process.argv.slice(2);
+if (!output) {
+  console.error("usage: glyph-coverage.mjs <out.json>");
+  process.exit(2);
+}
+const cases = GLYPHS.flatMap(([stack, weight, glyphs]) => [...glyphs].flatMap((glyph) => SIZES.map((size) => ({ stack, weight, glyph, size }))));
+const browser = await launch();
+const rows = [];
+for (const dpr of DPRS) {
+  const { context, page } = await newPage(browser, { width: 200, height: cases.length * LINE, dpr });
+  await page.setContent(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>body{margin:0;background:#fff;color:#1f2328}p{margin:0;position:absolute;left:${LEFT}px;line-height:${LINE}px;white-space:pre}</style></head><body></body></html>`,
+  );
+  const boxes = await page.evaluate(
+    ([cases, stacks, line]) =>
+      cases.map(({ stack, weight, glyph, size }, i) => {
+        const p = document.createElement("p");
+        p.style.cssText = `top:${i * line}px;font:${weight} ${size}px/${line}px ${stacks[stack]}`;
+        p.textContent = `1 ${glyph} 2`;
+        document.body.append(p);
+        const range = document.createRange();
+        range.setStart(p.firstChild, 2);
+        range.setEnd(p.firstChild, 3);
+        const { x, width } = range.getBoundingClientRect();
+        return { x, width };
+      }),
+    [cases, STACKS, LINE],
+  );
+  const png = PNG.sync.read(await page.screenshot({ fullPage: true }));
+  await context.close();
+  for (const [i, c] of cases.entries()) {
+    const x = Math.floor(boxes[i].x * dpr) - 1;
+    const w = Math.ceil((boxes[i].x + boxes[i].width) * dpr) + 1 - x;
+    const lines = [];
+    for (let y = 0; y < LINE * dpr; y++) {
+      const at = (i * LINE * dpr + y) * png.width + x;
+      const row = Array.from({ length: w }, (_, k) => png.data[(at + k) * 4 + 1]);
+      if (row.some((v) => v < 255)) lines.push([y, row]);
+    }
+    rows.push({ ...c, dpr, x: x - LEFT * dpr, lines });
+  }
+}
+const chromium = browser.version();
+await browser.close();
+writeFileSync(output, `{\n  "chromium": ${JSON.stringify(chromium)},\n  "line": ${LINE},\n  "cases": [\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`);
+console.log(`${rows.length} cases`);

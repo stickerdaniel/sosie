@@ -68,28 +68,35 @@ using System.IO;
 using System.IO.Pipes;
 using System.Reflection;
 public class Program_${id} {
-  static int Hold(string name, bool change) {
-    using (var pipe = new NamedPipeServerStream(name)) {
-      Console.WriteLine("ready");
-      pipe.WaitForConnection();
-      string path = new StreamReader(pipe).ReadLine();
-      using (File.Open(path, FileMode.Open, FileAccess.Read, change ? FileShare.ReadWrite : FileShare.Read)) {
-        pipe.WriteByte(1);
-        Console.ReadLine();
-        while (change) {
-          try {
-            using (var file = File.Open(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) file.WriteByte(1);
-            change = false;
-          } catch (IOException) {
-            System.Threading.Thread.Sleep(10);
-          }
+  static void Keep(string path, string mode, Action ready) {
+    var share = mode == "none" ? FileShare.None : mode == "change" ? FileShare.ReadWrite : FileShare.Read;
+    using (File.Open(path, FileMode.Open, FileAccess.Read, share)) {
+      ready();
+      Console.ReadLine();
+      while (mode == "change") {
+        try {
+          using (var file = File.Open(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) file.WriteByte(1);
+          mode = "changed";
+        } catch (IOException) {
+          System.Threading.Thread.Sleep(10);
         }
       }
+    }
+  }
+  static int Hold(string mode, string pipeName, string path) {
+    if (path != null) {
+      Keep(path, mode, () => Console.WriteLine("ready"));
+      return 0;
+    }
+    using (var pipe = new NamedPipeServerStream(pipeName)) {
+      Console.WriteLine("ready");
+      pipe.WaitForConnection();
+      Keep(new StreamReader(pipe).ReadLine(), mode, () => pipe.WriteByte(1));
     }
     return 0;
   }
   public static int Main(string[] args) {
-    if (args.Length == 3 && args[0] == "hold") return Hold(args[1], args[2] == "change");
+    if (args.Length > 2 && args[0] == "hold") return Hold(args[1], args[2], args.Length > 3 ? args[3] : null);
     if (args.Length != 1 || args[0] != "--version") return 2;
     string path = Assembly.GetExecutingAssembly().Location;
     File.AppendAllText(Environment.GetEnvironmentVariable("TRACE_FILE"), path + Environment.NewLine);
@@ -294,15 +301,16 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
       location = `${releases}/tag/v${current}`;
       const { stderr } = await rejected([latest, sums(current), download(current)], { HOLD_EXE: exe });
       assert.match(stderr, inUse);
+      cachedArchive(bin);
       requests.length = 0;
       success(await install());
-      assert.deepEqual(requests, [latest, sums(current)]);
+      assert.deepEqual(requests, [latest, sums(current), download(current)]);
       assert.deepEqual(readFileSync(exe), newExe);
     });
 
-    async function holding(mode, use) {
+    async function holding(mode, use, ...path) {
       const name = `sosie-${randomUUID()}`;
-      const child = spawn(join(root, "old.exe"), ["hold", name, mode], { stdio: ["pipe", "pipe", "inherit"] });
+      const child = spawn(join(root, "old.exe"), ["hold", mode, name, ...path], { stdio: ["pipe", "pipe", "inherit"] });
       const closed = once(child, "close");
       await once(child.stdout, "data");
       try {
@@ -324,17 +332,26 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
       }
     });
 
-    await t.test(`${shell} keeps the old program and a usable cache if the new program stays open`, async () => {
-      const { exe, install } = setup();
+    await t.test(`${shell} waits while another program has the cached archive open`, async () => {
+      const { bin, install } = setup();
+      success(await install());
+      const cache = cachedArchive(bin);
+      requests.length = 0;
+      const stdout = success(await holding("none", (_, release) => install({}, { [waiting]: release }), cache));
+      assert.ok(stdout.includes(waiting), stdout);
+      assert.deepEqual(requests, [latest, sums(old)]);
+    });
+
+    await t.test(`${shell} keeps the old program and its archive if the new program stays open`, async () => {
+      const { bin, exe, install } = setup();
       success(await install());
       location = `${releases}/tag/v${current}`;
       const result = await holding("read", (env) => install(env));
       failure(result);
       assert.match(result.stderr, inUse);
       assert.deepEqual(readFileSync(exe), oldExe);
-      requests.length = 0;
+      cachedArchive(bin);
       success(await install());
-      assert.deepEqual(requests, [latest, sums(current)]);
       assert.deepEqual(readFileSync(exe), newExe);
     });
 

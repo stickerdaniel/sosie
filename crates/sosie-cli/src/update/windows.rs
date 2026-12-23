@@ -9,6 +9,10 @@ const BACKUP: &str = ".sosie.old.exe";
 const REPARSE_POINT: u32 = 0x400;
 const OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_SHARE_READ: u32 = 1;
+const FILE_SHARE_DELETE: u32 = 4;
+const DELETE: u32 = 0x00010000;
+const ACCESS_DENIED: i32 = 5;
+const SHARING_VIOLATION: i32 = 32;
 
 pub fn root() -> io::Result<PathBuf> {
     SHGetKnownFolderPath(&co::KNOWNFOLDERID::LocalAppData, co::KF::DEFAULT, None)
@@ -54,7 +58,41 @@ pub fn locked<T>(path: &Path, action: impl FnOnce() -> io::Result<T>) -> io::Res
     action()
 }
 
-pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
+pub fn in_use(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(SHARING_VIOLATION)
+}
+
+pub fn pin(path: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
+        .custom_flags(OPEN_REPARSE_POINT)
+        .open(path)
+}
+
+pub fn replace(from: &Path, to: &Path) -> io::Result<()> {
+    let denied = match rename(from, to) {
+        Err(e) if e.raw_os_error() == Some(ACCESS_DENIED) => e,
+        result => return result,
+    };
+    match fs::OpenOptions::new()
+        .access_mode(DELETE)
+        .custom_flags(OPEN_REPARSE_POINT)
+        .open(to)
+    {
+        Ok(_unlocked) => rename(from, to),
+        Err(e) if in_use(&e) => Err(e),
+        Err(_) => Err(denied),
+    }
+}
+
+pub fn publish(
+    wait: &Wait,
+    latest: &Path,
+    new: &FileState,
+    dir: &Path,
+    old: &FileState,
+) -> io::Result<()> {
     let exe = dir.join(EXE);
     let backup = dir.join(BACKUP);
     if fs::symlink_metadata(&backup).is_ok() {
@@ -63,27 +101,29 @@ pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
             backup.display()
         )));
     }
-    rename(&exe, &backup)?;
-    let Err(e) = rename(latest.join(EXE), &exe) else {
-        return Ok(());
-    };
-    let restored = match fs::symlink_metadata(&exe) {
-        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
-        Err(_) => rename(&backup, &exe),
-    };
-    let Err(restore) = restored else {
-        return Err(e);
-    };
+    wait.retry(|| {
+        step(&exe, old, &backup, None)?;
+        let Err(e) = step(&latest.join(EXE), new, &exe, None) else {
+            return Ok(());
+        };
+        let Err(restore) = wait.retry(|| step(&backup, old, &exe, None)) else {
+            return Err(e);
+        };
+        Err(unrestored(dir, &backup, &e, &restore))
+    })
+}
+
+fn unrestored(dir: &Path, backup: &Path, e: &io::Error, restore: &io::Error) -> io::Error {
     let dir = dir.display().to_string();
     let _ = writeln!(
         io::stderr(),
         "sosie: repair {dir} in PowerShell: $env:SOSIE_VERSION = $null; $env:SOSIE_RELEASES_URL = $null; $env:SOSIE_INSTALL_DIR = '{}'; & ([scriptblock]::Create((irm https://sosie.page/install.ps1))) -NoPath",
         dir.replace('\'', "''")
     );
-    Err(io::Error::other(format!(
+    io::Error::other(format!(
         "{e}. Could not restore it from {}: {restore}",
         backup.display()
-    )))
+    ))
 }
 
 fn powershell() -> io::Result<Command> {

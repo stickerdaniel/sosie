@@ -11,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 import threading
+import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -202,6 +203,24 @@ def invoke(*args, status=0):
     if status:
         assert not out.stdout and out.stderr, out
     return out
+
+
+def blocked():
+    process = subprocess.Popen([exe, "update"], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    notice = process.stderr.readline()
+    assert "waiting up to 30 seconds" in notice, (notice, process.communicate(timeout=90))
+    return process
+
+
+def finish(process):
+    out, err = process.communicate(timeout=90)
+    return subprocess.CompletedProcess(process.args, process.returncode, out, err)
+
+
+def deny(path, right):
+    user = os.environ["USERNAME"]
+    subprocess.run(["icacls", path, "/deny", f"{user}:({right})"], check=True, stdout=subprocess.DEVNULL)
+    return lambda: subprocess.run(["icacls", path, "/remove:d", user], check=True, stdout=subprocess.DEVNULL)
 
 
 def chain():
@@ -492,6 +511,58 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
             shutil.rmtree(recovery)
     print("failed image publication restored cache or reported intact recovery copy", flush=True)
     if windows:
+        def upgraded(process):
+            verify(latest, upgrade, finish(process))
+            assert exe.read_bytes() == current.read_bytes() and cache.read_bytes() == assets[archive(latest)]
+
+        for name in (cache.name, program):
+            install(default)
+            with open(exe.parent / name, "rb"):
+                process = blocked()
+            upgraded(process)
+        install(default)
+        identity = cache.stat().st_ino
+        with open(cache, "rb"):
+            process = blocked()
+            staged, = exe.parent.glob(".sosie-update-*/latest/sosie.exe")
+            lock = open(staged, "rb")
+        with lock:
+            while cache.stat().st_ino == identity and process.poll() is None:
+                time.sleep(0.05)
+            time.sleep(0.5)
+        upgraded(process)
+        print("archive, program and new program in use: update waited and finished", flush=True)
+
+        install(default)
+        with open(cache, "rb"):
+            process = blocked()
+            staged, = exe.parent.glob(".sosie-update-*/latest/sosie.exe")
+            try:
+                staged.open("r+b").close()
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("the new program is writable during the wait")
+            staged.rename(staged.with_name("moved"))
+            shutil.copyfile(previous, staged)
+        result = finish(process)
+        assert result.returncode == 1 and "changed before its move" in result.stderr, result
+        assert exe.read_bytes() == previous.read_bytes() and cache.read_bytes() == assets[archive(old)]
+        assert requests == upgrade
+        assert not list(exe.parent.glob(".sosie-update-*"))
+        requests.clear()
+        with open(cache, "rb"):
+            assert "still has a file" in rejected(1, upgrade).stderr
+        allow = deny(cache, "DE"), deny(cache.parent, "DC")
+        try:
+            result = rejected(1, upgrade)
+        finally:
+            for undo in allow:
+                undo()
+        assert "os error 5" in result.stderr and "waiting" not in result.stderr, result
+        verify(latest, upgrade)
+        print("exchanged program, long lock and missing permission: refused, next update works", flush=True)
+
         install(default)
         verify(latest, upgrade)
         assert outdated().read_bytes() == previous.read_bytes()

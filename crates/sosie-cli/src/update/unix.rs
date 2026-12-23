@@ -56,8 +56,26 @@ pub fn locked<T>(path: &Path, action: impl FnOnce() -> io::Result<T>) -> io::Res
     result
 }
 
-pub fn publish(latest: &Path, dir: &Path) -> io::Result<()> {
-    rename(latest.join(EXE), dir.join(EXE).as_path())
+pub fn in_use(_: &io::Error) -> bool {
+    false
+}
+
+pub fn pin(path: &Path) -> io::Result<fs::File> {
+    fs::File::open(path)
+}
+
+pub fn replace(from: &Path, to: &Path) -> io::Result<()> {
+    rename(from, to)
+}
+
+pub fn publish(
+    _: &Wait,
+    latest: &Path,
+    new: &FileState,
+    dir: &Path,
+    old: &FileState,
+) -> io::Result<()> {
+    step(&latest.join(EXE), new, &dir.join(EXE), Some(old))
 }
 
 pub fn installer() -> io::Result<Command> {

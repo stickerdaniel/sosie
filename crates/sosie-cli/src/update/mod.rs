@@ -1,9 +1,11 @@
 use sosie_cli::{Error, Status};
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 #[cfg_attr(unix, path = "unix.rs")]
 #[cfg_attr(windows, path = "windows.rs")]
@@ -65,6 +67,53 @@ fn regular(path: &Path) -> io::Result<FileState> {
 struct Pair {
     image: FileState,
     archive: FileState,
+}
+
+const LIMIT: Duration = Duration::from_secs(30);
+
+struct Wait<'a> {
+    dir: &'a Path,
+    since: Cell<Option<Instant>>,
+}
+
+impl Wait<'_> {
+    fn retry<T>(&self, mut action: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+        loop {
+            let error = match action() {
+                Err(e) if platform::in_use(&e) => e,
+                result => return result,
+            };
+            let since = self.since.get().unwrap_or_else(|| {
+                let _ = writeln!(
+                    io::stderr(),
+                    "sosie: waiting up to {} seconds for another program to close a file in {}",
+                    LIMIT.as_secs(),
+                    self.dir.display()
+                );
+                let now = Instant::now();
+                self.since.set(Some(now));
+                now
+            });
+            if since.elapsed() >= LIMIT {
+                return Err(io::Error::other(format!(
+                    "another program still has a file in {} open, close that program and retry: {error}",
+                    self.dir.display()
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+fn step(from: &Path, source: &FileState, to: &Path, target: Option<&FileState>) -> io::Result<()> {
+    let found = match fs::symlink_metadata(to) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        _ => Some(regular(to)?),
+    };
+    if regular(from)? != *source || found.as_ref() != target {
+        return Err(refuse("a file changed before its move"));
+    }
+    platform::replace(from, to)
 }
 
 fn inspect(root: &Path, dir: &Path) -> io::Result<Pair> {
@@ -188,6 +237,14 @@ fn apply(
             previous
         }
     };
+    let wait = Wait {
+        dir,
+        since: Cell::new(None),
+    };
+    let mut pins = Vec::new();
+    for path in [&latest.join(EXE), &latest.join(CACHE), &original] {
+        pins.push(wait.retry(|| platform::pin(path))?);
+    }
     if inspect(root, dir)? != before {
         return Err(refuse("the installation changed during verification"));
     }
@@ -206,9 +263,19 @@ fn apply(
         {
             return Err(refuse("expected a distinct, unchanged release candidate"));
         }
-        rename(latest.join(CACHE), &cache)?;
-        if let Err(e) = platform::publish(&latest, dir) {
-            if let Err(rollback) = rename(&original, &cache) {
+        let saved = regular(&original)?;
+        wait.retry(|| {
+            step(
+                &latest.join(CACHE),
+                &candidate.archive,
+                &cache,
+                Some(&before.archive),
+            )
+        })?;
+        if let Err(e) = platform::publish(&wait, &latest, &candidate.image, dir, &before.image) {
+            if let Err(rollback) =
+                wait.retry(|| step(&original, &saved, &cache, Some(&candidate.archive)))
+            {
                 *retain = true;
                 return Err(io::Error::other(format!(
                     "could not replace {}: {e}. Cache rollback failed: {rollback}. Restore {} from {}",

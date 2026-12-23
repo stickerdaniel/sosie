@@ -187,10 +187,23 @@ export const TASK_PULL_B = {
   body: `The timeline comments on this pull request are task list fixtures for sosie. It stays open and is never merged.\n\n${MIXED}\n\nA plain list follows the task list:\n\n- first plain item\n- second plain item`,
 };
 
+export const KEYWORD_ISSUE = { key: "md-issue-t", title: "Closing keyword target", body: "Pull request descriptions name this issue after a closing keyword. It is test data for sosie and stays open." };
+
+export const KEYWORD_PULL = {
+  key: "md-pull-keywords",
+  title: "Closing keyword fixture in a pull request description",
+  branch: "fixture-closing-keywords",
+  path: "fixtures/closing-keywords.md",
+  content: "This file exists so that the closing keyword pull request has a change.\n",
+  message: "Add the closing keyword fixture file",
+  body: "The description of this pull request is a closing keyword fixture for sosie. It stays open and is never merged.\n\nFixes #24 at the start of a paragraph.\n\nA keyword wraps on the narrow page where it closes #24 on the second line.\n\nA longer sentence wraps on the wide page, and so it resolves #24 on the second line.\n\n### Fixes #24 in a heading\n\n- Resolves [#24](https://github.com/stickerdaniel/sosie-canary/issues/24) in a list item\n- A plain item\n  - fix [#24](https://github.com/stickerdaniel/sosie-canary/issues/24) in a nested item\n\n> Closed: #24 in a quote\n\n**Fixed #24** in bold, *close #24* in italics and ~~resolve #24~~ struck through.\n\n| Keyword | Issue |\n| --- | --- |\n| fixes #24 | the target |",
+};
+
 export const DESCRIPTIONS = [
   { key: "k00-task-issue-body", page: TASK_ISSUE.key },
   { key: "k10-task-pull-body", page: TASK_PULL.key },
   { key: "k20-task-mixed-pull-body", page: TASK_PULL_B.key },
+  { key: "p01-closing-keywords", page: KEYWORD_PULL.key },
 ];
 
 export const TASKS_ISSUE = [

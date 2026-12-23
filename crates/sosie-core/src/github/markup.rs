@@ -685,6 +685,9 @@ const REGISTRY: &[Entry] = &[
         ("data-hovercard-type", Value::Exact(&["commit"])),
         ("data-hovercard-url", Value::Url),
     ]),
+    Entry::new("span.issue-keyword", Drawn, INLINE)
+        .classes(&["tooltipped", "tooltipped-se"])
+        .attrs(&[("aria-label", Value::Text)]),
     Entry::new("g-emoji", Drawn, INLINE)
         .classes(&["g-emoji"])
         .attrs(&[("alias", Value::Text)]),

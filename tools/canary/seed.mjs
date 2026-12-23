@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { DESCRIPTIONS, FALLBACK, ISSUES, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B, IMAGE_ISSUE, IMAGES, LEGACY_ISSUE, LEGACY, STRIKE_ISSUE, STRIKE } from "./fixtures/markdown.mjs";
+import { DESCRIPTIONS, FALLBACK, ISSUES, KEYWORD_ISSUE, KEYWORD_PULL, ON_PULL, PULL, SUPPORTED, TABLE_ISSUE, TABLES, TASK_ISSUE, TASK_ISSUE_B, TASK_PULL, TASK_PULL_B, TASKS_ISSUE, TASKS_ISSUE_B, TASKS_PULL, TASKS_PULL_B, IMAGE_ISSUE, IMAGES, LEGACY_ISSUE, LEGACY, STRIKE_ISSUE, STRIKE } from "./fixtures/markdown.mjs";
 import { download, isMedia, key, redact, sources } from "../oracle/media.mjs";
 
 const REPO = process.env.SOSIE_CANARY_REPO ?? "stickerdaniel/sosie-canary";
@@ -196,12 +196,13 @@ async function pull(p) {
 }
 
 async function main() {
-  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B, IMAGE_ISSUE, LEGACY_ISSUE, STRIKE_ISSUE]) {
+  for (const issue of [...ISSUES, TABLE_ISSUE, TASK_ISSUE, TASK_ISSUE_B, IMAGE_ISSUE, LEGACY_ISSUE, STRIKE_ISSUE, KEYWORD_ISSUE]) {
     await write(issue.key, "POST", `/repos/${REPO}/issues`, { title: issue.title, body: issue.body }, (j) => ({ kind: "issue", number: j.number, id: j.id, url: j.html_url }));
   }
   await pull(PULL);
   await pull(TASK_PULL);
   await pull(TASK_PULL_B);
+  await pull(KEYWORD_PULL);
   for (const d of DESCRIPTIONS) await describe(d);
   for (const { page: key, comments } of pages()) {
     const page = { key, ...index.markdown[key] };

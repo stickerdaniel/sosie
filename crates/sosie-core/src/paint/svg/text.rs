@@ -344,7 +344,7 @@ impl Renderer<'_> {
                 }
                 let xq = glyph::quantize(ctm.sx * g.x + ctm.tx);
                 let yq = (ctm.sy * g.y + ctm.ty).round();
-                let Some(b) = glyph::bitmap(f, g.glyph, size_dev, sx / sy, xq) else {
+                let Some(b) = glyph::bitmap(f, g.glyph, size_dev, sy, sx / sy, xq) else {
                     continue;
                 };
                 self.budget.spend(u64::from(b.w) * u64::from(b.h))?;

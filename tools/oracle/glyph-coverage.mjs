@@ -15,6 +15,8 @@ const LEFT = 10;
 const GLYPHS = [
   ["sans", 400, "−-_|l"],
   ["mono", 400, "−-_|."],
+  ["sans", 600, "−"],
+  ["sans", 700, "−"],
 ];
 
 const [output] = process.argv.slice(2);

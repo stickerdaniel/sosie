@@ -9,7 +9,7 @@ use sosie_core::{
 
 const WIDTH: f32 = 200.0;
 const TOLERANCE: u8 = 8;
-const MIN_CASES: usize = 180;
+const MIN_CASES: usize = 216;
 
 #[derive(Deserialize)]
 struct Capture {

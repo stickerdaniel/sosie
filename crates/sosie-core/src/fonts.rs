@@ -283,6 +283,7 @@ pub(crate) struct Spec {
     pub(crate) family: Family,
     pub(crate) weight: u16,
     pub(crate) italic: bool,
+    embolden: bool,
     embedded: Option<&'static [u8]>,
 }
 
@@ -295,6 +296,7 @@ macro_rules! core_face {
             family: $family,
             weight: $weight,
             italic: $italic,
+            embolden: false,
             embedded: Some(include_bytes!(concat!("../../../assets/fonts/", $file))),
         }
     };
@@ -312,12 +314,13 @@ macro_rules! lazy_face {
             family: $family,
             weight: $weight,
             italic: $italic,
+            embolden: false,
             embedded: None,
         }
     };
 }
 
-pub(crate) static SPECS: [Spec; 22] = [
+pub(crate) static SPECS: [Spec; 23] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -462,6 +465,17 @@ pub(crate) static SPECS: [Spec; 22] = [
         400,
         false
     ),
+    Spec {
+        weight: 700,
+        embolden: true,
+        ..core_face!(
+            "NotoSansCJKjp-Subset.otf",
+            "9235154d16b423f670a3de77473c4134d01463cec757ec0d626ac26bcfae64fb",
+            Family::NotoSansCjkMinus,
+            400,
+            false
+        )
+    },
 ];
 
 const SYSTEM_FALLBACK: [Family; 16] = [
@@ -623,6 +637,13 @@ impl Face {
 
     pub fn pack(&self) -> Pack {
         SPECS[self.id as usize].pack
+    }
+
+    pub(crate) fn bold_stroke(&self, size: f32) -> Option<f32> {
+        SPECS[self.id as usize].embolden.then(|| {
+            let t = ((size - 9.0) / 27.0).clamp(0.0, 1.0);
+            size * (1.0 / 24.0 + t * (1.0 / 32.0 - 1.0 / 24.0))
+        })
     }
 
     pub fn is_emoji(&self) -> bool {
@@ -922,7 +943,12 @@ impl Fonts {
         if ignorable {
             return if covers(previous) { previous } else { primary };
         }
+        let bold_minus = cluster == "−" && weight >= 600;
         let covering = |&family: &Family| {
+            let family = match family {
+                Family::NotoSansCjk if bold_minus => Family::NotoSansCjkMinus,
+                _ => family,
+            };
             self.matching(family, weight, italic)
                 .filter(|&id| covers(id))
         };

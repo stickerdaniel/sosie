@@ -273,6 +273,7 @@ pub enum Family {
     NotoSansTamil,
     NotoSansThai,
     NotoSansSymbols2,
+    NotoSansCjkMinus,
 }
 
 pub(crate) struct Spec {
@@ -316,7 +317,7 @@ macro_rules! lazy_face {
     };
 }
 
-pub(crate) static SPECS: [Spec; 21] = [
+pub(crate) static SPECS: [Spec; 22] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -454,11 +455,19 @@ pub(crate) static SPECS: [Spec; 21] = [
         400,
         false
     ),
+    core_face!(
+        "NotoSansCJKjp-Subset.otf",
+        "9235154d16b423f670a3de77473c4134d01463cec757ec0d626ac26bcfae64fb",
+        Family::NotoSansCjkMinus,
+        400,
+        false
+    ),
 ];
 
-const SYSTEM_FALLBACK: [Family; 15] = [
+const SYSTEM_FALLBACK: [Family; 16] = [
     Family::NotoSans,
     Family::NotoSansCjk,
+    Family::NotoSansCjkMinus,
     Family::NotoSansArabic,
     Family::NotoSansHebrew,
     Family::NotoSansArmenian,
@@ -1385,8 +1394,9 @@ mod tests {
     #[test]
     fn script_cover_lists_what_each_script_face_adds_to_the_core_faces() {
         let fonts = pinned_fonts();
-        let core = [Family::NotoSans, Family::LiberationMono]
-            .map(|f| fonts.expect(fonts.matching(f, 400, false).unwrap()));
+        let face = |f| fonts.expect(fonts.matching(f, 400, false).unwrap());
+        let core = [Family::NotoSans, Family::LiberationMono].map(face);
+        let minus = face(Family::NotoSansCjkMinus);
         let tables: Vec<(Pack, Vec<RangeInclusive<char>>)> = SCRIPT_FACES
             .iter()
             .map(|face| {
@@ -1398,7 +1408,8 @@ mod tests {
                     .mappings()
                     .filter(|(_, glyph)| glyph.to_u32() != 0)
                     .filter_map(|(c, _)| char::from_u32(c))
-                    .filter(|&c| !c.is_control() && !core.iter().all(|f| f.covers(c)))
+                    .filter(|&c| !c.is_control() && !minus.covers(c))
+                    .filter(|&c| !core.iter().all(|f| f.covers(c)))
                 {
                     match ranges.last_mut() {
                         Some(r) if *r.end() as u32 + 1 == c as u32 => *r = *r.start()..=c,

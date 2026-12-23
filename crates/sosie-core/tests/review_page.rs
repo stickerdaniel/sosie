@@ -32,6 +32,7 @@ const MIN_BOXES: usize = 1_000;
 const BOX_RADIUS: f32 = 6.0;
 const BOX_TOLERANCE: u8 = 16;
 const STRONG: u8 = 32;
+const STRAY: usize = 16;
 const MARKER: [f32; 2] = [100.0, 20.0];
 const PAST_RADIUS: [i32; 4] = [8, 11, 14, 20];
 const CORPORA: [&str; 2] = ["review", "review-tasks"];
@@ -1184,6 +1185,12 @@ fn review_pages_within_the_gates() {
                     let off = strong_pixels(&pm.rgba, &expected, w, part);
                     if off > 0 {
                         geometry.push(format!("{off} strong pixels in the marker at {part:?}"));
+                    }
+                }
+                if let Some(line) = g.summary {
+                    let off = strong_pixels(&pm.rgba, &expected, w, line);
+                    if off > STRAY {
+                        geometry.push(format!("{off} strong pixels in the summary line"));
                     }
                 }
                 unmatched.extend(shapes.unmatched.into_iter().map(|m| format!("{key}: {m}")));

@@ -234,6 +234,7 @@ const SUMMARY_X: f32 = 41.0;
 const SUMMARY_TOP: f32 = 21.0;
 const SUMMARY_BOTTOM: f32 = 16.0;
 const BUTTON_HEIGHT: f32 = 28.0;
+const BUTTON_LINE: f32 = 19.5;
 const BUTTON_PADDING: f32 = 8.0;
 const BUTTON_BORDER: f32 = 1.0;
 const BUTTON_GAP: f32 = 16.0;
@@ -1372,7 +1373,7 @@ pub fn render_review(
     let action = summary_action(review.event, review.reviewer_is_author);
 
     let body_w = width - SUMMARY_X;
-    let button_style = p.style(12.0, 18.0, 500, chrome.fg);
+    let button_style = p.style(12.0, BUTTON_LINE, 500, chrome.fg);
     let button = p.text("View reviewed changes", button_style.clone(), button_style)?;
     let button_w = button.width + 2.0 * (BUTTON_PADDING + BUTTON_BORDER);
     let text_w = if wide {
@@ -1410,11 +1411,10 @@ pub fn render_review(
     fill(&mut p, badge, Radii::all(BADGE / 2.0), badge_bg);
     icon(&mut p, path, badge.x + 8.0, badge.y + 8.0, icon_color);
     line.paint(&mut p, chrome, SUMMARY_X, text_top, &label);
-    let button_line = button.laid.lines.first().map_or(18.0, |l| l.height);
     p.paint_text(
         &button,
         button_at.0 + BUTTON_BORDER + BUTTON_PADDING,
-        button_at.1 + ((BUTTON_HEIGHT - button_line) / 2.0).floor(),
+        button_at.1 + (BUTTON_HEIGHT - BUTTON_LINE) / 2.0,
         None,
     );
     p.part(

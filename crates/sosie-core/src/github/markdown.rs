@@ -730,7 +730,7 @@ pub(crate) fn underline_pieces(
         .filter(|&(.., c)| skip_ink::skips_ink(c))
         .filter_map(|(face, size, g, _)| {
             let band = (band.0 - g.y, band.1 - g.y);
-            let (a, b) = crate::paint::intercept(fonts.face(face)?, g.id, size, band)?;
+            let (a, b) = crate::paint::intercept(fonts, face, g.id, size, band)?;
             Some((x + g.x + a - dilation, x + g.x + b + dilation))
         })
         .collect();

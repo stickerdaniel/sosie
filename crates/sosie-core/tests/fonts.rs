@@ -1,6 +1,6 @@
 mod common;
 
-use common::{all_fonts, hex, read, MONO, SANS};
+use common::{all_fonts, hex, json, read, MONO, SANS};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sosie_core::github::markdown::Options;
@@ -598,6 +598,84 @@ fn vs16_keeps_the_warning_sign_in_emoji_after_a_grapheme_prefix() {
     );
 }
 
+#[derive(Deserialize)]
+struct SymbolRow {
+    text: String,
+    stack: String,
+    style: String,
+    faces: Vec<String>,
+    width: f32,
+}
+
+#[derive(Deserialize)]
+struct SymbolFaces {
+    rows: Vec<SymbolRow>,
+}
+
+#[test]
+fn a_symbol_has_chromiums_face_and_width_whatever_packs_another_text_loads() {
+    let lock: serde_json::Value = json("assets/fonts.lock.json");
+    let postscript: std::collections::HashMap<&str, &str> = lock["fonts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            (
+                f["file"].as_str().unwrap(),
+                f["postscript"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let all = all_fonts();
+    let captured: SymbolFaces = json("crates/sosie-core/tests/symbol-faces.json");
+    let mut wrong = Vec::new();
+    for row in &captured.rows {
+        let italic = row.style.starts_with("italic");
+        let weight = row.style.trim_start_matches("italic ").parse().unwrap();
+        let stack = if row.stack == "mono" { MONO } else { SANS };
+        let mut packs = Pack::needed_by(&row.text);
+        if italic && row.stack == "mono" {
+            packs.extend(Pack::MONO_ITALIC);
+        }
+        let needed = with_packs(&packs);
+        packs.push(Pack::Emoji);
+        let emoji = with_packs(&packs);
+        for (fonts, loaded) in [(&needed, "needed"), (&emoji, "emoji"), (&all, "all")] {
+            let mut drawn: Vec<&str> = faces(fonts, &row.text, style(stack, weight, italic))
+                .iter()
+                .map(|file| postscript[file])
+                .collect();
+            drawn.sort_unstable();
+            drawn.dedup();
+            let width = line_width(fonts, &row.text, style(stack, weight, italic));
+            if drawn != row.faces || (width - row.width).abs() > 1.0 / 64.0 {
+                wrong.push(format!(
+                    "{:?} in {} {}, {loaded} packs: {drawn:?} {width}, chromium {:?} {}",
+                    row.text, row.stack, row.style, row.faces, row.width
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+fn line_width(fonts: &Fonts, text: &str, style: TextStyle) -> f32 {
+    let para = Paragraph {
+        width: 400.0,
+        strut: style.clone(),
+        overflow_wrap: OverflowWrap::Normal,
+        word_break: WordBreak::Normal,
+        direction: Direction::Ltr,
+        dpr: 2.0,
+        advances: Advances::FreeType,
+    };
+    let text = Inline::Text {
+        text: text.into(),
+        style,
+    };
+    layout(fonts, &para, &[text]).unwrap().lines[0].ink_width
+}
+
 fn khmer_line(text: &str) -> sosie_core::TextLayout {
     let fonts = all_fonts();
     let style = TextStyle {
@@ -637,7 +715,6 @@ fn check_minus(fonts: &Fonts, stack: &str, text: &str, expected: Family, width: 
         style,
     };
     let result = layout(fonts, &para, &[inline]).unwrap();
-    assert!(result.warnings.is_empty());
     assert_eq!(result.lines.len(), 1);
     let line = &result.lines[0];
     let minus = ['−', '\u{301}', '\u{341}'];

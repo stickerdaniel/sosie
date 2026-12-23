@@ -1,15 +1,17 @@
 mod common;
 
-use common::{hex, json, MONO, SANS};
+use common::{all_fonts, hex, json, MONO, SANS};
 use serde::Deserialize;
 use sosie_core::{
-    layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Inline, Limits,
-    OverflowWrap, Paragraph, TextStyle, WhiteSpace, WordBreak,
+    layout, rasterize, Advances, Direction, DisplayList, FamilyList, Inline, Limits, OverflowWrap,
+    Paragraph, TextStyle, WhiteSpace, WordBreak,
 };
 
 const WIDTH: f32 = 200.0;
-const TOLERANCE: u8 = 8;
-const MIN_CASES: usize = 216;
+const RECT_TOLERANCE: u8 = 8;
+const SLANT_TOLERANCE: u8 = 26;
+const CURVE_TOLERANCE: u8 = 60;
+const MIN_CASES: usize = 284;
 
 #[derive(Deserialize)]
 struct Capture {
@@ -20,7 +22,7 @@ struct Capture {
 #[derive(Deserialize)]
 struct Case {
     stack: String,
-    weight: u16,
+    style: String,
     glyph: String,
     size: f32,
     dpr: f32,
@@ -29,8 +31,8 @@ struct Case {
 }
 
 #[test]
-fn a_rectangular_glyph_covers_its_pixels_like_chromium() {
-    let fonts = Fonts::new();
+fn a_rectangular_or_fallback_glyph_covers_its_pixels_like_chromium() {
+    let fonts = all_fonts();
     let capture: Capture = json("crates/sosie-core/tests/glyph-coverage.json");
     let mut wrong = Vec::new();
     for c in &capture.cases {
@@ -39,8 +41,8 @@ fn a_rectangular_glyph_covers_its_pixels_like_chromium() {
             family: FamilyList::parse(family),
             size: c.size,
             line_height: capture.line,
-            weight: c.weight,
-            italic: false,
+            weight: c.style.trim_start_matches("italic ").parse().unwrap(),
+            italic: c.style.starts_with("italic"),
             color: hex("#1f2328"),
             white_space: WhiteSpace::Pre,
             tab_size: 8,
@@ -72,10 +74,15 @@ fn a_rectangular_glyph_covers_its_pixels_like_chromium() {
             .map(|(k, y, theirs)| green(c.x + k, y).abs_diff(theirs))
             .max()
             .unwrap_or(0);
-        if off > TOLERANCE {
+        let tolerance = match (c.glyph.as_str(), c.style.starts_with("italic")) {
+            ("−" | "-" | "_" | "|" | "l" | "." | "├" | "►", false) => RECT_TOLERANCE,
+            ("−" | "├" | "►", true) => SLANT_TOLERANCE,
+            _ => CURVE_TOLERANCE,
+        };
+        if off > tolerance {
             wrong.push(format!(
                 "{:?} in {} {} at {} px, dpr {}: {off} levels off",
-                c.glyph, c.stack, c.weight, c.size, c.dpr
+                c.glyph, c.stack, c.style, c.size, c.dpr
             ));
         }
     }

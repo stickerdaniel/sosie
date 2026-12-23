@@ -26,7 +26,7 @@ impl Budget {
         Ok(())
     }
 
-    fn check_bytes(&self, bytes: u64) -> Result<(), ImageError> {
+    pub fn check_bytes(&self, bytes: u64) -> Result<(), ImageError> {
         if bytes > self.bytes {
             return Err(ImageError::Limit(LimitError::SvgWork));
         }

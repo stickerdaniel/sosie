@@ -1,13 +1,15 @@
 use super::canvas::{Canvas, Clip, Region, Solid};
 use super::draw::{premul, Done, Renderer};
 use super::style::{self, Anchor, Paint, Style};
-use crate::fonts::{effective_size, Around, FaceId, FamilyList, ScriptFace};
+use crate::fonts::{effective_size, Around, FaceId, FamilyList, ScriptFace, Synthetic};
 use crate::github::html::{Node, NodeId};
-use crate::paint::glyph;
+use crate::paint::{glyph, ImageError};
 use crate::shape::{shape, ShapedGlyph};
 use crate::text::Advances;
 use crate::{linebreak, script};
 use tiny_skia::{Path, PathBuilder, Rect, Transform};
+
+const OUTLINE_WORK: u64 = 4096;
 
 pub(super) struct Placed {
     face: FaceId,
@@ -269,29 +271,35 @@ impl Renderer<'_> {
         }
     }
 
-    fn glyph_path(&self, laid: &Laid, glyphs: &[&Placed]) -> Option<Path> {
+    fn glyph_path(&mut self, laid: &Laid, glyphs: &[&Placed]) -> Result<Option<Path>, ImageError> {
         let mut pb = PathBuilder::new();
+        let mut bytes = 0;
         for g in glyphs {
-            let f = self.fonts.expect(g.face);
+            let style = Synthetic::of(g.face);
             let size = effective_size(laid.styles[g.style].size);
-            if let Some(p) = glyph::outline_path(f, g.glyph, size)
+            if style.is_bold() {
+                self.budget.spend(OUTLINE_WORK)?;
+            }
+            if let Some(p) = glyph::outline_path(self.fonts.expect(g.face), style, g.glyph, size)
                 .and_then(|p| p.transform(Transform::from_translate(g.x, g.y)))
             {
+                bytes += p.len() + std::mem::size_of_val(p.points());
+                self.budget.spend(p.len() as u64)?;
+                self.budget.check_bytes(bytes as u64)?;
                 pb.push_path(&p);
             }
         }
-        pb.finish()
+        Ok(pb.finish())
     }
 
-    pub(super) fn outline(&self, id: NodeId, style: &Style) -> Option<Path> {
+    pub(super) fn outline(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+    ) -> Result<Option<Path>, ImageError> {
         let laid = self.layout(id, style);
-        let mut pb = PathBuilder::new();
-        for glyphs in laid.groups() {
-            if let Some(p) = self.glyph_path(&laid, &glyphs) {
-                pb.push_path(&p);
-            }
-        }
-        pb.finish()
+        let glyphs: Vec<&Placed> = laid.glyphs.iter().collect();
+        self.glyph_path(&laid, &glyphs)
     }
 
     pub(super) fn text(
@@ -323,10 +331,10 @@ impl Renderer<'_> {
             };
             let (sx, sy) = (scale(ctm.sx), scale(ctm.sy));
             let size_dev = (effective_size(st.size) * sy * 64.0).floor() / 64.0;
-            let Some(color) =
-                solid.filter(|_| upright && sx > 0.0 && size_dev > 0.0 && size_dev <= 1024.0)
+            let Some(color) = solid
+                .filter(|_| upright && sx > 0.0 && size_dev > 0.0 && size_dev <= glyph::MAX_SIZE)
             else {
-                if let Some(p) = self.glyph_path(&laid, glyphs) {
+                if let Some(p) = self.glyph_path(&laid, glyphs)? {
                     let st = Style {
                         crisp: false,
                         ..st.clone()
@@ -342,9 +350,13 @@ impl Renderer<'_> {
                 if f.is_emoji() {
                     continue;
                 }
+                let style = Synthetic::of(g.face);
+                if style.is_bold() {
+                    self.budget.spend(OUTLINE_WORK)?;
+                }
                 let xq = glyph::quantize(ctm.sx * g.x + ctm.tx);
                 let yq = (ctm.sy * g.y + ctm.ty).round();
-                let Some(b) = glyph::bitmap(f, g.glyph, size_dev, sy, sx / sy, xq) else {
+                let Some(b) = glyph::bitmap(f, style, g.glyph, size_dev, sy, sx / sy, xq) else {
                     continue;
                 };
                 self.budget.spend(u64::from(b.w) * u64::from(b.h))?;
@@ -357,7 +369,7 @@ impl Renderer<'_> {
                 canvas.blend(&r, &b.data, |c| u32::from(lut[c as usize]), clip, &src);
             }
             if st.stroke != Paint::None && st.stroke_width > 0.0 {
-                if let Some(p) = self.glyph_path(&laid, glyphs) {
+                if let Some(p) = self.glyph_path(&laid, glyphs)? {
                     let st = Style {
                         fill: Paint::None,
                         crisp: false,

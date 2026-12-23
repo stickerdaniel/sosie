@@ -11,7 +11,7 @@ mod svg;
 
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
-use crate::fonts::{FaceId, Fonts};
+use crate::fonts::{FaceId, Fonts, Synthetic};
 use crate::limits::{LimitError, Limits};
 pub use encode::{encode, encode_png, EncodeError, Format, WEBP_MAX_SIDE};
 pub(crate) use glyph::intercept;
@@ -187,7 +187,7 @@ impl Clip {
     #[allow(clippy::too_many_arguments)]
     fn shows(
         self,
-        face: &crate::fonts::Face,
+        (face, style): (&crate::fonts::Face, Synthetic),
         size: f32,
         dpr: f32,
         (base_x, base_y): (f32, f32),
@@ -198,7 +198,7 @@ impl Clip {
         if face.is_emoji() {
             return self.emoji_visible(face, size, dpr, (base_x, base_y), g, advance);
         }
-        positioned_glyph(face, floor64(size * dpr), base_x, base_y, dpr, g)
+        positioned_glyph((face, style), floor64(size * dpr), base_x, base_y, dpr, g)
             .is_some_and(|(b, left, top)| self.has_ink(&b, left, top, color))
     }
 
@@ -221,19 +221,19 @@ fn coverage_alpha(raw: u8, alpha: u8, lut: Option<&[u8; 256]>) -> u32 {
 }
 
 fn positioned_glyph(
-    face: &crate::fonts::Face,
+    (face, style): (&crate::fonts::Face, Synthetic),
     size: f32,
     base_x: f32,
     base_y: f32,
     dpr: f32,
     g: &GlyphPos,
 ) -> Option<(std::sync::Arc<glyph::Bitmap>, i64, i64)> {
-    if size > 1024.0 || !g.x.is_finite() || !g.y.is_finite() {
+    if size > glyph::MAX_SIZE || !g.x.is_finite() || !g.y.is_finite() {
         return None;
     }
     let xq = glyph::quantize(base_x + g.x * dpr);
     let yq = (base_y + g.y * dpr).round();
-    let b = glyph::bitmap(face, g.id, size, dpr, 1.0, xq)?;
+    let b = glyph::bitmap(face, style, g.id, size, dpr, 1.0, xq)?;
     let left = (xq.floor() as i64).saturating_add(b.left as i64);
     let top = (yq as i64).saturating_add(b.top as i64);
     Some((b, left, top))
@@ -259,7 +259,7 @@ pub(crate) fn visible_notdef(
                 glyphs,
                 notdef,
             } if !notdef.is_empty() && color.a != 0 => {
-                let face = fonts.expect(*face);
+                let face = (fonts.expect(*face), Synthetic::of(*face));
                 let base = (x * dpr, (baseline * dpr).round());
                 for group in notdef.chunk_by(|a, b| a.glyph == b.glyph) {
                     let n = group[0];
@@ -289,7 +289,7 @@ pub(crate) fn inked_baselines(fonts: &Fonts, items: &[Item], dpr: f32, area: Rec
                 glyphs,
                 ..
             } if (area.y - size..area.y + area.h + 2.0 * size).contains(baseline) => {
-                let face = fonts.expect(*face);
+                let face = (fonts.expect(*face), Synthetic::of(*face));
                 let base = (x * dpr, (baseline * dpr).round());
                 glyphs
                     .iter()
@@ -614,9 +614,11 @@ impl Renderer<'_> {
             return;
         }
         let size_dev = floor64(size * d);
+        let style = Synthetic::of(face);
         let lut = glyph::gamma_table(color);
         for g in glyphs {
-            let Some((b, left, top)) = positioned_glyph(f, size_dev, base_x, base_y, d, g) else {
+            let Some((b, left, top)) = positioned_glyph((f, style), size_dev, base_x, base_y, d, g)
+            else {
                 continue;
             };
             self.blit(&b.data, b.w, b.h, left, top, color, Some(lut));

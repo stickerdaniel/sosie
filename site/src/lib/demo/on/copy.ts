@@ -72,7 +72,6 @@ export const ERROR_COPY: Record<string, string> = {
   "image-too-large": "An image in the comment is too large.",
   "image-unsupported": "An image in the comment has a format the renderer does not read.",
   "image-corrupt": "An image in the comment could not be read.",
-  "synthetic-bold-unsupported": "A font lacks a bold style the comment needs.",
   "encode-failed": "The image could not be encoded.",
   "font-unknown": "A font file could not be read.",
   "font-invalid": "A font file could not be read.",

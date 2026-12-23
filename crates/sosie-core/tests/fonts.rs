@@ -94,7 +94,7 @@ fn lock_file_pins_every_shipped_face() {
     for pack in std::iter::once(Pack::Core).chain(font_packs) {
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.fonts.len(), 21);
+    assert_eq!(lock.fonts.len(), 22);
 }
 
 #[derive(Deserialize)]
@@ -738,18 +738,32 @@ fn only_an_exact_acute_minus_requests_cjk() {
         assert!(!Pack::needed_by(text).contains(&Pack::Cjk), "{text:?}");
     }
     for minus in ["−\u{301}", "−\u{341}"] {
-        assert_eq!(Pack::needed_by(minus), [Pack::Cjk, Pack::Bengali]);
+        assert_eq!(Pack::needed_by(minus), [Pack::Cjk]);
     }
-    let plain = with_packs(&[Pack::Bengali]);
-    let mixed = with_packs(&Pack::needed_by("−\u{301}"));
-    for (text, old_width, cjk_width) in [
-        ("−", 8.288, 7.78125),
-        ("A−B", 26.334, 25.828125),
-        ("1−2", 24.304, 23.796875),
+}
+
+#[test]
+fn a_plain_minus_in_latin_text_has_chromiums_width_without_a_pack() {
+    let core = Fonts::new();
+    let cjk = with_packs(&[Pack::Cjk]);
+    for (text, width) in [
+        ("−", 7.78125),
+        ("A−B", 25.828125),
+        ("1−2", 23.796875),
+        ("−3.2%", 39.171875),
+        ("−12 ms", 47.234375),
+        ("+620/−7", 53.03125),
+        ("The score fell by −3 points.", 173.875),
+        ("The render time is at −56 % for the large page.", 304.375),
+        ("−12 ms on the first run, −8 ms on the second.", 296.625),
+        (
+            "The table has the overhead, using (If / NoIf − 1) × 100.",
+            351.234_38,
+        ),
     ] {
-        assert_eq!(Pack::needed_by(text), [Pack::Bengali]);
-        check_minus(&plain, SANS, text, Family::NotoSansBengali, old_width);
-        check_minus(&mixed, SANS, text, Family::NotoSansCjk, cjk_width);
+        assert!(Pack::needed_by(text).is_empty(), "{text:?}");
+        check_minus(&core, SANS, text, Family::NotoSansCjkMinus, width);
+        check_minus(&cjk, SANS, text, Family::NotoSansCjk, width);
     }
 }
 

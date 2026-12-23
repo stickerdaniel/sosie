@@ -121,6 +121,7 @@ pub(crate) struct Chrome {
     pub(crate) header: Rgba,
     pub(crate) border: Rgba,
     pub(crate) fg: Rgba,
+    pub(crate) button_fg: Rgba,
     pub(crate) muted: Rgba,
     pub(crate) label_border_issue: Rgba,
     pub(crate) avatar_ring: Rgba,
@@ -134,6 +135,7 @@ pub(crate) const LIGHT: Chrome = Chrome {
     header: Rgba::hex(0xf6f8fa),
     border: Rgba::hex(0xd1d9e0),
     fg: Rgba::hex(0x1f2328),
+    button_fg: Rgba::hex(0x25292e),
     muted: Rgba::hex(0x59636e),
     label_border_issue: Rgba {
         r: 209,
@@ -157,6 +159,7 @@ pub(crate) const DARK: Chrome = Chrome {
     header: Rgba::hex(0x151b23),
     border: Rgba::hex(0x3d444d),
     fg: Rgba::hex(0xf0f6fc),
+    button_fg: Rgba::hex(0xf0f6fc),
     muted: Rgba::hex(0x9198a1),
     label_border_issue: Rgba {
         r: 61,

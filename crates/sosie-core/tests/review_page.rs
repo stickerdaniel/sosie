@@ -33,6 +33,7 @@ const BOX_RADIUS: f32 = 6.0;
 const BOX_TOLERANCE: u8 = 16;
 const STRONG: u8 = 32;
 const STRAY: usize = 16;
+const BUTTON: &str = "View reviewed changes";
 const MARKER: [f32; 2] = [100.0, 20.0];
 const PAST_RADIUS: [i32; 4] = [8, 11, 14, 20];
 const CORPORA: [&str; 2] = ["review", "review-tasks"];
@@ -774,6 +775,17 @@ fn wrong_bottom_corners(ours: &[u8], theirs: &[u8], w: u32, boxes: &[[i32; 4]]) 
     wrong
 }
 
+fn ink(rgba: &[u8], w: u32, part: Rect) -> [u8; 3] {
+    let device = |v: f32| (v * DPR).round() as i32;
+    let page = pixel(rgba, w, device(part.x), device(part.y));
+    let contrast = |p: &[u8; 3]| p.iter().zip(page).map(|(a, b)| a.abs_diff(b) as u32).sum();
+    (device(part.y)..device(part.y + part.h))
+        .flat_map(|y| (device(part.x)..device(part.x + part.w)).map(move |x| (x, y)))
+        .map(|(x, y)| pixel(rgba, w, x, y))
+        .max_by_key(|p| -> u32 { contrast(p) })
+        .unwrap()
+}
+
 fn strong_pixels(ours: &[u8], theirs: &[u8], w: u32, part: Rect) -> usize {
     let device = |v: f32| (v * DPR).round() as i32;
     let near =
@@ -1191,6 +1203,15 @@ fn review_pages_within_the_gates() {
                     let off = strong_pixels(&pm.rgba, &expected, w, line);
                     if off > STRAY {
                         geometry.push(format!("{off} strong pixels in the summary line"));
+                    }
+                }
+                for button in g.parts.iter().filter(|p| p.text == BUTTON) {
+                    let (ours, page) = (
+                        ink(&pm.rgba, w, button.rect),
+                        ink(&expected, w, button.rect),
+                    );
+                    if ours != page {
+                        geometry.push(format!("button text {ours:?} against {page:?}"));
                     }
                 }
                 unmatched.extend(shapes.unmatched.into_iter().map(|m| format!("{key}: {m}")));

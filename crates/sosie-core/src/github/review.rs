@@ -1373,7 +1373,7 @@ pub fn render_review(
     let action = summary_action(review.event, review.reviewer_is_author);
 
     let body_w = width - SUMMARY_X;
-    let button_style = p.style(12.0, BUTTON_LINE, 500, chrome.fg);
+    let button_style = p.style(12.0, BUTTON_LINE, 500, chrome.button_fg);
     let button = p.text("View reviewed changes", button_style.clone(), button_style)?;
     let button_w = button.width + 2.0 * (BUTTON_PADDING + BUTTON_BORDER);
     let text_w = if wide {

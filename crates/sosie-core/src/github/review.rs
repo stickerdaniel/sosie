@@ -1449,7 +1449,7 @@ pub fn render_review(
             let top = y + BOX_TOP;
             let h3_x = 1.0 + BOX_INSET;
             let badges = ctx.badges(review.author.badges);
-            let labels = Labels::new(&p, &badges, chrome.fg, 18.0)?;
+            let labels = Labels::new(&p, &badges, chrome.muted, 18.0)?;
             let inner_right = width - 1.0 - BOX_INSET;
             let h3_w = (inner_right - h3_x - right_block(&labels)).max(1.0);
             let name = Byname::new(&p, review.author.login, review.author.badges, chrome)?;

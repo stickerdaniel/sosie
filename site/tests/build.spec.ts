@@ -46,6 +46,7 @@ test("_headers sets the planned policy on every path, caches hashed assets for a
     "/install.ps1": { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
     "/_app/immutable/*": { "cache-control": "public, max-age=31536000, immutable" },
     "/demo/*": { "cache-control": "public, max-age=31536000, immutable" },
+    "/demo/sosie_web.*": { "content-encoding": "br" },
     "/index.md": { "content-type": "text/markdown; charset=utf-8", link: '<https://sosie.page/>; rel="canonical"' },
     "/_md/*": { "content-type": "text/markdown; charset=utf-8" },
     ...Object.fromEntries(

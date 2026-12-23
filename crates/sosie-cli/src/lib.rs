@@ -276,17 +276,23 @@ impl Parsed {
 
 struct LazyNet(OnceCell<sosie_resolve_net::Net>);
 
+impl LazyNet {
+    fn net(&self) -> &sosie_resolve_net::Net {
+        self.0.get_or_init(sosie_resolve_net::Net::from_env)
+    }
+}
+
 impl Fetch for LazyNet {
     fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
-        self.0
-            .get_or_init(sosie_resolve_net::Net::from_env)
-            .fetch(request)
+        self.net().fetch(request)
     }
 
     fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
-        self.0
-            .get_or_init(sosie_resolve_net::Net::from_env)
-            .fetch_all(requests)
+        self.net().fetch_all(requests)
+    }
+
+    fn open_avatars(&self) {
+        self.net().open_avatars()
     }
 }
 

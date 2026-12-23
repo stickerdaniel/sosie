@@ -22,10 +22,8 @@ use std::fmt;
 pub use url::{resolve_url, resolve_url_with_media, Item, Repo, Target};
 
 pub const API: &str = "https://api.github.com";
-pub const LINK_HOSTS: [&str; 2] = [
-    "https://api.github.com/",
-    "https://avatars.githubusercontent.com/",
-];
+pub const AVATARS: &str = "https://avatars.githubusercontent.com/";
+pub const LINK_HOSTS: [&str; 2] = ["https://api.github.com/", AVATARS];
 pub const MAX_SPEC_BYTES: usize = 1 << 20;
 const AVATAR_SIZE: u32 = 48;
 const NEVER_COLOURED: [&str; 11] = [
@@ -116,6 +114,8 @@ pub trait Fetch {
     fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
         requests.iter().map(|r| self.fetch(r)).collect()
     }
+
+    fn open_avatars(&self) {}
 }
 
 struct Batch<'a> {
@@ -808,6 +808,7 @@ fn surface(
         }));
     };
     let issue_url = format!("{repo_url}/issues/{number}");
+    fetch.open_avatars();
     let batch = Batch::send(
         fetch,
         vec![

@@ -1,20 +1,25 @@
 #![forbid(unsafe_code)]
 
 use sosie_resolve::media::{is_media, redact};
-use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response};
+use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response, AVATARS};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
+use ureq::config::Config;
 use ureq::http::Uri;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
-use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+use ureq::unversioned::transport::{
+    ConnectionDetails, Connector, DefaultConnector, NextTimeout, Transport,
+};
 use ureq::Agent;
 
 pub const API_HOST: &str = "api.github.com";
 pub const MAX_REDIRECTS: usize = 3;
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const EARLY_TIMEOUT: Duration = Duration::from_secs(3);
 pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_BODY: u64 = 16 << 20;
 pub const WORKERS: usize = 8;
@@ -115,7 +120,7 @@ pub fn sends_token(url: &str) -> bool {
     check_url(url).is_ok_and(|host| host == API_HOST)
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct PolicyResolver {
     allow: Vec<IpAddr>,
 }
@@ -132,6 +137,30 @@ impl Resolver for PolicyResolver {
         check_addresses(host, &addrs, &self.allow)
             .map_err(|refusal| ureq::Error::Other(Box::new(refusal)))?;
         Ok(addrs)
+    }
+}
+
+type Kept = Arc<Mutex<Option<Box<dyn Transport>>>>;
+
+#[derive(Debug)]
+struct Early(Kept);
+
+impl<In: Transport> Connector<In> for Early {
+    type Out = Box<dyn Transport>;
+
+    fn connect(
+        &self,
+        _: &ConnectionDetails,
+        opened: Option<In>,
+    ) -> Result<Option<Self::Out>, ureq::Error> {
+        let Ok(mut kept) = self.0.lock() else {
+            return Ok(None);
+        };
+        let Some(opened) = opened else {
+            return Ok(kept.take());
+        };
+        *kept = Some(Box::new(opened));
+        Ok(None)
     }
 }
 
@@ -242,6 +271,9 @@ fn resolve_location(base: &str, location: &str) -> Result<String, Refusal> {
 
 pub struct Net {
     agent: Agent,
+    resolver: PolicyResolver,
+    avatars: String,
+    kept: Kept,
     token: Option<String>,
     deadline: Instant,
     user_agent: String,
@@ -255,9 +287,16 @@ impl Net {
             .https_only(true)
             .proxy(None)
             .build();
-        let agent = Agent::with_parts(config, DefaultConnector::new(), PolicyResolver { allow });
+        Net::with_config(config, token, allow)
+    }
+
+    fn with_config(config: Config, token: Option<String>, allow: Vec<IpAddr>) -> Net {
+        let resolver = PolicyResolver { allow };
         Net {
-            agent,
+            agent: Agent::with_parts(config, DefaultConnector::new(), resolver.clone()),
+            resolver,
+            avatars: AVATARS.to_string(),
+            kept: Kept::default(),
             token: token.filter(|t| !t.is_empty()),
             deadline: Instant::now() + TOTAL_TIMEOUT,
             user_agent: format!("sosie/{}", env!("CARGO_PKG_VERSION")),
@@ -272,7 +311,45 @@ impl Net {
         Net::new(token, Vec::new())
     }
 
+    fn agent_over(&self, connector: impl Connector) -> Agent {
+        let config = self.agent.config().clone();
+        Agent::with_parts(config, connector, self.resolver.clone())
+    }
+
+    fn connect_early(&self) -> std::io::Result<JoinHandle<()>> {
+        let agent = self.agent_over(DefaultConnector::new().chain(Early(self.kept.clone())));
+        let request = agent.get(&self.avatars).config();
+        let request = request.timeout_global(Some(REQUEST_TIMEOUT)).build();
+        Builder::new().spawn(move || drop(request.call()))
+    }
+
+    fn send_early(&self, hop: &Hop<'_>) -> Option<Raw> {
+        if !hop.url.starts_with(&self.avatars) {
+            return None;
+        }
+        let opened = self.kept.lock().ok()?.take()?;
+        let agent = self.agent_over(Early(Arc::new(Mutex::new(Some(opened)))));
+        self.send_with(
+            &agent,
+            &Hop {
+                token: None,
+                timeout: hop.timeout.min(EARLY_TIMEOUT),
+                ..*hop
+            },
+        )
+        .ok()
+    }
+
     fn send(&self, hop: &Hop<'_>) -> Result<Raw, FetchError> {
+        let start = Instant::now();
+        if let Some(raw) = self.send_early(hop) {
+            return Ok(raw);
+        }
+        let timeout = hop.timeout.saturating_sub(start.elapsed());
+        self.send_with(&self.agent, &Hop { timeout, ..*hop })
+    }
+
+    fn send_with(&self, agent: &Agent, hop: &Hop<'_>) -> Result<Raw, FetchError> {
         let fail = |e: ureq::Error| match &e {
             ureq::Error::Other(cause) if cause.is::<Refusal>() => Refusal(cause.to_string()).into(),
             _ => FetchError {
@@ -283,8 +360,7 @@ impl Net {
         let accept = hop.accept.media_type();
         let mut response = match (hop.method, hop.body) {
             (Method::Post, body) => {
-                let mut b = self
-                    .agent
+                let mut b = agent
                     .post(hop.url)
                     .config()
                     .timeout_global(Some(hop.timeout))
@@ -299,8 +375,7 @@ impl Net {
                 b.send(body.unwrap_or_default()).map_err(fail)?
             }
             (Method::Get, _) => {
-                let mut b = self
-                    .agent
+                let mut b = agent
                     .get(hop.url)
                     .config()
                     .timeout_global(Some(hop.timeout))
@@ -354,6 +429,10 @@ impl Fetch for Net {
     fn fetch_all(&self, requests: &[Request]) -> Vec<Result<Response, FetchError>> {
         parallel(requests, WORKERS, |r| self.fetch(r))
     }
+
+    fn open_avatars(&self) {
+        let _ = self.connect_early();
+    }
 }
 
 fn parallel<T: Sync, R: Send>(items: &[T], workers: usize, run: impl Fn(&T) -> R + Sync) -> Vec<R> {
@@ -380,6 +459,8 @@ fn parallel<T: Sync, R: Send>(items: &[T], workers: usize, run: impl Fn(&T) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{BufRead, BufReader, ErrorKind, Write};
+    use std::net::{TcpListener, TcpStream};
 
     #[test]
     fn private_and_local_addresses_are_refused() {
@@ -616,27 +697,17 @@ mod tests {
         assert_eq!(seen.len(), 1);
     }
 
-    fn plain_http(allow: IpAddr) -> Net {
+    fn plain_http(token: Option<&str>, allow: Vec<IpAddr>) -> Net {
         let config = Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
             .proxy(None)
             .build();
-        Net {
-            agent: Agent::with_parts(
-                config,
-                DefaultConnector::new(),
-                PolicyResolver { allow: vec![allow] },
-            ),
-            token: None,
-            deadline: Instant::now() + TOTAL_TIMEOUT,
-            user_agent: "sosie/test".to_string(),
-        }
+        Net::with_config(config, token.map(str::to_string), allow)
     }
 
     fn serve(answer: String) -> (String, std::thread::JoinHandle<String>) {
-        use std::io::{BufRead, BufReader, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!(
             "http://{}/u/63877413?v=4&size=48",
             listener.local_addr().unwrap()
@@ -651,6 +722,152 @@ mod tests {
             head
         });
         (url, server)
+    }
+
+    fn avatars_at(listener: &TcpListener, allow: Vec<IpAddr>) -> Net {
+        let mut net = plain_http(Some("secret"), allow);
+        net.avatars = format!("http://{}/", listener.local_addr().unwrap());
+        net
+    }
+
+    fn avatar(net: &Net, timeout: Duration) -> Result<Response, FetchError> {
+        let request = Request {
+            method: Method::Get,
+            url: format!("{AVATARS}u/63877413?v=4&size=48"),
+            body: None,
+            accept: Accept::Any,
+        };
+        follow(&request, net.token.as_deref(), net.deadline, |hop| {
+            let url = hop.url.replace(AVATARS, &net.avatars);
+            net.send(&super::Hop {
+                url: &url,
+                timeout,
+                ..*hop
+            })
+        })
+    }
+
+    fn answer(mut stream: TcpStream) -> String {
+        let mut head = String::new();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        while reader.read_line(&mut head).unwrap() > 2 {}
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+            .unwrap();
+        head
+    }
+
+    fn silent(stream: &TcpStream) -> bool {
+        stream.set_nonblocking(true).unwrap();
+        let read = stream.peek(&mut [0]);
+        stream.set_nonblocking(false).unwrap();
+        read.is_err_and(|e| e.kind() == ErrorKind::WouldBlock)
+    }
+
+    fn nobody_connected(listener: &TcpListener) -> bool {
+        listener.set_nonblocking(true).unwrap();
+        listener
+            .accept()
+            .is_err_and(|e| e.kind() == ErrorKind::WouldBlock)
+    }
+
+    #[test]
+    fn the_avatar_host_gets_one_silent_connection_and_never_the_token() {
+        type Ask = fn(&Net) -> Vec<u8>;
+        let asks: [Ask; 2] = [
+            |net| avatar(net, REQUEST_TIMEOUT).unwrap().body,
+            |net| {
+                let url = format!("{}u/63877413?v=4&size=48", net.avatars);
+                net.send(&super::Hop {
+                    method: Method::Get,
+                    accept: Accept::Any,
+                    url: &url,
+                    token: Some("secret"),
+                    body: None,
+                    timeout: REQUEST_TIMEOUT,
+                })
+                .unwrap()
+                .body
+            },
+        ];
+        for ask in asks {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let net = avatars_at(&listener, vec![Ipv4Addr::LOCALHOST.into()]);
+            net.connect_early().unwrap().join().unwrap();
+            let (stream, _) = listener.accept().unwrap();
+            assert!(silent(&stream));
+            let server = std::thread::spawn(move || answer(stream));
+            assert_eq!(ask(&net), b"ok");
+            let head = server.join().unwrap().to_ascii_lowercase();
+            assert!(
+                head.starts_with("get /u/63877413?v=4&size=48 http/1.1"),
+                "{head}"
+            );
+            assert!(!head.contains("authorization"), "{head}");
+            assert!(!head.contains("secret"), "{head}");
+            assert!(nobody_connected(&listener));
+        }
+    }
+
+    #[test]
+    fn a_private_avatar_address_gets_no_early_connection() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let net = avatars_at(&listener, Vec::new());
+        net.connect_early().unwrap().join().unwrap();
+        assert!(nobody_connected(&listener));
+        let refused = avatar(&net, REQUEST_TIMEOUT).unwrap_err();
+        assert_eq!(refused.code, "fetch-refused");
+    }
+
+    #[test]
+    fn the_early_connection_carries_no_request_for_another_host() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let net = avatars_at(&listener, vec![Ipv4Addr::LOCALHOST.into()]);
+        net.connect_early().unwrap().join().unwrap();
+        let (url, api) = serve("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_string());
+        net.send(&super::Hop {
+            method: Method::Get,
+            accept: Accept::Json,
+            url: &url,
+            token: Some("secret"),
+            body: None,
+            timeout: REQUEST_TIMEOUT,
+        })
+        .unwrap();
+        assert!(api.join().unwrap().contains("Bearer secret"));
+        assert!(silent(&listener.accept().unwrap().0));
+    }
+
+    #[test]
+    fn a_closed_or_silent_early_connection_is_replaced_by_a_new_one() {
+        for silent in [false, true] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let net = avatars_at(&listener, vec![Ipv4Addr::LOCALHOST.into()]);
+            net.connect_early().unwrap().join().unwrap();
+            let (early, _) = listener.accept().unwrap();
+            let held = silent.then_some(early);
+            let server = std::thread::spawn(move || answer(listener.accept().unwrap().0));
+            let avatar = avatar(&net, REQUEST_TIMEOUT).map(|r| r.body);
+            assert_eq!(avatar, Ok(b"ok".to_vec()), "silent: {silent}");
+            server.join().unwrap();
+            drop(held);
+        }
+    }
+
+    #[test]
+    fn a_failed_avatar_gives_the_same_error_with_and_without_the_early_connection() {
+        let mute = TcpListener::bind("127.0.0.1:0").unwrap();
+        let gone = TcpListener::bind("127.0.0.1:0").unwrap();
+        let local = vec![Ipv4Addr::LOCALHOST.into()];
+        let nets =
+            [&mute, &gone].map(|listener| [(); 2].map(|()| avatars_at(listener, local.clone())));
+        drop(gone);
+        for [early, late] in nets {
+            early.connect_early().unwrap().join().unwrap();
+            let [early, late] =
+                [early, late].map(|net| avatar(&net, Duration::from_millis(300)).unwrap_err());
+            assert_eq!(early, late);
+        }
     }
 
     fn accept_header(head: &str) -> Vec<&str> {
@@ -671,7 +888,7 @@ mod tests {
             let (url, server) = serve(
                 "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_string(),
             );
-            let net = plain_http(Ipv4Addr::LOCALHOST.into());
+            let net = plain_http(None, vec![Ipv4Addr::LOCALHOST.into()]);
             let raw = net
                 .send(&super::Hop {
                     method: Method::Get,
@@ -708,7 +925,7 @@ mod tests {
                 "HTTP/1.1 403 Forbidden\r\n{headers}Content-Length: 2\r\nConnection: close\r\n\r\n{{}}"
             );
             let (url, server) = serve(answer);
-            let raw = plain_http(Ipv4Addr::LOCALHOST.into())
+            let raw = plain_http(None, vec![Ipv4Addr::LOCALHOST.into()])
                 .send(&super::Hop {
                     method: Method::Get,
                     accept: Accept::Json,

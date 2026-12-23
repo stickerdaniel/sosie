@@ -9,7 +9,7 @@ use sosie_core::github::review::{
     VERIFIED_THREADS,
 };
 use sosie_core::github::{Instant, Options, Origin, Report, Role};
-use sosie_core::{Item, Radii, Theme};
+use sosie_core::{rasterize, Item, Limits, Radii, Theme};
 
 const DEPTH: usize = 128;
 
@@ -309,6 +309,48 @@ fn touching_word_marks_draw_one_box() {
         })
         .collect();
     assert_eq!(marks.len(), 1, "{marks:?}");
+}
+
+#[test]
+fn a_marked_trailing_space_ends_inside_the_suggestion() {
+    let fonts = all_fonts();
+    let fixture: Value = json("tests/fixtures/github/review/r3-no-newline.json");
+    let posted = fixture["comment"]["body_html"].as_str().unwrap();
+    let mark = "<span class=\"x x-first x-last\">signed</span>.";
+    let draw = |spaces: usize| {
+        let long = format!(
+            "<span class=\"x x-first x-last\">signed{}</span>",
+            " ".repeat(spaces)
+        );
+        assert!(posted.contains(mark));
+        let html = posted.replace(mark, &long);
+        let out = render_thread(
+            &fonts,
+            &person(&[]),
+            at("2026-12-01T12:00:00Z"),
+            at("2026-12-02T12:00:00Z"),
+            &thread_of("docs/notes.md", &[], &html),
+            &Options::new(390.0, Theme::Light),
+        )
+        .unwrap();
+        let thread = &out.geometry.threads[0];
+        let blocks = &thread.markdown.blocks;
+        let table = blocks.iter().find(|b| b.tag == "suggestion").unwrap().rect;
+        let pixels = rasterize(&fonts, &out.list, 1.0, &Limits::default()).unwrap();
+        ((thread.body.x + table.x + table.w) as usize, pixels)
+    };
+    let (right, short) = draw(0);
+    let (_, long) = draw(60);
+    let differing: Vec<usize> = short
+        .rgba
+        .chunks(4)
+        .zip(long.rgba.chunks(4))
+        .enumerate()
+        .filter(|(_, (a, b))| a != b)
+        .map(|(i, _)| i % short.width as usize)
+        .collect();
+    let last_inside_the_border = right - 2;
+    assert_eq!(differing.iter().max(), Some(&last_inside_the_border));
 }
 
 fn thread_of<'a>(path: &'a str, rows: &'a [DiffRow], body_html: &'a str) -> Thread<'a> {

@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 112;
+const PARITY_FIXTURES: usize = 113;
 const FALLBACK_FIXTURES: usize = 11;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
@@ -233,7 +233,7 @@ struct Pool {
 }
 
 #[test]
-fn fixture_suites_hold_112_parity_and_11_fallback_bodies() {
+fn fixture_suites_hold_113_parity_and_11_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -1981,6 +1981,159 @@ fn pixels_of(rgba: &[u8], want: [u8; 4]) -> usize {
         .iter()
         .filter(|p| **p == want)
         .count()
+}
+
+fn border_color(theme: Theme) -> [u8; 4] {
+    match theme {
+        Theme::Light => [209, 217, 224, 255],
+        Theme::Dark => [61, 68, 77, 255],
+    }
+}
+
+#[test]
+fn closing_keywords_take_every_border_pixel_of_their_captures() {
+    let Some(dir) = bundle() else {
+        println!("closing keyword captures skipped: no bundle at target/goldens");
+        return;
+    };
+    let fonts = all_fonts();
+    let key = "p01-closing-keywords";
+    let all = fixtures();
+    let f = all.iter().find(|f| f.key == key).expect("keyword fixture");
+    for variant in VARIANTS {
+        let cap: Capture = json(&format!("tests/golden/page/markdown/{variant}/{key}.json"));
+        let opts = Options {
+            page_y: cap.frame.y.rem_euclid(1.0),
+            ..f.options(cap.frame.w, theme(variant))
+        };
+        let out = render_markdown(&fonts, &f.body_html, &opts).unwrap();
+        let (w, h, expected) =
+            decode_png(&std::fs::read(dir.join(format!("{variant}/{key}.png"))).unwrap());
+        let mut list = out.list.clone();
+        list.height = h as f32 / DPR;
+        list.width = w as f32 / DPR;
+        let pm = rasterize(&fonts, &list, DPR, &Limits::default()).unwrap();
+        let border = |rgba: &[u8]| -> BTreeSet<(usize, usize)> {
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| **p == border_color(theme(variant)))
+                .map(|(i, _)| (i / w as usize, i % w as usize))
+                .collect()
+        };
+        let (ours, github) = (border(&pm.rgba), border(&expected));
+        assert!(!github.is_empty(), "{variant}: no border pixel on GitHub");
+        assert!(
+            ours == github,
+            "{variant}: (row, column) of border pixels only on GitHub {:?}, only in sosie {:?}",
+            github.difference(&ours).take(8).collect::<Vec<_>>(),
+            ours.difference(&github).take(8).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[derive(Deserialize)]
+struct KeywordDots {
+    width: f32,
+    dpr: f32,
+    #[serde(rename = "bodyHtml")]
+    body_html: String,
+    cases: Vec<KeywordScale>,
+}
+
+#[derive(Deserialize)]
+struct KeywordScale {
+    #[serde(rename = "fontScale")]
+    font_scale: f32,
+    rows: Vec<usize>,
+    dots: String,
+}
+
+#[test]
+fn closing_keyword_dots_match_chromium_at_other_font_scales() {
+    let fonts = all_fonts();
+    let fixture: KeywordDots = json("tests/fixtures/github/issue-keyword.json");
+    let border = border_color(Theme::Light);
+    for case in &fixture.cases {
+        let opts = Options {
+            dpr: fixture.dpr,
+            font_scale: case.font_scale,
+            ..Options::new(fixture.width, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &fixture.body_html, &opts).unwrap();
+        assert!(warned(&out).is_empty(), "{:?}", warned(&out));
+        let pm = rasterize(&fonts, &out.list, fixture.dpr, &Limits::default()).unwrap();
+        let rows: Vec<(usize, Vec<bool>)> = pm
+            .rgba
+            .chunks(pm.width as usize * 4)
+            .map(|row| row.as_chunks::<4>().0.iter().map(|p| *p == border))
+            .map(Iterator::collect)
+            .enumerate()
+            .filter(|(_, row): &(usize, Vec<bool>)| row.contains(&true))
+            .collect();
+        let dots: Vec<String> = rows[0]
+            .1
+            .chunk_by(|a, b| a == b)
+            .scan(0, |x, run| {
+                let from = *x;
+                *x += run.len();
+                Some((from, run))
+            })
+            .filter(|(_, run)| run[0])
+            .map(|(from, run)| format!("{from}+{}", run.len()))
+            .collect();
+        let at = format!("font scale {}", case.font_scale);
+        assert_eq!(dots.join(" "), case.dots, "{at}");
+        assert_eq!(
+            rows.iter().map(|(y, _)| *y).collect::<Vec<_>>(),
+            case.rows,
+            "{at}"
+        );
+    }
+}
+
+#[test]
+fn a_keyword_wider_than_its_table_draws_only_the_dots_in_sight() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let [r, g, b, a] = border_color(Theme::Light);
+    let border = Rgba { r, g, b, a };
+    for (open, close) in [("", ""), ("<p>", "</p>")] {
+        let dots = |letters: usize| {
+            let word = "x".repeat(letters);
+            let body = format!(
+                r#"<table><tbody><tr><td>{open}<span class="issue-keyword">{word}</span>{close}</td></tr></tbody></table>"#
+            );
+            let out = render_markdown(&fonts, &body, &opts).unwrap();
+            out.list
+                .items
+                .iter()
+                .filter(|item| matches!(item, Item::ClippedFill { color, .. } if *color == border))
+                .count()
+        };
+        let clipped = dots(100);
+        assert!(clipped > 200, "{clipped} dots in a cell 440 px wide");
+        assert!(dots(100_000).abs_diff(clipped) <= 1);
+    }
+}
+
+#[test]
+fn a_closing_keyword_draws_the_same_with_and_without_its_tooltip() {
+    let fonts = all_fonts();
+    let render = |attributes: &str| {
+        let body = format!(r#"<p dir="auto"><span {attributes}>Fixes</span> a bug</p>"#);
+        render_markdown(&fonts, &body, &Options::new(324.0, Theme::Light)).unwrap()
+    };
+    let plain = render(r#"class="issue-keyword""#);
+    let tooltip = render(
+        r#"class="issue-keyword tooltipped tooltipped-se" aria-label="This pull request closes issue #24.""#,
+    );
+    assert!(warned(&plain).is_empty(), "{:?}", warned(&plain));
+    assert!(warned(&tooltip).is_empty(), "{:?}", warned(&tooltip));
+    assert_eq!(plain.list, tooltip.list);
+    let unreviewed = render(r#"class="tooltipped""#);
+    assert_eq!(warned(&unreviewed), ["span in p"]);
 }
 
 #[test]

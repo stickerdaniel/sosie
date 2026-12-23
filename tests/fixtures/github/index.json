@@ -861,6 +861,30 @@
       "id": 7445435540,
       "url": "https://github.com/stickerdaniel/sosie-canary/issues/23#issuecomment-7445435540",
       "createdAt": "2026-12-05T21:11:25Z"
+    },
+    "md-issue-t": {
+      "kind": "issue",
+      "number": 24,
+      "id": 7209582937,
+      "url": "https://github.com/stickerdaniel/sosie-canary/issues/24",
+      "createdAt": "2026-12-23T07:50:10Z"
+    },
+    "md-pull-keywords-branch": {
+      "ref": "refs/heads/fixture-closing-keywords",
+      "sha": "629e316247f458d4ea0dcac0acf982a11f870b5b",
+      "createdAt": null
+    },
+    "md-pull-keywords-file": {
+      "sha": "88e24e6d4113d990765a82da4b5b61e68f4b6232",
+      "createdAt": null
+    },
+    "md-pull-keywords": {
+      "kind": "pull",
+      "number": 25,
+      "id": 5996762845,
+      "url": "https://github.com/stickerdaniel/sosie-canary/pull/25",
+      "head": "88e24e6d4113d990765a82da4b5b61e68f4b6232",
+      "createdAt": "2026-12-23T07:50:22Z"
     }
   },
   "review": {

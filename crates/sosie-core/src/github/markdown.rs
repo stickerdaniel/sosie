@@ -268,6 +268,7 @@ pub fn render_markdown_with(
         fonts,
         tree: &tree,
         pal,
+        width: opts.width,
         scale: opts.font_scale,
         dpr: opts.dpr,
         lift,
@@ -441,6 +442,7 @@ struct Decorations {
     underline: Option<Underline>,
     strike: Option<Line>,
     code_strike: Option<Line>,
+    dotted_border: Option<Rgba>,
 }
 
 #[derive(Clone, Copy)]
@@ -577,6 +579,7 @@ struct Engine<'a> {
     fonts: &'a Fonts,
     tree: &'a Tree,
     pal: &'a Palette,
+    width: f32,
     scale: f32,
     dpr: f32,
     lift: f32,
@@ -888,6 +891,7 @@ pub(crate) fn code_inlines(
     })
 }
 
+const KEYWORD_BORDER: f32 = 1.0;
 const SUGGESTION_MARGIN: f32 = 8.0;
 const SUGGESTION_HEADER_SIZE: f32 = 12.0;
 const SUGGESTION_HEADER_LINE: f32 = 15.0;
@@ -940,6 +944,23 @@ const DISCLOSURE_SIDE: f32 = 0.66;
 const DISCLOSURE_GAP: f32 = 0.4;
 const DISCLOSURE_CLOSED: [[f32; 2]; 3] = [[0.0, 0.0], [0.86, 0.5], [0.0, 1.0]];
 const DISCLOSURE_OPEN: [[f32; 2]; 3] = [[0.0, 0.07], [0.5, 0.93], [1.0, 0.07]];
+
+fn dots(frame: Rect, side: f32, right: f32) -> impl Iterator<Item = Rect> {
+    let period = 2.0 * side;
+    let last = frame.w - side;
+    let second = (frame.w.rem_euclid(period) + side).max(period - 1.0);
+    let end = last.min(right - frame.x);
+    let between = ((end - second) / period).ceil().max(0.0) as usize;
+    std::iter::once(0.0)
+        .chain((0..between).map(move |i| second + i as f32 * period))
+        .chain(std::iter::once(last))
+        .map(move |x| Rect {
+            x: frame.x + x,
+            y: frame.y + frame.h - side,
+            w: side,
+            h: side,
+        })
+}
 
 fn floor64(v: f32) -> f32 {
     (v * 64.0).floor() / 64.0
@@ -3249,7 +3270,11 @@ impl<'a> Engine<'a> {
                 self.text("\n", &b, para);
                 return;
             }
-            "span" => {}
+            "span" => {
+                if self.tree.has_class(id, "issue-keyword") {
+                    c.decorations.dotted_border = Some(self.pal.table_border);
+                }
+            }
             "input" if self.surface != Surface::Issue && self.is_checkbox(id) => {
                 self.record(id, Dispatch::Drawn);
                 let side = rules::TASK_NATIVE_CHECKBOX * self.scale;
@@ -3971,8 +3996,13 @@ impl<'a> Engine<'a> {
                     underline,
                     strike,
                     code_strike,
+                    dotted_border,
                 } = d.decorations;
-                if underline.is_none() && strike.is_none() && code_strike.is_none() {
+                if underline.is_none()
+                    && strike.is_none()
+                    && code_strike.is_none()
+                    && dotted_border.is_none()
+                {
                     continue;
                 }
                 let Inline::Text { style, .. } = &para.inlines[seg.inline] else {
@@ -3980,7 +4010,24 @@ impl<'a> Engine<'a> {
                 };
                 let face = self.fonts.face(seg.face);
                 let Some(face) = face else { continue };
-                let ascent = face.rounded_metrics(style.size, self.dpr > 1.0).0;
+                let (ascent, descent) = face.rounded_metrics(style.size, self.dpr > 1.0);
+                if let Some(color) = dotted_border {
+                    let side = (KEYWORD_BORDER * self.scale).floor().max(1.0);
+                    let frame = self.snapped(Rect {
+                        x: x + seg.x0,
+                        y: baseline - ascent,
+                        w: seg.x1 - seg.x0,
+                        h: ascent + descent + side,
+                    });
+                    self.items
+                        .extend(dots(frame, side, self.width).map(|rect| Item::Fill {
+                            shape: Shape {
+                                rect,
+                                radii: Radii::default(),
+                            },
+                            color,
+                        }));
+                }
                 let origin = self.snap(baseline + seg.parent) - seg.parent;
                 let text_top = origin - ascent;
                 let underline = underline.map(|u| {

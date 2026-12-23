@@ -465,7 +465,7 @@ The gate covers all 480 captures of `goldens-1` (240 authored cases, light and d
 | Stratum | Captures | Dark gate / strict | Light gate / strict | Worst capture |
 | --- | --- | --- | --- | --- |
 | sans-prose | 144 | 0.6575 / 2.9489 % | 0.6100 / 4.3379 % | 0.7902 % (set-2/sans-prose-dark-4) |
-| mono-code | 144 | 0.4544 / 3.0911 % | 0.4276 / 3.8956 % | 0.7970 % (set-1/mono-code-dark-23) |
+| mono-code | 144 | 0.4489 / 3.0797 % | 0.4230 / 3.8843 % | 0.7690 % (set-1/mono-code-dark-23) |
 | emoji | 96 | 0.2779 / 1.6575 % | 0.2711 / 2.1318 % | 0.4945 % (set-1/emoji-light-22) |
 | borders-fills | 96 | 0.0849 / 0.2163 % | 0.0913 / 0.1832 % | 0.4464 % (set-1/fills-dark-0) |
 
@@ -503,31 +503,31 @@ All 432 captures pass every geometry gate. The largest masked share is 3.02 %. T
 
 ### Review pages
 
-The 51 parity threads and the 3 whole reviews whose threads are all in the parity suite, in 4 variants, give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body and suggested changes from `POST /markdown` (`markdown-endpoint`): 432 gate runs. A capture passes when the surface width is within 0.5 px and its height within 1 px, the edges of the summary line and of each thread's box, path header, comment header, body and label are within 0.5 px, each diff row's y and height are within 0.5 px, each diff row's, each body's and each suggested row's line breaks match and its line widths are within 4/64 px, the body's block edges are within 0.5 px, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. For every diff row and suggested row, the set of `pl-*` classes and the word marks of each character equal the page's. Each corner of a word mark is round or square as on the page, at most one device pixel away. The bottom corners of each box with a 6 px radius are within 16 of 255 levels of the page's. A pool is one origin in one theme over both widths, with threads and whole reviews in separate pools and budget B.
+The 51 parity threads and the 3 whole reviews whose threads are all in the parity suite, in 4 variants, give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body and suggested changes from `POST /markdown` (`markdown-endpoint`): 432 gate runs. A capture passes when the surface width is within 0.5 px and its height within 1 px, the edges of the summary line and of each thread's box, path header, comment header, body and label are within 0.5 px, each diff row's y and height are within 0.5 px, each diff row's, each body's and each suggested row's line breaks match and its line widths are within 4/64 px, the body's block edges are within 0.5 px, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. For every diff row and suggested row, the set of `pl-*` classes and the word marks of each character equal the page's. Each corner of a word mark is on the device pixel of the page's, round or square as there. The bottom corners of each box with a 6 px radius are within 16 of 255 levels of the page's. A pool is one origin in one theme over both widths, with threads and whole reviews in separate pools and budget B.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.2446 / 1.1551 % | 0.3144 % (dark-800/r2-long-range) |
-| posted thread light | 102 | 0.2314 / 1.2769 % | 0.3027 % (light-390/r2-long-range) |
-| posted review dark | 6 | 0.2337 / 1.0300 % | 0.2485 % (dark-800/review-6147768842) |
-| posted review light | 6 | 0.2175 / 1.1525 % | 0.2283 % (light-800/review-6147768842) |
-| markdown-endpoint thread dark | 102 | 0.2446 / 1.1551 % | 0.3144 % (dark-800/r2-long-range) |
-| markdown-endpoint thread light | 102 | 0.2314 / 1.2769 % | 0.3027 % (light-390/r2-long-range) |
-| markdown-endpoint review dark | 6 | 0.2337 / 1.0300 % | 0.2485 % (dark-800/review-6147768842) |
-| markdown-endpoint review light | 6 | 0.2175 / 1.1525 % | 0.2283 % (light-800/review-6147768842) |
+| posted thread dark | 102 | 0.2442 / 1.1366 % | 0.3144 % (dark-800/r2-long-range) |
+| posted thread light | 102 | 0.2311 / 1.2589 % | 0.3027 % (light-390/r2-long-range) |
+| posted review dark | 6 | 0.2334 / 1.0207 % | 0.2482 % (dark-800/review-6147768842) |
+| posted review light | 6 | 0.2174 / 1.1437 % | 0.2281 % (light-800/review-6147768842) |
+| markdown-endpoint thread dark | 102 | 0.2442 / 1.1366 % | 0.3144 % (dark-800/r2-long-range) |
+| markdown-endpoint thread light | 102 | 0.2311 / 1.2589 % | 0.3027 % (light-390/r2-long-range) |
+| markdown-endpoint review dark | 6 | 0.2334 / 1.0207 % | 0.2482 % (dark-800/review-6147768842) |
+| markdown-endpoint review light | 6 | 0.2174 / 1.1437 % | 0.2281 % (light-800/review-6147768842) |
 
-`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.29 to 0.93 % (`r1-deletion`), 0.29 to 2.81 % (`r1-wrap`) and 0.27 to 2.96 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.24 to 0.56 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
+`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.29 to 0.93 % (`r1-deletion`), 0.28 to 2.81 % (`r1-wrap`) and 0.27 to 2.96 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.24 to 0.56 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
 
 Pull request 18 has its own pools, so its captures leave the pools of pull request 14 unchanged. Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 gate runs.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.2453 / 1.1811 % | 0.2830 % (dark-390/t1-task-thread) |
-| posted thread light | 4 | 0.2260 / 1.4725 % | 0.2618 % (light-390/t1-task-thread) |
+| posted thread dark | 4 | 0.2451 / 1.1585 % | 0.2830 % (dark-390/t1-task-thread) |
+| posted thread light | 4 | 0.2257 / 1.4505 % | 0.2618 % (light-390/t1-task-thread) |
 | posted review dark | 2 | 0.4180 / 1.4012 % | 0.4247 % (dark-800/review-6199623565) |
 | posted review light | 2 | 0.3762 / 1.7312 % | 0.3838 % (light-800/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.2453 / 1.1811 % | 0.2830 % (dark-390/t1-task-thread) |
-| markdown-endpoint thread light | 4 | 0.2260 / 1.4725 % | 0.2618 % (light-390/t1-task-thread) |
+| markdown-endpoint thread dark | 4 | 0.2451 / 1.1585 % | 0.2830 % (dark-390/t1-task-thread) |
+| markdown-endpoint thread light | 4 | 0.2257 / 1.4505 % | 0.2618 % (light-390/t1-task-thread) |
 | markdown-endpoint review dark | 2 | 0.4180 / 1.4012 % | 0.4247 % (dark-800/review-6199623565) |
 | markdown-endpoint review light | 2 | 0.3762 / 1.7312 % | 0.3838 % (light-800/review-6199623565) |
 

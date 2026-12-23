@@ -12,6 +12,7 @@ use sosie_core::github::{Instant, Options, Origin, Report, Role};
 use sosie_core::{rasterize, Item, Limits, Radii, Theme};
 
 const DEPTH: usize = 128;
+const MARK_RADIUS: f32 = 3.0;
 
 fn rows() -> Vec<DiffRow> {
     let long = format!("    let total = {};", "items.len() + ".repeat(30));
@@ -302,8 +303,8 @@ fn touching_word_marks_draw_one_box() {
         .items
         .iter()
         .filter_map(|i| match i {
-            Item::TextBackground { x0, x1, radii, .. } if *radii != Radii::default() => {
-                Some((*x0, *x1))
+            Item::Fill { shape, .. } if shape.radii == Radii::all(MARK_RADIUS) => {
+                Some((shape.rect.x, shape.rect.w))
             }
             _ => None,
         })

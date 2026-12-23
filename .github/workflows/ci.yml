@@ -78,9 +78,13 @@ jobs:
           - os: ubuntu-latest
             target: linux-x64
             arch: x86_64
+            lto: fat
+            codegen-units: 1
           - os: macos-latest
             target: darwin-arm64
             arch: arm64
+            lto: "off"
+            codegen-units: 16
     name: test (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -110,7 +114,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: tools/fetch-goldens.sh
       - name: Tests, golden parity and determinism
+        env:
+          CARGO_PROFILE_RELEASE_LTO: ${{ matrix.lto }}
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ matrix.codegen-units }}
         run: cargo test --workspace --release --locked -- --nocapture
+      - name: Determinism of the release build
+        if: runner.os == 'macOS'
+        run: cargo test -p sosie-core --release --locked --test determinism
       - name: WebP determinism without AVX2
         if: runner.os == 'Linux'
         env:
@@ -165,8 +175,14 @@ jobs:
       - name: Determinism
         run: cargo test -p sosie-core --release --locked --test determinism
       - name: Standalone CLI update
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
         run: cargo test -p sosie-cli --release --locked --test update
       - name: Preview directories
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
         run: cargo test -p sosie-cli --release --locked --test preview
 
   wasm:

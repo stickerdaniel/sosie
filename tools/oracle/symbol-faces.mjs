@@ -6,7 +6,10 @@ const STACKS = {
   mono: `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`,
 };
 const STYLES = ["400", "600", "700", "italic 400", "italic 700"];
-const TEXTS = [..."►◄∙⌂▬↨☻☼‽₿漢あ한אبঅก⬡✔😀"];
+const SYMBOLS =
+  "←↑→↓↔↕⇔∂∆∏∑−∕√∞∟∩∫≈≠≡≢≤≥─│┌┐└┘├┤┬┴┼═║╒╓╔╕╖╗╘╙╚╛╜╝╞╟╠╡╢╣╤╥╦╧╨╩╪╫╬▀▄█▌▐░▒▓■□▪▫▲▼◊○●◐◑◒◓◦♀♂♠♣♥♦♩♪♫♬♯";
+const MIXED = ["a→b", "漢→字", "（→）", "x ≥ y ≠ z", "├── src", "● ○ ■", "♥\u{fe0f}", "♥\u{fe0e}", "↔\u{fe0f}", "−→−", "বাংলা → x", "مرحبا → x"];
+const TEXTS = [...SYMBOLS, ...MIXED, ..."►◄∙⌂▬↨☻☼‽₿漢あ한אبঅก⬡✔😀"];
 
 const [output] = process.argv.slice(2);
 if (!output) {

@@ -740,29 +740,30 @@ fn check_minus(fonts: &Fonts, stack: &str, text: &str, expected: Family, width: 
 
 #[test]
 fn minus_respects_the_first_named_cjk_position_after_sans_serif() {
-    use Family::{LiberationMono, NotoSansBengali, NotoSansCjk};
+    use Family::{LiberationMono, NotoSansBengali, NotoSansCjk, NotoSansCjkCore};
     let all = all_fonts();
     let bengali = (NotoSansBengali, 40.453125);
     let cjk = (NotoSansCjk, 39.9375);
+    let core = (NotoSansCjkCore, 39.9375);
     let mono = (LiberationMono, 40.5625);
     for (stack, plain, acute) in [
         ("sans-serif, monospace, Noto Sans CJK JP", mono, mono),
-        ("sans-serif, Noto Sans CJK JP, monospace", cjk, cjk),
+        ("sans-serif, Noto Sans CJK JP, monospace", core, cjk),
         (
             "sans-serif, Noto Sans Bengali, Noto Sans CJK JP",
             bengali,
             cjk,
         ),
-        ("sans-serif, Noto Sans CJK JP, Noto Sans Bengali", cjk, cjk),
+        ("sans-serif, Noto Sans CJK JP, Noto Sans Bengali", core, cjk),
         ("sans-serif, monospace", mono, mono),
         ("sans-serif", bengali, cjk),
-        ("Noto Sans, Noto Sans CJK JP, Noto Color Emoji", cjk, cjk),
+        ("Noto Sans, Noto Sans CJK JP, Noto Color Emoji", core, cjk),
         (
             "Noto Sans, Noto Sans Bengali, Noto Sans CJK JP",
             bengali,
             cjk,
         ),
-        ("Noto Sans CJK JP, monospace", cjk, cjk),
+        ("Noto Sans CJK JP, monospace", core, cjk),
         (MONO, mono, mono),
     ] {
         for (minus, (family, width)) in [("−", plain), ("−\u{301}", acute), ("−\u{341}", acute)]
@@ -772,13 +773,13 @@ fn minus_respects_the_first_named_cjk_position_after_sans_serif() {
     }
     let only = with_packs(&Pack::needed_by("−বাংলা"));
     let stack = "sans-serif, Noto Sans CJK JP, monospace";
-    check_minus(&only, stack, "−বাংলা", LiberationMono, 40.5625);
+    check_minus(&only, stack, "−বাংলা", NotoSansCjkCore, 39.9375);
     check_minus(
         &only,
         "sans-serif, Noto Sans CJK JP",
         "−বাংলা",
-        NotoSansBengali,
-        40.453125,
+        NotoSansCjkCore,
+        39.9375,
     );
     check_minus(&only, SANS, "−\u{301}বাংলা", LiberationMono, 40.5625);
 }
@@ -839,8 +840,8 @@ fn a_plain_minus_in_latin_text_has_chromiums_width_without_a_pack() {
         ),
     ] {
         assert!(Pack::needed_by(text).is_empty(), "{text:?}");
-        check_minus(&core, SANS, text, Family::NotoSansCjkMinus, width);
-        check_minus(&cjk, SANS, text, Family::NotoSansCjk, width);
+        check_minus(&core, SANS, text, Family::NotoSansCjkCore, width);
+        check_minus(&cjk, SANS, text, Family::NotoSansCjkCore, width);
     }
 }
 

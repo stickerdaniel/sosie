@@ -32,6 +32,8 @@ const TOKENS = [
   "bgColor-success-muted",
   "bgColor-danger-muted",
   "timelineBadge-bgColor",
+  "button-default-bgColor-rest",
+  "button-default-borderColor-rest",
   ...[
     "additionLine-bgColor", "additionNum-bgColor", "additionWord-bgColor", "deletionLine-bgColor", "deletionNum-bgColor",
     "deletionWord-bgColor", "hunkLine-bgColor", "hunkLine-fgColor", "hunkNum-bgColor-rest",

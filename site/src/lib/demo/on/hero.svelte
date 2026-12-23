@@ -208,7 +208,7 @@
   async function showDrawn(token: number, drawn: Extract<Redrawn, { kind: "image" }>): Promise<void> {
     const { resolved, image: { png, view, warnings } } = drawn;
     const source = String((JSON.parse(resolved) as { kind?: unknown }).kind);
-    const codes = [...new Set(warnings.map((warning) => warning.code))];
+    const codes = [...new Set(warnings.filter(({ element }) => element !== "clipboard-copy").map(({ code }) => code))];
     const shown = await show(token, { png, view, resolved, source, codes }, false);
     if (token !== current || !alive) return;
     if (shown === "stale") await paint(token, resolved, { ...view, theme: theme ?? view.theme });

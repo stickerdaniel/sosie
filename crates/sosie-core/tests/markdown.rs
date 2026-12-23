@@ -1,8 +1,8 @@
 mod common;
 
 use common::gates::{
-    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, SLACK, STRICT_TOLERANCE,
-    SURFACE_HEIGHT, TOLERANCE,
+    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, COPY_BUTTON_PAINT, LINE_WIDTH, MASKED_SHARE, SLACK,
+    STRICT_TOLERANCE, SURFACE_HEIGHT, TOLERANCE,
 };
 use common::{all_fonts, decode_png, json, root, write_report};
 use serde::Deserialize;
@@ -23,6 +23,7 @@ const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
 const IMAGE_PAINT: f64 = 0.02;
 const MIN_IMAGES: usize = 48;
+const COPY_BUTTONS: usize = 68;
 const STRIKE_LIMIT: f64 = 0.008;
 const CAPTURE_EDGE: f32 = 1.0 / 128.0;
 
@@ -74,6 +75,7 @@ struct Text {
 
 #[derive(Deserialize)]
 struct Mask {
+    sel: String,
     #[serde(flatten)]
     rect: Rect,
 }
@@ -150,13 +152,7 @@ impl Fixture {
 }
 
 fn outside(r: &Rect, w: u32, h: u32) -> Vec<bool> {
-    let x0 = ((r.x - 1.0) * DPR).floor().max(0.0) as u32;
-    let y0 = ((r.y - 1.0) * DPR).floor().max(0.0) as u32;
-    let x1 = (((r.x + r.w + 1.0) * DPR).ceil() as u32).min(w);
-    let y1 = (((r.y + r.h + 1.0) * DPR).ceil() as u32).min(h);
-    (0..h)
-        .flat_map(|y| (0..w).map(move |x| !(x0..x1).contains(&x) || !(y0..y1).contains(&y)))
-        .collect()
+    common::outside([r.x, r.y, r.w, r.h], DPR, w, h)
 }
 
 fn theme(variant: &str) -> Theme {
@@ -482,6 +478,7 @@ fn page_fixtures_within_the_gates() {
     let mut captures = Vec::new();
     let mut checkbox_paint: Vec<(String, f64)> = Vec::new();
     let mut image_paint: Vec<(String, f64)> = Vec::new();
+    let mut button_paint: Vec<(String, f64)> = Vec::new();
     for f in fixtures().iter().filter(|f| f.suite == "parity") {
         for variant in VARIANTS {
             let key = format!("{variant}/{}", f.key);
@@ -573,6 +570,31 @@ fn page_fixtures_within_the_gates() {
                     ));
                 }
             }
+            let buttons = &out.geometry.copy_buttons;
+            let copies: Vec<&Rect> = cap
+                .masks
+                .iter()
+                .filter(|m| m.sel == "clipboard-copy")
+                .map(|m| &m.rect)
+                .collect();
+            if buttons.len() != copies.len() {
+                failures.push(format!(
+                    "{key}: {} copy buttons against {}",
+                    buttons.len(),
+                    copies.len()
+                ));
+            }
+            for (a, b) in buttons.iter().zip(&copies) {
+                let edges = [
+                    (a.x, b.x),
+                    (a.y, b.y),
+                    (a.x + a.w, b.x + b.w),
+                    (a.y + a.h, b.y + b.h),
+                ];
+                if edges.iter().any(|(p, q)| (p - q).abs() > BLOCK_EDGE) {
+                    failures.push(format!("{key}: copy button {a:?} against {b:?}"));
+                }
+            }
             let texts = measured(&out.geometry.texts, |t| t.tag);
             if texts.len() != cap.texts.len() {
                 failures.push(format!(
@@ -638,6 +660,11 @@ fn page_fixtures_within_the_gates() {
                     masked_diff(&pm.rgba, &expected, w, h, &outside, STRICT_TOLERANCE, 0);
                 let share = diff as f64 / area.max(1) as f64;
                 checkbox_paint.push((format!("{key}#{i}"), share));
+            }
+            for (i, r) in copies.iter().enumerate() {
+                let outside = outside(r, w, h);
+                let (diff, area) = masked_diff(&pm.rgba, &expected, w, h, &outside, TOLERANCE, 0);
+                button_paint.push((format!("{key}#{i}"), diff as f64 / area.max(1) as f64));
             }
             for (i, r) in cap.images.iter().enumerate() {
                 let outside = outside(r, w, h);
@@ -709,6 +736,20 @@ fn page_fixtures_within_the_gates() {
     assert!(
         blotted.is_empty(),
         "checkboxes above {CHECKBOX_PAINT}: {blotted:#?}"
+    );
+    let misdrawn: Vec<&(String, f64)> = button_paint
+        .iter()
+        .filter(|(_, share)| *share > COPY_BUTTON_PAINT)
+        .collect();
+    println!(
+        "copy button paint: {} buttons, worst {:?}",
+        button_paint.len(),
+        button_paint.iter().max_by(|a, b| a.1.total_cmp(&b.1))
+    );
+    assert_eq!(button_paint.len(), COPY_BUTTONS);
+    assert!(
+        misdrawn.is_empty(),
+        "copy buttons above {COPY_BUTTON_PAINT}: {misdrawn:#?}"
     );
     let smeared: Vec<&(String, f64)> = image_paint
         .iter()
@@ -1077,11 +1118,11 @@ fn content_wider_than_the_body_is_clipped_and_reported() {
             .unwrap_or_else(|| panic!("no fixture {key}"))
             .body_html
     };
-    for (key, element, width, clipped) in [
-        ("t05-table-overflow", Some("table"), 454.0, 7),
-        ("t05-table-overflow", None, 1_400.0, 0),
-        ("m43-pre-long-line", Some("pre"), 454.0, 1),
-        ("t03-table-results", None, 454.0, 0),
+    for (key, elements, width, clipped) in [
+        ("t05-table-overflow", &["table"][..], 454.0, 7),
+        ("t05-table-overflow", &[], 1_400.0, 0),
+        ("m43-pre-long-line", &["clipboard-copy", "pre"], 454.0, 1),
+        ("t03-table-results", &[], 454.0, 0),
     ] {
         let out = render_markdown(&fonts, &by_key(key), &Options::new(width, Theme::Light))
             .unwrap_or_else(|e| panic!("{key}: {e}"));
@@ -1092,11 +1133,7 @@ fn content_wider_than_the_body_is_clipped_and_reported() {
             .filter(|w| w.code.as_str() == "overflow-clipped")
             .map(|w| w.element.as_str())
             .collect();
-        assert_eq!(
-            flagged,
-            element.into_iter().collect::<Vec<_>>(),
-            "{key} at {width}"
-        );
+        assert_eq!(flagged, elements, "{key} at {width}");
         assert_eq!(out.report.clipped_lines, clipped, "{key} at {width}");
         let table = out.geometry.blocks.iter().find(|b| b.tag == "table");
         if let Some(t) = table {
@@ -3270,6 +3307,7 @@ struct CodeBlockPage {
     page_y: f32,
     height: f32,
     blocks: Vec<Block>,
+    buttons: Vec<Rect>,
 }
 
 #[test]
@@ -3300,8 +3338,25 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
                     let out = render_markdown(&fonts, html, &opts)
                         .unwrap_or_else(|e| panic!("{at}: {e}"));
                     checked += 1;
-                    if !out.report.warnings.is_empty() {
-                        wrong.push(format!("{at}: {:?}", out.report.warnings));
+                    let lost: Vec<_> = out
+                        .report
+                        .warnings
+                        .iter()
+                        .filter(|w| w.code.impact() == Impact::Loss)
+                        .collect();
+                    if !lost.is_empty() {
+                        wrong.push(format!("{at}: {lost:?}"));
+                    }
+                    let buttons = &out.geometry.copy_buttons;
+                    if buttons.len() != page.buttons.len()
+                        || buttons.iter().zip(&page.buttons).any(|(a, b)| {
+                            !(near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h))
+                        })
+                    {
+                        wrong.push(format!(
+                            "{at}: copy buttons {buttons:?} against {:?}",
+                            page.buttons
+                        ));
                     }
                     let ours: Vec<_> = out
                         .geometry
@@ -3329,7 +3384,95 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(checked, 15 * 3 * 4 * 2);
+    assert_eq!(checked, 24 * 3 * 4 * 2);
+}
+
+#[test]
+fn code_under_the_copy_button_is_reported_once_per_line() {
+    let fonts = all_fonts();
+    let long = "x".repeat(40);
+    let cases = [
+        ("left of the button", "x".repeat(20), &[][..], 0),
+        ("under the button", long.clone(), &["clipboard-copy"], 1),
+        (
+            "only spaces under it",
+            format!("x{}", " ".repeat(39)),
+            &[],
+            0,
+        ),
+        (
+            "two lines under it",
+            format!("{long}\n{long}"),
+            &["clipboard-copy"],
+            2,
+        ),
+        ("below the button", format!("x\n\n{long}"), &[], 0),
+        (
+            "also past the edge",
+            "x".repeat(120),
+            &["clipboard-copy", "pre"],
+            1,
+        ),
+    ];
+    for (name, code, elements, lines) in cases {
+        let pre = format!("<pre><code>{code}\n</code></pre>");
+        let highlighted = format!(r#"<div class="highlight"><pre>{code}</pre></div>"#);
+        for (html, elements, lines) in [
+            (pre.clone(), elements, lines),
+            (highlighted, elements, lines),
+            (
+                format!("<details><summary>More</summary>{pre}</details>"),
+                &[],
+                0,
+            ),
+        ] {
+            let opts = Options {
+                origin: Origin::MarkdownEndpoint,
+                ..Options::new(324.0, Theme::Light)
+            };
+            let report = render_markdown(&fonts, &html, &opts).unwrap().report;
+            let flagged: Vec<_> = report
+                .warnings
+                .iter()
+                .map(|w| (w.code, w.element.as_str()))
+                .collect();
+            let want: Vec<_> = elements
+                .iter()
+                .map(|e| (WarningCode::OverflowClipped, *e))
+                .collect();
+            assert_eq!(flagged, want, "{name}: {html}");
+            assert_eq!(report.clipped_lines, lines, "{name}: {html}");
+        }
+    }
+}
+
+#[test]
+fn a_copy_button_stays_inside_its_block_and_table() {
+    const STRIPE: [u8; 3] = [21, 27, 35];
+    const BUTTON: [u8; 3] = [33, 40, 48];
+    const PAGE: [u8; 3] = [13, 17, 23];
+    let fonts = all_fonts();
+    let fixture: CodeBlocks = json("tests/fixtures/github/code-blocks.json");
+    for (key, body, edge, left, right) in [
+        ("cell-narrow", 324.0, 87.0, STRIPE, BUTTON),
+        ("cell", 290.0, 290.0, BUTTON, PAGE),
+    ] {
+        let case = fixture.cases.iter().find(|c| c.key == key).expect(key);
+        let opts = Options::new(body, Theme::Dark);
+        let out = render_markdown(&fonts, &case.body_html, &opts).unwrap();
+        let button = out.geometry.copy_buttons[1];
+        assert!(
+            button.x < edge && edge < button.x + button.w,
+            "{key}: {button:?} against {edge}"
+        );
+        let mut list = out.list;
+        list.width = body + 40.0;
+        let pm = rasterize(&fonts, &list, DPR, &Limits::default()).unwrap();
+        let y = ((button.y + 4.0) * DPR) as usize;
+        let pixel = |x: usize| &pm.rgba[(y * pm.width as usize + x) * 4..][..3];
+        let x = (edge * DPR) as usize;
+        assert_eq!((pixel(x - 1), pixel(x)), (&left[..], &right[..]), "{key}");
+    }
 }
 
 #[test]

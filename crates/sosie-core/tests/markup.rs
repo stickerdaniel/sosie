@@ -328,11 +328,18 @@ fn glyph_cells(items: &[Item], dpr: f32) -> Vec<(f32, f32, f32)> {
         .collect()
 }
 
-fn skipped_runs(on: &Pixmap, off: &Pixmap, y: u32, left: i64, scan: (i64, i64)) -> Vec<(i64, i64)> {
+fn skipped_runs(
+    on: &Pixmap,
+    off: &Pixmap,
+    y: u32,
+    left: i64,
+    scan: (i64, i64),
+    covered: impl Fn(u32) -> bool,
+) -> Vec<(i64, i64)> {
     let mut runs: Vec<(i64, i64)> = Vec::new();
     for dx in scan.0..scan.1 {
         let x = (left + dx) as u32;
-        if on.pixel(x, y) != off.pixel(x, y) {
+        if covered(x) || on.pixel(x, y) != off.pixel(x, y) {
             continue;
         }
         match runs.last_mut() {
@@ -384,6 +391,7 @@ fn corl_underlines_draw_like_github() {
                 .unwrap()
                 .0;
             let thickness = shown["thickness"].as_f64().unwrap() as f32;
+            let mut buttons = Vec::new();
             let (list, warnings) = match key {
                 "markdown-block" => {
                     let out = render_markdown(
@@ -397,6 +405,7 @@ fn corl_underlines_draw_like_github() {
                         },
                     )
                     .unwrap();
+                    buttons = out.geometry.copy_buttons;
                     (out.list, out.report.warnings)
                 }
                 _ => {
@@ -466,7 +475,13 @@ fn corl_underlines_draw_like_github() {
                     .map(|g| (g.0, g.1.min(shown - g.0)))
                     .collect();
                 let y = (line.top * dpr).round() as u32;
-                let runs = skipped_runs(&on, &off, y, origin, scan);
+                let covered = |x: u32| {
+                    let (x, y) = (x as f32 / dpr, y as f32 / dpr);
+                    buttons
+                        .iter()
+                        .any(|b| (b.x..b.x + b.w).contains(&x) && (b.y..b.y + b.h).contains(&y))
+                };
+                let runs = skipped_runs(&on, &off, y, origin, scan, covered);
                 let near = runs.len() == gaps.len()
                     && runs
                         .iter()
@@ -1346,13 +1361,11 @@ fn corl_underlines_end_at_the_edge_of_an_overflowing_block() {
     let drawn = rasterize(&fonts, &out.list, dpr, &limits).unwrap();
     let plain = rasterize(&fonts, &bare, dpr, &limits).unwrap();
     let blocks: Vec<Rect> = out
-        .list
-        .items
+        .geometry
+        .blocks
         .iter()
-        .filter_map(|item| match item {
-            Item::ClipText { rect: Some(r) } => Some(*r),
-            _ => None,
-        })
+        .filter(|b| b.tag == "pre")
+        .map(|b| b.rect)
         .collect();
     let overflowing = blocks.iter().filter(|block| {
         out.list.items.iter().any(|item| match item {

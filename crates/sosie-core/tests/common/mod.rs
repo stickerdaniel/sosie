@@ -356,6 +356,16 @@ pub fn pixmap(width: u32, height: u32, f: impl Fn(u32, u32) -> [u8; 4]) -> Pixma
     }
 }
 
+pub fn outside([x, y, w, h]: [f32; 4], dpr: f32, width: u32, height: u32) -> Vec<bool> {
+    let x0 = ((x - 1.0) * dpr).floor().max(0.0) as u32;
+    let y0 = ((y - 1.0) * dpr).floor().max(0.0) as u32;
+    let x1 = (((x + w + 1.0) * dpr).ceil() as u32).min(width);
+    let y1 = (((y + h + 1.0) * dpr).ceil() as u32).min(height);
+    (0..height)
+        .flat_map(|y| (0..width).map(move |x| !(x0..x1).contains(&x) || !(y0..y1).contains(&y)))
+        .collect()
+}
+
 pub fn diff_ratio(a: &[u8], e: &[u8], w: u32, h: u32, tol: u8, slack: i32) -> (f64, u64) {
     let mut diff = 0u64;
     for y in 0..h {

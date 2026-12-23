@@ -184,6 +184,24 @@ impl Clip {
             && (y - ascent * dpr).max(top as f32) < (y + descent * dpr).min(bottom as f32)
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn shows(
+        self,
+        face: &crate::fonts::Face,
+        size: f32,
+        dpr: f32,
+        (base_x, base_y): (f32, f32),
+        g: &GlyphPos,
+        advance: f32,
+        color: Rgba,
+    ) -> bool {
+        if face.is_emoji() {
+            return self.emoji_visible(face, size, dpr, (base_x, base_y), g, advance);
+        }
+        positioned_glyph(face, floor64(size * dpr), base_x, base_y, dpr, g)
+            .is_some_and(|(b, left, top)| self.has_ink(&b, left, top, color))
+    }
+
     fn has_ink(self, b: &glyph::Bitmap, left: i64, top: i64, color: Rgba) -> bool {
         let (xs, mut ys) = self.visible(left, b.w, top, b.h);
         let lut = glyph::gamma_table(color);
@@ -242,18 +260,11 @@ pub(crate) fn visible_notdef(
                 notdef,
             } if !notdef.is_empty() && color.a != 0 => {
                 let face = fonts.expect(*face);
-                let base_x = x * dpr;
-                let base_y = (baseline * dpr).round();
+                let base = (x * dpr, (baseline * dpr).round());
                 for group in notdef.chunk_by(|a, b| a.glyph == b.glyph) {
                     let n = group[0];
                     let g = &glyphs[n.glyph];
-                    let visible = if face.is_emoji() {
-                        clip.emoji_visible(face, *size, dpr, (base_x, base_y), g, n.advance)
-                    } else {
-                        positioned_glyph(face, floor64(size * dpr), base_x, base_y, dpr, g)
-                            .is_some_and(|(b, left, top)| clip.has_ink(&b, left, top, *color))
-                    };
-                    if visible {
+                    if clip.shows(face, *size, dpr, base, g, n.advance, *color) {
                         drawn.extend(group.iter().map(|n| n.ch));
                     }
                 }
@@ -262,6 +273,32 @@ pub(crate) fn visible_notdef(
         }
     }
     drawn
+}
+
+pub(crate) fn inked_baselines(fonts: &Fonts, items: &[Item], dpr: f32, area: Rect) -> Vec<f32> {
+    let clip = Clip::new((u32::MAX, u32::MAX), Some(area), dpr);
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Glyphs {
+                face,
+                size,
+                color,
+                x,
+                baseline,
+                glyphs,
+                ..
+            } if (area.y - size..area.y + area.h + 2.0 * size).contains(baseline) => {
+                let face = fonts.expect(*face);
+                let base = (x * dpr, (baseline * dpr).round());
+                glyphs
+                    .iter()
+                    .any(|g| clip.shows(face, *size, dpr, base, g, 0.0, *color))
+                    .then_some(*baseline)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 fn floor64(v: f32) -> f32 {

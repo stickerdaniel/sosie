@@ -1118,11 +1118,11 @@ fn content_wider_than_the_body_is_clipped_and_reported() {
             .unwrap_or_else(|| panic!("no fixture {key}"))
             .body_html
     };
-    for (key, element, width, clipped) in [
-        ("t05-table-overflow", Some("table"), 454.0, 7),
-        ("t05-table-overflow", None, 1_400.0, 0),
-        ("m43-pre-long-line", Some("pre"), 454.0, 1),
-        ("t03-table-results", None, 454.0, 0),
+    for (key, elements, width, clipped) in [
+        ("t05-table-overflow", &["table"][..], 454.0, 7),
+        ("t05-table-overflow", &[], 1_400.0, 0),
+        ("m43-pre-long-line", &["clipboard-copy", "pre"], 454.0, 1),
+        ("t03-table-results", &[], 454.0, 0),
     ] {
         let out = render_markdown(&fonts, &by_key(key), &Options::new(width, Theme::Light))
             .unwrap_or_else(|e| panic!("{key}: {e}"));
@@ -1133,11 +1133,7 @@ fn content_wider_than_the_body_is_clipped_and_reported() {
             .filter(|w| w.code.as_str() == "overflow-clipped")
             .map(|w| w.element.as_str())
             .collect();
-        assert_eq!(
-            flagged,
-            element.into_iter().collect::<Vec<_>>(),
-            "{key} at {width}"
-        );
+        assert_eq!(flagged, elements, "{key} at {width}");
         assert_eq!(out.report.clipped_lines, clipped, "{key} at {width}");
         let table = out.geometry.blocks.iter().find(|b| b.tag == "table");
         if let Some(t) = table {
@@ -3389,6 +3385,65 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(checked, 24 * 3 * 4 * 2);
+}
+
+#[test]
+fn code_under_the_copy_button_is_reported_once_per_line() {
+    let fonts = all_fonts();
+    let long = "x".repeat(40);
+    let cases = [
+        ("left of the button", "x".repeat(20), &[][..], 0),
+        ("under the button", long.clone(), &["clipboard-copy"], 1),
+        (
+            "only spaces under it",
+            format!("x{}", " ".repeat(39)),
+            &[],
+            0,
+        ),
+        (
+            "two lines under it",
+            format!("{long}\n{long}"),
+            &["clipboard-copy"],
+            2,
+        ),
+        ("below the button", format!("x\n\n{long}"), &[], 0),
+        (
+            "also past the edge",
+            "x".repeat(120),
+            &["clipboard-copy", "pre"],
+            1,
+        ),
+    ];
+    for (name, code, elements, lines) in cases {
+        let pre = format!("<pre><code>{code}\n</code></pre>");
+        let highlighted = format!(r#"<div class="highlight"><pre>{code}</pre></div>"#);
+        for (html, elements, lines) in [
+            (pre.clone(), elements, lines),
+            (highlighted, elements, lines),
+            (
+                format!("<details><summary>More</summary>{pre}</details>"),
+                &[],
+                0,
+            ),
+        ] {
+            let opts = Options {
+                origin: Origin::MarkdownEndpoint,
+                ..Options::new(324.0, Theme::Light)
+            };
+            let report = render_markdown(&fonts, &html, &opts).unwrap().report;
+            let flagged: Vec<_> = report
+                .warnings
+                .iter()
+                .map(|w| (w.code, w.element.as_str()))
+                .collect();
+            let want: Vec<_> = elements
+                .iter()
+                .map(|e| (WarningCode::OverflowClipped, *e))
+                .collect();
+            assert_eq!(flagged, want, "{name}: {html}");
+            assert_eq!(report.clipped_lines, lines, "{name}: {html}");
+        }
+    }
 }
 
 #[test]

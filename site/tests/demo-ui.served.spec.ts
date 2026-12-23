@@ -684,6 +684,14 @@ test.describe("T3", () => {
     await expect(page.locator('a[download][aria-disabled="true"]')).toHaveCSS("cursor", "default");
   });
 
+  test("code under the copy button shows no line about clipped content", async ({ page, mock }) => {
+    await open(page, mock);
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML.replaceAll(LONG, "x".repeat(40))))));
+    await enter(page, linkOf(COMMENT));
+    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-demo-banner="warnings"]')).toHaveCount(0);
+  });
+
   test("a clipped code line suggests Wide only in the Narrow view", async ({ page, mock }) => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML))));

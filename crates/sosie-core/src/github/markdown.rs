@@ -13,8 +13,8 @@ use crate::display::{DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{
-    decode_image, decode_media, is_svg, media_info, mip, mip_size, render_svg, Bitmap, ImageError,
-    Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
+    decode_image, decode_media, inked_baselines, is_svg, media_info, mip, mip_size, render_svg,
+    Bitmap, ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
     layout_with_text_nodes, Advances, Direction, Inline, InlineBackground, InlineBox, LayoutError,
@@ -279,6 +279,7 @@ pub fn render_markdown_with(
         batches: 0,
         warnings: BTreeSet::new(),
         clipped: 0,
+        covered: 0,
         table_clip_right: None,
         geometry: Geometry::default(),
         waiting: Vec::new(),
@@ -329,6 +330,9 @@ pub fn render_markdown_with(
     }
     let height = (end - origin).max(1.0 / opts.dpr);
     let canvas = opts.canvas(fonts, opts.width, height)?;
+    if engine.covered > 0 {
+        engine.warn_clipped("clipboard-copy");
+    }
     let mut warnings = std::mem::take(&mut engine.warnings).into_iter().collect();
     engine.geometry.blocks.retain(|b| b.tag != ALERT_TAG);
     let geometry = std::mem::take(&mut engine.geometry);
@@ -584,6 +588,7 @@ struct Engine<'a> {
     batches: usize,
     warnings: BTreeSet<Warning>,
     clipped: usize,
+    covered: usize,
     table_clip_right: Option<f32>,
     geometry: Geometry,
     waiting: Vec<usize>,
@@ -1651,7 +1656,7 @@ impl<'a> Engine<'a> {
         let checkboxes = self.geometry.checkboxes.len();
         let copy_buttons = self.geometry.copy_buttons.len();
         let warnings = self.warnings.clone();
-        let clipped = self.clipped;
+        let (clipped, covered) = (self.clipped, self.covered);
         let markers = std::mem::take(&mut self.markers);
         let waiting = std::mem::take(&mut self.waiting);
         let hidden = std::mem::replace(&mut self.hidden, true);
@@ -1661,7 +1666,7 @@ impl<'a> Engine<'a> {
         self.hidden = hidden;
         self.waiting = waiting;
         self.markers = markers;
-        self.clipped = clipped;
+        (self.clipped, self.covered) = (clipped, covered);
         self.warnings = warnings;
         self.geometry.checkboxes.truncate(checkboxes);
         self.geometry.copy_buttons.truncate(copy_buttons);
@@ -1866,6 +1871,7 @@ impl<'a> Engine<'a> {
         self.items.push(Item::ClipText { rect: Some(rect) });
         let start = self.items.len();
         self.paint(&laid, &para, x + pad, top + pad);
+        let text = start..self.items.len();
         if clipped > 0 {
             for item in &mut self.items[start..] {
                 *item = clip_fill(item.clone(), rect);
@@ -1884,7 +1890,25 @@ impl<'a> Engine<'a> {
             }],
         );
         if !matches!(kind, Pre::Bare { .. }) {
-            self.copy_button(rect);
+            let mut button = self.copy_button(rect);
+            let mut right = limit;
+            if let Some(edge) = self.table_clip_right {
+                right = right.min(edge);
+                button.w = button.w.min(edge - button.x);
+            }
+            let inked = if self.fonts.is_preflight() {
+                Vec::new()
+            } else {
+                inked_baselines(self.fonts, &self.items[text], self.dpr, button)
+            };
+            for line in &laid.lines {
+                let y = top + pad + line.top;
+                if inked.iter().any(|b| (y..y + line.height).contains(b)) {
+                    self.covered += 1;
+                    let counted = line.segments.iter().any(|g| x + pad + g.x1 > right + 0.01);
+                    self.clipped += usize::from(!counted);
+                }
+            }
         }
         if clipped > 0 {
             self.clipped += clipped;
@@ -1900,7 +1924,7 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    fn copy_button(&mut self, block: Rect) {
+    fn copy_button(&mut self, block: Rect) -> Rect {
         let s = self.scale;
         let [w, h] = COPY_BUTTON.map(|v| v * s);
         let margin = COPY_BUTTON_MARGIN * s;
@@ -1913,13 +1937,12 @@ impl<'a> Engine<'a> {
         self.geometry.copy_buttons.push(button);
         let rect = self.snapped(button);
         let left = self.snapped(block).x.max(rect.x);
-        self.items.push(Item::ClipText {
-            rect: Some(Rect {
-                x: left,
-                w: rect.x + rect.w - left,
-                ..rect
-            }),
-        });
+        let shown = Rect {
+            x: left,
+            w: rect.x + rect.w - left,
+            ..rect
+        };
+        self.items.push(Item::ClipText { rect: Some(shown) });
         let border = COPY_BUTTON_BORDER * s;
         let radius = COPY_BUTTON_RADIUS * s;
         let inner = Rect {
@@ -1946,6 +1969,7 @@ impl<'a> Engine<'a> {
             color: self.pal.muted,
         });
         self.items.push(Item::ClipText { rect: None });
+        shown
     }
 
     fn pre_text(&mut self, id: NodeId, parent: &Ctx) -> (Ctx, Para) {
@@ -2176,6 +2200,7 @@ impl<'a> Engine<'a> {
             copy_buttons: self.geometry.copy_buttons.len(),
             waiting: self.waiting.len(),
             clipped: self.clipped,
+            covered: self.covered,
             next_suggestion: self.next_suggestion,
         }
     }
@@ -2190,6 +2215,7 @@ impl<'a> Engine<'a> {
         self.geometry.copy_buttons.truncate(m.copy_buttons);
         self.waiting.truncate(m.waiting);
         self.clipped = m.clipped;
+        self.covered = m.covered;
         self.next_suggestion = m.next_suggestion;
     }
 
@@ -4529,6 +4555,7 @@ struct Mark {
     copy_buttons: usize,
     waiting: usize,
     clipped: usize,
+    covered: usize,
     next_suggestion: usize,
 }
 

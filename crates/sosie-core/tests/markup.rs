@@ -1224,7 +1224,7 @@ fn planted_unknown_markup_is_red_at_runtime() {
     for html in [
         r#"<p dir="auto"><span class="markdown-newthing">x</span></p>"#.to_string(),
         alert("").replace("markdown-alert-note", "markdown-alert-newkind"),
-        r#"<pre lang="newlang" class="notranslate"><code>x</code></pre>"#.to_string(),
+        r#"<pre data-newthing="x" class="notranslate"><code>x</code></pre>"#.to_string(),
         r#"<table><thead><tr><th style="text-align: justify">a</th></tr></thead></table>"#
             .to_string(),
         r#"<div class="markdown-newthing">x</div>"#.to_string(),
@@ -1428,12 +1428,39 @@ fn metadata_that_github_draws_no_differently_adds_no_loss_and_no_ink() {
 }
 
 #[test]
+fn a_code_block_with_a_language_and_no_colours_adds_no_loss() {
+    for lang in ["rust", "log", "nolang"] {
+        let html = format!(
+            r#"<pre lang="{lang}" class="notranslate"><code class="notranslate">a</code></pre>"#
+        );
+        assert_eq!(unknown(&html), Vec::<String>::new(), "{lang}");
+    }
+}
+
+#[test]
+fn a_mermaid_diagram_stays_a_loss() {
+    let html = r#"<section class="js-render-needs-enrichment render-needs-enrichment position-relative" data-type="mermaid" aria-label="mermaid rendered output container">
+  <div class="js-render-enrichment-target" dir="auto">
+    <div class="render-plaintext-hidden" dir="auto">
+      <pre lang="mermaid" aria-label="Raw mermaid code" class="notranslate">graph TD
+</pre>
+    </div>
+  </div>
+</section>"#;
+    assert_eq!(
+        unknown(html),
+        [
+            "div.js-render-enrichment-target",
+            "div.render-plaintext-hidden",
+            "pre in div",
+            "section.js-render-needs-enrichment",
+        ]
+    );
+}
+
+#[test]
 fn metadata_outside_the_measured_values_stays_a_loss() {
     for (html, element) in [
-        (
-            r#"<pre lang="mermaid" class="notranslate"><code class="notranslate">graph TD</code></pre>"#,
-            "pre[lang]",
-        ),
         (
             r#"<p><a href="https://example.com/" rel="ugc">a</a></p>"#,
             "a[rel]",

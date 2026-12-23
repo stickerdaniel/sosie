@@ -524,7 +524,7 @@ fn markdown_post() -> Request {
 
 #[test]
 fn the_repeat_trace_answers_one_request_twice_and_matches_its_file() {
-    let plain = "<div class=\"highlight highlight-source-rust\"><pre>fn main() {}</pre></div>";
+    let lost = "<pre lang=\"rust\" class=\"notranslate\"><code class=\"notranslate\">fn main() {}\n</code></pre>";
     let spans = "<div class=\"highlight highlight-source-rust\"><pre><span class=\"pl-k\">fn</span> <span class=\"pl-en\">main</span>() {}</pre></div>";
     let strict = Strict(RefCell::new(vec![
         (
@@ -534,7 +534,7 @@ fn the_repeat_trace_answers_one_request_twice_and_matches_its_file() {
             ),
             recorded::ok(br#"{"full_name":"stickerdaniel/sosie-canary"}"#.to_vec()),
         ),
-        (markdown_post(), recorded::ok(plain.as_bytes().to_vec())),
+        (markdown_post(), recorded::ok(lost.as_bytes().to_vec())),
         (markdown_post(), recorded::ok(spans.as_bytes().to_vec())),
     ]));
     let spec = json!({ "repo": REPEAT_REPO, "body": REPEAT_CODE });

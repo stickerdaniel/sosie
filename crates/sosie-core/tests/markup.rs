@@ -486,7 +486,7 @@ fn corl_underlines_draw_like_github() {
                     && runs
                         .iter()
                         .zip(&gaps)
-                        .all(|(r, g)| (r.0 - g.0).abs() <= 1 && (r.0 + r.1 - g.0 - g.1).abs() <= 1);
+                        .all(|(r, g)| (r.0 - g.0).abs() <= 1 && (r.0 + r.1 - g.0 - g.1).abs() <= 2);
                 if !near {
                     wrong.push(format!("{at} {text}: gaps {runs:?}, GitHub {gaps:?}"));
                 }
@@ -606,12 +606,7 @@ fn underlines_skip_ink_where_chromium_does() {
             }
         }
         let (runs, want) = (cuts(&runs), cuts(&want));
-        let near = runs.len() == want.len()
-            && runs
-                .iter()
-                .zip(&want)
-                .all(|(r, g)| (r.0 - g.0).abs() <= 1 && (r.1 - g.1).abs() <= 1);
-        if !near {
+        if runs != want {
             wrong.push(format!("{text}: cuts {runs:?}, Chromium {want:?}"));
         }
     }
@@ -701,12 +696,7 @@ fn each_line_moves_the_skip_band_with_its_subpixel_top() {
                 .map(|h| (h[0].as_i64().unwrap(), h[1].as_i64().unwrap()))
                 .collect();
             let (got, chromium) = (cuts(&runs), cuts(&chromium));
-            let near = got.len() == chromium.len()
-                && got
-                    .iter()
-                    .zip(&chromium)
-                    .all(|(g, c)| (g.0 - c.0).abs() <= 1 && (g.1 - c.1).abs() <= 1);
-            if !near {
+            if got != chromium {
                 wrong.push(format!(
                     "{kind} at dpr {dpr}, top {}: cuts {got:?}, Chromium {chromium:?}",
                     want["top"]

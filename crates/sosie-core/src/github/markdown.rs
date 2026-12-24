@@ -4186,7 +4186,7 @@ impl<'a> Engine<'a> {
                     h: b.height,
                 };
                 let painted = Rect {
-                    x: self.device(rect.x),
+                    x: rect.x.round(),
                     y: self.snap(rect.y),
                     ..rect
                 };
@@ -4413,10 +4413,6 @@ impl<'a> Engine<'a> {
                 }
             }
         }
-    }
-
-    fn device(&self, v: f32) -> f32 {
-        (v * self.dpr).round() / self.dpr
     }
 
     fn elements(&self, id: NodeId) -> Vec<NodeId> {
@@ -4668,7 +4664,7 @@ impl<'a> Engine<'a> {
         }
         let side = rules::TASK_CHECKBOX * s;
         let rect = Rect {
-            x: self.device(check_x),
+            x: check_x.round(),
             y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
             w: side,
             h: side,

@@ -1111,7 +1111,8 @@ fn review_pages_within_the_gates() {
                     w: TRIANGLE[1],
                     h: TRIANGLE[2],
                 });
-                for part in cells.chain(arrows).chain(triangle) {
+                let labels = g.threads.iter().filter_map(|t| t.label);
+                for part in cells.chain(arrows).chain(triangle).chain(labels) {
                     let off = pixels_off(&pm.rgba, &expected, w, part, STRONG);
                     if off > 0 {
                         geometry.push(format!("{off} strong pixels in the part at {part:?}"));

@@ -759,8 +759,8 @@ impl Ctx<'_> {
                 p,
                 &[
                     styled("Comment on lines ", muted.clone()),
-                    styled(&a, p.style(12.0, 18.0, 400, ac)),
-                    styled(" to ", muted.clone()),
+                    styled(&format!("{a} "), p.style(12.0, 18.0, 400, ac)),
+                    styled("to ", muted.clone()),
                     styled(&b, p.style(12.0, 18.0, 400, bc)),
                 ],
                 muted,

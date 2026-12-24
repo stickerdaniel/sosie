@@ -49,7 +49,7 @@
         "left": 14
       },
       {
-        "html": "  <span class=\"pl-k\">return</span> <span class=\"pl-k x\">new</span><span class=\"x\"> </span><span class=\"pl-c1 x\">URL</span><span class=\"pl-kos x\">(</span><span class=\"pl-s1 x\">path</span><span class=\"pl-kos x\">,</span><span class=\"x\"> </span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">baseUrl</span><span class=\"pl-kos x\">).</span><span class=\"pl-en x\">toString</span><span class=\"pl-kos x\">()</span><span class=\"pl-kos\">;</span>",
+        "html": "  <span class=\"pl-k\">return</span> <span class=\"pl-k x\">new</span><span class=\"x\"> </span><span class=\"pl-c1 x\">URL</span><span class=\"pl-kos x\">(</span><span class=\"pl-s1 x\">path</span><span class=\"pl-kos x\">,</span><span class=\"x\"> </span><span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">baseUrl</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">toString</span><span class=\"pl-kos x\">(</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "addition",
         "right": 15
       }
@@ -67,7 +67,7 @@
           "number": 15
         },
         {
-          "html": "  <span class=\"pl-k\">return</span> <span class=\"pl-k\">new</span> <span class=\"pl-c1\">URL</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">path</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">baseUrl</span><span class=\"pl-kos\">).</span><span class=\"pl-en\">toString</span><span class=\"pl-kos\">();</span>",
+          "html": "  <span class=\"pl-k\">return</span> <span class=\"pl-k\">new</span> <span class=\"pl-c1\">URL</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">path</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">baseUrl</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">toString</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "number": 16
         },
@@ -77,7 +77,7 @@
           "number": 14
         },
         {
-          "html": "  <span class=\"pl-k\">return</span> <span class=\"pl-k\">new</span> <span class=\"pl-c1\">URL</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">path</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">baseUrl</span><span class=\"pl-kos\">);</span>",
+          "html": "  <span class=\"pl-k\">return</span> <span class=\"pl-k\">new</span> <span class=\"pl-c1\">URL</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">path</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">baseUrl</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "addition",
           "number": 15
         }

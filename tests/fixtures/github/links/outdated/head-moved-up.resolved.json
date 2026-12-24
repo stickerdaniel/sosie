@@ -48,12 +48,12 @@
         "right": 270
       },
       {
-        "html": "            <span class=\"pl-kos\">};</span>",
+        "html": "            <span class=\"pl-kos\">}</span><span class=\"pl-kos\">;</span>",
         "kind": "addition",
         "right": 271
       },
       {
-        "html": "            readable<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>distribution<span class=\"pl-kos\">.</span><span class=\"pl-en\">name</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">());</span>",
+        "html": "            readable<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>distribution<span class=\"pl-kos\">.</span><span class=\"pl-en\">name</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "addition",
         "right": 272
       },

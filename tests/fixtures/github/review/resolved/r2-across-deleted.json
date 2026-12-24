@@ -38,7 +38,7 @@
     },
     "rows": [
       {
-        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(()</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(),</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">);</span>",
+        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "context",
         "left": 23,
         "right": 25
@@ -50,17 +50,17 @@
         "right": 26
       },
       {
-        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">});</span>",
+        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">}</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "deletion",
         "left": 25
       },
       {
-        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">headers</span>: <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">accept</span>: <span class=\"pl-s\">&quot;application/json&quot;</span> <span class=\"pl-kos\">}</span> <span class=\"pl-kos\">});</span>",
+        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">headers</span>: <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">accept</span>: <span class=\"pl-s\">&quot;application/json&quot;</span> <span class=\"pl-kos\">}</span> <span class=\"pl-kos\">}</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "addition",
         "right": 27
       },
       {
-        "html": "    <span class=\"pl-k\">if</span> <span class=\"pl-kos\">(</span><span class=\"pl-c1\">!</span><span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">ok</span><span class=\"pl-kos\">)</span> <span class=\"pl-k\">throw</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">`HTTP </span><span class=\"pl-s pl-s1 pl-kos\">${</span><span class=\"pl-s pl-s1 pl-s1\">response</span><span class=\"pl-s pl-s1 pl-kos\">.</span><span class=\"pl-s pl-s1 pl-c1\">status</span><span class=\"pl-s pl-s1 pl-kos\">}</span><span class=\"pl-s\">`</span><span class=\"pl-kos\">);</span>",
+        "html": "    <span class=\"pl-k\">if</span> <span class=\"pl-kos\">(</span><span class=\"pl-c1\">!</span><span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">ok</span><span class=\"pl-kos\">)</span> <span class=\"pl-k\">throw</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">`HTTP </span><span class=\"pl-s pl-s1 pl-kos\">${</span><span class=\"pl-s pl-s1 pl-s1\">response</span><span class=\"pl-s pl-s1 pl-kos\">.</span><span class=\"pl-s pl-s1 pl-c1\">status</span><span class=\"pl-s pl-s1 pl-kos\">}</span><span class=\"pl-s\">`</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "addition",
         "right": 28
       }
@@ -68,7 +68,7 @@
     "suggestions": [
       [
         {
-          "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(()</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(),</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">);</span>",
+          "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "number": 25
         },
@@ -78,22 +78,22 @@
           "number": 26
         },
         {
-          "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">});</span>",
+          "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">}</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "number": 27
         },
         {
-          "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">headers</span>: <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">accept</span>: <span class=\"pl-s\">&quot;application/json&quot;</span> <span class=\"pl-kos\">}</span> <span class=\"pl-kos\">});</span>",
+          "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span><span class=\"pl-kos\">,</span> <span class=\"pl-c1\">headers</span>: <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">accept</span>: <span class=\"pl-s\">&quot;application/json&quot;</span> <span class=\"pl-kos\">}</span> <span class=\"pl-kos\">}</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "number": 28
         },
         {
-          "html": "    <span class=\"pl-k\">if</span> <span class=\"pl-kos\">(</span><span class=\"pl-c1\">!</span><span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">ok</span><span class=\"pl-kos\">)</span> <span class=\"pl-k\">throw</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">`HTTP </span><span class=\"pl-s pl-s1 pl-kos\">${</span><span class=\"pl-s pl-s1 pl-s1\">response</span><span class=\"pl-s pl-s1 pl-kos\">.</span><span class=\"pl-s pl-s1 pl-c1\">status</span><span class=\"pl-s pl-s1 pl-kos\">}</span><span class=\"pl-s\">`</span><span class=\"pl-kos\">);</span>",
+          "html": "    <span class=\"pl-k\">if</span> <span class=\"pl-kos\">(</span><span class=\"pl-c1\">!</span><span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">ok</span><span class=\"pl-kos\">)</span> <span class=\"pl-k\">throw</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">`HTTP </span><span class=\"pl-s pl-s1 pl-kos\">${</span><span class=\"pl-s pl-s1 pl-s1\">response</span><span class=\"pl-s pl-s1 pl-kos\">.</span><span class=\"pl-s pl-s1 pl-c1\">status</span><span class=\"pl-s pl-s1 pl-kos\">}</span><span class=\"pl-s\">`</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "number": 29
         },
         {
-          "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(()</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(</span><span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;timeout&quot;</span><span class=\"pl-kos\">)),</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">);</span>",
+          "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(</span><span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;timeout&quot;</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "addition",
           "number": 25
         },
@@ -103,7 +103,7 @@
           "number": 26
         },
         {
-          "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">});</span>",
+          "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">}</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "addition",
           "number": 27
         }

@@ -42,13 +42,11 @@ pub(crate) fn node_runs(tree: &Tree, id: NodeId) -> Vec<Run> {
 }
 
 fn walk(tree: &Tree, id: NodeId, syntax: &mut Vec<String>, mark: bool, out: &mut Vec<Run>) {
+    let mut after_text = false;
     for &k in tree.children(id) {
         match tree.node(k) {
             Node::Text(t) => {
-                if let Some(last) = out
-                    .last_mut()
-                    .filter(|r: &&mut Run| r.syntax == *syntax && r.mark == mark)
-                {
+                if let Some(last) = out.last_mut().filter(|_| after_text) {
                     last.text.push_str(t);
                 } else {
                     out.push(Run {
@@ -57,6 +55,7 @@ fn walk(tree: &Tree, id: NodeId, syntax: &mut Vec<String>, mark: bool, out: &mut
                         mark,
                     });
                 }
+                after_text = true;
             }
             Node::Element { .. } => {
                 let class = tree.attr(k, "class").unwrap_or("");
@@ -69,6 +68,7 @@ fn walk(tree: &Tree, id: NodeId, syntax: &mut Vec<String>, mark: bool, out: &mut
                 syntax.extend(pl.iter().map(|c| c.to_string()));
                 walk(tree, k, syntax, mark || x, out);
                 syntax.truncate(before);
+                after_text = false;
             }
             _ => {}
         }
@@ -124,7 +124,7 @@ pub fn mark(runs: &[Run], ranges: &[(usize, usize)]) -> Vec<Run> {
         for (i, ch) in r.text.char_indices() {
             let marked = r.mark || inside(pos + i);
             match out.last_mut() {
-                Some(last) if last.mark == marked && last.syntax == r.syntax => last.text.push(ch),
+                Some(last) if i > 0 && last.mark == marked => last.text.push(ch),
                 _ => out.push(Run {
                     text: ch.to_string(),
                     syntax: r.syntax.clone(),
@@ -241,6 +241,17 @@ mod tests {
             "a <span class=\"pl-k\">l</span><span class=\"pl-k x\">et</span><span class=\"x\"> </span>b"
         );
         assert_eq!(text_of(&to_html(&m), 32).unwrap(), "a let b");
+    }
+
+    #[test]
+    fn each_span_stays_a_run_of_its_own() {
+        let html = "f<span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>";
+        let r = runs(html, 32).unwrap();
+        assert_eq!(to_html(&r), html);
+        assert_eq!(
+            to_html(&mark(&r, &[(1, 3)])),
+            "f<span class=\"pl-kos x\">(</span><span class=\"pl-kos x\">)</span>"
+        );
     }
 
     #[test]

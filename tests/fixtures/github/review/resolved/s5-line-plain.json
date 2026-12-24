@@ -34,12 +34,12 @@
     "path": "src/client.ts",
     "rows": [
       {
-        "html": "    <span class=\"pl-k\">if</span> <span class=\"pl-kos\">(</span><span class=\"pl-c1\">!</span><span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">ok</span><span class=\"pl-kos\">)</span> <span class=\"pl-k\">throw</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">`HTTP </span><span class=\"pl-s pl-s1 pl-kos\">${</span><span class=\"pl-s pl-s1 pl-s1\">response</span><span class=\"pl-s pl-s1 pl-kos\">.</span><span class=\"pl-s pl-s1 pl-c1\">status</span><span class=\"pl-s pl-s1 pl-kos\">}</span><span class=\"pl-s\">`</span><span class=\"pl-kos\">);</span>",
+        "html": "    <span class=\"pl-k\">if</span> <span class=\"pl-kos\">(</span><span class=\"pl-c1\">!</span><span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">ok</span><span class=\"pl-kos\">)</span> <span class=\"pl-k\">throw</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">Error</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">`HTTP </span><span class=\"pl-s pl-s1 pl-kos\">${</span><span class=\"pl-s pl-s1 pl-s1\">response</span><span class=\"pl-s pl-s1 pl-kos\">.</span><span class=\"pl-s pl-s1 pl-c1\">status</span><span class=\"pl-s pl-s1 pl-kos\">}</span><span class=\"pl-s\">`</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "addition",
         "right": 28
       },
       {
-        "html": "    <span class=\"pl-k\">return</span> <span class=\"pl-k\">await</span> <span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">json</span><span class=\"pl-kos\">();</span>",
+        "html": "    <span class=\"pl-k\">return</span> <span class=\"pl-k\">await</span> <span class=\"pl-s1\">response</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">json</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "context",
         "left": 26,
         "right": 29
@@ -51,7 +51,7 @@
         "right": 30
       },
       {
-        "html": "    <span class=\"pl-en\">clearTimeout</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">timer</span><span class=\"pl-kos\">);</span>",
+        "html": "    <span class=\"pl-en\">clearTimeout</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">timer</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "context",
         "left": 28,
         "right": 31

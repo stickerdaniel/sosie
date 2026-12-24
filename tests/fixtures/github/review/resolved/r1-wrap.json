@@ -38,24 +38,24 @@
     "path": "src/parser.rs",
     "rows": [
       {
-        "html": "    <span class=\"pl-k\">let</span> count = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">();</span>",
+        "html": "    <span class=\"pl-k\">let</span> count = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "context",
         "left": 52,
         "right": 51
       },
       {
-        "html": "    <span class=\"pl-k\">let</span> total = <span class=\"pl-en\">total_weight</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">);</span>",
+        "html": "    <span class=\"pl-k\">let</span> total = <span class=\"pl-en\">total_weight</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "context",
         "left": 53,
         "right": 52
       },
       {
-        "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\">, </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">&quot;</span><span class=\"pl-kos\">)</span>",
+        "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\">, </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">&quot;</span><span class=\"pl-kos\">)</span>",
         "kind": "deletion",
         "left": 54
       },
       {
-        "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\"> weigh </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos x\">).</span><span class=\"x\">map_or</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;none&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> |item| item</span><span class=\"pl-kos x\">.</span><span class=\"x\">name</span><span class=\"pl-kos x\">.</span><span class=\"x\">as_str</span><span class=\"pl-kos x\">())</span><span class=\"pl-kos\">)</span>",
+        "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\"> weigh </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos x\">.</span><span class=\"x\">map_or</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;none&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> |item| item</span><span class=\"pl-kos x\">.</span><span class=\"x\">name</span><span class=\"pl-kos x\">.</span><span class=\"x\">as_str</span><span class=\"pl-kos x\">(</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos\">)</span>",
         "kind": "addition",
         "right": 53
       }
@@ -63,17 +63,17 @@
     "suggestions": [
       [
         {
-          "html": "    <span class=\"pl-en x\">format!</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;{count} items weigh {total} in total, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">).</span>map_or<span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">.</span>as_str<span class=\"pl-kos\">())</span><span class=\"pl-kos x\">)</span>",
+          "html": "    <span class=\"pl-en x\">format</span><span class=\"pl-en x\">!</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;{count} items weigh {total} in total, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span>map_or<span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">.</span>as_str<span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos x\">)</span>",
           "kind": "deletion",
           "number": 53
         },
         {
-          "html": "    <span class=\"pl-k x\">let</span><span class=\"x\"> heaviest = </span><span class=\"pl-en x\">heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">).</span><span class=\"pl-en\">map_or</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">())</span><span class=\"pl-kos x\">;</span>",
+          "html": "    <span class=\"pl-k x\">let</span><span class=\"x\"> heaviest = </span><span class=\"pl-en x\">heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map_or</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos x\">;</span>",
           "kind": "addition",
           "number": 53
         },
         {
-          "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items weigh {total} in total, the heaviest is {heaviest}&quot;</span><span class=\"pl-kos\">)</span>",
+          "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items weigh {total} in total, the heaviest is {heaviest}&quot;</span><span class=\"pl-kos\">)</span>",
           "kind": "addition",
           "number": 54
         }

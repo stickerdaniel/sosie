@@ -231,6 +231,7 @@ const AUTHOR_LINE: f32 = 19.0;
 const TIMELINE_X: f32 = 16.0;
 const BADGE: f32 = 32.0;
 const BADGE_TOP: f32 = 16.0;
+const BADGE_BORDER: f32 = 2.0;
 const SUMMARY_X: f32 = 41.0;
 const SUMMARY_TOP: f32 = 21.0;
 const SUMMARY_BOTTOM: f32 = 16.0;
@@ -1416,7 +1417,22 @@ pub fn render_review(
         w: BADGE,
         h: BADGE,
     };
-    fill(&mut p, badge, Radii::all(BADGE / 2.0), badge_bg);
+    let inset = BADGE_BORDER / 2.0;
+    let back = Rect {
+        x: badge.x + inset,
+        y: badge.y + inset,
+        w: BADGE - BADGE_BORDER,
+        h: BADGE - BADGE_BORDER,
+    };
+    fill(&mut p, back, Radii::all(BADGE / 2.0 - inset), badge_bg);
+    p.items.push(Item::Border {
+        shape: Shape {
+            rect: p.rect(badge),
+            radii: Radii::all(BADGE / 2.0),
+        },
+        width: BADGE_BORDER,
+        color: ctx.pal.background,
+    });
     icon(&mut p, path, badge.x + 8.0, badge.y + 8.0, icon_color);
     line.paint(&mut p, chrome, SUMMARY_X, text_top, &label);
     p.paint_text(

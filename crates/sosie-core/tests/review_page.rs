@@ -33,6 +33,7 @@ const BOX_RADIUS: f32 = 6.0;
 const BOX_TOLERANCE: u8 = 16;
 const STRONG: u8 = 32;
 const STRAY: usize = 16;
+const BADGE_STRAY: usize = 60;
 const BUTTON: &str = "View reviewed changes";
 const BADGES: [f32; 3] = [160.0, 44.0, 37.0];
 const MARKER: [f32; 2] = [100.0, 20.0];
@@ -129,6 +130,7 @@ struct SummaryIn {
     #[serde(rename = "box")]
     frame: Option<Area>,
     markdown: Option<MarkdownIn>,
+    badge: Area,
 }
 
 #[derive(Deserialize)]
@@ -791,7 +793,7 @@ fn ink(rgba: &[u8], w: u32, part: Rect) -> [u8; 3] {
         .unwrap()
 }
 
-fn strong_pixels(ours: &[u8], theirs: &[u8], w: u32, part: Rect) -> usize {
+fn pixels_off(ours: &[u8], theirs: &[u8], w: u32, part: Rect, level: u8) -> usize {
     let device = |v: f32| (v * DPR).round() as i32;
     let near =
         |x: i32, y: i32| (y - 1..=y + 1).flat_map(move |y| (x - 1..=x + 1).map(move |x| (x, y)));
@@ -801,7 +803,7 @@ fn strong_pixels(ours: &[u8], theirs: &[u8], w: u32, part: Rect) -> usize {
             let a = pixel(ours, w, x, y);
             !near(x, y).any(|(x, y)| {
                 let b = pixel(theirs, w, x, y);
-                a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= STRONG)
+                a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= level)
             })
         })
         .count()
@@ -1205,7 +1207,7 @@ fn review_pages_within_the_gates() {
                     h: ICON,
                 });
                 for part in markers.chain(arrows) {
-                    let off = strong_pixels(&pm.rgba, &expected, w, part);
+                    let off = pixels_off(&pm.rgba, &expected, w, part, STRONG);
                     if off > 0 {
                         geometry.push(format!("{off} strong pixels in the part at {part:?}"));
                     }
@@ -1217,13 +1219,25 @@ fn review_pages_within_the_gates() {
                         w: BADGES[0] - BADGES[1],
                         h: BADGES[2],
                     };
-                    let off = strong_pixels(&pm.rgba, &expected, w, badges);
+                    let off = pixels_off(&pm.rgba, &expected, w, badges, STRONG);
                     if off > STRAY {
                         geometry.push(format!("{off} strong pixels in the review's badges"));
                     }
                 }
+                if let Some(b) = cap.summary.as_ref().map(|s| s.badge) {
+                    let badge = Rect {
+                        x: b.x,
+                        y: b.y,
+                        w: b.w,
+                        h: b.h,
+                    };
+                    let off = pixels_off(&pm.rgba, &expected, w, badge, TOLERANCE);
+                    if off > BADGE_STRAY {
+                        geometry.push(format!("{off} pixels off in the review's icon"));
+                    }
+                }
                 if let Some(line) = g.summary {
-                    let off = strong_pixels(&pm.rgba, &expected, w, line);
+                    let off = pixels_off(&pm.rgba, &expected, w, line, STRONG);
                     if off > STRAY {
                         geometry.push(format!("{off} strong pixels in the summary line"));
                     }

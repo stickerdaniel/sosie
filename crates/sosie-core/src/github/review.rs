@@ -1579,23 +1579,18 @@ pub fn render_review(
             if opts.linked {
                 under.push(outline(p.rect(rect), chrome.accent));
             }
-            let base = p.snap(top + p.origin);
-            under.push(Item::Polygons {
-                polygons: vec![vec![
-                    [CARET_X - CARET, base + 0.5],
-                    [CARET_X, base - CARET],
-                    [CARET_X + CARET, base + 0.5],
-                ]],
-                color: edge,
-            });
-            under.push(Item::Polygons {
-                polygons: vec![vec![
-                    [CARET_X - CARET + 1.5, base + 1.0],
-                    [CARET_X, base - CARET + 1.5],
-                    [CARET_X + CARET - 1.5, base + 1.0],
-                ]],
-                color: chrome.header,
-            });
+            let base = p.snap(top + p.origin) + 1.0;
+            let triangles = [(base, edge), (base + 2.0, chrome.header)];
+            under.extend(triangles.into_iter().filter(|_| wide).map(|(base, color)| {
+                Item::Polygons {
+                    polygons: vec![vec![
+                        [CARET_X - CARET, base],
+                        [CARET_X, base - CARET],
+                        [CARET_X + CARET, base],
+                    ]],
+                    color,
+                }
+            }));
             y = top + box_h + BOX_BOTTOM;
             Some(BodyGeometry {
                 rect,

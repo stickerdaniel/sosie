@@ -33,6 +33,7 @@ const STRAY: usize = 16;
 const BUTTON: &str = "View reviewed changes";
 const BADGES: [f32; 3] = [160.0, 44.0, 37.0];
 const CELLS: f32 = 120.0;
+const TRIANGLE: [f32; 3] = [8.0, 18.0, 8.0];
 const ARROW: f32 = 14.0;
 const ICON: f32 = 16.0;
 const PAST_RADIUS: [i32; 4] = [7, 11, 14, 20];
@@ -1103,13 +1104,20 @@ fn review_pages_within_the_gates() {
                     w: ICON,
                     h: ICON,
                 });
-                for part in cells.chain(arrows) {
+                let frame = cap.summary.as_ref().and_then(|s| s.frame);
+                let triangle = frame.map(|b| Rect {
+                    x: b.x + TRIANGLE[0],
+                    y: b.y - TRIANGLE[2],
+                    w: TRIANGLE[1],
+                    h: TRIANGLE[2],
+                });
+                for part in cells.chain(arrows).chain(triangle) {
                     let off = pixels_off(&pm.rgba, &expected, w, part, STRONG);
                     if off > 0 {
                         geometry.push(format!("{off} strong pixels in the part at {part:?}"));
                     }
                 }
-                if let Some(b) = cap.summary.as_ref().and_then(|s| s.frame) {
+                if let Some(b) = frame {
                     let badges = Rect {
                         x: b.x + b.w - BADGES[0],
                         y: b.y,

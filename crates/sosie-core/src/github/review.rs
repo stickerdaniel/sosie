@@ -311,42 +311,20 @@ fn avatar_image(
     x: f32,
     y: f32,
 ) {
-    let r = Rect {
+    let rect = Rect {
         x,
         y,
         w: AVATAR,
         h: AVATAR,
     };
-    let snapped = p.rect(r);
-    let circle = Shape {
-        rect: snapped,
-        radii: Radii::all(radius),
-    };
-    match bitmap {
-        Some(bitmap) => p.items.push(Item::Image {
-            rect: snapped,
-            clip: circle,
-            bitmap: bitmap.clone(),
-        }),
-        None => p.items.push(Item::Fill {
-            shape: circle,
-            color: chrome.placeholder,
-        }),
-    }
-    p.items.push(Item::Border {
-        shape: Shape {
-            rect: Rect {
-                x: snapped.x - 1.0,
-                y: snapped.y - 1.0,
-                w: snapped.w + 2.0,
-                h: snapped.h + 2.0,
-            },
-            radii: Radii::all(radius + 1.0),
-        },
-        width: 1.0,
-        color: chrome.avatar_ring,
-    });
-    p.part(Role::Avatar, r, "");
+    let background = chrome.avatar_background;
+    p.avatar(
+        rect,
+        Radii::all(radius),
+        bitmap.cloned(),
+        background,
+        chrome,
+    );
 }
 
 fn soft_wraps(path: &str) -> bool {

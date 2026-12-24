@@ -329,7 +329,7 @@ impl Renderer<'_> {
                     shapes::path(&scale_shape(shape, d)),
                     shapes::path(&scale_shape(clip, d)),
                 ) {
-                    self.clipped_fill(&p, &c, FillRule::Winding, *color, |_, _| true);
+                    self.clipped_fill(&p, &c, FillRule::Winding, *color, |_, _, c| c);
                 }
             }
             Item::Border {
@@ -337,6 +337,22 @@ impl Renderer<'_> {
                 width,
                 color,
             } => self.border(shape, *width, *color),
+            Item::Ring {
+                outer,
+                inner,
+                color,
+            } => {
+                let [outer, inner] =
+                    [outer, inner].map(|s| shapes::path(&scale_shape(s, self.dpr)));
+                match (outer, inner) {
+                    (Some(outer), Some(inner)) => {
+                        let outside = |_, _, c| 255 - c;
+                        self.clipped_fill(&outer, &inner, FillRule::Winding, *color, outside);
+                    }
+                    (Some(outer), None) => self.fill(&outer, *color, FillRule::Winding),
+                    _ => {}
+                }
+            }
             Item::OpenLeftBorder {
                 rect,
                 right_radius,
@@ -497,7 +513,7 @@ impl Renderer<'_> {
         ) else {
             return;
         };
-        self.clipped_fill(&ring, &c, FillRule::EvenOdd, color, |_, _| true);
+        self.clipped_fill(&ring, &c, FillRule::EvenOdd, color, |_, _, c| c);
     }
 
     fn hatch(&mut self, shape: &Shape, clip: &Shape, color: Rgba, stripe: f32, period: f32) {
@@ -513,9 +529,13 @@ impl Renderer<'_> {
             return;
         };
         let (x0, y0) = (shape.rect.x * d, shape.rect.y * d);
-        self.clipped_fill(&p, &c, FillRule::Winding, color, |x, y| {
+        self.clipped_fill(&p, &c, FillRule::Winding, color, |x, y, c| {
             let along = (x + 0.5 - x0 + (y + 0.5 - y0)) / d * std::f32::consts::FRAC_1_SQRT_2;
-            along - (along / period).floor() * period < stripe
+            if along - (along / period).floor() * period < stripe {
+                c
+            } else {
+                0
+            }
         });
     }
 
@@ -553,7 +573,7 @@ impl Renderer<'_> {
         clip: &Path,
         rule: FillRule,
         color: Rgba,
-        paints: impl Fn(f32, f32) -> bool,
+        share: impl Fn(f32, f32, u8) -> u8,
     ) {
         if color.a == 0 {
             return;
@@ -569,11 +589,8 @@ impl Renderer<'_> {
         };
         for (i, (a, b)) in cov.iter_mut().zip(clip).enumerate() {
             let (x, y) = ((i as u32 % r.w) as f32, (i as u32 / r.w) as f32);
-            *a = if paints(r.left + x, r.top + y) {
-                ((*a as u32 * b as u32 + 127) / 255) as u8
-            } else {
-                0
-            };
+            let b = share(r.left + x, r.top + y, b);
+            *a = ((*a as u32 * b as u32 + 127) / 255) as u8;
         }
         self.blit(&cov, r.w, r.h, r.left as i64, r.top as i64, color, None);
     }

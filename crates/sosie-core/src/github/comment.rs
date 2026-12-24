@@ -125,6 +125,7 @@ pub(crate) struct Chrome {
     pub(crate) muted: Rgba,
     pub(crate) label_border_issue: Rgba,
     pub(crate) avatar_ring: Rgba,
+    pub(crate) avatar_background: Rgba,
     pub(crate) placeholder: Rgba,
     pub(crate) accent: Rgba,
     pub(crate) accent_border: Rgba,
@@ -149,6 +150,7 @@ pub(crate) const LIGHT: Chrome = Chrome {
         b: 40,
         a: 38,
     },
+    avatar_background: Rgba::hex(0xffffff),
     placeholder: Rgba::hex(0xeff2f5),
     accent: Rgba::hex(0x0969da),
     accent_border: Rgba::hex(0x0969da),
@@ -172,6 +174,12 @@ pub(crate) const DARK: Chrome = Chrome {
         g: 255,
         b: 255,
         a: 38,
+    },
+    avatar_background: Rgba {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 26,
     },
     placeholder: Rgba::hex(0x262c36),
     accent: Rgba::hex(0x4493f8),
@@ -385,6 +393,34 @@ impl Painter<'_> {
                 }
             }
         }
+    }
+
+    pub(crate) fn avatar(
+        &mut self,
+        rect: Rect,
+        radii: Radii,
+        bitmap: Option<Arc<Bitmap>>,
+        background: Rgba,
+        chrome: &Chrome,
+    ) {
+        let oval = Shape {
+            rect: self.rect(rect),
+            radii,
+        };
+        self.items
+            .push(oval.shadow(1.0, chrome.avatar_ring, background));
+        self.items.push(match bitmap {
+            Some(bitmap) => Item::Image {
+                rect: oval.rect,
+                clip: oval,
+                bitmap,
+            },
+            None => Item::Fill {
+                shape: oval,
+                color: chrome.placeholder,
+            },
+        });
+        self.part(Role::Avatar, rect, "");
     }
 
     pub(crate) fn part(&mut self, role: Role, rect: Rect, text: &str) {
@@ -1102,37 +1138,8 @@ fn issue_header(
         w: avatar_w,
         h: ISSUE_AVATAR,
     };
-    let snapped = p.rect(avatar_rect);
-    let (rx, ry) = (avatar_w / 2.0, ISSUE_AVATAR / 2.0);
-    let oval = Shape {
-        rect: snapped,
-        radii: Radii::ellipse(rx, ry),
-    };
-    match avatar {
-        Some(bitmap) => p.items.push(Item::Image {
-            rect: snapped,
-            clip: oval,
-            bitmap,
-        }),
-        None => p.items.push(Item::Fill {
-            shape: oval,
-            color: chrome.placeholder,
-        }),
-    }
-    p.items.push(Item::Border {
-        shape: Shape {
-            rect: Rect {
-                x: snapped.x - 1.0,
-                y: snapped.y - 1.0,
-                w: snapped.w + 2.0,
-                h: snapped.h + 2.0,
-            },
-            radii: Radii::ellipse(rx, ry).spread(1.0),
-        },
-        width: 1.0,
-        color: chrome.avatar_ring,
-    });
-    p.part(Role::Avatar, avatar_rect, "");
+    let radii = Radii::ellipse(avatar_w / 2.0, ISSUE_AVATAR / 2.0);
+    p.avatar(avatar_rect, radii, avatar, Rgba::TRANSPARENT, chrome);
 
     let (nx, ny) = at(lx, name_top);
     let clipped = author_w > name_w;

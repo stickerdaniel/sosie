@@ -115,6 +115,11 @@ pub enum Item {
         width: f32,
         color: Rgba,
     },
+    Ring {
+        outer: Shape,
+        inner: Shape,
+        color: Rgba,
+    },
     OpenLeftBorder {
         rect: Rect,
         right_radius: f32,
@@ -173,6 +178,30 @@ impl Rect {
 }
 
 impl Shape {
+    pub fn shadow(self, spread: f32, color: Rgba, background: Rgba) -> Item {
+        let Rect { x, y, w, h } = self.rect;
+        let outer = Shape {
+            rect: Rect {
+                x: x - spread,
+                y: y - spread,
+                w: w + 2.0 * spread,
+                h: h + 2.0 * spread,
+            },
+            radii: self.radii.spread(spread),
+        };
+        match background.a {
+            255 => Item::Fill {
+                shape: outer,
+                color,
+            },
+            _ => Item::Ring {
+                outer,
+                inner: self,
+                color,
+            },
+        }
+    }
+
     pub fn under_border(self, width: f32, edge: Rgba) -> Shape {
         if edge.a < 255 || self.radii == Radii::default() {
             return self;
@@ -204,6 +233,10 @@ impl Item {
             Item::ClippedFill { shape, clip, .. } | Item::Hatch { shape, clip, .. } => {
                 *shape = shape.moved(dx, dy);
                 *clip = clip.moved(dx, dy);
+            }
+            Item::Ring { outer, inner, .. } => {
+                *outer = outer.moved(dx, dy);
+                *inner = inner.moved(dx, dy);
             }
             Item::OpenLeftBorder { rect, clip, .. } => {
                 *rect = rect.moved(dx, dy);

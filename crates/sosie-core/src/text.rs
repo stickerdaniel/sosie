@@ -880,8 +880,9 @@ impl<'a> Para<'a> {
             k = (k..n)
                 .find(|&e| !g[e].space || g[e].span != span)
                 .unwrap_or(n);
-            if let Some(b) = item_break.get_mut(k) {
-                *b = true;
+            if k < n {
+                item_break[k] = true;
+                shape_break[k] = true;
             }
         }
         let strut_style = resolve(fonts, &para.strut);

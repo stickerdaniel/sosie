@@ -74,8 +74,8 @@ This file states what the core guarantees, how each guarantee is checked, and th
 - Coverage: analytic area coverage with 16 y-subsamples per pixel.
 - Glyphs: x quantized to 1/4 device px, baseline y rounded to the device pixel.
 - Mask gamma: Skia's preblend with contrast 0.2 and gamma 1.2. The table is chosen by the top 3 bits of the luminance `(r*54 + g*183 + b*19) >> 8`. The 8 tables are embedded as bytes, so no float library call reaches the output.
-- Emoji: the 109 ppem CBDT strike, one 2 by 2 box mip level per halving, then bilinear sampling.
-- Blending: `(s*a + d*(255 - a) + 127) / 255` per channel. The page background must be opaque.
+- Emoji: the 109 ppem CBDT strike with premultiplied 8-bit texels, one 2 by 2 box mip level per halving, rounded down, then Skia's bilinear sampling with weights in sixteenths and clamped edges for each pixel whose center is in the image. The texel positions step in 32.32 fixed point along a row and in 16.16 down the rows.
+- Blending: `(s*a + d*(255 - a) + 127) / 255` per channel, for an emoji `s + (d*(256 - a) >> 8)` with premultiplied `s`. The page background must be opaque.
 - Rounded rects: each corner has a horizontal and a vertical radius, as CSS `border-radius` does. When the radii along a side sum past its length, every radius shrinks by the smallest ratio of length to sum over the four sides, as CSS does. A corner with a zero radius is square, and each round corner is one cubic Bézier per quarter ellipse. A border's inner radii are the fitted outer radii minus `width`, each at least 0.
 - Clipped fills: the fill's mask and the clip's mask cover the fill's device bounds, and each pixel takes `(a*b + 127) / 255` of both.
 - Open-left borders: one contour along the top, right and bottom of the rect, `width` thick, with the outer right radii fitted as for fills and the inner right radii reduced by `width`. Its mask, non-zero, times the clip's mask, as for clipped fills.
@@ -488,7 +488,7 @@ All 464 captures pass every geometry gate. The largest masked share is 4.39 % (l
 
 The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 20 % of the device pixels differ by more than 2 levels; the worst is 18.28 % (dark-800/k20-task-mixed-pull-body), on Chromium's native checkbox.
 
-The captures hold 194 pieces of link underlines. In the box of each piece plus 1 px on each side, at most 15 % of the device pixels differ by more than 8 levels; the worst is 11.90 % (light-800/f09-footnote), under an emoji.
+The captures hold 194 pieces of link underlines. In the box of each piece plus 1 px on each side, at most 5 % of the device pixels differ by more than 8 levels; the worst is 3.33 % (light-390/m08-links).
 
 The 48 drawn images in the image captures each have the box Chromium gives them, within 0.5 px per edge. In each image box, at most 2 % of the device pixels differ by more than 8 levels; the worst is 1.69 % (light-800/i10-emoji-image#0). Chromium samples a scaled image from the half-size level that still covers the drawn size, bilinearly, and sosie keeps that level, within the 64 MiB a render retains.
 

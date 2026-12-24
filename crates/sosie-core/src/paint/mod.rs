@@ -671,11 +671,10 @@ impl Renderer<'_> {
                     continue;
                 }
                 let i = ((py * pw + px) * 4) as usize;
-                let inv = 255 - a;
+                let inv = 256 - a;
                 for k in 0..3 {
                     let d = self.pm.rgba[i + k] as u32;
-                    self.pm.rgba[i + k] =
-                        (src[s + k] as u32 + (d * inv + 127) / 255).min(255) as u8;
+                    self.pm.rgba[i + k] = (src[s + k] as u32 + ((d * inv) >> 8)).min(255) as u8;
                 }
             }
         }

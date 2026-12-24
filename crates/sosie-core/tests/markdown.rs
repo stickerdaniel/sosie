@@ -21,6 +21,8 @@ const PARITY_FIXTURES: usize = 116;
 const FALLBACK_FIXTURES: usize = 8;
 const CHECKBOX_PAINT: f64 = 0.2;
 const MIN_CHECKBOXES: usize = 200;
+const EMOJI_PAINT: f64 = 0.0;
+const MIN_EMOJI: usize = 60;
 const UNDERLINE_PAINT: f64 = 0.05;
 const MIN_UNDERLINES: usize = 190;
 const IMAGE_PAINT: f64 = 0.02;
@@ -523,6 +525,7 @@ fn page_fixtures_within_the_gates() {
     let mut failures: Vec<String> = Vec::new();
     let mut captures = Vec::new();
     let mut checkbox_paint = Paint::new("checkbox", CHECKBOX_PAINT);
+    let mut emoji_paint = Paint::new("emoji", EMOJI_PAINT);
     let mut underline_paint = Paint::new("underline", UNDERLINE_PAINT);
     let mut image_paint = Paint::new("image", IMAGE_PAINT);
     let mut button_paint = Paint::new("copy button", COPY_BUTTON_PAINT);
@@ -729,6 +732,19 @@ fn page_fixtures_within_the_gates() {
                         let r = shape.rect;
                         underline_paint.add(&key, paint([r.x, r.y, r.w, r.h], TOLERANCE));
                     }
+                    Item::Glyphs {
+                        face,
+                        size,
+                        x,
+                        baseline,
+                        glyphs,
+                        ..
+                    } if fonts.face(*face).is_some_and(|f| f.is_emoji()) => {
+                        for g in glyphs {
+                            let r = [x + g.x, baseline - size, 1.25 * size, 1.25 * size];
+                            emoji_paint.add(&key, paint(r, TOLERANCE));
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -787,6 +803,7 @@ fn page_fixtures_within_the_gates() {
     }
     assert_eq!(captures.len(), PARITY_FIXTURES * VARIANTS.len());
     checkbox_paint.check(MIN_CHECKBOXES);
+    emoji_paint.check(MIN_EMOJI);
     underline_paint.check(MIN_UNDERLINES);
     button_paint.check(COPY_BUTTONS);
     image_paint.check(MIN_IMAGES);

@@ -267,7 +267,7 @@ impl TextLayout {
             }
             for r in &line.runs {
                 let Offset { relative, aligned } = offset(r.inline);
-                let baseline = baseline + relative;
+                let baseline = baseline + relative + aligned;
                 list.push(Item::Glyphs {
                     face: r.face,
                     size: r.size,
@@ -276,7 +276,7 @@ impl TextLayout {
                     baseline: snap.map_or(baseline, |snap| {
                         let top = baseline + r.parent;
                         snap(top) - r.parent
-                    }) + aligned,
+                    }),
                     glyphs: r.glyphs.clone(),
                     notdef: r.notdef.clone(),
                 });

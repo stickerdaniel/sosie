@@ -1,16 +1,15 @@
 mod common;
 
 use common::gates::{
-    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, COPY_BUTTON_PAINT, LINE_WIDTH, MASKED_SHARE, SLACK,
-    STRICT_TOLERANCE, SURFACE_HEIGHT, TOLERANCE,
+    BLOCK_EDGE, COPY_BUTTON_PAINT, LINE_WIDTH, MASKED_SHARE, SURFACE_HEIGHT, TOLERANCE,
 };
-use common::{all_fonts, decode_png, json, outside, root, write_report};
+use common::pools::{count_off, Off, Pools};
+use common::{all_fonts, decode_png, json, outside, root};
 use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::comment::{badges, box_width, Role};
 use sosie_core::github::{render_comment, Comment, Instant, Options, Origin, Page};
 use sosie_core::{rasterize, Limits, Theme};
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
@@ -201,56 +200,6 @@ fn normalize(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn masked_diff(
-    ours: &[u8],
-    theirs: &[u8],
-    w: u32,
-    h: u32,
-    mask: &[bool],
-    tol: u8,
-    slack: i32,
-) -> (u64, u64) {
-    let mut diff = 0;
-    let mut counted = 0;
-    for y in 0..h {
-        for x in 0..w {
-            let p = (y * w + x) as usize;
-            if mask[p] {
-                continue;
-            }
-            counted += 1;
-            let i = p * 4;
-            let mut ok = false;
-            'n: for dy in -slack..=slack {
-                for dx in -slack..=slack {
-                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                    if nx < 0 || ny < 0 || nx as u32 >= w || ny as u32 >= h {
-                        continue;
-                    }
-                    let j = ((ny as u32 * w + nx as u32) * 4) as usize;
-                    if (0..4).all(|k| ours[i + k].abs_diff(theirs[j + k]) <= tol) {
-                        ok = true;
-                        break 'n;
-                    }
-                }
-            }
-            if !ok {
-                diff += 1;
-            }
-        }
-    }
-    (diff, counted)
-}
-
-#[derive(Default)]
-struct Pool {
-    diff: u64,
-    strict: u64,
-    pixels: u64,
-    worst: f64,
-    worst_case: String,
-}
-
 fn near(a: f32, b: f32, tol: f32) -> bool {
     (a - b).abs() <= tol
 }
@@ -328,9 +277,8 @@ fn page_comments_within_the_gates() {
     let dump = std::env::var_os("SOSIE_DUMP").map(PathBuf::from);
     let fonts = all_fonts();
     let limits = Limits::default();
-    let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
+    let mut pools = Pools::default();
     let mut failures: Vec<String> = Vec::new();
-    let mut captures_seen = Vec::new();
     let mut button_paint: Vec<(String, f64)> = Vec::new();
     for variant in VARIANTS {
         for cap in captures(variant) {
@@ -532,30 +480,14 @@ fn page_comments_within_the_gates() {
                         }
                     }
                 }
-                let (gate, pixels) =
-                    masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
-                let (strict, _) =
-                    masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
-                let ratio = gate as f64 / pixels.max(1) as f64;
-                captures_seen.push((key.clone(), ratio));
+                let theme_name = &variant[..variant.find('-').unwrap_or(0)];
+                let pool = format!("{origin}/comment/{theme_name}");
+                let off = Off::between(&pm.rgba, &expected, &mask);
+                pools.add("comment", &pool, &key, off);
                 for (i, r) in copies.iter().enumerate() {
                     let outside = outside([r.x, r.y, r.w, r.h], DPR, w, h);
-                    let (diff, area) =
-                        masked_diff(&pm.rgba, &expected, w, h, &outside, TOLERANCE, 0);
+                    let (diff, area) = count_off(&pm.rgba, &expected, &outside, TOLERANCE);
                     button_paint.push((format!("{key}#{i}"), diff as f64 / area.max(1) as f64));
-                }
-                let pool = pools
-                    .entry(format!(
-                        "{origin}/comment/{}",
-                        &variant[..variant.find('-').unwrap_or(0)]
-                    ))
-                    .or_default();
-                pool.diff += gate;
-                pool.strict += strict;
-                pool.pixels += pixels;
-                if ratio > pool.worst {
-                    pool.worst = ratio;
-                    pool.worst_case = key.clone();
                 }
                 if let Some(d) = &dump {
                     let out_dir = d.join(origin).join(variant);
@@ -566,33 +498,7 @@ fn page_comments_within_the_gates() {
             }
         }
     }
-    let report: BTreeMap<&String, serde_json::Value> = pools
-        .iter()
-        .map(|(k, p)| (k, json!({ "pixels": p.pixels, "gate": p.diff as f64 / p.pixels.max(1) as f64, "strict": p.strict as f64 / p.pixels.max(1) as f64, "worst": p.worst, "worstCase": p.worst_case })))
-        .collect();
-    let over: Vec<String> = captures_seen
-        .iter()
-        .filter(|(_, r)| *r > CAPTURE_LIMIT)
-        .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
-        .collect();
-    let mut sorted = captures_seen.clone();
-    sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
-    write_report(
-        "comment.json",
-        &json!({ "budget": BUDGET_B, "captureLimit": CAPTURE_LIMIT, "captures": captures_seen.len(), "pools": report, "worst": sorted.iter().take(15).map(|(k, r)| json!({"case": k, "gate": r})).collect::<Vec<_>>(), "failures": failures }),
-    );
-    for (k, p) in &pools {
-        println!(
-            "{k:36} gate {:.4} % strict {:.4} % worst {:.4} % ({})",
-            100.0 * p.diff as f64 / p.pixels.max(1) as f64,
-            100.0 * p.strict as f64 / p.pixels.max(1) as f64,
-            100.0 * p.worst,
-            p.worst_case
-        );
-    }
-    for (k, r) in sorted.iter().take(10) {
-        println!("  {k}: {:.4} %", 100.0 * r);
-    }
+    pools.report("comment.json", json!({ "failures": failures }));
     println!(
         "copy button paint: {} buttons, worst {:?}",
         button_paint.len(),
@@ -607,28 +513,13 @@ fn page_comments_within_the_gates() {
         misdrawn.is_empty(),
         "copy buttons above {COPY_BUTTON_PAINT}: {misdrawn:#?}"
     );
-    assert!(captures_seen.len() >= 2 * MIN_COMMENTS * VARIANTS.len());
+    assert!(pools.captures() >= 2 * MIN_COMMENTS * VARIANTS.len());
     assert!(
         failures.is_empty(),
         "{} geometry failures: {failures:#?}",
         failures.len()
     );
-    assert!(
-        over.is_empty(),
-        "captures above {:.1} %: {over:#?}",
-        100.0 * CAPTURE_LIMIT
-    );
-    let above: Vec<String> = pools
-        .iter()
-        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
-        .map(|(k, p)| {
-            format!(
-                "{k}: {:.4} %",
-                100.0 * p.diff as f64 / p.pixels.max(1) as f64
-            )
-        })
-        .collect();
-    assert!(above.is_empty(), "pools above budget B: {above:#?}");
+    pools.check();
 }
 
 fn out_label(parts: &[sosie_core::github::Part]) -> String {

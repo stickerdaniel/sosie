@@ -2,11 +2,9 @@ mod common;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use common::gates::{
-    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, SLACK, STRICT_TOLERANCE,
-    SURFACE_HEIGHT, TOLERANCE,
-};
-use common::{all_fonts, decode_png, json, root, write_report};
+use common::gates::{BLOCK_EDGE, LINE_WIDTH, MASKED_SHARE, POOL_LIMITS, SURFACE_HEIGHT, TOLERANCE};
+use common::pools::{Off, Pools};
+use common::{all_fonts, decode_png, json, root};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sosie_core::github::code::{runs, CodeRow, RowKind, Suggestion};
@@ -15,7 +13,6 @@ use sosie_core::github::review::{
 };
 use sosie_core::github::{Geometry, Instant, LineBox, Options, Origin};
 use sosie_core::{rasterize, DisplayList, Item, Limits, Radii, Rect, Rgba, Theme};
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
@@ -543,95 +540,6 @@ impl Classes {
     }
 }
 
-#[derive(Default)]
-struct Pool {
-    diff: u64,
-    strict: u64,
-    pixels: u64,
-    worst: f64,
-    worst_case: String,
-}
-
-struct Measured<'a> {
-    corpus: &'a str,
-    origin: &'a str,
-    kind: &'a str,
-    variant: &'a str,
-    key: &'a str,
-    gate: u64,
-    strict: u64,
-    pixels: u64,
-}
-
-fn pool_in(pools: &mut BTreeMap<String, Pool>, m: Measured) {
-    let theme = &m.variant[..m.variant.find('-').unwrap_or(0)];
-    let pool = pools
-        .entry(format!("{}/{}/{}/{theme}", m.corpus, m.origin, m.kind))
-        .or_default();
-    let ratio = m.gate as f64 / m.pixels.max(1) as f64;
-    pool.diff += m.gate;
-    pool.strict += m.strict;
-    pool.pixels += m.pixels;
-    if ratio > pool.worst {
-        pool.worst = ratio;
-        pool.worst_case = m.key.to_string();
-    }
-}
-
-fn above_budget(pools: &BTreeMap<String, Pool>) -> Vec<String> {
-    pools
-        .iter()
-        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
-        .map(|(k, p)| {
-            format!(
-                "{k}: {:.4} %",
-                100.0 * p.diff as f64 / p.pixels.max(1) as f64
-            )
-        })
-        .collect()
-}
-
-fn masked_diff(
-    ours: &[u8],
-    theirs: &[u8],
-    w: u32,
-    h: u32,
-    mask: &[bool],
-    tol: u8,
-    slack: i32,
-) -> (u64, u64) {
-    let mut diff = 0;
-    let mut counted = 0;
-    for y in 0..h {
-        for x in 0..w {
-            let p = (y * w + x) as usize;
-            if mask[p] {
-                continue;
-            }
-            counted += 1;
-            let i = p * 4;
-            let mut ok = false;
-            'n: for dy in -slack..=slack {
-                for dx in -slack..=slack {
-                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                    if nx < 0 || ny < 0 || nx as u32 >= w || ny as u32 >= h {
-                        continue;
-                    }
-                    let j = ((ny as u32 * w + nx as u32) * 4) as usize;
-                    if (0..4).all(|k| ours[i + k].abs_diff(theirs[j + k]) <= tol) {
-                        ok = true;
-                        break 'n;
-                    }
-                }
-            }
-            if !ok {
-                diff += 1;
-            }
-        }
-    }
-    (diff, counted)
-}
-
 fn mark_boxes(list: &DisplayList, dark: bool) -> Vec<[i32; 4]> {
     let words = match dark {
         true => [
@@ -794,16 +702,11 @@ fn ink(rgba: &[u8], w: u32, part: Rect) -> [u8; 3] {
 
 fn pixels_off(ours: &[u8], theirs: &[u8], w: u32, part: Rect, level: u8) -> usize {
     let device = |v: f32| (v * DPR).round() as i32;
-    let near =
-        |x: i32, y: i32| (y - 1..=y + 1).flat_map(move |y| (x - 1..=x + 1).map(move |x| (x, y)));
     (device(part.y)..device(part.y + part.h))
         .flat_map(|y| (device(part.x)..device(part.x + part.w)).map(move |x| (x, y)))
         .filter(|&(x, y)| {
-            let a = pixel(ours, w, x, y);
-            !near(x, y).any(|(x, y)| {
-                let b = pixel(theirs, w, x, y);
-                a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= level)
-            })
+            let [a, b] = [ours, theirs].map(|p| pixel(p, w, x, y));
+            a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > level)
         })
         .count()
 }
@@ -950,10 +853,9 @@ fn review_pages_within_the_gates() {
     let dump = std::env::var_os("SOSIE_DUMP").map(PathBuf::from);
     let fonts = all_fonts();
     let limits = Limits::default();
-    let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
+    let mut pools = Pools::default();
     let mut failures: Vec<String> = Vec::new();
     let mut fallback: Vec<String> = Vec::new();
-    let mut seen: Vec<(String, f64)> = Vec::new();
     let mut pr14 = 0;
     let mut corners = 0;
     let mut boxes = 0;
@@ -1155,11 +1057,7 @@ fn review_pages_within_the_gates() {
                         }
                     }
                 }
-                let (gate, pixels) =
-                    masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
-                let (strict, _) =
-                    masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
-                let ratio = gate as f64 / pixels.max(1) as f64;
+                let off = Off::between(&pm.rgba, &expected, &mask);
                 if let Some(d) = &dump {
                     let out_dir = d.join(origin).join(variant);
                     std::fs::create_dir_all(&out_dir).expect("dump dir");
@@ -1167,7 +1065,7 @@ fn review_pages_within_the_gates() {
                         .expect("dump");
                 }
                 if c.suite != "parity" {
-                    fallback.push(format!("{key}: {:.4} %", 100.0 * ratio));
+                    fallback.push(format!("{key}: {:.4} %", 100.0 * off.ratio()));
                     if c.kind == "thread" {
                         let reason = fixture(cap.corpus, &c.key)["reason"]
                             .as_str()
@@ -1252,45 +1150,19 @@ fn review_pages_within_the_gates() {
                 }
                 unmatched.extend(shapes.unmatched.into_iter().map(|m| format!("{key}: {m}")));
                 failures.extend(geometry.into_iter().map(|g| format!("{key}: {g}")));
-                seen.push((key.clone(), ratio));
                 if cap.corpus == "review" {
                     pr14 += 1;
                 }
-                pool_in(
-                    &mut pools,
-                    Measured {
-                        corpus: cap.corpus,
-                        origin,
-                        kind: &c.kind,
-                        variant,
-                        key: &key,
-                        gate,
-                        strict,
-                        pixels,
-                    },
-                );
+                let theme_name = &variant[..variant.find('-').unwrap_or(0)];
+                let pool = format!("{}/{origin}/{}/{theme_name}", cap.corpus, c.kind);
+                pools.add(&c.kind, &pool, &key, off);
             }
         }
     }
-    let report: BTreeMap<&String, Value> = pools
-        .iter()
-        .map(|(k, p)| (k, json!({ "pixels": p.pixels, "gate": p.diff as f64 / p.pixels.max(1) as f64, "strict": p.strict as f64 / p.pixels.max(1) as f64, "worst": p.worst, "worstCase": p.worst_case })))
-        .collect();
-    let mut sorted = seen.clone();
-    sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
-    write_report(
+    pools.report(
         "review.json",
-        &json!({ "budget": BUDGET_B, "captureLimit": CAPTURE_LIMIT, "captures": seen.len(), "pools": report, "classes": { "rows": classes.rows, "syntax": classes.syntax, "marks": classes.marks, "first": classes.first }, "worst": sorted.iter().take(20).map(|(k, r)| json!({"case": k, "gate": r})).collect::<Vec<_>>(), "fallback": fallback, "failures": failures }),
+        json!({ "classes": { "rows": classes.rows, "syntax": classes.syntax, "marks": classes.marks, "first": classes.first }, "fallback": fallback, "failures": failures }),
     );
-    for (k, p) in &pools {
-        println!(
-            "{k:36} gate {:.4} % strict {:.4} % worst {:.4} % ({})",
-            100.0 * p.diff as f64 / p.pixels.max(1) as f64,
-            100.0 * p.strict as f64 / p.pixels.max(1) as f64,
-            100.0 * p.worst,
-            p.worst_case
-        );
-    }
     println!(
         "classes: {} rows, {} with equal pl-* classes, {} with equal word marks",
         classes.rows, classes.syntax, classes.marks
@@ -1298,17 +1170,9 @@ fn review_pages_within_the_gates() {
     for line in &classes.first {
         println!("  {line}");
     }
-    for (k, r) in sorted.iter().take(20) {
-        println!("  {k}: {:.4} %", 100.0 * r);
-    }
     for f in failures.iter().take(60) {
         println!("  failure {f}");
     }
-    let over: Vec<String> = seen
-        .iter()
-        .filter(|(_, r)| *r > CAPTURE_LIMIT)
-        .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
-        .collect();
     println!("word mark corners: {corners}, rounded boxes: {boxes}");
     for m in &unmatched {
         println!("  no corner {m}");
@@ -1326,40 +1190,23 @@ fn review_pages_within_the_gates() {
         "rows whose word marks differ from the page"
     );
     assert!(failures.is_empty(), "{} geometry failures", failures.len());
-    assert!(
-        over.is_empty(),
-        "captures above {:.1} %: {over:#?}",
-        100.0 * CAPTURE_LIMIT
-    );
-    let above = above_budget(&pools);
-    assert!(above.is_empty(), "pools above budget B: {above:#?}");
+    pools.check();
 }
 
 #[test]
-fn a_pull_request_14_pool_above_budget_fails_whatever_pull_request_18_adds() {
-    let mut pools = BTreeMap::new();
-    let over = (BUDGET_B * 1.01 * 1_000_000.0) as u64;
-    let under = (BUDGET_B * 0.5 * 1_000_000.0) as u64;
-    for (corpus, gate) in [
-        ("review", over),
-        ("review-tasks", under),
-        ("review-tasks", under),
-    ] {
-        pool_in(
-            &mut pools,
-            Measured {
-                corpus,
-                origin: "posted",
-                kind: "review",
-                variant: "dark-800",
-                key: corpus,
-                gate,
-                strict: gate,
-                pixels: 1_000_000,
-            },
-        );
+fn a_pool_above_its_limit_fails_whatever_the_other_pools_hold() {
+    let limit = POOL_LIMITS.iter().find(|(k, _)| *k == "review").unwrap().1;
+    let off = |share: f64| Off {
+        gate: (limit * share * 1e9) as u64,
+        strict: 0,
+        pixels: 1_000_000_000,
+    };
+    let mut pools = Pools::default();
+    pools.add("review", "review/posted/review/dark", "a", off(1.01));
+    for key in ["b", "c"] {
+        pools.add("review", "review-tasks/posted/review/dark", key, off(0.5));
     }
-    let above = above_budget(&pools);
+    let above = pools.above();
     assert_eq!(above.len(), 1, "{above:?}");
     assert!(
         above[0].starts_with("review/posted/review/dark"),

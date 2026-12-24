@@ -788,8 +788,11 @@ pub(crate) fn effective_class<'a>(stack: &[&'a str]) -> (&'a str, bool) {
 }
 
 pub(crate) fn syntax_look(pal: &Palette, stack: &[&str]) -> Option<SyntaxLook> {
-    let (class, bold) = effective_class(stack);
-    let rule = pal.syntax.iter().find(|s| s.class == class)?;
+    let (rule, bold) = (1..=stack.len()).rev().find_map(|end| {
+        let (class, bold) = effective_class(&stack[..end]);
+        let rule = pal.syntax.iter().find(|s| s.class == class)?;
+        Some((rule, bold))
+    })?;
     Some(SyntaxLook {
         color: rule.color,
         weight: if bold {

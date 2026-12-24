@@ -75,7 +75,8 @@ This file states what the core guarantees, how each guarantee is checked, and th
 - Glyphs: x quantized to 1/4 device px, baseline y rounded to the device pixel.
 - Mask gamma: Skia's preblend with contrast 0.2 and gamma 1.2. The table is chosen by the top 3 bits of the luminance `(r*54 + g*183 + b*19) >> 8`. The 8 tables are embedded as bytes, so no float library call reaches the output.
 - Emoji: the 109 ppem CBDT strike with premultiplied 8-bit texels, one 2 by 2 box mip level per halving, rounded down, then Skia's bilinear sampling with weights in sixteenths and clamped edges for each pixel whose center is in the image. The texel positions step in 32.32 fixed point along a row and in 16.16 down the rows.
-- Blending: `(s*a + d*(255 - a) + 127) / 255` per channel, for an emoji `s + (d*(256 - a) >> 8)` with premultiplied `s`. The page background must be opaque.
+- Images: the same half-size levels and the same sampling as for an emoji.
+- Blending: `(s*a + d*(255 - a) + 127) / 255` per channel, for an emoji `s + (d*(256 - a) >> 8)` with premultiplied `s`, for an image with clip coverage `c` `(s*(c + 1) + d*b) >> 8`, where `b` is Skia's `SkAlphaMulInv256(a, c + 1)`. The page background must be opaque.
 - Rounded rects: each corner has a horizontal and a vertical radius, as CSS `border-radius` does. When the radii along a side sum past its length, every radius shrinks by the smallest ratio of length to sum over the four sides, as CSS does. A corner with a zero radius is square. Each round corner is one conic of weight √2/2 as in Skia, cut into halves until quadratic curves are within 1/4 device px of it, and `paint/curve.rs` turns those curves into lines. A border's inner radii are the fitted outer radii minus `width`, each at least 0. Under an opaque border, the fill of a round box ends in the middle of the border, as Blink's `kBackgroundBleedShrinkBackground` does.
 - Icons: the path of an octicon becomes lines at its device size, with the same steps as a glyph. An arc in it is one conic for each 120°, as in Skia's `SkPathBuilder::arcTo`.
 - Clipped fills: the fill's mask and the clip's mask cover the fill's device bounds, and each pixel takes `(a*b + 127) / 255` of both.
@@ -497,7 +498,7 @@ In the box of each of the 36 tables in the captures, plus 1 px on each side, at 
 
 The captures hold 194 pieces of link underlines. In the box of each piece plus 1 px on each side, at most 5 % of the device pixels differ by more than 8 levels; the worst is 3.33 % (light-390/m08-links).
 
-The 48 drawn images in the image captures each have the box Chromium gives them, within 0.5 px per edge. In each image box, at most 2 % of the device pixels differ by more than 8 levels; the worst is 1.69 % (light-800/i10-emoji-image#0). Chromium samples a scaled image from the half-size level that still covers the drawn size, bilinearly, and sosie keeps that level, within the 64 MiB a render retains.
+The 48 drawn images in the image captures each have the box Chromium gives them, within 0.5 px per edge. In each image box, at most 0.5 % of the device pixels differ by more than 8 levels; the worst is 0.32 % (light-800/i10-emoji-image). Chromium samples a scaled image from the half-size level that still covers the drawn size, and sosie keeps that level, within the 64 MiB a render retains.
 
 The masks leave the copy buttons out of these ratios, so the same PNGs give each button a check of its own. The 68 copy buttons in the captures each have the box Chromium gives them, within 0.5 px per edge. In each button's box plus 1 px on each side, every device pixel is within 8 levels.
 

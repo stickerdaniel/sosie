@@ -7,6 +7,7 @@ mod encode;
 mod glyph;
 mod images;
 mod png_stream;
+mod sampler;
 mod shapes;
 mod svg;
 
@@ -418,32 +419,26 @@ impl Renderer<'_> {
         else {
             return;
         };
-        let (sx, sy) = (bitmap.width as f32 / dev.w, bitmap.height as f32 / dev.h);
-        let pw = self.pm.width as i64;
+        let axis = |from: f32, length: f32, texels: u32| {
+            sampler::Axis::new(from, length / texels as f32, texels, texels)
+        };
+        let across = axis(dev.x - r.left, dev.w, bitmap.width).across(r.w);
+        let down = axis(dev.y - r.top, dev.h, bitmap.height).down(r.h);
         let (xs, ys) = self.clip.visible(r.left as i64, r.w, r.top as i64, r.h);
-        for y in ys {
-            let py = r.top as i64 + y;
-            let fy = (py as f32 + 0.5 - dev.y) * sy - 0.5;
-            if py as f32 + 0.5 < dev.y || py as f32 + 0.5 > dev.y + dev.h {
-                continue;
-            }
-            for x in xs.clone() {
-                let px = r.left as i64 + x;
-                if px as f32 + 0.5 < dev.x || px as f32 + 0.5 > dev.x + dev.w {
-                    continue;
-                }
-                let c = cov[(y * r.w as i64 + x) as usize] as u32;
+        for ty in down.iter().filter(|t| ys.contains(&i64::from(t.pixel))) {
+            for tx in across.iter().filter(|t| xs.contains(&i64::from(t.pixel))) {
+                let c = u32::from(cov[(ty.pixel * r.w + tx.pixel) as usize]);
                 if c == 0 {
                     continue;
                 }
-                let fx = (px as f32 + 0.5 - dev.x) * sx - 0.5;
-                let s = images::sample(bitmap, fx, fy);
-                let a = (s[3] * c + 127) / 255;
-                let i = ((py * pw + px) * 4) as usize;
-                let inv = 255 - a;
-                for (dst, &channel) in self.pm.rgba[i..i + 3].iter_mut().zip(&s[..3]) {
-                    let src = (channel * c + 127) / 255;
-                    *dst = (src + (*dst as u32 * inv + 127) / 255).min(255) as u8;
+                let src = sampler::mix(bitmap, *tx, *ty).map(u32::from);
+                let hidden = 0xffff - src[3] * (c + 1);
+                let behind = (hidden + (hidden >> 8)) >> 8;
+                let x = r.left as i64 + i64::from(tx.pixel);
+                let y = r.top as i64 + i64::from(ty.pixel);
+                let i = ((y * i64::from(self.pm.width) + x) * 4) as usize;
+                for (dst, src) in self.pm.rgba[i..i + 3].iter_mut().zip(src) {
+                    *dst = ((src * (c + 1) + u32::from(*dst) * behind) >> 8).min(255) as u8;
                 }
             }
         }

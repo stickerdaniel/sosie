@@ -23,6 +23,8 @@ const CHECKBOX_PAINT: f64 = 0.1;
 const MIN_CHECKBOXES: usize = 200;
 const EMOJI_PAINT: f64 = 0.0;
 const MIN_EMOJI: usize = 60;
+const TABLE_PAINT: f64 = 0.001;
+const MIN_TABLES: usize = 36;
 const UNDERLINE_PAINT: f64 = 0.05;
 const MIN_UNDERLINES: usize = 190;
 const IMAGE_PAINT: f64 = 0.02;
@@ -526,6 +528,7 @@ fn page_fixtures_within_the_gates() {
     let mut captures = Vec::new();
     let mut checkbox_paint = Paint::new("checkbox", CHECKBOX_PAINT);
     let mut emoji_paint = Paint::new("emoji", EMOJI_PAINT);
+    let mut table_paint = Paint::new("table", TABLE_PAINT);
     let mut underline_paint = Paint::new("underline", UNDERLINE_PAINT);
     let mut image_paint = Paint::new("image", IMAGE_PAINT);
     let mut button_paint = Paint::new("copy button", COPY_BUTTON_PAINT);
@@ -722,6 +725,9 @@ fn page_fixtures_within_the_gates() {
             for t in &cap.tasks {
                 checkbox_paint.add(&key, paint(area(&t.rect), STRICT_TOLERANCE));
             }
+            for b in cap.blocks.iter().filter(|b| b.tag == "table") {
+                table_paint.add(&key, paint(area(&b.rect), TOLERANCE));
+            }
             let accent = match theme(variant) {
                 Theme::Light => Rgba::rgb(9, 105, 218),
                 Theme::Dark => Rgba::rgb(68, 147, 248),
@@ -804,6 +810,7 @@ fn page_fixtures_within_the_gates() {
     assert_eq!(captures.len(), PARITY_FIXTURES * VARIANTS.len());
     checkbox_paint.check(MIN_CHECKBOXES);
     emoji_paint.check(MIN_EMOJI);
+    table_paint.check(MIN_TABLES);
     underline_paint.check(MIN_UNDERLINES);
     button_paint.check(COPY_BUTTONS);
     image_paint.check(MIN_IMAGES);

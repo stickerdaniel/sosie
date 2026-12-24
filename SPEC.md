@@ -471,7 +471,7 @@ The gate covers all 480 captures of `goldens-1` (240 authored cases, light and d
 | --- | --- | --- | --- | --- |
 | sans-prose | 144 | 0.0368 / 1.6594 % | 0.0303 / 3.4344 % | 0.2435 % (set-1/sans-prose-dark-bi1) |
 | mono-code | 144 | 0.0170 / 2.3784 % | 0.0132 / 3.3937 % | 0.1117 % (set-1/mono-code-dark-23) |
-| emoji | 96 | 0.0512 / 1.1916 % | 0.0596 / 1.8032 % | 0.2218 % (set-1/emoji-light-6) |
+| emoji | 96 | 0.0079 / 0.5787 % | 0.0052 / 1.2249 % | 0.0762 % (set-1/emoji-dark-5) |
 | borders-fills | 96 | 0.0849 / 0.2163 % | 0.0913 / 0.1832 % | 0.4464 % (set-1/fills-dark-0) |
 
 Text captures: 384. Fill captures: 96. No capture exceeds B. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
@@ -482,14 +482,16 @@ The 116 parity fixtures in 4 variants give 464 captures. A capture passes when i
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 232 | 0.0245 / 0.6671 % | 0.4666 % (dark-390/m47-link-code) |
-| light | 232 | 0.0214 / 1.2554 % | 0.4666 % (light-390/m47-link-code) |
+| dark | 232 | 0.0142 / 0.6218 % | 0.4119 % (dark-390/i06-raw-width) |
+| light | 232 | 0.0109 / 1.2099 % | 0.4119 % (light-390/i06-raw-width) |
 
 All 464 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
 The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 10 % of the device pixels differ by more than 2 levels; the worst is 9.44 % (dark-800/k06-task-formatted).
 
 In the box of each emoji in the captures, plus 1 px on each side, every device pixel is within 8 levels.
+
+In the box of each of the 36 tables in the captures, plus 1 px on each side, at most 0.1 % of the device pixels differ by more than 8 levels.
 
 The captures hold 194 pieces of link underlines. In the box of each piece plus 1 px on each side, at most 5 % of the device pixels differ by more than 8 levels; the worst is 3.33 % (light-390/m08-links).
 
@@ -503,10 +505,10 @@ The 54 comments in 4 variants give 216 captures. Each runs twice, once with the 
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 108 | 0.0219 / 0.5416 % | 0.0919 % (dark-390/m11-emoji-codes) |
-| posted light | 108 | 0.0157 / 0.8971 % | 0.0927 % (light-390/m12-emoji-typed) |
-| markdown-endpoint dark | 108 | 0.0219 / 0.5416 % | 0.0919 % (dark-390/m11-emoji-codes) |
-| markdown-endpoint light | 108 | 0.0157 / 0.8971 % | 0.0927 % (light-390/m12-emoji-typed) |
+| posted dark | 108 | 0.0182 / 0.5096 % | 0.0508 % (dark-390/m21-nested-ul) |
+| posted light | 108 | 0.0118 / 0.8644 % | 0.0437 % (light-390/m21-nested-ul) |
+| markdown-endpoint dark | 108 | 0.0182 / 0.5096 % | 0.0508 % (dark-390/m21-nested-ul) |
+| markdown-endpoint light | 108 | 0.0118 / 0.8644 % | 0.0437 % (light-390/m21-nested-ul) |
 
 All 432 captures pass every geometry gate. The largest masked share is 3.02 %. The copy button check of the Markdown pages covers the 28 buttons of these captures from both origins; the worst is 0.41 % (markdown-endpoint/light-800/m37-go#0). The review captures have no mask over the copy button of `r4-fenced-body`, so its pixels count in the review pools.
 
@@ -516,14 +518,14 @@ The 51 parity threads and the 3 whole reviews whose threads are all in the parit
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.0182 / 0.6661 % | 0.0498 % (dark-390/r2-hunk-start) |
-| posted thread light | 102 | 0.0096 / 0.8230 % | 0.0430 % (light-390/r2-hunk-start) |
-| posted review dark | 6 | 0.0178 / 0.5909 % | 0.0268 % (dark-390/review-6151527002) |
-| posted review light | 6 | 0.0108 / 0.7345 % | 0.0184 % (light-390/review-6151527002) |
-| markdown-endpoint thread dark | 102 | 0.0182 / 0.6661 % | 0.0498 % (dark-390/r2-hunk-start) |
-| markdown-endpoint thread light | 102 | 0.0096 / 0.8230 % | 0.0430 % (light-390/r2-hunk-start) |
-| markdown-endpoint review dark | 6 | 0.0178 / 0.5909 % | 0.0268 % (dark-390/review-6151527002) |
-| markdown-endpoint review light | 6 | 0.0108 / 0.7345 % | 0.0184 % (light-390/review-6151527002) |
+| posted thread dark | 102 | 0.0181 / 0.6660 % | 0.0498 % (dark-390/r2-hunk-start) |
+| posted thread light | 102 | 0.0094 / 0.8229 % | 0.0430 % (light-390/r2-hunk-start) |
+| posted review dark | 6 | 0.0176 / 0.5907 % | 0.0268 % (dark-390/review-6151527002) |
+| posted review light | 6 | 0.0107 / 0.7343 % | 0.0184 % (light-390/review-6151527002) |
+| markdown-endpoint thread dark | 102 | 0.0181 / 0.6660 % | 0.0498 % (dark-390/r2-hunk-start) |
+| markdown-endpoint thread light | 102 | 0.0094 / 0.8229 % | 0.0430 % (light-390/r2-hunk-start) |
+| markdown-endpoint review dark | 6 | 0.0176 / 0.5907 % | 0.0268 % (dark-390/review-6151527002) |
+| markdown-endpoint review light | 6 | 0.0107 / 0.7343 % | 0.0184 % (light-390/review-6151527002) |
 
 `review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.03 to 0.65 % (`r1-deletion`), 0.00 to 2.55 % (`r1-wrap`) and 0.00 to 2.71 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.01 to 0.32 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
 
@@ -531,14 +533,14 @@ Pull request 18 has its own pools, so its captures leave the pools of pull reque
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.0167 / 0.6920 % | 0.0176 % (dark-800/t2-task-loose) |
-| posted thread light | 4 | 0.0044 / 1.1071 % | 0.0053 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.0291 / 0.6872 % | 0.0431 % (dark-390/review-6199623565) |
-| posted review light | 2 | 0.0206 / 1.1028 % | 0.0332 % (light-390/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.0167 / 0.6920 % | 0.0176 % (dark-800/t2-task-loose) |
-| markdown-endpoint thread light | 4 | 0.0044 / 1.1071 % | 0.0053 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.0291 / 0.6872 % | 0.0431 % (dark-390/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.0206 / 1.1028 % | 0.0332 % (light-390/review-6199623565) |
+| posted thread dark | 4 | 0.0164 / 0.6292 % | 0.0175 % (dark-800/t2-task-loose) |
+| posted thread light | 4 | 0.0044 / 1.0382 % | 0.0053 % (light-390/t1-task-thread) |
+| posted review dark | 2 | 0.0285 / 0.6097 % | 0.0425 % (dark-390/review-6199623565) |
+| posted review light | 2 | 0.0206 / 1.0162 % | 0.0332 % (light-390/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.0164 / 0.6292 % | 0.0175 % (dark-800/t2-task-loose) |
+| markdown-endpoint thread light | 4 | 0.0044 / 1.0382 % | 0.0053 % (light-390/t1-task-thread) |
+| markdown-endpoint review dark | 2 | 0.0285 / 0.6097 % | 0.0425 % (dark-390/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.0206 / 1.0162 % | 0.0332 % (light-390/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

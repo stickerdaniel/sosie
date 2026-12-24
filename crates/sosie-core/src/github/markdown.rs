@@ -2609,12 +2609,12 @@ impl<'a> Engine<'a> {
                 }));
             }
         }
-        let clip = (inner + outer > avail).then_some(Rect {
+        let clip = (inner + outer > avail).then_some(self.snapped(Rect {
             x,
             y: top,
             w,
             h: height,
-        });
+        }));
         if let Some(c) = clip {
             under = under.into_iter().map(|i| clip_fill(i, c)).collect();
         }

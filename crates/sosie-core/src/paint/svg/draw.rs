@@ -636,7 +636,7 @@ impl<'a> Renderer<'a> {
             "polyline" | "polygon" => {
                 path::poly(&style::numbers(self.attr(id, "points")?)?, tag == "polygon")
             }
-            "path" => path::parse(self.attr(id, "d")?),
+            "path" => path::parse(self.attr(id, "d")?, None),
             _ => None,
         }
     }

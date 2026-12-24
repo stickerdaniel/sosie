@@ -1570,6 +1570,7 @@ impl<'a> Engine<'a> {
             icon / OCTICON_BOX,
             x,
             self.snap(top + (height - icon) / 2.0),
+            self.dpr,
         );
         self.items.push(Item::Polygons {
             polygons,
@@ -2076,27 +2077,22 @@ impl<'a> Engine<'a> {
         self.items.push(Item::ClipText { rect: Some(shown) });
         let border = COPY_BUTTON_BORDER * s;
         let radius = COPY_BUTTON_RADIUS * s;
-        let inner = Rect {
-            x: rect.x + border,
-            y: rect.y + border,
-            w: rect.w - 2.0 * border,
-            h: rect.h - 2.0 * border,
+        let shape = Shape {
+            rect,
+            radii: Radii::all(radius),
         };
-        for (rect, radius, color) in [
-            (rect, radius, self.pal.button_border),
-            (inner, radius - border, self.pal.button),
-        ] {
-            self.items.push(Item::Fill {
-                shape: Shape {
-                    rect,
-                    radii: Radii::all(radius),
-                },
-                color,
-            });
-        }
+        self.items.push(Item::Fill {
+            shape: shape.under_border(border, self.pal.button_border),
+            color: self.pal.button,
+        });
+        self.items.push(Item::Border {
+            shape,
+            width: border,
+            color: self.pal.button_border,
+        });
         let inset = COPY_BUTTON_ICON_INSET * s;
         self.items.push(Item::Polygons {
-            polygons: octicon::polygons(octicon::COPY, s, rect.x + inset, rect.y + inset),
+            polygons: octicon::polygons(octicon::COPY, s, rect.x + inset, rect.y + inset, self.dpr),
             color: self.pal.muted,
         });
         self.items.push(Item::ClipText { rect: None });
@@ -4171,7 +4167,13 @@ impl<'a> Engine<'a> {
                         h: b.height,
                     });
                     self.items.extend(icon.paths.iter().map(|d| Item::Polygons {
-                        polygons: octicon::polygons(d, rect.w / OCTICON_BOX, rect.x, rect.y),
+                        polygons: octicon::polygons(
+                            d,
+                            rect.w / OCTICON_BOX,
+                            rect.x,
+                            rect.y,
+                            self.dpr,
+                        ),
                         color: icon.color,
                     }));
                     continue;
@@ -4670,7 +4672,8 @@ impl<'a> Engine<'a> {
             h: side,
         };
         let checked = self.tree.attr(input, "checked").is_some();
-        self.items.extend(checkbox::primer(rect, checked, self.pal));
+        self.items
+            .extend(checkbox::primer(rect, checked, self.pal, self.dpr));
         self.geometry.checkboxes.push(Checkbox { rect, checked });
         self.task_nested(&nested, ctx, inner, (base, edge), top + height)
     }

@@ -22,6 +22,7 @@ use crate::limits::LimitError;
 use crate::paint::{decode_image, Bitmap};
 use crate::text::{Inline, OverflowWrap, TextStyle, WhiteSpace, WordBreak};
 use std::sync::Arc;
+use tiny_skia::Transform;
 
 pub const VERIFIED_THREADS: usize = 10;
 
@@ -286,28 +287,19 @@ fn painter<'a>(fonts: &'a Fonts, opts: &Options) -> Painter<'a> {
     }
 }
 
-fn fill(p: &mut Painter<'_>, r: Rect, radii: Radii, color: Rgba) {
-    let rect = p.rect(r);
-    p.items.push(Item::Fill {
-        shape: Shape { rect, radii },
-        color,
-    });
-}
-
 fn icon(p: &mut Painter<'_>, d: &str, x: f32, y: f32, color: Rgba) {
-    let polygons = octicon::polygons(d, 1.0, x, p.snap(y + p.origin));
+    let polygons = octicon::polygons(d, 1.0, x, p.snap(y + p.origin), p.dpr);
     p.items.push(Item::Polygons { polygons, color });
 }
 
 fn arrow(p: &mut Painter<'_>, collapsed: bool, x: f32, y: f32, color: Rgba) {
     let y = p.snap(y + p.origin);
-    let mut polygons = octicon::polygons(octicon::CHEVRON_RIGHT, 1.0, x, y);
-    if !collapsed {
-        let [cx, cy] = [x + ICON / 2.0, y + ICON / 2.0];
-        for point in polygons.iter_mut().flatten() {
-            *point = [cx + cy - point[1], cy - cx + point[0]];
-        }
-    }
+    let place = if collapsed {
+        Transform::from_translate(x, y)
+    } else {
+        Transform::from_row(0.0, 1.0, -1.0, 0.0, x + ICON, y)
+    };
+    let polygons = crate::paint::icon(octicon::CHEVRON_RIGHT, place, p.dpr);
     p.items.push(Item::Polygons { polygons, color });
 }
 
@@ -1417,19 +1409,16 @@ pub fn render_review(
         w: BADGE,
         h: BADGE,
     };
-    let inset = BADGE_BORDER / 2.0;
-    let back = Rect {
-        x: badge.x + inset,
-        y: badge.y + inset,
-        w: BADGE - BADGE_BORDER,
-        h: BADGE - BADGE_BORDER,
+    let shape = Shape {
+        rect: p.rect(badge),
+        radii: Radii::all(BADGE / 2.0),
     };
-    fill(&mut p, back, Radii::all(BADGE / 2.0 - inset), badge_bg);
+    p.items.push(Item::Fill {
+        shape: shape.under_border(BADGE_BORDER, ctx.pal.background),
+        color: badge_bg,
+    });
     p.items.push(Item::Border {
-        shape: Shape {
-            rect: p.rect(badge),
-            radii: Radii::all(BADGE / 2.0),
-        },
+        shape,
         width: BADGE_BORDER,
         color: ctx.pal.background,
     });

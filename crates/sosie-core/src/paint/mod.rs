@@ -18,9 +18,10 @@ pub use encode::{encode, encode_png, EncodeError, Format, WEBP_MAX_SIDE};
 pub(crate) use glyph::intercept;
 pub use images::{decode as decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 pub(crate) use images::{media_info, mip_size, MediaInfo};
+pub(crate) use shapes::icon;
 use std::fmt;
 pub(crate) use svg::{is_svg, render as render_svg, Intrinsic, Svg, BYTE_WORK as SVG_BYTE_WORK};
-use tiny_skia::{FillRule, Path, PathBuilder};
+use tiny_skia::{FillRule, Path};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pixmap {
@@ -465,15 +466,7 @@ impl Renderer<'_> {
             },
             radii: fitted.map(|v| (v - bw).max(0.0)),
         };
-        let Some(o) = shapes::path(&outer) else {
-            return;
-        };
-        let mut pb = PathBuilder::new();
-        pb.push_path(&o);
-        if let Some(i) = shapes::path(&inner) {
-            pb.push_path(&i);
-        }
-        if let Some(ring) = pb.finish() {
+        if let Some(ring) = shapes::ring(&outer, &inner) {
             self.fill(&ring, color, FillRule::EvenOdd);
         }
     }
@@ -490,16 +483,26 @@ impl Renderer<'_> {
             return;
         }
         let d = self.dpr;
-        let outer = shapes::scale_rect(rect, d);
+        let bw = width * d;
         let r = right_radius * d;
-        let fitted = shapes::scale_radii(outer.w, outer.h, Radii::corners(0.0, r, r, 0.0));
+        let rect = shapes::scale_rect(rect, d);
+        let radii = shapes::scale_radii(rect.w, rect.h, Radii::corners(0.0, r, r, 0.0));
+        let inner = Shape {
+            rect: Rect {
+                y: rect.y + bw,
+                w: rect.w - bw,
+                h: rect.h - 2.0 * bw,
+                ..rect
+            },
+            radii: radii.map(|v| (v - bw).max(0.0)),
+        };
         let (Some(ring), Some(c)) = (
-            shapes::open_left_ring(outer, fitted.tr, fitted.br, width * d),
+            shapes::ring(&Shape { rect, radii }, &inner),
             shapes::path(&scale_shape(clip, d)),
         ) else {
             return;
         };
-        self.clipped_fill(&ring, &c, FillRule::Winding, color, |_, _| true);
+        self.clipped_fill(&ring, &c, FillRule::EvenOdd, color, |_, _| true);
     }
 
     fn hatch(&mut self, shape: &Shape, clip: &Shape, color: Rgba, stripe: f32, period: f32) {

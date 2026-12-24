@@ -1,13 +1,13 @@
-use super::octicon;
 use super::rules::{self, Palette};
 use crate::chart::Theme;
 use crate::color::Rgba;
 use crate::display::{Item, Radii, Rect, Shape};
+use tiny_skia::Transform;
 
 const PRIMER_CHECK: &str = "M11.78.22a.75.75 0 0 1 0 1.061L4.52 8.541a.75.75 0 0 1-1.062 0L.202 5.285a.75.75 0 0 1 1.061-1.061l2.725 2.723L10.718.22a.75.75 0 0 1 1.062 0";
 const PRIMER_CHECK_BOX: [f32; 2] = [12.0, 9.0];
 
-pub(crate) fn primer(rect: Rect, checked: bool, pal: &Palette) -> Vec<Item> {
+pub(crate) fn primer(rect: Rect, checked: bool, pal: &Palette, dpr: f32) -> Vec<Item> {
     let shape = Shape {
         rect,
         radii: Radii::all(rules::TASK_CHECKBOX_RADIUS),
@@ -16,7 +16,7 @@ pub(crate) fn primer(rect: Rect, checked: bool, pal: &Palette) -> Vec<Item> {
     if !checked {
         return vec![
             Item::Fill {
-                shape,
+                shape: shape.under_border(border, pal.task_unchecked_border),
                 color: pal.task_unchecked,
             },
             Item::Border {
@@ -32,18 +32,21 @@ pub(crate) fn primer(rect: Rect, checked: bool, pal: &Palette) -> Vec<Item> {
     let whole = |at: f32, size: f32| (at.round(), (at.round() + size).round() - at.round());
     let (left, wide) = whole((rect.w - mask_w) / 2.0, mask_w);
     let (top, high) = whole((rect.h - mask_h) / 2.0, mask_h);
-    let mut check = octicon::polygons(PRIMER_CHECK, 1.0, 0.0, 0.0);
-    for [x, y] in check.iter_mut().flatten() {
-        *x = rect.x + left + *x * wide / box_w;
-        *y = rect.y + top + *y * high / box_h;
-    }
+    let place = Transform::from_row(
+        wide / box_w,
+        0.0,
+        0.0,
+        high / box_h,
+        rect.x + left,
+        rect.y + top,
+    );
     vec![
         Item::Fill {
             shape,
             color: pal.task_checked,
         },
         Item::Polygons {
-            polygons: check,
+            polygons: crate::paint::icon(PRIMER_CHECK, place, dpr),
             color: pal.task_check,
         },
     ]

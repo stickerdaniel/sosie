@@ -9,6 +9,7 @@ use super::images::{Bitmap, ImageError};
 use crate::fonts::Fonts;
 use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
+pub(super) use path::parse as path;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 pub(crate) const MAX_ELEMENTS: usize = 100_000;

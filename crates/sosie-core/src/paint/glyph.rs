@@ -122,7 +122,7 @@ pub(crate) fn outline_path(face: &Face, style: Synthetic, glyph: u32, size: f32)
 
 fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
     match contours(face, style, glyph, size, scale) {
-        Some(path) => curve::flatten(&path),
+        Some(path) => curve::flatten(&path, curve::convex(&path)),
         None if glyph == 0 => synthetic_notdef(&face.font_ref(), size),
         None => None,
     }

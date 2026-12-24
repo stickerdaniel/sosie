@@ -272,7 +272,7 @@ pub fn paint_case(fonts: &Fonts, c: &PaintCase) -> (DisplayList, f32) {
                 radii: Radii::all(b.r),
             };
             list.push(Item::Fill {
-                shape,
+                shape: shape.under_border(b.bw, hex(&b.border)),
                 color: hex(&b.fill),
             });
             if b.bw > 0.0 {

@@ -1,9 +1,13 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
+use super::{curve, svg};
 use crate::display::{Corner, Radii, Rect, Shape};
-use tiny_skia::{Path, PathBuilder, Rect as SkRect};
+use std::f32::consts::FRAC_1_SQRT_2;
+use tiny_skia::{Path, PathBuilder, PathSegment, Rect as SkRect, Transform};
 
 pub(crate) const KAPPA: f32 = 0.552_284_8;
+const CONIC_TOLERANCE: f32 = 0.25;
+const MAX_LEVEL: u32 = 5;
 
 pub(crate) fn scale_radii(w: f32, h: f32, r: Radii) -> Radii {
     let r = r.map(|v| v.max(0.0));
@@ -19,50 +23,41 @@ pub(crate) fn scale_radii(w: f32, h: f32, r: Radii) -> Radii {
     r.map(|v| v * f)
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Contour {
+    Filled,
+    Ring,
+    Stroked,
+}
+
 pub(crate) fn path(shape: &Shape) -> Option<Path> {
+    contour(shape, Contour::Filled)
+}
+
+fn contour(shape: &Shape, kind: Contour) -> Option<Path> {
     let rect = shape.rect;
     if !rect.w.is_finite() || !rect.h.is_finite() || rect.w <= 0.0 || rect.h <= 0.0 {
         return None;
     }
-    round_rect(rect, scale_radii(rect.w, rect.h, shape.radii))
+    round_rect(rect, scale_radii(rect.w, rect.h, shape.radii), kind)
 }
 
-pub(crate) fn open_left_ring(r: Rect, tr: Corner, br: Corner, width: f32) -> Option<Path> {
-    if !r.w.is_finite() || !r.h.is_finite() || r.w <= 0.0 || r.h <= 0.0 {
-        return None;
-    }
-    let (l, t, rr, b) = (r.x, r.y, r.x + r.w, r.y + r.h);
-    let (it, ib, irr) = (t + width, b - width, rr - width);
-    if irr <= l || ib <= it {
-        return round_rect(
-            r,
-            Radii {
-                tr,
-                br,
-                ..Radii::default()
-            },
-        );
-    }
-    let inset = |c: Corner| c.map(|v| (v - width).max(0.0));
-    let (itr, ibr) = (inset(tr), inset(br));
+pub(crate) fn ring(outer: &Shape, inner: &Shape) -> Option<Path> {
+    let width = inner.rect.x - outer.rect.x;
+    let Radii { tl, tr, br, bl } = outer.radii;
+    let stroked = [tl, tr, br, bl]
+        .iter()
+        .all(|c| c.x == c.y && (c.x == 0.0 || c.x >= width));
+    let kind = if stroked {
+        Contour::Stroked
+    } else {
+        Contour::Ring
+    };
     let mut p = PathBuilder::new();
-    p.move_to(l, t);
-    top_right(&mut p, rr, t, tr);
-    bottom_right(&mut p, rr, b, br);
-    p.line_to(l, b);
-    p.line_to(l, ib);
-    p.line_to(irr - ibr.x, ib);
-    if round(ibr) {
-        let (kx, ky) = (ibr.x * KAPPA, ibr.y * KAPPA);
-        p.cubic_to(irr - ibr.x + kx, ib, irr, ib - ibr.y + ky, irr, ib - ibr.y);
+    p.push_path(&contour(outer, kind)?);
+    if let Some(inner) = contour(inner, kind) {
+        p.push_path(&inner);
     }
-    p.line_to(irr, it + itr.y);
-    if round(itr) {
-        let (kx, ky) = (itr.x * KAPPA, itr.y * KAPPA);
-        p.cubic_to(irr, it + itr.y - ky, irr - itr.x + kx, it, irr - itr.x, it);
-    }
-    p.line_to(l, it);
-    p.close();
     p.finish()
 }
 
@@ -78,19 +73,59 @@ fn square(c: Corner) -> Corner {
     }
 }
 
-fn top_right(p: &mut PathBuilder, rr: f32, t: f32, c: Corner) {
-    p.line_to(rr - c.x, t);
-    if round(c) {
-        let (kx, ky) = (c.x * KAPPA, c.y * KAPPA);
-        p.cubic_to(rr - c.x + kx, t, rr, t + c.y - ky, rr, t + c.y);
-    }
+#[derive(Clone, Copy)]
+pub(super) struct Conic {
+    pub points: [(f32, f32); 3],
+    pub weight: f32,
 }
 
-fn bottom_right(p: &mut PathBuilder, rr: f32, b: f32, c: Corner) {
-    p.line_to(rr, b - c.y);
-    if round(c) {
-        let (kx, ky) = (c.x * KAPPA, c.y * KAPPA);
-        p.cubic_to(rr, b - c.y + ky, rr - c.x + kx, b, rr - c.x, b);
+impl Conic {
+    fn miss(&self) -> f32 {
+        let [a, b, c] = self.points;
+        let bend = (self.weight - 1.0) / (4.0 * (1.0 + self.weight));
+        let (x, y) = (a.0 - 2.0 * b.0 + c.0, a.1 - 2.0 * b.1 + c.1);
+        bend.abs() * (x * x + y * y).sqrt()
+    }
+
+    fn halves(self) -> [Conic; 2] {
+        let ([a, b, c], w) = (self.points, self.weight);
+        let sum = |a: (f32, f32), b: (f32, f32), k: f32| ((a.0 + b.0) * k, (a.1 + b.1) * k);
+        let (b, k) = ((b.0 * w, b.1 * w), 1.0 / (1.0 + w));
+        let (left, right) = (sum(a, b, k), sum(b, c, k));
+        let middle = sum(left, right, 0.5);
+        let weight = (0.5 + w * 0.5).sqrt();
+        [[a, left, middle], [middle, right, c]].map(|points| Conic { points, weight })
+    }
+
+    pub fn fill(self, p: &mut PathBuilder, scale: f32) {
+        let mut miss = self.miss() * scale;
+        let mut level = 0;
+        while miss > CONIC_TOLERANCE && level < MAX_LEVEL {
+            miss *= 0.25;
+            level += 1;
+        }
+        self.split(p, level);
+    }
+
+    fn split(self, p: &mut PathBuilder, level: u32) {
+        if level == 0 {
+            let [_, b, c] = self.points;
+            p.quad_to(b.0, b.1, c.0, c.1);
+        } else {
+            for half in self.halves() {
+                half.split(p, level - 1);
+            }
+        }
+    }
+
+    fn stroke(self, p: &mut PathBuilder, level: u32) {
+        if level == 0 || self.miss() <= CONIC_TOLERANCE {
+            self.split(p, 0);
+        } else {
+            for half in self.halves() {
+                half.stroke(p, level - 1);
+            }
+        }
     }
 }
 
@@ -101,6 +136,26 @@ pub(crate) fn scale_rect(r: Rect, dpr: f32) -> Rect {
         w: r.w * dpr,
         h: r.h * dpr,
     }
+}
+
+pub(crate) fn icon(d: &str, place: Transform, dpr: f32) -> Vec<Vec<[f32; 2]>> {
+    let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
+    let place = place.post_scale(dpr, dpr);
+    let scale = (place.sx * place.sy - place.kx * place.ky).abs().sqrt();
+    let path = svg::path(d, Some(scale)).and_then(|p| p.transform(place));
+    let lines = path.and_then(|p| curve::flatten(&p, curve::convex(&p)));
+    for segment in lines.iter().flat_map(Path::segments) {
+        match segment {
+            PathSegment::MoveTo(p) => out.push(vec![[p.x / dpr, p.y / dpr]]),
+            PathSegment::LineTo(p) => {
+                if let Some(contour) = out.last_mut() {
+                    contour.push([p.x / dpr, p.y / dpr]);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 pub(crate) fn polygons(polygons: &[Vec<[f32; 2]>], dpr: f32) -> Option<Path> {
@@ -114,14 +169,14 @@ pub(crate) fn polygons(polygons: &[Vec<[f32; 2]>], dpr: f32) -> Option<Path> {
         }
         p.close();
     }
-    p.finish()
+    curve::flatten(&p.finish()?, true)
 }
 
 pub(crate) fn rect_path(r: Rect) -> Option<Path> {
     SkRect::from_xywh(r.x, r.y, r.w, r.h).map(PathBuilder::from_rect)
 }
 
-fn round_rect(r: Rect, radii: Radii) -> Option<Path> {
+fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Path> {
     let radii = Radii {
         tl: square(radii.tl),
         tr: square(radii.tr),
@@ -132,21 +187,27 @@ fn round_rect(r: Rect, radii: Radii) -> Option<Path> {
         return rect_path(r);
     }
     let (l, t, rr, b) = (r.x, r.y, r.x + r.w, r.y + r.h);
-    let (tl, bl) = (radii.tl, radii.bl);
+    let Radii { tl, tr, br, bl } = radii;
     let mut p = PathBuilder::new();
     p.move_to(l + tl.x, t);
-    top_right(&mut p, rr, t, radii.tr);
-    bottom_right(&mut p, rr, b, radii.br);
-    p.line_to(l + bl.x, b);
-    if round(bl) {
-        let (kx, ky) = (bl.x * KAPPA, bl.y * KAPPA);
-        p.cubic_to(l + bl.x - kx, b, l, b - bl.y + ky, l, b - bl.y);
-    }
-    p.line_to(l, t + tl.y);
-    if round(tl) {
-        let (kx, ky) = (tl.x * KAPPA, tl.y * KAPPA);
-        p.cubic_to(l, t + tl.y - ky, l + tl.x - kx, t, l + tl.x, t);
+    for [from, corner, to] in [
+        [(rr - tr.x, t), (rr, t), (rr, t + tr.y)],
+        [(rr, b - br.y), (rr, b), (rr - br.x, b)],
+        [(l + bl.x, b), (l, b), (l, b - bl.y)],
+        [(l, t + tl.y), (l, t), (l + tl.x, t)],
+    ] {
+        p.line_to(from.0, from.1);
+        if from != to {
+            let arc = Conic {
+                points: [from, corner, to],
+                weight: FRAC_1_SQRT_2,
+            };
+            match kind {
+                Contour::Stroked => arc.stroke(&mut p, MAX_LEVEL),
+                _ => arc.fill(&mut p, 1.0),
+            }
+        }
     }
     p.close();
-    p.finish()
+    curve::flatten(&p.finish()?, kind == Contour::Filled)
 }

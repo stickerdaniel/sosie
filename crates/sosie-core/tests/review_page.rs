@@ -32,7 +32,7 @@ const STRONG: u8 = 32;
 const STRAY: usize = 16;
 const BUTTON: &str = "View reviewed changes";
 const BADGES: [f32; 3] = [160.0, 44.0, 37.0];
-const MARKER: [f32; 2] = [100.0, 20.0];
+const CELLS: f32 = 120.0;
 const ARROW: f32 = 14.0;
 const ICON: f32 = 16.0;
 const PAST_RADIUS: [i32; 4] = [7, 11, 14, 20];
@@ -1092,18 +1092,18 @@ fn review_pages_within_the_gates() {
                 let rounded = rounded_boxes(&list);
                 boxes += rounded.len();
                 geometry.extend(wrong_bottom_corners(&pm.rgba, &expected, w, &rounded));
-                let markers = g.threads.iter().flat_map(|t| &t.rows).map(|r| Rect {
-                    x: r.x + MARKER[0],
-                    w: MARKER[1],
-                    ..*r
-                });
+                let cells = g
+                    .threads
+                    .iter()
+                    .flat_map(|t| &t.rows)
+                    .map(|r| Rect { w: CELLS, ..*r });
                 let arrows = g.threads.iter().map(|t| Rect {
                     x: t.header.x + ARROW,
                     y: t.header.y + ARROW,
                     w: ICON,
                     h: ICON,
                 });
-                for part in markers.chain(arrows) {
+                for part in cells.chain(arrows) {
                     let off = pixels_off(&pm.rgba, &expected, w, part, STRONG);
                     if off > 0 {
                         geometry.push(format!("{off} strong pixels in the part at {part:?}"));

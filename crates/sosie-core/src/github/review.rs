@@ -860,11 +860,7 @@ impl Ctx<'_> {
                         _ => &muted_num,
                     };
                     let num = p.text(&number, num_style.clone(), num_style.clone())?;
-                    let nx = if row.kind == RowKind::Hunk {
-                        cell + (NUM_WIDTH - num.width) / 2.0
-                    } else {
-                        cell + NUM_WIDTH - NUM_PADDING - num.width
-                    };
+                    let nx = cell + NUM_WIDTH - NUM_PADDING - num.width;
                     p.paint_text(&num, nx, text_top, None);
                 }
                 let marker = match row.kind {

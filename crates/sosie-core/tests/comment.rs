@@ -17,6 +17,8 @@ const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const MIN_COMMENTS: usize = 30;
 const MIN_PULL_COMMENTS: usize = 8;
 const COPY_BUTTONS: usize = 2 * 28;
+const TIME_PAINT: f64 = 0.02;
+const UNDER_TIME: f32 = 2.0;
 const PAGES: [&str; 8] = [
     "https://github.com/stickerdaniel/sosie-canary/issues/3",
     "https://github.com/stickerdaniel/sosie-canary/issues/4",
@@ -280,6 +282,7 @@ fn page_comments_within_the_gates() {
     let mut pools = Pools::default();
     let mut failures: Vec<String> = Vec::new();
     let mut button_paint: Vec<(String, f64)> = Vec::new();
+    let mut time_paint: Vec<(String, f64)> = Vec::new();
     for variant in VARIANTS {
         for cap in captures(variant) {
             let f = fixture(&cap.key);
@@ -489,6 +492,11 @@ fn page_comments_within_the_gates() {
                     let (diff, area) = count_off(&pm.rgba, &expected, &outside, TOLERANCE);
                     button_paint.push((format!("{key}#{i}"), diff as f64 / area.max(1) as f64));
                 }
+                for Part { rect: r, .. } in cap.parts.iter().filter(|p| p.role == "time") {
+                    let outside = outside([r.x, r.y, r.w, r.h + UNDER_TIME], DPR, w, h);
+                    let (diff, area) = count_off(&pm.rgba, &expected, &outside, TOLERANCE);
+                    time_paint.push((key.clone(), diff as f64 / area.max(1) as f64));
+                }
                 if let Some(d) = &dump {
                     let out_dir = d.join(origin).join(variant);
                     std::fs::create_dir_all(&out_dir).expect("dump dir");
@@ -512,6 +520,21 @@ fn page_comments_within_the_gates() {
     assert!(
         misdrawn.is_empty(),
         "copy buttons above {COPY_BUTTON_PAINT}: {misdrawn:#?}"
+    );
+    time_paint.sort_by(|a, b| b.1.total_cmp(&a.1));
+    println!(
+        "time paint: {} times, worst {:?}",
+        time_paint.len(),
+        time_paint.first()
+    );
+    assert_eq!(time_paint.len(), pools.captures());
+    let misdrawn: Vec<&(String, f64)> = time_paint
+        .iter()
+        .filter(|(_, share)| *share > TIME_PAINT)
+        .collect();
+    assert!(
+        misdrawn.is_empty(),
+        "times above {TIME_PAINT}: {misdrawn:#?}"
     );
     assert!(pools.captures() >= 2 * MIN_COMMENTS * VARIANTS.len());
     assert!(

@@ -1178,16 +1178,13 @@ fn issue_header(
 
     let (fx, fy) = at(fx, ftop);
     p.paint_text(&footer, fx, fy, None);
-    let link = Underline {
-        color: chrome.accent,
-        auto: false,
-    };
+    let line = |color| Some(Underline { color, auto: false });
     p.paint_underlines(
         &footer,
         fx,
         fy,
         size,
-        &[None, None, Some(link)],
+        &[line(chrome.muted), None, line(chrome.accent)],
         f32::INFINITY,
     );
     let content_h = match wide {

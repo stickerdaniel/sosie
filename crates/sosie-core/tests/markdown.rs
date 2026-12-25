@@ -2420,7 +2420,7 @@ struct SizedPage {
 }
 
 #[test]
-fn images_take_their_width_and_height_attributes_like_on_github() {
+fn images_take_their_width_and_height_like_on_github() {
     let fonts = all_fonts();
     let fixture: SizedImages = json("tests/fixtures/github/image-widths.json");
     let near = |a: f32, b: f32| (a - b).abs() <= COLUMN_EDGE;
@@ -2451,7 +2451,7 @@ fn images_take_their_width_and_height_attributes_like_on_github() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(checked, 3 * (2 * 48 + 15));
+    assert_eq!(checked, 3 * (2 * 48 + 15 + 2 * 65 + 8 + 13));
 }
 
 fn sits_where_github_draws_it(file: &str) {

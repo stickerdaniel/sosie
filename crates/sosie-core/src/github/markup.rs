@@ -388,6 +388,7 @@ const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
 const MEDIA: Expect = Expect::Conditional(WarningCode::MissingMedia);
 const TIME: Expect = Expect::Conditional(WarningCode::UnsupportedElement);
 const PX: &str = "<px>";
+const PERCENT: &str = "<percent>";
 const RATIO: &str = "<ratio>";
 const TEXT_ALIGN: (&str, Value) = ("align", Value::Word(&["left", "center", "right", "middle"]));
 const IMAGE: &[(&str, Value)] = &[
@@ -406,7 +407,8 @@ const IMAGE: &[(&str, Value)] = &[
         "style",
         Value::Style(&[
             ("max-width", &["100%"]),
-            ("height", &["auto"]),
+            ("width", &[PX, PERCENT]),
+            ("height", &["auto", PX, PERCENT]),
             ("max-height", &[PX]),
             ("aspect-ratio", &[RATIO]),
             ("background-color", &["var(--bgcolor-muted)"]),
@@ -1052,10 +1054,21 @@ pub(crate) fn declarations(style: &str) -> Vec<(String, String)> {
     out
 }
 
+pub(crate) fn css_length(v: &str) -> Option<Length> {
+    let number = |unit| {
+        let value = v.strip_suffix(unit)?.parse::<f32>().ok()?;
+        (value.is_finite() && value >= 0.0).then_some(value)
+    };
+    let px = number("px").map(Length::Px);
+    px.or_else(|| number("%").map(Length::Percent))
+}
+
 fn is_px(v: &str) -> bool {
-    v.strip_suffix("px")
-        .and_then(|n| n.parse::<f32>().ok())
-        .is_some_and(|n| n.is_finite() && n >= 0.0)
+    matches!(css_length(v), Some(Length::Px(_)))
+}
+
+fn is_percent(v: &str) -> bool {
+    matches!(css_length(v), Some(Length::Percent(_)))
 }
 
 pub(crate) fn ratio(v: &str) -> Option<(f64, f64)> {
@@ -1124,6 +1137,7 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                     *q == p
                         && (values.contains(&v)
                             || (values.contains(&PX) && is_px(v))
+                            || (values.contains(&PERCENT) && is_percent(v))
                             || (values.contains(&RATIO) && ratio(v).is_some()))
                 })
             };
@@ -1139,6 +1153,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                 .map(|(p, v)| {
                     if is_px(v) {
                         format!("{p}:{PX}")
+                    } else if is_percent(v) && v != "100%" {
+                        format!("{p}:{PERCENT}")
                     } else if ratio(v).is_some() {
                         format!("{p}:{RATIO}")
                     } else {

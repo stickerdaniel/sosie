@@ -1470,11 +1470,33 @@ fn metadata_outside_the_measured_values_stays_a_loss() {
             "a[data-hovercard-type]",
         ),
         (
-            r#"<div class="highlight highlight-source-cobol notranslate position-relative overflow-auto"><pre class="notranslate">a</pre></div>"#,
-            "div.highlight.highlight-source-cobol",
+            r#"<div class="highlight highlight-other notranslate position-relative overflow-auto"><pre class="notranslate">a</pre></div>"#,
+            "div.highlight.highlight-other",
+        ),
+        (
+            r#"<div class="highlight highlight-source- notranslate"><pre class="notranslate">a</pre></div>"#,
+            "div.highlight.highlight-source-",
+        ),
+        (
+            r#"<p class="highlight-source-js">a</p>"#,
+            "p.highlight-source-js",
         ),
     ] {
         assert_eq!(unknown(html), [element], "{html}");
+    }
+}
+
+#[test]
+fn a_code_block_of_every_github_language_has_no_warning() {
+    let recorded = common::json::<Value>("tests/fixtures/github/code-languages.json");
+    let classes = recorded["classes"].as_array().unwrap();
+    assert_eq!(classes.len(), 693);
+    for class in classes {
+        let class = class.as_str().unwrap();
+        let html = format!(
+            r#"<div class="highlight {class} notranslate position-relative overflow-auto" dir="auto"><pre class="notranslate"><span class="pl-k">x</span></pre></div>"#
+        );
+        assert_eq!(warnings_without_packs(&html), [], "{class}");
     }
 }
 

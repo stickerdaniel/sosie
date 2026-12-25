@@ -270,27 +270,14 @@ const LINK: &[(&str, Value)] = &[
     ("data-hovercard-url", Value::Url),
     ("title", Value::Text),
 ];
-const HIGHLIGHT: &[&str] = &[
-    "notranslate",
-    "position-relative",
-    "overflow-auto",
-    "highlight-source-css",
-    "highlight-source-diff",
-    "highlight-source-go",
-    "highlight-source-js",
-    "highlight-source-json",
-    "highlight-source-makefile",
-    "highlight-source-mdx",
-    "highlight-source-python",
-    "highlight-source-rust",
-    "highlight-source-shell",
-    "highlight-source-ts",
-    "highlight-source-yaml",
-    "highlight-text-adblock",
-    "highlight-text-html-basic",
-    "highlight-text-md",
-    "highlight-text-restructuredtext",
-    "highlight-text-shell-session",
+const HIGHLIGHT: &[&str] = &["notranslate", "position-relative", "overflow-auto"];
+const LANGUAGES: [&str; 6] = [
+    "highlight-source-",
+    "highlight-text-",
+    "highlight-objdump-",
+    "highlight-go-",
+    "highlight-file-",
+    "highlight-config-",
 ];
 const COPY: (&str, Value) = ("data-snippet-clipboard-copy-content", Value::Text);
 const OCTICON: &[(&str, Value)] = &[
@@ -852,6 +839,14 @@ fn key(tag: &str, classes: &[String]) -> String {
         .filter(|e| e.tag() == tag)
         .find_map(|e| e.class().filter(|c| classes.iter().any(|k| k == c)))
         .map_or_else(|| tag.to_string(), |c| format!("{tag}.{c}"))
+}
+
+fn is_language(class: &str) -> bool {
+    let name = LANGUAGES.iter().find_map(|p| class.strip_prefix(p));
+    name.is_some_and(|n| {
+        let known = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+');
+        !n.is_empty() && n.bytes().all(known)
+    })
 }
 
 fn classes_of(tree: &Tree, id: NodeId) -> (Vec<String>, Vec<String>) {
@@ -1554,7 +1549,8 @@ pub fn decide(sig: &Signature) -> Decision {
             for c in &sig.classes {
                 let c = c.as_str();
                 let listed = e.classes.contains(&c) && (row || !MARKS.contains(&c));
-                if e.class() != Some(c) && !listed {
+                let language = key == "div.highlight" && is_language(c);
+                if e.class() != Some(c) && !listed && !language {
                     flag(format!("{key}.{c}"));
                 }
             }

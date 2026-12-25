@@ -11,6 +11,8 @@ mod sampler;
 mod shapes;
 mod svg;
 
+pub(crate) use svg::css_color;
+
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
 use crate::fonts::{FaceId, Fonts, Synthetic};

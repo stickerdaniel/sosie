@@ -90,6 +90,7 @@ pub struct InlineBox {
     pub rise: f32,
     pub align: BoxAlign,
     pub glued: bool,
+    pub ends_background: bool,
 }
 
 impl InlineBox {
@@ -156,6 +157,23 @@ struct Background {
     radii: Radii,
     color: Rgba,
     inline: usize,
+}
+
+impl Background {
+    fn join(&mut self, next: Background) {
+        let (left, right) = if next.x0 < self.x0 {
+            (next.radii, self.radii)
+        } else {
+            (self.radii, next.radii)
+        };
+        self.radii = Radii {
+            tr: right.tr,
+            br: right.br,
+            ..left
+        };
+        self.x0 = self.x0.min(next.x0);
+        self.x1 = self.x1.max(next.x1);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -670,9 +688,12 @@ fn collapse(
                 last = out.preserved(t, idx, wraps);
             }
             Inline::Box(b) => {
-                let mut st = resolve(fonts, strut);
-                st.background = None;
-                st.pad = 0.0;
+                let around = styles.last().filter(|_| b.ends_background).cloned();
+                let mut st = around.unwrap_or_else(|| Style {
+                    background: None,
+                    pad: 0.0,
+                    ..resolve(fonts, strut)
+                });
                 st.atom = Some((i, *b));
                 styles.push(st);
                 out.restore(last);
@@ -689,6 +710,28 @@ fn collapse(
     } = out;
     span_of.push(styles.len().saturating_sub(1));
     (text, span_of, styles)
+}
+
+impl Style {
+    fn ends_background(&self) -> bool {
+        self.atom.is_some_and(|(_, b)| b.ends_background)
+    }
+}
+
+fn closing_pad(styles: &[Style], span: usize) -> f32 {
+    let continued = styles.get(span + 1).is_some_and(Style::ends_background);
+    if continued {
+        0.0
+    } else {
+        styles[span].pad
+    }
+}
+
+fn joined(styles: &[Style], a: usize, b: usize) -> bool {
+    let (first, second) = (a.min(b), a.max(b));
+    first == second
+        || second == first + 1 && styles[second].ends_background()
+        || styles[a].pad == 0.0 && styles[a].background == styles[b].background
 }
 
 impl<'a> Para<'a> {
@@ -746,6 +789,7 @@ impl<'a> Para<'a> {
                 _ => false,
             };
             let (ss, se) = span_ranges[span];
+            let opens = !st.ends_background();
             let mut part = G {
                 start: a,
                 end: b,
@@ -774,8 +818,12 @@ impl<'a> Para<'a> {
                 cr,
                 hang,
                 atom,
-                pad_before: if a == ss { st.pad } else { 0.0 },
-                pad_after: if b == se { st.pad } else { 0.0 },
+                pad_before: if a == ss && opens { st.pad } else { 0.0 },
+                pad_after: if b == se {
+                    closing_pad(&styles, span)
+                } else {
+                    0.0
+                },
                 gap_before: 0.0,
             };
             let emoji = fonts.expect(part.face);
@@ -847,7 +895,7 @@ impl<'a> Para<'a> {
                         if boundary {
                             part.span = span;
                             part.pad_after = if b == span_ranges[span].1 {
-                                st.pad
+                                closing_pad(&styles, span)
                             } else {
                                 0.0
                             };
@@ -1647,10 +1695,7 @@ impl<'a> Para<'a> {
                     .map(|j| vpos[j - ls].1)
                     .fold(f32::NEG_INFINITY, f32::max)
                     + self.g[k - 1].pad_after;
-                let joined = |other: usize| {
-                    other == span
-                        || (st.pad == 0.0 && self.styles[other].background == st.background)
-                };
+                let joined = |other: usize| joined(&self.styles, span, other);
                 let opens = s == 0 || !joined(self.g[s - 1].span);
                 let end = k + usize::from(b.forced && k == le);
                 let closes = self.g.get(end).is_none_or(|g| !joined(g.span));
@@ -1674,6 +1719,17 @@ impl<'a> Para<'a> {
             paint_background(i, x, x + width, true, true);
             advance += width;
         }
+        let mut whole: Vec<Background> = Vec::with_capacity(backgrounds.len());
+        for next in backgrounds {
+            let ends = self.styles[next.inline].ends_background();
+            match whole
+                .last_mut()
+                .filter(|b| ends && b.inline + 1 == next.inline)
+            {
+                Some(open) => open.join(next),
+                None => whole.push(next),
+            }
+        }
         let range = if le > ls {
             self.g[ls].start..self.g[le - 1].end
         } else {
@@ -1691,7 +1747,7 @@ impl<'a> Para<'a> {
             boxes,
             segments,
             runs,
-            backgrounds,
+            backgrounds: whole,
         }
     }
 

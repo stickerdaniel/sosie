@@ -1,6 +1,6 @@
 // Translated from Chromium 141.0.7390.37: line_breaker.cc and shaping_line_breaker.cc.
 // Copyright 2016 and 2017 The Chromium Authors. BSD-3-Clause; the notice is in NOTICE.
-use super::{ceil64, fits, Para, Pen, Remeasure, WhiteSpace, WordBreak, G};
+use super::{ceil64, fits, Para, Pen, Remeasure, Style, WhiteSpace, WordBreak, G};
 use crate::linebreak;
 use std::cell::RefCell;
 
@@ -122,6 +122,14 @@ impl<'b, 'a> Breaker<'b, 'a> {
                     span: s,
                 }));
                 pos = end;
+                if st.ends_background() {
+                    items.push(Item {
+                        kind: Kind::Close,
+                        a: end,
+                        b: end,
+                        span: s - 1,
+                    });
+                }
                 continue;
             }
             let item = |kind, a, b| Item {
@@ -172,7 +180,9 @@ impl<'b, 'a> Breaker<'b, 'a> {
                 items.push(item(Kind::Text, k, e));
                 k = e;
             }
-            items.push(item(Kind::Close, end, end));
+            if !p.styles.get(s + 1).is_some_and(Style::ends_background) {
+                items.push(item(Kind::Close, end, end));
+            }
             pos = end;
         }
         let mut icu = vec![false; n + 1];

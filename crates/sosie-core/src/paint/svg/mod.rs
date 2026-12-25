@@ -6,6 +6,8 @@ mod style;
 mod text;
 mod unread;
 
+pub(crate) use color::css as css_color;
+
 use super::images::{Bitmap, ImageError};
 use crate::fonts::Fonts;
 use crate::github::html::{self, Node, NodeId, Tree};

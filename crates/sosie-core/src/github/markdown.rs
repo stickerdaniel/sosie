@@ -578,6 +578,7 @@ enum Edges {
     Top,
     Quote,
     List,
+    Wrapper,
     Plain,
 }
 
@@ -1254,7 +1255,8 @@ impl<'a> Engine<'a> {
                 self.paragraph(std::mem::take(&mut para), ctx, x, w, flow)?;
                 let zero_top =
                     matches!(edges, Edges::Root | Edges::Top | Edges::Quote) && Some(k) == first;
-                let zero_bottom = matches!(edges, Edges::Root | Edges::Quote) && Some(k) == last;
+                let zero_bottom =
+                    matches!(edges, Edges::Root | Edges::Quote | Edges::Wrapper) && Some(k) == last;
                 self.block(k, ctx, x, w, flow, (zero_top, zero_bottom), (prev, number))?;
                 if self.tree.name(k) == Some("li") {
                     number = number.saturating_add(1);
@@ -1285,6 +1287,7 @@ impl<'a> Engine<'a> {
         let zero_bottom = zero_bottom && !self.keeps_margin(id);
         let reorder = self.surface == Surface::PullRequestDescription;
         let mut ctx = parent.clone();
+        ctx.align = self.text_align(id).unwrap_or(ctx.align);
         let mut spec = Spec::new("div");
         let mut edges = Edges::Plain;
         let in_list = !parent.lists.is_empty();
@@ -1499,6 +1502,11 @@ impl<'a> Engine<'a> {
                 ctx.color = self.pal.muted;
             }
             "table" => return self.table(id, &ctx, x, w, flow, zero_bottom),
+            "div" if self.is_plain_div(id) => {
+                if self.surface == Surface::Issue && self.parent_name(id).is_none() {
+                    edges = Edges::Wrapper;
+                }
+            }
             _ => {
                 return self.fallback(id, &ctx, x, w, flow);
             }
@@ -1537,8 +1545,24 @@ impl<'a> Engine<'a> {
             Some("li") => matches!(self.parent_name(id), Some("ul" | "ol")),
             Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
             Some("ul" | "ol") => true,
-            Some("div") => self.code_wrapper(id),
+            Some("div") => self.code_wrapper(id) || self.is_plain_div(id),
             _ => false,
+        }
+    }
+
+    fn is_plain_div(&self, id: NodeId) -> bool {
+        self.tree.name(id) == Some("div") && self.tree.attr(id, "class").is_none()
+    }
+
+    fn text_align(&self, id: NodeId) -> Option<Align> {
+        self.tree
+            .name(id)
+            .filter(|&n| n == "p" || n == "div" || HEADING_TAGS.contains(&n))?;
+        match self.tree.attr(id, "align")?.to_ascii_lowercase().as_str() {
+            "left" => Some(Align::Left),
+            "center" | "middle" => Some(Align::Center),
+            "right" => Some(Align::Right),
+            _ => None,
         }
     }
 
@@ -2647,6 +2671,7 @@ impl<'a> Engine<'a> {
         let inner: i64 = widths.iter().sum();
         let table_w = (inner + outer) as f32 / 64.0;
         let block_w = table_w.min(w);
+        let x = x + parent.align.shift(w - block_w);
         let mut top = self.resolve(flow);
         let index = self.open_box("table", x, block_w, top);
         let paint_at = self.items.len();
@@ -3388,7 +3413,9 @@ impl<'a> Engine<'a> {
         let (align, rise) = match (attr("valign"), attr("align")) {
             (Some("top"), _) | (None, Some("top")) => (BoxAlign::LineTop, 0.0),
             (None, Some("middle")) => (BoxAlign::Middle, 0.0),
-            (Some("middle"), _) | (None, Some("absmiddle")) => (BoxAlign::Middle, self.half_x(ctx)),
+            (Some("middle"), _) | (None, Some("absmiddle" | "center")) => {
+                (BoxAlign::Middle, self.half_x(ctx))
+            }
             _ => (BoxAlign::Bottom, 0.0),
         };
         InlineBox {
@@ -4975,7 +5002,8 @@ impl<'a> Engine<'a> {
                 self.record(k, Dispatch::Drawn);
                 c.block = "p";
                 let para = self.task_text(k, &c);
-                let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+                let mut laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+                align_lines(&mut laid, self.text_align(k).unwrap_or(c.align), width);
                 let top = if laid.height == 0.0 {
                     flow.y + flow.margin
                 } else {
@@ -5070,7 +5098,8 @@ impl<'a> Engine<'a> {
         c.block = "li";
         let at = self.open_box("li", x, edge - x, top);
         let para = self.task_text(li, &c);
-        let laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+        let mut laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
+        align_lines(&mut laid, c.align, width);
         self.markers.push(Marker {
             kind: ListKind::Unordered,
             depth: level.depth + 1,
@@ -5097,6 +5126,7 @@ impl<'a> Engine<'a> {
 
     fn is_task_block(&self, id: NodeId) -> bool {
         matches!(self.tree.name(id), Some("details" | "blockquote"))
+            || self.is_plain_div(id)
             || (self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box"))
     }
 
@@ -5110,7 +5140,8 @@ impl<'a> Engine<'a> {
         if para.is_blank() {
             return Ok(());
         }
-        let laid = self.lay(&para, ctx, width, OverflowWrap::Anywhere)?;
+        let mut laid = self.lay(&para, ctx, width, OverflowWrap::Anywhere)?;
+        align_lines(&mut laid, ctx.align, width);
         let top = self.resolve(flow);
         self.paint(&laid, &para, x, top);
         self.record_lines("task", &laid, x);
@@ -5153,14 +5184,19 @@ enum Align {
     Right,
 }
 
+impl Align {
+    fn shift(self, free: f32) -> f32 {
+        match self {
+            Align::Left => 0.0,
+            Align::Center => floor64((free / 2.0).max(0.0)),
+            Align::Right => free.max(0.0),
+        }
+    }
+}
+
 fn align_lines(laid: &mut TextLayout, align: Align, w: f32) {
     for i in 0..laid.lines.len() {
-        let used = laid.lines[i].advance;
-        let dx = match align {
-            Align::Left => 0.0,
-            Align::Center => floor64(((w - used) / 2.0).max(0.0)),
-            Align::Right => (w - used).max(0.0),
-        };
+        let dx = align.shift(w - laid.lines[i].advance);
         if dx != 0.0 {
             laid.shift_line(i, dx);
         }

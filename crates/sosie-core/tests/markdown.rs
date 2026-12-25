@@ -14,7 +14,7 @@ use sosie_core::github::markdown::{Options, Origin};
 use sosie_core::github::markup::{self, Expect};
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{
-    render_markdown, Dispatch, Impact, Instant, MarkdownError, Surface, WarningCode,
+    render_markdown, Dispatch, Impact, Instant, LineBox, MarkdownError, Surface, WarningCode,
 };
 use sosie_core::{
     rasterize, DisplayList, FaceId, Family, Fonts, Item, LimitError, Limits, Rgba, Theme,
@@ -40,6 +40,7 @@ const MIN_IMAGES: usize = 48;
 const COPY_BUTTONS: usize = 68;
 const STRIKE_LIMIT: f64 = 0.008;
 const CAPTURE_EDGE: f32 = 1.0 / 128.0;
+const SPACE: f32 = 3.640625;
 const COLUMN_EDGE: f32 = 1.0 / 32.0;
 
 #[derive(Deserialize)]
@@ -2138,6 +2139,79 @@ fn list_references_sit_where_github_draws_them() {
 #[test]
 fn aligned_images_sit_where_github_draws_them() {
     sits_where_github_draws_it("aligned-images");
+}
+
+#[derive(Deserialize)]
+struct AlignedCases {
+    cases: Vec<AlignedCase>,
+}
+
+#[derive(Deserialize)]
+struct AlignedCase {
+    key: String,
+    html: String,
+    media: BTreeMap<String, String>,
+    github: BTreeMap<String, AlignedPage>,
+}
+
+#[derive(Deserialize)]
+struct AlignedPage {
+    width: f32,
+    starts: Vec<Line>,
+}
+
+#[test]
+fn aligned_blocks_sit_where_github_draws_them() {
+    sits_where_github_draws_it("aligned-blocks");
+}
+
+#[test]
+fn aligned_lines_start_where_github_starts_them() {
+    let fonts = all_fonts();
+    let fixture: AlignedCases = json("tests/fixtures/github/aligned-blocks.json");
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for case in &fixture.cases {
+        for (surface, page) in &case.github {
+            let opts = Options {
+                surface: match surface.split('-').next() {
+                    Some("description") => Surface::PullRequestDescription,
+                    Some("pull") => Surface::PullRequest,
+                    _ => Surface::Issue,
+                },
+                media: pinned(&case.media),
+                ..Options::new(page.width, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+            let lines = out.geometry.texts.iter().flat_map(|t| &t.lines);
+            let ink = |l: &LineBox| l.x + if l.text.starts_with(' ') { SPACE } else { 0.0 };
+            let mut drawn: Vec<_> = lines
+                .map(|l| (normalize(&l.text), ink(l), l.width))
+                .collect();
+            for line in &page.starts {
+                checked += 1;
+                let text = normalize(&line.text);
+                let near = |(t, x, w): &(String, f32, f32)| {
+                    *t == text && (x - line.x).abs() <= 0.05 && (w - line.w).abs() <= 0.05
+                };
+                match drawn.iter().position(near) {
+                    Some(at) => drop(drawn.remove(at)),
+                    None => wrong.push(format!(
+                        "{} {surface}: {text:?} at {} px, {} px wide, among {:?}",
+                        case.key,
+                        line.x,
+                        line.w,
+                        drawn
+                            .iter()
+                            .filter(|(t, ..)| *t == text)
+                            .collect::<Vec<_>>()
+                    )),
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(checked > 500, "{checked}");
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use crate::model::{image_bytes, Image, Resolved, MAX_INPUT_BYTES};
-use crate::{Accept, Cache, Fetch, Method, Request};
+use crate::{get_request, Accept, Cache, Fetch, Request};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use sosie_core::github::media::{key, sources};
@@ -15,6 +15,7 @@ pub const MEDIA_HOSTS: [&str; 4] = [
 pub const MEDIA_REQUESTS: usize = 256;
 pub const MEDIA_WAVE: usize = 8;
 pub const MEDIA_STOP_BYTES: usize = MAX_INPUT_BYTES / 4 * 3;
+const LFS_POINTER: &[u8] = b"version https://git-lfs.github.com/spec/";
 
 pub fn is_media(url: &str) -> bool {
     MEDIA_HOSTS.iter().any(|host| url.starts_with(host))
@@ -65,54 +66,68 @@ pub fn redacted(mut resolved: Resolved) -> Resolved {
 }
 
 pub fn with_media(resolved: Resolved, fetch: &dyn Fetch, cache: &dyn Cache) -> Resolved {
-    let limits = Limits::default();
+    let urls = addresses(&resolved);
+    with_own_media(resolved, urls, fetch, cache, &|_| None)
+}
+
+pub(crate) fn addresses(resolved: &Resolved) -> Vec<String> {
     let mut seen = HashSet::new();
-    let urls: Vec<String> = resolved
+    resolved
         .bodies()
         .into_iter()
-        .flat_map(|body| sources(body, limits.max_nesting))
+        .flat_map(|body| sources(body, Limits::default().max_nesting))
         .filter(|url| seen.insert(key(url).to_string()))
-        .collect();
-    let mut images: Vec<Option<Image>> = urls
-        .iter()
-        .map(|url| match cache.get(&cached(url)) {
-            _ if !is_media(url) => Some(Image::Unfetched),
-            Some(bytes) => Some(Image::Loaded {
-                bytes: STANDARD.encode(&bytes),
-            }),
-            None => None,
-        })
-        .collect();
-    let wanted: Vec<usize> = (0..urls.len())
-        .filter(|&i| images[i].is_none())
-        .take(MEDIA_REQUESTS)
-        .collect();
+        .collect()
+}
+
+pub(crate) fn with_own_media(
+    resolved: Resolved,
+    urls: Vec<String>,
+    fetch: &dyn Fetch,
+    cache: &dyn Cache,
+    own: &dyn Fn(&str) -> Option<Request>,
+) -> Resolved {
+    let limits = Limits::default();
+    let mut images: Vec<Option<Image>> = vec![None; urls.len()];
+    let mut wanted: Vec<(usize, bool, Request)> = Vec::new();
+    for (i, url) in urls.iter().enumerate() {
+        let hosted = is_media(url);
+        let request = match hosted {
+            true => Some(get_request(url.clone(), Accept::Any)),
+            false => own(url),
+        };
+        match (request, cache.get(&cached(url)).filter(|_| hosted)) {
+            (None, _) => images[i] = Some(Image::Unfetched),
+            (Some(_), Some(bytes)) => {
+                images[i] = Some(Image::Loaded {
+                    bytes: STANDARD.encode(&bytes),
+                });
+            }
+            (Some(request), None) => wanted.push((i, hosted, request)),
+        }
+    }
+    wanted.truncate(MEDIA_REQUESTS);
     let mut fetched = 0;
     for wave in wanted.chunks(MEDIA_WAVE) {
         if fetched >= MEDIA_STOP_BYTES {
             break;
         }
-        let requests: Vec<Request> = wave
-            .iter()
-            .map(|&i| Request {
-                method: Method::Get,
-                url: urls[i].clone(),
-                body: None,
-                accept: Accept::Any,
-            })
-            .collect();
-        for (&i, answer) in wave.iter().zip(fetch.fetch_all(&requests)) {
+        let round: Vec<Request> = wave.iter().map(|(_, _, r)| r.clone()).collect();
+        for (&(i, hosted, _), answer) in wave.iter().zip(fetch.fetch_all(&round)) {
             images[i] = Some(match answer {
+                Ok(r) if !hosted && r.body.starts_with(LFS_POINTER) => Image::Unfetched,
                 Ok(r)
                     if (200..300).contains(&r.status) && r.body.len() <= limits.max_media_bytes =>
                 {
                     fetched += r.body.len();
-                    cache.put(&cached(&urls[i]), &r.body);
+                    if hosted {
+                        cache.put(&cached(&urls[i]), &r.body);
+                    }
                     Image::Loaded {
                         bytes: STANDARD.encode(&r.body),
                     }
                 }
-                Ok(r) if r.status >= 400 => Image::Broken,
+                Ok(r) if r.status == 404 || (hosted && r.status >= 400) => Image::Broken,
                 _ => Image::Unfetched,
             });
         }

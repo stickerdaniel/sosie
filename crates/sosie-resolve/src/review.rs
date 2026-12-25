@@ -5,8 +5,8 @@ use crate::model::{
 };
 use crate::{
     avatar_request, body_html, check_preview, check_repo, cost, get_request, markdown_request,
-    person, person_request, string, Accept, Person, Preview, Request, ResolveError, Session, API,
-    MAX_SPEC_BYTES,
+    person, person_request, string, Accept, Person, Preview, RepoPath, Request, ResolveError,
+    Session, API, MAX_SPEC_BYTES,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -731,27 +731,15 @@ impl Highlighter<'_, '_> {
     }
 }
 
-fn encode_path(path: &str) -> String {
-    let mut out = String::with_capacity(path.len());
-    for b in path.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b'/') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
-fn content_request(repo: &str, path: &str, sha: &str) -> (String, Request) {
+fn content_request(repo: &str, path: &str, sha: &str) -> Option<(String, Request)> {
     let url = format!(
         "{API}/repos/{repo}/contents/{}?ref={sha}",
-        encode_path(path)
+        RepoPath::parse(path)?.encoded()
     );
-    (
+    Some((
         format!("content:{repo}:{sha}:{path}"),
         get_request(url, Accept::Json),
-    )
+    ))
 }
 
 pub(crate) fn content(
@@ -760,7 +748,9 @@ pub(crate) fn content(
     path: &str,
     sha: &str,
 ) -> Result<Option<Vec<String>>, ResolveError> {
-    let (key, request) = content_request(repo, path, sha);
+    let Some((key, request)) = content_request(repo, path, sha) else {
+        return Ok(None);
+    };
     let url = request.url.clone();
     let bytes = session.cached(&key, || session.send(request).map(|r| r.body))?;
     let answer: Value = serde_json::from_slice(&bytes).map_err(|e| ResolveError::Answer {
@@ -1001,7 +991,7 @@ pub(crate) fn draw(
     if highlight {
         session.ahead(sides.keys().filter_map(|(path, side)| {
             let (name, sha) = source(path, *side);
-            let (key, request) = content_request(repo, &name, sha?);
+            let (key, request) = content_request(repo, &name, sha?)?;
             session.uncached(&key, request)
         }));
     }

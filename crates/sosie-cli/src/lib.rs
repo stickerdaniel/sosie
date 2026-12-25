@@ -16,8 +16,8 @@ use sosie_core::{
 use sosie_resolve::draw::{self, DrawError, Finding, Layout};
 use sosie_resolve::model;
 use sosie_resolve::{
-    AnySpec, Clock, Fetch, FetchError, NoCache, Request, ResolveError, Resolved, Response, Spec,
-    Target,
+    AnySpec, Clock, Fetch, FetchError, FileTarget, NoCache, Request, ResolveError, Resolved,
+    Response, Spec, Target,
 };
 use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
@@ -252,6 +252,10 @@ impl Parsed {
                 .map(str::to_string)
                 .ok_or_else(|| usage(Some(self.command), name, "is not UTF-8")),
         }
+    }
+
+    fn given(&self, name: &str) -> Result<Option<String>, Error> {
+        self.value(name).map(|_| self.text(name)).transpose()
     }
 
     fn number(&self, name: &str) -> Result<f32, Error> {
@@ -678,18 +682,30 @@ impl Clock for SystemClock {
 enum Source {
     Spec(AnySpec),
     Link(Target),
+    File(FileTarget),
 }
 
-fn read_source(source: &OsStr, stdin: &mut dyn Read) -> Result<(String, Source), Error> {
-    match source.to_str().filter(|s| {
+fn read_source(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Source), Error> {
+    let source = &p.positionals[0];
+    let link = source.to_str().filter(|s| {
         let s = s.to_ascii_lowercase();
         s.starts_with("https://") || s.starts_with("http://")
-    }) {
-        Some(link) => Ok((
+    });
+    let reference = p.given("--ref")?;
+    let file = link.and_then(|link| FileTarget::parse(link, reference.as_deref()));
+    if file.is_none() && reference.is_some() {
+        return Err(usage(Some(p.command), "--ref", "needs a link to a file"));
+    }
+    match (link, file) {
+        (Some(link), Some(file)) => Ok((
+            link.to_string(),
+            Source::File(file.map_err(|e| input(link, e))?),
+        )),
+        (Some(link), None) => Ok((
             link.to_string(),
             Source::Link(Target::parse(link).map_err(|e| input(link, e))?),
         )),
-        None => {
+        (None, _) => {
             let (bytes, name) = read_input(source, stdin, Some(sosie_resolve::MAX_SPEC_BYTES))?;
             let spec = AnySpec::parse(&bytes).map_err(|e| input(&name, e))?;
             Ok((name, Source::Spec(spec)))
@@ -707,6 +723,7 @@ fn resolve_source(
         Source::Link(target) => {
             sosie_resolve::resolve_url_with_media(target, fetch, &NoCache, clock)
         }
+        Source::File(target) => sosie_resolve::resolve_file(target, fetch, &NoCache, clock),
     }
 }
 
@@ -725,7 +742,7 @@ fn resolve_command(
     fetch: &dyn Fetch,
     clock: &dyn Clock,
 ) -> Result<(), Error> {
-    let (name, request) = read_source(&p.positionals[0], stdin)?;
+    let (name, request) = read_source(p, stdin)?;
     let target = &p.positionals[1];
     let targets = if target == "-" {
         None
@@ -781,6 +798,9 @@ fn preview_command(
         .and_then(|()| first.limits.dpr(first.dpr))
         .map_err(|e| limit(&e, p.command.name))?;
     let drafted = p.value("--repo").is_some();
+    if drafted && p.value("--ref").is_some() {
+        return Err(usage(Some(p.command), "--ref", "needs a link to a file"));
+    }
     let (name, source) = if drafted {
         let (name, spec) = draft_spec(p, stdin)?;
         (name, Source::Spec(AnySpec::Comment(spec)))
@@ -791,7 +811,7 @@ fn preview_command(
         {
             return Err(usage(Some(p.command), flag, "needs --repo"));
         }
-        read_source(&p.positionals[0], stdin)?
+        read_source(p, stdin)?
     };
     let (paths, reserved) = match p.value("--out") {
         Some(prefix) => (absolute(output_paths(prefix, format))?, None),
@@ -823,10 +843,9 @@ fn preview_command(
 }
 
 fn draft_spec(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Spec), Error> {
-    let given = |flag| p.value(flag).map(|_| p.text(flag)).transpose();
-    let repo = given("--repo")?;
-    let login = given("--login")?;
-    let association = given("--author-association")?;
+    let repo = p.given("--repo")?;
+    let login = p.given("--login")?;
+    let association = p.given("--author-association")?;
     if association
         .as_deref()
         .is_some_and(|a| !ASSOCIATIONS.contains(&a))
@@ -837,7 +856,8 @@ fn draft_spec(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Spec), Error>
             "needs OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR or NONE",
         ));
     }
-    let issue = given("--issue")?
+    let issue = p
+        .given("--issue")?
         .map(|n| n.parse::<u64>())
         .transpose()
         .map_err(|_| usage(Some(p.command), "--issue", "needs a whole number"))?;

@@ -24,6 +24,7 @@ pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_BODY: u64 = 16 << 20;
 pub const WORKERS: usize = 8;
 pub const API_WORKERS: usize = 6;
+const DECODED_ROUNDS: usize = 8;
 
 pub fn is_public(ip: IpAddr) -> bool {
     match ip {
@@ -118,7 +119,40 @@ pub fn check_url(url: &str) -> Result<String, Refusal> {
 }
 
 pub fn sends_token(url: &str) -> bool {
-    check_url(url).is_ok_and(|host| host == API_HOST)
+    check_url(url).is_ok_and(|host| host == API_HOST) && !climbs(url)
+}
+
+fn keeps_token(asked: &str, url: &str) -> bool {
+    sends_token(url)
+        && (url == asked
+            || file_of(asked, "repos", 2)
+                .is_none_or(|f| file_of(url, "repositories", 1) == Some(f)))
+}
+
+fn file_of<'a>(url: &'a str, collection: &str, names: usize) -> Option<&'a str> {
+    let path = url.strip_prefix("https://api.github.com/")?;
+    let rest = path.strip_prefix(collection)?.strip_prefix('/')?;
+    rest.splitn(names + 1, '/')
+        .nth(names)?
+        .strip_prefix("contents/")
+}
+
+fn climbs(url: &str) -> bool {
+    let mut path = url.split(['?', '#']).next().unwrap_or(url).to_string();
+    for _ in 0..DECODED_ROUNDS {
+        if path.split(['/', '\\']).any(|s| matches!(s, "." | "..")) {
+            return true;
+        }
+        let once = ["%2e", "%2E", "%2f", "%2F", "%5c", "%5C", "%25"]
+            .iter()
+            .zip([".", ".", "/", "/", "\\", "\\", "%"])
+            .fold(path.clone(), |p, (code, c)| p.replace(code, c));
+        if once == path {
+            return false;
+        }
+        path = once;
+    }
+    true
 }
 
 #[derive(Clone, Debug)]
@@ -200,7 +234,7 @@ pub fn follow(
             ))
             .into());
         }
-        let host = check_url(&url)?;
+        check_url(&url)?;
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(FetchError {
@@ -216,7 +250,7 @@ pub fn follow(
             method,
             accept: request.accept,
             url: &url,
-            token: token.filter(|_| api && host == API_HOST),
+            token: token.filter(|_| api && keeps_token(&request.url, &url)),
             body: body.as_deref(),
             timeout: left.min(REQUEST_TIMEOUT),
         })?;
@@ -645,19 +679,64 @@ mod tests {
         assert!(seen.iter().all(|(_, token)| token.is_none()), "{seen:?}");
     }
 
+    #[test]
+    fn an_address_that_climbs_out_of_a_repository_gets_no_token() {
+        let api = "https://api.github.com";
+        for path in [
+            "/repos/o/r/contents/../../../user",
+            "/repos/o/r/contents/%2e%2e/%2E%2e/%2e%2E/octocat/Hello-World/contents/README",
+            "/repos/o/r/contents/.%2e/a",
+            "/repos/o/r/contents/..%2f..%2Fuser",
+            "/repos/o/r/contents/..%5c..%5Cuser",
+            "/repos/o/r/contents/..\\user",
+            "/repos/o/r/contents/%252e%252e/user",
+            "/repos/o/r/contents/./a",
+            "/repos/o/r/contents/..?ref=main",
+            "/repos/o/r/contents/..#a",
+        ] {
+            assert!(!sends_token(&format!("{api}{path}")), "{path}");
+        }
+        let deep = format!("{api}/repos/o/r/contents/a%{}b.png", "25".repeat(30_000));
+        assert!(!sends_token(&deep));
+        for path in [
+            "/markdown",
+            "/repos/o/r/contents/.github/a..b/...?ref=a/../b",
+            "/repos/o/r.js/contents/a%20b%2520/%E6%A0%B8.md?ref=v1.0..2",
+            "/repos/o/r/contents/100%252525.png",
+        ] {
+            assert!(sends_token(&format!("{api}{path}")), "{path}");
+        }
+        let (_, seen) = hops(vec![
+            (
+                307,
+                Some("https://api.github.com/repos/o/r/contents/%2e%2e/b"),
+            ),
+            (200, None),
+        ]);
+        assert_eq!(seen[0].1.as_deref(), Some("secret"));
+        assert_eq!(seen[1].1, None);
+    }
+
     type Hop = (String, Option<String>, Method);
 
     fn hops(answers: Vec<(u16, Option<&str>)>) -> (Result<Response, FetchError>, Vec<Hop>) {
-        let mut seen = Vec::new();
-        let mut answers = answers.into_iter();
-        let req = Request {
+        let markdown = Request {
             method: Method::Post,
             url: "https://api.github.com/markdown".to_string(),
             body: Some(b"{}".to_vec()),
             accept: Accept::Json,
         };
+        hops_of(&markdown, answers)
+    }
+
+    fn hops_of(
+        request: &Request,
+        answers: Vec<(u16, Option<&str>)>,
+    ) -> (Result<Response, FetchError>, Vec<Hop>) {
+        let mut seen = Vec::new();
+        let mut answers = answers.into_iter();
         let out = follow(
-            &req,
+            request,
             Some("secret"),
             Instant::now() + TOTAL_TIMEOUT,
             |hop| {
@@ -693,6 +772,48 @@ mod tests {
         );
         assert_eq!(seen[2].0, "https://evil.example/again");
         assert_eq!(seen[2].1, None);
+    }
+
+    #[test]
+    fn a_moved_file_keeps_the_token_only_for_the_same_path() {
+        let asked = Request {
+            method: Method::Get,
+            url: "https://api.github.com/repos/o/r/contents/docs/a%20b.md?ref=main".to_string(),
+            body: None,
+            accept: Accept::Raw,
+        };
+        for (location, token) in [
+            (
+                "https://api.github.com/repositories/211666/contents/docs/a%20b.md?ref=main",
+                true,
+            ),
+            ("/repositories/211666/contents/docs/a%20b.md?ref=main", true),
+            (
+                "https://api.github.com/repositories/211666/contents/docs/a%20b.md?ref=dev",
+                false,
+            ),
+            (
+                "https://api.github.com/repositories/211666/contents/secret.md?ref=main",
+                false,
+            ),
+            (
+                "https://api.github.com/repos/o/other/contents/docs/a%20b.md?ref=main",
+                false,
+            ),
+            ("https://api.github.com/user/repos", false),
+            (
+                "https://api.github.com/repositories/1/contents/../../user?ref=main",
+                false,
+            ),
+            (
+                "https://raw.githubusercontent.com/o/r/main/docs/a%20b.md",
+                false,
+            ),
+        ] {
+            let (_, seen) = hops_of(&asked, vec![(302, Some(location)), (200, None)]);
+            let tokens: Vec<bool> = seen.iter().map(|(_, token, _)| token.is_some()).collect();
+            assert_eq!(tokens, [true, token], "{location}");
+        }
     }
 
     #[test]
@@ -892,6 +1013,7 @@ mod tests {
         for (accept, media_type) in [
             (Accept::Json, "application/vnd.github+json"),
             (Accept::Html, "application/vnd.github.html+json"),
+            (Accept::Raw, "application/vnd.github.raw+json"),
             (Accept::Any, "*/*"),
         ] {
             let (url, server) = serve(

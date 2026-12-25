@@ -1,6 +1,8 @@
 use serde_json::{json, Value};
 use sosie_core::github::Instant;
-use sosie_resolve::{Clock, Fetch, FetchError, NoCache, Rate, Request, Response, Target};
+use sosie_resolve::{
+    Clock, Fetch, FetchError, FileTarget, NoCache, Rate, Request, Response, Target,
+};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -111,6 +113,8 @@ fn an_unsupported_link_is_an_input_error_before_any_request() {
     for link in [
         "https://github.com/stickerdaniel/sosie-canary/issues/14#pullrequestreview-6151527002",
         "HTTPS://GitHub.com/stickerdaniel/sosie-canary/issues/14#pullrequestreview-6151527002",
+        "https://github.com/stickerdaniel/sosie-canary/blob/main/%2e%2e/%2e%2e/%2e%2e/user",
+        "https://github.com/stickerdaniel/sosie-canary/tree/main/docs",
     ] {
         let args = ["resolve", link, "-"].map(OsString::from);
         let err =
@@ -122,6 +126,38 @@ fn an_unsupported_link_is_an_input_error_before_any_request() {
             "{err}"
         );
     }
+}
+
+#[test]
+fn a_file_link_writes_the_library_json_of_the_named_ref() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/github/files");
+    let file = std::fs::read(root.join("files-CHANGELOG.md.json")).unwrap();
+    let file: Value = serde_json::from_slice(&file).unwrap();
+    let repo = format!("{API}/repos/{CANARY}");
+    let fetch = Reviewed(HashMap::from([
+        (
+            repo.clone(),
+            json!({ "full_name": CANARY }).to_string().into_bytes(),
+        ),
+        (
+            format!("{repo}/contents/files/CHANGELOG.md?ref=fixtures%2Ffiles"),
+            file["answer"].as_str().unwrap().as_bytes().to_vec(),
+        ),
+    ]));
+    let link = format!("https://github.com/{CANARY}/blob/fixtures/files/files/CHANGELOG.md");
+    let args = ["resolve", &link, "-", "--ref", "fixtures/files"].map(OsString::from);
+    let mut stdout = Vec::new();
+    sosie_cli::run_with(args, &mut &b""[..], &mut stdout, &fetch, &Fixed).unwrap();
+    let target = FileTarget::parse(&link, Some("fixtures/files"))
+        .unwrap()
+        .unwrap();
+    let library = sosie_resolve::resolve_file(&target, &fetch, &NoCache, &Fixed).unwrap();
+    assert_eq!(String::from_utf8(stdout).unwrap(), library.to_json());
+    let parsed: Value = serde_json::from_str(&library.to_json()).unwrap();
+    assert_eq!(
+        (&parsed["kind"], &parsed["page"]),
+        (&json!("markdown"), &json!("file"))
+    );
 }
 
 const REVIEW: u64 = 6147757898;

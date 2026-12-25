@@ -456,6 +456,22 @@ fn wrong_input_exits_2_before_any_fetch() {
             "sosie: --author-association: needs --repo",
         ),
         (
+            vec!["preview", &spec, "--ref", "dev"],
+            "sosie: --ref: needs a link to a file",
+        ),
+        (
+            vec!["preview", COMMENT_LINK, "--ref", "dev"],
+            "sosie: --ref: needs a link to a file",
+        ),
+        (
+            vec!["preview", &body, "--repo", CANARY, "--ref", "dev"],
+            "sosie: --ref: needs a link to a file",
+        ),
+        (
+            vec!["resolve", &spec, "-", "--ref", "dev"],
+            "sosie: --ref: needs a link to a file",
+        ),
+        (
             vec!["preview", &latin1, "--repo", CANARY],
             latin1_line.as_str(),
         ),

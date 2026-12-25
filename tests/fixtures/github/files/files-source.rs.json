@@ -1,0 +1,6 @@
+{
+ "repo": "stickerdaniel/sosie-canary",
+ "sha": "c5d51b3c5583dbbae8b5184bd62d7bc6a3cc7240",
+ "path": "files/source.rs",
+ "answer": "<div id=\"file\" class=\"rs\" data-path=\"files/source.rs\"><div class=\"plain\"><pre style=\"white-space: pre-wrap\">fn main() {\n    println!(\"no Markdown\");\n}\n</pre></div></div>"
+}

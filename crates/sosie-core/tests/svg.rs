@@ -213,6 +213,104 @@ fn a_color_sosie_cannot_read_adds_a_warning() {
 }
 
 #[test]
+fn long_styles_on_many_elements_take_no_longer_to_check() {
+    let fonts = Fonts::new();
+    let long = "a ".repeat(500_000);
+    let many = "<g class=\"a\"/>".repeat(90_000);
+    let deep = "@media a{".repeat(100_000);
+    for css in [
+        format!(".a{{font-family:{long};letter-spacing:{long}}}"),
+        format!("{deep}.a{{fill:red}}{}", "}".repeat(100_000)),
+    ] {
+        let svg = format!(r#"<svg width="9" height="9"><style>{css}</style>{many}</svg>"#);
+        let start = std::time::Instant::now();
+        render(&fonts, svg.as_bytes());
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+    }
+}
+
+#[test]
+fn a_box_style_of_the_outer_svg_adds_a_warning_and_none_of_an_inner_one() {
+    let fonts = Fonts::new();
+    let warnings = |svg: &str| -> Vec<String> {
+        let found = render(&fonts, svg.as_bytes()).report.warnings;
+        let found = found.into_iter().map(|w| w.element);
+        found.filter(|e| e.starts_with("svg")).collect()
+    };
+    for (style, element) in [
+        ("background: #0d1117", "svg[background]"),
+        ("background-color: red", "svg[background-color]"),
+        ("border-top-left-radius: 9px", "svg[border-radius]"),
+        ("border-left: 2px solid", "svg[border]"),
+        ("padding-left: 9px", "svg[padding]"),
+        ("margin: 9px", "svg[margin]"),
+    ] {
+        let outer = format!(r#"<svg width="20" height="20" style="{style}"><g/></svg>"#);
+        let inner = format!(r#"<svg width="20" height="20">{outer}</svg>"#);
+        assert_eq!(warnings(&outer), [element]);
+        assert_eq!(warnings(&inner), [""; 0], "{style}");
+    }
+    let idle = r#"<svg width="100%" viewBox="0 0 9 9" style="width:100%;height:auto;overflow:visible;background:none;margin:0 auto;border-color:red"><g/></svg>"#;
+    assert_eq!(warnings(idle), [""; 0]);
+}
+
+#[test]
+fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
+    let fonts = all_fonts();
+    let rect = r#"<rect width="20" height="20"/>"#;
+    let word = r#"<text y="15">word</text>"#;
+    for (body, warnings) in [
+        (r#"<foreignObject width="20" height="20"><div>word</div></foreignObject>"#.to_string(), vec!["svg[foreignObject]"]),
+        (r#"<switch><foreignObject width="20" height="20"><div>word</div></foreignObject><text y="9">word</text></switch>"#.to_string(), vec!["svg[foreignObject]"]),
+        (format!(r##"<pattern id="p" width="1" height="1">{rect}</pattern><rect width="20" height="20" fill="url(#p)"/>"##), vec!["svg[pattern]"]),
+        (format!(r##"<symbol id="s">{rect}</symbol><use href="#s"/>"##), vec!["svg[symbol]"]),
+        (format!(r##"<marker id="m">{rect}</marker><path d="M0 0H9" marker-end="url(#m)"/>"##), vec!["svg[marker-end]"]),
+        (r##"<filter id="f"><feOffset dx="5"/></filter><rect width="9" height="9" filter="url(#f)"/>"##.to_string(), vec!["svg[filter]"]),
+        (r#"<rect width="9" height="9" style="filter: blur(2px)"/>"#.to_string(), vec!["svg[filter]"]),
+        (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec!["svg[clip-path]"]),
+        (r#"<image width="20" height="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
+        (r#"<text y="15" letter-spacing="2">word</text>"#.to_string(), vec!["svg[letter-spacing]"]),
+        (format!(r#"<g style="letter-spacing: .1em">{word}</g>"#), vec!["svg[letter-spacing]"]),
+        (format!(r#"<style>text{{font: italic 9px serif}}</style>{word}"#), vec!["svg[font]"]),
+        ("<text y=\"15\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
+        (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
+        (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
+        (format!("<style>@media (min-width: 9px){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
+        (format!("<style>@media (prefers-color-scheme: dark){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
+        (format!("<style>@supports (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (format!(r#"<style>@font-face{{font-family:"Hand";src:url(data:font/woff2;base64,AAAA)}}</style><g font-family="hand, serif">{word}</g>"#), vec!["svg[@font-face]"]),
+        (format!(r##"<defs><foreignObject><div>word</div></foreignObject></defs><pattern id="p">{rect}</pattern><symbol>{rect}</symbol>{rect}"##), vec![]),
+        (format!(r#"<g letter-spacing="2">{rect}</g>"#), vec![]),
+        (r#"<text y="15" letter-spacing="0em" font-variant="normal">word</text>"#.to_string(), vec![]),
+        (r##"<rect width="9" height="9" filter="url(#none)" clip-path="none"/>"##.to_string(), vec![]),
+        (format!("<style>g:hover rect{{fill:red}} .a .b{{fill:red}} g rect{{cursor:pointer}}</style><g>{rect}</g>"), vec![]),
+        (format!("<style>@media print{{rect{{fill:red}}}} @media (prefers-reduced-motion: reduce){{rect{{fill:red}}}}</style>{rect}"), vec![]),
+        (format!(r#"<style>@font-face{{font-family:Hand;src:url(https://example.com/a.woff2)}}</style><g font-family="Hand">{word}</g>"#), vec![]),
+        (r#"<image width="20" height="20" href="https://example.com/a.png"/>"#.to_string(), vec![]),
+        (r#"<g opacity="0"><rect width="9" height="9"/><animate attributeName="opacity" values="0;1" dur="1s"/></g>"#.to_string(), vec!["svg[animation]"]),
+        (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in 1s forwards}}</style>{rect}"), vec!["svg[animation]"]),
+        (r#"<path d="M0 9H20" stroke="red" pathLength="1" stroke-dasharray=".5"/>"#.to_string(), vec!["svg[pathLength]"]),
+        (r#"<g transform="scale(2)" style="transform-origin: 50% 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
+        (r#"<text y="15">word<textPath href="none">word</textPath></text>"#.to_string(), vec!["svg[textPath]"]),
+        (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
+        (r#"<rect width="1rem" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r#"<rect style="width:9px" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r#"<rect width="9" height="9" style="rotate:20deg"/>"#.to_string(), vec!["svg[rotate]"]),
+        (r#"<text y="15" rotate="0 20">word</text>"#.to_string(), vec!["svg[rotate]"]),
+        (r#"<text y="15" xml:space="preserve">two  words</text>"#.to_string(), vec!["svg[xml:space]"]),
+        (r#"<text y="15" style="white-space:pre">two  words</text>"#.to_string(), vec!["svg[white-space]"]),
+        (r#"<svg width="9" height="9" overflow="visible"><rect width="20" height="20"/></svg>"#.to_string(), vec!["svg[overflow]"]),
+        (r#"<text y="15" systemLanguage="de">Wort</text>"#.to_string(), vec!["svg[systemLanguage]"]),
+        (r#"<g style="overflow:visible;margin:0 auto;mix-blend-mode:passthrough"><text y="15" xml:space="preserve" style="white-space:pre;letter-spacing:0px">two words</text></g>"#.to_string(), vec![]),
+        (format!(r##"<filter id="f"><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter><g filter="url(#f)">{rect}</g>"##), vec![]),
+        (format!("<style>@keyframes in{{from{{opacity:0}}}} rect{{animation:in 1s}}</style>{rect}"), vec![]),
+        (r#"<rect width="9" height="9" opacity="0" pathLength="1" style="transform-origin:center"/>"#.to_string(), vec![]),
+    ] {
+        assert_eq!(unread(&fonts, &body).0, warnings, "{body}");
+    }
+}
+
+#[test]
 fn svg_text_draws_shared_marks_with_the_pack_it_requests() {
     let svg = r#"<svg width="200" height="70"><text y="48" font-size="44">தமிழ்<tspan x="150">।</tspan></text></svg>"#.as_bytes();
     let preflight = Fonts::preflight();

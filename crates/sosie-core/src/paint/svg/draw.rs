@@ -40,7 +40,7 @@ pub(super) struct Renderer<'a> {
     pub fonts: &'a Fonts,
     limits: &'a Limits,
     pub budget: &'a mut Budget,
-    missing: &'a mut BTreeSet<&'static str>,
+    pub missing: &'a mut BTreeSet<&'static str>,
     depth: usize,
     level: usize,
     uses: Vec<NodeId>,
@@ -237,6 +237,31 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    fn hidden(&mut self, id: NodeId, prop: &str) {
+        let tree = &self.svg.tree;
+        let shows = |&k: &NodeId| {
+            matches!(tree.name(k), Some("animate" | "set"))
+                && tree.attr(k, "attributeName") == Some(prop)
+        };
+        let named = |p| {
+            self.svg
+                .value(id, p)
+                .is_some_and(|v| !v.starts_with("none"))
+        };
+        if tree.children(id).iter().any(shows) || named("animation") || named("animation-name") {
+            self.missing.insert("animation");
+        }
+    }
+
+    fn refers(&self, id: NodeId, prop: &str) -> bool {
+        self.svg
+            .value(id, prop)
+            .is_some_and(|v| match style::url(v) {
+                Some((key, _)) => self.svg.ids.contains_key(key),
+                None => v.contains('('),
+            })
+    }
+
     fn charge(&mut self, id: NodeId) -> Done {
         self.budget.visit()?;
         self.budget.spend(self.svg.weight(id))
@@ -258,6 +283,9 @@ impl<'a> Renderer<'a> {
             return Ok(());
         };
         let server = self.svg.ids.get(key.as_str());
+        if server.is_some_and(|&id| self.svg.tree.name(id) == Some("pattern")) {
+            self.missing.insert("pattern");
+        }
         let mut at = server.and_then(|&id| self.gradient(id));
         for _ in 0..MAX_HREF_DEPTH {
             let Some(g) = at else { break };
@@ -325,11 +353,21 @@ impl<'a> Renderer<'a> {
         let Some(tag) = svg.tree.name(id) else {
             return Ok(());
         };
-        if UNRENDERED.contains(&tag) || svg.value(id, "display") == Some("none") {
+        if svg.value(id, "display") == Some("none") {
+            self.hidden(id, "display");
+            return Ok(());
+        }
+        if UNRENDERED.contains(&tag) {
+            if tag == "foreignObject" && !svg.tree.children(id).is_empty() {
+                self.missing.insert("foreignObject");
+            }
             return Ok(());
         }
         self.enter(id)?;
         let style = parent.cascade(|p| svg.value(id, p));
+        if !style.visible {
+            self.hidden(id, "visibility");
+        }
         let mut ctm = match self.attr(id, "transform") {
             Some(t) if id != svg.root => ctm.pre_concat(style::transform(t)),
             _ => ctm,
@@ -382,6 +420,7 @@ impl<'a> Renderer<'a> {
             .and_then(style::opacity)
             .unwrap_or(1.0);
         if opacity <= 0.0 {
+            self.hidden(id, "opacity");
             if let Some(o) = own {
                 self.budget.free(o);
             }
@@ -415,6 +454,16 @@ impl<'a> Renderer<'a> {
             });
         }
         let blur = filter_ref.and_then(|f| self.blur(f, bbox, ctm));
+        let idle = filter_ref.is_some_and(|f| self.keeps_colors(f));
+        for (prop, drawn) in [
+            ("clip-path", clip_ref.is_some()),
+            ("filter", blur.is_some() || idle),
+            ("mask", mask_ref.is_some()),
+        ] {
+            if !drawn && self.refers(id, prop) {
+                self.missing.insert(prop);
+            }
+        }
         if opacity >= 1.0 && mask_ref.is_none() && blur.is_none() {
             let combined = match (clip, own) {
                 (Some(outer), Some(mut o)) => {
@@ -491,6 +540,9 @@ impl<'a> Renderer<'a> {
                 if self.uses.len() >= MAX_USE_DEPTH || self.uses.contains(&target) {
                     return Ok(());
                 }
+                if svg.tree.name(target) == Some("symbol") {
+                    self.missing.insert("symbol");
+                }
                 let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
                 let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
                 self.uses.push(target);
@@ -510,6 +562,10 @@ impl<'a> Renderer<'a> {
                 let Some(p) = self.geometry(id, tag, style) else {
                     return Ok(());
                 };
+                let dashed = !style.dash.is_empty() && style.stroke != Paint::None;
+                if dashed && self.attr(id, "pathLength").is_some() {
+                    self.missing.insert("pathLength");
+                }
                 self.paint_path(&p, style, ctm, canvas, clip)
             }
         }
@@ -987,6 +1043,19 @@ impl<'a> Renderer<'a> {
         Ok(Clip(alpha))
     }
 
+    fn keeps_colors(&self, filter: NodeId) -> bool {
+        let tree = &self.svg.tree;
+        let primitives = tree.children(filter).iter();
+        let mut primitives = primitives.filter(|&&k| tree.name(k).is_some());
+        primitives.all(|&k| {
+            let values = self.attr(k, "values").and_then(style::numbers);
+            let identity = (0..20).map(|i| f32::from(u8::from(i % 6 == 0)));
+            tree.name(k) == Some("feColorMatrix")
+                && matches!(self.attr(k, "type"), None | Some("matrix"))
+                && values.is_none_or(|v| v.into_iter().eq(identity))
+        })
+    }
+
     fn blur(&self, id: NodeId, bbox: Option<Rect>, ctm: Transform) -> Option<(f32, f32, [i64; 4])> {
         let tree = &self.svg.tree;
         let mut primitives = tree
@@ -1064,8 +1133,12 @@ impl<'a> Renderer<'a> {
         } else {
             Some(percent(payload))
         };
-        if let Some(bytes) = bytes {
-            self.embedded(&bytes, frame, par, ctm, canvas, clip)?;
+        let drawn = match bytes {
+            Some(bytes) => self.embedded(&bytes, frame, par, ctm, canvas, clip)?,
+            None => false,
+        };
+        if !drawn {
+            self.missing.insert("image");
         }
         self.budget.release(capacity);
         Ok(())
@@ -1079,22 +1152,22 @@ impl<'a> Renderer<'a> {
         ctm: Transform,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
-    ) -> Done {
+    ) -> Result<bool, ImageError> {
         let (x, y, w, h) = (frame.x(), frame.y(), frame.width(), frame.height());
         let Some(dev) = rect_path(frame).transform(ctm) else {
-            return Ok(());
+            return Ok(true);
         };
         let media = self.limits.media();
         if super::is_svg(bytes) {
             if self.depth + 1 > MAX_IMAGE_DEPTH {
-                return Ok(());
+                return Ok(false);
             }
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
             let Ok(inner) = Svg::parse(bytes, &media) else {
                 self.budget.release(weight);
-                return Ok(());
+                return Ok(false);
             };
             let vb = inner.view_box(inner.root).unwrap_or_else(|| {
                 let (iw, ih) = inner.intrinsic().size(w);
@@ -1120,16 +1193,16 @@ impl<'a> Renderer<'a> {
             nested.node(inner.root, &Style::default(), t, canvas, Some(&window))?;
             self.budget.free(window);
             self.budget.release(weight);
-            return Ok(());
+            return Ok(true);
         }
         let Ok(cost) = images::media_cost(bytes, &media) else {
-            return Ok(());
+            return Ok(false);
         };
         self.budget.spend(cost)?;
         self.budget.hold(cost)?;
         let Ok(bitmap) = images::decode_media(bytes, &media) else {
             self.budget.release(cost);
-            return Ok(());
+            return Ok(false);
         };
         let (bw, bh) = (bitmap.width as f32, bitmap.height as f32);
         let t = ctm
@@ -1137,7 +1210,7 @@ impl<'a> Renderer<'a> {
             .pre_concat(view_box([0.0, 0.0, bw, bh], par, w, h));
         let Some(inv) = t.invert() else {
             self.budget.release(cost);
-            return Ok(());
+            return Ok(true);
         };
         let pic = Picture {
             bitmap: &bitmap,
@@ -1160,7 +1233,7 @@ impl<'a> Renderer<'a> {
         }
         self.budget.free(window);
         self.budget.release(cost);
-        Ok(())
+        Ok(true)
     }
 }
 

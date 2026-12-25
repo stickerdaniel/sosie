@@ -1,4 +1,5 @@
 use super::color::{self, Read};
+use super::unread::{self, UNREAD};
 use crate::color::Rgba;
 use std::collections::HashSet;
 use tiny_skia::{FillRule, LineCap, LineJoin, Transform};
@@ -181,7 +182,9 @@ impl Style {
     }
 }
 
-pub(super) const PROPERTIES: [&str; 29] = [
+const PROPERTIES: [&str; 31] = [
+    "animation",
+    "animation-name",
     "clip-path",
     "clip-rule",
     "color",
@@ -213,6 +216,8 @@ pub(super) const PROPERTIES: [&str; 29] = [
     "visibility",
 ];
 
+pub(super) const SLOTS: usize = PROPERTIES.len() + UNREAD.len();
+
 pub(super) struct Decl {
     pub prop: u8,
     pub value: String,
@@ -220,7 +225,23 @@ pub(super) struct Decl {
 }
 
 pub(super) fn property(name: &str) -> Option<u8> {
-    PROPERTIES.iter().position(|p| *p == name).map(|k| k as u8)
+    let name = unread::property(name);
+    let unread = || UNREAD.iter().position(|u| u.name == name);
+    let read = PROPERTIES.iter().position(|p| *p == name);
+    let slot = read.or_else(|| unread().map(|k| PROPERTIES.len() + k));
+    slot.map(|k| k as u8)
+}
+
+pub(super) fn name(slot: u8) -> &'static str {
+    let slot = usize::from(slot);
+    match slot.checked_sub(PROPERTIES.len()) {
+        Some(k) => UNREAD[k].name,
+        None => PROPERTIES[slot],
+    }
+}
+
+pub(super) fn unread(slot: u8) -> Option<&'static unread::Unread> {
+    UNREAD.get(usize::from(slot).checked_sub(PROPERTIES.len())?)
 }
 
 pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
@@ -234,12 +255,12 @@ pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
         };
         let value = value.trim();
         let value = value.strip_suffix("!important").unwrap_or(value).trim();
-        let value = match (PROPERTIES[k as usize], value) {
+        let value = match (name(k), value) {
             ("stroke", "initial") => "none",
             ("color" | "fill" | "stop-color", "initial") => "black",
             _ => value,
         };
-        let support = support(PROPERTIES[k as usize], value);
+        let support = support(name(k), value);
         let decl = Decl {
             prop: k,
             value: value.to_string(),
@@ -259,6 +280,7 @@ pub(super) struct Selector {
     id: Option<String>,
     classes: Vec<String>,
     pub specificity: u32,
+    pub unread: Option<&'static str>,
 }
 
 impl Selector {
@@ -275,6 +297,15 @@ impl Selector {
 
 fn selector(s: &str) -> Option<Selector> {
     let s = s.trim();
+    simple(s).or_else(|| {
+        Some(Selector {
+            unread: Some("selector"),
+            ..simple(unread::subject(s)?)?
+        })
+    })
+}
+
+fn simple(s: &str) -> Option<Selector> {
     let start = s.find(['.', '#']).unwrap_or(s.len());
     let tag = &s[..start];
     if !tag
@@ -288,6 +319,7 @@ fn selector(s: &str) -> Option<Selector> {
         id: None,
         classes: Vec::new(),
         specificity: u32::from(!tag.is_empty() && tag != "*"),
+        unread: None,
     };
     let mut rest = &s[start..];
     while let Some(kind) = rest.chars().next() {
@@ -315,7 +347,16 @@ fn selector(s: &str) -> Option<Selector> {
 
 pub(super) type Rule = (Selector, usize, std::ops::Range<usize>);
 
-pub(super) fn sheet(css: &str, out: &mut Vec<Rule>, decls: &mut Vec<Decl>) {
+const MAX_RULE_DEPTH: usize = 4;
+
+#[derive(Default)]
+pub(super) struct Sheet {
+    pub rules: Vec<Rule>,
+    pub decls: Vec<Decl>,
+    pub faces: HashSet<String>,
+}
+
+pub(super) fn sheet(css: &str, out: &mut Sheet) {
     let mut text = String::with_capacity(css.len());
     let mut rest = css;
     while let Some(at) = rest.find("/*") {
@@ -325,7 +366,11 @@ pub(super) fn sheet(css: &str, out: &mut Vec<Rule>, decls: &mut Vec<Decl>) {
             .map_or("", |end| &rest[at + 2 + end + 2..]);
     }
     text.push_str(rest);
-    let mut rest = text.as_str();
+    blocks(&text, None, 0, out);
+}
+
+fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet) {
+    let mut rest = css;
     while let Some(open) = rest.find('{') {
         let prelude = rest[..open].trim();
         let mut depth = 0usize;
@@ -344,12 +389,20 @@ pub(super) fn sheet(css: &str, out: &mut Vec<Rule>, decls: &mut Vec<Decl>) {
             }
         }
         let Some(close) = close else { break };
-        if !prelude.starts_with('@') {
-            let start = decls.len();
-            declarations(&rest[open + 1..close], decls);
-            for s in prelude.split(',').filter_map(selector) {
-                let order = out.len();
-                out.push((s, order, start..decls.len()));
+        let body = &rest[open + 1..close];
+        if prelude.starts_with("@font-face") {
+            out.faces.extend(unread::embedded_face(body));
+        } else if prelude.starts_with('@') {
+            if let Some(rule) = unread::rule(prelude).filter(|_| level < MAX_RULE_DEPTH) {
+                blocks(body, Some(rule), level + 1, out);
+            }
+        } else {
+            let start = out.decls.len();
+            declarations(body, &mut out.decls);
+            for mut s in prelude.split(',').filter_map(selector) {
+                s.unread = unread.or(s.unread);
+                let range = start..out.decls.len();
+                out.rules.push((s, out.rules.len(), range));
             }
         }
         rest = &rest[close + 1..];
@@ -429,7 +482,7 @@ fn paint(s: &str) -> Option<Paint> {
     }
 }
 
-const COLORS: [&str; 4] = ["color", "fill", "stop-color", "stroke"];
+pub(super) const COLORS: [&str; 4] = ["color", "fill", "stop-color", "stroke"];
 const KEYWORDS: [&str; 8] = [
     "context-fill",
     "context-stroke",

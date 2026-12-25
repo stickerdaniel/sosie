@@ -173,6 +173,22 @@ impl Rect {
 }
 
 impl Shape {
+    pub fn under_border(self, width: f32, edge: Rgba) -> Shape {
+        if edge.a < 255 || self.radii == Radii::default() {
+            return self;
+        }
+        let Rect { x, y, w, h } = self.rect;
+        Shape {
+            rect: Rect {
+                x: x + width / 2.0,
+                y: y + width / 2.0,
+                w: w - width,
+                h: h - width,
+            },
+            radii: self.radii.map(|r| (r - width / 2.0).max(0.0)),
+        }
+    }
+
     fn moved(self, dx: f32, dy: f32) -> Shape {
         Shape {
             rect: self.rect.moved(dx, dy),

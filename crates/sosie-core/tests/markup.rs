@@ -1461,7 +1461,7 @@ fn a_mermaid_diagram_stays_a_loss() {
         [
             "div.js-render-enrichment-target",
             "div.render-plaintext-hidden",
-            "pre in div",
+            "pre[aria-label]",
             "section.js-render-needs-enrichment",
         ]
     );

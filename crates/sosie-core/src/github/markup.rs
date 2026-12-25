@@ -23,6 +23,7 @@ enum Value {
     LineNumber,
     Dir,
     Exact(&'static [&'static str]),
+    Word(&'static [&'static str]),
     Style(&'static [(&'static str, &'static [&'static str])]),
 }
 
@@ -108,6 +109,7 @@ const FLOW: &[&str] = &[
     "li",
     "blockquote",
     "div.markdown-alert",
+    "div",
     "details",
     "dd",
     "dt",
@@ -117,6 +119,7 @@ const CELL_FLOW: &[&str] = &[
     "li",
     "blockquote",
     "div.markdown-alert",
+    "div",
     "details",
     "dd",
     "dt",
@@ -128,19 +131,21 @@ const HEADING_PARENTS: &[&str] = &[
     "li",
     "blockquote",
     "div.markdown-alert",
+    "div",
     "details",
     "dd",
     "dt",
     "summary",
     HEADING_BLOCK,
 ];
-const HEADING: &[(&str, Value)] = &[BLOCK_DIR, ("tabindex", Value::Exact(&["-1"]))];
+const HEADING: &[(&str, Value)] = &[BLOCK_DIR, TEXT_ALIGN, ("tabindex", Value::Exact(&["-1"]))];
 const PROSE: &[&str] = &[
     ROOT,
     "li",
     "li.task-list-item",
     "blockquote",
     "div.markdown-alert",
+    "div",
     "details",
     "dd",
     "dt",
@@ -153,6 +158,7 @@ const PANEL_PARENTS: &[&str] = &[
     "li.task-list-item",
     "blockquote",
     "div.markdown-alert",
+    "div",
     "details",
     "dd",
     "dt",
@@ -171,6 +177,7 @@ const TASK_FLOW: &[&str] = &[
     "li.task-list-item",
     "blockquote",
     "div.markdown-alert",
+    "div",
     "details",
     "dd",
     "dt",
@@ -202,6 +209,7 @@ const INLINE: &[&str] = &[
     "sup",
     "a.issue-link",
     REFERENCE,
+    "div",
     "details",
     "dd",
     "dt",
@@ -230,6 +238,7 @@ const BREAK: &[&str] = &[
     "a",
     "sub",
     "sup",
+    "div",
     "details",
     "dd",
     "dt",
@@ -284,6 +293,7 @@ const SCRIPT_PARENTS: &[&str] = &[
     "summary",
     "sub",
     "sup",
+    "div",
     "details",
     "dd",
     "dt",
@@ -313,6 +323,7 @@ const KEY_PARENTS: &[&str] = &[
     "summary",
     "sub",
     "sup",
+    "div",
     "details",
     "dd",
     "dt",
@@ -378,12 +389,16 @@ const MEDIA: Expect = Expect::Conditional(WarningCode::MissingMedia);
 const TIME: Expect = Expect::Conditional(WarningCode::UnsupportedElement);
 const PX: &str = "<px>";
 const RATIO: &str = "<ratio>";
+const TEXT_ALIGN: (&str, Value) = ("align", Value::Word(&["left", "center", "right", "middle"]));
 const IMAGE: &[(&str, Value)] = &[
     ("alt", Value::Text),
     ("src", Value::Url),
     ("data-canonical-src", Value::Url),
     ("data-animated-image", Value::Flag),
-    ("align", Value::Exact(&["top", "middle", "absmiddle"])),
+    (
+        "align",
+        Value::Exact(&["top", "middle", "absmiddle", "center", "bottom", "baseline"]),
+    ),
     ("valign", Value::Exact(&["top", "middle", "baseline"])),
     ("width", Value::Text),
     ("height", Value::Text),
@@ -403,7 +418,12 @@ const IMAGE: &[(&str, Value)] = &[
 const ANY: &[(&str, Value)] = &[("title", Value::Text)];
 
 const REGISTRY: &[Entry] = &[
-    Entry::new("p", Drawn, PROSE).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("p", Drawn, PROSE)
+        .attrs(&[BLOCK_DIR, TEXT_ALIGN])
+        .block(),
+    Entry::new("div", Drawn, PROSE)
+        .attrs(&[BLOCK_DIR, TEXT_ALIGN])
+        .block(),
     Entry::new("p.markdown-alert-title", Drawn, &["div.markdown-alert"])
         .attrs(&[BLOCK_DIR])
         .block()
@@ -461,6 +481,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "div",
             "details",
             "dd",
             "dt",
@@ -494,6 +515,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "div",
             "details",
             "dd",
             "dt",
@@ -615,6 +637,7 @@ const REGISTRY: &[Entry] = &[
             "li",
             "blockquote",
             "div.markdown-alert",
+            "div",
             "details",
             "dd",
             "dt",
@@ -771,6 +794,7 @@ const REGISTRY: &[Entry] = &[
             "summary",
             "sub",
             "sup",
+            "div",
             "details",
             "dd",
             "dt",
@@ -805,6 +829,7 @@ const REGISTRY: &[Entry] = &[
             "sup",
             "p.mb-0",
             "summary",
+            "div",
             "details",
             "dd",
             "dt",
@@ -876,6 +901,8 @@ const REGISTRY: &[Entry] = &[
         &[
             ROOT,
             "p",
+            "div",
+            "h1",
             "h2",
             "h3",
             "blockquote",
@@ -1079,6 +1106,14 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
         Some(Value::Exact(values)) => {
             if values.contains(&raw) {
                 raw.to_string()
+            } else {
+                unreviewed(name)
+            }
+        }
+        Some(Value::Word(values)) => {
+            let word = raw.to_ascii_lowercase();
+            if values.contains(&word.as_str()) {
+                word
             } else {
                 unreviewed(name)
             }
@@ -1670,7 +1705,7 @@ fn parent_key(label: &str) -> String {
 
 pub fn decide(sig: &Signature) -> Decision {
     let key = key(&sig.tag, &sig.classes);
-    let found = entry(&key);
+    let found = entry(&key).filter(|e| e.selector != "div" || sig.classes.is_empty());
     let mut problem: Option<String> = None;
     let mut flag = |detail: String| {
         problem.get_or_insert(detail);

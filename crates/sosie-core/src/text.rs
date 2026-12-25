@@ -1276,6 +1276,25 @@ impl<'a> Para<'a> {
         cut - ceil64(adv[..end - ls].iter().sum())
     }
 
+    fn close_items(&self, breaks: &[breaker::Break], lines: &mut [Line]) {
+        let mut item_end = self.g.len();
+        let mut k = item_end;
+        for (b, line) in breaks.iter().zip(lines).rev() {
+            while k > b.start {
+                if self.item_break.get(k) == Some(&true) {
+                    item_end = k;
+                }
+                k -= 1;
+            }
+            let opens = self.g.get(b.start).is_none_or(|g| g.pad_before > 0.0);
+            let closes = self.g.get(item_end).is_none_or(|g| !g.space)
+                && breaks.binary_search_by_key(&item_end, |o| o.end).is_ok();
+            if b.end < item_end && !opens && closes {
+                line.least += self.g[item_end - 1].pad_after;
+            }
+        }
+    }
+
     fn trail(&self, ls: usize, mut le: usize) -> usize {
         while le > ls && self.g[le - 1].hang {
             le -= 1;
@@ -2048,6 +2067,7 @@ pub(crate) fn layout_with_text_nodes(
         top += line.height;
         lines.push(line);
     }
+    p.close_items(&breaks, &mut lines);
     Ok(TextLayout {
         text: p.text,
         lines,

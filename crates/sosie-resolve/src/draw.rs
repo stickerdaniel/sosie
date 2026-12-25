@@ -1,4 +1,4 @@
-use crate::model::{self, Author, CommentSurface, PageKind, Resolved};
+use crate::model::{self, Author, BodyPage, CommentSurface, PageKind, Resolved};
 use crate::ModelError;
 use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{DiffRow, Event, Reply, Side, Thread, ThreadLabel};
@@ -279,8 +279,9 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
         Resolved::Markdown(m) => {
             let opts = Options {
                 surface: match m.page {
-                    Some(PageKind::Pull) => Surface::PullRequestDescription,
-                    Some(PageKind::Issue) | None => Surface::Issue,
+                    Some(BodyPage::File) => Surface::File,
+                    Some(BodyPage::Pull) => Surface::PullRequestDescription,
+                    Some(BodyPage::Issue) | None => Surface::Issue,
                 },
                 now: m.now.as_deref().map(|n| instant(n, "now")).transpose()?,
                 ..dialect(&m.body)

@@ -14,7 +14,9 @@ use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{
     render_markdown, Dispatch, Impact, Instant, MarkdownError, Surface, WarningCode,
 };
-use sosie_core::{rasterize, FaceId, Family, Fonts, Item, LimitError, Limits, Rgba, Theme};
+use sosie_core::{
+    rasterize, DisplayList, FaceId, Family, Fonts, Item, LimitError, Limits, Rgba, Theme,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -3983,6 +3985,192 @@ fn code_blocks_draw_like_the_posted_comment_from_either_origin() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(checked, 24 * 3 * 4 * 2);
+}
+
+#[derive(Deserialize)]
+struct FilePages {
+    cases: BTreeMap<String, String>,
+    pages: BTreeMap<String, BTreeMap<String, FilePage>>,
+}
+
+#[derive(Deserialize)]
+struct FilePage {
+    width: f32,
+    height: f32,
+    blocks: Vec<(String, f32, f32, f32, f32)>,
+    buttons: Vec<(f32, f32, f32, f32)>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FileCase {
+    #[serde(default)]
+    key: String,
+    body_html: String,
+    markdown_html: Option<String>,
+    #[serde(default)]
+    media: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+struct FileCases {
+    cases: Vec<FileCase>,
+}
+
+impl FilePages {
+    fn bodies(&self, key: &str) -> (Vec<(Origin, String)>, Media) {
+        let pair = |key: &str| json(&format!("tests/fixtures/github/markdown/{key}.json"));
+        let own = self.cases.get(key).map(|html| FileCase {
+            body_html: html.clone(),
+            markdown_html: None,
+            ..pair("i10-emoji-image")
+        });
+        let case = own.unwrap_or_else(|| match key.split_once('/') {
+            None => pair(key),
+            Some((fixture, case)) => {
+                let fixture: FileCases = json(&format!("tests/fixtures/github/{fixture}.json"));
+                let found = fixture.cases.into_iter().find(|c| c.key == case);
+                found.expect(key)
+            }
+        });
+        let mut bodies = vec![(Origin::Posted, case.body_html)];
+        if key.starts_with("code-blocks/") {
+            bodies.extend(case.markdown_html.map(|h| (Origin::MarkdownEndpoint, h)));
+        }
+        (bodies, pinned(&case.media))
+    }
+}
+
+#[test]
+fn a_repository_file_draws_like_its_page() {
+    let fonts = all_fonts();
+    let fixture: FilePages = json("tests/fixtures/github/file-page.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= CAPTURE_EDGE;
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for (key, widths) in &fixture.pages {
+        if ["f12-dl", "f14-samp"].contains(&key.as_str()) {
+            continue;
+        }
+        let (bodies, media) = fixture.bodies(key);
+        for (width, page) in widths {
+            for (origin, html) in &bodies {
+                let at = format!("{key} {width} {origin:?}");
+                let opts = Options {
+                    surface: Surface::File,
+                    origin: *origin,
+                    media: media.clone(),
+                    ..Options::new(page.width, Theme::Light)
+                };
+                let out = render_markdown(&fonts, html, &opts).unwrap();
+                checked += 1;
+                let ours: Vec<_> = out
+                    .geometry
+                    .blocks
+                    .iter()
+                    .filter(|b| b.tag != "td" && b.tag != "th")
+                    .map(|b| (b.tag, b.rect.x, b.rect.y, b.rect.w, b.rect.h))
+                    .collect();
+                let same = ours.len() == page.blocks.len()
+                    && ours.iter().zip(&page.blocks).all(|(a, b)| {
+                        a.0 == b.0
+                            && near(a.1, b.1)
+                            && near(a.2, b.2)
+                            && near(a.3, b.3)
+                            && near(a.4, b.4)
+                    });
+                if !same || !near(out.report.height, page.height) {
+                    wrong.push(format!(
+                        "{at}: height {} against {}\n  {ours:?}\n  {:?}",
+                        out.report.height, page.height, page.blocks
+                    ));
+                }
+                let buttons = &out.geometry.copy_buttons;
+                if buttons.len() != page.buttons.len()
+                    || buttons.iter().zip(&page.buttons).any(|(a, b)| {
+                        !(near(a.x, b.0) && near(a.y, b.1) && near(a.w, b.2) && near(a.h, b.3))
+                    })
+                {
+                    wrong.push(format!(
+                        "{at}: copy buttons {buttons:?} against {:?}",
+                        page.buttons
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
+    assert_eq!(checked, 346 + 48);
+}
+
+fn has_ink(list: &DisplayList, fonts: &Fonts, background: [u8; 4], area: [f32; 4]) -> bool {
+    let pm = rasterize(fonts, list, DPR, &Limits::default()).unwrap();
+    let [x, y, w, h] = area.map(|v| (v * DPR) as usize);
+    let mut rows = pm.rgba.chunks_exact(pm.width as usize * 4).skip(y).take(h);
+    rows.any(|row| {
+        let pixels = &row.as_chunks::<4>().0[x..x + w];
+        pixels.iter().any(|&p| p != background)
+    })
+}
+
+#[test]
+fn code_in_a_file_stops_before_the_copy_icon() {
+    let fonts = all_fonts();
+    let code = "x".repeat(60);
+    for html in [
+        format!(r#"<div class="highlight"><pre>{code}</pre></div>"#),
+        format!(r#"<div class="snippet-clipboard-content"><pre><code>{code}</code></pre></div>"#),
+    ] {
+        let opts = Options {
+            surface: Surface::File,
+            ..Options::new(324.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let warned: Vec<_> = out
+            .report
+            .warnings
+            .iter()
+            .map(|w| (w.code, w.element.as_str()))
+            .collect();
+        assert_eq!(warned, [(WarningCode::OverflowClipped, "pre")], "{html}");
+        assert_eq!(out.report.clipped_lines, 1, "{html}");
+        let ink = |area| has_ink(&out.list, &fonts, [246, 248, 250, 255], area);
+        assert!(ink([270.0, 0.0, 10.0, 44.0]), "{html}");
+        for edge in [
+            [280.0, 0.0, 12.0, 44.0],
+            [292.0, 0.0, 16.0, 14.0],
+            [292.0, 30.0, 16.0, 14.0],
+            [308.0, 0.0, 16.0, 44.0],
+        ] {
+            assert!(!ink(edge), "{edge:?}: {html}");
+        }
+        assert!(ink([292.0, 14.0, 16.0, 1.0]), "{html}");
+        assert!(ink([292.0, 29.0, 16.0, 1.0]), "{html}");
+    }
+}
+
+#[test]
+fn a_copy_icon_of_a_file_stops_at_the_edge_of_its_table() {
+    let fonts = all_fonts();
+    let code = "x".repeat(27);
+    let html = format!(
+        r#"<blockquote><table><tbody><tr><td><div class="highlight"><pre>{code}</pre></div></td></tr></tbody></table></blockquote>"#
+    );
+    let opts = Options {
+        surface: Surface::File,
+        ..Options::new(324.0, Theme::Light)
+    };
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let button = out.geometry.copy_buttons[0];
+    let edge = 324.0 - 16.0;
+    assert!(
+        button.x + 4.0 < edge && edge < button.x + 20.0,
+        "{button:?}"
+    );
+    let ink =
+        |x, w, background| has_ink(&out.list, &fonts, background, [x, button.y + 6.0, w, 16.0]);
+    assert!(ink(edge - 8.0, 8.0, [246, 248, 250, 255]));
+    assert!(!ink(edge, 16.0, [255, 255, 255, 255]));
 }
 
 #[test]

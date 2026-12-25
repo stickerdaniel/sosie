@@ -895,7 +895,7 @@ impl<'a> Renderer<'a> {
                 continue;
             };
             let p = if ttag == "text" {
-                self.outline(target, &s)
+                self.outline(target, &s)?
             } else {
                 self.geometry(target, ttag, &s)
             };

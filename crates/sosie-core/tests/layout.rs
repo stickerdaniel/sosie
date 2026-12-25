@@ -4,7 +4,7 @@ use common::{all_fonts, hex, MONO, SANS};
 use cpu_time::ThreadTime;
 use sosie_core::{
     layout, rasterize, Advances, Direction, DisplayList, FamilyList, Fonts, Inline, InlineBox,
-    Item, LayoutError, Limits, OverflowWrap, Paragraph, TextLayout, TextStyle, Warning, WhiteSpace,
+    Item, LayoutError, Limits, OverflowWrap, Paragraph, TextLayout, TextStyle, WhiteSpace,
     WordBreak, MAX_FONT_SIZE,
 };
 use std::time::Duration;
@@ -277,66 +277,6 @@ fn a_line_may_end_before_a_small_kana() {
     )
     .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(lines(&t), ["ああ", "っ"]);
-}
-
-fn bold(t: &str) -> Inline {
-    Inline::Text {
-        text: t.to_string(),
-        style: TextStyle {
-            weight: 600,
-            ..style(SANS, WhiteSpace::Normal)
-        },
-    }
-}
-
-fn faces(fonts: &Fonts, t: &TextLayout) -> Vec<&'static str> {
-    let mut list = DisplayList::new(400.0, 100.0, hex("#ffffff"));
-    t.paint(&mut list, 0.0, 0.0);
-    list.items
-        .iter()
-        .filter_map(|i| match i {
-            Item::Glyphs { face, .. } => fonts.face(*face).map(|f| f.file()),
-            _ => None,
-        })
-        .collect()
-}
-
-#[test]
-fn bold_without_a_bold_face_renders_regular_and_warns() {
-    let fonts = all_fonts();
-    let p = para(
-        400.0,
-        WhiteSpace::Normal,
-        OverflowWrap::Normal,
-        Direction::Auto,
-    );
-    for (sample, file) in [
-        ("漢字", "NotoSansCJK-Regular.ttc"),
-        ("مرحبا", "NotoSansArabic-Regular.ttf"),
-        ("שלום", "NotoSansHebrew-Regular.ttf"),
-    ] {
-        let t = layout(&fonts, &p, &[bold(sample)]).unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(faces(&fonts, &t), [file], "{sample}");
-        assert_eq!(t.warnings, [Warning::SyntheticBoldUnsupported], "{sample}");
-        assert_eq!(t.warnings[0].code(), "synthetic-bold-unsupported");
-    }
-}
-
-#[test]
-fn bold_latin_and_regular_cjk_raise_no_warning() {
-    let fonts = all_fonts();
-    let p = para(
-        400.0,
-        WhiteSpace::Normal,
-        OverflowWrap::Normal,
-        Direction::Ltr,
-    );
-    let latin = layout(&fonts, &p, &[bold("strong claim")]).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(faces(&fonts, &latin), ["NotoSans-Bold.ttf"]);
-    assert!(latin.warnings.is_empty());
-    let cjk =
-        layout(&fonts, &p, &[text("漢字", WhiteSpace::Normal)]).unwrap_or_else(|e| panic!("{e}"));
-    assert!(cjk.warnings.is_empty());
 }
 
 fn glyphs(t: &TextLayout) -> Vec<(u32, f32)> {

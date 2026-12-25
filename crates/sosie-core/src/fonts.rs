@@ -17,6 +17,38 @@ const COMBINING_DIACRITICS: std::ops::RangeInclusive<char> = '\u{300}'..='\u{36f
 
 pub type FaceId = u16;
 
+const SYNTHETIC_BOLD: FaceId = 1 << 15;
+const SYNTHETIC_SLANT: FaceId = 1 << 14;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Synthetic(FaceId);
+
+impl Synthetic {
+    pub(crate) fn of(id: FaceId) -> Synthetic {
+        Synthetic(id & (SYNTHETIC_BOLD | SYNTHETIC_SLANT))
+    }
+
+    pub(crate) fn is_bold(self) -> bool {
+        self.0 & SYNTHETIC_BOLD != 0
+    }
+
+    pub(crate) fn outline(self, size: f32) -> f32 {
+        if !self.is_bold() {
+            return 0.0;
+        }
+        let t = ((size - 9.0) / 27.0).clamp(0.0, 1.0);
+        size * (1.0 / 24.0 + t * (1.0 / 32.0 - 1.0 / 24.0))
+    }
+
+    pub(crate) fn slant(self) -> f32 {
+        if self.0 & SYNTHETIC_SLANT == 0 {
+            0.0
+        } else {
+            0.25
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Pack {
     Core,
@@ -273,7 +305,7 @@ pub enum Family {
     NotoSansTamil,
     NotoSansThai,
     NotoSansSymbols2,
-    NotoSansCjkMinus,
+    NotoSansCjkCore,
 }
 
 pub(crate) struct Spec {
@@ -283,7 +315,6 @@ pub(crate) struct Spec {
     pub(crate) family: Family,
     pub(crate) weight: u16,
     pub(crate) italic: bool,
-    embolden: bool,
     embedded: Option<&'static [u8]>,
 }
 
@@ -296,7 +327,6 @@ macro_rules! core_face {
             family: $family,
             weight: $weight,
             italic: $italic,
-            embolden: false,
             embedded: Some(include_bytes!(concat!("../../../assets/fonts/", $file))),
         }
     };
@@ -314,13 +344,12 @@ macro_rules! lazy_face {
             family: $family,
             weight: $weight,
             italic: $italic,
-            embolden: false,
             embedded: None,
         }
     };
 }
 
-pub(crate) static SPECS: [Spec; 23] = [
+pub(crate) static SPECS: [Spec; 22] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -460,28 +489,19 @@ pub(crate) static SPECS: [Spec; 23] = [
     ),
     core_face!(
         "NotoSansCJKjp-Subset.otf",
-        "9235154d16b423f670a3de77473c4134d01463cec757ec0d626ac26bcfae64fb",
-        Family::NotoSansCjkMinus,
+        "96e366886c3e375be4c37758391b2d72b1280805b4c1b1f61ff212240ca3edf4",
+        Family::NotoSansCjkCore,
         400,
         false
     ),
-    Spec {
-        weight: 700,
-        embolden: true,
-        ..core_face!(
-            "NotoSansCJKjp-Subset.otf",
-            "9235154d16b423f670a3de77473c4134d01463cec757ec0d626ac26bcfae64fb",
-            Family::NotoSansCjkMinus,
-            400,
-            false
-        )
-    },
 ];
+
+const CJK_JP: [Family; 2] = [Family::NotoSansCjkCore, Family::NotoSansCjk];
 
 const SYSTEM_FALLBACK: [Family; 16] = [
     Family::NotoSans,
+    Family::NotoSansCjkCore,
     Family::NotoSansCjk,
-    Family::NotoSansCjkMinus,
     Family::NotoSansArabic,
     Family::NotoSansHebrew,
     Family::NotoSansArmenian,
@@ -512,7 +532,7 @@ impl FamilyList {
                 "noto sans" => &[Family::NotoSans],
                 "liberation mono" => &[Family::LiberationMono],
                 "noto color emoji" | "emoji" => &[Family::NotoColorEmoji],
-                "noto sans cjk jp" => &[Family::NotoSansCjk],
+                "noto sans cjk jp" => &CJK_JP,
                 "noto sans arabic" => &[Family::NotoSansArabic],
                 "noto sans hebrew" => &[Family::NotoSansHebrew],
                 "noto sans armenian" => &[Family::NotoSansArmenian],
@@ -525,6 +545,7 @@ impl FamilyList {
                 "noto sans thai" => &[Family::NotoSansThai],
                 "sans-serif" => &[
                     Family::NotoSans,
+                    Family::NotoSansCjkCore,
                     Family::NotoSansCjk,
                     Family::NotoColorEmoji,
                 ],
@@ -537,7 +558,7 @@ impl FamilyList {
                     out.expanded.push(*f);
                 }
             }
-            if found == [Family::NotoSansCjk] {
+            if found == CJK_JP {
                 out.named_cjk_end.get_or_insert(out.expanded.len());
             }
         }
@@ -554,8 +575,8 @@ impl FamilyList {
             .split_at(self.named_cjk_end.unwrap_or(self.expanded.len()));
         before
             .iter()
-            .filter(|&&f| f != Family::NotoSansCjk)
-            .chain(self.named_cjk_end.map(|_| &Family::NotoSansCjk))
+            .filter(|f| !CJK_JP.contains(f))
+            .chain(CJK_JP.iter().filter(|_| self.named_cjk_end.is_some()))
             .chain(after)
     }
 }
@@ -639,13 +660,6 @@ impl Face {
         SPECS[self.id as usize].pack
     }
 
-    pub(crate) fn bold_stroke(&self, size: f32) -> Option<f32> {
-        SPECS[self.id as usize].embolden.then(|| {
-            let t = ((size - 9.0) / 27.0).clamp(0.0, 1.0);
-            size * (1.0 / 24.0 + t * (1.0 / 32.0 - 1.0 / 24.0))
-        })
-    }
-
     pub fn is_emoji(&self) -> bool {
         self.strike_ppem.is_some()
     }
@@ -667,14 +681,12 @@ impl Face {
         if self.covers(c) {
             return true;
         }
-        if !COMBINING_DIACRITICS.contains(&c) {
-            return false;
-        }
         let font = ShaperFont::new(&self.font);
         let has = |cp| font.nominal_glyph(cp).is_some();
+        let mark = |cp| char::from_u32(cp).is_some_and(|c| COMBINING_DIACRITICS.contains(&c));
         match decompose(c as u32) {
-            Some(Decomposed::Singleton(a)) => has(a),
-            Some(Decomposed::Pair(a, b)) => has(a) && has(b),
+            Some(Decomposed::Singleton(a)) => mark(c as u32) && has(a),
+            Some(Decomposed::Pair(a, b)) => mark(b) && has(a) && has(b),
             None => false,
         }
     }
@@ -867,6 +879,7 @@ impl Fonts {
     }
 
     pub fn face(&self, id: FaceId) -> Option<&Face> {
+        let id = id & !(SYNTHETIC_BOLD | SYNTHETIC_SLANT);
         self.faces.get(id as usize).and_then(Option::as_ref)
     }
 
@@ -943,14 +956,21 @@ impl Fonts {
         if ignorable {
             return if covers(previous) { previous } else { primary };
         }
-        let bold_minus = cluster == "−" && weight >= 600;
+        let drawn = |id: FaceId| {
+            let (spec, emoji) = (&SPECS[id as usize], self.expect(id).is_emoji());
+            let bold = !emoji && weight >= 600 && spec.weight < 600;
+            let slant = !emoji && italic && !spec.italic;
+            id | if bold { SYNTHETIC_BOLD } else { 0 } | if slant { SYNTHETIC_SLANT } else { 0 }
+        };
         let covering = |&family: &Family| {
-            let family = match family {
-                Family::NotoSansCjk if bold_minus => Family::NotoSansCjkMinus,
-                _ => family,
-            };
             self.matching(family, weight, italic)
                 .filter(|&id| covers(id))
+                .map(drawn)
+        };
+        let fallback = |&family: &Family| {
+            self.matching(family, 400, false)
+                .filter(|&id| covers(id))
+                .map(drawn)
         };
         let preferred = if is_acute_minus(cluster) {
             Some(Family::NotoSansCjk)
@@ -989,9 +1009,8 @@ impl Fonts {
         families
             .families()
             .iter()
-            .chain(script.iter())
-            .chain(system)
             .find_map(covering)
+            .or_else(|| script.iter().chain(system).find_map(fallback))
             .unwrap_or(primary)
     }
 }
@@ -1422,7 +1441,7 @@ mod tests {
         let fonts = pinned_fonts();
         let face = |f| fonts.expect(fonts.matching(f, 400, false).unwrap());
         let core = [Family::NotoSans, Family::LiberationMono].map(face);
-        let minus = face(Family::NotoSansCjkMinus);
+        let minus = face(Family::NotoSansCjkCore);
         let tables: Vec<(Pack, Vec<RangeInclusive<char>>)> = SCRIPT_FACES
             .iter()
             .map(|face| {

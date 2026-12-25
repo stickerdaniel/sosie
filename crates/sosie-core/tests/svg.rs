@@ -494,3 +494,16 @@ fn a_ratio_only_svg_picture_floors_its_height_like_chromium() {
         assert_eq!((f64::from(r.w), f64::from(r.h)), size, "{view_box}");
     }
 }
+
+#[test]
+fn bold_fallback_text_counts_toward_the_work_limit() {
+    let fonts = all_fonts();
+    let badge = |n: usize| {
+        let text = "漢".repeat(n);
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><g transform="scale(0.0001)"><text y="100000" font-weight="700" font-size="100000">{text}</text></g></svg>"#
+        )
+    };
+    assert!(image(&fonts, badge(4).as_bytes()).is_some());
+    assert!(image(&fonts, badge(70_000).as_bytes()).is_none());
+}

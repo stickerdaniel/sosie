@@ -18,6 +18,18 @@ fn webp_accepts_16383_px_per_side() {
 }
 
 #[test]
+fn webp_keeps_every_pixel_with_and_without_pictures() {
+    for pictures in [false, true] {
+        let p = Pixmap {
+            pictures,
+            ..gray(300, 260)
+        };
+        let bytes = encode(&p, Format::Webp).unwrap();
+        assert_eq!(decode_webp(&bytes), (p.width, p.height, p.rgba));
+    }
+}
+
+#[test]
 fn webp_rejects_16384_px_per_side() {
     for p in [gray(16_384, 1), gray(1, 16_384)] {
         assert_eq!(
@@ -56,6 +68,7 @@ fn an_empty_pixmap_is_rejected() {
                 width,
                 height,
                 rgba: Vec::new(),
+                pictures: true,
             };
             assert_eq!(encode(&p, format), Err(EncodeError::Empty));
         }
@@ -72,6 +85,7 @@ fn a_buffer_that_does_not_match_the_size_is_rejected() {
         width: u32::MAX,
         height: u32::MAX,
         rgba: vec![0; 16],
+        pictures: true,
     };
     for format in [Format::Webp, Format::Png, Format::PngFast] {
         assert_eq!(

@@ -362,6 +362,7 @@ pub fn pixmap(width: u32, height: u32, f: impl Fn(u32, u32) -> [u8; 4]) -> Pixma
         width,
         height,
         rgba,
+        pictures: true,
     }
 }
 

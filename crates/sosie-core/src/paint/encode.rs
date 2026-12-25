@@ -109,6 +109,7 @@ fn encode_webp(p: &Pixmap) -> Result<Vec<u8>, EncodeError> {
     params.lossless_exact = true;
     params.near_lossless = 100;
     params.fast_mode = false;
+    params.use_predictor_transform = p.pictures;
     let mut out = Vec::with_capacity(1024 + p.rgba.len() / 8);
     let mut enc = webp::WebPEncoder::new(&mut out);
     enc.set_params(params);

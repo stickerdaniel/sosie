@@ -4,6 +4,7 @@ mod draw;
 mod path;
 mod style;
 mod text;
+mod unread;
 
 use super::images::{Bitmap, ImageError};
 use crate::fonts::Fonts;
@@ -152,8 +153,7 @@ impl Svg {
     pub fn parse(bytes: &[u8], limits: &Limits) -> Result<Svg, ImageError> {
         let (tree, root) = document(bytes, limits)?;
         let mut ids = HashMap::new();
-        let mut rules = Vec::new();
-        let mut decls = Vec::new();
+        let mut sheet = style::Sheet::default();
         let mut count = 0usize;
         let mut stack = vec![root];
         let mut order = Vec::new();
@@ -177,11 +177,16 @@ impl Svg {
                         _ => None,
                     })
                     .collect();
-                style::sheet(&css, &mut rules, &mut decls);
+                style::sheet(&css, &mut sheet);
             }
             order.push(id);
             stack.extend(tree.children(id).iter().rev());
         }
+        let style::Sheet {
+            rules,
+            mut decls,
+            faces,
+        } = sheet;
         let cost: usize = rules.iter().map(|(sel, _, _)| sel.cost()).sum();
         if order.len().saturating_mul(cost) > MAX_CASCADE {
             return Err(ImageError::Limit(LimitError::SvgWork));
@@ -190,6 +195,9 @@ impl Svg {
         let mut missing = BTreeSet::new();
         for &id in &order {
             let tag = tree.name(id).unwrap_or_default();
+            if tag == "textPath" {
+                missing.insert("textPath");
+            }
             let key = tree.attr(id, "id");
             let classes: HashSet<&str> = tree
                 .attr(id, "class")
@@ -200,13 +208,17 @@ impl Svg {
                 .iter()
                 .filter(|(sel, _, _)| sel.matches(tag, key, &classes))
                 .collect();
+            matched.retain(|(sel, _, range)| {
+                missing.extend(sel.unread.filter(|_| !range.is_empty()));
+                sel.unread.is_none()
+            });
             let inline = tree.attr(id, "style");
             if matched.is_empty() && inline.is_none() {
                 missing.extend(style::missing_colors(|p| tree.attr(id, p)));
                 continue;
             }
             matched.sort_by_key(|(sel, order, _)| (sel.specificity, *order));
-            let mut slots = [u32::MAX; style::PROPERTIES.len()];
+            let mut slots = [u32::MAX; style::SLOTS];
             let mut take = |range: std::ops::Range<usize>, decls: &[style::Decl]| {
                 for i in range {
                     slots[decls[i].prop as usize] = i as u32;
@@ -222,13 +234,21 @@ impl Svg {
             }
             let own: Vec<(u8, u32)> = (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
             let lost = own.iter().filter(|(_, i)| decls[*i as usize].missing);
-            missing.extend(lost.map(|&(k, _)| style::PROPERTIES[k as usize]));
+            missing.extend(lost.map(|&(k, _)| style::name(k)));
             missing.extend(style::missing_colors(|p| {
                 let styled = style::property(p).is_some_and(|k| own.iter().any(|o| o.0 == k));
                 tree.attr(id, p).filter(|_| !styled)
             }));
             styles.insert(id, own);
         }
+        let sheet = unread::Sheet {
+            tree: &tree,
+            root,
+            styles: &styles,
+            decls: &decls,
+            faces: &faces,
+        };
+        missing.append(&mut sheet.left_out(&order));
         let mut totals: HashMap<NodeId, u64> = HashMap::new();
         let mut weights = HashMap::new();
         for &id in order.iter().rev() {

@@ -280,7 +280,7 @@ A fallback element draws its text in the style around it, and the render reports
 - The frame of issue and pull request descriptions: a description link resolves to its body alone
 - README files
 - The frames after the first of an animated GIF
-- In SVG images: patterns, markers, symbols, `foreignObject`, scripts, colors from `var()`, `color-mix()`, `light-dark()`, `calc()` or another color, system colors, `color()` in other spaces, CSS animations, filters other than a lone `feGaussianBlur`, selectors other than type, class and id, and the `font` shorthand
+- In SVG images: patterns, markers, symbols, `foreignObject`, scripts, `var()`, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, animations, filters other than a lone `feGaussianBlur`, selectors other than type, class and id, at-rules, embedded fonts, emoji, and the CSS properties in `UNREAD` of `unread.rs`, such as `letter-spacing`. When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[letter-spacing]` or `svg[@font-face]`. An animation adds `svg[animation]` only when it shows an element that is hidden without it, because an image has no motion, as for a GIF
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)
 - The add-reaction button, which GitHub shows only to signed-in viewers, and the reactions of a review body resolved without a token, with the warning `reactions-unknown`

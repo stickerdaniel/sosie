@@ -348,6 +348,7 @@ impl Renderer<'_> {
             for g in glyphs {
                 let f = self.fonts.expect(g.face);
                 if f.is_emoji() {
+                    self.missing.insert("emoji");
                     continue;
                 }
                 let style = Synthetic::of(g.face);

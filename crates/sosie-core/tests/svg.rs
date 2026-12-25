@@ -477,6 +477,38 @@ fn a_hostile_svg_finishes() {
 }
 
 #[test]
+fn svg_text_is_bold_and_italic_in_a_family_that_sosie_does_not_have() {
+    let fonts = all_fonts();
+    let text = |family: &str, style: &str| {
+        let svg = format!(
+            r#"<svg width="200" height="30"><text y="20" {family} style="{style}">Repo 1,234</text></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for style in [
+        "font-weight:400",
+        "font-weight:600",
+        "font-weight:bold",
+        "font-style:italic",
+        "font-weight:700;font-style:italic",
+    ] {
+        let sans = text(r#"font-family="Noto Sans""#, style);
+        for family in [
+            "",
+            r#"font-family="Arial""#,
+            r#"font-family="'Segoe UI', Inter""#,
+        ] {
+            assert!(text(family, style) == sans, "{family} {style}");
+        }
+        let mono = text(r#"font-family="Liberation Mono""#, style);
+        assert!(
+            text(r#"font-family="Courier New""#, style) == mono,
+            "{style}"
+        );
+    }
+}
+
+#[test]
 fn svg_intrinsic_sizes_match_chromium() {
     let fonts = all_fonts();
     let rect = "<rect width=\"50\" height=\"20\" fill=\"red\"/>";

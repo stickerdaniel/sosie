@@ -4,6 +4,7 @@ use crate::model::{
     Author, CommentSurface, Cost, Event, Html, MarkdownSurface, Note, Origin, Reactions,
     ReviewCommentSurface, ReviewSurface, Side,
 };
+use crate::path::percent_decoded;
 use crate::review::{
     self, as_placed, Comment, Comments, PostedAuthor, Review, ReviewCommentSpec, Reviewer, Source,
     SubjectType,
@@ -98,23 +99,6 @@ pub struct Target {
     pub item: Item,
 }
 
-fn decode(part: &str) -> Option<String> {
-    let bytes = part.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' {
-            let hex = std::str::from_utf8(bytes.get(i + 1..i + 3)?).ok()?;
-            out.push(u8::from_str_radix(hex, 16).ok()?);
-            i += 3;
-        } else {
-            out.push(bytes[i]);
-            i += 1;
-        }
-    }
-    String::from_utf8(out).ok()
-}
-
 fn id(digits: &str) -> Option<NonZeroU64> {
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -133,6 +117,20 @@ fn strip_scheme(link: &str) -> &str {
         .unwrap_or(link)
 }
 
+pub(crate) fn segments(link: &str) -> Option<Vec<String>> {
+    let path = strip_scheme(link).split(['?', '#']).next()?;
+    let mut parts = path.split('/');
+    let host = parts.next()?;
+    if !host.eq_ignore_ascii_case("github.com") && !host.eq_ignore_ascii_case("www.github.com") {
+        return None;
+    }
+    let mut segments = parts.map(percent_decoded).collect::<Option<Vec<_>>>()?;
+    if segments.last().is_some_and(String::is_empty) {
+        segments.pop();
+    }
+    Some(segments)
+}
+
 impl Target {
     pub fn parse(link: &str) -> Result<Target, ResolveError> {
         Target::grammar(link.trim()).ok_or_else(|| ResolveError::Link {
@@ -144,22 +142,9 @@ impl Target {
     }
 
     fn grammar(link: &str) -> Option<Target> {
-        let rest = strip_scheme(link);
-        let (rest, fragment) = match rest.split_once('#') {
-            Some((rest, fragment)) => (rest, decode(fragment)?),
-            None => (rest, String::new()),
-        };
-        let rest = rest.split_once('?').map_or(rest, |(path, _)| path);
-        let mut parts = rest.split('/');
-        let host = parts.next()?;
-        if !host.eq_ignore_ascii_case("github.com") && !host.eq_ignore_ascii_case("www.github.com")
-        {
-            return None;
-        }
-        let mut segments = parts.map(decode).collect::<Option<Vec<_>>>()?;
-        if segments.last().is_some_and(String::is_empty) {
-            segments.pop();
-        }
+        let (link, fragment) = link.split_once('#').unwrap_or((link, ""));
+        let fragment = percent_decoded(fragment)?;
+        let segments = segments(link)?;
         let segments: Vec<&str> = segments.iter().map(String::as_str).collect();
         let (owner, name, page, number, files) = match segments.as_slice() {
             [owner, name, page, number] => (owner, name, *page, number, false),
@@ -232,8 +217,8 @@ fn member(
     Ok(repo)
 }
 
-fn renamed(target: &Target, repo: &Repo, warnings: &mut Vec<Note>) {
-    if !repo.same(&target.repo) {
+pub(crate) fn renamed(linked: &Repo, repo: &Repo, warnings: &mut Vec<Note>) {
+    if !repo.same(linked) {
         warnings.push(Note {
             code: WarningCode::RepositoryRenamed,
             element: repo.to_string(),
@@ -263,7 +248,7 @@ fn html(value: &Value, url: &str) -> Result<String, ResolveError> {
     Ok(html)
 }
 
-fn posted(
+pub(crate) fn posted(
     session: &Session<'_>,
     clock: &dyn Clock,
     start: u64,
@@ -328,7 +313,7 @@ fn description(
     let (issue, _) = read(session, url.clone(), Accept::Html)?;
     let repo = member(&issue, "url", "issues", target, &url)?;
     let mut warnings = Vec::new();
-    renamed(target, &repo, &mut warnings);
+    renamed(&target.repo, &repo, &mut warnings);
     Ok(Resolved::Markdown(MarkdownSurface {
         page: Some(page_kind(&issue).into()),
         now: Some(clock.now().to_string()),
@@ -373,7 +358,7 @@ fn comment(
         });
     }
     let mut warnings = Vec::new();
-    renamed(target, &repo, &mut warnings);
+    renamed(&target.repo, &repo, &mut warnings);
     let page = page_kind(&issue);
     let issue_author = field(&issue, &["user", "login"]).and_then(Value::as_str);
     let (login, avatar_url, bot) = match field(&comment, &["user"]) {
@@ -456,22 +441,30 @@ fn outdated(reason: String) -> ResolveError {
     }
 }
 
-fn canonical(
+pub(crate) fn named_today(
     session: &Session<'_>,
-    target: &Target,
     repo: &Repo,
-    what: &str,
-) -> Result<(), ResolveError> {
-    let url = format!("{API}/repos/{}", target.repo);
-    let (answer, _) = read(session, url.clone(), Accept::Json)?;
+) -> Result<(Repo, String, Response), ResolveError> {
+    let url = format!("{API}/repos/{repo}");
+    let (answer, response) = read(session, url.clone(), Accept::Json)?;
     let name = string(&answer, &["full_name"], &url)?;
-    let linked = name
+    let repo = name
         .split_once('/')
         .and_then(|(owner, name)| Repo::new(owner, name))
         .ok_or_else(|| ResolveError::Answer {
             url: url.clone(),
             reason: format!("full_name {name:?} names no repository"),
         })?;
+    Ok((repo, url, response))
+}
+
+fn canonical(
+    session: &Session<'_>,
+    target: &Target,
+    repo: &Repo,
+    what: &str,
+) -> Result<(), ResolveError> {
+    let (linked, ..) = named_today(session, &target.repo)?;
     if linked.same(repo) {
         Ok(())
     } else {
@@ -565,7 +558,7 @@ fn review_comment(
         canonical(session, target, &repo, "review comment")?;
     }
     let mut warnings = Vec::new();
-    renamed(target, &repo, &mut warnings);
+    renamed(&target.repo, &repo, &mut warnings);
     let spec = posted_spec(&comment, &repo, target.number, &url);
     let old = old_comment(&comment, &url);
     let spec = match (spec, &old) {
@@ -798,7 +791,7 @@ fn listed(
     Ok(out)
 }
 
-fn rate_limited(
+pub(crate) fn rate_limited(
     response: &Response,
     core: u64,
     url: String,
@@ -950,7 +943,7 @@ fn review(
         canonical(session, target, &repo, "review")?;
     }
     let mut warnings = Vec::new();
-    renamed(target, &repo, &mut warnings);
+    renamed(&target.repo, &repo, &mut warnings);
     let body = body.unwrap_or_default();
     let reviewer = Reviewer::Posted(author.into());
     let tail = reviewer.calls() + u32::from(!body.trim().is_empty());

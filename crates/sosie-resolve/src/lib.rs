@@ -2,15 +2,19 @@
 
 pub mod draw;
 mod earlier;
+mod file;
 pub mod media;
 pub mod model;
+mod path;
 pub mod review;
 mod titles;
 pub mod url;
 
+pub use file::{resolve_file, FileTarget};
 pub use media::{redacted, with_media, MEDIA_HOSTS};
 use model::{object, strict, Author, CommentSurface, Cost, Html, MarkdownSurface, Note, Origin};
 pub use model::{BodyPage, ModelError, PageKind, Resolved};
+pub use path::RepoPath;
 pub use review::{LineComment, ReviewCommentSpec, ReviewSpec, SubjectType};
 use serde::Deserialize;
 use serde_json::Value;
@@ -52,6 +56,7 @@ pub enum Method {
 pub enum Accept {
     Json,
     Html,
+    Raw,
     Any,
 }
 
@@ -60,6 +65,7 @@ impl Accept {
         match self {
             Accept::Json => "application/vnd.github+json",
             Accept::Html => "application/vnd.github.html+json",
+            Accept::Raw => "application/vnd.github.raw+json",
             Accept::Any => "*/*",
         }
     }
@@ -247,6 +253,7 @@ pub enum Answer {
     RateLimited { remaining: u64, wait_seconds: u64 },
     RateLimitedSecondary { wait_seconds: u64 },
     Forbidden,
+    FileTooLarge,
     NotFoundOrPrivate,
 }
 
@@ -256,6 +263,7 @@ impl Answer {
             Answer::RateLimited { .. } => "rate-limited",
             Answer::RateLimitedSecondary { .. } => "rate-limited-secondary",
             Answer::Forbidden => "forbidden",
+            Answer::FileTooLarge => "file-too-large",
             Answer::NotFoundOrPrivate => "not-found-or-private",
         }
     }
@@ -264,7 +272,7 @@ impl Answer {
         match self {
             Answer::RateLimited { wait_seconds, .. }
             | Answer::RateLimitedSecondary { wait_seconds } => Some(wait_seconds),
-            Answer::Forbidden | Answer::NotFoundOrPrivate => None,
+            Answer::Forbidden | Answer::FileTooLarge | Answer::NotFoundOrPrivate => None,
         }
     }
 
@@ -292,6 +300,7 @@ impl Answer {
             429 => Some(Answer::RateLimitedSecondary {
                 wait_seconds: SECONDARY_WAIT,
             }),
+            403 if too_large(&response.body) => Some(Answer::FileTooLarge),
             403 => Some(Answer::Forbidden),
             404 => Some(Answer::NotFoundOrPrivate),
             _ => None,
@@ -312,6 +321,10 @@ fn secondary(body: &[u8]) -> bool {
         .ok()
         .and_then(|v| v.get("message")?.as_str().map(str::to_ascii_lowercase))
         .is_some_and(|m| m.contains("secondary rate limit"))
+}
+
+fn too_large(body: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(body).is_ok_and(|v| v["errors"][0]["code"] == "too_large")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -347,6 +360,7 @@ pub enum ResolveError {
         answer: Answer,
         url: String,
     },
+    NoFile(FileTarget),
     Link {
         refusal: LinkRefusal,
         reason: String,
@@ -374,6 +388,7 @@ impl ResolveError {
             ResolveError::LoginRequired => "login-required",
             ResolveError::Status { .. } => "github-status",
             ResolveError::Answered { answer, .. } => answer.code(),
+            ResolveError::NoFile(_) => Answer::NotFoundOrPrivate.code(),
             ResolveError::Link { refusal, .. } => refusal.code(),
             ResolveError::Fetch(e) => e.code,
             ResolveError::Answer { .. } => "github-answer",
@@ -392,6 +407,10 @@ impl ResolveError {
                 | ResolveError::TooLarge { .. }
                 | ResolveError::Refused { .. }
                 | ResolveError::Link { .. }
+                | ResolveError::Answered {
+                    answer: Answer::FileTooLarge,
+                    ..
+                }
         )
     }
 }
@@ -421,11 +440,27 @@ impl fmt::Display for ResolveError {
                     "{code}: GitHub's secondary rate limit refused {url}; retry in {wait_seconds} s"
                 ),
                 Answer::Forbidden => write!(f, "{code}: GitHub answered HTTP 403 for {url}"),
+                Answer::FileTooLarge => write!(
+                    f,
+                    "{code}: {url} is larger than 1 MB, and GitHub's API gives no HTML for such a file"
+                ),
                 Answer::NotFoundOrPrivate => write!(
                     f,
                     "{code}: GitHub answered HTTP 404 for {url}: private, deleted or missing"
                 ),
             },
+            ResolveError::NoFile(FileTarget {
+                repo,
+                reference,
+                path,
+                guessed,
+            }) => {
+                write!(f, "{code}: {repo} has no {path} at the ref {reference}")?;
+                match guessed {
+                    true => write!(f, "; --ref names a branch or tag with a slash"),
+                    false => Ok(()),
+                }
+            }
             ResolveError::Link { reason, .. } => write!(f, "{code}: {reason}"),
             ResolveError::Fetch(e) => e.fmt(f),
             ResolveError::Answer { url, reason } => write!(f, "{code}: {url}: {reason}"),

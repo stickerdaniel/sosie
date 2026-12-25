@@ -63,6 +63,7 @@ export const ERROR_COPY: Record<string, string> = {
   "dpr-out-of-range": "The image size is out of range.",
   "size-invalid": "The image size is out of range.",
   "output-too-large": "The image would be too large to draw.",
+  "file-too-large": "The file is too large to draw.",
   "html-too-large": "The comment is too large to draw.",
   "nesting-too-deep": "The comment nests too deeply to draw.",
   "width-out-of-range": "The image width is out of range.",

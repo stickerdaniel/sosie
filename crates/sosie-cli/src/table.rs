@@ -60,6 +60,13 @@ const PAGE_WIDTH: Opt = Opt {
     help: "page width for a comment, body width for markdown",
 };
 
+const REF: Opt = Opt {
+    name: "--ref",
+    value: "<ref>",
+    default: "the first part after /blob/",
+    help: "the branch or tag in a file link, for one with a slash",
+};
+
 pub const EXIT: &str = "Exit status: 0 on success, also with warnings that lose nothing; 3 when
 render or preview wrote both images but simplified content, as each loss
 warning on stderr names; 2 when the input is wrong (usage, JSON, an unknown
@@ -115,7 +122,7 @@ written. A single word wider than 250 px is a metrics.json error.
     Command {
         name: "resolve",
         positionals: &["<spec.json>", "<resolved.json>"],
-        options: &[],
+        options: &[REF],
         summary: "Resolve a spec through GitHub's API into resolved JSON",
         details: r#"Renders the body of spec.json with POST /markdown in the context of its
 repository and writes resolved.json. It creates nothing on GitHub. A
@@ -137,7 +144,10 @@ description as a markdown body. A review comment
 (https://github.com/owner/name/pull/3#discussion_r4) and a review
 (https://github.com/owner/name/pull/3#pullrequestreview-5) resolve at the
 pull request's head. A link makes at most 5 calls, 20 for a review comment
-and 30 for a review. Replies and other URLs are refused."#,
+and 30 for a review. A link to a Markdown file
+(https://github.com/owner/name/blob/main/README.md) resolves the file as its
+page shows it, with 2 calls and 1 more for each image from the repository.
+Replies and other URLs are refused."#,
     },
     Command {
         name: "preview",
@@ -173,6 +183,7 @@ and 30 for a review. Replies and other URLs are refused."#,
                 default: "a new sosie-preview-N directory in the temp directory",
                 help: "write <prefix>-light.<ext> and <prefix>-dark.<ext>",
             },
+            REF,
             PAGE_WIDTH,
             DPR,
             FONT_SCALE,
@@ -213,6 +224,8 @@ Examples:
     sosie preview spec.json
   A posted comment:
     sosie preview https://github.com/owner/name/pull/3#issuecomment-2
+  A Markdown file of the branch feature/docs:
+    sosie preview https://github.com/owner/name/blob/feature/docs/README.md --ref feature/docs
 
 "#,
             png_receivers!()

@@ -38,6 +38,13 @@ fn an_image_with_a_profile_has_the_colors_of_chromium() {
         ("p3.webp", 1),
         ("p3.jpg", 5),
         ("srgb.png", 0),
+        ("gamma.png", 1),
+        ("usual-gamma.png", 0),
+        ("primaries.png", 1),
+        ("wide-gamma.png", 1),
+        ("cicp-p3.png", 1),
+        ("cicp-2020.png", 1),
+        ("cicp-video.png", 1),
     ] {
         let chromium = file(&format!("{}-chromium.png", name.replace('.', "-")));
         let off = farthest(&pixels(&file(name)), &decode_png(&chromium).2);
@@ -46,15 +53,20 @@ fn an_image_with_a_profile_has_the_colors_of_chromium() {
 }
 
 fn plain(icc: Option<&[u8]>, chunk: Option<&[u8]>) -> Vec<u8> {
+    let chunks: Vec<_> = chunk.map(|data| (*b"iCCP", data)).into_iter().collect();
+    with_chunks(icc, &chunks)
+}
+
+fn with_chunks(icc: Option<&[u8]>, chunks: &[([u8; 4], &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut info = png::Info::with_size(SIDE, SIDE);
     info.color_type = png::ColorType::Rgb;
     info.icc_profile = icc.map(Cow::from);
     let encoder = png::Encoder::with_info(&mut out, info).unwrap();
     let mut writer = encoder.write_header().unwrap();
-    if let Some(chunk) = chunk {
-        let name = png::chunk::ChunkType(*b"iCCP");
-        writer.write_chunk(name, chunk).unwrap();
+    for (name, data) in chunks {
+        let name = png::chunk::ChunkType(*name);
+        writer.write_chunk(name, data).unwrap();
     }
     let color = |i: u32| [(i * 7 + 9) as u8, (255 - i * 3 % 256) as u8, i as u8];
     let data: Vec<u8> = (0..SIDE * SIDE).flat_map(color).collect();
@@ -122,6 +134,75 @@ fn a_broken_profile_changes_nothing_as_in_chromium() {
     }
 }
 
+#[test]
+fn the_first_known_color_chunk_wins_as_in_chromium() {
+    let p3 = file("p3.icc");
+    let numbers = |values: &[u32]| -> Vec<u8> {
+        let bytes = values.iter().flat_map(|v| v.to_be_bytes());
+        bytes.collect()
+    };
+    let gamma = &numbers(&[100_000])[..];
+    let points = &numbers(&[
+        31_270, 32_900, 68_000, 32_000, 26_500, 69_000, 15_000, 6_000,
+    ])[..];
+    let flat = &numbers(&[
+        31_270, 32_900, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000,
+    ])[..];
+    let (gama, chrm, srgb, cicp) = (*b"gAMA", *b"cHRM", *b"sRGB", *b"cICP");
+    let show = |icc, chunks: &[_]| pixels(&with_chunks(icc, chunks));
+    let unchanged = show(None, &[]);
+    let (linear, wide) = (show(None, &[(gama, gamma)]), show(Some(&p3), &[]));
+    let screen = show(None, &[(cicp, &[12, 13, 0, 1])]);
+    assert!(farthest(&linear, &unchanged) > 20 && farthest(&screen, &unchanged) > 20);
+    for (what, icc, chunks, expected) in [
+        (
+            "cICP over ICC",
+            Some(&p3[..]),
+            &[(cicp, &[1, 13, 0, 1][..])][..],
+            &unchanged,
+        ),
+        ("ICC over sRGB", Some(&p3), &[(srgb, &[0])], &wide),
+        ("ICC over gAMA", Some(&p3), &[(gama, gamma)], &wide),
+        (
+            "sRGB over gAMA",
+            None,
+            &[(gama, gamma), (srgb, &[0])],
+            &unchanged,
+        ),
+        (
+            "unknown cICP",
+            None,
+            &[(cicp, &[2, 2, 0, 1]), (gama, gamma)],
+            &linear,
+        ),
+        ("limited cICP", Some(&p3), &[(cicp, &[1, 13, 0, 0])], &wide),
+        ("broken ICC", Some(&p3[..99]), &[(gama, gamma)], &linear),
+        (
+            "unknown sRGB",
+            None,
+            &[(srgb, &[9]), (gama, gamma)],
+            &linear,
+        ),
+        ("gAMA of 0", None, &[(gama, &[0; 4])], &unchanged),
+        ("cut gAMA", None, &[(gama, &[0, 1])], &unchanged),
+        (
+            "cut cHRM",
+            None,
+            &[(gama, gamma), (chrm, &points[..9])],
+            &linear,
+        ),
+        ("cHRM alone", None, &[(chrm, points)], &unchanged),
+        (
+            "cHRM without an area",
+            None,
+            &[(gama, gamma), (chrm, flat)],
+            &unchanged,
+        ),
+    ] {
+        assert!(show(icc, chunks) == *expected, "{what}");
+    }
+}
+
 fn warnings(image: Vec<u8>) -> Vec<String> {
     let opts = Options {
         media: Media::new([(SHOT.to_string(), Fetched::Loaded(image.into()))]),
@@ -154,21 +235,24 @@ fn only_the_first_profile_before_the_pixels_counts_as_in_chromium() {
 
 #[test]
 fn the_profile_of_each_image_in_an_svg_counts() {
-    let draw = |icc: Option<&[u8]>, uses: usize| {
-        let data = BASE64.encode(plain(icc, None));
+    let draw = |image: &[u8], uses: usize| {
+        let data = BASE64.encode(image);
         let shape = r##"<use href="#p"/>"##.repeat(uses);
         let svg = format!(
             r#"<svg width="9" height="9"><image id="p" width="1" height="1" href="data:image/png;base64,{data}"/>{shape}</svg>"#
         );
         drawn(svg.into_bytes()).is_some()
     };
-    let p3 = file("p3.icc");
-    assert!(draw(Some(&p3), 300));
-    assert!(draw(None, 7_000) && !draw(Some(&p3), 7_000));
+    let gamma = 100_000u32.to_be_bytes();
+    let p3 = plain(Some(&file("p3.icc")), None);
+    for image in [p3, with_chunks(None, &[(*b"gAMA", &gamma)])] {
+        assert!(draw(&image, 300) && !draw(&image, 7_000));
+    }
+    assert!(draw(&plain(None, None), 7_000));
     let size = 1usize << 20;
-    let mut large = patched(&p3, 0, &(size as u32).to_be_bytes());
+    let mut large = patched(&file("p3.icc"), 0, &(size as u32).to_be_bytes());
     large.resize(size, 0);
-    assert!(!draw(Some(&large), 1_000));
+    assert!(!draw(&plain(Some(&large), None), 1_000));
 }
 
 #[test]
@@ -207,6 +291,10 @@ fn a_profile_that_sosie_cannot_apply_adds_a_warning() {
         let image = plain(Some(&icc), None);
         assert!(pixels(&image) == pixels(&plain(None, None)), "{what}");
         assert_eq!(warnings(image), ["img[color-profile]"], "{what}");
+    }
+    for codes in [[9, 16, 0, 1], [9, 18, 0, 1], [1, 8, 0, 1], [5, 13, 0, 1]] {
+        let image = with_chunks(None, &[(*b"cICP", &codes)]);
+        assert_eq!(warnings(image), ["img[color-profile]"], "{codes:?}");
     }
     let bytes = |name| warnings(file(name));
     for name in ["display.png", "p3.jpg", "p3.webp", "srgb.png"] {

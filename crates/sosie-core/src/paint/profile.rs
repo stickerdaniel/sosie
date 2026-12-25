@@ -6,10 +6,44 @@ const WORK: u64 = 1 << 15;
 const LEVELS: i32 = 1 << 14;
 const STEPS: i32 = 1 << 10;
 const D50: [f32; 3] = [0.9642, 1.0, 0.8249];
+const TO_CONES: [[f32; 3]; 3] = [
+    [0.895_1, 0.266_4, -0.161_4],
+    [-0.750_2, 1.713_5, 0.036_7],
+    [0.038_9, -0.068_5, 1.029_6],
+];
+const FROM_CONES: [[f32; 3]; 3] = [
+    [0.986_992_9, -0.147_054_3, 0.159_962_7],
+    [0.432_305_3, 0.518_360_3, 0.049_291_2],
+    [-0.008_528_7, 0.040_042_8, 0.968_486_7],
+];
 const FROM_D50: [[f32; 3]; 3] = [
     [3.134_112, -1.617_392_5, -0.490_633_4],
     [-0.978_787_3, 1.916_279_6, 0.033_454_714],
     [0.071_983_04, -0.228_985_85, 1.405_385_1],
+];
+
+type Points = [[f32; 2]; 4];
+type Curve = [f32; 7];
+
+const D65: [f32; 2] = [0.3127, 0.329];
+const SRGB: Points = [D65, [0.64, 0.33], [0.3, 0.6], [0.15, 0.06]];
+const SCREEN: Curve = [
+    0.947_867_3,
+    0.052_132_7,
+    0.077_399_38,
+    0.040_45,
+    0.0,
+    0.0,
+    2.4,
+];
+const VIDEO: Curve = [
+    0.909_672_4,
+    0.090_327_6,
+    0.222_222_22,
+    0.081_242_86,
+    0.0,
+    0.0,
+    2.222_222,
 ];
 
 #[derive(Clone, Copy, PartialEq)]
@@ -25,23 +59,97 @@ pub(super) enum Profile {
     Unread,
 }
 
+#[derive(Default)]
+pub(super) struct Chunks<'b> {
+    codes: Option<[u8; 2]>,
+    icc: Option<&'b [u8]>,
+    srgb: bool,
+    gamma: Option<f32>,
+    points: Option<Points>,
+    palette: bool,
+}
+
+impl<'b> Chunks<'b> {
+    pub fn read(&mut self, kind: &[u8], data: &'b [u8]) {
+        let value = |i: usize| Some(number(data, 4 * i)? as f32 / 100_000.0);
+        let point = |i: usize| Some([value(2 * i)?, value(2 * i + 1)?]);
+        match (kind, data) {
+            (b"PLTE", _) => self.palette = true,
+            (b"cICP", &[colors, curve, 0, 1]) if !self.palette => {
+                self.codes = self.codes.or(Some([colors, curve]));
+            }
+            (b"iCCP", _) => self.icc = self.icc.or(Some(data)),
+            (b"sRGB", [0..=3, ..]) => self.srgb = true,
+            (b"gAMA", _) => self.gamma = self.gamma.or(value(0).filter(|v| *v > 0.0)),
+            (b"cHRM", _) => {
+                let points = || Some([point(0)?, point(1)?, point(2)?, point(3)?]);
+                self.points = self.points.or_else(points);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn profile(&self, pixels: Pixels) -> (Profile, u64) {
+        let codes = self.codes.and_then(Profile::coded);
+        let (icc, work) = match (self.icc, &codes) {
+            (Some(chunk), None) => Profile::compressed(chunk, pixels),
+            _ => (None, 0),
+        };
+        let table = self.codes.is_some() || self.gamma.is_some();
+        let work = work + if table { WORK } else { 0 };
+        let srgb = || self.srgb.then_some(Profile::Srgb);
+        let gamma = || Profile::gamma(self.gamma?, self.points);
+        let known = codes.or(icc).or_else(srgb).or_else(gamma);
+        (known.unwrap_or(Profile::Srgb), work)
+    }
+}
+
 pub(super) struct ToSrgb {
     linear: [[[i32; 3]; 256]; 3],
     encoded: &'static [u8],
 }
 
 impl Profile {
-    pub fn compressed(chunk: &[u8], pixels: Pixels) -> (Profile, u64) {
+    fn compressed(chunk: &[u8], pixels: Pixels) -> (Option<Profile>, u64) {
         let name = chunk.iter().position(|&b| b == 0);
         let Some(name) = name.filter(|&n| n > 0 && chunk.get(n + 1) == Some(&0)) else {
-            return (Profile::Srgb, 0);
+            return (None, 0);
         };
         let work = MAX_BYTES as u64;
         match fdeflate::decompress_to_vec_bounded(&chunk[name + 2..], MAX_BYTES) {
-            Ok(icc) => Profile::new(&icc, pixels),
-            Err(BoundedDecompressionError::OutputTooLarge { .. }) => (Profile::Unread, work),
-            Err(BoundedDecompressionError::DecompressionError { .. }) => (Profile::Srgb, work),
+            Ok(icc) => (read(&icc, pixels), WORK + icc.len() as u64),
+            Err(BoundedDecompressionError::OutputTooLarge { .. }) => (Some(Profile::Unread), work),
+            Err(BoundedDecompressionError::DecompressionError { .. }) => (None, work),
         }
+    }
+
+    fn gamma(value: f32, points: Option<Points>) -> Option<Profile> {
+        if points.is_none() && (value * 2.2 - 1.0).abs() < 0.05 {
+            return None;
+        }
+        let columns = primaries(points.unwrap_or(SRGB))?;
+        let curve = parametric([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0 / value]);
+        Some(ToSrgb::new([curve; 3], columns).into())
+    }
+
+    fn coded([colors, curve]: [u8; 2]) -> Option<Profile> {
+        let points = match colors {
+            1 => Some(SRGB),
+            9 => Some([D65, [0.708, 0.292], [0.17, 0.797], [0.131, 0.046]]),
+            12 => Some([D65, [0.68, 0.32], [0.265, 0.69], [0.15, 0.06]]),
+            4..=8 | 10 | 11 | 22 => None,
+            _ => return None,
+        };
+        let curve = match curve {
+            1 | 6 | 11 | 14 | 15 => Some(VIDEO),
+            13 => Some(SCREEN),
+            4 | 5 | 7 | 8 | 16..=18 => None,
+            _ => return None,
+        };
+        let Some((columns, curve)) = points.and_then(primaries).zip(curve) else {
+            return Some(Profile::Unread);
+        };
+        Some(ToSrgb::new([parametric(curve); 3], columns).into())
     }
 
     pub fn new(icc: &[u8], pixels: Pixels) -> (Profile, u64) {
@@ -67,6 +175,16 @@ impl Profile {
                 last = (color, to_srgb.pixel(color));
             }
             [*r, *g, *b] = last.1;
+        }
+    }
+}
+
+impl From<ToSrgb> for Profile {
+    fn from(to_srgb: ToSrgb) -> Profile {
+        if to_srgb.keeps_every_color() {
+            Profile::Srgb
+        } else {
+            Profile::Other(Box::new(to_srgb))
         }
     }
 }
@@ -147,7 +265,7 @@ fn read(icc: &[u8], pixels: Pixels) -> Option<Profile> {
         (b"GRAY", Pixels::Gray) => true,
         (b"RGB ", Pixels::Gray | Pixels::Rgb) => false,
         (b"CMYK", Pixels::Cmyk) => return Some(Profile::Unread),
-        _ => return None,
+        _ => return Some(Profile::Srgb),
     };
     let bright = |cicp: &[u8]| matches!(cicp.get(9), Some(16 | 18));
     if tag(b"A2B0").or(tag(b"A2B1")).is_some() || tag(b"cicp").is_some_and(bright) {
@@ -171,11 +289,7 @@ fn read(icc: &[u8], pixels: Pixels) -> Option<Profile> {
             ],
         )
     };
-    Some(if to_srgb.keeps_every_color() {
-        Profile::Srgb
-    } else {
-        Profile::Other(Box::new(to_srgb))
-    })
+    Some(to_srgb.into())
 }
 
 fn number(b: &[u8], at: usize) -> Option<u32> {
@@ -189,20 +303,52 @@ fn fixed(b: &[u8], at: usize) -> Option<f32> {
 fn primary(tag: &[u8]) -> Option<[f32; 3]> {
     tag.starts_with(b"XYZ ").then_some(())?;
     let xyz = [fixed(tag, 8)?, fixed(tag, 12)?, fixed(tag, 16)?];
-    Some(FROM_D50.map(|row| row.iter().zip(xyz).map(|(a, b)| a * b).sum()))
+    Some(times(FROM_D50, xyz))
+}
+
+fn times(rows: [[f32; 3]; 3], v: [f32; 3]) -> [f32; 3] {
+    rows.map(|row| row.iter().zip(v).map(|(a, b)| a * b).sum())
+}
+
+fn volume([a, b, c]: [[f32; 3]; 3]) -> f32 {
+    a[0] * (b[1] * c[2] - b[2] * c[1])
+        + a[1] * (b[2] * c[0] - b[0] * c[2])
+        + a[2] * (b[0] * c[1] - b[1] * c[0])
+}
+
+fn primaries(points: Points) -> Option<[[f32; 3]; 3]> {
+    let known = points.iter().flatten().all(|v| (0.0..=1.0).contains(v));
+    let [white, r, g, b] = points.map(|[x, y]| [x, y, 1.0 - x - y]);
+    let whole = volume([r, g, b]);
+    (known && whole != 0.0).then_some(())?;
+    let white = white.map(|v| v / white[1]);
+    let parts = [[white, g, b], [r, white, b], [r, g, white]].map(|c| volume(c) / whole);
+    let (from, to) = (times(TO_CONES, white), times(TO_CONES, D50));
+    let shown = |color: [f32; 3], part: f32| {
+        let mut cones = times(TO_CONES, color.map(|v| v * part));
+        for (cone, (from, to)) in cones.iter_mut().zip(from.into_iter().zip(to)) {
+            *cone *= to / from;
+        }
+        times(FROM_D50, times(FROM_CONES, cones))
+    };
+    Some([shown(r, parts[0]), shown(g, parts[1]), shown(b, parts[2])])
+}
+
+fn parametric([a, b, c, d, e, f, g]: Curve) -> [f32; 256] {
+    std::array::from_fn(|i| {
+        let x = i as f32 / 255.0;
+        if x >= d {
+            libm::powf(a * x + b, g) + e
+        } else {
+            c * x + f
+        }
+    })
 }
 
 fn curve(tag: &[u8]) -> Option<[f32; 256]> {
     let at: fn(usize) -> f32 = |i| i as f32 / 255.0;
     if tag.starts_with(b"para") {
-        let [a, b, c, d, e, f, g] = parameters(tag)?;
-        return Some(std::array::from_fn(|i| {
-            if at(i) >= d {
-                libm::powf(a * at(i) + b, g) + e
-            } else {
-                c * at(i) + f
-            }
-        }));
+        return Some(parametric(parameters(tag)?));
     }
     tag.starts_with(b"curv").then_some(())?;
     let count = number(tag, 8)? as usize;
@@ -221,7 +367,7 @@ fn curve(tag: &[u8]) -> Option<[f32; 256]> {
     })
 }
 
-fn parameters(tag: &[u8]) -> Option<[f32; 7]> {
+fn parameters(tag: &[u8]) -> Option<Curve> {
     let v = |i: usize| fixed(tag, 12 + 4 * i);
     let g = v(0)?;
     let [a, b, c, d, e, f] = match tag.get(8..10)? {

@@ -2494,6 +2494,53 @@ fn the_tooltip_of_a_label_is_not_in_the_image() {
 }
 
 #[test]
+fn the_lines_of_a_table_end_together() {
+    let fonts = all_fonts();
+    let row = r#"<tr><td><code class="notranslate">a_b</code></td><td>c</td></tr>"#;
+    for rows in 1..=8 {
+        for (page_y, font_scale) in [
+            (0.0, 1.0),
+            (0.25, 1.0),
+            (0.453125, 1.0),
+            (0.75, 1.0),
+            (0.0, 1.1),
+            (0.0, 1.2),
+            (0.0, 1.3),
+            (0.0, 1.4),
+            (0.0, 1.5),
+        ] {
+            let html = format!(
+                "<ul><li><table><thead><tr><th>One</th><th>Two{}</th></tr></thead><tbody>{}</tbody></table></li></ul>",
+                "i".repeat(rows),
+                row.repeat(rows)
+            );
+            let opts = Options {
+                page_y,
+                font_scale,
+                ..Options::new(324.0, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            let lines = decoration_fills(&out.list.items, Rgba::hex(0xd1d9e0));
+            let (down, across): (Vec<_>, Vec<_>) = lines.into_iter().partition(|r| r.h > r.w);
+            assert_eq!((down.len(), across.len()), (3, rows + 2));
+            let end = |all: &[sosie_core::Rect], edge: fn(&sosie_core::Rect) -> f32| {
+                all.iter().map(edge).fold(0.0, f32::max)
+            };
+            for edge in [
+                |r: &sosie_core::Rect| r.x + r.w,
+                |r: &sosie_core::Rect| r.y + r.h,
+            ] {
+                assert_eq!(
+                    end(&down, edge),
+                    end(&across, edge),
+                    "{rows} rows at page y {page_y} and scale {font_scale}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn columns_with_code_are_as_wide_as_on_github() {
     sits_where_github_draws_it("code-columns");
 }

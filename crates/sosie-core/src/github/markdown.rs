@@ -495,6 +495,7 @@ struct Picture {
 enum Ornament {
     Icon(Vec<&'static str>, Rgba),
     Dot(Rgba),
+    Pill(Box<Pill>),
 }
 
 struct CellPicture {
@@ -529,6 +530,20 @@ struct Para {
     generated: Vec<usize>,
 }
 
+struct Pill {
+    para: Para,
+    laid: TextLayout,
+    frame: Rect,
+    radius: f32,
+    look: PillLook,
+}
+
+struct PillLook {
+    text: Rgba,
+    fill: Rgba,
+    border: Rgba,
+}
+
 struct Key {
     at: usize,
     para: Para,
@@ -546,6 +561,14 @@ impl Para {
             }
             Inline::Box(_) => false,
         })
+    }
+
+    fn ends_in_a_word(&self) -> bool {
+        let word = self.inlines.iter().rev().find_map(|i| match i {
+            Inline::Text { text, .. } => text.chars().next_back().map(|c| !c.is_ascii_whitespace()),
+            Inline::Box(_) => Some(true),
+        });
+        word.unwrap_or(false)
     }
 }
 
@@ -1013,6 +1036,19 @@ const STATE_ICON_GAP: f32 = 4.0;
 const KEY_SIZE: f32 = 11.0;
 const KEY_LINE: f32 = 10.0;
 const KEY_PADDING: f32 = 4.0;
+const PILL_SIZE: f32 = 0.85;
+const PILL_WEIGHT: u16 = 500;
+const PILL_LINE: f32 = 18.0;
+const PILL_BORDER: f32 = 1.0;
+const PILL_RADIUS: f32 = 2.0;
+const PILL_PADDING_X: f32 = 0.5;
+const PILL_PADDING_Y: f32 = 0.12;
+const PILL_LIGHT_THRESHOLD: f64 = 0.453;
+const PILL_BORDER_THRESHOLD: f64 = 0.96;
+const PILL_BORDER_DARKER: f64 = 25.0;
+const PILL_DARK_THRESHOLD: f64 = 0.6;
+const PILL_DARK_FILL: f64 = 0.18;
+const PILL_DARK_BORDER: f64 = 0.3;
 const DOT_SIDE: f32 = 8.0;
 const DOT_GAP: f32 = 4.0;
 const DOT_BORDER: f32 = 1.0;
@@ -3652,6 +3688,11 @@ impl<'a> Engine<'a> {
                 }
                 return;
             }
+            "a" if self.pill(id, ctx, para) => return,
+            "tool-tip" if self.tree.attr(id, "popover").is_some() => {
+                self.consume(id, self.tree.parent(id).unwrap_or(Tree::ROOT));
+                return;
+            }
             "a" => {
                 c.color = self.pal.accent;
                 if self.tree.has_class(id, "user-mention") {
@@ -3833,6 +3874,151 @@ impl<'a> Engine<'a> {
         }
     }
 
+    fn pill_look(&self, id: NodeId) -> Option<PillLook> {
+        let style = markup::declarations(self.tree.attr(id, "style")?);
+        let value = |name: &str| -> Option<f64> {
+            let (_, v) = style.iter().find(|(p, _)| p == name)?;
+            v.parse().ok()
+        };
+        let [r, g, b] = [
+            value("--label-r")?,
+            value("--label-g")?,
+            value("--label-b")?,
+        ];
+        let [h, s, l] = [
+            value("--label-h")?,
+            value("--label-s")?,
+            value("--label-l")?,
+        ];
+        let hsl =
+            |h: f64, s: f64, l: f64, a: f64| css_color(&format!("hsla({h}, {s}%, {l}%, {a})"));
+        let fill = |a: f64| css_color(&format!("rgba({r}, {g}, {b}, {a})"));
+        let lightness = (r * 0.2126 + g * 0.7152 + b * 0.0722) / 255.0;
+        if self.theme == Theme::Dark {
+            let lighter = l + ((PILL_DARK_THRESHOLD - lightness) * 100.0).max(0.0);
+            return Some(PillLook {
+                text: hsl(h, s, lighter, 1.0)?,
+                fill: fill(PILL_DARK_FILL)?,
+                border: hsl(h, s, lighter, PILL_DARK_BORDER)?,
+            });
+        }
+        let light_text = lightness <= PILL_LIGHT_THRESHOLD;
+        let border = ((lightness - PILL_BORDER_THRESHOLD) * 100.0).clamp(0.0, 1.0);
+        Some(PillLook {
+            text: hsl(0.0, 0.0, if light_text { 100.0 } else { 0.0 }, 1.0)?,
+            fill: fill(1.0)?,
+            border: hsl(h, s, l - PILL_BORDER_DARKER, border)?,
+        })
+    }
+
+    fn pill(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> bool {
+        if markup::element_key(self.tree, id) != markup::LABEL {
+            return false;
+        }
+        let Some(look) = self.pill_look(id) else {
+            return false;
+        };
+        let s = self.scale;
+        let inside = Ctx {
+            size: ctx.size * PILL_SIZE,
+            line_height: LineHeight::Px(PILL_LINE * s),
+            weight: PILL_WEIGHT,
+            color: look.text,
+            ws: WhiteSpace::NoWrap,
+            background: None,
+            offset: Offset::default(),
+            decorations: Decorations {
+                underline: Some(Underline {
+                    color: look.text,
+                    auto: false,
+                }),
+                ..Decorations::default()
+            },
+            ..ctx.clone()
+        };
+        let mut label = Para::default();
+        if para.ends_in_a_word() {
+            label.inlines.push(Inline::Box(InlineBox::default()));
+            label.deco.push(Deco {
+                decorations: Decorations::default(),
+                offset: Offset::default(),
+            });
+        }
+        self.phrase(id, &inside, &mut label);
+        let Ok(mut laid) = self.lay(&label, &inside, UNBOUNDED, OverflowWrap::Normal) else {
+            return false;
+        };
+        let Some(line) = laid.lines.first() else {
+            return false;
+        };
+        let (baseline, advance) = (line.baseline, line.advance);
+        let style = self.style(&inside);
+        let face = self
+            .fonts
+            .primary(&style.family, inside.weight, inside.italic);
+        let metrics = self
+            .fonts
+            .expect(face)
+            .rounded_metrics(inside.size, self.dpr > 1.0);
+        let (ascent, descent) = metrics;
+        let border = PILL_BORDER * s;
+        let [pad_x, pad_y] = [PILL_PADDING_X, PILL_PADDING_Y].map(|em| floor64(em * inside.size));
+        let above = ascent + pad_y + border;
+        laid.put_in_box(above);
+        let frame = Rect {
+            x: -(pad_x + border),
+            y: baseline - above,
+            w: advance + 2.0 * (pad_x + border),
+            h: above + descent + pad_y + border,
+        };
+        let below = laid.height - baseline;
+        self.record(id, Dispatch::Drawn);
+        para.inlines.push(Inline::Box(InlineBox {
+            width: frame.w,
+            height: laid.height,
+            rise: -below,
+            breaks_like_letter: true,
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            offset: ctx.offset,
+        });
+        let pill = Ornament::Pill(Box::new(Pill {
+            para: label,
+            laid,
+            frame,
+            radius: PILL_RADIUS * inside.size,
+            look,
+        }));
+        para.ornaments.push((para.inlines.len() - 1, pill));
+        true
+    }
+
+    fn paint_pill(&mut self, pill: &Pill, x: f32, y: f32) {
+        let rect = self.snapped(Rect {
+            x,
+            y: y + pill.frame.y,
+            ..pill.frame
+        });
+        let shape = Shape {
+            rect,
+            radii: Radii::all(pill.radius.min(rect.w / 2.0).min(rect.h / 2.0)),
+        };
+        self.items.push(Item::Fill {
+            shape,
+            color: pill.look.fill,
+        });
+        if pill.look.border.a > 0 {
+            self.items.push(Item::Border {
+                shape,
+                width: (PILL_BORDER * self.scale).floor().max(1.0),
+                color: pill.look.border,
+            });
+        }
+        self.paint(&pill.laid, &pill.para, x - pill.frame.x, y);
+    }
+
     fn is_dot(&self, id: NodeId) -> bool {
         markup::element_key(self.tree, id) == markup::DOT
     }
@@ -3861,9 +4047,10 @@ impl<'a> Engine<'a> {
         });
     }
 
-    fn paint_ornament(&mut self, ornament: &Ornament, rect: Rect) {
-        let rect = self.snapped(rect);
+    fn paint_ornament(&mut self, ornament: &Ornament, at: Rect) {
+        let rect = self.snapped(at);
         match ornament {
+            Ornament::Pill(pill) => self.paint_pill(pill, at.x, at.y),
             Ornament::Icon(paths, color) => {
                 self.items.extend(paths.iter().map(|d| Item::Polygons {
                     polygons: octicon::polygons(d, rect.w / OCTICON_BOX, rect.x, rect.y, self.dpr),
@@ -4582,6 +4769,18 @@ impl<'a> Engine<'a> {
                 text: lines.into_iter().map(|l| l.text).collect(),
             }
         }));
+        laid.labels
+            .extend(para.ornaments.iter().filter_map(|(at, ornament)| {
+                let Ornament::Pill(pill) = ornament else {
+                    return None;
+                };
+                let lines = line_boxes(&pill.laid, 0.0);
+                Some(BoxLabel {
+                    inline: *at,
+                    inset: -pill.frame.x,
+                    text: lines.into_iter().map(|l| l.text).collect(),
+                })
+            }));
         Ok(laid)
     }
 

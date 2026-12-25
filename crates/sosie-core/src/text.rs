@@ -91,6 +91,7 @@ pub struct InlineBox {
     pub align: BoxAlign,
     pub glued: bool,
     pub ends_background: bool,
+    pub breaks_like_letter: bool,
 }
 
 impl InlineBox {
@@ -266,6 +267,17 @@ impl TextLayout {
         }
     }
 
+    pub(crate) fn put_in_box(&mut self, above_baseline: f32) {
+        for line in &mut self.lines {
+            for r in &mut line.runs {
+                r.parent = -above_baseline;
+            }
+            for s in &mut line.segments {
+                s.parent = -above_baseline;
+            }
+        }
+    }
+
     pub fn paint(&self, list: &mut DisplayList, x: f32, y: f32) {
         self.emit(list, x, y, |_| Offset::default(), None);
     }
@@ -330,6 +342,7 @@ fn is_mark(ch: char) -> bool {
 }
 
 const OBJECT: char = '\u{fffc}';
+const LETTER: char = 'x';
 const ZWSP: char = '\u{200b}';
 const RESHAPES_PER_LINE: usize = 4;
 
@@ -697,7 +710,7 @@ fn collapse(
                 st.atom = Some((i, *b));
                 styles.push(st);
                 out.restore(last);
-                out.push(OBJECT, idx);
+                out.push(if b.breaks_like_letter { LETTER } else { OBJECT }, idx);
                 last = End::Kept;
             }
         }
@@ -715,6 +728,10 @@ fn collapse(
 impl Style {
     fn ends_background(&self) -> bool {
         self.atom.is_some_and(|(_, b)| b.ends_background)
+    }
+
+    fn breaks_like_letter(&self) -> bool {
+        self.atom.is_some_and(|(_, b)| b.breaks_like_letter)
     }
 }
 

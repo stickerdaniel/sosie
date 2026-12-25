@@ -17,7 +17,8 @@ use sosie_core::github::{
     render_markdown, Dispatch, Impact, Instant, LineBox, MarkdownError, Surface, WarningCode,
 };
 use sosie_core::{
-    rasterize, DisplayList, FaceId, Family, Fonts, Item, LimitError, Limits, Rgba, Shape, Theme,
+    rasterize, DisplayList, FaceId, Family, Fonts, Item, LimitError, Limits, Pixmap, Radii, Rgba,
+    Shape, Theme,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -2111,6 +2112,8 @@ struct PlacedPage {
     keys: Vec<Rect>,
     #[serde(default)]
     fills: Vec<Filled>,
+    #[serde(default, rename = "inkTops")]
+    ink_tops: Vec<usize>,
 }
 
 #[derive(Deserialize)]
@@ -2462,6 +2465,22 @@ fn a_color_dot_stands_in_the_background_of_its_code() {
     assert_eq!(dotted, [whole]);
 }
 
+#[test]
+fn issue_labels_sit_where_github_draws_them() {
+    sits_where_github_draws_it("issue-labels");
+}
+
+#[test]
+fn the_tooltip_of_a_label_is_not_in_the_image() {
+    let fonts = all_fonts();
+    let html = r#"<p>The <a style="--label-r:152;--label-g:249;--label-b:240;--label-h:174;--label-s:88;--label-l:78;" class="IssueLabel hx_IssueLabel Label--inline">help wanted</a> <tool-tip popover="manual" class="sr-only position-absolute">Contributions welcome</tool-tip> label</p>"#;
+    let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+    assert!(warned(&out).is_empty(), "{:?}", warned(&out));
+    let lines = out.geometry.texts.iter().flat_map(|t| &t.lines);
+    let shown: Vec<String> = lines.map(|l| normalize(&l.text)).collect();
+    assert_eq!(shown, ["The help wanted label"]);
+}
+
 fn cost_of_blocks(fonts: &Fonts, list: &str, block: &str) -> Duration {
     let html = format!("<{list}>{}</{list}>", block.repeat(20_000));
     let opts = Options {
@@ -2628,6 +2647,21 @@ fn images_take_their_width_and_height_like_on_github() {
     assert_eq!(checked, 3 * (2 * 48 + 15 + 2 * 65 + 8 + 13));
 }
 
+fn ink_top(image: &Pixmap, fill: Rect, text: f32) -> usize {
+    let luma = |x: usize, y: usize| {
+        let i = (y * image.width as usize + x) * 4;
+        let [r, g, b] = [0, 1, 2].map(|k| i32::from(image.rgba[i + k]));
+        (299 * r + 587 * g + 114 * b) / 1000
+    };
+    let left = (text * DPR) as usize;
+    let right = ((2.0 * fill.x + fill.w - text) * DPR) as usize;
+    let top = (fill.y * DPR).ceil() as usize + 4;
+    let plain = luma(left, top);
+    (top..image.height as usize)
+        .find(|&y| (left..right).any(|x| (luma(x, y) - plain).abs() > 64))
+        .expect("text in the fill")
+}
+
 fn sits_where_github_draws_it(file: &str) {
     let fonts = all_fonts();
     let fixture: PlacedCases = json(&format!("tests/fixtures/github/{file}.json"));
@@ -2781,6 +2815,14 @@ fn sits_where_github_draws_it(file: &str) {
                 });
                 assert!(drawn, "{at}: no key at {key:?} in {frames:?}");
             }
+            if !page.fills.is_empty() {
+                let square = Radii::default();
+                let round = out.list.items.iter().filter(|item| match item {
+                    Item::Border { shape, .. } => shape.radii != square,
+                    _ => false,
+                });
+                assert_eq!(round.count(), page.keys.len(), "{at}: round borders");
+            }
             for fill in &page.fills {
                 let [r, g, b, a] = fill.color;
                 let wanted = Rgba { r, g, b, a };
@@ -2836,6 +2878,12 @@ fn sits_where_github_draws_it(file: &str) {
                     "{at}: no number in {:?} at ({}, {})",
                     number.color, number.x, number.y
                 );
+            }
+            if !page.ink_tops.is_empty() {
+                let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+                let tops = page.fills.iter().zip(&page.numbers);
+                let tops: Vec<usize> = tops.map(|(f, n)| ink_top(&image, f.rect, n.x)).collect();
+                assert_eq!(tops, page.ink_tops, "{at}: first row of each text");
             }
             if let Some(lines) = &case.lines {
                 let rows = |color: Rgba| -> BTreeSet<u32> {

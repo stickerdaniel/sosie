@@ -452,11 +452,17 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
         first = pool.submit(invoke, "update")
         try:
             assert waiting.wait(30)
+            foreign = exe.parent / f".sosie-{'a' * 32}.txt"
+            foreign.write_bytes(b"x")
+            active = strays()
             busy = invoke("update", status=1)
             assert "busy" in busy.stderr and requests == [lookup], busy
+            assert strays() == active, active
         finally:
             resume.set()
         first.result()
+    assert foreign.exists() != windows
+    foreign.unlink(missing_ok=True)
     assert requests == [lookup, sums(old)]
     print("concurrent update: second process reported busy before lookup", flush=True)
 
@@ -524,6 +530,9 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
             if windows:
                 assert all(windows_owners(backup))
             assert str(backup) in result.stderr
+            if windows:
+                invoke("update", status=1)
+                assert backup.exists()
             shutil.rmtree(recovery)
     print("failed image publication restored cache or reported intact recovery copy", flush=True)
     if windows:
@@ -579,11 +588,59 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
             process = blocked(start())
             process.kill()
             process.communicate()
-        for path in strays():
-            shutil.rmtree(path)
+        assert strays()
         requests.clear()
         verify(latest, upgrade)
-        print("stopped during the wait: next update works", flush=True)
+        print("stopped during the wait: next update works and removes the leftovers", flush=True)
+
+        def plant(name, *inside):
+            path = exe.parent.joinpath(name, *inside)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"x")
+            return path
+
+        names = lambda: {path.name for path in strays()}
+        number = "0123456789abcdef" * 2
+        outside = root / "outside"
+        outside.mkdir()
+        (outside / "untouched").write_bytes(b"x")
+        kept = {f".sosie-{number}.zip.bak", f".sosie-{number[1:]}.zip", f".sosie-{number[1:]}G.exe", f".sosie-{number}.dll",
+                "sosie.exe~RFxyz.TMP", ".sosie-update-12a", ".sosie-update-7", "notes.txt"}
+        for name in kept:
+            plant(name)
+        for name in (".sosie-update-012", ".sosie-update-4294967296", f".sosie-1{number[1:]}.zip"):
+            plant(name, "untouched")
+            kept.add(name)
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", exe.parent / ".sosie-update-99", outside], check=True)
+        kept.add(".sosie-update-99")
+        for ending in ("zip", "old.zip", "exe", "txt"):
+            plant(f".sosie-{number}.{ending}")
+        plant("sosie.exe~RF2ef48.TMP")
+        plant(".sosie-update-4712", "latest", program)
+        plant(f".sosie-update-{os.getpid()}", "original")
+        opened = plant(f".sosie-2{number[1:]}.txt"), plant(".sosie-update-4716", "latest", "open")
+        beside = plant(".sosie-update-4716", "latest", "beside")
+        running = exe.parent / f".sosie-3{number[1:]}.exe"
+        shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32/ping.exe", running)
+        ping = subprocess.Popen([running, "-n", "120", "127.0.0.1"], stdout=subprocess.DEVNULL, cwd=root)
+        with open(opened[0], "rb"), open(opened[1], "rb"):
+            result = finish(start())
+        ping.kill()
+        ping.wait()
+        assert result.returncode == 0 and not result.stderr, result
+        assert names() == kept | {opened[0].name, ".sosie-update-4716", running.name}, names()
+        assert beside.exists() and opened[1].exists(), "a folder in use lost a file"
+        process = start()
+        for number in (1, process.pid, 99999):
+            plant(f".sosie-update-{number}", "original")
+        assert finish(process).returncode == 0
+        assert names() == kept, names()
+        assert [path.name for path in outside.iterdir()] == ["untouched"]
+        os.rmdir(exe.parent / ".sosie-update-99")
+        for path in strays():
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        requests.clear()
+        print("leftovers of stopped runs removed, similar names, links and files in use kept", flush=True)
 
         install(default)
         allow = deny(cache, "DE"), deny(cache.parent, "DC")

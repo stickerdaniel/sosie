@@ -99,6 +99,25 @@ param([switch]$NoPath)
     }
   }
 
+  function Remove-Leftovers {
+    foreach ($item in ([IO.DirectoryInfo]$dir).GetFileSystemInfos()) {
+      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+      try {
+        if ($item -is [IO.DirectoryInfo]) {
+          if ($item.Name -cmatch '\A\.sosie-update-(0|[1-9][0-9]{0,9})\z') {
+            $number = $PID
+            while (Test-Path -LiteralPath ($aside = Join-Path $dir ".sosie-update-$number")) { $number++ }
+            [IO.Directory]::Move($item.FullName, $aside)
+            [IO.Directory]::Delete($aside, $true)
+          }
+        } elseif ($item.Name -cmatch '\A(\.sosie-[0-9a-f]{32}\.(old\.zip|zip|exe|txt)|sosie\.exe~RF[0-9a-f]{1,16}\.TMP)\z') {
+          $held = [IO.File]::Open($item.FullName, 'Open', 'Read', 'Delete')
+          try { [IO.File]::Delete($item.FullName) } finally { $held.Dispose() }
+        }
+      } catch {}
+    }
+  }
+
   $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dir)
   $installed = Join-Path $dir 'sosie.exe'
   $cache = Join-Path $dir '.sosie.zip'
@@ -165,6 +184,10 @@ param([switch]$NoPath)
       throw "sosie install: expected $archive to report sosie $version"
     }
 
+    $exchange = @(if ($download) { $snapshot, $cache }) + @(if (-not $reuse) { $exe, $installed })
+    Invoke-WhenFree ($exchange -join ' or ') {
+      $exchange | Where-Object { [IO.File]::Exists($_) } | ForEach-Object { [IO.File]::Move($_, $_) }
+    }
     $restore = $false
     try {
       if ($download) {
@@ -177,6 +200,7 @@ param([switch]$NoPath)
       if ($restore) { Publish-File $previous $cache $cached }
     }
     try { [IO.File]::Delete((Join-Path $dir '.sosie.old.exe')) } catch {}
+    try { Remove-Leftovers } catch {}
   } finally {
     Remove-Item -LiteralPath $previous, $fresh, $exe, $sums -Force -ErrorAction SilentlyContinue
     $lock.Dispose()

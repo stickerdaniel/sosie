@@ -281,6 +281,17 @@ fn apply(
     Ok(version)
 }
 
+fn unused(dir: &Path) -> PathBuf {
+    let mut id = std::process::id();
+    loop {
+        let folder = dir.join(format!(".sosie-update-{id}"));
+        if fs::symlink_metadata(&folder).is_err() {
+            return folder;
+        }
+        id += 1;
+    }
+}
+
 fn update(root: &Path, installed: &str) -> io::Result<(String, PathBuf)> {
     if !cfg!(any(
         all(
@@ -310,7 +321,7 @@ fn update(root: &Path, installed: &str) -> io::Result<(String, PathBuf)> {
         if inspect(root, dir)? != before {
             return Err(refuse("the installation changed before acquiring the lock"));
         }
-        let work = dir.join(format!(".sosie-update-{}", std::process::id()));
+        let work = unused(dir);
         platform::private_dir(&work)?;
         let mut retain = false;
         let result = apply(root, dir, before, &work, installed, &mut retain);

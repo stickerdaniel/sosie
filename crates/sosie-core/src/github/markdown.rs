@@ -1,7 +1,7 @@
 use super::checkbox;
 use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::html::{self, Node, NodeId, Tree};
-use super::markup::{self, Expect, Root};
+use super::markup::{self, Expect, Length, Root};
 use super::media::{Fetched, Media};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
@@ -952,6 +952,7 @@ const SUB_BOTTOM: f32 = 0.25;
 const SUP_TOP: f32 = 0.5;
 const FOOTNOTES_SIZE: f32 = 12.0;
 const FOOTNOTES_BORDER: f32 = 1.0;
+const UNBOUNDED: f32 = 1.0e6;
 const FOOTNOTES_INDENT: f32 = 16.0;
 const SUGGESTION_MARGIN: f32 = 8.0;
 const SUGGESTION_HEADER_SIZE: f32 = 12.0;
@@ -1722,7 +1723,7 @@ impl<'a> Engine<'a> {
         }
         let laid = self.lay(&inner, &ctx, w, OverflowWrap::Anywhere)?;
         let width =
-            widest(&self.lay_filling(&inner, &ctx, 1.0e6, OverflowWrap::Normal, 0.0)?).min(w);
+            widest(&self.lay_filling(&inner, &ctx, UNBOUNDED, OverflowWrap::Normal, 0.0)?).min(w);
         let below = laid.height - laid.lines.last().map_or(laid.height, |l| l.baseline);
         let margin_top = rules::HEADING_MARGIN_TOP * s;
         let at = para.inlines.len();
@@ -2167,7 +2168,7 @@ impl<'a> Engine<'a> {
     fn para_widths(&self, para: &Para, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
         Ok((
             self.para_width(para, ctx, 0.0)?,
-            self.para_width(para, ctx, 1.0e6)?,
+            self.para_width(para, ctx, UNBOUNDED)?,
         ))
     }
 
@@ -2176,8 +2177,8 @@ impl<'a> Engine<'a> {
         summary: Option<NodeId>,
         ctx: &Ctx,
     ) -> Result<(f32, f32), MarkdownError> {
-        let (mut title, headings) = self.summary_content(summary, ctx, 1.0e6)?;
-        let max = self.para_width(&title, ctx, 1.0e6)?;
+        let (mut title, headings) = self.summary_content(summary, ctx, UNBOUNDED)?;
+        let max = self.para_width(&title, ctx, UNBOUNDED)?;
         for heading in headings {
             if let Inline::Box(b) = &mut title.inlines[heading.at] {
                 b.width = self.para_width(&heading.para, ctx, 0.0)?;
@@ -2276,7 +2277,7 @@ impl<'a> Engine<'a> {
 
     fn pre_width(&mut self, id: NodeId, parent: &Ctx) -> Result<f32, MarkdownError> {
         let (ctx, para) = self.pre_text(id, parent);
-        let laid = self.lay(&para, &ctx, 1.0e6, OverflowWrap::Normal)?;
+        let laid = self.lay(&para, &ctx, UNBOUNDED, OverflowWrap::Normal)?;
         let text = laid.lines.iter().map(|l| l.advance).fold(0.0_f32, f32::max);
         Ok(text + 2.0 * rules::PRE_PADDING * self.scale)
     }
@@ -2673,7 +2674,7 @@ impl<'a> Engine<'a> {
                 }],
                 ..Para::default()
             };
-            let laid = self.lay(&para, &c, 1.0e6, OverflowWrap::Normal)?;
+            let laid = self.lay(&para, &c, UNBOUNDED, OverflowWrap::Normal)?;
             if let Some(line) = laid.lines.first() {
                 ascent = ascent.max(line.baseline - line.top + self.marker_raise(ctx, m.size));
             }
@@ -3673,13 +3674,7 @@ impl<'a> Engine<'a> {
     }
 
     fn image_size(&self, id: NodeId, avail: f32, natural: Intrinsic) -> (f32, f32) {
-        let tree = self.tree;
-        let length = |name: &str| {
-            tree.attr(id, name)
-                .and_then(|v| v.trim().parse::<f32>().ok())
-                .filter(|v| v.is_finite() && *v >= 0.0)
-        };
-        let style = markup::declarations(tree.attr(id, "style").unwrap_or_default());
+        let style = markup::declarations(self.tree.attr(id, "style").unwrap_or_default());
         let decl = |prop: &str| {
             style
                 .iter()
@@ -3698,10 +3693,15 @@ impl<'a> Engine<'a> {
             ((f64::from(length) * to / from * 64.0).floor() / 64.0) as f32
         };
         let wide = |h: f32, (across, down): (f64, f64)| h * (across / down) as f32;
-        let width = length("width").map(|v| v * self.scale);
-        let height = length("height")
-            .filter(|_| decl("height") != Some("auto"))
-            .map(|v| v * self.scale);
+        let width = match self.dimension(id, "width") {
+            Some(Length::Px(v)) => Some(v * self.scale),
+            Some(Length::Percent(v)) if avail.is_finite() => Some(floor64(avail * v / 100.0)),
+            _ => None,
+        };
+        let height = match self.dimension(id, "height") {
+            Some(Length::Px(v)) if decl("height") != Some("auto") => Some(v * self.scale),
+            _ => None,
+        };
         let picture = self.parent_name(id) == Some("picture");
         let (mut w, mut h) = match (width, height) {
             (Some(w), Some(h)) => (w, h),
@@ -3739,6 +3739,14 @@ impl<'a> Engine<'a> {
             }
         }
         (w, h)
+    }
+
+    fn dimension(&self, img: NodeId, name: &str) -> Option<Length> {
+        self.tree.attr(img, name).and_then(markup::length)
+    }
+
+    fn is_share(&self, img: NodeId) -> bool {
+        matches!(self.dimension(img, "width"), Some(Length::Percent(_)))
     }
 
     fn shrinks(&self, img: NodeId) -> bool {
@@ -4173,7 +4181,8 @@ impl<'a> Engine<'a> {
             let Inline::Box(mut b) = inlines[picture.at] else {
                 continue;
             };
-            if cell.fill || b.width > width {
+            let share = width < UNBOUNDED && self.is_share(cell.id);
+            if cell.fill || share || b.width > width {
                 let avail = if cell.fill { fill } else { width };
                 (b.width, b.height) = self.image_size(cell.id, avail, cell.natural);
                 inlines.to_mut()[picture.at] = Inline::Box(b);

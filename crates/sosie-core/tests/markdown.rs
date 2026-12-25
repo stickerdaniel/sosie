@@ -35,6 +35,7 @@ const MIN_IMAGES: usize = 48;
 const COPY_BUTTONS: usize = 68;
 const STRIKE_LIMIT: f64 = 0.008;
 const CAPTURE_EDGE: f32 = 1.0 / 128.0;
+const COLUMN_EDGE: f32 = 1.0 / 32.0;
 
 #[derive(Deserialize)]
 struct FixturePage {
@@ -2216,6 +2217,60 @@ fn a_key_in_a_key_in_a_key_draws_its_text_and_warns() {
 #[test]
 fn relative_times_read_and_sit_as_on_github() {
     sits_where_github_draws_it("relative-times");
+}
+
+#[derive(Deserialize)]
+struct SizedImages {
+    media: BTreeMap<String, String>,
+    cases: Vec<SizedCase>,
+}
+
+#[derive(Deserialize)]
+struct SizedCase {
+    key: String,
+    html: String,
+    github: BTreeMap<String, SizedPage>,
+}
+
+#[derive(Deserialize)]
+struct SizedPage {
+    width: f32,
+    images: Vec<[f32; 2]>,
+}
+
+#[test]
+fn images_take_their_width_and_height_attributes_like_on_github() {
+    let fonts = all_fonts();
+    let fixture: SizedImages = json("tests/fixtures/github/image-widths.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= COLUMN_EDGE;
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for case in &fixture.cases {
+        for (surface, page) in &case.github {
+            let at = format!("{} {surface}", case.key);
+            let opts = Options {
+                surface: match surface.starts_with("pull") {
+                    true => Surface::PullRequest,
+                    false => Surface::Issue,
+                },
+                media: pinned(&fixture.media),
+                ..Options::new(page.width, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+            let lost = warned(&out);
+            assert!(lost.is_empty(), "{at}: {lost:?}");
+            let images = &out.geometry.images;
+            assert_eq!(images.len(), page.images.len(), "{at}");
+            for (i, (a, &[w, h])) in images.iter().zip(&page.images).enumerate() {
+                checked += 1;
+                if !(near(a.w, w) && near(a.h, h)) {
+                    wrong.push(format!("{at} {i}: {} x {} against {w} x {h}", a.w, a.h));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(checked, 3 * (2 * 48 + 15));
 }
 
 fn sits_where_github_draws_it(file: &str) {

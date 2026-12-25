@@ -338,8 +338,8 @@ const IMAGE: &[(&str, Value)] = &[
     ("data-canonical-src", Value::Url),
     ("data-animated-image", Value::Flag),
     ("align", Value::Exact(&["top", "middle", "absmiddle"])),
-    ("width", Value::Integer),
-    ("height", Value::Integer),
+    ("width", Value::Text),
+    ("height", Value::Text),
     (
         "style",
         Value::Style(&[
@@ -1029,6 +1029,29 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                 .join(" ")
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Length {
+    Px(f32),
+    Percent(f32),
+}
+
+pub(crate) fn length(raw: &str) -> Option<Length> {
+    let raw = raw.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    let digits = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();
+    let whole = digits(raw);
+    if whole == 0 {
+        return None;
+    }
+    let fraction = raw[whole..].strip_prefix('.').map_or(0, |f| 1 + digits(f));
+    let (number, unit) = raw.split_at(whole + fraction);
+    let value = number.parse().ok().filter(|v: &f32| v.is_finite())?;
+    Some(if unit.starts_with('%') {
+        Length::Percent(value)
+    } else {
+        Length::Px(value)
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

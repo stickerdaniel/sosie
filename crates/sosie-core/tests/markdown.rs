@@ -2494,6 +2494,67 @@ fn the_tooltip_of_a_label_is_not_in_the_image() {
 }
 
 #[test]
+fn a_heading_with_an_emoji_is_as_high_as_on_github() {
+    sits_where_github_draws_it("emoji-headings");
+}
+
+#[derive(Deserialize)]
+struct EmojiRows {
+    blocks: Vec<EmojiBlock>,
+}
+
+#[derive(Deserialize)]
+struct EmojiBlock {
+    tag: String,
+    page_y: f32,
+    split: u32,
+    emoji: (i64, i64),
+    text: (i64, i64),
+}
+
+#[test]
+fn an_emoji_is_drawn_in_the_same_rows_as_on_github() {
+    let fonts = all_fonts();
+    let fixture: EmojiRows = json("tests/fixtures/github/emoji-rows.json");
+    let mut wrong = Vec::new();
+    for b in &fixture.blocks {
+        let tag = &b.tag;
+        let html = format!(r#"<{tag}><g-emoji alias="tada">🎉</g-emoji> HHHH</{tag}><p>x</p>"#);
+        let opts = Options {
+            page_y: b.page_y,
+            ..Options::new(324.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+        let first = (b.page_y * DPR).round() as i64;
+        let split = b.split * DPR as u32;
+        let bottom = b.emoji.1.max(b.text.1) - first + 1;
+        let rows = |xs: std::ops::Range<u32>| {
+            let ink = |&y: &u32| {
+                xs.clone().any(|x| {
+                    let p = pm.pixel(x, y).unwrap();
+                    765 - [p.r, p.g, p.b].map(i32::from).iter().sum::<i32>() > 120
+                })
+            };
+            let mut rows = (0..bottom as u32 + 1)
+                .filter(ink)
+                .map(|y| i64::from(y) + first);
+            let top = rows.next().unwrap();
+            (top, rows.next_back().unwrap())
+        };
+        let drawn = (rows(0..split), rows(split + 4..pm.width));
+        let github = ((b.emoji.0.max(first), b.emoji.1), b.text);
+        if drawn != github {
+            wrong.push(format!(
+                "{tag} at {}: rows {drawn:?}, on GitHub {github:?}",
+                b.page_y
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
 fn a_mention_stays_on_one_line_like_on_github() {
     sits_where_github_draws_it("mention-lines");
 }

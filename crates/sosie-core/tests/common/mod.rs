@@ -115,6 +115,7 @@ fn style(
         white_space,
         tab_size,
         background: None,
+        vertical_align: 0.0,
     }
 }
 

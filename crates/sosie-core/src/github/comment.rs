@@ -297,6 +297,7 @@ impl Painter<'_> {
             white_space: WhiteSpace::Normal,
             tab_size: 8,
             background: None,
+            vertical_align: 0.0,
         }
     }
 

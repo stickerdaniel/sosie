@@ -3661,6 +3661,7 @@ impl<'a> Engine<'a> {
             white_space: ctx.ws,
             tab_size: ctx.tab,
             background: ctx.background,
+            vertical_align: ctx.offset.aligned,
         }
     }
 
@@ -3806,7 +3807,8 @@ impl<'a> Engine<'a> {
                 c.font = Font::Emoji;
                 c.size = ctx.size * rules::EMOJI_SIZE;
                 c.line_height = LineHeight::Factor(1.0);
-                c.offset.aligned = ctx.offset.aligned - rules::EMOJI_VERTICAL_ALIGN * c.size;
+                c.offset.aligned =
+                    ctx.offset.aligned + floor64(-rules::EMOJI_VERTICAL_ALIGN * c.size);
                 c.decorations = Decorations::default();
             }
             "br" => {

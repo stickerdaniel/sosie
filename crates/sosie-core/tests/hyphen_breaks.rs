@@ -78,6 +78,7 @@ fn assert_lines_match(fixture: &str, word_break: WordBreak, family: &str, size: 
         white_space: WhiteSpace::Normal,
         tab_size: 8,
         background: None,
+        vertical_align: 0.0,
     };
     let mismatches: Vec<String> = capture
         .cases
@@ -137,6 +138,7 @@ fn a_thai_line_after_an_overflow_break_keeps_chromium_s_word_boundaries() {
         white_space: WhiteSpace::Normal,
         tab_size: 8,
         background: None,
+        vertical_align: 0.0,
     };
     let para = Paragraph {
         width: capture.width,

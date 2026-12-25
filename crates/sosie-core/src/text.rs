@@ -70,6 +70,7 @@ pub struct TextStyle {
     pub white_space: WhiteSpace,
     pub tab_size: u32,
     pub background: Option<InlineBackground>,
+    pub vertical_align: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -361,6 +362,7 @@ struct Style {
     text_node: bool,
     tab: u32,
     background: Option<InlineBackground>,
+    vertical_align: f32,
     atom: Option<(usize, InlineBox)>,
 }
 
@@ -522,6 +524,7 @@ fn resolve(fonts: &Fonts, s: &TextStyle) -> Style {
         text_node: false,
         tab: s.tab_size,
         background: s.background,
+        vertical_align: s.vertical_align,
         atom: None,
     }
 }
@@ -1474,13 +1477,16 @@ impl<'a> Para<'a> {
                     let rise = bx.raised();
                     (bx.height + rise, (bx.margin_bottom - rise).max(0.0))
                 }
-                None => half_leading(
-                    self.fonts,
-                    st.primary,
-                    st.size,
-                    st.line_height,
-                    self.subpixel,
-                ),
+                None => {
+                    let (above, below) = half_leading(
+                        self.fonts,
+                        st.primary,
+                        st.size,
+                        st.line_height,
+                        self.subpixel && !st.family.families().is_empty(),
+                    );
+                    (above - st.vertical_align, below + st.vertical_align)
+                }
             };
             above = above.max(a);
             below = below.max(b);
@@ -1495,6 +1501,9 @@ impl<'a> Para<'a> {
         }
         let parent = |span: usize| {
             let st = &self.styles[span];
+            if st.vertical_align != 0.0 {
+                return 0.0;
+            }
             st.background.map_or(-above, |bg| {
                 let face = self.fonts.expect(st.primary);
                 -(face.rounded_metrics(st.size, self.subpixel).0 + floor64(bg.padding_y))

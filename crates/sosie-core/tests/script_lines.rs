@@ -40,6 +40,7 @@ fn script_paragraphs_break_and_shape_to_chromiums_line_widths() {
             white_space: WhiteSpace::Normal,
             tab_size: 8,
             background: None,
+            vertical_align: 0.0,
         };
         let para = Paragraph {
             width: case.width,

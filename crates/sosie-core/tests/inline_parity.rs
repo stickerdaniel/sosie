@@ -126,6 +126,7 @@ fn style(font: Font, white_space: Ws, background: bool) -> TextStyle {
             radius: 0.0,
             color: hex("#0000ff"),
         }),
+        vertical_align: 0.0,
     }
 }
 

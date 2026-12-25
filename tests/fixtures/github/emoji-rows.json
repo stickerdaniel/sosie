@@ -1,0 +1,25 @@
+{
+ "source": "h1 to h4 and p with a g-emoji and the text HHHH in issue comment 7429798165 on stickerdaniel/sosie-canary at 390 px page width, dpr 2, light, in Chromium 141.0.7390.37 in sosie-ref on 2026-12-25. page_y is the fraction of the y of the block on the page. emoji and text are the first and last device rows with ink, counted from the whole CSS px above the block, left and right of split CSS px.",
+ "blocks": [
+  {"tag":"h1","page_y":0,"split":43,"emoji":[0,76],"text":[17,56]},
+  {"tag":"h1","page_y":0.25,"split":43,"emoji":[0,76],"text":[17,56]},
+  {"tag":"h1","page_y":0.5,"split":43,"emoji":[2,78],"text":[19,58]},
+  {"tag":"h1","page_y":0.75,"split":43,"emoji":[2,78],"text":[19,58]},
+  {"tag":"h2","page_y":0,"split":32,"emoji":[-1,56],"text":[12,41]},
+  {"tag":"h2","page_y":0.25,"split":32,"emoji":[-1,56],"text":[12,41]},
+  {"tag":"h2","page_y":0.5,"split":32,"emoji":[1,58],"text":[14,43]},
+  {"tag":"h2","page_y":0.75,"split":32,"emoji":[1,58],"text":[14,43]},
+  {"tag":"h3","page_y":0,"split":27,"emoji":[-1,46],"text":[10,34]},
+  {"tag":"h3","page_y":0.25,"split":27,"emoji":[-1,46],"text":[10,34]},
+  {"tag":"h3","page_y":0.5,"split":27,"emoji":[1,48],"text":[12,36]},
+  {"tag":"h3","page_y":0.75,"split":27,"emoji":[1,48],"text":[12,36]},
+  {"tag":"h4","page_y":0,"split":21,"emoji":[-1,36],"text":[7,26]},
+  {"tag":"h4","page_y":0.25,"split":21,"emoji":[-1,36],"text":[7,26]},
+  {"tag":"h4","page_y":0.5,"split":21,"emoji":[1,38],"text":[9,28]},
+  {"tag":"h4","page_y":0.75,"split":21,"emoji":[1,38],"text":[9,28]},
+  {"tag":"p","page_y":0,"split":21,"emoji":[1,38],"text":[10,29]},
+  {"tag":"p","page_y":0.25,"split":21,"emoji":[3,40],"text":[10,29]},
+  {"tag":"p","page_y":0.5,"split":21,"emoji":[3,40],"text":[12,31]},
+  {"tag":"p","page_y":0.75,"split":21,"emoji":[3,40],"text":[12,31]}
+ ]
+}

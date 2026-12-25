@@ -24,6 +24,7 @@ fn comment() -> (Paragraph, Vec<Inline>) {
         white_space: WhiteSpace::Normal,
         tab_size: 8,
         background: None,
+        vertical_align: 0.0,
     };
     let code = TextStyle {
         family: FamilyList::parse(MONO),

@@ -34,6 +34,7 @@ fn style(family: &str, weight: u16, italic: bool) -> TextStyle {
         white_space: WhiteSpace::Normal,
         tab_size: 8,
         background: None,
+        vertical_align: 0.0,
     }
 }
 

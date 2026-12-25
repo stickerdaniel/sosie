@@ -21,6 +21,7 @@ fn style(family: &str, white_space: WhiteSpace) -> TextStyle {
         white_space,
         tab_size: 8,
         background: None,
+        vertical_align: 0.0,
     }
 }
 

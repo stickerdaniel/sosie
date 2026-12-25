@@ -139,8 +139,10 @@ SkConic::computeQuadPOW2 in src/core/SkGeometry.cpp do.
 paint/svg/path.rs splits the arc of an icon as SkPathBuilder::arcTo in
 src/core/SkPathBuilder.cpp does. All are read at Skia revision 5eefbe51.
 
-paint/emoji.rs weighs four texels in sixteenths as S32_alpha_D32_filter_DX
-in src/opts/SkBitmapProcState_opts.h does, read at Skia revision 5eefbe51.
+paint/sampler.rs weighs four texels in sixteenths as
+S32_alpha_D32_filter_DX in src/opts/SkBitmapProcState_opts.h does.
+paint/mod.rs blends an image as SkBlendARGB32 in src/core/SkColorData.h does.
+Both are read at Skia revision 5eefbe51.
 
 The 8 mask gamma tables in paint/glyph.rs follow Skia's preblend gamma,
 apply_contrast and the correcting LUT of src/core/SkMaskGamma.cpp. They

@@ -95,16 +95,17 @@ fn render(fonts: &Fonts, case: &Case, png: &[u8], created_at: Instant, now: Inst
         .unwrap()
         .rect;
     let around = |r: Rect| (r.x - (a.x - 1.0)).abs() < 1.0 && (r.y - (a.y - 1.0)).abs() < 1.0;
-    let ring_corner = out.list.items.iter().find_map(|item| match item {
-        Item::Border { shape, .. } if around(shape.rect) => Some(shape.radii.tl),
+    let ring = |item: &Item| match item {
+        Item::Ring { outer, .. } if around(outer.rect) => Some(outer.radii.tl),
         _ => None,
-    });
+    };
+    let ring_corner = out.list.items.iter().find_map(ring);
     let plain = DisplayList {
         items: out
             .list
             .items
             .iter()
-            .filter(|item| !matches!(item, Item::Border { shape, .. } if around(shape.rect)))
+            .filter(|item| ring(item).is_none())
             .cloned()
             .collect(),
         ..out.list.clone()
@@ -178,8 +179,8 @@ fn a_shrunken_issue_avatar_clips_to_an_ellipse_like_github() {
 #[test]
 fn an_issue_avatar_ring_spreads_its_radii_like_a_css_box_shadow() {
     each_case(|case, got| {
-        let spread = case.avatar.w < SPREAD;
-        (spread && (got.ring - case.ring).abs() > RING_TOLERANCE * case.ring).then(|| {
+        let checked = !(SPREAD..1.5 * SPREAD).contains(&case.avatar.w);
+        (checked && (got.ring - case.ring).abs() > RING_TOLERANCE * case.ring).then(|| {
             format!(
                 "{}: ring ink {:.2}, github {:.2}",
                 case.name(),

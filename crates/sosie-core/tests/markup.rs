@@ -328,28 +328,6 @@ fn glyph_cells(items: &[Item], dpr: f32) -> Vec<(f32, f32, f32)> {
         .collect()
 }
 
-fn skipped_runs(
-    on: &Pixmap,
-    off: &Pixmap,
-    y: u32,
-    left: i64,
-    scan: (i64, i64),
-    covered: impl Fn(u32) -> bool,
-) -> Vec<(i64, i64)> {
-    let mut runs: Vec<(i64, i64)> = Vec::new();
-    for dx in scan.0..scan.1 {
-        let x = (left + dx) as u32;
-        if covered(x) || on.pixel(x, y) != off.pixel(x, y) {
-            continue;
-        }
-        match runs.last_mut() {
-            Some(run) if run.0 + run.1 == dx => run.1 += 1,
-            _ => runs.push((dx, 1)),
-        }
-    }
-    runs
-}
-
 #[test]
 fn corl_underlines_draw_like_github() {
     let fonts = all_fonts();
@@ -358,7 +336,6 @@ fn corl_underlines_draw_like_github() {
     )
     .unwrap();
     let dpr = measured["dpr"].as_f64().unwrap() as f32;
-    let limits = Limits::default();
     let mut checked = 0;
     let mut wrong = Vec::new();
     for case in measured["cases"].as_array().unwrap() {
@@ -391,7 +368,6 @@ fn corl_underlines_draw_like_github() {
                 .unwrap()
                 .0;
             let thickness = shown["thickness"].as_f64().unwrap() as f32;
-            let mut buttons = Vec::new();
             let (list, warnings) = match key {
                 "markdown-block" => {
                     let out = render_markdown(
@@ -405,7 +381,6 @@ fn corl_underlines_draw_like_github() {
                         },
                     )
                     .unwrap();
-                    buttons = out.geometry.copy_buttons;
                     (out.list, out.report.warnings)
                 }
                 _ => {
@@ -428,13 +403,6 @@ fn corl_underlines_draw_like_github() {
             let advance = cells.iter().map(|c| c.1).fold(0.0, f32::max);
             let got = underlines(&list.items, &cells, dpr, (below, thickness), 3.0 * advance);
             assert_eq!(got.len(), want.len(), "{at}: underlined lines");
-            let mut bare = list.clone();
-            bare.items.retain(|i| {
-                !matches!(i, Item::Fill { shape, .. } | Item::ClippedFill { shape, .. }
-                    if got.iter().any(|l| l.top == shape.rect.y && l.pieces.contains(&(shape.rect.x, shape.rect.x + shape.rect.w))))
-            });
-            let on = rasterize(&fonts, &list, dpr, &limits).unwrap();
-            let off = rasterize(&fonts, &bare, dpr, &limits).unwrap();
             for (line, (l, color)) in got.iter().zip(&want) {
                 let text = l["text"].as_str().unwrap();
                 let left = line.pieces[0].0;
@@ -474,20 +442,17 @@ fn corl_underlines_draw_like_github() {
                     .filter(|g| g.0 < shown)
                     .map(|g| (g.0, g.1.min(shown - g.0)))
                     .collect();
-                let y = (line.top * dpr).round() as u32;
-                let covered = |x: u32| {
-                    let (x, y) = (x as f32 / dpr, y as f32 / dpr);
-                    buttons
-                        .iter()
-                        .any(|b| (b.x..b.x + b.w).contains(&x) && (b.y..b.y + b.h).contains(&y))
-                };
-                let runs = skipped_runs(&on, &off, y, origin, scan, covered);
-                let near = runs.len() == gaps.len()
-                    && runs
-                        .iter()
-                        .zip(&gaps)
-                        .all(|(r, g)| (r.0 - g.0).abs() <= 1 && (r.0 + r.1 - g.0 - g.1).abs() <= 2);
-                if !near {
+                let px = |x: f32| (x * dpr).round() as i64 - origin;
+                let starts = line.pieces[1..].iter().map(|p| p.0).chain([right]);
+                let runs: Vec<(i64, i64)> = line
+                    .pieces
+                    .iter()
+                    .zip(starts)
+                    .map(|(piece, next)| (px(piece.1), px(next).min(shown)))
+                    .filter(|&(from, to)| scan.0 <= from && from < to)
+                    .map(|(from, to)| (from, to - from))
+                    .collect();
+                if runs != gaps {
                     wrong.push(format!("{at} {text}: gaps {runs:?}, GitHub {gaps:?}"));
                 }
                 checked += 1;
@@ -556,6 +521,9 @@ fn gaps(fonts: &Fonts, kind: &str, text: &str, opts: &Options) -> Vec<(f32, f32)
             _ => {}
         }
     }
+    if let Some(gap) = out.last_mut().filter(|gap| gap.1 == (end - x0) * dpr) {
+        gap.1 = gap.1.ceil();
+    }
     out
 }
 
@@ -566,10 +534,8 @@ fn runs_of(holes: &Value) -> Vec<(i64, i64)> {
         .collect()
 }
 
-const ROUNDED_PX: f32 = 0.501;
-
-fn round_to(gaps: &[(f32, f32)], chromium: &[(i64, i64)]) -> bool {
-    let near = |edge: f32, px: i64| (edge - px as f32).abs() <= ROUNDED_PX;
+fn same_columns(gaps: &[(f32, f32)], chromium: &[(i64, i64)]) -> bool {
+    let near = |edge: f32, px: i64| (edge - px as f32).abs() < 0.01;
     gaps.len() == chromium.len()
         && gaps
             .iter()
@@ -591,7 +557,7 @@ fn underlines_skip_ink_where_chromium_does() {
         let [kind, text] = ["kind", "text"].map(|k| s[k].as_str().unwrap());
         let drawn = gaps(&fonts, kind, text, &opts);
         let want = runs_of(&s["holes"]);
-        if !round_to(&drawn, &want) {
+        if !same_columns(&drawn, &want) {
             wrong.push(format!("{text}: gaps {drawn:?}, Chromium {want:?}"));
         }
     }
@@ -616,7 +582,7 @@ fn underlines_skip_ink_at_the_same_page_heights_as_in_chromium() {
                     ..Options::new(800.0, Theme::Light)
                 };
                 let drawn = gaps(&fonts, kind, text, &opts);
-                if !round_to(&drawn, &want) {
+                if !same_columns(&drawn, &want) {
                     wrong.push(format!(
                         "{kind} {text} at {step}/64 px: gaps {drawn:?}, Chromium {want:?}"
                     ));

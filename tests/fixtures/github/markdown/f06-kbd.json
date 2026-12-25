@@ -1,7 +1,7 @@
 {
   "key": "f06-kbd",
-  "suite": "fallback",
-  "element": "kbd",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 8,

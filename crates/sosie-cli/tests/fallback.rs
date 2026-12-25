@@ -44,8 +44,8 @@ fn markdown(html: &str) -> Value {
     json!({ "kind": "markdown", "body": { "html": html, "origin": "markdown-endpoint" } })
 }
 
-fn keyboard_keys() -> String {
-    fixture("markdown/f06-kbd.json")["bodyHtml"]
+fn sample_output() -> String {
+    fixture("markdown/f14-samp.json")["bodyHtml"]
         .as_str()
         .unwrap()
         .to_string()
@@ -106,7 +106,7 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
     assert_eq!(clean.status.code(), Some(0), "{}", text(&clean.stderr));
     assert_eq!(text(&clean.stderr), "");
 
-    let lossy = markdown(&keyboard_keys());
+    let lossy = markdown(&sample_output());
     for format in ["png", "webp"] {
         let out = render(&dir, &lossy, &["--format", format]);
         assert_eq!(
@@ -120,7 +120,8 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
             format!("out-light.{format}\nout-dark.{format}\n")
         );
         assert!(
-            text(&out.stderr).contains("sosie: warning: unsupported-element: kbd (loss, render)\n"),
+            text(&out.stderr)
+                .contains("sosie: warning: unsupported-element: samp (loss, render)\n"),
             "{}",
             text(&out.stderr)
         );
@@ -150,7 +151,7 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
 
     let allowed = render(&dir, &lossy, &["--allow-fallback"]);
     assert_eq!(allowed.status.code(), Some(0), "{}", text(&allowed.stderr));
-    assert!(text(&allowed.stderr).contains("unsupported-element: kbd (loss, render)"));
+    assert!(text(&allowed.stderr).contains("unsupported-element: samp (loss, render)"));
 }
 
 #[test]
@@ -381,7 +382,7 @@ fn render_draws_code_in_emphasis_italic() {
 #[test]
 fn a_set_e_script_can_handle_status_3() {
     let dir = scratch("set-e");
-    write(&dir, "in.json", &markdown(&keyboard_keys()));
+    write(&dir, "in.json", &markdown(&sample_output()));
     let script = r#"set -e
 status=0
 "$SOSIE" render in.json out || status=$?
@@ -596,14 +597,14 @@ fn every_recorded_resolved_fixture_parses() {
 fn one_warning_from_both_origins_is_listed_twice() {
     let dir = scratch("origins");
     let mut input = review_comment();
-    input["thread"]["body"]["html"] = Value::String(keyboard_keys());
-    input["resolve"]["warnings"] = json!([{ "code": "unsupported-element", "element": "kbd" }]);
+    input["thread"]["body"]["html"] = Value::String(sample_output());
+    input["resolve"]["warnings"] = json!([{ "code": "unsupported-element", "element": "samp" }]);
     let records = explain(&dir, &input);
     for origin in ["resolve", "render"] {
         assert_eq!(
             records
                 .iter()
-                .filter(|r| **r == record("unsupported-element", "kbd", "loss", origin))
+                .filter(|r| **r == record("unsupported-element", "samp", "loss", origin))
                 .count(),
             1,
             "{origin}: {records:?}"
@@ -614,7 +615,7 @@ fn one_warning_from_both_origins_is_listed_twice() {
     assert_eq!(
         text(&out.stderr)
             .lines()
-            .filter(|l| l.starts_with("sosie: warning: unsupported-element: kbd (loss, "))
+            .filter(|l| l.starts_with("sosie: warning: unsupported-element: samp (loss, "))
             .count(),
         2,
         "{}",

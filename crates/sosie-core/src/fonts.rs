@@ -9,6 +9,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
+mod cjk_only;
 mod emoji_cjk;
 mod emoji_only;
 mod script_cover;
@@ -161,11 +162,7 @@ impl Pack {
                     None => {}
                 }
                 let pack = match scripts.get(c) {
-                    Script::Han
-                    | Script::Hiragana
-                    | Script::Katakana
-                    | Script::Hangul
-                    | Script::Bopomofo => Some(Pack::Cjk),
+                    script if CJK_SCRIPTS.contains(&script) => Some(Pack::Cjk),
                     Script::Arabic => Some(Pack::Arabic),
                     Script::Hebrew => Some(Pack::Hebrew),
                     _ if in_ranges(&emoji_cjk::EMOJI_AND_CJK, c) => {
@@ -178,11 +175,7 @@ impl Pack {
                     {
                         Some(Pack::Emoji)
                     }
-                    _ if ('\u{3000}'..='\u{303f}').contains(&c)
-                        || ('\u{ff00}'..='\u{ffef}').contains(&c) =>
-                    {
-                        Some(Pack::Cjk)
-                    }
+                    _ if offset == 0 && in_ranges(&cjk_only::CJK_ONLY, c) => Some(Pack::Cjk),
                     _ => None,
                 };
                 if let Some(pack) = pack {
@@ -197,6 +190,14 @@ impl Pack {
             .collect()
     }
 }
+
+const CJK_SCRIPTS: [icu_properties::props::Script; 5] = [
+    icu_properties::props::Script::Han,
+    icu_properties::props::Script::Hiragana,
+    icu_properties::props::Script::Katakana,
+    icu_properties::props::Script::Hangul,
+    icu_properties::props::Script::Bopomofo,
+];
 
 fn is_acute_minus(cluster: &str) -> bool {
     matches!(cluster, "−\u{301}" | "−\u{341}")
@@ -489,7 +490,7 @@ pub(crate) static SPECS: [Spec; 22] = [
     ),
     core_face!(
         "NotoSansCJKjp-Subset.otf",
-        "96e366886c3e375be4c37758391b2d72b1280805b4c1b1f61ff212240ca3edf4",
+        "d8f88d1d80fa0609523e16b469aa16820a71199f40cf95e3d03b6bd754d12fc9",
         Family::NotoSansCjkCore,
         400,
         false
@@ -1144,7 +1145,13 @@ mod tests {
         fonts
     }
 
-    fn covered_only_by(fonts: &Fonts, families: &[Family]) -> Vec<RangeInclusive<char>> {
+    fn covered_only_by(
+        fonts: &Fonts,
+        families: &[Family],
+        besides: Option<Family>,
+    ) -> Vec<RangeInclusive<char>> {
+        use icu_properties::props::Script;
+        let scripts = icu_properties::CodePointMapData::<Script>::new();
         let ids: Vec<FaceId> = families
             .iter()
             .map(|&f| {
@@ -1157,7 +1164,7 @@ mod tests {
             .faces
             .iter()
             .flatten()
-            .filter(|f| !ids.contains(&f.id))
+            .filter(|f| !ids.contains(&f.id) && Some(f.family()) != besides)
             .collect();
         let mut ranges: Vec<RangeInclusive<char>> = Vec::new();
         for c in fonts
@@ -1169,6 +1176,7 @@ mod tests {
             .filter_map(|(c, _)| char::from_u32(c))
             .filter(|&c| ids.iter().all(|&id| fonts.expect(id).covers(c)))
             .filter(|&c| others.iter().all(|f| !f.covers(c)))
+            .filter(|&c| !CJK_SCRIPTS.contains(&scripts.get(c)))
         {
             match ranges.last_mut() {
                 Some(r) if *r.end() as u32 + 1 == c as u32 => *r = *r.start()..=c,
@@ -1206,8 +1214,12 @@ mod tests {
     }
 
     #[test]
-    fn emoji_only_lists_the_code_points_that_only_noto_color_emoji_covers() {
-        let ranges = covered_only_by(&pinned_fonts(), &[Family::NotoColorEmoji]);
+    fn emoji_only_lists_the_code_points_that_only_noto_color_emoji_covers_in_body_text() {
+        let ranges = covered_only_by(
+            &pinned_fonts(),
+            &[Family::NotoColorEmoji],
+            Some(Family::LiberationMono),
+        );
         matches_table(
             &emoji_only::EMOJI_ONLY,
             &ranges,
@@ -1217,10 +1229,22 @@ mod tests {
     }
 
     #[test]
+    fn cjk_only_lists_the_symbols_that_only_noto_sans_cjk_covers() {
+        let ranges = covered_only_by(&pinned_fonts(), &[Family::NotoSansCjk], None);
+        matches_table(
+            &cjk_only::CJK_ONLY,
+            &ranges,
+            "CJK_ONLY",
+            "src/fonts/cjk_only.rs",
+        );
+    }
+
+    #[test]
     fn emoji_and_cjk_lists_the_code_points_that_only_the_emoji_and_cjk_fonts_cover() {
         let ranges = covered_only_by(
             &pinned_fonts(),
             &[Family::NotoColorEmoji, Family::NotoSansCjk],
+            None,
         );
         matches_table(
             &emoji_cjk::EMOJI_AND_CJK,

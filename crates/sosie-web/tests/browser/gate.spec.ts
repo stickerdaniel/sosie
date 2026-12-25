@@ -318,8 +318,8 @@ test(`twenty ${LARGE} px images keep the module memory within ${MODULE_MEMORY >>
   });
   const file = test.info().outputPath("large.json");
   writeFileSync(file, input);
-  const want = native(file, 800);
-  const outcome = await run(page, job("render", input, "light", "png", 800));
+  const want = native(file, 700);
+  const outcome = await run(page, job("render", input, "light", "png", 700));
   expect(outcome).toMatchObject({ ok: true, sha256: want.light });
   if (outcome.ok) {
     test.info().annotations.push({ type: "module-memory", description: `${outcome.memory} bytes` });

@@ -536,6 +536,7 @@ impl Ctx<'_> {
                         .max_media_retained
                         .saturating_sub(self.media.retained),
                     max_media_decoded: limits.max_media_decoded.saturating_sub(self.media.decoded),
+                    max_media_work: limits.max_media_work.saturating_sub(self.media.work),
                     ..*limits
                 },
                 surface: super::markdown::Surface::PullRequest,
@@ -547,6 +548,7 @@ impl Ctx<'_> {
         self.clipped += md.report.clipped_lines;
         self.media.retained += md.media.retained;
         self.media.decoded += md.media.decoded;
+        self.media.work += md.media.work;
         Ok(md)
     }
 

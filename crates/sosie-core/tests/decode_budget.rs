@@ -1,5 +1,9 @@
+use sosie_core::github::markdown::Options;
+use sosie_core::github::media::{Fetched, Media};
+use sosie_core::github::render_markdown;
 use sosie_core::limits::Limits;
 use sosie_core::paint::decode_image;
+use sosie_core::{Fonts, Theme};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -210,4 +214,40 @@ fn an_oversized_svg_is_rejected_without_allocating_its_descendants() {
         .iter()
         .any(|w| w.code == WarningCode::MissingMedia));
     assert!(peak < 1 << 20, "peak {peak} bytes");
+}
+
+#[test]
+fn twenty_screenshots_are_scaled_without_their_whole_frames_in_memory() {
+    let (width, height) = (2880, 1800);
+    let pixels = vec![0x80; width as usize * height as usize * 3];
+    let bytes = png(
+        width,
+        height,
+        png::ColorType::Rgb,
+        png::BitDepth::Eight,
+        &pixels,
+        None,
+    );
+    let url = |i: usize| format!("https://private-user-images.githubusercontent.com/{i}.png");
+    let html: String = (0..20)
+        .map(|i| {
+            let url = url(i);
+            format!(
+                r#"<p><a href="{url}"><img src="{url}" alt="" style="max-width: 100%;"></a></p>"#
+            )
+        })
+        .collect();
+    let opts = Options {
+        media: Media::new((0..20).map(|i| (url(i), Fetched::Loaded(bytes.clone().into())))),
+        ..Options::new(800.0, Theme::Light)
+    };
+    let fonts = Fonts::new();
+    LIVE.with(|l| l.set(0));
+    PEAK.with(|p| p.set(0));
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let peak = PEAK.with(Cell::get);
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let kept = 20 * 1600 * 1000 * 3;
+    let frame = i64::from(width) * i64::from(height) * 3;
+    assert!(peak < kept + frame / 4, "{peak} bytes for {kept} kept");
 }

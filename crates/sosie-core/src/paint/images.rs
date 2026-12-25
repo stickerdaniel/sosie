@@ -1,3 +1,4 @@
+use super::rows::{collect, packed, Halved, Rows, Scaled, Whole};
 use crate::limits::{LimitError, Limits};
 use std::fmt;
 use std::io::Cursor;
@@ -10,6 +11,19 @@ pub struct Bitmap {
     pub width: u32,
     pub height: u32,
     pub premultiplied: Vec<u8>,
+}
+
+impl Bitmap {
+    pub(super) fn texel(&self, x: u32, y: u32) -> [u8; 4] {
+        let at = (y * self.width + x) as usize;
+        let texels = self.width as usize * self.height as usize;
+        if self.premultiplied.len() == texels * 3 {
+            let [r, g, b] = self.premultiplied.as_chunks::<3>().0[at];
+            [r, g, b, 255]
+        } else {
+            self.premultiplied.as_chunks::<4>().0[at]
+        }
+    }
 }
 
 impl fmt::Debug for Bitmap {
@@ -67,7 +81,7 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
     Ok(Bitmap {
         width,
         height,
-        premultiplied: premultiply(rgba),
+        premultiplied: premultiplied(rgba),
     })
 }
 
@@ -84,7 +98,7 @@ pub fn decode_media(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError>
     Ok(Bitmap {
         width,
         height,
-        premultiplied: premultiply(rgba),
+        premultiplied: premultiplied(rgba),
     })
 }
 
@@ -271,7 +285,12 @@ fn png_plan(bytes: &[u8], limits: &Limits) -> Result<PngPlan, ImageError> {
     })
 }
 
-fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+type PngReader<'b> = png::Reader<Cursor<&'b [u8]>>;
+
+fn png_reader<'b>(
+    bytes: &'b [u8],
+    limits: &Limits,
+) -> Result<(PngReader<'b>, PngPlan, u64), ImageError> {
     let plan = png_plan(bytes, limits)?;
     let rest = limits
         .max_decoded_bytes
@@ -290,7 +309,35 @@ fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
     decoder.set_transformations(png::Transformations::normalize_to_color8());
     decoder.set_ignore_text_chunk(true);
     decoder.set_ignore_iccp_chunk(true);
-    let mut reader = decoder.read_info().map_err(|e| png_error(e, rest))?;
+    let reader = decoder.read_info().map_err(|e| png_error(e, rest))?;
+    Ok((reader, plan, rest))
+}
+
+fn channels(color: png::ColorType) -> Result<usize, ImageError> {
+    match color {
+        png::ColorType::Grayscale => Ok(1),
+        png::ColorType::GrayscaleAlpha => Ok(2),
+        png::ColorType::Rgb => Ok(3),
+        png::ColorType::Rgba => Ok(4),
+        png::ColorType::Indexed => Err(ImageError::Unsupported),
+    }
+}
+
+fn rgba_row(row: &[u8], channels: usize, out: &mut [u8]) {
+    let pixels = row.chunks_exact(channels);
+    for (o, px) in out.as_chunks_mut::<4>().0.iter_mut().zip(pixels) {
+        *o = match *px {
+            [v] => [v, v, v, 255],
+            [v, a] => [v, v, v, a],
+            [r, g, b] => [r, g, b, 255],
+            [r, g, b, a] => [r, g, b, a],
+            _ => unreachable!("chunks_exact yields {channels} samples"),
+        };
+    }
+}
+
+fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+    let (mut reader, plan, rest) = png_reader(bytes, limits)?;
     let size = reader
         .output_buffer_size()
         .filter(|&size| size as u64 <= plan.rgba)
@@ -303,29 +350,59 @@ fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
         .next_frame(&mut buf)
         .map_err(|e| png_error(e, rest))?;
     drop(reader);
-    let (w, h) = (info.width, info.height);
-    let line = info.line_size;
-    let channels = match info.color_type {
-        png::ColorType::Grayscale => 1,
-        png::ColorType::GrayscaleAlpha => 2,
-        png::ColorType::Rgb => 3,
-        png::ColorType::Rgba => 4,
-        png::ColorType::Indexed => return Err(ImageError::Unsupported),
-    };
-    let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
-    for y in 0..h as usize {
-        let row = &buf[y * line..y * line + w as usize * channels];
-        for px in row.chunks_exact(channels) {
-            rgba.extend_from_slice(&match *px {
-                [v] => [v, v, v, 255],
-                [v, a] => [v, v, v, a],
-                [r, g, b] => [r, g, b, 255],
-                [r, g, b, a] => [r, g, b, a],
-                _ => unreachable!("chunks_exact yields {channels} samples"),
-            });
-        }
+    let channels = channels(info.color_type)?;
+    let stride = info.width as usize * 4;
+    let mut rgba = vec![0; stride * info.height as usize];
+    let rows = buf.chunks_exact(info.line_size);
+    for (out, row) in rgba.chunks_exact_mut(stride).zip(rows) {
+        rgba_row(&row[..info.width as usize * channels], channels, out);
     }
-    Ok((w, h, rgba))
+    Ok((info.width, info.height, rgba))
+}
+
+struct PngRows<'b> {
+    reader: PngReader<'b>,
+    size: (u32, u32),
+    channels: usize,
+    left: u32,
+    budget: u64,
+}
+
+fn png_rows<'b>(bytes: &'b [u8], limits: &Limits) -> Result<Option<PngRows<'b>>, ImageError> {
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Ok(None);
+    }
+    let (reader, plan, budget) = png_reader(bytes, limits)?;
+    if reader.info().interlaced {
+        return Ok(None);
+    }
+    Ok(Some(PngRows {
+        channels: channels(reader.output_color_type().0)?,
+        reader,
+        size: (plan.width, plan.height),
+        left: plan.height,
+        budget,
+    }))
+}
+
+impl Rows for PngRows<'_> {
+    fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    fn next(&mut self, out: &mut [u8]) -> Result<(), ImageError> {
+        let budget = self.budget;
+        let read = self.reader.next_row().map_err(|e| png_error(e, budget))?;
+        if let Some(row) = read {
+            rgba_row(row.data(), self.channels, out);
+            premultiply(out);
+        }
+        self.left = self.left.saturating_sub(1);
+        if self.left == 0 {
+            self.reader.next_row().map_err(|e| png_error(e, budget))?;
+        }
+        Ok(())
+    }
 }
 
 fn png_error(e: png::DecodingError, budget: u64) -> ImageError {
@@ -377,7 +454,12 @@ fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), Image
     Ok((width, height, rgba))
 }
 
-fn premultiply(mut rgba: Vec<u8>) -> Vec<u8> {
+fn premultiplied(mut rgba: Vec<u8>) -> Vec<u8> {
+    premultiply(&mut rgba);
+    rgba
+}
+
+fn premultiply(rgba: &mut [u8]) {
     for px in rgba.as_chunks_mut::<4>().0 {
         let a = px[3] as u32;
         if a == 255 {
@@ -388,7 +470,6 @@ fn premultiply(mut rgba: Vec<u8>) -> Vec<u8> {
             *c = ((v + (v >> 8)) >> 8) as u8;
         }
     }
-    rgba
 }
 
 pub(crate) fn mip_size(mut size: (u32, u32), target: (u32, u32)) -> (u32, u32) {
@@ -406,40 +487,33 @@ pub fn mip(mut bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
     bitmap
 }
 
-fn taps(n: u32) -> &'static [(u32, u32)] {
-    match n {
-        1 => &[(0, 1)],
-        _ if n.is_multiple_of(2) => &[(0, 1), (1, 1)],
-        _ => &[(0, 1), (1, 2), (2, 1)],
-    }
+pub(super) fn half(bitmap: &Bitmap) -> Bitmap {
+    collect(Halved::new(Whole::new(bitmap))).unwrap_or_default()
 }
 
-pub(super) fn half(bitmap: &Bitmap) -> Bitmap {
-    let (w, h) = (bitmap.width, bitmap.height);
-    let (width, height) = ((w / 2).max(1), (h / 2).max(1));
-    let mut out = Vec::with_capacity(width as usize * height as usize * 4);
-    let (ty, tx) = (taps(h), taps(w));
-    for y in 0..height {
-        for x in 0..width {
-            let mut acc = [0u32; 4];
-            let mut total = 0;
-            for &(dy, wy) in ty {
-                for &(dx, wx) in tx {
-                    let i = (((2 * y + dy).min(h - 1) * w + (2 * x + dx).min(w - 1)) * 4) as usize;
-                    for (a, &c) in acc.iter_mut().zip(&bitmap.premultiplied[i..i + 4]) {
-                        *a += c as u32 * wy * wx;
-                    }
-                    total += wy * wx;
-                }
-            }
-            out.extend(acc.map(|a| (a / total) as u8));
+pub(crate) fn decode_scaled(
+    bytes: &[u8],
+    level: (u32, u32),
+    size: (u32, u32),
+    limits: &Limits,
+) -> Result<Bitmap, ImageError> {
+    let media = limits.media();
+    media.image_bytes(bytes.len())?;
+    let whole;
+    let mut rows: Box<dyn Rows + '_> = match png_rows(bytes, &media)? {
+        Some(rows) => Box::new(rows),
+        None => {
+            whole = decode_media(bytes, limits)?;
+            Box::new(Whole::new(&whole))
         }
+    };
+    while rows.size().0 > level.0 {
+        rows = Box::new(Halved::new(rows));
     }
-    Bitmap {
-        width,
-        height,
-        premultiplied: out,
+    if size == level {
+        return collect(rows);
     }
+    packed(Scaled::new(rows, size))
 }
 
 pub(crate) fn sample(bitmap: &Bitmap, x: f32, y: f32) -> [u32; 4] {

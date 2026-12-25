@@ -3,8 +3,8 @@ use super::images::Bitmap;
 #[derive(Clone, Copy)]
 pub(super) struct Tap {
     pub pixel: u32,
-    near: u32,
-    far: u32,
+    pub near: u32,
+    pub far: u32,
     sixteenths: u32,
 }
 
@@ -64,16 +64,45 @@ impl Axis {
     }
 }
 
+pub(super) fn taps(texels: (u32, u32), (width, height): (u32, u32)) -> (Vec<Tap>, Vec<Tap>) {
+    let axis = |size: u32, texels: u32| {
+        let scale = size as f32 / texels as f32;
+        Axis::new(0.0, scale, texels, texels)
+    };
+    (
+        axis(width, texels.0).across(width),
+        axis(height, texels.1).down(height),
+    )
+}
+
 pub(super) fn mix(bitmap: &Bitmap, x: Tap, y: Tap) -> [u8; 4] {
-    let texels = bitmap.premultiplied.as_chunks::<4>().0;
-    let texel = |x: u32, y: u32| texels[(y * bitmap.width + x) as usize].map(u32::from);
+    if x.sixteenths == 0 && y.sixteenths == 0 {
+        return bitmap.texel(x.near, y.near);
+    }
+    let four = [
+        (x.near, y.near),
+        (x.far, y.near),
+        (x.near, y.far),
+        (x.far, y.far),
+    ];
+    blend(four.map(|(x, y)| bitmap.texel(x, y)), x, y)
+}
+
+pub(super) fn mix_rows(near: &[[u8; 4]], far: &[[u8; 4]], x: Tap, y: Tap) -> [u8; 4] {
+    let (left, right) = (x.near as usize, x.far as usize);
+    blend([near[left], near[right], far[left], far[right]], x, y)
+}
+
+fn blend(four: [[u8; 4]; 4], x: Tap, y: Tap) -> [u8; 4] {
     let (right, below) = (x.sixteenths, y.sixteenths);
     let (left, above) = (16 - right, 16 - below);
-    let four = [
-        (texel(x.near, y.near), left * above),
-        (texel(x.far, y.near), right * above),
-        (texel(x.near, y.far), left * below),
-        (texel(x.far, y.far), right * below),
-    ];
-    std::array::from_fn(|k| (four.iter().map(|(t, w)| t[k] * w).sum::<u32>() >> 8) as u8)
+    let weights = [left * above, right * above, left * below, right * below];
+    std::array::from_fn(|k| {
+        let sum: u32 = four
+            .iter()
+            .zip(weights)
+            .map(|(t, w)| u32::from(t[k]) * w)
+            .sum();
+        (sum >> 8) as u8
+    })
 }

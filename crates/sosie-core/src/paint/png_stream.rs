@@ -5,6 +5,8 @@ const CHUNK: usize = 256 * 1024;
 const WINDOW: usize = 32 * 1024;
 const LEVEL: i32 = 6;
 const SINGLE_CHUNK_LEVEL: i32 = 9;
+const LARGE: usize = 64 << 20;
+const LARGE_WORKERS: usize = 16;
 
 fn cost(buf: &[u8]) -> u64 {
     buf.chunks(64)
@@ -141,15 +143,21 @@ fn pieces(
 ) -> Option<Vec<Piece>> {
     let row = stride + 1;
     let last = total.div_ceil(CHUNK);
-    let first_row = (chunks.start * CHUNK).saturating_sub(WINDOW) / row;
-    let end_row = (chunks.end * CHUNK).min(total).div_ceil(row);
-    let mut filtered = vec![0; (end_row - first_row) * row];
-    filter_rows(rgba, stride, first_row, &mut filtered);
-    let base = first_row * row;
+    let mut next_row = (chunks.start * CHUNK).saturating_sub(WINDOW) / row;
+    let mut base = next_row * row;
+    let mut filtered = Vec::new();
     let mut d = zlib_rs::Deflate::new(LEVEL, false, 15);
     let mut out = vec![0; zlib_rs::compress_bound(CHUNK)];
     chunks
         .map(|i| {
+            let end_row = ((i + 1) * CHUNK).min(total).div_ceil(row);
+            let known = filtered.len();
+            filtered.resize(known + (end_row - next_row) * row, 0);
+            filter_rows(rgba, stride, next_row, &mut filtered[known..]);
+            next_row = end_row;
+            let from = (i * CHUNK).saturating_sub(WINDOW);
+            filtered.drain(..from - base);
+            base = from;
             let start = i * CHUNK - base;
             let end = ((i + 1) * CHUNK).min(total) - base;
             d.reset();
@@ -185,7 +193,8 @@ pub(super) fn zlib(rgba: &[u8], width: u32, height: u32, threads: usize) -> Opti
         return single(&filtered);
     }
     let count = total.div_ceil(CHUNK);
-    let workers = threads.clamp(1, count).min(height as usize);
+    let most = if total > LARGE { LARGE_WORKERS } else { count };
+    let workers = threads.clamp(1, count).min(most).min(height as usize);
     let per = count.div_ceil(workers);
     let parts: Vec<Piece> = if workers == 1 {
         pieces(rgba, stride, total, 0..count)?

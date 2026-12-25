@@ -494,10 +494,18 @@ fn read_resolved(path: &OsStr, stdin: &mut dyn Read) -> Result<(Resolved, String
 }
 
 fn surface(
-    resolved: Resolved,
+    mut resolved: Resolved,
     name: String,
     opts: &[Options; 2],
 ) -> Result<(Surface, [Layout; 2]), Error> {
+    let media = model::media(resolved.images()).unwrap_or_default();
+    if !media.is_empty() {
+        resolved.images_mut().clear();
+    }
+    let opts = &opts.each_ref().map(|opts| Options {
+        media: media.clone(),
+        ..opts.clone()
+    });
     let lay_out = |fonts: &Fonts| -> Result<[Layout; 2], DrawError> {
         let [light, dark] = at_once(|theme| draw::layout(&resolved, fonts, pick(opts, theme)));
         Ok([light?, dark?])

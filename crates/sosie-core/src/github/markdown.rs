@@ -3,7 +3,7 @@ use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::grid::{self, Edge, Grid, Span, Spot};
 use super::html::{self, Node, NodeId, Tree};
 use super::markup::{self, Expect, Length, Root};
-use super::media::{Fetched, Media};
+use super::media::{self, Fetched, Media, Size};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
 use super::skip_ink;
@@ -15,8 +15,8 @@ use crate::display::{Corner, DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{
-    css_color, decode_image, decode_media, inked_baselines, is_svg, media_info, mip, mip_size,
-    render_svg, Bitmap, ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
+    css_color, decode_image, inked_baselines, is_svg, media_info, mip_size, render_svg, Bitmap,
+    ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
     layout_with_text_nodes, Advances, BoxAlign, BoxLabel, Direction, Inline, InlineBackground,
@@ -251,6 +251,25 @@ pub struct Rendered {
 pub struct MediaSpent {
     pub retained: u64,
     pub decoded: u64,
+    pub work: u64,
+}
+
+impl MediaSpent {
+    fn decoding(&self, vector: bool) -> u64 {
+        if vector {
+            self.work
+        } else {
+            self.decoded
+        }
+    }
+
+    fn decoding_mut(&mut self, vector: bool) -> &mut u64 {
+        if vector {
+            &mut self.work
+        } else {
+            &mut self.decoded
+        }
+    }
 }
 
 pub fn render_markdown(
@@ -325,6 +344,7 @@ pub fn render_markdown_with(
         spent: MediaSpent::default(),
         headers: HashMap::new(),
         drawn: HashMap::new(),
+        uses: media::uses(&tree),
         reservations: Reservations::default(),
         hidden: false,
         grid_slots: grid::MAX_SLOTS,
@@ -487,10 +507,16 @@ struct Deco {
 
 const BROKEN_IMAGE_ICON: f32 = 16.0;
 
+#[derive(Clone, Copy)]
+enum Source {
+    Raster(NodeId, Size),
+    Vector(NodeId),
+}
+
 struct Picture {
     at: usize,
     bitmap: Arc<Bitmap>,
-    svg: Option<NodeId>,
+    source: Option<Source>,
     frame: Frame,
     cell: Option<CellPicture>,
 }
@@ -686,7 +712,8 @@ struct Engine<'a> {
     limits: &'a Limits,
     spent: MediaSpent,
     headers: HashMap<&'a str, Result<Natural, Failed>>,
-    drawn: HashMap<(&'a str, u32, u32), Option<Arc<Bitmap>>>,
+    drawn: HashMap<(&'a str, Size), Option<Arc<Bitmap>>>,
+    uses: HashMap<String, usize>,
     reservations: Reservations<'a>,
     hidden: bool,
     grid_slots: usize,
@@ -694,14 +721,26 @@ struct Engine<'a> {
 
 #[derive(Default)]
 struct Reservations<'a> {
-    pictures: std::collections::HashSet<(&'a str, u32, u32)>,
+    pictures: std::collections::HashSet<(&'a str, Size)>,
     bytes: MediaSpent,
 }
 
 struct Resolution {
-    target: (u32, u32),
-    size: (u32, u32),
+    target: Size,
+    level: Size,
+    kept: Size,
     cost: u64,
+    vector: bool,
+}
+
+impl Resolution {
+    fn retained(&self) -> u64 {
+        area(self.kept) * 4
+    }
+}
+
+fn area((width, height): Size) -> u64 {
+    u64::from(width) * u64::from(height)
 }
 
 #[derive(Clone, Copy)]
@@ -997,6 +1036,7 @@ const DEFINITION_PADDING_X: f32 = 16.0;
 const FOOTNOTES_BORDER: f32 = 1.0;
 const UNBOUNDED: f32 = 1.0e6;
 const MAX_CELL_WIDTH: f32 = 33_554_431.0;
+const EXACT_DPRS: [f32; 3] = [1.0, 2.0, 4.0];
 const FOOTNOTES_INDENT: f32 = 16.0;
 const SUGGESTION_MARGIN: f32 = 8.0;
 const SUGGESTION_HEADER_SIZE: f32 = 12.0;
@@ -4716,7 +4756,7 @@ impl<'a> Engine<'a> {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap: bitmap.clone(),
-            svg: None,
+            source: None,
             frame: Frame::default(),
             cell: None,
         });
@@ -4781,12 +4821,13 @@ impl<'a> Engine<'a> {
         });
     }
 
-    fn charge(&mut self, cost: u64) -> Result<(), Failed> {
-        let spent = self.spent.decoded.saturating_add(cost);
-        if spent > self.limits.max_media_decoded - self.reservations.bytes.decoded {
+    fn charge(&mut self, vector: bool, cost: u64) -> Result<(), Failed> {
+        let max = self.limits.max_decoding(vector) - self.reservations.bytes.decoding(vector);
+        let spent = self.spent.decoding(vector).saturating_add(cost);
+        if spent > max {
             return Err(Failed::Absent);
         }
-        self.spent.decoded = spent;
+        *self.spent.decoding_mut(vector) = spent;
         Ok(())
     }
 
@@ -4794,14 +4835,14 @@ impl<'a> Engine<'a> {
         if !is_svg(bytes) {
             return Ok(Natural::Raster(media_info(bytes, self.limits)?));
         }
-        self.charge(bytes.len() as u64 * SVG_BYTE_WORK)?;
+        self.charge(true, bytes.len() as u64 * SVG_BYTE_WORK)?;
         Ok(Natural::Vector(Svg::measure(bytes, &self.limits.media())?))
     }
 
     fn vector(&mut self, bytes: &[u8], size: (f32, f32), target: (u32, u32)) -> Option<Bitmap> {
         let mut missing = BTreeSet::new();
-        let left = (self.limits.max_media_decoded - self.reservations.bytes.decoded)
-            .saturating_sub(self.spent.decoded);
+        let left = (self.limits.max_media_work - self.reservations.bytes.work)
+            .saturating_sub(self.spent.work);
         let mut work = left;
         let drawn = render_svg(
             self.fonts,
@@ -4812,7 +4853,7 @@ impl<'a> Engine<'a> {
             &mut work,
             &mut missing,
         );
-        self.spent.decoded += left - work;
+        self.spent.work += left - work;
         self.warnings
             .extend(missing.into_iter().map(|prop| Warning {
                 code: WarningCode::UnsupportedElement,
@@ -4821,23 +4862,24 @@ impl<'a> Engine<'a> {
         drawn.ok()
     }
 
-    fn retain(&mut self, at: (&'a str, u32, u32), bitmap: Option<Bitmap>) -> Option<Arc<Bitmap>> {
+    fn hold(&mut self, bytes: u64) -> bool {
+        let max = self.limits.max_media_retained - self.reservations.bytes.retained;
+        let fits = self.spent.retained + bytes <= max;
+        self.spent.retained += if fits { bytes } else { 0 };
+        fits
+    }
+
+    fn retain(&mut self, at: (&'a str, Size), bitmap: Option<Bitmap>) -> Option<Arc<Bitmap>> {
         let kept = bitmap
-            .filter(|b| {
-                self.spent.retained + b.premultiplied.len() as u64
-                    <= self.limits.max_media_retained - self.reservations.bytes.retained
-            })
-            .map(|b| {
-                self.spent.retained += b.premultiplied.len() as u64;
-                Arc::new(b)
-            });
+            .filter(|b| self.hold(b.premultiplied.len() as u64))
+            .map(Arc::new);
         self.drawn.insert(at, kept.clone());
         kept
     }
 
-    fn redraw(&mut self, id: NodeId, size: (f32, f32), target: (u32, u32)) -> Option<Arc<Bitmap>> {
+    fn redraw(&mut self, id: NodeId, size: (f32, f32), target: Size) -> Option<Arc<Bitmap>> {
         let url = self.source(id)?;
-        let at = (url, target.0, target.1);
+        let at = (url, target);
         if let Some(known) = self.drawn.get(&at) {
             return known.clone();
         }
@@ -4846,7 +4888,7 @@ impl<'a> Engine<'a> {
             return None;
         };
         let cost = self.limits.media().image_size(target.0, target.1).ok()?;
-        self.charge(cost).ok()?;
+        self.charge(true, cost).ok()?;
         let drawn = self.vector(bytes, size, target);
         self.retain(at, drawn)
     }
@@ -4872,7 +4914,7 @@ impl<'a> Engine<'a> {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap: Arc::default(),
-            svg: None,
+            source: None,
             frame: Frame::default(),
             cell,
         });
@@ -4883,16 +4925,52 @@ impl<'a> Engine<'a> {
         }));
     }
 
-    fn resolution(&self, found: Natural, (w, h): (f32, f32)) -> Result<Resolution, Failed> {
+    fn resolution(
+        &self,
+        url: &str,
+        found: Natural,
+        (w, h): (f32, f32),
+    ) -> Result<Resolution, Failed> {
         let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
-        let (size, cost) = match found {
+        let (level, cost) = match found {
             Natural::Raster(info) => (mip_size(info.size, target), info.cost),
             Natural::Vector(_) => {
                 let cost = self.limits.media().image_size(target.0, target.1);
                 (target, cost.map_err(|_| Failed::Absent)?)
             }
         };
-        Ok(Resolution { target, size, cost })
+        Ok(Resolution {
+            target,
+            level,
+            kept: self.kept(url, level, self.device_size(w, h)),
+            cost,
+            vector: matches!(found, Natural::Vector(_)),
+        })
+    }
+
+    fn to_device(&self, rect: Rect) -> Size {
+        let device = |v: f32| (v * self.dpr).round() as u32;
+        (device(rect.w), device(rect.h))
+    }
+
+    fn device_size(&self, w: f32, h: f32) -> Size {
+        let at_top = self.snapped(Rect {
+            x: 0.0,
+            y: 0.0,
+            w,
+            h,
+        });
+        self.to_device(at_top)
+    }
+
+    fn kept(&self, url: &str, level: Size, target: Size) -> Size {
+        let smaller = (1..area(level)).contains(&area(target));
+        let once = self.uses.get(media::key(url)) == Some(&1);
+        if smaller && once && EXACT_DPRS.contains(&self.dpr) {
+            target
+        } else {
+            level
+        }
     }
 
     fn load(
@@ -4901,8 +4979,8 @@ impl<'a> Engine<'a> {
         found: Natural,
         size: (f32, f32),
     ) -> Result<Arc<Bitmap>, Failed> {
-        let level = self.resolution(found, size)?;
-        let at = (url, level.size.0, level.size.1);
+        let resolution = self.resolution(url, found, size)?;
+        let at = (url, resolution.level);
         if let Some(known) = self.drawn.get(&at) {
             return known.clone().ok_or(Failed::Absent);
         }
@@ -4910,19 +4988,24 @@ impl<'a> Engine<'a> {
         let Some(Fetched::Loaded(bytes)) = media.get(url) else {
             return Err(Failed::Absent);
         };
-        self.charge(level.cost)?;
-        let drawn = match found {
-            Natural::Raster(_) => match decode_media(bytes, self.limits) {
-                Ok(full) => Some(mip(full, level.target.0, level.target.1)),
-                Err(e) => {
-                    let error = Failed::from(e);
-                    self.headers.insert(url, Err(error));
-                    return Err(error);
-                }
-            },
-            Natural::Vector(_) => self.vector(bytes, size, level.target),
-        };
-        self.retain(at, drawn).ok_or(Failed::Absent)
+        self.charge(resolution.vector, resolution.cost)?;
+        if resolution.vector {
+            let drawn = self.vector(bytes, size, resolution.target);
+            return self.retain(at, drawn).ok_or(Failed::Absent);
+        }
+        if !self.hold(resolution.retained()) {
+            self.drawn.insert(at, None);
+            return Err(Failed::Absent);
+        }
+        let checked = media.check(url, resolution.level, resolution.kept, self.limits);
+        if let Err(e) = checked {
+            let error = Failed::from(e);
+            self.headers.insert(url, Err(error));
+            return Err(error);
+        }
+        let later = Arc::default();
+        self.drawn.insert(at, Some(Arc::clone(&later)));
+        Ok(later)
     }
 
     fn sharpen(&mut self, para: &mut Para, column: f32) {
@@ -4935,8 +5018,9 @@ impl<'a> Engine<'a> {
                 continue;
             };
             let size = self.image_size(cell.id, column, cell.natural);
-            if let Ok(finer) = self.load(url, found, size) {
-                picture.bitmap = finer;
+            let finer = self.resolution(url, found, size);
+            if let (Ok(finer), Ok(_)) = (finer, self.load(url, found, size)) {
+                picture.source = Some(Source::Raster(cell.id, finer.level));
             }
         }
     }
@@ -4990,7 +5074,7 @@ impl<'a> Engine<'a> {
                 para.images.push(Picture {
                     at: para.inlines.len(),
                     bitmap: Arc::default(),
-                    svg: Some(id),
+                    source: Some(Source::Vector(id)),
                     frame: self.frame(id),
                     cell,
                 });
@@ -5020,28 +5104,29 @@ impl<'a> Engine<'a> {
             _ => (w, h),
         };
         if matches!(ctx.cell, Some(CellPass::Validate { .. })) {
-            let Ok(level) = self.resolution(found, size) else {
+            let Ok(level) = self.resolution(url, found, size) else {
                 return Shown::Absent;
             };
-            let at = (url, level.size.0, level.size.1);
-            let retained = u64::from(level.size.0) * u64::from(level.size.1) * 4;
+            let at = (url, level.level);
+            let retained = level.retained();
+            let vector = level.vector;
             let reserved = &mut self.reservations;
             if cell.is_some() {
                 if !self.drawn.contains_key(&at)
-                    && self.spent.decoded + reserved.bytes.decoded + level.cost
-                        <= self.limits.max_media_decoded
+                    && self.spent.decoding(vector) + reserved.bytes.decoding(vector) + level.cost
+                        <= self.limits.max_decoding(vector)
                     && self.spent.retained + reserved.bytes.retained + retained
                         <= self.limits.max_media_retained
                     && reserved.pictures.insert(at)
                 {
-                    reserved.bytes.decoded += level.cost;
+                    *reserved.bytes.decoding_mut(vector) += level.cost;
                     reserved.bytes.retained += retained;
                 }
                 self.sized(para, (w, h), cell);
                 return Shown::Drawn;
             }
             if reserved.pictures.remove(&at) {
-                reserved.bytes.decoded -= level.cost;
+                *reserved.bytes.decoding_mut(vector) -= level.cost;
                 reserved.bytes.retained -= retained;
             }
         }
@@ -5049,6 +5134,13 @@ impl<'a> Engine<'a> {
             Ok(bitmap) => bitmap,
             Err(Failed::Broken) => return self.broken(id),
             Err(Failed::Absent) => return Shown::Absent,
+        };
+        let source = match found {
+            Natural::Vector(_) => Some(Source::Vector(id)),
+            Natural::Raster(_) => {
+                let resolution = self.resolution(url, found, size).ok();
+                resolution.map(|r| Source::Raster(id, r.level))
+            }
         };
         self.record(id, Dispatch::Drawn);
         let placed = if emoji {
@@ -5066,7 +5158,7 @@ impl<'a> Engine<'a> {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap,
-            svg: matches!(found, Natural::Vector(_)).then_some(id),
+            source,
             frame: self.frame(id),
             cell,
         });
@@ -5248,12 +5340,13 @@ impl<'a> Engine<'a> {
                     if let Some(color) = picture.frame.background {
                         self.items.push(Item::Fill { shape, color });
                     }
-                    let target = (
-                        (rect.w * self.dpr).round() as u32,
-                        (rect.h * self.dpr).round() as u32,
-                    );
-                    let bitmap = match picture.svg {
-                        Some(id)
+                    let target = self.to_device(rect);
+                    let bitmap = match picture.source {
+                        Some(Source::Raster(id, level)) => self.source(id).and_then(|url| {
+                            let kept = self.kept(url, level, target);
+                            self.media.raster(url, level, kept, self.limits).ok()
+                        }),
+                        Some(Source::Vector(id))
                             if target.0 > 0
                                 && target.1 > 0
                                 && target != (picture.bitmap.width, picture.bitmap.height) =>

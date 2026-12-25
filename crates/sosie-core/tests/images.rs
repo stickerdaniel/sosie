@@ -5,7 +5,8 @@ use serde::Deserialize;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Dispatch, Rendered, WarningCode};
-use sosie_core::{decode_media, Fonts, ImageError, Item, Limits, Rect, Theme};
+use sosie_core::paint::mip;
+use sosie_core::{decode_media, rasterize, Fonts, ImageError, Item, Limits, Rect, Theme};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -57,6 +58,14 @@ fn drawn(out: &Rendered) -> Vec<Arc<sosie_core::Bitmap>> {
             _ => None,
         })
         .collect()
+}
+
+fn placed(out: &Rendered) -> impl Iterator<Item = (u32, u32)> + '_ {
+    let device = |v: f32| (v * 2.0).round() as u32;
+    out.list.items.iter().filter_map(move |i| match i {
+        Item::Image { rect, .. } => Some((device(rect.w), device(rect.h))),
+        _ => None,
+    })
 }
 
 fn missing(out: &Rendered) -> bool {
@@ -338,8 +347,103 @@ fn three_large_pictures_in_one_row_all_draw_at_the_size_of_their_column() {
         let widths: Vec<_> = out.geometry.images.iter().map(|r| r.w.round()).collect();
         assert_eq!(widths, [373.0; 3], "{wrap}");
         let sizes: Vec<_> = drawn(&out).iter().map(|b| (b.width, b.height)).collect();
-        assert_eq!(sizes, [(1024, 975); 3], "{wrap}");
+        let boxes: Vec<_> = placed(&out).collect();
+        assert_eq!(sizes, boxes, "{wrap}");
     }
+}
+
+#[test]
+fn an_image_at_three_widths_is_decoded_once() {
+    let fonts = all_fonts();
+    let url = "https://camo.githubusercontent.com/shot";
+    let opts = Options {
+        dpr: 1.0,
+        media: Media::new([(url.to_string(), Fetched::Loaded(flat_png(2880, 180).into()))]),
+        ..Options::new(1300.0, Theme::Light)
+    };
+    let image = |width: u32| {
+        format!(r#"<img src="{url}" width="{width}" alt="" style="max-width: 100%;">"#)
+    };
+    let html = format!("<p>{}{}{}</p>", image(800), image(1000), image(1200));
+    let out = render_markdown(&fonts, &html, &opts).unwrap();
+    let shown = drawn(&out);
+    assert_eq!(shown.len(), 3);
+    assert!(shown.iter().all(|b| Arc::ptr_eq(b, &shown[0])));
+}
+
+fn noise_png(width: u32, height: u32, color: png::ColorType, seed: u32) -> Vec<u8> {
+    let mut x = seed | 1;
+    let data: Vec<u8> = (0..width as usize * height as usize * color.samples())
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x as u8
+        })
+        .collect();
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, width, height);
+    encoder.set_color(color);
+    encoder.set_compression(png::Compression::Fast);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&data).unwrap();
+    writer.finish().unwrap();
+    out
+}
+
+#[test]
+fn an_image_scaled_while_it_decodes_draws_the_pixels_of_the_whole_image() {
+    let fonts = all_fonts();
+    let colors = [
+        png::ColorType::Rgb,
+        png::ColorType::Rgba,
+        png::ColorType::Grayscale,
+        png::ColorType::GrayscaleAlpha,
+    ];
+    let sizes = [
+        (1201, 803),
+        (2000, 1250),
+        (1000, 77),
+        (3, 2000),
+        (911, 1),
+        (1, 1),
+    ];
+    let mut smaller = 0;
+    for (n, (&(width, height), color)) in sizes
+        .iter()
+        .flat_map(|s| colors.map(|c| (s, c)))
+        .enumerate()
+    {
+        let bytes = noise_png(width, height, color, n as u32 + 7);
+        let url = "https://camo.githubusercontent.com/noise.png";
+        let media = [(url.to_string(), Fetched::Loaded(bytes.clone().into()))];
+        for (css, dpr) in [(454.0, 2.0), (301.0, 1.0), (333.0, 3.0), (454.0, 1.5)] {
+            let opts = Options {
+                dpr,
+                page_y: 0.5,
+                media: Media::new(media.clone()),
+                ..Options::new(css, Theme::Light)
+            };
+            let html = format!(
+                r#"<p>a</p><p><a href="{url}"><img src="{url}" alt="" style="max-width: 100%;"></a></p>"#
+            );
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            let whole = decode_media(&bytes, &Limits::default()).unwrap();
+            let mut list = out.list.clone();
+            for item in &mut list.items {
+                if let Item::Image { rect, bitmap, .. } = item {
+                    let device = |v: f32| (v * dpr).round() as u32;
+                    let level = mip(whole.clone(), device(rect.w), device(rect.h));
+                    smaller += u32::from(bitmap.width < level.width);
+                    *bitmap = Arc::new(level);
+                }
+            }
+            let draw = |list| rasterize(&fonts, list, dpr, &Limits::default()).unwrap();
+            let at = format!("{width} x {height} {color:?} at {css} px, dpr {dpr}");
+            assert!(draw(&out.list) == draw(&list), "{at}");
+        }
+    }
+    assert!(smaller >= 12, "{smaller}");
 }
 
 #[test]
@@ -365,9 +469,10 @@ fn a_picture_sharpens_when_a_corrupt_neighbour_leaves_it_more_room() {
             .map(|u| format!("{}{}{}", wrap[0], picture(u), wrap[1]));
         let out = render_markdown(&fonts, &row(&cells), &opts).unwrap();
         assert!(missing(&out));
-        let shown = out.geometry.images[0].w * 2.0;
-        assert!(shown > 600.0, "{shown}");
-        assert_eq!(drawn(&out)[0].width, 1200, "{wrap:?} at {shown} px");
+        let shown = placed(&out).next().unwrap();
+        assert!(shown.0 > 600, "{shown:?}");
+        let bitmap = &drawn(&out)[0];
+        assert_eq!((bitmap.width, bitmap.height), shown, "{wrap:?}");
     }
 }
 

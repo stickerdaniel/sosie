@@ -243,6 +243,42 @@ const BREAK: &[&str] = &[
     "dd",
     "dt",
 ];
+const SPAN_PARENTS: &[&str] = &[
+    "pre",
+    "code",
+    "span",
+    "td.blob-code-inner",
+    ROW,
+    ROOT,
+    "kbd",
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "del",
+    "s",
+    "strike",
+    "a",
+    "summary",
+    "sub",
+    "sup",
+    "a.issue-link",
+    REFERENCE,
+    "details",
+    "dd",
+    "dt",
+];
 const TT_PARENTS: &[&str] = &[
     "p",
     "li",
@@ -882,12 +918,7 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[("alias", Value::Text)]),
     Entry {
         syntax: true,
-        ..Entry::new(
-            "span",
-            Drawn,
-            &["pre", "code", "span", "td.blob-code-inner", ROW],
-        )
-        .classes(&["x", "x-first", "x-last"])
+        ..Entry::new("span", Drawn, SPAN_PARENTS).classes(&["x", "x-first", "x-last"])
     },
     Entry::new("img", MEDIA, &["a", "sup", "picture"])
         .classes(&["js-gh-image-fallback"])
@@ -1217,8 +1248,25 @@ pub struct Signature {
     pub shape: Option<String>,
 }
 
+fn is_plain_span(tree: &Tree, id: NodeId) -> bool {
+    tree.name(id) == Some("span")
+        && tree
+            .attr(id, "class")
+            .is_none_or(|c| c.split_ascii_whitespace().next().is_none())
+}
+
+fn parent(tree: &Tree, id: NodeId) -> Option<NodeId> {
+    let direct = tree.parent(id).filter(|&p| tree.name(p).is_some())?;
+    let tag = tree.name(id).unwrap_or_default();
+    if is_plain_span(tree, direct) && tag != "input" && !is_block(tag) {
+        parent(tree, direct)
+    } else {
+        Some(direct)
+    }
+}
+
 fn parent_label(tree: &Tree, id: NodeId, root: Root) -> String {
-    match tree.parent(id).filter(|&p| tree.name(p).is_some()) {
+    match parent(tree, id) {
         Some(p) => {
             let (plain, _) = classes_of(tree, p);
             std::iter::once(tree.name(p).unwrap_or_default().to_string())

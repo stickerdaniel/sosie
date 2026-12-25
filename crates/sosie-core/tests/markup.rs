@@ -1466,6 +1466,38 @@ fn a_mermaid_diagram_stays_a_loss() {
 }
 
 #[test]
+fn a_plain_span_gives_only_inline_content_the_parent_around_it() {
+    for (html, elements) in [
+        (
+            r#"<p><span><span><a href="https://example.com/">a</a></span> <strong>b</strong></span></p>"#,
+            vec![],
+        ),
+        (
+            r#"<p><span><span class="issue-keyword">Fixes</span> a bug</span></p>"#,
+            vec![],
+        ),
+        ("<span><p>a</p></span>", vec!["p in span"]),
+        (
+            r#"<ul class="contains-task-list"><li class="task-list-item"><span><input type="checkbox" class="task-list-item-checkbox" disabled=""></span> a</li></ul>"#,
+            vec![
+                "input.task-list-item-checkbox in span",
+                "li.task-list-item(shape)",
+            ],
+        ),
+        (
+            r#"<p><code><span><a href="https://example.com/">a</a></span></code></p>"#,
+            vec!["a in code"],
+        ),
+        (
+            r#"<p><span class="border">a</span></p>"#,
+            vec!["span.border"],
+        ),
+    ] {
+        assert_eq!(unknown(html), elements, "{html}");
+    }
+}
+
+#[test]
 fn metadata_outside_the_measured_values_stays_a_loss() {
     for (html, element) in [
         (

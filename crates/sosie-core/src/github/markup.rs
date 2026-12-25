@@ -35,6 +35,7 @@ enum Shape {
     Clipboard,
     Blob,
     Permalink,
+    Video,
     Table,
     Task,
     Empty,
@@ -423,11 +424,14 @@ const OCTICON: &[(&str, Value)] = &[
 const BLOB: &str = "div.js-suggested-changes-blob";
 const PERMALINK: &str = "div.Box";
 pub(crate) const DOT: &str = "span.circle";
+pub(crate) const VIDEO: &str = "details.details-reset";
+const VIDEO_SUMMARY: &str = "summary.py-2";
 pub(crate) const LABEL: &str = "a.IssueLabel";
 
 use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
 const MEDIA: Expect = Expect::Conditional(WarningCode::MissingMedia);
+const MISSING: Expect = Expect::Fallback(WarningCode::MissingMedia);
 const TIME: Expect = Expect::Conditional(WarningCode::UnsupportedElement);
 const PX: &str = "<px>";
 const PERCENT: &str = "<percent>";
@@ -620,6 +624,7 @@ const REGISTRY: &[Entry] = &[
             "clipboard-copy",
             REFERENCE,
             ANCHOR,
+            VIDEO_SUMMARY,
         ],
     )
     .classes(&[
@@ -635,6 +640,7 @@ const REGISTRY: &[Entry] = &[
         "octicon-git-pull-request-closed",
         "octicon-git-merge",
         "octicon-comment-discussion",
+        "octicon-device-camera-video",
         "open",
         "draft",
         "merged",
@@ -672,6 +678,26 @@ const REGISTRY: &[Entry] = &[
     Entry::new("details", Drawn, PANEL_PARENTS)
         .attrs(&[BLOCK_DIR, ("open", Value::Text)])
         .block(),
+    Entry::new(VIDEO, Drawn, PANEL_PARENTS)
+        .classes(&["border", "rounded-2"])
+        .attrs(&[("open", Value::Text)])
+        .block()
+        .shape(Shape::Video),
+    Entry::new(VIDEO_SUMMARY, Consumed, &[VIDEO]).classes(&["tmp-px-3"]),
+    Entry::new("span.m-1", Consumed, &[VIDEO_SUMMARY]),
+    Entry::new("span.dropdown-caret", Consumed, &[VIDEO_SUMMARY]),
+    Entry::new("video", MISSING, &[VIDEO])
+        .classes(&["border-top", "d-block", "rounded-bottom-2", "width-fit"])
+        .attrs(&[
+            ("src", Value::Url),
+            ("data-canonical-src", Value::Url),
+            ("controls", Value::Exact(&["controls"])),
+            ("muted", Value::Exact(&["muted"])),
+            (
+                "style",
+                Value::Style(&[("max-height", &["640px"]), ("min-height", &["200px"])]),
+            ),
+        ]),
     Entry::new("summary", Drawn, &["details"])
         .attrs(&[BLOCK_DIR])
         .block(),
@@ -1709,6 +1735,22 @@ fn blob(items: &[Item]) -> bool {
         })
 }
 
+fn video(items: &[Item]) -> bool {
+    let [title, video] = items else {
+        return false;
+    };
+    let icon = |item: &Item| {
+        let paths = el(item, "svg.octicon");
+        paths.is_some_and(|p| matches!(p, [path] if el(path, "path") == Some(&[])))
+    };
+    el(video, "video") == Some(&[])
+        && el(title, VIDEO_SUMMARY).is_some_and(|parts| {
+            matches!(parts, [svg, name, caret] if icon(svg)
+                && el(name, "span.m-1") == Some(&[Item::Text])
+                && el(caret, "span.dropdown-caret") == Some(&[]))
+        })
+}
+
 fn permalink(items: &[Item]) -> bool {
     let [head, body] = items else {
         return false;
@@ -1763,6 +1805,7 @@ fn shape_ok(shape: Shape, text: &str) -> bool {
         Shape::Clipboard => clipboard(&items),
         Shape::Blob => blob(&items),
         Shape::Permalink => permalink(&items),
+        Shape::Video => video(&items),
         Shape::Table => table(&items),
         Shape::Task => task(&items),
         Shape::Empty => items.is_empty(),

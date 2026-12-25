@@ -177,6 +177,7 @@ pub struct Line {
     pub baseline: f32,
     pub ink_width: f32,
     pub advance: f32,
+    pub(crate) least: f32,
     pub boxes: Vec<PlacedBox>,
     pub segments: Vec<Segment>,
     runs: Vec<Run>,
@@ -435,6 +436,7 @@ struct Para<'a> {
     styles: Vec<Style>,
     g: Vec<G>,
     adv: Vec<f32>,
+    at: Vec<f64>,
     item_break: Vec<bool>,
     shape_break: Vec<bool>,
     strut_ws: WhiteSpace,
@@ -919,6 +921,7 @@ impl<'a> Para<'a> {
             styles,
             g,
             adv: Vec::new(),
+            at: Vec::new(),
             item_break,
             shape_break,
             strut_ws: para.strut.white_space,
@@ -932,6 +935,7 @@ impl<'a> Para<'a> {
             advances: para.advances,
         };
         p.adv = p.shape_range(0, n).0;
+        p.at = p.item_positions();
         p
     }
 
@@ -1180,6 +1184,28 @@ impl<'a> Para<'a> {
         let mut pen = Pen::new(ls, self.g.get(ls).map_or(0.0, |g| g.gap_before));
         let pos = (ls..t).map(|_| self.step(&mut pen, adv)).collect();
         (pen.width(), pos)
+    }
+
+    fn item_positions(&self) -> Vec<f64> {
+        let mut at = 0.0;
+        let starts = self.adv.iter().zip(&self.item_break);
+        starts
+            .map(|(&a, &first)| {
+                let from = if first { 0.0 } else { at };
+                at = from + f64::from(a);
+                from
+            })
+            .collect()
+    }
+
+    fn cut_item(&self, ls: usize, t: usize, adv: &[f32]) -> f32 {
+        if ls >= t || self.at[ls] == 0.0 || self.g[ls].level % 2 == 1 {
+            return 0.0;
+        }
+        let end = (ls + 1..t).find(|&k| self.item_break[k]).unwrap_or(t);
+        let edge = |v: f64| ((v * 64.0).ceil() / 64.0) as f32;
+        let cut = edge(self.at[end - 1] + f64::from(self.adv[end - 1])) - edge(self.at[ls]);
+        cut - ceil64(adv[..end - ls].iter().sum())
     }
 
     fn trail(&self, ls: usize, mut le: usize) -> usize {
@@ -1661,6 +1687,7 @@ impl<'a> Para<'a> {
             baseline: top + above,
             ink_width,
             advance,
+            least: advance + self.cut_item(ls, t, &adv),
             boxes,
             segments,
             runs,

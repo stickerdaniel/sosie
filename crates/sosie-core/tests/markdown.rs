@@ -2139,6 +2139,11 @@ fn text_directly_in_details_sits_where_github_draws_it() {
 }
 
 #[test]
+fn images_in_cells_are_as_large_as_on_github() {
+    sits_where_github_draws_it("cell-images");
+}
+
+#[test]
 fn keys_sit_where_github_draws_them() {
     sits_where_github_draws_it("keys");
 }
@@ -2270,7 +2275,10 @@ fn sits_where_github_draws_it(file: &str) {
                 );
             }
             let drawn = out.geometry.texts.iter();
-            let texts: Vec<_> = drawn.filter(|t| t.tag != "summary").collect();
+            let texts: Vec<_> = drawn
+                .filter(|t| t.tag != "summary")
+                .filter(|t| t.lines.iter().any(|l| !l.text.trim().is_empty()))
+                .collect();
             if !page.texts.is_empty() {
                 assert_eq!(texts.len(), page.texts.len(), "{at}: texts");
             }

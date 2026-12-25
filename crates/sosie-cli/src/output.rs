@@ -61,26 +61,36 @@ impl fmt::Display for StaleBackup {
 
 pub struct Targets<const N: usize> {
     paths: [PathBuf; N],
-    existing: [bool; N],
+    replaced: Vec<PathBuf>,
+}
+
+fn files(paths: &[PathBuf]) -> Result<Vec<PathBuf>, OutputError> {
+    let mut found = Vec::with_capacity(paths.len());
+    for path in paths {
+        match fs::symlink_metadata(path) {
+            Ok(meta) if meta.file_type().is_file() => found.push(path.clone()),
+            Ok(_) => return Err(OutputError::NotRegular(path.clone())),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(source) => {
+                return Err(OutputError::Io {
+                    path: path.clone(),
+                    source,
+                })
+            }
+        }
+    }
+    Ok(found)
 }
 
 impl<const N: usize> Targets<N> {
     pub fn check(paths: [PathBuf; N]) -> Result<Self, OutputError> {
-        let mut existing = [false; N];
-        for (path, exists) in paths.iter().zip(&mut existing) {
-            *exists = match fs::symlink_metadata(path) {
-                Ok(meta) if meta.file_type().is_file() => true,
-                Ok(_) => return Err(OutputError::NotRegular(path.clone())),
-                Err(e) if e.kind() == io::ErrorKind::NotFound => false,
-                Err(source) => {
-                    return Err(OutputError::Io {
-                        path: path.clone(),
-                        source,
-                    })
-                }
-            };
-        }
-        Ok(Targets { paths, existing })
+        Targets::instead_of(&[], paths)
+    }
+
+    pub fn instead_of(old: &[PathBuf], paths: [PathBuf; N]) -> Result<Self, OutputError> {
+        let mut replaced = files(old)?;
+        replaced.extend(files(&paths)?);
+        Ok(Targets { paths, replaced })
     }
 
     pub fn paths(&self) -> &[PathBuf; N] {
@@ -143,7 +153,7 @@ impl<'a, const N: usize, R: FnMut(&Path, &Path) -> io::Result<()>> Commit<'a, N,
             self.temps.push(temp);
             file.write_all(bytes).map_err(|e| (path.as_path(), e))?;
         }
-        for (path, _) in targets.paths.iter().zip(targets.existing).filter(|t| t.1) {
+        for path in &targets.replaced {
             let (backup, _) = reserve(path, "bak").map_err(|e| (path.as_path(), e))?;
             self.backups.push(Backup {
                 original: path,

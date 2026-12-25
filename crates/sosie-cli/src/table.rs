@@ -1,6 +1,10 @@
-macro_rules! png_receivers {
+macro_rules! formats {
     () => {
-        "These receivers need --format png: Slack image blocks, Outlook for Windows,
+        "WebP allows at most 16383 px per side. When one image is taller and --format
+is not given, both images are PNG, stderr warns too-tall-for-webp, and old
+.webp files at the same prefix are removed. With --format webp it is an error.
+
+These receivers need --format png: Slack image blocks, Outlook for Windows,
 LinkedIn and Facebook og:image, Gmail (converts WebP to JPG), desk albums
 with labels."
     };
@@ -99,7 +103,7 @@ row taller. Each such name prints a warning to stderr; the files are still
 written. A single word wider than 250 px is a metrics.json error.
 
 "#,
-            png_receivers!()
+            formats!()
         ),
     },
     Command {
@@ -109,7 +113,7 @@ written. A single word wider than 250 px is a metrics.json error.
         summary: "Render a resolved GitHub surface in light and dark",
         details: concat!(
             "Draws the surface of resolved.json (kind markdown, comment, review-comment\nor review) without a network connection, writes <out-prefix>-light.<ext> and\n<out-prefix>-dark.<ext> and prints both paths. resolved.json of - reads stdin.\n\nstderr names each warning of both themes and of the resolve step once, as\n<code>: <element> (<impact>, <origin>). A loss warning means the images\nsimplify GitHub's content: render then exits 3 unless --allow-fallback.\n\n",
-            png_receivers!()
+            formats!()
         ),
     },
     Command {
@@ -228,7 +232,7 @@ Examples:
     sosie preview https://github.com/owner/name/blob/feature/docs/README.md --ref feature/docs
 
 "#,
-            png_receivers!()
+            formats!()
         ),
     },
     Command {

@@ -689,11 +689,47 @@ fn defaults_equal_the_stated_values() {
     }
 }
 
+fn a_draft_too_tall_for_webp_is_png_where_the_old_webp_was() {
+    let case = Case::new("tall");
+    let body = case.file("body.md", BODY.as_bytes());
+    let args = |out: &'static [&str]| [&["preview", &body, "--repo", CANARY][..], out].concat();
+    let short = case.run(&args(&["--out", "draft"]), b"", &[]);
+    assert_eq!(names(&case.cwd()), ["draft-dark.webp", "draft-light.webp"]);
+    let sent = short.seen.iter().find(|r| r["method"] == "POST").unwrap();
+    let trace = json!({ "now": DEFAULT_NOW, "exchanges": [{
+        "method": "POST",
+        "url": sent["url"],
+        "accept": "application/vnd.github+json",
+        "requestBody": sent["body"],
+        "status": 200,
+        "headers": {},
+        "body": { "text": "<p>tall</p>".repeat(400) },
+    }] });
+    let trace = case.file("trace.json", trace.to_string().as_bytes());
+    let auto = case.tmp().join("sosie-preview-1");
+    for (out, dir) in [(&["--out", "draft"][..], case.cwd()), (&[], auto)] {
+        let run = case.run(&args(out), b"", &[(TRACE, &trace)]);
+        assert_eq!(run.code, Some(0), "{}", run.stderr);
+        assert!(
+            run.first_line()
+                .starts_with("sosie: warning: too-tall-for-webp: "),
+            "{}",
+            run.stderr
+        );
+        assert_eq!(names(&dir), ["draft-dark.png", "draft-light.png"]);
+        let printed = run.printed();
+        assert_eq!(printed.len(), 2);
+        for (theme, path) in ["light", "dark"].iter().zip(&printed) {
+            same_path(path, &dir.join(format!("draft-{theme}.png")));
+        }
+    }
+}
+
 fn main() -> ExitCode {
     if std::env::var_os(CHILD).is_some() {
         return child();
     }
-    let tests: [(&str, fn()); 8] = [
+    let tests: [(&str, fn()); 9] = [
         ("comment", comment_matches_resolve_and_render),
         ("inputs", other_inputs_match_resolve_and_render),
         ("refusals", wrong_input_exits_2_before_any_fetch),
@@ -705,6 +741,10 @@ fn main() -> ExitCode {
         ),
         ("out", out_writes_like_render),
         ("defaults", defaults_equal_the_stated_values),
+        (
+            "tall",
+            a_draft_too_tall_for_webp_is_png_where_the_old_webp_was,
+        ),
     ];
     let only = std::env::args().skip(1).find(|a| !a.starts_with('-'));
     for (name, test) in tests {

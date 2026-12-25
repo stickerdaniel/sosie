@@ -10,8 +10,8 @@ use serde_json::json;
 use sosie_core::chart::NAME_WIDTH;
 use sosie_core::github::{Impact, Instant, Options, Origin, Report, WarningCode};
 use sosie_core::{
-    chart, encode, rasterize, Chart, ChartError, EncodeError, Fonts, Format, LimitError, Limits,
-    RenderError, Theme, WrappedName,
+    chart, encode, rasterize, Chart, ChartError, DisplayList, EncodeError, Fonts, Format,
+    LimitError, Limits, RenderError, Theme, WrappedName, WEBP_MAX_SIDE,
 };
 use sosie_resolve::draw::{self, DrawError, Finding, Layout};
 use sosie_resolve::model;
@@ -389,6 +389,7 @@ fn output_paths(prefix: &OsStr, format: Format) -> [PathBuf; 2] {
     })
 }
 
+const CHART_DPR: f32 = 2.0;
 const THEME_STACK_BYTES: usize = 8 << 20;
 
 fn at_once<T: Send>(draw: impl Fn(Theme) -> T + Sync) -> [T; 2] {
@@ -410,12 +411,49 @@ fn at_once<T: Send>(draw: impl Fn(Theme) -> T + Sync) -> [T; 2] {
 
 type Encoded = Result<Vec<u8>, EncodeError>;
 
-fn write_images(
+struct Pair {
     paths: [PathBuf; 2],
+    format: Format,
+    too_tall: Option<u32>,
+}
+
+fn device_height(list: &DisplayList, dpr: f32, limits: &Limits) -> Result<u32, LimitError> {
+    let (_, height, _) = limits.output(list.width, list.height, dpr)?;
+    Ok(height)
+}
+
+impl Pair {
+    fn new(p: &Parsed, paths: [PathBuf; 2], format: Format, heights: [u32; 2]) -> Pair {
+        let tallest = heights.into_iter().max();
+        let too_tall = tallest.filter(|&height| {
+            format == Format::Webp && p.value("--format").is_none() && height > WEBP_MAX_SIDE
+        });
+        Pair {
+            paths,
+            format: too_tall.map_or(format, |_| Format::Png),
+            too_tall,
+        }
+    }
+
+    fn targets(self) -> Result<Targets<2>, OutputError> {
+        if self.too_tall.is_none() {
+            return Targets::check(self.paths);
+        }
+        let paths = self
+            .paths
+            .each_ref()
+            .map(|path| path.with_extension(self.format.extension()));
+        Targets::instead_of(&self.paths, paths)
+    }
+}
+
+fn write_images(
+    pair: Pair,
     [light, dark]: [Encoded; 2],
     stdout: &mut impl Write,
 ) -> Result<(), Error> {
-    let targets = Targets::check(paths)?;
+    let too_tall = pair.too_tall;
+    let targets = pair.targets()?;
     let paths = targets.paths();
     let written = |image: Encoded, path: &Path| {
         image.map_err(|e| match e {
@@ -434,6 +472,9 @@ fn write_images(
     for backup in stale {
         let _ = writeln!(stderr, "sosie: warning: stale-backup: {backup}");
     }
+    if let Some(height) = too_tall {
+        let _ = writeln!(stderr, "sosie: warning: too-tall-for-webp: the image is {height} px tall and WebP allows at most {WEBP_MAX_SIDE} px, so both images are PNG");
+    }
     for path in paths {
         writeln!(stdout, "{}", path.display()).map_err(|e| failure("stdout", e))?;
     }
@@ -450,24 +491,29 @@ fn chart_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) -> R
     let parsed = input::parse(&json).map_err(|why| input(&name, why))?;
     let chart = Chart::new(parsed.title, parsed.metrics).map_err(|e| input(&name, e))?;
     let fonts = Fonts::new();
-    let [light, dark] = at_once(|theme| -> Result<(Encoded, Vec<WrappedName>), Error> {
-        let rendered = chart::render(&fonts, &chart, theme, width).map_err(|e| match e {
+    let [light, dark] = at_once(|theme| {
+        chart::render(&fonts, &chart, theme, width).map_err(|e| match e {
             ChartError::Width { .. } => input("--width", e),
             e => input(&name, e),
-        })?;
-        let pixmap = rasterize(&fonts, &rendered.list, 2.0, &Default::default())
-            .map_err(|e| input(&name, e))?;
-        Ok((encode(&pixmap, format), rendered.wrapped))
+        })
     });
-    let (light, wrapped) = light?;
-    let (dark, _) = dark?;
-    write_images(
-        output_paths(&p.positionals[1], format),
-        [light, dark],
-        stdout,
-    )?;
+    let (light, dark) = (light?, dark?);
+    let limits = Limits::default();
+    let height = |list| device_height(list, CHART_DPR, &limits).map_err(|e| input(&name, e));
+    let heights = [height(&light.list)?, height(&dark.list)?];
+    let paths = output_paths(&p.positionals[1], format);
+    let pair = Pair::new(p, paths, format, heights);
+    let [light_image, dark_image] = at_once(|theme| -> Result<Encoded, Error> {
+        let list = match theme {
+            Theme::Light => &light.list,
+            Theme::Dark => &dark.list,
+        };
+        let pixmap = rasterize(&fonts, list, CHART_DPR, &limits).map_err(|e| input(&name, e))?;
+        Ok(encode(&pixmap, pair.format))
+    });
+    write_images(pair, [light_image?, dark_image?], stdout)?;
     let mut stderr = io::stderr().lock();
-    for WrappedName { index, lines } in wrapped {
+    for WrappedName { index, lines } in light.wrapped {
         let metric = &chart.metrics()[index].name;
         let _ = writeln!(stderr, "sosie: warning: name-wrapped: metrics[{index}] name wraps onto {lines} lines in the {NAME_WIDTH} px name column: {metric:?}; a shorter name keeps the row on one line");
     }
@@ -506,10 +552,11 @@ fn surface(
         media: media.clone(),
         ..opts.clone()
     });
-    let lay_out = |fonts: &Fonts| -> Result<[Layout; 2], DrawError> {
-        let [light, dark] = at_once(|theme| draw::layout(&resolved, fonts, pick(opts, theme)));
-        Ok([light?, dark?])
-    };
+    let lay_out =
+        |fonts: &Fonts| match at_once(|theme| draw::layout(&resolved, fonts, pick(opts, theme))) {
+            [Ok(light), Ok(dark)] => Ok([light, dark]),
+            laid => Err(laid.map(Result::err)),
+        };
     let [light_opts, _] = opts;
     let mut fonts = Fonts::new();
     let mut layouts = lay_out(&fonts);
@@ -523,7 +570,8 @@ fn surface(
         fonts = packs::fonts_for(needed).map_err(|e| failure("fonts", e))?;
         layouts = lay_out(&fonts);
     }
-    let layouts = layouts.map_err(|e| drawn(e, &name))?;
+    let layouts =
+        layouts.map_err(|errors| refusal(errors, light_opts, &name).expect("one layout failed"))?;
     let surface = Surface {
         resolved,
         fonts,
@@ -565,6 +613,36 @@ fn limit(e: &LimitError, name: &str) -> Error {
     input(subject, format!("{}: {e}", e.code()))
 }
 
+fn tenths_that_fit(e: &LimitError, opts: &Options) -> Option<u32> {
+    let height = match e {
+        LimitError::Height { px, .. } => *px as f32 / opts.dpr,
+        LimitError::Pixels { pixels, .. } => *pixels as f32 / opts.dpr.powi(2) / opts.width,
+        _ => return None,
+    };
+    let fits = |tenths: &u32| {
+        let dpr = *tenths as f32 / 10.0;
+        opts.limits.output(opts.width, height + 1.0, dpr).is_ok()
+    };
+    (10..(opts.dpr * 10.0).ceil() as u32).rev().find(fits)
+}
+
+fn refusal(errors: [Option<DrawError>; 2], opts: &Options, name: &str) -> Option<Error> {
+    let size = |e: &DrawError| match e {
+        DrawError::Limit(l) if l.code() == "output-too-large" => Some(*l),
+        _ => None,
+    };
+    let sizes = errors.iter().flatten().filter_map(size);
+    let hint = match sizes.map(|l| tenths_that_fit(&l, opts)).min().flatten() {
+        Some(tenths) => format!("--dpr {} fits", tenths as f32 / 10.0),
+        None => "no --dpr fits".to_string(),
+    };
+    let first = errors.into_iter().flatten().next()?;
+    Some(match size(&first) {
+        Some(l) => input(name, format!("{}: {l}; {hint}", l.code())),
+        None => drawn(first, name),
+    })
+}
+
 fn render_command(
     p: &Parsed,
     stdin: &mut dyn Read,
@@ -587,6 +665,16 @@ fn draw_pair(
     stdout: &mut impl Write,
 ) -> Result<Status, Error> {
     let (s, layouts) = surface(resolved, name, opts)?;
+    let [light_opts, _] = opts;
+    let height = |l: &Layout| device_height(&l.list, light_opts.dpr, &light_opts.limits);
+    let heights = match layouts.each_ref().map(height) {
+        [Ok(light), Ok(dark)] => [light, dark],
+        heights => {
+            let errors = heights.map(|h| h.err().map(DrawError::Limit));
+            return Err(refusal(errors, light_opts, &s.name).expect("one image is too large"));
+        }
+    };
+    let pair = Pair::new(p, paths, format, heights);
     let layouts = layouts.map(|layout| Mutex::new(Some(layout)));
     let [light, dark] = at_once(|theme| -> Result<(Encoded, Report), Error> {
         let mut layout = pick(&layouts, theme)
@@ -601,11 +689,11 @@ fn draw_pair(
             e => input(&s.name, e),
         })?;
         drop(list);
-        Ok((encode(&pixmap, format), report))
+        Ok((encode(&pixmap, pair.format), report))
     });
     let (light, light_report) = light?;
     let (dark, dark_report) = dark?;
-    write_images(paths, [light, dark], stdout)?;
+    write_images(pair, [light, dark], stdout)?;
     let found = paired_findings(&s.resolved, &light_report, &dark_report);
     let mut stderr = io::stderr().lock();
     for f in &found {

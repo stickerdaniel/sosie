@@ -509,105 +509,119 @@ fn cuts(runs: &[(i64, i64)]) -> Vec<(i64, i64)> {
     out
 }
 
+fn gaps(fonts: &Fonts, kind: &str, text: &str, opts: &Options) -> Vec<(f32, f32)> {
+    let dpr = opts.dpr;
+    let html = match kind {
+        "pre" => format!(
+            r#"<div class="highlight highlight-text-md" dir="auto"><pre class="notranslate"><span class="pl-corl">{text}</span></pre></div>"#
+        ),
+        "h1" => format!(r#"<h1><a href="https://example.com/">{text}</a></h1>"#),
+        "h4" => format!(r#"<h4><a href="https://example.com/">{text}</a></h4>"#),
+        _ => format!(r#"<p><a href="https://example.com/">{text}</a></p>"#),
+    };
+    let thickness = if kind == "h1" { 4.0 } else { 2.0 };
+    let list = render_markdown(fonts, &html, opts).unwrap().list;
+    let cells = glyph_cells(&list.items, dpr);
+    let line = |i: &Item| match i {
+        Item::Fill { shape, .. } if (shape.rect.h * dpr).round() == thickness => Some(shape.rect),
+        _ => None,
+    };
+    let below = list
+        .items
+        .iter()
+        .filter_map(line)
+        .find_map(|r| {
+            let top = (r.y * dpr).round();
+            cells
+                .iter()
+                .find(|&&(x, advance, _)| x < r.x + r.w && x + advance.max(1.0) > r.x)
+                .map(|c| top - c.2)
+        })
+        .unwrap();
+    let got = underlines(&list.items, &cells, dpr, (below, thickness), f32::INFINITY);
+    assert_eq!(got.len(), 1, "{text}");
+    let pieces = &got[0].pieces;
+    let x0 = pieces[0].0;
+    let end = match kind {
+        "pre" => x0 + text.chars().count() as f32 * cells[0].1,
+        _ => pieces.last().unwrap().1,
+    };
+    let starts = pieces[1..].iter().map(|p| p.0).chain([end]);
+    let mut out: Vec<(f32, f32)> = Vec::new();
+    for (piece, next) in pieces.iter().zip(starts) {
+        let [from, to] = [piece.1, next].map(|x| (x - x0) * dpr);
+        match out.last_mut() {
+            Some(gap) if gap.1.round() == from.round() => gap.1 = to,
+            _ if from.round() < to.round() => out.push((from, to)),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn runs_of(holes: &Value) -> Vec<(i64, i64)> {
+    let holes = holes.as_array().unwrap().iter();
+    holes
+        .map(|h| (h[0].as_i64().unwrap(), h[1].as_i64().unwrap()))
+        .collect()
+}
+
+const ROUNDED_PX: f32 = 0.501;
+
+fn round_to(gaps: &[(f32, f32)], chromium: &[(i64, i64)]) -> bool {
+    let near = |edge: f32, px: i64| (edge - px as f32).abs() <= ROUNDED_PX;
+    gaps.len() == chromium.len()
+        && gaps
+            .iter()
+            .zip(chromium)
+            .all(|(gap, c)| near(gap.0, c.0) && near(gap.1, c.0 + c.1))
+}
+
 #[test]
 fn underlines_skip_ink_where_chromium_does() {
     let fonts = all_fonts();
     let measured: Value = common::json("tests/fixtures/github/skip-ink-exceptions.json");
-    let dpr = measured["dpr"].as_f64().unwrap() as f32;
-    let limits = Limits::default();
     let opts = Options {
-        dpr,
+        dpr: measured["dpr"].as_f64().unwrap() as f32,
         origin: Origin::MarkdownEndpoint,
         ..Options::new(800.0, Theme::Light)
     };
     let mut wrong = Vec::new();
     for s in measured["samples"].as_array().unwrap() {
-        let text = s["text"].as_str().unwrap();
-        let html = match s["kind"].as_str().unwrap() {
-            "pre" => format!(
-                r#"<div class="highlight highlight-text-md" dir="auto"><pre class="notranslate"><span class="pl-corl">{text}</span></pre></div>"#
-            ),
-            "h1" => format!(r#"<h1><a href="https://example.com/">{text}</a></h1>"#),
-            _ => format!(r#"<p><a href="https://example.com/">{text}</a></p>"#),
-        };
-        let thickness = if s["kind"] == "h1" { 4.0 } else { 2.0 };
-        let list = render_markdown(&fonts, &html, &opts).unwrap().list;
-        let cells = glyph_cells(&list.items, dpr);
-        let line = |i: &Item| match i {
-            Item::Fill { shape, .. } if (shape.rect.h * dpr).round() == thickness => {
-                Some(shape.rect)
-            }
-            _ => None,
-        };
-        let below = list
-            .items
-            .iter()
-            .filter_map(line)
-            .find_map(|r| {
-                let top = (r.y * dpr).round();
-                cells
-                    .iter()
-                    .find(|&&(x, advance, _)| x < r.x + r.w && x + advance.max(1.0) > r.x)
-                    .map(|c| top - c.2)
-            })
-            .unwrap();
-        let got = underlines(&list.items, &cells, dpr, (below, thickness), f32::INFINITY);
-        assert_eq!(got.len(), 1, "{text}");
-        let pieces = &got[0].pieces;
-        let x0 = pieces[0].0;
-        let x1 = match s["kind"].as_str().unwrap() {
-            "pre" => x0 + text.chars().count() as f32 * cells[0].1,
-            _ => pieces.last().unwrap().1,
-        };
-        let mut full = list.clone();
-        let mut drawn = None;
-        full.items.retain(|i| match i {
-            Item::Fill { shape, color }
-                if shape.rect.y == got[0].top
-                    && pieces.contains(&(shape.rect.x, shape.rect.x + shape.rect.w)) =>
-            {
-                drawn = Some((shape.rect, *color));
-                false
-            }
-            _ => true,
-        });
-        let (rect, color) = drawn.unwrap();
-        full.items.push(Item::Fill {
-            shape: Shape {
-                rect: Rect {
-                    x: x0,
-                    w: x1 - x0,
-                    ..rect
-                },
-                radii: Default::default(),
-            },
-            color,
-        });
-        let on = rasterize(&fonts, &list, dpr, &limits).unwrap();
-        let none = rasterize(&fonts, &full, dpr, &limits).unwrap();
-        let want: Vec<(i64, i64)> = s["holes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|h| (h[0].as_i64().unwrap(), h[1].as_i64().unwrap()))
-            .collect();
-        let left = (x0 * dpr).round() as i64;
-        let width = (x1 * dpr).round() as i64 - left;
-        let y = (got[0].top * dpr).round() as u32;
-        let mut runs: Vec<(i64, i64)> = Vec::new();
-        for dx in 0..width {
-            let x = (left + dx) as u32;
-            if on.pixel(x, y) == none.pixel(x, y) {
-                continue;
-            }
-            match runs.last_mut() {
-                Some(run) if run.0 + run.1 == dx => run.1 += 1,
-                _ => runs.push((dx, 1)),
-            }
+        let [kind, text] = ["kind", "text"].map(|k| s[k].as_str().unwrap());
+        let drawn = gaps(&fonts, kind, text, &opts);
+        let want = runs_of(&s["holes"]);
+        if !round_to(&drawn, &want) {
+            wrong.push(format!("{text}: gaps {drawn:?}, Chromium {want:?}"));
         }
-        let (runs, want) = (cuts(&runs), cuts(&want));
-        if runs != want {
-            wrong.push(format!("{text}: cuts {runs:?}, Chromium {want:?}"));
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn underlines_skip_ink_at_the_same_page_heights_as_in_chromium() {
+    let fonts = all_fonts();
+    let measured: Value = common::json("tests/fixtures/github/skip-ink-heights.json");
+    let mut wrong = Vec::new();
+    for case in measured["cases"].as_array().unwrap() {
+        let [kind, text] = ["kind", "text"].map(|k| case[k].as_str().unwrap());
+        for range in case["ranges"].as_array().unwrap() {
+            let want = runs_of(&range["holes"]);
+            let [from, to] = ["from", "to"].map(|k| range[k].as_u64().unwrap());
+            for step in from..=to {
+                let opts = Options {
+                    dpr: 2.0,
+                    page_y: step as f32 / 64.0,
+                    origin: Origin::MarkdownEndpoint,
+                    ..Options::new(800.0, Theme::Light)
+                };
+                let drawn = gaps(&fonts, kind, text, &opts);
+                if !round_to(&drawn, &want) {
+                    wrong.push(format!(
+                        "{kind} {text} at {step}/64 px: gaps {drawn:?}, Chromium {want:?}"
+                    ));
+                }
+            }
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");

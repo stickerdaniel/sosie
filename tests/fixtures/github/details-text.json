@@ -1,0 +1,52 @@
+{
+ "source": "Line breaks and text directly inside details elements, put into the markdown-body of issue comment 7429798165 and the description of pull request 17 on stickerdaniel/sosie-canary, so that github.com's stylesheets style them, on 2026-12-23 in Chromium 141.0.7390.37 in sosie-ref at dpr 2, logged out, in light. blocks are boxes in CSS px from the top left of the content box, with the width of that box, its height and the fraction of its page y.",
+ "cases": [
+  {"key": "paragraph",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br>\n<p dir=\"auto\">First paragraph.</p>\n<ul dir=\"auto\">\n<li>One</li>\n<li>Two</li>\n</ul>\n<p dir=\"auto\">Last.</p>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 198.5, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 161.5}, {"tag": "p", "x": 0, "y": 42, "w": 324, "h": 21}, {"tag": "ul", "x": 0, "y": 79, "w": 324, "h": 45.5}, {"tag": "li", "x": 28, "y": 79, "w": 296, "h": 21}, {"tag": "li", "x": 28, "y": 103.5, "w": 296, "h": 21}, {"tag": "p", "x": 0, "y": 140.5, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 177.5, "w": 324, "h": 21}]},
+    "description-light-390": {"width": 324, "pageY": 0.953125, "height": 198.5, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 161.5}, {"tag": "p", "x": 0, "y": 42, "w": 324, "h": 21}, {"tag": "ul", "x": 0, "y": 79, "w": 324, "h": 45.5}, {"tag": "li", "x": 24, "y": 79, "w": 300, "h": 21}, {"tag": "li", "x": 24, "y": 103.5, "w": 300, "h": 21}, {"tag": "p", "x": 0, "y": 140.5, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 177.5, "w": 324, "h": 21}]}}},
+  {"key": "text",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br>Loose text that is long enough to wrap onto a second line of the narrow box<br><a href=\"https://example.com/a\" rel=\"nofollow\">a link</a>\n<p dir=\"auto\">Then a paragraph.</p>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 163, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 126}, {"tag": "p", "x": 0, "y": 105, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 142, "w": 324, "h": 21}]}}},
+  {"key": "strong",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br><strong>Fixed</strong><br>- one thing<br><strong>Added</strong><br>- another thing<br>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 163, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 126}, {"tag": "p", "x": 0, "y": 142, "w": 324, "h": 21}]}}},
+  {"key": "inline",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br><em>Emphasis</em>, <code class=\"notranslate\">code</code>, <del>gone</del>, <strong>bold <a href=\"https://example.com/a\" rel=\"nofollow\">link</a></strong>, <kbd>Esc</kbd> and <sub>small</sub> text that wraps onto a second line<br>\n<p dir=\"auto\">Then a paragraph.</p>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 142.859375, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 105.859}, {"tag": "p", "x": 0, "y": 84.859, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 121.859, "w": 324, "h": 21}]},
+    "description-light-390": {"width": 324, "pageY": 0.953125, "height": 142.859375, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 105.859}, {"tag": "p", "x": 0, "y": 84.859, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 121.859, "w": 324, "h": 21}]}}},
+  {"key": "code",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br>\n<div class=\"highlight highlight-source-shell notranslate position-relative overflow-auto\" dir=\"auto\" data-snippet-clipboard-copy-content=\"cargo test\"><pre>cargo <span class=\"pl-c1\">test</span></pre></div>\n<p dir=\"auto\">After code.</p>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 168, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 131}, {"tag": "div", "x": 0, "y": 42, "w": 324, "h": 52}, {"tag": "pre", "x": 0, "y": 42, "w": 324, "h": 52}, {"tag": "p", "x": 0, "y": 110, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 147, "w": 324, "h": 21}]}}},
+  {"key": "quote",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br>\n<blockquote>\n<p dir=\"auto\">Quoted.</p>\n</blockquote>\n<hr>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 133, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 88}, {"tag": "blockquote", "x": 0, "y": 42, "w": 324, "h": 21}, {"tag": "p", "x": 17, "y": 42, "w": 293, "h": 21}, {"tag": "hr", "x": 0, "y": 87, "w": 324, "h": 1}, {"tag": "p", "x": 0, "y": 112, "w": 324, "h": 21}]}}},
+  {"key": "nested",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br>\n<details open=\"\"><summary>Inner</summary><br>\n<p dir=\"auto\">Text</p>\n</details>\n<br>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 179, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 142}, {"tag": "details", "x": 0, "y": 42, "w": 324, "h": 63}, {"tag": "p", "x": 0, "y": 84, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 158, "w": 324, "h": 21}]}}},
+  {"key": "table",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>A</th>\n<th>B</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 148, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 111}, {"tag": "table", "x": 0, "y": 42, "w": 74.094, "h": 69}, {"tag": "p", "x": 0, "y": 127, "w": 324, "h": 21}]}}},
+  {"key": "double",
+   "html": "<details open=\"\"><summary>Details</summary>\n<br><br>\n<p dir=\"auto\">Two breaks before.</p>\n<br>\n<p dir=\"auto\">One between.</p>\n<br>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 216, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 179}, {"tag": "p", "x": 0, "y": 63, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 121, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 195, "w": 324, "h": 21}]}}},
+  {"key": "closed",
+   "html": "<details><summary>Details</summary>\n<br>\n<p dir=\"auto\">Hidden.</p>\n</details>\n<p dir=\"auto\">After.</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 58, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 42, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 37, "w": 324, "h": 21}]}}},
+  {"key": "item",
+   "html": "<ul dir=\"auto\">\n<li>\n<details open=\"\"><summary>In a list</summary><br>\n<p dir=\"auto\">Text</p>\n</details>\n</li>\n<li>Next</li>\n</ul>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 100, "blocks": [{"tag": "ul", "x": 0, "y": 0, "w": 324, "h": 100}, {"tag": "li", "x": 28, "y": 0, "w": 296, "h": 63}, {"tag": "details", "x": 28, "y": 0, "w": 296, "h": 63}, {"tag": "p", "x": 28, "y": 42, "w": 296, "h": 21}, {"tag": "li", "x": 28, "y": 79, "w": 296, "h": 21}]},
+    "description-light-390": {"width": 324, "pageY": 0.953125, "height": 100, "blocks": [{"tag": "ul", "x": 0, "y": 0, "w": 324, "h": 100}, {"tag": "li", "x": 24, "y": 0, "w": 300, "h": 63}, {"tag": "details", "x": 24, "y": 0, "w": 300, "h": 63}, {"tag": "p", "x": 24, "y": 42, "w": 300, "h": 21}, {"tag": "li", "x": 24, "y": 79, "w": 300, "h": 21}]}}}
+ ]
+}

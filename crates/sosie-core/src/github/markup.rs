@@ -166,6 +166,7 @@ const INLINE: &[&str] = &[
     "sup",
     "a.issue-link",
     REFERENCE,
+    "details",
 ];
 const BREAK: &[&str] = &[
     "kbd",
@@ -191,6 +192,7 @@ const BREAK: &[&str] = &[
     "a",
     "sub",
     "sup",
+    "details",
 ];
 const TT_PARENTS: &[&str] = &[
     "p",
@@ -242,6 +244,7 @@ const SCRIPT_PARENTS: &[&str] = &[
     "summary",
     "sub",
     "sup",
+    "details",
 ];
 const KEY_PARENTS: &[&str] = &[
     ROOT,
@@ -268,6 +271,7 @@ const KEY_PARENTS: &[&str] = &[
     "summary",
     "sub",
     "sup",
+    "details",
 ];
 const REFERENCE: &str = "span.reference";
 const PHRASE: &[&str] = &[ROOT, "p", "summary"];
@@ -688,6 +692,7 @@ const REGISTRY: &[Entry] = &[
             "summary",
             "sub",
             "sup",
+            "details",
         ],
     )
     .classes(&["notranslate"]),

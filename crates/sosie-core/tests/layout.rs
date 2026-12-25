@@ -64,6 +64,18 @@ fn glyph_xs(t: &TextLayout) -> Vec<f32> {
 }
 
 #[test]
+fn text_after_leading_spaces_starts_on_a_64th_of_a_px_where_it_wraps() {
+    let fonts = Fonts::new();
+    let start = |white_space| {
+        let para = para(400.0, white_space, OverflowWrap::Anywhere, Direction::Ltr);
+        let laid = layout(&fonts, &para, &[text("    a", white_space)]).unwrap();
+        *glyph_xs(&laid).last().unwrap()
+    };
+    assert_eq!(start(WhiteSpace::PreWrap), 14.5625);
+    assert!((start(WhiteSpace::Pre) - 14.56).abs() < 0.001);
+}
+
+#[test]
 fn normal_white_space_collapses_runs_and_drops_leading_space() {
     let fonts = Fonts::new();
     let t = layout(

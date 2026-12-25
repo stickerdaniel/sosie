@@ -2959,21 +2959,13 @@ impl<'a> Engine<'a> {
             }
         }
         if !rows.is_empty() && grid.is_plain() {
+            let color = self.pal.table_border;
+            let (last_x, last_y) = (lefts[lefts.len() - 1], row_tops[row_tops.len() - 1]);
             for &ry in &row_tops {
-                under.push(self.rule_fill(Rect {
-                    x,
-                    y: ry,
-                    w: table_w,
-                    h: border,
-                }));
+                under.push(self.grid_line((x, ry), (last_x, ry), true, color));
             }
             for &lx in &lefts {
-                under.push(self.rule_fill(Rect {
-                    x: lx,
-                    y: top,
-                    w: border,
-                    h: height,
-                }));
+                under.push(self.grid_line((lx, top), (lx, last_y), true, color));
             }
         }
         let clip = (inner + outer > avail).then_some(self.snapped(Rect {
@@ -3098,21 +3090,6 @@ impl<'a> Engine<'a> {
                 radii: Radii::default(),
             },
             color,
-        }
-    }
-
-    fn rule_fill(&self, r: Rect) -> Item {
-        let snapped = self.snapped(r);
-        Item::Fill {
-            shape: Shape {
-                rect: Rect {
-                    w: r.w.round().max(1.0),
-                    h: r.h.round().max(1.0),
-                    ..snapped
-                },
-                radii: Radii::default(),
-            },
-            color: self.pal.table_border,
         }
     }
 

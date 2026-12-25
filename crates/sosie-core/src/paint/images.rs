@@ -1,4 +1,4 @@
-use super::profile::{Pixels, Profile};
+use super::profile::{Chunks, Pixels, Profile};
 use super::rows::{collect, packed, Halved, Rows, Scaled, Whole};
 use crate::limits::{LimitError, Limits};
 use std::fmt;
@@ -253,16 +253,13 @@ struct PngPlan<'b> {
     rgba: u64,
     reserved: u64,
     gray: bool,
-    profile: Option<&'b [u8]>,
+    chunks: Chunks<'b>,
 }
 
 impl PngPlan<'_> {
     fn profile(&self) -> (Profile, u64) {
-        match self.profile {
-            Some(chunk) if self.gray => Profile::compressed(chunk, Pixels::Gray),
-            Some(chunk) => Profile::compressed(chunk, Pixels::Rgb),
-            None => (Profile::Srgb, 0),
-        }
+        let pixels = if self.gray { Pixels::Gray } else { Pixels::Rgb };
+        self.chunks.profile(pixels)
     }
 }
 
@@ -274,7 +271,7 @@ fn png_plan<'b>(bytes: &'b [u8], limits: &Limits) -> Result<PngPlan<'b>, ImageEr
     };
     let mut at = 8;
     let mut header: Option<(u32, u32, u64)> = None;
-    let (mut gray, mut profile, mut pixels) = (false, None, false);
+    let (mut gray, mut chunks, mut pixels) = (false, Chunks::default(), false);
     let mut retained: u64 = 0;
     loop {
         let len = be(at)? as usize;
@@ -303,8 +300,8 @@ fn png_plan<'b>(bytes: &'b [u8], limits: &Limits) -> Result<PngPlan<'b>, ImageEr
             (b"IEND", Some(_)) => break,
             (b"IDAT", Some(_)) => pixels = true,
             (_, Some(_)) => {
-                if kind == b"iCCP" && !pixels && profile.is_none() {
-                    profile = Some(data);
+                if !pixels {
+                    chunks.read(kind, data);
                 }
                 retained += len as u64;
             }
@@ -325,7 +322,7 @@ fn png_plan<'b>(bytes: &'b [u8], limits: &Limits) -> Result<PngPlan<'b>, ImageEr
         rgba,
         reserved,
         gray,
-        profile,
+        chunks,
     })
 }
 

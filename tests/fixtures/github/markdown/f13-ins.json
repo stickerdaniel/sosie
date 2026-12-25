@@ -1,7 +1,7 @@
 {
   "key": "f13-ins",
-  "suite": "fallback",
-  "element": "ins",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 9,

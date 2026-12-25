@@ -602,7 +602,7 @@ fn a_ratio_only_svg_fills_its_table_cell_like_chromium() {
         assert_eq!(bitmap_px, box_px, "{header}");
     }
     let mut tight = opts.clone();
-    tight.limits.max_media_decoded = 4096;
+    tight.limits.max_media_work = 4096;
     let out = render_markdown(&fonts, &table(head), &tight).unwrap();
     assert!(missing(&out), "{:?}", out.report.warnings);
 }

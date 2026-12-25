@@ -227,7 +227,7 @@ pub fn packs_for(
             ..view.clone()
         };
         layout(resolved, &preflight, &view)?;
-        if resolved.images().is_empty() {
+        if resolved.images().is_empty() && opts.media.is_empty() {
             break;
         }
         view.theme = Theme::Dark;
@@ -267,7 +267,10 @@ pub fn packs_after(resolved: &Resolved, limits: &Limits, fonts: &Fonts) -> Vec<P
 pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layout, DrawError> {
     let avatar = avatar(author(resolved))?;
     let opts = &Options {
-        media: model::media(resolved.images()).map_err(DrawError::MediaEncoding)?,
+        media: match resolved.images().is_empty() {
+            true => opts.media.clone(),
+            false => model::media(resolved.images()).map_err(DrawError::MediaEncoding)?,
+        },
         ..opts.clone()
     };
     let avatar = avatar.as_deref();

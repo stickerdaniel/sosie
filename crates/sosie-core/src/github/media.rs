@@ -1,6 +1,9 @@
 use super::html;
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use crate::limits::Limits;
+use crate::paint::{decode_scaled, Bitmap, ImageError};
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fetched {
@@ -8,25 +11,94 @@ pub enum Fetched {
     Broken,
 }
 
+pub(crate) type Size = (u32, u32);
+
+#[derive(Default)]
+struct Decoded {
+    result: Option<Result<(), ImageError>>,
+    kept: Vec<(Size, Arc<Bitmap>)>,
+}
+
+#[derive(Clone, Default)]
+struct Pixels(Arc<Mutex<BTreeMap<String, Decoded>>>);
+
+impl fmt::Debug for Pixels {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Pixels")
+    }
+}
+
+impl PartialEq for Pixels {
+    fn eq(&self, _: &Pixels) -> bool {
+        true
+    }
+}
+
+impl Eq for Pixels {}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Media(Arc<BTreeMap<String, Fetched>>);
+pub struct Media {
+    images: Arc<BTreeMap<String, Fetched>>,
+    pixels: Pixels,
+}
 
 impl Media {
     pub fn new(entries: impl IntoIterator<Item = (String, Fetched)>) -> Media {
-        Media(Arc::new(
-            entries
-                .into_iter()
-                .map(|(url, fetched)| (key(&url).to_string(), fetched))
-                .collect(),
-        ))
+        let images = entries
+            .into_iter()
+            .map(|(url, fetched)| (key(&url).to_string(), fetched))
+            .collect();
+        Media {
+            images: Arc::new(images),
+            pixels: Pixels::default(),
+        }
     }
 
     pub fn get(&self, url: &str) -> Option<&Fetched> {
-        self.0.get(key(url))
+        self.images.get(key(url))
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.images.is_empty()
+    }
+
+    fn pixels(&self) -> MutexGuard<'_, BTreeMap<String, Decoded>> {
+        self.pixels.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn check(
+        &self,
+        url: &str,
+        level: Size,
+        size: Size,
+        limits: &Limits,
+    ) -> Result<(), ImageError> {
+        let known = self.pixels().get(key(url)).and_then(|d| d.result.clone());
+        known.unwrap_or_else(|| self.raster(url, level, size, limits).map(drop))
+    }
+
+    pub(crate) fn raster(
+        &self,
+        url: &str,
+        level: Size,
+        size: Size,
+        limits: &Limits,
+    ) -> Result<Arc<Bitmap>, ImageError> {
+        let mut pixels = self.pixels();
+        let decoded = pixels.entry(key(url).to_string()).or_default();
+        let same = |(l, b): &&(Size, Arc<Bitmap>)| *l == level && (b.width, b.height) == size;
+        if let Some((_, bitmap)) = decoded.kept.iter().find(same) {
+            return Ok(bitmap.clone());
+        }
+        let Some(Fetched::Loaded(bytes)) = self.get(url) else {
+            return Err(ImageError::Unsupported);
+        };
+        let bitmap = decode_scaled(bytes, level, size, limits);
+        decoded.result = Some(bitmap.as_ref().map(drop).map_err(ImageError::clone));
+        let bitmap = Arc::new(bitmap?);
+        decoded.kept.retain(|(_, b)| Arc::strong_count(b) > 1);
+        decoded.kept.push((level, bitmap.clone()));
+        Ok(bitmap)
     }
 }
 
@@ -53,8 +125,12 @@ pub fn sources(body_html: &str, max_depth: usize) -> Vec<String> {
     let Ok(tree) = html::parse(body_html, max_depth) else {
         return Vec::new();
     };
+    shown(&tree).map(str::to_string).collect()
+}
+
+fn shown(tree: &html::Tree) -> impl Iterator<Item = &str> {
     tree.elements()
-        .filter(|&id| !hidden(&tree, id))
+        .filter(|&id| !hidden(tree, id))
         .filter_map(|id| match tree.name(id) {
             Some("img") => tree.attr(id, "src"),
             Some("source") => tree
@@ -62,8 +138,14 @@ pub fn sources(body_html: &str, max_depth: usize) -> Vec<String> {
                 .and_then(|s| s.split_ascii_whitespace().next()),
             _ => None,
         })
-        .map(str::to_string)
-        .collect()
+}
+
+pub(super) fn uses(tree: &html::Tree) -> HashMap<String, usize> {
+    let mut uses = HashMap::new();
+    for url in shown(tree) {
+        *uses.entry(key(url).to_string()).or_default() += 1;
+    }
+    uses
 }
 
 pub(super) fn hidden(tree: &html::Tree, id: html::NodeId) -> bool {

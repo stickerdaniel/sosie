@@ -24,6 +24,7 @@ pub struct Limits {
     pub max_media_pixels: u64,
     pub max_media_retained: u64,
     pub max_media_decoded: u64,
+    pub max_media_work: u64,
 }
 
 impl Default for Limits {
@@ -47,8 +48,9 @@ impl Default for Limits {
             max_media_bytes: 10 << 20,
             max_media_side: 4_096,
             max_media_pixels: 16_000_000,
-            max_media_retained: 64 << 20,
-            max_media_decoded: 256 << 20,
+            max_media_retained: 192 << 20,
+            max_media_decoded: 640 << 20,
+            max_media_work: 256 << 20,
         }
     }
 }
@@ -179,6 +181,14 @@ impl Limits {
             max_image_side: self.max_media_side,
             max_image_pixels: self.max_media_pixels,
             ..*self
+        }
+    }
+
+    pub(crate) fn max_decoding(&self, vector: bool) -> u64 {
+        if vector {
+            self.max_media_work
+        } else {
+            self.max_media_decoded
         }
     }
 

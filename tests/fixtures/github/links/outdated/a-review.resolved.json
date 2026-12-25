@@ -61,7 +61,7 @@
           "right": 138
         },
         {
-          "html": "The fallback only becomes visible if the browser paints before it has received and parsed the content, which is more likely on a slow connection or a slow device. In that case, the visitor sees the loading state you designed for the boundary while the rest of its HTML is on the way. React then holds the content back briefly so that boundaries that are ready around the same time <span class=\"pl-s\">[</span>are revealed together<span class=\"pl-s\">](</span><span class=\"pl-corl\">https://react.dev/reference/react/Suspense#caveats</span><span class=\"pl-s\">)</span>, and the fallback stays on screen for a few hundred milliseconds.",
+          "html": "The fallback only becomes visible if the browser paints before it has received and parsed the content, which is more likely on a slow connection or a slow device. In that case, the visitor sees the loading state you designed for the boundary while the rest of its HTML is on the way. React then holds the content back briefly so that boundaries that are ready around the same time <span class=\"pl-s\">[</span>are revealed together<span class=\"pl-s\">]</span><span class=\"pl-s\">(</span><span class=\"pl-corl\">https://react.dev/reference/react/Suspense#caveats</span><span class=\"pl-s\">)</span>, and the fallback stays on screen for a few hundred milliseconds.",
           "kind": "addition",
           "right": 139
         }

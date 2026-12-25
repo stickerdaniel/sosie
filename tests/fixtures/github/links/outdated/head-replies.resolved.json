@@ -57,12 +57,12 @@
           "right": 58
         },
         {
-          "html": "    <span class=\"pl-k\">async</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">prefetch_cells</span><span class=\"pl-kos\">(</span><span class=\"pl-c1\">&amp;</span><span class=\"pl-smi\">self</span><span class=\"pl-kos\">)</span> -&gt; <span class=\"pl-smi\">Result</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">RawVc</span><span class=\"pl-kos\">&gt;&gt;</span> <span class=\"pl-kos\">{</span>",
+          "html": "    <span class=\"pl-k\">async</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">prefetch_cells</span><span class=\"pl-kos\">(</span><span class=\"pl-c1\">&amp;</span><span class=\"pl-smi\">self</span><span class=\"pl-kos\">)</span> -&gt; <span class=\"pl-smi\">Result</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">RawVc</span><span class=\"pl-kos\">&gt;</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
           "kind": "addition",
           "right": 59
         },
         {
-          "html": "        <span class=\"pl-en\">Ok</span><span class=\"pl-kos\">(</span><span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">new</span><span class=\"pl-kos\">())</span>",
+          "html": "        <span class=\"pl-en\">Ok</span><span class=\"pl-kos\">(</span><span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">new</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span>",
           "kind": "addition",
           "right": 60
         }

@@ -213,7 +213,7 @@ const MARKER_X: f32 = 8.0;
 const MARKER_TOP: f32 = 1.0;
 const CODE_SIZE: f32 = 12.0;
 const CODE_TAB: u32 = 4;
-const MARK_RADIUS: f32 = 3.0;
+const MARK_RADIUS: f32 = 0.2 * CODE_SIZE;
 const GROUP_X: f32 = 12.0;
 const GROUP_RIGHT: f32 = 16.0;
 const GROUP_TOP: f32 = 16.0;
@@ -759,8 +759,8 @@ impl Ctx<'_> {
                 p,
                 &[
                     styled("Comment on lines ", muted.clone()),
-                    styled(&a, p.style(12.0, 18.0, 400, ac)),
-                    styled(" to ", muted.clone()),
+                    styled(&format!("{a} "), p.style(12.0, 18.0, 400, ac)),
+                    styled("to ", muted.clone()),
                     styled(&b, p.style(12.0, 18.0, 400, bc)),
                 ],
                 muted,
@@ -860,11 +860,7 @@ impl Ctx<'_> {
                         _ => &muted_num,
                     };
                     let num = p.text(&number, num_style.clone(), num_style.clone())?;
-                    let nx = if row.kind == RowKind::Hunk {
-                        cell + (NUM_WIDTH - num.width) / 2.0
-                    } else {
-                        cell + NUM_WIDTH - NUM_PADDING - num.width
-                    };
+                    let nx = cell + NUM_WIDTH - NUM_PADDING - num.width;
                     p.paint_text(&num, nx, text_top, None);
                 }
                 let marker = match row.kind {
@@ -1583,23 +1579,18 @@ pub fn render_review(
             if opts.linked {
                 under.push(outline(p.rect(rect), chrome.accent));
             }
-            let base = p.snap(top + p.origin);
-            under.push(Item::Polygons {
-                polygons: vec![vec![
-                    [CARET_X - CARET, base + 0.5],
-                    [CARET_X, base - CARET],
-                    [CARET_X + CARET, base + 0.5],
-                ]],
-                color: edge,
-            });
-            under.push(Item::Polygons {
-                polygons: vec![vec![
-                    [CARET_X - CARET + 1.5, base + 1.0],
-                    [CARET_X, base - CARET + 1.5],
-                    [CARET_X + CARET - 1.5, base + 1.0],
-                ]],
-                color: chrome.header,
-            });
+            let base = p.snap(top + p.origin) + 1.0;
+            let triangles = [(base, edge), (base + 2.0, chrome.header)];
+            under.extend(triangles.into_iter().filter(|_| wide).map(|(base, color)| {
+                Item::Polygons {
+                    polygons: vec![vec![
+                        [CARET_X - CARET, base],
+                        [CARET_X, base - CARET],
+                        [CARET_X + CARET, base],
+                    ]],
+                    color,
+                }
+            }));
             y = top + box_h + BOX_BOTTOM;
             Some(BodyGeometry {
                 rect,

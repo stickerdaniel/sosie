@@ -12,7 +12,7 @@ use sosie_core::github::{Instant, Options, Origin, Report, Role};
 use sosie_core::{rasterize, Item, Limits, Radii, Theme};
 
 const DEPTH: usize = 128;
-const MARK_RADIUS: f32 = 3.0;
+const MARK_RADIUS: f32 = 0.2 * 12.0;
 
 fn rows() -> Vec<DiffRow> {
     let long = format!("    let total = {};", "items.len() + ".repeat(30));

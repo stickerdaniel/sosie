@@ -34,13 +34,13 @@
     "path": "src/client.ts",
     "rows": [
       {
-        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">controller</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">AbortController</span><span class=\"pl-kos\">();</span>",
+        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">controller</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">new</span> <span class=\"pl-v\">AbortController</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "context",
         "left": 22,
         "right": 24
       },
       {
-        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(()</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(),</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">);</span>",
+        "html": "  <span class=\"pl-k\">const</span> <span class=\"pl-s1\">timer</span> <span class=\"pl-c1\">=</span> <span class=\"pl-en\">setTimeout</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span> <span class=\"pl-c1\">=&gt;</span> <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">abort</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> <span class=\"pl-s1\">options</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">timeoutMs</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "context",
         "left": 23,
         "right": 25
@@ -52,7 +52,7 @@
         "right": 26
       },
       {
-        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">});</span>",
+        "html": "    <span class=\"pl-k\">const</span> <span class=\"pl-s1\">response</span> <span class=\"pl-c1\">=</span> <span class=\"pl-k\">await</span> <span class=\"pl-en\">fetch</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">url</span><span class=\"pl-kos\">,</span> <span class=\"pl-kos\">{</span> <span class=\"pl-c1\">signal</span>: <span class=\"pl-s1\">controller</span><span class=\"pl-kos\">.</span><span class=\"pl-c1\">signal</span> <span class=\"pl-kos\">}</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "deletion",
         "left": 25
       }

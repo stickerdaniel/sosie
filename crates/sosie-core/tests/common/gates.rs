@@ -5,8 +5,8 @@ pub const POOL_LIMITS: [(&str, f64); 8] = [
     ("borders-fills", 0.00025),
     ("markdown", 0.000075),
     ("comment", 0.000095),
-    ("thread", 0.00035),
-    ("review", 0.00035),
+    ("thread", 0.000085),
+    ("review", 0.000095),
 ];
 pub const CAPTURE_LIMIT: f64 = 0.003;
 pub const TOLERANCE: u8 = 8;

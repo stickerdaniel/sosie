@@ -32,12 +32,12 @@
     },
     "rows": [
       {
-        "html": "    <span class=\"pl-k\">if</span> !error<span class=\"pl-kos\">.</span><span class=\"pl-en\">is_user_failure</span><span class=\"pl-kos\">()</span> <span class=\"pl-kos\">{</span>",
+        "html": "    <span class=\"pl-k\">if</span> !error<span class=\"pl-kos\">.</span><span class=\"pl-en\">is_user_failure</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span> <span class=\"pl-kos\">{</span>",
         "kind": "addition",
         "right": 187
       },
       {
-        "html": "        <span class=\"pl-k\">return</span> <span class=\"pl-en\">Err</span><span class=\"pl-kos\">(</span>error<span class=\"pl-kos\">);</span>",
+        "html": "        <span class=\"pl-k\">return</span> <span class=\"pl-en\">Err</span><span class=\"pl-kos\">(</span>error<span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
         "kind": "addition",
         "right": 188
       }

@@ -50,24 +50,24 @@
       "path": "src/parser.rs",
       "rows": [
         {
-          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> parts = line<span class=\"pl-kos\">.</span><span class=\"pl-en\">split</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">','</span><span class=\"pl-kos\">);</span>",
+          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> parts = line<span class=\"pl-kos\">.</span><span class=\"pl-en\">split</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">','</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "context",
           "left": 9,
           "right": 9
         },
         {
-          "html": "    <span class=\"pl-k\">let</span> name = parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">to_string</span><span class=\"pl-kos\">();</span>",
+          "html": "    <span class=\"pl-k\">let</span> name = parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">to_string</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "context",
           "left": 10,
           "right": 10
         },
         {
-          "html": "    <span class=\"pl-k\">let</span> weight = parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">parse</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">;</span>",
+          "html": "    <span class=\"pl-k\">let</span> weight = parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">parse</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "left": 11
         },
         {
-          "html": "    <span class=\"pl-k\">let</span> weight<span class=\"pl-kos x\">:</span><span class=\"x\"> </span><span class=\"pl-smi x\">u32</span> = parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">parse</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">;</span>",
+          "html": "    <span class=\"pl-k\">let</span> weight<span class=\"pl-kos x\">:</span><span class=\"x\"> </span><span class=\"pl-smi x\">u32</span> = parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">parse</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">;</span>",
           "kind": "addition",
           "right": 11
         }
@@ -75,12 +75,12 @@
       "suggestions": [
         [
           {
-            "html": "    <span class=\"pl-k\">let</span> weight<span class=\"pl-kos x\">:</span><span class=\"x\"> </span><span class=\"pl-smi x\">u32</span><span class=\"x\"> </span>= parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">parse</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">;</span>",
+            "html": "    <span class=\"pl-k\">let</span> weight<span class=\"pl-kos x\">:</span><span class=\"x\"> </span><span class=\"pl-smi x\">u32</span><span class=\"x\"> </span>= parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">parse</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">;</span>",
             "kind": "deletion",
             "number": 11
           },
           {
-            "html": "    <span class=\"pl-k\">let</span> weight<span class=\"x\"> </span>= parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">parse</span><span class=\"pl-kos x\">::&lt;</span><span class=\"pl-smi x\">u32</span><span class=\"pl-kos x\">&gt;</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">()</span>?<span class=\"pl-kos\">;</span>",
+            "html": "    <span class=\"pl-k\">let</span> weight<span class=\"x\"> </span>= parts<span class=\"pl-kos\">.</span><span class=\"pl-en\">next</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">.</span><span class=\"pl-en\">trim</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">parse</span><span class=\"pl-kos x\">::</span><span class=\"pl-kos x\">&lt;</span><span class=\"pl-smi x\">u32</span><span class=\"pl-kos x\">&gt;</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">ok</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span>?<span class=\"pl-kos\">;</span>",
             "kind": "addition",
             "number": 11
           }
@@ -99,12 +99,12 @@
       },
       "rows": [
         {
-          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> out = <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">with_capacity</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">());</span>",
+          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> out = <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">with_capacity</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "addition",
           "right": 45
         },
         {
-          "html": "    out<span class=\"pl-kos\">.</span><span class=\"pl-en\">extend</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">()));</span>",
+          "html": "    out<span class=\"pl-kos\">.</span><span class=\"pl-en\">extend</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "addition",
           "right": 46
         }
@@ -112,17 +112,17 @@
       "suggestions": [
         [
           {
-            "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> out = <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">with_capacity</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">());</span>",
+            "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> out = <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">with_capacity</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "deletion",
             "number": 45
           },
           {
-            "html": "    out<span class=\"pl-kos\">.</span><span class=\"pl-en\">extend</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">()));</span>",
+            "html": "    out<span class=\"pl-kos\">.</span><span class=\"pl-en\">extend</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "deletion",
             "number": 46
           },
           {
-            "html": "    <span class=\"pl-k\">let</span> out<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">String</span><span class=\"pl-kos\">&gt;</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">()).</span><span class=\"pl-en\">collect</span><span class=\"pl-kos\">();</span>",
+            "html": "    <span class=\"pl-k\">let</span> out<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">String</span><span class=\"pl-kos\">&gt;</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">clone</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">collect</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "addition",
             "number": 45
           }
@@ -180,12 +180,12 @@
             "number": 18
           },
           {
-            "html": "        total = total<span class=\"pl-kos\">.</span><span class=\"pl-en\">saturating_add</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">);</span>",
+            "html": "        total = total<span class=\"pl-kos\">.</span><span class=\"pl-en\">saturating_add</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "deletion",
             "number": 19
           },
           {
-            "html": "    <span class=\"pl-k\">let</span> total<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">u32</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">).</span><span class=\"pl-en\">sum</span><span class=\"pl-kos\">();</span>",
+            "html": "    <span class=\"pl-k\">let</span> total<span class=\"pl-kos\">:</span> <span class=\"pl-smi\">u32</span> = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">sum</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "addition",
             "number": 16
           }
@@ -211,12 +211,12 @@
           "right": 30
         },
         {
-          "html": "        map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en x\">clone</span><span class=\"pl-kos\">(),</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">);</span>",
+          "html": "        map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en x\">clone</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "left": 30
         },
         {
-          "html": "        map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en x\">as_str</span><span class=\"pl-kos\">(),</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">);</span>",
+          "html": "        map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en x\">as_str</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "addition",
           "right": 31
         }
@@ -224,17 +224,17 @@
       "suggestions": [
         [
           {
-            "html": "        map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">(),</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">);</span>",
+            "html": "        map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "deletion",
             "number": 31
           },
           {
-            "html": "        <span class=\"pl-k x\">let</span><span class=\"x\"> previous = </span>map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">(),</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">);</span>",
+            "html": "        <span class=\"pl-k x\">let</span><span class=\"x\"> previous = </span>map<span class=\"pl-kos\">.</span><span class=\"pl-en\">insert</span><span class=\"pl-kos\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "addition",
             "number": 31
           },
           {
-            "html": "        <span class=\"pl-en\">debug_assert!</span><span class=\"pl-kos\">(</span>previous<span class=\"pl-kos\">.</span>is_none<span class=\"pl-kos\">());</span>",
+            "html": "        <span class=\"pl-en\">debug_assert</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span>previous<span class=\"pl-kos\">.</span>is_none<span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
             "kind": "addition",
             "number": 32
           }
@@ -249,17 +249,17 @@
       "path": "src/parser.rs",
       "rows": [
         {
-          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">index_by_name</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">])</span> -&gt; <span class=\"pl-smi\">HashMap</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi x\">String</span><span class=\"pl-kos\">,</span> <span class=\"pl-smi\">u32</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
+          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">index_by_name</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">]</span><span class=\"pl-kos\">)</span> -&gt; <span class=\"pl-smi\">HashMap</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi x\">String</span><span class=\"pl-kos\">,</span> <span class=\"pl-smi\">u32</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
           "kind": "deletion",
           "left": 27
         },
         {
-          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">index_by_name</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">])</span> -&gt; <span class=\"pl-smi\">HashMap</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-c1 x\">&amp;</span><span class=\"pl-smi x\">str</span><span class=\"pl-kos\">,</span> <span class=\"pl-smi\">u32</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
+          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">index_by_name</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">]</span><span class=\"pl-kos\">)</span> -&gt; <span class=\"pl-smi\">HashMap</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-c1 x\">&amp;</span><span class=\"pl-smi x\">str</span><span class=\"pl-kos\">,</span> <span class=\"pl-smi\">u32</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
           "kind": "addition",
           "right": 27
         },
         {
-          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> map = <span class=\"pl-smi\">HashMap</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">new</span><span class=\"pl-kos\">();</span>",
+          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> map = <span class=\"pl-smi\">HashMap</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">new</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "context",
           "left": 28,
           "right": 28
@@ -300,12 +300,12 @@
           "right": 36
         },
         {
-          "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+          "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
           "kind": "deletion",
           "left": 36
         },
         {
-          "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}</span><span class=\"pl-s x\"> units</span><span class=\"pl-s\">&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+          "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}</span><span class=\"pl-s x\"> units</span><span class=\"pl-s\">&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
           "kind": "addition",
           "right": 37
         }
@@ -313,12 +313,12 @@
       "suggestions": [
         [
           {
-            "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+            "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
             "kind": "deletion",
             "number": 37
           },
           {
-            "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+            "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
             "kind": "addition",
             "number": 37
           }
@@ -339,18 +339,18 @@
           "right": 39
         },
         {
-          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">lightest</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">])</span> -&gt; <span class=\"pl-smi\">Option</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-c1\">&amp;</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
+          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">lightest</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">]</span><span class=\"pl-kos\">)</span> -&gt; <span class=\"pl-smi\">Option</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-c1\">&amp;</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
           "kind": "context",
           "left": 39,
           "right": 40
         },
         {
-          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
+          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
           "kind": "deletion",
           "left": 40
         },
         {
-          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">filter</span><span class=\"pl-kos x\">(</span><span class=\"x\">|item| item</span><span class=\"pl-kos x\">.</span><span class=\"pl-c1 x\">weight</span><span class=\"x\"> &gt; </span><span class=\"pl-c1 x\">0</span><span class=\"pl-kos x\">)</span>",
+          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">filter</span><span class=\"pl-kos x\">(</span><span class=\"x\">|item| item</span><span class=\"pl-kos x\">.</span><span class=\"pl-c1 x\">weight</span><span class=\"x\"> &gt; </span><span class=\"pl-c1 x\">0</span><span class=\"pl-kos x\">)</span>",
           "kind": "addition",
           "right": 41
         }
@@ -358,12 +358,12 @@
       "suggestions": [
         [
           {
-            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">).</span><span class=\"pl-en\">filter</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span> &gt; <span class=\"pl-c1\">0</span><span class=\"pl-kos\">)</span>",
+            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">filter</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span> &gt; <span class=\"pl-c1\">0</span><span class=\"pl-kos\">)</span>",
             "kind": "deletion",
             "number": 41
           },
           {
-            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">).</span><span class=\"pl-en\">filter</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span> &gt; <span class=\"pl-c1\">0</span><span class=\"pl-kos\">)</span>",
+            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">min_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">filter</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span> &gt; <span class=\"pl-c1\">0</span><span class=\"pl-kos\">)</span>",
             "kind": "addition",
             "number": 41
           }
@@ -384,13 +384,13 @@
           "right": 43
         },
         {
-          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">names</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">])</span> -&gt; <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">String</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
+          "html": "<span class=\"pl-k\">pub</span> <span class=\"pl-k\">fn</span> <span class=\"pl-en\">names</span><span class=\"pl-kos\">(</span><span class=\"pl-s1\">items</span><span class=\"pl-kos\">:</span> <span class=\"pl-c1\">&amp;</span><span class=\"pl-kos\">[</span><span class=\"pl-smi\">Item</span><span class=\"pl-kos\">]</span><span class=\"pl-kos\">)</span> -&gt; <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">&lt;</span><span class=\"pl-smi\">String</span><span class=\"pl-kos\">&gt;</span> <span class=\"pl-kos\">{</span>",
           "kind": "context",
           "left": 43,
           "right": 44
         },
         {
-          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> out = <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">new</span><span class=\"pl-kos\">();</span>",
+          "html": "    <span class=\"pl-k\">let</span> <span class=\"pl-k\">mut</span> out = <span class=\"pl-smi\">Vec</span><span class=\"pl-kos\">::</span><span class=\"pl-en\">new</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "deletion",
           "left": 44
         },
@@ -408,7 +408,7 @@
             "number": 45
           },
           {
-            "html": "    <span class=\"pl-k\">for</span> item <span class=\"pl-k\">in</span> items<span class=\"pl-kos x\">.</span><span class=\"pl-en x\">iter</span><span class=\"pl-kos x\">()</span> <span class=\"pl-kos\">{</span>",
+            "html": "    <span class=\"pl-k\">for</span> item <span class=\"pl-k\">in</span> items<span class=\"pl-kos x\">.</span><span class=\"pl-en x\">iter</span><span class=\"pl-kos x\">(</span><span class=\"pl-kos x\">)</span> <span class=\"pl-kos\">{</span>",
             "kind": "addition",
             "number": 45
           }
@@ -427,7 +427,7 @@
           "kind": "hunk"
         },
         {
-          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
+          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
           "kind": "context",
           "left": 24,
           "right": 24
@@ -436,12 +436,12 @@
       "suggestions": [
         [
           {
-            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
+            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
             "kind": "deletion",
             "number": 24
           },
           {
-            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| <span class=\"pl-kos x\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos x\">,</span><span class=\"x\"> item</span><span class=\"pl-kos x\">.</span><span class=\"pl-c1 x\">name</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">len</span><span class=\"pl-kos x\">())</span><span class=\"pl-kos\">)</span>",
+            "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| <span class=\"pl-kos x\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos x\">,</span><span class=\"x\"> item</span><span class=\"pl-kos x\">.</span><span class=\"pl-c1 x\">name</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">len</span><span class=\"pl-kos x\">(</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos\">)</span>",
             "kind": "addition",
             "number": 24
           }
@@ -456,24 +456,24 @@
       "path": "src/parser.rs",
       "rows": [
         {
-          "html": "    <span class=\"pl-k\">let</span> count = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">();</span>",
+          "html": "    <span class=\"pl-k\">let</span> count = items<span class=\"pl-kos\">.</span><span class=\"pl-en\">len</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "context",
           "left": 52,
           "right": 51
         },
         {
-          "html": "    <span class=\"pl-k\">let</span> total = <span class=\"pl-en\">total_weight</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">);</span>",
+          "html": "    <span class=\"pl-k\">let</span> total = <span class=\"pl-en\">total_weight</span><span class=\"pl-kos\">(</span>items<span class=\"pl-kos\">)</span><span class=\"pl-kos\">;</span>",
           "kind": "context",
           "left": 53,
           "right": 52
         },
         {
-          "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\">, </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">&quot;</span><span class=\"pl-kos\">)</span>",
+          "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\">, </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">&quot;</span><span class=\"pl-kos\">)</span>",
           "kind": "deletion",
           "left": 54
         },
         {
-          "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\"> weigh </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos x\">).</span><span class=\"x\">map_or</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;none&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> |item| item</span><span class=\"pl-kos x\">.</span><span class=\"x\">name</span><span class=\"pl-kos x\">.</span><span class=\"x\">as_str</span><span class=\"pl-kos x\">())</span><span class=\"pl-kos\">)</span>",
+          "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items</span><span class=\"pl-s x\"> weigh </span><span class=\"pl-s\">{total} in total</span><span class=\"pl-s x\">, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos x\">.</span><span class=\"x\">map_or</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;none&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> |item| item</span><span class=\"pl-kos x\">.</span><span class=\"x\">name</span><span class=\"pl-kos x\">.</span><span class=\"x\">as_str</span><span class=\"pl-kos x\">(</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos\">)</span>",
           "kind": "addition",
           "right": 53
         }
@@ -481,17 +481,17 @@
       "suggestions": [
         [
           {
-            "html": "    <span class=\"pl-en x\">format!</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;{count} items weigh {total} in total, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">).</span>map_or<span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">.</span>as_str<span class=\"pl-kos\">())</span><span class=\"pl-kos x\">)</span>",
+            "html": "    <span class=\"pl-en x\">format</span><span class=\"pl-en x\">!</span><span class=\"pl-kos x\">(</span><span class=\"pl-s x\">&quot;{count} items weigh {total} in total, the heaviest is {}&quot;</span><span class=\"pl-kos x\">,</span><span class=\"x\"> heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span>map_or<span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">.</span>as_str<span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos x\">)</span>",
             "kind": "deletion",
             "number": 53
           },
           {
-            "html": "    <span class=\"pl-k x\">let</span><span class=\"x\"> heaviest = </span><span class=\"pl-en x\">heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">).</span><span class=\"pl-en\">map_or</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">())</span><span class=\"pl-kos x\">;</span>",
+            "html": "    <span class=\"pl-k x\">let</span><span class=\"x\"> heaviest = </span><span class=\"pl-en x\">heaviest</span><span class=\"pl-kos x\">(</span><span class=\"x\">items</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">map_or</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;none&quot;</span><span class=\"pl-kos\">,</span> |item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">name</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">as_str</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">)</span><span class=\"pl-kos x\">;</span>",
             "kind": "addition",
             "number": 53
           },
           {
-            "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items weigh {total} in total, the heaviest is {heaviest}&quot;</span><span class=\"pl-kos\">)</span>",
+            "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{count} items weigh {total} in total, the heaviest is {heaviest}&quot;</span><span class=\"pl-kos\">)</span>",
             "kind": "addition",
             "number": 54
           }

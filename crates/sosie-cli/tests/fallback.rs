@@ -44,8 +44,8 @@ fn markdown(html: &str) -> Value {
     json!({ "kind": "markdown", "body": { "html": html, "origin": "markdown-endpoint" } })
 }
 
-fn sample_output() -> String {
-    fixture("markdown/f14-samp.json")["bodyHtml"]
+fn inline_math() -> String {
+    fixture("markdown/f07-math-inline.json")["bodyHtml"]
         .as_str()
         .unwrap()
         .to_string()
@@ -106,7 +106,7 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
     assert_eq!(clean.status.code(), Some(0), "{}", text(&clean.stderr));
     assert_eq!(text(&clean.stderr), "");
 
-    let lossy = markdown(&sample_output());
+    let lossy = markdown(&inline_math());
     for format in ["png", "webp"] {
         let out = render(&dir, &lossy, &["--format", format]);
         assert_eq!(
@@ -121,7 +121,7 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
         );
         assert!(
             text(&out.stderr)
-                .contains("sosie: warning: unsupported-element: samp (loss, render)\n"),
+                .contains("sosie: warning: unsupported-element: math-renderer (loss, render)\n"),
             "{}",
             text(&out.stderr)
         );
@@ -151,7 +151,7 @@ fn render_exits_3_with_both_images_when_content_was_simplified() {
 
     let allowed = render(&dir, &lossy, &["--allow-fallback"]);
     assert_eq!(allowed.status.code(), Some(0), "{}", text(&allowed.stderr));
-    assert!(text(&allowed.stderr).contains("unsupported-element: samp (loss, render)"));
+    assert!(text(&allowed.stderr).contains("unsupported-element: math-renderer (loss, render)"));
 }
 
 #[test]
@@ -374,6 +374,8 @@ fn render_draws_code_in_emphasis_italic() {
             format!("<em><strong>{code}</strong></em>"),
             format!("<strong>{code}</strong>"),
         ),
+        (format!("<var>{code}</var>"), code.to_string()),
+        ("<em><samp>ok</samp></em>".into(), "<samp>ok</samp>".into()),
     ] {
         assert_ne!(image(&italic), image(&upright), "{italic}");
     }
@@ -382,7 +384,7 @@ fn render_draws_code_in_emphasis_italic() {
 #[test]
 fn a_set_e_script_can_handle_status_3() {
     let dir = scratch("set-e");
-    write(&dir, "in.json", &markdown(&sample_output()));
+    write(&dir, "in.json", &markdown(&inline_math()));
     let script = r#"set -e
 status=0
 "$SOSIE" render in.json out || status=$?
@@ -597,14 +599,15 @@ fn every_recorded_resolved_fixture_parses() {
 fn one_warning_from_both_origins_is_listed_twice() {
     let dir = scratch("origins");
     let mut input = review_comment();
-    input["thread"]["body"]["html"] = Value::String(sample_output());
-    input["resolve"]["warnings"] = json!([{ "code": "unsupported-element", "element": "samp" }]);
+    input["thread"]["body"]["html"] = Value::String(inline_math());
+    input["resolve"]["warnings"] =
+        json!([{ "code": "unsupported-element", "element": "math-renderer" }]);
     let records = explain(&dir, &input);
     for origin in ["resolve", "render"] {
         assert_eq!(
             records
                 .iter()
-                .filter(|r| **r == record("unsupported-element", "samp", "loss", origin))
+                .filter(|r| **r == record("unsupported-element", "math-renderer", "loss", origin))
                 .count(),
             1,
             "{origin}: {records:?}"
@@ -615,7 +618,7 @@ fn one_warning_from_both_origins_is_listed_twice() {
     assert_eq!(
         text(&out.stderr)
             .lines()
-            .filter(|l| l.starts_with("sosie: warning: unsupported-element: samp (loss, "))
+            .filter(|l| l.starts_with("sosie: warning: unsupported-element: math-renderer (loss, "))
             .count(),
         2,
         "{}",

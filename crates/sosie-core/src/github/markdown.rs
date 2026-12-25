@@ -3657,6 +3657,8 @@ impl<'a> Engine<'a> {
                 | "s"
                 | "strike"
                 | "ins"
+                | "samp"
+                | "var"
                 | "code"
                 | "tt"
                 | "a"
@@ -3670,7 +3672,11 @@ impl<'a> Engine<'a> {
         }
         match name {
             "strong" | "b" => c.weight = rules::STRONG_WEIGHT,
-            "em" | "i" => c.italic = true,
+            "em" | "i" | "var" => c.italic = true,
+            "samp" => {
+                c.font = Font::Mono;
+                c.size = ctx.size * rules::CODE_SIZE;
+            }
             "del" | "s" | "strike" => c.decorations.strike = Some(self.line(ctx)),
             "ins" => {
                 c.decorations.inserted = Some(Underline {

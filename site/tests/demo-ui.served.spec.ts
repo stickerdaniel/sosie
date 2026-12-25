@@ -1822,7 +1822,7 @@ test.describe("reveal", () => {
     await page.setViewportSize({ width: 320, height: 810 });
     await open(page, mock);
     const paragraphs = Array.from({ length: 28 }, (_, i) => `<p dir="auto">Paragraph ${i + 1} of the comment.</p>`).join("");
-    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${paragraphs}${IMAGE_HTML}<p><var>x</var></p>`))));
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${paragraphs}${IMAGE_HTML}<p><math-renderer class="js-inline-math" style="display: inline-block">$x$</math-renderer></p>`))));
     await enter(page, linkOf(COMMENT));
     const items = page.locator('[data-demo-banner="warnings"] li');
     await expect(items).toHaveCount(2, RENDERED);

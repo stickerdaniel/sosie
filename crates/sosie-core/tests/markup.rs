@@ -782,13 +782,13 @@ fn dispatch_and_review_are_independent_facts() {
             vec![WarningCode::UnknownElement],
         ),
         (
-            r#"<p dir="auto"><samp>x</samp></p>"#,
-            "samp",
+            r#"<p dir="auto"><math-renderer class="js-inline-math" style="display: inline-block" data-run-id="1">$x$</math-renderer></p>"#,
+            "math-renderer.js-inline-math",
             Dispatch::Fallback(WarningCode::UnsupportedElement),
             vec![],
         ),
         (
-            r#"<details><summary>s</summary><p dir="auto"><samp>x</samp> <x-widget>y</x-widget></p></details>"#,
+            r#"<details><summary>s</summary><p dir="auto"><math-renderer class="js-inline-math" style="display: inline-block" data-run-id="1">$x$</math-renderer> <x-widget>y</x-widget></p></details>"#,
             "x-widget",
             Dispatch::Hidden,
             vec![],

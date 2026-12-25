@@ -26,8 +26,8 @@ use std::time::Duration;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 119;
-const FALLBACK_FIXTURES: usize = 5;
+const PARITY_FIXTURES: usize = 121;
+const FALLBACK_FIXTURES: usize = 3;
 const CHECKBOX_PAINT: f64 = 0.05;
 const MIN_CHECKBOXES: usize = 200;
 const EMOJI_PAINT: f64 = 0.0;
@@ -210,7 +210,7 @@ fn normalize(s: &str) -> String {
 }
 
 #[test]
-fn fixture_suites_hold_119_parity_and_5_fallback_bodies() {
+fn fixture_suites_hold_121_parity_and_3_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -2508,6 +2508,11 @@ fn the_line_of_inserted_text_stays_straight_under_sub_and_sup() {
 }
 
 #[test]
+fn sample_text_and_variables_sit_where_github_draws_them() {
+    sits_where_github_draws_it("sample-text");
+}
+
+#[test]
 fn video_panels_sit_where_github_draws_them() {
     sits_where_github_draws_it("video-panels");
 }
@@ -3299,11 +3304,11 @@ fn unsupported_elements_inside_pre_and_flattened_blocks_warn() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);
     for body in [
-        "<pre><code><samp>x</samp></code></pre>",
-        "<p><strong><div><samp>x</samp></div></strong></p>",
+        "<pre><code><bdi>x</bdi></code></pre>",
+        "<p><strong><div><bdi>x</bdi></div></strong></p>",
     ] {
         let out = render_markdown(&fonts, body, &opts).unwrap();
-        assert!(warned(&out).contains(&"samp"), "{body}: {:?}", warned(&out));
+        assert!(warned(&out).contains(&"bdi"), "{body}: {:?}", warned(&out));
     }
 }
 
@@ -4318,7 +4323,7 @@ fn content_in_a_closed_panel_is_no_loss() {
     let fonts = all_fonts();
     let panel = |open: &str| {
         format!(
-            r#"<details{open}><summary>Keys</summary><p dir="auto">Press <samp>Ctrl</samp> <a href="https://example.com/a.png"><img src="https://example.com/a.png" alt="a"></a></p></details>"#
+            r#"<details{open}><summary>Math</summary><p dir="auto"><math-renderer class="js-inline-math" style="display: inline-block" data-run-id="1">$x$</math-renderer> <a href="https://example.com/a.png"><img src="https://example.com/a.png" alt="a"></a></p></details>"#
         )
     };
     let lost = |html: &str| -> BTreeSet<(WarningCode, String)> {
@@ -4335,7 +4340,7 @@ fn content_in_a_closed_panel_is_no_loss() {
     assert_eq!(
         lost(&panel(r#" open="""#)),
         BTreeSet::from([
-            (WarningCode::UnsupportedElement, "samp".to_string()),
+            (WarningCode::UnsupportedElement, "math-renderer".to_string()),
             (WarningCode::MissingMedia, "img".to_string()),
         ])
     );

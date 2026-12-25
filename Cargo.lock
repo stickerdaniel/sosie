@@ -828,6 +828,7 @@ version = "0.6.0"
 dependencies = [
  "base64 0.22.1",
  "cpu-time",
+ "fdeflate",
  "gif",
  "harfrust",
  "html5ever",

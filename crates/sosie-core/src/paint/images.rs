@@ -1,3 +1,4 @@
+use super::profile::{Pixels, Profile};
 use super::rows::{collect, packed, Halved, Rows, Scaled, Whole};
 use crate::limits::{LimitError, Limits};
 use std::fmt;
@@ -110,6 +111,8 @@ type JpegHeader<'b> = (JpegDecoder<Cursor<&'b [u8]>>, u32, u32);
 pub(crate) struct MediaInfo {
     pub size: (u32, u32),
     pub cost: u64,
+    pub profile_work: u64,
+    pub unread_profile: bool,
 }
 
 pub fn media_cost(bytes: &[u8], limits: &Limits) -> Result<u64, ImageError> {
@@ -119,25 +122,34 @@ pub fn media_cost(bytes: &[u8], limits: &Limits) -> Result<u64, ImageError> {
 pub(crate) fn media_info(bytes: &[u8], limits: &Limits) -> Result<MediaInfo, ImageError> {
     let limits = limits.media();
     limits.image_bytes(bytes.len())?;
+    let mut profile = (Profile::Srgb, 0);
     let (size, cost) = if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
         let (_, (width, height, _, _, fw, fh)) = gif_header(bytes, &limits)?;
         let pixels = u64::from(width) * u64::from(height) + fw as u64 * fh as u64;
         ((width, height), pixels * 4)
     } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        let decoder = webp::WebPDecoder::new(Cursor::new(bytes))
+        let mut decoder = webp::WebPDecoder::new(Cursor::new(bytes))
             .map_err(|e| ImageError::Corrupt(e.to_string()))?;
         let (width, height) = decoder.dimensions();
+        profile = webp_profile(&mut decoder);
         ((width, height), limits.image_size(width, height)?)
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         let plan = png_plan(bytes, &limits)?;
+        profile = plan.profile();
         ((plan.width, plan.height), plan.rgba)
     } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-        let (_, width, height) = jpeg_header(bytes, &limits)?;
+        let (decoder, width, height) = jpeg_header(bytes, &limits)?;
+        profile = jpeg_profile(&decoder);
         ((width, height), limits.image_size(width, height)?)
     } else {
         return Err(ImageError::Unsupported);
     };
-    Ok(MediaInfo { size, cost })
+    Ok(MediaInfo {
+        size,
+        cost,
+        profile_work: profile.1,
+        unread_profile: profile.0.is_unread(),
+    })
 }
 
 fn gif_corrupt(e: gif::DecodingError) -> ImageError {
@@ -191,6 +203,13 @@ fn gif_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
     Ok((width, height, canvas))
 }
 
+fn webp_profile(decoder: &mut webp::WebPDecoder<Cursor<&[u8]>>) -> (Profile, u64) {
+    match decoder.icc_profile() {
+        Ok(Some(icc)) => Profile::new(&icc, Pixels::Rgb),
+        _ => (Profile::Srgb, 0),
+    }
+}
+
 fn webp_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
     let corrupt = |e: webp::DecodingError| ImageError::Corrupt(e.to_string());
     let mut decoder = webp::WebPDecoder::new(Cursor::new(bytes)).map_err(corrupt)?;
@@ -202,10 +221,14 @@ fn webp_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), Image
         .ok_or(ImageError::Limit(LimitError::ImageSize { width, height }))?;
     let mut buf = vec![0u8; size];
     decoder.read_image(&mut buf).map_err(corrupt)?;
+    let (profile, _) = webp_profile(&mut decoder);
     if decoder.has_alpha() {
+        profile.convert(&mut buf);
         return Ok((width, height, buf));
     }
-    Ok((width, height, opaque(&buf)))
+    let mut out = opaque(&buf);
+    profile.convert(&mut out);
+    Ok((width, height, out))
 }
 
 fn opaque(rgb: &[u8]) -> Vec<u8> {
@@ -224,14 +247,26 @@ fn png_working_bytes(row: u64) -> u64 {
     2 * (shift_back + 3 * row + 64 * KIB) + row
 }
 
-struct PngPlan {
+struct PngPlan<'b> {
     width: u32,
     height: u32,
     rgba: u64,
     reserved: u64,
+    gray: bool,
+    profile: Option<&'b [u8]>,
 }
 
-fn png_plan(bytes: &[u8], limits: &Limits) -> Result<PngPlan, ImageError> {
+impl PngPlan<'_> {
+    fn profile(&self) -> (Profile, u64) {
+        match self.profile {
+            Some(chunk) if self.gray => Profile::compressed(chunk, Pixels::Gray),
+            Some(chunk) => Profile::compressed(chunk, Pixels::Rgb),
+            None => (Profile::Srgb, 0),
+        }
+    }
+}
+
+fn png_plan<'b>(bytes: &'b [u8], limits: &Limits) -> Result<PngPlan<'b>, ImageError> {
     let truncated = || ImageError::Corrupt("PNG chunk runs past the end".to_string());
     let be = |at: usize| -> Result<u32, ImageError> {
         let b = bytes.get(at..at + 4).ok_or_else(truncated)?;
@@ -239,6 +274,7 @@ fn png_plan(bytes: &[u8], limits: &Limits) -> Result<PngPlan, ImageError> {
     };
     let mut at = 8;
     let mut header: Option<(u32, u32, u64)> = None;
+    let (mut gray, mut profile, mut pixels) = (false, None, false);
     let mut retained: u64 = 0;
     loop {
         let len = be(at)? as usize;
@@ -258,14 +294,20 @@ fn png_plan(bytes: &[u8], limits: &Limits) -> Result<PngPlan, ImageError> {
                     6 => 4,
                     other => return Err(ImageError::Corrupt(format!("PNG color type {other}"))),
                 };
+                gray = matches!(data[9], 0 | 4);
                 let (width, height) = (be(at + 8)?, be(at + 12)?);
                 let bits = u64::from(width) * channels * u64::from(data[8]);
                 header = Some((width, height, 1 + bits.div_ceil(8)));
             }
             (_, None) => return Err(ImageError::Corrupt("PNG without IHDR first".to_string())),
             (b"IEND", Some(_)) => break,
-            (b"IDAT", Some(_)) => {}
-            (_, Some(_)) => retained += len as u64,
+            (b"IDAT", Some(_)) => pixels = true,
+            (_, Some(_)) => {
+                if kind == b"iCCP" && !pixels && profile.is_none() {
+                    profile = Some(data);
+                }
+                retained += len as u64;
+            }
         }
         at = end;
     }
@@ -282,6 +324,8 @@ fn png_plan(bytes: &[u8], limits: &Limits) -> Result<PngPlan, ImageError> {
         height,
         rgba,
         reserved,
+        gray,
+        profile,
     })
 }
 
@@ -290,7 +334,7 @@ type PngReader<'b> = png::Reader<Cursor<&'b [u8]>>;
 fn png_reader<'b>(
     bytes: &'b [u8],
     limits: &Limits,
-) -> Result<(PngReader<'b>, PngPlan, u64), ImageError> {
+) -> Result<(PngReader<'b>, PngPlan<'b>, u64), ImageError> {
     let plan = png_plan(bytes, limits)?;
     let rest = limits
         .max_decoded_bytes
@@ -351,11 +395,13 @@ fn png_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageE
         .map_err(|e| png_error(e, rest))?;
     drop(reader);
     let channels = channels(info.color_type)?;
+    let (profile, _) = plan.profile();
     let stride = info.width as usize * 4;
     let mut rgba = vec![0; stride * info.height as usize];
     let rows = buf.chunks_exact(info.line_size);
     for (out, row) in rgba.chunks_exact_mut(stride).zip(rows) {
         rgba_row(&row[..info.width as usize * channels], channels, out);
+        profile.convert(out);
     }
     Ok((info.width, info.height, rgba))
 }
@@ -364,6 +410,7 @@ struct PngRows<'b> {
     reader: PngReader<'b>,
     size: (u32, u32),
     channels: usize,
+    profile: Profile,
     left: u32,
     budget: u64,
 }
@@ -378,6 +425,7 @@ fn png_rows<'b>(bytes: &'b [u8], limits: &Limits) -> Result<Option<PngRows<'b>>,
     }
     Ok(Some(PngRows {
         channels: channels(reader.output_color_type().0)?,
+        profile: plan.profile().0,
         reader,
         size: (plan.width, plan.height),
         left: plan.height,
@@ -395,6 +443,7 @@ impl Rows for PngRows<'_> {
         let read = self.reader.next_row().map_err(|e| png_error(e, budget))?;
         if let Some(row) = read {
             rgba_row(row.data(), self.channels, out);
+            self.profile.convert(out);
             premultiply(out);
         }
         self.left = self.left.saturating_sub(1);
@@ -433,8 +482,21 @@ fn jpeg_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<JpegHeader<'b>, I
     Ok((decoder, width, height))
 }
 
+fn jpeg_profile(decoder: &JpegDecoder<Cursor<&[u8]>>) -> (Profile, u64) {
+    let pixels = match decoder.input_colorspace() {
+        Some(ColorSpace::Luma) => Pixels::Gray,
+        Some(ColorSpace::CMYK | ColorSpace::YCCK) => Pixels::Cmyk,
+        _ => Pixels::Rgb,
+    };
+    match decoder.icc_profile() {
+        Some(icc) => Profile::new(&icc, pixels),
+        None => (Profile::Srgb, 0),
+    }
+}
+
 fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
     let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
+    let (profile, _) = jpeg_profile(&decoder);
     let input = decoder.input_colorspace();
     let inks = matches!(input, Some(ColorSpace::CMYK | ColorSpace::YCCK));
     if inks {
@@ -451,6 +513,7 @@ fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), Image
             rgba.len()
         )));
     }
+    profile.convert(&mut rgba);
     Ok((width, height, rgba))
 }
 

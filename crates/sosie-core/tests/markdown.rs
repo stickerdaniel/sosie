@@ -2150,6 +2150,11 @@ fn cells_with_sizes_sit_where_github_draws_them() {
 }
 
 #[test]
+fn columns_are_as_wide_as_on_github() {
+    sits_where_github_draws_it("column-rounding");
+}
+
+#[test]
 fn a_cell_width_grows_with_the_font_scale_and_stays_in_the_body() {
     let fonts = all_fonts();
     for (width, cells, font_scale, table) in [

@@ -5190,7 +5190,7 @@ fn clip_fill(item: Item, clip: Rect) -> Item {
 }
 
 fn widest(laid: &TextLayout) -> f32 {
-    laid.lines.iter().map(|l| l.advance).fold(0.0, f32::max)
+    laid.lines.iter().map(|l| l.least).fold(0.0, f32::max)
 }
 
 struct InlineHeading {

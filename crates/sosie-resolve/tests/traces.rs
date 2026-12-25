@@ -3,7 +3,7 @@ use base64::Engine;
 use serde_json::{json, Map, Value};
 use sosie_core::github::Instant;
 use sosie_core::{Limits, Pack};
-use sosie_resolve::media::{redact, redact_html};
+use sosie_resolve::media::redact_html;
 use sosie_resolve::{
     resolve_any, resolve_url, Accept, Answer, AnySpec, Clock, Fetch, FetchError, Method, NoCache,
     Rate, Request, ResolveError, Resolved, Response, Target,
@@ -82,7 +82,7 @@ fn body(bytes: &[u8]) -> Value {
 fn exchange(request: &Request, response: &Response) -> Value {
     json!({
         "method": method(request.method),
-        "url": redact(&request.url),
+        "url": redact_html(&request.url),
         "accept": request.accept.media_type(),
         "requestBody": request.body.as_deref().map(|b| String::from_utf8(b.to_vec()).unwrap()),
         "status": response.status,

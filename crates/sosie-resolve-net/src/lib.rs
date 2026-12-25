@@ -504,6 +504,7 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, ErrorKind, Write};
     use std::net::{TcpListener, TcpStream};
+    use ureq::unversioned::transport::{Buffers, LazyBuffers};
 
     #[test]
     fn private_and_local_addresses_are_refused() {
@@ -674,9 +675,220 @@ mod tests {
             seen,
             [("https://camo.githubusercontent.com/a".to_string(), None)]
         );
-        let (avatar, seen) = run("https://avatars.githubusercontent.com/u/1");
-        assert_eq!(avatar.unwrap(), 200);
-        assert!(seen.iter().all(|(_, token)| token.is_none()), "{seen:?}");
+        for url in IMAGES {
+            let (image, seen) = run(url);
+            assert_eq!(image.unwrap_err().code, "fetch-refused", "{url}");
+            assert_eq!(seen, [(url.to_string(), None)]);
+        }
+    }
+
+    const IMAGES: [&str; 8] = [
+        "https://github.com/o/r/actions/workflows/ci.yml/badge.svg",
+        "https://github.com/o/r/raw/main/a.png",
+        "https://raw.githubusercontent.com/o/r/main/a.png",
+        "https://avatars.githubusercontent.com/u/1",
+        "https://avatars0.githubusercontent.com/u/1",
+        "https://avatars1.githubusercontent.com/u/1",
+        "https://avatars2.githubusercontent.com/u/1",
+        "https://avatars3.githubusercontent.com/u/1",
+    ];
+
+    fn get(url: &str) -> Request {
+        Request {
+            method: Method::Get,
+            url: url.to_string(),
+            body: None,
+            accept: Accept::Any,
+        }
+    }
+
+    #[test]
+    fn an_image_redirect_ends_at_a_login_page_and_at_every_other_path() {
+        let raw = "https://github.com/o/r/raw/main/a.png";
+        for (location, allowed) in [
+            ("https://raw.githubusercontent.com/o/r/main/a.png", true),
+            ("/o/renamed/raw/main/a.png", true),
+            ("https://github.com/login?return_to=%2Fo%2Fr", false),
+            ("/o/r/raw/main/../../../settings", false),
+            (
+                "https://media.githubusercontent.com/media/o/r/main/a.png",
+                false,
+            ),
+            ("https://api.github.com/user", false),
+            ("http://raw.githubusercontent.com/o/r/main/a.png", false),
+        ] {
+            let (out, seen) = hops_of(&get(raw), vec![(302, Some(location)), (200, None)]);
+            assert_eq!(out.is_ok(), allowed, "{location}");
+            assert_eq!(seen.len(), 1 + usize::from(allowed), "{location}");
+            assert!(seen.iter().all(|(_, token, _)| token.is_none()));
+        }
+        for (last, sent) in [(raw, 4), ("https://api.github.com/user", 3)] {
+            let answers = vec![
+                (302, Some(raw)),
+                (302, Some(raw)),
+                (302, Some(last)),
+                (200, None),
+            ];
+            let (out, seen) = hops_of(&get(raw), answers);
+            assert_eq!((out.is_ok(), seen.len()), (sent == 4, sent), "{last}");
+        }
+    }
+
+    #[test]
+    fn no_error_names_the_query_of_an_image_address() {
+        let secret = "SYNTHETIC4RAW";
+        let signed = format!("https://raw.githubusercontent.com/o/r/main/a.png?token={secret}");
+        let raw = "https://github.com/o/r/raw/main/a.png";
+        let outside = format!("https://outside.example/a.png?token={secret}");
+        let plain = signed.replace("https", "http");
+        let loops = vec![(302, Some(signed.as_str())); MAX_REDIRECTS + 1];
+        for (start, answers) in [
+            (raw, vec![(302, Some(signed.as_str())), (302, None)]),
+            (
+                raw,
+                vec![(302, Some(signed.as_str())), (302, Some("?token=x"))],
+            ),
+            (raw, vec![(302, Some(outside.as_str()))]),
+            (raw, vec![(302, Some(plain.as_str()))]),
+            (raw, loops.clone()),
+            (&signed, vec![(302, None)]),
+            (&signed, vec![(302, Some(outside.as_str()))]),
+            (&signed, loops),
+        ] {
+            let (out, _) = hops_of(&get(start), answers);
+            let err = out.unwrap_err();
+            assert!(err.reason.contains("a.png"), "{err}");
+            assert!(!err.reason.contains("token"), "{err}");
+        }
+        let late = follow(&get(&signed), None, Instant::now(), |_| unreachable!()).unwrap_err();
+        let closed = Wire::closed()
+            .net(Net::new(None, Vec::new()))
+            .fetch(&get(&signed))
+            .unwrap_err();
+        for err in [late, closed] {
+            assert!(err.reason.contains("a.png"), "{err}");
+            assert!(!err.reason.contains(secret), "{err}");
+        }
+    }
+
+    #[derive(Clone, Debug, Default)]
+    struct Wire {
+        heads: Arc<Mutex<Vec<String>>>,
+        closed: bool,
+    }
+
+    #[derive(Debug)]
+    struct Line {
+        wire: Wire,
+        buffers: LazyBuffers,
+    }
+
+    impl Transport for Line {
+        fn buffers(&mut self) -> &mut dyn Buffers {
+            &mut self.buffers
+        }
+
+        fn transmit_output(&mut self, amount: usize, _: NextTimeout) -> Result<(), ureq::Error> {
+            let sent = String::from_utf8_lossy(&self.buffers.output()[..amount]).to_lowercase();
+            self.wire.heads.lock().unwrap().push(sent);
+            Ok(())
+        }
+
+        fn await_input(&mut self, _: NextTimeout) -> Result<bool, ureq::Error> {
+            if self.wire.closed {
+                return Err(ureq::Error::ConnectionFailed);
+            }
+            let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+            self.buffers.input_append_buf()[..answer.len()].copy_from_slice(answer);
+            self.buffers.input_appended(answer.len());
+            Ok(true)
+        }
+
+        fn is_open(&mut self) -> bool {
+            false
+        }
+
+        fn is_tls(&self) -> bool {
+            true
+        }
+    }
+
+    impl Connector<()> for Wire {
+        type Out = Line;
+
+        fn connect(
+            &self,
+            _: &ConnectionDetails,
+            _: Option<()>,
+        ) -> Result<Option<Line>, ureq::Error> {
+            Ok(Some(Line {
+                wire: self.clone(),
+                buffers: LazyBuffers::new(1024, 4096),
+            }))
+        }
+    }
+
+    #[derive(Debug)]
+    struct Nowhere;
+
+    impl Resolver for Nowhere {
+        fn resolve(
+            &self,
+            _: &Uri,
+            _: &Config,
+            _: NextTimeout,
+        ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+            let mut addrs = self.empty();
+            addrs.push("192.0.2.1:443".parse().unwrap());
+            Ok(addrs)
+        }
+    }
+
+    impl Wire {
+        fn closed() -> Wire {
+            Wire {
+                closed: true,
+                ..Wire::default()
+            }
+        }
+
+        fn net(&self, mut net: Net) -> Net {
+            let config = net.agent.config().clone();
+            net.agent = Agent::with_parts(config, self.clone(), Nowhere);
+            net
+        }
+    }
+
+    const IN_ENVIRONMENT: &str = "secret-in-the-environment";
+
+    #[test]
+    fn no_image_host_gets_an_authorization_header() {
+        if std::env::var("GH_TOKEN").as_deref() != Ok(IN_ENVIRONMENT) {
+            let name = "tests::no_image_host_gets_an_authorization_header";
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([name, "--exact"])
+                .env("GH_TOKEN", IN_ENVIRONMENT)
+                .output()
+                .unwrap();
+            let report = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success(), "{report}");
+            assert!(report.contains("1 passed"), "{report}");
+            return;
+        }
+        let wire = Wire::default();
+        let net = wire.net(Net::from_env());
+        for url in IMAGES {
+            assert_eq!(net.fetch(&get(url)).unwrap().body, b"ok", "{url}");
+            let head = wire.heads.lock().unwrap().drain(..).collect::<String>();
+            let host = url.split('/').nth(2).unwrap();
+            assert!(head.contains(&format!("host: {host}\r\n")), "{head}");
+            assert!(!head.contains("authorization"), "{head}");
+            assert!(!head.contains(IN_ENVIRONMENT), "{head}");
+        }
+        net.fetch(&get("https://api.github.com/user")).unwrap();
+        let head = wire.heads.lock().unwrap().concat();
+        let sent = format!("authorization: bearer {IN_ENVIRONMENT}\r\n");
+        assert!(head.contains(&sent), "{head}");
     }
 
     #[test]

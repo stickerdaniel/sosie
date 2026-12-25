@@ -35,7 +35,7 @@
         "kind": "hunk"
       },
       {
-        "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
+        "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
         "kind": "context",
         "left": 24,
         "right": 24
@@ -44,12 +44,12 @@
     "suggestions": [
       [
         {
-          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
+          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos\">)</span>",
           "kind": "deletion",
           "number": 24
         },
         {
-          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">().</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| <span class=\"pl-kos x\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos x\">,</span><span class=\"x\"> item</span><span class=\"pl-kos x\">.</span><span class=\"pl-c1 x\">name</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">len</span><span class=\"pl-kos x\">())</span><span class=\"pl-kos\">)</span>",
+          "html": "    items<span class=\"pl-kos\">.</span><span class=\"pl-en\">iter</span><span class=\"pl-kos\">(</span><span class=\"pl-kos\">)</span><span class=\"pl-kos\">.</span><span class=\"pl-en\">max_by_key</span><span class=\"pl-kos\">(</span>|item| <span class=\"pl-kos x\">(</span>item<span class=\"pl-kos\">.</span><span class=\"pl-c1\">weight</span><span class=\"pl-kos x\">,</span><span class=\"x\"> item</span><span class=\"pl-kos x\">.</span><span class=\"pl-c1 x\">name</span><span class=\"pl-kos x\">.</span><span class=\"pl-en x\">len</span><span class=\"pl-kos x\">(</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos x\">)</span><span class=\"pl-kos\">)</span>",
           "kind": "addition",
           "number": 24
         }

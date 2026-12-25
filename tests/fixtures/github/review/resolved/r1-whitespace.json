@@ -46,12 +46,12 @@
         "right": 36
       },
       {
-        "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+        "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
         "kind": "deletion",
         "left": 36
       },
       {
-        "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}</span><span class=\"pl-s x\"> units</span><span class=\"pl-s\">&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+        "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {}</span><span class=\"pl-s x\"> units</span><span class=\"pl-s\">&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
         "kind": "addition",
         "right": 37
       }
@@ -59,12 +59,12 @@
     "suggestions": [
       [
         {
-          "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+          "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
           "kind": "deletion",
           "number": 37
         },
         {
-          "html": "    <span class=\"pl-en\">format!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
+          "html": "    <span class=\"pl-en\">format</span><span class=\"pl-en\">!</span><span class=\"pl-kos\">(</span><span class=\"pl-s\">&quot;{} weighs {} units&quot;</span><span class=\"pl-kos\">,</span> item<span class=\"pl-kos\">.</span>name<span class=\"pl-kos\">,</span><span class=\"x\"> </span>item<span class=\"pl-kos\">.</span>weight<span class=\"pl-kos\">)</span>",
           "kind": "addition",
           "number": 37
         }

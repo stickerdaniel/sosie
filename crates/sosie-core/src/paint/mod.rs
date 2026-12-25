@@ -225,6 +225,10 @@ fn coverage_alpha(raw: u8, alpha: u8, lut: Option<&[u8; 256]>) -> u32 {
     (u32::from(alpha) * u32::from(cv) + 127) / 255
 }
 
+fn blend(source: u8, under: u8, alpha: u32) -> u8 {
+    ((u32::from(source) * alpha + u32::from(under) * (255 - alpha) + 127) / 255) as u8
+}
+
 fn positioned_glyph(
     (face, style): (&crate::fonts::Face, Synthetic),
     size: f32,
@@ -564,9 +568,30 @@ impl Renderer<'_> {
         let Some(r) = self.region(path) else {
             return;
         };
-        if let Some(cov) = coverage::mask_small(path, r.w, r.h, rule, r.left, r.top) {
-            self.blit(&cov, r.w, r.h, r.left as i64, r.top as i64, color, None);
-        }
+        let (left, top) = (r.left as i64, r.top as i64);
+        let (xs, ys) = self.clip.visible(left, r.w, top, r.h);
+        let width = self.pm.width as usize;
+        let (pixels, _) = self.pm.rgba.as_chunks_mut::<4>();
+        coverage::runs_small(path, r.w, r.h, rule, (r.left, r.top), |y, run, raw| {
+            let y = i64::from(y);
+            let from = xs.start.max(run.start as i64);
+            let to = xs.end.min(run.end as i64);
+            if from >= to || !ys.contains(&y) {
+                return;
+            }
+            let row = (top + y) as usize * width;
+            let a = coverage_alpha(raw, color.a, None);
+            let run = &mut pixels[row + (left + from) as usize..row + (left + to) as usize];
+            if a == 255 {
+                run.fill([color.r, color.g, color.b, 255]);
+                return;
+            }
+            for px in run {
+                for (d, s) in px.iter_mut().zip([color.r, color.g, color.b]) {
+                    *d = blend(s, *d, a);
+                }
+            }
+        });
     }
 
     fn clipped_fill(
@@ -666,10 +691,8 @@ impl Renderer<'_> {
                     continue;
                 }
                 let i = ((py * pw + px) * 4) as usize;
-                let inv = 255 - a;
                 for (k, s) in [c.r, c.g, c.b].into_iter().enumerate() {
-                    let d = self.pm.rgba[i + k] as u32;
-                    self.pm.rgba[i + k] = ((s as u32 * a + d * inv + 127) / 255).min(255) as u8;
+                    self.pm.rgba[i + k] = blend(s, self.pm.rgba[i + k], a);
                 }
             }
         }

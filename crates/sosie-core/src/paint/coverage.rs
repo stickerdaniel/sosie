@@ -1,6 +1,7 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use tiny_skia::{Path, PathSegment, Point, Transform};
+use std::ops::Range;
+use tiny_skia::{FillRule, Path, PathSegment, Point, Transform};
 
 pub(crate) const FLATTEN: f32 = 0.005;
 
@@ -34,45 +35,66 @@ pub(crate) fn mask_small(
     path: &Path,
     w: u32,
     h: u32,
-    rule: tiny_skia::FillRule,
+    rule: FillRule,
     origin_x: f32,
     origin_y: f32,
 ) -> Option<Vec<u8>> {
-    let moved = path
-        .clone()
-        .transform(Transform::from_translate(-origin_x, -origin_y))?;
-    mask_with(
-        &moved,
-        w,
-        h,
-        SMALL_SUBSAMPLES,
-        matches!(rule, tiny_skia::FillRule::EvenOdd),
-    )
+    let moved = at_origin(path, origin_x, origin_y)?;
+    mask_with(&moved, w, h, SMALL_SUBSAMPLES, rule == FillRule::EvenOdd)
+}
+
+pub(crate) fn runs_small(
+    path: &Path,
+    w: u32,
+    h: u32,
+    rule: FillRule,
+    (origin_x, origin_y): (f32, f32),
+    emit: impl FnMut(u32, Range<usize>, u8),
+) {
+    if let Some(moved) = at_origin(path, origin_x, origin_y) {
+        let even_odd = rule == FillRule::EvenOdd;
+        runs_with(&moved, w, h, SMALL_SUBSAMPLES, even_odd, emit);
+    }
+}
+
+fn at_origin(path: &Path, x: f32, y: f32) -> Option<Path> {
+    path.clone().transform(Transform::from_translate(-x, -y))
 }
 
 fn mask_with(path: &Path, w: u32, h: u32, subsamples: u32, even_odd: bool) -> Option<Vec<u8>> {
+    let mut out = vec![0u8; w as usize * h as usize];
+    let mut nonempty = false;
+    runs_with(path, w, h, subsamples, even_odd, |y, run, v| {
+        let row = y as usize * w as usize;
+        out[row + run.start..row + run.end].fill(v);
+        nonempty = true;
+    });
+    nonempty.then_some(out)
+}
+
+fn runs_with(
+    path: &Path,
+    w: u32,
+    h: u32,
+    subsamples: u32,
+    even_odd: bool,
+    mut emit: impl FnMut(u32, Range<usize>, u8),
+) {
     if w == 0 || h == 0 || subsamples == 0 {
-        return None;
+        return;
     }
     let mut edges: Vec<Edge> = Vec::new();
     collect_edges(path, &mut edges);
-    if edges.is_empty() {
-        return None;
-    }
     let segs = prepare(&edges, h as f32);
-    if segs.is_empty() {
-        return None;
-    }
     let wu = w as usize;
     let weight = 1.0 / subsamples as f32;
     let count = subsamples as i32;
-    let mut out = vec![0u8; wu * h as usize];
     let mut acc = vec![0.0f32; wu];
     let mut full = vec![0i32; wu + 1];
     let mut xs: Vec<(f32, i32)> = Vec::with_capacity(16);
     let mut active: Vec<usize> = Vec::with_capacity(16);
     let mut next = 0usize;
-    let mut nonempty = false;
+    let mut turns: Vec<usize> = Vec::with_capacity(16);
     for iy in 0..h {
         let ry0 = iy as f32;
         let ry1 = ry0 + 1.0;
@@ -142,9 +164,23 @@ fn mask_with(path: &Path, w: u32, h: u32, subsamples: u32, even_odd: bool) -> Op
         if touched.0 > touched.1 {
             continue;
         }
-        let row = iy as usize * wu;
+        let end = touched.1 + 1;
+        turns.clear();
+        if simple {
+            turns.extend([touched.0, end]);
+            for &(x, _) in &xs {
+                let c = (x.floor().max(0.0) as usize).clamp(touched.0, touched.1);
+                turns.extend([c, c + 1]);
+            }
+            turns.sort_unstable();
+            turns.dedup();
+        } else {
+            turns.extend(touched.0..=end);
+        }
         let mut running = 0i32;
-        for c in touched.0..=touched.1 {
+        let mut run = (touched.0, 0u8);
+        for pair in turns.windows(2) {
+            let c = pair[0];
             running += full[c];
             let v = if running == count && acc[c] == 0.0 {
                 255
@@ -152,14 +188,20 @@ fn mask_with(path: &Path, w: u32, h: u32, subsamples: u32, even_odd: bool) -> Op
                 let a = acc[c] + (running as f32) * weight;
                 (a.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
             };
-            out[row + c] = v;
-            nonempty |= v != 0;
+            if v != run.1 {
+                if run.1 != 0 {
+                    emit(iy, run.0..c, run.1);
+                }
+                run = (c, v);
+            }
             acc[c] = 0.0;
             full[c] = 0;
         }
-        full[touched.1 + 1] = 0;
+        if run.1 != 0 {
+            emit(iy, run.0..end, run.1);
+        }
+        full[end] = 0;
     }
-    nonempty.then_some(out)
 }
 
 fn sort_xs(xs: &mut [(f32, i32)]) {

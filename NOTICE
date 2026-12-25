@@ -28,7 +28,8 @@ Adapted
   color.rs              from color.rs, Rgba::rgba constructor removed,
                         parse_hex builds the struct directly
   paint/coverage.rs     from paint/coverage.rs, mask_transformed removed,
-                        mask and SUBSAMPLES limited to tests
+                        mask and SUBSAMPLES limited to tests, each row
+                        handed out in runs of one coverage
   paint/encode.rs       from paint/encode.rs, encode_png_best removed,
                         PNG compressed by paint/png_stream.rs, a fast PNG
                         mode with Paeth filters and a checked encode entry

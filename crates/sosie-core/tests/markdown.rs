@@ -2510,6 +2510,48 @@ fn the_line_of_inserted_text_stays_straight_under_sub_and_sup() {
 }
 
 #[test]
+fn mail_comments_sit_where_github_draws_them() {
+    sits_where_github_draws_it("mail-comments");
+}
+
+#[test]
+fn quotes_and_signatures_of_a_mail_have_the_muted_color() {
+    let fonts = all_fonts();
+    let html = [
+        "email-fragment",
+        "email-quoted-reply",
+        "email-signature-reply",
+    ]
+    .map(|class| format!(r#"<div class="{class}">Text</div>"#))
+    .concat();
+    for (theme, text, muted) in [
+        (Theme::Light, [31, 35, 40], [89, 99, 110]),
+        (Theme::Dark, [240, 246, 252], [145, 152, 161]),
+    ] {
+        let out = render_markdown(&fonts, &html, &Options::new(324.0, theme)).unwrap();
+        let colors: Vec<[u8; 3]> = out
+            .list
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Glyphs { color, .. } => Some([color.r, color.g, color.b]),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(colors, [text, muted, muted], "{theme:?}");
+    }
+}
+
+#[test]
+fn nested_mail_toggles_with_too_large_text_fail_at_once() {
+    let fonts = all_fonts();
+    let toggles = r#"<span class="email-hidden-toggle"><b>"#.repeat(40);
+    let html = format!("<p>{toggles}{}x</p>", "<g-emoji>".repeat(20));
+    let error = render_markdown(&fonts, &html, &Options::new(324.0, Theme::Light)).unwrap_err();
+    assert_eq!(error.code(), "font-size-out-of-range");
+}
+
+#[test]
 fn blocks_in_task_items_sit_where_github_draws_them() {
     sits_where_github_draws_it("task-blocks");
 }

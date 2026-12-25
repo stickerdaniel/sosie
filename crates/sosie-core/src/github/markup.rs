@@ -36,6 +36,7 @@ enum Shape {
     Blob,
     Permalink,
     Video,
+    Fold,
     Table,
     Task,
     Empty,
@@ -173,6 +174,7 @@ const TASK_FLOW: &[&str] = &[
     "dd",
     "dt",
 ];
+const MAIL: &[&str] = &[ROOT, MAIL_REPLY];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
     "kbd",
@@ -207,6 +209,9 @@ const INLINE: &[&str] = &[
     "details",
     "dd",
     "dt",
+    "div.email-fragment",
+    "div.email-quoted-reply",
+    "div.email-signature-reply",
 ];
 const BREAK: &[&str] = &[
     "kbd",
@@ -431,6 +436,8 @@ const BLOB: &str = "div.js-suggested-changes-blob";
 const PERMALINK: &str = "div.Box";
 pub(crate) const DOT: &str = "span.circle";
 pub(crate) const VIDEO: &str = "details.details-reset";
+pub(crate) const MAIL_FOLD: &str = "span.email-hidden-toggle";
+pub(crate) const MAIL_REPLY: &str = "div.email-hidden-reply";
 const VIDEO_SUMMARY: &str = "summary.py-2";
 pub(crate) const LABEL: &str = "a.IssueLabel";
 
@@ -558,6 +565,11 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block()
         .shape(Shape::Task),
+    Entry::new("div.email-fragment", Drawn, MAIL).block(),
+    Entry::new("div.email-quoted-reply", Drawn, MAIL).block(),
+    Entry::new("div.email-signature-reply", Drawn, MAIL).block(),
+    Entry::new(MAIL_REPLY, Drawn, &[ROOT]).block(),
+    Entry::new(MAIL_FOLD, Drawn, &[ROOT]).shape(Shape::Fold),
     Entry::new("blockquote", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
@@ -891,6 +903,10 @@ const REGISTRY: &[Entry] = &[
         &[
             "kbd",
             ROOT,
+            MAIL_FOLD,
+            "div.email-fragment",
+            "div.email-quoted-reply",
+            "div.email-signature-reply",
             "p",
             "li",
             "li.task-list-item",
@@ -1818,6 +1834,7 @@ fn shape_ok(shape: Shape, text: &str) -> bool {
         Shape::Blob => blob(&items),
         Shape::Permalink => permalink(&items),
         Shape::Video => video(&items),
+        Shape::Fold => matches!(&items[..], [link] if el(link, "a") == Some(&[Item::Text])),
         Shape::Table => table(&items),
         Shape::Task => task(&items),
         Shape::Empty => items.is_empty(),

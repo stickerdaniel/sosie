@@ -1068,6 +1068,14 @@ const VIDEO_TRACK_ALPHA: u8 = 77;
 const VIDEO_TIME_X: f32 = 48.0;
 const VIDEO_TIME_BASELINE: f32 = 156.0;
 const VIDEO_TIME_ROOM: f32 = 240.0;
+const MAIL_QUOTE_BORDER: f32 = 4.0;
+const MAIL_QUOTE_PADDING: f32 = 16.0;
+const MAIL_QUOTE_MARGIN: f32 = 16.0;
+const FOLD_SIZE: f32 = 12.0;
+const FOLD_LINE: f32 = 6.0;
+const FOLD_HEIGHT: f32 = 12.0;
+const FOLD_PADDING: f32 = 8.0;
+const FOLD_RADIUS: f32 = 1.0;
 const PILL_SIZE: f32 = 0.85;
 const PILL_WEIGHT: u16 = 500;
 const PILL_LINE: f32 = 18.0;
@@ -1328,6 +1336,12 @@ impl<'a> Engine<'a> {
                 self.consume(k, id);
                 continue;
             }
+            if markup::element_key(self.tree, k) == markup::MAIL_REPLY {
+                for e in std::iter::once(k).chain(self.descendants(k)) {
+                    self.record(e, Dispatch::Hidden);
+                }
+                continue;
+            }
             if self.is_block(k) {
                 self.paragraph(std::mem::take(&mut para), ctx, x, w, flow)?;
                 let zero_top =
@@ -1526,6 +1540,22 @@ impl<'a> Engine<'a> {
                 spec.padding = ALERT_PADDING.map(|v| v * s);
                 spec.border_left = Some((self.quote_border(parent), alert.border));
                 edges = Edges::Quote;
+            }
+            "div" if self.tree.has_class(id, "email-fragment") => {
+                ctx.ws = WhiteSpace::PreWrap;
+            }
+            "div"
+                if ["email-quoted-reply", "email-signature-reply"]
+                    .iter()
+                    .any(|class| self.tree.has_class(id, class)) =>
+            {
+                ctx.ws = WhiteSpace::PreWrap;
+                ctx.color = self.pal.muted;
+                spec.margin_top = MAIL_QUOTE_MARGIN * s;
+                spec.margin_bottom = MAIL_QUOTE_MARGIN * s;
+                spec.padding[1] = MAIL_QUOTE_PADDING * s;
+                spec.padding[3] = MAIL_QUOTE_PADDING * s;
+                spec.border_left = Some((MAIL_QUOTE_BORDER * s, self.pal.quote_border));
             }
             "div" if self.tree.has_class(id, "highlight") => {
                 spec.tag = "div";
@@ -3785,6 +3815,7 @@ impl<'a> Engine<'a> {
                 self.text("\n", &b, para);
                 return;
             }
+            "span" if self.fold(id, ctx, para) => return,
             "span" => {
                 if self.tree.has_class(id, "issue-keyword") {
                     c.decorations.dotted_border = Some(self.pal.table_border);
@@ -4210,6 +4241,63 @@ impl<'a> Engine<'a> {
             fill: fill(1.0)?,
             border: hsl(h, s, l - PILL_BORDER_DARKER, border)?,
         })
+    }
+
+    fn fold(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> bool {
+        if markup::element_key(self.tree, id) != markup::MAIL_FOLD {
+            return false;
+        }
+        let &[link] = self.elements(id).as_slice() else {
+            return false;
+        };
+        if self.tree.name(link) != Some("a") || !self.elements(link).is_empty() {
+            return false;
+        }
+        let s = self.scale;
+        let inside = Ctx {
+            size: FOLD_SIZE * s,
+            line_height: LineHeight::Px(FOLD_LINE * s),
+            weight: rules::STRONG_WEIGHT,
+            ws: WhiteSpace::NoWrap,
+            ..ctx.clone()
+        };
+        let mut dots = Para::default();
+        self.phrase(link, &inside, &mut dots);
+        let Ok(laid) = self.lay(&dots, &inside, UNBOUNDED, OverflowWrap::Normal) else {
+            return false;
+        };
+        let advance = laid.lines.first().map_or(0.0, |line| line.advance);
+        self.record(link, Dispatch::Drawn);
+        let frame = Rect {
+            x: -FOLD_PADDING * s,
+            y: 0.0,
+            w: advance + 2.0 * FOLD_PADDING * s,
+            h: FOLD_HEIGHT * s,
+        };
+        para.inlines.push(Inline::Box(InlineBox {
+            width: frame.w,
+            height: frame.h,
+            align: BoxAlign::Middle,
+            rise: self.half_x(ctx),
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            offset: ctx.offset,
+        });
+        let pill = Ornament::Pill(Box::new(Pill {
+            para: dots,
+            laid,
+            frame,
+            radius: FOLD_RADIUS * s,
+            look: PillLook {
+                text: ctx.color,
+                fill: self.pal.code_background,
+                border: Rgba::TRANSPARENT,
+            },
+        }));
+        para.ornaments.push((para.inlines.len() - 1, pill));
+        true
     }
 
     fn pill(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> bool {

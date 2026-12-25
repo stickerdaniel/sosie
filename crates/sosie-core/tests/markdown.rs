@@ -2235,6 +2235,116 @@ fn columns_are_as_wide_as_on_github() {
 }
 
 #[test]
+fn cells_over_several_columns_and_rows_sit_where_github_draws_them() {
+    sits_where_github_draws_it("table-spans");
+}
+
+#[test]
+fn only_the_edges_of_a_cell_have_a_line() {
+    #[derive(Deserialize)]
+    struct Cases {
+        cases: Vec<Case>,
+    }
+    #[derive(Deserialize)]
+    struct Case {
+        key: String,
+        html: String,
+        media: BTreeMap<String, String>,
+        github: BTreeMap<String, Page>,
+    }
+    #[derive(Deserialize)]
+    struct Page {
+        width: f32,
+        cells: Vec<[f32; 4]>,
+    }
+    let fonts = all_fonts();
+    let fixture: Cases = json("tests/fixtures/github/table-spans.json");
+    let line = Rgba::hex(0xd1d9e0);
+    for case in &fixture.cases {
+        for (surface, page) in &case.github {
+            let opts = Options {
+                media: pinned(&case.media),
+                ..Options::new(page.width, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+            let end = page.width.round() as i32;
+            let mut github = BTreeSet::new();
+            for &[x, y, w, h] in &page.cells {
+                let edge = |v: f32| (v - 0.5).round() as i32;
+                let (left, right) = (edge(x), edge(x + w));
+                let (top, bottom) = (edge(y), edge(y + h));
+                let across = (left..=right).flat_map(|x| [(x, top), (x, bottom)]);
+                let down = (top..=bottom).flat_map(|y| [(left, y), (right, y)]);
+                github.extend(across.chain(down).filter(|&(x, _)| x < end));
+            }
+            let (mut drawn, mut faint) = (BTreeSet::new(), BTreeSet::new());
+            for item in &out.list.items {
+                let (Item::Fill { shape, color } | Item::ClippedFill { shape, color, .. }) = item
+                else {
+                    continue;
+                };
+                let r = shape.rect;
+                let points = match *color {
+                    c if c == line => &mut drawn,
+                    c if c == (Rgba { a: 179, ..line }) => &mut faint,
+                    _ => continue,
+                };
+                if r.w == 1.0 || r.h == 1.0 {
+                    let columns = r.x as i32..((r.x + r.w) as i32).min(end);
+                    let rows = || r.y as i32..(r.y + r.h) as i32;
+                    points.extend(columns.flat_map(|x| rows().map(move |y| (x, y))));
+                }
+            }
+            let only = |a: &BTreeSet<(i32, i32)>, b| a.difference(b).take(6).copied().collect();
+            let (extra, lost): (Vec<_>, Vec<_>) = (only(&drawn, &github), only(&github, &drawn));
+            assert!(
+                extra.is_empty() && lost.is_empty(),
+                "{} {surface}: only in sosie {extra:?}, only on GitHub {lost:?}",
+                case.key
+            );
+            let shown = faint.difference(&drawn).filter(|&&(_, y)| y > 0);
+            let rows = shown.fold(BTreeMap::new(), |mut rows, &(x, y)| {
+                let (from, to) = rows.entry(y).or_insert((x, x));
+                (*from, *to) = (x.min(*from), x.max(*to));
+                rows
+            });
+            let missing: &[(i32, (i32, i32))] = match (case.key.as_str(), surface.as_str()) {
+                ("missing cells", "issue-light-800") => &[(85, (37, 104)), (238, (72, 105))],
+                ("gap in a stripe", "issue-light-800") => &[(221, (37, 71)), (255, (37, 71))],
+                ("gaps between cells", "issue-light-800") => &[(187, (72, 104))],
+                (_, "issue-light-800") => &[],
+                _ => continue,
+            };
+            assert!(
+                rows.iter()
+                    .map(|(y, x)| (*y, *x))
+                    .eq(missing.iter().copied()),
+                "{} {rows:?}",
+                case.key
+            );
+        }
+    }
+}
+
+#[test]
+fn all_tables_with_gaps_share_one_limit() {
+    let fonts = all_fonts();
+    let first = r#"<td rowspan="100"></td><td></td>"#.repeat(400);
+    let table = format!(
+        "<table><tbody><tr>{first}</tr>{}</tbody></table>",
+        "<tr></tr>".repeat(99)
+    );
+    let opts = Options::new(800.0, Theme::Light);
+    let refused = |count| {
+        let drawn = render_markdown(&fonts, &table.repeat(count), &opts).unwrap();
+        let warnings = drawn.report.warnings.into_iter();
+        let lost = warnings.filter(|w| w.code == WarningCode::UnsupportedElement);
+        lost.filter(|w| w.element == "table").count()
+    };
+    assert_eq!((refused(3), refused(4)), (0, 1));
+}
+
+#[test]
 fn a_cell_width_grows_with_the_font_scale_and_stays_in_the_body() {
     let fonts = all_fonts();
     for (width, cells, font_scale, table) in [

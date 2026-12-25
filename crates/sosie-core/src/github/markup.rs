@@ -339,6 +339,8 @@ const CELL: &[(&str, Value)] = &[
     ("valign", Value::Exact(&["top", "middle", "bottom"])),
     ("nowrap", Value::Flag),
     ("width", Value::Text),
+    ("colspan", Value::Text),
+    ("rowspan", Value::Text),
     ("style", Value::Style(&[("text-align", ALIGN)])),
 ];
 const LINK: &[(&str, Value)] = &[
@@ -1167,6 +1169,13 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
     }
 }
 
+pub(crate) fn count(raw: &str) -> Option<usize> {
+    let raw = raw.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    let raw = raw.strip_prefix('+').unwrap_or(raw);
+    let digits = raw.bytes().take_while(u8::is_ascii_digit).count();
+    (digits > 0).then(|| raw[..digits].parse().unwrap_or(usize::MAX))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Length {
     Px(f32),
@@ -1528,12 +1537,8 @@ fn table(items: &[Item]) -> bool {
         };
         rows.extend(body);
     }
-    let mut width = None;
     rows.iter().all(|row| {
-        el(row, "tr").is_some_and(|cells| {
-            cells.iter().all(|c| leaf(c, "th") || leaf(c, "td"))
-                && *width.get_or_insert(cells.len()) == cells.len()
-        })
+        el(row, "tr").is_some_and(|cells| cells.iter().all(|c| leaf(c, "th") || leaf(c, "td")))
     })
 }
 

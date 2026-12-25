@@ -1,5 +1,6 @@
 use super::checkbox;
 use super::code::{self, CodeRow, RowKind, Suggestion};
+use super::grid::{self, Edge, Grid, Span, Spot};
 use super::html::{self, Node, NodeId, Tree};
 use super::markup::{self, Expect, Length, Root};
 use super::media::{Fetched, Media};
@@ -326,6 +327,7 @@ pub fn render_markdown_with(
         drawn: HashMap::new(),
         reservations: Reservations::default(),
         hidden: false,
+        grid_slots: grid::MAX_SLOTS,
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
         let found = markup::check(&row.html, Root::Row, limits.max_nesting).map_err(|depth| {
@@ -661,6 +663,7 @@ struct Engine<'a> {
     drawn: HashMap<(&'a str, u32, u32), Option<Arc<Bitmap>>>,
     reservations: Reservations<'a>,
     hidden: bool,
+    grid_slots: usize,
 }
 
 #[derive(Default)]
@@ -2268,6 +2271,34 @@ impl<'a> Engine<'a> {
         });
     }
 
+    fn grid(&mut self, table: NodeId, rows: &[(NodeId, bool)]) -> Grid {
+        let tree = self.tree;
+        let span = |cell: NodeId, name: &str| tree.attr(cell, name).and_then(markup::count);
+        let cells = |row: NodeId| -> Vec<Span> {
+            tree.children(row)
+                .iter()
+                .filter(|&&c| matches!(tree.name(c), Some("td" | "th")))
+                .map(|&c| Span {
+                    columns: span(c, "colspan").unwrap_or(1),
+                    rows: match span(c, "rowspan") {
+                        Some(0) => None,
+                        rows => Some(rows.unwrap_or(1)),
+                    },
+                })
+                .collect()
+        };
+        let sections: Vec<Vec<Vec<Span>>> = rows
+            .chunk_by(|a, b| tree.parent(a.0) == tree.parent(b.0))
+            .map(|section| section.iter().map(|&(row, _)| cells(row)).collect())
+            .collect();
+        let grid = Grid::new(&sections, self.grid_slots).unwrap_or_else(|| {
+            self.warn(table, WarningCode::UnsupportedElement);
+            Grid::plain(sections.iter().flatten().map(Vec::len))
+        });
+        self.grid_slots -= grid.size();
+        grid
+    }
+
     fn table_rows(&mut self, id: NodeId) -> Vec<(NodeId, bool)> {
         let mut rows = Vec::new();
         for &k in self.tree.children(id) {
@@ -2602,24 +2633,26 @@ impl<'a> Engine<'a> {
         let outer = units(border);
         let avail = (w * 64.0).floor() as i64;
         let inside = |width: i64| ((width - frame) as f32 / 64.0).max(0.0);
-        let mut planned: Vec<f32> = Vec::new();
+        let grid = self.grid(id, &source);
+        let room = |widths: &[i64], spot: &Spot| {
+            let spanned = widths.get(spot.column..spot.column + spot.columns);
+            spanned.map(|w| inside(w.iter().sum()))
+        };
+        let mut planned: Vec<i64> = Vec::new();
         let images = nodes.iter().filter(|&&k| self.tree.name(k) == Some("img"));
         let (shrinking, rigid): (Vec<NodeId>, Vec<NodeId>) =
             images.partition(|&&k| self.shrinks(k));
         if !shrinking.is_empty() {
-            let plan = |cells: Vec<Vec<Column>>| -> Vec<f32> {
-                let widths = table_columns(&cells, avail - outer);
-                widths.into_iter().map(inside).collect()
-            };
+            let plan = |cells: Vec<Vec<Column>>| table_columns(&grid, &cells, avail - outer);
             planned = plan(self.cell_widths(&source, parent, CellPass::Headers, frame)?);
-            if planned.iter().any(|&width| width > w) && !rigid.is_empty() {
+            if planned.iter().any(|&width| inside(width) > w) && !rigid.is_empty() {
                 let pass = CellPass::Validate { table_width: w };
                 planned = plan(self.cell_widths(&source, parent, pass, frame)?);
                 self.reservations = Reservations::default();
             }
         }
         let mut rows: Vec<Row> = Vec::new();
-        for (row, stripe) in source {
+        for ((row, stripe), spots) in source.into_iter().zip(&grid.spots) {
             let mut cells = Vec::new();
             for &c in self.tree.children(row) {
                 match self.tree.name(c) {
@@ -2631,7 +2664,8 @@ impl<'a> Engine<'a> {
                     None => continue,
                 }
                 self.record(c, Dispatch::Drawn);
-                let column = planned.get(cells.len()).copied().unwrap_or(w);
+                let spot = spots[cells.len()];
+                let column = room(&planned, &spot).unwrap_or(w);
                 let ctx = self.cell_context(c, parent, CellPass::Paint { column });
                 let blocks = self.tree.children(c).iter().any(|&k| self.is_block(k));
                 let (content, widths) = if blocks {
@@ -2642,6 +2676,7 @@ impl<'a> Engine<'a> {
                     (Content::Text(para), widths)
                 };
                 cells.push(Cell {
+                    spot,
                     size: self.cell_column(c, widths, frame),
                     rise: self.cell_rise(c),
                     tag: ctx.block,
@@ -2655,12 +2690,12 @@ impl<'a> Engine<'a> {
             .iter()
             .map(|r| r.cells.iter().map(|c| c.size).collect())
             .collect();
-        let widths = table_columns(&cells, avail - outer);
+        let widths = table_columns(&grid, &cells, avail - outer);
         let columns = widths.len();
         for row in &mut rows {
-            for (j, cell) in row.cells.iter_mut().enumerate() {
-                let column = inside(widths[j]);
-                if planned.get(j).is_some_and(|&width| column > width) {
+            for cell in &mut row.cells {
+                let column = room(&widths, &cell.spot).unwrap_or(w);
+                if room(&planned, &cell.spot).is_some_and(|width| column > width) {
                     cell.ctx.cell = Some(CellPass::Paint { column });
                     if let Content::Text(para) = &mut cell.content {
                         self.sharpen(para, column);
@@ -2686,13 +2721,12 @@ impl<'a> Engine<'a> {
         let mut row_tops = vec![top];
         let mut texts = Vec::new();
         let mut row_boxes = Vec::new();
-        let cell_width = |j: usize| inside(widths[j]);
+        let mut laid_rows = Vec::with_capacity(rows.len());
         for row in &rows {
             let mut laid_cells = Vec::new();
-            let mut content = 0.0_f32;
-            for (j, cell) in row.cells.iter().enumerate() {
-                let cw = cell_width(j);
-                let cx = lefts[j] + border + pad_x;
+            for cell in &row.cells {
+                let cw = room(&widths, &cell.spot).unwrap_or(w);
+                let cx = lefts[cell.spot.column] + border + pad_x;
                 let (placed, h) = match &cell.content {
                     Content::Text(para) => {
                         let mut laid = self.lay(para, &cell.ctx, cw, OverflowWrap::Anywhere)?;
@@ -2719,16 +2753,30 @@ impl<'a> Engine<'a> {
                         (Placed::Blocks(id, cw), h)
                     }
                 };
-                content = content.max(h);
-                laid_cells.push((placed, cx, h, cell.rise));
+                laid_cells.push((placed, cx, h, cell));
             }
-            let row_h = content + 2.0 * pad_y + border;
-            row_boxes.push((y, row_h, row.stripe));
-            for (placed, cx, h, rise) in laid_cells {
-                let cy = y + border / 2.0 + pad_y + floor64((content - h) * rise);
+            laid_rows.push(laid_cells);
+        }
+        let around = 2.0 * pad_y + border;
+        let heights = if grid.is_plain() {
+            let content = |row: &Vec<(_, f32, f32, &Cell)>| row.iter().fold(0.0, |a, c| c.2.max(a));
+            laid_rows.iter().map(|r| content(r) + around).collect()
+        } else {
+            let boxes =
+                |row: &Vec<(_, f32, f32, &Cell)>| row.iter().map(|c| c.2 + around).collect();
+            grid.heights(&laid_rows.iter().map(boxes).collect::<Vec<_>>())
+        };
+        for (at, (laid_cells, row)) in laid_rows.into_iter().zip(&rows).enumerate() {
+            row_boxes.push((y, heights[at], row.stripe));
+            for (placed, cx, h, cell) in laid_cells {
+                let content = match cell.spot.rows {
+                    1 => heights[at],
+                    n => heights[at..at + n].iter().sum(),
+                } - around;
+                let cy = y + border / 2.0 + pad_y + floor64((content - h) * cell.rise);
                 texts.push((placed, cx, cy));
             }
-            y += row_h;
+            y += heights[at];
             row_tops.push(y - border / 2.0);
         }
         let drop = match row_boxes.first() {
@@ -2747,25 +2795,56 @@ impl<'a> Engine<'a> {
         }
         let height = y + border / 2.0 - top;
         let mut under = Vec::new();
-        for &(ry, rh, stripe) in &row_boxes {
-            under.push(Item::Fill {
-                shape: Shape {
-                    rect: self.snapped(Rect {
-                        x: x + border / 2.0,
-                        y: ry,
-                        w: table_w - border,
-                        h: rh,
-                    }),
-                    radii: Radii::default(),
-                },
-                color: if stripe {
-                    self.pal.table_stripe
-                } else {
-                    self.pal.background
-                },
-            });
+        let ground = |rect: Rect, stripe: bool| Item::Fill {
+            shape: Shape {
+                rect: self.snapped(rect),
+                radii: Radii::default(),
+            },
+            color: if stripe {
+                self.pal.table_stripe
+            } else {
+                self.pal.background
+            },
+        };
+        if grid.is_plain() {
+            for &(ry, rh, stripe) in &row_boxes {
+                let row = Rect {
+                    x: x + border / 2.0,
+                    y: ry,
+                    w: table_w - border,
+                    h: rh,
+                };
+                under.push(ground(row, stripe));
+            }
+        } else {
+            for spot in grid.spots.iter().flatten() {
+                let (left, ry) = (lefts[spot.column], row_tops[spot.row]);
+                let cell = Rect {
+                    x: left + border / 2.0,
+                    y: ry + border / 2.0,
+                    w: lefts[spot.column + spot.columns] - left,
+                    h: row_tops[spot.row + spot.rows] - ry,
+                };
+                under.push(ground(cell, rows[spot.row].stripe));
+            }
+            let (faint, solid): (Vec<Edge>, Vec<Edge>) =
+                grid.across().into_iter().partition(|e| e.faint);
+            let (faint_color, color) = (self.pal.heading_border, self.pal.table_border);
+            for e in faint {
+                let y = row_tops[e.at];
+                let from = (lefts[e.from], y);
+                under.push(self.grid_line(from, (lefts[e.to], y), e.at > 0, faint_color));
+            }
+            for e in solid {
+                let y = row_tops[e.at];
+                under.push(self.grid_line((lefts[e.from], y), (lefts[e.to], y), true, color));
+            }
+            for e in grid.down() {
+                let (from, to) = (row_tops[e.from], row_tops[e.to]);
+                under.push(self.grid_line((lefts[e.at], from), (lefts[e.at], to), true, color));
+            }
         }
-        if !rows.is_empty() {
+        if !rows.is_empty() && grid.is_plain() {
             for &ry in &row_tops {
                 under.push(self.rule_fill(Rect {
                     x,
@@ -2882,6 +2961,29 @@ impl<'a> Engine<'a> {
         for m in std::mem::take(&mut self.markers) {
             let raise = self.marker_raise(ctx, m.size);
             self.draw_marker(m, baseline, self.snap(baseline) - raise, ctx);
+        }
+    }
+
+    fn grid_line(&self, from: (f32, f32), to: (f32, f32), joined: bool, color: Rgba) -> Item {
+        let border = (rules::TABLE_BORDER * self.scale).round().max(1.0);
+        let half = if joined { 0.0 } else { border / 2.0 };
+        let between = self.snapped(Rect {
+            x: from.0,
+            y: from.1,
+            w: to.0 - from.0 + half,
+            h: to.1 - from.1,
+        });
+        let end = if joined { border } else { 0.0 };
+        Item::Fill {
+            shape: Shape {
+                rect: Rect {
+                    w: between.w + if between.h > 0.0 { border } else { end },
+                    h: between.h + border,
+                    ..between
+                },
+                radii: Radii::default(),
+            },
+            color,
         }
     }
 
@@ -5217,6 +5319,7 @@ enum Content {
 }
 
 struct Cell {
+    spot: Spot,
     size: Column,
     rise: f32,
     tag: &'static str,
@@ -5296,13 +5399,19 @@ impl Column {
     }
 }
 
-fn table_columns(rows: &[Vec<Column>], target: i64) -> Vec<i64> {
-    let count = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let mut columns = vec![Column::default(); count];
-    for row in rows {
-        for (column, cell) in columns.iter_mut().zip(row) {
-            column.cover(cell);
+fn table_columns(grid: &Grid, rows: &[Vec<Column>], target: i64) -> Vec<i64> {
+    let mut columns = vec![Column::default(); grid.columns];
+    let mut wide = Vec::new();
+    for (spot, cell) in grid.spots.iter().flatten().zip(rows.iter().flatten()) {
+        if spot.columns == 1 {
+            columns[spot.column].cover(cell);
+        } else {
+            wide.push((spot, cell));
         }
+    }
+    wide.sort_by_key(|(spot, _)| (spot.columns, spot.column));
+    for (spot, cell) in wide {
+        spread(&mut columns[spot.column..spot.column + spot.columns], cell);
     }
     let mut left = 100.0;
     for percent in columns.iter_mut().filter_map(|c| c.percent.as_mut()) {
@@ -5312,9 +5421,37 @@ fn table_columns(rows: &[Vec<Column>], target: i64) -> Vec<i64> {
     column_widths(&columns, target)
 }
 
+fn spread(columns: &mut [Column], cell: &Column) {
+    if let Some(percent) = cell.percent {
+        let left = percent - columns.iter().filter_map(|c| c.percent).sum::<f32>();
+        let free = columns.iter().filter(|c| c.percent.is_none());
+        let (count, max) = free.fold((0, 0), |(n, max), c| (n + 1, max + c.max));
+        for column in columns.iter_mut().filter(|c| c.percent.is_none()) {
+            let share = match max {
+                0 => 1.0 / count as f32,
+                _ => column.max as f32 / max as f32,
+            };
+            column.percent = (left > 0.0).then_some(left * share);
+        }
+    }
+    let least = distribute(columns, cell.min, true);
+    for (column, width) in columns.iter_mut().zip(least) {
+        column.min = column.min.max(width);
+    }
+    let most = distribute(columns, cell.max, cell.fixed);
+    for (column, width) in columns.iter_mut().zip(most) {
+        column.max = column.max.max(column.min).max(width);
+    }
+}
+
 fn column_widths(columns: &[Column], avail: i64) -> Vec<i64> {
     let sum = |f: fn(&Column) -> i64| columns.iter().map(f).sum::<i64>();
     let target = avail.min(sum(|c| c.max)).max(sum(|c| c.min));
+    distribute(columns, target, true)
+}
+
+fn distribute(columns: &[Column], target: i64, grow_fixed: bool) -> Vec<i64> {
+    let target = target.max(columns.iter().map(|c| c.min).sum());
     let stages: Vec<[i64; 4]> = columns.iter().map(|c| c.stages(target)).collect();
     let total = |stage: usize| stages.iter().map(|s| s[stage]).sum::<i64>();
     let reached = (0..4).find(|&stage| total(stage) >= target);
@@ -5324,8 +5461,12 @@ fn column_widths(columns: &[Column], avail: i64) -> Vec<i64> {
         None => {
             let kind = (1..4)
                 .rev()
+                .filter(|&k| k != 2 || grow_fixed)
                 .find(|&k| columns.iter().any(|c| c.grows_at(k)));
-            (3, kind.unwrap_or(3))
+            match kind {
+                Some(kind) => (3, kind),
+                None => return stages.iter().map(|s| s[3]).collect(),
+            }
         }
     };
     let weights: Vec<f64> = columns
@@ -5340,10 +5481,15 @@ fn column_widths(columns: &[Column], avail: i64) -> Vec<i64> {
         .collect();
     let extra = target - total(from);
     let all: f64 = weights.iter().sum();
+    let growing = columns.iter().filter(|c| c.grows_at(kind)).count() as i64;
     let mut out: Vec<i64> = stages
         .iter()
         .zip(&weights)
-        .map(|(s, w)| s[from] + (extra as f64 * w / all) as i64)
+        .zip(columns)
+        .map(|((s, w), c)| match all > 0.0 {
+            true => s[from] + (extra as f64 * w / all) as i64,
+            false => s[from] + if c.grows_at(kind) { extra / growing } else { 0 },
+        })
         .collect();
     let rest = target - out.iter().sum::<i64>();
     if let Some(last) = columns.iter().rposition(|c| c.grows_at(kind)) {

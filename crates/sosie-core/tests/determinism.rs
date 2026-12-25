@@ -22,6 +22,7 @@ fn render(fonts: &Fonts, text: &str, direction: Direction) -> Pixmap {
         white_space: WhiteSpace::Normal,
         tab_size: 8,
         background: None,
+        vertical_align: 0.0,
     };
     let para = Paragraph {
         width: 784.0,

@@ -173,6 +173,7 @@ fn measure(text: &str, size: f32, weight: u16, white_space: WhiteSpace, width: f
         white_space,
         tab_size: 8,
         background: None,
+        vertical_align: 0.0,
     };
     let para = Paragraph {
         width,

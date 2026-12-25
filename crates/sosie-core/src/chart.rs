@@ -410,6 +410,7 @@ impl Typesetter<'_> {
             white_space,
             tab_size: 8,
             background: None,
+            vertical_align: 0.0,
         }
     }
 

@@ -512,6 +512,7 @@ impl Ctx<'_> {
             white_space: WhiteSpace::Pre,
             tab_size: CODE_TAB,
             background: None,
+            vertical_align: 0.0,
         }
     }
 

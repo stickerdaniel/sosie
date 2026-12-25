@@ -797,7 +797,7 @@ fn dispatch_and_review_are_independent_facts() {
 fn unreviewed_attributes_are_red_at_runtime_and_on_replay() {
     for html in [
         r#"<p style="display:none">x</p>"#,
-        "<table><thead><tr><th colspan=\"2\">a</th></tr></thead></table>",
+        "<table><thead><tr><th scope=\"col\">a</th></tr></thead></table>",
         r#"<p dir="foo">x</p>"#,
         r#"<p dir="auto"><span dir="ltr">&#x0661;</span>-&#x0662;</p>"#,
         "<p><bdi>x</bdi></p>",
@@ -1220,8 +1220,6 @@ fn a_table_outside_the_pipe_table_shape_is_red() {
         TABLE.replace("<table>", "<table><caption>c</caption>"),
         TABLE.replace("<table>", "<table><colgroup><col></colgroup>"),
         "<table><tbody><tr><td>1</td><td>2</td></tr></tbody><thead><tr><th>a</th><th>b</th></tr></thead></table>".to_string(),
-        TABLE.replace("<td>3</td><td>4</td>", "<td>3</td>"),
-        TABLE.replace("<td>3</td><td>4</td>", "<td>3</td><td>4</td><td>5</td>"),
     ] {
         assert!(unknown(&mutant).contains(&"table(shape)".to_string()), "{mutant}: {:?}", unknown(&mutant));
         assert!(red_on_replay(&mutant, Root::Markdown, WarningCode::UnknownElement).contains(&"table(shape)".to_string()));

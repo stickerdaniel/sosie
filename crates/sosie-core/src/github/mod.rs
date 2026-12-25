@@ -1,6 +1,7 @@
 mod checkbox;
 pub mod code;
 pub mod comment;
+mod grid;
 pub(crate) mod html;
 pub mod markdown;
 pub mod marks;

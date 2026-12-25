@@ -379,16 +379,17 @@ const CELL: &[(&str, Value)] = &[
     ("rowspan", Value::Text),
     ("style", Value::Style(&[("text-align", ALIGN)])),
 ];
+const REL: (&str, Value) = (
+    "rel",
+    Value::Exact(&[
+        "noopener noreferrer nofollow",
+        "noopener noreferrer",
+        "nofollow",
+    ]),
+);
 const LINK: &[(&str, Value)] = &[
     ("href", Value::Url),
-    (
-        "rel",
-        Value::Exact(&[
-            "noopener noreferrer nofollow",
-            "noopener noreferrer",
-            "nofollow",
-        ]),
-    ),
+    REL,
     ("target", Value::Exact(&["_blank"])),
     ("id", Value::Text),
     ("aria-describedby", Value::Exact(&["footnote-label"])),
@@ -891,8 +892,9 @@ const REGISTRY: &[Entry] = &[
     Entry::new(REFERENCE, Drawn, INLINE),
     Entry::new("span.issue-shorthand", Drawn, &["a.issue-link"]),
     Entry::new("a.issue-link", Drawn, INLINE)
-        .classes(&["js-issue-link"])
+        .classes(&["js-issue-link", "notranslate"])
         .attrs(&[
+            REL,
             ("href", Value::Url),
             ("data-error-text", Value::Text),
             (

@@ -355,8 +355,12 @@ fn a_link_that_climbs_is_refused_before_any_request() {
     }
 }
 
+const RAW_CARD: &str =
+    "https://raw.githubusercontent.com/stickerdaniel/sosie-canary/main/media/card.png";
+const GITHUB_CARD: &str = "https://github.com/stickerdaniel/sosie-canary/raw/main/media/card.png";
+
 #[test]
-fn an_image_address_reaches_only_files_of_the_same_repository() {
+fn an_image_address_reaches_an_image_host_or_a_file_of_the_same_repository() {
     let contents = |path: &str| Some(format!("{REPO}/contents/{path}?ref=main"));
     for (address, asked) in [
         ("b.png", contents("docs/guide/b.png")),
@@ -380,12 +384,10 @@ fn an_image_address_reaches_only_files_of_the_same_repository() {
         ("HTTPS://api.github.com/user", None),
         (" https://api.github.com/user", None),
         ("https:api.github.com/user", None),
+        (RAW_CARD, Some(RAW_CARD.to_string())),
+        (GITHUB_CARD, Some(GITHUB_CARD.to_string())),
         (
-            "https://raw.githubusercontent.com/stickerdaniel/sosie-canary/main/media/card.png",
-            None,
-        ),
-        (
-            "https://github.com/stickerdaniel/sosie-canary/raw/main/media/card.png",
+            "https://github.com/stickerdaniel/sosie-canary/blob/main/media/card.png",
             None,
         ),
         ("data:image/png;base64,AAAA", None),

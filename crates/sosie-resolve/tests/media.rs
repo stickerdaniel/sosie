@@ -213,6 +213,156 @@ fn refused_hosts_and_failed_answers_leave_the_image_absent() {
     );
 }
 
+fn status(status: u16) -> Result<Response, FetchError> {
+    Ok(Response {
+        status,
+        body: Vec::new(),
+        rate: Rate::default(),
+    })
+}
+
+#[test]
+fn github_s_own_addresses_are_requested_only_for_badges_and_raw_files() {
+    let asked = |url: &str| {
+        let fetch = Fake::new(png);
+        with_media(markdown(img(url)), &fetch, &NoCache);
+        let seen = fetch.seen.take();
+        assert!(seen.is_empty() || seen == [url], "{url}: {seen:?}");
+        !seen.is_empty()
+    };
+    for url in [
+        "https://github.com/o/r/actions/workflows/ci.yml/badge.svg",
+        "https://github.com/o/r/actions/workflows/ci.yml/badge.svg?branch=main",
+        "https://github.com/o/r/workflows/CI%20build/badge.svg",
+        "https://github.com/o/.github/raw/main/a.png",
+        "https://github.com/o/r/raw/refs/heads/main/docs/100%25%20done.png?raw=true",
+        "https://raw.githubusercontent.com/o/r/main/a.png",
+        "https://avatars.githubusercontent.com/u/1?v=4",
+        "https://avatars0.githubusercontent.com/u/1",
+        "https://avatars1.githubusercontent.com/u/1",
+        "https://avatars2.githubusercontent.com/u/1",
+        "https://avatars3.githubusercontent.com/u/1",
+    ] {
+        assert!(asked(url), "{url}");
+    }
+    for url in [
+        "https://github.com/login",
+        "https://github.com/o/r",
+        "https://github.com/o/r/badge.svg",
+        "https://github.com/o/r/issues/1/badge.svg",
+        "https://github.com/o/r/workflows/a/b/badge.svg",
+        "https://github.com/o/r/actions/workflows/badge.svg",
+        "https://github.com/o/r/actions/runs/1/badge.svg",
+        "https://github.com/o/r/actions/workflows/ci.yml/badge.svg/x",
+        "https://github.com/o/r/blob/main/a.png",
+        "https://github.com/o/r/raw/main",
+        "https://github.com/o/r/raw/main/./a.png",
+        "https://github.com/o/r/raw/main/%2E/a.png",
+        "https://github.com/o/r/raw/main/a%0Ab.png",
+        "https://github.com/o/r/raw/main/a%7F.png",
+        "https://github.com/a~b/r/raw/main/a.png",
+        "https://github.com/o/a b/raw/main/a.png",
+        "https://www.github.com/o/r/raw/main/a.png",
+        "https://GitHub.com/o/r/raw/main/a.png",
+        "https://github.com/o/r/raw/main/../../settings",
+        "https://github.com/o/r/raw/main/%2e%2e/%2E%2E/settings",
+        "https://github.com/o/r/raw/main/%252e%252e/settings",
+        "https://github.com/o/r/raw/main/..%2f..%2fsettings",
+        "https://github.com/o/r/raw/main/docs%2Fa.png",
+        "https://github.com/o/r/raw/main/docs%252Fa.png",
+        "https://github.com/o/r/raw/main/docs%5Ca.png",
+        "https://github.com/o/r/raw/main/docs\\a.png",
+        "https://github.com/o/r/raw//main/a.png",
+        "https://github.com/../r/raw/main/a.png",
+        "https://github.com/o%2Fr/raw/raw/main/a.png",
+        "https://github.com/o/r/workflows/..%2Fa/badge.svg",
+        "https://github.com/o/r/workflows/../badge.svg",
+        "https://github.com.evil.example/o/r/raw/main/a.png",
+        "https://github.com@evil.example/o/r/raw/main/a.png",
+        "https://github.com:8443/o/r/raw/main/a.png",
+        "https://gist.github.com/o/r/raw/main/a.png",
+        "http://github.com/o/r/raw/main/a.png",
+        "https://avatars4.githubusercontent.com/u/1",
+        "https://raw.githubusercontent.com.evil.example/o/r/main/a.png",
+        "https://media.githubusercontent.com/media/o/r/main/a.png",
+    ] {
+        assert!(!asked(url), "{url}");
+    }
+}
+
+#[test]
+fn badges_of_two_branches_are_two_images() {
+    let badge = "https://github.com/o/r/actions/workflows/ci.yml/badge.svg";
+    let fetch = Fake::new(|url| match url.contains("branch=main") {
+        true => ok(PNG),
+        false => status(404),
+    });
+    let html = [
+        img(&format!("{badge}?branch=main&amp;style=plastic")),
+        img(&format!("{badge}?branch=dev&amp;style=plastic")),
+    ]
+    .concat();
+    let out = with_media(markdown(html), &fetch, &NoCache);
+    assert_eq!(
+        *fetch.seen.borrow(),
+        [
+            format!("{badge}?branch=main&style=plastic"),
+            format!("{badge}?branch=dev&style=plastic")
+        ]
+    );
+    let states: Vec<bool> = out.images().values().map(|i| *i == Image::Broken).collect();
+    assert_eq!(states, [true, false]);
+    let opts = Options::new(400.0, Theme::Light);
+    let drawn = draw::layout(&out, &Fonts::new(), &opts).unwrap();
+    let images = drawn.list.items.iter();
+    let sizes: Vec<bool> = images
+        .filter_map(|i| match i {
+            Item::Image { bitmap, .. } => Some(bitmap.width > 32),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sizes, [true, false]);
+}
+
+#[test]
+fn a_busy_host_and_a_large_file_pointer_are_no_broken_image() {
+    let raw = "https://raw.githubusercontent.com/o/r/main";
+    let fetch = Fake::new(|url| match url.rsplit('/').next() {
+        Some("busy") => status(429),
+        Some("gone") => status(404),
+        _ => ok(b"version https://git-lfs.github.com/spec/v1\noid sha256:1\nsize 9\n"),
+    });
+    let html: String = ["busy", "gone", "large"]
+        .iter()
+        .map(|name| img(&format!("{raw}/{name}")))
+        .collect();
+    let out = with_media(markdown(html), &fetch, &NoCache);
+    let states: Vec<&Image> = out.images().values().collect();
+    assert_eq!(
+        states,
+        [&Image::Unfetched, &Image::Broken, &Image::Unfetched]
+    );
+}
+
+#[test]
+fn an_address_stays_as_its_author_wrote_it() {
+    let raw = "https://raw.githubusercontent.com/o/r/main";
+    let badge = "https://github.com/o/r/workflows/CI/badge.svg?token=B";
+    let html = [
+        img(&format!("{raw}/a.png?token=A")),
+        format!("<p>{raw}/it's.png?token=C <code>curl {raw}/install.sh?token=D</code></p>"),
+        img(badge),
+    ]
+    .concat();
+    let out = with_media(markdown(html.clone()), &Fake::new(png), &NoCache);
+    let Resolved::Markdown(surface) = &out else {
+        panic!("another surface");
+    };
+    assert_eq!(surface.body.html, html);
+    let keys: Vec<&String> = out.images().keys().collect();
+    assert_eq!(keys, [badge, &format!("{raw}/a.png")]);
+}
+
 #[test]
 fn two_8_mib_screenshots_in_one_comment_both_load() {
     let html = format!("{}{}", img(&format!("{CAMO}a")), img(&format!("{CAMO}b")));

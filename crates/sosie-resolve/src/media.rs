@@ -1,4 +1,6 @@
 use crate::model::{image_bytes, Image, Resolved, MAX_INPUT_BYTES};
+use crate::path::percent_decoded;
+use crate::url::{segments, Repo};
 use crate::{get_request, Accept, Cache, Fetch, Request};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -12,13 +14,45 @@ pub const MEDIA_HOSTS: [&str; 4] = [
     "https://user-images.githubusercontent.com/",
     "https://github.githubassets.com/",
 ];
+const PLAIN_HOSTS: [&str; 6] = [
+    "https://raw.githubusercontent.com/",
+    "https://avatars.githubusercontent.com/",
+    "https://avatars0.githubusercontent.com/",
+    "https://avatars1.githubusercontent.com/",
+    "https://avatars2.githubusercontent.com/",
+    "https://avatars3.githubusercontent.com/",
+];
+const GITHUB: &str = "https://github.com/";
 pub const MEDIA_REQUESTS: usize = 256;
 pub const MEDIA_WAVE: usize = 8;
 pub const MEDIA_STOP_BYTES: usize = MAX_INPUT_BYTES / 4 * 3;
 const LFS_POINTER: &[u8] = b"version https://git-lfs.github.com/spec/";
 
 pub fn is_media(url: &str) -> bool {
-    MEDIA_HOSTS.iter().any(|host| url.starts_with(host))
+    let mut hosts = MEDIA_HOSTS.iter().chain(&PLAIN_HOSTS);
+    hosts.any(|host| url.starts_with(host)) || is_github_image(url)
+}
+
+fn is_github_image(url: &str) -> bool {
+    let whole = |segment: &String| {
+        !matches!(segment.as_str(), "" | "." | "..")
+            && !segment.contains(['/', '\\'])
+            && !segment.contains(char::is_control)
+            && percent_decoded(segment).is_none_or(|again| again == *segment)
+    };
+    let Some(parts) = segments(url).filter(|_| url.starts_with(GITHUB)) else {
+        return false;
+    };
+    let parts: Vec<&str> = match parts.iter().all(whole) {
+        true => parts.iter().map(String::as_str).collect(),
+        false => return false,
+    };
+    match parts.as_slice() {
+        [owner, name, "raw", _, _, ..]
+        | [owner, name, "workflows", _, "badge.svg"]
+        | [owner, name, "actions", "workflows", _, "badge.svg"] => Repo::new(owner, name).is_some(),
+        _ => false,
+    }
 }
 
 fn host_names() -> impl Iterator<Item = &'static str> {
@@ -27,8 +61,10 @@ fn host_names() -> impl Iterator<Item = &'static str> {
 
 pub fn redact(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    if host_names().any(|h| rest.starts_with(h)) {
-        key(url)
+    let plain = PLAIN_HOSTS.iter().chain([&GITHUB]);
+    let plain = plain.map(|h| h.trim_start_matches("https://"));
+    if host_names().chain(plain).any(|h| rest.starts_with(h)) {
+        url.split(['?', '#']).next().unwrap_or(url)
     } else {
         url
     }
@@ -115,7 +151,7 @@ pub(crate) fn with_own_media(
         let round: Vec<Request> = wave.iter().map(|(_, _, r)| r.clone()).collect();
         for (&(i, hosted, _), answer) in wave.iter().zip(fetch.fetch_all(&round)) {
             images[i] = Some(match answer {
-                Ok(r) if !hosted && r.body.starts_with(LFS_POINTER) => Image::Unfetched,
+                Ok(r) if r.status == 429 || r.body.starts_with(LFS_POINTER) => Image::Unfetched,
                 Ok(r)
                     if (200..300).contains(&r.status) && r.body.len() <= limits.max_media_bytes =>
                 {

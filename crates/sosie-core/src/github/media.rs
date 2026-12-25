@@ -30,8 +30,23 @@ impl Media {
     }
 }
 
+const AVATARS: [&str; 5] = [
+    "https://avatars.githubusercontent.com/",
+    "https://avatars0.githubusercontent.com/",
+    "https://avatars1.githubusercontent.com/",
+    "https://avatars2.githubusercontent.com/",
+    "https://avatars3.githubusercontent.com/",
+];
+
 pub fn key(url: &str) -> &str {
-    url.split(['?', '#']).next().unwrap_or(url)
+    let whole = url.split('#').next().unwrap_or(url);
+    let path = whole.split('?').next().unwrap_or(whole);
+    let badge = path.starts_with("https://github.com/") && path.ends_with("/badge.svg");
+    if badge || AVATARS.iter().any(|host| path.starts_with(host)) {
+        whole
+    } else {
+        path
+    }
 }
 
 pub fn sources(body_html: &str, max_depth: usize) -> Vec<String> {
@@ -83,6 +98,55 @@ mod tests {
             media.get("https://camo.githubusercontent.com/1/a.png"),
             None
         );
+    }
+
+    #[test]
+    fn a_badge_and_an_avatar_keep_the_query_and_no_other_image_does() {
+        let badge = "https://github.com/o/r/actions/workflows/a.yml/badge.svg";
+        for (url, kept) in [
+            (format!("{badge}?branch=dev&event=push"), true),
+            (format!("{badge}?branch=dev&style=plastic"), true),
+            (
+                "https://avatars.githubusercontent.com/u/1?v=4&s=40".into(),
+                true,
+            ),
+            (
+                "https://avatars.githubusercontent.com/?size=40&u=1".into(),
+                true,
+            ),
+            (
+                "https://avatars0.githubusercontent.com/u/1?s=40".into(),
+                true,
+            ),
+            (
+                "https://avatars1.githubusercontent.com/u/1?s=40".into(),
+                true,
+            ),
+            (
+                "https://avatars2.githubusercontent.com/u/1?s=40".into(),
+                true,
+            ),
+            (
+                "https://avatars3.githubusercontent.com/u/1?s=40".into(),
+                true,
+            ),
+            (
+                "https://github.com/o/r/raw/main/a.png?branch=dev".into(),
+                false,
+            ),
+            (
+                "https://raw.githubusercontent.com/o/r/main/badge.svg?a=1".into(),
+                false,
+            ),
+            (
+                "https://private-user-images.githubusercontent.com/1/2.png?jwt=T".into(),
+                false,
+            ),
+        ] {
+            let (path, _) = url.split_once('?').unwrap();
+            assert_eq!(key(&url), if kept { &url } else { path });
+            assert_eq!(key(&format!("{url}#a?s=1")), key(&url));
+        }
     }
 
     #[test]

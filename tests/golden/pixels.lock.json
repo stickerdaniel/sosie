@@ -17,21 +17,21 @@
       "sha256": "a60e4248d13dbf715dd099d72555a0f4ce69f48595f76b075559be5906664a8c",
       "bytes": 1221443
     },
-    "goldens-14": {
-      "asset": "page-comment-4.tar.gz",
-      "sha256": "3439df672cd7f6ab29020528210f0889b01a06cf01c3ddb85ecc52999b775ba8",
-      "bytes": 9201084
-    },
     "goldens-21": {
       "asset": "page-markdown-12.tar.gz",
       "sha256": "e28323aa1bf219a5494ca68781b70165cb58ae72d748c4cc057c44fe6c249fc2",
       "bytes": 12657719
+    },
+    "goldens-22": {
+      "asset": "page-comment-5.tar.gz",
+      "sha256": "7d6a4664ff91917ce77db88f7cc3e6aace040ef4c686f9fbc4fa8df6f02a416e",
+      "bytes": 9204474
     }
   },
   "goldens": {
     "synthetic-paint": "goldens-2",
     "page-markdown": "goldens-21",
-    "page-comment": "goldens-14",
+    "page-comment": "goldens-22",
     "page-review": "goldens-6",
     "page-review-tasks": "goldens-10"
   }

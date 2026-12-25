@@ -1384,50 +1384,41 @@
       },
       "capture": {
         "reference": {
-          "image": "sha256:2cd79670d9c0cc0c9dad82ddddde4e9c6990c9760d324f27820713f2ff164c4a",
-          "host": "box-node-7934ccd1d14ac1ff",
+          "image": "sha256:5b1373ee864d085167879c138155cce589564232a85b888ef11bad8bc1c72104",
+          "host": "t3-daniel",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-05T06:27:42.181Z"
+          "date": "2026-12-23T07:37:28.850Z"
         },
         "browser": "141.0.7390.37",
-        "harness": "3e86aa841826b03d3e0396c3693533c0035d2c3381ca07292f570f08bc4cc3ac",
+        "harness": "7b51863672972f3bac90c28de7c76546eb33fc447a1c8be43b82f6480636661f",
         "launchArgs": [
           "--font-render-hinting=none",
           "--disable-lcd-text"
+        ],
+        "blockedUrls": [
+          "https://collector.github.com/*",
+          "https://api.github.com/_private/browser/stats"
         ],
         "clock": "2026-12-02T00:00:00.000Z",
         "locale": "en-US",
         "timezone": "UTC",
         "dpr": 2,
         "fonts": {
-          "assets/fonts.lock.json#reference": "be3dfdeffcf402f1956093076665347147eb9ec201072711ee5a7aa0e610f9b4"
+          "assets/fonts.lock.json#reference": "96e14e206ecbf47ef76825bdbd12ed5b89cdadc509b846e25158f4932e7ccdb3"
         },
         "masks": [
           "control",
           "clipboard-copy"
         ],
-        "date": "2026-12-05"
-      },
-      "compatible": {
-        "fonts": {
-          "assets/fonts.lock.json#reference": "96e14e206ecbf47ef76825bdbd12ed5b89cdadc509b846e25158f4932e7ccdb3"
-        },
-        "reference": {
-          "image": "sha256:e2cda06a458ff1c7a1580187cec469a41e13e5bbf5aecf2ce0804d3bf18f5c60",
-          "host": "box-node-508b731ed8a0a780",
-          "arch": "x86_64",
-          "container": "native",
-          "browser": "141.0.7390.37",
-          "date": "2026-12-16T07:09:27.643Z"
-        }
+        "date": "2026-12-24"
       },
       "bundle": {
-        "tag": "goldens-14",
-        "asset": "page-comment-4.tar.gz",
-        "sha256": "3439df672cd7f6ab29020528210f0889b01a06cf01c3ddb85ecc52999b775ba8",
-        "bytes": 9201084
+        "tag": "goldens-22",
+        "asset": "page-comment-5.tar.gz",
+        "sha256": "7d6a4664ff91917ce77db88f7cc3e6aace040ef4c686f9fbc4fa8df6f02a416e",
+        "bytes": 9204474
       }
     },
     "page-review": {

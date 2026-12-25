@@ -7,6 +7,7 @@ mod encode;
 mod glyph;
 mod images;
 mod png_stream;
+mod sampler;
 mod shapes;
 mod svg;
 
@@ -328,7 +329,7 @@ impl Renderer<'_> {
                     shapes::path(&scale_shape(shape, d)),
                     shapes::path(&scale_shape(clip, d)),
                 ) {
-                    self.clipped_fill(&p, &c, FillRule::Winding, *color, |_, _| true);
+                    self.clipped_fill(&p, &c, FillRule::Winding, *color, |_, _, c| c);
                 }
             }
             Item::Border {
@@ -336,6 +337,22 @@ impl Renderer<'_> {
                 width,
                 color,
             } => self.border(shape, *width, *color),
+            Item::Ring {
+                outer,
+                inner,
+                color,
+            } => {
+                let [outer, inner] =
+                    [outer, inner].map(|s| shapes::path(&scale_shape(s, self.dpr)));
+                match (outer, inner) {
+                    (Some(outer), Some(inner)) => {
+                        let outside = |_, _, c| 255 - c;
+                        self.clipped_fill(&outer, &inner, FillRule::Winding, *color, outside);
+                    }
+                    (Some(outer), None) => self.fill(&outer, *color, FillRule::Winding),
+                    _ => {}
+                }
+            }
             Item::OpenLeftBorder {
                 rect,
                 right_radius,
@@ -418,32 +435,26 @@ impl Renderer<'_> {
         else {
             return;
         };
-        let (sx, sy) = (bitmap.width as f32 / dev.w, bitmap.height as f32 / dev.h);
-        let pw = self.pm.width as i64;
+        let axis = |from: f32, length: f32, texels: u32| {
+            sampler::Axis::new(from, length / texels as f32, texels, texels)
+        };
+        let across = axis(dev.x - r.left, dev.w, bitmap.width).across(r.w);
+        let down = axis(dev.y - r.top, dev.h, bitmap.height).down(r.h);
         let (xs, ys) = self.clip.visible(r.left as i64, r.w, r.top as i64, r.h);
-        for y in ys {
-            let py = r.top as i64 + y;
-            let fy = (py as f32 + 0.5 - dev.y) * sy - 0.5;
-            if py as f32 + 0.5 < dev.y || py as f32 + 0.5 > dev.y + dev.h {
-                continue;
-            }
-            for x in xs.clone() {
-                let px = r.left as i64 + x;
-                if px as f32 + 0.5 < dev.x || px as f32 + 0.5 > dev.x + dev.w {
-                    continue;
-                }
-                let c = cov[(y * r.w as i64 + x) as usize] as u32;
+        for ty in down.iter().filter(|t| ys.contains(&i64::from(t.pixel))) {
+            for tx in across.iter().filter(|t| xs.contains(&i64::from(t.pixel))) {
+                let c = u32::from(cov[(ty.pixel * r.w + tx.pixel) as usize]);
                 if c == 0 {
                     continue;
                 }
-                let fx = (px as f32 + 0.5 - dev.x) * sx - 0.5;
-                let s = images::sample(bitmap, fx, fy);
-                let a = (s[3] * c + 127) / 255;
-                let i = ((py * pw + px) * 4) as usize;
-                let inv = 255 - a;
-                for (dst, &channel) in self.pm.rgba[i..i + 3].iter_mut().zip(&s[..3]) {
-                    let src = (channel * c + 127) / 255;
-                    *dst = (src + (*dst as u32 * inv + 127) / 255).min(255) as u8;
+                let src = sampler::mix(bitmap, *tx, *ty).map(u32::from);
+                let hidden = 0xffff - src[3] * (c + 1);
+                let behind = (hidden + (hidden >> 8)) >> 8;
+                let x = r.left as i64 + i64::from(tx.pixel);
+                let y = r.top as i64 + i64::from(ty.pixel);
+                let i = ((y * i64::from(self.pm.width) + x) * 4) as usize;
+                for (dst, src) in self.pm.rgba[i..i + 3].iter_mut().zip(src) {
+                    *dst = ((src * (c + 1) + u32::from(*dst) * behind) >> 8).min(255) as u8;
                 }
             }
         }
@@ -502,7 +513,7 @@ impl Renderer<'_> {
         ) else {
             return;
         };
-        self.clipped_fill(&ring, &c, FillRule::EvenOdd, color, |_, _| true);
+        self.clipped_fill(&ring, &c, FillRule::EvenOdd, color, |_, _, c| c);
     }
 
     fn hatch(&mut self, shape: &Shape, clip: &Shape, color: Rgba, stripe: f32, period: f32) {
@@ -518,9 +529,13 @@ impl Renderer<'_> {
             return;
         };
         let (x0, y0) = (shape.rect.x * d, shape.rect.y * d);
-        self.clipped_fill(&p, &c, FillRule::Winding, color, |x, y| {
+        self.clipped_fill(&p, &c, FillRule::Winding, color, |x, y, c| {
             let along = (x + 0.5 - x0 + (y + 0.5 - y0)) / d * std::f32::consts::FRAC_1_SQRT_2;
-            along - (along / period).floor() * period < stripe
+            if along - (along / period).floor() * period < stripe {
+                c
+            } else {
+                0
+            }
         });
     }
 
@@ -558,7 +573,7 @@ impl Renderer<'_> {
         clip: &Path,
         rule: FillRule,
         color: Rgba,
-        paints: impl Fn(f32, f32) -> bool,
+        share: impl Fn(f32, f32, u8) -> u8,
     ) {
         if color.a == 0 {
             return;
@@ -574,11 +589,8 @@ impl Renderer<'_> {
         };
         for (i, (a, b)) in cov.iter_mut().zip(clip).enumerate() {
             let (x, y) = ((i as u32 % r.w) as f32, (i as u32 / r.w) as f32);
-            *a = if paints(r.left + x, r.top + y) {
-                ((*a as u32 * b as u32 + 127) / 255) as u8
-            } else {
-                0
-            };
+            let b = share(r.left + x, r.top + y, b);
+            *a = ((*a as u32 * b as u32 + 127) / 255) as u8;
         }
         self.blit(&cov, r.w, r.h, r.left as i64, r.top as i64, color, None);
     }

@@ -401,7 +401,7 @@ fn taps(n: u32) -> &'static [(u32, u32)] {
     }
 }
 
-fn half(bitmap: &Bitmap) -> Bitmap {
+pub(super) fn half(bitmap: &Bitmap) -> Bitmap {
     let (w, h) = (bitmap.width, bitmap.height);
     let (width, height) = ((w / 2).max(1), (h / 2).max(1));
     let mut out = Vec::with_capacity(width as usize * height as usize * 4);

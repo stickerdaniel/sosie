@@ -194,6 +194,42 @@
      "sameComputedStyles": true
     }
    }
+  },
+  {
+   "name": "external-reference",
+   "source": "https://github.com/getsentry/sentry/pull/135730",
+   "captured": "2026-12-24, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\">Fixes <a class=\"issue-link js-issue-link notranslate\" rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></p>",
+   "bare": "<p dir=\"auto\">Fixes <a rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></p>",
+   "bareIs": "class removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "external-reference-in-a-list",
+   "source": "the link of https://github.com/getsentry/sentry/pull/135730 in a list item and in bold text",
+   "captured": "2026-12-24, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<ul dir=\"auto\">\n<li>Fixes <a class=\"issue-link js-issue-link notranslate\" rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></li>\n<li><a class=\"issue-link js-issue-link notranslate\" rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></li>\n</ul>\n<p dir=\"auto\"><strong><a class=\"issue-link js-issue-link notranslate\" rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></strong></p>",
+   "bare": "<ul dir=\"auto\">\n<li>Fixes <a rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></li>\n<li><a rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></li>\n</ul>\n<p dir=\"auto\"><strong><a rel=\"noopener noreferrer nofollow\" href=\"https://sentry.io/organizations/sentry/issues/?project=11276&amp;query=JAVASCRIPT-36XK\">JAVASCRIPT-36XK</a></strong></p>",
+   "bareIs": "class removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
   }
  ]
 }

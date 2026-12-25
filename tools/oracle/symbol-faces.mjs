@@ -13,7 +13,10 @@ const COMMON =
   "✓★☆⇒⇐⇧⇨⇩∀∃∅∇∈∉∓∝∠∥∧∨∪∬∴∵≃≅≦≧≪≫⊂⊃⊆⊇⊕⊗⊥⋯⌘⎿⏎␣①②③④⑤⑥⑦⑧⑨⑩△▷▽◁◆◇◎◯❶❷❸❹❺❖✚⦿━┃┏┓┗┛┣┫┳┻╋╭╮╯╰╌╎▁▂▃▅▆▇▉▊▋▍▎▏";
 const RARE =
   "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹⅺⅻ↸↹⇄⇅⇆⇋⇌⇦⇵∊∋∣∦∭∮∶∷∽≌≮≯≲≳≶≷⊄⊅⊊⊋⊖⊘⊙⊠⊿⋚⋛⌅⌆⌇⌒〈〉⎰⎱⎾⏀⏁⏂⏃⏄⏅⏆⏇⏈⏉⏊⏋⏌⏚⏛⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳⑴⑵⑶⑷⑸⑹⑺⑻⑼⑽⑾⑿⒀⒁⒂⒃⒄⒅⒆⒇⒈⒉⒊⒋⒌⒍⒎⒏⒐⒑⒒⒓⒔⒕⒖⒗⒘⒙⒚⒛⒜⒝⒞⒟⒠⒡⒢⒣⒤⒥⒦⒧⒨⒩⒪⒫⒬⒭⒮⒯⒰⒱⒲⒳⒴⒵ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ⓪⓫⓬⓭⓮⓯⓰⓱⓲⓳⓴⓵⓶⓷⓸⓹⓺⓻⓼⓽⓾⓿┄┅┆┇┈┉┊┋┍┎┑┒┕┖┙┚┝┞┟┠┡┢┥┦┧┨┩┪┭┮┯┰┱┲┵┶┷┸┹┺┽┾┿╀╁╂╃╄╅╆╇╈╉╊╍╏╱╲╳╴╵╶╷╸╹╺╻╼╽╾╿▔▕▖▗▘▙▚▛▜▝▞▟▢▣▤▥▦▧▨▩▱◉◢◣◤◥☉☏☖☗☜☞☟♁♡♢♤♧♭♮♲♳♴♵♶♷♸♹♺♼♽✽✿❀❻❼❽❾❿➀➁➂➃➄➅➆➇➈➉➊➋➌➍➎➏➐➑➒➓⧺⧻⬚⮕";
-const TEXTS = [...SYMBOLS, ...MIXED, ..."►◄∙⌂▬↨☺☻☼‽₿漢あ한אبঅก⬡✔😀", ...(COMMON + RARE).match(/.{1,24}/gu)];
+const SYMBOLS2 =
+  "⌖⌤⌥⌦⌧⌫⍻⍽⍾⍿⎔⏴⏵⏶⏷⏻⏼⏽⏾⏿▭▮▯▰▴▵▸▹▻▾▿◂◃◅◈◍◚◛◜◝◞◟◠◡◧◨◩◪◫◬◭◮◰◱◲◳◴◵◶◷◸◹◺◿✀✁✃✄✆✇✎✐✑✕✗✘✙✛✜✢✣✤✥✦✧✩✪✫✬✭✮✯✰✱✲✵✶✷✸✹✺✻✼✾❁❂❃❅❆❈❉❊❋❍❏❐❑❒❘❙❚❛❜❝❞❟❠❡❢❥❦❧❨❩❪❫❬❭❮❯❰❱❲❳❴❵➔➘➙➚➛➜➝➞➟➠➢➣➤➥➦➧➨➩➪➫➬➭➮➯➱➲➳➴➵➶➷➸➹➺➻➼➽➾";
+const BOXES = "⇤⇥⊞⊟⊡⋮⋰⋱⟨⟩⟵⟶⟷⟸⟹⟺⨉⨯𝕏";
+const TEXTS = [...SYMBOLS, ...MIXED, ..."►◄∙⌂▬↨☺☻☼‽₿漢あ한אبঅก⬡✔😀", ...(COMMON + RARE).match(/.{1,24}/gu), ...SYMBOLS2.match(/.{1,24}/gu), ...BOXES];
 
 const [output] = process.argv.slice(2);
 if (!output) {
@@ -49,5 +52,7 @@ for (const [i, nodeId] of nodeIds.entries()) {
 }
 const chromium = browser.version();
 await browser.close();
-writeFileSync(output, `{\n  "chromium": ${JSON.stringify(chromium)},\n  "rows": [\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`);
+const list = (name, rows) => `  "${name}": [\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]`;
+const box = (r) => BOXES.includes(r.text);
+writeFileSync(output, `{\n  "chromium": ${JSON.stringify(chromium)},\n${list("rows", rows.filter((r) => !box(r)))},\n${list("boxes", rows.filter(box))}\n}\n`);
 console.log(`${rows.length} rows`);

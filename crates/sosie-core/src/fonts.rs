@@ -307,6 +307,7 @@ pub enum Family {
     NotoSansThai,
     NotoSansSymbols2,
     NotoSansCjkCore,
+    NotoSansMath,
 }
 
 pub(crate) struct Spec {
@@ -350,7 +351,7 @@ macro_rules! lazy_face {
     };
 }
 
-pub(crate) static SPECS: [Spec; 22] = [
+pub(crate) static SPECS: [Spec; 23] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -483,7 +484,7 @@ pub(crate) static SPECS: [Spec; 22] = [
     ),
     core_face!(
         "NotoSansSymbols2-Subset.ttf",
-        "c1ecf106046207ade33ba39ea16fd14158495b6cf6e953e4c876e85a3756c290",
+        "809bdec5d86fd8c3606150e2741d1c9edb863ac1b924f1feceeb75b8ed933f9b",
         Family::NotoSansSymbols2,
         400,
         false
@@ -495,11 +496,18 @@ pub(crate) static SPECS: [Spec; 22] = [
         400,
         false
     ),
+    core_face!(
+        "NotoSansMath-Subset.ttf",
+        "8f60816e33d766a1fa0bb42e81f601c0636fc821ec917fce7484a4d12025e3a4",
+        Family::NotoSansMath,
+        400,
+        false
+    ),
 ];
 
 const CJK_JP: [Family; 2] = [Family::NotoSansCjkCore, Family::NotoSansCjk];
 
-const SYSTEM_FALLBACK: [Family; 16] = [
+const SYSTEM_FALLBACK: [Family; 17] = [
     Family::NotoSans,
     Family::NotoSansCjkCore,
     Family::NotoSansCjk,
@@ -516,6 +524,7 @@ const SYSTEM_FALLBACK: [Family; 16] = [
     Family::LiberationMono,
     Family::NotoColorEmoji,
     Family::NotoSansSymbols2,
+    Family::NotoSansMath,
 ];
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -1237,6 +1246,18 @@ mod tests {
             "CJK_ONLY",
             "src/fonts/cjk_only.rs",
         );
+    }
+
+    #[test]
+    fn a_symbol_subset_holds_only_characters_that_no_other_face_covers() {
+        let fonts = pinned_fonts();
+        for family in [Family::NotoSansSymbols2, Family::NotoSansMath] {
+            let face = fonts.expect(fonts.matching(family, 400, false).unwrap());
+            let held = face.font_ref().charmap().mappings().count();
+            let only = covered_only_by(&fonts, &[family], None);
+            let only: usize = only.into_iter().map(Iterator::count).sum();
+            assert_eq!(only, held, "{family:?}");
+        }
     }
 
     #[test]

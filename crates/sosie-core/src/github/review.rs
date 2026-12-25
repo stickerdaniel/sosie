@@ -1,7 +1,8 @@
 use super::code::{RowKind, Suggestion};
 use super::comment::{
-    box_width, flex_wrap, lay, outline, side_badges, Byname, Chrome, CommentError, Edited, Labels,
-    Page, Painter, Part, Role, Text, DARK, LABEL_HEIGHT, LIGHT, MEDIUM, NAME_CONTENT, SMALL,
+    box_width, flex_wrap, icon, lay, outline, side_badges, Byname, Chrome, CommentError, Edited,
+    Labels, Page, Painter, Part, Role, Text, DARK, ICON, LABEL_HEIGHT, LIGHT, MEDIUM, NAME_CONTENT,
+    SMALL,
 };
 use super::markdown::{
     code_inlines, line_boxes, merge_marks, render_markdown_with, report_notdef, CodeInlines,
@@ -208,7 +209,6 @@ const NUM_WIDTH: f32 = 50.0;
 const NUM_PADDING: f32 = 10.0;
 const CODE_PADDING: f32 = 22.0;
 const CODE_PADDING_RIGHT: f32 = 10.0;
-const ICON: f32 = 16.0;
 const MARKER_X: f32 = 8.0;
 const MARKER_TOP: f32 = 1.0;
 const CODE_SIZE: f32 = 12.0;
@@ -285,11 +285,6 @@ fn painter<'a>(fonts: &'a Fonts, opts: &Options) -> Painter<'a> {
         items: Vec::new(),
         parts: Vec::new(),
     }
-}
-
-fn icon(p: &mut Painter<'_>, d: &str, x: f32, y: f32, color: Rgba) {
-    let polygons = octicon::polygons(d, 1.0, x, p.snap(y + p.origin), p.dpr);
-    p.items.push(Item::Polygons { polygons, color });
 }
 
 fn arrow(p: &mut Painter<'_>, collapsed: bool, x: f32, y: f32, color: Rgba) {

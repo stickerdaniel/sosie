@@ -674,6 +674,19 @@ fn half_plane(points: &[[f32; 2]], at: f32, side: f32) -> Vec<[f32; 2]> {
     out
 }
 
+pub(crate) const ICON: f32 = 16.0;
+
+pub(crate) fn icon(p: &mut Painter<'_>, d: &str, x: f32, y: f32, color: Rgba) {
+    let polygons = octicon::polygons(d, 1.0, x, p.snap(y + p.origin), p.dpr);
+    p.items.push(Item::Polygons { polygons, color });
+}
+
+const VIA_EMAIL: &str = "via email";
+
+fn from_mail(body_html: &str) -> bool {
+    body_html.contains("<div class=\"email-")
+}
+
 pub(crate) struct Edited(Text);
 
 impl Edited {
@@ -1049,6 +1062,13 @@ fn issue_header(
             style: p.style(size, line, 400, chrome.accent),
         });
     }
+    let via = footer_inlines.len();
+    if from_mail(c.body_html) {
+        footer_inlines.push(Inline::Text {
+            text: format!(" {VIA_EMAIL}"),
+            style: muted.clone(),
+        });
+    }
     let lay_footer = |p: &Painter<'_>, w: f32| {
         lay(
             p,
@@ -1216,6 +1236,9 @@ fn issue_header(
     if let (Some(app), Some(rect)) = (c.app, span(&[1, 2])) {
         p.part(Role::Action, rect, &format!("\u{2013} with {app}"));
     }
+    if let Some(rect) = span(&[via]) {
+        p.part(Role::Action, rect, VIA_EMAIL);
+    }
 
     let end = match viewport < SMALL {
         true => width - 1.0 - ISSUE_PAD,
@@ -1255,6 +1278,8 @@ enum Slot<'a> {
     Name,
     Action,
     Time,
+    Mail,
+    MailIcon,
     Edited(&'a Edited),
 }
 
@@ -1312,6 +1337,11 @@ fn pull_header(
         p.style(14.0, line, 400, chrome.muted),
         p.style(14.0, line, 400, chrome.muted),
     )?;
+    let mail = p.text(
+        VIA_EMAIL,
+        p.style(14.0, line, 400, chrome.muted),
+        p.style(14.0, line, 400, chrome.muted),
+    )?;
     let badges = match viewport < SMALL {
         true => Vec::new(),
         false => side_badges(c.badges),
@@ -1335,13 +1365,17 @@ fn pull_header(
     if full > h3_w {
         signed = name.lay(p, chrome, rules::STRONG_WEIGHT, h3_w.max(1.0))?;
     }
-    let mut items = Vec::with_capacity(5);
+    let mut items = Vec::with_capacity(7);
     if viewport < MEDIUM {
         items.push((Slot::Start, 0.0, 0.0));
     }
     items.push((Slot::Name, full, signed.laid.height));
     items.push((Slot::Action, action.width, line));
     items.push((Slot::Time, time.width, line));
+    if from_mail(c.body_html) {
+        items.push((Slot::Mail, mail.width, line));
+        items.push((Slot::MailIcon, ICON, ICON));
+    }
     if let Some(e) = &edited {
         items.push((Slot::Edited(e), e.width(), line));
     }
@@ -1360,7 +1394,12 @@ fn pull_header(
                 e.paint(p, x, y, chrome);
                 continue;
             }
+            Slot::MailIcon => {
+                icon(p, octicon::MAIL, x, y, chrome.muted);
+                continue;
+            }
             Slot::Action => (&action, Role::Action, "commented"),
+            Slot::Mail => (&mail, Role::Action, VIA_EMAIL),
             Slot::Time => (&time, Role::Time, label_text.as_str()),
         };
         let underline = (role == Role::Time).then_some((14.0, chrome.muted));

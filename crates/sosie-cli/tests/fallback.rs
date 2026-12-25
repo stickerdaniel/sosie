@@ -660,3 +660,35 @@ fn an_image_only_body_loads_the_pack_of_its_alt_text() {
         "the alt text draws other pixels than the same text"
     );
 }
+
+#[test]
+fn a_review_close_to_the_height_limit_gets_every_font_it_needs() {
+    let dir = scratch("height-limit");
+    let mut review = fixture("review/resolved/r1-context.json");
+    let body = |html: String| json!({ "html": html, "origin": "markdown-endpoint" });
+    let input = json!({
+        "kind": "review",
+        "event": "COMMENT",
+        "author": review["author"].take(),
+        "reviewerIsAuthor": true,
+        "createdAt": "2026-12-02T09:11:47Z",
+        "now": "2026-12-02T12:00:00Z",
+        "body": body(format!("<p>{}</p>", "ا".repeat(14_200))),
+        "threads": [{
+            "path": "a.rs",
+            "range": { "start": "RIGHT", "end": "RIGHT" },
+            "rows": [{ "kind": "context", "left": 1, "right": 1, "html": "a" }],
+            "body": body("<p>日本</p>".to_string()),
+        }],
+    });
+    write(&dir, "in.json", &input);
+    let args = ["explain", "in.json", "--width", "200", "--dpr", "4"];
+    let out = run(&dir, &args, b"");
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let height = report["themes"]["light"]["pixels"][1].as_f64().unwrap();
+    assert!((32_000.0..=32_768.0).contains(&height), "{height}");
+    let warnings = report["warnings"].as_array().unwrap();
+    let missing = warnings.iter().find(|w| w["code"] == "glyph-missing");
+    assert_eq!(missing, None);
+}

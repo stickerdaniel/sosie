@@ -20,31 +20,49 @@ const LAO_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/laodict.di
 const KHMER_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/khmerdict.dict");
 const BURMESE_WORDS: &[u8] = include_bytes!("../../../assets/chromium/icu/burmesedict.dict");
 
+fn built_in(pack: Pack) -> Option<&'static [u8]> {
+    Some(match pack {
+        Pack::Emoji => EMOJI,
+        Pack::Cjk => CJK,
+        Pack::Arabic => ARABIC,
+        Pack::Hebrew => HEBREW,
+        Pack::MonoItalic => MONO_ITALIC,
+        Pack::MonoBoldItalic => MONO_BOLD_ITALIC,
+        Pack::ThaiWords => THAI_WORDS,
+        Pack::LaoWords => LAO_WORDS,
+        Pack::KhmerWords => KHMER_WORDS,
+        Pack::BurmeseWords => BURMESE_WORDS,
+        Pack::Armenian => ARMENIAN,
+        Pack::Bengali => BENGALI,
+        Pack::Devanagari => DEVANAGARI,
+        Pack::Georgian => GEORGIAN,
+        Pack::Khmer => KHMER,
+        Pack::Lao => LAO,
+        Pack::Tamil => TAMIL,
+        Pack::Thai => THAI,
+        Pack::Core => return None,
+    })
+}
+
 pub fn fonts_for(packs: Vec<Pack>) -> Result<Fonts, FontError> {
     let mut fonts = Fonts::new();
     for pack in packs {
-        let bytes = match pack {
-            Pack::Emoji => EMOJI,
-            Pack::Cjk => CJK,
-            Pack::Arabic => ARABIC,
-            Pack::Hebrew => HEBREW,
-            Pack::MonoItalic => MONO_ITALIC,
-            Pack::MonoBoldItalic => MONO_BOLD_ITALIC,
-            Pack::ThaiWords => THAI_WORDS,
-            Pack::LaoWords => LAO_WORDS,
-            Pack::KhmerWords => KHMER_WORDS,
-            Pack::BurmeseWords => BURMESE_WORDS,
-            Pack::Armenian => ARMENIAN,
-            Pack::Bengali => BENGALI,
-            Pack::Devanagari => DEVANAGARI,
-            Pack::Georgian => GEORGIAN,
-            Pack::Khmer => KHMER,
-            Pack::Lao => LAO,
-            Pack::Tamil => TAMIL,
-            Pack::Thai => THAI,
-            Pack::Core => continue,
-        };
-        fonts.register_static(bytes)?;
+        if let Some(data) = built_in(pack) {
+            fonts.register_trusted(pack, data)?;
+        }
     }
     Ok(fonts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_built_in_file_is_the_pinned_file_of_its_pack() {
+        for pack in Pack::LAZY {
+            let data = built_in(pack).unwrap();
+            assert_eq!(Fonts::new().register_static(data), Ok(pack));
+        }
+    }
 }

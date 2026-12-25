@@ -24,6 +24,7 @@ use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use table::Command;
 
 #[derive(Debug)]
@@ -492,14 +493,42 @@ fn read_resolved(path: &OsStr, stdin: &mut dyn Read) -> Result<(Resolved, String
     Ok((resolved, name))
 }
 
-fn surface(resolved: Resolved, name: String, opts: &Options) -> Result<Surface, Error> {
-    let needed = draw::packs_for(&resolved, opts, None).map_err(|e| drawn(e, &name))?;
-    let fonts = packs::fonts_for(needed).map_err(|e| failure("fonts", e))?;
-    Ok(Surface {
+fn surface(
+    resolved: Resolved,
+    name: String,
+    opts: &[Options; 2],
+) -> Result<(Surface, [Layout; 2]), Error> {
+    let lay_out = |fonts: &Fonts| -> Result<[Layout; 2], DrawError> {
+        let [light, dark] = at_once(|theme| draw::layout(&resolved, fonts, pick(opts, theme)));
+        Ok([light?, dark?])
+    };
+    let [light_opts, _] = opts;
+    let mut fonts = Fonts::new();
+    let mut layouts = lay_out(&fonts);
+    let needed = match &layouts {
+        Ok(_) => Ok(draw::packs_after(&resolved, &light_opts.limits, &fonts)),
+        Err(_) => draw::packs_for(&resolved, light_opts, None),
+    }
+    .map_err(|e| drawn(e, &name))?;
+    if !needed.is_empty() {
+        drop(layouts);
+        fonts = packs::fonts_for(needed).map_err(|e| failure("fonts", e))?;
+        layouts = lay_out(&fonts);
+    }
+    let layouts = layouts.map_err(|e| drawn(e, &name))?;
+    let surface = Surface {
         resolved,
         fonts,
         name,
-    })
+    };
+    Ok((surface, layouts))
+}
+
+fn pick<T>([light, dark]: &[T; 2], theme: Theme) -> &T {
+    match theme {
+        Theme::Light => light,
+        Theme::Dark => dark,
+    }
 }
 
 fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
@@ -528,10 +557,6 @@ fn limit(e: &LimitError, name: &str) -> Error {
     input(subject, format!("{}: {e}", e.code()))
 }
 
-fn lay_out(s: &Surface, opts: &Options) -> Result<Layout, Error> {
-    draw::layout(&s.resolved, &s.fonts, opts).map_err(|e| drawn(e, &s.name))
-}
-
 fn render_command(
     p: &Parsed,
     stdin: &mut dyn Read,
@@ -547,19 +572,22 @@ fn render_command(
 fn draw_pair(
     p: &Parsed,
     format: Format,
-    [light_opts, dark_opts]: &[Options; 2],
+    opts: &[Options; 2],
     resolved: Resolved,
     name: String,
     paths: [PathBuf; 2],
     stdout: &mut impl Write,
 ) -> Result<Status, Error> {
-    let s = surface(resolved, name, light_opts)?;
+    let (s, layouts) = surface(resolved, name, opts)?;
+    let layouts = layouts.map(|layout| Mutex::new(Some(layout)));
     let [light, dark] = at_once(|theme| -> Result<(Encoded, Report), Error> {
-        let opts = match theme {
-            Theme::Light => light_opts,
-            Theme::Dark => dark_opts,
+        let mut layout = pick(&layouts, theme)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let Some(Layout { list, report }) = layout.take() else {
+            unreachable!("each theme is drawn once");
         };
-        let Layout { list, report } = lay_out(&s, opts)?;
+        let opts = pick(opts, theme);
         let pixmap = rasterize(&s.fonts, &list, opts.dpr, &opts.limits).map_err(|e| match e {
             RenderError::Limit(l) => limit(&l, &s.name),
             e => input(&s.name, e),
@@ -621,26 +649,18 @@ fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) ->
         draw::text(&resolved, &Limits::default()).map_err(|e| drawn(e, &name))?;
         Err(err)
     })?;
-    let dark_opts = options(p, Theme::Dark)?;
-    let s = surface(resolved, name, &light_opts)?;
-    let mut themes = serde_json::Map::new();
-    let mut describe = |opts: &Options, label: &str| -> Result<Report, Error> {
-        let layout = lay_out(&s, opts)?;
+    let dpr = light_opts.dpr;
+    let opts = [light_opts, options(p, Theme::Dark)?];
+    let (s, [light, dark]) = surface(resolved, name, &opts)?;
+    let describe = |layout: &Layout| {
         let (w, h) = (layout.list.width, layout.list.height);
-        themes.insert(
-            label.to_string(),
-            json!({
-                "width": w,
-                "height": h,
-                "pixels": [(w * opts.dpr).round(), (h * opts.dpr).round()],
-            }),
-        );
-        Ok(layout.report)
+        json!({
+            "width": w,
+            "height": h,
+            "pixels": [(w * dpr).round(), (h * dpr).round()],
+        })
     };
-    let light = describe(&light_opts, "light")?;
-    let dark = describe(&dark_opts, "dark")?;
-    let kind = s.resolved.kind();
-    let warnings: Vec<_> = paired_findings(&s.resolved, &light, &dark)
+    let warnings: Vec<_> = paired_findings(&s.resolved, &light.report, &dark.report)
         .iter()
         .map(|f| {
             json!({
@@ -652,10 +672,10 @@ fn explain_command(p: &Parsed, stdin: &mut dyn Read, stdout: &mut impl Write) ->
         })
         .collect();
     let report = json!({
-        "kind": kind,
-        "themes": themes,
+        "kind": s.resolved.kind(),
+        "themes": { "light": describe(&light), "dark": describe(&dark) },
         "warnings": warnings,
-        "clippedLines": dark.clipped_lines,
+        "clippedLines": dark.report.clipped_lines,
         "resolve": s.resolved.cost(),
     });
     let text = serde_json::to_string_pretty(&report).map_err(|e| failure("stdout", e))?;
@@ -925,7 +945,7 @@ fn private_dir(dir: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Condvar, Mutex};
+    use std::sync::Condvar;
     use std::time::Duration;
 
     #[test]

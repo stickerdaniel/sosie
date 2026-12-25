@@ -103,6 +103,23 @@ fn the_packs_of_a_surface_hold_the_italic_mono_faces_it_draws() {
 }
 
 #[test]
+fn a_layout_without_packs_names_the_packs_it_needs() {
+    let mut seen = HashSet::new();
+    for (path, resolved) in surfaces() {
+        let fonts = Fonts::new();
+        let opts = Options::new(454.0, Theme::Light);
+        let Ok(_) = draw::layout(&resolved, &fonts, &opts) else {
+            panic!("{path}");
+        };
+        let packs = draw::packs_after(&resolved, &opts.limits, &fonts);
+        let expected = draw::packs_for(&resolved, &opts, None).unwrap();
+        assert_eq!(packs, expected, "{path}");
+        seen.extend(packs);
+    }
+    assert!(seen.contains(&Pack::Emoji), "{seen:?}");
+}
+
+#[test]
 fn an_italic_diff_row_needs_the_italic_mono_packs() {
     let mut v: Value = serde_json::from_slice(&read(
         "tests/fixtures/github/review/resolved/r1-context.json",

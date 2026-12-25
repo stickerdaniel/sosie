@@ -233,7 +233,11 @@ pub fn packs_for(
         view.theme = Theme::Dark;
         layout(resolved, &preflight, &view)?;
     }
-    let mut packs = preflight.wanted();
+    Ok(packs_after(resolved, limits, &preflight))
+}
+
+pub fn packs_after(resolved: &Resolved, limits: &Limits, fonts: &Fonts) -> Vec<Pack> {
+    let mut packs = fonts.wanted();
     let rows = threads(resolved).into_iter().flat_map(|t| {
         let rows = t.rows.iter().map(|r| r.html.as_str());
         rows.chain(t.suggestions.iter().flatten().map(|r| r.html.as_str()))
@@ -257,7 +261,7 @@ pub fn packs_for(
             packs.push(pack);
         }
     }
-    Ok(packs)
+    packs
 }
 
 pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layout, DrawError> {

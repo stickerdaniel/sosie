@@ -772,7 +772,8 @@ pub(crate) static WORD_LISTS: [WordList; 4] = [
 pub struct Fonts {
     faces: Vec<Option<Face>>,
     dictionaries: [Option<Dictionary>; 4],
-    wanted: Option<AtomicU32>,
+    wanted: AtomicU32,
+    preflight: bool,
 }
 
 impl Default for Fonts {
@@ -797,37 +798,32 @@ impl Fonts {
         Fonts {
             faces,
             dictionaries: [None, None, None, None],
-            wanted: None,
+            wanted: AtomicU32::new(0),
+            preflight: false,
         }
     }
 
     pub fn preflight() -> Fonts {
         Fonts {
-            wanted: Some(AtomicU32::new(0)),
+            preflight: true,
             ..Fonts::new()
         }
     }
 
     pub(crate) fn is_preflight(&self) -> bool {
-        self.wanted.is_some()
+        self.preflight
     }
 
     pub(crate) fn want(&self, text: &str, resolved: &[u16]) {
-        let Some(wanted) = &self.wanted else {
-            return;
-        };
         for pack in Pack::needed_by_resolved(text, resolved) {
             if let Some(i) = Pack::LAZY.iter().position(|&p| p == pack) {
-                wanted.fetch_or(1 << i, Ordering::Relaxed);
+                self.wanted.fetch_or(1 << i, Ordering::Relaxed);
             }
         }
     }
 
     pub fn wanted(&self) -> Vec<Pack> {
-        let bits = self
-            .wanted
-            .as_ref()
-            .map_or(0, |w| w.load(Ordering::Relaxed));
+        let bits = self.wanted.load(Ordering::Relaxed);
         Pack::LAZY
             .into_iter()
             .enumerate()
@@ -854,6 +850,17 @@ impl Fonts {
         self.register_words(&digest, Cow::Borrowed(data))
     }
 
+    pub fn register_trusted(&mut self, pack: Pack, data: &'static [u8]) -> Result<(), FontError> {
+        if let Some(id) = WORD_LISTS.iter().position(|w| w.pack == pack) {
+            return self.load_words(id, Cow::Borrowed(data));
+        }
+        let lazy = |s: &Spec| s.pack == pack && s.embedded.is_none();
+        if let Some(id) = SPECS.iter().position(lazy) {
+            self.faces[id] = Some(Face::load(id as FaceId, Bytes::Static(data))?);
+        }
+        Ok(())
+    }
+
     fn register_words(
         &mut self,
         digest: &str,
@@ -864,9 +871,14 @@ impl Fonts {
                 sha256: digest.to_string(),
             });
         };
-        let list = &WORD_LISTS[id];
-        self.dictionaries[id] = Some(Dictionary::parse(data).ok_or(FontError::Invalid(list.file))?);
-        Ok(list.pack)
+        self.load_words(id, data)?;
+        Ok(WORD_LISTS[id].pack)
+    }
+
+    fn load_words(&mut self, id: usize, data: Cow<'static, [u8]>) -> Result<(), FontError> {
+        let invalid = FontError::Invalid(WORD_LISTS[id].file);
+        self.dictionaries[id] = Some(Dictionary::parse(data).ok_or(invalid)?);
+        Ok(())
     }
 
     pub fn loaded(&self, pack: Pack) -> bool {

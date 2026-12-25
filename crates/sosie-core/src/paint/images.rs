@@ -191,11 +191,15 @@ fn webp_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), Image
     if decoder.has_alpha() {
         return Ok((width, height, buf));
     }
-    let mut out = Vec::with_capacity(width as usize * height as usize * 4);
-    for [r, g, b] in buf.as_chunks::<3>().0 {
+    Ok((width, height, opaque(&buf)))
+}
+
+fn opaque(rgb: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(rgb.len() / 3 * 4);
+    for [r, g, b] in rgb.as_chunks::<3>().0 {
         out.extend_from_slice(&[*r, *g, *b, 255]);
     }
-    Ok((width, height, out))
+    out
 }
 
 const PNG_SETUP_BYTES: u64 = 64 * 1024;
@@ -354,7 +358,16 @@ fn jpeg_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<JpegHeader<'b>, I
 
 fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
     let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
-    let rgba = decoder.decode().map_err(jpeg_corrupt)?;
+    let input = decoder.input_colorspace();
+    let inks = matches!(input, Some(ColorSpace::CMYK | ColorSpace::YCCK));
+    if inks {
+        let options = decoder.options().jpeg_set_out_colorspace(ColorSpace::RGB);
+        decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
+    }
+    let mut rgba = decoder.decode().map_err(jpeg_corrupt)?;
+    if inks {
+        rgba = opaque(&rgba);
+    }
     if rgba.len() != width as usize * height as usize * 4 {
         return Err(ImageError::Corrupt(format!(
             "JPEG decoded to {} bytes for {width} by {height} px",

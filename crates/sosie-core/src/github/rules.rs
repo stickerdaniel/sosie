@@ -140,7 +140,6 @@ pub(crate) const TASK_CHECKBOX: f32 = 14.0;
 pub(crate) const TASK_CHECKBOX_TOP: f32 = 7.0;
 pub(crate) const TASK_CHECKBOX_RADIUS: f32 = 3.0;
 pub(crate) const TASK_CHECKBOX_BORDER: f32 = 1.0;
-pub(crate) const TASK_CHECK_HEIGHT: f32 = 16.0;
 pub(crate) const TASK_CHECK_MASK: f32 = 0.75;
 pub(crate) const TASK_TEXT_GAP: f32 = 8.0;
 pub(crate) const TASK_TEXT_PADDING: f32 = 4.0;

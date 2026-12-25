@@ -370,7 +370,6 @@ pub(crate) const TASK_CHECKBOX: f32 = ${num(px(taskChecked.width))};
 pub(crate) const TASK_CHECKBOX_TOP: f32 = ${num(px(taskChecked.marginTop))};
 pub(crate) const TASK_CHECKBOX_RADIUS: f32 = ${num(px(taskChecked.borderTopLeftRadius))};
 pub(crate) const TASK_CHECKBOX_BORDER: f32 = ${num(px(taskChecked.borderTopWidth))};
-pub(crate) const TASK_CHECK_HEIGHT: f32 = ${num(px(taskCheck.height))};
 pub(crate) const TASK_CHECK_MASK: f32 = ${num(percent(taskCheck.maskSize))};
 pub(crate) const TASK_TEXT_GAP: f32 = ${num(px(taskItems.columnGap))};
 pub(crate) const TASK_TEXT_PADDING: f32 = ${num(px(taskText.paddingTop))};

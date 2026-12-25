@@ -449,6 +449,7 @@ struct Line {
 #[derive(Clone, Copy, Default)]
 struct Decorations {
     underline: Option<Underline>,
+    underline_size: f32,
     underline_relative: f32,
     strike: Option<Line>,
     code_strike: Option<Line>,
@@ -722,7 +723,9 @@ pub(crate) fn underline_pieces(
     x: f32,
     (x0, x1): (f32, f32),
     (offset, thickness): (f32, f32),
+    dpr: f32,
 ) -> Vec<(f32, f32)> {
+    let device = |v: f32| (v * dpr + 0.5).floor() / dpr;
     let band = (offset + INK_SKIP_INSET, offset + thickness - INK_SKIP_INSET);
     let dilation = thickness.min(INK_SKIP_MAX_DILATION);
     let mut holes: Vec<(f32, f32)> = line
@@ -731,7 +734,10 @@ pub(crate) fn underline_pieces(
         .filter_map(|(face, size, g, _)| {
             let band = (band.0 - g.y, band.1 - g.y);
             let (a, b) = crate::paint::intercept(fonts, face, g.id, size, band)?;
-            Some((x + g.x + a - dilation, x + g.x + b + dilation))
+            Some((
+                device(x + g.x + a - dilation),
+                device(x + g.x + b + dilation),
+            ))
         })
         .collect();
     holes.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -2603,12 +2609,12 @@ impl<'a> Engine<'a> {
                 }));
             }
         }
-        let clip = (inner + outer > avail).then_some(Rect {
+        let clip = (inner + outer > avail).then_some(self.snapped(Rect {
             x,
             y: top,
             w,
             h: height,
-        });
+        }));
         if let Some(c) = clip {
             under = under.into_iter().map(|i| clip_fill(i, c)).collect();
         }
@@ -2721,13 +2727,14 @@ impl<'a> Engine<'a> {
     }
 
     fn code_para(&self, row: &CodeRow, ctx: &Ctx, word: Rgba) -> Result<Para, LimitError> {
+        let base = self.style(ctx);
         let CodeInlines {
             inlines,
             underlines,
         } = code_inlines(
             self.pal,
             &row.html,
-            &self.style(ctx),
+            &base,
             word,
             SUGGESTION_MARK_RADIUS * self.scale,
             self.max_depth,
@@ -2737,6 +2744,7 @@ impl<'a> Engine<'a> {
             .map(|underline| Deco {
                 decorations: Decorations {
                     underline,
+                    underline_size: base.size,
                     ..Decorations::default()
                 },
                 offset: Offset::default(),
@@ -3191,6 +3199,7 @@ impl<'a> Engine<'a> {
         }
         if let Some(underline) = syntax_underline(self.pal, &c.syntax) {
             c.decorations.underline = Some(underline);
+            c.decorations.underline_size = c.size;
         }
     }
 
@@ -3368,6 +3377,7 @@ impl<'a> Engine<'a> {
                     color: c.color,
                     auto: false,
                 });
+                c.decorations.underline_size = c.size;
                 c.decorations.underline_relative = ctx.offset.relative;
             }
             "g-emoji" => {
@@ -4176,7 +4186,7 @@ impl<'a> Engine<'a> {
                     h: b.height,
                 };
                 let painted = Rect {
-                    x: self.device(rect.x),
+                    x: rect.x.round(),
                     y: self.snap(rect.y),
                     ..rect
                 };
@@ -4191,6 +4201,7 @@ impl<'a> Engine<'a> {
                 let baseline = y + line.baseline + d.offset.relative;
                 let Decorations {
                     underline,
+                    underline_size,
                     underline_relative,
                     strike,
                     code_strike,
@@ -4226,36 +4237,26 @@ impl<'a> Engine<'a> {
                             color,
                         }));
                 }
-                let line_baseline = y + line.baseline + underline_relative;
-                let origin = self.snap(line_baseline + seg.parent) - seg.parent;
-                let text_top = origin - ascent;
-                let below_glyphs = underline_relative - d.offset.relative;
-                let underline = underline.map(|u| {
-                    (
-                        u,
-                        self.snap(text_top + (ascent + u.gap(style.size, self.scale))),
-                    )
-                });
-                if let Some((u, top)) = underline {
-                    let thickness = line_thickness(style.size);
+                if let Some(u) = underline {
+                    let at =
+                        y + line.baseline + underline_relative + u.gap(underline_size, self.scale);
+                    let glyphs = self.snap(baseline + seg.parent) - seg.parent;
                     for (a, b) in underline_pieces(
                         self.fonts,
                         line,
                         seg.inline,
                         x,
                         (x + seg.x0, x + seg.x1),
-                        (
-                            u.gap(style.size, self.scale) + line_baseline - origin + below_glyphs,
-                            style.size / 10.0,
-                        ),
+                        (at - glyphs, underline_size / 10.0),
+                        self.dpr,
                     ) {
                         self.items.push(Item::Fill {
                             shape: Shape {
                                 rect: Rect {
                                     x: a,
-                                    y: top,
+                                    y: self.snap(at),
                                     w: b - a,
-                                    h: thickness,
+                                    h: line_thickness(underline_size),
                                 },
                                 radii: Radii::default(),
                             },
@@ -4412,10 +4413,6 @@ impl<'a> Engine<'a> {
                 }
             }
         }
-    }
-
-    fn device(&self, v: f32) -> f32 {
-        (v * self.dpr).round() / self.dpr
     }
 
     fn elements(&self, id: NodeId) -> Vec<NodeId> {
@@ -4667,7 +4664,7 @@ impl<'a> Engine<'a> {
         }
         let side = rules::TASK_CHECKBOX * s;
         let rect = Rect {
-            x: self.device(check_x),
+            x: check_x.round(),
             y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
             w: side,
             h: side,

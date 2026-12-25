@@ -19,8 +19,14 @@ const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
 const PARITY_FIXTURES: usize = 116;
 const FALLBACK_FIXTURES: usize = 8;
-const CHECKBOX_PAINT: f64 = 0.2;
+const CHECKBOX_PAINT: f64 = 0.1;
 const MIN_CHECKBOXES: usize = 200;
+const EMOJI_PAINT: f64 = 0.0;
+const MIN_EMOJI: usize = 60;
+const TABLE_PAINT: f64 = 0.001;
+const MIN_TABLES: usize = 36;
+const UNDERLINE_PAINT: f64 = 0.05;
+const MIN_UNDERLINES: usize = 190;
 const IMAGE_PAINT: f64 = 0.02;
 const MIN_IMAGES: usize = 48;
 const COPY_BUTTONS: usize = 68;
@@ -474,6 +480,40 @@ fn the_broken_image_draws_chromium_s_icon_before_its_alt_text() {
     }
 }
 
+struct Paint {
+    name: &'static str,
+    limit: f64,
+    shares: Vec<(String, f64)>,
+}
+
+impl Paint {
+    fn new(name: &'static str, limit: f64) -> Paint {
+        Paint {
+            name,
+            limit,
+            shares: Vec::new(),
+        }
+    }
+
+    fn add(&mut self, key: &str, (diff, area): (u64, u64)) {
+        let share = diff as f64 / area.max(1) as f64;
+        self.shares.push((key.to_string(), share));
+    }
+
+    fn check(&self, least: usize) {
+        let Paint {
+            name,
+            limit,
+            shares,
+        } = self;
+        let worst = shares.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+        println!("{name} paint: {} boxes, worst {worst:?}", shares.len());
+        assert!(shares.len() >= least, "{} {name} boxes", shares.len());
+        let above: Vec<_> = shares.iter().filter(|(_, share)| share > limit).collect();
+        assert!(above.is_empty(), "{name} boxes above {limit}: {above:#?}");
+    }
+}
+
 #[test]
 fn page_fixtures_within_the_gates() {
     let Some(dir) = bundle() else {
@@ -486,9 +526,12 @@ fn page_fixtures_within_the_gates() {
     let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
     let mut failures: Vec<String> = Vec::new();
     let mut captures = Vec::new();
-    let mut checkbox_paint: Vec<(String, f64)> = Vec::new();
-    let mut image_paint: Vec<(String, f64)> = Vec::new();
-    let mut button_paint: Vec<(String, f64)> = Vec::new();
+    let mut checkbox_paint = Paint::new("checkbox", CHECKBOX_PAINT);
+    let mut emoji_paint = Paint::new("emoji", EMOJI_PAINT);
+    let mut table_paint = Paint::new("table", TABLE_PAINT);
+    let mut underline_paint = Paint::new("underline", UNDERLINE_PAINT);
+    let mut image_paint = Paint::new("image", IMAGE_PAINT);
+    let mut button_paint = Paint::new("copy button", COPY_BUTTON_PAINT);
     for f in fixtures().iter().filter(|f| f.suite == "parity") {
         for variant in VARIANTS {
             let key = format!("{variant}/{}", f.key);
@@ -674,22 +717,48 @@ fn page_fixtures_within_the_gates() {
             let (strict, _) = masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
             let ratio = gate as f64 / pixels.max(1) as f64;
             captures.push((key.clone(), ratio));
-            for (i, t) in cap.tasks.iter().enumerate() {
-                let outside = outside(&t.rect, w, h);
-                let (diff, area) =
-                    masked_diff(&pm.rgba, &expected, w, h, &outside, STRICT_TOLERANCE, 0);
-                let share = diff as f64 / area.max(1) as f64;
-                checkbox_paint.push((format!("{key}#{i}"), share));
+            let paint = |r: [f32; 4], tolerance| {
+                let outside = common::outside(r, DPR, w, h);
+                masked_diff(&pm.rgba, &expected, w, h, &outside, tolerance, 0)
+            };
+            let area = |r: &Rect| [r.x, r.y, r.w, r.h];
+            for t in &cap.tasks {
+                checkbox_paint.add(&key, paint(area(&t.rect), STRICT_TOLERANCE));
             }
-            for (i, r) in copies.iter().enumerate() {
-                let outside = outside(r, w, h);
-                let (diff, area) = masked_diff(&pm.rgba, &expected, w, h, &outside, TOLERANCE, 0);
-                button_paint.push((format!("{key}#{i}"), diff as f64 / area.max(1) as f64));
+            for b in cap.blocks.iter().filter(|b| b.tag == "table") {
+                table_paint.add(&key, paint(area(&b.rect), TOLERANCE));
             }
-            for (i, r) in cap.images.iter().enumerate() {
-                let outside = outside(r, w, h);
-                let (diff, area) = masked_diff(&pm.rgba, &expected, w, h, &outside, TOLERANCE, 0);
-                image_paint.push((format!("{key}#{i}"), diff as f64 / area.max(1) as f64));
+            let accent = match theme(variant) {
+                Theme::Light => Rgba::rgb(9, 105, 218),
+                Theme::Dark => Rgba::rgb(68, 147, 248),
+            };
+            for item in &list.items {
+                match item {
+                    Item::Fill { shape, color } if *color == accent && shape.rect.h <= 2.0 => {
+                        let r = shape.rect;
+                        underline_paint.add(&key, paint([r.x, r.y, r.w, r.h], TOLERANCE));
+                    }
+                    Item::Glyphs {
+                        face,
+                        size,
+                        x,
+                        baseline,
+                        glyphs,
+                        ..
+                    } if fonts.face(*face).is_some_and(|f| f.is_emoji()) => {
+                        for g in glyphs {
+                            let r = [x + g.x, baseline - size, 1.25 * size, 1.25 * size];
+                            emoji_paint.add(&key, paint(r, TOLERANCE));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            for r in &copies {
+                button_paint.add(&key, paint(area(r), TOLERANCE));
+            }
+            for r in &cap.images {
+                image_paint.add(&key, paint(area(r), TOLERANCE));
             }
             let pool = pools
                 .entry(format!(
@@ -739,56 +808,12 @@ fn page_fixtures_within_the_gates() {
         println!("  {k}: {:.4} %", 100.0 * r);
     }
     assert_eq!(captures.len(), PARITY_FIXTURES * VARIANTS.len());
-    let blotted: Vec<&(String, f64)> = checkbox_paint
-        .iter()
-        .filter(|(_, share)| *share > CHECKBOX_PAINT)
-        .collect();
-    println!(
-        "checkbox paint: {} boxes, worst {:?}",
-        checkbox_paint.len(),
-        checkbox_paint.iter().max_by(|a, b| a.1.total_cmp(&b.1))
-    );
-    assert!(
-        checkbox_paint.len() >= MIN_CHECKBOXES,
-        "{} checkboxes",
-        checkbox_paint.len()
-    );
-    assert!(
-        blotted.is_empty(),
-        "checkboxes above {CHECKBOX_PAINT}: {blotted:#?}"
-    );
-    let misdrawn: Vec<&(String, f64)> = button_paint
-        .iter()
-        .filter(|(_, share)| *share > COPY_BUTTON_PAINT)
-        .collect();
-    println!(
-        "copy button paint: {} buttons, worst {:?}",
-        button_paint.len(),
-        button_paint.iter().max_by(|a, b| a.1.total_cmp(&b.1))
-    );
-    assert_eq!(button_paint.len(), COPY_BUTTONS);
-    assert!(
-        misdrawn.is_empty(),
-        "copy buttons above {COPY_BUTTON_PAINT}: {misdrawn:#?}"
-    );
-    let smeared: Vec<&(String, f64)> = image_paint
-        .iter()
-        .filter(|(_, share)| *share > IMAGE_PAINT)
-        .collect();
-    println!(
-        "image paint: {} images, worst {:?}",
-        image_paint.len(),
-        image_paint.iter().max_by(|a, b| a.1.total_cmp(&b.1))
-    );
-    assert!(
-        image_paint.len() >= MIN_IMAGES,
-        "{} images",
-        image_paint.len()
-    );
-    assert!(
-        smeared.is_empty(),
-        "images above {IMAGE_PAINT}: {smeared:#?}"
-    );
+    checkbox_paint.check(MIN_CHECKBOXES);
+    emoji_paint.check(MIN_EMOJI);
+    table_paint.check(MIN_TABLES);
+    underline_paint.check(MIN_UNDERLINES);
+    button_paint.check(COPY_BUTTONS);
+    image_paint.check(MIN_IMAGES);
     assert!(
         failures.is_empty(),
         "{} geometry failures: {failures:#?}",

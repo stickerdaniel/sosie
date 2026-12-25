@@ -203,6 +203,8 @@ fn clockwise(path: &Path) -> Option<Path> {
     out.finish()
 }
 
+const INTERCEPT_SIZE: f32 = 64.0;
+
 pub(crate) fn intercept(
     fonts: &Fonts,
     face: FaceId,
@@ -210,18 +212,19 @@ pub(crate) fn intercept(
     size: f32,
     band: (f32, f32),
 ) -> Option<(f32, f32)> {
+    let scale = size / INTERCEPT_SIZE;
     let mut pen = Gap {
-        band: (f64::from(band.0), f64::from(band.1)),
+        band: (f64::from(band.0 / scale), f64::from(band.1 / scale)),
         start: [0.0; 2],
         last: [0.0; 2],
         gap: (f64::MAX, f64::MIN),
     };
     let style = Synthetic::of(face);
-    for segment in contours(fonts.face(face)?, style, glyph, size, 1.0)?.segments() {
+    for segment in contours(fonts.face(face)?, style, glyph, INTERCEPT_SIZE, 1.0)?.segments() {
         pen.add(segment);
     }
     let (left, right) = pen.gap;
-    (left < right).then_some((left as f32, right as f32))
+    (left < right).then_some((left as f32 * scale, right as f32 * scale))
 }
 
 struct Gap {

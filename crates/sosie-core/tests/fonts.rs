@@ -94,7 +94,7 @@ fn lock_file_pins_every_shipped_face() {
     for pack in std::iter::once(Pack::Core).chain(font_packs) {
         assert!(fonts.loaded(pack), "{pack:?}");
     }
-    assert_eq!(lock.fonts.len(), 22);
+    assert_eq!(lock.fonts.len(), 23);
 }
 
 #[derive(Deserialize)]
@@ -610,6 +610,7 @@ struct SymbolRow {
 #[derive(Deserialize)]
 struct SymbolFaces {
     rows: Vec<SymbolRow>,
+    boxes: Vec<SymbolRow>,
 }
 
 #[test]
@@ -657,6 +658,36 @@ fn a_symbol_has_chromiums_face_and_width_whatever_packs_another_text_loads() {
         }
     }
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn a_symbol_that_chromium_draws_as_a_box_in_the_container_draws_in_noto_sans_math() {
+    let fonts = Fonts::new();
+    let captured: SymbolFaces = json("crates/sosie-core/tests/symbol-faces.json");
+    assert_eq!(captured.boxes.len(), 190);
+    for row in &captured.boxes {
+        let italic = row.style.starts_with("italic");
+        let weight = row.style.trim_start_matches("italic ").parse().unwrap();
+        let (stack, primary) = if row.stack == "mono" {
+            (MONO, "LiberationMono")
+        } else {
+            (SANS, "NotoSans-")
+        };
+        assert!(
+            row.faces.len() == 1 && row.faces[0].starts_with(primary),
+            "{:?} has a glyph in {:?} in the container",
+            row.text,
+            row.faces
+        );
+        assert_eq!(
+            faces(&fonts, &row.text, style(stack, weight, italic)),
+            ["NotoSansMath-Subset.ttf"],
+            "{:?} in {} {}",
+            row.text,
+            row.stack,
+            row.style
+        );
+    }
 }
 
 fn line_width(fonts: &Fonts, text: &str, style: TextStyle) -> f32 {

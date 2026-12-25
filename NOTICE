@@ -337,7 +337,8 @@ License 1.1, not Apache-2.0:
   Noto Sans CJK                                    fonts-noto-cjk
   Noto Color Emoji                                 fonts-noto-color-emoji
   Liberation Mono                                  fonts-liberation
-  Noto Sans Symbols2, subset to U+2B21 and U+2B22  fonts-noto-core
+  Noto Sans Symbols2, subset to 186 symbols        fonts-noto-core
+  Noto Sans Math, subset to 19 symbols             fonts-noto-core
   Noto Sans CJK JP, subset to 193 symbols          fonts-noto-cjk
 
 The package copyright files with the full license texts are in

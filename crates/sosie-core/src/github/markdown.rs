@@ -2415,17 +2415,16 @@ impl<'a> Engine<'a> {
         let avail = (w * 64.0).floor() as i64;
         let inside = |width: i64| ((width - frame) as f32 / 64.0).max(0.0);
         let mut planned: Vec<f32> = Vec::new();
-        if nodes.iter().any(|&k| self.tree.name(k) == Some("picture")) {
+        let images = nodes.iter().filter(|&&k| self.tree.name(k) == Some("img"));
+        let (shrinking, rigid): (Vec<NodeId>, Vec<NodeId>) =
+            images.partition(|&&k| self.shrinks(k));
+        if !shrinking.is_empty() {
             let plan = |cells: Vec<Vec<(i64, i64)>>| -> Vec<f32> {
                 let widths = table_columns(&cells, frame, avail - outer);
                 widths.into_iter().map(inside).collect()
             };
             planned = plan(self.cell_widths(&source, parent, CellPass::Headers)?);
-            if planned.iter().any(|&width| width > w)
-                && nodes.iter().any(|&k| {
-                    self.tree.name(k) == Some("img") && self.parent_name(k) != Some("picture")
-                })
-            {
+            if planned.iter().any(|&width| width > w) && !rigid.is_empty() {
                 let pass = CellPass::Validate { table_width: w };
                 planned = plan(self.cell_widths(&source, parent, pass)?);
                 self.reservations = Reservations::default();
@@ -3724,11 +3723,11 @@ impl<'a> Engine<'a> {
                 _ => (nw * self.scale, nh * self.scale),
             },
         };
-        if (picture || decl("max-width") == Some("100%")) && w > avail {
+        if self.shrinks(id) && w > avail {
             w = avail;
             if let Some((across, down)) = ratio.filter(|_| height.is_none()) {
                 h = scaled(w, down, across);
-                if picture && width.is_none() {
+                if width.is_none() {
                     w = scaled(h, across, down);
                 }
             }
@@ -3740,6 +3739,13 @@ impl<'a> Engine<'a> {
             }
         }
         (w, h)
+    }
+
+    fn shrinks(&self, img: NodeId) -> bool {
+        let style = self.tree.attr(img, "style").unwrap_or_default();
+        let limited = |(prop, value): (String, String)| prop == "max-width" && value == "100%";
+        self.parent_name(img) == Some("picture")
+            || markup::declarations(style).into_iter().any(limited)
     }
 
     fn broken(&self, id: NodeId) -> Shown {
@@ -4021,7 +4027,7 @@ impl<'a> Engine<'a> {
             Err(Failed::Absent) => return Shown::Absent,
         };
         let natural = found.intrinsic();
-        let in_cell = ctx.cell.is_some() && self.parent_name(id) == Some("picture");
+        let in_cell = ctx.cell.is_some() && self.shrinks(id);
         let avail = if in_cell { f32::INFINITY } else { ctx.avail };
         let (w, h) = self.image_size(id, avail, natural);
         let cell = in_cell.then_some(CellPicture {

@@ -471,6 +471,9 @@ struct Decorations {
     underline: Option<Underline>,
     underline_size: f32,
     underline_relative: f32,
+    inserted: Option<Underline>,
+    inserted_size: f32,
+    inserted_relative: f32,
     strike: Option<Line>,
     code_strike: Option<Line>,
     dotted_border: Option<Rgba>,
@@ -3653,6 +3656,7 @@ impl<'a> Engine<'a> {
                 | "del"
                 | "s"
                 | "strike"
+                | "ins"
                 | "code"
                 | "tt"
                 | "a"
@@ -3668,6 +3672,14 @@ impl<'a> Engine<'a> {
             "strong" | "b" => c.weight = rules::STRONG_WEIGHT,
             "em" | "i" => c.italic = true,
             "del" | "s" | "strike" => c.decorations.strike = Some(self.line(ctx)),
+            "ins" => {
+                c.decorations.inserted = Some(Underline {
+                    color: ctx.color,
+                    auto: ctx.decorations.underline.is_none(),
+                });
+                c.decorations.inserted_size = ctx.size;
+                c.decorations.inserted_relative = ctx.offset.relative;
+            }
             "code" | "tt" => {
                 let (size, padding_x, padding_y) = if ctx.in_heading {
                     (
@@ -5226,11 +5238,15 @@ impl<'a> Engine<'a> {
                     underline,
                     underline_size,
                     underline_relative,
+                    inserted,
+                    inserted_size,
+                    inserted_relative,
                     strike,
                     code_strike,
                     dotted_border,
                 } = d.decorations;
                 if underline.is_none()
+                    && inserted.is_none()
                     && strike.is_none()
                     && code_strike.is_none()
                     && dotted_border.is_none()
@@ -5260,9 +5276,12 @@ impl<'a> Engine<'a> {
                             color,
                         }));
                 }
-                if let Some(u) = underline {
-                    let at =
-                        y + line.baseline + underline_relative + u.gap(underline_size, self.scale);
+                for (u, size, relative) in [
+                    (inserted, inserted_size, inserted_relative),
+                    (underline, underline_size, underline_relative),
+                ] {
+                    let Some(u) = u else { continue };
+                    let at = y + line.baseline + relative + u.gap(size, self.scale);
                     let glyphs = self.snap(baseline + seg.parent) - seg.parent;
                     for (a, b) in underline_pieces(
                         self.fonts,
@@ -5270,7 +5289,7 @@ impl<'a> Engine<'a> {
                         seg.inline,
                         x,
                         (x + seg.x0, x + seg.x1),
-                        (at - glyphs, underline_size / 10.0),
+                        (at - glyphs, size / 10.0),
                         self.dpr,
                     ) {
                         self.items.push(Item::Fill {
@@ -5279,7 +5298,7 @@ impl<'a> Engine<'a> {
                                     x: a,
                                     y: self.snap(at),
                                     w: b - a,
-                                    h: line_thickness(underline_size),
+                                    h: line_thickness(size),
                                 },
                                 radii: Radii::default(),
                             },

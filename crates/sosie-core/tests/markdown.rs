@@ -26,8 +26,8 @@ use std::time::Duration;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 118;
-const FALLBACK_FIXTURES: usize = 6;
+const PARITY_FIXTURES: usize = 119;
+const FALLBACK_FIXTURES: usize = 5;
 const CHECKBOX_PAINT: f64 = 0.05;
 const MIN_CHECKBOXES: usize = 200;
 const EMOJI_PAINT: f64 = 0.0;
@@ -210,7 +210,7 @@ fn normalize(s: &str) -> String {
 }
 
 #[test]
-fn fixture_suites_hold_117_parity_and_7_fallback_bodies() {
+fn fixture_suites_hold_119_parity_and_5_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -2114,6 +2114,14 @@ struct PlacedPage {
     fills: Vec<Filled>,
     #[serde(default, rename = "inkTops")]
     ink_tops: Vec<usize>,
+    #[serde(default)]
+    lines: Vec<DrawnLines>,
+}
+
+#[derive(Deserialize)]
+struct DrawnLines {
+    color: [u8; 3],
+    runs: Vec<[usize; 3]>,
 }
 
 #[derive(Deserialize)]
@@ -2484,6 +2492,22 @@ fn the_tooltip_of_a_label_is_not_in_the_image() {
 }
 
 #[test]
+fn inserted_text_sits_where_github_draws_it() {
+    sits_where_github_draws_it("inserted-text");
+}
+
+#[test]
+fn the_line_of_inserted_text_stays_straight_under_sub_and_sup() {
+    let fonts = all_fonts();
+    let html = "<p><ins>H<sub>2</sub>O and x<sup>2</sup></ins></p>";
+    let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+    let [r, g, b] = [31, 35, 40];
+    let lines = decoration_fills(&out.list.items, Rgba { r, g, b, a: 255 });
+    assert!(lines.len() >= 4, "{lines:?}");
+    assert!(lines.iter().all(|l| l.y == lines[0].y), "{lines:?}");
+}
+
+#[test]
 fn video_panels_sit_where_github_draws_them() {
     sits_where_github_draws_it("video-panels");
 }
@@ -2680,6 +2704,56 @@ fn ink_top(image: &Pixmap, fill: Rect, text: f32) -> usize {
     (top..image.height as usize)
         .find(|&y| (left..right).any(|x| (luma(x, y) - plain).abs() > 64))
         .expect("text in the fill")
+}
+
+fn line_columns(runs: &[[usize; 3]]) -> BTreeMap<usize, BTreeSet<usize>> {
+    let mut rows: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+    for &[row, start, end] in runs {
+        rows.entry(row).or_default().extend(start..end);
+    }
+    rows
+}
+
+fn line_runs(image: &Pixmap, color: [u8; 3]) -> Vec<[usize; 3]> {
+    let (width, height) = (image.width as usize, image.height as usize);
+    let hit = |x: usize, y: usize| {
+        let pixel = &image.rgba[(y * width + x) * 4..][..3];
+        pixel.iter().zip(&color).all(|(a, b)| a.abs_diff(*b) <= 2)
+    };
+    let runs = |y: usize, on: &dyn Fn(usize) -> bool| {
+        let mut runs = Vec::new();
+        let mut start = 0;
+        for x in 0..=width {
+            if x == width || !on(x) {
+                if x > start {
+                    runs.push([y, start, x]);
+                }
+                start = x + 1;
+            }
+        }
+        runs
+    };
+    let line = |y: usize| {
+        let both = |x: usize| hit(x, y) && hit(x, y + 1);
+        let tops = runs(y, &|x| both(x) && !hit(x, y - 1));
+        match tops.iter().any(|[_, start, end]| end - start >= 20) {
+            true => runs(y, &both),
+            false => Vec::new(),
+        }
+    };
+    (1..height - 1).flat_map(line).collect()
+}
+
+fn longest_stretch(columns: &BTreeSet<usize>) -> usize {
+    let mut longest = 0;
+    let mut start = 0;
+    for &x in columns {
+        if x == 0 || !columns.contains(&(x - 1)) {
+            start = x;
+        }
+        longest = longest.max(x + 1 - start);
+    }
+    longest
 }
 
 fn sits_where_github_draws_it(file: &str) {
@@ -2905,6 +2979,26 @@ fn sits_where_github_draws_it(file: &str) {
                 let tops = page.fills.iter().zip(&page.numbers);
                 let tops: Vec<usize> = tops.map(|(f, n)| ink_top(&image, f.rect, n.x)).collect();
                 assert_eq!(tops, page.ink_tops, "{at}: first row of each text");
+            }
+            if !page.lines.is_empty() {
+                let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+                for DrawnLines { color, runs } in &page.lines {
+                    let drawn = line_columns(&line_runs(&image, *color));
+                    let wanted = line_columns(runs);
+                    assert!(
+                        drawn.keys().eq(wanted.keys()),
+                        "{at}: rows of lines in {color:?} at {:?} against {:?}",
+                        drawn.keys(),
+                        wanted.keys()
+                    );
+                    for (row, wanted) in &wanted {
+                        let apart = &drawn[row] ^ wanted;
+                        assert!(
+                            longest_stretch(&apart) <= 2,
+                            "{at}: columns {apart:?} of row {row} differ in {color:?}"
+                        );
+                    }
+                }
             }
             if let Some(lines) = &case.lines {
                 let rows = |color: Rgba| -> BTreeSet<u32> {

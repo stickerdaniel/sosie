@@ -804,6 +804,7 @@ fn unreviewed_attributes_are_red_at_runtime_and_on_replay() {
         r#"<table><tbody><tr><td style="text-align: right; color: red">x</td></tr></tbody></table>"#,
         r#"<table><tbody><tr><td style="text-align:right !important;text-align:left">x</td></tr></tbody></table>"#,
         r#"<table><tbody><tr><td align="justify" style="text-align:left">x</td></tr></tbody></table>"#,
+        r#"<table><tbody><tr><td valign="baseline">x</td></tr></tbody></table>"#,
     ] {
         assert!(!unknown(html).is_empty(), "{html}");
         assert!(

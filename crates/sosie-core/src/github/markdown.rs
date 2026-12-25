@@ -536,7 +536,7 @@ impl Para {
     fn is_blank(&self) -> bool {
         self.inlines.iter().all(|i| match i {
             Inline::Text { text, style } => {
-                style.white_space == WhiteSpace::Normal
+                style.white_space.collapses()
                     && text.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r'))
             }
             Inline::Box(_) => false,
@@ -953,6 +953,7 @@ const SUP_TOP: f32 = 0.5;
 const FOOTNOTES_SIZE: f32 = 12.0;
 const FOOTNOTES_BORDER: f32 = 1.0;
 const UNBOUNDED: f32 = 1.0e6;
+const MAX_CELL_WIDTH: f32 = 33_554_431.0;
 const FOOTNOTES_INDENT: f32 = 16.0;
 const SUGGESTION_MARGIN: f32 = 8.0;
 const SUGGESTION_HEADER_SIZE: f32 = 12.0;
@@ -1627,7 +1628,7 @@ impl<'a> Engine<'a> {
         }
         for inline in &mut para.inlines[1..] {
             match inline {
-                Inline::Text { text, style } if style.white_space == WhiteSpace::Normal => {
+                Inline::Text { text, style } if style.white_space.collapses() => {
                     *text = text.trim_start_matches([' ', '\t', '\n', '\r']).to_string();
                     if !text.is_empty() {
                         break;
@@ -2369,7 +2370,36 @@ impl<'a> Engine<'a> {
             ctx.weight = rules::TABLE_HEADER_WEIGHT;
         }
         ctx.align = self.cell_align(id, header);
+        if self.tree.attr(id, "nowrap").is_some() {
+            ctx.ws = WhiteSpace::NoWrap;
+        }
         ctx
+    }
+
+    fn cell_rise(&self, id: NodeId) -> f32 {
+        let place = self.tree.attr(id, "valign");
+        match place.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+            Some("top") => 0.0,
+            Some("bottom") => 1.0,
+            _ => 0.5,
+        }
+    }
+
+    fn cell_column(&self, id: NodeId, (min, max): (f32, f32), frame: i64) -> Column {
+        let min = units(min) + frame;
+        let (max, fixed, percent) = match self.dimension(id, "width") {
+            Some(Length::Px(v)) if v > 0.0 => {
+                (units((v * self.scale).min(MAX_CELL_WIDTH)), true, None)
+            }
+            Some(Length::Percent(v)) if v > 0.0 => (units(max) + frame, false, Some(v.min(100.0))),
+            _ => (units(max) + frame, false, None),
+        };
+        Column {
+            min,
+            max: max.max(min),
+            fixed,
+            percent,
+        }
     }
 
     fn cell_widths(
@@ -2377,7 +2407,8 @@ impl<'a> Engine<'a> {
         rows: &[(NodeId, bool)],
         parent: &Ctx,
         pass: CellPass,
-    ) -> Result<Vec<Vec<(i64, i64)>>, MarkdownError> {
+        frame: i64,
+    ) -> Result<Vec<Vec<Column>>, MarkdownError> {
         let tree = self.tree;
         let mut out = Vec::with_capacity(rows.len());
         for &(row, _) in rows {
@@ -2385,8 +2416,8 @@ impl<'a> Engine<'a> {
             for &id in tree.children(row) {
                 if matches!(tree.name(id), Some("td" | "th")) {
                     let ctx = self.cell_context(id, parent, pass);
-                    let (min, max) = self.flow_widths(id, &ctx)?;
-                    cells.push((units(min), units(max)));
+                    let widths = self.flow_widths(id, &ctx)?;
+                    cells.push(self.cell_column(id, widths, frame));
                 }
             }
             out.push(cells);
@@ -2420,14 +2451,14 @@ impl<'a> Engine<'a> {
         let (shrinking, rigid): (Vec<NodeId>, Vec<NodeId>) =
             images.partition(|&&k| self.shrinks(k));
         if !shrinking.is_empty() {
-            let plan = |cells: Vec<Vec<(i64, i64)>>| -> Vec<f32> {
-                let widths = table_columns(&cells, frame, avail - outer);
+            let plan = |cells: Vec<Vec<Column>>| -> Vec<f32> {
+                let widths = table_columns(&cells, avail - outer);
                 widths.into_iter().map(inside).collect()
             };
-            planned = plan(self.cell_widths(&source, parent, CellPass::Headers)?);
+            planned = plan(self.cell_widths(&source, parent, CellPass::Headers, frame)?);
             if planned.iter().any(|&width| width > w) && !rigid.is_empty() {
                 let pass = CellPass::Validate { table_width: w };
-                planned = plan(self.cell_widths(&source, parent, pass)?);
+                planned = plan(self.cell_widths(&source, parent, pass, frame)?);
                 self.reservations = Reservations::default();
             }
         }
@@ -2447,7 +2478,7 @@ impl<'a> Engine<'a> {
                 let column = planned.get(cells.len()).copied().unwrap_or(w);
                 let ctx = self.cell_context(c, parent, CellPass::Paint { column });
                 let blocks = self.tree.children(c).iter().any(|&k| self.is_block(k));
-                let (content, (min, max)) = if blocks {
+                let (content, widths) = if blocks {
                     (Content::Blocks(c), self.flow_widths(c, &ctx)?)
                 } else {
                     let para = self.cell_para(c, &ctx);
@@ -2455,8 +2486,8 @@ impl<'a> Engine<'a> {
                     (Content::Text(para), widths)
                 };
                 cells.push(Cell {
-                    min: units(min),
-                    max: units(max),
+                    size: self.cell_column(c, widths, frame),
+                    rise: self.cell_rise(c),
                     tag: ctx.block,
                     ctx,
                     content,
@@ -2464,11 +2495,11 @@ impl<'a> Engine<'a> {
             }
             rows.push(Row { stripe, cells });
         }
-        let cells: Vec<Vec<(i64, i64)>> = rows
+        let cells: Vec<Vec<Column>> = rows
             .iter()
-            .map(|r| r.cells.iter().map(|c| (c.min, c.max)).collect())
+            .map(|r| r.cells.iter().map(|c| c.size).collect())
             .collect();
-        let widths = table_columns(&cells, frame, avail - outer);
+        let widths = table_columns(&cells, avail - outer);
         let columns = widths.len();
         for row in &mut rows {
             for (j, cell) in row.cells.iter_mut().enumerate() {
@@ -2532,12 +2563,12 @@ impl<'a> Engine<'a> {
                     }
                 };
                 content = content.max(h);
-                laid_cells.push((placed, cx, h));
+                laid_cells.push((placed, cx, h, cell.rise));
             }
             let row_h = content + 2.0 * pad_y + border;
             row_boxes.push((y, row_h, row.stripe));
-            for (placed, cx, h) in laid_cells {
-                let cy = y + border / 2.0 + pad_y + floor64((content - h) / 2.0);
+            for (placed, cx, h, rise) in laid_cells {
+                let cy = y + border / 2.0 + pad_y + floor64((content - h) * rise);
                 texts.push((placed, cx, cy));
             }
             y += row_h;
@@ -3221,10 +3252,11 @@ impl<'a> Engine<'a> {
     }
 
     fn aligned(&self, img: NodeId, ctx: &Ctx) -> InlineBox {
-        let (align, rise) = match self.tree.attr(img, "align") {
-            Some("top") => (BoxAlign::LineTop, 0.0),
-            Some("middle") => (BoxAlign::Middle, 0.0),
-            Some("absmiddle") => (BoxAlign::Middle, self.half_x(ctx)),
+        let attr = |name| self.tree.attr(img, name);
+        let (align, rise) = match (attr("valign"), attr("align")) {
+            (Some("top"), _) | (None, Some("top")) => (BoxAlign::LineTop, 0.0),
+            (None, Some("middle")) => (BoxAlign::Middle, 0.0),
+            (Some("middle"), _) | (None, Some("absmiddle")) => (BoxAlign::Middle, self.half_x(ctx)),
             _ => (BoxAlign::Bottom, 0.0),
         };
         InlineBox {
@@ -3741,8 +3773,8 @@ impl<'a> Engine<'a> {
         (w, h)
     }
 
-    fn dimension(&self, img: NodeId, name: &str) -> Option<Length> {
-        self.tree.attr(img, name).and_then(markup::length)
+    fn dimension(&self, id: NodeId, name: &str) -> Option<Length> {
+        self.tree.attr(id, name).and_then(markup::length)
     }
 
     fn is_share(&self, img: NodeId) -> bool {
@@ -4998,8 +5030,8 @@ enum Content {
 }
 
 struct Cell {
-    min: i64,
-    max: i64,
+    size: Column,
+    rise: f32,
     tag: &'static str,
     ctx: Ctx,
     content: Content,
@@ -5033,41 +5065,102 @@ fn units(v: f32) -> i64 {
     (v * 64.0).ceil() as i64
 }
 
-fn table_columns(rows: &[Vec<(i64, i64)>], frame: i64, target: i64) -> Vec<i64> {
-    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let mut min = vec![0_i64; columns];
-    let mut max = vec![0_i64; columns];
-    for row in rows {
-        for (j, &(lo, hi)) in row.iter().enumerate() {
-            min[j] = min[j].max(lo + frame);
-            max[j] = max[j].max(hi + frame);
-        }
-    }
-    for j in 0..columns {
-        max[j] = max[j].max(min[j]);
-    }
-    column_widths(&min, &max, target)
+#[derive(Clone, Copy, Default)]
+struct Column {
+    min: i64,
+    max: i64,
+    fixed: bool,
+    percent: Option<f32>,
 }
 
-fn column_widths(min: &[i64], max: &[i64], target: i64) -> Vec<i64> {
-    let total_min: i64 = min.iter().sum();
-    let total_max: i64 = max.iter().sum();
-    if target >= total_max {
-        return max.to_vec();
+impl Column {
+    fn cover(&mut self, cell: &Column) {
+        self.min = self.min.max(cell.min);
+        self.max = match (self.fixed, cell.fixed) {
+            (true, false) => self.max.max(cell.min),
+            (false, true) => self.min.max(cell.max),
+            _ => self.max.max(cell.max),
+        };
+        self.fixed |= cell.fixed;
+        if cell.percent > self.percent {
+            self.percent = cell.percent;
+        }
     }
-    if target <= total_min {
-        return min.to_vec();
+
+    fn stages(&self, target: i64) -> [i64; 4] {
+        let (min, max) = (self.min, self.max);
+        match (self.percent, self.fixed) {
+            (Some(p), _) => {
+                let share = min.max((p * (target as f32 / 64.0) / 100.0 * 64.0) as i64);
+                [min, share, share, share]
+            }
+            (None, true) => [min, min, max, max],
+            (None, false) => [min, min, min, max],
+        }
     }
-    let distributable = target - total_min;
-    let growth = total_max - total_min;
-    let mut out: Vec<i64> = min
+
+    fn grows_at(&self, stage: usize) -> bool {
+        let own = match (self.percent, self.fixed) {
+            (Some(_), _) => 1,
+            (None, true) => 2,
+            (None, false) => 3,
+        };
+        own == stage
+    }
+}
+
+fn table_columns(rows: &[Vec<Column>], target: i64) -> Vec<i64> {
+    let count = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let mut columns = vec![Column::default(); count];
+    for row in rows {
+        for (column, cell) in columns.iter_mut().zip(row) {
+            column.cover(cell);
+        }
+    }
+    let mut left = 100.0;
+    for percent in columns.iter_mut().filter_map(|c| c.percent.as_mut()) {
+        *percent = percent.min(left);
+        left -= *percent;
+    }
+    column_widths(&columns, target)
+}
+
+fn column_widths(columns: &[Column], avail: i64) -> Vec<i64> {
+    let sum = |f: fn(&Column) -> i64| columns.iter().map(f).sum::<i64>();
+    let target = avail.min(sum(|c| c.max)).max(sum(|c| c.min));
+    let stages: Vec<[i64; 4]> = columns.iter().map(|c| c.stages(target)).collect();
+    let total = |stage: usize| stages.iter().map(|s| s[stage]).sum::<i64>();
+    let reached = (0..4).find(|&stage| total(stage) >= target);
+    let (from, kind) = match reached {
+        Some(0) => return stages.iter().map(|s| s[0]).collect(),
+        Some(stage) => (stage - 1, stage),
+        None => {
+            let kind = (1..4)
+                .rev()
+                .find(|&k| columns.iter().any(|c| c.grows_at(k)));
+            (3, kind.unwrap_or(3))
+        }
+    };
+    let weights: Vec<f64> = columns
         .iter()
-        .zip(max)
-        .map(|(&lo, &hi)| lo + distributable * (hi - lo) / growth)
+        .zip(&stages)
+        .map(|(c, s)| match (c.grows_at(kind), reached, c.percent) {
+            (false, ..) => 0.0,
+            (_, Some(stage), _) => (s[stage] - s[from]) as f64,
+            (_, None, Some(p)) => f64::from(p),
+            (_, None, None) => c.max as f64,
+        })
+        .collect();
+    let extra = target - total(from);
+    let all: f64 = weights.iter().sum();
+    let mut out: Vec<i64> = stages
+        .iter()
+        .zip(&weights)
+        .map(|(s, w)| s[from] + (extra as f64 * w / all) as i64)
         .collect();
     let rest = target - out.iter().sum::<i64>();
-    if let Some(last) = out.last_mut() {
-        *last += rest;
+    if let Some(last) = columns.iter().rposition(|c| c.grows_at(kind)) {
+        out[last] += rest;
     }
     out
 }

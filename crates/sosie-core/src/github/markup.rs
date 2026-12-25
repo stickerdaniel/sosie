@@ -279,6 +279,9 @@ const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
 const ALIGN: &[&str] = &["left", "center", "right"];
 const CELL: &[(&str, Value)] = &[
     ("align", Value::Exact(ALIGN)),
+    ("valign", Value::Exact(&["top", "middle", "bottom"])),
+    ("nowrap", Value::Flag),
+    ("width", Value::Text),
     ("style", Value::Style(&[("text-align", ALIGN)])),
 ];
 const LINK: &[(&str, Value)] = &[
@@ -338,6 +341,7 @@ const IMAGE: &[(&str, Value)] = &[
     ("data-canonical-src", Value::Url),
     ("data-animated-image", Value::Flag),
     ("align", Value::Exact(&["top", "middle", "absmiddle"])),
+    ("valign", Value::Exact(&["top", "middle", "baseline"])),
     ("width", Value::Text),
     ("height", Value::Text),
     (

@@ -3646,8 +3646,41 @@ fn ink(
 
 #[test]
 fn details_panels_draw_like_github() {
+    let checked = draws_like_github("tests/fixtures/github/details.json");
+    assert!(checked >= 3 * 4 * 12, "{checked} summaries");
+}
+
+#[test]
+fn heading_blocks_of_a_file_draw_like_github() {
+    draws_like_github("tests/fixtures/github/file-headings.json");
+}
+
+#[test]
+fn a_heading_block_of_the_markdown_endpoint_draws_like_the_one_of_the_page() {
     let fonts = all_fonts();
-    let fixture: Panels = json("tests/fixtures/github/details.json");
+    let opts = Options::new(390.0, Theme::Light);
+    let fixture: Panels = json("tests/fixtures/github/file-headings.json");
+    for case in &fixture.cases {
+        let mut endpoint = case.body_html.replace(r#" tabindex="-1""#, "");
+        while let Some((before, icon)) =
+            endpoint.split_once(r#"<svg data-component="Octicon" class="octicon octicon-link""#)
+        {
+            let (_, after) = icon.split_once("</svg>").unwrap();
+            endpoint = format!(
+                r#"{before}<span aria-hidden="true" class="octicon octicon-link"></span>{after}"#
+            );
+        }
+        assert_ne!(endpoint, case.body_html, "{}", case.key);
+        let page = render_markdown(&fonts, &case.body_html, &opts).unwrap();
+        let endpoint = render_markdown(&fonts, &endpoint, &opts).unwrap();
+        assert_eq!(endpoint.report, page.report, "{}", case.key);
+        assert!(endpoint.list == page.list, "{}", case.key);
+    }
+}
+
+fn draws_like_github(path: &str) -> usize {
+    let fonts = all_fonts();
+    let fixture: Panels = json(path);
     let limits = Limits::default();
     let mut checked = 0;
     let mut failures: Vec<String> = Vec::new();
@@ -3778,7 +3811,7 @@ fn details_panels_draw_like_github() {
         "{} failures: {failures:#?}",
         failures.len()
     );
-    assert!(checked >= 3 * 4 * 12, "{checked} summaries");
+    checked
 }
 
 #[test]

@@ -27,22 +27,23 @@ pub(crate) fn primer(rect: Rect, checked: bool, pal: &Palette) -> Vec<Item> {
         ];
     }
     let mask_w = rect.w * rules::TASK_CHECK_MASK;
-    let scale = mask_w / PRIMER_CHECK_BOX[0];
-    let mask_h = PRIMER_CHECK_BOX[1] * scale;
-    let grid_h = rules::TASK_CHECK_HEIGHT;
-    let top = rect.y + border + (rect.h - 2.0 * border - grid_h) / 2.0;
+    let [box_w, box_h] = PRIMER_CHECK_BOX;
+    let mask_h = box_h * mask_w / box_w;
+    let whole = |at: f32, size: f32| (at.round(), (at.round() + size).round() - at.round());
+    let (left, wide) = whole((rect.w - mask_w) / 2.0, mask_w);
+    let (top, high) = whole((rect.h - mask_h) / 2.0, mask_h);
+    let mut check = octicon::polygons(PRIMER_CHECK, 1.0, 0.0, 0.0);
+    for [x, y] in check.iter_mut().flatten() {
+        *x = rect.x + left + *x * wide / box_w;
+        *y = rect.y + top + *y * high / box_h;
+    }
     vec![
         Item::Fill {
             shape,
             color: pal.task_checked,
         },
         Item::Polygons {
-            polygons: octicon::polygons(
-                PRIMER_CHECK,
-                scale,
-                rect.x + (rect.w - mask_w) / 2.0,
-                top + (grid_h - mask_h) / 2.0,
-            ),
+            polygons: check,
             color: pal.task_check,
         },
     ]

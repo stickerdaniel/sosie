@@ -74,8 +74,8 @@ This file states what the core guarantees, how each guarantee is checked, and th
 - Coverage: analytic area coverage with 16 y-subsamples per pixel.
 - Glyphs: x quantized to 1/4 device px, baseline y rounded to the device pixel.
 - Mask gamma: Skia's preblend with contrast 0.2 and gamma 1.2. The table is chosen by the top 3 bits of the luminance `(r*54 + g*183 + b*19) >> 8`. The 8 tables are embedded as bytes, so no float library call reaches the output.
-- Emoji: the 109 ppem CBDT strike, one 2 by 2 box mip level per halving, then bilinear sampling.
-- Blending: `(s*a + d*(255 - a) + 127) / 255` per channel. The page background must be opaque.
+- Emoji: the 109 ppem CBDT strike with premultiplied 8-bit texels, one 2 by 2 box mip level per halving, rounded down, then Skia's bilinear sampling with weights in sixteenths and clamped edges for each pixel whose center is in the image. The texel positions step in 32.32 fixed point along a row and in 16.16 down the rows.
+- Blending: `(s*a + d*(255 - a) + 127) / 255` per channel, for an emoji `s + (d*(256 - a) >> 8)` with premultiplied `s`. The page background must be opaque.
 - Rounded rects: each corner has a horizontal and a vertical radius, as CSS `border-radius` does. When the radii along a side sum past its length, every radius shrinks by the smallest ratio of length to sum over the four sides, as CSS does. A corner with a zero radius is square, and each round corner is one cubic Bézier per quarter ellipse. A border's inner radii are the fitted outer radii minus `width`, each at least 0.
 - Clipped fills: the fill's mask and the clip's mask cover the fill's device bounds, and each pixel takes `(a*b + 127) / 255` of both.
 - Open-left borders: one contour along the top, right and bottom of the rect, `width` thick, with the outer right radii fitted as for fills and the inner right radii reduced by `width`. Its mask, non-zero, times the clip's mask, as for clipped fills.
@@ -141,10 +141,11 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 | A glyph whose outline is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes. Coverage below 8 of 255 is 0 and above 247 is 255. Other glyphs snap as in the row above. | source, captured | Skia `try_blit_fat_anti_rect` in `src/core/SkScan_AAAPath.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 180 cases of `−`, `-`, `_`, `|`, `l` and `.` within 8 of 255 levels, captured by `tools/oracle/capture-glyph-coverage.sh` |
 | A bold or italic glyph of a regular face: its outline on the grid of 1/64 device px leans by 1/4. The bold stroke runs along it at the CSS size and joins it under the nonzero rule. | source, captured | Skia `useStrokeForFakeBold` in `src/core/SkScalerContext.cpp` and `SkStroke::strokePath` in `src/core/SkStroke.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 11 of 19 glyphs at 14 px within 10 of 255 levels, `►`, `Հ`, `ש`, `ক্ষ`, `ខ្មែ`, `ທີ່`, `கொ` and `あ` within 48 |
 | Each inline item starts at the sum of the earlier items' widths, each rounded up to 1/64 px, with FreeType advances | source, probe | Blink `ShapeResult::SnappedWidth`, `platform/fonts/shaping/shape_result.h:173`, `core/layout/inline/line_breaker.cc:1437` to 1454; reference probe: `del` starts at 84.671875 and 203.296875 px |
-| Underline at ascent + round(`text-underline-offset`), thickness `floor(size / 10)` at least 1 px, y snapped with `floor(y + 0.5)` on the page grid. Each line starts at the text top of the run it crosses. An underline takes its color from its link and its size and ascent from the run. A `g-emoji` is an inline block on github.com and takes no line-through or underline from its parents. A `pl-corl` span in a code block, diff row or suggested change has `text-underline-offset: auto`. Its underline sits at ascent + max(1, ceil(size / 20)) in its token color, on every line it wraps to. Every underline skips ink, as `text-decoration-skip-ink: auto` does. The band reaches from offset + 0.5 to offset + size / 10 − 0.5 CSS px below the baseline, with the unrounded thickness size / 10, and moves with each glyph's vertical offset. A glyph whose outline crosses the band, or has a point inside it, cuts the line from the leftmost to the rightmost such x, widened on both sides by size / 10, at most 13 CSS px. Glyphs of `/`, `\`, `_`, of CJK ideographs and symbols, of emoji presentation characters and of the Hangul and Linear B blocks cut nothing. The band also moves by the distance from the unrounded top of the text's parent box to its whole-px top on the page, so an h4 link over a `g` cuts on a line at y 32.5 and not on a line at y 15 | source, probe, captured | Blink `core/paint/text_decoration_info.cc:79`, `core/paint/decoration_line_painter.cc:19` to 27, `core/layout/text_decoration_offset.cc:16` to 34 and 105 to 108, `core/paint/text_decoration_info.cc:342` to 352 (`OffsetFromDecoratingBox`), `core/paint/text_painter.cc:46` and 578 to 615, `platform/text/character.cc:220` to 244 with `platform/text/character_property_data.h:12` to 140; Skia `src/core/SkGlyph.cpp` `calculate_path_gap` and `src/core/SkTextBlob.cpp` `get_glyph_run_intercepts`; computed styles and underline pixels on github.com on 2026-12-10, and the skipped columns of each line in Chromium 141 on 2026-12-12, in `tests/fixtures/github/corl-underline.json`, which `corl_underlines_draw_like_github` checks, and the cuts of `pl-corl` spans, links and h1 links with these characters in `tests/fixtures/github/skip-ink-exceptions.json`, which `underlines_skip_ink_where_chromium_does` checks, and the cuts of six lines at y fractions 0, .25, .5 and .75 in `tests/fixtures/github/skip-ink-lines.json`, which `each_line_moves_the_skip_band_with_its_subpixel_top` checks |
+| Underline at ascent + round(`text-underline-offset`), thickness `floor(size / 10)` at least 1 px, y snapped with `floor(y + 0.5)` on the page grid. The underline of a link takes its color, size and ascent from the link, also under inline code in the link, and starts at the unrounded text top of the link. The underline of a token takes them from the token. A `g-emoji` is an inline block on github.com and takes no line-through or underline from its parents. Its text top rounds after its `vertical-align`. A `pl-corl` span in a code block, diff row or suggested change has `text-underline-offset: auto`. Its underline sits at ascent + max(1, ceil(size / 20)) in its token color, on every line it wraps to. Every underline skips ink, as `text-decoration-skip-ink: auto` does. The band reaches from offset + 0.5 to offset + size / 10 − 0.5 CSS px below the baseline, with the unrounded thickness size / 10, and moves with each glyph's vertical offset. A glyph whose outline crosses the band, or has a point inside it, cuts the line from the leftmost to the rightmost such x, widened on both sides by size / 10, at most 13 CSS px. Both ends of a cut round to whole device pixels. Glyphs of `/`, `\`, `_`, of CJK ideographs and symbols, of emoji presentation characters and of the Hangul and Linear B blocks cut nothing. The band also moves by the distance from the unrounded top of the text's parent box to its whole-px top on the page, so an h4 link over a `g` cuts on a line at y 32.5 and not on a line at y 15 | source, probe, captured | Blink `core/paint/text_decoration_info.cc:79`, `core/paint/decoration_line_painter.cc:19` to 27, `core/layout/text_decoration_offset.cc:16` to 34 and 105 to 108, `core/paint/text_decoration_info.cc:342` to 352 (`OffsetFromDecoratingBox`), `core/paint/text_painter.cc:46` and 578 to 615, `platform/text/character.cc:220` to 244 with `platform/text/character_property_data.h:12` to 140; Skia `src/core/SkGlyph.cpp` `calculate_path_gap` and `src/core/SkTextBlob.cpp` `get_glyph_run_intercepts`; computed styles and underline pixels on github.com on 2026-12-10, and the skipped columns of each line in Chromium 141 on 2026-12-12, in `tests/fixtures/github/corl-underline.json`, which `corl_underlines_draw_like_github` checks, and the cuts of `pl-corl` spans, links and h1 links with these characters in `tests/fixtures/github/skip-ink-exceptions.json`, which `underlines_skip_ink_where_chromium_does` checks, and the cuts of six lines at y fractions 0, .25, .5 and .75 in `tests/fixtures/github/skip-ink-lines.json`, which `each_line_moves_the_skip_band_with_its_subpixel_top` checks |
 | Line-through at 2 × ascent / 3 − max(1, size / 10) / 2 below the text top of the run it crosses, thickness `floor(size / 10)` at least 1 px. The text top is the parent box top rounded on the page plus the run's offset in it; the line's y is that value plus the offset, snapped with `floor(y + 0.5)` on the page, so a line at exactly half a pixel goes down. A line-through takes its color, size and ascent from its `del`, `s` or `strike`, also over a nested link or inline code. An inline `code` whose parent is `del`, `s` or `strike` inside a `del` draws a second line-through from its own font (`.markdown-body del code { text-decoration: inherit }`) | source, captured | Blink `core/paint/text_fragment_painter.cc:78` to 81, `core/paint/text_decoration_painter.cc:102` to 108, `core/paint/text_decoration_info.cc:207` to 272, 400 and 464 to 485, `core/paint/decoration_line_painter.cc:23` to 27; `tests/golden/synthetic/strike`: 1,908 of 1,908 cases |
 | Disc, circle and square markers in CSS px: `offset = A * 2 / 3` with `A` the text's integer ascent, size `(offset + 1) / 2`, x `content - offset - 7`, y `text top + 3 * (A - offset) / 2`, the rect snapped to whole CSS px on the page. Every pending marker sits on the first line laid out inside its item, also when that line is in a nested list. When an item's children give no line, every pending marker sits on an empty line at the item's top, and the item is at least that line tall | source, probe | Blink `core/layout/list/list_marker.cc:400` to 463; reference probe at dpr 1, 2 and 4 and font scales 0.5, 1 and 2: same CSS position at every dpr |
-| Inline code backgrounds, block fills and borders snap to whole CSS px on the page | probe | reference probe: code background rows 48 to 85 for layout 48.97 to 86.47 |
+| Inline code backgrounds, block fills, borders, checkboxes and the clip of a wide table snap to whole CSS px on the page | probe, captured | reference probe: code background rows 48 to 85 for layout 48.97 to 86.47; the `k11` to `k17`, `t03` and `t05` captures |
+| The check mark of a GitHub task box fills the snapped rect of its mask: 11 by 8 CSS px at 2 and 3 px in the 14 px box, for a 12 by 9 image at 75 % of the width | source, captured | Blink `core/paint/background_image_geometry.cc` `SetNoRepeatX` and `SetNoRepeatY`; the `k01` to `k07` captures |
 | Wrapped inline code keeps the 6 px radius at the two ends of the span. The corners at line breaks are square (`box-decoration-break: slice`). | captured | `tests/fixtures/github/wrapped-code.json` records the fragment edges relative to the table or blockquote on github.com at 390 and 800 px in both themes. `wrapped_inline_code_rounds_only_its_first_and_last_ends` compares the four edges within 0.5 px and the radii exactly in document order. |
 | Commit links: `a.commit-link` and its `tt` take weight 400 and the link color, also inside `strong` and headings; the `tt` keeps the inline code box, and the link's underline runs under it | source, captured | `.commit-link { font-weight: normal }` on github.com; computed styles on github.com on 2026-12-10 in `tests/fixtures/github/commit-links.json`, which `commit_links_draw_like_github` checks |
 | Closing keywords: in a pull request description, GitHub puts the word before a closing issue link into `span.issue-keyword`, with a label and the classes `tooltipped` and `tooltipped-se` or without them. `POST /markdown` returns plain text for the same word. The word has a dotted bottom border in `borderColor-default`, 1 CSS px thick, or 2 at font scale 2, because Blink rounds a border width above 1 px down. The box of the word is its ascent and descent plus the border, snapped to whole CSS px on the page, and the border is its last CSS px. A dot sits at each end of the box. The dots between them are as wide and as far apart as the border is thick, so at 1 px and an even width the second dot touches the first. The border changes neither the line height nor the width of the word | source, captured | `.issue-keyword` on github.com on 2026-12-23; Blink `core/paint/box_border_painter.cc:399` to 470; the `p01-closing-keywords` page captures, whose border pixels `closing_keywords_take_every_border_pixel_of_their_captures` compares one by one; `tests/fixtures/github/issue-keyword.json`, the dots at four font scales, which `closing_keyword_dots_match_chromium_at_other_font_scales` checks |
@@ -470,7 +471,7 @@ The gate covers all 480 captures of `goldens-1` (240 authored cases, light and d
 | --- | --- | --- | --- | --- |
 | sans-prose | 144 | 0.0368 / 1.6594 % | 0.0303 / 3.4344 % | 0.2435 % (set-1/sans-prose-dark-bi1) |
 | mono-code | 144 | 0.0170 / 2.3784 % | 0.0132 / 3.3937 % | 0.1117 % (set-1/mono-code-dark-23) |
-| emoji | 96 | 0.0512 / 1.1916 % | 0.0596 / 1.8032 % | 0.2218 % (set-1/emoji-light-6) |
+| emoji | 96 | 0.0079 / 0.5787 % | 0.0052 / 1.2249 % | 0.0762 % (set-1/emoji-dark-5) |
 | borders-fills | 96 | 0.0849 / 0.2163 % | 0.0913 / 0.1832 % | 0.4464 % (set-1/fills-dark-0) |
 
 Text captures: 384. Fill captures: 96. No capture exceeds B. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
@@ -481,12 +482,18 @@ The 116 parity fixtures in 4 variants give 464 captures. A capture passes when i
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 232 | 0.0245 / 0.6671 % | 0.4666 % (dark-390/m47-link-code) |
-| light | 232 | 0.0214 / 1.2554 % | 0.4666 % (light-390/m47-link-code) |
+| dark | 232 | 0.0142 / 0.6218 % | 0.4119 % (dark-390/i06-raw-width) |
+| light | 232 | 0.0109 / 1.2099 % | 0.4119 % (light-390/i06-raw-width) |
 
 All 464 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
-The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 20 % of the device pixels differ by more than 2 levels; the worst is 18.28 % (dark-800/k20-task-mixed-pull-body#0), on Chromium's native checkbox.
+The 72 task list captures hold 200 checkboxes. Each checkbox's edges are within 0.5 px and its state equals Chromium's. In the checkbox's box plus 1 px on each side, at most 10 % of the device pixels differ by more than 2 levels; the worst is 9.44 % (dark-800/k06-task-formatted).
+
+In the box of each emoji in the captures, plus 1 px on each side, every device pixel is within 8 levels.
+
+In the box of each of the 36 tables in the captures, plus 1 px on each side, at most 0.1 % of the device pixels differ by more than 8 levels.
+
+The captures hold 194 pieces of link underlines. In the box of each piece plus 1 px on each side, at most 5 % of the device pixels differ by more than 8 levels; the worst is 3.33 % (light-390/m08-links).
 
 The 48 drawn images in the image captures each have the box Chromium gives them, within 0.5 px per edge. In each image box, at most 2 % of the device pixels differ by more than 8 levels; the worst is 1.69 % (light-800/i10-emoji-image#0). Chromium samples a scaled image from the half-size level that still covers the drawn size, bilinearly, and sosie keeps that level, within the 64 MiB a render retains.
 
@@ -498,10 +505,10 @@ The 54 comments in 4 variants give 216 captures. Each runs twice, once with the 
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 108 | 0.0219 / 0.5416 % | 0.0919 % (dark-390/m11-emoji-codes) |
-| posted light | 108 | 0.0157 / 0.8971 % | 0.0927 % (light-390/m12-emoji-typed) |
-| markdown-endpoint dark | 108 | 0.0219 / 0.5416 % | 0.0919 % (dark-390/m11-emoji-codes) |
-| markdown-endpoint light | 108 | 0.0157 / 0.8971 % | 0.0927 % (light-390/m12-emoji-typed) |
+| posted dark | 108 | 0.0182 / 0.5096 % | 0.0508 % (dark-390/m21-nested-ul) |
+| posted light | 108 | 0.0118 / 0.8644 % | 0.0437 % (light-390/m21-nested-ul) |
+| markdown-endpoint dark | 108 | 0.0182 / 0.5096 % | 0.0508 % (dark-390/m21-nested-ul) |
+| markdown-endpoint light | 108 | 0.0118 / 0.8644 % | 0.0437 % (light-390/m21-nested-ul) |
 
 All 432 captures pass every geometry gate. The largest masked share is 3.02 %. The copy button check of the Markdown pages covers the 28 buttons of these captures from both origins; the worst is 0.41 % (markdown-endpoint/light-800/m37-go#0). The review captures have no mask over the copy button of `r4-fenced-body`, so its pixels count in the review pools.
 
@@ -511,14 +518,14 @@ The 51 parity threads and the 3 whole reviews whose threads are all in the parit
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.0182 / 0.6661 % | 0.0498 % (dark-390/r2-hunk-start) |
-| posted thread light | 102 | 0.0096 / 0.8230 % | 0.0430 % (light-390/r2-hunk-start) |
-| posted review dark | 6 | 0.0178 / 0.5909 % | 0.0268 % (dark-390/review-6151527002) |
-| posted review light | 6 | 0.0108 / 0.7345 % | 0.0184 % (light-390/review-6151527002) |
-| markdown-endpoint thread dark | 102 | 0.0182 / 0.6661 % | 0.0498 % (dark-390/r2-hunk-start) |
-| markdown-endpoint thread light | 102 | 0.0096 / 0.8230 % | 0.0430 % (light-390/r2-hunk-start) |
-| markdown-endpoint review dark | 6 | 0.0178 / 0.5909 % | 0.0268 % (dark-390/review-6151527002) |
-| markdown-endpoint review light | 6 | 0.0108 / 0.7345 % | 0.0184 % (light-390/review-6151527002) |
+| posted thread dark | 102 | 0.0181 / 0.6660 % | 0.0498 % (dark-390/r2-hunk-start) |
+| posted thread light | 102 | 0.0094 / 0.8229 % | 0.0430 % (light-390/r2-hunk-start) |
+| posted review dark | 6 | 0.0176 / 0.5907 % | 0.0268 % (dark-390/review-6151527002) |
+| posted review light | 6 | 0.0107 / 0.7343 % | 0.0184 % (light-390/review-6151527002) |
+| markdown-endpoint thread dark | 102 | 0.0181 / 0.6660 % | 0.0498 % (dark-390/r2-hunk-start) |
+| markdown-endpoint thread light | 102 | 0.0094 / 0.8229 % | 0.0430 % (light-390/r2-hunk-start) |
+| markdown-endpoint review dark | 6 | 0.0176 / 0.5907 % | 0.0268 % (dark-390/review-6151527002) |
+| markdown-endpoint review light | 6 | 0.0107 / 0.7343 % | 0.0184 % (light-390/review-6151527002) |
 
 `review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.03 to 0.65 % (`r1-deletion`), 0.00 to 2.55 % (`r1-wrap`) and 0.00 to 2.71 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.01 to 0.32 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
 
@@ -526,14 +533,14 @@ Pull request 18 has its own pools, so its captures leave the pools of pull reque
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.0167 / 0.6920 % | 0.0176 % (dark-800/t2-task-loose) |
-| posted thread light | 4 | 0.0044 / 1.1071 % | 0.0053 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.0291 / 0.6872 % | 0.0431 % (dark-390/review-6199623565) |
-| posted review light | 2 | 0.0206 / 1.1028 % | 0.0332 % (light-390/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.0167 / 0.6920 % | 0.0176 % (dark-800/t2-task-loose) |
-| markdown-endpoint thread light | 4 | 0.0044 / 1.1071 % | 0.0053 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.0291 / 0.6872 % | 0.0431 % (dark-390/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.0206 / 1.1028 % | 0.0332 % (light-390/review-6199623565) |
+| posted thread dark | 4 | 0.0164 / 0.6292 % | 0.0175 % (dark-800/t2-task-loose) |
+| posted thread light | 4 | 0.0044 / 1.0382 % | 0.0053 % (light-390/t1-task-thread) |
+| posted review dark | 2 | 0.0285 / 0.6097 % | 0.0425 % (dark-390/review-6199623565) |
+| posted review light | 2 | 0.0206 / 1.0162 % | 0.0332 % (light-390/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.0164 / 0.6292 % | 0.0175 % (dark-800/t2-task-loose) |
+| markdown-endpoint thread light | 4 | 0.0044 / 1.0382 % | 0.0053 % (light-390/t1-task-thread) |
+| markdown-endpoint review dark | 2 | 0.0285 / 0.6097 % | 0.0425 % (dark-390/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.0206 / 1.0162 % | 0.0332 % (light-390/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

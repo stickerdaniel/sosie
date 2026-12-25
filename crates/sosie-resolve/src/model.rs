@@ -168,6 +168,23 @@ pub fn media(images: &Images) -> Result<Media, ModelError> {
     Ok(Media::new(out))
 }
 
+const EMPTY: Image = Image::Loaded {
+    bytes: String::new(),
+};
+
+pub(crate) fn image_bytes(key: &str, image: &Image, first: bool) -> usize {
+    let (bytes, image) = match image {
+        Image::Loaded { bytes } => (bytes.len(), EMPTY),
+        Image::Broken | Image::Unfetched => (0, image.clone()),
+    };
+    let object = BTreeMap::from([("media", BTreeMap::from([(key, image)]))]);
+    let alone = serde_json::to_string_pretty(&object)
+        .unwrap_or_else(|_| unreachable!("a JSON value serializes"));
+    let entry = alone.len() - "{\n  \"media\": {\n  }\n}".len() + bytes;
+    let around = if first { ",\n  \"media\": {\n  }" } else { "," };
+    entry + around.len()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MarkdownSurface {

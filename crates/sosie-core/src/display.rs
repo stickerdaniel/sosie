@@ -1,6 +1,6 @@
 use crate::color::Rgba;
 use crate::fonts::FaceId;
-use crate::paint::Bitmap;
+use crate::paint::{floor64, Bitmap};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -168,6 +168,16 @@ pub enum Item {
 }
 
 impl Rect {
+    pub(crate) fn snapped(self, snap: impl Fn(f32) -> f32) -> Rect {
+        let (x, y) = (self.x.round(), snap(self.y));
+        Rect {
+            x,
+            y,
+            w: (self.x + self.w).round() - x,
+            h: snap(self.y + self.h) - y,
+        }
+    }
+
     pub(crate) fn moved(self, dx: f32, dy: f32) -> Rect {
         Rect {
             x: self.x + dx,
@@ -227,6 +237,37 @@ impl Shape {
 }
 
 impl Item {
+    pub fn snapped(self, snap: impl Fn(f32) -> f32) -> Item {
+        let Item::TextBackground {
+            x0,
+            x1,
+            baseline,
+            ascent,
+            descent,
+            padding_y,
+            radii,
+            color,
+        } = self
+        else {
+            return self;
+        };
+        let pad = floor64(padding_y);
+        let y = baseline - ascent - pad;
+        let rect = Rect {
+            x: x0,
+            y,
+            w: x1 - x0,
+            h: baseline + descent + pad - y,
+        };
+        Item::Fill {
+            shape: Shape {
+                rect: rect.snapped(snap),
+                radii,
+            },
+            color,
+        }
+    }
+
     pub fn translate(&mut self, dx: f32, dy: f32) {
         match self {
             Item::Fill { shape, .. } | Item::Border { shape, .. } => *shape = shape.moved(dx, dy),

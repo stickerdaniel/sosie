@@ -1,7 +1,15 @@
-pub const BUDGET_B: f64 = 0.00815;
-pub const CAPTURE_LIMIT: f64 = 0.015;
+pub const POOL_LIMITS: [(&str, f64); 8] = [
+    ("sans-prose", 0.00015),
+    ("mono-code", 0.00014),
+    ("emoji", 0.000065),
+    ("borders-fills", 0.00025),
+    ("markdown", 0.000075),
+    ("comment", 0.000095),
+    ("thread", 0.00035),
+    ("review", 0.00035),
+];
+pub const CAPTURE_LIMIT: f64 = 0.003;
 pub const TOLERANCE: u8 = 8;
-pub const SLACK: i32 = 1;
 pub const STRICT_TOLERANCE: u8 = 2;
 pub const LINE_WIDTH: f32 = 4.0 / 64.0;
 pub const BLOCK_EDGE: f32 = 0.5;

@@ -571,6 +571,7 @@ impl Flow {
 #[derive(Clone, Copy, PartialEq)]
 enum Edges {
     Root,
+    Top,
     Quote,
     List,
     Plain,
@@ -1050,6 +1051,10 @@ impl<'a> Engine<'a> {
         r.snapped(|v| self.snap(v))
     }
 
+    fn heading_anchor(&self, id: NodeId, parent: NodeId) -> bool {
+        self.tree.has_class(id, "anchor") && self.tree.has_class(parent, "markdown-heading")
+    }
+
     fn is_block(&self, id: NodeId) -> bool {
         self.tree.name(id).is_some_and(markup::is_block)
     }
@@ -1213,13 +1218,14 @@ impl<'a> Engine<'a> {
             .unwrap_or(1);
         let mut para = Para::default();
         for &k in kids {
-            if self.tree.has_class(k, "zeroclipboard-container") {
+            if self.heading_anchor(k, id) || self.tree.has_class(k, "zeroclipboard-container") {
                 self.consume(k, id);
                 continue;
             }
             if self.is_block(k) {
                 self.paragraph(std::mem::take(&mut para), ctx, x, w, flow)?;
-                let zero_top = matches!(edges, Edges::Root | Edges::Quote) && Some(k) == first;
+                let zero_top =
+                    matches!(edges, Edges::Root | Edges::Top | Edges::Quote) && Some(k) == first;
                 let zero_bottom = matches!(edges, Edges::Root | Edges::Quote) && Some(k) == last;
                 let is_li = self.tree.name(k) == Some("li");
                 self.block(
@@ -1446,6 +1452,12 @@ impl<'a> Engine<'a> {
                 }
                 return self.fallback(id, &ctx, x, w, flow);
             }
+            "div" if self.tree.has_class(id, "markdown-heading") => {
+                self.record(id, Dispatch::Drawn);
+                let first = zero_top && self.tree.parent(id) == Some(Tree::ROOT);
+                let edges = if first { Edges::Top } else { Edges::Plain };
+                return self.children(id, &ctx, x, w, flow, edges);
+            }
             "markdown-accessiblity-table" => {
                 self.record(id, Dispatch::Drawn);
                 return self.children(id, &ctx, x, w, flow, Edges::Plain);
@@ -1611,7 +1623,20 @@ impl<'a> Engine<'a> {
         match summary {
             Some(id) => {
                 self.record(id, Dispatch::Drawn);
+                let mut kids = Vec::new();
                 for &k in self.tree.children(id) {
+                    if self.tree.has_class(k, "markdown-heading") {
+                        self.record(k, Dispatch::Drawn);
+                        kids.extend(self.tree.children(k).iter().map(|&c| (c, k)));
+                    } else {
+                        kids.push((k, id));
+                    }
+                }
+                for (k, parent) in kids {
+                    if self.heading_anchor(k, parent) {
+                        self.consume(k, parent);
+                        continue;
+                    }
                     match self
                         .tree
                         .name(k)

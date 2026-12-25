@@ -120,7 +120,9 @@ const HEADING_PARENTS: &[&str] = &[
     "div.markdown-alert",
     "details",
     "summary",
+    HEADING_BLOCK,
 ];
+const HEADING: &[(&str, Value)] = &[BLOCK_DIR, ("tabindex", Value::Exact(&["-1"]))];
 const PROSE: &[&str] = &[
     ROOT,
     "li",
@@ -274,6 +276,8 @@ const KEY_PARENTS: &[&str] = &[
     "details",
 ];
 const REFERENCE: &str = "span.reference";
+const HEADING_BLOCK: &str = "div.markdown-heading";
+const ANCHOR: &str = "a.anchor";
 const PHRASE: &[&str] = &[ROOT, "p", "summary"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
 const ALIGN: &[&str] = &["left", "center", "right"];
@@ -364,23 +368,41 @@ const REGISTRY: &[Entry] = &[
         .block()
         .shape(Shape::AlertTitle),
     Entry::new("h1", Drawn, HEADING_PARENTS)
-        .attrs(&[BLOCK_DIR])
+        .classes(&["heading-element"])
+        .attrs(HEADING)
         .block(),
     Entry::new("h2", Drawn, HEADING_PARENTS)
-        .attrs(&[BLOCK_DIR])
+        .classes(&["heading-element"])
+        .attrs(HEADING)
         .block(),
     Entry::new("h3", Drawn, HEADING_PARENTS)
-        .attrs(&[BLOCK_DIR])
+        .classes(&["heading-element"])
+        .attrs(HEADING)
         .block(),
     Entry::new("h4", Drawn, HEADING_PARENTS)
-        .attrs(&[BLOCK_DIR])
+        .classes(&["heading-element"])
+        .attrs(HEADING)
         .block(),
     Entry::new("h5", Drawn, HEADING_PARENTS)
-        .attrs(&[BLOCK_DIR])
+        .classes(&["heading-element"])
+        .attrs(HEADING)
         .block(),
     Entry::new("h6", Drawn, HEADING_PARENTS)
+        .classes(&["heading-element"])
+        .attrs(HEADING)
+        .block(),
+    Entry::new(HEADING_BLOCK, Drawn, HEADING_PARENTS)
         .attrs(&[BLOCK_DIR])
         .block(),
+    Entry::new(ANCHOR, Consumed, &[HEADING_BLOCK]).attrs(&[
+        ("id", Value::Text),
+        ("aria-label", Value::Text),
+        ("href", Value::Url),
+    ]),
+    Entry::new("span.octicon", Consumed, &[ANCHOR])
+        .classes(&["octicon-link"])
+        .attrs(&[("aria-hidden", Value::Exact(&["true"]))])
+        .shape(Shape::Empty),
     Entry::new("ul", Drawn, CELL_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
@@ -480,9 +502,15 @@ const REGISTRY: &[Entry] = &[
     Entry::new(
         "svg.octicon",
         Consumed,
-        &["p.markdown-alert-title", "clipboard-copy", REFERENCE],
+        &[
+            "p.markdown-alert-title",
+            "clipboard-copy",
+            REFERENCE,
+            ANCHOR,
+        ],
     )
     .classes(&[
+        "octicon-link",
         "mr-1",
         "mr-2",
         "octicon-issue-opened",

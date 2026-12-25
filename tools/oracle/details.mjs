@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { clipScrollers, launch, newPage, visit } from "./lib.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
-const FIXTURE = "tests/fixtures/github/details.json";
+const FIXTURE = process.argv[2];
 const DPR = 2;
 const MARKER_COLUMNS = 12;
 const SETTLE_MS = 1500;

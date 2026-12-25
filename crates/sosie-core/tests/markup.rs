@@ -827,13 +827,11 @@ fn unreviewed_attributes_are_red_at_runtime_and_on_replay() {
     }
 }
 
-const RED_STACKS: [&str; 8] = [
+const RED_STACKS: [&str; 6] = [
     "pl-k pl-mb",
     "pl-mb pl-k",
     "pl-ii pl-k",
     "pl-k pl-ii",
-    "pl-mb pl-kos",
-    "pl-ii pl-kos",
     "pl-en pl-mh",
     "pl-sr pl-cce",
 ];
@@ -871,6 +869,8 @@ fn reviewed_token_stacks_stay_clean_and_keep_their_look() {
     for stack in [
         "pl-kos pl-mb",
         "pl-kos pl-ii",
+        "pl-mb pl-kos",
+        "pl-ii pl-kos",
         "pl-mh pl-en",
         "pl-s pl-cce",
         "pl-s pl-s1 pl-kos",
@@ -891,10 +891,28 @@ fn reviewed_token_stacks_stay_clean_and_keep_their_look() {
     assert_ne!(list(&span("pl-mb")), list(&span("pl-kos")));
     assert_eq!(list(&span("pl-kos pl-ii")), list(&span("pl-ii")));
     assert_ne!(list(&span("pl-ii")), list(&span("pl-kos")));
+    assert_eq!(list(&span("pl-mb pl-kos")), list(&span("pl-mb")));
+    assert_eq!(list(&span("pl-ii pl-kos")), list(&span("pl-ii")));
     assert_eq!(list(&span("pl-mh pl-en")), list(&span("pl-mh")));
     let repeated = markup::signatures(&span("pl-s pl-s pl-cce"), Root::Row, DEPTH).unwrap();
     let single = markup::signatures(&span("pl-s pl-cce"), Root::Row, DEPTH).unwrap();
     assert_eq!(repeated, single);
+}
+
+#[test]
+fn a_token_without_a_color_keeps_the_color_around_it_in_diff_rows() {
+    let fonts = all_fonts();
+    for theme in [Theme::Light, Theme::Dark] {
+        for (outer, plain) in [("pl-s", "pl-cce"), ("pl-c1", "pl-kos"), ("pl-mb", "pl-kos")] {
+            let lists = |inner: &str| {
+                let html =
+                    format!(r#"<span class="{outer}">a<span class="{inner}">tok</span>b</span>"#);
+                row_and_suggestion(&fonts, "src/lib.rs", &html, theme, 800.0).map(|(l, _)| l)
+            };
+            assert_eq!(lists(plain), lists(outer), "{plain} in {outer}");
+            assert_ne!(lists(plain), lists("pl-k"), "{plain} in {outer}");
+        }
+    }
 }
 
 #[test]

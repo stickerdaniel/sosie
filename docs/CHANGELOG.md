@@ -2,6 +2,52 @@
 
 This file lists the changes in each release of the `sosie` CLI. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each pull request adds its entry to [`changelog.d/`](../changelog.d/README.md), and the version bump folds the entries into a new section.
 
+## [0.6.0] - 2026-12-25
+
+### Highlights
+
+- **Faster previews.** `sosie preview` of a comment takes 0.5 s instead of 1.3 s. ([#379](https://github.com/stickerdaniel/sosie/pull/379) by @stickerdaniel)
+- **Closer to GitHub.** Footnotes, titles in lists and image alignment match github.com. ([#412](https://github.com/stickerdaniel/sosie/pull/412) by @stickerdaniel)
+- **Steadier on Windows.** `sosie update` waits for a file that another program has open. ([#414](https://github.com/stickerdaniel/sosie/pull/414) by @stickerdaniel)
+
+### Breaking changes
+
+- Without a token, an issue link in a list ends with exit 3, or 0 with `--allow-fallback`. ([#406](https://github.com/stickerdaniel/sosie/pull/406) by @stickerdaniel)
+
+### Added
+
+- Closing keywords such as "Fixes" in a pull request description have GitHub's dotted line. ([#383](https://github.com/stickerdaniel/sosie/pull/383) by @stickerdaniel)
+- Footnotes, superscript and subscript text look the same as on github.com. ([#388](https://github.com/stickerdaniel/sosie/pull/388) by @stickerdaniel)
+- Issues and pull requests in lists have their state icon and title, as on github.com. ([#406](https://github.com/stickerdaniel/sosie/pull/406) by @stickerdaniel)
+- Images have the same place beside text as on github.com. ([#412](https://github.com/stickerdaniel/sosie/pull/412) by @stickerdaniel)
+
+### Fixed
+
+- Code blocks show GitHub's copy button, with a warning when it covers code. ([#378](https://github.com/stickerdaniel/sosie/pull/378) by @stickerdaniel)
+- Large pictures side by side in a table all draw, each at the size of its column. ([#380](https://github.com/stickerdaniel/sosie/pull/380) by @stickerdaniel)
+- Review word marks have GitHub's corners and cover the space at a line break. ([#387](https://github.com/stickerdaniel/sosie/pull/387) by @stickerdaniel)
+- The minus sign in text has GitHub's shape and width, without an extra font pack. ([#396](https://github.com/stickerdaniel/sosie/pull/396) by @stickerdaniel)
+- Suggested changes have GitHub's square bottom corners. ([#399](https://github.com/stickerdaniel/sosie/pull/399) by @stickerdaniel)
+- `sosie preview` accepts code that has no colours on GitHub, without a warning. ([#404](https://github.com/stickerdaniel/sosie/pull/404) by @stickerdaniel)
+- On Windows, the installer waits up to 30 s for a program file that is still in use. ([#405](https://github.com/stickerdaniel/sosie/pull/405) by @stickerdaniel)
+- Word marks in diff rows sit on GitHub's pixels. ([#413](https://github.com/stickerdaniel/sosie/pull/413) by @stickerdaniel)
+- On Windows, `sosie update` waits up to 30 s for a file that another program has open. ([#414](https://github.com/stickerdaniel/sosie/pull/414) by @stickerdaniel)
+- Dashes, bars and minus signs have GitHub's weight, bold ones too. ([#417](https://github.com/stickerdaniel/sosie/pull/417) by @stickerdaniel)
+- SVG images show colors such as `oklch()` and `color(display-p3 …)` instead of black. ([#418](https://github.com/stickerdaniel/sosie/pull/418) by @stickerdaniel)
+- Review marks, arrows and the changes link sit on GitHub's pixels, the link in its color. ([#424](https://github.com/stickerdaniel/sosie/pull/424) by @stickerdaniel)
+- The badges of a review body have GitHub's muted text color. ([#425](https://github.com/stickerdaniel/sosie/pull/425) by @stickerdaniel)
+- A number and the minus after its slash or bracket stay on one line, such as +620/−7. ([#430](https://github.com/stickerdaniel/sosie/pull/430) by @stickerdaniel)
+
+### Performance
+
+- `sosie preview` of a draft takes about half the time: GitHub requests go out together. ([#379](https://github.com/stickerdaniel/sosie/pull/379) by @stickerdaniel)
+- `sosie render`, `preview` and `chart` draw the light and dark image at the same time. ([#381](https://github.com/stickerdaniel/sosie/pull/381) by @stickerdaniel)
+- WebP files take about a third less time to encode, with the same bytes. ([#389](https://github.com/stickerdaniel/sosie/pull/389) by @stickerdaniel)
+- On Windows, large PowerShell modules no longer slow down `sosie update`. ([#408](https://github.com/stickerdaniel/sosie/pull/408) by @stickerdaniel)
+- `sosie preview` on an issue opens the avatar connection early and saves about 40 ms. ([#409](https://github.com/stickerdaniel/sosie/pull/409) by @stickerdaniel)
+- `sosie preview` and `sosie resolve` of a review send requests together, up to 6 at once. ([#415](https://github.com/stickerdaniel/sosie/pull/415) by @stickerdaniel)
+- `sosie preview` of a draft with issue references in a list saves about 300 ms. ([#432](https://github.com/stickerdaniel/sosie/pull/432) by @stickerdaniel)
+
 ## [0.5.1] - 2026-12-17
 
 ### Fixed
@@ -166,6 +212,7 @@ This file lists the changes in each release of the `sosie` CLI. The format follo
 
 - PNG rows compress on all cores: a render p50 of 6 to 11 ms, against 15 to 23 ms before. ([#15](https://github.com/stickerdaniel/sosie/pull/15) by @stickerdaniel)
 
+[0.6.0]: https://github.com/stickerdaniel/sosie/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/stickerdaniel/sosie/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/stickerdaniel/sosie/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/stickerdaniel/sosie/compare/v0.3.0...v0.4.0

@@ -103,13 +103,23 @@ impl Entry {
 const ROOT: &str = "#root";
 const ROW: &str = "#row";
 
-const FLOW: &[&str] = &[ROOT, "li", "blockquote", "div.markdown-alert", "details"];
+const FLOW: &[&str] = &[
+    ROOT,
+    "li",
+    "blockquote",
+    "div.markdown-alert",
+    "details",
+    "dd",
+    "dt",
+];
 const CELL_FLOW: &[&str] = &[
     ROOT,
     "li",
     "blockquote",
     "div.markdown-alert",
     "details",
+    "dd",
+    "dt",
     "th",
     "td",
 ];
@@ -119,6 +129,8 @@ const HEADING_PARENTS: &[&str] = &[
     "blockquote",
     "div.markdown-alert",
     "details",
+    "dd",
+    "dt",
     "summary",
     HEADING_BLOCK,
 ];
@@ -130,6 +142,8 @@ const PROSE: &[&str] = &[
     "blockquote",
     "div.markdown-alert",
     "details",
+    "dd",
+    "dt",
     "th",
     "td",
 ];
@@ -140,6 +154,8 @@ const TASK_FLOW: &[&str] = &[
     "blockquote",
     "div.markdown-alert",
     "details",
+    "dd",
+    "dt",
 ];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
@@ -169,6 +185,8 @@ const INLINE: &[&str] = &[
     "a.issue-link",
     REFERENCE,
     "details",
+    "dd",
+    "dt",
 ];
 const BREAK: &[&str] = &[
     "kbd",
@@ -195,6 +213,8 @@ const BREAK: &[&str] = &[
     "sub",
     "sup",
     "details",
+    "dd",
+    "dt",
 ];
 const TT_PARENTS: &[&str] = &[
     "p",
@@ -247,6 +267,8 @@ const SCRIPT_PARENTS: &[&str] = &[
     "sub",
     "sup",
     "details",
+    "dd",
+    "dt",
 ];
 const KEY_PARENTS: &[&str] = &[
     ROOT,
@@ -274,6 +296,8 @@ const KEY_PARENTS: &[&str] = &[
     "sub",
     "sup",
     "details",
+    "dd",
+    "dt",
 ];
 const REFERENCE: &str = "span.reference";
 const HEADING_BLOCK: &str = "div.markdown-heading";
@@ -421,6 +445,8 @@ const REGISTRY: &[Entry] = &[
             "blockquote",
             "div.markdown-alert",
             "details",
+            "dd",
+            "dt",
             "section.footnotes",
             "th",
             "td",
@@ -452,6 +478,8 @@ const REGISTRY: &[Entry] = &[
             "blockquote",
             "div.markdown-alert",
             "details",
+            "dd",
+            "dt",
             "div.highlight",
             "div.snippet-clipboard-content",
             "th",
@@ -571,6 +599,8 @@ const REGISTRY: &[Entry] = &[
             "blockquote",
             "div.markdown-alert",
             "details",
+            "dd",
+            "dt",
             "markdown-accessiblity-table",
         ],
     )
@@ -725,6 +755,8 @@ const REGISTRY: &[Entry] = &[
             "sub",
             "sup",
             "details",
+            "dd",
+            "dt",
         ],
     )
     .classes(&["notranslate"]),
@@ -757,6 +789,8 @@ const REGISTRY: &[Entry] = &[
             "p.mb-0",
             "summary",
             "details",
+            "dd",
+            "dt",
         ],
     )
     .attrs(LINK),
@@ -878,9 +912,9 @@ const REGISTRY: &[Entry] = &[
     Entry::new("ins", UNSUPPORTED, PHRASE),
     Entry::new("samp", UNSUPPORTED, PHRASE),
     Entry::new("var", UNSUPPORTED, PHRASE),
-    Entry::new("dl", UNSUPPORTED, FLOW).block(),
-    Entry::new("dt", UNSUPPORTED, &["dl"]).block(),
-    Entry::new("dd", UNSUPPORTED, &["dl"]).block(),
+    Entry::new("dl", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("dt", Drawn, &["dl"]).attrs(&[BLOCK_DIR]).block(),
+    Entry::new("dd", Drawn, &["dl"]).attrs(&[BLOCK_DIR]).block(),
 ];
 
 const STYLED: &[&str] = &[

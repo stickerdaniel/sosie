@@ -128,6 +128,8 @@ fn italic_code_needs_the_italic_mono_packs() {
             &italic,
         ),
         ("<h3><em><code>x</code></em></h3>", &italic),
+        ("<dl><dt><code>x</code></dt></dl>", &italic),
+        ("<dl><dd><code>x</code></dd></dl>", &Vec::new()),
         (
             "<div class=\"highlight\"><pre><span class=\"pl-mi\">*x*</span></pre></div>",
             &italic,

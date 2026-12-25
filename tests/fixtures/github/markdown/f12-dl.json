@@ -1,7 +1,7 @@
 {
   "key": "f12-dl",
-  "suite": "fallback",
-  "element": "dl",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 9,

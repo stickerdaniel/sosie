@@ -56,7 +56,7 @@ fn italic_mono(tree: &html::Tree, id: html::NodeId, mono: bool, italic: bool) ->
                 tree,
                 k,
                 mono || syntax || matches!(name.as_str(), "code" | "tt" | "pre"),
-                italic || syntax || matches!(name.as_str(), "em" | "i"),
+                italic || syntax || matches!(name.as_str(), "em" | "i" | "dt"),
             )
         }
         _ => false,

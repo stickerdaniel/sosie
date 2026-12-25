@@ -15,8 +15,8 @@ use crate::display::{Corner, DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{
-    decode_image, decode_media, inked_baselines, is_svg, media_info, mip, mip_size, render_svg,
-    Bitmap, ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
+    css_color, decode_image, decode_media, inked_baselines, is_svg, media_info, mip, mip_size,
+    render_svg, Bitmap, ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
     layout_with_text_nodes, Advances, BoxAlign, BoxLabel, Direction, Inline, InlineBackground,
@@ -338,7 +338,7 @@ pub fn render_markdown_with(
         })?;
         engine.warnings.extend(found);
     }
-    let root = Ctx::root(pal, engine.em(rules::BASE_SIZE), engine.em(1.0));
+    let root = Ctx::root(pal, engine.em(rules::BASE_SIZE), engine.root_em());
     let origin = opts.page_y - lift;
     let mut flow = Flow::new(origin);
     engine.children(Tree::ROOT, &root, 0.0, opts.width, &mut flow, Edges::Root)?;
@@ -492,10 +492,9 @@ struct Picture {
     cell: Option<CellPicture>,
 }
 
-struct StateIcon {
-    at: usize,
-    paths: Vec<&'static str>,
-    color: Rgba,
+enum Ornament {
+    Icon(Vec<&'static str>, Rgba),
+    Dot(Rgba),
 }
 
 struct CellPicture {
@@ -525,7 +524,7 @@ struct Para {
     deco: Vec<Deco>,
     checks: Vec<(usize, bool)>,
     images: Vec<Picture>,
-    states: Vec<StateIcon>,
+    ornaments: Vec<(usize, Ornament)>,
     keys: Vec<Key>,
     generated: Vec<usize>,
 }
@@ -1014,6 +1013,9 @@ const STATE_ICON_GAP: f32 = 4.0;
 const KEY_SIZE: f32 = 11.0;
 const KEY_LINE: f32 = 10.0;
 const KEY_PADDING: f32 = 4.0;
+const DOT_SIDE: f32 = 8.0;
+const DOT_GAP: f32 = 4.0;
+const DOT_BORDER: f32 = 1.0;
 const KEY_BORDER: f32 = 1.0;
 const KEY_RADIUS: f32 = 6.0;
 const KEY_DEPTH: usize = 2;
@@ -1077,9 +1079,13 @@ impl<'a> Engine<'a> {
     }
 
     fn em(&self, px: f32) -> f32 {
+        px * self.root_em() * self.scale
+    }
+
+    fn root_em(&self) -> f32 {
         match self.surface {
-            Surface::File => px * FILE_SIZE / rules::BASE_SIZE * self.scale,
-            _ => px * self.scale,
+            Surface::File => FILE_SIZE / rules::BASE_SIZE,
+            _ => 1.0,
         }
     }
 
@@ -1330,13 +1336,13 @@ impl<'a> Engine<'a> {
                 spec.tag = HEADING_TAGS[level];
                 spec.margin_top = rules::HEADING_MARGIN_TOP * s;
                 spec.margin_bottom = r.margin_bottom * s;
-                let size = r.size * parent.em;
+                let size = r.size * s * parent.em;
                 spec.padding[2] = floor64((r.padding_bottom_em * f64::from(size)) as f32);
                 if r.border_bottom > 0.0 {
                     spec.border_bottom = Some((r.border_bottom * s, self.pal.heading_border));
                 }
                 ctx.size = size;
-                ctx.em = size / rules::BASE_SIZE;
+                ctx.em = r.size / rules::BASE_SIZE * parent.em;
                 ctx.in_heading = true;
                 ctx.line_height = LineHeight::Factor(r.line_height / r.size);
                 ctx.weight = r.weight;
@@ -1356,7 +1362,7 @@ impl<'a> Engine<'a> {
                     spec.padding[3] = if in_footnotes {
                         FOOTNOTES_INDENT * s
                     } else {
-                        floor64(rules::LIST_INDENT * parent.em)
+                        floor64(rules::LIST_INDENT * s * parent.em)
                     };
                 }
                 if !in_list {
@@ -1397,8 +1403,8 @@ impl<'a> Engine<'a> {
             "blockquote" => {
                 spec.tag = "blockquote";
                 spec.margin_bottom = rules::QUOTE_MARGIN * s;
-                spec.padding[1] = floor64(rules::QUOTE_PADDING_X * parent.em);
-                spec.padding[3] = floor64(rules::QUOTE_PADDING_X * parent.em);
+                spec.padding[1] = floor64(rules::QUOTE_PADDING_X * s * parent.em);
+                spec.padding[3] = floor64(rules::QUOTE_PADDING_X * s * parent.em);
                 spec.border_left = Some((self.quote_border(parent), self.pal.quote_border));
                 ctx.color = self.pal.muted;
                 edges = Edges::Quote;
@@ -1788,8 +1794,8 @@ impl<'a> Engine<'a> {
         let r = &rules::HEADINGS[level];
         let ctx = Ctx {
             block: HEADING_TAGS[level],
-            size: r.size * parent.em,
-            em: r.size * parent.em / rules::BASE_SIZE,
+            size: r.size * s * parent.em,
+            em: r.size / rules::BASE_SIZE * parent.em,
             in_heading: true,
             line_height: LineHeight::Factor(r.line_height / r.size),
             weight: r.weight,
@@ -2404,7 +2410,7 @@ impl<'a> Engine<'a> {
                 self.surface == Surface::Issue && block == Some("ul") && self.is_task_list(k);
             let indent = match block {
                 Some("ul" | "ol") if !reorder && !measure_tasks => {
-                    floor64(rules::LIST_INDENT * ctx.em)
+                    floor64(rules::LIST_INDENT * s * ctx.em)
                 }
                 Some("li") if reorder && self.is_task(k) => {
                     (REORDER_TASK_PADDING[3] + REORDER_TASK_PADDING[1]
@@ -3614,8 +3620,14 @@ impl<'a> Engine<'a> {
                     radius: rules::CODE_RADIUS * self.scale,
                     color: self.pal.code_background,
                 });
+                let t = self.tree.text_content(id);
+                let last = self.tree.children(id).last().copied();
+                let dot = last
+                    .filter(|_| !t.is_empty())
+                    .and_then(|k| Some((k, self.dot_color(k)?)));
                 for k in self.descendants(id) {
-                    if self.tree.name(k) == Some("span") {
+                    let drawn = dot.is_some_and(|(d, _)| d == k) || !self.is_dot(k);
+                    if self.tree.name(k) == Some("span") && drawn {
                         self.record(k, Dispatch::Drawn);
                     } else {
                         self.warn(k, WarningCode::UnsupportedElement);
@@ -3628,7 +3640,6 @@ impl<'a> Engine<'a> {
                 {
                     c.decorations.code_strike = Some(self.line(&c));
                 }
-                let t = self.tree.text_content(id);
                 if let Some(index) = para
                     .pending_text
                     .filter(|&i| t.is_empty() && i + 1 == para.inlines.len())
@@ -3636,6 +3647,9 @@ impl<'a> Engine<'a> {
                     para.text_before_empty_code.push(index);
                 }
                 self.text(&t, &c, para);
+                if let Some((_, color)) = dot {
+                    self.dot(color, ctx, para);
+                }
                 return;
             }
             "a" => {
@@ -3815,6 +3829,63 @@ impl<'a> Engine<'a> {
                 self.text(&t, ctx, para);
             } else {
                 self.inline(k, ctx, para);
+            }
+        }
+    }
+
+    fn is_dot(&self, id: NodeId) -> bool {
+        markup::element_key(self.tree, id) == markup::DOT
+    }
+
+    fn dot_color(&self, id: NodeId) -> Option<Rgba> {
+        let style = self.tree.attr(id, "style").filter(|_| self.is_dot(id))?;
+        let color = markup::declarations(style)
+            .into_iter()
+            .find(|(p, _)| p == "background-color");
+        css_color(&color?.1)
+    }
+
+    fn dot(&self, color: Rgba, ctx: &Ctx, para: &mut Para) {
+        para.ornaments
+            .push((para.inlines.len(), Ornament::Dot(color)));
+        para.inlines.push(Inline::Box(InlineBox {
+            width: DOT_SIDE * self.scale,
+            height: DOT_SIDE * self.scale,
+            margin_left: DOT_GAP * self.scale,
+            ends_background: true,
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            offset: ctx.offset,
+        });
+    }
+
+    fn paint_ornament(&mut self, ornament: &Ornament, rect: Rect) {
+        let rect = self.snapped(rect);
+        match ornament {
+            Ornament::Icon(paths, color) => {
+                self.items.extend(paths.iter().map(|d| Item::Polygons {
+                    polygons: octicon::polygons(d, rect.w / OCTICON_BOX, rect.x, rect.y, self.dpr),
+                    color: *color,
+                }));
+            }
+            Ornament::Dot(color) => {
+                let shape = Shape {
+                    rect,
+                    radii: Radii::all(DOT_SIDE * self.scale / 2.0),
+                };
+                self.items.extend([
+                    Item::Fill {
+                        shape,
+                        color: *color,
+                    },
+                    Item::Border {
+                        shape,
+                        width: (DOT_BORDER * self.scale).floor().max(1.0),
+                        color: self.pal.heading_border,
+                    },
+                ]);
             }
         }
     }
@@ -4130,11 +4201,8 @@ impl<'a> Engine<'a> {
             .expect(self.fonts.primary(&style.family, ctx.weight, ctx.italic));
         let (_, descent) = face.rounded_metrics(ctx.size, self.dpr > 1.0);
         let side = OCTICON_BOX * self.scale;
-        para.states.push(StateIcon {
-            at: para.inlines.len(),
-            paths,
-            color,
-        });
+        let icon = Ornament::Icon(paths, color);
+        para.ornaments.push((para.inlines.len(), icon));
         para.inlines.push(Inline::Box(InlineBox {
             width: side,
             height: side,
@@ -4634,23 +4702,14 @@ impl<'a> Engine<'a> {
                     self.paint_key(key, &b, x + b.x, y + b.y);
                     continue;
                 }
-                if let Some(icon) = para.states.iter().find(|s| s.at == b.inline) {
-                    let rect = self.snapped(Rect {
+                if let Some((_, ornament)) = para.ornaments.iter().find(|(at, _)| *at == b.inline) {
+                    let rect = Rect {
                         x: x + b.x,
                         y: y + b.y,
                         w: b.width,
                         h: b.height,
-                    });
-                    self.items.extend(icon.paths.iter().map(|d| Item::Polygons {
-                        polygons: octicon::polygons(
-                            d,
-                            rect.w / OCTICON_BOX,
-                            rect.x,
-                            rect.y,
-                            self.dpr,
-                        ),
-                        color: icon.color,
-                    }));
+                    };
+                    self.paint_ornament(ornament, rect);
                     continue;
                 }
                 let Some(&(_, checked)) = para.checks.iter().find(|c| c.0 == b.inline) else {
@@ -4903,7 +4962,7 @@ impl<'a> Engine<'a> {
 
     fn quote_border(&self, parent: &Ctx) -> f32 {
         let px = if parent.in_heading {
-            (QUOTE_BORDER_EM * rules::BASE_SIZE * parent.em / self.scale).floor()
+            (QUOTE_BORDER_EM * rules::BASE_SIZE * parent.em).floor()
         } else if self.surface == Surface::File {
             FILE_QUOTE_BORDER
         } else {

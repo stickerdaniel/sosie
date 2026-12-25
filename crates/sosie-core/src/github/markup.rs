@@ -3,6 +3,7 @@ use super::markdown::{effective_class, syntax_look, Warning};
 use super::octicon;
 use super::rules::{self, Palette};
 use super::warning::WarningCode;
+use crate::paint::css_color;
 use std::fmt;
 use std::str::FromStr;
 
@@ -421,6 +422,7 @@ const OCTICON: &[(&str, Value)] = &[
 ];
 const BLOB: &str = "div.js-suggested-changes-blob";
 const PERMALINK: &str = "div.Box";
+pub(crate) const DOT: &str = "span.circle";
 
 use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
@@ -430,6 +432,7 @@ const PX: &str = "<px>";
 const PERCENT: &str = "<percent>";
 const RATIO: &str = "<ratio>";
 const TEXT_ALIGN: (&str, Value) = ("align", Value::Word(&["left", "center", "right", "middle"]));
+const COLOR: &str = "<color>";
 const IMAGE: &[(&str, Value)] = &[
     ("alt", Value::Text),
     ("src", Value::Url),
@@ -922,6 +925,17 @@ const REGISTRY: &[Entry] = &[
         syntax: true,
         ..Entry::new("span", Drawn, SPAN_PARENTS).classes(&["x", "x-first", "x-last"])
     },
+    Entry::new(DOT, Drawn, &["code"])
+        .classes(&["border", "color-border-subtle", "d-inline-block", "ml-1"])
+        .attrs(&[(
+            "style",
+            Value::Style(&[
+                ("background-color", &[COLOR]),
+                ("height", &["8px"]),
+                ("width", &["8px"]),
+            ]),
+        )])
+        .shape(Shape::Empty),
     Entry::new("img", MEDIA, &["a", "sup", "picture"])
         .classes(&["js-gh-image-fallback"])
         .attrs(IMAGE),
@@ -1173,7 +1187,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                         && (values.contains(&v)
                             || (values.contains(&PX) && is_px(v))
                             || (values.contains(&PERCENT) && is_percent(v))
-                            || (values.contains(&RATIO) && ratio(v).is_some()))
+                            || (values.contains(&RATIO) && ratio(v).is_some())
+                            || (values.contains(&COLOR) && css_color(v).is_some()))
                 })
             };
             if let Some((p, _)) = every_declaration(raw).find(|(p, v)| !reviewed(p, v)) {
@@ -1192,6 +1207,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                         format!("{p}:{PERCENT}")
                     } else if ratio(v).is_some() {
                         format!("{p}:{RATIO}")
+                    } else if css_color(v).is_some() {
+                        format!("{p}:{COLOR}")
                     } else {
                         format!("{p}:{v}")
                     }

@@ -402,6 +402,10 @@ fn predefined(space: &str, body: &str) -> Option<Color> {
     Some(modern(srgb, args.alpha))
 }
 
+pub(crate) fn css(s: &str) -> Option<Rgba> {
+    read(s).color().map(Rgba::from)
+}
+
 pub(super) fn read(s: &str) -> Read {
     let lower = s.trim().to_ascii_lowercase();
     if let Some((name, body)) = lower.strip_suffix(')').and_then(|s| s.split_once('(')) {

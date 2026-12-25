@@ -17,7 +17,7 @@ use sosie_core::github::{
     render_markdown, Dispatch, Impact, Instant, LineBox, MarkdownError, Surface, WarningCode,
 };
 use sosie_core::{
-    rasterize, DisplayList, FaceId, Family, Fonts, Item, LimitError, Limits, Rgba, Theme,
+    rasterize, DisplayList, FaceId, Family, Fonts, Item, LimitError, Limits, Rgba, Shape, Theme,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -2082,6 +2082,13 @@ impl Colored {
 }
 
 #[derive(Deserialize)]
+struct Filled {
+    #[serde(flatten)]
+    rect: Rect,
+    color: [u8; 4],
+}
+
+#[derive(Deserialize)]
 struct PlacedPage {
     width: f32,
     #[serde(rename = "pageY")]
@@ -2102,6 +2109,8 @@ struct PlacedPage {
     times: Vec<String>,
     #[serde(default)]
     keys: Vec<Rect>,
+    #[serde(default)]
+    fills: Vec<Filled>,
 }
 
 #[derive(Deserialize)]
@@ -2401,6 +2410,56 @@ fn a_list_number_has_the_face_of_the_text_around_its_list() {
 #[test]
 fn plain_spans_sit_where_github_draws_them() {
     sits_where_github_draws_it("plain-spans");
+}
+
+#[test]
+fn a_quote_in_a_heading_has_its_border_at_every_font_scale() {
+    let fonts = all_fonts();
+    let quote = "<blockquote><p>Quote</p></blockquote>";
+    let body = format!(r#"<h1><details open=""><summary>Panel</summary>{quote}</details></h1>"#);
+    for percent in 50..=200u8 {
+        let font_scale = f32::from(percent) / 100.0;
+        let opts = Options {
+            font_scale,
+            ..Options::new(324.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &body, &opts).unwrap();
+        let text = out.geometry.blocks.iter().find(|b| b.tag == "p").unwrap();
+        let padding = 28.0 * font_scale;
+        assert!(
+            (text.rect.x - padding - 7.0 * font_scale).abs() <= 1.0 / 32.0,
+            "{font_scale}: the text starts at {}",
+            text.rect.x
+        );
+    }
+}
+
+#[test]
+fn color_dots_sit_where_github_draws_them() {
+    sits_where_github_draws_it("color-dots");
+}
+
+#[test]
+fn a_color_dot_stands_in_the_background_of_its_code() {
+    let fonts = all_fonts();
+    let backgrounds = |dot: &str| -> Vec<Shape> {
+        let body = format!("<p><code>#ffffff{dot}</code></p>");
+        let out = render_markdown(&fonts, &body, &Options::new(324.0, Theme::Light)).unwrap();
+        let fills = out.list.items.iter().filter_map(|item| match item {
+            Item::Fill { shape, color } if color.a < 255 => Some(*shape),
+            _ => None,
+        });
+        fills.collect()
+    };
+    let plain = backgrounds("");
+    let dotted = backgrounds(
+        r#"<span class="ml-1 d-inline-block border circle color-border-subtle" style="background-color: #ffffff; height: 8px; width: 8px;"></span>"#,
+    );
+    let [mut whole] = plain[..] else {
+        panic!("{plain:?}");
+    };
+    whole.rect.w += 12.0;
+    assert_eq!(dotted, [whole]);
 }
 
 fn cost_of_blocks(fonts: &Fonts, list: &str, block: &str) -> Duration {
@@ -2721,6 +2780,22 @@ fn sits_where_github_draws_it(file: &str) {
                         && near(f.y + f.h, bottom)
                 });
                 assert!(drawn, "{at}: no key at {key:?} in {frames:?}");
+            }
+            for fill in &page.fills {
+                let [r, g, b, a] = fill.color;
+                let wanted = Rgba { r, g, b, a };
+                let row = |y: f32| (y + page.page_y + 0.5).floor() - lift;
+                let rect = &fill.rect;
+                let (left, right) = (rect.x.round(), (rect.x + rect.w).round());
+                let (top, bottom) = (row(rect.y), row(rect.y + rect.h));
+                let drawn = out.list.items.iter().any(|item| {
+                    matches!(item, Item::Fill { shape, color } if *color == wanted
+                        && near(shape.rect.x, left)
+                        && near(shape.rect.y, top)
+                        && near(shape.rect.x + shape.rect.w, right)
+                        && near(shape.rect.y + shape.rect.h, bottom))
+                });
+                assert!(drawn, "{at}: no fill {wanted:?} at {rect:?}");
             }
             for icon in &page.icons {
                 let (left, top) = (icon.x.round(), (icon.y + page.page_y + 0.5).floor() - lift);

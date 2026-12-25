@@ -1492,6 +1492,10 @@ fn a_plain_span_gives_only_inline_content_the_parent_around_it() {
             r#"<p><span class="border">a</span></p>"#,
             vec!["span.border"],
         ),
+        (
+            r#"<p><code>#fff<span class="ml-1 border circle" style="background-color: url(a); height: 8px; width: 8px"></span></code></p>"#,
+            vec!["span.circle[style]"],
+        ),
     ] {
         assert_eq!(unknown(html), elements, "{html}");
     }

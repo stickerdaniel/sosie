@@ -75,7 +75,7 @@ impl Default for Style {
 impl Style {
     pub fn cascade<'v>(&self, value: impl Fn(&str) -> Option<&'v str>) -> Style {
         let mut s = self.clone();
-        if let Some(c) = value("color").and_then(color) {
+        if let Some(c) = value("color").and_then(color::css) {
             s.color = c;
         }
         if let Some(p) = value("fill").and_then(paint) {
@@ -466,19 +466,15 @@ pub(super) fn url(s: &str) -> Option<(&str, &str)> {
     Some((id, s[close + 1..].trim()))
 }
 
-fn color(s: &str) -> Option<Rgba> {
-    color::read(s).color().map(Rgba::from)
-}
-
 fn paint(s: &str) -> Option<Paint> {
     match s.trim() {
         "none" => Some(Paint::None),
         v if v.eq_ignore_ascii_case("currentcolor") => Some(Paint::Current),
         v if v.starts_with("url(") => {
             let (id, fallback) = url(v)?;
-            Some(Paint::Server(id.to_string(), color(fallback)))
+            Some(Paint::Server(id.to_string(), color::css(fallback)))
         }
-        v => color(v).map(Paint::Color),
+        v => color::css(v).map(Paint::Color),
     }
 }
 

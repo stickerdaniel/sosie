@@ -31,6 +31,13 @@ pub struct Pixmap {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+    pub pictures: bool,
+}
+
+const LARGEST_ICON: f32 = 32.0;
+
+fn is_picture(item: &Item) -> bool {
+    matches!(item, Item::Image { rect, .. } if rect.w.max(rect.h) > LARGEST_ICON)
 }
 
 impl Pixmap {
@@ -98,6 +105,7 @@ pub fn rasterize(
             width,
             height,
             rgba,
+            pictures: list.items.iter().any(is_picture),
         },
         dpr,
         fonts,

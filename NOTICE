@@ -33,7 +33,8 @@ Adapted
   paint/encode.rs       from paint/encode.rs, encode_png_best removed,
                         PNG compressed by paint/png_stream.rs, a fast PNG
                         mode with Paeth filters and a checked encode entry
-                        point for WebP and PNG added
+                        point for WebP and PNG added, WebP color prediction
+                        only for pictures
   shape.rs              from shape.rs, plan key reduced to face, direction
                         and script, chws feature on the CJK face, advances
                         from the 26.6 size or the bitmap strike, and for

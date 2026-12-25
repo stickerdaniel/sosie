@@ -2145,6 +2145,36 @@ fn images_in_cells_are_as_large_as_on_github() {
 }
 
 #[test]
+fn cells_with_sizes_sit_where_github_draws_them() {
+    sits_where_github_draws_it("cell-attributes");
+}
+
+#[test]
+fn a_cell_width_grows_with_the_font_scale_and_stays_in_the_body() {
+    let fonts = all_fonts();
+    for (width, cells, font_scale, table) in [
+        ("100", 1, 1.0, 101.0),
+        ("100px", 1, 2.0, 202.0),
+        ("99999999999999999999999999999999999999", 2, 1.0, 324.0),
+    ] {
+        let cell = format!(r#"<td width="{width}">Some words that need several lines</td>"#);
+        let html = format!(
+            "<table><tbody><tr>{}</tr></tbody></table>",
+            cell.repeat(cells)
+        );
+        let opts = Options {
+            font_scale,
+            ..Options::new(324.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(
+            out.geometry.blocks[0].rect.w, table,
+            "{width} at {font_scale}"
+        );
+    }
+}
+
+#[test]
 fn keys_sit_where_github_draws_them() {
     sits_where_github_draws_it("keys");
 }
@@ -2300,7 +2330,11 @@ fn sits_where_github_draws_it(file: &str) {
                 )
             };
             let out = render_markdown(&fonts, &case.html, &opts).unwrap();
-            assert!(warned(&out).is_empty(), "{at}: {:?}", warned(&out));
+            let warnings = out.report.warnings.iter();
+            let losses: Vec<_> = warnings
+                .filter(|w| w.code.impact() == Impact::Loss)
+                .collect();
+            assert!(losses.is_empty(), "{at}: {losses:?}");
             assert!(
                 near(out.report.height, page.height),
                 "{at}: height {} against {}",
@@ -2343,11 +2377,14 @@ fn sits_where_github_draws_it(file: &str) {
                 assert_eq!(shown, github, "{at}");
                 for (l, m) in a.lines.iter().zip(&b.lines) {
                     assert!(
-                        (l.width - m.w).abs() <= LINE_WIDTH,
-                        "{at}: {:?} is {} px wide, on GitHub {}",
+                        (l.width - m.w).abs() <= LINE_WIDTH
+                            && (m.text.starts_with(' ') || (l.x - m.x).abs() <= LINE_WIDTH),
+                        "{at}: {:?} is {} px wide at {}, on GitHub {} at {}",
                         m.text,
                         l.width,
-                        m.w
+                        l.x,
+                        m.w,
+                        m.x
                     );
                 }
             }

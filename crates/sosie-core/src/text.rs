@@ -16,9 +16,20 @@ mod breaker;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum WhiteSpace {
     Normal,
+    NoWrap,
     Pre,
     PreWrap,
     BreakSpaces,
+}
+
+impl WhiteSpace {
+    pub(crate) fn collapses(self) -> bool {
+        matches!(self, WhiteSpace::Normal | WhiteSpace::NoWrap)
+    }
+
+    fn wraps(self) -> bool {
+        !matches!(self, WhiteSpace::NoWrap | WhiteSpace::Pre)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -646,7 +657,7 @@ fn collapse(
                     continue;
                 }
                 last = out.restore(last);
-                if style.white_space == WhiteSpace::Normal {
+                if style.white_space.collapses() {
                     last = out.normal(t, idx, last);
                     continue;
                 }
@@ -724,11 +735,11 @@ impl<'a> Para<'a> {
             let space = c == " ";
             let tab = c == "\t";
             let nl = c == "\n" || c == "\r\n";
-            let cr = c == "\r" || c == "\u{c}" && st.ws != WhiteSpace::Normal;
+            let cr = c == "\r" || c == "\u{c}" && !st.ws.collapses();
             let separator = matches!(c, "\u{2028}" | "\u{2029}");
             let atom = st.atom.is_some();
             let hang = match st.ws {
-                WhiteSpace::Normal => space,
+                WhiteSpace::Normal | WhiteSpace::NoWrap => space,
                 WhiteSpace::PreWrap => space || tab,
                 _ => false,
             };
@@ -1301,12 +1312,12 @@ impl<'a> Para<'a> {
             .filter(|&k| {
                 t > ls
                     && self.g[k].span == self.g[t - 1].span
-                    && self.styles[self.g[k].span].ws == WhiteSpace::Normal
+                    && self.styles[self.g[k].span].ws.collapses()
             })
             .map(|k| self.g[k].pad_after)
             .sum();
         let full = full + hang_pad;
-        let normal = |k: usize| self.styles[self.g[k].span].ws == WhiteSpace::Normal;
+        let normal = |k: usize| self.styles[self.g[k].span].ws.collapses();
         let base = u8::from(self.rtl_base);
         let kept = |k: usize| {
             normal(k) && self.g[k].span == self.g[t - 1].span && !b.collapsed.contains(&k)

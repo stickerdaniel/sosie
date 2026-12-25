@@ -330,7 +330,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
     fn set_style(&mut self, st: Option<usize>) {
         self.style = st;
         let ws = self.ws(st);
-        self.auto_wrap = ws != WhiteSpace::Pre;
+        self.auto_wrap = ws.wraps();
         if self.auto_wrap {
             self.bao = self.p.anywhere;
             self.char_break = self.bao && self.over;
@@ -705,8 +705,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             self.handle_trailing(ii);
             return;
         }
-        if self.leading && self.ws(Some(it.span)) == WhiteSpace::Normal && self.p.g[self.off].space
-        {
+        if self.leading && self.ws(Some(it.span)).collapses() && self.p.g[self.off].space {
             self.set_skip(Some((self.res.len(), self.off)));
             self.off += 1;
             if self.off == it.b {
@@ -752,7 +751,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
         }
         if r.trailing {
             self.state = State::Trailing;
-            if self.ws(Some(it.span)) != WhiteSpace::Normal && sp(&self.p.g[r.b - 1]) {
+            if !self.ws(Some(it.span)).collapses() && sp(&self.p.g[r.b - 1]) {
                 self.rewind(ri);
             }
             return;
@@ -971,7 +970,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
             let r = self.res[index];
             let it = self.items[r.item];
             let ws = self.p.styles[it.span].ws;
-            let wraps = !matches!(ws, WhiteSpace::Pre | WhiteSpace::BreakSpaces);
+            let wraps = ws.wraps() && ws != WhiteSpace::BreakSpaces;
             let trailable = match it.kind {
                 Kind::Text if r.a == r.b => true,
                 Kind::Text => {

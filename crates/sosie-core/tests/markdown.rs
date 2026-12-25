@@ -4600,6 +4600,7 @@ struct FilePage {
 struct FileCase {
     #[serde(default)]
     key: String,
+    #[serde(alias = "html")]
     body_html: String,
     markdown_html: Option<String>,
     #[serde(default)]
@@ -4643,9 +4644,6 @@ fn a_repository_file_draws_like_its_page() {
     let mut wrong = Vec::new();
     let mut checked = 0;
     for (key, widths) in &fixture.pages {
-        if ["f12-dl", "f14-samp"].contains(&key.as_str()) {
-            continue;
-        }
         let (bodies, media) = fixture.bodies(key);
         for (width, page) in widths {
             for (origin, html) in &bodies {
@@ -4694,7 +4692,7 @@ fn a_repository_file_draws_like_its_page() {
         }
     }
     assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
-    assert_eq!(checked, 346 + 48);
+    assert_eq!(checked, 382 + 48);
 }
 
 fn has_ink(list: &DisplayList, fonts: &Fonts, background: [u8; 4], area: [f32; 4]) -> bool {

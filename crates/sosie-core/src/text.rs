@@ -172,19 +172,6 @@ pub struct Line {
     backgrounds: Vec<Background>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Warning {
-    SyntheticBoldUnsupported,
-}
-
-impl Warning {
-    pub fn code(self) -> &'static str {
-        match self {
-            Warning::SyntheticBoldUnsupported => "synthetic-bold-unsupported",
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Offset {
     pub relative: f32,
@@ -196,7 +183,6 @@ pub struct TextLayout {
     pub text: String,
     pub lines: Vec<Line>,
     pub height: f32,
-    pub warnings: Vec<Warning>,
     pub generated: Vec<usize>,
 }
 
@@ -1933,21 +1919,10 @@ pub(crate) fn layout_with_text_nodes(
         top += line.height;
         lines.push(line);
     }
-    let synthetic_bold = p.g.iter().any(|g| {
-        let face = fonts.expect(g.face);
-        !(g.space || g.tab || g.nl || g.cr || g.atom)
-            && p.styles[g.span].weight >= 600
-            && face.weight() < 600
-            && !face.is_emoji()
-    });
     Ok(TextLayout {
         text: p.text,
         lines,
         height: top,
-        warnings: synthetic_bold
-            .then_some(Warning::SyntheticBoldUnsupported)
-            .into_iter()
-            .collect(),
         generated: Vec::new(),
     })
 }

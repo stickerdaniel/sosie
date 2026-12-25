@@ -2,13 +2,13 @@
 
 use super::coverage;
 use crate::color::Rgba;
-use crate::fonts::Face;
+use crate::fonts::{Face, FaceId, Fonts, Synthetic};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::MetadataProvider as _;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
-use tiny_skia::{FillRule, PathBuilder};
+use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point, Stroke, Transform};
 
 #[derive(Debug)]
 pub(crate) struct Bitmap {
@@ -31,10 +31,12 @@ struct Key {
     glyph: u32,
     size: u32,
     stretch: u32,
-    bold: u32,
+    style: Synthetic,
+    outline: u32,
     fx: u8,
 }
 
+pub(crate) const MAX_SIZE: f32 = 1024.0;
 const SUBPIXEL: f32 = 4.0;
 
 pub(crate) fn quantize(v: f32) -> f32 {
@@ -69,6 +71,7 @@ fn cache() -> &'static Mutex<Cache> {
 
 pub(crate) fn bitmap(
     face: &Face,
+    style: Synthetic,
     glyph: u32,
     size: f32,
     scale: f32,
@@ -79,13 +82,13 @@ pub(crate) fn bitmap(
     {
         return None;
     }
-    let bold = face.bold_stroke(size / scale).map_or(0.0, |w| w * scale);
     let key = Key {
         face: face.id,
         glyph,
         size: (size * 64.0).round().clamp(1.0, u32::MAX as f32) as u32,
         stretch: (stretch * 65536.0).round().clamp(1.0, u32::MAX as f32) as u32,
-        bold: (bold * 65536.0).round() as u32,
+        style,
+        outline: (style.outline(size / scale) * scale * 65536.0).round() as u32,
         fx: subpixel(xq),
     };
     {
@@ -96,10 +99,11 @@ pub(crate) fn bitmap(
     }
     let bmp = Arc::new(rasterize(
         face,
+        style,
         glyph,
         key.size as f32 / 64.0,
+        scale,
         key.stretch as f32 / 65536.0,
-        bold,
         key.fx as f32 / SUBPIXEL,
     )?);
     let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
@@ -112,59 +116,130 @@ pub(crate) fn bitmap(
     Some(bmp)
 }
 
-pub(crate) fn outline_path(face: &Face, glyph: u32, size: f32) -> Option<tiny_skia::Path> {
-    outline(face, glyph, size, face.bold_stroke(size).unwrap_or(0.0))
+pub(crate) fn outline_path(face: &Face, style: Synthetic, glyph: u32, size: f32) -> Option<Path> {
+    outline(face, style, glyph, size, 1.0)
 }
 
-fn outline(face: &Face, glyph: u32, size: f32, bold: f32) -> Option<tiny_skia::Path> {
-    if bold > 0.0 {
-        if let Some([l, t, r, b]) = rect_outline(face, glyph, size, bold) {
-            let rect = tiny_skia::Rect::from_ltrb(l, snap_y(t), r, snap_y(b))?;
-            return Some(PathBuilder::from_rect(rect));
-        }
-    }
-    let font = face.font_ref();
-    let glyphs = font.outline_glyphs();
-    let drawn = glyphs.get(skrifa::GlyphId::new(glyph)).and_then(|g| {
-        let mut pen = Pen::new();
-        g.draw(
-            DrawSettings::unhinted(Size::new(size), LocationRef::default()),
-            &mut pen,
-        )
-        .ok()?;
-        pen.finish()
-    });
+fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
+    let mut pen = Pen::new();
+    let drawn = draw(face, style, glyph, size, scale, &mut pen).and_then(|()| pen.finish());
     if drawn.is_some() {
         return drawn;
     }
     if glyph == 0 {
-        return synthetic_notdef(&font, size);
+        return synthetic_notdef(&face.font_ref(), size);
     }
     None
 }
 
-pub(crate) fn intercept(
+fn draw(
     face: &Face,
+    style: Synthetic,
+    glyph: u32,
+    size: f32,
+    scale: f32,
+    pen: &mut impl OutlinePen,
+) -> Option<()> {
+    let font = face.font_ref();
+    let glyph = font.outline_glyphs().get(skrifa::GlyphId::new(glyph))?;
+    let at = |size| DrawSettings::unhinted(Size::new(size), LocationRef::default());
+    let (width, slant) = (style.outline(size / scale), style.slant());
+    if width == 0.0 && slant == 0.0 {
+        return glyph.draw(at(size), pen).ok().map(|_| ());
+    }
+    let mut raw = Pen {
+        exact: true,
+        ..Pen::new()
+    };
+    glyph.draw(at(size), &mut raw).ok()?;
+    let local =
+        Transform::from_row(1.0, 0.0, -slant, 1.0, 0.0, 0.0).post_scale(1.0 / scale, 1.0 / scale);
+    let mut path = raw.finish()?.transform(local)?;
+    if width > 0.0 {
+        path = embolden(&path, width, (MAX_SIZE * scale / size).min(1.0))?;
+    }
+    for segment in path
+        .transform(Transform::from_scale(scale, scale))?
+        .segments()
+    {
+        match segment {
+            PathSegment::MoveTo(p) => pen.move_to(p.x, -p.y),
+            PathSegment::LineTo(p) => pen.line_to(p.x, -p.y),
+            PathSegment::QuadTo(c, p) => pen.quad_to(c.x, -c.y, p.x, -p.y),
+            PathSegment::CubicTo(a, b, p) => pen.curve_to(a.x, -a.y, b.x, -b.y, p.x, -p.y),
+            PathSegment::Close => pen.close(),
+        }
+    }
+    Some(())
+}
+
+fn embolden(path: &Path, width: f32, resolution: f32) -> Option<Path> {
+    let stroke = Stroke {
+        width,
+        ..Stroke::default()
+    };
+    let mut out = PathBuilder::new();
+    out.push_path(&path.stroke(&stroke, resolution)?);
+    out.push_path(&clockwise(path)?);
+    out.finish()
+}
+
+fn end(segment: &PathSegment) -> Point {
+    match *segment {
+        PathSegment::MoveTo(p)
+        | PathSegment::LineTo(p)
+        | PathSegment::QuadTo(_, p)
+        | PathSegment::CubicTo(_, _, p) => p,
+        PathSegment::Close => Point::zero(),
+    }
+}
+
+fn clockwise(path: &Path) -> Option<Path> {
+    let segments: Vec<PathSegment> = path
+        .segments()
+        .filter(|s| !matches!(s, PathSegment::Close))
+        .collect();
+    let contours = || segments.chunk_by(|_, next| !matches!(next, PathSegment::MoveTo(_)));
+    let area: f32 = contours()
+        .flat_map(|c| c.iter().zip(c.iter().cycle().skip(1)))
+        .map(|(a, b)| (end(a), end(b)))
+        .map(|(a, b)| a.x * b.y - b.x * a.y)
+        .sum();
+    if area >= 0.0 {
+        return Some(path.clone());
+    }
+    let mut out = PathBuilder::new();
+    for contour in contours() {
+        let last = end(contour.last()?);
+        out.move_to(last.x, last.y);
+        for pair in contour.windows(2).rev() {
+            let to = end(&pair[0]);
+            match pair[1] {
+                PathSegment::QuadTo(c, _) => out.quad_to(c.x, c.y, to.x, to.y),
+                PathSegment::CubicTo(a, b, _) => out.cubic_to(b.x, b.y, a.x, a.y, to.x, to.y),
+                _ => out.line_to(to.x, to.y),
+            }
+        }
+        out.close();
+    }
+    out.finish()
+}
+
+pub(crate) fn intercept(
+    fonts: &Fonts,
+    face: FaceId,
     glyph: u32,
     size: f32,
     band: (f32, f32),
 ) -> Option<(f32, f32)> {
-    let outline = face
-        .font_ref()
-        .outline_glyphs()
-        .get(skrifa::GlyphId::new(glyph))?;
     let mut pen = Gap {
         band: (f64::from(band.0), f64::from(band.1)),
         start: [0.0; 2],
         last: [0.0; 2],
         gap: (f64::MAX, f64::MIN),
     };
-    outline
-        .draw(
-            DrawSettings::unhinted(Size::new(size), LocationRef::default()),
-            &mut pen,
-        )
-        .ok()?;
+    let style = Synthetic::of(face);
+    draw(fonts.face(face)?, style, glyph, size, 1.0, &mut pen)?;
     let (left, right) = pen.gap;
     (left < right).then_some((left as f32, right as f32))
 }
@@ -301,7 +376,7 @@ impl OutlinePen for Gap {
     }
 }
 
-fn synthetic_notdef(font: &skrifa::FontRef<'_>, size: f32) -> Option<tiny_skia::Path> {
+fn synthetic_notdef(font: &skrifa::FontRef<'_>, size: f32) -> Option<Path> {
     let adv = font
         .glyph_metrics(Size::new(size), LocationRef::default())
         .advance_width(skrifa::GlyphId::new(0))
@@ -335,6 +410,7 @@ struct Pen {
     p: PathBuilder,
     open: bool,
     any: bool,
+    exact: bool,
 }
 
 const SNAP_Y: f32 = 4.0;
@@ -342,6 +418,10 @@ const FLATTEN_SHIFT_AA: i32 = 2;
 
 fn snap_y(y: f32) -> f32 {
     (y * SNAP_Y + 0.5).floor() / SNAP_Y
+}
+
+fn fixed(v: f32) -> f32 {
+    (v * 64.0).round() / 64.0
 }
 
 fn quad_shift(dx: i32, dy: i32) -> i32 {
@@ -361,10 +441,19 @@ impl Pen {
             p: PathBuilder::new(),
             open: false,
             any: false,
+            exact: false,
         }
     }
 
-    fn finish(mut self) -> Option<tiny_skia::Path> {
+    fn at(&self, x: f32, y: f32) -> (f32, f32) {
+        if self.exact {
+            (fixed(x), -fixed(y))
+        } else {
+            (x, snap_y(-y))
+        }
+    }
+
+    fn finish(mut self) -> Option<Path> {
         if self.open {
             self.p.close();
         }
@@ -395,14 +484,21 @@ impl OutlinePen for Pen {
         if self.open {
             self.p.close();
         }
-        self.p.move_to(x, snap_y(-y));
+        let (x, y) = self.at(x, y);
+        self.p.move_to(x, y);
         self.open = true;
         self.any = true;
     }
     fn line_to(&mut self, x: f32, y: f32) {
-        self.p.line_to(x, snap_y(-y));
+        let (x, y) = self.at(x, y);
+        self.p.line_to(x, y);
     }
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+        if self.exact {
+            let ((cx, cy), (x, y)) = (self.at(cx, cy), self.at(x, y));
+            self.p.quad_to(cx, cy, x, y);
+            return;
+        }
         let Some(p0) = self.p.last_point() else {
             return;
         };
@@ -421,6 +517,11 @@ impl OutlinePen for Pen {
         }
     }
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        if self.exact {
+            let (a, b, p) = (self.at(cx0, cy0), self.at(cx1, cy1), self.at(x, y));
+            self.p.cubic_to(a.0, a.1, b.0, b.1, p.0, p.1);
+            return;
+        }
         self.p.cubic_to(cx0, -cy0, cx1, -cy1, x, -y);
     }
     fn close(&mut self) {
@@ -470,7 +571,16 @@ impl OutlinePen for Corners {
     fn close(&mut self) {}
 }
 
-fn rect_outline(face: &Face, glyph: u32, size: f32, bold: f32) -> Option<[f32; 4]> {
+fn rect_outline(
+    face: &Face,
+    style: Synthetic,
+    glyph: u32,
+    size: f32,
+    scale: f32,
+) -> Option<[f32; 4]> {
+    if style.slant() != 0.0 {
+        return None;
+    }
     let mut corners = Corners::default();
     face.font_ref()
         .outline_glyphs()
@@ -481,7 +591,7 @@ fn rect_outline(face: &Face, glyph: u32, size: f32, bold: f32) -> Option<[f32; 4
         )
         .ok()?;
     let [l, t, r, b] = corners.rect()?;
-    let side = bold / 2.0;
+    let side = style.outline(size / scale) * scale / 2.0;
     Some([l - side, t - side, r + side, b + side])
 }
 
@@ -524,22 +634,23 @@ fn fat_rect([left, top, right, bottom]: [f32; 4]) -> Option<Bitmap> {
 
 fn rasterize(
     face: &Face,
+    style: Synthetic,
     glyph: u32,
     size: f32,
+    scale: f32,
     stretch: f32,
-    bold: f32,
     fx: f32,
 ) -> Option<Bitmap> {
-    let rect = rect_outline(face, glyph, size, bold)
+    let rect = rect_outline(face, style, glyph, size, scale)
         .map(|[l, t, r, b]| [l * stretch + fx, t, r * stretch + fx, b]);
     if let Some(bitmap) = rect.and_then(fat_rect) {
         return Some(bitmap);
     }
-    let path = outline(face, glyph, size, bold)?;
+    let path = outline(face, style, glyph, size, scale)?;
     let path = if stretch == 1.0 {
         path
     } else {
-        path.transform(tiny_skia::Transform::from_scale(stretch, 1.0))?
+        path.transform(Transform::from_scale(stretch, 1.0))?
     };
     let bounds = path.bounds();
     let left = (bounds.left() + fx).floor();

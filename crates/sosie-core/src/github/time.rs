@@ -113,8 +113,12 @@ impl Instant {
         })
     }
 
+    fn day(self) -> i64 {
+        self.ms.div_euclid(DAY_MS)
+    }
+
     fn civil(self) -> (i64, i64, i64) {
-        civil_from_days(self.ms.div_euclid(DAY_MS))
+        civil_from_days(self.day())
     }
 
     fn time_of_day(self) -> i64 {
@@ -230,7 +234,7 @@ fn round_div(a: i64, b: i64) -> i64 {
     (a as f64 / b as f64).round() as i64
 }
 
-fn round_to_single_unit(d: Duration, relative_to: Instant) -> Duration {
+fn round_to_single_unit(d: Duration, date: Instant, relative_to: Instant) -> Duration {
     if d.blank() {
         return d;
     }
@@ -263,7 +267,9 @@ fn round_to_single_unit(d: Duration, relative_to: Instant) -> Duration {
     if hours != 0 || days != 0 || months != 0 || years != 0 {
         minutes = 0;
     }
-    if (days != 0 && hours >= 12) || (days == 0 && hours >= 21) {
+    if (days != 0 || hours >= 21) && weeks == 0 && months == 0 && years == 0 {
+        days = (date.day() - relative_to.day()).abs().max(1);
+    } else if days != 0 && hours >= 12 {
         days += round_div(hours, 24);
     }
     if days != 0 || weeks != 0 || months != 0 || years != 0 {
@@ -355,7 +361,7 @@ pub fn micro_label(date: Instant, now: Instant) -> String {
     if now.ms - date.ms >= THRESHOLD_MS {
         return absolute(date, now);
     }
-    let rounded = round_to_single_unit(elapsed(date, now), now);
+    let rounded = round_to_single_unit(elapsed(date, now), date, now);
     let (n, unit) = match rounded.single() {
         Some(single) if rounded.sign < 0 || rounded.months != 0 => single,
         _ => (1, Unit::Minute),
@@ -377,7 +383,7 @@ pub fn relative_label(date: Instant, now: Instant) -> String {
     if age.abs() >= THRESHOLD_MS {
         return absolute(date, now);
     }
-    let rounded = round_to_single_unit(elapsed(date, now), now);
+    let rounded = round_to_single_unit(elapsed(date, now), date, now);
     let Some((n, unit)) = rounded.single() else {
         return "now".to_string();
     };
@@ -443,7 +449,7 @@ mod tests {
             ("2026-12-01T20:04:00Z", "4h ago", "4 hours ago"),
             ("2026-12-01T23:59:58Z", "2s ago", "now"),
             ("2026-12-01T23:30:00Z", "30m ago", "30 minutes ago"),
-            ("2026-11-30T23:00:00Z", "1d ago", "yesterday"),
+            ("2026-11-30T23:00:00Z", "2d ago", "2 days ago"),
             ("2026-12-01T01:00:00Z", "1d ago", "yesterday"),
             ("2026-11-28T12:00:00Z", "4d ago", "4 days ago"),
             ("2026-11-24T12:00:00Z", "1w ago", "last week"),

@@ -26,7 +26,7 @@ struct Label {
 }
 
 #[test]
-fn time_labels_round_hours_into_days_like_github() {
+fn time_labels_count_calendar_days_like_github() {
     let page: Page = json("tests/fixtures/github/relative-time.json");
     let mut failures = Vec::new();
     for case in &page.cases {

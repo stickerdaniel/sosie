@@ -1,6 +1,6 @@
 mod common;
 
-use common::{all_fonts, json, read};
+use common::{all_fonts, decode_png, json, read};
 use serde::Deserialize;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
@@ -850,4 +850,18 @@ fn an_image_wider_than_any_output_shows_its_alt_text() {
     let out = render_markdown(&fonts, &html, &opts).unwrap();
     assert!(drawn(&out).is_empty());
     assert!(missing(&out), "{:?}", out.report.warnings);
+}
+
+#[test]
+fn a_jpeg_with_print_colors_looks_like_in_chromium() {
+    for name in ["cmyk", "ycck"] {
+        let bytes = read(&format!("tests/fixtures/images/{name}.jpg"));
+        let chromium = read(&format!("tests/fixtures/images/{name}-chromium.png"));
+        let (width, height, expected) = decode_png(&chromium);
+        let shown = decode_media(&bytes, &Limits::default()).unwrap();
+        assert_eq!((shown.width, shown.height), (width, height));
+        let pixels = shown.premultiplied.iter().zip(&expected);
+        let off = pixels.map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(off <= Some(2), "{name}: {off:?}");
+    }
 }

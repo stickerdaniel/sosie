@@ -328,10 +328,9 @@ const LINK: &[(&str, Value)] = &[
     ("data-footnote-ref", Value::Flag),
     (
         "data-hovercard-type",
-        Value::Exact(&["issue", "pull_request", "user", "advisory"]),
+        Value::Exact(&["issue", "pull_request", "discussion", "user", "advisory"]),
     ),
     ("data-hovercard-url", Value::Url),
-    ("title", Value::Text),
 ];
 const HIGHLIGHT: &[&str] = &["notranslate", "position-relative", "overflow-auto"];
 const LANGUAGES: [&str; 6] = [
@@ -350,7 +349,6 @@ const OCTICON: &[(&str, Value)] = &[
     ("height", Value::Exact(&["16"])),
     ("aria-hidden", Value::Exact(&["true"])),
     ("data-component", Value::Exact(&["Octicon"])),
-    ("title", Value::Text),
     ("data-view-component", Value::Exact(&["true"])),
 ];
 const BLOB: &str = "div.js-suggested-changes-blob";
@@ -365,7 +363,6 @@ const RATIO: &str = "<ratio>";
 const IMAGE: &[(&str, Value)] = &[
     ("alt", Value::Text),
     ("src", Value::Url),
-    ("title", Value::Text),
     ("data-canonical-src", Value::Url),
     ("data-animated-image", Value::Flag),
     ("align", Value::Exact(&["top", "middle", "absmiddle"])),
@@ -384,6 +381,8 @@ const IMAGE: &[(&str, Value)] = &[
         ]),
     ),
 ];
+
+const ANY: &[(&str, Value)] = &[("title", Value::Text)];
 
 const REGISTRY: &[Entry] = &[
     Entry::new("p", Drawn, PROSE).attrs(&[BLOCK_DIR]).block(),
@@ -798,7 +797,10 @@ const REGISTRY: &[Entry] = &[
         .classes(&["notranslate"])
         .attrs(&[
             ("href", Value::Url),
-            ("data-hovercard-type", Value::Exact(&["user"])),
+            (
+                "data-hovercard-type",
+                Value::Exact(&["user", "organization", "copilot"]),
+            ),
             ("data-hovercard-url", Value::Url),
             ("data-octo-click", Value::Exact(&["hovercard-link-click"])),
             ("data-octo-dimensions", Value::Exact(&["link_type:self"])),
@@ -844,7 +846,6 @@ const REGISTRY: &[Entry] = &[
         .classes(&["js-gh-image-fallback"])
         .attrs(IMAGE),
     Entry::new("img.emoji", MEDIA, INLINE).attrs(&[
-        ("title", Value::Text),
         ("alt", Value::Text),
         ("src", Value::Url),
         ("width", Value::Integer),
@@ -1345,7 +1346,7 @@ pub(crate) fn signature(tree: &Tree, id: NodeId, root: Root, rtl: bool) -> Signa
             .filter(|(name, _)| name != "class")
             .map(|(name, raw)| {
                 let value = found
-                    .and_then(|e| e.attrs.iter().find(|(n, _)| n == name))
+                    .and_then(|e| e.attrs.iter().chain(ANY).find(|(n, _)| n == name))
                     .map(|&(_, v)| v);
                 (name.clone(), project(value, name, raw))
             })

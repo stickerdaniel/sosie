@@ -104,6 +104,96 @@
      "sameComputedStyles": true
     }
    }
+  },
+  {
+   "name": "title",
+   "source": "https://github.com/biomejs/biome/pull/13844#issuecomment-7986995810",
+   "captured": "2026-12-24, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\">  <strong title=\"Keep fixing CodeRabbit findings and required CI, and resolving merge conflicts\">Autofix</strong> · Keep fixing CodeRabbit findings and required CI, and resolving merge conflicts</li>\n</ul>",
+   "bare": "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"><input type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\" aria-label=\"Incomplete task\">  <strong>Autofix</strong> · Keep fixing CodeRabbit findings and required CI, and resolving merge conflicts</li>\n</ul>",
+   "bareIs": "title removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "every-title",
+   "source": "one title on every element sosie draws",
+   "captured": "2026-12-24, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\" title=\"A tip\">Text with <strong title=\"A tip\">bold</strong>, <em title=\"A tip\">emphasis</em>, <del title=\"A tip\">deleted words</del>, <code class=\"notranslate\" title=\"A tip\">code</code>, <kbd title=\"A tip\">Esc</kbd>, H<sub title=\"A tip\">2</sub>O, 2<sup title=\"A tip\">8</sup> and <a href=\"https://example.com/\" rel=\"nofollow\" title=\"A tip\">a link</a>.</p>\n<h2 dir=\"auto\" title=\"A tip\">Heading</h2>\n<ul dir=\"auto\" title=\"A tip\">\n<li title=\"A tip\">One</li>\n</ul>\n<ol dir=\"auto\" title=\"A tip\">\n<li title=\"A tip\">One</li>\n</ol>\n<blockquote title=\"A tip\">\n<p dir=\"auto\">Quote</p>\n</blockquote>\n<pre class=\"notranslate\" title=\"A tip\"><code class=\"notranslate\">let a = 1;\n</code></pre>\n<hr title=\"A tip\">\n<details open=\"\" title=\"A tip\">\n<summary title=\"A tip\">Panel</summary>\n<dl title=\"A tip\">\n<dt title=\"A tip\">Term</dt>\n<dd title=\"A tip\">Definition</dd>\n</dl>\n</details>\n<markdown-accessiblity-table><table role=\"table\" title=\"A tip\">\n<thead title=\"A tip\">\n<tr title=\"A tip\">\n<th title=\"A tip\">A</th>\n</tr>\n</thead>\n<tbody title=\"A tip\">\n<tr title=\"A tip\">\n<td title=\"A tip\">b</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "bare": "<p dir=\"auto\">Text with <strong>bold</strong>, <em>emphasis</em>, <del>deleted words</del>, <code class=\"notranslate\">code</code>, <kbd>Esc</kbd>, H<sub>2</sub>O, 2<sup>8</sup> and <a href=\"https://example.com/\" rel=\"nofollow\">a link</a>.</p>\n<h2 dir=\"auto\">Heading</h2>\n<ul dir=\"auto\">\n<li>One</li>\n</ul>\n<ol dir=\"auto\">\n<li>One</li>\n</ol>\n<blockquote>\n<p dir=\"auto\">Quote</p>\n</blockquote>\n<pre class=\"notranslate\"><code class=\"notranslate\">let a = 1;\n</code></pre>\n<hr>\n<details open=\"\">\n<summary>Panel</summary>\n<dl>\n<dt>Term</dt>\n<dd>Definition</dd>\n</dl>\n</details>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th>A</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>b</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>",
+   "bareIs": "each title removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "organization",
+   "source": "https://github.com/cli/cli/pull/15409#issuecomment-7916015425",
+   "captured": "2026-12-24, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"organization\" data-hovercard-url=\"/orgs/dependabot/hovercard\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/dependabot\">@dependabot</a> rebase</p>",
+   "bare": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://github.com/dependabot\">@dependabot</a> rebase</p>",
+   "bareIs": "data-hovercard-type and data-hovercard-url removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "copilot",
+   "source": "https://github.com/cli/cli/pull/15341#issuecomment-7709514014",
+   "captured": "2026-12-24, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"copilot\" data-hovercard-url=\"/copilot/hovercard?bot=copilot-swe-agent\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://gh.io/copilot-coding-agent-docs\">@copilot</a> resolve the merge conflicts in this pull request</p>",
+   "bare": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-octo-click=\"hovercard-link-click\" data-octo-dimensions=\"link_type:self\" href=\"https://gh.io/copilot-coding-agent-docs\">@copilot</a> resolve the merge conflicts in this pull request</p>",
+   "bareIs": "data-hovercard-type and data-hovercard-url removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "discussion",
+   "source": "https://github.com/zed-industries/zed/issues/68458#issuecomment-7944748003",
+   "captured": "2026-12-24, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\">See <a href=\"https://github.com/zed-industries/zed/discussions/37270\" data-hovercard-type=\"discussion\" data-hovercard-url=\"/zed-industries/zed/discussions/37270/hovercard\">discussion 37270</a>.</p>",
+   "bare": "<p dir=\"auto\">See <a href=\"https://github.com/zed-industries/zed/discussions/37270\">discussion 37270</a>.</p>",
+   "bareIs": "data-hovercard-type and data-hovercard-url removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
   }
  ]
 }

@@ -147,6 +147,24 @@ const PROSE: &[&str] = &[
     "th",
     "td",
 ];
+const PANEL_PARENTS: &[&str] = &[
+    ROOT,
+    "li",
+    "li.task-list-item",
+    "blockquote",
+    "div.markdown-alert",
+    "details",
+    "dd",
+    "dt",
+    "th",
+    "td",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+];
 const TASK_FLOW: &[&str] = &[
     ROOT,
     "li",
@@ -583,7 +601,7 @@ const REGISTRY: &[Entry] = &[
         .attrs(&[BLOCK_DIR])
         .block(),
     Entry::new("markdown-accessiblity-table", Drawn, FLOW).block(),
-    Entry::new("details", Drawn, PROSE)
+    Entry::new("details", Drawn, PANEL_PARENTS)
         .attrs(&[BLOCK_DIR, ("open", Value::Text)])
         .block(),
     Entry::new("summary", Drawn, &["details"])

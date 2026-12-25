@@ -2190,6 +2190,30 @@ fn definition_lists_sit_where_github_draws_them() {
     sits_where_github_draws_it("definition-lists");
 }
 
+#[test]
+fn panels_in_headings_sit_where_github_draws_them() {
+    sits_where_github_draws_it("heading-panels");
+}
+
+#[test]
+fn a_list_number_has_the_face_of_the_text_around_its_list() {
+    let fonts = all_fonts();
+    let faces = |html: &str| -> BTreeSet<FaceId> {
+        let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+        let faces = out.list.items.iter().filter_map(|item| match item {
+            Item::Glyphs { face, .. } => Some(*face),
+            _ => None,
+        });
+        faces.collect()
+    };
+    let list = "<ol><li>One</li></ol>";
+    let panel = format!(r#"<h6><details open=""><summary>Panel</summary>{list}</details></h6>"#);
+    let term = format!("<dl><dt>{list}</dt></dl>");
+    assert_eq!(faces(&panel), faces("<p><strong>One</strong></p>"));
+    assert_eq!(faces(&term), faces("<p><strong><em>One</em></strong></p>"));
+    assert_eq!(faces("<ol><li><strong>One</strong></li></ol>").len(), 2);
+}
+
 fn cost_of_blocks(fonts: &Fonts, list: &str, block: &str) -> Duration {
     let html = format!("<{list}>{}</{list}>", block.repeat(20_000));
     let opts = Options {

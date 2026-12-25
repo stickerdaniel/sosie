@@ -336,7 +336,7 @@ pub fn render_markdown_with(
         })?;
         engine.warnings.extend(found);
     }
-    let root = Ctx::root(pal, engine.em(rules::BASE_SIZE));
+    let root = Ctx::root(pal, engine.em(rules::BASE_SIZE), engine.em(1.0));
     let origin = opts.page_y - lift;
     let mut flow = Flow::new(origin);
     engine.children(Tree::ROOT, &root, 0.0, opts.width, &mut flow, Edges::Root)?;
@@ -397,6 +397,7 @@ enum LineHeight {
 struct Ctx {
     font: Font,
     size: f32,
+    em: f32,
     line_height: LineHeight,
     weight: u16,
     italic: bool,
@@ -408,6 +409,7 @@ struct Ctx {
     offset: Offset,
     lists: Vec<ListKind>,
     in_task_label: bool,
+    in_heading: bool,
     syntax: Vec<&'static str>,
     block: &'static str,
     avail: f32,
@@ -422,10 +424,11 @@ enum ListKind {
 }
 
 impl Ctx {
-    fn root(pal: &Palette, size: f32) -> Ctx {
+    fn root(pal: &Palette, size: f32, em: f32) -> Ctx {
         Ctx {
             font: Font::Sans,
             size,
+            em,
             line_height: LineHeight::Factor(rules::BASE_LINE_HEIGHT),
             weight: 400,
             italic: false,
@@ -437,6 +440,7 @@ impl Ctx {
             offset: Offset::default(),
             lists: Vec::new(),
             in_task_label: false,
+            in_heading: false,
             syntax: Vec::new(),
             block: "div",
             avail: f32::INFINITY,
@@ -614,6 +618,8 @@ struct Marker {
     x: f32,
     color: Rgba,
     size: f32,
+    weight: u16,
+    italic: bool,
 }
 
 struct Engine<'a> {
@@ -952,6 +958,7 @@ const SCRIPT_SIZE: f32 = 0.75;
 const SUB_BOTTOM: f32 = 0.25;
 const SUP_TOP: f32 = 0.5;
 const FOOTNOTES_SIZE: f32 = 12.0;
+const QUOTE_BORDER_EM: f32 = 0.25;
 const TERM_MARGIN: f32 = 16.0;
 const TERM_WEIGHT: u16 = 600;
 const DEFINITION_MARGIN: f32 = 16.0;
@@ -1070,14 +1077,6 @@ impl<'a> Engine<'a> {
             Surface::File => px * FILE_SIZE / rules::BASE_SIZE * self.scale,
             _ => px * self.scale,
         }
-    }
-
-    fn quote_border(&self) -> f32 {
-        let px = match self.surface {
-            Surface::File => FILE_QUOTE_BORDER,
-            _ => rules::QUOTE_BORDER,
-        };
-        px * self.scale
     }
 
     fn heading_anchor(&self, id: NodeId, parent: NodeId) -> bool {
@@ -1325,12 +1324,14 @@ impl<'a> Engine<'a> {
                 spec.tag = HEADING_TAGS[level];
                 spec.margin_top = rules::HEADING_MARGIN_TOP * s;
                 spec.margin_bottom = r.margin_bottom * s;
-                let size = self.em(r.size);
+                let size = r.size * parent.em;
                 spec.padding[2] = floor64((r.padding_bottom_em * f64::from(size)) as f32);
                 if r.border_bottom > 0.0 {
                     spec.border_bottom = Some((r.border_bottom * s, self.pal.heading_border));
                 }
                 ctx.size = size;
+                ctx.em = size / rules::BASE_SIZE;
+                ctx.in_heading = true;
                 ctx.line_height = LineHeight::Factor(r.line_height / r.size);
                 ctx.weight = r.weight;
                 if level == 5 {
@@ -1349,7 +1350,7 @@ impl<'a> Engine<'a> {
                     spec.padding[3] = if in_footnotes {
                         FOOTNOTES_INDENT * s
                     } else {
-                        self.em(rules::LIST_INDENT)
+                        floor64(rules::LIST_INDENT * parent.em)
                     };
                 }
                 if !in_list {
@@ -1370,7 +1371,7 @@ impl<'a> Engine<'a> {
                     spec.margin_top = match (tasks, reorder) {
                         (true, true) => 0.0,
                         (true, false) => rules::TASK_NATIVE_GAP * s,
-                        (false, _) => rules::LIST_ITEM_GAP * ctx.size,
+                        (false, _) => floor64(rules::LIST_ITEM_GAP * ctx.size),
                     };
                 }
                 match (reorder, task) {
@@ -1378,6 +1379,7 @@ impl<'a> Engine<'a> {
                         x -= REORDER_TASK_OVERHANG * s;
                         w += 2.0 * REORDER_TASK_OVERHANG * s;
                         spec.padding = REORDER_TASK_PADDING.map(|v| v * s);
+                        ctx.line_height = LineHeight::Factor(rules::BASE_LINE_HEIGHT);
                     }
                     (true, false) => {
                         x += REORDER_ITEM_INDENT * s;
@@ -1389,9 +1391,9 @@ impl<'a> Engine<'a> {
             "blockquote" => {
                 spec.tag = "blockquote";
                 spec.margin_bottom = rules::QUOTE_MARGIN * s;
-                spec.padding[1] = self.em(rules::QUOTE_PADDING_X);
-                spec.padding[3] = self.em(rules::QUOTE_PADDING_X);
-                spec.border_left = Some((self.quote_border(), self.pal.quote_border));
+                spec.padding[1] = floor64(rules::QUOTE_PADDING_X * parent.em);
+                spec.padding[3] = floor64(rules::QUOTE_PADDING_X * parent.em);
+                spec.border_left = Some((self.quote_border(parent), self.pal.quote_border));
                 ctx.color = self.pal.muted;
                 edges = Edges::Quote;
             }
@@ -1442,7 +1444,7 @@ impl<'a> Engine<'a> {
                 spec.tag = ALERT_TAG;
                 spec.margin_bottom = ALERT_MARGIN * s;
                 spec.padding = ALERT_PADDING.map(|v| v * s);
-                spec.border_left = Some((self.quote_border(), alert.border));
+                spec.border_left = Some((self.quote_border(parent), alert.border));
                 edges = Edges::Quote;
             }
             "div" if self.tree.has_class(id, "highlight") => {
@@ -1515,6 +1517,8 @@ impl<'a> Engine<'a> {
             x,
             color: ctx.color,
             size: ctx.size,
+            weight: ctx.weight,
+            italic: ctx.italic,
         });
         let pending = self.markers.len();
         if let Some(m) = marker {
@@ -1757,7 +1761,9 @@ impl<'a> Engine<'a> {
         let r = &rules::HEADINGS[level];
         let ctx = Ctx {
             block: HEADING_TAGS[level],
-            size: self.em(r.size),
+            size: r.size * parent.em,
+            em: r.size * parent.em / rules::BASE_SIZE,
+            in_heading: true,
             line_height: LineHeight::Factor(r.line_height / r.size),
             weight: r.weight,
             color: if level == 5 {
@@ -2342,7 +2348,9 @@ impl<'a> Engine<'a> {
             let measure_tasks =
                 self.surface == Surface::Issue && block == Some("ul") && self.is_task_list(k);
             let indent = match block {
-                Some("ul" | "ol") if !reorder && !measure_tasks => self.em(rules::LIST_INDENT),
+                Some("ul" | "ol") if !reorder && !measure_tasks => {
+                    floor64(rules::LIST_INDENT * ctx.em)
+                }
                 Some("li") if reorder && self.is_task(k) => {
                     (REORDER_TASK_PADDING[3] + REORDER_TASK_PADDING[1]
                         - 2.0 * REORDER_TASK_OVERHANG)
@@ -3454,7 +3462,7 @@ impl<'a> Engine<'a> {
             "em" | "i" => c.italic = true,
             "del" | "s" | "strike" => c.decorations.strike = Some(self.line(ctx)),
             "code" | "tt" => {
-                let (size, padding_x, padding_y) = if HEADING_TAGS.contains(&ctx.block) {
+                let (size, padding_x, padding_y) = if ctx.in_heading {
                     (
                         rules::HEADING_CODE_SIZE,
                         rules::HEADING_CODE_PADDING_X,
@@ -3583,7 +3591,7 @@ impl<'a> Engine<'a> {
             "input" if self.surface != Surface::Issue && self.is_checkbox(id) => {
                 self.record(id, Dispatch::Drawn);
                 let side = rules::TASK_NATIVE_CHECKBOX * self.scale;
-                let margin_bottom = rules::TASK_NATIVE_MARGIN_BOTTOM * ctx.size;
+                let margin_bottom = floor64(rules::TASK_NATIVE_MARGIN_BOTTOM * ctx.size);
                 let shift = (side + margin_bottom) / 2.0 - self.half_x(ctx);
                 para.checks
                     .push((para.inlines.len(), self.tree.attr(id, "checked").is_some()));
@@ -4719,8 +4727,8 @@ impl<'a> Engine<'a> {
                 let mut c = ctx.clone();
                 c.size = m.size;
                 c.color = m.color;
-                c.weight = 400;
-                c.italic = false;
+                c.weight = m.weight;
+                c.italic = m.italic;
                 c.font = Font::Sans;
                 c.ws = WhiteSpace::Pre;
                 c.background = None;
@@ -4754,6 +4762,17 @@ impl<'a> Engine<'a> {
             .copied()
             .filter(|&k| self.tree.name(k).is_some())
             .collect()
+    }
+
+    fn quote_border(&self, parent: &Ctx) -> f32 {
+        let px = if parent.in_heading {
+            (QUOTE_BORDER_EM * rules::BASE_SIZE * parent.em / self.scale).floor()
+        } else if self.surface == Surface::File {
+            FILE_QUOTE_BORDER
+        } else {
+            rules::QUOTE_BORDER
+        };
+        px * self.scale
     }
 
     fn is_task(&self, id: NodeId) -> bool {
@@ -4877,7 +4896,7 @@ impl<'a> Engine<'a> {
             !ctx.in_task_label && (level.depth > 0 || base == Base::Mixed || !nested.is_empty());
         let gap = match *prev_li {
             None => 0.0,
-            Some(true) if as_li => rules::LIST_ITEM_GAP * ctx.size,
+            Some(true) if as_li => floor64(rules::LIST_ITEM_GAP * ctx.size),
             Some(_) => rules::TASK_ROW_GAP * s,
         };
         *prev_li = Some(as_li);
@@ -5040,7 +5059,7 @@ impl<'a> Engine<'a> {
     ) -> Result<f32, MarkdownError> {
         let s = self.scale;
         let gap = match *prev_li {
-            Some(true) => rules::LIST_ITEM_GAP * ctx.size,
+            Some(true) => floor64(rules::LIST_ITEM_GAP * ctx.size),
             _ => 0.0,
         };
         *prev_li = Some(true);
@@ -5059,6 +5078,8 @@ impl<'a> Engine<'a> {
             x,
             color: c.color,
             size: c.size,
+            weight: c.weight,
+            italic: c.italic,
         });
         self.marker_at(&laid, top, &c);
         self.paint(&laid, &para, x, top);

@@ -351,7 +351,10 @@ pub(crate) fn primer_bar(
             rect: p.rect(rect),
             radii: Radii::all(BAR_HEIGHT / 2.0),
         };
-        p.items.push(Item::Fill { shape, color: fill });
+        p.items.push(Item::Fill {
+            shape: shape.under_border(1.0, border),
+            color: fill,
+        });
         p.border(rect, Radii::all(BAR_HEIGHT / 2.0), border);
         p.paint_text(&emoji, at + BAR_PADDING, top + 5.0, None);
         p.paint_text(

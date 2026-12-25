@@ -1,3 +1,4 @@
+use super::super::shapes::{Conic, KAPPA};
 use tiny_skia::{Path, PathBuilder, Rect};
 
 pub(super) fn number_end(s: &[u8]) -> usize {
@@ -81,7 +82,7 @@ impl Scanner<'_> {
     }
 }
 
-pub(super) fn parse(d: &str) -> Option<Path> {
+pub(in crate::paint) fn parse(d: &str, icon_scale: Option<f32>) -> Option<Path> {
     let mut sc = Scanner {
         s: d.as_bytes(),
         at: 0,
@@ -152,7 +153,14 @@ pub(super) fn parse(d: &str) -> Option<Path> {
                     let (rx, ry, rot) = (sc.number()?, sc.number()?, sc.number()?);
                     let (large, sweep) = (sc.flag()?, sc.flag()?);
                     let (nx, ny) = (sc.number()? + ox, sc.number()? + oy);
-                    arc(&mut pb, (x, y), rx, ry, rot, large, sweep, (nx, ny));
+                    arc(
+                        &mut pb,
+                        (x, y),
+                        (rx, ry, rot),
+                        (large, sweep),
+                        (nx, ny),
+                        icon_scale,
+                    );
                     (x, y) = (nx, ny);
                 }
                 b'Z' => {
@@ -185,16 +193,13 @@ pub(super) fn parse(d: &str) -> Option<Path> {
     pb.finish()
 }
 
-#[allow(clippy::too_many_arguments)]
 fn arc(
     pb: &mut PathBuilder,
     (x1, y1): (f32, f32),
-    rx: f32,
-    ry: f32,
-    rotation: f32,
-    large: bool,
-    sweep: bool,
+    (rx, ry, rotation): (f32, f32, f32),
+    (large, sweep): (bool, bool),
     (x2, y2): (f32, f32),
+    icon_scale: Option<f32>,
 ) {
     let (mut rx, mut ry) = (f64::from(rx.abs()), f64::from(ry.abs()));
     if (x1 == x2 && y1 == y2) || rx == 0.0 || ry == 0.0 {
@@ -239,7 +244,11 @@ fn arc(
     } else if sweep && delta < 0.0 {
         delta += std::f64::consts::TAU;
     }
-    let segments = (delta.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0) as usize;
+    let most = match icon_scale {
+        Some(_) => 2.0 * std::f64::consts::FRAC_PI_3,
+        None => std::f64::consts::FRAC_PI_2,
+    };
+    let segments = (delta.abs() / most).ceil().max(1.0) as usize;
     let step = delta / segments as f64;
     let k = 4.0 / 3.0 * libm::tan(step / 4.0);
     let point = |t: f64| {
@@ -253,6 +262,27 @@ fn arc(
         )
     };
     let mut t = theta;
+    if let Some(scale) = icon_scale {
+        let (weight, reach) = (libm::cos(step / 2.0) as f32, libm::tan(step / 2.0));
+        let mut from = (x1 as f32, y1 as f32);
+        for i in 0..segments {
+            t += step;
+            let ((x, y), (s, c)) = (point(t), libm::sincos(t));
+            let to = if i + 1 == segments {
+                (x2 as f32, y2 as f32)
+            } else {
+                map((x, y))
+            };
+            let corner = map((x + reach * rx * s, y - reach * ry * c));
+            Conic {
+                points: [from, corner, to],
+                weight,
+            }
+            .fill(pb, scale);
+            from = to;
+        }
+        return;
+    }
     for i in 0..segments {
         let (p0, p1) = (point(t), point(t + step));
         let (s0, c0) = libm::sincos(t);
@@ -278,10 +308,7 @@ pub(super) fn rect(x: f32, y: f32, w: f32, h: f32, rx: f32, ry: f32) -> Option<P
     if rx <= 0.0 || ry <= 0.0 {
         return Some(PathBuilder::from_rect(Rect::from_xywh(x, y, w, h)?));
     }
-    let (kx, ky) = (
-        rx * super::super::shapes::KAPPA,
-        ry * super::super::shapes::KAPPA,
-    );
+    let (kx, ky) = (rx * KAPPA, ry * KAPPA);
     let (r, b) = (x + w, y + h);
     let mut pb = PathBuilder::new();
     pb.move_to(x + rx, y);
@@ -298,10 +325,7 @@ pub(super) fn rect(x: f32, y: f32, w: f32, h: f32, rx: f32, ry: f32) -> Option<P
 }
 
 pub(super) fn ellipse(cx: f32, cy: f32, rx: f32, ry: f32) -> Option<Path> {
-    let (kx, ky) = (
-        rx * super::super::shapes::KAPPA,
-        ry * super::super::shapes::KAPPA,
-    );
+    let (kx, ky) = (rx * KAPPA, ry * KAPPA);
     let mut pb = PathBuilder::new();
     pb.move_to(cx + rx, cy);
     pb.cubic_to(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry);
@@ -331,7 +355,7 @@ mod tests {
     use super::*;
 
     fn bounds(d: &str) -> [f32; 4] {
-        let b = parse(d).unwrap().bounds();
+        let b = parse(d, None).unwrap().bounds();
         [b.left(), b.top(), b.right(), b.bottom()]
     }
 

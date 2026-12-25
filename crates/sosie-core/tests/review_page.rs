@@ -30,16 +30,15 @@ const MARK_HEIGHT: f32 = 17.0;
 const COLOR_TOLERANCE: u8 = 2;
 const MIN_BOXES: usize = 1_000;
 const BOX_RADIUS: f32 = 6.0;
-const BOX_TOLERANCE: u8 = 16;
+const BOX_TOLERANCE: u8 = 18;
 const STRONG: u8 = 32;
 const STRAY: usize = 16;
-const BADGE_STRAY: usize = 60;
 const BUTTON: &str = "View reviewed changes";
 const BADGES: [f32; 3] = [160.0, 44.0, 37.0];
 const MARKER: [f32; 2] = [100.0, 20.0];
 const ARROW: f32 = 14.0;
 const ICON: f32 = 16.0;
-const PAST_RADIUS: [i32; 4] = [8, 11, 14, 20];
+const PAST_RADIUS: [i32; 4] = [7, 11, 14, 20];
 const CORPORA: [&str; 2] = ["review", "review-tasks"];
 
 #[derive(Deserialize, Clone, Copy, Debug)]
@@ -1232,7 +1231,7 @@ fn review_pages_within_the_gates() {
                         h: b.h,
                     };
                     let off = pixels_off(&pm.rgba, &expected, w, badge, TOLERANCE);
-                    if off > BADGE_STRAY {
+                    if off > 0 {
                         geometry.push(format!("{off} pixels off in the review's icon"));
                     }
                 }

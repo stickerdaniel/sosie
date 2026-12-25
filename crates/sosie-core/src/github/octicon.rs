@@ -1,4 +1,5 @@
-use std::f32::consts::PI;
+use crate::paint::icon;
+use tiny_skia::Transform;
 
 pub(crate) const CHEVRON_RIGHT: &str = "M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z";
 pub(crate) const TRIANGLE_DOWN: &str = "m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z";
@@ -53,247 +54,8 @@ pub(crate) const IN_BODIES: [&str; 19] = [
     COMMENT_DISCUSSION,
 ];
 
-struct Lexer<'a> {
-    s: &'a [u8],
-    i: usize,
-}
-
-impl Lexer<'_> {
-    fn skip(&mut self) {
-        while self.i < self.s.len() && matches!(self.s[self.i], b' ' | b',' | b'\n' | b'\t') {
-            self.i += 1;
-        }
-    }
-
-    fn command(&mut self) -> Option<u8> {
-        self.skip();
-        let c = *self.s.get(self.i)?;
-        if c.is_ascii_alphabetic() {
-            self.i += 1;
-            Some(c)
-        } else {
-            None
-        }
-    }
-
-    fn at_number(&mut self) -> bool {
-        self.skip();
-        self.s
-            .get(self.i)
-            .is_some_and(|c| c.is_ascii_digit() || matches!(c, b'-' | b'+' | b'.'))
-    }
-
-    fn flag(&mut self) -> f32 {
-        self.skip();
-        let c = self.s.get(self.i).copied().unwrap_or(b'0');
-        self.i += 1;
-        if c == b'1' {
-            1.0
-        } else {
-            0.0
-        }
-    }
-
-    fn number(&mut self) -> f32 {
-        self.skip();
-        let start = self.i;
-        if matches!(self.s.get(self.i), Some(b'-' | b'+')) {
-            self.i += 1;
-        }
-        let mut dot = false;
-        while let Some(&c) = self.s.get(self.i) {
-            if c.is_ascii_digit() {
-                self.i += 1;
-            } else if c == b'.' && !dot {
-                dot = true;
-                self.i += 1;
-            } else if c == b'e' || c == b'E' {
-                self.i += 1;
-                if matches!(self.s.get(self.i), Some(b'-' | b'+')) {
-                    self.i += 1;
-                }
-            } else {
-                break;
-            }
-        }
-        std::str::from_utf8(&self.s[start..self.i])
-            .ok()
-            .and_then(|t| t.parse().ok())
-            .unwrap_or(0.0)
-    }
-}
-
-fn cubic(out: &mut Vec<[f32; 2]>, p0: [f32; 2], p1: [f32; 2], p2: [f32; 2], p3: [f32; 2]) {
-    const STEPS: usize = 16;
-    for k in 1..=STEPS {
-        let t = k as f32 / STEPS as f32;
-        let u = 1.0 - t;
-        let a = u * u * u;
-        let b = 3.0 * u * u * t;
-        let c = 3.0 * u * t * t;
-        let d = t * t * t;
-        out.push([
-            a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
-            a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1],
-        ]);
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn arc(
-    out: &mut Vec<[f32; 2]>,
-    from: [f32; 2],
-    rx: f32,
-    ry: f32,
-    rot: f32,
-    large: f32,
-    sweep: f32,
-    to: [f32; 2],
-) {
-    let (mut rx, mut ry) = (rx.abs(), ry.abs());
-    if rx == 0.0 || ry == 0.0 || from == to {
-        out.push(to);
-        return;
-    }
-    let phi = rot.to_radians();
-    let (sin, cos) = libm::sincosf(phi);
-    let dx = (from[0] - to[0]) / 2.0;
-    let dy = (from[1] - to[1]) / 2.0;
-    let x1 = cos * dx + sin * dy;
-    let y1 = -sin * dx + cos * dy;
-    let lambda = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
-    if lambda > 1.0 {
-        rx *= lambda.sqrt();
-        ry *= lambda.sqrt();
-    }
-    let num = (rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1).max(0.0);
-    let den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
-    let mut coef = if den > 0.0 { (num / den).sqrt() } else { 0.0 };
-    if (large != 0.0) == (sweep != 0.0) {
-        coef = -coef;
-    }
-    let cx1 = coef * rx * y1 / ry;
-    let cy1 = -coef * ry * x1 / rx;
-    let cx = cos * cx1 - sin * cy1 + (from[0] + to[0]) / 2.0;
-    let cy = sin * cx1 + cos * cy1 + (from[1] + to[1]) / 2.0;
-    let angle =
-        |ux: f32, uy: f32, vx: f32, vy: f32| libm::atan2f(ux * vy - uy * vx, ux * vx + uy * vy);
-    let t1 = angle(1.0, 0.0, (x1 - cx1) / rx, (y1 - cy1) / ry);
-    let mut dt = angle(
-        (x1 - cx1) / rx,
-        (y1 - cy1) / ry,
-        (-x1 - cx1) / rx,
-        (-y1 - cy1) / ry,
-    );
-    if sweep == 0.0 && dt > 0.0 {
-        dt -= 2.0 * PI;
-    } else if sweep != 0.0 && dt < 0.0 {
-        dt += 2.0 * PI;
-    }
-    let steps = ((dt.abs() / (PI / 16.0)).ceil() as usize).max(2);
-    for k in 1..=steps {
-        let t = t1 + dt * k as f32 / steps as f32;
-        let (st, ct) = libm::sincosf(t);
-        out.push([
-            cos * rx * ct - sin * ry * st + cx,
-            sin * rx * ct + cos * ry * st + cy,
-        ]);
-    }
-}
-
-pub(crate) fn polygons(d: &str, scale: f32, x: f32, y: f32) -> Vec<Vec<[f32; 2]>> {
-    let mut lx = Lexer {
-        s: d.as_bytes(),
-        i: 0,
-    };
-    let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
-    let mut cur: Vec<[f32; 2]> = Vec::new();
-    let mut p = [0.0f32, 0.0];
-    let mut start = p;
-    let mut last_ctrl: Option<[f32; 2]> = None;
-    let mut cmd = b'M';
-    loop {
-        if let Some(c) = lx.command() {
-            cmd = c;
-        } else if !lx.at_number() {
-            break;
-        }
-        let rel = cmd.is_ascii_lowercase();
-        let base = if rel { p } else { [0.0, 0.0] };
-        match cmd.to_ascii_uppercase() {
-            b'M' => {
-                if cur.len() > 1 {
-                    out.push(std::mem::take(&mut cur));
-                }
-                cur.clear();
-                p = [base[0] + lx.number(), base[1] + lx.number()];
-                start = p;
-                cur.push(p);
-                cmd = if rel { b'l' } else { b'L' };
-                last_ctrl = None;
-            }
-            b'L' => {
-                p = [base[0] + lx.number(), base[1] + lx.number()];
-                cur.push(p);
-                last_ctrl = None;
-            }
-            b'H' => {
-                p = [base[0] + lx.number(), p[1]];
-                cur.push(p);
-                last_ctrl = None;
-            }
-            b'V' => {
-                p = [p[0], base[1] + lx.number()];
-                cur.push(p);
-                last_ctrl = None;
-            }
-            b'C' => {
-                let c1 = [base[0] + lx.number(), base[1] + lx.number()];
-                let c2 = [base[0] + lx.number(), base[1] + lx.number()];
-                let e = [base[0] + lx.number(), base[1] + lx.number()];
-                cubic(&mut cur, p, c1, c2, e);
-                last_ctrl = Some(c2);
-                p = e;
-            }
-            b'S' => {
-                let c1 = last_ctrl.map_or(p, |c| [2.0 * p[0] - c[0], 2.0 * p[1] - c[1]]);
-                let c2 = [base[0] + lx.number(), base[1] + lx.number()];
-                let e = [base[0] + lx.number(), base[1] + lx.number()];
-                cubic(&mut cur, p, c1, c2, e);
-                last_ctrl = Some(c2);
-                p = e;
-            }
-            b'A' => {
-                let rx = lx.number();
-                let ry = lx.number();
-                let rot = lx.number();
-                let large = lx.flag();
-                let sweep = lx.flag();
-                let e = [base[0] + lx.number(), base[1] + lx.number()];
-                arc(&mut cur, p, rx, ry, rot, large, sweep, e);
-                p = e;
-                last_ctrl = None;
-            }
-            b'Z' => {
-                if cur.len() > 1 {
-                    out.push(std::mem::take(&mut cur));
-                }
-                p = start;
-                cur.push(p);
-                last_ctrl = None;
-            }
-            _ => break,
-        }
-    }
-    if cur.len() > 1 {
-        out.push(cur);
-    }
-    for poly in &mut out {
-        for pt in poly.iter_mut() {
-            *pt = [x + pt[0] * scale, y + pt[1] * scale];
-        }
-    }
-    out
+pub(crate) fn polygons(d: &str, scale: f32, x: f32, y: f32, dpr: f32) -> Vec<Vec<[f32; 2]>> {
+    icon(d, Transform::from_row(scale, 0.0, 0.0, scale, x, y), dpr)
 }
 
 #[cfg(test)]
@@ -306,7 +68,7 @@ mod tests {
             .into_iter()
             .chain(IN_BODIES)
         {
-            let polys = polygons(d, 1.0, 0.0, 0.0);
+            let polys = polygons(d, 1.0, 0.0, 0.0, 2.0);
             assert!(!polys.is_empty());
             for p in polys.iter().flatten() {
                 assert!(
@@ -319,22 +81,22 @@ mod tests {
 
     #[test]
     fn arcs_split_into_the_same_point_counts_on_every_platform() {
-        for (d, counts) in [
-            (EYE, &[141, 143, 34][..]),
-            (CHECK, &[45]),
-            (FILE_DIFF, &[69, 47, 73, 35]),
-            (INFO, &[33, 33, 64, 33]),
-            (LIGHT_BULB, &[324, 35, 35]),
-            (REPORT, &[67, 60, 35, 33]),
-            (ALERT, &[41, 36, 35, 33]),
-            (STOP, &[81, 8, 35, 33]),
-        ] {
-            let polys = polygons(d, 1.0, 0.0, 0.0);
-            assert_eq!(
-                polys.iter().map(Vec::len).collect::<Vec<_>>(),
-                counts,
-                "{d}"
-            );
-        }
+        let counts = [EYE, CHECK, FILE_DIFF, INFO, LIGHT_BULB, REPORT, ALERT, STOP].map(|d| {
+            let polys = polygons(d, 1.0, 0.0, 0.0, 2.0);
+            polys.iter().map(Vec::len).collect::<Vec<_>>()
+        });
+        assert_eq!(
+            counts,
+            [
+                vec![57, 57, 33],
+                vec![34],
+                vec![31, 24, 41, 19],
+                vec![51, 53, 36, 17],
+                vec![130, 19, 19],
+                vec![41, 29, 19, 17],
+                vec![31, 17, 19, 17],
+                vec![39, 8, 19, 17],
+            ]
+        );
     }
 }

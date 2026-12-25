@@ -29,8 +29,8 @@ fn slope(from: Fixed, to: Fixed) -> Option<i64> {
     (dy != 0).then(|| (dot6(to[0] - from[0]) << 16) / dy)
 }
 
-pub(super) fn flatten(path: &Path) -> Option<Path> {
-    let carry = !convex(path);
+pub(super) fn flatten(path: &Path, convex: bool) -> Option<Path> {
+    let carry = !convex;
     let mut out = PathBuilder::new();
     let mut last = (0.0, 0.0);
     let row = |y: f32| (y * 4.0 + 0.5).floor() / 4.0;
@@ -81,7 +81,7 @@ fn lines<const N: usize>(
     }
 }
 
-fn convex(path: &Path) -> bool {
+pub(super) fn convex(path: &Path) -> bool {
     let contours = path
         .segments()
         .filter(|s| matches!(s, PathSegment::MoveTo(_)));

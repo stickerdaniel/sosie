@@ -598,7 +598,7 @@ impl LastEdited {
         let caret = x + EDIT_LEFT + self.text.width + EDIT_CARET_GAP;
         let cx = (caret * p.dpr).round() / p.dpr;
         let cy = p.snap(top + (ISSUE_CONTROL - CARET) / 2.0 + p.origin);
-        let polygons: Vec<_> = octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy)
+        let polygons: Vec<_> = octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy, p.dpr)
             .iter()
             .map(|polygon| half_plane(&half_plane(polygon, clip.0, 1.0), clip.1, -1.0))
             .filter(|polygon| polygon.len() >= 3)
@@ -683,7 +683,7 @@ impl Edited {
         let cx = ((x + caret.x) * p.dpr).round() / p.dpr;
         let cy = p.snap(top + caret.y + p.origin);
         p.items.push(Item::Polygons {
-            polygons: octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy),
+            polygons: octicon::polygons(octicon::TRIANGLE_DOWN, 1.0, cx, cy, p.dpr),
             color: chrome.muted,
         });
         p.part(

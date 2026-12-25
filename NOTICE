@@ -134,6 +134,11 @@ The outline of a bold fallback glyph is as wide as in useStrokeForFakeBold
 in src/core/SkScalerContext.cpp of that revision, and paint/glyph.rs joins
 it with the glyph as SkStroke::strokePath in src/core/SkStroke.cpp does.
 
+paint/shapes.rs cuts a conic into quadratic curves as SkConic::chop and
+SkConic::computeQuadPOW2 in src/core/SkGeometry.cpp do.
+paint/svg/path.rs splits the arc of an icon as SkPathBuilder::arcTo in
+src/core/SkPathBuilder.cpp does. All are read at Skia revision 5eefbe51.
+
 paint/emoji.rs weighs four texels in sixteenths as S32_alpha_D32_filter_DX
 in src/opts/SkBitmapProcState_opts.h does, read at Skia revision 5eefbe51.
 

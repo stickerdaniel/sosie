@@ -1,7 +1,7 @@
 {
   "key": "f15-var",
-  "suite": "fallback",
-  "element": "var",
+  "suite": "parity",
+  "element": null,
   "page": {
     "kind": "issue",
     "number": 9,

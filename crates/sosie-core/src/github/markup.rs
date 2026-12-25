@@ -206,6 +206,8 @@ const INLINE: &[&str] = &[
     "s",
     "strike",
     "ins",
+    "samp",
+    "var",
     "a",
     "summary",
     "sub",
@@ -239,6 +241,8 @@ const BREAK: &[&str] = &[
     "s",
     "strike",
     "ins",
+    "samp",
+    "var",
     "a",
     "sub",
     "sup",
@@ -274,6 +278,8 @@ const SPAN_PARENTS: &[&str] = &[
     "s",
     "strike",
     "ins",
+    "samp",
+    "var",
     "a",
     "summary",
     "sub",
@@ -304,6 +310,8 @@ const TT_PARENTS: &[&str] = &[
     "s",
     "strike",
     "ins",
+    "samp",
+    "var",
     "a",
     "a.commit-link",
     "summary",
@@ -331,6 +339,8 @@ const SCRIPT_PARENTS: &[&str] = &[
     "s",
     "strike",
     "ins",
+    "samp",
+    "var",
     "a",
     "a.data-footnote-backref",
     "summary",
@@ -362,6 +372,8 @@ const KEY_PARENTS: &[&str] = &[
     "s",
     "strike",
     "ins",
+    "samp",
+    "var",
     "a",
     "kbd",
     "summary",
@@ -375,7 +387,6 @@ const KEY_PARENTS: &[&str] = &[
 const REFERENCE: &str = "span.reference";
 const HEADING_BLOCK: &str = "div.markdown-heading";
 const ANCHOR: &str = "a.anchor";
-const PHRASE: &[&str] = &[ROOT, "p", "summary"];
 const BLOCK_DIR: (&str, Value) = ("dir", Value::Dir);
 const ALIGN: &[&str] = &["left", "center", "right"];
 const CELL: &[(&str, Value)] = &[
@@ -842,6 +853,8 @@ const REGISTRY: &[Entry] = &[
     Entry::new("s", Drawn, INLINE),
     Entry::new("strike", Drawn, INLINE),
     Entry::new("ins", Drawn, INLINE),
+    Entry::new("samp", Drawn, INLINE),
+    Entry::new("var", Drawn, INLINE),
     Entry::new("tt", Drawn, TT_PARENTS),
     Entry::new("br", Drawn, BREAK),
     Entry::new(
@@ -868,6 +881,8 @@ const REGISTRY: &[Entry] = &[
             "s",
             "strike",
             "ins",
+            "samp",
+            "var",
             "a",
             "a.issue-link",
             "pre",
@@ -906,6 +921,8 @@ const REGISTRY: &[Entry] = &[
             "s",
             "strike",
             "ins",
+            "samp",
+            "var",
             "sub",
             "sup",
             "p.mb-0",
@@ -1072,8 +1089,6 @@ const REGISTRY: &[Entry] = &[
     ]),
     Entry::new("sup", Drawn, SCRIPT_PARENTS),
     Entry::new("sub", Drawn, SCRIPT_PARENTS),
-    Entry::new("samp", UNSUPPORTED, PHRASE),
-    Entry::new("var", UNSUPPORTED, PHRASE),
     Entry::new("dl", Drawn, FLOW).attrs(&[BLOCK_DIR]).block(),
     Entry::new("dt", Drawn, &["dl"]).attrs(&[BLOCK_DIR]).block(),
     Entry::new("dd", Drawn, &["dl"]).attrs(&[BLOCK_DIR]).block(),

@@ -102,8 +102,8 @@ export const FALLBACK = [
   { key: "f11-sub", suite: "parity", body: "Water is H<sub>2</sub>O." },
   { key: "f12-dl", suite: "parity", body: "<dl>\n<dt>Term</dt>\n<dd>Its definition.</dd>\n</dl>" },
   { key: "f13-ins", suite: "parity", body: "Text with <ins>inserted words</ins> in it." },
-  { key: "f14-samp", element: "samp", body: "The tool printed <samp>ok: 3 checks</samp> and exited." },
-  { key: "f15-var", element: "var", body: "Set <var>width</var> to a number of pixels." },
+  { key: "f14-samp", suite: "parity", body: "The tool printed <samp>ok: 3 checks</samp> and exited." },
+  { key: "f15-var", suite: "parity", body: "Set <var>width</var> to a number of pixels." },
   { key: "f16-image-broken", element: "img", body: `A broken image: ![missing card](${MEDIA}/missing.png)` },
 ];
 

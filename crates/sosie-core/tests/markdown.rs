@@ -2116,6 +2116,8 @@ struct PlacedPage {
     ink_tops: Vec<usize>,
     #[serde(default)]
     lines: Vec<DrawnLines>,
+    #[serde(default)]
+    markers: Vec<Option<[usize; 4]>>,
 }
 
 #[derive(Deserialize)]
@@ -2508,6 +2510,26 @@ fn the_line_of_inserted_text_stays_straight_under_sub_and_sup() {
 }
 
 #[test]
+fn blocks_in_task_items_sit_where_github_draws_them() {
+    sits_where_github_draws_it("task-blocks");
+}
+
+#[test]
+fn a_div_in_a_task_item_draws_its_blocks() {
+    let fonts = all_fonts();
+    let draw = |block: &str| {
+        let html = format!(
+            r#"<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled=""> a{block}</li></ul>"#
+        );
+        let out = render_markdown(&fonts, &html, &Options::new(324.0, Theme::Light)).unwrap();
+        assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+        out.list.items
+    };
+    let quote = "<blockquote><p>b</p></blockquote>";
+    assert_eq!(draw(&format!("<div>{quote}</div>")), draw(quote));
+}
+
+#[test]
 fn sample_text_and_variables_sit_where_github_draws_them() {
     sits_where_github_draws_it("sample-text");
 }
@@ -2696,18 +2718,38 @@ fn images_take_their_width_and_height_like_on_github() {
     assert_eq!(checked, 3 * (2 * 48 + 15 + 2 * 65 + 8 + 13));
 }
 
+fn luma(image: &Pixmap, x: usize, y: usize) -> i32 {
+    let i = (y * image.width as usize + x) * 4;
+    let [r, g, b] = [0, 1, 2].map(|k| i32::from(image.rgba[i + k]));
+    (299 * r + 587 * g + 114 * b) / 1000
+}
+
+fn marker_ink(image: &Pixmap, item: Rect) -> Option<[usize; 4]> {
+    let [left, right] = [item.x - 27.0, item.x - 1.0].map(|x| (x * DPR) as usize);
+    let [top, bottom] = [item.y, item.y + 21.0].map(|y| (y * DPR) as usize);
+    let plain = luma(image, left, top);
+    let inked = |&(x, y): &(usize, usize)| (luma(image, x, y) - plain).abs() > 64;
+    (top..bottom)
+        .flat_map(|y| (left..right).map(move |x| (x, y)))
+        .filter(inked)
+        .map(|(x, y)| [x, y, x, y])
+        .reduce(|a, b| {
+            [
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[2].max(b[2]),
+                a[3].max(b[3]),
+            ]
+        })
+}
+
 fn ink_top(image: &Pixmap, fill: Rect, text: f32) -> usize {
-    let luma = |x: usize, y: usize| {
-        let i = (y * image.width as usize + x) * 4;
-        let [r, g, b] = [0, 1, 2].map(|k| i32::from(image.rgba[i + k]));
-        (299 * r + 587 * g + 114 * b) / 1000
-    };
     let left = (text * DPR) as usize;
     let right = ((2.0 * fill.x + fill.w - text) * DPR) as usize;
     let top = (fill.y * DPR).ceil() as usize + 4;
-    let plain = luma(left, top);
+    let plain = luma(image, left, top);
     (top..image.height as usize)
-        .find(|&y| (left..right).any(|x| (luma(x, y) - plain).abs() > 64))
+        .find(|&y| (left..right).any(|x| (luma(image, x, y) - plain).abs() > 64))
         .expect("text in the fill")
 }
 
@@ -3004,6 +3046,21 @@ fn sits_where_github_draws_it(file: &str) {
                         );
                     }
                 }
+            }
+            if !page.markers.is_empty() {
+                let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+                let items = blocks.iter().filter(|b| b.tag == "li");
+                let markers: Vec<_> = items.map(|b| marker_ink(&image, b.rect)).collect();
+                let same = |(a, b): (&Option<[usize; 4]>, &Option<[usize; 4]>)| match (a, b) {
+                    (Some(a), Some(b)) => a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= 1),
+                    _ => a == b,
+                };
+                assert!(
+                    markers.len() == page.markers.len()
+                        && markers.iter().zip(&page.markers).all(same),
+                    "{at}: markers {markers:?} against {:?}",
+                    page.markers
+                );
             }
             if let Some(lines) = &case.lines {
                 let rows = |color: Rgba| -> BTreeSet<u32> {
@@ -3932,7 +3989,7 @@ fn permalink_snippets_in_task_items_draw_like_github() {
 }
 
 #[test]
-fn a_task_keeps_the_text_of_blocks_after_its_permalink() {
+fn a_task_draws_the_blocks_after_its_permalink() {
     let fonts = all_fonts();
     let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");
     let tight = &fixture
@@ -3972,14 +4029,7 @@ fn a_task_keeps_the_text_of_blocks_after_its_permalink() {
             .flat_map(|l| l.text.split_whitespace())
             .collect();
         assert!(words.contains(&word), "{element}: no {word}, drew {words:?}");
-        assert!(
-            out.report
-                .warnings
-                .iter()
-                .any(|w| w.code == WarningCode::UnsupportedElement && w.element == element),
-            "{element}: {:?}",
-            out.report.warnings
-        );
+        assert!(warned(&out).is_empty(), "{element}: {:?}", warned(&out));
     }
 }
 

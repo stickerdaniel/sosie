@@ -116,21 +116,10 @@ const FLOW: &[&str] = &[
     "dd",
     "dt",
 ];
-const CELL_FLOW: &[&str] = &[
-    ROOT,
-    "li",
-    "blockquote",
-    "div.markdown-alert",
-    "div",
-    "details",
-    "dd",
-    "dt",
-    "th",
-    "td",
-];
 const HEADING_PARENTS: &[&str] = &[
     ROOT,
     "li",
+    "li.task-list-item",
     "blockquote",
     "div.markdown-alert",
     "div",
@@ -531,9 +520,7 @@ const REGISTRY: &[Entry] = &[
         .classes(&["octicon-link"])
         .attrs(&[("aria-hidden", Value::Exact(&["true"]))])
         .shape(Shape::Empty),
-    Entry::new("ul", Drawn, CELL_FLOW)
-        .attrs(&[BLOCK_DIR])
-        .block(),
+    Entry::new("ul", Drawn, PROSE).attrs(&[BLOCK_DIR]).block(),
     Entry::new("ul.contains-task-list", Drawn, PROSE)
         .attrs(&[BLOCK_DIR])
         .block(),
@@ -546,6 +533,7 @@ const REGISTRY: &[Entry] = &[
         &[
             ROOT,
             "li",
+            TASK_ITEM,
             "blockquote",
             "div.markdown-alert",
             "div",
@@ -573,13 +561,14 @@ const REGISTRY: &[Entry] = &[
     Entry::new("blockquote", Drawn, TASK_FLOW)
         .attrs(&[BLOCK_DIR])
         .block(),
-    Entry::new("hr", Drawn, FLOW).block(),
+    Entry::new("hr", Drawn, TASK_FLOW).block(),
     Entry::new(
         "pre",
         Drawn,
         &[
             ROOT,
             "li",
+            TASK_ITEM,
             "blockquote",
             "div.markdown-alert",
             "div",
@@ -595,12 +584,12 @@ const REGISTRY: &[Entry] = &[
     .classes(&["notranslate"])
     .attrs(&[("lang", Value::Text)])
     .block(),
-    Entry::new("div.highlight", Drawn, CELL_FLOW)
+    Entry::new("div.highlight", Drawn, PROSE)
         .classes(HIGHLIGHT)
         .attrs(&[BLOCK_DIR, COPY])
         .block()
         .shape(Shape::Wrapper),
-    Entry::new("div.snippet-clipboard-content", Drawn, CELL_FLOW)
+    Entry::new("div.snippet-clipboard-content", Drawn, PROSE)
         .classes(&["notranslate", "position-relative", "overflow-auto"])
         .attrs(&[COPY])
         .block()
@@ -691,7 +680,7 @@ const REGISTRY: &[Entry] = &[
         ])
         .attrs(&[BLOCK_DIR])
         .block(),
-    Entry::new("markdown-accessiblity-table", Drawn, FLOW).block(),
+    Entry::new("markdown-accessiblity-table", Drawn, TASK_FLOW).block(),
     Entry::new("details", Drawn, PANEL_PARENTS)
         .attrs(&[BLOCK_DIR, ("open", Value::Text)])
         .block(),

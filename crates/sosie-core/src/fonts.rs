@@ -531,7 +531,7 @@ impl FamilyList {
             let name = name.trim().trim_matches(|c| c == '"' || c == '\'').trim();
             let found: &[Family] = match name.to_ascii_lowercase().as_str() {
                 "noto sans" => &[Family::NotoSans],
-                "liberation mono" => &[Family::LiberationMono],
+                "liberation mono" | "courier new" | "courier" => &[Family::LiberationMono],
                 "noto color emoji" | "emoji" => &[Family::NotoColorEmoji],
                 "noto sans cjk jp" => &CJK_JP,
                 "noto sans arabic" => &[Family::NotoSansArabic],
@@ -915,9 +915,9 @@ impl Fonts {
     }
 
     pub(crate) fn primary(&self, families: &FamilyList, weight: u16, italic: bool) -> FaceId {
-        families
-            .families()
-            .iter()
+        let named = families.families().iter();
+        named
+            .chain([&Family::NotoSans])
             .find_map(|f| self.matching(*f, weight, italic))
             .unwrap_or(0)
     }

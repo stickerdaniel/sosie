@@ -296,6 +296,7 @@ const PERMALINK: &str = "div.Box";
 use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
 const MEDIA: Expect = Expect::Conditional(WarningCode::MissingMedia);
+const TIME: Expect = Expect::Conditional(WarningCode::UnsupportedElement);
 const PX: &str = "<px>";
 const RATIO: &str = "<ratio>";
 const IMAGE: &[(&str, Value)] = &[
@@ -725,6 +726,7 @@ const REGISTRY: &[Entry] = &[
     Entry::new("span.issue-keyword", Drawn, INLINE)
         .classes(&["tooltipped", "tooltipped-se"])
         .attrs(&[("aria-label", Value::Text)]),
+    Entry::new("relative-time", TIME, INLINE).attrs(&[("datetime", Value::Text)]),
     Entry::new("g-emoji", Drawn, INLINE)
         .classes(&["g-emoji"])
         .attrs(&[("alias", Value::Text)]),

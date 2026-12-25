@@ -6,6 +6,7 @@ use super::media::{Fetched, Media};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
 use super::skip_ink;
+use super::time::{relative_label, Instant};
 use super::warning::WarningCode;
 use crate::chart::Theme;
 use crate::color::Rgba;
@@ -52,6 +53,7 @@ pub struct Options {
     pub surface: Surface,
     pub media: Media,
     pub linked: bool,
+    pub now: Option<Instant>,
 }
 
 impl Options {
@@ -81,6 +83,7 @@ impl Options {
             surface: Surface::Issue,
             media: Media::default(),
             linked: false,
+            now: None,
         }
     }
 }
@@ -298,6 +301,7 @@ pub fn render_markdown_with(
         outcomes: vec![None; tree.node_count()],
         theme: opts.theme,
         surface: opts.surface,
+        now: opts.now,
         task_handles: opts.surface == Surface::PullRequestDescription
             && tree
                 .elements()
@@ -621,6 +625,7 @@ struct Engine<'a> {
     outcomes: Vec<Option<Dispatch>>,
     theme: Theme,
     surface: Surface,
+    now: Option<Instant>,
     task_handles: bool,
     media: &'a Media,
     limits: &'a Limits,
@@ -3365,6 +3370,22 @@ impl<'a> Engine<'a> {
             }
             "svg" if self.is_state_icon(id) => {
                 self.state_icon(id, ctx, para);
+                return;
+            }
+            "relative-time" => {
+                let date = self.tree.attr(id, "datetime").map(Instant::parse);
+                let label = match (date, self.now) {
+                    (Some(Ok(date)), Some(now)) => {
+                        self.record(id, Dispatch::Drawn);
+                        c.ws = WhiteSpace::Pre;
+                        relative_label(date, now)
+                    }
+                    _ => {
+                        self.flatten(id, WarningCode::UnsupportedElement);
+                        self.tree.text_content(id)
+                    }
+                };
+                self.text(&label, &c, para);
                 return;
             }
             "sub" | "sup" => {

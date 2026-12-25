@@ -190,6 +190,8 @@ pub(crate) fn image_bytes(key: &str, image: &Image, first: bool) -> usize {
 pub struct MarkdownSurface {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<PageKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub now: Option<String>,
     pub body: Html,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolve: Option<Cost>,

@@ -282,6 +282,7 @@ pub fn layout(resolved: &Resolved, fonts: &Fonts, opts: &Options) -> Result<Layo
                     Some(PageKind::Pull) => Surface::PullRequestDescription,
                     Some(PageKind::Issue) | None => Surface::Issue,
                 },
+                now: m.now.as_deref().map(|n| instant(n, "now")).transpose()?,
                 ..dialect(&m.body)
             };
             let out = render_markdown(fonts, &m.body.html, &opts)?;

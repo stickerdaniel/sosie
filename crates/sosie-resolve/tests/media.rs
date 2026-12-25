@@ -54,6 +54,7 @@ fn img(src: &str) -> String {
 fn markdown(html: String) -> Resolved {
     Resolved::Markdown(MarkdownSurface {
         page: None,
+        now: None,
         body: Html {
             html,
             origin: Origin::Posted,

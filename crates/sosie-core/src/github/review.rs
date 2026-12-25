@@ -1257,6 +1257,10 @@ pub fn render_thread(
     opts: &Options,
 ) -> Result<Rendered, CommentError> {
     check_fields(opts, thread)?;
+    let opts = &Options {
+        now: Some(now),
+        ..opts.clone()
+    };
     let mut ctx = context(fonts, opts)?;
     let avatar = decode(&opts.limits, author.avatar)?;
     if avatar.is_none() && !thread.collapsed {
@@ -1315,6 +1319,10 @@ pub fn render_review(
     for t in review.threads {
         check_fields(opts, t)?;
     }
+    let opts = &Options {
+        now: Some(review.now),
+        ..opts.clone()
+    };
     let mut ctx = context(fonts, opts)?;
     let chrome = ctx.chrome;
     let diff = ctx.diff;

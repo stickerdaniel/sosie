@@ -521,3 +521,93 @@ fn a_thread_rounds_a_bot_avatar_to_6_px_and_a_person_avatar_to_a_circle() {
         }
     }
 }
+
+fn icon_at(items: &[Item]) -> Vec<(f32, f32)> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Polygons { polygons, .. } => {
+                let low = |axis: usize| {
+                    let points = polygons.iter().flatten();
+                    points.map(|p| p[axis]).fold(f32::MAX, f32::min)
+                };
+                Some((low(0), low(1) - 2.0))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn via_email_follows_the_time_of_a_mail_where_github_draws_it() {
+    let fonts = all_fonts();
+    let measured: Value = json("tests/fixtures/github/mail-headers.json");
+    let mail = r#"<div class="email-fragment">Body.</div>"#;
+    let quoted = r#"<p><code>&lt;div class="email-fragment"&gt;</code></p>"#;
+    let mut failures = Vec::new();
+    for case in measured["cases"].as_array().unwrap() {
+        let numbers = |v: &Value| -> Vec<f32> {
+            let list = v.as_array().unwrap().iter();
+            list.map(|n| n.as_f64().unwrap() as f32).collect()
+        };
+        let login = case["login"].as_str().unwrap();
+        let badges: Vec<String> = case["badges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b.as_str().unwrap().to_string())
+            .collect();
+        let width = case["width"].as_f64().unwrap() as f32;
+        let draw = |body_html: &str| {
+            let comment = Comment {
+                editor: None,
+                page: match case["page"].as_str().unwrap() {
+                    "issue" => Page::Issue,
+                    _ => Page::Pull,
+                },
+                login,
+                avatar: None,
+                created_at: at("2026-01-16T16:56:33Z"),
+                now: at("2026-11-26T00:00:00Z"),
+                badges: &badges,
+                app: None,
+                edited: false,
+                body_html,
+                reactions: Default::default(),
+            };
+            render_comment(&fonts, &comment, &Options::new(width, Theme::Light)).unwrap()
+        };
+        let out = draw(mail);
+        let name = format!("{} {width} {login} {badges:?}", case["page"]);
+        let head = out.geometry.header;
+        let near = |got: (f32, f32), want: &[f32]| {
+            (got.0 - head.x - want[0]).abs() <= TOLERANCE
+                && (got.1 - head.y - want[1]).abs() <= TOLERANCE
+        };
+        let parts = &out.geometry.parts;
+        let via = parts.iter().find(|p| p.text == "via email").unwrap().rect;
+        let time = parts.iter().find(|p| p.role == Role::Time).unwrap().rect;
+        let want = numbers(&case["via"]);
+        if !near((via.x, via.y), &want)
+            || (via.w - want[2]).abs() > TOLERANCE
+            || !near((time.x, time.y), &numbers(&case["time"]))
+            || (head.h - numbers(&case["head"])[1]).abs() > TOLERANCE
+        {
+            failures.push(format!("{name}: {via:?} {time:?} {head:?}, GitHub {case}"));
+        }
+        let icons = icon_at(&out.list.items);
+        let found = match &case["icon"] {
+            Value::Null => icons.is_empty(),
+            icon => icons.iter().any(|&at| near(at, &numbers(icon))),
+        };
+        if !found {
+            failures.push(format!("{name}: icons {icons:?}, GitHub {}", case["icon"]));
+        }
+        let other = draw(quoted);
+        assert!(
+            other.geometry.parts.iter().all(|p| p.text != "via email"),
+            "{name}"
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

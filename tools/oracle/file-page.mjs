@@ -49,7 +49,7 @@ function measure() {
     const b = el.getBoundingClientRect();
     return [f(b.left - left), f(b.top - top), f(b.width), f(b.height)];
   };
-  const blocks = [...body.querySelectorAll("p,h1,h2:not(.sr-only),h3,h4,h5,h6,ul,ol,li,blockquote,hr,pre,div.highlight,table,details,summary,section")].map((el) => [el.tagName.toLowerCase(), ...rel(el.closest("pre") && el.closest(".highlight, .snippet-clipboard-content") || el)]);
+  const blocks = [...body.querySelectorAll("p,h1,h2:not(.sr-only),h3,h4,h5,h6,ul,ol,li,dl,dt,dd,blockquote,hr,pre,div.highlight,table,details,summary,section")].map((el) => [el.tagName.toLowerCase(), ...rel(el.closest("pre") && el.closest(".highlight, .snippet-clipboard-content") || el)]);
   const buttons = [...body.querySelectorAll("clipboard-copy")].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(rel);
   return { font: cs.fontSize, line: cs.lineHeight, width: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), blocks, buttons };
 }
@@ -76,7 +76,7 @@ const list = '<ul dir="auto">\n<li>One</li>\n<li>Two\n<ol dir="auto">\n<li>Three
 const own = Object.fromEntries([["list in a cell", `<table><tbody><tr><td>${list}</td><td>Beside</td></tr></tbody></table>`], ["emoji in a heading", emoji.replace("<p ", "<h1 ").replace("</p>", "</h1>")], ...Object.entries(CONTAINERS).flatMap(([key, put]) => [[`${key} snippet`, put(SNIPPET)], [`${key} highlight`, put(HIGHLIGHT)]])]);
 const cases = [
   ...readdirSync(`${FIXTURES}/markdown`).filter((n) => n.endsWith(".json")).sort().map((n) => n.slice(0, -".json".length)).filter((n) => !MATH.includes(n)).map((n) => [n, read(`${FIXTURES}/markdown/${n}.json`).bodyHtml]),
-  ...["file-headings", "code-blocks"].flatMap((name) => read(`${FIXTURES}/${name}.json`).cases.map((c) => [`${name}/${c.key}`, c.bodyHtml])),
+  ...["file-headings", "code-blocks", "definition-lists"].flatMap((name) => read(`${FIXTURES}/${name}.json`).cases.map((c) => [`${name}/${c.key}`, c.bodyHtml ?? c.html])),
   ...Object.entries(own),
 ];
 const browser = await launch();

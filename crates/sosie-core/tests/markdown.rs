@@ -2494,6 +2494,11 @@ fn the_tooltip_of_a_label_is_not_in_the_image() {
 }
 
 #[test]
+fn columns_with_code_are_as_wide_as_on_github() {
+    sits_where_github_draws_it("code-columns");
+}
+
+#[test]
 fn a_heading_with_an_emoji_is_as_high_as_on_github() {
     sits_where_github_draws_it("emoji-headings");
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ function run(shell, file, env, seen = {}) {
     for (const [text, notify] of Object.entries(seen)) {
       if (!stdout.includes(text)) continue;
       delete seen[text];
-      notify();
+      notify(child);
     }
   });
   child.stderr.setEncoding("utf8").on("data", (data) => (stderr += data));
@@ -259,6 +259,10 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
     await t.test(`${shell} leaves a working installation intact on release and publication errors`, async () => {
       const { bin, exe, install } = setup();
       success(await install());
+      const clean = readdirSync(bin);
+      const leftover = join(bin, ".sosie-update-4712");
+      mkdirSync(leftover);
+      writeFileSync(join(leftover, "original"), "only copy");
       const files = readdirSync(bin);
       async function rejected(expected, overrides) {
         requests.length = 0;
@@ -267,6 +271,7 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
         assert.deepEqual(requests, expected);
         assert.deepEqual(readFileSync(exe), oldExe);
         assert.deepEqual(readdirSync(bin), files);
+        assert.equal(readFileSync(join(leftover, "original"), "utf8"), "only copy");
         return result;
       }
       for (location of [undefined, "/other/tag/v9.10.0", "/releases/tag/v9.10.0-rc.1", `${origin}/tag/v9.10.0`]) {
@@ -301,11 +306,12 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
       location = `${releases}/tag/v${current}`;
       const { stderr } = await rejected([latest, sums(current), download(current)], { HOLD_EXE: exe });
       assert.match(stderr, inUse);
-      cachedArchive(bin);
+      assert.deepEqual(readFileSync(join(bin, ".sosie.zip")), assets.get(download(old)));
       requests.length = 0;
       success(await install());
       assert.deepEqual(requests, [latest, sums(current), download(current)]);
       assert.deepEqual(readFileSync(exe), newExe);
+      assert.deepEqual(readdirSync(bin), clean);
     });
 
     async function holding(mode, use, ...path) {
@@ -330,6 +336,85 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
         assert.deepEqual(readFileSync(exe), bytes);
         assert.deepEqual(readdirSync(bin).sort(), [".sosie.lock", ".sosie.zip", "sosie.exe"]);
       }
+    });
+
+    await t.test(`${shell} keeps the old pair after a kill during the wait and removes what the kill left`, async () => {
+      const { bin, exe, install } = setup();
+      success(await install());
+      const clean = readdirSync(bin);
+      location = `${releases}/tag/v${current}`;
+      await assert.rejects(holding("read", () => install({}, { [waiting]: (child) => child.kill() }), exe), /stopped by/);
+      assert.deepEqual(readFileSync(exe), oldExe);
+      assert.deepEqual(readFileSync(join(bin, ".sosie.zip")), assets.get(download(old)));
+      const left = readdirSync(bin).filter((name) => !clean.includes(name)).map((name) => name.replace(/[0-9a-f]{32}/, "<id>"));
+      assert.deepEqual(left.sort(), [".sosie-<id>.exe", ".sosie-<id>.old.zip", ".sosie-<id>.txt", ".sosie-<id>.zip"]);
+      success(await install());
+      assert.deepEqual(readFileSync(exe), newExe);
+      assert.deepEqual(readdirSync(bin), clean);
+    });
+
+    await t.test(`${shell} removes only the leftovers of a stopped run`, async () => {
+      const { home, bin, exe, install } = setup();
+      success(await install());
+      const clean = readdirSync(bin);
+      const id = "0123456789abcdef".repeat(2);
+      const target = join(home, "target");
+      const file = (...path) => {
+        mkdirSync(join(...path, ".."), { recursive: true });
+        writeFileSync(join(...path), "x");
+      };
+      file(target, "untouched");
+      const kept = [`.sosie-${id}.zip.bak`, `.sosie-${id.slice(1)}.zip`, `.sosie-${id.slice(1)}G.exe`, `.sosie-${id}.dll`, "sosie.exe~RFxyz.TMP", "sosie.exe~RF12.TMP.txt", ".sosie-update-12a", ".sosie-update-7", "notes.txt"];
+      for (const name of kept) file(bin, name);
+      for (const name of [".sosie-update-012", ".sosie-update-", `.sosie-${id.replace("0", "1")}.zip`]) {
+        file(bin, name, "untouched");
+        kept.push(name);
+      }
+      symlinkSync(target, join(bin, ".sosie-update-99"), "junction");
+      kept.push(".sosie-update-99");
+      for (const name of [`.sosie-${id}.zip`, `.sosie-${id}.old.zip`, `.sosie-${id}.exe`, `.sosie-${id}.txt`, "sosie.exe~RF2ef48.TMP"]) file(bin, name);
+      file(bin, ".sosie-update-4712", "latest", "sosie.exe");
+      file(bin, `.sosie-update-${process.pid}`, "original");
+      const open = `.sosie-${id.replace("0", "2")}.txt`;
+      file(bin, open);
+      file(bin, ".sosie-update-4716", "latest", "open");
+      const running = `.sosie-${id.replace("0", "3")}.exe`;
+      copyFileSync(exe, join(bin, running));
+      const program = spawn(join(bin, running), ["hold", "read", "unused", join(target, "untouched")], { stdio: ["pipe", "pipe", "inherit"] });
+      const closed = once(program, "close");
+      await once(program.stdout, "data");
+      const handles = [join(bin, open), join(bin, ".sosie-update-4716", "latest", "open")].map((path) => openSync(path));
+      try {
+        const stdout = success(await install());
+        assert.ok(!stdout.includes(".sosie-"), stdout);
+        assert.deepEqual(readdirSync(bin).sort(), [...clean, ...kept, open, ".sosie-update-4716", running].sort());
+      } finally {
+        handles.forEach((handle) => closeSync(handle));
+        program.stdin.end("\n");
+        await closed;
+      }
+      const plant = ({ pid }) => [1, pid, 99999].forEach((number) => file(bin, `.sosie-update-${number}`, "original"));
+      success(await install({}, { "starting installer": plant }));
+      assert.deepEqual(readdirSync(bin).sort(), [...clean, ...kept].sort());
+      assert.deepEqual(readdirSync(target), ["untouched"]);
+    });
+
+    await t.test(`${shell} removes the program it replaced while it ran`, async () => {
+      const { bin, exe, install, home } = setup();
+      success(await install());
+      const clean = readdirSync(bin);
+      writeFileSync(join(home, "file"), "x");
+      const program = spawn(exe, ["hold", "read", "unused", join(home, "file")], { stdio: ["pipe", "pipe", "inherit"] });
+      const closed = once(program, "close");
+      await once(program.stdout, "data");
+      location = `${releases}/tag/v${current}`;
+      success(await install());
+      const [left] = readdirSync(bin).filter((name) => !clean.includes(name));
+      assert.match(left, /^sosie\.exe~RF[0-9a-f]+\.TMP$/);
+      program.stdin.end("\n");
+      await closed;
+      success(await install());
+      assert.deepEqual(readdirSync(bin), clean);
     });
 
     await t.test(`${shell} waits while another program has the cached archive open`, async () => {
@@ -392,24 +477,28 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
 
     for (const next of [old, current]) {
       await t.test(`${shell} serializes ${old} then ${next} before checking latest`, async () => {
-        const { install, exe } = setup();
+        const { install, exe, bin } = setup();
         const blocked = Promise.withResolvers();
         const ready = Promise.withResolvers();
         hold = blocked.resolve;
         const first = install();
         const send = await Promise.race([blocked.promise, first.then((result) => assert.fail(result.stderr))]);
         hold = undefined;
+        writeFileSync(join(bin, `.sosie-${"a".repeat(32)}.txt`), "x");
+        const active = readdirSync(bin);
         location = `${releases}/tag/v${next}`;
         const second = install({}, { "starting installer": ready.resolve });
         try {
           await Promise.race([ready.promise, second.then((result) => assert.fail(result.stderr))]);
           await Promise.race([second, delay(500)]);
           assert.deepEqual(requests, [latest, sums(old), download(old)]);
+          assert.deepEqual(readdirSync(bin), active);
         } finally {
           send();
         }
         success(await first);
         success(await second);
+        assert.deepEqual(readdirSync(bin).sort(), [".sosie.lock", ".sosie.zip", "sosie.exe"]);
         assert.deepEqual(requests.splice(0), [latest, sums(old), download(old), latest, sums(next), ...(next === old ? [] : [download(next)])]);
         assert.deepEqual(readFileSync(exe), next === old ? oldExe : newExe);
         success(await install());

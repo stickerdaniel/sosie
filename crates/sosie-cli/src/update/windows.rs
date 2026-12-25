@@ -8,6 +8,7 @@ pub const EXE: &str = "sosie.exe";
 const BACKUP: &str = ".sosie.old.exe";
 const REPARSE_POINT: u32 = 0x400;
 const OPEN_REPARSE_POINT: u32 = 0x00200000;
+const DELETE_ON_CLOSE: u32 = 0x04000000;
 const FILE_SHARE_READ: u32 = 1;
 const FILE_SHARE_DELETE: u32 = 4;
 const GENERIC_READ: u32 = 0x80000000;
@@ -55,7 +56,59 @@ pub fn locked<T>(path: &Path, action: impl FnOnce() -> io::Result<T>) -> io::Res
         .map_err(|e| io::Error::other(format!("installer busy or lock unavailable: {e}")))?;
     identity(&lock)?;
     let _ = fs::remove_file(path.with_file_name(BACKUP));
-    action()
+    let done = action()?;
+    if let Some(dir) = path.parent() {
+        sweep(dir);
+    }
+    Ok(done)
+}
+
+fn numbered(name: &str) -> bool {
+    name.strip_prefix(".sosie-update-")
+        .and_then(|id| Some((id, id.parse::<u32>().ok()?)))
+        .is_some_and(|(id, number)| number.to_string() == id)
+}
+
+fn hex(text: &str) -> bool {
+    text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn stray(name: &str) -> bool {
+    let staged = name
+        .strip_prefix(".sosie-")
+        .and_then(|rest| rest.split_once('.'))
+        .is_some_and(|(id, end)| {
+            id.len() == 32 && hex(id) && matches!(end, "old.zip" | "zip" | "exe" | "txt")
+        });
+    let replaced = name
+        .strip_prefix("sosie.exe~RF")
+        .and_then(|rest| rest.strip_suffix(".TMP"))
+        .is_some_and(|id| (1..=16).contains(&id.len()) && hex(id));
+    staged || replaced
+}
+
+fn sweep(dir: &Path) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let (name, path) = (entry.file_name(), entry.path());
+        let (Some(name), Ok(meta)) = (name.to_str(), entry.metadata()) else {
+            continue;
+        };
+        if !valid(&meta) {
+            continue;
+        }
+        if meta.is_dir() && numbered(name) {
+            let aside = unused(dir);
+            if fs::rename(&path, &aside).is_ok() {
+                let _ = fs::remove_dir_all(&aside);
+            }
+        } else if meta.is_file() && stray(name) {
+            let _ = fs::OpenOptions::new()
+                .access_mode(DELETE)
+                .share_mode(0)
+                .custom_flags(OPEN_REPARSE_POINT | DELETE_ON_CLOSE)
+                .open(path);
+        }
+    }
 }
 
 pub fn in_use(error: &io::Error) -> bool {

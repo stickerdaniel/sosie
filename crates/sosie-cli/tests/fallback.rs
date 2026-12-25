@@ -415,7 +415,7 @@ fn unreviewed_attributes_and_right_to_left_text_are_red_in_every_report() {
         ("<p dir=\"foo\">text</p>", vec!["unknown-element: p[dir]"]),
         (
             "<p dir=\"auto\"><span dir=\"ltr\">&#x0661;</span>-&#x0662;</p>",
-            vec!["unknown-element: span in p"],
+            vec!["unknown-element: span[dir]"],
         ),
         (
             "<p><bdi>x</bdi></p>",

@@ -2398,6 +2398,11 @@ fn a_list_number_has_the_face_of_the_text_around_its_list() {
     assert_eq!(faces("<ol><li><strong>One</strong></li></ol>").len(), 2);
 }
 
+#[test]
+fn plain_spans_sit_where_github_draws_them() {
+    sits_where_github_draws_it("plain-spans");
+}
+
 fn cost_of_blocks(fonts: &Fonts, list: &str, block: &str) -> Duration {
     let html = format!("<{list}>{}</{list}>", block.repeat(20_000));
     let opts = Options {
@@ -2793,7 +2798,7 @@ fn a_closing_keyword_draws_the_same_with_and_without_its_tooltip() {
     assert!(warned(&tooltip).is_empty(), "{:?}", warned(&tooltip));
     assert_eq!(plain.list, tooltip.list);
     let unreviewed = render(r#"class="tooltipped""#);
-    assert_eq!(warned(&unreviewed), ["span in p"]);
+    assert_eq!(warned(&unreviewed), ["span.tooltipped"]);
 }
 
 #[test]

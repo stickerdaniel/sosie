@@ -1,6 +1,6 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use super::coverage;
+use super::{coverage, curve};
 use crate::color::Rgba;
 use crate::fonts::{Face, FaceId, Fonts, Synthetic};
 use skrifa::instance::{LocationRef, Size};
@@ -121,56 +121,34 @@ pub(crate) fn outline_path(face: &Face, style: Synthetic, glyph: u32, size: f32)
 }
 
 fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
-    let mut pen = Pen::new();
-    let drawn = draw(face, style, glyph, size, scale, &mut pen).and_then(|()| pen.finish());
-    if drawn.is_some() {
-        return drawn;
+    match contours(face, style, glyph, size, scale) {
+        Some(path) => curve::flatten(&path),
+        None if glyph == 0 => synthetic_notdef(&face.font_ref(), size),
+        None => None,
     }
-    if glyph == 0 {
-        return synthetic_notdef(&face.font_ref(), size);
-    }
-    None
 }
 
-fn draw(
-    face: &Face,
-    style: Synthetic,
-    glyph: u32,
-    size: f32,
-    scale: f32,
-    pen: &mut impl OutlinePen,
-) -> Option<()> {
-    let font = face.font_ref();
-    let glyph = font.outline_glyphs().get(skrifa::GlyphId::new(glyph))?;
-    let at = |size| DrawSettings::unhinted(Size::new(size), LocationRef::default());
+fn contours(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
+    let mut raw = Raw::default();
+    face.font_ref()
+        .outline_glyphs()
+        .get(skrifa::GlyphId::new(glyph))?
+        .draw(
+            DrawSettings::unhinted(Size::new(size), LocationRef::default()),
+            &mut raw,
+        )
+        .ok()?;
+    let mut path = raw.finish()?;
     let (width, slant) = (style.outline(size / scale), style.slant());
-    if width == 0.0 && slant == 0.0 {
-        return glyph.draw(at(size), pen).ok().map(|_| ());
+    if slant != 0.0 {
+        path = path.transform(Transform::from_row(1.0, 0.0, -slant, 1.0, 0.0, 0.0))?;
     }
-    let mut raw = Pen {
-        exact: true,
-        ..Pen::new()
-    };
-    glyph.draw(at(size), &mut raw).ok()?;
-    let local =
-        Transform::from_row(1.0, 0.0, -slant, 1.0, 0.0, 0.0).post_scale(1.0 / scale, 1.0 / scale);
-    let mut path = raw.finish()?.transform(local)?;
     if width > 0.0 {
-        path = embolden(&path, width, (MAX_SIZE * scale / size).min(1.0))?;
+        let local = path.transform(Transform::from_scale(1.0 / scale, 1.0 / scale))?;
+        path = embolden(&local, width, (MAX_SIZE * scale / size).min(1.0))?
+            .transform(Transform::from_scale(scale, scale))?;
     }
-    for segment in path
-        .transform(Transform::from_scale(scale, scale))?
-        .segments()
-    {
-        match segment {
-            PathSegment::MoveTo(p) => pen.move_to(p.x, -p.y),
-            PathSegment::LineTo(p) => pen.line_to(p.x, -p.y),
-            PathSegment::QuadTo(c, p) => pen.quad_to(c.x, -c.y, p.x, -p.y),
-            PathSegment::CubicTo(a, b, p) => pen.curve_to(a.x, -a.y, b.x, -b.y, p.x, -p.y),
-            PathSegment::Close => pen.close(),
-        }
-    }
-    Some(())
+    Some(path)
 }
 
 fn embolden(path: &Path, width: f32, resolution: f32) -> Option<Path> {
@@ -239,7 +217,9 @@ pub(crate) fn intercept(
         gap: (f64::MAX, f64::MIN),
     };
     let style = Synthetic::of(face);
-    draw(fonts.face(face)?, style, glyph, size, 1.0, &mut pen)?;
+    for segment in contours(fonts.face(face)?, style, glyph, size, 1.0)?.segments() {
+        pen.add(segment);
+    }
     let (left, right) = pen.gap;
     (left < right).then_some((left as f32, right as f32))
 }
@@ -317,20 +297,22 @@ fn unit_roots(coefficients: &[f64]) -> Vec<f64> {
     roots
 }
 
-impl OutlinePen for Gap {
-    fn move_to(&mut self, x: f32, y: f32) {
-        self.start = [f64::from(x), -f64::from(y)];
-        self.last = self.start;
+impl Gap {
+    fn add(&mut self, segment: PathSegment) {
+        let at = |p: Point| [f64::from(p.x), f64::from(p.y)];
+        match segment {
+            PathSegment::MoveTo(p) => {
+                self.start = at(p);
+                self.last = self.start;
+            }
+            PathSegment::LineTo(p) => self.line(at(p)),
+            PathSegment::QuadTo(c, p) => self.quad([self.last, at(c), at(p)]),
+            PathSegment::CubicTo(a, b, p) => self.cubic([self.last, at(a), at(b), at(p)]),
+            PathSegment::Close => self.line(self.start),
+        }
     }
-    fn line_to(&mut self, x: f32, y: f32) {
-        self.line([f64::from(x), -f64::from(y)]);
-    }
-    fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
-        let p = [
-            self.last,
-            [f64::from(cx), -f64::from(cy)],
-            [f64::from(x), -f64::from(y)],
-        ];
+
+    fn quad(&mut self, p: [[f64; 2]; 3]) {
         self.last = p[2];
         let at = |t: f64, k: usize| {
             let u = 1.0 - t;
@@ -345,13 +327,8 @@ impl OutlinePen for Gap {
                 .collect()
         });
     }
-    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        let p = [
-            self.last,
-            [f64::from(cx0), -f64::from(cy0)],
-            [f64::from(cx1), -f64::from(cy1)],
-            [f64::from(x), -f64::from(y)],
-        ];
+
+    fn cubic(&mut self, p: [[f64; 2]; 4]) {
         self.last = p[3];
         let at = |t: f64, k: usize| {
             let u = 1.0 - t;
@@ -370,9 +347,6 @@ impl OutlinePen for Gap {
                 .map(|t| at(t, 0))
                 .collect()
         });
-    }
-    fn close(&mut self) {
-        self.line(self.start);
     }
 }
 
@@ -406,169 +380,56 @@ fn synthetic_notdef(font: &skrifa::FontRef<'_>, size: f32) -> Option<Path> {
     pb.finish()
 }
 
-struct Pen {
-    p: PathBuilder,
+#[derive(Default)]
+struct Raw {
+    path: PathBuilder,
     open: bool,
-    any: bool,
-    exact: bool,
 }
 
-const SNAP_Y: f32 = 4.0;
-const FLATTEN_SHIFT_AA: i32 = 2;
-
-fn snap_y(y: f32) -> f32 {
-    (y * SNAP_Y + 0.5).floor() / SNAP_Y
-}
-
-fn fixed(v: f32) -> f32 {
-    (v * 64.0).round() / 64.0
-}
-
-fn quad_shift(dx: i32, dy: i32) -> i32 {
-    let (dx, dy) = (dx.abs(), dy.abs());
-    let dist = if dx > dy {
-        dx + (dy >> 1)
-    } else {
-        dy + (dx >> 1)
-    };
-    let dist = (dist + (1 << 4)) >> (3 + FLATTEN_SHIFT_AA);
-    (32 - (dist as u32).leading_zeros() as i32) >> 1
-}
-
-impl Pen {
-    fn new() -> Pen {
-        Pen {
-            p: PathBuilder::new(),
-            open: false,
-            any: false,
-            exact: false,
-        }
-    }
-
-    fn at(&self, x: f32, y: f32) -> (f32, f32) {
-        if self.exact {
-            (fixed(x), -fixed(y))
-        } else {
-            (x, snap_y(-y))
-        }
-    }
-
+impl Raw {
     fn finish(mut self) -> Option<Path> {
-        if self.open {
-            self.p.close();
-        }
-        if !self.any {
-            return None;
-        }
-        self.p.finish()
-    }
-
-    fn flat_quad(&mut self, p0: (f32, f32), p1: (f32, f32), p2: (f32, f32)) {
-        let fd = |v: f32| (v * 256.0).round() as i32;
-        let dx = (2 * fd(p1.0) - fd(p0.0) - fd(p2.0)) >> 2;
-        let dy = (2 * fd(p1.1) - fd(p0.1) - fd(p2.1)) >> 2;
-        let n = 1 << quad_shift(dx, dy).clamp(1, 6);
-        for i in 1..=n {
-            let t = i as f32 / n as f32;
-            let u = 1.0 - t;
-            self.p.line_to(
-                u * u * p0.0 + 2.0 * u * t * p1.0 + t * t * p2.0,
-                snap_y(u * u * p0.1 + 2.0 * u * t * p1.1 + t * t * p2.1),
-            );
-        }
+        self.close();
+        self.path.finish()
     }
 }
 
-impl OutlinePen for Pen {
+impl OutlinePen for Raw {
     fn move_to(&mut self, x: f32, y: f32) {
-        if self.open {
-            self.p.close();
-        }
-        let (x, y) = self.at(x, y);
-        self.p.move_to(x, y);
+        self.close();
+        self.path.move_to(x, -y);
         self.open = true;
-        self.any = true;
     }
     fn line_to(&mut self, x: f32, y: f32) {
-        let (x, y) = self.at(x, y);
-        self.p.line_to(x, y);
+        self.path.line_to(x, -y);
     }
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
-        if self.exact {
-            let ((cx, cy), (x, y)) = (self.at(cx, cy), self.at(x, y));
-            self.p.quad_to(cx, cy, x, y);
-            return;
-        }
-        let Some(p0) = self.p.last_point() else {
-            return;
-        };
-        let (x0, y0, x1, y1, x2, y2) = (p0.x, p0.y, cx, -cy, x, -y);
-        let den = y0 - 2.0 * y1 + y2;
-        let t = if den != 0.0 { (y0 - y1) / den } else { -1.0 };
-        if t > 0.0 && t < 1.0 {
-            let lerp = |a: f32, b: f32| a + (b - a) * t;
-            let (ax, ay) = (lerp(x0, x1), lerp(y0, y1));
-            let (bx, by) = (lerp(x1, x2), lerp(y1, y2));
-            let (mx, my) = (lerp(ax, bx), lerp(ay, by));
-            self.flat_quad((x0, y0), (ax, my), (mx, my));
-            self.flat_quad((mx, my), (bx, my), (x2, y2));
-        } else {
-            self.flat_quad((x0, y0), (x1, y1), (x2, y2));
-        }
+        self.path.quad_to(cx, -cy, x, -y);
     }
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        if self.exact {
-            let (a, b, p) = (self.at(cx0, cy0), self.at(cx1, cy1), self.at(x, y));
-            self.p.cubic_to(a.0, a.1, b.0, b.1, p.0, p.1);
-            return;
-        }
-        self.p.cubic_to(cx0, -cy0, cx1, -cy1, x, -y);
+        self.path.cubic_to(cx0, -cy0, cx1, -cy1, x, -y);
     }
     fn close(&mut self) {
-        self.p.close();
-        self.open = false;
-    }
-}
-
-#[derive(Default)]
-struct Corners {
-    points: Vec<(f32, f32)>,
-    contours: usize,
-    curved: bool,
-}
-
-impl Corners {
-    fn rect(mut self) -> Option<[f32; 4]> {
-        if self.points.len() == 5 && self.points[0] == self.points[4] {
-            self.points.pop();
+        if std::mem::take(&mut self.open) {
+            self.path.close();
         }
-        let &[a, b, c, d] = self.points.as_slice() else {
-            return None;
-        };
-        let upright = |a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32)| {
-            a.0 == b.0 && b.1 == c.1 && c.0 == d.0 && d.1 == a.1
-        };
-        let rect = [a.0.min(c.0), a.1.min(c.1), a.0.max(c.0), a.1.max(c.1)];
-        (self.contours == 1 && !self.curved && (upright(a, b, c, d) || upright(b, c, d, a)))
-            .then_some(rect)
     }
 }
 
-impl OutlinePen for Corners {
-    fn move_to(&mut self, x: f32, y: f32) {
-        self.contours += 1;
-        self.points.push((x, -y));
-    }
-    fn line_to(&mut self, x: f32, y: f32) {
-        self.points.push((x, -y));
-    }
-    fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
-        self.curved = true;
-    }
-    fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {
-        self.curved = true;
-    }
-    fn close(&mut self) {}
+fn upright_rect(path: &Path) -> Option<[f32; 4]> {
+    let lines = path
+        .segments()
+        .skip(1)
+        .all(|s| matches!(s, PathSegment::LineTo(_) | PathSegment::Close));
+    let (a, b, c, d) = match *path.points() {
+        [a, b, c, d] => (a, b, c, d),
+        [a, b, c, d, e] if a == e => (a, b, c, d),
+        _ => return None,
+    };
+    let upright = |a: Point, b: Point, c: Point, d: Point| {
+        a.x == b.x && b.y == c.y && c.x == d.x && d.y == a.y
+    };
+    (lines && (upright(a, b, c, d) || upright(b, c, d, a)))
+        .then(|| [a.x.min(c.x), a.y.min(c.y), a.x.max(c.x), a.y.max(c.y)])
 }
 
 fn rect_outline(
@@ -581,16 +442,8 @@ fn rect_outline(
     if style.slant() != 0.0 {
         return None;
     }
-    let mut corners = Corners::default();
-    face.font_ref()
-        .outline_glyphs()
-        .get(skrifa::GlyphId::new(glyph))?
-        .draw(
-            DrawSettings::unhinted(Size::new(size), LocationRef::default()),
-            &mut corners,
-        )
-        .ok()?;
-    let [l, t, r, b] = corners.rect()?;
+    let plain = Synthetic::of(0);
+    let [l, t, r, b] = upright_rect(&contours(face, plain, glyph, size, scale)?)?;
     let side = style.outline(size / scale) * scale / 2.0;
     Some([l - side, t - side, r + side, b + side])
 }

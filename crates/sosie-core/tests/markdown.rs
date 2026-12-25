@@ -2134,6 +2134,11 @@ fn aligned_images_sit_where_github_draws_them() {
 }
 
 #[test]
+fn text_directly_in_details_sits_where_github_draws_it() {
+    sits_where_github_draws_it("details-text");
+}
+
+#[test]
 fn keys_sit_where_github_draws_them() {
     sits_where_github_draws_it("keys");
 }

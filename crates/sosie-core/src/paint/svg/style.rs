@@ -483,16 +483,8 @@ fn paint(s: &str) -> Option<Paint> {
 }
 
 pub(super) const COLORS: [&str; 4] = ["color", "fill", "stop-color", "stroke"];
-const KEYWORDS: [&str; 8] = [
-    "context-fill",
-    "context-stroke",
-    "currentcolor",
-    "inherit",
-    "none",
-    "revert",
-    "revert-layer",
-    "unset",
-];
+const PAINTS: [&str; 3] = ["context-fill", "context-stroke", "none"];
+const KEYWORDS: [&str; 5] = ["currentcolor", "inherit", "revert", "revert-layer", "unset"];
 
 #[derive(PartialEq)]
 enum Support {
@@ -503,12 +495,17 @@ enum Support {
 
 fn support(prop: &str, value: &str) -> Support {
     let value = value.to_ascii_lowercase();
+    let paint = PAINTS.contains(&value.as_str()) || value.starts_with("url(");
+    if paint && matches!(prop, "color" | "stop-color") {
+        return Support::Invalid;
+    }
     let color = match value.strip_prefix("url(").and_then(|v| v.split_once(')')) {
         Some((_, fallback)) if fallback.trim().is_empty() => return Support::Drawn,
         Some((_, fallback)) => fallback.trim(),
         None => value.as_str(),
     };
-    if !COLORS.contains(&prop) || KEYWORDS.contains(&color) {
+    let keyword = KEYWORDS.contains(&color) || PAINTS.contains(&color);
+    if !COLORS.contains(&prop) || keyword {
         return Support::Drawn;
     }
     match color::read(color) {

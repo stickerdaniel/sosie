@@ -200,6 +200,14 @@ fn a_color_sosie_cannot_read_adds_a_warning() {
             r##"<rect width="20" height="20" style="fill:#1a7f37;fill:color(display-p3 1 0)"/>"##.to_string(),
             vec![],
         ),
+        (
+            r##"<linearGradient id="g"><stop stop-color="#1a7f37" style="stop-color:none"/></linearGradient><rect width="20" height="20" fill="url(#g)"/>"##.to_string(),
+            vec![],
+        ),
+        (
+            r##"<g color="#1a7f37" style="color:url(#g)"><rect width="20" height="20" fill="currentColor"/></g>"##.to_string(),
+            vec![],
+        ),
     ] {
         let (elements, pixels) = unread(&fonts, &body);
         assert_eq!(elements, warnings, "{body}");

@@ -18,9 +18,9 @@ use crate::paint::{
     Bitmap, ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
-    layout_with_text_nodes, Advances, BoxAlign, Direction, Inline, InlineBackground, InlineBox,
-    LayoutError, Offset, OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout, TextStyle,
-    WhiteSpace, WordBreak,
+    layout_with_text_nodes, Advances, BoxAlign, BoxLabel, Direction, Inline, InlineBackground,
+    InlineBox, LayoutError, Offset, OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout,
+    TextStyle, WhiteSpace, WordBreak,
 };
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
@@ -176,24 +176,34 @@ pub(crate) fn line_boxes(laid: &TextLayout, x: f32) -> Vec<LineBox> {
                 .segments
                 .iter()
                 .partition(|s| laid.generated.binary_search(&s.inline).is_ok());
+            let labeled = |b: &PlacedBox| laid.labels.iter().find(|k| k.inline == b.inline);
             let start = l.range.start;
-            let text: String = laid
-                .line_text(l)
-                .char_indices()
-                .map(|(i, c)| (start + i, c))
-                .filter(|&(i, _)| !l.boxes.iter().any(|b| b.at == i))
-                .filter(|(i, _)| !generated.iter().any(|s| (s.start..s.end).contains(i)))
-                .map(|(_, c)| c)
-                .collect();
-            let extent = |segments: &[&Segment]| {
+            let mut text = String::new();
+            for (i, c) in laid.line_text(l).char_indices() {
+                let i = start + i;
+                if let Some(b) = l.boxes.iter().find(|b| b.at == i) {
+                    text.extend(labeled(b).map(|k| k.text.as_str()));
+                } else if !generated.iter().any(|s| (s.start..s.end).contains(&i)) {
+                    text.push(c);
+                }
+            }
+            let framed = |inset: f32| {
+                let boxes = l.boxes.iter();
+                boxes.filter_map(move |b| {
+                    let inset = inset * labeled(b)?.inset;
+                    Some((b.x + inset, b.x + b.width - inset))
+                })
+            };
+            let extent = |segments: &[&Segment], inset: f32| {
+                let segments = segments.iter().map(|s| (s.x0, s.x1));
                 segments
-                    .iter()
-                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), s| {
-                        (a.min(s.x0), b.max(s.x1))
+                    .chain(framed(inset))
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), (x0, x1)| {
+                        (a.min(x0), b.max(x1))
                     })
             };
-            let (left, right) = extent(&authored);
-            let (outer_left, outer_right) = extent(&generated);
+            let (left, right) = extent(&authored, 1.0);
+            let (outer_left, outer_right) = extent(&generated, 0.0);
             let hidden = (left - outer_left).max(0.0) + (outer_right - right).max(0.0);
             LineBox {
                 text,
@@ -510,7 +520,16 @@ struct Para {
     checks: Vec<(usize, bool)>,
     images: Vec<Picture>,
     states: Vec<StateIcon>,
+    keys: Vec<Key>,
     generated: Vec<usize>,
+}
+
+struct Key {
+    at: usize,
+    para: Para,
+    ctx: Ctx,
+    natural: (TextLayout, f32),
+    least: f32,
 }
 
 impl Para {
@@ -973,6 +992,13 @@ const ALERT_ICON: f32 = 16.0;
 const ALERT_ICON_GAP: f32 = 8.0;
 const OCTICON_BOX: f32 = 16.0;
 const STATE_ICON_GAP: f32 = 4.0;
+
+const KEY_SIZE: f32 = 11.0;
+const KEY_LINE: f32 = 10.0;
+const KEY_PADDING: f32 = 4.0;
+const KEY_BORDER: f32 = 1.0;
+const KEY_RADIUS: f32 = 6.0;
+const KEY_DEPTH: usize = 2;
 
 const COPY_BUTTON: [f32; 2] = [34.0, 35.0];
 const COPY_BUTTON_MARGIN: f32 = 8.0;
@@ -3397,6 +3423,7 @@ impl<'a> Engine<'a> {
                     -floor64(SUP_TOP * c.size)
                 };
             }
+            "kbd" if self.key(id, ctx, para) => return,
             "input" if self.surface != Surface::Issue && self.is_checkbox(id) => {
                 self.record(id, Dispatch::Drawn);
                 let side = rules::TASK_NATIVE_CHECKBOX * self.scale;
@@ -3481,17 +3508,144 @@ impl<'a> Engine<'a> {
         if reference {
             self.generated("[", &c, para);
         }
+        self.phrase(id, &c, para);
+        if reference {
+            self.generated("]", &c, para);
+        }
+    }
+
+    fn phrase(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) {
         for &k in self.tree.children(id) {
             if self.is_block(k) {
                 self.flatten(k, WarningCode::UnsupportedElement);
                 let t = self.tree.text_content(k);
-                self.text(&t, &c, para);
+                self.text(&t, ctx, para);
             } else {
-                self.inline(k, &c, para);
+                self.inline(k, ctx, para);
             }
         }
-        if reference {
-            self.generated("]", &c, para);
+    }
+
+    fn key(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> bool {
+        let around = std::iter::successors(self.tree.parent(id), |&p| self.tree.parent(p));
+        if around.filter(|&p| self.tree.name(p) == Some("kbd")).count() >= KEY_DEPTH {
+            return false;
+        }
+        let inside = Ctx {
+            font: Font::Mono,
+            size: KEY_SIZE * self.scale,
+            line_height: LineHeight::Px(KEY_LINE * self.scale),
+            weight: 400,
+            italic: false,
+            color: self.pal.fg,
+            background: None,
+            decorations: Decorations::default(),
+            offset: Offset::default(),
+            avail: (ctx.avail - 2.0 * self.key_inset()).max(0.0),
+            ..ctx.clone()
+        };
+        let mut label = Para::default();
+        self.phrase(id, &inside, &mut label);
+        let Ok((least, width)) = self.para_widths(&label, &inside) else {
+            return false;
+        };
+        let Ok(natural) = self.lay(&label, &inside, width, OverflowWrap::Normal) else {
+            return false;
+        };
+        self.record(id, Dispatch::Drawn);
+        para.keys.push(Key {
+            at: para.inlines.len(),
+            para: label,
+            ctx: inside,
+            natural: (natural, width),
+            least,
+        });
+        para.inlines.push(Inline::Box(InlineBox {
+            align: BoxAlign::Middle,
+            rise: self.half_x(ctx),
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            offset: ctx.offset,
+        });
+        true
+    }
+
+    fn key_inset(&self) -> f32 {
+        (KEY_PADDING + KEY_BORDER) * self.scale
+    }
+
+    fn key_label<'k>(
+        &self,
+        key: &'k Key,
+        room: f32,
+        wrap: OverflowWrap,
+    ) -> Result<(Cow<'k, TextLayout>, f32), MarkdownError> {
+        let (natural, width) = &key.natural;
+        let room = match wrap {
+            OverflowWrap::Normal => room.max(key.least),
+            OverflowWrap::Anywhere => room.max(0.0),
+        };
+        if *width <= room {
+            return Ok((Cow::Borrowed(natural), *width));
+        }
+        let laid = self.lay(&key.para, &key.ctx, room, wrap)?;
+        Ok((Cow::Owned(laid), room))
+    }
+
+    fn paint_key(&mut self, key: &Key, b: &PlacedBox, x: f32, y: f32) {
+        let frame = self.snapped(Rect {
+            x,
+            y,
+            w: b.width,
+            h: b.height,
+        });
+        let line = (KEY_BORDER * self.scale).floor().max(1.0);
+        let radius = KEY_RADIUS * self.scale;
+        let outer = Shape {
+            rect: frame,
+            radii: Radii::all(radius),
+        };
+        let inner = Shape {
+            rect: Rect {
+                x: frame.x + line,
+                y: frame.y + line,
+                w: frame.w - 2.0 * line,
+                h: frame.h - 2.0 * line,
+            },
+            radii: Radii::all(radius - line),
+        };
+        let (background, color) = (self.pal.bg_muted, self.pal.heading_border);
+        self.items.extend([
+            Item::Fill {
+                shape: outer,
+                color: background,
+            },
+            Item::Fill {
+                shape: inner,
+                color,
+            },
+            Item::ClippedFill {
+                shape: Shape {
+                    rect: Rect {
+                        y: inner.rect.y - line,
+                        ..inner.rect
+                    },
+                    ..inner
+                },
+                clip: inner,
+                color: background,
+            },
+            Item::Border {
+                shape: outer,
+                width: line,
+                color,
+            },
+        ]);
+        let inset = self.key_inset();
+        if let Ok((label, _)) = self.key_label(key, b.width - 2.0 * inset, OverflowWrap::Anywhere) {
+            self.paint(&label, &key.para, x + inset, y + inset);
         }
     }
 
@@ -4019,9 +4173,26 @@ impl<'a> Engine<'a> {
                 inlines.to_mut()[picture.at] = Inline::Box(b);
             }
         }
+        let inset = self.key_inset();
+        for key in &para.keys {
+            let Inline::Box(mut b) = inlines[key.at] else {
+                continue;
+            };
+            let (label, room) = self.key_label(key, width - 2.0 * inset, wrap)?;
+            (b.width, b.height) = (room + 2.0 * inset, label.height + 2.0 * inset);
+            inlines.to_mut()[key.at] = Inline::Box(b);
+        }
         let mut laid =
             layout_with_text_nodes(self.fonts, &p, &inlines, &para.text_before_empty_code)?;
         laid.generated.clone_from(&para.generated);
+        laid.labels.extend(para.keys.iter().map(|key| {
+            let lines = line_boxes(&key.natural.0, 0.0);
+            BoxLabel {
+                inline: key.at,
+                inset,
+                text: lines.into_iter().map(|l| l.text).collect(),
+            }
+        }));
         Ok(laid)
     }
 
@@ -4136,6 +4307,10 @@ impl<'a> Engine<'a> {
                         clip: shape,
                         bitmap,
                     });
+                    continue;
+                }
+                if let Some(key) = para.keys.iter().find(|k| k.at == b.inline) {
+                    self.paint_key(key, &b, x + b.x, y + b.y);
                     continue;
                 }
                 if let Some(icon) = para.states.iter().find(|s| s.at == b.inline) {

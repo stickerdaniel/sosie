@@ -141,6 +141,7 @@ const TASK_FLOW: &[&str] = &[
 ];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
+    "kbd",
     "p",
     "li",
     "li.task-list-item",
@@ -167,6 +168,7 @@ const INLINE: &[&str] = &[
     REFERENCE,
 ];
 const BREAK: &[&str] = &[
+    "kbd",
     ROOT,
     "p",
     "li",
@@ -237,6 +239,32 @@ const SCRIPT_PARENTS: &[&str] = &[
     "strike",
     "a",
     "a.data-footnote-backref",
+    "summary",
+    "sub",
+    "sup",
+];
+const KEY_PARENTS: &[&str] = &[
+    ROOT,
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "del",
+    "s",
+    "strike",
+    "a",
+    "kbd",
     "summary",
     "sub",
     "sup",
@@ -635,6 +663,7 @@ const REGISTRY: &[Entry] = &[
         "code",
         Drawn,
         &[
+            "kbd",
             "p",
             "li",
             "li.task-list-item",
@@ -666,6 +695,7 @@ const REGISTRY: &[Entry] = &[
         "a",
         Drawn,
         &[
+            "kbd",
             ROOT,
             "p",
             "li",
@@ -786,7 +816,7 @@ const REGISTRY: &[Entry] = &[
         ("id", Value::Text),
         ("aria-label", Value::Text),
     ]),
-    Entry::new("kbd", UNSUPPORTED, PHRASE),
+    Entry::new("kbd", Drawn, KEY_PARENTS),
     Entry::new("math-renderer.js-inline-math", UNSUPPORTED, &["p"]).attrs(&[
         ("data-run-id", Value::Text),
         ("style", Value::Style(&[("display", &["inline-block"])])),

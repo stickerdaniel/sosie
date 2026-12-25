@@ -14,14 +14,14 @@ use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{
     render_markdown, Dispatch, Impact, Instant, MarkdownError, Surface, WarningCode,
 };
-use sosie_core::{rasterize, Family, Fonts, Item, LimitError, Limits, Rgba, Theme};
+use sosie_core::{rasterize, FaceId, Family, Fonts, Item, LimitError, Limits, Rgba, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 116;
-const FALLBACK_FIXTURES: usize = 8;
+const PARITY_FIXTURES: usize = 117;
+const FALLBACK_FIXTURES: usize = 7;
 const CHECKBOX_PAINT: f64 = 0.05;
 const MIN_CHECKBOXES: usize = 200;
 const EMOJI_PAINT: f64 = 0.0;
@@ -202,7 +202,7 @@ fn normalize(s: &str) -> String {
 }
 
 #[test]
-fn fixture_suites_hold_116_parity_and_8_fallback_bodies() {
+fn fixture_suites_hold_117_parity_and_7_fallback_bodies() {
     let all = fixtures();
     assert_eq!(
         all.iter().filter(|f| f.suite == "parity").count(),
@@ -2092,6 +2092,8 @@ struct PlacedPage {
     numbers: Vec<Colored>,
     #[serde(default)]
     times: Vec<String>,
+    #[serde(default)]
+    keys: Vec<Rect>,
 }
 
 #[derive(Deserialize)]
@@ -2129,6 +2131,76 @@ fn list_references_sit_where_github_draws_them() {
 #[test]
 fn aligned_images_sit_where_github_draws_them() {
     sits_where_github_draws_it("aligned-images");
+}
+
+#[test]
+fn keys_sit_where_github_draws_them() {
+    sits_where_github_draws_it("keys");
+}
+
+#[test]
+fn a_key_in_bold_text_keeps_its_regular_weight() {
+    let fonts = all_fonts();
+    let faces = |html: &str| -> BTreeSet<FaceId> {
+        let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+        let faces = out.list.items.iter().filter_map(|item| match item {
+            Item::Glyphs { face, .. } => Some(*face),
+            _ => None,
+        });
+        faces.collect()
+    };
+    let plain = faces("<p><kbd>Enter</kbd></p>");
+    assert_eq!(faces("<p><strong><kbd>Enter</kbd></strong></p>"), plain);
+    assert_ne!(faces("<p><kbd><strong>Enter</strong></kbd></p>"), plain);
+}
+
+#[test]
+fn a_key_has_githubs_colors() {
+    let fonts = all_fonts();
+    let body = r#"<p dir="auto">Press <kbd>Ctrl</kbd></p>"#;
+    for (theme, page, line, fill) in [
+        (
+            Theme::Light,
+            [255, 255, 255],
+            [220, 226, 232],
+            [246, 248, 250],
+        ),
+        (Theme::Dark, [13, 17, 23], [49, 56, 64], [21, 27, 35]),
+    ] {
+        let out = render_markdown(&fonts, body, &Options::new(324.0, theme)).unwrap();
+        let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).expect("rasterize");
+        let column = |x: u32, rows: std::ops::Range<u32>| -> Vec<&[u8]> {
+            let at = |y| ((y * pm.width + x) * 4) as usize;
+            rows.map(|y| &pm.rgba[at(y)..at(y) + 3]).collect()
+        };
+        assert_eq!(column(94, 1..5), [page, line, line, fill], "{theme:?}");
+        assert_eq!(
+            column(94, 37..43),
+            [fill, line, line, line, line, page],
+            "{theme:?}"
+        );
+        let edge = [77, 78, 79, 80].map(|x| column(x, 22..23)[0]);
+        assert_eq!(edge, [page, line, line, fill], "{theme:?}");
+    }
+}
+
+#[test]
+fn a_key_in_a_key_in_a_key_draws_its_text_and_warns() {
+    let fonts = all_fonts();
+    let nested = |depth: usize| {
+        let body = format!(
+            "<p>{}x{}</p>",
+            "<kbd>".repeat(depth),
+            "</kbd>".repeat(depth)
+        );
+        let out = render_markdown(&fonts, &body, &Options::new(324.0, Theme::Light)).unwrap();
+        let frames = |item: &&Item| matches!(item, Item::Border { .. });
+        (
+            out.list.items.iter().filter(frames).count(),
+            warned(&out).len(),
+        )
+    };
+    assert_eq!([1, 2, 3, 60].map(nested), [(1, 0), (2, 0), (2, 1), (2, 1)]);
 }
 
 #[test]
@@ -2257,6 +2329,27 @@ fn sits_where_github_draws_it(file: &str) {
                         script.font_size
                     );
                 }
+            }
+            let frames: Vec<sosie_core::Rect> = out
+                .list
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Border { shape, .. } => Some(shape.rect),
+                    _ => None,
+                })
+                .collect();
+            for key in &page.keys {
+                let row = |y: f32| (y + page.page_y + 0.5).floor() - lift;
+                let (left, top) = (key.x.round(), row(key.y));
+                let (right, bottom) = ((key.x + key.w).round(), row(key.y + key.h));
+                let drawn = frames.iter().any(|f| {
+                    near(f.x, left)
+                        && near(f.y, top)
+                        && near(f.x + f.w, right)
+                        && near(f.y + f.h, bottom)
+                });
+                assert!(drawn, "{at}: no key at {key:?} in {frames:?}");
             }
             for icon in &page.icons {
                 let (left, top) = (icon.x.round(), (icon.y + page.page_y + 0.5).floor() - lift);
@@ -2597,11 +2690,11 @@ fn unsupported_elements_inside_pre_and_flattened_blocks_warn() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);
     for body in [
-        "<pre><code><kbd>x</kbd></code></pre>",
-        "<p><strong><div><kbd>x</kbd></div></strong></p>",
+        "<pre><code><samp>x</samp></code></pre>",
+        "<p><strong><div><samp>x</samp></div></strong></p>",
     ] {
         let out = render_markdown(&fonts, body, &opts).unwrap();
-        assert!(warned(&out).contains(&"kbd"), "{body}: {:?}", warned(&out));
+        assert!(warned(&out).contains(&"samp"), "{body}: {:?}", warned(&out));
     }
 }
 
@@ -3583,7 +3676,7 @@ fn content_in_a_closed_panel_is_no_loss() {
     let fonts = all_fonts();
     let panel = |open: &str| {
         format!(
-            r#"<details{open}><summary>Keys</summary><p dir="auto">Press <kbd>Ctrl</kbd> <a href="https://example.com/a.png"><img src="https://example.com/a.png" alt="a"></a></p></details>"#
+            r#"<details{open}><summary>Keys</summary><p dir="auto">Press <samp>Ctrl</samp> <a href="https://example.com/a.png"><img src="https://example.com/a.png" alt="a"></a></p></details>"#
         )
     };
     let lost = |html: &str| -> BTreeSet<(WarningCode, String)> {
@@ -3600,7 +3693,7 @@ fn content_in_a_closed_panel_is_no_loss() {
     assert_eq!(
         lost(&panel(r#" open="""#)),
         BTreeSet::from([
-            (WarningCode::UnsupportedElement, "kbd".to_string()),
+            (WarningCode::UnsupportedElement, "samp".to_string()),
             (WarningCode::MissingMedia, "img".to_string()),
         ])
     );

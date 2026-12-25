@@ -184,6 +184,14 @@ pub struct TextLayout {
     pub lines: Vec<Line>,
     pub height: f32,
     pub generated: Vec<usize>,
+    pub labels: Vec<BoxLabel>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoxLabel {
+    pub inline: usize,
+    pub inset: f32,
+    pub text: String,
 }
 
 impl Line {
@@ -1925,5 +1933,6 @@ pub(crate) fn layout_with_text_nodes(
         lines,
         height: top,
         generated: Vec::new(),
+        labels: Vec::new(),
     })
 }

@@ -423,6 +423,7 @@ const OCTICON: &[(&str, Value)] = &[
 const BLOB: &str = "div.js-suggested-changes-blob";
 const PERMALINK: &str = "div.Box";
 pub(crate) const DOT: &str = "span.circle";
+pub(crate) const LABEL: &str = "a.IssueLabel";
 
 use Expect::{Consumed, Drawn};
 const UNSUPPORTED: Expect = Expect::Fallback(WarningCode::UnsupportedElement);
@@ -433,6 +434,7 @@ const PERCENT: &str = "<percent>";
 const RATIO: &str = "<ratio>";
 const TEXT_ALIGN: (&str, Value) = ("align", Value::Word(&["left", "center", "right", "middle"]));
 const COLOR: &str = "<color>";
+const NUMBER: &str = "<number>";
 const IMAGE: &[(&str, Value)] = &[
     ("alt", Value::Text),
     ("src", Value::Url),
@@ -909,6 +911,35 @@ const REGISTRY: &[Entry] = &[
             ("data-permission-text", Value::Text),
             ("data-url", Value::Url),
         ]),
+    Entry::new(LABEL, Drawn, INLINE)
+        .classes(&["Label--inline", "hx_IssueLabel"])
+        .attrs(&[
+            ("href", Value::Url),
+            ("id", Value::Text),
+            ("data-name", Value::Text),
+            ("data-view-component", Value::Exact(&["true"])),
+            (
+                "style",
+                Value::Style(&[
+                    ("--label-r", &[NUMBER]),
+                    ("--label-g", &[NUMBER]),
+                    ("--label-b", &[NUMBER]),
+                    ("--label-h", &[NUMBER]),
+                    ("--label-s", &[NUMBER]),
+                    ("--label-l", &[NUMBER]),
+                ]),
+            ),
+        ]),
+    Entry::new("tool-tip", Consumed, INLINE)
+        .classes(&["position-absolute", "sr-only"])
+        .attrs(&[
+            ("id", Value::Text),
+            ("for", Value::Text),
+            ("popover", Value::Exact(&["manual"])),
+            ("data-direction", Value::Text),
+            ("data-type", Value::Text),
+            ("data-view-component", Value::Exact(&["true"])),
+        ]),
     Entry::new("a.commit-link", Drawn, INLINE).attrs(&[
         ("href", Value::Url),
         ("data-hovercard-type", Value::Exact(&["commit"])),
@@ -1112,6 +1143,10 @@ pub(crate) fn css_length(v: &str) -> Option<Length> {
     px.or_else(|| number("%").map(Length::Percent))
 }
 
+fn is_number(v: &str) -> bool {
+    v.parse::<f32>().is_ok_and(f32::is_finite)
+}
+
 fn is_px(v: &str) -> bool {
     matches!(css_length(v), Some(Length::Px(_)))
 }
@@ -1188,7 +1223,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                             || (values.contains(&PX) && is_px(v))
                             || (values.contains(&PERCENT) && is_percent(v))
                             || (values.contains(&RATIO) && ratio(v).is_some())
-                            || (values.contains(&COLOR) && css_color(v).is_some()))
+                            || (values.contains(&COLOR) && css_color(v).is_some())
+                            || (values.contains(&NUMBER) && is_number(v)))
                 })
             };
             if let Some((p, _)) = every_declaration(raw).find(|(p, v)| !reviewed(p, v)) {
@@ -1209,6 +1245,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                         format!("{p}:{RATIO}")
                     } else if css_color(v).is_some() {
                         format!("{p}:{COLOR}")
+                    } else if is_number(v) {
+                        format!("{p}:{NUMBER}")
                     } else {
                         format!("{p}:{v}")
                     }

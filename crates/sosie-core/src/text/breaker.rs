@@ -635,7 +635,10 @@ impl<'b, 'a> Breaker<'b, 'a> {
 
     fn can_break_after_item(&self, ii: usize) -> bool {
         let it = self.items[ii];
-        self.breakable(it.b) || it.kind == Kind::Text && self.p.g.get(it.b).is_some_and(|g| g.atom)
+        let next = self.p.g.get(it.b);
+        self.breakable(it.b)
+            || it.kind == Kind::Text
+                && next.is_some_and(|g| g.atom && !self.p.styles[g.span].breaks_like_letter())
     }
 
     fn break_text(&mut self, ri: usize, avail: f32, avail_h: f32, exact: bool) -> bool {
@@ -886,8 +889,14 @@ impl<'b, 'a> Breaker<'b, 'a> {
         let ri = self.add(ii, it.b);
         let w = self.rel(it.a, it.b);
         self.res[ri].w = w;
-        let glued = self.p.styles[it.span].atom.is_some_and(|(_, b)| b.glued);
-        self.res[ri].cba = self.auto_wrap && !glued;
+        let st = &self.p.styles[it.span];
+        let glued = st.atom.is_some_and(|(_, b)| b.glued);
+        let breaks = if st.breaks_like_letter() {
+            self.breakable(it.b)
+        } else {
+            !glued
+        };
+        self.res[ri].cba = self.auto_wrap && breaks;
         self.res[ri].lb = true;
         self.position += w;
         self.leading = false;

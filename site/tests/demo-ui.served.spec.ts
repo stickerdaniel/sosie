@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
 import { CLIP_HINT, ERROR_COPY, fallbackCopy, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
-import { expect, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
+import { expect, RENDERED, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
 
 const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
@@ -44,6 +44,8 @@ const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
 const notFound = (t: Trace): Exchange => ({ ...t.exchanges[0]!, status: 404, headers: {}, body: { text: '{"message":"Not Found"}' } });
 const requested: string[] = [];
 const authorized: string[] = [];
+
+test.describe.configure({ timeout: 2 * RENDERED.timeout });
 
 test.beforeEach(async ({ page }) => {
   requested.length = 0;
@@ -116,6 +118,8 @@ const probe = (page: Page): Promise<Probe> =>
     scripts: document.scripts.length,
   }));
 
+const heldImages = (page: Page, count: number) => expect.poll(async () => (await probe(page)).held, RENDERED).toBe(count);
+
 const ready = (page: Page) => expect(page.getByRole("button", { name: "Render", exact: true })).toBeEnabled();
 
 async function open(page: Page, mock: Mock, { query = "", now = COMMENT.now, width = 390 as 390 | 1011 } = {}): Promise<void> {
@@ -137,7 +141,7 @@ async function enter(page: Page, link: string, how: "Enter" | "Render" = "Enter"
 }
 
 async function png(page: Page): Promise<string> {
-  await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download PNG" }).click();
   return page.evaluate(async (url) => {
@@ -195,7 +199,6 @@ test("T0: the page is styled and hydrated, and Enter sets the status", async ({ 
 test.describe("T1", () => {
   for (const [index, chip] of CHIPS.entries()) {
     test(`the ${chip.label} chip shows its locked PNG, and Download gives the same bytes`, async ({ page, mock }) => {
-      test.setTimeout(60_000);
       const t = trace(CHIP_TRACES[index]!);
       await page.setViewportSize({ width: 390, height: 810 });
       await open(page, mock, { now: t.now });
@@ -283,11 +286,11 @@ test.describe("T1", () => {
     expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
     const sent = mock.requests.length;
     await page.getByRole("radio", { name: "Dark" }).click();
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+    await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-390-dark.png"]);
     await page.getByRole("radio", { name: "Wide" }).click();
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-1011-dark.png"]);
+    await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-1011-dark.png"]);
     await page.getByRole("radio", { name: "Light" }).click();
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-1011-light.png"]);
+    await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-1011-light.png"]);
     expect(mock.requests).toHaveLength(sent);
   });
 });
@@ -334,7 +337,6 @@ test.describe("T2", () => {
   });
 
   test("markup and a hostile login from GitHub stay text", async ({ page, mock }) => {
-    test.setTimeout(60_000);
     const login = `a<b>"c'&`;
     const exchanges = edited(EMOJI, 0, (body) => {
       body.user = { ...(body.user as object), login };
@@ -351,7 +353,7 @@ test.describe("T2", () => {
     mock.handle(sequence(exchanges));
     await enter(page, linkOf(EMOJI));
     const text = page.locator("[data-demo-text]");
-    await expect(text).toContainText("<b>x</b>", { timeout: 30_000 });
+    await expect(text).toContainText("<b>x</b>", RENDERED);
     await expect(text).toContainText(login);
     expect(await text.evaluate((node) => [...node.childNodes].every((child) => child.nodeType === Node.TEXT_NODE))).toBe(true);
     expect((await probe(page)).scripts).toBe(scripts);
@@ -363,13 +365,12 @@ test.describe("T2", () => {
 test.describe("T3", () => {
   for (const name of ["reply", "review-26", "review-comment-reservation", "review-outgrows", "review-page-100"]) {
     test(`the ${name} error shows its copy`, async ({ page, mock }) => {
-      test.setTimeout(60_000);
       const t = trace(name);
       await open(page, mock, { now: t.now });
       mock.handle(answering(t));
       await enter(page, linkOf(t));
       const code = JSON.parse(t.expected).code as string;
-      await expect(alert(page)).toContainText(ERROR_COPY[code]!, { timeout: 30_000 });
+      await expect(alert(page)).toContainText(ERROR_COPY[code]!, RENDERED);
     });
   }
 
@@ -485,7 +486,7 @@ test.describe("T3", () => {
     mock.handle(sequence(COMMENT.exchanges));
     await enter(page, linkOf(COMMENT));
     const image = page.locator('[data-reveal="done"] [data-demo-image]');
-    await expect(image).toBeVisible({ timeout: 30_000 });
+    await expect(image).toBeVisible(RENDERED);
     await page.evaluate(() => {
       window.shakes = 0;
       document.addEventListener("animationstart", (event) => (window.shakes += event.animationName.includes("shake") ? 1 : 0));
@@ -512,7 +513,7 @@ test.describe("T3", () => {
     mock.handle(sequence(COMMENT.exchanges));
     await enter(page, linkOf(COMMENT));
     const image = page.locator('[data-reveal="done"] [data-demo-image]');
-    await expect(image).toBeVisible({ timeout: 30_000 });
+    await expect(image).toBeVisible(RENDERED);
     mock.handle(sequence([quota(COMMENT.now / 1000 + 60)]));
     await enter(page, linkOf(COMMENT));
     await expect(limitNotice(page)).toContainText("The limit resets in 1 minute.");
@@ -537,7 +538,7 @@ test.describe("T3", () => {
     mock.handle(answering(EMOJI));
     await enter(page, linkOf(EMOJI));
     const retry = page.getByRole("button", { name: "Try again", exact: true });
-    await expect(retry).toBeVisible({ timeout: 30_000 });
+    await expect(retry).toBeVisible(RENDERED);
     mock.handle(sequence([quota(EMOJI.now / 1000 + 1380)]));
     await enter(page, linkOf(COMMENT));
     await expect(limitNotice(page)).toBeVisible();
@@ -562,7 +563,7 @@ test.describe("T3", () => {
     mock.handle(sequence(COMMENT.exchanges));
     await enter(page, linkOf(COMMENT));
     const image = page.locator("[data-demo-image]");
-    await expect(image).toBeVisible({ timeout: 30_000 });
+    await expect(image).toBeVisible(RENDERED);
     const src = await image.getAttribute("src");
     mock.handle(sequence([notFound(COMMENT)]));
     await enter(page, linkOf(COMMENT));
@@ -578,13 +579,13 @@ test.describe("T3", () => {
       mock.handle(sequence(COMMENT.exchanges));
       await enter(page, linkOf(COMMENT));
       const image = page.locator('[data-reveal="done"] [data-demo-image]');
-      await expect(image).toBeVisible({ timeout: 30_000 });
+      await expect(image).toBeVisible(RENDERED);
       const src = await image.getAttribute("src");
       if (kind === "failed") mock.handle(sequence([notFound(trace("pull-comment"))]));
       await enter(page, kind === "failed" ? linkOf(trace("pull-comment")) : "not a link");
       await expect(alert(page)).toBeVisible();
       await page.getByRole("radio", { name: "Dark" }).click();
-      await expect(page.locator("[data-demo-frame]")).toHaveAttribute("data-render-theme", "dark", { timeout: 30_000 });
+      await expect(page.locator("[data-demo-frame]")).toHaveAttribute("data-render-theme", "dark", RENDERED);
       await expect(image).not.toHaveAttribute("src", src!);
     });
   }
@@ -595,7 +596,7 @@ test.describe("T3", () => {
     mock.handle(answering(EMOJI));
     await enter(page, linkOf(EMOJI));
     const fallback = page.locator('[data-demo-banner="fallback"]');
-    await expect(fallback).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), { timeout: 30_000 });
+    await expect(fallback).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), RENDERED);
     const pull = trace("pull-comment");
     mock.handle(sequence([notFound(pull)]));
     await enter(page, linkOf(pull));
@@ -608,7 +609,7 @@ test.describe("T3", () => {
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(alert(page)).toHaveCount(0);
     await expect.poll(() => mock.requests.length).toBeGreaterThan(sent);
-    await expect(fallback).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), { timeout: 30_000 });
+    await expect(fallback).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), RENDERED);
     expect(mock.mismatches).toEqual([]);
   });
 
@@ -617,7 +618,7 @@ test.describe("T3", () => {
     mock.fail(EMOJI_PACK);
     mock.handle(answering(EMOJI));
     await enter(page, linkOf(EMOJI));
-    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible(RENDERED);
     for (const name of ["Dark", "Light", "Narrow", "Wide"]) await expect(page.getByRole("radio", { name, exact: true })).toBeDisabled();
   });
 
@@ -625,7 +626,7 @@ test.describe("T3", () => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
     await enter(page, linkOf(COMMENT));
-    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
     await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText([WARNING_COPY["missing-media"]!]);
   });
 
@@ -640,7 +641,7 @@ test.describe("T3", () => {
       await open(page, mock, { now: t.now });
       mock.handle(answering(t));
       await enter(page, linkOf(t));
-      await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible(RENDERED);
       const notice = signInNotice(page);
       await expect(notice).toHaveRole("status");
       await expect(notice).toContainText(text);
@@ -655,7 +656,7 @@ test.describe("T3", () => {
       await open(page, mock, { now: t.now });
       mock.handle(answering(t));
       await enter(page, linkOf(t));
-      await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText(unsupported, { timeout: 30_000 });
+      await expect(page.locator('[data-demo-banner="warnings"] li')).toHaveText(unsupported, RENDERED);
       await expect(signInNotice(page)).toHaveCount(0);
     });
   }
@@ -665,7 +666,7 @@ test.describe("T3", () => {
     await open(page, mock, { now: review.now });
     mock.handle(answering(review));
     await enter(page, linkOf(review));
-    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible(RENDERED);
     const full = page.getByRole("button", { name: "Open full size" });
     for (const action of [signInNotice(page).getByRole("button", { name: "Sign in", exact: true }), full, page.getByRole("link", { name: "Download PNG" })]) {
       await expect(action).toHaveCSS("cursor", "pointer");
@@ -679,7 +680,7 @@ test.describe("T3", () => {
     mock.fail(EMOJI_PACK);
     mock.handle(answering(EMOJI));
     await enter(page, linkOf(EMOJI));
-    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-demo-banner="fallback"]')).toBeVisible(RENDERED);
     await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCSS("cursor", "pointer");
     await expect(page.locator('a[download][aria-disabled="true"]')).toHaveCSS("cursor", "default");
   });
@@ -688,7 +689,7 @@ test.describe("T3", () => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML.replaceAll(LONG, "x".repeat(40))))));
     await enter(page, linkOf(COMMENT));
-    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible(RENDERED);
     await expect(page.locator('[data-demo-banner="warnings"]')).toHaveCount(0);
   });
 
@@ -696,12 +697,12 @@ test.describe("T3", () => {
     await open(page, mock);
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = CODE_HTML))));
     await enter(page, linkOf(COMMENT));
-    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
     const items = page.locator('[data-demo-banner="warnings"] li');
     await expect(items).toHaveText([`${WARNING_COPY["overflow-clipped"]} ${CLIP_HINT}`]);
     const narrow = await page.locator("[data-demo-image]").evaluate((img: HTMLImageElement) => img.naturalWidth);
     await page.getByRole("radio", { name: "Wide" }).click();
-    await expect.poll(() => page.locator('[data-reveal="done"] [data-demo-image]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(narrow);
+    await expect.poll(() => page.locator('[data-reveal="done"] [data-demo-image]').evaluate((img: HTMLImageElement) => img.naturalWidth), RENDERED).toBeGreaterThan(narrow);
     await expect(items).toHaveText([WARNING_COPY["overflow-clipped"]!]);
   });
 
@@ -723,7 +724,6 @@ test.describe("T3", () => {
 
 test.describe("T4", () => {
   test("a chip supersedes a job that waits for the module", async ({ page, mock }) => {
-    test.setTimeout(60_000);
     const module = mock.hold(ASSETS.wasm.url, { firstBytes: 65_536 });
     await open(page, mock);
     await module.reached;
@@ -737,7 +737,6 @@ test.describe("T4", () => {
   });
 
   test("the dot field stays without interim text while the link field shows pack progress, until a chip supersedes the job", async ({ page, mock }) => {
-    test.setTimeout(60_000);
     const held = 8 * MiB;
     const total = ASSETS.packs["NotoColorEmoji.ttf"].bytes;
     const pack = mock.hold(EMOJI_PACK, { firstBytes: held });
@@ -767,13 +766,13 @@ test.describe("T5", () => {
     mock.handle(answering(COMMENT));
     await page.clock.setFixedTime(COMMENT.now);
     await page.goto(`${mock.demo}/?ref=x&url=${encodeURIComponent(linkOf(COMMENT))}#top`);
-    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
     expect(mock.requests).toHaveLength(COMMENT.exchanges.length);
     const length = await page.evaluate(() => history.length);
     const pull = trace("pull-comment");
     mock.handle(answering(pull));
     await page.getByRole("button", { name: "Pull request comment", exact: true }).click();
-    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
     expect(mock.requests).toHaveLength(COMMENT.exchanges.length + pull.exchanges.length);
     await expect.poll(() => page.url()).toContain(`url=${encodeURIComponent(CHIPS[1].link)}`);
     expect(new URL(page.url()).searchParams.get("ref")).toBe("x");
@@ -808,7 +807,7 @@ test.describe("T5", () => {
     const links = await page.evaluate(() => window.probe.links);
     mock.handle(answering(COMMENT));
     await page.reload({ waitUntil: "load" });
-    await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
     links.push(...(await page.evaluate(() => window.probe.links)));
     expect(links).toEqual([linkOf(COMMENT)]);
     expect([...requested, ...mock.requests.map((request) => request.url)].filter((url) => url.includes(marker))).toEqual([]);
@@ -829,7 +828,7 @@ test.describe("T5", () => {
 
     await page.getByRole("radio", { name: "Dark" }).click();
     const dark = LOCK["issue-comment-390-dark.png"];
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(dark);
+    await expect.poll(() => png(page), RENDERED).toBe(dark);
     expect(mock.requests).toHaveLength(sent);
 
     mock.handle(sequence(edited(COMMENT, 0, (body) => {
@@ -884,7 +883,6 @@ test.describe("T5", () => {
 });
 
 test("the link field carries the progress line and the loaded amount until the reveal ends", async ({ page, mock }) => {
-  test.setTimeout(60_000);
   const held = 4 * MiB;
   const module = mock.hold(ASSETS.wasm.url, { firstBytes: held });
   await open(page, mock);
@@ -910,7 +908,7 @@ test("the link field carries the progress line and the loaded amount until the r
   expect(amountBox.x + amountBox.width).toBeGreaterThan(renderBox.x - 16);
   await expect(page.locator("[data-demo-frame] [data-demo-banner]")).toHaveCount(0);
   module.release();
-  await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible(RENDERED);
   await expect(line).toHaveCount(0);
   await expect(field).not.toContainText(" MB");
   await expect(page.getByRole("button", { name: "Render", exact: true })).toBeEnabled();
@@ -937,17 +935,17 @@ test.describe("T6", () => {
         await expect(page.locator("[data-demo-strip]")).toContainText(/ of [\d.]+ MB/);
         await scan("module");
         module.release();
-        await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('[data-reveal="done"] [data-demo-image]')).toBeVisible(RENDERED);
         await scan("image");
         mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
         await enter(page, linkOf(COMMENT));
-        await expect(page.locator('[data-demo-banner="warnings"]')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('[data-demo-banner="warnings"]')).toBeVisible(RENDERED);
         await expect(page.locator('[data-reveal="done"]')).toBeVisible();
         await scan("warnings");
         mock.fail(EMOJI_PACK);
         mock.handle(answering(EMOJI));
         await enter(page, linkOf(EMOJI));
-        await expect(page.locator('[data-demo-banner="fallback"]')).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), { timeout: 30_000 });
+        await expect(page.locator('[data-demo-banner="fallback"]')).toContainText(fallbackCopy({ file: "NotoColorEmoji.ttf", reason: "pack-failed" }), RENDERED);
         await scan("fallback");
         const pack = mock.hold(EMOJI_PACK, { firstBytes: 4096 });
         mock.handle(answering(EMOJI));
@@ -956,8 +954,8 @@ test.describe("T6", () => {
         await expect(page.locator('[data-reveal="loading"]')).toBeVisible();
         await scan("pack");
         pack.release();
-        await expect(page.locator('[data-demo-banner="fallback"]')).toHaveCount(0, { timeout: 30_000 });
-        await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('[data-demo-banner="fallback"]')).toHaveCount(0, RENDERED);
+        await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
         mock.handle(sequence([{ ...COMMENT.exchanges[0]!, status: 403, headers: { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": String(EMOJI.now / 1000 + 600) }, body: { text: "{}" } }]));
         await enter(page, linkOf(COMMENT));
         await expect(alert(page)).toContainText("The limit resets in 10 minutes.");
@@ -1020,7 +1018,7 @@ test("a long review scrolls inside the frame while the download stays in place",
   expect(await size()).toEqual(stableSize);
   module.release();
 
-  await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download PNG" })).toBeVisible(RENDERED);
   expect(await size()).toEqual(stableSize);
   const preview = page.getByRole("region", { name: "Image preview" });
   await preview.focus();
@@ -1044,7 +1042,7 @@ test("the full-size image of a wide review fits the dialog width at 1280 px", as
   await open(page, mock, { now: review.now, width: 1011 });
   mock.handle(answering(review));
   await enter(page, linkOf(review));
-  await expect(page.locator("[data-demo-image]")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-demo-image]")).toBeVisible(RENDERED);
   await page.getByRole("button", { name: "Open full size" }).click();
   const full = page.getByRole("dialog", { name: "Full-size image" });
   await expect(full).toBeVisible();
@@ -1052,7 +1050,6 @@ test("the full-size image of a wide review fits the dialog width at 1280 px", as
 });
 
 test("T8: the status region reads each stage once with the module held until Enter", async ({ page, mock }) => {
-  test.setTimeout(60_000);
   const module = mock.hold(ASSETS.wasm.url, { firstBytes: 65_536 });
   await open(page, mock);
   await module.reached;
@@ -1091,7 +1088,6 @@ test.describe("T9", () => {
   }
 
   test("case a: a new submit supersedes the oversized answer", async ({ page, mock }) => {
-    test.setTimeout(60_000);
     await open(page, mock);
     const answer = await oversized(page, mock);
     await page.waitForTimeout(3_000);
@@ -1101,7 +1097,6 @@ test.describe("T9", () => {
   });
 
   test("case b: the driver ends the oversized answer at its bound", async ({ page, mock }) => {
-    test.setTimeout(60_000);
     await open(page, mock);
     const answer = await oversized(page, mock);
     await expect(alert(page)).toHaveText(new RegExp(`(${ERROR_COPY["fetch-timeout"]}|${ERROR_COPY["response-too-large"]})\\s*$`), { timeout: 20_000 });
@@ -1117,14 +1112,13 @@ test.describe("T12", () => {
   const releaseLast = (page: Page) => page.evaluate(() => window.probe.gate.held.pop()?.());
 
   test("a held decode of a superseded submit publishes nothing and revokes its URL", async ({ page, mock }) => {
-    test.setTimeout(60_000);
     await open(page, mock);
     await hold(page, true);
     mock.handle(sequence([...COMMENT.exchanges, ...trace("pull-comment").exchanges]));
     await enter(page, linkOf(COMMENT));
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     await page.getByRole("button", { name: "Pull request comment", exact: true }).click();
-    await expect.poll(async () => (await probe(page)).held).toBe(2);
+    await heldImages(page, 2);
     await page.evaluate(() => window.probe.gate.held.shift()?.());
     await page.waitForTimeout(300);
     await expect(page.locator("[data-demo-image]")).toHaveCount(0);
@@ -1137,16 +1131,15 @@ test.describe("T12", () => {
   });
 
   test("a held first redraw changes nothing after a second redraw shows", async ({ page, mock }) => {
-    test.setTimeout(60_000);
     await open(page, mock);
     mock.handle(answering(COMMENT));
     await enter(page, linkOf(COMMENT));
     await png(page);
     await hold(page, true);
     await page.getByRole("radio", { name: "Dark" }).click();
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     await page.getByRole("radio", { name: "Light" }).click();
-    await expect.poll(async () => (await probe(page)).held).toBe(2);
+    await heldImages(page, 2);
     expect((await probe(page)).live.length).toBeLessThanOrEqual(2);
     await releaseLast(page);
     await hold(page, false);
@@ -1161,7 +1154,7 @@ test.describe("T12", () => {
     await hold(page, true);
     mock.handle(answering(COMMENT));
     await enter(page, linkOf(COMMENT));
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     await awayAndBack(page);
     const marks = await page.evaluate(() => performance.getEntriesByName("sosie-image").length);
     const status = (await probe(page)).status.length;
@@ -1289,8 +1282,8 @@ test("the toolbar follows the viewport before a render and the shown image after
   await enter(page, linkOf(COMMENT));
   expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
   await page.getByRole("switch", { name: "Dark theme" }).click();
-  await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on");
-  await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+  await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on", RENDERED);
+  await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-390-dark.png"]);
 });
 
 test.describe("page theme", () => {
@@ -1329,18 +1322,18 @@ test.describe("page theme", () => {
     expect(await png(page)).toBe(LOCK["issue-comment-390-light.png"]);
     const sent = mock.requests.length;
     await page.emulateMedia({ colorScheme: "dark" });
-    await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on");
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+    await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("data-state", "on", RENDERED);
+    await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-390-dark.png"]);
     await page.getByRole("radio", { name: "Light" }).click();
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
+    await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-390-light.png"]);
     await page.getByRole("radio", { name: "Dark" }).click();
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-dark.png"]);
+    await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-390-dark.png"]);
     const address = page.url();
     await page.goto("about:blank");
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(address, { waitUntil: "load" });
     await expect(page.getByRole("radio", { name: "Light" })).toHaveAttribute("data-state", "on");
-    await expect.poll(() => png(page), { timeout: 30_000 }).toBe(LOCK["issue-comment-390-light.png"]);
+    await expect.poll(() => png(page), RENDERED).toBe(LOCK["issue-comment-390-light.png"]);
     expect(await shown(page)).toEqual(["light page, light comment"]);
     expect(mock.requests).toHaveLength(sent);
   });
@@ -1355,7 +1348,7 @@ test.describe("page theme", () => {
     await expect.poll(() => mock.requests.length).toBe(1);
     await header(page).click();
     answer();
-    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, { timeout: 30_000 });
+    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, RENDERED);
     expect(await shown(page)).toEqual(["dark page, dark comment"]);
     expect(mock.requests).toHaveLength(COMMENT.exchanges.length);
   });
@@ -1364,10 +1357,10 @@ test.describe("page theme", () => {
     await page.goto(`${mock.demo}/`, { waitUntil: "load" });
     mock.handle(answering(COMMENT));
     await enter(page, linkOf(COMMENT));
-    await expect(shownImage(page)).toHaveAttribute("alt", /light theme/, { timeout: 30_000 });
+    await expect(shownImage(page)).toHaveAttribute("alt", /light theme/, RENDERED);
     await page.evaluate(() => (window.probe.gate.holding = true));
     await header(page).click();
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     await header(page).click();
     await release(page);
     await page.waitForTimeout(500);
@@ -1379,14 +1372,14 @@ test.describe("page theme", () => {
     await page.goto(`${mock.demo}/`, { waitUntil: "load" });
     mock.handle(answering(COMMENT));
     await enter(page, linkOf(COMMENT));
-    await expect(shownImage(page)).toHaveAttribute("alt", /light theme/, { timeout: 30_000 });
+    await expect(shownImage(page)).toHaveAttribute("alt", /light theme/, RENDERED);
     const sent = mock.requests.length;
     await page.evaluate(() => sessionStorage.setItem("hold-decode", "yes"));
     await page.reload({ waitUntil: "load" });
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     await header(page).click();
     await release(page);
-    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, { timeout: 30_000 });
+    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, RENDERED);
     expect(await shown(page)).toEqual(["dark page, dark comment"]);
     expect(mock.requests).toHaveLength(sent);
   });
@@ -1407,7 +1400,7 @@ test.describe("page theme", () => {
     await holder.goto(`${mock.demo}/`, { waitUntil: "load" });
     mock.handle(answering(COMMENT));
     await enter(holder, linkOf(COMMENT));
-    await expect(shownImage(holder)).toHaveAttribute("alt", /light theme/, { timeout: 30_000 });
+    await expect(shownImage(holder)).toHaveAttribute("alt", /light theme/, RENDERED);
     await holder.evaluate((key) => new Promise<void>((resolve, reject) => {
       const request = indexedDB.open("sosie-demo", 1);
       request.onerror = () => reject(request.error);
@@ -1431,11 +1424,11 @@ test.describe("page theme", () => {
     const sent = mock.requests.length;
     mock.handle(answering(COMMENT));
     await enter(page, linkOf(COMMENT));
-    await expect.poll(() => page.evaluate(() => (window as unknown as { cacheWrites: { count: number } }).cacheWrites.count)).toBe(1);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { cacheWrites: { count: number } }).cacheWrites.count), RENDERED).toBe(1);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
     await holder.evaluate(() => (window as unknown as { releaseCache: () => void }).releaseCache());
-    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, { timeout: 30_000 });
+    await expect(shownImage(page)).toHaveAttribute("alt", /dark theme/, RENDERED);
     expect(await shown(page)).toEqual(["dark page, dark comment"]);
     expect(mock.requests.length - sent).toBe(COMMENT.exchanges.length);
   });
@@ -1449,7 +1442,7 @@ test("the controls share one row at 390 px and the action labels expand with roo
   const image = page.getByRole("img", { name: "Comment drawn by sosie in GitHub's light theme", exact: true });
   const download = page.getByRole("link", { name: "Download PNG" });
   const full = page.getByRole("button", { name: "Open full size" });
-  await expect(image).toBeVisible({ timeout: 30_000 });
+  await expect(image).toBeVisible(RENDERED);
   await expect(full).toBeVisible();
   await expect(full).toHaveText("", { useInnerText: true });
   await expect(download).toHaveText("PNG", { useInnerText: true });
@@ -1697,7 +1690,7 @@ test.describe("reveal", () => {
     await page.evaluate(() => (window.probe.gate.holding = true));
     mock.handle(answering(LINE));
     await enter(page, link);
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     await expect(page.locator('[data-reveal="loading"]')).toBeVisible();
     return width(page, "[data-reveal]");
   }
@@ -1745,10 +1738,10 @@ test.describe("reveal", () => {
     await release(page);
     expect(encoded).toBe(await width(page, "[data-demo-image]"));
     await page.getByRole("radio", { name: "Narrow" }).click();
-    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636);
+    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636, RENDERED);
     await page.addInitScript(() => (window.probe.gate.holding = true));
     await page.reload();
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     const cached = await width(page, "[data-reveal]");
     await release(page);
     expect(cached).toBe(await width(page, "[data-demo-image]"));
@@ -1773,7 +1766,7 @@ test.describe("reveal", () => {
       watcher.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
     });
     await release(page);
-    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636);
+    await expect(page.locator("[data-demo-image]")).toHaveJSProperty("naturalWidth", 636, RENDERED);
     const switched = await frames(page);
     expect(switched.filter((frame) => frame.overflow || frame.stretch > 0.01)).toEqual([]);
     expect(await width(page, "[data-demo-image]")).toBe(318);
@@ -1804,7 +1797,7 @@ test.describe("reveal", () => {
     await page.evaluate(() => (window.probe.gate.holding = true));
     mock.handle(answering(description));
     await enter(page, linkOf(description));
-    await expect.poll(async () => (await probe(page)).held).toBe(1);
+    await heldImages(page, 1);
     const corner = page.locator('[data-reveal="loading"] .placeholder').evaluate((node) => getComputedStyle(node).borderTopLeftRadius);
     expect(await corner).toBe("0px");
   });
@@ -1814,7 +1807,7 @@ test.describe("reveal", () => {
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = IMAGE_HTML))));
     await enter(page, linkOf(COMMENT));
     const warning = page.locator('[data-demo-banner="warnings"]');
-    await expect(warning).toBeVisible({ timeout: 30_000 });
+    await expect(warning).toBeVisible(RENDERED);
     await expect.poll(async () => (await frames(page)).at(-1)?.warned).toBe(true);
     const list = (await frames(page)).filter((frame) => frame.phase !== "loading");
     expect(phases(list)).toEqual(["sizing", "revealed", "done"]);
@@ -1832,7 +1825,7 @@ test.describe("reveal", () => {
     mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${paragraphs}${IMAGE_HTML}<p><var>x</var></p>`))));
     await enter(page, linkOf(COMMENT));
     const items = page.locator('[data-demo-banner="warnings"] li');
-    await expect(items).toHaveCount(2, { timeout: 30_000 });
+    await expect(items).toHaveCount(2, RENDERED);
     const preview = page.getByRole("region", { name: "Image preview" });
     await page.locator("[data-demo-frame]").evaluate((frame) => frame.scrollIntoView({ block: "center" }));
     const page0 = await page.evaluate(() => scrollY);

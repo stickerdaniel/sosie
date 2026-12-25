@@ -12,6 +12,8 @@ import { headersFor, siteHeaders, typeOf, TYPES } from "./headers.ts";
 
 const MiB = 1 << 20;
 
+export const RENDERED = { timeout: 30_000 };
+
 export const HOSTS = ["api.github.com:443", "avatars.githubusercontent.com:443"];
 export const EXPOSE = { "access-control-allow-origin": "*", "access-control-expose-headers": "X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After" };
 

@@ -2494,6 +2494,11 @@ fn the_tooltip_of_a_label_is_not_in_the_image() {
 }
 
 #[test]
+fn a_mention_stays_on_one_line_like_on_github() {
+    sits_where_github_draws_it("mention-lines");
+}
+
+#[test]
 fn inserted_text_sits_where_github_draws_it() {
     sits_where_github_draws_it("inserted-text");
 }

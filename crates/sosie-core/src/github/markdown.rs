@@ -3785,6 +3785,7 @@ impl<'a> Engine<'a> {
                 if self.tree.has_class(id, "user-mention") {
                     c.color = ctx.color;
                     c.weight = rules::MENTION_WEIGHT;
+                    c.ws = WhiteSpace::NoWrap;
                 }
                 if self.tree.has_class(id, "commit-link") {
                     c.weight = 400;

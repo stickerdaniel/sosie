@@ -116,7 +116,7 @@ fn a_linked_image_directly_inside_a_panel_is_visible_only_when_open() {
 }
 
 #[test]
-fn a_broken_image_draws_the_icon_unless_it_has_a_size_attribute() {
+fn a_broken_image_draws_the_icon_unless_it_has_a_size() {
     let fonts = all_fonts();
     let f = fixture("f04-image");
     let corrupt = with(&f, |_| {
@@ -135,14 +135,20 @@ fn a_broken_image_draws_the_icon_unless_it_has_a_size_attribute() {
         assert_eq!((icon[0].width, icon[0].height), (32, 32));
         assert_eq!(texts(&out), ["An image: octocat"]);
 
-        let sized = Fixture {
-            body_html: f.body_html.replace("<img ", "<img width=\"40\" "),
-            media: f.media.clone(),
-        };
-        let out = render(&fonts, &sized, Theme::Light, media);
-        assert!(missing(&out), "{:?}", out.report.warnings);
-        assert!(drawn(&out).is_empty());
-        assert_eq!(texts(&out), ["An image: octocat"]);
+        for (from, to) in [
+            ("<img ", "<img width=\"40\" "),
+            ("max-width: 100%;", "width: 40px; max-width: 100%;"),
+        ] {
+            let sized = Fixture {
+                body_html: f.body_html.replace(from, to),
+                media: f.media.clone(),
+            };
+            assert_ne!(sized.body_html, f.body_html);
+            let out = render(&fonts, &sized, Theme::Light, media.clone());
+            assert!(missing(&out), "{:?}", out.report.warnings);
+            assert!(drawn(&out).is_empty());
+            assert_eq!(texts(&out), ["An image: octocat"]);
+        }
     }
 }
 

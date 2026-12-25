@@ -3877,9 +3877,8 @@ impl<'a> Engine<'a> {
             .and_then(|v| v.trim().parse::<f32>().ok())
             .map(|v| v * self.scale);
         let (nw, nh) = natural.size(avail);
-        let ratio = decl("aspect-ratio")
-            .and_then(markup::ratio)
-            .or(natural.ratio);
+        let declared = decl("aspect-ratio").and_then(markup::ratio);
+        let ratio = declared.or(natural.ratio);
         let scaled = |length: f32, to: f64, from: f64| {
             ((f64::from(length) * to / from * 64.0).floor() / 64.0) as f32
         };
@@ -3890,7 +3889,7 @@ impl<'a> Engine<'a> {
             _ => None,
         };
         let height = match self.dimension(id, "height") {
-            Some(Length::Px(v)) if decl("height") != Some("auto") => Some(v * self.scale),
+            Some(Length::Px(v)) => Some(v * self.scale),
             _ => None,
         };
         let picture = self.parent_name(id) == Some("picture");
@@ -3911,7 +3910,11 @@ impl<'a> Engine<'a> {
                     };
                     (w, h)
                 }
-                _ => (nw * self.scale, nh * self.scale),
+                _ => {
+                    let w = nw * self.scale;
+                    let tall = |(across, down)| scaled(w, down, across);
+                    (w, declared.map_or(nh * self.scale, tall))
+                }
             },
         };
         if self.shrinks(id) && w > avail {
@@ -3933,7 +3936,11 @@ impl<'a> Engine<'a> {
     }
 
     fn dimension(&self, id: NodeId, name: &str) -> Option<Length> {
-        self.tree.attr(id, name).and_then(markup::length)
+        let style = markup::declarations(self.tree.attr(id, "style").unwrap_or_default());
+        match style.iter().find(|(prop, _)| prop == name) {
+            Some((_, value)) => markup::css_length(value),
+            None => self.tree.attr(id, name).and_then(markup::length),
+        }
     }
 
     fn is_share(&self, img: NodeId) -> bool {
@@ -3948,7 +3955,8 @@ impl<'a> Engine<'a> {
     }
 
     fn broken(&self, id: NodeId) -> Shown {
-        if self.tree.attr(id, "width").is_some() || self.tree.attr(id, "height").is_some() {
+        let sized = |name| self.tree.attr(id, name).is_some() || self.dimension(id, name).is_some();
+        if sized("width") || sized("height") {
             Shown::Absent
         } else {
             Shown::Broken

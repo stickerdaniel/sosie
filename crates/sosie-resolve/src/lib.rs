@@ -10,7 +10,7 @@ pub mod url;
 
 pub use media::{redacted, with_media, MEDIA_HOSTS};
 use model::{object, strict, Author, CommentSurface, Cost, Html, MarkdownSurface, Note, Origin};
-pub use model::{ModelError, PageKind, Resolved};
+pub use model::{BodyPage, ModelError, PageKind, Resolved};
 pub use review::{LineComment, ReviewCommentSpec, ReviewSpec, SubjectType};
 use serde::Deserialize;
 use serde_json::Value;

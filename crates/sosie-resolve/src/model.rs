@@ -24,6 +24,23 @@ pub enum PageKind {
     Pull,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BodyPage {
+    Issue,
+    Pull,
+    File,
+}
+
+impl From<PageKind> for BodyPage {
+    fn from(page: PageKind) -> BodyPage {
+        match page {
+            PageKind::Issue => BodyPage::Issue,
+            PageKind::Pull => BodyPage::Pull,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Html {
@@ -189,7 +206,7 @@ pub(crate) fn image_bytes(key: &str, image: &Image, first: bool) -> usize {
 #[serde(deny_unknown_fields)]
 pub struct MarkdownSurface {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page: Option<PageKind>,
+    pub page: Option<BodyPage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub now: Option<String>,
     pub body: Html,

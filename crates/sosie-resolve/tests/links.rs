@@ -4,8 +4,8 @@ use sosie_core::github::{render_comment, Comment, Instant, Options, Origin as Co
 use sosie_core::{rasterize, Fonts, Limits, Pack, Rect, Theme};
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Origin};
 use sosie_resolve::{
-    draw, resolve, resolve_url, Accept, Answer, Fetch, FetchError, Item, Method, NoCache, PageKind,
-    Rate, Repo, Request, ResolveError, Resolved, Response, Spec, Target,
+    draw, resolve, resolve_url, Accept, Answer, BodyPage, Fetch, FetchError, Item, Method, NoCache,
+    PageKind, Rate, Repo, Request, ResolveError, Resolved, Response, Spec, Target,
 };
 use std::num::NonZeroU64;
 
@@ -207,9 +207,9 @@ fn a_description_link_resolves_to_the_posted_body_in_one_call() {
             panic!("not markdown")
         };
         let want = if page == "pull" {
-            PageKind::Pull
+            BodyPage::Pull
         } else {
-            PageKind::Issue
+            BodyPage::Issue
         };
         assert_eq!(kind, Some(want), "{n}");
         assert_eq!(

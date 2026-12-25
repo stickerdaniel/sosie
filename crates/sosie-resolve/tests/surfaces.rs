@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use sosie_core::github::{render_markdown, Options, Origin as CoreOrigin, Surface};
 use sosie_core::{Fonts, Theme};
 use sosie_resolve::model::{Html, MarkdownSurface, Origin};
-use sosie_resolve::{draw, PageKind, Resolved};
+use sosie_resolve::{draw, BodyPage, Resolved};
 
 mod common;
 use common::recorded::read;
@@ -24,8 +24,9 @@ fn a_resolved_body_draws_the_task_list_of_its_page_like_the_direct_render() {
     };
     let mut lists = Vec::new();
     for (page, surface) in [
-        (Some(PageKind::Issue), Surface::Issue),
-        (Some(PageKind::Pull), Surface::PullRequestDescription),
+        (Some(BodyPage::Issue), Surface::Issue),
+        (Some(BodyPage::Pull), Surface::PullRequestDescription),
+        (Some(BodyPage::File), Surface::File),
         (None, Surface::Issue),
     ] {
         let resolved = Resolved::Markdown(MarkdownSurface {

@@ -39,6 +39,7 @@ pub enum Surface {
     Issue,
     PullRequest,
     PullRequestDescription,
+    File,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -335,7 +336,7 @@ pub fn render_markdown_with(
         })?;
         engine.warnings.extend(found);
     }
-    let root = Ctx::root(pal, opts.font_scale);
+    let root = Ctx::root(pal, engine.em(rules::BASE_SIZE));
     let origin = opts.page_y - lift;
     let mut flow = Flow::new(origin);
     engine.children(Tree::ROOT, &root, 0.0, opts.width, &mut flow, Edges::Root)?;
@@ -421,8 +422,7 @@ enum ListKind {
 }
 
 impl Ctx {
-    fn root(pal: &Palette, scale: f32) -> Ctx {
-        let size = rules::BASE_SIZE * scale;
+    fn root(pal: &Palette, size: f32) -> Ctx {
         Ctx {
             font: Font::Sans,
             size,
@@ -1003,6 +1003,16 @@ const KEY_BORDER: f32 = 1.0;
 const KEY_RADIUS: f32 = 6.0;
 const KEY_DEPTH: usize = 2;
 
+const FILE_SIZE: f32 = 16.0;
+const FILE_QUOTE_BORDER: f32 = 4.0;
+const FILE_COPY_BUTTON: f32 = 28.0;
+const FILE_COPY_ICON: Rect = Rect {
+    x: 4.0,
+    y: 6.0,
+    w: 16.0,
+    h: 16.0,
+};
+
 const COPY_BUTTON: [f32; 2] = [34.0, 35.0];
 const COPY_BUTTON_MARGIN: f32 = 8.0;
 const COPY_BUTTON_BORDER: f32 = 1.0;
@@ -1049,6 +1059,21 @@ impl<'a> Engine<'a> {
 
     fn snapped(&self, r: Rect) -> Rect {
         r.snapped(|v| self.snap(v))
+    }
+
+    fn em(&self, px: f32) -> f32 {
+        match self.surface {
+            Surface::File => px * FILE_SIZE / rules::BASE_SIZE * self.scale,
+            _ => px * self.scale,
+        }
+    }
+
+    fn quote_border(&self) -> f32 {
+        let px = match self.surface {
+            Surface::File => FILE_QUOTE_BORDER,
+            _ => rules::QUOTE_BORDER,
+        };
+        px * self.scale
     }
 
     fn heading_anchor(&self, id: NodeId, parent: NodeId) -> bool {
@@ -1261,6 +1286,7 @@ impl<'a> Engine<'a> {
     ) -> Result<(), MarkdownError> {
         let name = self.tree.name(id).unwrap_or("div");
         let s = self.scale;
+        let zero_bottom = zero_bottom && !self.keeps_margin(id);
         let reorder = self.surface == Surface::PullRequestDescription;
         let mut ctx = parent.clone();
         let mut spec = Spec::new("div");
@@ -1302,7 +1328,7 @@ impl<'a> Engine<'a> {
                 spec.tag = HEADING_TAGS[level];
                 spec.margin_top = rules::HEADING_MARGIN_TOP * s;
                 spec.margin_bottom = r.margin_bottom * s;
-                let size = r.size * s;
+                let size = self.em(r.size);
                 spec.padding[2] = floor64((r.padding_bottom_em * f64::from(size)) as f32);
                 if r.border_bottom > 0.0 {
                     spec.border_bottom = Some((r.border_bottom * s, self.pal.heading_border));
@@ -1323,10 +1349,10 @@ impl<'a> Engine<'a> {
             "ul" | "ol" => {
                 spec.tag = if name == "ul" { "ul" } else { "ol" };
                 if !reorder {
-                    spec.padding[3] = s * if in_footnotes {
-                        FOOTNOTES_INDENT
+                    spec.padding[3] = if in_footnotes {
+                        FOOTNOTES_INDENT * s
                     } else {
-                        rules::LIST_INDENT
+                        self.em(rules::LIST_INDENT)
                     };
                 }
                 if !in_list {
@@ -1366,9 +1392,9 @@ impl<'a> Engine<'a> {
             "blockquote" => {
                 spec.tag = "blockquote";
                 spec.margin_bottom = rules::QUOTE_MARGIN * s;
-                spec.padding[1] = rules::QUOTE_PADDING_X * s;
-                spec.padding[3] = rules::QUOTE_PADDING_X * s;
-                spec.border_left = Some((rules::QUOTE_BORDER * s, self.pal.quote_border));
+                spec.padding[1] = self.em(rules::QUOTE_PADDING_X);
+                spec.padding[3] = self.em(rules::QUOTE_PADDING_X);
+                spec.border_left = Some((self.quote_border(), self.pal.quote_border));
                 ctx.color = self.pal.muted;
                 edges = Edges::Quote;
             }
@@ -1409,24 +1435,7 @@ impl<'a> Engine<'a> {
                 return self.suggestion(&sug.rows, &ctx, x, w, flow, (zero_top, zero_bottom));
             }
             "pre" => {
-                let kind = if self
-                    .tree
-                    .parent(id)
-                    .is_some_and(|p| self.tree.has_class(p, "highlight"))
-                {
-                    Pre::Highlighted
-                } else if self.endpoint
-                    && self
-                        .tree
-                        .children(id)
-                        .iter()
-                        .filter_map(|&k| self.tree.name(k))
-                        .eq(["code"])
-                {
-                    Pre::Wrapped
-                } else {
-                    Pre::Bare { zero_bottom }
-                };
+                let kind = self.pre_kind(id, zero_bottom);
                 return self.pre(id, &ctx, x, w, flow, kind);
             }
             "div" if self.tree.has_class(id, "markdown-alert") => {
@@ -1436,7 +1445,7 @@ impl<'a> Engine<'a> {
                 spec.tag = ALERT_TAG;
                 spec.margin_bottom = ALERT_MARGIN * s;
                 spec.padding = ALERT_PADDING.map(|v| v * s);
-                spec.border_left = Some((rules::QUOTE_BORDER * s, alert.border));
+                spec.border_left = Some((self.quote_border(), alert.border));
                 edges = Edges::Quote;
             }
             "div" if self.tree.has_class(id, "highlight") => {
@@ -1447,7 +1456,7 @@ impl<'a> Engine<'a> {
                 for &k in self.tree.children(id) {
                     if self.tree.name(k) == Some("pre") {
                         self.record(id, Dispatch::Drawn);
-                        return self.pre(k, &ctx, x, w, flow, Pre::Wrapped);
+                        return self.pre(k, &ctx, x, w, flow, Pre::Wrapped { zero_bottom });
                     }
                 }
                 return self.fallback(id, &ctx, x, w, flow);
@@ -1733,7 +1742,7 @@ impl<'a> Engine<'a> {
         let r = &rules::HEADINGS[level];
         let ctx = Ctx {
             block: HEADING_TAGS[level],
-            size: r.size * s,
+            size: self.em(r.size),
             line_height: LineHeight::Factor(r.line_height / r.size),
             weight: r.weight,
             color: if level == 5 {
@@ -1999,9 +2008,11 @@ impl<'a> Engine<'a> {
         let mut laid = self.lay(&para, &ctx, inner, OverflowWrap::Normal)?;
         align_lines(&mut laid, ctx.align, inner);
         let text_height = laid.height;
+        let button_w = self.file_button(kind);
+        let beside = button_w > 0.0;
         let min_height = match kind {
             Pre::Highlighted => rules::PRE_MIN_HEIGHT * s,
-            Pre::Wrapped | Pre::Bare { .. } => 0.0,
+            Pre::Wrapped { .. } | Pre::Bare { .. } => button_w,
         };
         let height = (text_height + 2.0 * pad).max(min_height);
         let rect = Rect {
@@ -2010,20 +2021,24 @@ impl<'a> Engine<'a> {
             w,
             h: height,
         };
-        let limit = rect.x + rect.w;
+        let shown = Rect {
+            w: (rect.w - button_w).max(0.0),
+            ..rect
+        };
+        let limit = shown.x + shown.w;
         let clipped = laid
             .lines
             .iter()
             .filter(|l| l.segments.iter().any(|g| x + pad + g.x1 > limit + 0.01))
             .count();
         self.marker_at(&laid, top + pad, &ctx);
-        self.items.push(Item::ClipText { rect: Some(rect) });
+        self.items.push(Item::ClipText { rect: Some(shown) });
         let start = self.items.len();
         self.paint(&laid, &para, x + pad, top + pad);
         let text = start..self.items.len();
         if clipped > 0 {
             for item in &mut self.items[start..] {
-                *item = clip_fill(item.clone(), rect);
+                *item = clip_fill(item.clone(), shown);
             }
         }
         self.items.push(Item::ClipText { rect: None });
@@ -2033,12 +2048,18 @@ impl<'a> Engine<'a> {
             vec![Item::Fill {
                 shape: Shape {
                     rect: self.snapped(rect),
-                    radii: Radii::all(rules::PRE_RADIUS * s),
+                    radii: if beside {
+                        Radii::default()
+                    } else {
+                        Radii::all(rules::PRE_RADIUS * s)
+                    },
                 },
                 color: self.pal.bg_muted,
             }],
         );
-        if !matches!(kind, Pre::Bare { .. }) {
+        if beside {
+            self.file_copy_button(rect);
+        } else if !matches!(kind, Pre::Bare { .. }) {
             let mut button = self.copy_button(rect);
             let mut right = limit;
             if let Some(edge) = self.table_clip_right {
@@ -2066,11 +2087,36 @@ impl<'a> Engine<'a> {
         self.geometry.blocks[index].rect.h = height;
         let margin = rules::PARAGRAPH_MARGIN * s;
         (flow.y, flow.margin) = match kind {
-            Pre::Highlighted | Pre::Bare { zero_bottom: true } => (top + height, 0.0),
-            Pre::Wrapped => (top + height + margin, 0.0),
-            Pre::Bare { zero_bottom: false } => (top + height, margin),
+            Pre::Highlighted => (top + height, 0.0),
+            Pre::Wrapped { .. } if !beside => (top + height + margin, 0.0),
+            Pre::Wrapped { zero_bottom } | Pre::Bare { zero_bottom } => {
+                (top + height, if zero_bottom { 0.0 } else { margin })
+            }
         };
         Ok(())
+    }
+
+    fn file_copy_button(&mut self, block: Rect) {
+        let s = self.scale;
+        let side = FILE_COPY_BUTTON * s;
+        let margin = COPY_BUTTON_MARGIN * s;
+        let button = Rect {
+            x: block.x + block.w - margin - side,
+            y: block.y + margin,
+            w: side,
+            h: side,
+        };
+        self.geometry.copy_buttons.push(button);
+        let icon = self.snapped(Rect {
+            x: button.x + FILE_COPY_ICON.x * s,
+            y: button.y + FILE_COPY_ICON.y * s,
+            w: FILE_COPY_ICON.w * s,
+            h: FILE_COPY_ICON.h * s,
+        });
+        self.items.push(Item::Polygons {
+            polygons: octicon::polygons(octicon::COPY, s, icon.x, icon.y, self.dpr),
+            color: self.pal.muted,
+        });
     }
 
     fn copy_button(&mut self, block: Rect) -> Rect {
@@ -2114,6 +2160,43 @@ impl<'a> Engine<'a> {
         });
         self.items.push(Item::ClipText { rect: None });
         shown
+    }
+
+    fn pre_kind(&self, id: NodeId, zero_bottom: bool) -> Pre {
+        let within = |class| {
+            let parent = self.tree.parent(id);
+            parent.is_some_and(|p| self.tree.has_class(p, class))
+        };
+        if within("highlight") {
+            return Pre::Highlighted;
+        }
+        let names = |&k: &NodeId| self.tree.name(k);
+        let only_code = || {
+            let children = self.tree.children(id).iter();
+            children.filter_map(names).eq(["code"])
+        };
+        if within("snippet-clipboard-content") || (self.endpoint && only_code()) {
+            Pre::Wrapped { zero_bottom }
+        } else {
+            Pre::Bare { zero_bottom }
+        }
+    }
+
+    fn keeps_margin(&self, id: NodeId) -> bool {
+        self.surface == Surface::File
+            && self.tree.parent(id) != Some(Tree::ROOT)
+            && (self.tree.has_class(id, "highlight")
+                || self.tree.has_class(id, "snippet-clipboard-content")
+                || (self.tree.name(id) == Some("pre")
+                    && matches!(self.pre_kind(id, false), Pre::Wrapped { .. })))
+    }
+
+    fn file_button(&self, kind: Pre) -> f32 {
+        if self.surface == Surface::File && !matches!(kind, Pre::Bare { .. }) {
+            (FILE_COPY_BUTTON + 2.0 * COPY_BUTTON_MARGIN) * self.scale
+        } else {
+            0.0
+        }
     }
 
     fn pre_text(&mut self, id: NodeId, parent: &Ctx) -> (Ctx, Para) {
@@ -2244,7 +2327,7 @@ impl<'a> Engine<'a> {
             let measure_tasks =
                 self.surface == Surface::Issue && block == Some("ul") && self.is_task_list(k);
             let indent = match block {
-                Some("ul" | "ol") if !reorder && !measure_tasks => rules::LIST_INDENT * s,
+                Some("ul" | "ol") if !reorder && !measure_tasks => self.em(rules::LIST_INDENT),
                 Some("li") if reorder && self.is_task(k) => {
                     (REORDER_TASK_PADDING[3] + REORDER_TASK_PADDING[1]
                         - 2.0 * REORDER_TASK_OVERHANG)
@@ -2305,7 +2388,8 @@ impl<'a> Engine<'a> {
         let (ctx, para) = self.pre_text(id, parent);
         let laid = self.lay(&para, &ctx, UNBOUNDED, OverflowWrap::Normal)?;
         let text = laid.lines.iter().map(|l| l.advance).fold(0.0_f32, f32::max);
-        Ok(text + 2.0 * rules::PRE_PADDING * self.scale)
+        let button = self.file_button(self.pre_kind(id, false));
+        Ok(text + 2.0 * rules::PRE_PADDING * self.scale + button)
     }
 
     fn cell_blocks(
@@ -4094,7 +4178,12 @@ impl<'a> Engine<'a> {
         let natural = found.intrinsic();
         let in_cell = ctx.cell.is_some() && self.shrinks(id);
         let avail = if in_cell { f32::INFINITY } else { ctx.avail };
-        let (w, h) = self.image_size(id, avail, natural);
+        let emoji = self.tree.has_class(id, "emoji");
+        let (w, h) = if emoji && self.surface == Surface::File {
+            (floor64(ctx.size), floor64(ctx.size))
+        } else {
+            self.image_size(id, avail, natural)
+        };
         let cell = in_cell.then_some(CellPicture {
             id,
             natural,
@@ -4170,7 +4259,7 @@ impl<'a> Engine<'a> {
             Err(Failed::Absent) => return Shown::Absent,
         };
         self.record(id, Dispatch::Drawn);
-        let placed = if self.tree.has_class(id, "emoji") {
+        let placed = if emoji {
             let style = self.style(ctx);
             let face = self
                 .fonts
@@ -5229,7 +5318,7 @@ struct InlineHeading {
 #[derive(Clone, Copy)]
 enum Pre {
     Highlighted,
-    Wrapped,
+    Wrapped { zero_bottom: bool },
     Bare { zero_bottom: bool },
 }
 

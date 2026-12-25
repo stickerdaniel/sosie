@@ -1,9 +1,10 @@
-use crate::model::{Image, Resolved, MAX_INPUT_BYTES};
+use crate::model::{image_bytes, Image, Resolved, MAX_INPUT_BYTES};
 use crate::{Accept, Cache, Fetch, Method, Request};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use sosie_core::github::media::{key, sources};
 use sosie_core::Limits;
+use std::collections::HashSet;
 
 pub const MEDIA_HOSTS: [&str; 4] = [
     "https://camo.githubusercontent.com/",
@@ -34,17 +35,25 @@ pub fn redact(url: &str) -> &str {
 
 pub fn redact_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(start) = host_names().filter_map(|h| rest.find(h)).min() {
-        let (head, tail) = rest.split_at(start);
+    let mut starts: Vec<usize> = host_names()
+        .flat_map(|host| html.match_indices(host))
+        .map(|(start, _)| start)
+        .collect();
+    starts.sort_unstable();
+    let mut at = 0;
+    for start in starts {
+        let Some(head) = html.get(at..start) else {
+            continue;
+        };
         out.push_str(head);
+        let tail = &html[start..];
         let end = tail
             .find(|c: char| matches!(c, '"' | '\'' | '<' | '>' | '\\') || c.is_whitespace())
             .unwrap_or(tail.len());
         out.push_str(key(&tail[..end]));
-        rest = &tail[end..];
+        at = start + end;
     }
-    out.push_str(rest);
+    out.push_str(&html[at..]);
     out
 }
 
@@ -57,14 +66,13 @@ pub fn redacted(mut resolved: Resolved) -> Resolved {
 
 pub fn with_media(resolved: Resolved, fetch: &dyn Fetch, cache: &dyn Cache) -> Resolved {
     let limits = Limits::default();
-    let mut urls: Vec<String> = Vec::new();
-    for body in resolved.bodies() {
-        for url in sources(body, limits.max_nesting) {
-            if !urls.iter().any(|u| key(u) == key(&url)) {
-                urls.push(url);
-            }
-        }
-    }
+    let mut seen = HashSet::new();
+    let urls: Vec<String> = resolved
+        .bodies()
+        .into_iter()
+        .flat_map(|body| sources(body, limits.max_nesting))
+        .filter(|url| seen.insert(key(url).to_string()))
+        .collect();
     let mut images: Vec<Option<Image>> = urls
         .iter()
         .map(|url| match cache.get(&cached(url)) {
@@ -110,30 +118,22 @@ pub fn with_media(resolved: Resolved, fetch: &dyn Fetch, cache: &dyn Cache) -> R
         }
     }
     let mut resolved = redacted(resolved);
+    let mut free = MAX_INPUT_BYTES.saturating_sub(resolved.to_json().len());
     for (url, image) in urls.iter().zip(images) {
-        admit(
-            &mut resolved,
-            key(url).to_string(),
-            image.unwrap_or(Image::Unfetched),
-        );
+        let first = resolved.images().is_empty();
+        let smaller = [image.unwrap_or(Image::Unfetched), Image::Unfetched];
+        let kept = smaller.into_iter().find_map(|image| {
+            let left = free.checked_sub(image_bytes(key(url), &image, first))?;
+            Some((image, left))
+        });
+        if let Some((image, left)) = kept {
+            resolved.images_mut().insert(key(url).to_string(), image);
+            free = left;
+        }
     }
     resolved
 }
 
 fn cached(url: &str) -> String {
     format!("media:{}", key(url))
-}
-
-fn admit(resolved: &mut Resolved, key: String, image: Image) {
-    let fallback = match image {
-        Image::Loaded { .. } => Some(Image::Unfetched),
-        _ => None,
-    };
-    for image in std::iter::once(image).chain(fallback) {
-        resolved.images_mut().insert(key.clone(), image);
-        if resolved.to_json().len() <= MAX_INPUT_BYTES {
-            return;
-        }
-    }
-    resolved.images_mut().remove(&key);
 }

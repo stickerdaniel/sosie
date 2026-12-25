@@ -2,7 +2,8 @@ use sosie_core::github::Options;
 use sosie_core::{Fonts, Item, Limits, Theme};
 use sosie_resolve::media::{MEDIA_STOP_BYTES, MEDIA_WAVE};
 use sosie_resolve::model::{
-    Author, Event, Html, Image, MarkdownSurface, Origin, ReviewSurface, Thread, MAX_INPUT_BYTES,
+    Author, Cost, Event, Html, Image, MarkdownSurface, Origin, ReviewSurface, Thread,
+    MAX_INPUT_BYTES,
 };
 use sosie_resolve::{
     draw, with_media, Fetch, FetchError, NoCache, Rate, Request, Resolved, Response,
@@ -245,6 +246,67 @@ fn an_image_that_would_push_the_file_past_32_mib_is_absent() {
     assert!(matches!(states[0], Image::Loaded { .. }));
     assert_eq!(states[1], &Image::Unfetched);
     assert!(out.to_json().len() <= MAX_INPUT_BYTES);
+}
+
+fn padded(html: &str, by: usize) -> Resolved {
+    let Resolved::Markdown(mut m) = markdown(html.to_string()) else {
+        unreachable!()
+    };
+    m.resolve = Some(Cost {
+        calls: 1,
+        ms: 1,
+        context: "x".repeat(by),
+        origin: Origin::Posted,
+        warnings: Vec::new(),
+    });
+    Resolved::Markdown(m)
+}
+
+#[test]
+fn each_image_fills_the_file_up_to_its_last_byte() {
+    let urls = [
+        format!("{CAMO}a"),
+        "https://example.com/&quot;b&quot;\\\u{1}\u{fc}.png".to_string(),
+        format!("{CAMO}c"),
+    ];
+    let fetch = Fake::new(png);
+    for (count, all, without_room) in [
+        (1, (1, 1), (0, 1)),
+        (2, (1, 2), (1, 1)),
+        (3, (2, 3), (1, 3)),
+    ] {
+        let html: String = urls[..count].iter().map(|u| img(u)).collect();
+        let resolve = |by| {
+            let out = with_media(padded(&html, by), &fetch, &NoCache);
+            let images = out.images().values();
+            let loaded = images.filter(|i| matches!(i, Image::Loaded { .. }));
+            ((loaded.count(), out.images().len()), out.to_json().len())
+        };
+        let (states, bytes) = resolve(0);
+        assert_eq!(states, all);
+        let free = MAX_INPUT_BYTES - bytes;
+        assert_eq!(resolve(free), (all, MAX_INPUT_BYTES));
+        assert_eq!(resolve(free + 1).0, without_room, "{count}");
+    }
+}
+
+#[test]
+fn an_image_without_room_for_its_state_is_left_out() {
+    let html = img(&format!("{CAMO}a"));
+    let resolve = |by| {
+        let fetch = Fake::new(|url| {
+            Err(FetchError {
+                code: "fetch-failed",
+                reason: format!("{url}: reset"),
+            })
+        });
+        with_media(padded(&html, by), &fetch, &NoCache)
+    };
+    let free = MAX_INPUT_BYTES - resolve(0).to_json().len();
+    let last = resolve(free);
+    assert_eq!(last.images().len(), 1);
+    assert_eq!(last.to_json().len(), MAX_INPUT_BYTES);
+    assert_eq!(resolve(free + 1), padded(&html, free + 1));
 }
 
 #[test]

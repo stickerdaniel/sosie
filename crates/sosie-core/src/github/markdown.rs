@@ -5143,6 +5143,13 @@ impl<'a> Engine<'a> {
             }
         };
         self.record(id, Dispatch::Drawn);
+        if let Natural::Raster(info) = found {
+            let lost = info.unread_profile.then(|| Warning {
+                code: WarningCode::UnsupportedElement,
+                element: "img[color-profile]".to_string(),
+            });
+            self.warnings.extend(lost);
+        }
         let placed = if emoji {
             let style = self.style(ctx);
             let face = self

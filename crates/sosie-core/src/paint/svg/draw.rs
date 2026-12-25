@@ -1195,10 +1195,11 @@ impl<'a> Renderer<'a> {
             self.budget.release(weight);
             return Ok(true);
         }
-        let Ok(cost) = images::media_cost(bytes, &media) else {
+        let Ok(info) = images::media_info(bytes, &media) else {
             return Ok(false);
         };
-        self.budget.spend(cost)?;
+        let cost = info.cost;
+        self.budget.spend(cost + info.profile_work)?;
         self.budget.hold(cost)?;
         let Ok(bitmap) = images::decode_media(bytes, &media) else {
             self.budget.release(cost);

@@ -7,6 +7,7 @@ mod encode;
 mod glyph;
 mod images;
 mod png_stream;
+mod profile;
 mod rows;
 mod sampler;
 mod shapes;

@@ -9,7 +9,7 @@
   "width": 390,
   "packs": ["thaidict.dict", "laodict.dict", "NotoSansLao-Regular.ttf", "NotoSansThai-Regular.ttf"],
   "png": {
-    "light": "3db8174c2aef98d241cb6de3423a4e2f37249767c6a88ce354d8184057a882dc",
-    "dark": "ebe0100feade1423c083000b568eb30de8315b85fb53e6a3d268b0cc81ebad15"
+    "light": "7af518c04d0dd0aba48a0ffa4e90251c9714c7ce60f6234d9c8f652ee0f9246b",
+    "dark": "6ada25cac3d09c115fcaf5c1a458426277ad5570ddc2e7de0d9094ddb6c607c0"
   }
 }

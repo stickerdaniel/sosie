@@ -814,6 +814,10 @@ fn surface(
     let repo_url = format!("{API}/repos/{}", spec.repo);
     let markdown = markdown_request(&spec.repo, &spec.body);
     let mut warnings = Vec::new();
+    let now = match &spec.preview.now {
+        Some(t) => t.clone(),
+        None => clock.now().to_string(),
+    };
     let Some(number) = spec.issue else {
         let repo = get_request(repo_url.clone(), Accept::Json);
         session.ahead([repo, markdown].into_iter().chain(titles));
@@ -821,6 +825,7 @@ fn surface(
         let html = body_html(session, &spec.repo, &spec.body, &mut warnings, 0)?;
         return Ok(Resolved::Markdown(MarkdownSurface {
             page: None,
+            now: Some(now),
             body: Html {
                 html,
                 origin: Origin::MarkdownEndpoint,
@@ -859,10 +864,6 @@ fn surface(
         PageKind::Pull => None,
     };
     let html = body_html(session, &spec.repo, &spec.body, &mut warnings, 0)?;
-    let now = match &spec.preview.now {
-        Some(t) => t.clone(),
-        None => clock.now().to_string(),
-    };
     let created_at = spec
         .preview
         .created_at

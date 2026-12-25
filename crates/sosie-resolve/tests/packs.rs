@@ -26,6 +26,7 @@ fn fonts_of(packs: &[Pack]) -> Fonts {
 fn markdown(html: &str) -> Resolved {
     Resolved::Markdown(MarkdownSurface {
         page: None,
+        now: None,
         body: Html {
             html: html.to_string(),
             origin: Origin::MarkdownEndpoint,

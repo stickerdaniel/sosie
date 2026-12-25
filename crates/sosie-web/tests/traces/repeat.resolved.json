@@ -4,6 +4,7 @@
     "origin": "markdown-endpoint"
   },
   "kind": "markdown",
+  "now": "2026-12-02T00:00:00Z",
   "resolve": {
     "calls": 3,
     "context": "stickerdaniel/sosie-canary",

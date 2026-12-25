@@ -11,7 +11,9 @@ use serde_json::json;
 use sosie_core::github::markdown::{Options, Origin};
 use sosie_core::github::markup::{self, Expect};
 use sosie_core::github::media::{Fetched, Media};
-use sosie_core::github::{render_markdown, Dispatch, Impact, MarkdownError, Surface, WarningCode};
+use sosie_core::github::{
+    render_markdown, Dispatch, Impact, Instant, MarkdownError, Surface, WarningCode,
+};
 use sosie_core::{rasterize, Family, Fonts, Item, LimitError, Limits, Rgba, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -2088,6 +2090,8 @@ struct PlacedPage {
     icons: Vec<Colored>,
     #[serde(default)]
     numbers: Vec<Colored>,
+    #[serde(default)]
+    times: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -2108,6 +2112,7 @@ struct PlacedCase {
 
 #[derive(Deserialize)]
 struct PlacedCases {
+    now: Option<String>,
     cases: Vec<PlacedCase>,
 }
 
@@ -2126,10 +2131,16 @@ fn aligned_images_sit_where_github_draws_them() {
     sits_where_github_draws_it("aligned-images");
 }
 
+#[test]
+fn relative_times_read_and_sit_as_on_github() {
+    sits_where_github_draws_it("relative-times");
+}
+
 fn sits_where_github_draws_it(file: &str) {
     let fonts = all_fonts();
     let fixture: PlacedCases = json(&format!("tests/fixtures/github/{file}.json"));
     let near = |a: f32, b: f32| (a - b).abs() <= CAPTURE_EDGE;
+    let now = fixture.now.map(|now| Instant::parse(&now).unwrap());
     for case in &fixture.cases {
         for (surface, page) in &case.github {
             let at = format!("{} {surface}", case.key);
@@ -2141,6 +2152,7 @@ fn sits_where_github_draws_it(file: &str) {
                     _ => Surface::Issue,
                 },
                 media: pinned(&case.media),
+                now,
                 ..Options::new(
                     page.width,
                     if surface.contains("dark") {
@@ -2198,6 +2210,15 @@ fn sits_where_github_draws_it(file: &str) {
                         m.w
                     );
                 }
+            }
+            let lines = out.geometry.texts.iter().flat_map(|t| &t.lines);
+            let read: String = lines.map(|l| normalize(&l.text) + "\n").collect();
+            let mut rest = read.as_str();
+            for time in &page.times {
+                let (_, after) = rest
+                    .split_once(time.as_str())
+                    .unwrap_or_else(|| panic!("{at}: no {time:?} in {rest:?}"));
+                rest = after;
             }
             let images = &out.geometry.images;
             assert_eq!(images.len(), page.images.len(), "{at}: images");

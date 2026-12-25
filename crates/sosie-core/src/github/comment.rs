@@ -854,6 +854,7 @@ pub fn render_comment(
                 Page::Issue => Surface::Issue,
                 Page::Pull => Surface::PullRequest,
             },
+            now: Some(comment.now),
             ..opts.clone()
         },
     )?;

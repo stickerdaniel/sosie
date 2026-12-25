@@ -216,6 +216,7 @@ test.describe("caps and deadlines", () => {
     const t = trace("description");
     const link = "link" in t.input ? t.input.link : "";
     mock.handle(() => {});
+    await page.evaluate((now) => (window.sosie.harness.now = now), t.now);
     await page.evaluate((link) => window.sosie.harness.start(link), link);
     await expect.poll(() => mock.requests.length).toBe(1);
     await page.evaluate(() => window.sosie.harness.jobs.cancel());

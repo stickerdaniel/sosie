@@ -331,6 +331,7 @@ fn description(
     renamed(target, &repo, &mut warnings);
     Ok(Resolved::Markdown(MarkdownSurface {
         page: Some(page_kind(&issue)),
+        now: Some(clock.now().to_string()),
         body: Html {
             html: html(&issue, &url)?,
             origin: Origin::Posted,

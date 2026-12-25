@@ -528,7 +528,10 @@ fn outcome(expect: Expect) -> String {
         Expect::Drawn => "drawn".to_string(),
         Expect::Consumed => "consumed".to_string(),
         Expect::Fallback(code) => format!("`{code}`"),
-        Expect::Conditional(code) => format!("drawn with its bytes, else `{code}`"),
+        Expect::Conditional(code) if code == WarningCode::MissingMedia => {
+            format!("drawn with its bytes, else `{code}`")
+        }
+        Expect::Conditional(code) => format!("drawn with the current time, else `{code}`"),
     }
 }
 

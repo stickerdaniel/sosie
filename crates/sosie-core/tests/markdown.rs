@@ -25,8 +25,8 @@ use std::time::Duration;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
-const PARITY_FIXTURES: usize = 117;
-const FALLBACK_FIXTURES: usize = 7;
+const PARITY_FIXTURES: usize = 118;
+const FALLBACK_FIXTURES: usize = 6;
 const CHECKBOX_PAINT: f64 = 0.05;
 const MIN_CHECKBOXES: usize = 200;
 const EMOJI_PAINT: f64 = 0.0;
@@ -320,7 +320,8 @@ fn headings_have_chromiums_bottom_padding() {
 }
 
 fn measured<T>(found: &[T], tag: impl Fn(&T) -> &str) -> Vec<&T> {
-    found.iter().filter(|t| tag(t) != "summary").collect()
+    let unseen = |t: &&T| matches!(tag(t), "summary" | "dt" | "dd");
+    found.iter().filter(|t| !unseen(t)).collect()
 }
 
 fn blocks_match_the_captures(keys: &[&str]) {
@@ -2184,6 +2185,11 @@ fn a_cell_width_grows_with_the_font_scale_and_stays_in_the_body() {
     }
 }
 
+#[test]
+fn definition_lists_sit_where_github_draws_them() {
+    sits_where_github_draws_it("definition-lists");
+}
+
 fn cost_of_blocks(fonts: &Fonts, list: &str, block: &str) -> Duration {
     let html = format!("<{list}>{}</{list}>", block.repeat(20_000));
     let opts = Options {
@@ -2208,6 +2214,16 @@ fn many_tasks_cost_like_other_items() {
         "a task list",
         || cost_of_blocks(&fonts, "ul", task),
         || cost_of_blocks(&fonts, "ul", "<li></li>"),
+    );
+}
+
+#[test]
+fn many_terms_cost_like_definitions() {
+    let fonts = all_fonts();
+    assert_linear(
+        "a definition list",
+        || cost_of_blocks(&fonts, "dl", "<dt></dt>"),
+        || cost_of_blocks(&fonts, "dl", "<dd></dd>"),
     );
 }
 

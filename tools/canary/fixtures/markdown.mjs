@@ -100,7 +100,7 @@ export const FALLBACK = [
   { key: "f09-footnote", suite: "parity", body: "A claim with a footnote.[^1]\n\n[^1]: The footnote text." },
   { key: "f10-sup", suite: "parity", body: "E = mc<sup>2</sup> uses a superscript." },
   { key: "f11-sub", suite: "parity", body: "Water is H<sub>2</sub>O." },
-  { key: "f12-dl", element: "dl", body: "<dl>\n<dt>Term</dt>\n<dd>Its definition.</dd>\n</dl>" },
+  { key: "f12-dl", suite: "parity", body: "<dl>\n<dt>Term</dt>\n<dd>Its definition.</dd>\n</dl>" },
   { key: "f13-ins", element: "ins", body: "Text with <ins>inserted words</ins> in it." },
   { key: "f14-samp", element: "samp", body: "The tool printed <samp>ok: 3 checks</samp> and exited." },
   { key: "f15-var", element: "var", body: "Set <var>width</var> to a number of pixels." },

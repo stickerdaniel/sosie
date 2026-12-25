@@ -952,6 +952,10 @@ const SCRIPT_SIZE: f32 = 0.75;
 const SUB_BOTTOM: f32 = 0.25;
 const SUP_TOP: f32 = 0.5;
 const FOOTNOTES_SIZE: f32 = 12.0;
+const TERM_MARGIN: f32 = 16.0;
+const TERM_WEIGHT: u16 = 600;
+const DEFINITION_MARGIN: f32 = 16.0;
+const DEFINITION_PADDING_X: f32 = 16.0;
 const FOOTNOTES_BORDER: f32 = 1.0;
 const UNBOUNDED: f32 = 1.0e6;
 const MAX_CELL_WIDTH: f32 = 33_554_431.0;
@@ -1467,6 +1471,24 @@ impl<'a> Engine<'a> {
             "details" => {
                 spec.tag = "details";
                 spec.margin_bottom = rules::PARAGRAPH_MARGIN * s;
+            }
+            "dl" => {
+                spec.tag = "dl";
+                spec.margin_bottom = rules::PARAGRAPH_MARGIN * s;
+            }
+            "dt" => {
+                spec.tag = "dt";
+                if !prev.is_some_and(|p| self.tree.name(p) == Some("dt")) {
+                    spec.margin_top = TERM_MARGIN * s;
+                }
+                ctx.italic = true;
+                ctx.weight = TERM_WEIGHT;
+            }
+            "dd" => {
+                spec.tag = "dd";
+                spec.margin_bottom = DEFINITION_MARGIN * s;
+                spec.padding[1] = DEFINITION_PADDING_X * s;
+                spec.padding[3] = DEFINITION_PADDING_X * s;
             }
             "section" if self.tree.has_class(id, "footnotes") => {
                 spec.tag = "section";

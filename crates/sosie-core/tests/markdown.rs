@@ -1,10 +1,11 @@
 mod common;
 
 use common::gates::{
-    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, COPY_BUTTON_PAINT, LINE_WIDTH, MASKED_SHARE, SLACK,
-    STRICT_TOLERANCE, SURFACE_HEIGHT, TOLERANCE,
+    BLOCK_EDGE, COPY_BUTTON_PAINT, LINE_WIDTH, MASKED_SHARE, STRICT_TOLERANCE, SURFACE_HEIGHT,
+    TOLERANCE,
 };
-use common::{all_fonts, decode_png, json, root, write_report};
+use common::pools::{count_off, Off, Pools};
+use common::{all_fonts, decode_png, json, root};
 use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::markdown::{Options, Origin};
@@ -196,56 +197,6 @@ fn bundle() -> Option<PathBuf> {
 
 fn normalize(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn masked_diff(
-    ours: &[u8],
-    theirs: &[u8],
-    w: u32,
-    h: u32,
-    mask: &[bool],
-    tol: u8,
-    slack: i32,
-) -> (u64, u64) {
-    let mut diff = 0;
-    let mut counted = 0;
-    for y in 0..h {
-        for x in 0..w {
-            let p = (y * w + x) as usize;
-            if mask[p] {
-                continue;
-            }
-            counted += 1;
-            let i = p * 4;
-            let mut ok = false;
-            'n: for dy in -slack..=slack {
-                for dx in -slack..=slack {
-                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                    if nx < 0 || ny < 0 || nx as u32 >= w || ny as u32 >= h {
-                        continue;
-                    }
-                    let j = ((ny as u32 * w + nx as u32) * 4) as usize;
-                    if (0..4).all(|k| ours[i + k].abs_diff(theirs[j + k]) <= tol) {
-                        ok = true;
-                        break 'n;
-                    }
-                }
-            }
-            if !ok {
-                diff += 1;
-            }
-        }
-    }
-    (diff, counted)
-}
-
-#[derive(Default)]
-struct Pool {
-    diff: u64,
-    strict: u64,
-    pixels: u64,
-    worst: f64,
-    worst_case: String,
 }
 
 #[test]
@@ -463,16 +414,8 @@ fn the_broken_image_draws_chromium_s_icon_before_its_alt_text() {
             std::fs::create_dir_all(d.join(variant)).unwrap();
             std::fs::write(d.join(format!("{key}.png")), pm.to_png()).unwrap();
         }
-        for (name, r, slack) in [("icon", want, 0), ("box", box_, SLACK)] {
-            let (diff, area) = masked_diff(
-                &pm.rgba,
-                &expected,
-                w,
-                h,
-                &outside(&r, w, h),
-                TOLERANCE,
-                slack,
-            );
+        for (name, r) in [("icon", want), ("box", box_)] {
+            let (diff, area) = count_off(&pm.rgba, &expected, &outside(&r, w, h), TOLERANCE);
             let share = diff as f64 / area.max(1) as f64;
             println!("{key}: {name} {share:.4}");
             assert!(share <= BROKEN_PAINT, "{key}: {name} {share}");
@@ -523,9 +466,8 @@ fn page_fixtures_within_the_gates() {
     let dump = std::env::var_os("SOSIE_DUMP").map(PathBuf::from);
     let fonts = all_fonts();
     let limits = Limits::default();
-    let mut pools: BTreeMap<String, Pool> = BTreeMap::new();
+    let mut pools = Pools::default();
     let mut failures: Vec<String> = Vec::new();
-    let mut captures = Vec::new();
     let mut checkbox_paint = Paint::new("checkbox", CHECKBOX_PAINT);
     let mut emoji_paint = Paint::new("emoji", EMOJI_PAINT);
     let mut table_paint = Paint::new("table", TABLE_PAINT);
@@ -713,13 +655,12 @@ fn page_fixtures_within_the_gates() {
                     }
                 }
             }
-            let (gate, pixels) = masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
-            let (strict, _) = masked_diff(&pm.rgba, &expected, w, h, &mask, STRICT_TOLERANCE, 0);
-            let ratio = gate as f64 / pixels.max(1) as f64;
-            captures.push((key.clone(), ratio));
+            let theme_name = &variant[..variant.find('-').unwrap_or(0)];
+            let off = Off::between(&pm.rgba, &expected, &mask);
+            pools.add("markdown", &format!("markdown/{theme_name}"), &key, off);
             let paint = |r: [f32; 4], tolerance| {
                 let outside = common::outside(r, DPR, w, h);
-                masked_diff(&pm.rgba, &expected, w, h, &outside, tolerance, 0)
+                count_off(&pm.rgba, &expected, &outside, tolerance)
             };
             let area = |r: &Rect| [r.x, r.y, r.w, r.h];
             for t in &cap.tasks {
@@ -760,19 +701,6 @@ fn page_fixtures_within_the_gates() {
             for r in &cap.images {
                 image_paint.add(&key, paint(area(r), TOLERANCE));
             }
-            let pool = pools
-                .entry(format!(
-                    "markdown/{}",
-                    &variant[..variant.find('-').unwrap_or(0)]
-                ))
-                .or_default();
-            pool.diff += gate;
-            pool.strict += strict;
-            pool.pixels += pixels;
-            if ratio > pool.worst {
-                pool.worst = ratio;
-                pool.worst_case = key.clone();
-            }
             if let Some(d) = &dump {
                 let out_dir = d.join(variant);
                 std::fs::create_dir_all(&out_dir).expect("dump dir");
@@ -780,34 +708,8 @@ fn page_fixtures_within_the_gates() {
             }
         }
     }
-    let report: BTreeMap<&String, serde_json::Value> = pools
-        .iter()
-        .map(|(k, p)| (k, json!({ "pixels": p.pixels, "gate": p.diff as f64 / p.pixels.max(1) as f64, "strict": p.strict as f64 / p.pixels.max(1) as f64, "worst": p.worst, "worstCase": p.worst_case })))
-        .collect();
-    let over: Vec<String> = captures
-        .iter()
-        .filter(|(_, r)| *r > CAPTURE_LIMIT)
-        .map(|(k, r)| format!("{k}: {:.4} %", 100.0 * r))
-        .collect();
-    let mut sorted = captures.clone();
-    sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
-    write_report(
-        "markdown.json",
-        &json!({ "budget": BUDGET_B, "captureLimit": CAPTURE_LIMIT, "captures": captures.len(), "pools": report, "worst": sorted.iter().take(15).map(|(k, r)| json!({"case": k, "gate": r})).collect::<Vec<_>>(), "failures": failures }),
-    );
-    for (k, p) in &pools {
-        println!(
-            "{k:16} gate {:.4} % strict {:.4} % worst {:.4} % ({})",
-            100.0 * p.diff as f64 / p.pixels.max(1) as f64,
-            100.0 * p.strict as f64 / p.pixels.max(1) as f64,
-            100.0 * p.worst,
-            p.worst_case
-        );
-    }
-    for (k, r) in sorted.iter().take(10) {
-        println!("  {k}: {:.4} %", 100.0 * r);
-    }
-    assert_eq!(captures.len(), PARITY_FIXTURES * VARIANTS.len());
+    pools.report("markdown.json", json!({ "failures": failures }));
+    assert_eq!(pools.captures(), PARITY_FIXTURES * VARIANTS.len());
     checkbox_paint.check(MIN_CHECKBOXES);
     emoji_paint.check(MIN_EMOJI);
     table_paint.check(MIN_TABLES);
@@ -819,22 +721,7 @@ fn page_fixtures_within_the_gates() {
         "{} geometry failures: {failures:#?}",
         failures.len()
     );
-    assert!(
-        over.is_empty(),
-        "captures above {:.1} %: {over:#?}",
-        100.0 * CAPTURE_LIMIT
-    );
-    let above: Vec<String> = pools
-        .iter()
-        .filter(|(_, p)| p.diff as f64 / p.pixels.max(1) as f64 > BUDGET_B)
-        .map(|(k, p)| {
-            format!(
-                "{k}: {:.4} %",
-                100.0 * p.diff as f64 / p.pixels.max(1) as f64
-            )
-        })
-        .collect();
-    assert!(above.is_empty(), "pools above budget B: {above:#?}");
+    pools.check();
 }
 
 #[derive(Deserialize)]
@@ -2530,7 +2417,7 @@ fn strike_lines_over_links_and_code_match_their_captures() {
             list.width = w as f32 / DPR;
             let pm = rasterize(&fonts, &list, DPR, &Limits::default()).unwrap();
             let mask = vec![false; (w * h) as usize];
-            let (diff, pixels) = masked_diff(&pm.rgba, &expected, w, h, &mask, TOLERANCE, SLACK);
+            let (diff, pixels) = count_off(&pm.rgba, &expected, &mask, TOLERANCE);
             let ratio = diff as f64 / pixels as f64;
             println!("{variant}/{key}: {:.4} %", 100.0 * ratio);
             assert!(

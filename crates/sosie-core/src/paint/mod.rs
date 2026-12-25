@@ -304,7 +304,7 @@ pub(crate) fn inked_baselines(fonts: &Fonts, items: &[Item], dpr: f32, area: Rec
         .collect()
 }
 
-fn floor64(v: f32) -> f32 {
+pub(crate) fn floor64(v: f32) -> f32 {
     (v * 64.0).floor() / 64.0
 }
 

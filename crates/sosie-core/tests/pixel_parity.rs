@@ -1,47 +1,14 @@
 mod common;
 
-use common::gates::{BUDGET_B, CAPTURE_LIMIT, SLACK, STRICT_TOLERANCE, TOLERANCE};
-use common::{
-    all_fonts, decode_png, diff_ratio, json, paint_case, root, write_report, CaseBox, PaintCase,
-};
+use common::pools::{Off, Pools};
+use common::{all_fonts, decode_png, json, paint_case, root, CaseBox, PaintCase};
 use serde_json::json;
 use sosie_core::{rasterize, Limits};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 const DPR: f32 = 2.0;
 const TEXT_STRATA: [&str; 3] = ["sans-prose", "mono-code", "emoji"];
-
-#[derive(Default, serde::Serialize)]
-struct Agg {
-    cases: usize,
-    pixels: u64,
-    gate_diff: f64,
-    strict_diff: f64,
-    max_case_gate: f64,
-    worst_case: String,
-}
-
-impl Agg {
-    fn add(&mut self, id: &str, gate: f64, strict: f64, pixels: u64) {
-        self.cases += 1;
-        self.pixels += pixels;
-        self.gate_diff += gate * pixels as f64;
-        self.strict_diff += strict * pixels as f64;
-        if gate > self.max_case_gate {
-            self.max_case_gate = gate;
-            self.worst_case = id.to_string();
-        }
-    }
-
-    fn gate(&self) -> f64 {
-        self.gate_diff / self.pixels.max(1) as f64
-    }
-
-    fn strict(&self) -> f64 {
-        self.strict_diff / self.pixels.max(1) as f64
-    }
-}
 
 fn goldens() -> Option<PathBuf> {
     let dir = std::env::var_os("SOSIE_GOLDENS")
@@ -79,16 +46,16 @@ fn fractional_pre_and_case_backgrounds_stop_before_the_clip_edge() {
 }
 
 #[test]
-fn text_and_fills_raster_within_budget_b() {
+fn text_and_fills_raster_within_the_limit_of_their_pool() {
     let Some(dir) = goldens() else {
         println!("pixel gate skipped: no bundle at target/goldens");
         return;
     };
+    let dump = std::env::var_os("SOSIE_DUMP").map(PathBuf::from);
     let fonts = all_fonts();
     let limits = Limits::default();
-    let mut groups: BTreeMap<String, Agg> = BTreeMap::new();
+    let mut pools = Pools::default();
     let mut size_mismatches = Vec::new();
-    let mut captures: Vec<(String, f64)> = Vec::new();
     let mut text_fixtures = 0;
     for set in ["1", "2"] {
         let cases: Vec<PaintCase> = json(&format!("tests/golden/synthetic/paint/cases-{set}.json"));
@@ -126,93 +93,29 @@ fn text_and_fills_raster_within_budget_b() {
             let pm =
                 rasterize(&fonts, &list, DPR, &limits).unwrap_or_else(|e| panic!("{key}: {e}"));
             assert_eq!((pm.width, pm.height), (cw, ch), "{key}: raster size");
-            let (gate, pixels) = diff_ratio(&pm.rgba, &expected, cw, ch, TOLERANCE, SLACK);
-            let (strict, _) = diff_ratio(&pm.rgba, &expected, cw, ch, STRICT_TOLERANCE, 0);
+            if let Some(d) = &dump {
+                std::fs::create_dir_all(d.join(set)).expect("dump dir");
+                std::fs::write(d.join(set).join(format!("{}.png", c.id)), pm.to_png())
+                    .expect("dump");
+            }
+            let off = Off::between(&pm.rgba, &expected, &vec![false; (cw * ch) as usize]);
+            pools.add(
+                &c.stratum,
+                &format!("pool/{}/{}", c.stratum, c.theme),
+                &key,
+                off,
+            );
             if TEXT_STRATA.contains(&c.stratum.as_str()) {
                 text_fixtures += 1;
             }
-            captures.push((key.clone(), gate));
-            for group in [
-                format!("pool/{}/{}", c.stratum, c.theme),
-                format!("set-{set}/{}/{}", c.stratum, c.theme),
-            ] {
-                groups
-                    .entry(group)
-                    .or_default()
-                    .add(&key, gate, strict, pixels);
-            }
         }
     }
-    let report: BTreeMap<&String, serde_json::Value> = groups
-        .iter()
-        .map(|(k, a)| (k, json!({ "cases": a.cases, "pixels": a.pixels, "gate": a.gate(), "strict": a.strict(), "maxCaseGate": a.max_case_gate, "worstCase": a.worst_case })))
-        .collect();
-    let above_b = captures.iter().filter(|(_, g)| *g > BUDGET_B).count();
-    let over_limit: Vec<String> = captures
-        .iter()
-        .filter(|(_, g)| *g > CAPTURE_LIMIT)
-        .map(|(k, g)| format!("{k}: {:.4} %", 100.0 * g))
-        .collect();
-    let (worst, worst_gate) = captures
-        .iter()
-        .max_by(|a, b| a.1.total_cmp(&b.1))
-        .cloned()
-        .unwrap_or_default();
-    write_report(
-        "pixels.json",
-        &json!({
-            "budget": BUDGET_B,
-            "captureLimit": CAPTURE_LIMIT,
-            "dpr": DPR,
-            "captures": captures.len(),
-            "textFixtures": text_fixtures,
-            "capturesAboveBudget": above_b,
-            "worstCapture": { "case": worst, "gate": worst_gate },
-            "groups": report,
-        }),
-    );
-    println!(
-        "{} captures, {text_fixtures} text, {above_b} above B, worst {worst} at {:.4} %",
-        captures.len(),
-        100.0 * worst_gate
-    );
-    for (k, a) in &groups {
-        println!(
-            "{k:34} cases {:3} gate {:.4} % strict {:.4} % max case {:.4} % ({})",
-            a.cases,
-            100.0 * a.gate(),
-            100.0 * a.strict(),
-            100.0 * a.max_case_gate,
-            a.worst_case
-        );
-    }
+    pools.report("pixels.json", json!({ "sizes": size_mismatches }));
     assert!(
         size_mismatches.is_empty(),
         "surface sizes differ: {size_mismatches:#?}"
     );
     assert!(text_fixtures >= 50, "only {text_fixtures} text fixtures");
-    let pools = groups.keys().filter(|k| k.starts_with("pool/")).count();
-    assert_eq!(pools, 8, "expected 8 pools of stratum and theme");
-    assert!(
-        over_limit.is_empty(),
-        "captures above {:.1} %: {over_limit:#?}",
-        100.0 * CAPTURE_LIMIT
-    );
-    let over: Vec<String> = groups
-        .iter()
-        .filter(|(k, a)| k.starts_with("pool/") && a.gate() > BUDGET_B)
-        .map(|(k, a)| {
-            format!(
-                "{k}: {:.4} %, worst {} at {:.4} %",
-                100.0 * a.gate(),
-                a.worst_case,
-                100.0 * a.max_case_gate
-            )
-        })
-        .collect();
-    assert!(
-        over.is_empty(),
-        "pixel gate above budget B ({:.3} %): {over:#?}",
-        100.0 * BUDGET_B
-    );
+    assert_eq!(pools.len(), 8, "expected 8 pools of stratum and theme");
+    pools.check();
 }

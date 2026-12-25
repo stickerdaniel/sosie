@@ -1,12 +1,13 @@
 #![allow(dead_code)]
 
 pub mod gates;
+pub mod pools;
 
 use serde::Deserialize;
 use sosie_core::{
     layout, Advances, Chart, Direction, DisplayList, FamilyList, Fonts, Inline, InlineBackground,
-    Item, Metric, OverflowWrap, Pack, Paragraph, Pixmap, Radii, Rect, Rgba, Shape, TextLayout,
-    TextStyle, WhiteSpace, WordBreak,
+    Item, Metric, Offset, OverflowWrap, Pack, Paragraph, Pixmap, Radii, Rect, Rgba, Shape,
+    TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
 use std::path::{Path, PathBuf};
 
@@ -285,7 +286,8 @@ pub fn paint_case(fonts: &Fonts, c: &PaintCase) -> (DisplayList, f32) {
         }
         return (list, height);
     }
-    let (para, spans) = inlines(&layout_in(c), t.fg, t.code);
+    let (mut para, spans) = inlines(&layout_in(c), t.fg, t.code);
+    para.advances = Advances::FreeType;
     let text = layout(fonts, &para, &spans).unwrap_or_else(|e| panic!("{e}"));
     let pre = c.block == "pre";
     let inset = if pre { o + PRE_PADDING } else { o };
@@ -305,7 +307,12 @@ pub fn paint_case(fonts: &Fonts, c: &PaintCase) -> (DisplayList, f32) {
             color: t.pre,
         });
     }
-    text.paint(&mut list, inset, inset);
+    let snap = |y: f32| (y + 0.5).floor();
+    let mut rows = DisplayList::new(0.0, 0.0, t.bg);
+    text.paint_snapped(&mut rows, inset, inset, |_| Offset::default(), snap);
+    for item in rows.items {
+        list.push(item.snapped(snap));
+    }
     (list, height)
 }
 
@@ -364,34 +371,6 @@ pub fn outside([x, y, w, h]: [f32; 4], dpr: f32, width: u32, height: u32) -> Vec
     (0..height)
         .flat_map(|y| (0..width).map(move |x| !(x0..x1).contains(&x) || !(y0..y1).contains(&y)))
         .collect()
-}
-
-pub fn diff_ratio(a: &[u8], e: &[u8], w: u32, h: u32, tol: u8, slack: i32) -> (f64, u64) {
-    let mut diff = 0u64;
-    for y in 0..h {
-        for x in 0..w {
-            let i = ((y * w + x) * 4) as usize;
-            let close = |j: usize| (0..4).all(|k| a[i + k].abs_diff(e[j + k]) <= tol);
-            let mut ok = false;
-            'n: for dy in -slack..=slack {
-                for dx in -slack..=slack {
-                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                    if nx < 0 || ny < 0 || nx as u32 >= w || ny as u32 >= h {
-                        continue;
-                    }
-                    if close(((ny as u32 * w + nx as u32) * 4) as usize) {
-                        ok = true;
-                        break 'n;
-                    }
-                }
-            }
-            if !ok {
-                diff += 1;
-            }
-        }
-    }
-    let counted = w as u64 * h as u64;
-    (diff as f64 / counted.max(1) as f64, counted)
 }
 
 pub fn write_report(name: &str, value: &serde_json::Value) {

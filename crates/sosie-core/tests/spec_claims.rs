@@ -1,7 +1,7 @@
 mod common;
 
 use common::gates::{
-    BLOCK_EDGE, BUDGET_B, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, SLACK, SURFACE_HEIGHT, TOLERANCE,
+    BLOCK_EDGE, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, POOL_LIMITS, SURFACE_HEIGHT, TOLERANCE,
 };
 use common::{all_fonts, json, read, root};
 use serde::Deserialize;
@@ -350,30 +350,43 @@ fn nothing_listed_as_not_drawn_is_listed_as_drawn() {
 fn spec_limits_equal_the_gate_constants() {
     let text = spec();
     let limits = rows(section(&text, "### Gate limits"));
-    let expected: BTreeMap<&str, String> = BTreeMap::from([
+    let pools = POOL_LIMITS.map(|(kind, limit)| {
+        (
+            format!("Differing pixels, `{kind}` pools"),
+            format!("at most {} %", percent(limit)),
+        )
+    });
+    let others = [
         ("Line breaks", "0 mismatches".to_string()),
         ("Line width", format!("within {}/64 px", LINE_WIDTH * 64.0)),
         ("Block edges", format!("within {BLOCK_EDGE} px")),
         ("Surface height", format!("within {SURFACE_HEIGHT} px")),
         (
             "Differing pixel",
-            format!("no Chromium pixel within {SLACK} device px matches within {TOLERANCE} levels on every channel"),
+            format!("more than {TOLERANCE} levels from Chromium's on any channel"),
         ),
-        ("Differing pixels per pool", format!("at most {} %", percent(BUDGET_B))),
-        ("Differing pixels per capture", format!("at most {} %", percent(CAPTURE_LIMIT))),
+        (
+            "Differing pixels per capture",
+            format!("at most {} %", percent(CAPTURE_LIMIT)),
+        ),
         (
             "Masked area per capture",
             format!("at most {} %", percent(f64::from(MASKED_SHARE))),
         ),
-    ]);
+    ];
+    let expected: BTreeMap<String, String> = others
+        .map(|(name, limit)| (name.to_string(), limit))
+        .into_iter()
+        .chain(pools)
+        .collect();
     assert_eq!(
-        limits.keys().map(String::as_str).collect::<Vec<_>>(),
-        expected.keys().copied().collect::<Vec<_>>(),
+        limits.keys().collect::<Vec<_>>(),
+        expected.keys().collect::<Vec<_>>(),
         "rows of the limits table"
     );
     for (name, want) in expected {
         assert_eq!(
-            limits[name], want,
+            limits[&name], want,
             "{name}: SPEC.md against the constants of the gate tests"
         );
     }
@@ -505,8 +518,8 @@ fn selectors_match_tags_and_classes() {
     assert!(!has_element(html, "b"));
     assert!(!has_element(html, "table"));
     assert_eq!(
-        [percent(0.00815), percent(0.015), percent(0.05)],
-        ["0.815", "1.5", "5"]
+        [percent(0.00015), percent(0.006), percent(0.05)],
+        ["0.015", "0.6", "5"]
     );
 }
 

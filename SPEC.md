@@ -434,9 +434,16 @@ Every gate compares sosie with the Chromium reference of [Goldens](#goldens). Th
 | Line width | within 4/64 px |
 | Block edges | within 0.5 px |
 | Surface height | within 1 px |
-| Differing pixel | no Chromium pixel within 1 device px matches within 8 levels on every channel |
-| Differing pixels per pool | at most 0.815 % |
-| Differing pixels per capture | at most 1.5 % |
+| Differing pixel | more than 8 levels from Chromium's on any channel |
+| Differing pixels, `sans-prose` pools | at most 0.015 % |
+| Differing pixels, `mono-code` pools | at most 0.014 % |
+| Differing pixels, `emoji` pools | at most 0.0065 % |
+| Differing pixels, `borders-fills` pools | at most 0.025 % |
+| Differing pixels, `markdown` pools | at most 0.0075 % |
+| Differing pixels, `comment` pools | at most 0.0095 % |
+| Differing pixels, `thread` pools | at most 0.035 % |
+| Differing pixels, `review` pools | at most 0.035 % |
+| Differing pixels per capture | at most 0.3 % |
 | Masked area per capture | at most 5 % |
 
 The canary holds reviews with the `COMMENT` event alone, so the `APPROVE` and `REQUEST_CHANGES` summary lines stand outside the gates. A review of more than 10 threads draws every thread with the warning `review-size-unverified`, because the canary measured GitHub's page up to 10 threads. Review threads where sosie's word marks or syntax colors differ from GitHub's stay outside the review pools, and so do whole reviews that hold such a thread. `sosie resolve` reports the same reason as a warning: `suggestion-word-marks-approximate` and `suggestion-highlight-approximate`. A review by the Copilot reviewer draws the ordinary header without labels and warns `header-special-unsupported`, because GitHub draws a header of its own for that account.
@@ -464,29 +471,29 @@ Gated layouts: 3,888.
 
 ### Pixels
 
-A pixel differs when no pixel within 1 px of it in the Chromium PNG lies within 8 levels on every channel. The strict value uses 2 levels and no neighbour and gates nothing.
+A pixel differs when it is more than 8 levels from the same pixel of the Chromium PNG on any channel. The strict value uses 2 levels and gates nothing.
 
-A pool is one stratum in one theme, over both case sets: 8 pools. Its ratio is the sum of differing pixels over the sum of counted pixels. Budget B is 0.815 % per pool, the largest pooled held-out ratio measured in stage 0, rounded up. The residual comes from single glyphs one quarter pixel to the side and from round corners at the edges of Chromium's raster tiles. A single capture may reach 1.5 %.
+A pool is one stratum in one theme, over both case sets: 8 pools. Its ratio is the sum of differing pixels over the sum of counted pixels. The limit of each kind of pool is at most one half above the ratio its worst pool reaches, so a change that makes a pool worse fails. The residual comes from single glyphs one quarter pixel to the side and from round corners at the edges of Chromium's raster tiles. A single capture may reach 0.3 %.
 
-The gate covers all 480 captures of `goldens-1` (240 authored cases, light and dark). Cases are keyed by set and case ID. It requires at least 50 text captures, each pool at or below B, each capture at or below 1.5 %, and each case at Chromium's border box size. The comparison checks the fractional case height (`rawH`) separately from the screenshot height (`h`, rounded up). The case and `pre` backgrounds end at the nearest CSS pixel. The full screenshot counts, including the white page below the case.
+The gate covers all 480 captures of `goldens-1` (240 authored cases, light and dark). Cases are keyed by set and case ID. It requires at least 50 text captures, each pool and each capture at or below its limit, and each case at Chromium's border box size. The comparison checks the fractional case height (`rawH`) separately from the screenshot height (`h`, rounded up). The case and `pre` backgrounds end at the nearest CSS pixel. The full screenshot counts, including the white page below the case.
 
 | Stratum | Captures | Dark gate / strict | Light gate / strict | Worst capture |
 | --- | --- | --- | --- | --- |
-| sans-prose | 144 | 0.0368 / 1.6594 % | 0.0303 / 3.4344 % | 0.2435 % (set-1/sans-prose-dark-bi1) |
-| mono-code | 144 | 0.0170 / 2.3697 % | 0.0132 / 3.3937 % | 0.1117 % (set-1/mono-code-dark-23) |
-| emoji | 96 | 0.0079 / 0.5787 % | 0.0052 / 1.2249 % | 0.0762 % (set-1/emoji-dark-5) |
-| borders-fills | 96 | 0.0137 / 0.0733 % | 0.0065 / 0.0509 % | 0.1699 % (set-1/fills-dark-0) |
+| sans-prose | 144 | 0.0102 / 1.6206 % | 0.0037 / 3.4052 % | 0.1128 % (set-2/sans-prose-dark-9) |
+| mono-code | 144 | 0.0097 / 1.1307 % | 0.0051 / 2.3410 % | 0.0664 % (set-2/mono-code-dark-17) |
+| emoji | 96 | 0.0045 / 0.5737 % | 0.0011 / 1.2215 % | 0.0106 % (set-2/emoji-dark-10) |
+| borders-fills | 96 | 0.0181 / 0.0733 % | 0.0079 / 0.0509 % | 0.2189 % (set-1/fills-dark-0) |
 
-Text captures: 384. Fill captures: 96. No capture exceeds B. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
+Text captures: 384. Fill captures: 96. No capture exceeds the limit of 0.3 %. The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
 
 ### Markdown pages
 
-The 116 parity fixtures in 4 variants give 464 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 1.5 %. The gate skips the 1 px wide `h2` of a footnote section, which GitHub's page shows to screen readers alone. A pool is one theme over both widths, with budget B as for the synthetic suite.
+The 116 parity fixtures in 4 variants give 464 captures. A capture passes when its line breaks match Chromium's, each line width is within 4/64 px, the x of each line in a table cell is within 0.5 px, each block edge within 0.5 px, the surface height within 1 px, the masks cover at most 5 % of it, and its pixel ratio is at most 0.3 %. The gate skips the 1 px wide `h2` of a footnote section, which GitHub's page shows to screen readers alone. A pool is one theme over both widths.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 232 | 0.0045 / 0.5814 % | 0.0372 % (dark-390/m16-heading-wrap) |
-| light | 232 | 0.0021 / 1.1759 % | 0.0220 % (light-390/i10-emoji-image) |
+| dark | 232 | 0.0052 / 0.5814 % | 0.0405 % (dark-390/m16-heading-wrap) |
+| light | 232 | 0.0023 / 1.1759 % | 0.0288 % (light-800/i10-emoji-image) |
 
 All 464 captures pass every geometry gate. The largest masked share is 4.39 % (light-390/m43-pre-long-line).
 
@@ -504,46 +511,46 @@ The masks leave the copy buttons out of these ratios, so the same PNGs give each
 
 ### Comment pages
 
-The 54 comments in 4 variants give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body marked as `POST /markdown` output (`markdown-endpoint`): 432 captures. A capture passes when the surface width and the header and body edges are within 0.5 px, the surface height within 1 px, the author and time label x within 0.5 px and their widths within 4/64 px, the body's line breaks, line widths and block edges pass the Markdown page gates, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. A pool is one origin in one theme over both pages and widths, with budget B.
+The 54 comments in 4 variants give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body marked as `POST /markdown` output (`markdown-endpoint`): 432 captures. A capture passes when the surface width and the header and body edges are within 0.5 px, the surface height within 1 px, the author and time label x within 0.5 px and their widths within 4/64 px, the body's line breaks, line widths and block edges pass the Markdown page gates, the masks cover at most 5 %, and its pixel ratio is at most 0.3 %. A pool is one origin in one theme over both pages and widths.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 108 | 0.0055 / 0.3919 % | 0.0240 % (dark-390/m16-heading-wrap) |
-| posted light | 108 | 0.0038 / 0.7764 % | 0.0228 % (light-800/m27-blockquote) |
-| markdown-endpoint dark | 108 | 0.0055 / 0.3919 % | 0.0240 % (dark-390/m16-heading-wrap) |
-| markdown-endpoint light | 108 | 0.0038 / 0.7764 % | 0.0228 % (light-800/m27-blockquote) |
+| posted dark | 108 | 0.0066 / 0.3919 % | 0.0266 % (dark-390/m16-heading-wrap) |
+| posted light | 108 | 0.0045 / 0.7764 % | 0.0270 % (light-800/m27-blockquote) |
+| markdown-endpoint dark | 108 | 0.0066 / 0.3919 % | 0.0266 % (dark-390/m16-heading-wrap) |
+| markdown-endpoint light | 108 | 0.0045 / 0.7764 % | 0.0270 % (light-800/m27-blockquote) |
 
 All 432 captures pass every geometry gate. The largest masked share is 3.02 %. The copy button check of the Markdown pages covers the 28 buttons of these captures from both origins. The review captures have no mask over the copy button of `r4-fenced-body`, so its pixels count in the review pools.
 
 ### Review pages
 
-The 51 parity threads and the 3 whole reviews whose threads are all in the parity suite, in 4 variants, give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body and suggested changes from `POST /markdown` (`markdown-endpoint`): 432 gate runs. A capture passes when the surface width is within 0.5 px and its height within 1 px, the edges of the summary line and of each thread's box, path header, comment header, body and label are within 0.5 px, each diff row's y and height are within 0.5 px, each diff row's, each body's and each suggested row's line breaks match and its line widths are within 4/64 px, the body's block edges are within 0.5 px, the masks cover at most 5 %, and its pixel ratio is at most 1.5 %. For every diff row and suggested row, the set of `pl-*` classes and the word marks of each character equal the page's. Each corner of a word mark is on the device pixel of the page's, round or square as there. The bottom corners of each box with a 6 px radius are within 18 of 255 levels of the page's, next to an edge of a raster tile. Each pixel of a thread's arrow and around the `+` and `-` of a diff row is within 32 levels of a pixel of the page at most one device pixel away. At most 16 pixels of a summary line are not. In the box of a review's badge every pixel matches one within 1 device px of it to 8 levels. The text of its button has the page's color. A pool is one origin in one theme over both widths, with threads and whole reviews in separate pools and budget B.
+The 51 parity threads and the 3 whole reviews whose threads are all in the parity suite, in 4 variants, give 216 captures. Each runs twice, once with the posted body (`posted`) and once with the body and suggested changes from `POST /markdown` (`markdown-endpoint`): 432 gate runs. A capture passes when the surface width is within 0.5 px and its height within 1 px, the edges of the summary line and of each thread's box, path header, comment header, body and label are within 0.5 px, each diff row's y and height are within 0.5 px, each diff row's, each body's and each suggested row's line breaks match and its line widths are within 4/64 px, the body's block edges are within 0.5 px, the masks cover at most 5 %, and its pixel ratio is at most 0.3 %. For every diff row and suggested row, the set of `pl-*` classes and the word marks of each character equal the page's. Each corner of a word mark is on the device pixel of the page's, round or square as there. The bottom corners of each box with a 6 px radius are within 18 of 255 levels of the page's, next to an edge of a raster tile. Each pixel of a thread's arrow and around the `+` and `-` of a diff row is within 32 levels of the page's. At most 16 pixels of a summary line are not. In the box of a review's badge every pixel is within 8 levels of the page's. The text of its button has the page's color. A pool is one origin in one theme over both widths, with threads and whole reviews in separate pools.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.0082 / 0.5741 % | 0.0365 % (dark-390/r2-hunk-start) |
-| posted thread light | 102 | 0.0054 / 0.7627 % | 0.0398 % (light-390/r2-hunk-start) |
-| posted review dark | 6 | 0.0082 / 0.5074 % | 0.0162 % (dark-390/review-6151527002) |
-| posted review light | 6 | 0.0059 / 0.6792 % | 0.0136 % (light-390/review-6151527002) |
-| markdown-endpoint thread dark | 102 | 0.0082 / 0.5741 % | 0.0365 % (dark-390/r2-hunk-start) |
-| markdown-endpoint thread light | 102 | 0.0054 / 0.7627 % | 0.0398 % (light-390/r2-hunk-start) |
-| markdown-endpoint review dark | 6 | 0.0082 / 0.5074 % | 0.0162 % (dark-390/review-6151527002) |
-| markdown-endpoint review light | 6 | 0.0059 / 0.6792 % | 0.0136 % (light-390/review-6151527002) |
+| posted thread dark | 102 | 0.0241 / 0.5741 % | 0.0676 % (dark-390/r3-crlf) |
+| posted thread light | 102 | 0.0185 / 0.7627 % | 0.0655 % (light-390/r3-crlf) |
+| posted review dark | 6 | 0.0212 / 0.5074 % | 0.0301 % (dark-390/review-6151527002) |
+| posted review light | 6 | 0.0166 / 0.6792 % | 0.0245 % (light-390/review-6151527002) |
+| markdown-endpoint thread dark | 102 | 0.0241 / 0.5741 % | 0.0676 % (dark-390/r3-crlf) |
+| markdown-endpoint thread light | 102 | 0.0185 / 0.7627 % | 0.0655 % (light-390/r3-crlf) |
+| markdown-endpoint review dark | 6 | 0.0212 / 0.5074 % | 0.0301 % (dark-390/review-6151527002) |
+| markdown-endpoint review light | 6 | 0.0166 / 0.6792 % | 0.0245 % (light-390/review-6151527002) |
 
-`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.00 to 0.64 % (`r1-deletion`), 0.00 to 2.54 % (`r1-wrap`) and 0.00 to 2.70 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.00 to 0.31 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
+`review_page.rs` prints the values of the table. All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included. `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths. The three fallback threads reach 0.00 to 0.71 % (`r1-deletion`), 0.03 to 2.59 % (`r1-wrap`) and 0.02 to 2.80 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.01 to 0.33 %; the `markdown-endpoint` origin gives the higher value of each. Each fallback thread carries its reason as a resolve warning, which `review_page.rs` checks.
 
 Pull request 18 has its own pools, so its captures leave the pools of pull request 14 unchanged. Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 gate runs.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.0037 / 0.5379 % | 0.0044 % (dark-800/t2-task-loose) |
-| posted thread light | 4 | 0.0013 / 0.9777 % | 0.0025 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.0159 / 0.5086 % | 0.0282 % (dark-390/review-6199623565) |
-| posted review light | 2 | 0.0139 / 0.9504 % | 0.0264 % (light-390/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.0037 / 0.5379 % | 0.0044 % (dark-800/t2-task-loose) |
-| markdown-endpoint thread light | 4 | 0.0013 / 0.9777 % | 0.0025 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.0159 / 0.5086 % | 0.0282 % (dark-390/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.0139 / 0.9504 % | 0.0264 % (light-390/review-6199623565) |
+| posted thread dark | 4 | 0.0124 / 0.5379 % | 0.0194 % (dark-390/t2-task-loose) |
+| posted thread light | 4 | 0.0073 / 0.9777 % | 0.0123 % (light-800/t2-task-loose) |
+| posted review dark | 2 | 0.0239 / 0.5086 % | 0.0341 % (dark-390/review-6199623565) |
+| posted review light | 2 | 0.0198 / 0.9504 % | 0.0300 % (light-390/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.0124 / 0.5379 % | 0.0194 % (dark-390/t2-task-loose) |
+| markdown-endpoint thread light | 4 | 0.0073 / 0.9777 % | 0.0123 % (light-800/t2-task-loose) |
+| markdown-endpoint review dark | 2 | 0.0239 / 0.5086 % | 0.0341 % (dark-390/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.0198 / 0.9504 % | 0.0300 % (light-390/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

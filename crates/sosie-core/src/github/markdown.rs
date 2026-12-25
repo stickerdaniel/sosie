@@ -864,47 +864,6 @@ pub(crate) fn merge_marks(items: &mut Vec<Item>, start: usize) {
     }
 }
 
-fn snapped(r: Rect, snap: impl Fn(f32) -> f32) -> Rect {
-    let (x, y) = (r.x.round(), snap(r.y));
-    Rect {
-        x,
-        y,
-        w: (r.x + r.w).round() - x,
-        h: snap(r.y + r.h) - y,
-    }
-}
-
-pub(crate) fn snap_background(item: Item, snap: impl Fn(f32) -> f32) -> Item {
-    let Item::TextBackground {
-        x0,
-        x1,
-        baseline,
-        ascent,
-        descent,
-        padding_y,
-        radii,
-        color,
-    } = item
-    else {
-        return item;
-    };
-    let pad = floor64(padding_y);
-    let top = baseline - ascent - pad;
-    let rect = Rect {
-        x: x0,
-        y: top,
-        w: x1 - x0,
-        h: baseline + descent + pad - top,
-    };
-    Item::Fill {
-        shape: Shape {
-            rect: snapped(rect, snap),
-            radii,
-        },
-        color,
-    }
-}
-
 pub(crate) fn code_inlines(
     pal: &Palette,
     html: &str,
@@ -1055,7 +1014,7 @@ impl<'a> Engine<'a> {
     }
 
     fn snapped(&self, r: Rect) -> Rect {
-        snapped(r, |v| self.snap(v))
+        r.snapped(|v| self.snap(v))
     }
 
     fn is_block(&self, id: NodeId) -> bool {
@@ -4100,8 +4059,7 @@ impl<'a> Engine<'a> {
             merge_marks(&mut list.items, 0);
         }
         for item in list.items {
-            let item = snap_background(item, |v| self.snap(v));
-            self.items.push(item);
+            self.items.push(item.snapped(|v| self.snap(v)));
         }
         for line in &laid.lines {
             for placed in &line.boxes {

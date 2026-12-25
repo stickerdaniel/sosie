@@ -749,6 +749,7 @@ struct Level {
     row: f32,
     right: f32,
     depth: usize,
+    nested: Option<(ListKind, i64)>,
 }
 
 pub(crate) struct SyntaxLook {
@@ -1022,6 +1023,8 @@ const PERMALINK_SHA_SIZE: f64 = 0.9;
 const PERMALINK_TAB: u32 = 8;
 
 const TASK_MIXED_INDENT: f32 = 5.0;
+const TASK_BULLET_INDENT: f32 = 36.0;
+const TASK_NUMBER_INDENT: f32 = 32.0;
 const REORDER_TASK_OVERHANG: f32 = 15.0;
 const REORDER_HANDLE_HEIGHT: f32 = 24.0;
 const REORDER_TASK_PADDING: [f32; 4] = [2.0, 15.0, 2.0, 42.0];
@@ -5487,9 +5490,12 @@ impl<'a> Engine<'a> {
         self.tree.name(id) == Some("li") && self.tree.has_class(id, "task-list-item")
     }
 
-    fn is_task_list(&self, id: NodeId) -> bool {
+    fn is_list(&self, id: NodeId) -> bool {
         matches!(self.tree.name(id), Some("ul" | "ol"))
-            && self.tree.has_class(id, "contains-task-list")
+    }
+
+    fn is_task_list(&self, id: NodeId) -> bool {
+        self.is_list(id) && self.tree.has_class(id, "contains-task-list")
     }
 
     fn is_checkbox(&self, id: NodeId) -> bool {
@@ -5563,6 +5569,7 @@ impl<'a> Engine<'a> {
                 + w
                 + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS - rules::TASK_ACTIONS_GAP) * s,
             depth: 0,
+            nested: None,
         };
         let mut y = top;
         let mut prev_li = None;
@@ -5592,14 +5599,14 @@ impl<'a> Engine<'a> {
     ) -> Result<f32, MarkdownError> {
         let s = self.scale;
         self.record(li, Dispatch::Drawn);
-        let nested: Vec<NodeId> = self
-            .elements(li)
-            .into_iter()
-            .filter(|&k| self.is_task_list(k))
-            .collect();
+        let mut nested = self.elements(li);
+        nested.retain(|&k| self.is_list(k));
         let Some(input) = self.checkbox_of(li) else {
             return self.task_bullet(li, ctx, level, (base, edge), y, prev_li, nested);
         };
+        if ctx.in_task_label {
+            nested.retain(|&k| self.is_task_list(k));
+        }
         let as_li =
             !ctx.in_task_label && (level.depth > 0 || base == Base::Mixed || !nested.is_empty());
         let gap = match *prev_li {
@@ -5641,8 +5648,10 @@ impl<'a> Engine<'a> {
         let mut text_y = top + pad;
         let loose = self.tree.parent(input) != Some(li);
         if loose
-            || (ctx.in_task_label && !nested.is_empty())
-            || self.elements(li).into_iter().any(|k| self.is_task_block(k))
+            || self
+                .elements(li)
+                .into_iter()
+                .any(|k| self.is_task_block(k) || ctx.in_task_label && self.is_list(k))
         {
             let mut flow = Flow::new(text_y);
             let mut run = c.clone();
@@ -5658,11 +5667,11 @@ impl<'a> Engine<'a> {
                     continue;
                 }
                 self.task_run(std::mem::take(&mut para), &run, (text_x, width), &mut flow)?;
-                if self.is_task_block(k) {
+                if self.is_task_block(k) || self.is_list(k) && !nested.contains(&k) {
                     self.block(k, &c, text_x, width, &mut flow, (false, false), (None, 1))?;
                     continue;
                 }
-                if self.is_task_list(k) {
+                if nested.contains(&k) {
                     if ctx.in_task_label {
                         let gap = rules::TASK_ROW_GAP * s;
                         flow.margin = flow.margin.max(pad + gap);
@@ -5738,19 +5747,28 @@ impl<'a> Engine<'a> {
         mut bottom: f32,
     ) -> Result<f32, MarkdownError> {
         let s = self.scale;
-        let inner = Level {
+        let mut inner = Level {
             row,
             right: edge + (rules::TASK_ROW_OVERHANG - rules::TASK_ACTIONS) * s,
             depth,
+            nested: None,
         };
+        let mut items = Vec::new();
         for &list in lists {
             self.record(list, Dispatch::Drawn);
-            let mut prev = None;
-            let mut cursor = bottom + rules::TASK_ROW_GAP * s;
-            for k in self.elements(list) {
-                cursor = self.task_item(k, ctx, &inner, base, edge, cursor, &mut prev)?;
-            }
-            bottom = cursor;
+            let kind = match self.tree.name(list) {
+                Some("ol") => ListKind::Ordered,
+                _ => ListKind::Unordered,
+            };
+            items.extend(self.elements(list).into_iter().map(|li| (kind, li)));
+        }
+        if items.first().is_some_and(|&(_, li)| self.is_task(li)) {
+            bottom += rules::TASK_ROW_GAP * s;
+        }
+        let mut prev = None;
+        for (number, (kind, li)) in (1..).zip(items) {
+            inner.nested = (!ctx.in_task_label).then_some((kind, number));
+            bottom = self.task_item(li, ctx, &inner, base, edge, bottom, &mut prev)?;
         }
         Ok(bottom)
     }
@@ -5773,18 +5791,26 @@ impl<'a> Engine<'a> {
         };
         *prev_li = Some(true);
         let top = y + gap;
-        let x = level.row - rules::TASK_ROW_SHIFT * s;
-        let width = (edge + (rules::TASK_ROW_OVERHANG - rules::TASK_BULLET_END) * s - x).max(0.0);
+        let (kind, number) = level.nested.unwrap_or((ListKind::Unordered, 0));
+        let indent = match level.nested {
+            None => 0.0,
+            Some((ListKind::Unordered, _)) => TASK_BULLET_INDENT,
+            Some((ListKind::Ordered, _)) => TASK_NUMBER_INDENT,
+        };
+        let x = level.row + (indent - rules::TASK_ROW_SHIFT) * s;
+        let right = edge + rules::TASK_ROW_OVERHANG * s;
+        let width = (right - rules::TASK_BULLET_END * s - x).max(0.0);
         let mut c = ctx.clone();
         c.block = "li";
-        let at = self.open_box("li", x, edge - x, top);
+        let end = if level.nested.is_some() { right } else { edge };
+        let at = self.open_box("li", x, end - x, top);
         let para = self.task_text(li, &c);
         let mut laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
         align_lines(&mut laid, c.align, width);
         self.markers.push(Marker {
-            kind: ListKind::Unordered,
+            kind,
             depth: level.depth + 1,
-            number: 0,
+            number,
             x,
             color: c.color,
             size: c.size,
@@ -5794,10 +5820,11 @@ impl<'a> Engine<'a> {
         self.marker_at(&laid, top, &c);
         self.paint(&laid, &para, x, top);
         self.record_lines("li", &laid, x);
+        let nested_row = x + rules::TASK_ROW_SHIFT * s;
         let bottom = self.task_nested(
             &nested,
             ctx,
-            (level.row, level.depth + 1),
+            (nested_row, level.depth + 1),
             (base, edge),
             top + laid.height,
         )?;
@@ -5806,9 +5833,22 @@ impl<'a> Engine<'a> {
     }
 
     fn is_task_block(&self, id: NodeId) -> bool {
-        matches!(self.tree.name(id), Some("details" | "blockquote"))
-            || self.is_plain_div(id)
-            || (self.tree.name(id) == Some("div") && self.tree.has_class(id, "Box"))
+        match self.tree.name(id) {
+            Some("div") => {
+                self.is_plain_div(id)
+                    || ["Box", "highlight", "snippet-clipboard-content"]
+                        .iter()
+                        .any(|class| self.tree.has_class(id, class))
+            }
+            Some(name) => {
+                HEADING_TAGS.contains(&name)
+                    || matches!(
+                        name,
+                        "blockquote" | "details" | "hr" | "markdown-accessiblity-table" | "pre"
+                    )
+            }
+            None => false,
+        }
     }
 
     fn task_run(
@@ -5835,8 +5875,7 @@ impl<'a> Engine<'a> {
         for &k in self.tree.children(node) {
             if self.is_checkbox(k) {
                 self.record(k, Dispatch::Drawn);
-            } else if self.is_task_list(k) || (self.tree.name(k) == Some("p") && self.is_task(node))
-            {
+            } else if self.is_list(k) || (self.tree.name(k) == Some("p") && self.is_task(node)) {
                 continue;
             } else if self.is_block(k) {
                 self.flatten(k, WarningCode::UnsupportedElement);

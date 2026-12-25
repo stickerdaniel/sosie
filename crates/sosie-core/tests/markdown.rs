@@ -2129,6 +2129,8 @@ struct PlacedCase {
     github: BTreeMap<String, PlacedPage>,
     lines: Option<ScriptLines>,
     #[serde(default)]
+    losses: Vec<String>,
+    #[serde(default)]
     media: BTreeMap<String, String>,
 }
 
@@ -2481,6 +2483,24 @@ fn the_tooltip_of_a_label_is_not_in_the_image() {
     assert_eq!(shown, ["The help wanted label"]);
 }
 
+#[test]
+fn video_panels_sit_where_github_draws_them() {
+    sits_where_github_draws_it("video-panels");
+}
+
+#[test]
+fn the_time_in_a_video_panel_has_the_size_of_the_text() {
+    let fonts = all_fonts();
+    let fixture: PlacedCases = json("tests/fixtures/github/video-panels.json");
+    let html = &fixture.cases[0].html;
+    let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+    let time = out.list.items.iter().find_map(|item| match item {
+        Item::Glyphs { size, color, .. } if *color == Rgba::WHITE => Some(*size),
+        _ => None,
+    });
+    assert_eq!(time, Some(14.0));
+}
+
 fn cost_of_blocks(fonts: &Fonts, list: &str, block: &str) -> Duration {
     let html = format!("<{list}>{}</{list}>", block.repeat(20_000));
     let opts = Options {
@@ -2692,8 +2712,9 @@ fn sits_where_github_draws_it(file: &str) {
             let warnings = out.report.warnings.iter();
             let losses: Vec<_> = warnings
                 .filter(|w| w.code.impact() == Impact::Loss)
+                .map(|w| format!("{} {}", w.code, w.element))
                 .collect();
-            assert!(losses.is_empty(), "{at}: {losses:?}");
+            assert_eq!(losses, case.losses, "{at}");
             assert!(
                 near(out.report.height, page.height),
                 "{at}: height {} against {}",

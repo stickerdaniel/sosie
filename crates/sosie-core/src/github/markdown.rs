@@ -496,6 +496,7 @@ enum Ornament {
     Icon(Vec<&'static str>, Rgba),
     Dot(Rgba),
     Pill(Box<Pill>),
+    Caret(Rgba),
 }
 
 struct CellPicture {
@@ -1036,6 +1037,31 @@ const STATE_ICON_GAP: f32 = 4.0;
 const KEY_SIZE: f32 = 11.0;
 const KEY_LINE: f32 = 10.0;
 const KEY_PADDING: f32 = 4.0;
+const VIDEO_WIDTH: f32 = 300.0;
+const VIDEO_HEIGHT: f32 = 200.0;
+const VIDEO_BORDER: f32 = 1.0;
+const VIDEO_RADIUS: f32 = 6.0;
+const VIDEO_TITLE_PADDING_X: f32 = 16.0;
+const VIDEO_TITLE_PADDING_Y: f32 = 8.0;
+const VIDEO_NAME_MARGIN: f32 = 4.0;
+const VIDEO_CARET: f32 = 4.0;
+const VIDEO_SHADE: [f32; 14] = [
+    51.0, 49.0, 46.0, 42.0, 37.0, 31.0, 25.0, 19.0, 13.0, 9.0, 5.0, 2.0, 1.0, 0.0,
+];
+const VIDEO_SHADE_TOP: f32 = 96.0;
+const VIDEO_SHADE_STEP: f32 = 8.0;
+const VIDEO_SHADE_STRIPS: usize = 4;
+const VIDEO_PLAY: [[f32; 2]; 3] = [[20.67, 146.17], [29.83, 152.0], [20.67, 157.83]];
+const VIDEO_MENU: [f32; 3] = [147.0, 152.0, 157.0];
+const VIDEO_MENU_RADIUS: f32 = 1.67;
+const VIDEO_MENU_RIGHT: f32 = 24.0;
+const VIDEO_TRACK_MARGIN: f32 = 16.0;
+const VIDEO_TRACK_TOP: f32 = 176.0;
+const VIDEO_TRACK_HEIGHT: f32 = 4.0;
+const VIDEO_TRACK_ALPHA: u8 = 77;
+const VIDEO_TIME_X: f32 = 48.0;
+const VIDEO_TIME_BASELINE: f32 = 156.0;
+const VIDEO_TIME_ROOM: f32 = 240.0;
 const PILL_SIZE: f32 = 0.85;
 const PILL_WEIGHT: u16 = 500;
 const PILL_LINE: f32 = 18.0;
@@ -1517,6 +1543,9 @@ impl<'a> Engine<'a> {
             "markdown-accessiblity-table" => {
                 self.record(id, Dispatch::Drawn);
                 return self.children(id, &ctx, x, w, flow, Edges::Plain);
+            }
+            "details" if self.video_parts(id).is_some() => {
+                return self.video(id, &ctx, x, w, flow, zero_bottom);
             }
             "details" => {
                 spec.tag = "details";
@@ -2419,6 +2448,13 @@ impl<'a> Engine<'a> {
         let reorder = self.surface == Surface::PullRequestDescription;
         let mut out = (0.0_f32, 0.0_f32);
         let mut summary = None;
+        if let Some((title, _)) = self.video_parts(id) {
+            let title = self.video_title(title, ctx);
+            let (least, most) = self.para_widths(&title, ctx)?;
+            let frame = 2.0 * VIDEO_BORDER * s;
+            let around = 2.0 * VIDEO_TITLE_PADDING_X * s + frame;
+            return Ok((least + around, (most + around).max(VIDEO_WIDTH * s + frame)));
+        }
         if self.tree.name(id) == Some("details") {
             summary = self.tree.summary(id);
             out = self.summary_widths(summary, ctx)?;
@@ -3874,6 +3910,250 @@ impl<'a> Engine<'a> {
         }
     }
 
+    fn video_parts(&self, id: NodeId) -> Option<(NodeId, NodeId)> {
+        if markup::element_key(self.tree, id) != markup::VIDEO {
+            return None;
+        }
+        let named = |name| {
+            let kids = self.tree.children(id).iter().copied();
+            kids.into_iter().find(|&k| self.tree.name(k) == Some(name))
+        };
+        Some((named("summary")?, named("video")?))
+    }
+
+    fn video_title(&mut self, title: NodeId, ctx: &Ctx) -> Para {
+        let s = self.scale;
+        let style = self.style(ctx);
+        let face = self.fonts.primary(&style.family, ctx.weight, ctx.italic);
+        let (_, descent) = self
+            .fonts
+            .expect(face)
+            .rounded_metrics(ctx.size, self.dpr > 1.0);
+        let mut para = Para::default();
+        let place = |para: &mut Para, ornament: Ornament, b: InlineBox| {
+            para.ornaments.push((para.inlines.len(), ornament));
+            para.inlines.push(Inline::Box(b));
+            para.deco.push(Deco {
+                decorations: Decorations::default(),
+                offset: ctx.offset,
+            });
+        };
+        let icon = Ornament::Icon(vec![octicon::DEVICE_CAMERA_VIDEO], ctx.color);
+        place(
+            &mut para,
+            icon,
+            InlineBox {
+                width: OCTICON_BOX * s,
+                height: OCTICON_BOX * s,
+                rise: -descent,
+                ..InlineBox::default()
+            },
+        );
+        self.text(" ", ctx, &mut para);
+        let named = Ctx {
+            background: Some(InlineBackground {
+                padding_x: VIDEO_NAME_MARGIN * s,
+                padding_y: 0.0,
+                radius: 0.0,
+                color: Rgba::TRANSPARENT,
+            }),
+            ..ctx.clone()
+        };
+        let kids = self.tree.children(title);
+        let name = kids.iter().find(|&&k| self.tree.name(k) == Some("span"));
+        let name = name.map_or_else(String::new, |&k| self.tree.text_content(k));
+        self.text(&name, &named, &mut para);
+        self.text(" ", ctx, &mut para);
+        place(
+            &mut para,
+            Ornament::Caret(ctx.color),
+            InlineBox {
+                width: 2.0 * VIDEO_CARET * s,
+                height: VIDEO_CARET * s,
+                align: BoxAlign::Middle,
+                rise: self.half_x(ctx),
+                ..InlineBox::default()
+            },
+        );
+        para
+    }
+
+    fn video(
+        &mut self,
+        id: NodeId,
+        ctx: &Ctx,
+        x: f32,
+        w: f32,
+        flow: &mut Flow,
+        zero_bottom: bool,
+    ) -> Result<(), MarkdownError> {
+        let Some((title, video)) = self.video_parts(id) else {
+            return self.fallback(id, ctx, x, w, flow);
+        };
+        let s = self.scale;
+        let border = VIDEO_BORDER * s;
+        let (pad_x, pad_y) = (VIDEO_TITLE_PADDING_X * s, VIDEO_TITLE_PADDING_Y * s);
+        let (inner_x, inner_w) = (x + border, (w - 2.0 * border).max(0.0));
+        let top = self.resolve(flow);
+        let index = self.open_box("details", x, w, top);
+        self.record(id, Dispatch::Drawn);
+        self.consume(title, id);
+        let frame_at = self.items.len();
+        let para = self.video_title(title, ctx);
+        let room = (inner_w - 2.0 * pad_x).max(0.0);
+        let mut laid = self.lay(&para, ctx, room, OverflowWrap::Anywhere)?;
+        align_lines(&mut laid, ctx.align, room);
+        let (text_x, text_y) = (inner_x + pad_x, top + border + pad_y);
+        self.marker_at(&laid, text_y, ctx);
+        self.paint(&laid, &para, text_x, text_y);
+        self.record_lines("summary", &laid, text_x);
+        let mut y = text_y + laid.height + pad_y;
+        if self.tree.attr(id, "open").is_some() {
+            let area = Rect {
+                x: inner_x,
+                y,
+                w: inner_w.min(VIDEO_WIDTH * s),
+                h: VIDEO_HEIGHT * s,
+            };
+            self.warn(video, WarningCode::MissingMedia);
+            self.record(video, Dispatch::Fallback(WarningCode::MissingMedia));
+            self.video_area(area, ctx)?;
+            y += area.h;
+        } else {
+            self.record(video, Dispatch::Hidden);
+        }
+        let height = y + border - top;
+        let shape = Shape {
+            rect: self.snapped(Rect {
+                x,
+                y: top,
+                w,
+                h: height,
+            }),
+            radii: Radii::all(VIDEO_RADIUS * s),
+        };
+        self.items.insert(
+            frame_at,
+            Item::Border {
+                shape,
+                width: border.floor().max(1.0),
+                color: self.pal.table_border,
+            },
+        );
+        self.geometry.blocks[index].rect.h = height;
+        flow.y = top + height;
+        flow.margin = if zero_bottom {
+            0.0
+        } else {
+            rules::PARAGRAPH_MARGIN * s
+        };
+        Ok(())
+    }
+
+    fn video_area(&mut self, area: Rect, ctx: &Ctx) -> Result<(), MarkdownError> {
+        let s = self.scale;
+        let rect = self.snapped(area);
+        let radius = VIDEO_RADIUS * s;
+        let clip = Shape {
+            rect,
+            radii: Radii::corners(0.0, 0.0, radius, radius),
+        };
+        let gray = |v: f32| {
+            let v = v.round() as u8;
+            Rgba {
+                r: v,
+                g: v,
+                b: v,
+                a: 255,
+            }
+        };
+        self.items.push(Item::Fill {
+            shape: clip,
+            color: gray(VIDEO_SHADE[0]),
+        });
+        let step = VIDEO_SHADE_STEP / VIDEO_SHADE_STRIPS as f32;
+        for (i, pair) in VIDEO_SHADE.windows(2).enumerate() {
+            for j in 0..VIDEO_SHADE_STRIPS {
+                let at = VIDEO_SHADE_TOP + VIDEO_SHADE_STEP * i as f32 + step * j as f32;
+                let part = (j as f32 + 0.5) / VIDEO_SHADE_STRIPS as f32;
+                let strip = Shape {
+                    rect: Rect {
+                        y: rect.y + at * s,
+                        h: step * s,
+                        ..rect
+                    },
+                    radii: Radii::default(),
+                };
+                self.items.push(Item::ClippedFill {
+                    shape: strip,
+                    clip,
+                    color: gray(pair[0] + (pair[1] - pair[0]) * part),
+                });
+            }
+        }
+        let line = Shape {
+            rect: Rect {
+                h: (VIDEO_BORDER * s).floor().max(1.0),
+                ..rect
+            },
+            radii: Radii::default(),
+        };
+        self.items.push(Item::Fill {
+            shape: line,
+            color: self.pal.table_border,
+        });
+        let point = |[px, py]: [f32; 2]| [rect.x + px * s, rect.y + py * s];
+        self.items.push(Item::Polygons {
+            polygons: vec![VIDEO_PLAY.map(point).to_vec()],
+            color: Rgba::WHITE,
+        });
+        let round = |r: Rect| Shape {
+            rect: r,
+            radii: Radii::all(r.h / 2.0),
+        };
+        for middle in VIDEO_MENU {
+            let side = 2.0 * VIDEO_MENU_RADIUS * s;
+            let dot = Rect {
+                x: rect.x + rect.w - VIDEO_MENU_RIGHT * s - side / 2.0,
+                y: rect.y + middle * s - side / 2.0,
+                w: side,
+                h: side,
+            };
+            self.items.push(Item::Fill {
+                shape: round(dot),
+                color: Rgba::WHITE,
+            });
+        }
+        let track = Rect {
+            x: rect.x + VIDEO_TRACK_MARGIN * s,
+            y: rect.y + VIDEO_TRACK_TOP * s,
+            w: (rect.w - 2.0 * VIDEO_TRACK_MARGIN * s).max(0.0),
+            h: VIDEO_TRACK_HEIGHT * s,
+        };
+        self.items.push(Item::Fill {
+            shape: round(track),
+            color: Rgba {
+                a: VIDEO_TRACK_ALPHA,
+                ..Rgba::WHITE
+            },
+        });
+        if rect.w >= VIDEO_TIME_ROOM * s {
+            let root = Ctx::root(self.pal, rules::BASE_SIZE * s, 1.0);
+            let time = Ctx {
+                color: Rgba::WHITE,
+                block: ctx.block,
+                ..root
+            };
+            let mut para = Para::default();
+            self.text("0:00", &time, &mut para);
+            let laid = self.lay(&para, &time, UNBOUNDED, OverflowWrap::Normal)?;
+            let baseline = laid.lines.first().map_or(0.0, |l| l.baseline);
+            let y = area.y + VIDEO_TIME_BASELINE * s - baseline;
+            self.paint(&laid, &para, area.x + VIDEO_TIME_X * s, y);
+        }
+        Ok(())
+    }
+
     fn pill_look(&self, id: NodeId) -> Option<PillLook> {
         let style = markup::declarations(self.tree.attr(id, "style")?);
         let value = |name: &str| -> Option<f64> {
@@ -4051,6 +4331,14 @@ impl<'a> Engine<'a> {
         let rect = self.snapped(at);
         match ornament {
             Ornament::Pill(pill) => self.paint_pill(pill, at.x, at.y),
+            Ornament::Caret(color) => self.items.push(Item::Polygons {
+                polygons: vec![vec![
+                    [rect.x, rect.y],
+                    [rect.x + rect.w, rect.y],
+                    [rect.x + rect.w / 2.0, rect.y + rect.h],
+                ]],
+                color: *color,
+            }),
             Ornament::Icon(paths, color) => {
                 self.items.extend(paths.iter().map(|d| Item::Polygons {
                     polygons: octicon::polygons(d, rect.w / OCTICON_BOX, rect.x, rect.y, self.dpr),

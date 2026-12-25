@@ -1235,7 +1235,7 @@ impl<'a> Engine<'a> {
             .collect();
         let first = elements.first().copied();
         let last = elements.last().copied();
-        let mut prev_li = false;
+        let mut prev = None;
         let mut number = self
             .tree
             .attr(id, "start")
@@ -1252,22 +1252,15 @@ impl<'a> Engine<'a> {
                 let zero_top =
                     matches!(edges, Edges::Root | Edges::Top | Edges::Quote) && Some(k) == first;
                 let zero_bottom = matches!(edges, Edges::Root | Edges::Quote) && Some(k) == last;
-                let is_li = self.tree.name(k) == Some("li");
-                self.block(
-                    k,
-                    ctx,
-                    x,
-                    w,
-                    flow,
-                    (zero_top, zero_bottom),
-                    (is_li && prev_li, number),
-                )?;
-                if is_li {
+                self.block(k, ctx, x, w, flow, (zero_top, zero_bottom), (prev, number))?;
+                if self.tree.name(k) == Some("li") {
                     number = number.saturating_add(1);
                 }
-                prev_li = is_li;
             } else {
                 self.inline(k, ctx, &mut para);
+            }
+            if self.tree.name(k).is_some() {
+                prev = Some(k);
             }
         }
         self.paragraph(para, ctx, x, w, flow)
@@ -1282,7 +1275,7 @@ impl<'a> Engine<'a> {
         mut w: f32,
         flow: &mut Flow,
         (zero_top, zero_bottom): (bool, bool),
-        (after_li, number): (bool, i64),
+        (prev, number): (Option<NodeId>, i64),
     ) -> Result<(), MarkdownError> {
         let name = self.tree.name(id).unwrap_or("div");
         let s = self.scale;
@@ -1368,8 +1361,8 @@ impl<'a> Engine<'a> {
             "li" => {
                 spec.tag = "li";
                 let task = self.is_task(id);
-                if after_li {
-                    let tasks = task && self.previous_element(id).is_some_and(|p| self.is_task(p));
+                if let Some(prev) = prev.filter(|&p| self.tree.name(p) == Some("li")) {
+                    let tasks = task && self.is_task(prev);
                     spec.margin_top = match (tasks, reorder) {
                         (true, true) => 0.0,
                         (true, false) => rules::TASK_NATIVE_GAP * s,
@@ -4741,13 +4734,6 @@ impl<'a> Engine<'a> {
             .collect()
     }
 
-    fn previous_element(&self, id: NodeId) -> Option<NodeId> {
-        let parent = self.tree.parent(id)?;
-        let kids = self.elements(parent);
-        let at = kids.iter().position(|&k| k == id)?;
-        at.checked_sub(1).map(|i| kids[i])
-    }
-
     fn is_task(&self, id: NodeId) -> bool {
         self.tree.name(id) == Some("li") && self.tree.has_class(id, "task-list-item")
     }
@@ -4924,7 +4910,7 @@ impl<'a> Engine<'a> {
                 }
                 self.task_run(std::mem::take(&mut para), &run, (text_x, width), &mut flow)?;
                 if self.is_task_block(k) {
-                    self.block(k, &c, text_x, width, &mut flow, (false, false), (false, 1))?;
+                    self.block(k, &c, text_x, width, &mut flow, (false, false), (None, 1))?;
                     continue;
                 }
                 if self.is_task_list(k) {

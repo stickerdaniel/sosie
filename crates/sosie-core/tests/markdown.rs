@@ -1,11 +1,13 @@
 mod common;
 
+use common::cost::assert_linear;
 use common::gates::{
     BLOCK_EDGE, COPY_BUTTON_PAINT, LINE_WIDTH, MASKED_SHARE, STRICT_TOLERANCE, SURFACE_HEIGHT,
     TOLERANCE,
 };
 use common::pools::{count_off, Off, Pools};
 use common::{all_fonts, decode_png, json, root};
+use cpu_time::ThreadTime;
 use serde::Deserialize;
 use serde_json::json;
 use sosie_core::github::markdown::{Options, Origin};
@@ -19,6 +21,7 @@ use sosie_core::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::time::Duration;
 
 const DPR: f32 = 2.0;
 const VARIANTS: [&str; 4] = ["light-390", "light-800", "dark-390", "dark-800"];
@@ -2179,6 +2182,33 @@ fn a_cell_width_grows_with_the_font_scale_and_stays_in_the_body() {
             "{width} at {font_scale}"
         );
     }
+}
+
+fn cost_of_blocks(fonts: &Fonts, list: &str, block: &str) -> Duration {
+    let html = format!("<{list}>{}</{list}>", block.repeat(20_000));
+    let opts = Options {
+        surface: Surface::PullRequest,
+        limits: Limits {
+            max_height_px: u32::MAX,
+            max_pixels: u64::MAX,
+            ..Limits::default()
+        },
+        ..Options::new(324.0, Theme::Light)
+    };
+    let start = ThreadTime::now();
+    render_markdown(fonts, &html, &opts).unwrap();
+    start.elapsed()
+}
+
+#[test]
+fn many_tasks_cost_like_other_items() {
+    let fonts = all_fonts();
+    let task = r#"<li class="task-list-item"></li>"#;
+    assert_linear(
+        "a task list",
+        || cost_of_blocks(&fonts, "ul", task),
+        || cost_of_blocks(&fonts, "ul", "<li></li>"),
+    );
 }
 
 #[test]

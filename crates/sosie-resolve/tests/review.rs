@@ -220,6 +220,85 @@ fn a_file_side_that_fails_the_guard_or_the_limit_stays_plain() {
     assert!(warnings(&c).contains(&("highlight-unavailable".to_string(), format!("{path} RIGHT"))));
 }
 
+fn enlarge(canary: &mut Canary, path: &str, bytes: usize) -> usize {
+    let text = head_text(path);
+    let code = text.trim_matches('\n');
+    let (markdown, html) = canary
+        .recorded
+        .iter()
+        .find(|(markdown, _)| markdown.contains(&format!("\n{code}\n")))
+        .map(|(markdown, html)| (markdown.clone(), html.clone()))
+        .unwrap();
+    let start = html.find("<pre").unwrap();
+    let start = start + html[start..].find('>').unwrap() + 1;
+    let end = html.rfind("</pre>").unwrap();
+    let times = bytes / (end - start) + 1;
+    let repeat = |part: &str| vec![part; times].join("\n");
+    let html = format!(
+        "{}{}{}",
+        &html[..start],
+        repeat(&html[start..end]),
+        &html[end..]
+    );
+    let size = html.len();
+    canary
+        .recorded
+        .insert(markdown.replace(code, &repeat(code)), html);
+    let head = canary.head.clone();
+    canary.replace_content(path, &head, repeat(code));
+    size
+}
+
+fn large_canary(spans: Spans, sizes: [usize; 3]) -> (Canary, Vec<Fixture>, usize) {
+    let mut canary = Canary::new(spans);
+    let picked = ["r5-multi-line", "r5-one-line", "r3-one-line-py"].map(fixture);
+    let html = picked
+        .iter()
+        .zip(sizes)
+        .map(|(f, bytes)| enlarge(&mut canary, f.comment["path"].as_str().unwrap(), bytes))
+        .sum();
+    (canary, picked.into(), html)
+}
+
+fn drafted(canary: &Canary, picked: &[Fixture]) -> Result<ReviewSurface, ResolveError> {
+    let review = json!({ "id": 1, "body": "", "submitted_at": PULL_14.clock });
+    let spec = review_spec(canary, &review, picked);
+    let spec = AnySpec::parse(spec.to_string().as_bytes()).unwrap();
+    match resolve_any(&spec, canary, &NoCache, &FixedClock)? {
+        Resolved::Review(r) => Ok(r),
+        other => panic!("not a review: {}", other.kind()),
+    }
+}
+
+#[test]
+fn comments_on_large_files_draw_like_one_review_for_each_file() {
+    let apart: Vec<Thread> = ["r5-multi-line", "r5-one-line", "r3-one-line-py"]
+        .map(fixture)
+        .chunks(1)
+        .flat_map(|one| drafted(&Canary::new(Spans::Always), one).unwrap().threads)
+        .collect();
+    for (spans, answers) in [(Spans::Always, 1), (Spans::LostOnce, 2)] {
+        let (canary, picked, html) = large_canary(spans, [400 << 10; 3]);
+        assert!(html > 1 << 20, "{html}");
+        let together = drafted(&canary, &picked).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(canary.answers.get(), answers);
+        assert_eq!(canary.misses.get(), 0);
+        assert!(together.threads.iter().all(right_rows_hold_spans));
+        assert_eq!(review_notes(&together, "highlight-unavailable").len(), 0);
+        assert_eq!(together.threads, apart);
+    }
+}
+
+#[test]
+fn a_file_with_too_much_html_of_its_own_fails_with_its_path() {
+    let (canary, picked, _) = large_canary(Spans::Always, [100 << 10, 1 << 20, 100 << 10]);
+    let err = drafted(&canary, &picked).unwrap_err();
+    assert_eq!(err.code(), "html-too-large");
+    assert!(err.is_input());
+    assert!(err.to_string().contains("src/client.ts"), "{err}");
+    assert_eq!(canary.answers.get(), 1);
+}
+
 struct Rounds {
     github: Canary,
     failing: Vec<usize>,

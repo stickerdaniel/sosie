@@ -24,6 +24,8 @@ use std::collections::{BTreeMap, HashMap};
 
 pub const MAX_BLOCKS: usize = 50;
 pub const MAX_CALL_BYTES: usize = 256 << 10;
+pub const MAX_ANSWER_BYTES: usize = 8 << 20;
+const BLOCK_END: &str = "</pre>";
 const SENTINEL: &str = "fn sentinel() -> u8 {\n    0\n}";
 const FILE_PAGE: usize = 100;
 const FILE_PAGES: usize = 30;
@@ -543,7 +545,7 @@ pub(crate) fn fence(lines: &[String], info: &str) -> String {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Block {
-    pub info: String,
+    pub path: String,
     pub lines: Vec<String>,
 }
 
@@ -564,7 +566,7 @@ impl Block {
 
     fn markdown(&self) -> String {
         let (a, b) = self.inner();
-        fence(&self.lines[a..b], &self.info)
+        fence(&self.lines[a..b], &info_string(&self.path))
     }
 }
 
@@ -584,6 +586,25 @@ fn line_text(runs: &[Run]) -> String {
     runs.iter().map(|r| r.text.as_str()).collect()
 }
 
+fn answer_parts<'h>(
+    html: &'h str,
+    paths: &[&str],
+    limits: &Limits,
+) -> Result<Vec<&'h str>, ResolveError> {
+    if html.matches(BLOCK_END).count() != paths.len() + 1 {
+        limits.html(html).map_err(ResolveError::Limit)?;
+        return Ok(vec![html]);
+    }
+    let parts: Vec<&str> = html.split_inclusive(BLOCK_END).collect();
+    for (i, part) in parts.iter().enumerate() {
+        limits.html(part).map_err(|e| match paths.get(i) {
+            Some(path) => refused(e.code(), format!("{path}: {e}")),
+            None => ResolveError::Limit(e),
+        })?;
+    }
+    Ok(parts)
+}
+
 pub(crate) struct Highlighter<'s, 'a> {
     pub session: &'s Session<'a>,
     pub repo: &'s str,
@@ -599,22 +620,39 @@ impl Highlighter<'_, '_> {
         });
     }
 
-    fn call(&mut self, text: &str) -> Result<Option<Vec<Vec<Vec<Run>>>>, ResolveError> {
+    fn call(
+        &mut self,
+        text: &str,
+        paths: &[&str],
+    ) -> Result<Option<Vec<Vec<Vec<Run>>>>, ResolveError> {
+        let limits = Limits::default();
+        let max = limits.max_nesting;
         for _ in 0..2 {
             if !self.session.fits(1 + self.floor) {
                 return Ok(None);
             }
-            let html = self.session.markdown(self.repo, text)?;
-            let max = Limits::default().max_nesting;
-            let answer = code::highlighted_blocks(&html, max).unwrap_or_default();
+            let whole = Limits {
+                max_html_bytes: MAX_ANSWER_BYTES,
+                ..limits
+            };
+            let html = self.session.markdown(self.repo, text, whole)?;
+            let parts = answer_parts(&html, paths, &limits)?;
+            let answer: Vec<_> = parts
+                .iter()
+                .map(|part| code::highlighted_blocks(part, max))
+                .collect::<Result<Vec<_>, _>>()
+                .map(|blocks| blocks.into_iter().flatten().collect())
+                .unwrap_or_default();
             if answer.last().is_some_and(|s| spanned(s)) {
-                let checked = markup::check(&html, Root::Markdown, max).unwrap_or_default();
-                let outside = markup::outside_code(&html, max).unwrap_or_default();
-                for w in checked.into_iter().chain(outside) {
-                    self.warnings.push(Note {
-                        code: w.code,
-                        element: w.element,
-                    });
+                for part in parts {
+                    let checked = markup::check(part, Root::Markdown, max).unwrap_or_default();
+                    let outside = markup::outside_code(part, max).unwrap_or_default();
+                    for w in checked.into_iter().chain(outside) {
+                        self.warnings.push(Note {
+                            code: w.code,
+                            element: w.element,
+                        });
+                    }
                 }
                 return Ok(Some(answer));
             }
@@ -664,7 +702,8 @@ impl Highlighter<'_, '_> {
         let first = texts.iter().map(|text| markdown_request(self.repo, text));
         self.session.ahead(first.chain(then));
         for (batch, text) in batches.iter().zip(&texts) {
-            let Some(answer) = self.call(text)? else {
+            let paths: Vec<&str> = batch.iter().map(|&i| blocks[i].path.as_str()).collect();
+            let Some(answer) = self.call(text, &paths)? else {
                 self.warn("pre");
                 continue;
             };
@@ -992,10 +1031,7 @@ pub(crate) fn draw(
             continue;
         };
         side_block.insert((path.clone(), *side), blocks.len());
-        blocks.push(Block {
-            info: info_string(&name),
-            lines,
-        });
+        blocks.push(Block { path: name, lines });
     }
 
     struct SuggestionBlocks {
@@ -1006,7 +1042,6 @@ pub(crate) fn draw(
     }
     let mut suggested: Vec<Vec<SuggestionBlocks>> = Vec::new();
     for p in placed {
-        let info = info_string(p.comment.target.path);
         let deleted: Vec<String> = match p.placement {
             Placement::File => vec![String::new()],
             Placement::Line {
@@ -1018,7 +1053,7 @@ pub(crate) fn draw(
         };
         let mut line_block = |line: &String| {
             blocks.push(Block {
-                info: info.clone(),
+                path: p.comment.target.path.to_string(),
                 lines: vec![line.clone()],
             });
             Some(blocks.len() - 1)

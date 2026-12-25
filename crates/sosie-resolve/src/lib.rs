@@ -597,7 +597,12 @@ impl<'a> Session<'a> {
         self.send(post_request(url, body))
     }
 
-    pub(crate) fn markdown(&self, repo: &str, text: &str) -> Result<String, ResolveError> {
+    pub(crate) fn markdown(
+        &self,
+        repo: &str,
+        text: &str,
+        limits: Limits,
+    ) -> Result<String, ResolveError> {
         let request = markdown_request(repo, text);
         let url = request.url.clone();
         let bytes = self.send(request)?.body;
@@ -605,7 +610,7 @@ impl<'a> Session<'a> {
             url,
             reason: e.to_string(),
         })?;
-        Limits::default().html(&html).map_err(ResolveError::Limit)?;
+        limits.html(&html).map_err(ResolveError::Limit)?;
         Ok(html)
     }
 }
@@ -647,7 +652,7 @@ pub(crate) fn body_html(
     warnings: &mut Vec<Note>,
     floor: u32,
 ) -> Result<String, ResolveError> {
-    let first = session.markdown(repo, text)?;
+    let first = session.markdown(repo, text, Limits::default())?;
     if !lost_highlight(&first) {
         return Ok(first);
     }
@@ -658,7 +663,7 @@ pub(crate) fn body_html(
         });
         return Ok(first);
     }
-    let second = session.markdown(repo, text)?;
+    let second = session.markdown(repo, text, Limits::default())?;
     if lost_highlight(&second) {
         warnings.push(Note {
             code: WarningCode::HighlightUnavailable,

@@ -105,6 +105,66 @@ export function lastGreen(cwd, head, greens) {
   return greens.find(below) ?? "";
 }
 
+const treeOf = (cwd, rev) => git(cwd, "rev-parse", `${rev}^{tree}`).trim();
+
+function testedTrees(cwd, base, head) {
+  if (!isCommit(cwd, base) || treeOf(cwd, "HEAD") !== treeOf(cwd, head)) return null;
+  return { head: treeOf(cwd, head), base: treeOf(cwd, git(cwd, "merge-base", base, head).trim()) };
+}
+
+const passed = (gate, jobs) => {
+  const own = jobs.filter(({ name }) => name === gate || name.startsWith(`${gate} (`));
+  return own.length > 0 && own.every(({ conclusion }) => conclusion === "success");
+};
+
+async function greenRun({ get, repository, run }, name, head, wanted) {
+  const gates = Object.keys(GATES).filter((gate) => wanted[GATES[gate]]);
+  const same = (old) =>
+    old.id !== run &&
+    old.path === ".github/workflows/ci.yml" &&
+    old.event === "pull_request" &&
+    old.conclusion === "success" &&
+    old.repository.full_name === repository &&
+    old.head_repository.full_name === repository &&
+    old.head_commit.tree_id === head;
+  try {
+    const { artifacts } = await get(`actions/artifacts?name=${name}&per_page=100`);
+    for (const artifact of artifacts) {
+      if (artifact.name !== name || artifact.expired !== false) continue;
+      const old = await get(`actions/runs/${artifact.workflow_run.id}`);
+      if (!same(old)) continue;
+      const { jobs } = await get(`actions/runs/${old.id}/jobs?per_page=100`);
+      const { statuses } = await get(`commits/${old.head_sha}/status`);
+      const audited = statuses.some(({ context, state }) => context === "Lighthouse" && state === "success");
+      if (audited && gates.every((gate) => passed(gate, jobs))) return old.html_url;
+    }
+  } catch (error) {
+    console.error(`no answer about green runs: ${error.message}`);
+  }
+  return "";
+}
+
+export async function pullRequest(cwd, base, head, source) {
+  const wanted = changes(cwd, base, head);
+  const tested = testedTrees(cwd, base, head);
+  if (!tested) return { ...wanted, trees: "" };
+  const trees = `green-${tested.head}-${tested.base}`;
+  const green = await greenRun(source, trees, tested.head, wanted);
+  if (!green) return { ...wanted, trees };
+  console.error(`the same trees passed in ${green}, so no other job runs`);
+  return { ...flags([]), trees: "" };
+}
+
+async function api(path) {
+  const { GITHUB_API_URL, GITHUB_REPOSITORY, GH_TOKEN } = process.env;
+  const answer = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, {
+    headers: { accept: "application/vnd.github+json", authorization: `Bearer ${GH_TOKEN}` },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!answer.ok) throw new Error(`${path} answered ${answer.status}`);
+  return answer.json();
+}
+
 export function verdict(needs) {
   const errors = [];
   const { changes: job, ...rest } = needs;
@@ -130,10 +190,13 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.log(lastGreen(process.cwd(), head, greens));
     process.exit(0);
   }
-  const [base, head] = process.argv.slice(2);
+  const pull = process.argv[2] === "--pull-request";
+  const [base, head] = process.argv.slice(pull ? 3 : 2);
   if (base === undefined || !head) {
-    console.error("usage: node tools/changes.mjs <base> <head> | --last-green <head> <green>... | --verdict");
+    console.error("usage: node tools/changes.mjs <base> <head> | --last-green <head> <green>... | --pull-request <base> <head> | --verdict");
     process.exit(2);
   }
-  for (const [flag, value] of Object.entries(changes(process.cwd(), base, head))) console.log(`${flag}=${value}`);
+  const { GITHUB_REPOSITORY: repository, GITHUB_RUN_ID: run } = process.env;
+  const found = pull ? await pullRequest(process.cwd(), base, head, { get: api, repository, run: Number(run) }) : changes(process.cwd(), base, head);
+  for (const [name, value] of Object.entries(found)) console.log(`${name}=${value}`);
 }

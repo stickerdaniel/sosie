@@ -13,6 +13,8 @@ sosie measures its output against Chromium. A change is done when the gates in [
 
 CI runs these commands on every pull request that changes a path outside `site/`. The workflow is [`.github/workflows/ci.yml`](workflows/ci.yml). Its `changes` job maps the changed paths to the flags `rust`, `web` and `site` with `tools/changes.mjs`. The jobs `check`, `test` and `determinism` run only when `rust` is set, the job `wasm` only when `web` is set, the job `site` only when `site` is set. The `ci` job is the one required check: it fails when a job fails, is cancelled, or is skipped while its flag is set.
 
+A pull request sets no flag when an earlier green run of `ci.yml` had the same two trees: the tree of its head and the tree of the commit it is compared with. That is the case after a rebase onto the squashed commit of its parent. The `ci` job of a green run keeps an artifact named `green-<head tree>-<base tree>` for 7 days, and `tools/changes.mjs` looks for that name. Each job the pull request needs and the Lighthouse audit have to be green in that run. Runs of forks, of other workflow files and of `main` do not count. Without a clear answer from the API, the paths decide.
+
 ```sh
 node --test tools/changes.test.mjs
 cargo fmt --all --check

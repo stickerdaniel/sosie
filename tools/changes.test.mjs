@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { flags, verdict } from "./changes.mjs";
+import { promisify } from "node:util";
+import { flags, pullRequest, verdict } from "./changes.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "changes.mjs");
 
@@ -219,6 +221,229 @@ test("a repeated run ignores its own green commit, newer ones and other branches
   assert.deepEqual(flagsFor(r, lastGreen(r, head), head), ALL);
 });
 
+const NONE = { rust: false, web: false, site: false };
+
+const GREEN = {
+  id: 51575027523,
+  path: ".github/workflows/ci.yml",
+  event: "pull_request",
+  conclusion: "success",
+  html_url: "https://github.com/stickerdaniel/sosie/actions/runs/51575027523",
+  head_sha: "621b6090de71f05c3a6e01e3780bcdd38a35ef1d",
+  repository: { full_name: "stickerdaniel/sosie" },
+  head_repository: { full_name: "stickerdaniel/sosie" },
+};
+
+const JOBS = {
+  changes: "success",
+  check: "success",
+  "test (linux-x64)": "success",
+  "test (darwin-arm64)": "success",
+  "determinism (linux-arm64)": "success",
+  "determinism (darwin-x64)": "success",
+  "determinism (win32-x64)": "success",
+  wasm: "success",
+  site: "success",
+  "windows-install": "success",
+  ci: "success",
+};
+
+function answers(run, artifact, { jobs = JOBS, statuses = [{ context: "Lighthouse", state: "success" }] } = {}) {
+  return (path) => {
+    const name = /^actions\/artifacts\?name=([\w-]+)&per_page=100$/.exec(path)?.[1];
+    if (name) return { artifacts: [artifact].filter((a) => a.name === name) };
+    if (path === `actions/runs/${run.id}/jobs?per_page=100`) {
+      return { jobs: Object.entries(jobs).map(([job, conclusion]) => ({ name: job, conclusion })) };
+    }
+    if (path === `commits/${run.head_sha}/status`) return { statuses };
+    assert.equal(path, `actions/runs/${run.id}`);
+    return run;
+  };
+}
+
+const ask = (get) => ({ get: async (path) => get(path), repository: "stickerdaniel/sosie", run: 1 });
+
+const none = ask(() => ({ artifacts: [] }));
+
+const treeOf = (r, rev) => r.run("rev-parse", `${rev}^{tree}`);
+
+function pull(t) {
+  const r = repo({ "crates/sosie-core/src/lib.rs": "a", "SPEC.md": "a" });
+  t.after(() => rmSync(r.root, { recursive: true }));
+  const code = commit(r, () => r.write("crates/sosie-core/src/lib.rs", "b"));
+  const head = commit(r, () => r.write("SPEC.md", "b"));
+  const onto = (rev, parent) => {
+    const made = r.run("commit-tree", treeOf(r, rev), "-p", parent, "-m", "again");
+    r.run("checkout", "-q", made);
+    return made;
+  };
+  return { ...r, code, head, onto };
+}
+
+async function passed(r, { run = {}, artifact = {}, ...rest } = {}) {
+  const { trees } = await pullRequest(r.root, r.base, r.head, none);
+  const tree = { head_commit: { tree_id: treeOf(r, r.head) } };
+  return ask(answers({ ...GREEN, ...tree, ...run }, { name: trees, expired: false, workflow_run: { id: GREEN.id }, ...artifact }, rest));
+}
+
+test("a pull request without a green run of its trees runs its jobs and names its trees", async (t) => {
+  const r = pull(t);
+  assert.deepEqual(await pullRequest(r.root, r.base, r.head, none), {
+    ...ALL,
+    trees: `green-${treeOf(r, r.head)}-${treeOf(r, r.base)}`,
+  });
+});
+
+test("a green run of the same trees replaces the jobs of a rebased pull request", async (t) => {
+  const r = pull(t);
+  const source = await passed(r);
+  const base = r.onto(r.base, r.head);
+  assert.deepEqual(await pullRequest(r.root, base, r.onto(r.head, base), source), { ...NONE, trees: "" });
+});
+
+test("a green run of the same head on another base proves nothing", async (t) => {
+  const r = pull(t);
+  const source = await passed(r);
+  const other = await pullRequest(r.root, r.code, r.head, source);
+  assert.deepEqual(other, { ...RUST, trees: `green-${treeOf(r, r.head)}-${treeOf(r, r.code)}` });
+  const back = await passed({ ...r, base: r.code });
+  assert.deepEqual(flagsOf(await pullRequest(r.root, r.base, r.head, back)), ALL);
+});
+
+test("a green run of another head on the same base proves nothing", async (t) => {
+  const r = pull(t);
+  const source = await passed(r);
+  r.run("checkout", "-q", r.code);
+  assert.deepEqual(flagsOf(await pullRequest(r.root, r.base, r.code, source)), ALL);
+});
+
+const flagsOf = ({ trees, ...rest }) => rest;
+
+const REFUSED = {
+  "a red run": { conclusion: "failure" },
+  "a cancelled run": { conclusion: "cancelled" },
+  "a run that has not ended": { conclusion: null },
+  "a run of a fork": { head_repository: { full_name: "fork/sosie" } },
+  "a run in another repository": { repository: { full_name: "stickerdaniel/other" } },
+  "a run of another workflow file": { path: ".github/workflows/other.yml" },
+  "a run on main": { event: "push" },
+  "a run of another head": { head_commit: { tree_id: "1".repeat(40) } },
+  "a run without a head repository": { head_repository: null },
+  "an earlier attempt of the same run": { id: 1 },
+};
+
+for (const [name, run] of Object.entries(REFUSED)) {
+  test(`${name} proves nothing`, async (t) => {
+    const r = pull(t);
+    const source = await passed(r, { run, artifact: { workflow_run: { id: run.id ?? GREEN.id } } });
+    assert.deepEqual(flagsOf(await pullRequest(r.root, r.base, r.head, source)), ALL);
+  });
+}
+
+const UNPROVEN = {
+  "a skipped job": { jobs: { ...JOBS, site: "skipped" } },
+  "a failed part of a job": { jobs: { ...JOBS, "test (darwin-arm64)": "failure" } },
+  "a missing job": { jobs: Object.fromEntries(Object.entries(JOBS).filter(([job]) => job !== "wasm")) },
+  "a failed Lighthouse audit": { statuses: [{ context: "Lighthouse", state: "failure" }] },
+  "no Lighthouse audit yet": { statuses: [] },
+};
+
+for (const [name, rest] of Object.entries(UNPROVEN)) {
+  test(`a green run with ${name} proves nothing`, async (t) => {
+    const r = pull(t);
+    const source = await passed(r, rest);
+    assert.deepEqual(flagsOf(await pullRequest(r.root, r.base, r.head, source)), ALL);
+  });
+}
+
+test("a green run may skip the jobs that this pull request skips too", async (t) => {
+  const r = pull(t);
+  const source = await passed({ ...r, base: r.code }, { jobs: { ...JOBS, wasm: "skipped", site: "skipped", "windows-install": "skipped" } });
+  assert.deepEqual(await pullRequest(r.root, r.code, r.head, source), { ...NONE, trees: "" });
+});
+
+test("an expired record proves nothing", async (t) => {
+  const r = pull(t);
+  const source = await passed(r, { artifact: { expired: true } });
+  assert.deepEqual(flagsOf(await pullRequest(r.root, r.base, r.head, source)), ALL);
+});
+
+test("a missing or odd answer runs the jobs", async (t) => {
+  const r = pull(t);
+  const { trees } = await pullRequest(r.root, r.base, r.head, none);
+  const down = () => {
+    throw new Error("502");
+  };
+  for (const get of [down, () => null, () => ({}), () => ({ artifacts: [{ name: trees, expired: false }] }), () => ({ message: "Not Found" })]) {
+    assert.deepEqual(await pullRequest(r.root, r.base, r.head, ask(get)), { ...ALL, trees });
+  }
+});
+
+test("a head without the newest commit of its base has no trees and asks nothing", async (t) => {
+  const r = pull(t);
+  r.run("checkout", "-q", r.base);
+  const main = commit(r, () => r.write("docs/install.md", "x"));
+  r.run("merge", "-q", "--no-edit", r.head);
+  const silent = ask((path) => assert.fail(path));
+  assert.deepEqual(await pullRequest(r.root, main, r.head, silent), { ...ALL, trees: "" });
+});
+
+test("a missing base commit gives no trees and asks nothing", async (t) => {
+  const r = pull(t);
+  const silent = ask((path) => assert.fail(path));
+  assert.deepEqual(await pullRequest(r.root, "1".repeat(40), r.head, silent), { ...ALL, trees: "" });
+});
+
+test("the base tree is the one of the merge base, not of the newest base commit", async (t) => {
+  const r = pull(t);
+  const main = r.onto(r.code, r.base);
+  r.run("merge", "-q", "--no-edit", r.head);
+  const { trees } = await pullRequest(r.root, main, r.head, none);
+  assert.equal(trees, `green-${treeOf(r, r.head)}-${treeOf(r, r.base)}`);
+});
+
+test("a record that does not count leaves the next one with the same name", async (t) => {
+  const r = pull(t);
+  const valid = await passed(r);
+  for (const conclusion of ["failure", "success"]) {
+    const first = { ...GREEN, id: 2, conclusion, head_sha: "2".repeat(40), head_commit: { tree_id: treeOf(r, r.head) } };
+    const unaudited = answers(first, {}, { statuses: [] });
+    const source = ask(async (path) => {
+      if (/^(actions\/runs|commits)\/2+(\/|$)/.test(path)) return unaudited(path);
+      const answer = await valid.get(path);
+      if (!answer.artifacts) return answer;
+      return { artifacts: [{ ...answer.artifacts[0], workflow_run: { id: 2 } }, ...answer.artifacts] };
+    });
+    assert.deepEqual(await pullRequest(r.root, r.base, r.head, source), { ...NONE, trees: "" });
+  }
+});
+
+test("the script asks the API of its repository with the token of the run", async (t) => {
+  const r = pull(t);
+  const { trees } = await pullRequest(r.root, r.base, r.head, none);
+  const get = answers({ ...GREEN, head_commit: { tree_id: treeOf(r, r.head) } }, { name: trees, expired: false, workflow_run: { id: GREEN.id } });
+  const server = createServer((request, response) => {
+    const path = request.url.replace("/repos/stickerdaniel/sosie/", "");
+    response.statusCode = request.headers.authorization === "Bearer ghs_test" ? 200 : 401;
+    response.end(JSON.stringify(get(path)));
+  });
+  await new Promise((listening) => server.listen(0, "127.0.0.1", listening));
+  t.after(() => server.close());
+  const run = async (token) => {
+    const env = {
+      ...process.env,
+      GITHUB_API_URL: `http://127.0.0.1:${server.address().port}`,
+      GITHUB_REPOSITORY: "stickerdaniel/sosie",
+      GITHUB_RUN_ID: "1",
+      GH_TOKEN: token,
+    };
+    const { stdout } = await promisify(execFile)("node", [script, "--pull-request", r.base, r.head], { cwd: r.root, env });
+    return stdout.trim().split("\n");
+  };
+  assert.deepEqual(await run("ghs_test"), ["rust=false", "web=false", "site=false", "trees="]);
+  assert.deepEqual(await run("ghs_wrong"), ["rust=true", "web=true", "site=true", `trees=${trees}`]);
+});
+
 const needs = ({ rust, web, site }, results) => ({
   changes: { result: "success", outputs: { rust: String(rust), web: String(web), site: String(site) } },
   ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])),
@@ -249,6 +474,10 @@ test("the updater and its embedded installers require native tests", () => {
 
 test("ci passes when every job succeeded", () => {
   assert.deepEqual(verdict(needs(ON, done("success"))), []);
+});
+
+test("ci passes when a green run replaces every job", () => {
+  assert.deepEqual(verdict(needs(NONE, done("skipped"))), []);
 });
 
 test("ci passes when the Rust jobs skipped while rust is false", () => {

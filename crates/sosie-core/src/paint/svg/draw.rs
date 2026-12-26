@@ -429,32 +429,32 @@ impl<'a> Renderer<'a> {
         let saved = self.viewport;
         let mut viewport_clip = None;
         if tag == "svg" && id != svg.root {
-            let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
-            let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
-            let w = self
-                .len(id, "width", 0, style.size)
-                .unwrap_or(self.viewport.0);
-            let h = self
-                .len(id, "height", 1, style.size)
-                .unwrap_or(self.viewport.1);
-            if !(w > 0.0 && h > 0.0) {
+            let Some((frame, inside, viewport)) = self.window(id, &style) else {
                 self.level -= 1;
                 return Ok(());
-            }
-            if let Some(r) = Rect::from_xywh(x, y, w, h).and_then(|r| rect_path(r).transform(ctm)) {
+            };
+            if let Some(r) = rect_path(frame).transform(ctm) {
                 viewport_clip = Some(canvas.clip(&r, FillRule::Winding, self.budget)?);
             }
-            let vb = svg.view_box(id).unwrap_or([0.0, 0.0, w, h]);
-            let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
-            ctm = ctm
-                .pre_concat(Transform::from_translate(x, y))
-                .pre_concat(view_box(vb, par, w, h));
-            self.viewport = (vb[2], vb[3]);
+            ctm = ctm.pre_concat(inside);
+            self.viewport = viewport;
         }
         self.effects(id, tag, &style, ctm, canvas, clip, viewport_clip)?;
         self.viewport = saved;
         self.level -= 1;
         Ok(())
+    }
+
+    fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Transform, (f32, f32))> {
+        let at = |name: &str, axis: u8| self.len(id, name, axis, style.size);
+        let (x, y) = (at("x", 0).unwrap_or(0.0), at("y", 1).unwrap_or(0.0));
+        let w = at("width", 0).unwrap_or(self.viewport.0);
+        let h = at("height", 1).unwrap_or(self.viewport.1);
+        let frame = Rect::from_xywh(x, y, w, h).filter(|_| w > 0.0 && h > 0.0)?;
+        let view = self.svg.view_box(id).unwrap_or([0.0, 0.0, w, h]);
+        let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
+        let inside = Transform::from_translate(x, y).pre_concat(view_box(view, par, w, h));
+        Some((frame, inside, (view[2], view[3])))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -581,13 +581,8 @@ impl<'a> Renderer<'a> {
                 }
                 Ok(())
             }
-            "switch" => match svg
-                .tree
-                .children(id)
-                .iter()
-                .find(|&&k| svg.tree.name(k).is_some())
-            {
-                Some(&k) => self.node(k, style, ctm, canvas, clip),
+            "switch" => match self.first(id) {
+                Some(k) => self.node(k, style, ctm, canvas, clip),
                 None => Ok(()),
             },
             "use" => {
@@ -626,6 +621,11 @@ impl<'a> Renderer<'a> {
                 self.paint_path(&p, style, ctm, canvas, clip)
             }
         }
+    }
+
+    fn first(&self, id: NodeId) -> Option<NodeId> {
+        let mut children = self.svg.tree.children(id).iter().copied();
+        children.find(|&k| self.svg.tree.name(k).is_some())
     }
 
     pub fn href(&self, id: NodeId) -> Option<NodeId> {
@@ -773,44 +773,60 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    fn part(&mut self, id: NodeId, parent: &Style) -> Result<Option<Rect>, ImageError> {
+        let svg = self.svg;
+        let Some(tag) = svg.tree.name(id).filter(|t| !UNRENDERED.contains(t)) else {
+            return Ok(None);
+        };
+        self.charge(id)?;
+        if svg.value(id, "display") == Some("none") {
+            return Ok(None);
+        }
+        let style = parent.cascade(|p| svg.value(id, p));
+        let own = self.attr(id, "transform").map(style::transform);
+        let mut own = own.unwrap_or_default();
+        let saved = self.viewport;
+        if tag == "svg" && id != svg.root {
+            let Some((_, inside, viewport)) = self.window(id, &style) else {
+                return Ok(None);
+            };
+            own = own.pre_concat(inside);
+            self.viewport = viewport;
+        }
+        let b = self.bbox(id, &style)?;
+        self.viewport = saved;
+        Ok(b.and_then(|b| mapped(b, own)))
+    }
+
     pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
         let svg = self.svg;
         let Some(tag) = svg.tree.name(id) else {
             return Ok(None);
         };
-        self.charge(id)?;
         self.enter()?;
         let b = match tag {
-            "g" | "a" | "svg" | "switch" => {
+            "g" | "a" | "svg" => {
                 let mut acc = None;
                 for &k in svg.tree.children(id) {
-                    let Some(t) = svg.tree.name(k).filter(|t| !UNRENDERED.contains(t)) else {
-                        continue;
-                    };
-                    if t == "use" {
-                        self.charge(k)?;
-                    }
-                    let s = style.cascade(|p| svg.value(k, p));
-                    let own = self
-                        .attr(k, "transform")
-                        .map(style::transform)
-                        .unwrap_or_default();
-                    let b = match (t, self.href(k)) {
-                        ("use", Some(r))
-                            if self.uses.len() < MAX_USE_DEPTH && !self.uses.contains(&r) =>
-                        {
-                            self.uses.push(r);
-                            let b = self.bbox(r, &s)?;
-                            self.uses.pop();
-                            b
-                        }
-                        ("use", _) => None,
-                        _ => self.bbox(k, &s)?,
-                    };
-                    acc = union(acc, b.and_then(|b| mapped(b, own)));
+                    acc = union(acc, self.part(k, style)?);
                 }
                 acc
             }
+            "switch" => match self.first(id) {
+                Some(k) => self.part(k, style)?,
+                None => None,
+            },
+            "use" => match self.href(id) {
+                Some(r) if self.uses.len() < MAX_USE_DEPTH && !self.uses.contains(&r) => {
+                    let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
+                    let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
+                    self.uses.push(r);
+                    let b = self.part(r, style)?;
+                    self.uses.pop();
+                    b.and_then(|b| mapped(b, Transform::from_translate(x, y)))
+                }
+                _ => None,
+            },
             "text" => self.layout(id, style).bbox,
             "image" => (|| {
                 Rect::from_xywh(

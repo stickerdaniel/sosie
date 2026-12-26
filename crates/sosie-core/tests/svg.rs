@@ -686,6 +686,50 @@ fn each_letter_of_split_text_keeps_its_own_size_and_color() {
 }
 
 #[test]
+fn a_clip_in_shares_of_its_element_counts_only_what_is_drawn() {
+    let fonts = Fonts::new();
+    let draw = |body: &str| {
+        let svg = format!(
+            r#"<svg width="110" height="24"><defs><rect id="r" width="40" height="20"/><rect id="t" width="20" height="20" transform="translate(10 0) scale(2 1)"/><clipPath id="c" clipPathUnits="objectBoundingBox"><rect width=".5" height="1"/></clipPath></defs>{body}</svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let half =
+        |x: u32, width: u32| draw(&format!(r#"<rect x="{x}" width="{width}" height="20"/>"#));
+    let clip = r##"clip-path="url(#c)""##;
+    let rect = r##"<rect width="40" height="20"/>"##;
+    let far = r##"<rect x="60" width="40" height="20" "##;
+    for (body, x, width) in [
+        (format!(r##"<use href="#r" x="10" {clip}/>"##), 10, 20),
+        (
+            format!(r##"<use href="#t" x="5" transform="translate(3 0)" {clip}/>"##),
+            18,
+            20,
+        ),
+        (
+            format!(r##"<g {clip}><use href="#r" x="10" transform="translate(5 0)"/></g>"##),
+            15,
+            20,
+        ),
+        (format!("<switch {clip}>{rect}{far}/></switch>"), 0, 20),
+        (
+            format!(r#"<g {clip}>{rect}{far} display="none"/></g>"#),
+            0,
+            20,
+        ),
+        (
+            format!(
+                r#"<g {clip}><svg x="10" width="40" height="20" viewBox="0 0 20 10"><rect width="100%" height="10"/></svg></g>"#
+            ),
+            10,
+            20,
+        ),
+    ] {
+        assert!(draw(&body) == half(x, width), "{body}");
+    }
+}
+
+#[test]
 fn every_child_of_a_shared_element_counts_for_each_use() {
     let fonts = Fonts::new();
     let comments = "<!---->".repeat(100_000);
@@ -724,10 +768,6 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
         format!(
             r#"<g id="p"><g display="none" transform="{list}"/></g>{}"#,
             r##"<use href="#p"/>"##.repeat(30_000)
-        ),
-        format!(
-            r##"<switch id="p"><g/><use href="#q" transform="{list}"/></switch><mask id="q"/>{}"##,
-            r##"<g mask="url(#q)"><use href="#p"/></g>"##.repeat(400)
         ),
         format!(
             r#"<g stroke="red" stroke-dasharray="{list}">{}</g>"#,

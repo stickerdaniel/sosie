@@ -1,7 +1,9 @@
-use super::canvas::{Canvas, Clip, Region, Solid};
+use super::canvas::{scan_cost, Canvas, Clip, Region, Solid};
 use super::draw::{premul, Done, Renderer};
 use super::style::{self, Anchor, Paint, Style};
-use crate::fonts::{effective_size, Around, FaceId, ScriptFace, Synthetic};
+use crate::fonts::{
+    effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
+};
 use crate::github::html::{Node, NodeId};
 use crate::paint::{glyph, ImageError};
 use crate::shape::{shape_with, Ligatures, ShapedGlyph};
@@ -10,7 +12,24 @@ use crate::{linebreak, script};
 use std::rc::Rc;
 use tiny_skia::{Path, PathBuilder, Rect, Transform};
 
+const NAME_WORK: u64 = 1 << 3;
+const RUN_WORK: u64 = 1 << 16;
+const CHAR_WORK: u64 = 1 << 12;
+const RULE_WORK: u64 = 1 << 6;
+const GLYPH_WORK: u64 = 1 << 18;
+const PLACE_WORK: u64 = 1 << 8;
+const POINT_WORK: u64 = 1 << 6;
 const OUTLINE_WORK: u64 = 4096;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Key {
+    face: FaceId,
+    glyph: u32,
+    size: u32,
+    stretch: u32,
+    shift: u32,
+    bold: bool,
+}
 
 pub(super) struct Placed {
     face: FaceId,
@@ -58,7 +77,14 @@ struct Ch {
     dy: Option<f32>,
 }
 
-impl Renderer<'_> {
+impl<'a> Renderer<'a> {
+    fn face(&self, id: FaceId) -> &'a Face {
+        match id.checked_sub(EMBEDDED) {
+            Some(own) => &self.svg.fonts[usize::from(own)].1,
+            None => self.fonts.expect(id),
+        }
+    }
+
     fn gather(&self, id: NodeId, at: usize, styles: &mut Vec<Style>, chars: &mut Vec<Ch>) {
         let svg = self.svg;
         let start = chars.len();
@@ -124,7 +150,7 @@ impl Renderer<'_> {
         }
     }
 
-    pub(super) fn layout(&self, id: NodeId, style: &Style) -> Laid {
+    pub(super) fn layout(&mut self, id: NodeId, style: &Style) -> Result<Laid, ImageError> {
         let mut styles = vec![style.clone()];
         let mut chars = Vec::new();
         self.gather(id, 0, &mut styles, &mut chars);
@@ -140,20 +166,29 @@ impl Renderer<'_> {
         self.fonts.want(&text, &scripts);
         let mut selected = Vec::with_capacity(chars.len());
         let mut previous = None;
-        let mut stack = None;
+        let mut stack: Option<(usize, Rc<FamilyList>, FaceId, Vec<FaceId>)> = None;
         for bounds in linebreak::grapheme_boundaries(&text).windows(2) {
             let start = bounds[0];
             let cluster = &text[start..bounds[1]];
             let index = chars[selected.len()].style;
             let st = &styles[index];
-            if !matches!(stack, Some((i, _, _)) if i == index) {
+            if !matches!(stack, Some((i, ..)) if i == index) {
                 let families = Rc::clone(&st.family);
                 let primary = self.fonts.primary(&families, st.weight, st.italic);
-                stack = Some((index, families, primary));
+                let mut own = Vec::new();
+                if !self.svg.fonts.is_empty() {
+                    self.budget.spend(st.names.len() as u64 * NAME_WORK)?;
+                    own = self.svg.embedded(&st.names);
+                }
+                stack = Some((index, families, primary, own));
             }
-            let (_, families, primary) = stack.as_ref().unwrap();
+            let (_, families, primary, own) = stack.as_ref().unwrap();
             let code = scripts[start];
-            let face = if cluster == " " {
+            let covers = |&id: &FaceId| cluster.chars().all(|c| self.face(id).covers_text(c));
+            let own = own.iter().copied().find(covers);
+            let face = if let Some(own) = own {
+                own
+            } else if cluster == " " {
                 *primary
             } else {
                 self.fonts.select(
@@ -168,7 +203,7 @@ impl Renderer<'_> {
                     },
                 )
             };
-            previous = Some(face);
+            previous = own.is_none().then_some(face).or(previous);
             for (offset, _) in cluster.char_indices() {
                 selected.push((start + offset, face, code));
             }
@@ -202,8 +237,14 @@ impl Renderer<'_> {
             }
             let end = selected.get(j).map_or(text.len(), |s| s.0);
             shaped.clear();
+            if face >= EMBEDDED {
+                let rules = u64::from(self.face(face).layout_rules) * RULE_WORK;
+                let length = (j - i) as u64;
+                self.budget
+                    .spend(RUN_WORK + rules + length * (CHAR_WORK + rules))?;
+            }
             shape_with(
-                self.fonts.expect(face),
+                self.face(face),
                 &text[start..end],
                 st.size,
                 Advances::FreeType,
@@ -216,6 +257,9 @@ impl Renderer<'_> {
                 script::hb_script(code),
                 &mut shaped,
             );
+            if face >= EMBEDDED {
+                self.budget.spend(shaped.len() as u64 * PLACE_WORK)?;
+            }
             let mut moved = i;
             for (n, g) in shaped.iter().enumerate() {
                 let next = shaped.get(n + 1).map(|next| next.cluster);
@@ -272,7 +316,7 @@ impl Renderer<'_> {
             }
         }
         let bbox = glyphs.iter().fold(None, |acc: Option<Rect>, g| {
-            let f = self.fonts.expect(g.face);
+            let f = self.face(g.face);
             let size = styles[g.style].size;
             let (a, d) = (f.ascent * size / f.upem, f.descent * size / f.upem);
             let r = Rect::from_ltrb(g.x, g.y - a, g.x + g.adv.max(0.0), g.y + d);
@@ -286,25 +330,34 @@ impl Renderer<'_> {
                 (a, r) => a.or(r),
             }
         });
-        Laid {
+        Ok(Laid {
             glyphs,
             styles,
             bbox,
-        }
+        })
     }
 
     fn glyph_path(&mut self, laid: &Laid, glyphs: &[&Placed]) -> Result<Option<Path>, ImageError> {
         let mut pb = PathBuilder::new();
         let mut bytes = 0;
         for g in glyphs {
-            let style = Synthetic::of(g.face);
-            let size = effective_size(laid.styles[g.style].size);
-            if style.is_bold() {
-                self.budget.spend(OUTLINE_WORK)?;
-            }
-            if let Some(p) = glyph::outline_path(self.fonts.expect(g.face), style, g.glyph, size)
-                .and_then(|p| p.transform(Transform::from_translate(g.x, g.y)))
-            {
+            let f = self.face(g.face);
+            let style = &laid.styles[g.style];
+            let size = effective_size(style.size);
+            let path = if f.is_embedded() {
+                if style.italic {
+                    self.missing.insert("@font-face");
+                }
+                self.own_outline(f, g.glyph, (size, 1.0), style.weight >= 600)?
+            } else {
+                let synthetic = Synthetic::of(g.face);
+                if synthetic.is_bold() {
+                    self.budget.spend(OUTLINE_WORK)?;
+                }
+                glyph::outline_path(f, synthetic, g.glyph, size)
+            };
+            let moved = Transform::from_translate(g.x, g.y);
+            if let Some(p) = path.and_then(|p| p.transform(moved)) {
                 bytes += p.len() + std::mem::size_of_val(p.points());
                 self.budget.spend(p.len() as u64)?;
                 self.budget.check_bytes(bytes as u64)?;
@@ -319,7 +372,7 @@ impl Renderer<'_> {
         id: NodeId,
         style: &Style,
     ) -> Result<Option<Path>, ImageError> {
-        let laid = self.layout(id, style);
+        let laid = self.layout(id, style)?;
         let glyphs: Vec<&Placed> = laid.glyphs.iter().collect();
         self.glyph_path(&laid, &glyphs)
     }
@@ -332,7 +385,8 @@ impl Renderer<'_> {
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
-        self.glyphs(&self.layout(id, style), ctm, canvas, clip)
+        let laid = self.layout(id, style)?;
+        self.glyphs(&laid, ctm, canvas, clip)
     }
 
     pub(super) fn glyphs(
@@ -377,19 +431,35 @@ impl Renderer<'_> {
             let src = Solid(premul(color, st.fill_opacity));
             let lut = glyph::gamma_table(color);
             for g in glyphs {
-                let f = self.fonts.expect(g.face);
+                let f = self.face(g.face);
                 if f.is_emoji() {
                     self.missing.insert("emoji");
                     continue;
                 }
-                let style = Synthetic::of(g.face);
-                if style.is_bold() {
-                    self.budget.spend(OUTLINE_WORK)?;
-                }
                 let xq = glyph::quantize(ctm.sx * g.x + ctm.tx);
                 let yq = (ctm.sy * g.y + ctm.ty).round();
-                let Some(b) = glyph::bitmap(f, style, g.glyph, size_dev, sy, sx / sy, xq) else {
-                    continue;
+                let scale = (size_dev, sy, sx / sy);
+                let own;
+                let shared;
+                let b: &glyph::Bitmap = if f.is_embedded() {
+                    if st.italic {
+                        self.missing.insert("@font-face");
+                    }
+                    own = self.own_glyph(f, g.glyph, scale, xq, st.weight >= 600)?;
+                    match &own {
+                        Some(bitmap) => bitmap,
+                        None => continue,
+                    }
+                } else {
+                    let synthetic = Synthetic::of(g.face);
+                    if synthetic.is_bold() {
+                        self.budget.spend(OUTLINE_WORK)?;
+                    }
+                    shared = glyph::bitmap(f, synthetic, g.glyph, size_dev, sy, sx / sy, xq);
+                    match &shared {
+                        Some(bitmap) => bitmap,
+                        None => continue,
+                    }
                 };
                 self.budget.spend(u64::from(b.w) * u64::from(b.h))?;
                 let r = Region {
@@ -412,6 +482,71 @@ impl Renderer<'_> {
             }
         }
         Ok(())
+    }
+}
+
+impl Renderer<'_> {
+    fn own_outline(
+        &mut self,
+        face: &Face,
+        glyph: u32,
+        (size, scale): (f32, f32),
+        bold: bool,
+    ) -> Result<Option<Path>, ImageError> {
+        if size.is_nan() || size <= 0.0 {
+            return Ok(None);
+        }
+        self.budget.spend(GLYPH_WORK)?;
+        let held = size.min(glyph::MAX_SIZE);
+        let Some(mut path) = glyph::drawn(face, glyph, held) else {
+            return Ok(None);
+        };
+        self.budget.spend(path.len() as u64 * POINT_WORK)?;
+        if bold {
+            let width = fake_bold(size / scale);
+            let Some(thick) = glyph::thickened(path, width, held, scale * held / size) else {
+                return Ok(None);
+            };
+            self.budget.spend(thick.len() as u64 * POINT_WORK)?;
+            path = thick;
+        }
+        let whole = Transform::from_scale(size / held, size / held);
+        Ok(glyph::flattened(&path).and_then(|path| path.transform(whole)))
+    }
+
+    fn own_glyph(
+        &mut self,
+        face: &Face,
+        glyph: u32,
+        scale: (f32, f32, f32),
+        x: f32,
+        bold: bool,
+    ) -> Result<Option<Rc<glyph::Bitmap>>, ImageError> {
+        let key = Key {
+            face: face.id,
+            glyph,
+            size: scale.0.to_bits(),
+            stretch: scale.2.to_bits(),
+            shift: (x - x.floor()).to_bits(),
+            bold,
+        };
+        if let Some(known) = self.own_glyphs.get(&key) {
+            return Ok(known.clone());
+        }
+        let (size, dpr, stretch) = scale;
+        let path = self.own_outline(face, glyph, (size, dpr), bold)?;
+        if let Some(path) = &path {
+            let area = path.bounds().width() * stretch * path.bounds().height();
+            self.budget
+                .spend(area as u64 + scan_cost(path, path.bounds().height() as u32))?;
+        }
+        let drawn = path.and_then(|path| glyph::stamp(&path, stretch, x));
+        let drawn = drawn.map(Rc::new);
+        if let Some(bitmap) = &drawn {
+            self.budget.hold(bitmap.data.len() as u64)?;
+        }
+        self.own_glyphs.insert(key, drawn.clone());
+        Ok(drawn)
     }
 }
 

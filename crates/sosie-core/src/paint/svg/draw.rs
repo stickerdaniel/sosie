@@ -1,14 +1,15 @@
 use super::canvas::{Budget, Canvas, Clip, Region, Solid, Source};
 use super::color::{self, Color};
 use super::style::{self, Paint, Style};
-use super::{path, Svg, MAX_IMAGE_DEPTH};
+use super::{path, text, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
 use crate::paint::images::{self, Bitmap};
-use crate::paint::ImageError;
-use std::collections::BTreeSet;
+use crate::paint::{glyph, ImageError};
+use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 use tiny_skia::{FillRule, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform};
 
 const MAX_USE_DEPTH: usize = 8;
@@ -46,6 +47,7 @@ pub(super) struct Renderer<'a> {
     level: usize,
     uses: Vec<NodeId>,
     pub viewport: (f32, f32),
+    pub own_glyphs: HashMap<text::Key, Option<Rc<glyph::Bitmap>>>,
 }
 
 pub(super) fn premul(c: Rgba, opacity: f32) -> [u32; 4] {
@@ -264,6 +266,7 @@ impl<'a> Renderer<'a> {
             level: 0,
             uses: Vec::new(),
             viewport: (300.0, 150.0),
+            own_glyphs: HashMap::new(),
         }
     }
 
@@ -824,7 +827,7 @@ impl<'a> Renderer<'a> {
                 }
                 _ => None,
             },
-            "text" => self.layout(id, style).bbox,
+            "text" => self.layout(id, style)?.bbox,
             "image" | "foreignObject" => (|| {
                 Rect::from_xywh(
                     self.len(id, "x", 0, style.size).unwrap_or(0.0),
@@ -1368,7 +1371,7 @@ impl<'a> Renderer<'a> {
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
-            let Ok(inner) = Svg::parse(bytes, &media) else {
+            let Ok(inner) = Svg::parse(bytes, &media, &mut self.budget.work) else {
                 self.budget.release(weight);
                 return Ok(false);
             };
@@ -1496,7 +1499,7 @@ fn percent(s: &str) -> Vec<u8> {
     out
 }
 
-fn base64(s: &str) -> Option<Vec<u8>> {
+pub(super) fn base64(s: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(s.len() * 3 / 4);
     let (mut acc, mut bits) = (0u32, 0u32);
     for c in s.bytes() {

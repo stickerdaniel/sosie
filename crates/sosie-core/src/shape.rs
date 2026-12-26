@@ -125,7 +125,7 @@ fn features(face: &Face, ligatures: Ligatures) -> &'static [Feature] {
         feature(b"liga", 0),
         feature(b"clig", 0),
     ];
-    let cjk = face.family() == Family::NotoSansCjk;
+    let cjk = face.is(Family::NotoSansCjk);
     match (cjk, ligatures) {
         (true, Ligatures::Common) => &FEATURES[..1],
         (true, Ligatures::Off) => &FEATURES,
@@ -161,7 +161,9 @@ fn plan_for(
             None,
             features(face, ligatures),
         ));
-        plans.borrow_mut().insert(key, Rc::clone(&plan));
+        if !face.is_embedded() {
+            plans.borrow_mut().insert(key, Rc::clone(&plan));
+        }
         plan
     })
 }

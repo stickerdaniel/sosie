@@ -3,7 +3,7 @@ use harfrust::{Font, ShaperFont};
 use sha2::{Digest, Sha256};
 use skrifa::bitmap::BitmapStrikes;
 use skrifa::raw::TableProvider;
-use skrifa::FontRef;
+use skrifa::{FontRef, Tag};
 use std::borrow::Cow;
 use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -17,6 +17,7 @@ mod script_cover;
 const COMBINING_DIACRITICS: std::ops::RangeInclusive<char> = '\u{300}'..='\u{36f}';
 
 pub type FaceId = u16;
+pub(crate) const EMBEDDED: FaceId = FaceId::MAX - 3;
 
 const SYNTHETIC_BOLD: FaceId = 1 << 15;
 const SYNTHETIC_SLANT: FaceId = 1 << 14;
@@ -34,11 +35,11 @@ impl Synthetic {
     }
 
     pub(crate) fn outline(self, size: f32) -> f32 {
-        if !self.is_bold() {
-            return 0.0;
+        if self.is_bold() {
+            fake_bold(size)
+        } else {
+            0.0
         }
-        let t = ((size - 9.0) / 27.0).clamp(0.0, 1.0);
-        size * (1.0 / 24.0 + t * (1.0 / 32.0 - 1.0 / 24.0))
     }
 
     pub(crate) fn slant(self) -> f32 {
@@ -606,6 +607,11 @@ impl AsRef<[u8]> for Bytes {
     }
 }
 
+pub(crate) fn fake_bold(size: f32) -> f32 {
+    let t = ((size - 9.0) / 27.0).clamp(0.0, 1.0);
+    size * (1.0 / 24.0 + t * (1.0 / 32.0 - 1.0 / 24.0))
+}
+
 pub struct Face {
     pub id: FaceId,
     pub(crate) font: Font,
@@ -615,27 +621,57 @@ pub struct Face {
     pub descent: f32,
     pub x_height: f32,
     pub(crate) strike_ppem: Option<f32>,
+    pub(crate) layout_rules: u32,
 }
 
 impl Face {
     fn load(id: FaceId, bytes: Bytes) -> Result<Face, FontError> {
         let spec = &SPECS[id as usize];
-        let invalid = || FontError::Invalid(spec.file);
+        Face::read(id, bytes).ok_or(FontError::Invalid(spec.file))
+    }
+
+    pub(crate) fn embedded(id: FaceId, bytes: Vec<u8>) -> Option<Face> {
+        let mut face = Face::read(id, Bytes::Owned(Arc::new(bytes)))?;
+        let font = face.font_ref();
+        let known = |tag: &[u8; 4]| font.table_data(Tag::new(tag)).is_some();
+        let unread = [b"morx", b"mort", b"kerx", b"fvar"].into_iter().any(known);
+        let sized = (16.0..=16_384.0).contains(&face.upem);
+        if unread || !sized || face.is_emoji() {
+            return None;
+        }
+        let count = |features: Option<u16>, lookups: Option<u16>| {
+            u32::from(features.unwrap_or(0)) + u32::from(lookups.unwrap_or(0))
+        };
+        let gsub = font.gsub().ok().map_or(0, |table| {
+            let features = table.feature_list().ok().map(|list| list.feature_count());
+            count(
+                features,
+                table.lookup_list().ok().map(|list| list.lookup_count()),
+            )
+        });
+        let gpos = font.gpos().ok().map_or(0, |table| {
+            let features = table.feature_list().ok().map(|list| list.feature_count());
+            count(
+                features,
+                table.lookup_list().ok().map(|list| list.lookup_count()),
+            )
+        });
+        let kern = font.table_data(Tag::new(b"kern"));
+        let pairs = kern.and_then(|table| table.read_at::<u16>(2).ok());
+        face.layout_rules = gsub + gpos + u32::from(pairs.unwrap_or(0));
+        Some(face)
+    }
+
+    fn read(id: FaceId, bytes: Bytes) -> Option<Face> {
         let font = match &bytes {
             Bytes::Static(b) => Font::new(*b, 0),
             Bytes::Owned(v) => Font::new(Arc::clone(v) as Arc<dyn AsRef<[u8]> + Send + Sync>, 0),
-        }
-        .ok_or_else(invalid)?;
-        let sk = FontRef::from_index(bytes.as_ref(), 0).map_err(|_| invalid())?;
-        let head = sk.head().map_err(|_| invalid())?;
-        let hhea = sk.hhea().map_err(|_| invalid())?;
-        let x_height = sk
-            .os2()
-            .ok()
-            .and_then(|o| o.sx_height())
-            .ok_or_else(invalid)?;
+        }?;
+        let sk = FontRef::from_index(bytes.as_ref(), 0).ok()?;
+        let (head, hhea) = (sk.head().ok()?, sk.hhea().ok()?);
+        let x_height = sk.os2().ok().and_then(|os2| os2.sx_height()).unwrap_or(0);
         let strike_ppem = BitmapStrikes::new(&sk).iter().next().map(|s| s.ppem());
-        Ok(Face {
+        Some(Face {
             id,
             font,
             upem: head.units_per_em() as f32,
@@ -643,6 +679,7 @@ impl Face {
             descent: -(hhea.descender().to_i16() as f32),
             x_height: x_height as f32,
             strike_ppem,
+            layout_rules: 0,
             bytes,
         })
     }
@@ -652,6 +689,14 @@ impl Face {
             Ok(f) => f,
             Err(_) => unreachable!("face bytes were parsed at load"),
         }
+    }
+
+    pub(crate) fn is_embedded(&self) -> bool {
+        self.id >= EMBEDDED
+    }
+
+    pub(crate) fn is(&self, family: Family) -> bool {
+        !self.is_embedded() && self.family() == family
     }
 
     pub fn family(&self) -> Family {

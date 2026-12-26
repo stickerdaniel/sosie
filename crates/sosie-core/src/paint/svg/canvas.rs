@@ -569,7 +569,7 @@ fn pixel_snapped(path: &Path) -> Option<Path> {
 
 const MAX_BOX: usize = 1 << 24;
 
-fn scan_cost(path: &Path, rows: u32) -> u64 {
+pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
     let spans: f32 = path
         .points()
         .windows(2)

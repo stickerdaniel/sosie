@@ -1,5 +1,6 @@
 use super::color::{self, Read};
 use super::unread::{self, UNREAD};
+use super::webfont;
 use crate::color::Rgba;
 use crate::fonts::FamilyList;
 use std::collections::HashSet;
@@ -38,6 +39,7 @@ pub(super) struct Style {
     pub visible: bool,
     pub clip_rule: FillRule,
     pub family: Rc<FamilyList>,
+    pub names: Rc<str>,
     pub size: f32,
     pub weight: u16,
     pub spacing: f32,
@@ -65,6 +67,7 @@ impl Default for Style {
             visible: true,
             clip_rule: FillRule::Winding,
             family: Rc::new(FamilyList::parse("")),
+            names: "".into(),
             size: 16.0,
             weight: 400,
             spacing: 0.0,
@@ -142,6 +145,7 @@ impl Style {
         };
         if let Some(f) = value("font-family") {
             s.family = Rc::new(FamilyList::parse(f));
+            s.names = f.into();
         }
         s.weight = match value("font-weight") {
             Some("normal") => 400,
@@ -382,6 +386,7 @@ pub(super) struct Sheet {
     pub rules: Vec<Rule>,
     pub decls: Vec<Decl>,
     pub faces: HashSet<String>,
+    pub fonts: Vec<(String, String)>,
 }
 
 pub(super) fn sheet(css: &str, out: &mut Sheet) {
@@ -419,7 +424,12 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet
         let Some(close) = close else { break };
         let body = &rest[open + 1..close];
         if prelude.starts_with("@font-face") {
-            out.faces.extend(unread::embedded_face(body));
+            match unread::embedded_face(body) {
+                Some(name) if out.fonts.len() < webfont::MAX_FONTS => {
+                    out.fonts.push((name, body.to_string()));
+                }
+                name => out.faces.extend(name),
+            }
         } else if prelude.starts_with('@') {
             if let Some(rule) = unread::rule(prelude).filter(|_| level < MAX_RULE_DEPTH) {
                 blocks(body, Some(rule), level + 1, out);

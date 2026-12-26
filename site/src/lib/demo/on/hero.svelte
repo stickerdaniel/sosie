@@ -37,6 +37,8 @@
     "NotoSansCJK-Regular.ttc": "the CJK font",
     "NotoSansArabic-Regular.ttf": "the Arabic font",
     "NotoSansHebrew-Regular.ttf": "the Hebrew font",
+    "NotoSans-Italic.ttf": "the italic font",
+    "NotoSans-BoldItalic.ttf": "the bold italic font",
     "LiberationMono-Italic.ttf": "the italic code font",
     "LiberationMono-BoldItalic.ttf": "the bold italic code font",
     "thaidict.dict": "the Thai word list",

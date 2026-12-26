@@ -4,6 +4,8 @@ const EMOJI: &[u8] = include_bytes!("../../../assets/fonts/NotoColorEmoji.ttf");
 const CJK: &[u8] = include_bytes!("../../../assets/fonts/NotoSansCJK-Regular.ttc");
 const ARABIC: &[u8] = include_bytes!("../../../assets/fonts/NotoSansArabic-Regular.ttf");
 const HEBREW: &[u8] = include_bytes!("../../../assets/fonts/NotoSansHebrew-Regular.ttf");
+const SANS_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/NotoSans-Italic.ttf");
+const SANS_BOLD_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/NotoSans-BoldItalic.ttf");
 const MONO_ITALIC: &[u8] = include_bytes!("../../../assets/fonts/LiberationMono-Italic.ttf");
 const MONO_BOLD_ITALIC: &[u8] =
     include_bytes!("../../../assets/fonts/LiberationMono-BoldItalic.ttf");
@@ -26,6 +28,8 @@ fn built_in(pack: Pack) -> Option<&'static [u8]> {
         Pack::Cjk => CJK,
         Pack::Arabic => ARABIC,
         Pack::Hebrew => HEBREW,
+        Pack::SansItalic => SANS_ITALIC,
+        Pack::SansBoldItalic => SANS_BOLD_ITALIC,
         Pack::MonoItalic => MONO_ITALIC,
         Pack::MonoBoldItalic => MONO_BOLD_ITALIC,
         Pack::ThaiWords => THAI_WORDS,

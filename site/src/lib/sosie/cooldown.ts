@@ -1,4 +1,4 @@
-import type { Draw, Drawn, ErrorFields, FromWorker, JobSource, Progress, Result, ToWorker, View, Warm } from "./job.ts";
+import type { Ahead, Draw, Drawn, ErrorFields, FromWorker, JobSource, Progress, Result, ToWorker, View, Warm } from "./job.ts";
 
 export type Block =
   | { kind: "full"; code: "rate-limited" | "rate-limited-secondary"; reset: number }
@@ -162,7 +162,7 @@ export class Jobs {
     }
   }
 
-  send(message: { op: number; redraw: View } | { stopPacks: true }): void {
+  send(message: { op: number; redraw: View } | { stopPacks: true } | Ahead): void {
     const live = this.current;
     if (live) this.post(live, { jobId: live.jobId, ...message });
   }

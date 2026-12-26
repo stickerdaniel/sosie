@@ -29,11 +29,18 @@ pub fn json<T: for<'de> Deserialize<'de>>(rel: &str) -> T {
 }
 
 pub fn all_fonts() -> Fonts {
+    with_packs(&Pack::LAZY)
+}
+
+pub fn with_packs(packs: &[Pack]) -> Fonts {
     let mut fonts = Fonts::new();
-    for asset in Pack::LAZY.into_iter().filter_map(Pack::asset) {
+    for pack in packs {
+        let asset = pack
+            .asset()
+            .unwrap_or_else(|| panic!("{pack:?} is not lazy"));
         fonts
             .register(read(asset))
-            .unwrap_or_else(|e| panic!("{asset}: {e}"));
+            .unwrap_or_else(|e| panic!("{pack:?}: {e}"));
     }
     fonts
 }

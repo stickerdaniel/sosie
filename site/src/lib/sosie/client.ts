@@ -1,4 +1,4 @@
-import type { Assets } from "./assets.ts";
+import type { Assets, PackFile } from "./assets.ts";
 import { ASSETS } from "./assets.gen.ts";
 import { FIRST_MESSAGE_MS, Jobs, type Bearer, type Clock, type Ended, type JobWorker } from "./cooldown.ts";
 import type { Counts } from "./driver.ts";
@@ -42,6 +42,10 @@ type Run = {
   redraw: ((shown: Redrawn) => void) | undefined;
 };
 
+const AHEAD: readonly PackFile[] = ["NotoSans-Italic.ttf", "NotoSans-BoldItalic.ttf"];
+
+const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+
 const zero: Counts = { fetches: 0, answers: 0, delivered: 0, read: 0 };
 
 export function demo(options: DemoOptions = {}): Demo {
@@ -49,6 +53,16 @@ export function demo(options: DemoOptions = {}): Demo {
   const spawn = options.spawn ?? (() => new Worker(assets.worker, { type: "module" }));
   const jobs = new Jobs(spawn, options.clock, options.firstMessageMs ?? FIRST_MESSAGE_MS);
   let run: Run | undefined;
+  let ahead: Map<PackFile, Promise<ArrayBuffer | undefined>> | undefined;
+
+  function loadAhead(): void {
+    if (ahead || savesData()) return;
+    const load = async (file: PackFile) => {
+      const response = await fetch(assets.packs[file].url, { credentials: "omit", priority: "low" });
+      return response.ok ? response.arrayBuffer() : undefined;
+    };
+    ahead = new Map(AHEAD.map((file) => [file, load(file).catch(() => undefined)]));
+  }
 
   function shown(state: Run, drawn: Drawn): Shown {
     if (drawn.kind === "error") return { kind: "error", counts: state.counts, error: drawn.error };
@@ -77,10 +91,17 @@ export function demo(options: DemoOptions = {}): Demo {
       return new Promise<Shown>((settle) => {
         const state: Run = { phase: "resolving", resolved: "", counts: zero, packPending: false, submit: settle, op: 0, redraw: undefined };
         run = state;
-        const draw = { view, assets, ...(options.moduleMs === undefined ? {} : { moduleMs: options.moduleMs }) };
+        const draw = { view, assets, ahead: ahead && [...ahead.keys()], ...(options.moduleMs === undefined ? {} : { moduleMs: options.moduleMs }) };
         const listener = {
           progress(progress: Progress) {
-            if (progress.stage === "text") state.packPending = true;
+            if (progress.stage === "text") {
+              state.packPending = true;
+              for (const pack of progress.pending) {
+                void ahead?.get(pack)?.then((bytes) => {
+                  if (run === state) jobs.send({ pack, bytes });
+                });
+              }
+            }
             if (progress.stage === "render") state.packPending = false;
             onProgress(progress);
           },
@@ -93,6 +114,7 @@ export function demo(options: DemoOptions = {}): Demo {
               const settleSubmit = state.submit;
               state.submit = undefined;
               settleSubmit?.(result);
+              if (drawn.kind === "image") loadAhead();
               return;
             }
             if (op !== state.op || state.phase !== "ready") return;

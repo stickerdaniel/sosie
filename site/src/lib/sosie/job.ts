@@ -18,7 +18,7 @@ export type Theme = "light" | "dark";
 
 export type View = { theme: Theme; width: number };
 
-export type Draw = { view: View; assets: Assets; moduleMs?: number | undefined };
+export type Draw = { view: View; assets: Assets; moduleMs?: number | undefined; ahead?: PackFile[] | undefined };
 
 export type JobSource = { link: string; refresh?: true; token?: string } | { resolved: string };
 export type Job = JobSource & { jobId: number; nowMs: number; partial: boolean; frozen?: boolean; draw?: Draw };
@@ -29,7 +29,9 @@ export type Decision =
   | { jobId: number; decision: "go" }
   | { jobId: number; decision: "stop"; code: "rate-limited"; remaining: number; reset: number; waitSeconds: number };
 
-export type ToWorker = Job | Decision | { jobId: number; op: number; redraw: View } | { jobId: number; stopPacks: true } | { warm: Warm };
+export type Ahead = { pack: PackFile; bytes: ArrayBuffer | undefined };
+
+export type ToWorker = Job | Decision | { jobId: number; op: number; redraw: View } | { jobId: number; stopPacks: true } | ({ jobId: number } & Ahead) | { warm: Warm };
 
 export type Progress =
   | { stage: "start" }
@@ -88,7 +90,17 @@ export function clock(nowMs: number, frozen = false): Clock {
 
 const empty = { fetches: 0, answers: 0, delivered: 0, read: 0 };
 
-type Drawing = { jobId: number; painter: Painter; resolved: Uint8Array; stop: AbortController; phase: { value: "packs" | "rendering" | "image" | "ended" } };
+type Given = { bytes: Promise<ArrayBuffer | undefined>; settle(bytes: ArrayBuffer | undefined): void };
+
+type Drawing = { jobId: number; painter: Painter; resolved: Uint8Array; stop: AbortController; phase: { value: "packs" | "rendering" | "image" | "ended" }; ahead: Map<PackFile, Given> };
+
+function given(): Given {
+  let settle!: Given["settle"];
+  const bytes = new Promise<ArrayBuffer | undefined>((resolve) => (settle = resolve));
+  return { bytes, settle };
+}
+
+const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
 
 export function serve(port: Port, source: Source): void {
   let loaded: Promise<Loaded> | undefined;
@@ -163,10 +175,15 @@ export function serve(port: Port, source: Source): void {
       resolved: new TextEncoder().encode(done),
       stop: new AbortController(),
       phase: { value: "packs" },
+      ahead: new Map(draw.ahead?.map((file) => [file, given()])),
     };
     drawing = state;
     const drawn = await drawFirst(state.painter, state.resolved, draw, {
-      fetch: (url, init) => fetch(url, init),
+      fetch: async (url, init) => {
+        const file = draw.ahead?.find((file) => draw.assets.packs[file].url === url);
+        const bytes = file && (await Promise.race([state.ahead.get(file)!.bytes, aborted(state.stop.signal)]));
+        return bytes ? new Response(bytes) : fetch(url, init);
+      },
       digest: (bytes) => crypto.subtle.digest("SHA-256", bytes),
       signal: state.stop.signal,
       phase: state.phase,
@@ -196,6 +213,10 @@ export function serve(port: Port, source: Source): void {
     }
     if ("stopPacks" in data) {
       if (drawing?.jobId === data.jobId && drawing.phase.value === "packs") drawing.stop.abort();
+      return;
+    }
+    if ("pack" in data) {
+      if (drawing?.jobId === data.jobId) drawing.ahead.get(data.pack)?.settle(data.bytes);
       return;
     }
     const job = data;

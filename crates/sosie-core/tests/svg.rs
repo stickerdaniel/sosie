@@ -1,7 +1,7 @@
 mod common;
 
 use base64::{prelude::BASE64_STANDARD as BASE64, Engine as _};
-use common::{all_fonts, decode_png, read};
+use common::{all_fonts, decode_png, read, with_packs};
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Rendered, WarningCode};
@@ -457,6 +457,33 @@ fn svg_text_draws_shared_marks_with_the_pack_it_requests() {
     let drawn = image(&fonts, svg).unwrap();
     assert!(drawn != fallback);
     assert!(drawn == image(&all_fonts(), svg).unwrap());
+}
+
+#[test]
+fn italic_svg_text_requests_the_faces_it_draws_with() {
+    for (families, text, packs) in [
+        ("sans-serif", "thin", &[Pack::SansItalic][..]),
+        (
+            "sans-serif",
+            "thin <tspan font-weight='700'>fat</tspan>",
+            &Pack::SANS_ITALIC,
+        ),
+        ("monospace, sans-serif", "‽", &[Pack::SansItalic]),
+    ] {
+        let svg = format!(
+            "<svg width='90' height='24'><text x='2' y='16' font-family='{families}' font-style='italic'>{text}</text></svg>"
+        );
+        let svg = svg.as_bytes();
+        let preflight = Fonts::preflight();
+        let without = image(&preflight, svg).unwrap();
+        assert_eq!(preflight.wanted(), packs, "{families}: {text}");
+        let drawn = image(&with_packs(packs), svg).unwrap();
+        assert!(drawn != without, "{families}: {text}");
+        assert!(
+            drawn == image(&all_fonts(), svg).unwrap(),
+            "{families}: {text}"
+        );
+    }
 }
 
 #[test]

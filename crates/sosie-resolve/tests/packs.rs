@@ -65,6 +65,13 @@ fn surfaces() -> Vec<(String, Resolved)> {
     out
 }
 
+const ITALIC: [Pack; 4] = [
+    Pack::SansItalic,
+    Pack::SansBoldItalic,
+    Pack::MonoItalic,
+    Pack::MonoBoldItalic,
+];
+
 fn drawn_italic_packs(resolved: &Resolved, fonts: &Fonts) -> HashSet<Pack> {
     let opts = Options {
         origin: CoreOrigin::MarkdownEndpoint,
@@ -79,12 +86,12 @@ fn drawn_italic_packs(resolved: &Resolved, fonts: &Fonts) -> HashSet<Pack> {
             Item::Glyphs { face, .. } => fonts.face(*face).map(|f| f.pack()),
             _ => None,
         })
-        .filter(|pack| Pack::MONO_ITALIC.contains(pack))
+        .filter(|pack| ITALIC.contains(pack))
         .collect()
 }
 
 #[test]
-fn the_packs_of_a_surface_hold_the_italic_mono_faces_it_draws() {
+fn the_packs_of_a_surface_hold_the_italic_faces_it_draws() {
     let fonts = all_fonts();
     let mut seen = HashSet::new();
     for (path, resolved) in surfaces() {
@@ -99,7 +106,39 @@ fn the_packs_of_a_surface_hold_the_italic_mono_faces_it_draws() {
         );
         seen.extend(drawn);
     }
-    assert_eq!(seen, HashSet::from(Pack::MONO_ITALIC));
+    assert_eq!(seen, HashSet::from(ITALIC));
+}
+
+#[test]
+fn italic_text_draws_the_same_with_its_packs_as_with_all_fonts() {
+    let all = all_fonts();
+    for (html, want) in [
+        ("<p>plain <strong>bold</strong></p>", &[][..]),
+        ("<p>an <em>italic</em> word</p>", &[Pack::SansItalic]),
+        ("<p>an <i>italic</i> word</p>", &[Pack::SansItalic]),
+        (
+            "<p><em>one <strong>two</strong></em></p>",
+            &[Pack::SansItalic, Pack::SansBoldItalic],
+        ),
+        ("<h2>A <em>title</em></h2>", &[Pack::SansBoldItalic]),
+        (
+            "<table><thead><tr><th><em>head</em></th></tr></thead><tbody><tr><td>x</td></tr></tbody></table>",
+            &[Pack::SansBoldItalic],
+        ),
+    ] {
+        let resolved = markdown(html);
+        let packs = draw::packs(&resolved, &Limits::default()).unwrap();
+        assert_eq!(packs, want, "{html}");
+        let requested = fonts_of(&packs);
+        for theme in [Theme::Light, Theme::Dark] {
+            let opts = Options::new(390.0, theme);
+            let out = draw::layout(&resolved, &requested, &opts).unwrap();
+            assert!(
+                out.list == draw::layout(&resolved, &all, &opts).unwrap().list,
+                "{html}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -136,33 +175,34 @@ fn an_italic_diff_row_needs_the_italic_mono_packs() {
 
 #[test]
 fn italic_code_needs_the_italic_mono_packs() {
-    let italic = Pack::MONO_ITALIC.to_vec();
+    let italic = &Pack::MONO_ITALIC[..];
+    let bold = [Pack::SansBoldItalic, Pack::MonoItalic, Pack::MonoBoldItalic];
     for (html, want) in [
-        ("<p><em><code>x</code></em></p>", &italic),
-        ("<p><i><tt>x</tt></i></p>", &italic),
+        ("<p><em><code>x</code></em></p>", italic),
+        ("<p><i><tt>x</tt></i></p>", italic),
         (
             "<p><strong><em>a <a href=\"https://x.y\"><code>x</code></a></em></strong></p>",
-            &italic,
+            &bold,
         ),
-        ("<h3><em><code>x</code></em></h3>", &italic),
-        ("<dl><dt><code>x</code></dt></dl>", &italic),
-        ("<dl><dd><code>x</code></dd></dl>", &Vec::new()),
+        ("<h3><em><code>x</code></em></h3>", italic),
+        ("<dl><dt><code>x</code></dt></dl>", &bold),
+        ("<dl><dd><code>x</code></dd></dl>", &[]),
         (
             "<div class=\"highlight\"><pre><span class=\"pl-mi\">*x*</span></pre></div>",
-            &italic,
+            italic,
         ),
         (
             "<table><tr><td class=\"blob-code-inner\"><span class=\"pl-mi\">x</span></td></tr></table>",
-            &italic,
+            italic,
         ),
-        ("<p><code>x</code> and <em>y</em></p>", &Vec::new()),
+        ("<p><code>x</code> and <em>y</em></p>", &[Pack::SansItalic]),
         (
             "<div class=\"highlight\"><pre><span class=\"pl-mb\">**x**</span></pre></div>",
-            &Vec::new(),
+            &[],
         ),
     ] {
         assert_eq!(
-            &draw::packs(&markdown(html), &Limits::default()).unwrap(),
+            draw::packs(&markdown(html), &Limits::default()).unwrap(),
             want,
             "{html}"
         );

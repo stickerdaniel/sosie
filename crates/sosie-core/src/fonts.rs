@@ -58,6 +58,8 @@ pub enum Pack {
     Cjk,
     Arabic,
     Hebrew,
+    SansItalic,
+    SansBoldItalic,
     MonoItalic,
     MonoBoldItalic,
     ThaiWords,
@@ -75,11 +77,13 @@ pub enum Pack {
 }
 
 impl Pack {
-    pub const LAZY: [Pack; 18] = [
+    pub const LAZY: [Pack; 20] = [
         Pack::Emoji,
         Pack::Cjk,
         Pack::Arabic,
         Pack::Hebrew,
+        Pack::SansItalic,
+        Pack::SansBoldItalic,
         Pack::MonoItalic,
         Pack::MonoBoldItalic,
         Pack::ThaiWords,
@@ -95,6 +99,7 @@ impl Pack {
         Pack::Tamil,
         Pack::Thai,
     ];
+    pub const SANS_ITALIC: [Pack; 2] = [Pack::SansItalic, Pack::SansBoldItalic];
     pub const MONO_ITALIC: [Pack; 2] = [Pack::MonoItalic, Pack::MonoBoldItalic];
 
     pub fn asset(self) -> Option<&'static str> {
@@ -104,6 +109,8 @@ impl Pack {
             Pack::Cjk => Some("assets/fonts/NotoSansCJK-Regular.ttc"),
             Pack::Arabic => Some("assets/fonts/NotoSansArabic-Regular.ttf"),
             Pack::Hebrew => Some("assets/fonts/NotoSansHebrew-Regular.ttf"),
+            Pack::SansItalic => Some("assets/fonts/NotoSans-Italic.ttf"),
+            Pack::SansBoldItalic => Some("assets/fonts/NotoSans-BoldItalic.ttf"),
             Pack::MonoItalic => Some("assets/fonts/LiberationMono-Italic.ttf"),
             Pack::MonoBoldItalic => Some("assets/fonts/LiberationMono-BoldItalic.ttf"),
             Pack::ThaiWords => Some("assets/chromium/icu/thaidict.dict"),
@@ -367,16 +374,18 @@ pub(crate) static SPECS: [Spec; 23] = [
         700,
         false
     ),
-    core_face!(
+    lazy_face!(
         "NotoSans-Italic.ttf",
         "5d7618dda819443fd07301c84adcee9fe8960c873ea5e5e1f0f59db384b78082",
+        Pack::SansItalic,
         Family::NotoSans,
         400,
         true
     ),
-    core_face!(
+    lazy_face!(
         "NotoSans-BoldItalic.ttf",
         "4315b26e5afb62f70f5ffe0edaa3363e57765ff2af2beda12b6fef197e3e5f5a",
+        Pack::SansBoldItalic,
         Family::NotoSans,
         700,
         true
@@ -861,9 +870,22 @@ impl Fonts {
 
     pub(crate) fn want(&self, text: &str, resolved: &[u16]) {
         for pack in Pack::needed_by_resolved(text, resolved) {
-            if let Some(i) = Pack::LAZY.iter().position(|&p| p == pack) {
-                self.wanted.fetch_or(1 << i, Ordering::Relaxed);
-            }
+            self.mark(pack);
+        }
+    }
+
+    fn mark(&self, pack: Pack) {
+        if let Some(i) = Pack::LAZY.iter().position(|&p| p == pack) {
+            self.wanted.fetch_or(1 << i, Ordering::Relaxed);
+        }
+    }
+
+    fn want_face(&self, drawn: FaceId, weight: u16, italic: bool) {
+        let family = SPECS[drawn as usize].family;
+        let face = closest(family, weight, italic, |_| true);
+        let pack = face.map(|id| SPECS[id as usize].pack);
+        if let Some(pack) = pack.filter(|pack| Pack::SANS_ITALIC.contains(pack)) {
+            self.mark(pack);
         }
     }
 
@@ -958,26 +980,7 @@ impl Fonts {
     }
 
     fn matching(&self, family: Family, weight: u16, italic: bool) -> Option<FaceId> {
-        let candidates: Vec<(FaceId, &Spec)> = SPECS
-            .iter()
-            .enumerate()
-            .filter(|(i, s)| s.family == family && self.faces[*i].is_some())
-            .map(|(i, s)| (i as FaceId, s))
-            .collect();
-        let style: Vec<&(FaceId, &Spec)> = {
-            let same: Vec<_> = candidates
-                .iter()
-                .filter(|(_, s)| s.italic == italic)
-                .collect();
-            if same.is_empty() {
-                candidates.iter().collect()
-            } else {
-                same
-            }
-        };
-        let weights: Vec<u16> = style.iter().map(|(_, s)| s.weight).collect();
-        let w = css_weight(weight, &weights)?;
-        style.iter().find(|(_, s)| s.weight == w).map(|(id, _)| *id)
+        closest(family, weight, italic, |id| self.faces[id].is_some())
     }
 
     pub(crate) fn primary(&self, families: &FamilyList, weight: u16, italic: bool) -> FaceId {
@@ -985,6 +988,7 @@ impl Fonts {
         named
             .chain([&Family::NotoSans])
             .find_map(|f| self.matching(*f, weight, italic))
+            .inspect(|&id| self.want_face(id, weight, italic))
             .unwrap_or(0)
     }
 
@@ -1032,6 +1036,7 @@ impl Fonts {
         let covering = |&family: &Family| {
             self.matching(family, weight, italic)
                 .filter(|&id| covers(id))
+                .inspect(|&id| self.want_face(id, weight, italic))
                 .map(drawn)
         };
         let fallback = |&family: &Family| {
@@ -1080,6 +1085,34 @@ impl Fonts {
             .or_else(|| script.iter().chain(system).find_map(fallback))
             .unwrap_or(primary)
     }
+}
+
+fn closest(
+    family: Family,
+    weight: u16,
+    italic: bool,
+    usable: impl Fn(usize) -> bool,
+) -> Option<FaceId> {
+    let candidates: Vec<(FaceId, &Spec)> = SPECS
+        .iter()
+        .enumerate()
+        .filter(|(i, s)| s.family == family && usable(*i))
+        .map(|(i, s)| (i as FaceId, s))
+        .collect();
+    let style: Vec<&(FaceId, &Spec)> = {
+        let same: Vec<_> = candidates
+            .iter()
+            .filter(|(_, s)| s.italic == italic)
+            .collect();
+        if same.is_empty() {
+            candidates.iter().collect()
+        } else {
+            same
+        }
+    };
+    let weights: Vec<u16> = style.iter().map(|(_, s)| s.weight).collect();
+    let w = css_weight(weight, &weights)?;
+    style.iter().find(|(_, s)| s.weight == w).map(|(id, _)| *id)
 }
 
 fn css_weight(desired: u16, available: &[u16]) -> Option<u16> {

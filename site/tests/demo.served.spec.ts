@@ -303,6 +303,69 @@ test.describe("held pack", () => {
   });
 });
 
+test.describe("italic fonts ahead", () => {
+  const t = trace("issue-comment");
+  const [ITALIC, BOLD_ITALIC] = ["NotoSans-Italic.ttf", "NotoSans-BoldItalic.ttf"] as const satisfies PackFile[];
+  const urlOf = (file: PackFile) => ASSETS.packs[file].url;
+  const emphasised = t.exchanges.map((e, i) => (i === 0 ? { ...e, body: { text: JSON.stringify({ ...JSON.parse((e.body as { text: string }).text), body_html: "<p>an <em>italic</em> word</p>" }) } } : e));
+  const hits = (mock: Mock) => mock.demoHits.filter((path) => path === urlOf(ITALIC) || path === urlOf(BOLD_ITALIC)).toSorted();
+
+  async function drawnFirst(page: Page, mock: Mock): Promise<void> {
+    await open(page, { now: t.now, frozen: true }, mock.demo);
+    const recorded = sequence([...t.exchanges, ...emphasised]);
+    mock.handle((request, response, mismatch) => {
+      if (recorded.next() < t.exchanges.length) expect(hits(mock), "italic fonts requested before the first picture").toEqual([]);
+      recorded(request, response, mismatch);
+    });
+    image(await submit(page, t), t, LIGHT);
+  }
+
+  async function drawsItalic(page: Page, index: number): Promise<void> {
+    const shown = await result(page, index);
+    expect(shown.kind, JSON.stringify(shown)).toBe("image");
+    const alone = await page.evaluate(([resolved, view]) => window.demoTest.seams.drawResolved(resolved, view), [shown.resolved!, LIGHT] as const);
+    expect(alone).toMatchObject({ sha256: shown.sha256, fetched: [urlOf(ITALIC)] });
+  }
+
+  test("both load after the first picture, and an italic comment waits for that download", async ({ page, mock }) => {
+    const italic = mock.hold(urlOf(ITALIC), { firstBytes: 4096 });
+    await drawnFirst(page, mock);
+    await italic.reached;
+    const index = await start(page, linkOf(t));
+    await expect.poll(async () => (await progress(page, index)).at(-1)).toMatchObject({ stage: "text", pending: [ITALIC] });
+    italic.release();
+    await result(page, index);
+    expect(hits(mock)).toEqual([urlOf(ITALIC), urlOf(BOLD_ITALIC)].toSorted());
+    await drawsItalic(page, index);
+  });
+
+  test("a stop ends the wait for a held download with the text", async ({ page, mock }) => {
+    const italic = mock.hold(urlOf(ITALIC), { firstBytes: 4096 });
+    await drawnFirst(page, mock);
+    await italic.reached;
+    const index = await start(page, linkOf(t));
+    await expect.poll(async () => (await progress(page, index)).at(-1)?.stage).toBe("text");
+    await page.evaluate(() => window.demoTest.stopPacks());
+    expect(await result(page, index)).toMatchObject({ kind: "text", fallback: { file: ITALIC, reason: "pack-stopped" } });
+  });
+
+  test("an italic comment loads its font itself after the early download failed", async ({ page, mock }) => {
+    mock.fail(urlOf(ITALIC));
+    await drawnFirst(page, mock);
+    await expect.poll(() => hits(mock)).toHaveLength(2);
+    await drawsItalic(page, await start(page, linkOf(t)));
+  });
+
+  test("a browser that saves data loads only the font an italic comment needs", async ({ page, mock }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+    await drawnFirst(page, mock);
+    const index = await start(page, linkOf(t));
+    await result(page, index);
+    expect(hits(mock)).toEqual([urlOf(ITALIC)]);
+    await drawsItalic(page, index);
+  });
+});
+
 test.describe("worker failures", () => {
   const t = trace("issue-comment");
 

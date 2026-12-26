@@ -11,7 +11,7 @@ use sosie_core::chart::NAME_WIDTH;
 use sosie_core::github::{Impact, Instant, Options, Origin, Report, WarningCode};
 use sosie_core::{
     chart, encode, rasterize, Chart, ChartError, DisplayList, EncodeError, Fonts, Format,
-    LimitError, Limits, RenderError, Theme, WrappedName, WEBP_MAX_SIDE,
+    LimitError, Limits, Pack, RenderError, Theme, WrappedName, WEBP_MAX_SIDE,
 };
 use sosie_resolve::draw::{self, DrawError, Finding, Layout};
 use sosie_resolve::model;
@@ -558,16 +558,17 @@ fn surface(
             laid => Err(laid.map(Result::err)),
         };
     let [light_opts, _] = opts;
-    let mut fonts = Fonts::new();
+    let load = |packs| packs::fonts_for(packs).map_err(|e| failure("fonts", e));
+    let mut fonts = load(Pack::SANS_ITALIC.to_vec())?;
     let mut layouts = lay_out(&fonts);
     let needed = match &layouts {
         Ok(_) => Ok(draw::packs_after(&resolved, &light_opts.limits, &fonts)),
         Err(_) => draw::packs_for(&resolved, light_opts, None),
     }
     .map_err(|e| drawn(e, &name))?;
-    if !needed.is_empty() {
+    if needed.iter().any(|&pack| !fonts.loaded(pack)) {
         drop(layouts);
-        fonts = packs::fonts_for(needed).map_err(|e| failure("fonts", e))?;
+        fonts = load(needed)?;
         layouts = lay_out(&fonts);
     }
     let layouts =

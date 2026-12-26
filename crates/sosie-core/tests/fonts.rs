@@ -1,6 +1,6 @@
 mod common;
 
-use common::{all_fonts, hex, json, read, MONO, SANS};
+use common::{all_fonts, hex, json, read, with_packs, MONO, SANS};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sosie_core::github::markdown::Options;
@@ -156,7 +156,7 @@ fn lazy_packs_start_unloaded() {
 
 #[test]
 fn weight_and_style_select_the_css_matching_face() {
-    let fonts = Fonts::new();
+    let fonts = with_packs(&Pack::SANS_ITALIC);
     assert_eq!(
         faces(&fonts, "Weight", style(SANS, 400, false)),
         ["NotoSans-Regular.ttf"]
@@ -478,6 +478,7 @@ fn an_acute_after_an_emoji_draws_in_the_text_face_where_chromium_draws_it() {
 fn the_text_acute_keeps_its_own_style_and_line_after_an_emoji() {
     let all = all_fonts();
     let emoji = with_packs(&[Pack::Emoji]);
+    let italic = with_packs(&[Pack::Emoji, Pack::SansItalic]);
     for mark in ['\u{301}', '\u{341}'] {
         for (body, file) in [
             (format!("<p>👍{mark}</p>"), "NotoSans-Regular.ttf"),
@@ -485,12 +486,17 @@ fn the_text_acute_keeps_its_own_style_and_line_after_an_emoji() {
             (format!("<p><em>👍</em>{mark}</p>"), "NotoSans-Regular.ttf"),
             (format!("<p><em>👍{mark}</em></p>"), "NotoSans-Italic.ttf"),
         ] {
+            let (packs, only) = if body.contains("<em>") {
+                (&[Pack::Emoji, Pack::SansItalic][..], &italic)
+            } else {
+                (&[Pack::Emoji][..], &emoji)
+            };
             for theme in [Theme::Light, Theme::Dark] {
                 let opts = Options::new(200.0, theme);
                 let preflight = Fonts::preflight();
                 render_markdown(&preflight, &body, &opts).unwrap();
-                assert_eq!(preflight.wanted(), [Pack::Emoji], "{body}");
-                for fonts in [&emoji, &all] {
+                assert_eq!(preflight.wanted(), packs, "{body}");
+                for fonts in [only, &all] {
                     let out = render_markdown(fonts, &body, &opts).unwrap();
                     assert!(out.report.warnings.is_empty(), "{body}");
                     let width = out.geometry.texts[0].lines[0].width;
@@ -636,8 +642,11 @@ fn a_symbol_has_chromiums_face_and_width_whatever_packs_another_text_loads() {
         let weight = row.style.trim_start_matches("italic ").parse().unwrap();
         let stack = if row.stack == "mono" { MONO } else { SANS };
         let mut packs = Pack::needed_by(&row.text);
-        if italic && row.stack == "mono" {
-            packs.extend(Pack::MONO_ITALIC);
+        if italic {
+            packs.extend(match row.stack.as_str() {
+                "mono" => Pack::MONO_ITALIC,
+                _ => Pack::SANS_ITALIC,
+            });
         }
         let needed = with_packs(&packs);
         packs.push(Pack::Emoji);
@@ -1096,19 +1105,6 @@ fn an_unloaded_pack_leaves_its_characters_on_the_primary_face() {
         faces(&fonts, "日本", style(SANS, 400, false)),
         ["NotoSans-Regular.ttf"]
     );
-}
-
-fn with_packs(packs: &[Pack]) -> Fonts {
-    let mut fonts = Fonts::new();
-    for pack in packs {
-        let asset = pack
-            .asset()
-            .unwrap_or_else(|| panic!("{pack:?} is not lazy"));
-        fonts
-            .register(read(asset))
-            .unwrap_or_else(|e| panic!("{pack:?}: {e}"));
-    }
-    fonts
 }
 
 #[test]

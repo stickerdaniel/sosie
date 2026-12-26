@@ -348,15 +348,17 @@ test("a fresh worker loads the CJK pack for the alt text of an image", async ({ 
   expect(errors).toEqual([]);
 });
 
-const ITALIC_CODE: readonly { key: string; packs: string[] }[] = [
-  { key: "l11-italic-code", packs: ["LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf"] },
-  { key: "l12-bold-italic-code", packs: ["LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf"] },
+const ITALIC: readonly { key: string; packs: string[] }[] = [
+  { key: "l02-i", packs: ["NotoSans-Italic.ttf"] },
+  { key: "l11-italic-code", packs: ["NotoSans-Italic.ttf", "LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf"] },
+  { key: "l12-bold-italic-code", packs: ["NotoSans-BoldItalic.ttf", "LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf"] },
 ];
 
-for (const { key, packs } of ITALIC_CODE) {
-  test(`a fresh worker loads only the mono italic packs for ${key} and matches the native binary`, async ({ page }) => {
+for (const { key, packs } of ITALIC) {
+  test(`a fresh worker draws ${key} only with its italic packs and matches the native binary`, async ({ page }) => {
     const errors = await open(page);
     const input = markdown(fixtureHtml(key));
+    expect(await run(page, job("render", input, "light", "png", 800, "skip"))).toMatchObject({ ok: false, code: "pack-missing", trapped: false });
     expect(await run(page, job("render", input, "light", "png", 800))).toMatchObject({ ok: true, packs });
     const file = test.info().outputPath(`${key}.json`);
     writeFileSync(file, input);

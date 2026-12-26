@@ -172,23 +172,18 @@ impl Renderer<'_> {
             if ch.x.is_some() || ch.y.is_some() {
                 pen_x = ch.x.unwrap_or(pen_x);
                 pen_y = ch.y.unwrap_or(pen_y);
-                chunks.push((glyphs.len(), pen_x, styles[ch.style].anchor));
+                let start = pen_x + ch.dx.unwrap_or(0.0);
+                chunks.push((glyphs.len(), start, styles[ch.style].anchor));
             }
-            pen_x += ch.dx.unwrap_or(0.0);
-            pen_y += ch.dy.unwrap_or(0.0);
             let st = &styles[ch.style];
             let (start, face, code) = selected[i];
             let mut j = i + 1;
             while j < chars.len() {
                 let n = &chars[j];
-                if n.style != ch.style
-                    || n.x.is_some()
-                    || n.y.is_some()
-                    || n.dx.is_some()
-                    || n.dy.is_some()
-                    || selected[j].1 != face
-                    || selected[j].2 != code
-                {
+                let next = &styles[n.style];
+                let same = next.size == st.size && next.spacing == st.spacing;
+                let moves = n.x.is_some() || n.y.is_some();
+                if !same || moves || (selected[j].1, selected[j].2) != (face, code) {
                     break;
                 }
                 j += 1;
@@ -209,6 +204,7 @@ impl Renderer<'_> {
                 script::hb_script(code),
                 &mut shaped,
             );
+            let mut moved = i;
             for (n, g) in shaped.iter().enumerate() {
                 let next = shaped.get(n + 1).map(|next| next.cluster);
                 let ends = next != Some(g.cluster);
@@ -216,13 +212,18 @@ impl Renderer<'_> {
                 let k = selected[i..j]
                     .partition_point(|&(b, _, _)| b <= start + g.cluster as usize)
                     .saturating_sub(1);
+                for ch in &chars[moved.min(i + k + 1)..=i + k] {
+                    pen_x += ch.dx.unwrap_or(0.0);
+                    pen_y += ch.dy.unwrap_or(0.0);
+                }
+                moved = moved.max(i + k + 1);
                 glyphs.push(Placed {
                     face,
                     glyph: g.id,
                     x: pen_x + g.dx,
                     y: pen_y - g.dy,
                     adv,
-                    style: ch.style,
+                    style: chars[i + k].style,
                 });
                 owner.push(i + k);
                 pen_x += adv;

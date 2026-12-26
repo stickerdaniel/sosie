@@ -10,7 +10,7 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 16] = [
+const FIXTURES: [&str; 17] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
@@ -27,6 +27,7 @@ const FIXTURES: [&str; 16] = [
     "shields-logo",
     "shields-plastic",
     "shields-social",
+    "text-runs",
 ];
 
 fn rendered(fonts: &Fonts, svg: &[u8], attrs: &str, dpr: f32, theme: Theme) -> Rendered {
@@ -658,6 +659,22 @@ fn a_clip_has_each_of_its_shapes_and_stays_within_the_clip_around_it() {
         ),
     ] {
         assert!(draw(body) == draw(same), "{body}");
+    }
+}
+
+#[test]
+fn each_letter_of_split_text_keeps_its_own_size_and_color() {
+    let fonts = all_fonts();
+    let draw = |text: &str| {
+        let svg = format!(
+            r#"<svg width="60" height="30"><g font-family="Liberation Mono">{text}</g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for attrs in [r#"font-size="24""#, r#"fill="red""#] {
+        let split = format!(r#"<text y="20">i<tspan {attrs}>on</tspan></text>"#);
+        let apart = format!(r#"<text y="20">i</text><text x="9.6" y="20" {attrs}>on</text>"#);
+        assert!(draw(&split) == draw(&apart), "{attrs}");
     }
 }
 

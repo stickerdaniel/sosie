@@ -285,7 +285,6 @@ fn attribute(tag: &str, name: &str, value: &str, gaps: bool) -> Option<&'static 
     let text = matches!(tag, "text" | "tspan");
     match name {
         "textLength" if tag == "tspan" => Some("textLength"),
-        "lengthAdjust" if text && value == "spacingAndGlyphs" => Some("lengthAdjust"),
         "rotate" if text && value.contains(|c: char| ('1'..='9').contains(&c)) => Some("rotate"),
         "space" if value == "preserve" && gaps => Some("xml:space"),
         "systemLanguage" if !value.trim_start().starts_with("en") => Some("systemLanguage"),

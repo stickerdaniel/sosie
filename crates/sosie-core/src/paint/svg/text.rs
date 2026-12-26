@@ -43,6 +43,7 @@ pub(super) struct Placed {
 pub(super) struct Laid {
     glyphs: Vec<Placed>,
     styles: Vec<Style>,
+    stretch: f32,
     pub bbox: Option<Rect>,
 }
 
@@ -286,15 +287,29 @@ impl<'a> Renderer<'a> {
             }
             i = j;
         }
+        let mut stretch = 1.0;
         if let Some(length) = self
             .attr(id, "textLength")
             .and_then(|v| style::length(v, style.size, self.viewport.0))
-            .filter(|&l| l >= 0.0 && chars.len() > 1 && !glyphs.is_empty())
+            .filter(|&l| l > 0.0 && !glyphs.is_empty())
         {
             let (min, max) = extent(&glyphs);
-            let step = (length - (max - min)) / (chars.len() - 1) as f32;
-            for (g, &k) in glyphs.iter_mut().zip(&owner) {
-                g.x += k as f32 * step;
+            if self.attr(id, "lengthAdjust") == Some("spacingAndGlyphs") {
+                if max > min {
+                    stretch = length / (max - min);
+                    if chunks.len() > 1 {
+                        self.missing.insert("lengthAdjust");
+                    }
+                }
+                for g in &mut glyphs {
+                    g.x = min + (g.x - min) * stretch;
+                    g.adv *= stretch;
+                }
+            } else if chars.len() > 1 {
+                let step = (length - (max - min)) / (chars.len() - 1) as f32;
+                for (g, &k) in glyphs.iter_mut().zip(&owner) {
+                    g.x += k as f32 * step;
+                }
             }
         }
         for (n, &(from, start, anchor)) in chunks.iter().enumerate() {
@@ -333,6 +348,7 @@ impl<'a> Renderer<'a> {
         Ok(Laid {
             glyphs,
             styles,
+            stretch,
             bbox,
         })
     }
@@ -356,7 +372,7 @@ impl<'a> Renderer<'a> {
                 }
                 glyph::outline_path(f, synthetic, g.glyph, size)
             };
-            let moved = Transform::from_translate(g.x, g.y);
+            let moved = Transform::from_translate(g.x / laid.stretch, g.y);
             if let Some(p) = path.and_then(|p| p.transform(moved)) {
                 bytes += p.len() + std::mem::size_of_val(p.points());
                 self.budget.spend(p.len() as u64)?;
@@ -374,7 +390,35 @@ impl<'a> Renderer<'a> {
     ) -> Result<Option<Path>, ImageError> {
         let laid = self.layout(id, style)?;
         let glyphs: Vec<&Placed> = laid.glyphs.iter().collect();
-        self.glyph_path(&laid, &glyphs)
+        let path = self.glyph_path(&laid, &glyphs)?;
+        let wide = Transform::from_scale(laid.stretch, 1.0);
+        Ok(path.and_then(|p| p.transform(wide)))
+    }
+
+    fn paint_stretched(
+        &mut self,
+        path: &Path,
+        style: &Style,
+        (stretch, ctm): (f32, Transform),
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        if stretch == 1.0 {
+            return self.paint_path(path, style, ctm, canvas, clip);
+        }
+        let wide = Transform::from_scale(stretch, 1.0);
+        if let Some(path) = path.clone().transform(wide) {
+            let fill = Style {
+                stroke: Paint::None,
+                ..style.clone()
+            };
+            self.paint_path(&path, &fill, ctm, canvas, clip)?;
+        }
+        let stroke = Style {
+            fill: Paint::None,
+            ..style.clone()
+        };
+        self.paint_path(path, &stroke, ctm.pre_concat(wide), canvas, clip)
     }
 
     pub(super) fn text(
@@ -414,7 +458,7 @@ impl<'a> Renderer<'a> {
                     v
                 }
             };
-            let (sx, sy) = (scale(ctm.sx), scale(ctm.sy));
+            let (sx, sy) = (scale(ctm.sx * laid.stretch), scale(ctm.sy));
             let size_dev = (effective_size(st.size) * sy * 64.0).floor() / 64.0;
             let Some(color) = solid
                 .filter(|_| upright && sx > 0.0 && size_dev > 0.0 && size_dev <= glyph::MAX_SIZE)
@@ -424,7 +468,7 @@ impl<'a> Renderer<'a> {
                         crisp: false,
                         ..st.clone()
                     };
-                    self.paint_path(&p, &st, ctm, canvas, clip)?;
+                    self.paint_stretched(&p, &st, (laid.stretch, ctm), canvas, clip)?;
                 }
                 continue;
             };
@@ -477,7 +521,7 @@ impl<'a> Renderer<'a> {
                         crisp: false,
                         ..st.clone()
                     };
-                    self.paint_path(&p, &st, ctm, canvas, clip)?;
+                    self.paint_stretched(&p, &st, (laid.stretch, ctm), canvas, clip)?;
                 }
             }
         }

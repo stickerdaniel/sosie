@@ -11,7 +11,7 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 21] = [
+const FIXTURES: [&str; 22] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
@@ -31,6 +31,7 @@ const FIXTURES: [&str; 21] = [
     "shields-logo",
     "shields-plastic",
     "shields-social",
+    "stretched-text",
     "text-runs",
     "web-fonts",
 ];
@@ -1106,6 +1107,41 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
         image(&fonts, svg.as_bytes()).unwrap()
     };
     assert!(draw(r#"filter="url(#f)""#) == draw(""));
+}
+
+#[test]
+fn the_stroke_of_stretched_text_is_as_wide_as_its_letters() {
+    let fonts = Fonts::new();
+    let draw = |length: u32, scale: u32| {
+        let svg = format!(
+            r#"<svg width="120" height="40"><g transform="scale({scale} 1)"><text y="30" fill="none" stroke="red" stroke-width="2" lengthAdjust="spacingAndGlyphs" textLength="{length}">Star</text></g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    assert!(draw(100, 1) == draw(50, 2));
+}
+
+#[test]
+fn stretched_text_clips_in_its_width_and_warns_when_it_has_two_parts() {
+    let fonts = Fonts::new();
+    let svg = |text: &str, length: &str| {
+        format!(
+            r##"<svg width="120" height="40"><clipPath id="c"><text y="30" lengthAdjust="spacingAndGlyphs" {length}>{text}</text></clipPath><rect width="120" height="40" clip-path="url(#c)"/></svg>"##
+        )
+    };
+    let draw = |length: &str| image(&fonts, svg("Star", length).as_bytes()).unwrap();
+    assert!(draw(r#"textLength="0""#) == draw(""));
+    let gaps = svg("Star", r#"textLength="0""#).replace("AndGlyphs", "");
+    assert!(image(&fonts, gaps.as_bytes()).unwrap() == draw(""));
+    assert!(draw(r#"textLength="100""#) != draw(""));
+    let lost = |text: &str| -> Vec<String> {
+        let svg = svg(text, r#"textLength="100""#);
+        let found = render(&fonts, svg.as_bytes()).report.warnings;
+        let found = found.into_iter().map(|w| w.element);
+        found.filter(|e| e.starts_with("svg")).collect()
+    };
+    assert_eq!(lost("Star"), [""; 0]);
+    assert_eq!(lost(r#"St<tspan x="60">ar</tspan>"#), ["svg[lengthAdjust]"]);
 }
 
 #[test]

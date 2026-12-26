@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="220">
+  <g font-family="Noto Sans" font-size="16" fill="#0969da">
+    <text x="8" y="22" textLength="130" lengthAdjust="spacingAndGlyphs">Star History</text>
+    <text x="8" y="46" textLength="60" lengthAdjust="spacingAndGlyphs">Star History</text>
+    <text x="120" y="70" text-anchor="middle" textLength="130" lengthAdjust="spacingAndGlyphs">Star History</text>
+    <text x="230" y="94" text-anchor="end" textLength="60" lengthAdjust="spacingAndGlyphs">Star History</text>
+    <text x="8" y="118" textLength="130" lengthAdjust="spacingAndGlyphs">Star <tspan fill="#cf222e" font-weight="700" dx="4">His</tspan>tory</text>
+    <text x="8" y="142" transform="rotate(5 8 142)" textLength="120" lengthAdjust="spacingAndGlyphs">Star History</text>
+    <text x="8" y="196" font-size="24" textLength="30" lengthAdjust="spacingAndGlyphs">S</text>
+    <text x="90" y="196" letter-spacing="3" textLength="140" lengthAdjust="spacingAndGlyphs">Star History</text>
+  </g>
+</svg>

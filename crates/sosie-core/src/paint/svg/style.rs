@@ -1,7 +1,9 @@
 use super::color::{self, Read};
 use super::unread::{self, UNREAD};
 use crate::color::Rgba;
+use crate::fonts::FamilyList;
 use std::collections::HashSet;
+use std::rc::Rc;
 use tiny_skia::{FillRule, LineCap, LineJoin, Transform};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -9,7 +11,7 @@ pub(super) enum Paint {
     None,
     Color(Rgba),
     Current,
-    Server(String, Option<Rgba>),
+    Server(Rc<str>, Option<Rgba>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,12 +32,12 @@ pub(super) struct Style {
     pub cap: LineCap,
     pub join: LineJoin,
     pub miter: f32,
-    pub dash: Vec<f32>,
+    pub dash: Rc<[f32]>,
     pub dash_offset: f32,
     pub color: Rgba,
     pub visible: bool,
     pub clip_rule: FillRule,
-    pub family: String,
+    pub family: Rc<FamilyList>,
     pub size: f32,
     pub weight: u16,
     pub italic: bool,
@@ -56,12 +58,12 @@ impl Default for Style {
             cap: LineCap::Butt,
             join: LineJoin::Miter,
             miter: 4.0,
-            dash: Vec::new(),
+            dash: Rc::default(),
             dash_offset: 0.0,
             color: Rgba::BLACK,
             visible: true,
             clip_rule: FillRule::Winding,
-            family: String::new(),
+            family: Rc::new(FamilyList::parse("")),
             size: 16.0,
             weight: 400,
             italic: false,
@@ -111,7 +113,8 @@ impl Style {
         if let Some(v) = value("stroke-dasharray") {
             s.dash = numbers(v)
                 .filter(|d| d.iter().all(|&x| x >= 0.0))
-                .unwrap_or_default();
+                .unwrap_or_default()
+                .into();
         }
         s.cap = match value("stroke-linecap") {
             Some("round") => LineCap::Round,
@@ -131,7 +134,7 @@ impl Style {
             _ => s.visible,
         };
         if let Some(f) = value("font-family") {
-            s.family = f.to_string();
+            s.family = Rc::new(FamilyList::parse(f));
         }
         s.weight = match value("font-weight") {
             Some("normal") => 400,
@@ -472,7 +475,7 @@ fn paint(s: &str) -> Option<Paint> {
         v if v.eq_ignore_ascii_case("currentcolor") => Some(Paint::Current),
         v if v.starts_with("url(") => {
             let (id, fallback) = url(v)?;
-            Some(Paint::Server(id.to_string(), color::css(fallback)))
+            Some(Paint::Server(id.into(), color::css(fallback)))
         }
         v => color::css(v).map(Paint::Color),
     }

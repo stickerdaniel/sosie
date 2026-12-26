@@ -1,12 +1,13 @@
 use super::canvas::{Canvas, Clip, Region, Solid};
 use super::draw::{premul, Done, Renderer};
 use super::style::{self, Anchor, Paint, Style};
-use crate::fonts::{effective_size, Around, FaceId, FamilyList, ScriptFace, Synthetic};
+use crate::fonts::{effective_size, Around, FaceId, ScriptFace, Synthetic};
 use crate::github::html::{Node, NodeId};
 use crate::paint::{glyph, ImageError};
 use crate::shape::{shape, ShapedGlyph};
 use crate::text::Advances;
 use crate::{linebreak, script};
+use std::rc::Rc;
 use tiny_skia::{Path, PathBuilder, Rect, Transform};
 
 const OUTLINE_WORK: u64 = 4096;
@@ -134,7 +135,7 @@ impl Renderer<'_> {
             let index = chars[selected.len()].style;
             let st = &styles[index];
             if !matches!(stack, Some((i, _, _)) if i == index) {
-                let families = FamilyList::parse(&st.family);
+                let families = Rc::clone(&st.family);
                 let primary = self.fonts.primary(&families, st.weight, st.italic);
                 stack = Some((index, families, primary));
             }

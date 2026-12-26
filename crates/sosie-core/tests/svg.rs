@@ -509,6 +509,71 @@ fn svg_text_is_bold_and_italic_in_a_family_that_sosie_does_not_have() {
 }
 
 #[test]
+fn every_child_of_a_shared_element_counts_for_each_use() {
+    let fonts = Fonts::new();
+    let comments = "<!---->".repeat(100_000);
+    let titles = "<title/>".repeat(40_000);
+    let long = format!(r#"<g transform="{}"/>"#, "rotate(1)".repeat(100_000));
+    let names: String = (0..20_000).map(|i| format!(" a{i}")).collect();
+    let named = format!("<g{names}/>");
+    for (tag, attrs) in [
+        ("linearGradient", r##"fill="url(#p)""##),
+        ("clipPath", r##"clip-path="url(#p)""##),
+        ("mask", r##"mask="url(#p)""##),
+        ("filter", r##"filter="url(#p)""##),
+    ] {
+        for children in [&comments, &titles, &long, &named] {
+            let shapes = format!(r#"<rect width="1" height="1" {attrs}/>"#).repeat(50_000);
+            let svg = format!(
+                r#"<svg width="9" height="9"><{tag} id="p">{children}</{tag}>{shapes}</svg>"#
+            );
+            assert!(refused_soon(&fonts, &svg), "{tag}");
+        }
+    }
+    let list = "9 ".repeat(1_000_000);
+    let many = |shape: &str| shape.repeat(90_000);
+    for body in [
+        r#"<path d="M-1e30 0H1e30" stroke="red" stroke-width="3" stroke-dasharray="1e-9"/>"#
+            .to_string(),
+        format!(
+            r#"<g fill="url(#{list})">{}</g>"#,
+            many(r#"<path d="M0 0H9"/>"#)
+        ),
+        format!(
+            r#"<g id="p"><g display="none" transform="{list}"/></g>{}"#,
+            r##"<use href="#p"/>"##.repeat(30_000)
+        ),
+        format!(
+            r##"<switch id="p"><g/><use href="#q" transform="{list}"/></switch><mask id="q"/>{}"##,
+            r##"<g mask="url(#q)"><use href="#p"/></g>"##.repeat(400)
+        ),
+        format!(
+            r#"<g stroke="red" stroke-dasharray="{list}">{}</g>"#,
+            many(r#"<path d="M0 0H9"/>"#)
+        ),
+    ] {
+        let svg = format!(r#"<svg width="9" height="9">{body}</svg>"#);
+        assert!(refused_soon(&fonts, &svg), "{}", &body[..60]);
+    }
+    let texts = many("<text>a</text>");
+    soon(
+        &fonts,
+        &format!(r#"<svg><g font-family="{list}">{texts}</g></svg>"#),
+    );
+}
+
+fn refused_soon(fonts: &Fonts, svg: &str) -> bool {
+    missing(&soon(fonts, svg))
+}
+
+fn soon(fonts: &Fonts, svg: &str) -> Rendered {
+    let start = std::time::Instant::now();
+    let out = render(fonts, svg.as_bytes());
+    assert!(start.elapsed().as_secs() < 5, "{}", &svg[..90]);
+    out
+}
+
+#[test]
 fn svg_intrinsic_sizes_match_chromium() {
     let fonts = all_fonts();
     let rect = "<rect width=\"50\" height=\"20\" fill=\"red\"/>";

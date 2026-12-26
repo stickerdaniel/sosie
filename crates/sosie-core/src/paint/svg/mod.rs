@@ -255,7 +255,10 @@ impl Svg {
         let mut weights = HashMap::new();
         for &id in order.iter().rev() {
             let attrs: u64 = match tree.node(id) {
-                Node::Element { attrs, .. } => attrs.iter().map(|(_, v)| v.len() as u64).sum(),
+                Node::Element { attrs, .. } => {
+                    let bytes = attrs.iter().map(|(k, v)| 1 + k.len() + v.len());
+                    bytes.sum::<usize>() as u64
+                }
                 _ => 0,
             };
             let styled = styles.get(&id).into_iter().flatten();
@@ -263,6 +266,7 @@ impl Svg {
                 .map(|&(_, i): &(u8, u32)| decls[i as usize].value.len() as u64)
                 .sum();
             let own = attrs + rules;
+            let count = tree.children(id).len() as u64;
             let (mut text, mut below) = (0u64, 0u64);
             for &k in tree.children(id) {
                 match tree.node(k) {
@@ -270,13 +274,13 @@ impl Svg {
                     _ => below += totals.get(&k).copied().unwrap_or(0),
                 }
             }
-            let total = 1 + own + text + below;
+            let total = 1 + own + text + count + below;
             totals.insert(id, total);
             let deep = matches!(
                 tree.name(id),
-                Some("text" | "linearGradient" | "radialGradient")
+                Some("clipPath" | "filter" | "linearGradient" | "radialGradient" | "text")
             );
-            weights.insert(id, if deep { total } else { 1 + own + text });
+            weights.insert(id, if deep { total } else { total - below });
         }
         Ok(Svg {
             tree,

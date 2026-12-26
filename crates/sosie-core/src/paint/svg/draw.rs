@@ -282,7 +282,8 @@ impl<'a> Renderer<'a> {
         let Paint::Server(key, _) = paint else {
             return Ok(());
         };
-        let server = self.svg.ids.get(key.as_str());
+        self.budget.spend(key.len() as u64)?;
+        let server = self.svg.ids.get(&**key);
         if server.is_some_and(|&id| self.svg.tree.name(id) == Some("pattern")) {
             self.missing.insert("pattern");
         }
@@ -304,8 +305,7 @@ impl<'a> Renderer<'a> {
         Ok(())
     }
 
-    fn enter(&mut self, id: NodeId) -> Done {
-        self.charge(id)?;
+    fn enter(&mut self) -> Done {
         if self.level >= self.limits.max_nesting {
             return Err(ImageError::Limit(LimitError::SvgWork));
         }
@@ -353,6 +353,7 @@ impl<'a> Renderer<'a> {
         let Some(tag) = svg.tree.name(id) else {
             return Ok(());
         };
+        self.charge(id)?;
         if svg.value(id, "display") == Some("none") {
             self.hidden(id, "display");
             return Ok(());
@@ -363,7 +364,7 @@ impl<'a> Renderer<'a> {
             }
             return Ok(());
         }
-        self.enter(id)?;
+        self.enter()?;
         let style = parent.cascade(|p| svg.value(id, p));
         if !style.visible {
             self.hidden(id, "visibility");
@@ -437,6 +438,9 @@ impl<'a> Renderer<'a> {
             refer("mask", "mask"),
             refer("filter", "filter"),
         );
+        for used in [clip_ref, mask_ref, filter_ref].into_iter().flatten() {
+            self.budget.spend(svg.weight(used))?;
+        }
         let bbox = if clip_ref.is_some() || mask_ref.is_some() || filter_ref.is_some() {
             self.bbox(id, style)?
         } else {
@@ -632,7 +636,7 @@ impl<'a> Renderer<'a> {
 
     fn dashed(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
         let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
-        let mut dash = style.dash.clone();
+        let mut dash = style.dash.to_vec();
         if dash.len() % 2 == 1 {
             dash.extend_from_slice(&style.dash);
         }
@@ -702,7 +706,8 @@ impl<'a> Renderer<'a> {
         let Some(tag) = svg.tree.name(id) else {
             return Ok(None);
         };
-        self.enter(id)?;
+        self.charge(id)?;
+        self.enter()?;
         let b = match tag {
             "g" | "a" | "svg" | "switch" => {
                 let mut acc = None;
@@ -710,6 +715,9 @@ impl<'a> Renderer<'a> {
                     let Some(t) = svg.tree.name(k).filter(|t| !UNRENDERED.contains(t)) else {
                         continue;
                     };
+                    if t == "use" {
+                        self.charge(k)?;
+                    }
                     let s = style.cascade(|p| svg.value(k, p));
                     let own = self
                         .attr(k, "transform")
@@ -774,7 +782,7 @@ impl<'a> Renderer<'a> {
             Paint::Server(key, fallback) => (key, fallback),
         };
         let fallback = || fallback.and_then(solid);
-        let Some(&id) = self.svg.ids.get(key) else {
+        let Some(&id) = self.svg.ids.get(&**key) else {
             return fallback();
         };
         let tag = self.svg.tree.name(id)?;
@@ -1249,9 +1257,10 @@ impl Clip {
 }
 
 fn dash_cost(p: &Path, dash: &[f32]) -> u64 {
+    let count = dash.len() as u64;
     let period: f32 = dash.iter().sum();
-    if dash.is_empty() || period.is_nan() || period <= 0.0 {
-        return 0;
+    if period.is_nan() || period <= 0.0 {
+        return count;
     }
     let length: f32 = p
         .points()
@@ -1261,7 +1270,13 @@ fn dash_cost(p: &Path, dash: &[f32]) -> u64 {
             (dx * dx + dy * dy).sqrt()
         })
         .sum();
-    (length / period * dash.len() as f32) as u64
+    let dashes = length / period * dash.len() as f32;
+    let dashes = if dashes.is_nan() {
+        u64::MAX
+    } else {
+        dashes as u64
+    };
+    count.saturating_add(dashes)
 }
 
 fn fraction(s: &str) -> Option<f32> {

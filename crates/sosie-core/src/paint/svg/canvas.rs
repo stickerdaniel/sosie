@@ -3,6 +3,9 @@ use crate::limits::LimitError;
 use crate::paint::ImageError;
 use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point};
 
+const BLOCK: u32 = 16;
+const MOVE_WORK: u64 = 16;
+
 pub(super) struct Budget {
     pub work: u64,
     pub bytes: u64,
@@ -448,6 +451,72 @@ impl Canvas {
                 }
             }
         }
+    }
+
+    pub fn copy(&self, budget: &mut Budget) -> Result<Canvas, ImageError> {
+        budget.hold(self.bytes())?;
+        Ok(Canvas {
+            w: self.w,
+            h: self.h,
+            px: self.px.clone(),
+        })
+    }
+
+    pub fn each(&mut self, change: impl Fn([u8; 4]) -> [u8; 4]) {
+        let mut last = ([0; 4], [0; 4]);
+        for pixel in self.px.as_chunks_mut::<4>().0 {
+            if *pixel != last.0 {
+                last = (*pixel, change(*pixel));
+            }
+            *pixel = last.1;
+        }
+    }
+
+    pub fn displace(
+        &mut self,
+        margin: u32,
+        budget: &mut Budget,
+        moved: impl Fn(i64, i64) -> (i64, i64),
+    ) -> Result<(), ImageError> {
+        let (w, h) = (self.w - 2 * margin, self.h - 2 * margin);
+        let mut out = Canvas::reserve(w, h, budget)?;
+        budget.spend(self.bytes())?;
+        let (reach, across) = (2 * margin as usize, w.div_ceil(BLOCK) as usize);
+        let mut painted = vec![false; across * h.div_ceil(BLOCK) as usize];
+        let block = BLOCK as usize;
+        let blocks = |at: usize, side: u32| {
+            let last = at.min(side as usize - 1);
+            at.saturating_sub(reach) / block..last / block + 1
+        };
+        for (y, row) in self.px.chunks_exact(self.w as usize * 4).enumerate() {
+            for (x, pixel) in row.as_chunks::<4>().0.iter().enumerate() {
+                if pixel[3] == 0 {
+                    continue;
+                }
+                for down in blocks(y, h) {
+                    painted[down * across..][blocks(x, w)].fill(true);
+                }
+            }
+        }
+        let count = painted.iter().filter(|p| **p).count() as u64;
+        budget.spend(count * u64::from(BLOCK * BLOCK) * MOVE_WORK)?;
+        let source = |x: i64, y: i64| {
+            let x = usize::try_from(x + i64::from(margin)).ok()?;
+            let y = usize::try_from(y + i64::from(margin)).ok()?;
+            let row = self.px.chunks_exact(self.w as usize * 4).nth(y)?;
+            row.as_chunks::<4>().0.get(x).copied()
+        };
+        for (y, row) in out.px.chunks_exact_mut(w as usize * 4).enumerate() {
+            for (x, pixel) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                if painted[y / block * across + x / block] {
+                    let (from, down) = moved(x as i64, y as i64);
+                    *pixel = source(from, down).unwrap_or_default();
+                }
+            }
+        }
+        budget.release(self.bytes());
+        *self = out;
+        Ok(())
     }
 
     pub fn blur(

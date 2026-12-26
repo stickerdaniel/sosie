@@ -11,13 +11,14 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 20] = [
+const FIXTURES: [&str; 21] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
     "codecov-tree",
     "colors",
     "crisp",
+    "filters",
     "foreign-text",
     "letter-spacing",
     "nested",
@@ -1050,6 +1051,61 @@ fn every_text_in_its_own_font_counts() {
         r#"<svg width="9" height="9"><image id="p" width="9" height="9" href="data:image/svg+xml;base64,{inner}"/>{uses}</svg>"#
     );
     assert!(refused_soon(&fonts, &svg));
+}
+
+#[test]
+fn only_the_two_known_filter_chains_draw_without_a_warning() {
+    let fonts = Fonts::new();
+    let noise = r#"<feTurbulence type="fractalNoise" baseFrequency=".05" result="a"/>"#;
+    let shift = r#"<feDisplacementMap in="SourceGraphic" in2="a" scale="5" xChannelSelector="R" yChannelSelector="G"/>"#;
+    let blur = r#"<feGaussianBlur stdDeviation="2" result="a"/>"#;
+    let merge = r#"<feMerge><feMergeNode in="a"/><feMergeNode in="SourceGraphic"/></feMerge>"#;
+    let elements = |filter: &str| -> Vec<String> {
+        let shape = r##"<path d="M9 9H50V30" fill="none" stroke="red" filter="url(#f)"/>"##;
+        let svg =
+            format!(r#"<svg width="60" height="40"><filter id="f">{filter}</filter>{shape}</svg>"#);
+        let found = render(&fonts, svg.as_bytes()).report.warnings;
+        let found = found.into_iter().map(|w| w.element);
+        found.filter(|e| e.starts_with("svg")).collect()
+    };
+    let shake = format!("{noise}{shift}");
+    let glow = format!("{blur}{merge}");
+    assert_eq!((elements(&shake), elements(&glow)), (vec![], vec![]));
+    for filter in [
+        shake.replace(".05\"", ".05\" seed=\"4\""),
+        shake.replace(".05\"", ".05\" numOctaves=\"3\""),
+        shake.replace("fractalNoise", "turbulence"),
+        shake.replace("\".05\"", "\"-.05\""),
+        shake.replace("in2=\"a\"", "in2=\"b\""),
+        shake.replace("scale=\"5\"", "scale=\"500\""),
+        shake.replace("scale=", "x=\"4\" scale="),
+        shake.replace("scale=", "color-interpolation-filters=\"sRGB\" scale="),
+        format!("{shake}{blur}"),
+        glow.replace("<feMergeNode in=\"a\"/>", ""),
+        glow.replace("stdDeviation", "in=\"SourceAlpha\" stdDeviation"),
+    ] {
+        assert_eq!(elements(&filter), ["svg[filter]"], "{filter}");
+    }
+    let shapes = |count: usize| {
+        let shape = r##"<rect width="1000" height="1000" filter="url(#f)"/>"##.repeat(count);
+        format!(r#"<svg width="1000" height="1000"><filter id="f">{shake}</filter>{shape}</svg>"#)
+    };
+    assert!(!missing(&render(&fonts, shapes(1).as_bytes())));
+    assert!(missing(&render(&fonts, shapes(6).as_bytes())));
+}
+
+#[test]
+fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
+    let fonts = Fonts::new();
+    let draw = |attrs: &str| {
+        let shape =
+            format!(r##"<rect x="-30" y="-30" width="120" height="120" fill="red" {attrs}/>"##);
+        let noise = r#"<feTurbulence type="fractalNoise" baseFrequency=".05" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="20" xChannelSelector="R" yChannelSelector="G"/>"#;
+        let svg =
+            format!(r#"<svg width="60" height="60"><filter id="f">{noise}</filter>{shape}</svg>"#);
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    assert!(draw(r#"filter="url(#f)""#) == draw(""));
 }
 
 #[test]

@@ -317,6 +317,20 @@ impl Svg {
         view_box(&self.tree, id)
     }
 
+    fn frame(&self, size: (f32, f32)) -> ([f32; 4], &str) {
+        if let Some(view) = self.view_box(self.root) {
+            let ratio = self.tree.attr(self.root, "preserveAspectRatio");
+            return (view, ratio.unwrap_or(""));
+        }
+        let Intrinsic { width, height, .. } = self.intrinsic();
+        let empty = width == Some(0.0) || height == Some(0.0);
+        let side = |own: Option<f32>, frame| own.filter(|_| !empty).unwrap_or(frame);
+        (
+            [0.0, 0.0, side(width, size.0), side(height, size.1)],
+            "none",
+        )
+    }
+
     pub fn intrinsic(&self) -> Intrinsic {
         intrinsic(&self.tree, self.root)
     }

@@ -10,7 +10,7 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 17] = [
+const FIXTURES: [&str; 18] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
@@ -18,6 +18,7 @@ const FIXTURES: [&str; 17] = [
     "colors",
     "crisp",
     "letter-spacing",
+    "nested",
     "patterns",
     "rtd",
     "shapes",
@@ -58,8 +59,14 @@ fn image(fonts: &Fonts, svg: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     shot(fonts, svg, 2.0, Theme::Light)
 }
 
-fn shot(fonts: &Fonts, svg: &[u8], dpr: f32, theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
-    let out = rendered(fonts, svg, "", dpr, theme);
+type Shot = (u32, u32, Vec<u8>);
+
+fn shot(fonts: &Fonts, svg: &[u8], dpr: f32, theme: Theme) -> Option<Shot> {
+    sized(fonts, svg, "", dpr, theme)
+}
+
+fn sized(fonts: &Fonts, svg: &[u8], attrs: &str, dpr: f32, theme: Theme) -> Option<Shot> {
+    let out = rendered(fonts, svg, attrs, dpr, theme);
     let rect = drawn(&out)?;
     let pm = rasterize(fonts, &out.list, dpr, &Default::default()).expect("raster");
     let (x, y) = ((rect.x * dpr).round() as u32, (rect.y * dpr).round() as u32);
@@ -746,6 +753,59 @@ fn soon(fonts: &Fonts, svg: &str) -> Rendered {
     let out = render(fonts, svg.as_bytes());
     assert!(start.elapsed().as_secs() < 5, "{}", &svg[..90]);
     out
+}
+
+#[test]
+fn an_svg_without_a_view_box_is_drawn_at_its_own_scale_on_a_side_without_a_size() {
+    let fonts = Fonts::new();
+    let circle = r#"<circle cx="50" cy="40" r="30" fill="red"/>"#;
+    let draw = |root: &str, attrs: &str| {
+        let svg = format!("<svg {root}>{circle}</svg>");
+        sized(&fonts, svg.as_bytes(), attrs, 1.0, Theme::Light).unwrap()
+    };
+    for (root, attrs, same) in [
+        ("", r#"width="200""#, r#"width="200" height="150""#),
+        (
+            r#"width="100""#,
+            r#"height="75""#,
+            r#"width="100" height="75""#,
+        ),
+        (
+            r#"height="50""#,
+            r#"width="600""#,
+            r#"width="600" height="50""#,
+        ),
+        (
+            r#"width="100%" height="100%""#,
+            r#"width="200""#,
+            r#"width="200" height="150""#,
+        ),
+    ] {
+        assert!(draw(root, attrs) == draw(same, ""), "{root} {attrs}");
+    }
+}
+
+#[test]
+fn an_inner_svg_with_a_side_of_zero_keeps_its_own_scale() {
+    let fonts = Fonts::new();
+    let draw = |root: &str| {
+        let inner = format!(
+            "<svg xmlns='http://www.w3.org/2000/svg' {root}><rect width='9' height='9' fill='red'/></svg>"
+        );
+        let svg = format!(
+            r#"<svg width="60" height="60"><image width="40" height="50" href="data:image/svg+xml,{inner}"/></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let own = draw("");
+    assert!(draw("width='20' height='25'") != own);
+    for root in [
+        "width='0' height='25'",
+        "width='20' height='0'",
+        "width='0'",
+    ] {
+        assert!(draw(root) == own, "{root}");
+    }
 }
 
 #[test]

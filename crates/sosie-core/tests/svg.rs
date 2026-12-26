@@ -221,6 +221,60 @@ fn a_color_sosie_cannot_read_adds_a_warning() {
 }
 
 #[test]
+fn the_color_behind_the_outer_svg_fills_its_image_as_in_chromium() {
+    let fonts = Fonts::new();
+    let inner = r#"<svg x="9" width="9" height="9" style="background:red"/>"#;
+    let nested = "<image width=\"60\" height=\"40\" href=\"data:image/svg+xml,\
+        %3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' style='background:red'/%3E\"/>";
+    for (attrs, body, color) in [
+        (r#"style="background:#0d1117""#, "", [13, 17, 23]),
+        (
+            r#"style="background-color:rgba(255,0,0,.5)" viewBox="0 0 9 1""#,
+            "",
+            [255, 127, 127],
+        ),
+        (r#"style="background:#08c" opacity=".5""#, "", [0, 136, 204]),
+        (
+            r#"style="background:#08c" visibility="hidden""#,
+            "",
+            [0, 136, 204],
+        ),
+        (
+            r#"style="background-color:red;background:#08c""#,
+            "",
+            [0, 136, 204],
+        ),
+        (
+            r#"style="background:#08c;background-color:red""#,
+            "",
+            [255, 0, 0],
+        ),
+        (r#"style="background:#08c;background:none""#, "", [255; 3]),
+        (
+            r#"style="background:#08c;background-color:none""#,
+            "",
+            [0, 136, 204],
+        ),
+        (
+            r#"style="color:#0a0;background:currentColor""#,
+            "",
+            [0, 170, 0],
+        ),
+        ("", "<style>svg{background:#08c}</style>", [0, 136, 204]),
+        ("", inner, [255; 3]),
+        ("", nested, [255, 0, 0]),
+        (r#"background="red" background-color="red""#, "", [255; 3]),
+    ] {
+        let svg = format!(r#"<svg width="60" height="40" {attrs}>{body}</svg>"#);
+        let (_, _, pixels) = image(&fonts, svg.as_bytes()).unwrap();
+        for pixel in pixels.as_chunks::<4>().0 {
+            let near = |k: usize| pixel[k].abs_diff(color[k]) <= 1;
+            assert!((0..3).all(near), "{svg}: {pixel:?}");
+        }
+    }
+}
+
+#[test]
 fn long_styles_on_many_elements_take_no_longer_to_check() {
     let fonts = Fonts::new();
     let long = "a ".repeat(500_000);
@@ -246,8 +300,8 @@ fn a_box_style_of_the_outer_svg_adds_a_warning_and_none_of_an_inner_one() {
         found.filter(|e| e.starts_with("svg")).collect()
     };
     for (style, element) in [
-        ("background: #0d1117", "svg[background]"),
-        ("background-color: red", "svg[background-color]"),
+        ("background: linear-gradient(red, blue)", "svg[background]"),
+        ("background-color: var(--x)", "svg[background-color]"),
         ("border-top-left-radius: 9px", "svg[border-radius]"),
         ("border-left: 2px solid", "svg[border]"),
         ("padding-left: 9px", "svg[padding]"),

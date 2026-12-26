@@ -337,8 +337,39 @@ impl<'a> Renderer<'a> {
             }
         };
         self.viewport = (vb[2], vb[3]);
+        if let Some(whole) = Rect::from_xywh(0.0, 0.0, canvas.w as f32, canvas.h as f32) {
+            self.ground(root, whole, canvas, None)?;
+        }
         let ctm = base.pre_concat(view_box(vb, par, size.0, size.1));
         self.node(root, &Style::default(), ctm, canvas, None)
+    }
+
+    fn ground(
+        &mut self,
+        root: NodeId,
+        area: Rect,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let svg = self.svg;
+        let Some(value) = svg.declared(root, "background-color") else {
+            return Ok(());
+        };
+        let current = value.eq_ignore_ascii_case("currentcolor");
+        let color = match color::read(value).color() {
+            Some(color) => color.into(),
+            None if current => Style::default().cascade(|p| svg.value(root, p)).color,
+            None => return Ok(()),
+        };
+        let source = Solid(premul(color, 1.0));
+        canvas.fill(
+            &rect_path(area),
+            FillRule::Winding,
+            false,
+            clip,
+            &source,
+            self.budget,
+        )
     }
 
     pub fn node(
@@ -1198,6 +1229,7 @@ impl<'a> Renderer<'a> {
             );
             nested.viewport = (vb[2], vb[3]);
             nested.level = self.level;
+            nested.ground(inner.root, dev.bounds(), canvas, Some(&window))?;
             nested.node(inner.root, &Style::default(), t, canvas, Some(&window))?;
             self.budget.free(window);
             self.budget.release(weight);

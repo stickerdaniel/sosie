@@ -1,7 +1,9 @@
 mod canvas;
 mod color;
 mod draw;
+mod filter;
 mod foreign;
+mod noise;
 mod path;
 mod style;
 mod text;

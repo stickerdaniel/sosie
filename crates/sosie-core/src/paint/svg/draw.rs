@@ -1,5 +1,6 @@
 use super::canvas::{Budget, Canvas, Clip, Region, Solid, Source};
 use super::color::{self, Color};
+use super::filter::Filter;
 use super::style::{self, Paint, Style};
 use super::{path, text, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
@@ -509,18 +510,18 @@ impl<'a> Renderer<'a> {
                 None => shape,
             });
         }
-        let blur = filter_ref.and_then(|f| self.blur(f, bbox, ctm));
+        let filter = filter_ref.and_then(|f| self.filter(f, bbox, ctm));
         let idle = filter_ref.is_some_and(|f| self.keeps_colors(f));
         for (prop, drawn) in [
             ("clip-path", clip_ref.is_some()),
-            ("filter", blur.is_some() || idle),
+            ("filter", filter.is_some() || idle),
             ("mask", mask_ref.is_some()),
         ] {
             if !drawn && self.refers(id, prop) {
                 self.missing.insert(prop);
             }
         }
-        if opacity >= 1.0 && mask_ref.is_none() && blur.is_none() {
+        if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() {
             let combined = match (clip, own) {
                 (Some(outer), Some(mut o)) => {
                     o.intersect(outer, self.budget)?;
@@ -539,11 +540,13 @@ impl<'a> Renderer<'a> {
         }
         self.budget
             .spend(u64::from(canvas.w) * u64::from(canvas.h))?;
-        let mut layer = Canvas::reserve(canvas.w, canvas.h, self.budget)?;
-        self.content(id, tag, style, ctm, &mut layer, None)?;
-        if let Some((sx, sy, region)) = blur {
-            layer.blur(sx, sy, region, self.budget)?;
-            layer.keep(region);
+        let margin = filter.as_ref().map_or(0, Filter::margin);
+        let (w, h) = (canvas.w + 2 * margin, canvas.h + 2 * margin);
+        let mut layer = Canvas::reserve(w, h, self.budget)?;
+        let shifted = ctm.post_translate(margin as f32, margin as f32);
+        self.content(id, tag, style, shifted, &mut layer, None)?;
+        if let Some(filter) = &filter {
+            self.filtered(filter, &mut layer)?;
         }
         if let Some(o) = own {
             layer.multiply(&o);
@@ -1182,7 +1185,7 @@ impl<'a> Renderer<'a> {
         Ok(out)
     }
 
-    fn region(
+    pub(super) fn region(
         &self,
         id: NodeId,
         units: &str,
@@ -1260,44 +1263,6 @@ impl<'a> Renderer<'a> {
                 && matches!(self.attr(k, "type"), None | Some("matrix"))
                 && values.is_none_or(|v| v.into_iter().eq(identity))
         })
-    }
-
-    fn blur(&self, id: NodeId, bbox: Option<Rect>, ctm: Transform) -> Option<(f32, f32, [i64; 4])> {
-        let tree = &self.svg.tree;
-        let mut primitives = tree
-            .children(id)
-            .iter()
-            .filter(|&&k| tree.name(k).is_some());
-        let only = *primitives.next()?;
-        if primitives.next().is_some()
-            || tree.name(only) != Some("feGaussianBlur")
-            || self.attr(only, "in").is_some_and(|v| v != "SourceGraphic")
-        {
-            return None;
-        }
-        let dev = style::numbers(self.attr(only, "stdDeviation").unwrap_or("0"))?;
-        let (dx, dy) = match dev[..] {
-            [a] => (a, a),
-            [a, b] => (a, b),
-            _ => return None,
-        };
-        let space = if self.attr(id, "primitiveUnits") == Some("objectBoundingBox") {
-            ctm.pre_concat(bbox_transform(bbox?))
-        } else {
-            ctm
-        };
-        let (sx, sy) = space.get_scale();
-        let r = self.region(id, "filterUnits", ctm, bbox, 16.0)?;
-        Some((
-            dx * sx,
-            dy * sy,
-            [
-                r.left().floor() as i64,
-                r.top().floor() as i64,
-                r.right().ceil() as i64,
-                r.bottom().ceil() as i64,
-            ],
-        ))
     }
 
     fn image(

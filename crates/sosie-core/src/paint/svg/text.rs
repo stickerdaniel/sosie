@@ -28,6 +28,18 @@ pub(super) struct Laid {
 }
 
 impl Laid {
+    pub fn width(&self) -> f32 {
+        let (from, to) = extent(&self.glyphs);
+        (to - from).max(0.0)
+    }
+
+    pub fn shift(&mut self, x: f32, y: f32) {
+        for glyph in &mut self.glyphs {
+            glyph.x += x;
+            glyph.y += y;
+        }
+    }
+
     fn groups(&self) -> Vec<Vec<&Placed>> {
         let mut out = vec![Vec::new(); self.styles.len()];
         for g in &self.glyphs {
@@ -320,7 +332,16 @@ impl Renderer<'_> {
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
-        let laid = self.layout(id, style);
+        self.glyphs(&self.layout(id, style), ctm, canvas, clip)
+    }
+
+    pub(super) fn glyphs(
+        &mut self,
+        laid: &Laid,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
         let upright = ctm.kx.abs() < 1e-6 && ctm.ky.abs() < 1e-6;
         let groups = laid.groups();
         for (st, glyphs) in laid.styles.iter().zip(&groups) {
@@ -344,7 +365,7 @@ impl Renderer<'_> {
             let Some(color) = solid
                 .filter(|_| upright && sx > 0.0 && size_dev > 0.0 && size_dev <= glyph::MAX_SIZE)
             else {
-                if let Some(p) = self.glyph_path(&laid, glyphs)? {
+                if let Some(p) = self.glyph_path(laid, glyphs)? {
                     let st = Style {
                         crisp: false,
                         ..st.clone()
@@ -380,7 +401,7 @@ impl Renderer<'_> {
                 canvas.blend(&r, &b.data, |c| u32::from(lut[c as usize]), clip, &src);
             }
             if st.stroke != Paint::None && st.stroke_width > 0.0 {
-                if let Some(p) = self.glyph_path(&laid, glyphs)? {
+                if let Some(p) = self.glyph_path(laid, glyphs)? {
                     let st = Style {
                         fill: Paint::None,
                         crisp: false,

@@ -1,6 +1,7 @@
 mod canvas;
 mod color;
 mod draw;
+mod foreign;
 mod path;
 mod style;
 mod text;
@@ -30,6 +31,7 @@ pub(crate) struct Svg {
     styles: HashMap<NodeId, Vec<(u8, u32)>>,
     weights: HashMap<NodeId, u64>,
     missing: BTreeSet<&'static str>,
+    styled: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -189,6 +191,7 @@ impl Svg {
             mut decls,
             faces,
         } = sheet;
+        let styled = !rules.is_empty();
         let cost: usize = rules.iter().map(|(sel, _, _)| sel.cost()).sum();
         if order.len().saturating_mul(cost) > MAX_CASCADE {
             return Err(ImageError::Limit(LimitError::SvgWork));
@@ -279,7 +282,14 @@ impl Svg {
             totals.insert(id, total);
             let deep = matches!(
                 tree.name(id),
-                Some("clipPath" | "filter" | "linearGradient" | "radialGradient" | "text")
+                Some(
+                    "clipPath"
+                        | "filter"
+                        | "foreignObject"
+                        | "linearGradient"
+                        | "radialGradient"
+                        | "text"
+                )
             );
             weights.insert(id, if deep { total } else { total - below });
         }
@@ -291,6 +301,7 @@ impl Svg {
             styles,
             weights,
             missing,
+            styled,
         })
     }
 

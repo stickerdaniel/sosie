@@ -102,6 +102,34 @@ fn a_wrapped_name_warns_on_stderr_and_still_writes_both_files() {
 }
 
 #[test]
+fn a_chart_too_tall_for_webp_is_png_in_place_of_the_old_webp() {
+    let dir = scratch("tall");
+    let metric =
+        r#"{ "name": "Bundle", "unit": "kB", "before": 2, "after": 1, "lowerIsBetter": true }"#;
+    let metrics = vec![metric; 260].join(",");
+    let json = format!(r#"{{ "metrics": [{metrics}] }}"#);
+    fs::write(dir.join("metrics.json"), json).unwrap();
+    for theme in ["light", "dark"] {
+        fs::write(dir.join(format!("bars-{theme}.webp")), "old").unwrap();
+    }
+    let out = sosie(&dir, &["chart", "metrics.json", "bars"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "bars-light.png\nbars-dark.png\n"
+    );
+    let warning = stderr(&out);
+    assert!(
+        warning.starts_with("sosie: warning: too-tall-for-webp: the image is "),
+        "{warning}"
+    );
+    assert_eq!(
+        names(&dir),
+        set(&["metrics.json", "bars-light.png", "bars-dark.png"])
+    );
+}
+
+#[test]
 fn a_prefix_with_spaces_names_the_files() {
     let dir = scratch("spaces");
     fs::create_dir(dir.join("out dir")).unwrap();
@@ -317,6 +345,26 @@ fn a_failure_after_the_first_rename_removes_the_new_file() {
     let result = targets.write([b"new light", b"new dark"], failing_once(dark));
     assert!(matches!(result, Err(OutputError::Io { .. })), "{result:?}");
     assert_eq!(names(&dir), set(&["metrics.json"]));
+}
+
+#[test]
+fn a_failure_on_the_way_to_png_restores_the_old_webp() {
+    let dir = scratch("rollback-png");
+    let old = pair(&dir);
+    for path in &old {
+        fs::write(path, "old").unwrap();
+    }
+    let new = pair(&dir).map(|path| path.with_extension("png"));
+    let targets = Targets::instead_of(&old, new.clone()).unwrap();
+    let result = targets.write([b"new light", b"new dark"], failing_once(new[1].clone()));
+    assert!(matches!(result, Err(OutputError::Io { .. })), "{result:?}");
+    for path in &old {
+        assert_eq!(fs::read_to_string(path).unwrap(), "old");
+    }
+    assert_eq!(
+        names(&dir),
+        set(&["metrics.json", "a-light.webp", "a-dark.webp"])
+    );
 }
 
 #[test]

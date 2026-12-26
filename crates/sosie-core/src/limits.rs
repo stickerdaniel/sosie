@@ -262,7 +262,7 @@ impl Limits {
         Ok(())
     }
 
-    pub(crate) fn output(
+    pub fn output(
         &self,
         width: f32,
         height: f32,

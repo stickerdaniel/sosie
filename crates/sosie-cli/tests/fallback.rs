@@ -283,6 +283,11 @@ fn tall(light: usize, dark: usize) -> Value {
     input
 }
 
+fn png_height(dir: &Path, theme: &str) -> u32 {
+    let png = fs::read(dir.join(format!("out-{theme}.png"))).unwrap();
+    u32::from_be_bytes(png[20..24].try_into().unwrap())
+}
+
 const NARROW: [&str; 4] = ["--width", "200", "--dpr", "1"];
 
 #[test]
@@ -295,8 +300,7 @@ fn a_picture_that_loads_in_one_theme_gives_each_image_its_own_height() {
         let out = run(&dir, &[&["explain", "in.json"][..], &NARROW].concat(), b"");
         let themes = serde_json::from_slice::<Value>(&out.stdout).unwrap()["themes"].take();
         let height = |theme: &str| {
-            let png = fs::read(dir.join(format!("out-{theme}.png"))).unwrap();
-            let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
+            let height = png_height(&dir, theme);
             assert_eq!(themes[theme]["pixels"][1].as_f64(), Some(f64::from(height)));
             height
         };
@@ -310,26 +314,146 @@ fn of_two_failed_themes_the_error_is_the_first_of_drawing_target_and_encoding() 
     let dir = scratch("themed-errors");
     fs::create_dir(dir.join("taken-dark.webp")).unwrap();
     let drawing = |px: u32| {
-        format!("sosie: in.json: output-too-large: output height {px} px exceeds 32768 px\n")
+        format!("sosie: in.json: output-too-large: output height {px} px exceeds 32768 px; no --dpr fits\n")
     };
     let encoding = |theme: &str| {
         format!("sosie: out-{theme}.webp: WebP allows at most 16383 px per side, the pixmap is 200 by 31500 px; PNG has no such limit\n")
     };
     let taken = "sosie: taken-dark.webp: exists and is not a regular file\n".to_string();
-    for (light, dark, prefix, code, error) in [
-        (13_000, 14_000, "taken", 2, drawing(34_125)),
-        (12_000, 13_000, "taken", 2, drawing(34_125)),
-        (12_000, 12_000, "taken", 1, taken),
-        (12_000, 12_000, "out", 1, encoding("light")),
-        (1, 12_000, "out", 1, encoding("dark")),
+    let webp = &["--format", "webp"][..];
+    for (light, dark, prefix, format, code, error) in [
+        (13_000, 14_000, "taken", webp, 2, drawing(34_125)),
+        (12_000, 13_000, "taken", &[], 2, drawing(34_125)),
+        (12_000, 12_000, "taken", webp, 1, taken.clone()),
+        (12_000, 12_000, "taken", &[], 1, taken),
+        (12_000, 12_000, "out", webp, 1, encoding("light")),
+        (1, 12_000, "out", webp, 1, encoding("dark")),
     ] {
         write(&dir, "in.json", &tall(light, dark));
-        let args = [&["render", "in.json", prefix][..], &NARROW].concat();
+        let args = [&["render", "in.json", prefix][..], &NARROW, format].concat();
         let out = run(&dir, &args, b"");
         assert_eq!(text(&out.stderr), error, "{light} and {dark} words");
         assert_eq!(out.status.code(), Some(code), "{light} and {dark} words");
         assert_eq!(text(&out.stdout), "");
-        assert!(!dir.join("out-light.webp").exists());
+        assert_eq!(names(&dir), ["in.json", "taken-dark.webp"]);
+    }
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+fn five_pictures(light: &str, dark: &str) -> Value {
+    let picture = r#"<p><themed-picture><picture><source media="(prefers-color-scheme: dark)" srcset="https://example.com/dark.png"><img src="https://example.com/light.png" alt=""></picture></themed-picture></p>"#;
+    let mut input = markdown(&picture.repeat(5));
+    input["media"] = json!({
+        "https://example.com/light.png": { "state": "loaded", "bytes": light },
+        "https://example.com/dark.png": { "state": "loaded", "bytes": dark },
+    });
+    input
+}
+
+const PNG_3500_PX_TALL: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAA2sAQAAAADzO5rUAAAAHklEQVR42u3BgQAAAADDoPlTH+ECVQEAAAAAAADPABtYAAHAt98RAAAAAElFTkSuQmCC";
+const PNG_10_PX_TALL: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAKAQAAAABdqQnnAAAAC0lEQVR42mNgwAQAABQAAe5aaQkAAAAASUVORK5CYII=";
+
+#[test]
+fn a_too_tall_image_names_the_device_pixel_ratio_that_fits_both_themes() {
+    let dir = scratch("tall-dpr");
+    write(&dir, "in.json", &tall(9_000, 11_000));
+    let run_at = |command: &str, dpr: &str| {
+        let mut args = vec![command, "in.json"];
+        args.extend((command == "render").then_some("out"));
+        args.extend(["--width", "200", "--dpr", dpr]);
+        run(&dir, &args, b"")
+    };
+    let mut hints = Vec::new();
+    for command in ["render", "explain"] {
+        let out = run_at(command, "4");
+        assert_eq!(out.status.code(), Some(2));
+        let error = text(&out.stderr);
+        let (_, hint) = error.trim_end().split_once(" px; --dpr ").unwrap();
+        hints.push(hint.strip_suffix(" fits").unwrap().parse::<f32>().unwrap());
+    }
+    assert_eq!(hints[0], hints[1]);
+    let status = |dpr: f32| run_at("render", &dpr.to_string()).status.code();
+    assert_eq!(status(hints[0]), Some(3));
+    assert_eq!(status(hints[0] + 0.1), Some(2));
+}
+
+#[test]
+fn both_images_are_png_when_one_is_too_tall_for_webp() {
+    let (tall, short) = (PNG_3500_PX_TALL, PNG_10_PX_TALL);
+    for (case, light, dark) in [("light", tall, short), ("dark", short, tall)] {
+        let dir = scratch(&format!("tall-{case}"));
+        for old in ["light.webp", "dark.webp", "light.png"] {
+            fs::write(dir.join(format!("out-{old}")), "old").unwrap();
+        }
+        let out = render(&dir, &five_pictures(light, dark), &NARROW);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        assert_eq!(text(&out.stdout), "out-light.png\nout-dark.png\n");
+        assert_eq!(
+            names(&dir),
+            ["in.json", "out-dark.png", "out-light.png"],
+            "{case}"
+        );
+        let [light, dark] = ["light", "dark"].map(|theme| png_height(&dir, theme));
+        assert_eq!(light > dark, case == "light");
+        assert_eq!(
+            text(&out.stderr),
+            format!(
+                "sosie: warning: too-tall-for-webp: the image is {} px tall and WebP allows at most 16383 px, so both images are PNG\n",
+                light.max(dark)
+            )
+        );
+    }
+}
+
+#[test]
+fn a_named_format_is_the_format_of_the_files() {
+    let dir = scratch("tall-named");
+    let old = |theme: &str| dir.join(format!("out-{theme}.webp"));
+    for theme in ["light", "dark"] {
+        fs::write(old(theme), "old").unwrap();
+    }
+    let input = five_pictures(PNG_10_PX_TALL, PNG_3500_PX_TALL);
+    let webp = render(&dir, &input, &[&NARROW[..], &["--format", "webp"]].concat());
+    assert_eq!(webp.status.code(), Some(1));
+    assert!(text(&webp.stderr).starts_with("sosie: out-dark.webp: WebP allows at most 16383 px"));
+    assert_eq!(text(&webp.stdout), "");
+    assert_eq!(names(&dir), ["in.json", "out-dark.webp", "out-light.webp"]);
+
+    let png = render(&dir, &input, &[&NARROW[..], &["--format", "png"]].concat());
+    assert_eq!(png.status.code(), Some(0));
+    assert_eq!(text(&png.stderr), "");
+    for theme in ["light", "dark"] {
+        assert_eq!(fs::read(old(theme)).unwrap(), b"old");
+    }
+}
+
+#[test]
+fn a_path_that_is_no_file_stops_the_change_to_png() {
+    for taken in ["out-dark.webp", "out-light.png"] {
+        let dir = scratch(&format!("tall-{taken}"));
+        fs::create_dir(dir.join(taken)).unwrap();
+        fs::write(dir.join("out-light.webp"), "old").unwrap();
+        let before = names(&dir);
+        let input = five_pictures(PNG_3500_PX_TALL, PNG_3500_PX_TALL);
+        let out = render(&dir, &input, &NARROW);
+        assert_eq!(out.status.code(), Some(1), "{taken}");
+        assert_eq!(
+            text(&out.stderr),
+            format!("sosie: {taken}: exists and is not a regular file\n")
+        );
+        let after: Vec<_> = names(&dir).into_iter().filter(|n| n != "in.json").collect();
+        assert_eq!(after, before);
+        assert_eq!(fs::read(dir.join("out-light.webp")).unwrap(), b"old");
     }
 }
 

@@ -35,6 +35,10 @@ const UNRENDERED: [&str; 15] = [
     "stop",
 ];
 
+const SHAPES: [&str; 7] = [
+    "circle", "ellipse", "line", "path", "polygon", "polyline", "rect",
+];
+
 pub(super) type Done = Result<(), ImageError>;
 type Held = (Box<dyn Source>, u64);
 
@@ -521,6 +525,18 @@ impl<'a> Renderer<'a> {
                 self.missing.insert(prop);
             }
         }
+        let one_paint =
+            SHAPES.contains(&tag) && (style.fill == Paint::None || style.stroke == Paint::None);
+        let faded = Style {
+            fill_opacity: style.fill_opacity * opacity,
+            stroke_opacity: style.stroke_opacity * opacity,
+            ..style.clone()
+        };
+        let (style, opacity) = if one_paint && mask_ref.is_none() && filter.is_none() {
+            (&faded, 1.0)
+        } else {
+            (style, opacity)
+        };
         if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() {
             let combined = match (clip, own) {
                 (Some(outer), Some(mut o)) => {

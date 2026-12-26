@@ -1361,3 +1361,49 @@ fn bold_fallback_text_counts_toward_the_work_limit() {
     assert!(image(&fonts, badge(4).as_bytes()).is_some());
     assert!(image(&fonts, badge(70_000).as_bytes()).is_none());
 }
+
+#[test]
+fn a_shape_with_one_paint_fades_like_its_color() {
+    let fonts = Fonts::new();
+    let draw = |shape: &str| {
+        let svg = format!(
+            r##"<svg width="60" height="40"><linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><mask id="m"><circle cx="30" cy="20" r="15" fill="white"/></mask><filter id="b"><feGaussianBlur stdDeviation="2"/></filter>{shape}</svg>"##
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for shape in [
+        r#"<circle cx="30" cy="20" r="15.5" fill="teal""#,
+        r#"<path d="M5 5L55 35L5 30z" fill="url(#g)""#,
+        r#"<path d="M5 5L55 35L5 30" fill="none" stroke="teal" stroke-width="5""#,
+        r#"<path d="M5 5L55 35L5 30" fill="none" stroke="teal" stroke-width=".4""#,
+    ] {
+        let faded = draw(&format!(r#"{shape} opacity=".3"/>"#));
+        let paint = draw(&format!(
+            r#"{shape} fill-opacity=".3" stroke-opacity=".3"/>"#
+        ));
+        assert!(faded == paint, "{shape}");
+        assert!(faded != draw(&format!("{shape}/>")), "{shape}");
+    }
+    for shape in [
+        r#"<rect x="9" y="9" width="40" height="20" fill="teal" stroke="red" stroke-width="6""#,
+        r#"<circle cx="25" cy="15" r="15.5" fill="teal" mask="url(#m)""#,
+        r#"<circle cx="30" cy="20" r="9.5" fill="teal" filter="url(#b)""#,
+    ] {
+        let faded = draw(&format!(r#"{shape} opacity=".3"/>"#));
+        let group = draw(&format!(r#"<g opacity=".3">{shape}/></g>"#));
+        assert!(faded == group, "{shape}");
+    }
+}
+
+#[test]
+fn a_large_svg_with_hundreds_of_faded_shapes_is_drawn() {
+    let dots: String = (0..400)
+        .map(|i| {
+            let (x, y) = (25 + i % 20 * 50, 25 + i / 20 * 50);
+            format!(r#"<circle cx="{x}" cy="{y}" r="9" opacity=".5"/>"#)
+        })
+        .collect();
+    let svg = format!(r#"<svg width="800" viewBox="0 0 1000 1000">{dots}</svg>"#);
+    let out = render(&Fonts::new(), svg.as_bytes());
+    assert!(!missing(&out), "{:?}", out.report.warnings);
+}

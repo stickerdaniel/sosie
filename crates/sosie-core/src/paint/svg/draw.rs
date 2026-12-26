@@ -357,13 +357,7 @@ impl<'a> Renderer<'a> {
 
     pub fn document(&mut self, base: Transform, size: (f32, f32), canvas: &mut Canvas) -> Done {
         let root = self.svg.root;
-        let (vb, par) = match self.svg.view_box(root) {
-            Some(vb) => (vb, self.attr(root, "preserveAspectRatio").unwrap_or("")),
-            None => {
-                let (w, h) = self.svg.intrinsic().size(size.0);
-                ([0.0, 0.0, w, h], "none")
-            }
-        };
+        let (vb, par) = self.svg.frame(size);
         self.viewport = (vb[2], vb[3]);
         if let Some(whole) = Rect::from_xywh(0.0, 0.0, canvas.w as f32, canvas.h as f32) {
             self.ground(root, whole, canvas, None)?;
@@ -1365,17 +1359,18 @@ impl<'a> Renderer<'a> {
                 self.budget.release(weight);
                 return Ok(false);
             };
-            let vb = inner.view_box(inner.root).unwrap_or_else(|| {
-                let (iw, ih) = inner.intrinsic().size(w);
-                [0.0, 0.0, iw, ih]
-            });
+            let own = inner.intrinsic();
+            let natural = own.ratio.is_some() && par.trim_start().starts_with("none");
+            let size = Some(own.size(w)).filter(|size| natural && size.0 > 0.0 && size.1 > 0.0);
+            let (iw, ih) = size.unwrap_or((w, h));
+            let (vb, par) = inner.frame((iw, ih));
             let mut window = canvas.clip(&dev, FillRule::Winding, self.budget)?;
             if let Some(outer) = clip {
                 window.intersect(outer, self.budget)?;
             }
             let t = ctm
-                .pre_concat(Transform::from_translate(x, y))
-                .pre_concat(view_box(vb, par, w, h));
+                .pre_concat(Transform::from_row(w / iw, 0.0, 0.0, h / ih, x, y))
+                .pre_concat(view_box(vb, par, iw, ih));
             let mut nested = Renderer::new(
                 &inner,
                 self.fonts,

@@ -195,7 +195,7 @@ fn an_oversized_svg_is_rejected_without_allocating_its_descendants() {
 
     let fonts = Fonts::new();
     let svg = format!(
-        r#"<svg width="5000" height="20">{}</svg>"#,
+        r#"<svg width="20000" height="20">{}</svg>"#,
         "<g/>".repeat(20_000)
     );
     let url = "https://camo.githubusercontent.com/large";

@@ -371,6 +371,32 @@ fn an_image_at_three_widths_is_decoded_once() {
     assert!(shown.iter().all(|b| Arc::ptr_eq(b, &shown[0])));
 }
 
+#[test]
+fn an_image_of_16_million_pixels_is_drawn_also_when_one_side_is_long() {
+    let fonts = all_fonts();
+    let url = "https://camo.githubusercontent.com/long";
+    for (width, height, shown) in [
+        (4_160, 2_640, true),
+        (16_384, 976, true),
+        (976, 16_384, true),
+        (977, 16_384, false),
+        (16_385, 10, false),
+        (10, 16_385, false),
+    ] {
+        let bytes = flat_png(width, height);
+        let opts = Options {
+            media: Media::new([(url.to_string(), Fetched::Loaded(bytes.into()))]),
+            ..Options::new(800.0, Theme::Light)
+        };
+        let html = format!(
+            r#"<p><a href="{url}"><img src="{url}" alt="long" style="max-width: 100%;"></a></p>"#
+        );
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        assert_eq!(drawn(&out).len(), usize::from(shown), "{width} x {height}");
+        assert_eq!(missing(&out), !shown, "{width} x {height}");
+    }
+}
+
 fn noise_png(width: u32, height: u32, color: png::ColorType, seed: u32) -> Vec<u8> {
     let mut x = seed | 1;
     let data: Vec<u8> = (0..width as usize * height as usize * color.samples())
@@ -852,7 +878,7 @@ fn gif(screen: (u16, u16), frame: (u16, u16)) -> Vec<u8> {
 
 #[test]
 fn a_gif_frame_counts_its_own_size_against_the_limits() {
-    let wide = gif((1, 1), (5000, 1));
+    let wide = gif((1, 1), (20000, 1));
     assert!(matches!(
         decode_media(&wide, &Limits::default()),
         Err(ImageError::Limit(_))

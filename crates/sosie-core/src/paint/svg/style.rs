@@ -40,6 +40,7 @@ pub(super) struct Style {
     pub family: Rc<FamilyList>,
     pub size: f32,
     pub weight: u16,
+    pub spacing: f32,
     pub italic: bool,
     pub anchor: Anchor,
     pub crisp: bool,
@@ -66,6 +67,7 @@ impl Default for Style {
             family: Rc::new(FamilyList::parse("")),
             size: 16.0,
             weight: 400,
+            spacing: 0.0,
             italic: false,
             anchor: Anchor::Start,
             crisp: false,
@@ -100,6 +102,11 @@ impl Style {
         }
         if let Some(v) = value("font-size").and_then(|v| length(v, self.size, self.size)) {
             s.size = v.max(0.0);
+        }
+        if let Some(v) = value("letter-spacing") {
+            let normal = matches!(v, "normal" | "initial");
+            let length = length(v, s.size, 0.0).filter(|_| !v.ends_with('%'));
+            s.spacing = length.unwrap_or(if normal { 0.0 } else { s.spacing });
         }
         if let Some(v) = value("stroke-width").and_then(|v| length(v, s.size, 0.0)) {
             s.stroke_width = v.max(0.0);
@@ -185,7 +192,7 @@ impl Style {
     }
 }
 
-const PROPERTIES: [&str; 32] = [
+const PROPERTIES: [&str; 33] = [
     "animation",
     "animation-name",
     "background-color",
@@ -201,6 +208,7 @@ const PROPERTIES: [&str; 32] = [
     "font-size",
     "font-style",
     "font-weight",
+    "letter-spacing",
     "mask",
     "mask-type",
     "opacity",

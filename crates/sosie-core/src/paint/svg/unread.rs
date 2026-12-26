@@ -40,7 +40,7 @@ const fn read(scope: Scope, name: &'static str, idle: &'static [&'static str]) -
 
 use Scope::{Element, Gaps, Inner, Moved, Nested, Root, Text};
 
-pub(super) const UNREAD: [Unread; 60] = [
+pub(super) const UNREAD: [Unread; 59] = [
     read(Text, "alignment-baseline", &["alphabetic", "baseline"]),
     styled(Root, "background"),
     styled(Root, "background-image"),
@@ -66,7 +66,6 @@ pub(super) const UNREAD: [Unread; 60] = [
     styled(Text, "font-variation-settings"),
     styled(Inner, "height"),
     read(Element, "image-rendering", &["optimizequality", "smooth"]),
-    read(Text, "letter-spacing", &[]),
     styled(Root, "margin"),
     styled(Element, "marker"),
     read(Element, "marker-end", &[]),
@@ -122,7 +121,7 @@ const IDLE: [&str; 10] = [
     "transparent",
     "unset",
 ];
-const GEOMETRY: [&str; 18] = [
+const LENGTHS: [&str; 19] = [
     "cx",
     "cy",
     "dx",
@@ -140,6 +139,7 @@ const GEOMETRY: [&str; 18] = [
     "y1",
     "y2",
     "font-size",
+    "letter-spacing",
     "stroke-width",
 ];
 const UNITS: [&str; 13] = [
@@ -172,7 +172,7 @@ pub(super) fn property(name: &str) -> &str {
 }
 
 fn length(name: &str, value: &str) -> Option<&'static str> {
-    let name = GEOMETRY.into_iter().find(|g| *g == name)?;
+    let name = LENGTHS.into_iter().find(|g| *g == name)?;
     let value = value.trim().to_ascii_lowercase();
     let unit = &value[super::path::number_end(value.as_bytes())..];
     UNITS.contains(&unit).then_some(name)

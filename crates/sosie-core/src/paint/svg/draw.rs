@@ -15,7 +15,7 @@ const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
 const MAX_HREF_DEPTH: usize = 8;
 
-const UNRENDERED: [&str; 16] = [
+const UNRENDERED: [&str; 15] = [
     "defs",
     "linearGradient",
     "radialGradient",
@@ -30,7 +30,6 @@ const UNRENDERED: [&str; 16] = [
     "metadata",
     "style",
     "script",
-    "foreignObject",
     "stop",
 ];
 
@@ -412,9 +411,6 @@ impl<'a> Renderer<'a> {
             return Ok(());
         }
         if UNRENDERED.contains(&tag) {
-            if tag == "foreignObject" && !svg.tree.children(id).is_empty() {
-                self.missing.insert("foreignObject");
-            }
             return Ok(());
         }
         self.enter()?;
@@ -609,6 +605,7 @@ impl<'a> Renderer<'a> {
                 done
             }
             "text" => self.text(id, style, ctm, canvas, clip),
+            "foreignObject" => self.foreign(id, style, ctm, canvas, clip),
             "image" => self.image(id, style, ctm, canvas, clip),
             _ => {
                 let Some(p) = self.geometry(id, tag, style) else {
@@ -828,7 +825,7 @@ impl<'a> Renderer<'a> {
                 _ => None,
             },
             "text" => self.layout(id, style).bbox,
-            "image" => (|| {
+            "image" | "foreignObject" => (|| {
                 Rect::from_xywh(
                     self.len(id, "x", 0, style.size).unwrap_or(0.0),
                     self.len(id, "y", 1, style.size).unwrap_or(0.0),

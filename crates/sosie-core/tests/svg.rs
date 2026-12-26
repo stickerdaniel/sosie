@@ -10,13 +10,14 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 18] = [
+const FIXTURES: [&str; 19] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
     "codecov-tree",
     "colors",
     "crisp",
+    "foreign-text",
     "letter-spacing",
     "nested",
     "patterns",
@@ -298,6 +299,63 @@ fn long_styles_on_many_elements_take_no_longer_to_check() {
         let start = std::time::Instant::now();
         render(&fonts, svg.as_bytes());
         assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+    }
+}
+
+#[test]
+fn only_one_line_of_plain_text_in_a_foreign_object_is_drawn() {
+    let fonts = all_fonts();
+    let shown = |body: &str| {
+        let svg = format!(r#"<svg width="200" height="60">{body}</svg>"#);
+        let (_, _, pixels) = image(&fonts, svg.as_bytes()).unwrap();
+        let warnings = render(&fonts, svg.as_bytes()).report.warnings;
+        let elements = warnings.into_iter().map(|w| w.element);
+        let of_svg: Vec<String> = elements.filter(|e| e.starts_with("svg")).collect();
+        (of_svg, pixels)
+    };
+    let foreign = |style: &str, inner: &str| {
+        let inner = inner.replace("<div", r#"<div xmlns="http://www.w3.org/1999/xhtml""#);
+        shown(&format!(
+            r#"<foreignObject x="10" y="8" width="150" height="30" style="font-size:14px;line-height:1.5;color:red;{style}">{inner}</foreignObject>"#
+        ))
+    };
+    let word = "<div>word</div>";
+    let (warnings, left) = foreign("", word);
+    assert_eq!(warnings, [""; 0]);
+    let text = r#"<text x="10" y="24" fill="red" font-size="14">word</text>"#;
+    assert!(left == shown(text).1);
+    assert!(left == foreign("text-align:left", word).1);
+    assert!(left != foreign("text-align:center", word).1);
+    assert!(left != foreign("text-align:right", word).1);
+    let empty = shown("").1;
+    for (style, inner) in [
+        ("", "<div>more words than one line of this size has</div>"),
+        ("", "<div>two</div><div>blocks</div>"),
+        ("", "<div>one <b>bold</b> word</div>"),
+        ("", r#"<div style="color:blue">word</div>"#),
+        ("", "<p>word</p>"),
+        ("", "word"),
+        ("", "<svg:div>word</svg:div>"),
+        ("padding:4px", word),
+        ("line-height:3", word),
+        ("text-align:justify", word),
+        ("", "<style>div{padding:4px}</style><div>word</div>"),
+    ] {
+        let (warnings, pixels) = foreign(style, inner);
+        assert_eq!(warnings, ["svg[foreignObject]"], "{style} {inner}");
+        assert!(pixels == empty, "{style} {inner}");
+    }
+    let inside = |div: &str| {
+        format!(r#"<foreignObject width="150" height="30">{div}word</div></foreignObject>"#)
+    };
+    let known = inside(r#"<div xmlns="http://www.w3.org/1999/xhtml">"#);
+    let other = inside(r#"<div xmlns="other">"#);
+    assert_eq!(shown(&known).0, [""; 0]);
+    for body in [format!("<style>div{{padding:4px}}</style>{known}"), other] {
+        assert_eq!(
+            shown(&body),
+            (vec!["svg[foreignObject]".to_string()], empty.clone())
+        );
     }
 }
 

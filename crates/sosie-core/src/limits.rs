@@ -46,7 +46,7 @@ impl Default for Limits {
             max_image_pixels: 16_000_000,
             max_decoded_bytes: 256 << 20,
             max_media_bytes: 10 << 20,
-            max_media_side: 4_096,
+            max_media_side: 16_384,
             max_media_pixels: 16_000_000,
             max_media_retained: 192 << 20,
             max_media_decoded: 640 << 20,

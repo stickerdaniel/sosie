@@ -44,7 +44,7 @@ impl Budget {
     }
 
     pub fn free(&mut self, clip: Clip) {
-        self.release(clip.0.len() as u64);
+        self.release(clip.alpha.len() as u64);
     }
 }
 
@@ -54,7 +54,41 @@ pub(super) struct Canvas {
     pub px: Vec<u8>,
 }
 
-pub(super) struct Clip(pub Vec<u8>);
+pub(super) struct Clip {
+    pub region: Region,
+    pub alpha: Vec<u8>,
+}
+
+impl Clip {
+    pub fn new(region: Region, budget: &mut Budget) -> Result<Clip, ImageError> {
+        let size = region.area();
+        budget.hold(size)?;
+        budget.spend(size)?;
+        Ok(Clip {
+            region,
+            alpha: vec![0; size as usize],
+        })
+    }
+
+    pub fn intersect(&mut self, other: &Clip, budget: &mut Budget) -> Result<(), ImageError> {
+        let region = self.region.shared(&other.region);
+        budget.spend(region.area())?;
+        let mut alpha = Vec::with_capacity(region.area() as usize);
+        for y in region.rows() {
+            let rows = self.row(y, &region).iter().zip(other.row(y, &region));
+            alpha.extend(rows.map(|(&a, &b)| ((u32::from(a) * u32::from(b) + 127) / 255) as u8));
+        }
+        budget.release((self.alpha.len() - alpha.len()) as u64);
+        *self = Clip { region, alpha };
+        Ok(())
+    }
+
+    fn row(&self, y: i64, within: &Region) -> &[u8] {
+        let from =
+            (y - self.region.top) * i64::from(self.region.w) + within.left - self.region.left;
+        &self.alpha[from as usize..][..within.w as usize]
+    }
+}
 
 pub(super) trait Source {
     fn at(&self, x: f32, y: f32) -> [f32; 4];
@@ -93,11 +127,55 @@ fn over(dst: &mut [u8], s: [u32; 4], c: u32) {
     }
 }
 
+#[derive(Clone, Copy, Default)]
 pub(super) struct Region {
     pub left: i64,
     pub top: i64,
     pub w: u32,
     pub h: u32,
+}
+
+impl Region {
+    fn area(&self) -> u64 {
+        u64::from(self.w) * u64::from(self.h)
+    }
+
+    fn rows(&self) -> std::ops::Range<i64> {
+        self.top..self.top + i64::from(self.h)
+    }
+
+    fn within(left: i64, top: i64, right: i64, bottom: i64) -> Region {
+        if right <= left || bottom <= top {
+            return Region::default();
+        }
+        Region {
+            left,
+            top,
+            w: (right - left) as u32,
+            h: (bottom - top) as u32,
+        }
+    }
+
+    fn shared(&self, other: &Region) -> Region {
+        Region::within(
+            self.left.max(other.left),
+            self.top.max(other.top),
+            (self.left + i64::from(self.w)).min(other.left + i64::from(other.w)),
+            (self.top + i64::from(self.h)).min(other.top + i64::from(other.h)),
+        )
+    }
+
+    pub fn joined(&self, other: &Region) -> Region {
+        if self.area() == 0 {
+            return *other;
+        }
+        Region::within(
+            self.left.min(other.left),
+            self.top.min(other.top),
+            (self.left + i64::from(self.w)).max(other.left + i64::from(other.w)),
+            (self.top + i64::from(self.h)).max(other.top + i64::from(other.h)),
+        )
+    }
 }
 
 impl Canvas {
@@ -154,18 +232,9 @@ impl Canvas {
         rule: FillRule,
         budget: &mut Budget,
     ) -> Result<Clip, ImageError> {
-        let size = self.w as usize * self.h as usize;
-        budget.hold(size as u64)?;
-        budget.spend(size as u64)?;
-        let mut out = vec![0u8; size];
-        if let Some((r, cov)) = self.coverage(path, rule, budget)? {
-            for y in 0..r.h as usize {
-                let at = (r.top as usize + y) * self.w as usize + r.left as usize;
-                out[at..at + r.w as usize]
-                    .copy_from_slice(&cov[y * r.w as usize..(y + 1) * r.w as usize]);
-            }
-        }
-        Ok(Clip(out))
+        let (region, alpha) = self.coverage(path, rule, budget)?.unwrap_or_default();
+        budget.hold(alpha.len() as u64)?;
+        Ok(Clip { region, alpha })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -295,26 +364,22 @@ impl Canvas {
         clip: Option<&Clip>,
         src: &dyn Source,
     ) {
-        let cw = self.w as i64;
         let solid = src.solid();
-        for y in 0..r.h as i64 {
-            let py = r.top + y;
-            if !(0..self.h as i64).contains(&py) {
-                continue;
-            }
-            for x in 0..r.w as i64 {
-                let px = r.left + x;
-                if !(0..cw).contains(&px) {
-                    continue;
-                }
-                let mut c = shape(cov[(y * r.w as i64 + x) as usize] as u32);
-                let i = (py * cw + px) as usize;
+        let shown = clip.map_or(self.whole(), |clip| clip.region).shared(r);
+        for py in shown.rows() {
+            let row = (py - r.top) * i64::from(r.w) + shown.left - r.left;
+            let row = &cov[row as usize..][..shown.w as usize];
+            let clip = clip.map(|clip| clip.row(py, &shown));
+            for (x, &c) in row.iter().enumerate() {
+                let mut c = shape(u32::from(c));
                 if let Some(clip) = clip {
-                    c = (c * clip.0[i] as u32 + 127) / 255;
+                    c = (c * u32::from(clip[x]) + 127) / 255;
                 }
                 if c == 0 {
                     continue;
                 }
+                let px = shown.left + x as i64;
+                let i = (py * i64::from(self.w) + px) as usize;
                 let dst = &mut self.px[i * 4..i * 4 + 4];
                 match solid {
                     Some(s) => over(dst, s, c),
@@ -338,10 +403,25 @@ impl Canvas {
         }
     }
 
-    pub fn multiply(&mut self, alpha: &[u8]) {
-        for (p, &a) in self.px.as_chunks_mut::<4>().0.iter_mut().zip(alpha) {
-            for c in p.iter_mut() {
-                *c = ((*c as u32 * a as u32 + 127) / 255) as u8;
+    pub fn whole(&self) -> Region {
+        Region {
+            left: 0,
+            top: 0,
+            w: self.w,
+            h: self.h,
+        }
+    }
+
+    pub fn multiply(&mut self, clip: &Clip) {
+        let Region { left, top, w, h } = clip.region;
+        self.keep([left, top, left + i64::from(w), top + i64::from(h)]);
+        for y in clip.region.rows() {
+            let from = (y * i64::from(self.w) + left) as usize * 4;
+            let row = self.px[from..][..w as usize * 4].as_chunks_mut::<4>().0;
+            for (p, &a) in row.iter_mut().zip(clip.row(y, &clip.region)) {
+                for c in p.iter_mut() {
+                    *c = ((*c as u32 * a as u32 + 127) / 255) as u8;
+                }
             }
         }
     }

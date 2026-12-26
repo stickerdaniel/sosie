@@ -334,7 +334,7 @@ pub(super) fn embedded_face(css: &str) -> Option<String> {
     Some(family(name))
 }
 
-fn family(s: &str) -> String {
+pub(super) fn family(s: &str) -> String {
     s.trim().trim_matches(['"', '\'']).to_ascii_lowercase()
 }
 

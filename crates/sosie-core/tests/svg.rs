@@ -1,5 +1,6 @@
 mod common;
 
+use base64::{prelude::BASE64_STANDARD as BASE64, Engine as _};
 use common::{all_fonts, decode_png, read};
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
@@ -10,7 +11,7 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 19] = [
+const FIXTURES: [&str; 20] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
@@ -30,6 +31,7 @@ const FIXTURES: [&str; 19] = [
     "shields-plastic",
     "shields-social",
     "text-runs",
+    "web-fonts",
 ];
 
 fn rendered(fonts: &Fonts, svg: &[u8], attrs: &str, dpr: f32, theme: Theme) -> Rendered {
@@ -851,6 +853,203 @@ fn soon(fonts: &Fonts, svg: &str) -> Rendered {
     let out = render(fonts, svg.as_bytes());
     assert!(start.elapsed().as_secs() < 5, "{}", &svg[..90]);
     out
+}
+
+fn web_font(name: &str) -> Vec<u8> {
+    let svg = String::from_utf8(read("tests/fixtures/svg/web-fonts.svg")).unwrap();
+    let rule = svg.split("@font-face").find(|rule| rule.contains(name));
+    let data = rule.unwrap().split("base64,").nth(1).unwrap();
+    BASE64.decode(data.split(')').next().unwrap()).unwrap()
+}
+
+fn with_font(font: &[u8], rule: &str, text: &str) -> String {
+    let data = BASE64.encode(font);
+    format!(
+        r#"<svg width="90" height="30"><style>@font-face{{font-family:Own;src:url(data:font/woff;base64,{data});{rule}}}</style><g font-family="Own">{text}</g></svg>"#
+    )
+}
+
+fn packed(font: &[u8], more: usize) -> Vec<u8> {
+    let number = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().unwrap()) as usize;
+    let count = number(4) >> 16;
+    let entries = (0..count).map(|i| 12 + 16 * i);
+    let mut tables: Vec<([u8; 4], Vec<u8>)> = entries
+        .map(|at| {
+            let from = number(at + 8);
+            let table = font[from..from + number(at + 12)].to_vec();
+            (font[at..at + 4].try_into().unwrap(), table)
+        })
+        .collect();
+    tables.push((*b"zzzz", vec![0; more]));
+    let head = 44 + 20 * tables.len();
+    let (mut out, mut body) = (b"wOFF".to_vec(), Vec::new());
+    out.extend_from_slice(&font[..4]);
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(&(tables.len() as u16).to_be_bytes());
+    out.resize(44, 0);
+    for (name, table) in tables {
+        let small = fdeflate::compress_to_vec(&table);
+        let data = if small.len() < table.len() {
+            &small
+        } else {
+            &table
+        };
+        out.extend_from_slice(&name);
+        for n in [head + body.len(), data.len(), table.len(), 0] {
+            out.extend_from_slice(&(n as u32).to_be_bytes());
+        }
+        body.extend_from_slice(data);
+    }
+    out.extend_from_slice(&body);
+    out
+}
+
+#[test]
+fn a_font_that_sosie_cannot_use_leaves_a_warning_and_text_in_noto_sans() {
+    let fonts = all_fonts();
+    let word = r#"<text y="20">Star</text>"#;
+    let elements = |svg: &str| -> Vec<String> {
+        let found = render(&fonts, svg.as_bytes()).report.warnings;
+        let found = found.into_iter().map(|w| w.element);
+        found.filter(|e| e.starts_with("svg")).collect()
+    };
+    let draw = |svg: &str| image(&fonts, svg.as_bytes()).unwrap();
+    let (woff, plain) = (web_font("Hand"), web_font("Type"));
+    let sans = draw(&format!(r#"<svg width="90" height="30">{word}</svg>"#));
+    for font in [&woff, &plain] {
+        let svg = with_font(font, "font-weight:normal", word);
+        assert_eq!(elements(&svg), [""; 0]);
+        assert!(draw(&svg) != sans);
+    }
+    let own = draw(&with_font(&plain, "", word));
+    assert!(own == draw(&with_font(&packed(&plain, 9_000), "", word)));
+    for (family, same) in [("Missing, own", &own), ("Noto Sans, Own", &sans)] {
+        let svg = with_font(&plain, "", word).replace("\"Own\"", &format!("\"{family}\""));
+        assert!(draw(&svg) == *same, "{family}");
+    }
+    for (first, last) in [(&woff, &plain), (&plain, &woff)] {
+        let data = BASE64.encode(first);
+        let rule =
+            format!("<style>@font-face{{font-family:Own;src:url(data:font/woff;base64,{data})}}");
+        let one = with_font(last, "", word);
+        assert!(draw(&one.replace("<style>", &rule)) == draw(&one));
+    }
+    let slanted = word.replace("<text", "<text font-style=\"italic\"");
+    let svg = with_font(&woff, "", &slanted);
+    assert_eq!(elements(&svg), ["svg[@font-face]"]);
+    let second = [&b"wOF2"[..], &woff[4..]].concat();
+    let mut short = packed(&plain, 9_000);
+    let last = 44 + 20 * (usize::from(short[13]) - 1) + 12;
+    short[last..last + 4].copy_from_slice(&9_004u32.to_be_bytes());
+    let mut large = woff.clone();
+    large[56..60].copy_from_slice(&(2u32 << 20).to_be_bytes());
+    for (what, font, rule) in [
+        ("WOFF 2", &second, ""),
+        ("cut", &woff[..woff.len() / 2].to_vec(), ""),
+        ("empty", &Vec::new(), ""),
+        ("short table", &short, ""),
+        ("too large", &large, ""),
+        ("too large inside", &packed(&plain, 2 << 20), ""),
+        (
+            "too large outside",
+            &[&plain[..], &vec![0; 2 << 20]].concat(),
+            "",
+        ),
+        ("bold only", &woff, "font-weight:700"),
+        ("some letters", &woff, "unicode-range:U+0-7F"),
+    ] {
+        let svg = with_font(font, rule, word);
+        assert_eq!(elements(&svg), ["svg[@font-face]"], "{what}");
+        assert!(draw(&svg) == sans, "{what}");
+    }
+    let five = "@font-face{font-family:Other;src:url(data:font/woff;base64,AAAA)}".repeat(4);
+    let svg = with_font(&woff, "", word).replace("<style>", &format!("<style>{five}"));
+    assert_eq!(elements(&svg), ["svg[@font-face]"]);
+}
+
+#[test]
+fn bold_text_in_an_embedded_font_is_as_bold_turned_and_in_large_units() {
+    let fonts = all_fonts();
+    let font = web_font("Hand");
+    let ink = |weight: u16, size: u16, place: &str| -> f64 {
+        let text = format!(
+            r#"<text y="5" text-anchor="middle" transform="translate(45 15) {place}" font-size="{size}" font-weight="{weight}">Star</text>"#
+        );
+        let (_, _, pixels) = image(&fonts, with_font(&font, "", &text).as_bytes()).unwrap();
+        let dark = pixels.as_chunks::<4>().0.iter().map(|p| 255 - p[0]);
+        dark.map(f64::from).sum()
+    };
+    let gain = |size, place| ink(700, size, place) / ink(400, size, place);
+    for (one, other) in [
+        ((12, ""), (12, "rotate(90)")),
+        (
+            (1_000, "rotate(90) scale(.012)"),
+            (4_000, "rotate(90) scale(.003)"),
+        ),
+    ] {
+        let (a, b) = (gain(one.0, one.1), gain(other.0, other.1));
+        assert!(
+            a > 1.1 && (a - b).abs() < 0.05,
+            "{one:?} {a}, {other:?} {b}"
+        );
+    }
+}
+
+#[test]
+fn a_changed_font_ends_soon_without_a_panic() {
+    let fonts = Fonts::new();
+    let text = r#"<text y="20">Star History</text><text y="20" font-weight="700" transform="rotate(9)">Repo (12)</text>"#;
+    let mut seed = 7u32;
+    let mut random = |below: usize| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) as usize % below
+    };
+    for font in [web_font("Hand"), web_font("Type")] {
+        for round in 0..400 {
+            let mut font = font.clone();
+            for _ in 0..1 + round % 5 {
+                let at = random(font.len());
+                font[at] = [0, 0xff, 0x7f, 0x80, random(256) as u8][random(5)];
+            }
+            if round % 9 == 0 {
+                font.truncate(random(font.len()));
+            }
+            soon(&fonts, &with_font(&font, "", text));
+        }
+    }
+}
+
+#[test]
+fn every_text_in_its_own_font_counts() {
+    let fonts = Fonts::new();
+    let woff = web_font("Hand");
+    let sizes = |attrs: &str| -> String {
+        let text = |i| {
+            format!(
+                r#"<text y="20" font-size="{}" {attrs}>Star</text>"#,
+                i as f32 / 99.0
+            )
+        };
+        (99..1_600).map(text).collect()
+    };
+    let families = "Own,".repeat(20_000);
+    for text in [
+        sizes(""),
+        sizes(r#"transform="rotate(9)""#),
+        "<text>S</text>".repeat(10_000),
+        format!(
+            r#"<g font-family="{families}">{}</g>"#,
+            "<text>S</text>".repeat(1_000)
+        ),
+    ] {
+        assert!(refused_soon(&fonts, &with_font(&woff, "", &text)));
+    }
+    let inner = BASE64.encode(with_font(&woff, "", "<g/>"));
+    let uses = r##"<use href="#p"/>"##.repeat(200);
+    let svg = format!(
+        r#"<svg width="9" height="9"><image id="p" width="9" height="9" href="data:image/svg+xml;base64,{inner}"/>{uses}</svg>"#
+    );
+    assert!(refused_soon(&fonts, &svg));
 }
 
 #[test]

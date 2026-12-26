@@ -38,7 +38,7 @@ impl Renderer<'_> {
             return Ok(());
         }
         if let Some(line) = self.line(id, style) {
-            let mut laid = self.layout(line.block, &line.text);
+            let mut laid = self.layout(line.block, &line.text)?;
             let rest = line.width - laid.width();
             if rest >= 0.0 {
                 laid.shift(line.x + rest * line.place, line.y);

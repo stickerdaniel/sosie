@@ -6,11 +6,12 @@ mod path;
 mod style;
 mod text;
 mod unread;
+mod webfont;
 
 pub(crate) use color::css as css_color;
 
 use super::images::{Bitmap, ImageError};
-use crate::fonts::Fonts;
+use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
 use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
 pub(super) use path::parse as path;
@@ -32,6 +33,7 @@ pub(crate) struct Svg {
     weights: HashMap<NodeId, u64>,
     missing: BTreeSet<&'static str>,
     styled: bool,
+    fonts: Vec<(String, Face)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -154,7 +156,7 @@ impl Svg {
         Ok(intrinsic(&tree, root))
     }
 
-    pub fn parse(bytes: &[u8], limits: &Limits) -> Result<Svg, ImageError> {
+    pub fn parse(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<Svg, ImageError> {
         let (tree, root) = document(bytes, limits)?;
         let mut ids = HashMap::new();
         let mut sheet = style::Sheet::default();
@@ -189,12 +191,23 @@ impl Svg {
         let style::Sheet {
             rules,
             mut decls,
-            faces,
+            mut faces,
+            fonts: font_rules,
         } = sheet;
         let styled = !rules.is_empty();
         let cost: usize = rules.iter().map(|(sel, _, _)| sel.cost()).sum();
         if order.len().saturating_mul(cost) > MAX_CASCADE {
             return Err(ImageError::Limit(LimitError::SvgWork));
+        }
+        let mut fonts = Vec::new();
+        for (name, rule) in font_rules {
+            *work = work
+                .checked_sub(webfont::WORK)
+                .ok_or(ImageError::Limit(LimitError::SvgWork))?;
+            match webfont::load(&rule, fonts.len()) {
+                Some(face) => fonts.push((name, face)),
+                None => _ = faces.insert(name),
+            }
         }
         let mut styles = HashMap::new();
         let mut missing = BTreeSet::new();
@@ -302,7 +315,22 @@ impl Svg {
             weights,
             missing,
             styled,
+            fonts,
         })
+    }
+
+    fn embedded(&self, names: &str) -> Vec<FaceId> {
+        let mut found = Vec::new();
+        for name in names.split(',') {
+            let key = unread::family(name);
+            match self.fonts.iter().rposition(|(family, _)| *family == key) {
+                Some(i) if found.contains(&(EMBEDDED + i as FaceId)) => {}
+                Some(i) => found.push(EMBEDDED + i as FaceId),
+                None if FamilyList::parse(name).families().is_empty() => {}
+                None => break,
+            }
+        }
+        found
     }
 
     fn declared(&self, id: NodeId, prop: &str) -> Option<&str> {
@@ -360,7 +388,7 @@ pub(crate) fn render(
     *work = work
         .checked_sub(parse)
         .ok_or(ImageError::Limit(LimitError::SvgWork))?;
-    let svg = Svg::parse(bytes, limits)?;
+    let svg = Svg::parse(bytes, limits, work)?;
     let (width, height) = target;
     limits.image_size(width, height)?;
     let allowance = (*work).min(MAX_WORK);

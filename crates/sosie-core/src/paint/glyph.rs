@@ -69,6 +69,13 @@ fn cache() -> &'static Mutex<Cache> {
     })
 }
 
+pub(crate) fn stamp(path: &Path, stretch: f32, xq: f32) -> Option<Bitmap> {
+    let path = path
+        .clone()
+        .transform(Transform::from_scale(stretch, 1.0))?;
+    cover(&path, f32::from(subpixel(xq)) / SUBPIXEL)
+}
+
 pub(crate) fn bitmap(
     face: &Face,
     style: Synthetic,
@@ -122,13 +129,17 @@ pub(crate) fn outline_path(face: &Face, style: Synthetic, glyph: u32, size: f32)
 
 fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
     match contours(face, style, glyph, size, scale) {
-        Some(path) => curve::flatten(&path, curve::convex(&path)),
+        Some(path) => flattened(&path),
         None if glyph == 0 => synthetic_notdef(&face.font_ref(), size),
         None => None,
     }
 }
 
-fn contours(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
+pub(crate) fn flattened(path: &Path) -> Option<Path> {
+    curve::flatten(path, curve::convex(path))
+}
+
+pub(crate) fn drawn(face: &Face, glyph: u32, size: f32) -> Option<Path> {
     let mut raw = Raw::default();
     face.font_ref()
         .outline_glyphs()
@@ -138,17 +149,25 @@ fn contours(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) ->
             &mut raw,
         )
         .ok()?;
-    let mut path = raw.finish()?;
+    raw.finish()
+}
+
+fn contours(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
+    let mut path = drawn(face, glyph, size)?;
     let (width, slant) = (style.outline(size / scale), style.slant());
     if slant != 0.0 {
         path = path.transform(Transform::from_row(1.0, 0.0, -slant, 1.0, 0.0, 0.0))?;
     }
     if width > 0.0 {
-        let local = path.transform(Transform::from_scale(1.0 / scale, 1.0 / scale))?;
-        path = embolden(&local, width, (MAX_SIZE * scale / size).min(1.0))?
-            .transform(Transform::from_scale(scale, scale))?;
+        path = thickened(path, width, size, scale)?;
     }
     Some(path)
+}
+
+pub(crate) fn thickened(path: Path, width: f32, size: f32, scale: f32) -> Option<Path> {
+    let local = path.transform(Transform::from_scale(1.0 / scale, 1.0 / scale))?;
+    embolden(&local, width, (MAX_SIZE * scale / size).min(1.0))?
+        .transform(Transform::from_scale(scale, scale))
 }
 
 fn embolden(path: &Path, width: f32, resolution: f32) -> Option<Path> {
@@ -508,6 +527,10 @@ fn rasterize(
     } else {
         path.transform(Transform::from_scale(stretch, 1.0))?
     };
+    cover(&path, fx)
+}
+
+fn cover(path: &Path, fx: f32) -> Option<Bitmap> {
     let bounds = path.bounds();
     let left = (bounds.left() + fx).floor();
     let top = bounds.top().floor();
@@ -516,7 +539,7 @@ fn rasterize(
     if w == 0 || h == 0 || w > 4096 || h > 4096 {
         return None;
     }
-    let data = coverage::mask_small(&path, w, h, FillRule::Winding, left - fx, top)?;
+    let data = coverage::mask_small(path, w, h, FillRule::Winding, left - fx, top)?;
     Some(Bitmap {
         w,
         h,

@@ -10,13 +10,14 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 14] = [
+const FIXTURES: [&str; 15] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
     "codecov-tree",
     "colors",
     "crisp",
+    "letter-spacing",
     "rtd",
     "shapes",
     "shields-flat-square",
@@ -331,8 +332,8 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<rect width="9" height="9" style="filter: blur(2px)"/>"#.to_string(), vec!["svg[filter]"]),
         (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec!["svg[clip-path]"]),
         (r#"<image width="20" height="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
-        (r#"<text y="15" letter-spacing="2">word</text>"#.to_string(), vec!["svg[letter-spacing]"]),
-        (format!(r#"<g style="letter-spacing: .1em">{word}</g>"#), vec!["svg[letter-spacing]"]),
+        (r#"<text y="15" word-spacing="2">word</text>"#.to_string(), vec!["svg[word-spacing]"]),
+        (format!(r#"<g style="letter-spacing: .1rem">{word}</g>"#), vec!["svg[letter-spacing]"]),
         (format!(r#"<style>text{{font: italic 9px serif}}</style>{word}"#), vec!["svg[font]"]),
         ("<text y=\"15\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
         (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
@@ -342,7 +343,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>@supports (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
         (format!(r#"<style>@font-face{{font-family:"Hand";src:url(data:font/woff2;base64,AAAA)}}</style><g font-family="hand, serif">{word}</g>"#), vec!["svg[@font-face]"]),
         (format!(r##"<defs><foreignObject><div>word</div></foreignObject></defs><pattern id="p">{rect}</pattern><symbol>{rect}</symbol>{rect}"##), vec![]),
-        (format!(r#"<g letter-spacing="2">{rect}</g>"#), vec![]),
+        (format!(r#"<g word-spacing="2">{rect}</g>"#), vec![]),
         (r#"<text y="15" letter-spacing="0em" font-variant="normal">word</text>"#.to_string(), vec![]),
         (r##"<rect width="9" height="9" filter="url(#none)" clip-path="none"/>"##.to_string(), vec![]),
         (format!("<style>g:hover rect{{fill:red}} .a .b{{fill:red}} g rect{{cursor:pointer}}</style><g>{rect}</g>"), vec![]),
@@ -559,6 +560,34 @@ fn svg_text_is_bold_and_italic_in_a_family_that_sosie_does_not_have() {
             text(r#"font-family="Courier New""#, style) == mono,
             "{style}"
         );
+    }
+}
+
+#[test]
+fn letter_spacing_is_one_gap_after_each_letter_in_the_size_of_its_text() {
+    let fonts = all_fonts();
+    let draw = |text: &str| {
+        let svg = format!(r#"<svg width="200" height="40">{text}</svg>"#);
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let text = |attrs: &str, word: &str| format!(r#"<text y="20" {attrs}>{word}</text>"#);
+    let below = |attrs: &str| format!(r#"<g letter-spacing="4">{}</g>"#, text(attrs, "Star"));
+    for (body, same) in [
+        (below(r#"letter-spacing="normal""#), text("", "Star")),
+        (
+            below(r#"letter-spacing="50%""#),
+            text(r#"letter-spacing="4""#, "Star"),
+        ),
+        (
+            text(r#"font-size="24" letter-spacing=".25em""#, "Star"),
+            text(r#"font-size="24" letter-spacing="6""#, "Star"),
+        ),
+        (
+            text(r#"letter-spacing="4""#, "b\u{301}"),
+            text("", "b\u{301}"),
+        ),
+    ] {
+        assert!(draw(&body) == draw(&same), "{body}");
     }
 }
 

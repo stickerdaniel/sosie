@@ -4,7 +4,7 @@ use super::style::{self, Anchor, Paint, Style};
 use crate::fonts::{effective_size, Around, FaceId, ScriptFace, Synthetic};
 use crate::github::html::{Node, NodeId};
 use crate::paint::{glyph, ImageError};
-use crate::shape::{shape, ShapedGlyph};
+use crate::shape::{shape_with, Ligatures, ShapedGlyph};
 use crate::text::Advances;
 use crate::{linebreak, script};
 use std::rc::Rc;
@@ -195,16 +195,24 @@ impl Renderer<'_> {
             }
             let end = selected.get(j).map_or(text.len(), |s| s.0);
             shaped.clear();
-            shape(
+            shape_with(
                 self.fonts.expect(face),
                 &text[start..end],
                 st.size,
                 Advances::FreeType,
                 false,
+                if st.spacing == 0.0 {
+                    Ligatures::Common
+                } else {
+                    Ligatures::Off
+                },
                 script::hb_script(code),
                 &mut shaped,
             );
-            for g in &shaped {
+            for (n, g) in shaped.iter().enumerate() {
+                let next = shaped.get(n + 1).map(|next| next.cluster);
+                let ends = next != Some(g.cluster);
+                let adv = g.adv + if ends { st.spacing } else { 0.0 };
                 let k = selected[i..j]
                     .partition_point(|&(b, _, _)| b <= start + g.cluster as usize)
                     .saturating_sub(1);
@@ -213,11 +221,11 @@ impl Renderer<'_> {
                     glyph: g.id,
                     x: pen_x + g.dx,
                     y: pen_y - g.dy,
-                    adv: g.adv,
+                    adv,
                     style: ch.style,
                 });
                 owner.push(i + k);
-                pen_x += g.adv;
+                pen_x += adv;
             }
             i = j;
         }

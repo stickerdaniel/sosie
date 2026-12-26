@@ -27,9 +27,16 @@ thread_local! {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Ligatures {
+    Common,
+    Off,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct PlanKey {
     face: u16,
     rtl: bool,
+    ligatures: Ligatures,
     script: Option<harfrust::Script>,
 }
 
@@ -103,24 +110,40 @@ impl PlanCache {
     }
 }
 
-fn features(face: &Face) -> &'static [Feature] {
-    static CHWS: [Feature; 1] = [Feature {
-        tag: Tag::new(b"chws"),
-        value: 1,
+const fn feature(tag: &[u8; 4], value: u32) -> Feature {
+    Feature {
+        tag: Tag::new(tag),
+        value,
         start: 0,
         end: u32::MAX,
-    }];
-    if face.family() == Family::NotoSansCjk {
-        &CHWS
-    } else {
-        &[]
     }
 }
 
-fn plan_for(face: &Face, rtl: bool, script: Option<harfrust::Script>) -> Rc<ShapePlan> {
+fn features(face: &Face, ligatures: Ligatures) -> &'static [Feature] {
+    static FEATURES: [Feature; 3] = [
+        feature(b"chws", 1),
+        feature(b"liga", 0),
+        feature(b"clig", 0),
+    ];
+    let cjk = face.family() == Family::NotoSansCjk;
+    match (cjk, ligatures) {
+        (true, Ligatures::Common) => &FEATURES[..1],
+        (true, Ligatures::Off) => &FEATURES,
+        (false, Ligatures::Common) => &[],
+        (false, Ligatures::Off) => &FEATURES[1..],
+    }
+}
+
+fn plan_for(
+    face: &Face,
+    rtl: bool,
+    ligatures: Ligatures,
+    script: Option<harfrust::Script>,
+) -> Rc<ShapePlan> {
     let key = PlanKey {
         face: face.id,
         rtl,
+        ligatures,
         script,
     };
     PLANS.with(|plans| {
@@ -136,7 +159,7 @@ fn plan_for(face: &Face, rtl: bool, script: Option<harfrust::Script>) -> Rc<Shap
             },
             script,
             None,
-            features(face),
+            features(face, ligatures),
         ));
         plans.borrow_mut().insert(key, Rc::clone(&plan));
         plan
@@ -149,6 +172,29 @@ pub fn shape(
     size: f32,
     advances: Advances,
     rtl: bool,
+    script: Option<harfrust::Script>,
+    out: &mut Vec<ShapedGlyph>,
+) {
+    shape_with(
+        face,
+        text,
+        size,
+        advances,
+        rtl,
+        Ligatures::Common,
+        script,
+        out,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn shape_with(
+    face: &Face,
+    text: &str,
+    size: f32,
+    advances: Advances,
+    rtl: bool,
+    ligatures: Ligatures,
     script: Option<harfrust::Script>,
     out: &mut Vec<ShapedGlyph>,
 ) {
@@ -177,9 +223,9 @@ pub fn shape(
     });
 
     let shaper = ShaperFont::new(&face.font);
-    let plan = plan_for(face, rtl, buffer.script());
+    let plan = plan_for(face, rtl, ligatures, buffer.script());
     let options = ShapeOptions::new()
-        .features(features(face))
+        .features(features(face, ligatures))
         .plan(Some(&*plan));
     if harfrust::shape(&shaper, &mut buffer, options).is_ok() {
         let upem = face.upem as i64;

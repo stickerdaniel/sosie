@@ -10,7 +10,7 @@ use std::sync::Arc;
 const MAX_MEAN: f64 = 1.3;
 const MAX_FAR_SHARE: f64 = 0.005;
 
-const FIXTURES: [&str; 15] = [
+const FIXTURES: [&str; 16] = [
     "actions",
     "actions-checkout",
     "codecov-badge",
@@ -18,6 +18,7 @@ const FIXTURES: [&str; 15] = [
     "colors",
     "crisp",
     "letter-spacing",
+    "patterns",
     "rtd",
     "shapes",
     "shields-flat-square",
@@ -325,7 +326,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
     for (body, warnings) in [
         (r#"<foreignObject width="20" height="20"><div>word</div></foreignObject>"#.to_string(), vec!["svg[foreignObject]"]),
         (r#"<switch><foreignObject width="20" height="20"><div>word</div></foreignObject><text y="9">word</text></switch>"#.to_string(), vec!["svg[foreignObject]"]),
-        (format!(r##"<pattern id="p" width="1" height="1">{rect}</pattern><rect width="20" height="20" fill="url(#p)"/>"##), vec!["svg[pattern]"]),
+        (format!(r##"<pattern id="p" width="1" height="1">{rect}</pattern><rect width="20" height="20" fill="url(#p)"/>"##), vec![]),
         (format!(r##"<symbol id="s">{rect}</symbol><use href="#s"/>"##), vec!["svg[symbol]"]),
         (format!(r##"<marker id="m">{rect}</marker><path d="M0 0H9" marker-end="url(#m)"/>"##), vec!["svg[marker-end]"]),
         (r##"<filter id="f"><feOffset dx="5"/></filter><rect width="9" height="9" filter="url(#f)"/>"##.to_string(), vec!["svg[filter]"]),
@@ -440,7 +441,7 @@ fn an_svg_past_its_budget_draws_as_absent() {
     let visits = fanned(20, "<g id=\"a0\"/>", 7);
     let zigzag = "L1 1L2 0".repeat(2_500);
     let heavy = fanned(20, &format!("<path id=\"a0\" d=\"M0 0{zigzag}\"/>"), 3);
-    let viewports = fanned(800, "<svg id=\"a0\" width=\"1\" height=\"1\"/>", 4);
+    let viewports = fanned(800, "<svg id=\"a0\" width=\"800\" height=\"800\"/>", 4);
     let lines: String = (0..2_000)
         .map(|i| format!("M{} 0V800", i as f32 * 0.4))
         .collect();
@@ -592,6 +593,75 @@ fn letter_spacing_is_one_gap_after_each_letter_in_the_size_of_its_text() {
 }
 
 #[test]
+fn patterns_stay_within_the_limits_of_their_svg() {
+    let fonts = Fonts::new();
+    let user = r#"patternUnits="userSpaceOnUse""#;
+    let filled = r##"<rect width="40" height="40" fill="url(#p)"/>"##;
+    let draw = |body: &str, max_decoded_bytes: u64| {
+        let svg = format!(r#"<svg width="40" height="40">{body}</svg>"#);
+        let url = "https://camo.githubusercontent.com/pattern";
+        let html = format!(r#"<p dir="auto"><img src="{url}" alt="pattern"></p>"#);
+        let mut opts = Options {
+            media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+            ..Options::new(800.0, Theme::Light)
+        };
+        opts.limits.max_decoded_bytes = max_decoded_bytes;
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        out.list.items.iter().find_map(|i| match i {
+            Item::Image { bitmap, .. } => Some(bitmap.premultiplied.clone()),
+            _ => None,
+        })
+    };
+    let room = 256 << 20;
+    let red = draw(r#"<rect width="40" height="40" fill="red"/>"#, room);
+    assert!(red.is_some());
+    let inside = r##"<rect width="9" height="9" fill="url(#p)"/>"##.repeat(20);
+    let itself = format!(
+        r#"<pattern id="p" width="9" height="9" {user}><rect width="9" height="9" fill="red"/>{inside}</pattern>{filled}"#
+    );
+    assert!(draw(&itself, room) == red);
+    let large = |content: &str, shapes: usize| {
+        format!(
+            r#"<pattern id="p" width="9000" height="9000" {user}>{content}</pattern>{}"#,
+            filled.repeat(shapes)
+        )
+    };
+    assert!(
+        draw(
+            &large(r#"<rect width="9000" height="9000" fill="red"/>"#, 1),
+            room
+        ) == red
+    );
+    assert!(draw(&large("<g/>", 100), room).is_none());
+    let tile = format!(
+        r#"<pattern id="p" width="40" height="40" {user}><rect width="40" height="40" fill="red"/></pattern>{}"#,
+        filled.repeat(9)
+    );
+    assert!(draw(&tile, 10 * 80 * 80) == red);
+}
+
+#[test]
+fn a_clip_has_each_of_its_shapes_and_stays_within_the_clip_around_it() {
+    let fonts = Fonts::new();
+    let draw = |body: &str| {
+        let svg = format!(r#"<svg width="40" height="40">{body}</svg>"#);
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for (body, same) in [
+        (
+            r##"<clipPath id="c"><rect width="9" height="9"/><rect x="20" y="20" width="9" height="9"/></clipPath><rect width="40" height="40" clip-path="url(#c)"/>"##,
+            r#"<rect width="9" height="9"/><rect x="20" y="20" width="9" height="9"/>"#,
+        ),
+        (
+            r##"<clipPath id="a"><rect width="20" height="40"/></clipPath><clipPath id="b"><rect width="40" height="20"/></clipPath><g clip-path="url(#a)"><rect width="40" height="40" clip-path="url(#b)"/></g>"##,
+            r#"<rect width="20" height="20"/>"#,
+        ),
+    ] {
+        assert!(draw(body) == draw(same), "{body}");
+    }
+}
+
+#[test]
 fn every_child_of_a_shared_element_counts_for_each_use() {
     let fonts = Fonts::new();
     let comments = "<!---->".repeat(100_000);
@@ -600,6 +670,10 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
     let names: String = (0..20_000).map(|i| format!(" a{i}")).collect();
     let named = format!("<g{names}/>");
     for (tag, attrs) in [
+        (
+            r#"pattern width="9" height="9" patternUnits="userSpaceOnUse""#,
+            r##"fill="url(#p)""##,
+        ),
         ("linearGradient", r##"fill="url(#p)""##),
         ("clipPath", r##"clip-path="url(#p)""##),
         ("mask", r##"mask="url(#p)""##),
@@ -607,8 +681,9 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
     ] {
         for children in [&comments, &titles, &long, &named] {
             let shapes = format!(r#"<rect width="1" height="1" {attrs}/>"#).repeat(50_000);
+            let name = tag.split(' ').next().unwrap();
             let svg = format!(
-                r#"<svg width="9" height="9"><{tag} id="p">{children}</{tag}>{shapes}</svg>"#
+                r#"<svg width="9" height="9"><{tag} id="p">{children}</{name}>{shapes}</svg>"#
             );
             assert!(refused_soon(&fonts, &svg), "{tag}");
         }

@@ -185,9 +185,10 @@ impl Style {
     }
 }
 
-const PROPERTIES: [&str; 31] = [
+const PROPERTIES: [&str; 32] = [
     "animation",
     "animation-name",
+    "background-color",
     "clip-path",
     "clip-rule",
     "color",
@@ -253,11 +254,16 @@ pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
         let Some((prop, value)) = d.split_once(':') else {
             continue;
         };
-        let Some(k) = property(&prop.trim().to_ascii_lowercase()) else {
-            continue;
-        };
         let value = value.trim();
         let value = value.strip_suffix("!important").unwrap_or(value).trim();
+        let prop = prop.trim().to_ascii_lowercase();
+        let (prop, value) = match prop.as_str() {
+            "background" => background(value),
+            prop => (prop, value),
+        };
+        let Some(k) = property(prop) else {
+            continue;
+        };
         let value = match (name(k), value) {
             ("stroke", "initial") => "none",
             ("color" | "fill" | "stop-color", "initial") => "black",
@@ -275,6 +281,17 @@ pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
             Some(slot) => *slot = decl,
             None => out.push(decl),
         }
+    }
+}
+
+fn background(value: &str) -> (&'static str, &str) {
+    if value.eq_ignore_ascii_case("none") {
+        return ("background-color", "transparent");
+    }
+    let current = value.eq_ignore_ascii_case("currentcolor");
+    match color::read(value) {
+        Read::Invalid if !current => ("background", value),
+        _ => ("background-color", value),
     }
 }
 
@@ -481,7 +498,7 @@ fn paint(s: &str) -> Option<Paint> {
     }
 }
 
-pub(super) const COLORS: [&str; 4] = ["color", "fill", "stop-color", "stroke"];
+pub(super) const COLORS: [&str; 5] = ["background-color", "color", "fill", "stop-color", "stroke"];
 const PAINTS: [&str; 3] = ["context-fill", "context-stroke", "none"];
 const KEYWORDS: [&str; 5] = ["currentcolor", "inherit", "revert", "revert-layer", "unset"];
 
@@ -495,7 +512,7 @@ enum Support {
 fn support(prop: &str, value: &str) -> Support {
     let value = value.to_ascii_lowercase();
     let paint = PAINTS.contains(&value.as_str()) || value.starts_with("url(");
-    if paint && matches!(prop, "color" | "stop-color") {
+    if paint && matches!(prop, "background-color" | "color" | "stop-color") {
         return Support::Invalid;
     }
     let color = match value.strip_prefix("url(").and_then(|v| v.split_once(')')) {

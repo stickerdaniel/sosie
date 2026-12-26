@@ -236,7 +236,8 @@ impl Svg {
             }
             let own: Vec<(u8, u32)> = (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
             let lost = own.iter().filter(|(_, i)| decls[*i as usize].missing);
-            missing.extend(lost.map(|&(k, _)| style::name(k)));
+            let lost = lost.map(|&(k, _)| style::name(k));
+            missing.extend(lost.filter(|&name| name != "background-color" || id == root));
             missing.extend(style::missing_colors(|p| {
                 let styled = style::property(p).is_some_and(|k| own.iter().any(|o| o.0 == k));
                 tree.attr(id, p).filter(|_| !styled)
@@ -291,6 +292,12 @@ impl Svg {
             weights,
             missing,
         })
+    }
+
+    fn declared(&self, id: NodeId, prop: &str) -> Option<&str> {
+        let key = style::property(prop)?;
+        let (_, i) = self.styles.get(&id)?.iter().find(|(p, _)| *p == key)?;
+        Some(self.decls[*i as usize].value.trim())
     }
 
     fn value(&self, id: NodeId, prop: &str) -> Option<&str> {

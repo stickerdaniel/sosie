@@ -9,6 +9,7 @@ mod path;
 mod style;
 mod text;
 mod timed;
+mod track;
 mod transform;
 mod unread;
 mod vars;
@@ -235,9 +236,6 @@ impl Svg {
         let mut scopes: HashMap<NodeId, Rc<vars::Scope>> = HashMap::new();
         for &id in &order {
             let tag = tree.name(id).unwrap_or_default();
-            if tag == "textPath" {
-                missing.insert("textPath");
-            }
             let key = tree.attr(id, "id");
             let classes: HashSet<&str> = tree
                 .attr(id, "class")

@@ -1,6 +1,8 @@
 use super::canvas::{scan_cost, Canvas, Clip, Region, Solid};
 use super::draw::{premul, Done, Renderer};
+use super::path;
 use super::style::{self, Anchor, Baseline, Paint, Style};
+use super::track::Track;
 use crate::fonts::{
     effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
 };
@@ -38,6 +40,8 @@ pub(super) struct Placed {
     y: f32,
     adv: f32,
     style: usize,
+    hidden: bool,
+    turn: Option<Transform>,
 }
 
 pub(super) struct Laid {
@@ -60,19 +64,81 @@ impl Laid {
         }
     }
 
+    fn shown(&self) -> impl Iterator<Item = &Placed> {
+        self.glyphs.iter().filter(|g| !g.hidden)
+    }
+
     fn groups(&self) -> Vec<Vec<&Placed>> {
         let mut out = vec![Vec::new(); self.styles.len()];
-        for g in &self.glyphs {
+        for g in self.shown() {
             out[g.style].push(g);
         }
         out
     }
 }
 
+#[derive(Clone, Copy, Default)]
+struct Level {
+    style: usize,
+    path: Option<usize>,
+    inner: bool,
+}
+
+#[derive(Default)]
+struct Gathered {
+    styles: Vec<Style>,
+    paths: Vec<(NodeId, usize)>,
+    chars: Vec<Ch>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Rise {
+    letters: f32,
+    line: f32,
+}
+
+#[derive(Default)]
+struct Line {
+    pen: f32,
+    shift: f32,
+    ends: Option<(f32, f32)>,
+}
+
+impl Line {
+    fn add(&mut self, width: f32) {
+        if width != 0.0 {
+            let start = self.pen + self.shift;
+            let (min, max) = self.ends.unwrap_or((start, start));
+            self.ends = Some((min.min(start), max.max(start + width)));
+            self.pen += width;
+        }
+    }
+
+    fn width(&self) -> f32 {
+        self.ends.map_or(0.0, |(min, max)| max - min)
+    }
+}
+
+struct Chunk {
+    from: usize,
+    start: f32,
+    gaps: usize,
+    anchor: Anchor,
+}
+
+struct Part {
+    from: usize,
+    at: usize,
+    y: f32,
+}
+
 struct Ch {
     c: char,
     node: NodeId,
     style: usize,
+    path: Option<usize>,
+    inner: bool,
+    chunk: bool,
     x: Option<f32>,
     y: Option<f32>,
     dx: Option<f32>,
@@ -98,9 +164,11 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn gather(&self, id: NodeId, at: usize, styles: &mut Vec<Style>, chars: &mut Vec<Ch>) {
+    fn gather(&self, id: NodeId, level: Level, text: &mut Gathered) {
         let svg = self.svg;
-        let start = chars.len();
+        let start = text.chars.len();
+        let tag = svg.tree.name(id).unwrap_or_default();
+        let above = svg.tree.parent(id).and_then(|up| svg.tree.name(up));
         for &k in svg.tree.children(id) {
             match svg.tree.node(k) {
                 Node::Text(t) => {
@@ -110,13 +178,16 @@ impl<'a> Renderer<'a> {
                         } else {
                             c
                         };
-                        if c == ' ' && chars.last().is_none_or(|l| l.c == ' ') {
+                        if c == ' ' && text.chars.last().is_none_or(|l| l.c == ' ') {
                             continue;
                         }
-                        chars.push(Ch {
+                        text.chars.push(Ch {
                             c,
                             node: k,
-                            style: at,
+                            style: level.style,
+                            path: level.path,
+                            inner: level.inner,
+                            chunk: false,
                             x: None,
                             y: None,
                             dx: None,
@@ -125,18 +196,36 @@ impl<'a> Renderer<'a> {
                     }
                 }
                 Node::Element { name, .. }
-                    if matches!(name.as_str(), "tspan" | "a")
-                        && svg.value(k, "display") != Some("none") =>
+                    if svg.value(k, "display") != Some("none")
+                        && match name.as_str() {
+                            "a" | "tspan" => true,
+                            "textPath" => match tag {
+                                "a" => above == Some("text"),
+                                _ => tag == "text",
+                            },
+                            _ => false,
+                        } =>
                 {
-                    let s = styles[at].cascade(|p| svg.value(k, p));
-                    styles.push(s);
-                    let inner = styles.len() - 1;
-                    self.gather(k, inner, styles, chars);
+                    let style = text.styles[level.style].cascade(|p| svg.value(k, p));
+                    text.styles.push(style);
+                    let mut inner = Level {
+                        style: text.styles.len() - 1,
+                        inner: level.path.is_some() && (level.inner || name == "tspan"),
+                        ..level
+                    };
+                    if name == "textPath" {
+                        inner.path = Some(text.paths.len());
+                        text.paths.push((k, inner.style));
+                    }
+                    self.gather(k, inner, text);
                 }
                 _ => {}
             }
         }
-        let size = styles[at].size;
+        if matches!(tag, "a" | "textPath") {
+            return;
+        }
+        let size = text.styles[level.style].size;
         let list = |name: &str, axis: u8| -> Vec<f32> {
             let (w, h) = self.viewport;
             let base = if axis == 0 { w } else { h };
@@ -149,12 +238,16 @@ impl<'a> Renderer<'a> {
                 })
                 .unwrap_or_default()
         };
-        let slots = &mut chars[start..];
+        let slots = &mut text.chars[start..];
         for (ch, v) in slots.iter_mut().zip(list("x", 0)) {
             ch.x.get_or_insert(v);
+            ch.chunk |= !ch.inner || level.path.is_some();
         }
         for (ch, v) in slots.iter_mut().zip(list("y", 1)) {
-            ch.y.get_or_insert(v);
+            ch.chunk |= !ch.inner;
+            if ch.path.is_none() {
+                ch.y.get_or_insert(v);
+            }
         }
         for (ch, v) in slots.iter_mut().zip(list("dx", 0)) {
             ch.dx.get_or_insert(v);
@@ -164,7 +257,7 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn rise(&self, face: FaceId, style: &Style, line: Option<Baseline>, zoom: f32) -> f32 {
+    fn rise(&self, face: FaceId, style: &Style, line: Option<Baseline>, zoom: f32) -> Rise {
         let (face, size) = (self.face(face), style.size * zoom);
         let (ascent, descent) = face.rounded_metrics(size, false);
         let half_x = face.x_height * size / face.upem / 2.0;
@@ -177,16 +270,19 @@ impl<'a> Renderer<'a> {
             Baseline::Over => ascent,
             Baseline::Under => -descent,
         };
-        let own = above(style.baseline);
+        let (own, flow) = (above(style.baseline), above(style.dominant));
         let rise = line.map_or(own, |line| {
-            let (line, flow) = (above(line), above(style.dominant));
+            let line = above(line);
             let shown = match style.dominant {
                 Baseline::Auto => line,
                 _ => flow,
             };
             shown - line + (own - flow + line + 0.5).floor()
         });
-        rise / zoom
+        Rise {
+            letters: rise / zoom,
+            line: (rise - flow) / zoom,
+        }
     }
 
     pub(super) fn layout(
@@ -195,21 +291,33 @@ impl<'a> Renderer<'a> {
         style: &Style,
         zoom: f32,
     ) -> Result<Laid, ImageError> {
-        let mut styles = vec![style.clone()];
-        let mut chars = Vec::new();
-        self.gather(id, 0, &mut styles, &mut chars);
+        let mut text = Gathered {
+            styles: vec![style.clone()],
+            ..Gathered::default()
+        };
+        self.gather(id, Level::default(), &mut text);
+        let Gathered {
+            styles,
+            paths,
+            mut chars,
+        } = text;
         while chars.last().is_some_and(|c| c.c == ' ') {
             chars.pop();
         }
-        if let Some(first) = chars.first_mut() {
-            first.x.get_or_insert(0.0);
-            first.y.get_or_insert(0.0);
+        let mut inside = None;
+        for (i, ch) in chars.iter_mut().enumerate() {
+            if i == 0 || (ch.path.is_some() && ch.path != inside) {
+                ch.x.get_or_insert(0.0);
+                ch.y.get_or_insert(0.0);
+                ch.chunk = true;
+            }
+            inside = ch.path;
         }
         let text: String = chars.iter().map(|ch| ch.c).collect();
         let scripts = script::resolve(&text);
         self.fonts.want(&text, &scripts);
         let mut selected = Vec::with_capacity(chars.len());
-        let mut rises = vec![0.0; styles.len()];
+        let mut rises = vec![Rise::default(); styles.len()];
         let mut previous = None;
         let mut stack: Option<(usize, Rc<FamilyList>, FaceId, Vec<FaceId>)> = None;
         for bounds in linebreak::grapheme_boundaries(&text).windows(2) {
@@ -269,7 +377,7 @@ impl<'a> Renderer<'a> {
                 let n = &chars[j];
                 let next = &styles[n.style];
                 let same = next.size == st.size && next.spacing == st.spacing;
-                let apart = n.x.is_some() || n.y.is_some() || (zoom != 1.0 && n.node != ch.node);
+                let apart = n.chunk || (zoom != 1.0 && n.node != ch.node);
                 if !same || apart || (selected[j].1, selected[j].2) != (face, code) {
                     break;
                 }
@@ -313,6 +421,8 @@ impl<'a> Renderer<'a> {
                     y: -g.dy / zoom,
                     adv: g.adv + if ends { st.spacing * zoom } else { 0.0 },
                     style: chars[i + k].style,
+                    hidden: false,
+                    turn: None,
                 });
                 owner.push(i + k);
             }
@@ -325,43 +435,66 @@ impl<'a> Renderer<'a> {
             .filter(|&l| l > 0.0);
         let stretches = self.attr(id, "lengthAdjust") == Some("spacingAndGlyphs");
         let spread = length.is_some() && !stretches;
-        let mut chunks: Vec<(usize, f32, Anchor)> = Vec::new();
+        let mut chunks = Vec::new();
+        let mut gaps = Vec::with_capacity(glyphs.len());
         let mut parts = Vec::new();
         let (mut from, mut width, mut pen_y, mut moved) = (0.0f32, 0.0f32, 0.0f32, 0);
+        let (mut line, mut placed) = (Line::default(), 0);
         for n in 0..glyphs.len() {
             for at in moved..=owner[n] {
                 let ch = &chars[at];
-                if at > 0 && !spread && !ch.starts_part(&chars[at - 1]) {
+                let split = spread || ch.path.is_some();
+                if at > 0 && !split && !ch.starts_part(&chars[at - 1]) {
                     continue;
                 }
                 let whole = on_grid(width, f32::ceil);
                 if n > 0 {
                     glyphs[n - 1].adv += whole - width;
                 }
-                from = ch.x.map_or(from + whole, |x| x * zoom) + ch.dx.unwrap_or(0.0) * zoom;
-                pen_y = ch.y.unwrap_or(pen_y) + ch.dy.unwrap_or(0.0);
-                if ch.x.is_some() || ch.y.is_some() {
-                    chunks.push((n, from, styles[ch.style].anchor));
+                let dx = ch.dx.unwrap_or(0.0) * zoom;
+                from = ch.x.map_or(from + whole, |x| x * zoom) + dx;
+                line.add(whole);
+                if ch.x.is_some() {
+                    line.shift = 0.0;
+                    placed = at;
                 }
-                parts.push(n);
+                line.shift += dx;
+                pen_y = ch.y.unwrap_or(pen_y) + ch.dy.unwrap_or(0.0);
+                let after = at > 0 && ch.path.is_none() && chars[at - 1].path.is_some();
+                if ch.chunk || after {
+                    chunks.push(Chunk {
+                        from: n,
+                        start: from,
+                        gaps: at - placed,
+                        anchor: styles[ch.style].anchor,
+                    });
+                }
+                parts.push(Part {
+                    from: n,
+                    at,
+                    y: pen_y + rises[ch.style].line,
+                });
                 width = 0.0;
             }
             moved = moved.max(owner[n] + 1);
+            gaps.push(owner[n].saturating_sub(placed));
             let g = &mut glyphs[n];
             g.x += from + width;
-            g.y += pen_y + rises[g.style];
+            g.y += pen_y + rises[g.style].letters;
             width += g.adv;
         }
         if let Some(last) = glyphs.last_mut() {
-            last.adv += on_grid(width, f32::ceil) - width;
+            let whole = on_grid(width, f32::ceil);
+            last.adv += whole - width;
+            line.add(whole);
         }
-        let mut stretch = 1.0;
+        let (mut stretch, mut gap) = (1.0, 0.0);
         if let Some(length) = length.filter(|_| !glyphs.is_empty()) {
-            let (min, max) = extent(&glyphs);
             if stretches {
+                let (min, max) = extent(&glyphs);
                 if max > min {
                     stretch = length / (max - min);
-                    if chunks.len() > 1 {
+                    if chunks.len() > 1 || !paths.is_empty() {
                         self.missing.insert("lengthAdjust");
                     }
                 }
@@ -370,33 +503,36 @@ impl<'a> Renderer<'a> {
                     g.adv *= stretch;
                 }
             } else if chars.len() > 1 {
-                let step = (length - (max - min)) / (chars.len() - 1) as f32;
-                for (g, &k) in glyphs.iter_mut().zip(&owner) {
-                    g.x += k as f32 * step;
+                gap = (length - line.width()) / (chars.len() - 1) as f32;
+                for (g, own) in glyphs.iter_mut().zip(gaps) {
+                    g.x += own as f32 * gap;
                 }
             }
         }
-        for (n, &(from, start, anchor)) in chunks.iter().enumerate() {
-            let to = chunks.get(n + 1).map_or(glyphs.len(), |c| c.0);
-            let part = &mut glyphs[from..to];
+        for (n, chunk) in chunks.iter().enumerate() {
+            let to = chunks.get(n + 1).map_or(glyphs.len(), |next| next.from);
+            let part = &mut glyphs[chunk.from..to];
             if part.is_empty() {
                 continue;
             }
             let (min, max) = extent(part);
-            let k = match anchor {
+            let k = match chunk.anchor {
                 Anchor::Start => 0.0,
                 Anchor::Middle => 0.5,
                 Anchor::End => 1.0,
             };
+            let start = chunk.start + chunk.gaps as f32 * gap;
             let origin = start - (max - min) * k;
             for g in part {
                 g.x += origin - min;
             }
         }
-        for (n, &from) in parts.iter().enumerate() {
-            let to = parts.get(n + 1).copied().unwrap_or(glyphs.len());
-            let part = &mut glyphs[from..to];
-            let cut = part.first().map_or(0.0, |g| on_grid(g.x, f32::trunc) - g.x);
+        self.follow(&mut glyphs, &parts, &chars, (&paths, &styles), zoom)?;
+        for (n, part) in parts.iter().enumerate() {
+            let to = parts.get(n + 1).map_or(glyphs.len(), |next| next.from);
+            let part = &mut glyphs[part.from..to];
+            let first = part.first().filter(|g| g.turn.is_none());
+            let cut = first.map_or(0.0, |g| on_grid(g.x, f32::trunc) - g.x);
             for g in part {
                 g.x = (g.x + cut) / zoom;
                 g.adv /= zoom;
@@ -407,6 +543,10 @@ impl<'a> Renderer<'a> {
             let size = styles[g.style].size;
             let (a, d) = (f.ascent * size / f.upem, f.descent * size / f.upem);
             let r = Rect::from_ltrb(g.x, g.y - a, g.x + g.adv.max(0.0), g.y + d);
+            let r = match g.turn {
+                Some(turn) => r.and_then(|r| r.transform(turn)),
+                None => r,
+            };
             match (acc, r) {
                 (Some(a), Some(r)) => Rect::from_ltrb(
                     a.left().min(r.left()),
@@ -425,11 +565,114 @@ impl<'a> Renderer<'a> {
         })
     }
 
+    fn track(&mut self, id: NodeId, size: f32) -> Result<Option<(Track, f32)>, ImageError> {
+        let target = self.href(id);
+        let Some(target) = target.filter(|&t| self.svg.tree.name(t) == Some("path")) else {
+            return Ok(None);
+        };
+        self.charge(target)?;
+        let path = self.attr(target, "d").and_then(path::conics);
+        let moves = self.svg.value(target, "transform").is_some();
+        let own = if moves {
+            let style = self.style_above(target)?;
+            self.own_transform(target, &style)?.0
+        } else {
+            Transform::identity()
+        };
+        let path = path.and_then(|(path, weights)| Some((path.transform(own)?, weights)));
+        let Some((path, weights)) = path else {
+            return Ok(None);
+        };
+        let track = Track::new(&path, &weights, self.budget)?;
+        let own = self.path_length(target);
+        let start = self.attr(id, "startOffset");
+        let start = start.and_then(|v| style::length(v, size, own.unwrap_or(track.length)));
+        let scale = match own {
+            Some(own) if track.length > 0.0 => (track.length / own).min(f32::MAX),
+            _ => 1.0,
+        };
+        Ok(Some((track, start.unwrap_or(0.0) * scale)))
+    }
+
+    fn follow(
+        &mut self,
+        glyphs: &mut [Placed],
+        parts: &[Part],
+        chars: &[Ch],
+        (paths, styles): (&[(NodeId, usize)], &[Style]),
+        zoom: f32,
+    ) -> Done {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let wide = |part: &[Placed]| part.iter().map(|g| g.adv).sum::<f32>();
+        let last = parts.iter().rfind(|part| part.from < glyphs.len());
+        let last = last.map_or((0.0, 0.0), |part| {
+            let own = &glyphs[part.from..];
+            (own[0].x + wide(own), part.y)
+        });
+        let (mut inside, mut track, mut moved) = (None, None, None);
+        for (n, part) in parts.iter().enumerate() {
+            let to = parts.get(n + 1).map_or(glyphs.len(), |next| next.from);
+            let own = &mut glyphs[part.from..to];
+            let Some(x) = own.first().map(|g| g.x) else {
+                continue;
+            };
+            let ch = &chars[part.at];
+            if let Some(path) = ch.path {
+                if inside != ch.path {
+                    let (id, style) = paths[path];
+                    drop(track.take());
+                    track = self.track(id, styles[style].size)?;
+                }
+                let half = wide(own) / 2.0;
+                let place = track.as_ref().map(|(track, start): &(Track, f32)| {
+                    let middle = (x + half) / zoom + start;
+                    track.at(middle)
+                });
+                for g in own {
+                    g.hidden = place.flatten().is_none();
+                    let Some(place) = place else {
+                        continue;
+                    };
+                    let (point, angle) = place.unwrap_or_default();
+                    if angle == 0.0 {
+                        g.x += point.x * zoom - half - x;
+                        g.y += point.y;
+                    } else {
+                        let turn = Transform::from_translate(point.x, point.y);
+                        g.turn = Some(turn.pre_concat(Transform::from_rotate(angle)));
+                        g.x -= x + half;
+                    }
+                }
+            } else {
+                if inside.is_some() {
+                    let end = track.as_ref().map(|(track, _)| track.end());
+                    let (end, y) = end.map_or(last, |end| (end.x * zoom, end.y));
+                    moved = Some((end - x, y - part.y));
+                }
+                moved = moved.filter(|_| !ch.chunk);
+                if let Some((x, y)) = moved {
+                    for g in own {
+                        g.x += x;
+                        g.y += y;
+                    }
+                }
+            }
+            inside = ch.path;
+        }
+        Ok(())
+    }
+
     fn glyph_path(&mut self, laid: &Laid, glyphs: &[&Placed]) -> Result<Option<Path>, ImageError> {
         let mut pb = PathBuilder::new();
         let mut bytes = 0;
         for g in glyphs {
             let f = self.face(g.face);
+            if f.is_emoji() {
+                self.missing.insert("emoji");
+                continue;
+            }
             let style = &laid.styles[g.style];
             let size = effective_size(style.size);
             let path = if f.is_embedded() {
@@ -445,6 +688,7 @@ impl<'a> Renderer<'a> {
                 glyph::outline_path(f, synthetic, g.glyph, size)
             };
             let moved = Transform::from_translate(g.x / laid.stretch, g.y);
+            let moved = g.turn.map_or(moved, |turn| turn.pre_concat(moved));
             if let Some(p) = path.and_then(|p| p.transform(moved)) {
                 bytes += p.len() + std::mem::size_of_val(p.points());
                 self.budget.spend(p.len() as u64)?;
@@ -461,7 +705,7 @@ impl<'a> Renderer<'a> {
         style: &Style,
     ) -> Result<Option<Path>, ImageError> {
         let laid = self.layout(id, style, self.zoom(style))?;
-        let glyphs: Vec<&Placed> = laid.glyphs.iter().collect();
+        let glyphs: Vec<&Placed> = laid.shown().collect();
         let path = self.glyph_path(&laid, &glyphs)?;
         let wide = Transform::from_scale(laid.stretch, 1.0);
         Ok(path.and_then(|p| p.transform(wide)))
@@ -515,7 +759,9 @@ impl<'a> Renderer<'a> {
         let upright = ctm.kx.abs() < 1e-6 && ctm.ky.abs() < 1e-6;
         let groups = laid.groups();
         for (st, glyphs) in laid.styles.iter().zip(&groups) {
-            if !st.visible || glyphs.is_empty() {
+            let strokes = st.stroke != Paint::None && st.stroke_width > 0.0;
+            let inked = st.visible && (strokes || st.fill != Paint::None);
+            if !inked || glyphs.is_empty() {
                 continue;
             }
             let solid = match st.fill {
@@ -546,7 +792,17 @@ impl<'a> Renderer<'a> {
             };
             let src = Solid(premul(color, st.fill_opacity));
             let lut = glyph::gamma_table(color);
-            for g in glyphs {
+            let (turned, straight): (Vec<&Placed>, Vec<&Placed>) =
+                glyphs.iter().partition(|g| g.turn.is_some());
+            if let Some(p) = self.glyph_path(laid, &turned)? {
+                let st = Style {
+                    stroke: Paint::None,
+                    crisp: false,
+                    ..st.clone()
+                };
+                self.paint_path(&p, &st, ctm, canvas, clip)?;
+            }
+            for g in straight {
                 let f = self.face(g.face);
                 if f.is_emoji() {
                     self.missing.insert("emoji");
@@ -586,7 +842,7 @@ impl<'a> Renderer<'a> {
                 };
                 canvas.blend(&r, &b.data, |c| u32::from(lut[c as usize]), clip, &src);
             }
-            if st.stroke != Paint::None && st.stroke_width > 0.0 {
+            if strokes {
                 if let Some(p) = self.glyph_path(laid, glyphs)? {
                     let st = Style {
                         fill: Paint::None,
@@ -672,4 +928,341 @@ fn extent(glyphs: &[Placed]) -> (f32, f32) {
         .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), g| {
             (lo.min(g.x), hi.max(g.x + g.adv))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::moment::MOMENT;
+    use super::super::Svg;
+    use super::*;
+    use crate::fonts::Fonts;
+    use crate::limits::Limits;
+    use crate::paint::svg::canvas::Budget;
+    use std::collections::BTreeSet;
+
+    const LINE: &str = "d='M10 40H190'";
+
+    fn laid(path: &str, attrs: &str, body: &str) -> Laid {
+        let svg = format!("<svg><path id='p' {path}/><text id='t' {attrs}>{body}</text></svg>");
+        let limits = Limits::default();
+        let mut work = u64::MAX;
+        let svg = Svg::parse(svg.as_bytes(), &limits, &mut work, MOMENT).unwrap();
+        let (fonts, mut missing) = (Fonts::new(), BTreeSet::new());
+        let mut budget = Budget {
+            work,
+            bytes: u64::MAX,
+            nodes: 9,
+        };
+        let mut renderer = Renderer::new(&svg, &fonts, &limits, &mut budget, &mut missing, 0);
+        renderer.viewport = (200.0, 100.0);
+        let id = svg.ids["t"];
+        let style = renderer.style_above(id).unwrap();
+        let laid = renderer.layout(id, &style, 1.0).unwrap();
+        assert!(missing.is_empty(), "{body}: {missing:?}");
+        laid
+    }
+
+    #[test]
+    fn a_letter_on_a_path_is_where_chromium_has_it() {
+        for (path, attrs, body, letter, want) in [
+            (
+                LINE,
+                "",
+                "<textPath href='#p'>WAVE</textPath>",
+                1,
+                [24.25, 40.0, 0.0],
+            ),
+            (
+                "d='M10 20L90 80'",
+                "",
+                "<textPath href='#p'>WAVE</textPath>",
+                2,
+                [29.07, 34.31, 36.87],
+            ),
+            (
+                "d='M10 60Q100 0 190 60'",
+                "",
+                "<textPath href='#p'>one two</textPath>",
+                5,
+                [43.96, 41.5, -20.38],
+            ),
+            (
+                "d='M10 60C30 0 90 0 100 60S170 120 190 60'",
+                "",
+                "<textPath href='#p'>one two three four</textPath>",
+                13,
+                [88.13, 30.34, 54.96],
+            ),
+            (
+                "d='M50 60a40 40 0 1 1 80 0a40 40 0 1 1 -80 0'",
+                "",
+                "<textPath href='#p'>one two three four</textPath>",
+                17,
+                [129.17, 68.77, 107.35],
+            ),
+            (
+                "d='M40 20h20v30h-20z'",
+                "",
+                "<textPath href='#p'>one two</textPath>",
+                6,
+                [58.86, 50.0, 180.0],
+            ),
+            (
+                "d='M10 20H40M80 90H190'",
+                "",
+                "<textPath href='#p'>one two</textPath>",
+                4,
+                [82.78, 90.0, 0.0],
+            ),
+            (
+                "d='M150 40H20'",
+                "",
+                "<textPath href='#p'>one</textPath>",
+                1,
+                [140.31, 40.0, 180.0],
+            ),
+            (
+                "d='M10 20L90 80' transform='rotate(20)'",
+                "",
+                "<textPath href='#p'>one</textPath>",
+                1,
+                [7.85, 30.33, 56.87],
+            ),
+            (
+                LINE,
+                "",
+                "<textPath href='#p' startOffset='30'>one</textPath>",
+                0,
+                [40.0, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<textPath href='#p' startOffset='50%'>one</textPath>",
+                0,
+                [100.0, 40.0, 0.0],
+            ),
+            (
+                "d='M10 40H190' pathLength='10'",
+                "",
+                "<textPath href='#p' startOffset='5'>one</textPath>",
+                0,
+                [100.0, 40.0, 0.0],
+            ),
+            (
+                "d='M10 40H190' pathLength='10'",
+                "",
+                "<textPath href='#p' startOffset='25%'>one</textPath>",
+                0,
+                [55.0, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<textPath href='#p' startOffset='50%' text-anchor='middle'>one</textPath>",
+                0,
+                [85.7, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "one <textPath href='#p'>two</textPath>",
+                4,
+                [10.0, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "one <textPath href='#p'>two</textPath> three",
+                8,
+                [194.16, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<textPath href='#p'>two<tspan dy='-9'>x</tspan></textPath>",
+                3,
+                [37.73, 31.0, 0.0],
+            ),
+            (
+                "d='M10 20L90 80'",
+                "",
+                "<textPath href='#p'>two<tspan dy='-9'>x</tspan></textPath>",
+                3,
+                [37.59, 29.44, 36.87],
+            ),
+            (
+                LINE,
+                "",
+                "<textPath href='#p'>two<tspan x='70' y='9'>x</tspan></textPath> on",
+                5,
+                [194.16, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<textPath href='#p' x='30' dx='30'>two</textPath>",
+                0,
+                [10.0, 40.0, 0.0],
+            ),
+            (
+                "d='M10 20L90 80'",
+                "",
+                "<textPath href='#p'>one</textPath> <tspan dy='6'>two</tspan>",
+                4,
+                [94.17, 86.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<textPath href='#p'>one</textPath> <tspan x='6' y='90'>two</tspan>",
+                4,
+                [6.0, 90.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "one<textPath href='#q'>two</textPath> three",
+                7,
+                [76.38, 0.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<a><textPath href='#p'>one</textPath></a>",
+                1,
+                [19.69, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<tspan><textPath href='#p'>one</textPath></tspan>two",
+                1,
+                [5.77, 0.0, 0.0],
+            ),
+            (
+                LINE,
+                "",
+                "<tspan><a><textPath href='#p'>one</textPath></a></tspan>two",
+                1,
+                [5.77, 0.0, 0.0],
+            ),
+            (
+                LINE,
+                "x='50%' text-anchor='middle'",
+                "<textPath href='#p'>one</textPath>",
+                0,
+                [95.7, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "x='70 9' y='30'",
+                "<textPath href='#p'>one</textPath>",
+                1,
+                [19.0, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "x='70 9 80'",
+                "<textPath href='#p'><tspan>one</tspan></textPath>",
+                1,
+                [80.0, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "textLength='150'",
+                "<textPath href='#p'>one</textPath>",
+                2,
+                [150.97, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "textLength='150'",
+                "one <textPath href='#p'>two</textPath>",
+                6,
+                [58.08, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "text-anchor='end' y='20'",
+                "one<textPath href='#q'>two</textPath> three",
+                7,
+                [32.2, 0.0, 0.0],
+            ),
+            (LINE, "", "one <a x='60'>two</a>", 4, [32.77, 0.0, 0.0]),
+            (
+                LINE,
+                "x='90' text-anchor='middle'",
+                "<textPath href='#p'>o<tspan y='9 9'>ne</tspan></textPath>",
+                1,
+                [95.38, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "x='90' y='9 9' text-anchor='middle'",
+                "<textPath href='#p'>one</textPath>",
+                1,
+                [100.23, 40.0, 0.0],
+            ),
+            (
+                LINE,
+                "textLength='150' dx='20' x='0 40'",
+                "<textPath href='#p'>one</textPath>",
+                2,
+                [124.89, 40.0, 0.0],
+            ),
+            (
+                "d='M10 90a90 80 0 0 1 180 0'",
+                "",
+                "<textPath href='#p'>one two three</textPath>",
+                10,
+                [49.63, 23.64, -28.99],
+            ),
+        ] {
+            let laid = laid(path, attrs, body);
+            let g = &laid.glyphs[letter];
+            let turn = g.turn.unwrap_or_default();
+            let mut start = tiny_skia::Point::from_xy(g.x, g.y);
+            turn.map_point(&mut start);
+            let angle = turn.ky.atan2(turn.sx).to_degrees();
+            for (own, want) in [start.x, start.y, angle].into_iter().zip::<[f32; 3]>(want) {
+                assert!(
+                    (own - want).abs() % 360.0 < 0.06,
+                    "{path} {attrs} {body}: {own} {want}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_letter_with_its_middle_on_the_path_is_drawn() {
+        for (path, attrs, body, want) in [
+            (
+                "d='M10 40h40'",
+                "",
+                "<textPath href='#p'>one two</textPath>",
+                5,
+            ),
+            (
+                "d='M10 40h40'",
+                "x='-20'",
+                "<textPath href='#p'>one two</textPath>",
+                5,
+            ),
+            (
+                "d='M10 40h0'",
+                "",
+                "<textPath href='#p'>one two</textPath>",
+                0,
+            ),
+            (LINE, "", "<textPath href='#q'>one</textPath> two", 4),
+            (LINE, "", "<textPath href='#t'>one</textPath> two", 4),
+        ] {
+            assert_eq!(
+                laid(path, attrs, body).shown().count(),
+                want,
+                "{path} {body}"
+            );
+        }
+    }
 }

@@ -85,7 +85,25 @@ impl Scanner<'_> {
     }
 }
 
+pub(super) type Weights = Vec<(usize, f32)>;
+
+enum Arcs<'a> {
+    Cubics,
+    Conics(&'a mut Weights),
+    Quads(f32),
+}
+
 pub(in crate::paint) fn parse(d: &str, icon_scale: Option<f32>) -> Option<Path> {
+    read(d, icon_scale.map_or(Arcs::Cubics, Arcs::Quads))
+}
+
+pub(super) fn conics(d: &str) -> Option<(Path, Weights)> {
+    let mut weights = Vec::new();
+    let path = read(d, Arcs::Conics(&mut weights))?;
+    Some((path, weights))
+}
+
+fn read(d: &str, mut arcs: Arcs) -> Option<Path> {
     let mut sc = Scanner {
         s: d.as_bytes(),
         at: 0,
@@ -162,7 +180,7 @@ pub(in crate::paint) fn parse(d: &str, icon_scale: Option<f32>) -> Option<Path> 
                         (rx, ry, rot),
                         (large, sweep),
                         (nx, ny),
-                        icon_scale,
+                        &mut arcs,
                     );
                     (x, y) = (nx, ny);
                 }
@@ -221,7 +239,7 @@ fn arc(
     (rx, ry, rotation): (f32, f32, f32),
     (large, sweep): (bool, bool),
     (x2, y2): (f32, f32),
-    icon_scale: Option<f32>,
+    arcs: &mut Arcs,
 ) {
     let (mut rx, mut ry) = (f64::from(rx.abs()), f64::from(ry.abs()));
     if (x1 == x2 && y1 == y2) || rx == 0.0 || ry == 0.0 {
@@ -266,9 +284,9 @@ fn arc(
     } else if sweep && delta < 0.0 {
         delta += std::f64::consts::TAU;
     }
-    let most = match icon_scale {
-        Some(_) => 2.0 * std::f64::consts::FRAC_PI_3,
-        None => std::f64::consts::FRAC_PI_2,
+    let most = match arcs {
+        Arcs::Cubics => std::f64::consts::FRAC_PI_2,
+        Arcs::Conics(_) | Arcs::Quads(_) => 2.0 * std::f64::consts::FRAC_PI_3,
     };
     let segments = (delta.abs() / most).ceil().max(1.0) as usize;
     let step = delta / segments as f64;
@@ -284,7 +302,7 @@ fn arc(
         )
     };
     let mut t = theta;
-    if let Some(scale) = icon_scale {
+    if !matches!(arcs, Arcs::Cubics) {
         let (weight, reach) = (libm::cos(step / 2.0) as f32, libm::tan(step / 2.0));
         let mut from = (x1 as f32, y1 as f32);
         for i in 0..segments {
@@ -296,11 +314,15 @@ fn arc(
                 map((x, y))
             };
             let corner = map((x + reach * rx * s, y - reach * ry * c));
-            Conic {
-                points: [from, corner, to],
-                weight,
+            let points = [from, corner, to];
+            match arcs {
+                Arcs::Quads(scale) => Conic { points, weight }.fill(pb, *scale),
+                Arcs::Conics(weights) => {
+                    pb.quad_to(corner.0, corner.1, to.0, to.1);
+                    weights.push((pb.len() - 1, weight));
+                }
+                Arcs::Cubics => {}
             }
-            .fill(pb, scale);
             from = to;
         }
         return;
@@ -372,7 +394,7 @@ pub(super) fn poly(points: &[f32], close: bool) -> Option<Path> {
     pb.finish()
 }
 
-const CHORD_ERROR: f32 = 0.5;
+pub(super) const CHORD_ERROR: f32 = 0.5;
 const SMALLEST_STEP: f32 = 1.0 / (1 << 20) as f32;
 const CHORD_WORK: u64 = 1 << 7;
 
@@ -385,28 +407,100 @@ pub(super) fn length(
     let error = CHORD_ERROR / scale;
     let b = p.bounds();
     let (rx, ry) = (rx.min(b.width() / 2.0), ry.min(b.height() / 2.0));
+    let mut sum = 0.0;
+    let mut add = |length, _| sum += length;
     if rx > 0.0 && ry > 0.0 {
+        let corner = [(rx, 0.0), (rx, ry), (0.0, ry)].map(Point::from);
+        Curve::Conic(corner, std::f32::consts::FRAC_1_SQRT_2).chords(error, budget, &mut add)?;
         let sides = b.width() - 2.0 * rx + b.height() - 2.0 * ry;
-        return Ok(4.0 * corner_length(rx, ry, [0.0, 1.0], error, budget)? + 2.0 * sides);
+        return Ok(4.0 * sum + 2.0 * sides);
     }
-    let (mut start, mut at, mut sum) = (Point::zero(), Point::zero(), 0.0);
-    for segment in p.segments() {
-        let (length, end) = match segment {
-            PathSegment::MoveTo(to) => {
-                start = to;
-                (0.0, to)
-            }
-            PathSegment::LineTo(to) => (at.distance(to), to),
-            PathSegment::QuadTo(a, to) => (quad_length([at, a, to], 1.0, error, budget)?, to),
-            PathSegment::CubicTo(a, b, to) => {
-                (cubic_length([at, a, b, to], 1.0, error, budget)?, to)
-            }
-            PathSegment::Close => (at.distance(start), start),
-        };
-        sum += length;
-        at = end;
+    for curve in curves(p, &[]) {
+        curve.chords(error, budget, &mut add)?;
     }
     Ok(sum)
+}
+
+pub(super) enum Curve {
+    Line([Point; 2]),
+    Quad([Point; 3]),
+    Conic([Point; 3], f32),
+    Cubic([Point; 4]),
+}
+
+pub(super) fn curves<'p>(
+    p: &'p Path,
+    weights: &'p [(usize, f32)],
+) -> impl Iterator<Item = Curve> + 'p {
+    let (mut start, mut at) = (Point::zero(), Point::zero());
+    let mut weights = weights.iter().peekable();
+    p.segments().enumerate().filter_map(move |(i, segment)| {
+        let weight = weights.next_if(|(own, _)| *own == i).map(|(_, w)| *w);
+        let (curve, end) = match segment {
+            PathSegment::MoveTo(to) => {
+                start = to;
+                (None, to)
+            }
+            PathSegment::LineTo(to) => (Some(Curve::Line([at, to])), to),
+            PathSegment::QuadTo(a, to) => {
+                let points = [at, a, to];
+                let conic = weight.map(|w| Curve::Conic(points, w));
+                (conic.or(Some(Curve::Quad(points))), to)
+            }
+            PathSegment::CubicTo(a, b, to) => (Some(Curve::Cubic([at, a, b, to])), to),
+            PathSegment::Close => (Some(Curve::Line([at, start])), start),
+        };
+        at = end;
+        curve
+    })
+}
+
+impl Curve {
+    pub fn chords(
+        &self,
+        error: f32,
+        budget: &mut Budget,
+        each: &mut dyn FnMut(f32, f32),
+    ) -> Result<(), ImageError> {
+        match *self {
+            Curve::Line([a, b]) => {
+                each(a.distance(b), 1.0);
+                Ok(())
+            }
+            Curve::Quad(points) => quad_chords(points, (0.0, 1.0), error, budget, each),
+            Curve::Conic([a, b, c], w) => {
+                let ends = [(0.0, a), (1.0, c)];
+                conic_chords(([a, b, c], w), ends, error, budget, each)
+            }
+            Curve::Cubic(points) => cubic_chords(points, (0.0, 1.0), error, budget, each),
+        }
+    }
+
+    pub fn at(&self, t: f32) -> (Point, Point) {
+        match *self {
+            Curve::Line([a, b]) => (between(a, b, t), b - a),
+            Curve::Quad([a, b, c]) => {
+                let (ab, bc) = (between(a, b, t), between(b, c, t));
+                let along = if ab == bc { c - a } else { bc - ab };
+                (between(ab, bc, t), along)
+            }
+            Curve::Conic([a, b, c], w) => {
+                let along = |a: f32, b: f32, c: f32| {
+                    let (whole, first) = (c - a, w * (b - a));
+                    (whole * (w - 1.0) * t + whole - 2.0 * first) * t + first
+                };
+                let along = Point::from_xy(along(a.x, b.x, c.x), along(a.y, b.y, c.y));
+                (conic([a, b, c], w, t), along)
+            }
+            Curve::Cubic([a, b, c, d]) => {
+                let (ab, bc, cd) = (between(a, b, t), between(b, c, t), between(c, d, t));
+                let (abc, bcd) = (between(ab, bc, t), between(bc, cd, t));
+                let along = [bcd - abc, c - a, d - b, d - a];
+                let along = along.into_iter().find(|v| *v != Point::zero());
+                (between(abc, bcd, t), along.unwrap_or_default())
+            }
+        }
+    }
 }
 
 fn between(a: Point, b: Point, t: f32) -> Point {
@@ -417,64 +511,70 @@ fn apart(a: Point, b: Point) -> f32 {
     (a.x - b.x).abs().max((a.y - b.y).abs())
 }
 
-fn corner_length(
-    rx: f32,
-    ry: f32,
-    [from, to]: [f32; 2],
-    error: f32,
-    budget: &mut Budget,
-) -> Result<f32, ImageError> {
-    budget.spend(CHORD_WORK)?;
-    let point = |t: f32| {
-        let (a, b, c) = (
-            (1.0 - t) * (1.0 - t),
-            std::f32::consts::SQRT_2 * t * (1.0 - t),
-            t * t,
-        );
-        Point::from_xy(rx * (a + b) / (a + b + c), ry * (b + c) / (a + b + c))
-    };
-    let half = (from + to) / 2.0;
-    let (start, end) = (point(from), point(to));
-    if to - from < SMALLEST_STEP || apart(point(half), between(start, end, 0.5)) <= error {
-        return Ok(start.distance(end));
-    }
-    Ok(corner_length(rx, ry, [from, half], error, budget)?
-        + corner_length(rx, ry, [half, to], error, budget)?)
+fn conic([a, b, c]: [Point; 3], w: f32, t: f32) -> Point {
+    let (i, j, k) = ((1.0 - t) * (1.0 - t), 2.0 * w * t * (1.0 - t), t * t);
+    let share = |a: f32, b: f32, c: f32| (a * i + b * j + c * k) / (i + j + k);
+    Point::from_xy(share(a.x, b.x, c.x), share(a.y, b.y, c.y))
 }
 
-fn quad_length(
-    [a, b, c]: [Point; 3],
-    step: f32,
+fn conic_chords(
+    (points, w): ([Point; 3], f32),
+    [(from, a), (to, b)]: [(f32, Point); 2],
     error: f32,
     budget: &mut Budget,
-) -> Result<f32, ImageError> {
+    each: &mut dyn FnMut(f32, f32),
+) -> Result<(), ImageError> {
+    budget.spend(CHORD_WORK)?;
+    let half = (from + to) / 2.0;
+    let middle = conic(points, w, half);
+    if to - from < SMALLEST_STEP || apart(middle, between(a, b, 0.5)) <= error {
+        each(a.distance(b), to);
+        return Ok(());
+    }
+    let (left, right) = ([(from, a), (half, middle)], [(half, middle), (to, b)]);
+    conic_chords((points, w), left, error, budget, each)?;
+    conic_chords((points, w), right, error, budget, each)
+}
+
+fn quad_chords(
+    [a, b, c]: [Point; 3],
+    (from, step): (f32, f32),
+    error: f32,
+    budget: &mut Budget,
+    each: &mut dyn FnMut(f32, f32),
+) -> Result<(), ImageError> {
     budget.spend(CHORD_WORK)?;
     let off = |a: f32, b: f32, c: f32| (b * 0.5 - (a + c) * 0.5 * 0.5).abs() > error;
     if step < SMALLEST_STEP || !(off(a.x, b.x, c.x) || off(a.y, b.y, c.y)) {
-        return Ok(a.distance(c));
+        each(a.distance(c), from + step);
+        return Ok(());
     }
     let (ab, bc) = (between(a, b, 0.5), between(b, c, 0.5));
     let mid = between(ab, bc, 0.5);
-    Ok(quad_length([a, ab, mid], step / 2.0, error, budget)?
-        + quad_length([mid, bc, c], step / 2.0, error, budget)?)
+    let half = step / 2.0;
+    quad_chords([a, ab, mid], (from, half), error, budget, each)?;
+    quad_chords([mid, bc, c], (from + half, half), error, budget, each)
 }
 
-fn cubic_length(
+fn cubic_chords(
     [a, b, c, d]: [Point; 4],
-    step: f32,
+    (from, step): (f32, f32),
     error: f32,
     budget: &mut Budget,
-) -> Result<f32, ImageError> {
+    each: &mut dyn FnMut(f32, f32),
+) -> Result<(), ImageError> {
     budget.spend(CHORD_WORK)?;
     let off = |p: Point, t: f32| apart(p, between(a, d, t)) > error;
     if step < SMALLEST_STEP || !(off(b, 1.0 / 3.0) || off(c, 2.0 / 3.0)) {
-        return Ok(a.distance(d));
+        each(a.distance(d), from + step);
+        return Ok(());
     }
     let (ab, bc, cd) = (between(a, b, 0.5), between(b, c, 0.5), between(c, d, 0.5));
     let (abc, bcd) = (between(ab, bc, 0.5), between(bc, cd, 0.5));
     let mid = between(abc, bcd, 0.5);
-    let left = cubic_length([a, ab, abc, mid], step / 2.0, error, budget)?;
-    Ok(left + cubic_length([mid, bcd, cd, d], step / 2.0, error, budget)?)
+    let half = step / 2.0;
+    cubic_chords([a, ab, abc, mid], (from, half), error, budget, each)?;
+    cubic_chords([mid, bcd, cd, d], (from + half, half), error, budget, each)
 }
 
 const PART_WORK: u64 = 1 << 7;

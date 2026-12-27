@@ -422,9 +422,14 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!(r#"<style>@font-face{{font-family:Hand;src:url(https://example.com/a.woff2)}}</style><g font-family="Hand">{word}</g>"#), vec![]),
         (r#"<image width="20" height="20" href="https://example.com/a.png"/>"#.to_string(), vec![]),
         (r#"<g opacity="0"><rect width="9" height="9"/><animate attributeName="opacity" values="0;1" dur="1s"/></g>"#.to_string(), vec!["svg[animation]"]),
-        (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in 1s forwards}}</style>{rect}"), vec!["svg[animation]"]),
+        (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in 1s forwards}}</style>{rect}"), vec![]),
+        (format!("<style>@keyframes in{{to{{visibility:visible}}}} rect{{animation:in 1s forwards}}</style>{rect}"), vec!["svg[animation]"]),
+        (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:var(--in)}}</style>{rect}"), vec!["svg[animation]"]),
+        (r#"<rect width="9" height="9" style="transform:rotate3d(0,0,1,9deg)"/>"#.to_string(), vec!["svg[transform]"]),
+        (r#"<rect width="9" height="9" style="transform:rotate(9deg);transform-box:stroke-box"/>"#.to_string(), vec!["svg[transform-box]"]),
+        (r##"<linearGradient id="g" style="transform:rotate(9deg)"><stop/></linearGradient><rect width="9" height="9" fill="url(#g)"/>"##.to_string(), vec!["svg[transform]"]),
         (r#"<path d="M0 9H20" stroke="red" pathLength="1" stroke-dasharray=".5"/>"#.to_string(), vec![]),
-        (r#"<g transform="scale(2)" style="transform-origin: 50% 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
+        (r#"<g transform="scale(2)" style="transform-origin: calc(50%) 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
         (r#"<text y="15">word<textPath href="none">word</textPath></text>"#.to_string(), vec!["svg[textPath]"]),
         (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
         (r#"<rect width="1rem" height="9"/>"#.to_string(), vec!["svg[width]"]),
@@ -1250,6 +1255,175 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
         &fonts,
         &format!(r#"<svg><g font-family="{list}">{texts}</g></svg>"#),
     );
+}
+
+#[test]
+fn an_element_with_a_css_transform_is_where_chromium_has_it() {
+    let fonts = all_fonts();
+    let rect = r##"x="20" y="20" width="60" height="40" fill="#080""##;
+    let shape = r#"id="r" width="60" height="30""#;
+    let filled = "transform-box:fill-box;transform-origin:center";
+    let whole = r#"<rect width="200" height="100" clip-path="url(#c)"/>"#;
+    let clip = r#"<rect x="50" y="20" width="80" height="50"/>"#;
+    let same = |a: String, b: String| {
+        let draw = |body: &str| {
+            let svg = format!(r#"<svg width="200" height="100">{body}</svg>"#);
+            let out = render(&fonts, svg.as_bytes());
+            let warnings = &out.report.warnings;
+            let drawn = warnings.iter().all(|w| !w.element.starts_with("svg"));
+            assert!(drawn, "{svg}: {warnings:?}");
+            image(&fonts, svg.as_bytes()).unwrap()
+        };
+        let turned = draw(&a);
+        assert!(turned == draw(&b), "{a}");
+        let still = a.replace("transform:rotate(90deg);", "");
+        assert!(still == a || turned != draw(&still), "{a}");
+    };
+    for (style, attrs) in [
+        ("transform:translate(30px,10%)", "translate(30 10)"),
+        (
+            "transform:translate(1in)scale(.5)",
+            "translate(96) scale(.5)",
+        ),
+        (
+            "transform:rotate(.25turn);transform-origin:50% 50%",
+            "rotate(90 100 50)",
+        ),
+        (
+            "transform:rotate(90deg);transform-origin:bottom right 5px",
+            "rotate(90 200 100)",
+        ),
+        (
+            "transform:rotate(90deg);transform-box:fill-box",
+            "rotate(90 20 20)",
+        ),
+        (
+            &format!("transform:rotate(90deg);{filled}"),
+            "rotate(90 50 40)",
+        ),
+        (
+            &format!("transform:translate(50%,-25%);{filled}"),
+            "translate(30 -10)",
+        ),
+        ("transform:translate(10,20)", "translate(7)"),
+        ("transform:rotate(45)", "translate(7)"),
+        ("transform:none", "translate(0)"),
+    ] {
+        same(
+            format!(r#"<rect {rect} transform="translate(7)" style="{style}"/>"#),
+            format!(r#"<rect {rect} transform="{attrs}"/>"#),
+        );
+    }
+    same(
+        format!(r#"<rect {rect} transform="rotate(90)" transform-origin="50 40"/>"#),
+        format!(r#"<rect {rect} transform="rotate(90 50 40)"/>"#),
+    );
+    same(
+        format!(r#"<rect {rect} transform="rotate(90)" style="{filled}"/>"#),
+        format!(r#"<rect {rect} transform="rotate(90 50 40)"/>"#),
+    );
+    same(
+        format!(
+            r##"<defs><rect {shape}/></defs><use href="#r" x="50" y="30" style="transform:rotate(90deg);{filled}"/>"##
+        ),
+        format!(
+            r##"<defs><rect {shape}/></defs><use href="#r" x="50" y="30" transform="rotate(90 30 15)"/>"##
+        ),
+    );
+    same(
+        format!(
+            r##"<defs><rect {shape} style="transform:rotate(90deg);{filled}"/></defs><use href="#r" x="50" y="30"/>"##
+        ),
+        format!(
+            r##"<defs><rect {shape} transform="rotate(90 30 15)"/></defs><use href="#r" x="50" y="30"/>"##
+        ),
+    );
+    same(
+        format!(
+            r#"<g style="transform:scale(2);{filled}"><rect {rect}/><rect x="80" y="20" width="40" height="20"/></g>"#
+        ),
+        format!(
+            r#"<g transform="translate(-70 -40) scale(2)"><rect {rect}/><rect x="80" y="20" width="40" height="20"/></g>"#
+        ),
+    );
+    for (child, turned) in [
+        (
+            format!(r#"<clipPath id="c" style="transform:rotate(90deg);{filled}">{clip}</clipPath>"#),
+            format!(r#"<clipPath id="c" transform="rotate(90 90 45)">{clip}</clipPath>"#),
+        ),
+        (
+            format!(r#"<clipPath id="c"><rect x="50" y="20" width="80" height="50" style="transform:rotate(90deg);{filled}"/></clipPath>"#),
+            r#"<clipPath id="c"><rect x="50" y="20" width="80" height="50" transform="rotate(90 90 45)"/></clipPath>"#.to_string(),
+        ),
+        (
+            format!(r##"<defs><rect {shape} style="transform:rotate(90deg);{filled}"/></defs><clipPath id="c"><use href="#r" x="9"/></clipPath>"##),
+            format!(r##"<defs><rect {shape} transform="rotate(90 30 15)"/></defs><clipPath id="c"><use href="#r" x="9"/></clipPath>"##),
+        ),
+    ] {
+        same(format!("{child}{whole}"), format!("{turned}{whole}"));
+    }
+    let pairs = "<tspan>A</tspan><tspan>V</tspan>".repeat(3);
+    let text = format!(r#"<text x="80" y="55" font-size="12">{pairs}</text>"#);
+    for (style, first, last) in [("", 80, 121), ("transform:scale(2.7);", 42, 161)] {
+        let svg =
+            format!(r#"<svg width="200" height="100"><g style="{style}{filled}">{text}</g></svg>"#);
+        let (w, _, px) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
+        let ink = (0..px.len() / 4).filter(|i| px[i * 4] < 128);
+        let columns: Vec<usize> = ink.map(|i| i % w as usize).collect();
+        let ends = (
+            *columns.iter().min().unwrap(),
+            *columns.iter().max().unwrap(),
+        );
+        assert_eq!(ends, (first, last), "{style}");
+    }
+}
+
+#[test]
+fn an_image_shows_one_moment_and_an_svg_in_it_its_first() {
+    let fonts = all_fonts();
+    let css = "@keyframes k{from{fill:#f00}to{fill:#00f}}rect{animation:k 17s linear infinite}";
+    let moving = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><style>{css}</style><rect width="20" height="20"/></svg>"#
+    );
+    let inner = BASE64.encode(&moving);
+    let outer = format!(
+        r#"<svg width="20" height="20"><image width="20" height="20" href="data:image/svg+xml;base64,{inner}"/></svg>"#
+    );
+    for (svg, color) in [(moving, [128, 0, 128, 255]), (outer, [255, 0, 0, 255])] {
+        let (_, _, px) = image(&fonts, svg.as_bytes()).unwrap();
+        assert!(px.chunks(4).all(|p| p == color), "{svg}: {:?}", &px[..4]);
+    }
+}
+
+#[test]
+fn hostile_animations_end_soon() {
+    let fonts = Fonts::new();
+    let many = |css: &str, n: usize| {
+        let shapes = r#"<g class="a"/>"#.repeat(n);
+        format!(r#"<svg width="9" height="9"><style>{css}</style>{shapes}</svg>"#)
+    };
+    let long = "translate(1px,1px) ".repeat(1_000);
+    let names = |n: usize| "a,".repeat(n) + "a";
+    let nested =
+        r#"<g style="transform-box:fill-box;transform-origin:center;transform:rotate(1deg)">"#;
+    let list = "scale(2)".repeat(16_000);
+    let prefixed = "-webkit-opacity:0;".repeat(20_000);
+    for svg in [
+        many(&format!("@keyframes a{{from,to{{transform:{long}}}}}.a{{animation:a 9s infinite}}"), 4_000),
+        many(&format!("@keyframes b{{to{{opacity:0}}}}.a{{animation-name:{}}}", names(50_000)), 2_000),
+        many(&format!("@keyframes a{{50%{{opacity:0}}}}.a{{transform:{long};animation-duration:9s;animation-name:{}}}", names(10_000)), 9),
+        many(&format!("@keyframes b{{to{{opacity:0}}}}.a{{animation:{}}}", names(500_000)), 1),
+        many(&format!("@keyframes a{{to{{{prefixed}opacity:0}}}}.a{{animation:a 9s}}"), 1),
+        many(&format!("@keyframes b{{from,to{{transform:{list}}}}}@keyframes a{{50%{{transform:none}}}}.a{{animation:9s b,{}}}", "9s a,".repeat(1_500) + "a"), 1),
+    ] {
+        soon(&fonts, &svg);
+    }
+    let nested = format!(
+        r#"<svg width="9" height="9">{}<rect width="9" height="9"/>{}</svg>"#,
+        nested.repeat(24),
+        "</g>".repeat(24)
+    );
+    assert!(!refused_soon(&fonts, &nested));
 }
 
 fn refused_soon(fonts: &Fonts, svg: &str) -> bool {

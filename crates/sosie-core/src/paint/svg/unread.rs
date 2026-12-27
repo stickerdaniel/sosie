@@ -7,7 +7,6 @@ enum Scope {
     Element,
     Gaps,
     Inner,
-    Moved,
     Nested,
     Root,
     Text,
@@ -38,9 +37,9 @@ const fn read(scope: Scope, name: &'static str, idle: &'static [&'static str]) -
     }
 }
 
-use Scope::{Element, Gaps, Inner, Moved, Nested, Root, Text};
+use Scope::{Element, Gaps, Inner, Nested, Root, Text};
 
-pub(super) const UNREAD: [Unread; 57] = [
+pub(super) const UNREAD: [Unread; 55] = [
     styled(Root, "background"),
     styled(Root, "background-image"),
     read(Text, "baseline-shift", &["baseline"]),
@@ -90,12 +89,6 @@ pub(super) const UNREAD: [Unread; 57] = [
     styled(Text, "text-decoration-line"),
     styled(Text, "text-shadow"),
     styled(Text, "text-transform"),
-    styled(Element, "transform"),
-    read(
-        Moved,
-        "transform-origin",
-        &["0 0", "0px 0px", "left top", "top left"],
-    ),
     styled(Element, "translate"),
     read(Element, "vector-effect", &["non-scaling-size"]),
     styled(Gaps, "white-space"),
@@ -230,7 +223,6 @@ impl Sheet<'_> {
             Element => true,
             Gaps => text == Some(true),
             Inner => id != self.root,
-            Moved => self.tree.attr(id, "transform").is_some(),
             Nested => id != self.root && tag == "svg",
             Root => id == self.root,
             Text => text.is_some(),
@@ -267,7 +259,8 @@ impl Sheet<'_> {
             };
         }
         let name = style::name(slot);
-        let function = || FUNCTIONS.iter().any(|f| value.contains(f));
+        let animated = name.starts_with("animation");
+        let function = || !animated && FUNCTIONS.iter().any(|f| value.contains(f));
         let lost = length(name, value)
             .or_else(|| (!style::COLORS.contains(&name) && function()).then_some(name));
         let families = name == "font-family" && !self.faces.is_empty();
@@ -301,23 +294,37 @@ const NEVER: [&str; 7] = [
     "(inverted-colors:inverted)",
 ];
 
-pub(super) fn rule(prelude: &str) -> Option<&'static str> {
-    let name = prelude.split(['(', ' ', '\n', '\t', '\r']).next()?;
-    match name.to_ascii_lowercase().as_str() {
+const ALWAYS: &str = "(prefers-reduced-motion:no-preference)";
+
+pub(super) enum Condition {
+    Always,
+    Never,
+    Unread(&'static str),
+}
+
+pub(super) fn rule(prelude: &str) -> Condition {
+    let name = prelude.split(['(', ' ', '\n', '\t', '\r']).next();
+    let name = name.unwrap_or_default();
+    let unread = match name.to_ascii_lowercase().as_str() {
         "@media" => {
             let query = |q: &str| -> String {
                 let kept = q.chars().filter(|c| !c.is_ascii_whitespace());
                 kept.collect::<String>().to_ascii_lowercase()
             };
             let never = |q: &str| NEVER.iter().any(|n| query(q).contains(n));
-            (!prelude[name.len()..].split(',').all(never)).then_some("@media")
+            let mut queries = prelude[name.len()..].split(',');
+            if queries.clone().any(|q| query(q) == ALWAYS) {
+                return Condition::Always;
+            }
+            (!queries.all(never)).then_some("@media")
         }
         "@supports" => Some("@supports"),
         "@layer" => Some("@layer"),
         "@container" => Some("@container"),
         "@scope" => Some("@scope"),
         _ => None,
-    }
+    };
+    unread.map_or(Condition::Never, Condition::Unread)
 }
 
 pub(super) fn embedded_face(css: &str) -> Option<String> {

@@ -1,6 +1,6 @@
 mod common;
 
-use common::{all_fonts, json, theme};
+use common::{all_fonts, hex, json, theme};
 use serde::Deserialize;
 use sosie_core::github::{render_markdown, Options, Surface};
 use sosie_core::{Item, Radii, Theme};
@@ -105,5 +105,43 @@ fn wrapped_inline_code_rounds_only_its_first_and_last_ends() {
                 assert!(fills.next().is_none(), "{case}: extra code background");
             }
         }
+    }
+}
+
+#[derive(Deserialize)]
+struct Edges {
+    width: f32,
+    cases: Vec<EdgeCase>,
+}
+
+#[derive(Deserialize)]
+struct EdgeCase {
+    html: String,
+    edges: Vec<[f32; 2]>,
+}
+
+#[test]
+fn a_background_of_inline_text_ends_in_the_column_of_github() {
+    let fonts = all_fonts();
+    let fixture: Edges = json("tests/fixtures/github/code-edges.json");
+    let opts = Options::new(fixture.width, Theme::Light);
+    let inks = [theme("light").code, hex("#dafbe1"), hex("#ffebe9")];
+    for case in &fixture.cases {
+        let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+        let mut edges: Vec<[f32; 2]> = Vec::new();
+        for item in &out.list.items {
+            let Item::Fill { shape, color } = item else {
+                continue;
+            };
+            if !inks.contains(color) {
+                continue;
+            }
+            let (left, right) = (shape.rect.x, shape.rect.x + shape.rect.w);
+            match edges.last_mut().filter(|last| last[1] == left) {
+                Some(last) => last[1] = right,
+                None => edges.push([left, right]),
+            }
+        }
+        assert_eq!(edges, case.edges, "{}", case.html);
     }
 }

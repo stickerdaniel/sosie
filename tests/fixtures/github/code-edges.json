@@ -1,0 +1,17 @@
+{
+ "source": "Bodies with inline code and a diff block, in issue comment 7429798165 on stickerdaniel/sosie-canary at 390 px page width, dpr 2, light, in Chromium 141.0.7390.37 in sosie-ref on 2026-12-27. edges are the left and right edge of each piece of a background in CSS px from the left of the body, read from the pixels.",
+ "width": 324,
+ "cases": [
+  {"html": "<div class=\"highlight highlight-source-diff\"><pre class=\"notranslate\"><span class=\"pl-mi1\"><span class=\"pl-mi1\">+</span>cargo test</span>\n<span class=\"pl-md\"><span class=\"pl-md\">-</span>http://a.b = test</span></pre></div>", "edges": [[16.0, 95.0], [16.0, 144.0]]},
+  {"html": "<p dir=\"auto\">of from <code class=\"notranslate\">main</code> place render</p>", "edges": [[52.0, 91.0]]},
+  {"html": "<p dir=\"auto\">takes its <code class=\"notranslate\">src/lib.rs</code> token from</p>", "edges": [[58.0, 139.0]]},
+  {"html": "<p dir=\"auto\">own in the token <code class=\"notranslate\">target/debug/sosie src/lib.rs README.md src/lib.rs = README.md cargo target/debug/sosie http://a.b</code> keeps its</p>", "edges": [[114.0, 254.0], [0.0, 314.0], [0.0, 255.0]]},
+  {"html": "<p dir=\"auto\">place short keeps git <code class=\"notranslate\">let --all http://a.b target/debug/sosie fmt let = = test</code> takes takes</p>", "edges": [[140.0, 294.0], [0.0, 255.0]]},
+  {"html": "<ul dir=\"auto\">\n<li>the short <code class=\"notranslate\">f5bd097 src/lib.rs</code></li>\n</ul>", "edges": [[92.0, 230.0]]},
+  {"html": "<ul dir=\"auto\">\n<li>a this <code class=\"notranslate\">test x</code></li>\n</ul>", "edges": [[67.0, 120.0]]},
+  {"html": "<p align=\"center\" dir=\"auto\">token <code class=\"notranslate\">unwrap()</code> value</p>", "edges": [[130.0, 197.0]]},
+  {"html": "<p align=\"center\" dir=\"auto\">its <code class=\"notranslate\">3</code> takes</p>", "edges": [[144.0, 161.0]]},
+  {"html": "<p dir=\"auto\">parser text <code class=\"notranslate\">clippy</code> this more</p>", "edges": [[75.0, 127.0]]},
+  {"html": "<p align=\"center\" dir=\"auto\">reads <code class=\"notranslate\">http://a.b</code> value</p>", "edges": [[122.0, 203.0]]}
+ ]
+}

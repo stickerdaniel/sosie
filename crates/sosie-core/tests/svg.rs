@@ -584,10 +584,15 @@ fn an_svg_past_its_budget_draws_as_absent() {
     let cubic = format!("path d=\"M0 0C{far} 0 {far} {far} 0 {far}\"");
     let quad = format!("path d=\"M0 0Q{far} 0 {far} {far}\"");
     let circle = format!("circle r=\"{far}\"");
+    let magnified = format!(
+        "<svg width=\"20\" height=\"20\" viewBox=\"0 0 2e-5 2e-5\"><g fill=\"none\" stroke=\"red\" stroke-width=\"2e-6\" stroke-dasharray=\"1e6\">{}</g></svg>",
+        "<path d=\"M0 0C1e6 0 1e6 1e6 0 1e6\"/>".repeat(20)
+    );
     for (name, svg) in [
         ("long cubics", dashed(&cubic, 20)),
         ("long quads", dashed(&quad, 150)),
         ("long circles", dashed(&circle, 30)),
+        ("magnified dashes", magnified),
         ("visits", visits),
         ("heavy", heavy),
         ("viewports", viewports),

@@ -700,7 +700,11 @@ impl<'a> Renderer<'a> {
             let stroke =
                 self.painted(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)?;
             if let Some((src, bytes)) = stroke {
-                self.budget.spend(dash_cost(p, &style.dash))?;
+                if !style.dash.is_empty() {
+                    self.budget.spend(dash_cost(p, &style.dash))?;
+                    let scale = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
+                    path::length(p, (0.0, 0.0), scale, self.budget)?;
+                }
                 let (wx, wy) = (
                     style.stroke_width * ctm.sx.hypot(ctm.ky),
                     style.stroke_width * ctm.kx.hypot(ctm.sy),
@@ -760,7 +764,7 @@ impl<'a> Renderer<'a> {
             return Ok(None);
         };
         let radii = self.radii(id, tag, style).unwrap_or_default();
-        Ok(Some(path::length(p, radii, self.budget)? / own))
+        Ok(Some(path::length(p, radii, 1.0, self.budget)? / own))
     }
 
     fn dashed(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {

@@ -1215,6 +1215,9 @@ fn review_pages_within_the_gates() {
     );
     assert!(failures.is_empty(), "{} geometry failures", failures.len());
     pools.check();
+    if only.is_none() {
+        pools.check_spec("Review pages");
+    }
 }
 
 #[test]

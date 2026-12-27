@@ -112,21 +112,43 @@ impl Pools {
         }
     }
 
-    pub fn table(&self) -> Vec<String> {
-        self.pools
+    pub fn check_spec(&self, section: &str) {
+        let spec = String::from_utf8(super::read("SPEC.md")).unwrap();
+        let (_, text) = spec.split_once(&format!("\n### {section}\n")).unwrap();
+        let mut table: Vec<&str> = text
+            .lines()
+            .take_while(|line| !line.starts_with('#'))
+            .filter(|line| line.starts_with('|') && line.contains(" % ("))
+            .collect();
+        table.sort_unstable();
+        assert_eq!(
+            table,
+            self.rows(),
+            "the table \"{section}\" of SPEC.md, left, against the measured values, right"
+        );
+    }
+
+    fn rows(&self) -> Vec<String> {
+        let mut rows: Vec<_> = self
+            .pools
             .iter()
             .map(|(name, pool)| {
+                let (_, name) = name.split_once('/').unwrap();
+                let worst = &pool.worst.1;
+                let variant = worst.rmatch_indices('/').nth(1).map_or(0, |(at, _)| at + 1);
                 format!(
                     "| {} | {} | {:.4} / {:.4} % | {:.4} % ({}) |",
-                    name.rsplit('/').next().unwrap_or(name),
+                    name.replace('/', " "),
                     pool.captures,
                     100.0 * pool.off.ratio(),
                     100.0 * pool.off.strict_ratio(),
                     100.0 * pool.worst.0,
-                    pool.worst.1
+                    &worst[variant..]
                 )
             })
-            .collect()
+            .collect();
+        rows.sort_unstable();
+        rows
     }
 
     pub fn above(&self) -> Vec<String> {

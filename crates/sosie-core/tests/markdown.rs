@@ -6,7 +6,7 @@ use common::gates::{
     TOLERANCE,
 };
 use common::pools::{count_off, Off, Pools};
-use common::{all_fonts, decode_png, json, read, root};
+use common::{all_fonts, decode_png, json, root};
 use cpu_time::ThreadTime;
 use serde::Deserialize;
 use serde_json::json;
@@ -733,19 +733,7 @@ fn page_fixtures_within_the_gates() {
         failures.len()
     );
     pools.check();
-    let spec = String::from_utf8(read("SPEC.md")).unwrap();
-    let (_, section) = spec.split_once("\n### Markdown pages\n").unwrap();
-    let table: Vec<&str> = section
-        .lines()
-        .skip_while(|l| !l.starts_with('|'))
-        .take_while(|l| l.starts_with('|'))
-        .skip(2)
-        .collect();
-    assert_eq!(
-        table,
-        pools.table(),
-        "the table \"Markdown pages\" of SPEC.md, left, against the measured values, right"
-    );
+    pools.check_spec("Markdown pages");
 }
 
 #[derive(Deserialize)]

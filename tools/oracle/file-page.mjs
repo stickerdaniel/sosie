@@ -12,6 +12,11 @@ const BROKEN = "f16-image-broken";
 const MATH = ["f07-math-inline", "f08-math-block"];
 const SNIPPET = '<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="code"><pre class="notranslate"><code class="notranslate">code\n</code></pre></div>';
 const HIGHLIGHT = '<div class="highlight highlight-source-shell notranslate position-relative overflow-auto" dir="auto" data-snippet-clipboard-copy-content="code"><pre>code</pre></div>';
+const CODE = { short: "npm install\nnpm run build\nnpm test", long: `short\n${"wider than the page, ".repeat(4)}end\nlast` };
+const ALIGNED = {
+  "div": (align, code) => `<div align="${align}" dir="auto">\n${code}\n</div>`,
+  "cell": (align, code) => `<table><tbody><tr><td align="${align}">${code}</td><td>${"Words beside the code. ".repeat(4)}</td></tr></tbody></table>`,
+};
 const CONTAINERS = {
   "quote-last": (code) => `<blockquote>\n<p dir="auto">Quoted:</p>\n${code}\n</blockquote>`,
   "quote-in-quote": (code) => `<blockquote>\n<blockquote>\n${code}\n</blockquote>\n<p dir="auto">After.</p>\n</blockquote>`,
@@ -49,9 +54,14 @@ function measure() {
     const b = el.getBoundingClientRect();
     return [f(b.left - left), f(b.top - top), f(b.width), f(b.height)];
   };
-  const blocks = [...body.querySelectorAll("p,h1,h2:not(.sr-only),h3,h4,h5,h6,ul,ol,li,dl,dt,dd,blockquote,hr,pre,div.highlight,table,details,summary,section")].map((el) => [el.tagName.toLowerCase(), ...rel(el.closest("pre") && el.closest(".highlight, .snippet-clipboard-content") || el)]);
+  const blocks = [...body.querySelectorAll("p,h1,h2:not(.sr-only),h3,h4,h5,h6,ul,ol,li,dl,dt,dd,blockquote,hr,pre,div.highlight,div[align],table,details,summary,section")].map((el) => [el.tagName.toLowerCase(), ...rel(el.closest("pre") && el.closest(".highlight, .snippet-clipboard-content") || el)]);
   const buttons = [...body.querySelectorAll("clipboard-copy")].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(rel);
-  return { font: cs.fontSize, line: cs.lineHeight, width: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), blocks, buttons };
+  const lines = [...body.querySelectorAll("[align] pre")].flatMap((pre) => {
+    const range = document.createRange();
+    range.selectNodeContents(document.createTreeWalker(pre, NodeFilter.SHOW_TEXT).nextNode());
+    return [...range.getClientRects()].filter((r) => r.width > 0).map((r) => [f(r.left - left), f(r.width)]);
+  });
+  return { font: cs.fontSize, line: cs.lineHeight, width: f(r.width - px(cs.paddingLeft) - px(cs.paddingRight)), height: f(r.height - px(cs.paddingTop) - px(cs.paddingBottom)), blocks, buttons, ...(lines.length > 0 && { lines }) };
 }
 
 async function unloaded() {
@@ -73,7 +83,7 @@ async function loaded(page, key, html) {
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 const emoji = read(`${FIXTURES}/markdown/i10-emoji-image.json`).bodyHtml;
 const list = '<ul dir="auto">\n<li>One</li>\n<li>Two\n<ol dir="auto">\n<li>Three</li>\n</ol>\n</li>\n</ul>';
-const own = Object.fromEntries([["list in a cell", `<table><tbody><tr><td>${list}</td><td>Beside</td></tr></tbody></table>`], ["emoji in a heading", emoji.replace("<p ", "<h1 ").replace("</p>", "</h1>")], ...Object.entries(CONTAINERS).flatMap(([key, put]) => [[`${key} snippet`, put(SNIPPET)], [`${key} highlight`, put(HIGHLIGHT)]])]);
+const own = Object.fromEntries([["list in a cell", `<table><tbody><tr><td>${list}</td><td>Beside</td></tr></tbody></table>`], ["emoji in a heading", emoji.replace("<p ", "<h1 ").replace("</p>", "</h1>")], ...Object.entries(CONTAINERS).flatMap(([key, put]) => [[`${key} snippet`, put(SNIPPET)], [`${key} highlight`, put(HIGHLIGHT)]]), ...Object.entries(ALIGNED).flatMap(([place, put]) => Object.entries(CODE).flatMap(([key, code]) => [[`${key} code in a centered ${place}`, put("center", SNIPPET.replace("code\n", () => `${code}\n`))], [`${key} code in a right ${place}`, put("right", HIGHLIGHT.replace(">code<", () => `>${code}<`))]]))]);
 const cases = [
   ...readdirSync(`${FIXTURES}/markdown`).filter((n) => n.endsWith(".json")).sort().map((n) => n.slice(0, -".json".length)).filter((n) => !MATH.includes(n)).map((n) => [n, read(`${FIXTURES}/markdown/${n}.json`).bodyHtml]),
   ...["file-headings", "code-blocks", "definition-lists"].flatMap((name) => read(`${FIXTURES}/${name}.json`).cases.map((c) => [`${name}/${c.key}`, c.bodyHtml ?? c.html])),

@@ -4799,6 +4799,8 @@ struct FilePage {
     height: f32,
     blocks: Vec<(String, f32, f32, f32, f32)>,
     buttons: Vec<(f32, f32, f32, f32)>,
+    #[serde(default)]
+    lines: Vec<(f32, f32)>,
 }
 
 #[derive(Deserialize)]
@@ -4894,11 +4896,25 @@ fn a_repository_file_draws_like_its_page() {
                         page.buttons
                     ));
                 }
+                if !page.lines.is_empty() {
+                    let code = out.geometry.texts.iter().filter(|t| t.tag == "pre");
+                    let lines: Vec<_> = code
+                        .flat_map(|t| &t.lines)
+                        .map(|l| (l.x, l.width))
+                        .collect();
+                    let same = lines.len() == page.lines.len()
+                        && lines.iter().zip(&page.lines).all(|(a, b)| {
+                            (a.0 - b.0).abs() <= LINE_WIDTH && (a.1 - b.1).abs() <= LINE_WIDTH
+                        });
+                    if !same {
+                        wrong.push(format!("{at}: code {lines:?} against {:?}", page.lines));
+                    }
+                }
             }
         }
     }
     assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
-    assert_eq!(checked, 382 + 48);
+    assert_eq!(checked, 382 + 48 + 16);
 }
 
 fn has_ink(list: &DisplayList, fonts: &Fonts, background: [u8; 4], area: [f32; 4]) -> bool {

@@ -3816,7 +3816,9 @@ impl<'a> Engine<'a> {
                 return;
             }
             "a" => {
-                c.color = self.pal.accent;
+                if self.tree.attr(id, "href").is_some() {
+                    c.color = self.pal.accent;
+                }
                 if self.tree.has_class(id, "user-mention") {
                     c.color = ctx.color;
                     c.weight = rules::MENTION_WEIGHT;

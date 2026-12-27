@@ -92,7 +92,7 @@ A link fixture under `tests/fixtures/github/links` is GitHub's answer for a cana
 
 To add an entry, add it to the manifest, run `node tools/gallery.mjs --write target/release/sosie` after `tools/fetch-goldens.sh`, and show its images in `docs/GALLERY.md`. `--check` fails when a file differs from a fresh render or from the bundle, when a document shows an image the manifest lacks, or when `docs/GALLERY.md` misses an entry.
 
-[SPEC.md](../SPEC.md) states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/spec_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request.
+[SPEC.md](../SPEC.md) states the limits, the suite sizes and the element lists that `crates/sosie-core/tests/spec_claims.rs` checks against the gate constants, the goldens and the fixtures. Change both in one pull request. Start a new line after each sentence of `SPEC.md`.
 
 The README may show images in `docs/readme`, which a line of `examples/commands.sh` writes. `node tools/check-docs.mjs` fails when the README runs a command on an example that `examples/commands.sh` lacks, or when an image in `docs/readme` differs from its hash in `examples/expected.json`. `tools/check-examples.sh --write <sosie binary>` rewrites both. The README banner in `docs/banner` shows three tiles of the site's home page; `bun scripts/readme-banner.ts` in `site/` writes it from `site/build/` after `bun run build` and `bunx playwright install chromium`. `node tools/check-docs.mjs` fails when the README shows an image outside `docs/readme` and `docs/banner`. Use the same official latest stable installer in all current examples and generated instructions.
 

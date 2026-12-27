@@ -820,6 +820,110 @@ fn the_letter_after_many_parts_of_a_text_is_where_chromium_has_it() {
 }
 
 #[test]
+fn text_with_a_baseline_is_in_the_row_where_chromium_has_it() {
+    let fonts = all_fonts();
+    let draw = |width: u32, y: f32, group: &str, line: &str, letter: &str| {
+        let svg = format!(
+            r#"<svg width="{width}" height="{width}" viewBox="0 0 40 40" font-size="10"><g {group}><text x="4" y="{y}" {line}><tspan fill="none">H</tspan>{letter}</text></g></svg>"#
+        );
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap()
+    };
+    let tspan = |attrs: &str| format!("<tspan {attrs}>E</tspan>");
+    let plain = || "E".to_string();
+    let line = |v: &str| format!(r#"dominant-baseline="{v}""#);
+    let own = |v: &str| format!(r#"alignment-baseline="{v}""#);
+    for (width, group, text, letter, rise) in [
+        (40, "", line("middle"), plain(), 2.6875),
+        (80, "", line("middle"), plain(), 5.359375),
+        (40, "", line("central"), plain(), 4.0),
+        (80, "", line("central"), plain(), 7.5),
+        (40, "", line("hanging"), plain(), 8.796875),
+        (40, "", line("mathematical"), plain(), 5.5),
+        (40, "", line("text-before-edge"), plain(), 11.0),
+        (40, "", line("text-after-edge"), plain(), -3.0),
+        (40, "", line("ideographic"), plain(), -3.0),
+        (40, "", own("mathematical"), plain(), 5.5),
+        (40, "", own("after-edge"), plain(), -3.0),
+        (
+            40,
+            r#"dominant-baseline="central""#,
+            String::new(),
+            plain(),
+            4.0,
+        ),
+        (
+            40,
+            r#"dominant-baseline="central""#,
+            line("no-change"),
+            plain(),
+            4.0,
+        ),
+        (
+            40,
+            r#"dominant-baseline="central""#,
+            line("auto"),
+            plain(),
+            0.0,
+        ),
+        (
+            40,
+            r#"alignment-baseline="central""#,
+            String::new(),
+            plain(),
+            0.0,
+        ),
+        (40, "", line("mathematical"), tspan(""), 6.0),
+        (80, "", line("middle"), tspan(""), 5.0),
+        (40, "", String::new(), tspan(&line("mathematical")), 5.5),
+        (40, "", String::new(), tspan(&own("mathematical")), 6.0),
+        (40, "", line("middle"), tspan(&own("hanging")), 9.0),
+        (40, "", line("middle"), tspan(&line("alphabetic")), 0.3125),
+        (
+            40,
+            "",
+            line("middle"),
+            tspan(&format!("{} {}", line("alphabetic"), own("hanging"))),
+            8.3125,
+        ),
+        (
+            40,
+            "",
+            line("mathematical"),
+            format!(
+                "<tspan {}>{}</tspan>",
+                line("hanging"),
+                tspan(&line("auto"))
+            ),
+            6.0,
+        ),
+        (
+            40,
+            "",
+            line("middle"),
+            tspan(&format!("{} {}", line("auto"), own("hanging"))),
+            11.0,
+        ),
+        (
+            40,
+            "",
+            own("mathematical"),
+            format!("<tspan {}>{}</tspan>", own("middle"), tspan("")),
+            0.0,
+        ),
+    ] {
+        let eighths = (0..8).map(|k| 20.0 + k as f32 / 8.0);
+        for y in eighths.chain([20.702, 20.815]) {
+            let scale = width as f32 / 40.0;
+            assert!(
+                draw(width, y, group, &text, &letter)
+                    == draw(width, y + rise / scale, "", "", &tspan("")),
+                "{width} px, {group} {text} {letter} at {y}"
+            );
+        }
+    }
+}
+
+#[test]
 fn letter_spacing_is_one_gap_after_each_letter_in_the_size_of_its_text() {
     let fonts = all_fonts();
     let draw = |text: &str| {

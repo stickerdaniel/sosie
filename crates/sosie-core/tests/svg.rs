@@ -423,7 +423,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<image width="20" height="20" href="https://example.com/a.png"/>"#.to_string(), vec![]),
         (r#"<g opacity="0"><rect width="9" height="9"/><animate attributeName="opacity" values="0;1" dur="1s"/></g>"#.to_string(), vec!["svg[animation]"]),
         (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in 1s forwards}}</style>{rect}"), vec!["svg[animation]"]),
-        (r#"<path d="M0 9H20" stroke="red" pathLength="1" stroke-dasharray=".5"/>"#.to_string(), vec!["svg[pathLength]"]),
+        (r#"<path d="M0 9H20" stroke="red" pathLength="1" stroke-dasharray=".5"/>"#.to_string(), vec![]),
         (r#"<g transform="scale(2)" style="transform-origin: 50% 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
         (r#"<text y="15">word<textPath href="none">word</textPath></text>"#.to_string(), vec!["svg[textPath]"]),
         (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
@@ -574,7 +574,32 @@ fn an_svg_past_its_budget_draws_as_absent() {
         "<stop class=\"s\"/>".repeat(100),
         "<rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>".repeat(100)
     );
+    let dashed = |shape: &str, count: usize| {
+        let shapes = format!("<{shape} pathLength=\"9\"/>").repeat(count);
+        format!(
+            "<svg width=\"20\" height=\"20\"><g stroke=\"red\" stroke-dasharray=\"5\" visibility=\"hidden\">{shapes}</g></svg>"
+        )
+    };
+    let far = 2f32.powi(114);
+    let cubic = format!("path d=\"M0 0C{far} 0 {far} {far} 0 {far}\"");
+    let quad = format!("path d=\"M0 0Q{far} 0 {far} {far}\"");
+    let circle = format!("circle r=\"{far}\"");
+    let plain = |size: &str, unit: &str, d: &str| {
+        format!(
+            "<svg width=\"20\" height=\"20\" viewBox=\"0 0 {size} {size}\"><g fill=\"none\" stroke=\"red\" stroke-width=\"{unit}\" stroke-dasharray=\"1e6\">{}</g></svg>",
+            format!("<path d=\"{d}\"/>").repeat(20)
+        )
+    };
+    let magnified = plain("2e-5", "2e-6", "M0 0C1e6 0 1e6 1e6 0 1e6");
+    let largest = plain("20", "2", "M3e38 0Q3e38 1 3e38 2");
+    let many = plain("20", "2", "M0 10H4e10");
     for (name, svg) in [
+        ("long cubics", dashed(&cubic, 20)),
+        ("long quads", dashed(&quad, 150)),
+        ("long circles", dashed(&circle, 30)),
+        ("magnified dashes", magnified),
+        ("dashes at the largest numbers", largest),
+        ("many dashes", many),
         ("visits", visits),
         ("heavy", heavy),
         ("viewports", viewports),
@@ -948,6 +973,61 @@ fn letter_spacing_is_one_gap_after_each_letter_in_the_size_of_its_text() {
         ),
     ] {
         assert!(draw(&body) == draw(&same), "{body}");
+    }
+}
+
+#[test]
+fn a_dash_pattern_counts_in_the_path_length_of_the_author() {
+    let fonts = all_fonts();
+    let draw = |shape: &str, dash: &str| {
+        let svg = format!(
+            r#"<svg width="220" height="220"><{shape} fill="none" stroke="red" stroke-width="4" {dash}/></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let close = |a: &Shot, b: &Shot| {
+        let pairs = || a.2.iter().zip(&b.2);
+        (a.0, a.1) == (b.0, b.1) && pairs().all(|(a, b)| a.abs_diff(*b) <= 3)
+    };
+    for (shape, length) in [
+        (r#"line x1="10" y1="10" x2="210" y2="10""#, 200.0),
+        (r#"circle cx="110" cy="110" r="100""#, 627.3035f32),
+        (r#"circle cx="110" cy="110" r="14""#, 87.39772),
+        (r#"ellipse cx="110" cy="110" rx="40" ry="10""#, 171.25992),
+        (
+            r#"rect x="10" y="10" width="200" height="100" rx="12" ry="30""#,
+            569.76776,
+        ),
+        (r#"rect x="10" y="10" width="20" height="10""#, 60.0),
+        (r#"polygon points="1,1 40,3 20,60""#, 161.44206),
+        (
+            r#"path d="M10 10C20 0 40 90 80 20S100 100 200 50""#,
+            258.23596,
+        ),
+        (r#"path d="M10 10Q60 90 80 20T200 60""#, 266.2685),
+        (r#"path d="M10 100C76.7 100 143.3 20 210 100""#, 216.99492),
+        (r#"path d="M10 10h20v30zM50 50h10v10""#, 106.05551),
+    ] {
+        let part = |v: f32| length / 100.0 * v;
+        let own = r#"pathLength="100" stroke-dasharray="7 3" stroke-dashoffset="2""#;
+        let same = format!(
+            r#"stroke-dasharray="{} {}" stroke-dashoffset="{}""#,
+            part(7.0),
+            part(3.0),
+            part(2.0)
+        );
+        assert!(close(&draw(shape, own), &draw(shape, &same)), "{shape}");
+    }
+    let line = r#"path d="M10 10H210""#;
+    let dash = r#"stroke-dasharray="10""#;
+    for (value, same) in [
+        ("1e2", r#"stroke-dasharray="20""#),
+        ("0", ""),
+        ("100px", ""),
+        ("-5", dash),
+    ] {
+        let own = format!(r#"pathLength="{value}" {dash}"#);
+        assert!(draw(line, &own) == draw(line, same), "{value}");
     }
 }
 

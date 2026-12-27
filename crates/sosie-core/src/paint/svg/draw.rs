@@ -16,6 +16,7 @@ use tiny_skia::{FillRule, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
 const MAX_HREF_DEPTH: usize = 8;
+const DASH_WORK: u64 = 1 << 10;
 
 const UNRENDERED: [&str; 15] = [
     "defs",
@@ -647,11 +648,13 @@ impl<'a> Renderer<'a> {
                 let Some(p) = self.geometry(id, tag, style) else {
                     return Ok(());
                 };
-                let dashed = !style.dash.is_empty() && style.stroke != Paint::None;
-                if dashed && self.attr(id, "pathLength").is_some() {
-                    self.missing.insert("pathLength");
-                }
-                self.paint_path(&p, style, ctm, canvas, clip)
+                let scale = self.dash_scale(id, tag, &p, style)?;
+                let scaled = scale.map(|k| Style {
+                    dash: style.dash.iter().map(|d| d * k).collect(),
+                    dash_offset: style.dash_offset * k,
+                    ..style.clone()
+                });
+                self.paint_path(&p, scaled.as_ref().unwrap_or(style), ctm, canvas, clip)
             }
         }
     }
@@ -698,7 +701,11 @@ impl<'a> Renderer<'a> {
             let stroke =
                 self.painted(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)?;
             if let Some((src, bytes)) = stroke {
-                self.budget.spend(dash_cost(p, &style.dash))?;
+                if !style.dash.is_empty() {
+                    self.budget.spend(dash_cost(p, &style.dash))?;
+                    let scale = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
+                    path::length(p, (0.0, 0.0), scale, self.budget)?;
+                }
                 let (wx, wy) = (
                     style.stroke_width * ctm.sx.hypot(ctm.ky),
                     style.stroke_width * ctm.kx.hypot(ctm.sy),
@@ -739,6 +746,28 @@ impl<'a> Renderer<'a> {
         Ok(source.map(|source| (source, 0)))
     }
 
+    fn dash_scale(
+        &mut self,
+        id: NodeId,
+        tag: &str,
+        p: &Path,
+        style: &Style,
+    ) -> Result<Option<f32>, ImageError> {
+        if style.dash.is_empty() || style.stroke == Paint::None {
+            return Ok(None);
+        }
+        let own = self.attr(id, "pathLength").map(style::numbers);
+        let own = own.map(|own| match own.as_deref() {
+            Some([own]) => *own,
+            _ => 0.0,
+        });
+        let Some(own) = own.filter(|&own| own >= 0.0) else {
+            return Ok(None);
+        };
+        let radii = self.radii(id, tag, style).unwrap_or_default();
+        Ok(Some(path::length(p, radii, 1.0, self.budget)? / own))
+    }
+
     fn dashed(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
         let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
         let mut dash = style.dash.to_vec();
@@ -764,17 +793,27 @@ impl<'a> Renderer<'a> {
         dashed.stroke(&stroke, res)?.transform(ctm)
     }
 
+    fn radii(&self, id: NodeId, tag: &str, style: &Style) -> Option<(f32, f32)> {
+        let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
+        match tag {
+            "rect" => Some(match (l("rx", 0), l("ry", 1)) {
+                (Some(x), Some(y)) => (x, y),
+                (Some(x), None) => (x, x),
+                (None, Some(y)) => (y, y),
+                (None, None) => (0.0, 0.0),
+            }),
+            "circle" => l("r", 2).map(|r| (r, r)),
+            "ellipse" => Some((l("rx", 0)?, l("ry", 1)?)),
+            _ => None,
+        }
+    }
+
     pub fn geometry(&self, id: NodeId, tag: &str, style: &Style) -> Option<Path> {
         let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         match tag {
             "rect" => {
                 let (w, h) = (l("width", 0)?, l("height", 1)?);
-                let (rx, ry) = match (l("rx", 0), l("ry", 1)) {
-                    (Some(x), Some(y)) => (x, y),
-                    (Some(x), None) => (x, x),
-                    (None, Some(y)) => (y, y),
-                    (None, None) => (0.0, 0.0),
-                };
+                let (rx, ry) = self.radii(id, tag, style)?;
                 path::rect(
                     l("x", 0).unwrap_or(0.0),
                     l("y", 1).unwrap_or(0.0),
@@ -784,13 +823,8 @@ impl<'a> Renderer<'a> {
                     ry,
                 )
             }
-            "circle" => {
-                let r = l("r", 2)?;
-                (r > 0.0).then_some(())?;
-                path::ellipse(l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0), r, r)
-            }
-            "ellipse" => {
-                let (rx, ry) = (l("rx", 0)?, l("ry", 1)?);
+            "circle" | "ellipse" => {
+                let (rx, ry) = self.radii(id, tag, style)?;
                 (rx > 0.0 && ry > 0.0).then_some(())?;
                 path::ellipse(l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0), rx, ry)
             }
@@ -1462,7 +1496,7 @@ fn dash_cost(p: &Path, dash: &[f32]) -> u64 {
     } else {
         dashes as u64
     };
-    count.saturating_add(dashes)
+    count.saturating_add(dashes).saturating_mul(DASH_WORK)
 }
 
 fn fraction(s: &str) -> Option<f32> {

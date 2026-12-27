@@ -372,7 +372,7 @@ A `gAMA` within 5 % of 1/2.2 without `cHRM` counts as sRGB, as in Chromium.
 A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not applied and adds `unsupported-element` with `img[color-profile]`.
 A GIF's profile has no effect in Chromium either.
 An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
-Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, its layer and blur work, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
+Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, its layer and blur work, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 The renderer checks the available bytes before allocating a layer, clip, mask, coverage bitmap, blur line buffer or embedded image payload.
 It draws hairline segments one at a time.
@@ -593,6 +593,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A fill closes each open subpath.
   A crispEdges fill covers a device pixel fully when the antialiased coverage reaches half and leaves it empty otherwise.
   A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels, scaled by the stroke width.
+  With `pathLength`, each dash, each gap and the offset are longer by the length of the shape divided by its value.
+  The length is that of Skia's contour measure: a curve splits in half until its control points are at most 0.5 units from the chord, and circles, ellipses and rounded corners are conics.
+  A `pathLength` of 0 or with an invalid value gives a line without gaps, and a negative one has no effect.
+  `a_dash_pattern_counts_in_the_path_length_of_the_author` checks 11 shapes and 4 values.
   A filter with a lone `feGaussianBlur` uses the triple box blur of Filter Effects for a device σ of 2 or more and a Gaussian kernel below.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.

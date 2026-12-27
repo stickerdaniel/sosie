@@ -1072,7 +1072,7 @@ const REGISTRY: &[Entry] = &[
         ("id", Value::Text),
         ("aria-label", Value::Text),
     ]),
-    Entry::new("kbd", Drawn, KEY_PARENTS),
+    Entry::new("kbd", Drawn, KEY_PARENTS).attrs(&[TEXT_ALIGN]),
     Entry::new("math-renderer.js-inline-math", UNSUPPORTED, &["p"]).attrs(&[
         ("data-run-id", Value::Text),
         ("style", Value::Style(&[("display", &["inline-block"])])),

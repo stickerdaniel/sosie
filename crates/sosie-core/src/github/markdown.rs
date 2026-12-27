@@ -1725,7 +1725,7 @@ impl<'a> Engine<'a> {
     fn text_align(&self, id: NodeId) -> Option<Align> {
         self.tree
             .name(id)
-            .filter(|&n| n == "p" || n == "div" || HEADING_TAGS.contains(&n))?;
+            .filter(|n| ["p", "div", "kbd"].contains(n) || HEADING_TAGS.contains(n))?;
         match self.tree.attr(id, "align")?.to_ascii_lowercase().as_str() {
             "left" => Some(Align::Left),
             "center" | "middle" => Some(Align::Center),
@@ -4502,6 +4502,7 @@ impl<'a> Engine<'a> {
             decorations: Decorations::default(),
             offset: Offset::default(),
             avail: (ctx.avail - 2.0 * self.key_inset()).max(0.0),
+            align: self.text_align(id).unwrap_or(ctx.align),
             ..ctx.clone()
         };
         let mut label = Para::default();
@@ -4509,9 +4510,10 @@ impl<'a> Engine<'a> {
         let Ok((least, width)) = self.para_widths(&label, &inside) else {
             return false;
         };
-        let Ok(natural) = self.lay(&label, &inside, width, OverflowWrap::Normal) else {
+        let Ok(mut natural) = self.lay(&label, &inside, width, OverflowWrap::Normal) else {
             return false;
         };
+        align_lines(&mut natural, inside.align, width);
         self.record(id, Dispatch::Drawn);
         para.keys.push(Key {
             at: para.inlines.len(),
@@ -4550,7 +4552,8 @@ impl<'a> Engine<'a> {
         if *width <= room {
             return Ok((Cow::Borrowed(natural), *width));
         }
-        let laid = self.lay(&key.para, &key.ctx, room, wrap)?;
+        let mut laid = self.lay(&key.para, &key.ctx, room, wrap)?;
+        align_lines(&mut laid, key.ctx.align, room);
         Ok((Cow::Owned(laid), room))
     }
 

@@ -2773,6 +2773,11 @@ fn keys_sit_where_github_draws_them() {
 }
 
 #[test]
+fn the_text_of_a_key_is_aligned_like_on_github() {
+    sits_where_github_draws_it("key-align");
+}
+
+#[test]
 fn a_key_in_bold_text_keeps_its_regular_weight() {
     let fonts = all_fonts();
     let faces = |html: &str| -> BTreeSet<FaceId> {

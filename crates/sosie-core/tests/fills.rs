@@ -1,5 +1,10 @@
+mod common;
+
+use common::{all_fonts, hex, json};
+use serde::Deserialize;
 use sosie_core::display::{Item, Radii, Rect, Shape};
-use sosie_core::{rasterize, DisplayList, Fonts, Limits, Rgba};
+use sosie_core::github::{render_markdown, Options, Surface};
+use sosie_core::{rasterize, DisplayList, Fonts, Limits, Rgba, Theme};
 
 const WIDTH: u32 = 12;
 const HEIGHT: u32 = 6;
@@ -18,9 +23,12 @@ fn shared(start: f32, length: f32, pixel: u32) -> f32 {
 }
 
 fn over(under: Rgba, color: Rgba, coverage: f32) -> Rgba {
-    let covered = (coverage * 255.0).round();
-    let alpha = (covered * f32::from(color.a) / 255.0).round() / 255.0;
-    let mix = |c: u8, d: u8| (f32::from(c) * alpha + f32::from(d) * (1.0 - alpha)).round() as u8;
+    let share = (coverage * 255.0).round() as u32 + 1;
+    let alpha = u32::from(color.a);
+    let mix = |c: u8, d: u8| {
+        let source = (u32::from(c) * alpha + 127) / 255 * share / 256;
+        (source + u32::from(d) * (256 - alpha * share / 256) / 256) as u8
+    };
     rgba(
         mix(color.r, under.r),
         mix(color.g, under.g),
@@ -57,6 +65,60 @@ fn a_fill_covers_the_part_of_its_shape_inside_the_clip() {
                     over(under, color, covered(r))
                 });
             assert_eq!(drawn.pixel(x, y), Some(expected), "at {x},{y}");
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct CodeColors {
+    cases: Vec<CodeCase>,
+}
+
+#[derive(Deserialize)]
+struct CodeCase {
+    page: String,
+    theme: String,
+    width: f32,
+    html: String,
+    codes: Vec<CodeColor>,
+}
+
+#[derive(Deserialize)]
+struct CodeColor {
+    area: [u32; 4],
+    color: String,
+}
+
+#[test]
+fn inline_code_has_the_colors_of_github() {
+    let fonts = all_fonts();
+    let fixture: CodeColors = json("tests/fixtures/github/code-colors.json");
+    for case in &fixture.cases {
+        let theme = match case.theme.as_str() {
+            "light" => Theme::Light,
+            _ => Theme::Dark,
+        };
+        let opts = Options {
+            surface: match case.page.as_str() {
+                "file" => Surface::File,
+                _ => Surface::Issue,
+            },
+            ..Options::new(case.width, theme)
+        };
+        let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+        let drawn = rasterize(&fonts, &out.list, 2.0, &Limits::default()).unwrap();
+        for code in &case.codes {
+            let [left, top, w, h] = code.area;
+            for (x, y) in (top..top + h).flat_map(|y| (left..left + w).map(move |x| (x, y))) {
+                assert_eq!(
+                    drawn.pixel(x, y),
+                    Some(hex(&code.color)),
+                    "{} {} at {x},{y}: {}",
+                    case.page,
+                    case.theme,
+                    case.html
+                );
+            }
         }
     }
 }

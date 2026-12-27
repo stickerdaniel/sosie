@@ -224,19 +224,41 @@ impl Clip {
             && ys.any(|y| {
                 xs.clone().any(|x| {
                     let raw = b.data[(y * i64::from(b.w) + x) as usize];
-                    coverage_alpha(raw, color.a, Some(lut)) != 0
+                    glyph_alpha(raw, color.a, lut) != 0
                 })
             })
     }
 }
 
-fn coverage_alpha(raw: u8, alpha: u8, lut: Option<&[u8; 256]>) -> u32 {
-    let cv = lut.map_or(raw, |t| t[raw as usize]);
-    (u32::from(alpha) * u32::from(cv) + 127) / 255
+fn glyph_alpha(raw: u8, alpha: u8, lut: &[u8; 256]) -> u32 {
+    (u32::from(alpha) * u32::from(lut[raw as usize]) + 127) / 255
 }
 
 fn blend(source: u8, under: u8, alpha: u32) -> u8 {
     ((u32::from(source) * alpha + u32::from(under) * (255 - alpha) + 127) / 255) as u8
+}
+
+struct FillInk {
+    source: [u32; 3],
+    under: u32,
+}
+
+impl FillInk {
+    fn new(color: Rgba, coverage: u8) -> FillInk {
+        let alpha = u32::from(color.a);
+        let share = u32::from(coverage) + 1;
+        FillInk {
+            source: [color.r, color.g, color.b]
+                .map(|v| ((u32::from(v) * alpha + 127) / 255 * share) >> 8),
+            under: 256 - ((alpha * share) >> 8),
+        }
+    }
+
+    fn over(&self, pixel: &mut [u8; 4]) {
+        for (d, s) in pixel.iter_mut().zip(self.source) {
+            *d = (s + ((u32::from(*d) * self.under) >> 8)) as u8;
+        }
+    }
 }
 
 fn positioned_glyph(
@@ -590,16 +612,14 @@ impl Renderer<'_> {
                 return;
             }
             let row = (top + y) as usize * width;
-            let a = coverage_alpha(raw, color.a, None);
             let run = &mut pixels[row + (left + from) as usize..row + (left + to) as usize];
-            if a == 255 {
+            if raw == 255 && color.a == 255 {
                 run.fill([color.r, color.g, color.b, 255]);
                 return;
             }
+            let ink = FillInk::new(color, raw);
             for px in run {
-                for (d, s) in px.iter_mut().zip([color.r, color.g, color.b]) {
-                    *d = blend(s, *d, a);
-                }
+                ink.over(px);
             }
         });
     }
@@ -629,7 +649,12 @@ impl Renderer<'_> {
             let b = share(r.left + x, r.top + y, b);
             *a = ((*a as u32 * b as u32 + 127) / 255) as u8;
         }
-        self.blit(&cov, r.w, r.h, r.left as i64, r.top as i64, color, None);
+        self.blit(
+            &cov,
+            (r.w, r.h),
+            (r.left as i64, r.top as i64),
+            |raw, px| FillInk::new(color, raw).over(px),
+        );
     }
 
     fn glyphs(
@@ -674,35 +699,30 @@ impl Renderer<'_> {
             else {
                 continue;
             };
-            self.blit(&b.data, b.w, b.h, left, top, color, Some(lut));
+            self.blit(&b.data, (b.w, b.h), (left, top), |raw, px| {
+                let a = glyph_alpha(raw, color.a, lut);
+                for (d, s) in px.iter_mut().zip([color.r, color.g, color.b]) {
+                    *d = blend(s, *d, a);
+                }
+            });
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn blit(
         &mut self,
-        cov: &[u8],
-        w: u32,
-        h: u32,
-        left: i64,
-        top: i64,
-        c: Rgba,
-        lut: Option<&[u8; 256]>,
+        coverage: &[u8],
+        (w, h): (u32, u32),
+        (left, top): (i64, i64),
+        ink: impl Fn(u8, &mut [u8; 4]),
     ) {
         let (xs, ys) = self.clip.visible(left, w, top, h);
         let pw = self.pm.width as i64;
+        let (pixels, _) = self.pm.rgba.as_chunks_mut::<4>();
         for y in ys {
-            let py = top + y;
             for x in xs.clone() {
-                let px = left + x;
-                let raw = cov[(y * w as i64 + x) as usize];
-                let a = coverage_alpha(raw, c.a, lut);
-                if a == 0 {
-                    continue;
-                }
-                let i = ((py * pw + px) * 4) as usize;
-                for (k, s) in [c.r, c.g, c.b].into_iter().enumerate() {
-                    self.pm.rgba[i + k] = blend(s, self.pm.rgba[i + k], a);
+                let raw = coverage[(y * i64::from(w) + x) as usize];
+                if raw != 0 {
+                    ink(raw, &mut pixels[((top + y) * pw + left + x) as usize]);
                 }
             }
         }

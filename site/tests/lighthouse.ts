@@ -1,5 +1,7 @@
+import { once } from "node:events";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { connect } from "node:tls";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
 import lighthouse, { desktopConfig, type Result } from "lighthouse";
@@ -29,15 +31,32 @@ async function servedVersion(origin: string): Promise<unknown> {
   return typeof body === "object" && body !== null && "version" in body ? body.version : undefined;
 }
 
-async function expectVersion(origin: string, expected: string, waitMs: number) {
+async function offeredProtocol(origin: string): Promise<string> {
+  const { hostname, port } = new URL(origin);
+  const socket = connect({ host: hostname, port: Number(port) || 443, servername: hostname, ALPNProtocols: ["h2", "http/1.1"] });
+  try {
+    await once(socket, "secureConnect", { signal: AbortSignal.timeout(20_000) });
+    return socket.alpnProtocol || "no protocol";
+  } finally {
+    socket.destroy();
+  }
+}
+
+async function until(read: () => Promise<unknown>, expected: string, failure: (last: unknown) => string, waitMs: number) {
   const deadline = Date.now() + waitMs;
   for (;;) {
-    const served = await servedVersion(origin).catch((error: Error) => error.message);
-    if (served === expected) return;
-    if (Date.now() > deadline) throw new Error(`${origin} serves version ${JSON.stringify(served)}, not ${expected}`);
+    const last = await read().catch((error: NodeJS.ErrnoException) => error.message || error.code);
+    if (last === expected) return;
+    if (Date.now() > deadline) throw new Error(failure(last));
     await new Promise((resolve) => setTimeout(resolve, 5_000));
   }
 }
+
+const expectVersion = (origin: string, expected: string, waitMs: number) =>
+  until(() => servedVersion(origin), expected, (served) => `${origin} serves version ${JSON.stringify(served)}, not ${expected}`, waitMs);
+
+const expectHttp2 = (origin: string, waitMs: number) =>
+  until(() => offeredProtocol(origin), "h2", (offered) => `${origin} offers ${offered} after ${waitMs / 1000} s, not h2`, waitMs);
 
 const failingAudits = (lhr: Result) =>
   CATEGORIES.flatMap((category) =>
@@ -91,7 +110,10 @@ async function main(): Promise<{ markdown: string; description: string; passed: 
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs must be a positive integer");
   const url = new URL("/", values.url).href;
   const expected = values["expect-version"];
-  if (expected !== undefined) await expectVersion(url, expected, 120_000);
+  if (expected !== undefined) {
+    await expectVersion(url, expected, 120_000);
+    await expectHttp2(url, 300_000);
+  }
   const budget = readBudget();
   mkdirSync(values.out, { recursive: true });
 

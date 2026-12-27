@@ -184,11 +184,13 @@ test.describe("redraw", () => {
     await open(page, { now: t.now, frozen: true });
     mock.handle(sequence(t.exchanges));
     image(await submit(page, t), t, LIGHT);
-    const before = { github: mock.requests.length, demo: requested.filter((url) => new URL(url).pathname.startsWith("/demo/")).length };
+    const demo = () => requested.filter((url) => new URL(url).pathname.startsWith("/demo/"));
+    await expect.poll(demo, "the worker, the module and both italic fonts").toHaveLength(4);
+    const before = mock.requests.length;
     const wide: View = { theme: "dark", width: 1011 };
     image(await result(page, await redraw(page, wide)), t, wide);
-    expect(mock.requests).toHaveLength(before.github);
-    expect(requested.filter((url) => new URL(url).pathname.startsWith("/demo/"))).toHaveLength(before.demo);
+    expect(mock.requests).toHaveLength(before);
+    expect(demo()).toHaveLength(4);
   });
 
   test("of two redraws sent together, the first settles superseded and the second shows its view", async ({ page, mock }) => {
@@ -335,7 +337,7 @@ test.describe("italic fonts ahead", () => {
     await expect.poll(async () => (await progress(page, index)).at(-1)).toMatchObject({ stage: "text", pending: [ITALIC] });
     italic.release();
     await result(page, index);
-    expect(hits(mock)).toEqual([urlOf(ITALIC), urlOf(BOLD_ITALIC)].toSorted());
+    await expect.poll(() => hits(mock)).toEqual([urlOf(ITALIC), urlOf(BOLD_ITALIC)].toSorted());
     await drawsItalic(page, index);
   });
 

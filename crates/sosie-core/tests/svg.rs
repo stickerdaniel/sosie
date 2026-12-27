@@ -434,7 +434,11 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r##"<linearGradient id="g" style="transform:rotate(9deg)"><stop/></linearGradient><rect width="9" height="9" fill="url(#g)"/>"##.to_string(), vec!["svg[transform]"]),
         (r#"<path d="M0 9H20" stroke="red" pathLength="1" stroke-dasharray=".5"/>"#.to_string(), vec![]),
         (r#"<g transform="scale(2)" style="transform-origin: calc(50%) 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
-        (r#"<text y="15">word<textPath href="none">word</textPath></text>"#.to_string(), vec!["svg[textPath]"]),
+        (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p">word</textPath></text>"##.to_string(), vec![]),
+        (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" startOffset="1rem">word</textPath></text>"##.to_string(), vec!["svg[startOffset]"]),
+        (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" textLength="9">word</textPath></text>"##.to_string(), vec!["svg[textLength]"]),
+        (r##"<path id="p" d="M0 15H20"/><text textLength="9" lengthAdjust="spacingAndGlyphs"><textPath href="#p">word</textPath></text>"##.to_string(), vec!["svg[lengthAdjust]"]),
+        (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" xml:space="preserve">a  b</textPath></text>"##.to_string(), vec!["svg[xml:space]"]),
         (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
         (r#"<rect width="1rem" height="9"/>"#.to_string(), vec!["svg[width]"]),
         (r#"<rect style="width:calc(9px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
@@ -891,6 +895,94 @@ fn the_letter_after_many_parts_of_a_text_is_where_chromium_has_it() {
             draw(width, group, &split) == draw(width, group, &alone),
             "{width} px, {group} {attrs}"
         );
+    }
+}
+
+#[test]
+fn a_letter_on_a_slope_is_drawn_like_turned_text() {
+    let fonts = all_fonts();
+    let slope = r##"<textPath href="#p">H</textPath>"##;
+    let turned = r#"transform="translate(10 10) rotate(36.869898)""#;
+    let draw = |shape: &str, attrs: &str, body: &str| {
+        let text = format!(r#"<text font-size="30" {attrs}>{body}</text>"#);
+        let shape = shape.replace("TEXT", &text);
+        let svg = format!(
+            r#"<svg width="60" height="60"><defs><path id="p" d="M10 10L90 70"/></defs>{shape}</svg>"#
+        );
+        shot(&fonts, svg.as_bytes(), 2.0, Theme::Light).unwrap()
+    };
+    for shape in [
+        "TEXT",
+        r#"<g fill="none" stroke="red" stroke-width="2">TEXT</g>"#,
+        r#"<g fill="lime" stroke="red">TEXT</g>"#,
+        r#"<g opacity=".5" fill-opacity=".5">TEXT</g>"#,
+        r##"<clipPath id="c">TEXT</clipPath><rect width="60" height="60" clip-path="url(#c)"/>"##,
+    ] {
+        let own = draw(shape, "", slope);
+        let most = |other: &Shot| {
+            own.2
+                .iter()
+                .zip(&other.2)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+        };
+        assert!(most(&draw(shape, turned, "H")) <= Some(1), "{shape}");
+        let empty = draw(shape, "", "");
+        assert!(most(&empty) > Some(60), "{shape}");
+        let outside = r##"<textPath href="#p" startOffset="-30">H</textPath>"##;
+        assert!(draw(shape, r#"transform="translate(20 40)""#, outside).2 == empty.2);
+    }
+}
+
+#[test]
+fn text_after_a_path_has_the_baseline_that_chromium_gives_it() {
+    let fonts = all_fonts();
+    let draw = |body: &str| {
+        let svg = format!(
+            r#"<svg width="60" height="60"><defs><path id="p" d="M10 30H30"/></defs>{body}</svg>"#
+        );
+        shot(&fonts, svg.as_bytes(), 2.0, Theme::Light).unwrap().2
+    };
+    for (attrs, plain) in [
+        ("", ""),
+        (
+            r#"dominant-baseline="hanging""#,
+            r#"dominant-baseline="hanging""#,
+        ),
+        (r#"alignment-baseline="hanging""#, ""),
+    ] {
+        let after =
+            format!(r##"<text><textPath href="#p">H</textPath><tspan {attrs}>x</tspan></text>"##);
+        let apart = format!(r#"<text x="10" y="30">H</text><text x="30" y="30" {plain}>x</text>"#);
+        assert!(draw(&after) == draw(&apart), "{attrs}");
+    }
+}
+
+#[test]
+fn hostile_text_on_a_path_ends_soon() {
+    let fonts = Fonts::new();
+    let texts = |d: &str, start: &str, body: &str, n: usize| {
+        let text = format!(r##"<text><textPath href="#p"{start}>{body}</textPath></text>"##);
+        format!(
+            r#"<svg width="9" height="9"><path id="p" fill="none" d="M0 0{d}"/>{}</svg>"#,
+            text.repeat(n)
+        )
+    };
+    for (svg, refused) in [
+        (texts(&"L9 9L0 0".repeat(12_000), "", "ab", 10_000), true),
+        (texts(&"C9e9 0 0 9e9 9 9".repeat(9_000), "", "ab", 9), true),
+        (
+            texts(&"a9e9 9e9 0 1 1 9 9".repeat(9_000), "", "ab", 9),
+            true,
+        ),
+        (
+            texts("H3e38H-3e38", r#" startOffset="50%""#, "ab", 9),
+            false,
+        ),
+        (texts("H9", "", &"ab".repeat(100_000), 1), false),
+        (texts("", "", "ab", 9), false),
+    ] {
+        assert_eq!(refused_soon(&fonts, &svg), refused, "{}", &svg[..90]);
     }
 }
 

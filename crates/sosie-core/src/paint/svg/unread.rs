@@ -103,7 +103,7 @@ const IDLE: [&str; 10] = [
     "transparent",
     "unset",
 ];
-const LENGTHS: [&str; 19] = [
+const LENGTHS: [&str; 20] = [
     "cx",
     "cy",
     "dx",
@@ -112,6 +112,7 @@ const LENGTHS: [&str; 19] = [
     "r",
     "rx",
     "ry",
+    "startOffset",
     "textLength",
     "width",
     "x",
@@ -195,7 +196,7 @@ impl Sheet<'_> {
             let children = self.tree.children(id).iter();
             let gaps = children.clone().filter_map(|k| texts.get(k)).copied();
             let mut below = gaps.reduce(|a, b| a | b);
-            if matches!(self.tree.name(id), Some("text" | "tspan")) {
+            if matches!(self.tree.name(id), Some("text" | "textPath" | "tspan")) {
                 let own = children.clone().any(|&k| match self.tree.node(k) {
                     Node::Text(t) => t.contains("  ") || t.starts_with([' ', '\n']),
                     _ => false,
@@ -275,7 +276,7 @@ impl Sheet<'_> {
 fn attribute(tag: &str, name: &str, value: &str, gaps: bool) -> Option<&'static str> {
     let text = matches!(tag, "text" | "tspan");
     match name {
-        "textLength" if tag == "tspan" => Some("textLength"),
+        "textLength" if matches!(tag, "textPath" | "tspan") => Some("textLength"),
         "rotate" if text && value.contains(|c: char| ('1'..='9').contains(&c)) => Some("rotate"),
         "space" if value == "preserve" && gaps => Some("xml:space"),
         "systemLanguage" if !value.trim_start().starts_with("en") => Some("systemLanguage"),

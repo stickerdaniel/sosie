@@ -586,7 +586,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Past a limit, it stays blank and adds `missing-media`.
   `a_ratio_only_svg_fills_its_table_cell_like_chromium` checks Chromium's 80.46875 × 32.1875 px under a `Build result` header and 0 × 0 px in an empty column.
   A picture whose snapped box differs from `round(width × dpr)` draws again at the snapped size, so the content scales like Chromium's to the CSS px box.
-  The renderer draws `g`, `a`, `svg`, `switch`, `use`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`, `text`, `tspan` and `image`, with fills, strokes, dashes, linear and radial gradients, patterns, `clipPath`, luminance and alpha `mask`, `opacity`, `transform`, `shape-rendering: crispEdges` and `<style>` rules.
+  The renderer draws `g`, `a`, `svg`, `switch`, `use`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`, `text`, `tspan`, `textPath` and `image`, with fills, strokes, dashes, linear and radial gradients, patterns, `clipPath`, luminance and alpha `mask`, `opacity`, `transform`, `shape-rendering: crispEdges` and `<style>` rules.
   A shape with only a fill or only a stroke has its `opacity` in the color of that fill or stroke.
   In Chromium 141 both forms of a plain color have the same pixels.
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.
@@ -642,6 +642,12 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The width of each part rounds up to 1/64 px at that scale, and its start truncates to 1/64 px at that scale before the transform, as in Blink's `LayoutUnit::FromFloatCeil` and `PhysicalRect::FastAndLossyFromRectF`.
   Letters in one font and size keep their kerning across `dx`, `dy` and, at scale 1, `tspan`, and a `dx` on the first letter moves the anchored text.
   `the_letter_after_many_parts_of_a_text_is_where_chromium_has_it` checks the letter after the parts of 13 texts.
+  A `textPath` in a `text`, or in an `a` directly in it, takes the `path` its `href` names, with the `transform` and `pathLength` of that `path`, and a `startOffset` in lengths or percent of the path.
+  Each letter turns to the direction of the path at the middle of the letter, and a letter with its middle before the start or after the end of the path is not drawn.
+  An arc is a conic there, and chords within 0.5 units of a curve give its length, as in Skia.
+  `x`, `y`, `dx` and `dy` on `textPath` have no effect, and neither has `y` on a `tspan` in it.
+  Text after a `textPath` starts at the end of the path.
+  `a_letter_on_a_path_is_where_chromium_has_it` checks the middle and the angle of a letter in 38 texts.
   `dominant-baseline` and `alignment-baseline` move a text down by a rise in the px of that scale, from the whole ascent A, the whole descent D and the x-height X of the first font of the text: (A − D) / 2 for `central`, X / 2 for `middle`, 4 A / 5 for `hanging`, A / 2 for `mathematical`, A for `text-before-edge` and `before-edge`, and −D for `text-after-edge`, `after-edge` and `ideographic`.
   `middle` and `hanging` round to 1/64 px, `alignment-baseline` wins, and any other value has no effect.
   In a `tspan`, with the rise L of the baseline of its `text`, d of its own `dominant-baseline` and a of its `alignment-baseline` or else its `dominant-baseline`, all in its own font, the text moves by d − L + round(a − d + L), and `auto` counts as L before the rounding and as 0 in it, as measured in 815 texts in Chromium 141.

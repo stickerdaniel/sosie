@@ -287,7 +287,7 @@ impl<'a> Renderer<'a> {
             })
     }
 
-    fn charge(&mut self, id: NodeId) -> Done {
+    pub fn charge(&mut self, id: NodeId) -> Done {
         self.budget.visit()?;
         self.budget.spend(self.svg.weight(id))
     }
@@ -444,7 +444,7 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn own_transform(
+    pub fn own_transform(
         &mut self,
         id: NodeId,
         style: &Style,
@@ -789,6 +789,15 @@ impl<'a> Renderer<'a> {
         Ok(source.map(|source| (source, 0)))
     }
 
+    pub fn path_length(&self, id: NodeId) -> Option<f32> {
+        let own = self.attr(id, "pathLength").map(style::numbers)?;
+        let own = match own.as_deref() {
+            Some([own]) => *own,
+            _ => 0.0,
+        };
+        Some(own).filter(|own| *own >= 0.0)
+    }
+
     fn dash_scale(
         &mut self,
         id: NodeId,
@@ -799,12 +808,7 @@ impl<'a> Renderer<'a> {
         if style.dash.is_empty() || style.stroke == Paint::None {
             return Ok(None);
         }
-        let own = self.attr(id, "pathLength").map(style::numbers);
-        let own = own.map(|own| match own.as_deref() {
-            Some([own]) => *own,
-            _ => 0.0,
-        });
-        let Some(own) = own.filter(|&own| own >= 0.0) else {
+        let Some(own) = self.path_length(id) else {
             return Ok(None);
         };
         let radii = self.radii(id, tag, style).unwrap_or_default();
@@ -1194,7 +1198,7 @@ impl<'a> Renderer<'a> {
         }))
     }
 
-    fn style_above(&mut self, id: NodeId) -> Result<Style, ImageError> {
+    pub fn style_above(&mut self, id: NodeId) -> Result<Style, ImageError> {
         let svg = self.svg;
         let mut above = vec![id];
         while let Some(parent) = svg.tree.parent(above[above.len() - 1]) {

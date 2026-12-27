@@ -23,6 +23,10 @@ impl Off {
     pub fn ratio(self) -> f64 {
         self.gate as f64 / self.pixels.max(1) as f64
     }
+
+    pub fn strict_ratio(self) -> f64 {
+        self.strict as f64 / self.pixels.max(1) as f64
+    }
 }
 
 pub fn count_off(ours: &[u8], theirs: &[u8], mask: &[bool], tolerance: u8) -> (u64, u64) {
@@ -43,6 +47,7 @@ pub fn count_off(ours: &[u8], theirs: &[u8], mask: &[bool], tolerance: u8) -> (u
 
 struct Pool {
     limit: f64,
+    captures: usize,
     off: Off,
     worst: (f64, String),
 }
@@ -62,9 +67,11 @@ impl Pools {
             .1;
         let pool = self.pools.entry(pool.to_string()).or_insert(Pool {
             limit,
+            captures: 0,
             off: Off::default(),
             worst: (0.0, String::new()),
         });
+        pool.captures += 1;
         pool.off.gate += off.gate;
         pool.off.strict += off.strict;
         pool.off.pixels += off.pixels;
@@ -85,11 +92,14 @@ impl Pools {
     pub fn report(&self, name: &str, more: Value) {
         let captures: BTreeMap<_, _> = self.captures.iter().cloned().collect();
         super::write_report(name, &json!({ "captures": captures, "more": more }));
-        for (name, Pool { limit, off, worst }) in &self.pools {
+        for (name, pool) in &self.pools {
+            let Pool {
+                limit, off, worst, ..
+            } = pool;
             println!(
                 "{name:44} gate {:.4} % strict {:.4} % worst {:.4} % ({}) limit {:.4} %",
                 100.0 * off.ratio(),
-                100.0 * off.strict as f64 / off.pixels.max(1) as f64,
+                100.0 * off.strict_ratio(),
                 100.0 * worst.0,
                 worst.1,
                 100.0 * limit
@@ -100,6 +110,23 @@ impl Pools {
         for (capture, ratio) in sorted.iter().take(20) {
             println!("  {capture}: {:.4} %", 100.0 * ratio);
         }
+    }
+
+    pub fn table(&self) -> Vec<String> {
+        self.pools
+            .iter()
+            .map(|(name, pool)| {
+                format!(
+                    "| {} | {} | {:.4} / {:.4} % | {:.4} % ({}) |",
+                    name.rsplit('/').next().unwrap_or(name),
+                    pool.captures,
+                    100.0 * pool.off.ratio(),
+                    100.0 * pool.off.strict_ratio(),
+                    100.0 * pool.worst.0,
+                    pool.worst.1
+                )
+            })
+            .collect()
     }
 
     pub fn above(&self) -> Vec<String> {

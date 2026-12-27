@@ -3385,6 +3385,30 @@ fn a_strike_line_keeps_its_color_over_a_link() {
 }
 
 #[test]
+fn an_a_without_href_is_underlined_in_the_color_around_it() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let items = |body: &str| render_markdown(&fonts, body, &opts).unwrap().list.items;
+    let accent = Rgba::hex(0x0969da);
+    for (around, open, close) in [
+        (Rgba::hex(0x1f2328), "<h3>", "</h3>"),
+        (Rgba::hex(0x59636e), "<blockquote><p>", "</p></blockquote>"),
+    ] {
+        let mut link = items(&format!(r#"{open}<a href="/license">License</a>{close}"#));
+        for item in &mut link {
+            match item {
+                Item::Glyphs { color, .. } | Item::Fill { color, .. } if *color == accent => {
+                    *color = around;
+                }
+                _ => {}
+            }
+        }
+        let name = items(&format!(r#"{open}<a name="license">License</a>{close}"#));
+        assert_eq!(name, link, "{open}");
+    }
+}
+
+#[test]
 fn del_adds_its_own_strike_line_on_inline_code() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);

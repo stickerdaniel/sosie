@@ -1,5 +1,6 @@
 use super::profile::{Chunks, Pixels, Profile};
 use super::rows::{collect, packed, Halved, Rows, Scaled, Whole};
+use super::sampler::{blend, blend_level, level_taps, taps};
 use crate::limits::{LimitError, Limits};
 use std::fmt;
 use std::io::Cursor;
@@ -532,19 +533,33 @@ fn premultiply(rgba: &mut [u8]) {
     }
 }
 
-pub(crate) fn mip_size(mut size: (u32, u32), target: (u32, u32)) -> (u32, u32) {
-    while size.0 / 2 >= target.0.max(1) && size.1 / 2 >= target.1.max(1) {
-        size = (size.0 / 2, size.1 / 2);
-    }
-    size
+pub(crate) fn mip_size(size: (u32, u32), target: (u32, u32)) -> (u32, u32) {
+    (1..u32::BITS)
+        .map(|level| (size.0.div_ceil(1 << level), size.1.div_ceil(1 << level)))
+        .take_while(|&(w, h)| w >= target.0 && h >= target.1)
+        .last()
+        .unwrap_or(size)
 }
 
-pub fn mip(mut bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
-    let size = mip_size((bitmap.width, bitmap.height), (width, height));
-    while bitmap.width > size.0 {
-        bitmap = half(&bitmap);
+pub fn mip(bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
+    let level = mip_size((bitmap.width, bitmap.height), (width, height));
+    if level == (bitmap.width, bitmap.height) {
+        return bitmap;
     }
-    bitmap
+    collect(reduced(Box::new(Whole::new(&bitmap)), level)).unwrap_or_default()
+}
+
+fn reduced<'a>(mut rows: Box<dyn Rows + 'a>, level: (u32, u32)) -> Box<dyn Rows + 'a> {
+    let area = |(w, h): (u32, u32)| u64::from(w) * u64::from(h);
+    let ratio = area(rows.size()) / area(level).max(1);
+    for _ in 0..ratio.max(1).ilog2() / 2 {
+        rows = Box::new(Halved::new(rows));
+    }
+    if rows.size() == level {
+        return rows;
+    }
+    let taps = level_taps(rows.size(), level);
+    Box::new(Scaled::new(rows, taps, blend_level))
 }
 
 pub(super) fn half(bitmap: &Bitmap) -> Bitmap {
@@ -560,20 +575,19 @@ pub(crate) fn decode_scaled(
     let media = limits.media();
     media.image_bytes(bytes.len())?;
     let whole;
-    let mut rows: Box<dyn Rows + '_> = match png_rows(bytes, &media)? {
+    let rows: Box<dyn Rows + '_> = match png_rows(bytes, &media)? {
         Some(rows) => Box::new(rows),
         None => {
             whole = decode_media(bytes, limits)?;
             Box::new(Whole::new(&whole))
         }
     };
-    while rows.size().0 > level.0 {
-        rows = Box::new(Halved::new(rows));
-    }
+    let rows = reduced(rows, level);
     if size == level {
         return collect(rows);
     }
-    packed(Scaled::new(rows, size))
+    let taps = taps(level, size);
+    packed(Scaled::new(rows, taps, blend))
 }
 
 pub(crate) fn sample(bitmap: &Bitmap, x: f32, y: f32) -> [u32; 4] {
@@ -624,6 +638,41 @@ mod tests {
         assert_eq!(sizes(4000, 4000, 1520, 1520), (2000, 2000));
         assert_eq!(sizes(4000, 4000, 900, 900), (1000, 1000));
         assert_eq!(sizes(1200, 240, 908, 182), (1200, 240));
+        assert_eq!(sizes(75, 75, 28, 28), (38, 38));
+        assert_eq!(sizes(75, 75, 38, 38), (38, 38));
+        assert_eq!(sizes(75, 75, 39, 39), (75, 75));
+        assert_eq!(sizes(900, 3, 100, 1), (113, 1));
+        assert_eq!(sizes(3, 3, 1, 1), (1, 1));
+        assert_eq!(sizes(3, 3, 0, 0), (1, 1));
+    }
+
+    #[test]
+    fn a_level_of_an_odd_image_has_the_pixels_of_chromium() {
+        for ([w, h, across, down], captured) in [
+            (
+                [5, 5, 3, 3],
+                &[55, 148, 100, 82, 176, 185, 194, 118, 128][..],
+            ),
+            ([9, 7, 3, 2], &[112, 128, 130, 97, 89, 107]),
+            ([13, 1, 2, 1], &[99, 105]),
+            ([1, 11, 1, 3], &[76, 29, 67]),
+            ([6, 5, 3, 3], &[73, 117, 161, 66, 128, 190, 186, 138, 90]),
+            ([21, 3, 3, 1], &[118, 113, 118]),
+        ] {
+            let gray = |x: u32, y: u32| ((x * 97 + y * 57 + x * y * 31) % 256) as u8;
+            let source = Bitmap {
+                width: w,
+                height: h,
+                premultiplied: (0..h)
+                    .flat_map(|y| (0..w).map(move |x| gray(x, y)))
+                    .flat_map(|g| [g, g, g, 255])
+                    .collect(),
+            };
+            let m = mip(source, across, down);
+            assert_eq!((m.width, m.height), (across, down));
+            let drawn: Vec<u8> = m.premultiplied.iter().step_by(4).copied().collect();
+            assert_eq!(drawn, captured, "{w} x {h}");
+        }
     }
 
     #[test]
@@ -650,7 +699,7 @@ mod tests {
 
     #[test]
     fn an_odd_side_halves_with_weights_one_two_one() {
-        let m = mip(flat(3, 2, |x| [[0, 40, 0][x as usize], 0, 0, 255]), 1, 1);
+        let m = half(&flat(3, 2, |x| [[0, 40, 0][x as usize], 0, 0, 255]));
         assert_eq!((m.width, m.height), (1, 1));
         assert_eq!(m.premultiplied, [20, 0, 0, 255]);
         let even = mip(

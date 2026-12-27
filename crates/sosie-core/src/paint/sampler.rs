@@ -5,7 +5,18 @@ pub(super) struct Tap {
     pub pixel: u32,
     pub near: u32,
     pub far: u32,
-    sixteenths: u32,
+    weight: u32,
+}
+
+fn tap(pixel: u32, at: i64, texels: u32, bits: u32) -> Tap {
+    let at = at - (1 << 15);
+    let texel = |i: i64| i.clamp(0, i64::from(texels) - 1) as u32;
+    Tap {
+        pixel,
+        near: texel(at >> 16),
+        far: texel((at >> 16) + 1),
+        weight: ((at & 0xffff) >> (16 - bits)) as u32,
+    }
 }
 
 pub(super) struct Axis {
@@ -34,17 +45,6 @@ impl Axis {
         (f64::from(texel) * unit).floor() as i64
     }
 
-    fn tap(&self, pixel: u32, at: i64) -> Tap {
-        let at = at - (1 << 15);
-        let texel = |i: i64| i.clamp(0, i64::from(self.texels) - 1) as u32;
-        Tap {
-            pixel,
-            near: texel(at >> 16),
-            far: texel((at >> 16) + 1),
-            sixteenths: ((at >> 12) & 15) as u32,
-        }
-    }
-
     pub fn across(&self, count: u32) -> Vec<Tap> {
         const UNIT: f64 = (1u64 << 32) as f64;
         let step = (f64::from(self.each) * UNIT).floor() as i64;
@@ -52,14 +52,14 @@ impl Axis {
         let first = pixels.peek().map_or(0, |&p| self.at(p, UNIT));
         pixels
             .zip(0..)
-            .map(|(p, k)| self.tap(p, (first + k * step) >> 16))
+            .map(|(p, k)| tap(p, (first + k * step) >> 16, self.texels, 4))
             .collect()
     }
 
     pub fn down(&self, count: u32) -> Vec<Tap> {
         const UNIT: f64 = (1u64 << 16) as f64;
         self.pixels(count)
-            .map(|p| self.tap(p, self.at(p, UNIT)))
+            .map(|p| tap(p, self.at(p, UNIT), self.texels, 4))
             .collect()
     }
 }
@@ -75,8 +75,19 @@ pub(super) fn taps(texels: (u32, u32), (width, height): (u32, u32)) -> (Vec<Tap>
     )
 }
 
+pub(super) fn level_taps(texels: (u32, u32), size: (u32, u32)) -> (Vec<Tap>, Vec<Tap>) {
+    let axis = |size: u32, texels: u32| {
+        let at = |pixel: u32| {
+            let halves = (2 * i64::from(pixel) + 1) * i64::from(texels);
+            ((halves << 16) + i64::from(size)) / (2 * i64::from(size))
+        };
+        (0..size).map(|p| tap(p, at(p), texels, 16)).collect()
+    };
+    (axis(size.0, texels.0), axis(size.1, texels.1))
+}
+
 pub(super) fn mix(bitmap: &Bitmap, x: Tap, y: Tap) -> [u8; 4] {
-    if x.sixteenths == 0 && y.sixteenths == 0 {
+    if x.weight == 0 && y.weight == 0 {
         return bitmap.texel(x.near, y.near);
     }
     let four = [
@@ -88,13 +99,8 @@ pub(super) fn mix(bitmap: &Bitmap, x: Tap, y: Tap) -> [u8; 4] {
     blend(four.map(|(x, y)| bitmap.texel(x, y)), x, y)
 }
 
-pub(super) fn mix_rows(near: &[[u8; 4]], far: &[[u8; 4]], x: Tap, y: Tap) -> [u8; 4] {
-    let (left, right) = (x.near as usize, x.far as usize);
-    blend([near[left], near[right], far[left], far[right]], x, y)
-}
-
-fn blend(four: [[u8; 4]; 4], x: Tap, y: Tap) -> [u8; 4] {
-    let (right, below) = (x.sixteenths, y.sixteenths);
+pub(super) fn blend(four: [[u8; 4]; 4], x: Tap, y: Tap) -> [u8; 4] {
+    let (right, below) = (x.weight, y.weight);
     let (left, above) = (16 - right, 16 - below);
     let weights = [left * above, right * above, left * below, right * below];
     std::array::from_fn(|k| {
@@ -104,5 +110,17 @@ fn blend(four: [[u8; 4]; 4], x: Tap, y: Tap) -> [u8; 4] {
             .map(|(t, w)| u32::from(t[k]) * w)
             .sum();
         (sum >> 8) as u8
+    })
+}
+
+pub(super) fn blend_level([a, b, c, d]: [[u8; 4]; 4], x: Tap, y: Tap) -> [u8; 4] {
+    let part = |tap: Tap, of: i32| ((tap.weight as i32 - (1 << 15)) * of + (1 << 14)) >> 15;
+    let across = |left: u8, right: u8| {
+        let (left, right) = (i32::from(left), i32::from(right));
+        (part(x, (right - left) << 7) + ((right + left) << 7) + 1) >> 1
+    };
+    std::array::from_fn(|k| {
+        let (above, below) = (across(a[k], b[k]), across(c[k], d[k]));
+        ((part(y, below - above) + below + above + 128) >> 8) as u8
     })
 }

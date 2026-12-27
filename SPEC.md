@@ -592,14 +592,19 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.
   On the outer `svg`, a gradient or a `pattern`, a CSS `transform` has no effect and adds `svg[transform]`.
   `an_element_with_a_css_transform_is_where_chromium_has_it` checks shapes, groups, `use` and `clipPath`.
-  An image with `@keyframes` shows the moment 8.5 s after its start, and an SVG in an `image` its first, as in Chromium 141.
-  The properties are `opacity`, `fill-opacity`, `stroke-dashoffset`, `font-size`, `fill` and `transform`, with every timing function except `linear()`.
+  An animated image shows the moment 8.5 s after its start, and an SVG in an `image` its first, as in Chromium 141.
+  The properties of `@keyframes` are `opacity`, `fill-opacity`, `stroke-dashoffset`, `font-size`, `fill` and `transform`, with every timing function except `linear()`.
   Rules in `@media (prefers-reduced-motion: no-preference)` apply.
   Without a keyframe at 0 % or 100 %, the animation takes the value of the element, else 1 for `opacity` and `fill-opacity`, 0 for `stroke-dashoffset`, `medium` for `font-size`, black for `fill` and `none` for `transform`.
   The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `var()`, a start value from an element around it, two `transform` lists with different functions, `animation-composition` and `animation-timeline`.
-  An element that is transparent at that moment adds no warning.
-  The tests in `moment.rs` check 80 values of Chromium 141.
-  The animations of one SVG have 524,288 units: one for each byte of a keyframe value that an element uses or sosie reads, 8 for each keyframe and each of its values that sosie reads, 256 for each animated element, 64 for each of its animations and each entry of `animation`, 8 for each function of a `transform` that a later animation starts from, and one for each attribute of an element around it that sosie asks for a value.
+  An `<animate>` changes the `opacity` or the `d` of the element around it, and an `<animateTransform>` of the type `translate` its `transform`.
+  Both have `values`, `dur` and `repeatCount="indefinite"`, and they may have `keyTimes` and times in `begin`.
+  The last time in `begin` before the moment counts, and of two animations of one attribute the one that began last.
+  An `opacity` from `<animate>` wins over CSS rules and `style` and loses to `@keyframes`, and a `transform` in CSS wins over `<animateTransform>`.
+  Every other `<animate>`, `<animateTransform>`, `<animateMotion>` and `<set>` adds `svg[animation]`, such as one with `from`, `calcMode="spline"`, `additive="sum"`, a finite `repeatCount`, an event in `begin`, a negative time beside another one, or two paths with different commands.
+  An element that is transparent at that moment adds no warning, except for an animation of its `opacity`.
+  The tests in `moment.rs` and `timed.rs` check 110 values of Chromium 141.
+  The animations of one SVG have 524,288 units: one for each byte of a keyframe value that an element uses or sosie reads, 8 for each keyframe and each of its values that sosie reads, 256 for each animated element, 256 and one for each byte of `values`, `keyTimes` and `begin` for each `<animate>` and `<animateTransform>`, 64 for each of its animations and each entry of `animation`, 8 for each function of a `transform` that a later animation starts from, and one for each attribute of an element around it that sosie asks for a value.
   Each unit is 64 units of the work budget, and an animation past the limit adds `svg[animation]`.
   A color in `background` or `background-color` of the outer `svg` fills the whole image, also when that `svg` is hidden or has an `opacity`.
   Colors are hex values, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()` with `srgb`, `srgb-linear`, `display-p3` or `rec2020`.
@@ -1097,9 +1102,8 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - README files
 - The frames after the first of an animated GIF
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
-- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `var()`, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, `<animate>`, `<set>` and the CSS animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors other than type, class and id, at-rules, embedded fonts in WOFF 2, emoji, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
+- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `var()`, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors other than type, class and id, at-rules, embedded fonts in WOFF 2, emoji, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
-  `<animate>` and `<set>` add `svg[animation]` only when they show an element that is hidden without them
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)
 - The add-reaction button, which GitHub shows only to signed-in viewers, and the reactions of a review body resolved without a token, with the warning `reactions-unknown`

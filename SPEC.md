@@ -1029,6 +1029,7 @@ On a pull request page it draws review threads with their path, diff rows and li
 - `ul`, `ol` and `li`: bulleted and numbered lists, also nested
 - `ul.contains-task-list`, `ol.contains-task-list`, `li.task-list-item` and `input`: task lists, checked and unchecked, with inline formatting, nested under a task or a plain item, mixed with other items, numbered and loose; issue pages and standalone Markdown draw GitHub's Primer checkbox rows, pull request pages, review threads, whole reviews and the page of a repository file draw Chromium's native checkbox.
   A pull request description also takes GitHub's rules for reorderable task lists: a task item reaches 15 px past both sides of its list with padding 2 px 15 px 2 px 42 px and no gap to the next task item, a plain item starts 24 px right of its list, and its lists have no padding.
+  With two or more task items in the description, each has a floating handle that is 24 px high and starts 2 px below the top of the item, so a description or a table cell that ends with a one-line item is 1 px higher than its list.
   A task item whose text is a permalink to file lines holds the checkbox, then the snippet box: a tight item holds both directly, a loose item puts the checkbox in a paragraph of its own.
   Issue pages draw the snippet, and any text after it, in the task row at the text column; empty paragraphs there let their margins collapse, and content in a nested task row ends 12 px left of the row's right edge
 - `blockquote`: quotes, also nested

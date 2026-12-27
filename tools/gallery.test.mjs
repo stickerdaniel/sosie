@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -39,6 +40,13 @@ test("a light image that shows the other source fails", () => {
     "docs/GALLERY.md: m36-python-390 shows chromium, expected chromium, sosie",
     "docs/GALLERY.md: missing m36-python-390",
   ]);
+});
+
+test("a worktree without the captures gets the command that fetches them", () => {
+  const empty = mkdtempSync(join(tmpdir(), "goldens-"));
+  const run = spawnSync(process.execPath, [join(repo, "tools/gallery.mjs"), "--check", "sosie"], { env: { ...process.env, GOLDENS_DIR: empty }, encoding: "utf8" });
+  assert.equal(run.status, 1);
+  assert.equal(run.stderr, `${empty} lacks page-comment and page-review. Run tools/fetch-goldens.sh, or set GOLDENS_DIR to a folder with the captures.\n`);
 });
 
 const M36 = /<td><a href="gallery\/m36-python-390-light-chromium\.png">[\s\S]*?<\/tr>/;

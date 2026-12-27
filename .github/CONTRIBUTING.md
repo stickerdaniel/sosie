@@ -19,10 +19,7 @@ A pull request sets no flag when an earlier green run of `ci.yml` had the same t
 node --test tools/changes.test.mjs
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-tools/check-forbid-unsafe.sh
-node tools/golden-stamp.mjs --check
-node tools/check-docs.mjs
-node --test tools/check-docs.test.mjs tools/gallery.test.mjs
+tools/check.sh
 tools/fetch-goldens.sh
 cargo test --workspace --release -- --nocapture
 cargo test --workspace --lib --test layout --test limits
@@ -34,6 +31,8 @@ node tools/gallery.mjs --check target/release/sosie
 ```
 
 The tests run on linux-x64 and darwin-arm64. The pixel gate needs the bundle that `tools/fetch-goldens.sh` downloads to `target/goldens`. Without the bundle, the pixel test skips locally and fails in CI.
+
+To check one capture of a review page, name it: `SOSIE_CAPTURE=light-390/r1-one-line cargo test -p sosie-core --test review_page`. A failure prints the name of its capture.
 
 ## WebAssembly
 

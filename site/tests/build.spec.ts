@@ -9,6 +9,7 @@ import { WHEN_TO_USE } from "../src/lib/agents.ts";
 import { OPERATOR } from "../src/lib/legal.ts";
 import { PAGES } from "../src/lib/pages.ts";
 import { defaults, generate, load, registerPacks, verify } from "../scripts/renders.ts";
+import { LOSS } from "../../tools/loss.mjs";
 import { MODULE, PACKED } from "../../tools/site-artifact.mjs";
 import { images, LOCK, SLOTS, slots, topLevel } from "../../tools/slots.mjs";
 import { MIRROR, mirrorTwins } from "../plugins/markdown-mirror.ts";
@@ -433,7 +434,7 @@ test("a generator input with a changed width fails the lock check", async () => 
 });
 
 test("a slot whose fixture is outside the parity suite fails the build", async () => {
-  const fallback = "f07-math-inline";
+  const fallback = LOSS.fixture;
   expect(JSON.parse(readFileSync(join(root, `tests/fixtures/github/markdown/${fallback}.json`), "utf8")).suite).toBe("fallback");
   const outcome = await generateWith((slot) => ({ ...slot, build: "markdown", blocks: [["m55-release-notes", 0], [fallback, 0]] }));
   expect(outcome).toContain(`${fallback}: fixture is not in the parity suite`);
@@ -441,13 +442,13 @@ test("a slot whose fixture is outside the parity suite fails the build", async (
 
 test("a slot whose render loses content fails the build before the lock check", async () => {
   const list = slots(root);
-  const html = JSON.parse(readFileSync(join(root, "tests/fixtures/github/markdown/f07-math-inline.json"), "utf8")).markdownHtml;
+  const html = JSON.parse(readFileSync(join(root, `tests/fixtures/github/markdown/${LOSS.fixture}.json`), "utf8")).markdownHtml;
   list[1] = { ...list[1]!, input: JSON.stringify({ kind: "markdown", body: { html, origin: "markdown-endpoint" } }) };
   const first = images(list).find((image) => image.slot === list[1])!;
   const copy = scratch();
   try {
     await expect(generate({ ...defaults(), list, out: copy })).rejects.toThrow(
-      new Error(`${first.file}: unsupported-element: math-renderer (render) simplifies the render`),
+      new Error(`${first.file}: ${LOSS.code}: ${LOSS.element} (render) simplifies the render`),
     );
   } finally {
     rmSync(copy, { recursive: true, force: true });

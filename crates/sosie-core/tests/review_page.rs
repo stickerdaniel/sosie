@@ -847,11 +847,14 @@ fn review_suite_holds_the_launch_classes_and_enough_captures() {
 
 #[test]
 fn review_pages_within_the_gates() {
+    let only = std::env::var("SOSIE_CAPTURE").ok();
     let Some(dir) = bundle() else {
+        assert!(only.is_none(), "no captures: run tools/fetch-goldens.sh");
         println!("review page gates skipped: no bundle at target/goldens");
         return;
     };
     let dump = std::env::var_os("SOSIE_DUMP").map(PathBuf::from);
+    let mut drawn = 0;
     let fonts = all_fonts();
     let limits = Limits::default();
     let mut pools = Pools::default();
@@ -864,6 +867,18 @@ fn review_pages_within_the_gates() {
     let mut classes = Classes::default();
     for variant in VARIANTS {
         for cap in captures(variant) {
+            let origins = [
+                ("posted", Origin::Posted),
+                ("markdown-endpoint", Origin::MarkdownEndpoint),
+            ]
+            .map(|(origin, dialect)| (format!("{origin}/{variant}/{}", cap.key), origin, dialect))
+            .into_iter()
+            .filter(|(key, ..)| only.as_ref().is_none_or(|only| key.contains(only.as_str())))
+            .collect::<Vec<_>>();
+            if origins.is_empty() {
+                continue;
+            }
+            drawn += origins.len();
             let c = case(&cap);
             let masked: f32 = cap.masks.iter().map(|m| m.rect.w * m.rect.h).sum();
             if masked > MASKED_SHARE * cap.frame.w * cap.frame.h {
@@ -912,11 +927,7 @@ fn review_pages_within_the_gates() {
                     classes.compare(&format!("{variant}/{} suggestion", c.key), row, &ours.html);
                 }
             }
-            for (origin, dialect) in [
-                ("posted", Origin::Posted),
-                ("markdown-endpoint", Origin::MarkdownEndpoint),
-            ] {
-                let key = format!("{origin}/{variant}/{}", c.key);
+            for (key, origin, dialect) in origins {
                 let threads: Vec<Thread<'_>> =
                     c.threads.iter().map(|t| thread(t, dialect)).collect();
                 let opts = Options {
@@ -1186,10 +1197,14 @@ fn review_pages_within_the_gates() {
     for m in &unmatched {
         println!("  no corner {m}");
     }
-    assert!(corners >= MIN_CORNERS, "{corners} word mark corners");
-    assert!(boxes >= MIN_BOXES, "{boxes} rounded boxes");
+    if let Some(only) = &only {
+        assert!(drawn > 0, "no capture has {only:?} in its name");
+    } else {
+        assert!(corners >= MIN_CORNERS, "{corners} word mark corners");
+        assert!(boxes >= MIN_BOXES, "{boxes} rounded boxes");
+        assert!(pr14 >= 2 * MIN_THREADS * VARIANTS.len());
+    }
     assert_eq!(unmatched.len(), 0, "word mark corners without a match");
-    assert!(pr14 >= 2 * MIN_THREADS * VARIANTS.len());
     assert_eq!(
         classes.syntax, classes.rows,
         "rows whose pl-* classes differ from the page"

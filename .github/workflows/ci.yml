@@ -60,8 +60,6 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: forbid(unsafe_code) in every crate
-        run: tools/check-forbid-unsafe.sh
       - name: No C build in sosie-core and sosie-web
         run: |
           cargo tree -p sosie-core --locked -e normal,build --prefix none --format '{p}' > core-tree.txt
@@ -71,16 +69,8 @@ jobs:
             exit 1
           fi
           wc -l core-tree.txt web-tree.txt
-      - name: Golden stamps
-        run: |
-          node tools/golden-stamp.mjs --check
-          node --test tools/golden-stamp.test.mjs
-      - name: Generated GitHub rules
-        run: node tools/oracle/gen-rules.mjs --check
-      - name: Document links
-        run: |
-          node --test tools/check-docs.test.mjs tools/gallery.test.mjs tools/oracle/moved.test.mjs tools/oracle/media.test.mjs tools/oracle/same-capture.test.mjs
-          node tools/check-docs.mjs
+      - name: Unsafe code, golden stamps, GitHub rules and document links
+        run: tools/check.sh
 
   test:
     needs: changes

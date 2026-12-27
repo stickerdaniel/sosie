@@ -2162,6 +2162,11 @@ fn list_references_sit_where_github_draws_them() {
 }
 
 #[test]
+fn a_description_is_as_high_after_a_task_list_as_on_github() {
+    sits_where_github_draws_it("task-list-end");
+}
+
+#[test]
 fn aligned_images_sit_where_github_draws_them() {
     sits_where_github_draws_it("aligned-images");
 }

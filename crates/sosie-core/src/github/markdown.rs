@@ -362,7 +362,7 @@ pub fn render_markdown_with(
     let origin = opts.page_y - lift;
     let mut flow = Flow::new(origin);
     engine.children(Tree::ROOT, &root, 0.0, opts.width, &mut flow, Edges::Root)?;
-    let end = flow.y + flow.margin;
+    let end = (flow.y + flow.margin).max(flow.float_bottom);
     engine.resolve_waiting(end);
     let outcomes = engine.settle();
     for b in &mut engine.geometry.blocks {
@@ -2112,7 +2112,7 @@ impl<'a> Engine<'a> {
             let t = self.resolve(flow);
             self.geometry.blocks[index].rect.y = t;
             flow.y += pt + bt;
-            if ctx.cell.is_some() && self.task_handles && self.is_task(id) {
+            if self.task_handles && self.is_task(id) {
                 flow.float_bottom = flow
                     .float_bottom
                     .max(flow.y + REORDER_HANDLE_HEIGHT * self.scale);

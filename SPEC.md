@@ -600,7 +600,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A part of a text starts at each text node and at each `x`, `y`, `dx` or `dy`, and with `textLength` and `lengthAdjust="spacing"` at each letter.
   The width of each part rounds up to 1/64 px at that scale, and its start truncates to 1/64 px at that scale before the transform, as in Blink's `LayoutUnit::FromFloatCeil` and `PhysicalRect::FastAndLossyFromRectF`.
   Letters in one font and size keep their kerning across `dx`, `dy` and, at scale 1, `tspan`, and a `dx` on the first letter moves the anchored text.
-  `the_letter_after_many_parts_of_a_text_is_where_chromium_has_it` checks the letter after 40 parts for 12 texts.
+  `the_letter_after_many_parts_of_a_text_is_where_chromium_has_it` checks the letter after the parts of 13 texts.
   For `text-rendering="geometricPrecision"`, the glyph scale on each axis rounds to 1/1024 as in Skia's `sk_relax`.
   Glyph positions keep the original transform.
   Axis-aligned text draws from glyph bitmaps on a whole device pixel baseline, also when the snapped box scales the two axes differently.

@@ -1,5 +1,5 @@
 use super::images::{Bitmap, ImageError};
-use super::sampler::{taps, Tap};
+use super::sampler::Tap;
 
 const CHANNELS: usize = 4;
 
@@ -104,8 +104,9 @@ impl<R: Rows> Rows for Halved<R> {
     }
 }
 
-pub(super) struct Scaled<R> {
+pub(super) struct Scaled<R, B> {
     from: R,
+    blend: B,
     across: Vec<Tap>,
     down: std::vec::IntoIter<Tap>,
     size: (u32, u32),
@@ -114,16 +115,15 @@ pub(super) struct Scaled<R> {
     read: u32,
 }
 
-impl<R: Rows> Scaled<R> {
-    pub fn new(from: R, size: (u32, u32)) -> Scaled<R> {
-        let (width, height) = from.size();
-        let row = vec![0; width as usize * CHANNELS];
-        let (across, down) = taps((width, height), size);
+impl<R: Rows, B> Scaled<R, B> {
+    pub fn new(from: R, (across, down): (Vec<Tap>, Vec<Tap>), blend: B) -> Scaled<R, B> {
+        let row = vec![0; from.size().0 as usize * CHANNELS];
         Scaled {
             from,
+            blend,
+            size: (across.len() as u32, down.len() as u32),
             across,
             down: down.into_iter(),
-            size,
             near: row.clone(),
             far: row,
             read: 0,
@@ -131,7 +131,11 @@ impl<R: Rows> Scaled<R> {
     }
 }
 
-impl<R: Rows> Rows for Scaled<R> {
+impl<R, B> Rows for Scaled<R, B>
+where
+    R: Rows,
+    B: Fn([[u8; CHANNELS]; 4], Tap, Tap) -> [u8; CHANNELS],
+{
     fn size(&self) -> (u32, u32) {
         self.size
     }
@@ -151,13 +155,11 @@ impl<R: Rows> Rows for Scaled<R> {
             &self.near
         };
         let (above, below) = (above.as_chunks().0, self.far.as_chunks().0);
-        for (o, x) in out
-            .as_chunks_mut::<CHANNELS>()
-            .0
-            .iter_mut()
-            .zip(&self.across)
-        {
-            *o = super::sampler::mix_rows(above, below, *x, tap);
+        let out = out.as_chunks_mut::<CHANNELS>().0;
+        for (o, &x) in out.iter_mut().zip(&self.across) {
+            let (left, right) = (x.near as usize, x.far as usize);
+            let four = [above[left], above[right], below[left], below[right]];
+            *o = (self.blend)(four, x, tap);
         }
         Ok(())
     }

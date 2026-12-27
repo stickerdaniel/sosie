@@ -163,6 +163,40 @@ const PANEL_PARENTS: &[&str] = &[
     "h5",
     "h6",
 ];
+const TABLE_PARENTS: &[&str] = &[
+    ROOT,
+    "ul",
+    "ol",
+    "li",
+    "li.task-list-item",
+    "blockquote",
+    "div.markdown-alert",
+    "div",
+    "details",
+    "dd",
+    "dt",
+];
+const PARAGRAPH_PARENTS: &[&str] = &[
+    ROOT,
+    "ul",
+    "ol",
+    "li",
+    "li.task-list-item",
+    "blockquote",
+    "div.markdown-alert",
+    "div",
+    "details",
+    "dd",
+    "dt",
+    "th",
+    "td",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+];
 const TASK_FLOW: &[&str] = &[
     ROOT,
     "li",
@@ -177,6 +211,8 @@ const TASK_FLOW: &[&str] = &[
 const MAIL: &[&str] = &[ROOT, MAIL_REPLY];
 const TASK_LISTS: &[&str] = &["ul.contains-task-list", "ol.contains-task-list"];
 const INLINE: &[&str] = &[
+    ROOT,
+    "blockquote",
     "kbd",
     "p",
     "li",
@@ -216,6 +252,7 @@ const INLINE: &[&str] = &[
 const BREAK: &[&str] = &[
     "kbd",
     ROOT,
+    "blockquote",
     "p",
     "li",
     "li.task-list-item",
@@ -280,11 +317,16 @@ const SPAN_PARENTS: &[&str] = &[
     "sup",
     "a.issue-link",
     REFERENCE,
+    "blockquote",
+    "div",
     "details",
     "dd",
     "dt",
 ];
 const TT_PARENTS: &[&str] = &[
+    ROOT,
+    "blockquote",
+    "div",
     "p",
     "li",
     "li.task-list-item",
@@ -314,6 +356,7 @@ const TT_PARENTS: &[&str] = &[
 ];
 const SCRIPT_PARENTS: &[&str] = &[
     ROOT,
+    "blockquote",
     "p",
     "li",
     "li.task-list-item",
@@ -347,6 +390,7 @@ const SCRIPT_PARENTS: &[&str] = &[
 ];
 const KEY_PARENTS: &[&str] = &[
     ROOT,
+    "blockquote",
     "p",
     "li",
     "li.task-list-item",
@@ -402,6 +446,7 @@ const REL: (&str, Value) = (
 );
 const LINK: &[(&str, Value)] = &[
     ("href", Value::Url),
+    ("name", Value::Text),
     REL,
     ("target", Value::Exact(&["_blank"])),
     ("id", Value::Text),
@@ -481,11 +526,15 @@ const IMAGE: &[(&str, Value)] = &[
 const ANY: &[(&str, Value)] = &[("title", Value::Text)];
 
 const REGISTRY: &[Entry] = &[
-    Entry::new("p", Drawn, PROSE)
-        .attrs(&[BLOCK_DIR, TEXT_ALIGN])
+    Entry::new("p", Drawn, PARAGRAPH_PARENTS)
+        .attrs(&[BLOCK_DIR, TEXT_ALIGN, ("valign", Value::Text)])
         .block(),
     Entry::new("div", Drawn, PROSE)
-        .attrs(&[BLOCK_DIR, TEXT_ALIGN])
+        .attrs(&[
+            BLOCK_DIR,
+            TEXT_ALIGN,
+            ("type", Value::Exact(&["discussions-op-text"])),
+        ])
         .block(),
     Entry::new("p.markdown-alert-title", Drawn, &["div.markdown-alert"])
         .attrs(&[BLOCK_DIR])
@@ -692,7 +741,7 @@ const REGISTRY: &[Entry] = &[
         ])
         .attrs(&[BLOCK_DIR])
         .block(),
-    Entry::new("markdown-accessiblity-table", Drawn, TASK_FLOW).block(),
+    Entry::new("markdown-accessiblity-table", Drawn, TABLE_PARENTS).block(),
     Entry::new("details", Drawn, PANEL_PARENTS)
         .attrs(&[BLOCK_DIR, ("open", Value::Text)])
         .block(),
@@ -734,7 +783,10 @@ const REGISTRY: &[Entry] = &[
             "markdown-accessiblity-table",
         ],
     )
-    .attrs(&[("role", Value::Exact(&["table"]))])
+    .attrs(&[
+        ("role", Value::Exact(&["table"])),
+        ("align", Value::Word(&["center"])),
+    ])
     .block()
     .shape(Shape::Table),
     Entry::new("thead", Drawn, &["table"]).block(),
@@ -863,6 +915,8 @@ const REGISTRY: &[Entry] = &[
         Drawn,
         &[
             "kbd",
+            ROOT,
+            "blockquote",
             "p",
             "li",
             "li.task-list-item",
@@ -896,7 +950,8 @@ const REGISTRY: &[Entry] = &[
             "dt",
         ],
     )
-    .classes(&["notranslate"]),
+    .classes(&["notranslate"])
+    .attrs(&[("dir", Value::Exact(&["ltr"]))]),
     Entry::new(
         "a",
         Drawn,
@@ -907,6 +962,7 @@ const REGISTRY: &[Entry] = &[
             "div.email-fragment",
             "div.email-quoted-reply",
             "div.email-signature-reply",
+            "blockquote",
             "p",
             "li",
             "li.task-list-item",

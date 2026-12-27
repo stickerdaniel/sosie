@@ -563,6 +563,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `middle` counts as `center`, and capital letters count too; `justify` adds `unknown-element`.
   A list marker stays at the start of its item.
   A table narrower than the block moves as a whole, and its cells keep their own alignment.
+  `align="center"` on a `table` centers the table in its block.
+  `align="left"` and `align="right"` on a `table` float it on github.com; sosie draws it in the flow and warns `unknown-element`.
   A plain `div` has no margin, and its text, line breaks and inline elements form lines between its blocks.
   On an issue page the last element of a `div` directly in the body has no bottom margin.
   On an image, `align="center"` is `absmiddle`, and `bottom` and `baseline` change nothing.
@@ -1076,11 +1078,13 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 
 `crates/sosie-core/src/github/markup.rs` holds the markup sosie has reviewed against the fixtures: per selector the classes, attribute values and parents it accepts, and the outcome it records.
 A consumed element is drawn by its parent, such as the octicon of an alert title.
-Metadata that GitHub draws no differently is accepted: `title` on every element, and for its element `rel="noopener noreferrer"` on a link, `lang` on `pre`, the `data-hovercard-type` values `advisory` and `discussion` on a link and `organization` and `copilot` on a mention, `notranslate` and `rel` on the `a.issue-link` that GitHub makes for a custom autolink such as `JAVASCRIPT-36XK`, and the class of the language on `div.highlight`, such as `highlight-source-powershell`.
-`tests/fixtures/github/harmless-markup.json` holds 11 such fragments from github.com, one with a `title` on each element sosie draws and one with a custom autolink in a list and in bold text, each with the same fragment without that metadata.
+Metadata that GitHub draws no differently is accepted: `title` on every element, and for its element `rel="noopener noreferrer"` on a link, `lang` on `pre`, the `data-hovercard-type` values `advisory` and `discussion` on a link and `organization` and `copilot` on a mention, `notranslate` and `rel` on the `a.issue-link` that GitHub makes for a custom autolink such as `JAVASCRIPT-36XK`, the class of the language on `div.highlight`, such as `highlight-source-powershell`, `name` on a link, `type="discussions-op-text"` on `div`, `valign` on `p`, and `dir="ltr"` on `code`.
+`tests/fixtures/github/harmless-markup.json` holds 11 such fragments from github.com, one with a `title` on each element sosie draws, one with a custom autolink in a list and in bold text, and 6 short bodies with an attribute from github.com, each with the same fragment without that metadata.
 In Chromium 141.0.7390.37 on a github.com comment at 800 px, both draw the same pixels in light and dark.
-Every computed style is equal too, except `-webkit-locale` under `lang`.
-`metadata_that_github_draws_no_differently_adds_no_loss_and_no_ink` checks that the metadata adds no `unknown-element` warning and leaves the display list unchanged, and `metadata_outside_the_measured_values_stays_a_loss` checks that `rel="ugc"`, another hovercard type and a class that names no language still add `unknown-element`.
+Every computed style is equal too, except `-webkit-locale` under `lang` and `unicode-bidi` under `dir`.
+`metadata_that_github_draws_no_differently_adds_no_loss_and_no_ink` checks that the metadata adds no `unknown-element` warning and leaves the display list unchanged, and `metadata_outside_the_measured_values_stays_a_loss` checks that `rel="ugc"`, another hovercard type, a class that names no language, another `type` on a `div` and `dir="rtl"` on `code` still add `unknown-element`.
+`tests/fixtures/github/accepted-parents.json` holds 37 texts with an element in a parent that Markdown alone does not give, such as a `p` in a heading or in a `ul`, a table in a `ul`, and bold text or code outside a `p`.
+`accepted_parents_add_no_loss_and_draw_like_github` checks that each has the places it has in Chromium 141 and no loss warning.
 `tests/fixtures/github/code-languages.json` holds the 693 classes that `POST /markdown` gives for the 869 languages of github-linguist/linguist.
 They begin with `highlight-source-`, `highlight-text-`, `highlight-objdump-`, `highlight-go-`, `highlight-file-` or `highlight-config-`, and no stylesheet of github.com has a rule for them.
 `a_code_block_of_every_github_language_has_no_warning` checks each.

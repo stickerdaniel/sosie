@@ -1456,6 +1456,7 @@ fn a_plain_span_gives_only_inline_content_the_parent_around_it() {
             r#"<p><span><span class="issue-keyword">Fixes</span> a bug</span></p>"#,
             vec![],
         ),
+        ("<div><span>a</span> b</div>", vec![]),
         ("<span><p>a</p></span>", vec!["p in span"]),
         (
             r#"<ul class="contains-task-list"><li class="task-list-item"><span><input type="checkbox" class="task-list-item-checkbox" disabled=""></span> a</li></ul>"#,
@@ -1504,6 +1505,15 @@ fn metadata_outside_the_measured_values_stays_a_loss() {
             r#"<p class="highlight-source-js">a</p>"#,
             "p.highlight-source-js",
         ),
+        (
+            r#"<table align="left"><tbody><tr><td>a</td></tr></tbody></table>"#,
+            "table[align]",
+        ),
+        (
+            r#"<p><code dir="rtl" class="notranslate">a</code></p>"#,
+            "code[dir]",
+        ),
+        (r#"<div type="button"><p>a</p></div>"#, "div[type]"),
     ] {
         assert_eq!(unknown(html), [element], "{html}");
     }

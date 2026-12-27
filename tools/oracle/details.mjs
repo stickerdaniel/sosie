@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { clipScrollers, launch, newPage, visit } from "./lib.mjs";
+import { clipScrollers, launch, newPage, steady, visit } from "./lib.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
 const FIXTURE = process.argv[2];
@@ -129,6 +129,7 @@ for (const [surface, url, target] of SURFACES) {
     await page.waitForFunction(place, { ...target, html: null }, { timeout: 60000 });
     await page.waitForTimeout(SETTLE_MS);
     await page.mouse.move(0, 0);
+    await steady(page);
     for (const c of fixture.cases) {
       let read = null;
       let png = null;

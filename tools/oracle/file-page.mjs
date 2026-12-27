@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { launch, newPage, visit } from "./lib.mjs";
+import { launch, newPage, steady, visit } from "./lib.mjs";
 
 const [out] = process.argv.slice(2);
 const PAGE = "https://github.com/stickerdaniel/sosie/blob/main/README.md";
@@ -98,6 +98,7 @@ for (const width of WIDTHS) {
   await page.waitForFunction(place, null, { timeout: 60000 });
   await page.waitForTimeout(SETTLE_MS);
   await page.mouse.move(0, 0);
+  await steady(page);
   for (const [key, html] of cases) {
     await loaded(page, key, html);
     await page.waitForFunction(ready);

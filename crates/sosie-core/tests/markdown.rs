@@ -2559,6 +2559,11 @@ fn columns_with_code_are_as_wide_as_on_github() {
 }
 
 #[test]
+fn a_heading_in_a_list_item_sits_where_github_draws_it() {
+    sits_where_github_draws_it("list-headings");
+}
+
+#[test]
 fn a_heading_with_an_emoji_is_as_high_as_on_github() {
     sits_where_github_draws_it("emoji-headings");
 }

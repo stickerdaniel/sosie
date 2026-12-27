@@ -19,9 +19,9 @@ use crate::paint::{
     ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
-    layout_with_text_nodes, Advances, BoxAlign, BoxLabel, Direction, Inline, InlineBackground,
-    InlineBox, LayoutError, Offset, OverflowWrap, Paragraph, PlacedBox, Segment, TextLayout,
-    TextStyle, WhiteSpace, WordBreak,
+    layout_with_text_nodes, line_ascent, Advances, BoxAlign, BoxLabel, Direction, Inline,
+    InlineBackground, InlineBox, LayoutError, Offset, OverflowWrap, Paragraph, PlacedBox, Segment,
+    TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
@@ -667,6 +667,8 @@ impl Spec {
 }
 
 struct Marker {
+    item: usize,
+    ascent: f32,
     kind: ListKind,
     depth: usize,
     number: i64,
@@ -1312,6 +1314,20 @@ impl<'a> Engine<'a> {
         top
     }
 
+    fn resolve_line(&mut self, flow: &mut Flow, laid: &TextLayout) -> f32 {
+        let baseline = laid.lines.first().map_or(0.0, |l| l.baseline);
+        let lack = |m: &Marker| m.ascent - baseline;
+        let drop = self.markers.iter().map(lack).fold(0.0, f32::max);
+        if let Some(item) = self.markers.last().map(|m| m.item).filter(|_| drop > 0.0) {
+            let top = flow.y + flow.margin;
+            for i in self.waiting.extract_if(.., |i| *i <= item) {
+                self.geometry.blocks[i].rect.y = top;
+            }
+            flow.margin += drop;
+        }
+        self.resolve(flow)
+    }
+
     fn resolve_waiting(&mut self, top: f32) {
         for i in self.waiting.drain(..) {
             self.geometry.blocks[i].rect.y = top;
@@ -1669,6 +1685,8 @@ impl<'a> Engine<'a> {
             spec.margin_bottom = 0.0;
         }
         let marker = (name == "li" && !self.is_task(id)).then(|| Marker {
+            item: self.geometry.blocks.len(),
+            ascent: line_ascent(self.fonts, &self.style(&ctx), self.dpr),
             kind: *parent.lists.last().unwrap_or(&ListKind::Unordered),
             depth: parent.lists.len(),
             number,
@@ -2935,7 +2953,9 @@ impl<'a> Engine<'a> {
         }
         let drop = match row_boxes.first() {
             Some(&(ry, rh, _)) if !self.markers.is_empty() => {
-                top + self.marker_ascent(parent)? - (ry + rh - pad_y - border / 2.0)
+                let raised = |m: &Marker| m.ascent + self.marker_raise(parent, m.size);
+                let ascent = self.markers.iter().map(raised).fold(0.0, f32::max);
+                top + ascent - (ry + rh - pad_y - border / 2.0)
             }
             _ => 0.0,
         };
@@ -3065,34 +3085,6 @@ impl<'a> Engine<'a> {
             rules::TABLE_MARGIN * s
         };
         Ok(())
-    }
-
-    fn marker_ascent(&self, ctx: &Ctx) -> Result<f32, MarkdownError> {
-        let mut ascent = 0.0_f32;
-        for m in &self.markers {
-            let mut c = ctx.clone();
-            c.size = m.size;
-            c.font = Font::Sans;
-            c.weight = 400;
-            c.italic = false;
-            c.ws = WhiteSpace::Pre;
-            let para = Para {
-                inlines: vec![Inline::Text {
-                    text: " ".to_string(),
-                    style: self.style(&c),
-                }],
-                deco: vec![Deco {
-                    decorations: Decorations::default(),
-                    offset: Offset::default(),
-                }],
-                ..Para::default()
-            };
-            let laid = self.lay(&para, &c, UNBOUNDED, OverflowWrap::Normal)?;
-            if let Some(line) = laid.lines.first() {
-                ascent = ascent.max(line.baseline - line.top + self.marker_raise(ctx, m.size));
-            }
-        }
-        Ok(ascent)
     }
 
     fn marker_raise(&self, ctx: &Ctx, size: f32) -> f32 {
@@ -5276,7 +5268,7 @@ impl<'a> Engine<'a> {
             return Ok(());
         }
         align_lines(&mut laid, ctx.align, w);
-        let top = self.resolve(flow);
+        let top = self.resolve_line(flow, &laid);
         self.marker_at(&laid, top, ctx);
         self.paint(&laid, &para, x, top);
         self.record_lines(ctx.block, &laid, x);
@@ -5976,6 +5968,8 @@ impl<'a> Engine<'a> {
         let mut laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
         align_lines(&mut laid, c.align, width);
         self.markers.push(Marker {
+            item: at,
+            ascent: line_ascent(self.fonts, &self.style(&c), self.dpr),
             kind,
             depth: level.depth + 1,
             number,

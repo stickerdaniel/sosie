@@ -1,7 +1,8 @@
 use super::super::shapes::{Conic, KAPPA};
 use super::canvas::Budget;
+use crate::limits::LimitError;
 use crate::paint::ImageError;
-use tiny_skia::{Path, PathBuilder, PathSegment, Point, Rect};
+use tiny_skia::{Path, PathBuilder, PathSegment, Point, Rect, Stroke};
 
 pub(super) fn number_end(s: &[u8]) -> usize {
     let mut i = 0;
@@ -457,6 +458,77 @@ fn cubic_length(
     Ok(left + cubic_length([mid, bcd, cd, d], step / 2.0, error, budget)?)
 }
 
+const PART_WORK: u64 = 1 << 7;
+const FLOAT_STEPS: f32 = (1 << 24) as f32;
+const LONGEST_SIDE: f32 = (1 << 22) as f32;
+const SMALLEST_SHARE: f32 = 1.0 / 4096.0;
+
+pub(super) fn stroke(
+    p: &Path,
+    pen: &Stroke,
+    scale: f32,
+    budget: &mut Budget,
+) -> Result<Option<Path>, ImageError> {
+    let mut at = Point::zero();
+    for segment in p.segments() {
+        let from = at;
+        let mut curve = PathBuilder::new();
+        curve.move_to(from.x, from.y);
+        let rough = match segment {
+            PathSegment::MoveTo(to) | PathSegment::LineTo(to) => {
+                at = to;
+                continue;
+            }
+            PathSegment::Close => continue,
+            PathSegment::QuadTo(a, to) => {
+                at = to;
+                curve.quad_to(a.x, a.y, to.x, to.y);
+                0.0
+            }
+            PathSegment::CubicTo(a, b, to) => {
+                at = to;
+                curve.cubic_to(a.x, a.y, b.x, b.y, to.x, to.y);
+                rough_share([from, a, b, to], pen.width, scale)
+            }
+        };
+        if ((rough * FLOAT_STEPS) as u64).saturating_mul(PART_WORK) > budget.work {
+            return Err(ImageError::Limit(LimitError::SvgWork));
+        }
+        let outline = curve.finish().and_then(|c| c.stroke(pen, scale));
+        let work = outline.map_or(0, |o| o.len() as u64) * PART_WORK;
+        if work > budget.work {
+            budget.work = 0;
+        }
+        budget.spend(work)?;
+    }
+    Ok(p.stroke(pen, scale))
+}
+
+fn rough_share([a, b, c, d]: [Point; 4], width: f32, scale: f32) -> f32 {
+    let sides = [b - a, c - b, d - c];
+    let longest = sides.iter().map(|s| s.length()).fold(0.0, f32::max);
+    if longest == 0.0 {
+        return 0.0;
+    }
+    if longest * scale > LONGEST_SIDE {
+        return 1.0;
+    }
+    slow_share(sides, longest * width * scale / FLOAT_STEPS, 1.0)
+}
+
+fn slow_share([a, b, c]: [Point; 3], limit: f32, share: f32) -> f32 {
+    let gap = |a: f32, b: f32, c: f32| a.min(b).min(c).max(-a.max(b).max(c)).max(0.0);
+    if gap(a.x, b.x, c.x).hypot(gap(a.y, b.y, c.y)) > limit {
+        return 0.0;
+    }
+    if share <= SMALLEST_SHARE || [a, b, c].iter().all(|v| v.length() <= limit) {
+        return share;
+    }
+    let (ab, bc) = (between(a, b, 0.5), between(b, c, 0.5));
+    let mid = between(ab, bc, 0.5);
+    slow_share([a, ab, mid], limit, share / 2.0) + slow_share([mid, bc, c], limit, share / 2.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -472,6 +544,24 @@ mod tests {
         assert_eq!(bounds("m1,1l2-.5.5.5"), [1.0, 0.5, 3.5, 1.0]);
         assert_eq!(bounds("M0 0 10 10"), [0.0, 0.0, 10.0, 10.0]);
         assert_eq!(bounds("M0 0L10 0L10 10 L oops"), [0.0, 0.0, 10.0, 10.0]);
+    }
+
+    #[test]
+    fn a_curve_above_the_budget_leaves_no_work() {
+        let pen = Stroke::default();
+        let curve = parse("M3 1c0 0 0 0 0 0C9 4 6 0 0 8", None).unwrap();
+        let after = |work: u64| {
+            let mut budget = Budget {
+                work,
+                bytes: 0,
+                nodes: 0,
+            };
+            let drawn = stroke(&curve, &pen, 1.0, &mut budget);
+            (drawn.is_ok(), budget.work)
+        };
+        assert_eq!(after(PART_WORK), (false, 0));
+        let (drawn, left) = after(100 * PART_WORK);
+        assert!(drawn && left > 0 && left < 100 * PART_WORK, "{left}");
     }
 
     #[test]

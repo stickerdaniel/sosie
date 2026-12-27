@@ -372,12 +372,15 @@ A `gAMA` within 5 % of 1/2.2 without `cHRM` counts as sRGB, as in Chromium.
 A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not applied and adds `unsupported-element` with `img[color-profile]`.
 A GIF's profile has no effect in Chromium either.
 An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
-Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, its layer and blur work, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
+Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, its layer and blur work, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, 128 units for each part in the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
 The limits of a page body for elements, texts and comments and for copies of open tags hold for an SVG too.
 The renderer checks the available bytes before allocating a layer, clip, mask, coverage bitmap, blur line buffer or embedded image payload.
 It draws hairline segments one at a time.
+It counts the parts of each curve before it draws the outline of the shape.
+A cubic curve with more than 4,194,304 device px between two of its points, or with so wide a stroke that 32-bit floats give no direction for a large share of it, is past the limit without a count.
+A curve with more parts than the budget has left uses all of it.
 Past a limit, the SVG draws as absent.
 Before it rasterizes, the renderer charges the drawn size against the 256 MiB work budget per render.
 The renderer decodes one image at a time, and the light and the dark image share the pixels.

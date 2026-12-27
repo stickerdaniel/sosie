@@ -714,7 +714,7 @@ impl<'a> Renderer<'a> {
                     if let Some(dev) = self.dashed(p, style, ctm).and_then(|d| d.transform(ctm)) {
                         canvas.hairline(&dev, (wx + wy) / 2.0, clip, src.as_ref(), self.budget)?;
                     }
-                } else if let Some(dev) = self.stroke(p, style, ctm) {
+                } else if let Some(dev) = self.stroke(p, style, ctm)? {
                     canvas.fill(
                         &dev,
                         FillRule::Winding,
@@ -780,9 +780,16 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn stroke(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
+    fn stroke(
+        &mut self,
+        p: &Path,
+        style: &Style,
+        ctm: Transform,
+    ) -> Result<Option<Path>, ImageError> {
         let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
-        let dashed = self.dashed(p, style, ctm)?;
+        let Some(dashed) = self.dashed(p, style, ctm) else {
+            return Ok(None);
+        };
         let stroke = Stroke {
             width: style.stroke_width,
             miter_limit: style.miter,
@@ -790,7 +797,8 @@ impl<'a> Renderer<'a> {
             line_join: style.join,
             dash: None,
         };
-        dashed.stroke(&stroke, res)?.transform(ctm)
+        let outline = path::stroke(&dashed, &stroke, res, self.budget)?;
+        Ok(outline.and_then(|o| o.transform(ctm)))
     }
 
     fn radii(&self, id: NodeId, tag: &str, style: &Style) -> Option<(f32, f32)> {

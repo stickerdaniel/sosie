@@ -2,7 +2,7 @@ use super::canvas::{Budget, Canvas, Clip, Region, Solid, Source};
 use super::color::{self, Color};
 use super::filter::Filter;
 use super::style::{self, Paint, Style};
-use super::{path, text, Svg, MAX_IMAGE_DEPTH};
+use super::{path, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
@@ -284,12 +284,7 @@ impl<'a> Renderer<'a> {
             matches!(tree.name(k), Some("animate" | "set"))
                 && tree.attr(k, "attributeName") == Some(prop)
         };
-        let named = |p| {
-            self.svg
-                .value(id, p)
-                .is_some_and(|v| !v.starts_with("none"))
-        };
-        if tree.children(id).iter().any(shows) || named("animation") || named("animation-name") {
+        if tree.children(id).iter().any(shows) {
             self.missing.insert("animation");
         }
     }
@@ -430,8 +425,7 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             self.hidden(id, "visibility");
         }
-        let own = self.attr(id, "transform").filter(|_| id != svg.root);
-        let own = own.map(style::transform).unwrap_or_default();
+        let (own, _) = self.own_transform(id, &style)?;
         let mut ctm = ctm.pre_concat(own);
         let saved = (self.viewport, self.space);
         self.space = self.space.pre_concat(own);
@@ -462,6 +456,66 @@ impl<'a> Renderer<'a> {
         } else {
             zoom
         }
+    }
+
+    fn own_transform(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+    ) -> Result<(Transform, Option<Option<Rect>>), ImageError> {
+        let svg = self.svg;
+        if id == svg.root {
+            return Ok(Default::default());
+        }
+        let css = svg.declared(id, "transform");
+        let css = css.map(|v| transform::css(v).unwrap_or_default());
+        let origin = match svg.declared(id, "transform-origin") {
+            Some(v) => transform::origin(v, false).ok(),
+            None => {
+                let own = self.attr(id, "transform-origin");
+                own.and_then(|v| transform::origin(v, true).ok())
+            }
+        };
+        let attribute = self.attr(id, "transform").map(style::transform);
+        let matrix = |size| match &css {
+            Some(operations) => transform::matrix(operations, size),
+            None => attribute.unwrap_or_default(),
+        };
+        if css.is_none() && attribute.is_none() {
+            return Ok(Default::default());
+        }
+        let filled = svg.declared(id, "transform-box") == Some("fill-box");
+        let mut known = None;
+        let mut area = Rect::from_xywh(0.0, 0.0, self.viewport.0, self.viewport.1);
+        if filled && svg.tree.name(id) == Some("svg") {
+            self.missing.insert("transform-box");
+        } else if filled {
+            let outer = self.space;
+            self.space = outer.pre_concat(matrix((0.0, 0.0)));
+            let b = self.bbox(id, style)?;
+            self.space = outer;
+            known = Some(b);
+            let (x, y) = match svg.tree.name(id) {
+                Some("use") => self.corner(id, style.size),
+                _ => (0.0, 0.0),
+            };
+            area = b.and_then(|b| mapped(b, Transform::from_translate(-x, -y)));
+        }
+        let area = area.or(Rect::from_xywh(0.0, 0.0, 0.0, 0.0));
+        let Some(area) = area else {
+            return Ok((matrix((0.0, 0.0)), known));
+        };
+        let own = matrix((area.width(), area.height()));
+        let own = match origin {
+            None if known.is_none() => own,
+            _ => transform::around(own, transform::point(origin.unwrap_or_default(), area)),
+        };
+        Ok((own, known))
+    }
+
+    fn corner(&self, id: NodeId, size: f32) -> (f32, f32) {
+        let at = |name: &str, axis: u8| self.len(id, name, axis, size).unwrap_or(0.0);
+        (at("x", 0), at("y", 1))
     }
 
     fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Transform, (f32, f32))> {
@@ -628,8 +682,7 @@ impl<'a> Renderer<'a> {
                 if svg.tree.name(target) == Some("symbol") {
                     self.missing.insert("symbol");
                 }
-                let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
-                let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
+                let (x, y) = self.corner(id, style.size);
                 self.uses.push(target);
                 let done = self.node(
                     target,
@@ -858,8 +911,7 @@ impl<'a> Renderer<'a> {
             return Ok(None);
         }
         let style = parent.cascade(|p| svg.value(id, p));
-        let own = self.attr(id, "transform").map(style::transform);
-        let mut own = own.unwrap_or_default();
+        let (mut own, known) = self.own_transform(id, &style)?;
         let saved = (self.viewport, self.space);
         if tag == "svg" && id != svg.root {
             let Some((_, inside, viewport)) = self.window(id, &style) else {
@@ -869,7 +921,10 @@ impl<'a> Renderer<'a> {
             self.viewport = viewport;
         }
         self.space = self.space.pre_concat(own);
-        let b = self.bbox(id, &style)?;
+        let b = match known {
+            Some(b) => b,
+            None => self.bbox(id, &style)?,
+        };
         (self.viewport, self.space) = saved;
         Ok(b.and_then(|b| mapped(b, own)))
     }
@@ -881,7 +936,7 @@ impl<'a> Renderer<'a> {
         };
         self.enter()?;
         let b = match tag {
-            "g" | "a" | "svg" => {
+            "g" | "a" | "clipPath" | "svg" => {
                 let mut acc = None;
                 for &k in svg.tree.children(id) {
                     acc = union(acc, self.part(k, style)?);
@@ -894,8 +949,7 @@ impl<'a> Renderer<'a> {
             },
             "use" => match self.href(id) {
                 Some(r) if self.uses.len() < MAX_USE_DEPTH && !self.uses.contains(&r) => {
-                    let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
-                    let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
+                    let (x, y) = self.corner(id, style.size);
                     self.uses.push(r);
                     let b = self.part(r, style)?;
                     self.uses.pop();
@@ -1192,11 +1246,9 @@ impl<'a> Renderer<'a> {
             return Clip::new(nothing, self.budget);
         };
         let mut shapes: Vec<(Region, Vec<u8>)> = Vec::new();
-        if let Some(t) = self.attr(id, "transform") {
-            space = space.pre_concat(style::transform(t));
-        }
         let svg = self.svg;
         let base = parent.cascade(|p| svg.value(id, p));
+        space = space.pre_concat(self.own_transform(id, &base)?.0);
         for &k in svg.tree.children(id) {
             let Some(tag) = svg.tree.name(k) else {
                 continue;
@@ -1204,19 +1256,14 @@ impl<'a> Renderer<'a> {
             if svg.value(k, "display") == Some("none") {
                 continue;
             }
-            let mut t = space;
-            if let Some(own) = self.attr(k, "transform") {
-                t = t.pre_concat(style::transform(own));
-            }
+            let own = base.cascade(|p| svg.value(k, p));
+            let mut t = space.pre_concat(self.own_transform(k, &own)?.0);
             let target = if tag == "use" {
                 let Some(r) = self.href(k) else { continue };
-                t = t.pre_concat(Transform::from_translate(
-                    self.len(k, "x", 0, base.size).unwrap_or(0.0),
-                    self.len(k, "y", 1, base.size).unwrap_or(0.0),
-                ));
-                if let Some(rt) = self.attr(r, "transform") {
-                    t = t.pre_concat(style::transform(rt));
-                }
+                let (x, y) = self.corner(k, base.size);
+                t = t.pre_concat(Transform::from_translate(x, y));
+                let own = base.cascade(|p| svg.value(r, p));
+                t = t.pre_concat(self.own_transform(r, &own)?.0);
                 r
             } else {
                 k
@@ -1358,8 +1405,7 @@ impl<'a> Renderer<'a> {
         let Some((meta, payload)) = data.split_once(',') else {
             return Ok(());
         };
-        let x = self.len(id, "x", 0, style.size).unwrap_or(0.0);
-        let y = self.len(id, "y", 1, style.size).unwrap_or(0.0);
+        let (x, y) = self.corner(id, style.size);
         let (Some(w), Some(h)) = (
             self.len(id, "width", 0, style.size),
             self.len(id, "height", 1, style.size),
@@ -1409,7 +1455,7 @@ impl<'a> Renderer<'a> {
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
-            let Ok(inner) = Svg::parse(bytes, &media, &mut self.budget.work) else {
+            let Ok(inner) = Svg::parse(bytes, &media, &mut self.budget.work, 0.0) else {
                 self.budget.release(weight);
                 return Ok(false);
             };

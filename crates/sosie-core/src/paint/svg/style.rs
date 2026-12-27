@@ -1,6 +1,7 @@
 use super::color::{self, Read};
-use super::unread::{self, UNREAD};
-use super::webfont;
+use super::transform::{self, Unusable};
+use super::unread::{self, Condition, UNREAD};
+use super::{moment, webfont};
 use crate::color::Rgba;
 use crate::fonts::FamilyList;
 use std::collections::HashSet;
@@ -78,6 +79,19 @@ const SIZE_KEYWORDS: [(&str, f32, f32); 8] = [
     ("xxx-large", 48.0, 39.0),
 ];
 const MONO_SCALE: f32 = 13.0 / 16.0;
+
+fn mono(family: &str) -> bool {
+    family.eq_ignore_ascii_case("monospace")
+}
+
+pub(super) fn medium(family: Option<&str>) -> f32 {
+    let (_, usual, narrow) = SIZE_KEYWORDS[MEDIUM];
+    if family.is_some_and(|f| mono(f.trim())) {
+        narrow
+    } else {
+        usual
+    }
+}
 
 #[derive(Clone, Debug)]
 pub(super) struct Style {
@@ -172,7 +186,7 @@ impl Style {
         if let Some(f) = value("font-family").filter(|f| !kept(f)) {
             s.family = Rc::new(FamilyList::parse(f));
             s.names = f.into();
-            s.mono = f.eq_ignore_ascii_case("monospace");
+            s.mono = mono(f);
         }
         if let Some((size, basis)) = value("font-size").and_then(|v| self.font_size(v)) {
             (s.size, s.basis) = (size, basis);
@@ -295,10 +309,19 @@ impl Style {
     }
 }
 
-const PROPERTIES: [&str; 35] = [
+const PROPERTIES: [&str; 47] = [
     "alignment-baseline",
     "animation",
+    "animation-composition",
+    "animation-delay",
+    "animation-direction",
+    "animation-duration",
+    "animation-fill-mode",
+    "animation-iteration-count",
     "animation-name",
+    "animation-play-state",
+    "animation-timeline",
+    "animation-timing-function",
     "background-color",
     "clip-path",
     "clip-rule",
@@ -330,6 +353,9 @@ const PROPERTIES: [&str; 35] = [
     "stroke-width",
     "text-anchor",
     "text-rendering",
+    "transform",
+    "transform-box",
+    "transform-origin",
     "visibility",
 ];
 
@@ -355,6 +381,14 @@ pub(super) fn name(slot: u8) -> &'static str {
         Some(k) => UNREAD[k].name,
         None => PROPERTIES[slot],
     }
+}
+
+pub(super) fn longhands(slot: u8) -> std::ops::Range<u8> {
+    let start = slot + 1;
+    let after = PROPERTIES.iter().skip(start.into());
+    let own = after.take_while(|p| p.starts_with("animation-")).count();
+    let short = PROPERTIES.get(usize::from(slot)) == Some(&"animation");
+    start..start + if short { own as u8 } else { 0 }
 }
 
 pub(super) fn unread(slot: u8) -> Option<&'static unread::Unread> {
@@ -383,6 +417,10 @@ pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
             _ => value,
         };
         let support = support(name(k), value);
+        if support != Support::Invalid && !longhands(k).is_empty() {
+            let later = out.split_off(start).into_iter();
+            out.extend(later.filter(|d| !longhands(k).contains(&d.prop)));
+        }
         let decl = Decl {
             prop: k,
             value: value.to_string(),
@@ -488,6 +526,7 @@ pub(super) struct Sheet {
     pub decls: Vec<Decl>,
     pub faces: HashSet<String>,
     pub fonts: Vec<(String, String)>,
+    pub keyframes: moment::Rules,
 }
 
 pub(super) fn sheet(css: &str, out: &mut Sheet) {
@@ -531,9 +570,16 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet
                 }
                 name => out.faces.extend(name),
             }
+        } else if let Some(name) = moment::keyframes_name(prelude) {
+            moment::keyframes(name, body, unread, &mut out.decls, &mut out.keyframes);
         } else if prelude.starts_with('@') {
-            if let Some(rule) = unread::rule(prelude).filter(|_| level < MAX_RULE_DEPTH) {
-                blocks(body, Some(rule), level + 1, out);
+            let inner = match unread::rule(prelude) {
+                Condition::Always => Some(unread),
+                Condition::Never => None,
+                Condition::Unread(rule) => Some(Some(rule)),
+            };
+            if let Some(unread) = inner.filter(|_| level < MAX_RULE_DEPTH) {
+                blocks(body, unread, level + 1, out);
             }
         } else {
             let start = out.decls.len();
@@ -639,6 +685,31 @@ fn support(prop: &str, value: &str) -> Support {
         Some((_, fallback)) => fallback.trim(),
         None => value.as_str(),
     };
+    let usable = |unusable: Option<Unusable>| match unusable {
+        None => Support::Drawn,
+        Some(Unusable::Invalid) => Support::Invalid,
+        Some(Unusable::Unsupported) => Support::Missing,
+    };
+    match prop {
+        "transform" => return usable(transform::css(&value).err()),
+        "transform-origin" => return usable(transform::origin(&value, false).err()),
+        _ if prop.starts_with("animation") => {
+            let valid = moment::valid(prop, &value);
+            return if valid {
+                Support::Drawn
+            } else {
+                Support::Invalid
+            };
+        }
+        "transform-box" => {
+            return match value.as_str() {
+                "fill-box" | "view-box" | "initial" | "unset" => Support::Drawn,
+                "border-box" | "content-box" | "stroke-box" => Support::Missing,
+                _ => Support::Invalid,
+            }
+        }
+        _ => {}
+    }
     let keyword = KEYWORDS.contains(&color) || PAINTS.contains(&color);
     if !COLORS.contains(&prop) || keyword {
         return Support::Drawn;
@@ -658,15 +729,21 @@ pub(super) fn missing_colors<'v>(
     COLORS.into_iter().filter(missing)
 }
 
+pub(super) fn functions(s: &str) -> impl Iterator<Item = (&str, Vec<f32>)> {
+    let mut rest = s.trim();
+    std::iter::from_fn(move || {
+        let open = rest.find('(')?;
+        let name = rest[..open].trim_matches(|c: char| c == ',' || c.is_ascii_whitespace());
+        let close = open + rest[open..].find(')')?;
+        let args = numbers(&rest[open + 1..close]).unwrap_or_default();
+        rest = &rest[close + 1..];
+        Some((name, args))
+    })
+}
+
 pub(super) fn transform(s: &str) -> Transform {
     let mut t = Transform::identity();
-    let mut rest = s.trim();
-    while let Some(open) = rest.find('(') {
-        let name = rest[..open].trim_matches(|c: char| c == ',' || c.is_ascii_whitespace());
-        let Some(close) = rest[open..].find(')') else {
-            break;
-        };
-        let args = numbers(&rest[open + 1..open + close]).unwrap_or_default();
+    for (name, args) in functions(s) {
         let a = |i: usize| args.get(i).copied();
         let step = match (name, args.len()) {
             ("matrix", 6) => Some(Transform::from_row(
@@ -680,15 +757,14 @@ pub(super) fn transform(s: &str) -> Transform {
                     .pre_concat(rotate(args[0]))
                     .pre_concat(Transform::from_translate(-args[1], -args[2])),
             ),
-            ("skewX", 1) => Some(Transform::from_skew(libm::tanf(radians(args[0])), 0.0)),
-            ("skewY", 1) => Some(Transform::from_skew(0.0, libm::tanf(radians(args[0])))),
+            ("skewX", 1) => Some(Transform::from_skew(slope(args[0]), 0.0)),
+            ("skewY", 1) => Some(Transform::from_skew(0.0, slope(args[0]))),
             _ => None,
         };
         match step {
             Some(step) => t = t.pre_concat(step),
             None => return Transform::identity(),
         }
-        rest = &rest[open + close + 1..];
     }
     t
 }
@@ -697,7 +773,11 @@ fn radians(deg: f32) -> f32 {
     deg * std::f32::consts::PI / 180.0
 }
 
-fn rotate(deg: f32) -> Transform {
+pub(super) fn slope(deg: f32) -> f32 {
+    libm::tanf(radians(deg))
+}
+
+pub(super) fn rotate(deg: f32) -> Transform {
     let (sin, cos) = libm::sincosf(radians(deg));
     Transform::from_row(cos, sin, -sin, cos, 0.0, 0.0)
 }

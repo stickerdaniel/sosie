@@ -3,10 +3,12 @@ mod color;
 mod draw;
 mod filter;
 mod foreign;
+mod moment;
 mod noise;
 mod path;
 mod style;
 mod text;
+mod transform;
 mod unread;
 mod webfont;
 
@@ -106,6 +108,8 @@ fn document(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<(Tree, Node
     Ok((tree, root))
 }
 
+const STILL: [&str; 3] = ["linearGradient", "pattern", "radialGradient"];
+
 fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
     let v = style::numbers(tree.attr(id, "viewBox")?)?;
     (v.len() == 4 && v[2] > 0.0 && v[3] > 0.0).then(|| [v[0], v[1], v[2], v[3]])
@@ -156,7 +160,12 @@ impl Svg {
         Ok(intrinsic(&tree, root))
     }
 
-    pub fn parse(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<Svg, ImageError> {
+    pub fn parse(
+        bytes: &[u8],
+        limits: &Limits,
+        work: &mut u64,
+        now: f64,
+    ) -> Result<Svg, ImageError> {
         let (tree, root) = document(bytes, limits, work)?;
         let mut ids = HashMap::new();
         let mut sheet = style::Sheet::default();
@@ -193,7 +202,9 @@ impl Svg {
             mut decls,
             mut faces,
             fonts: font_rules,
+            keyframes,
         } = sheet;
+        let mut clock = moment::Clock::new(now);
         let styled = !rules.is_empty();
         let cost: usize = rules.iter().map(|(sel, _, _)| sel.cost()).sum();
         if order.len().saturating_mul(cost) > MAX_CASCADE {
@@ -239,7 +250,11 @@ impl Svg {
             let mut slots = [u32::MAX; style::SLOTS];
             let mut take = |range: std::ops::Range<usize>, decls: &[style::Decl]| {
                 for i in range {
-                    slots[decls[i].prop as usize] = i as u32;
+                    let prop = decls[i].prop;
+                    for longhand in style::longhands(prop) {
+                        slots[longhand as usize] = u32::MAX;
+                    }
+                    slots[prop as usize] = i as u32;
                 }
             };
             for (_, _, range) in matched {
@@ -250,16 +265,52 @@ impl Svg {
                 style::declarations(css, &mut decls);
                 take(start..decls.len(), &decls);
             }
+            let has = |slots: &[u32; style::SLOTS], prop: &str| {
+                style::property(prop).is_some_and(|k| slots[k as usize] != u32::MAX)
+            };
+            let moves = id != root && !STILL.contains(&tag);
+            if has(&slots, "transform") && !moves {
+                missing.insert("transform");
+            }
+            let runs = has(&slots, "animation") || has(&slots, "animation-name");
+            if runs && !keyframes.is_empty() {
+                let place = moment::Place {
+                    tree: &tree,
+                    styles: &styles,
+                    decls: &decls,
+                    slots: &slots,
+                    id,
+                    moves,
+                };
+                let found = clock.values(&keyframes, &place);
+                missing.extend(found.missing);
+                for (prop, value) in found.values {
+                    slots[prop as usize] = decls.len() as u32;
+                    decls.push(style::Decl {
+                        prop,
+                        value,
+                        missing: false,
+                    });
+                }
+            }
+            let moved = has(&slots, "transform") || tree.attr(id, "transform").is_some();
             let own: Vec<(u8, u32)> = (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
             let lost = own.iter().filter(|(_, i)| decls[*i as usize].missing);
             let lost = lost.map(|&(k, _)| style::name(k));
-            missing.extend(lost.filter(|&name| name != "background-color" || id == root));
+            missing.extend(lost.filter(|&name| match name {
+                "background-color" => id == root,
+                "transform-box" | "transform-origin" => moved,
+                _ => true,
+            }));
             missing.extend(style::missing_colors(|p| {
                 let styled = style::property(p).is_some_and(|k| own.iter().any(|o| o.0 == k));
                 tree.attr(id, p).filter(|_| !styled)
             }));
             styles.insert(id, own);
         }
+        let left = work.checked_sub(clock.work());
+        *work = left.unwrap_or(0);
+        left.ok_or(LimitError::SvgWork)?;
         let sheet = unread::Sheet {
             tree: &tree,
             root,
@@ -388,7 +439,7 @@ pub(crate) fn render(
     *work = work
         .checked_sub(parse)
         .ok_or(ImageError::Limit(LimitError::SvgWork))?;
-    let svg = Svg::parse(bytes, limits, work)?;
+    let svg = Svg::parse(bytes, limits, work, moment::MOMENT)?;
     let (width, height) = target;
     limits.image_size(width, height)?;
     let allowance = (*work).min(MAX_WORK);

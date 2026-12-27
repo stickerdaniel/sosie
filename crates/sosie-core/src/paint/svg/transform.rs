@@ -1,0 +1,325 @@
+use super::style;
+use std::fmt::Write;
+use tiny_skia::{Rect, Transform};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Length {
+    value: f64,
+    percent: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Operation {
+    Matrix([f64; 6]),
+    Rotate(f64),
+    RotateAt([f64; 3]),
+    Scale([f64; 2]),
+    SkewX(f64),
+    SkewY(f64),
+    Translate([Length; 2]),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Unusable {
+    Invalid,
+    Unsupported,
+}
+
+const ZERO: Length = Length {
+    value: 0.0,
+    percent: false,
+};
+const HALF: Length = Length {
+    value: 50.0,
+    percent: true,
+};
+const WHOLE: Length = Length {
+    value: 100.0,
+    percent: true,
+};
+const SPATIAL: [&str; 11] = [
+    "matrix3d",
+    "perspective",
+    "rotate3d",
+    "rotatex",
+    "rotatey",
+    "rotatez",
+    "scale3d",
+    "scalez",
+    "skew",
+    "translate3d",
+    "translatez",
+];
+const RELATIVE: [&str; 15] = [
+    "ch", "em", "ex", "ic", "lh", "rem", "rlh", "vb", "vh", "vi", "vmax", "vmin", "vw", "cap",
+    "rex",
+];
+
+fn split(s: &str) -> Option<(f64, String)> {
+    let end = super::path::number_end(s.as_bytes());
+    let value = s[..end].parse().ok().filter(|v: &f64| v.is_finite())?;
+    Some((value, s[end..].to_ascii_lowercase()))
+}
+
+fn length(s: &str) -> Result<Length, Unusable> {
+    let (value, unit) = split(s).ok_or(Unusable::Invalid)?;
+    let px = |scale: f64| Length {
+        value: value * scale,
+        percent: false,
+    };
+    match unit.as_str() {
+        "%" => Ok(Length {
+            value,
+            percent: true,
+        }),
+        "" if value == 0.0 => Ok(ZERO),
+        "px" => Ok(px(1.0)),
+        "pt" => Ok(px(4.0 / 3.0)),
+        "pc" => Ok(px(16.0)),
+        "in" => Ok(px(96.0)),
+        "cm" => Ok(px(96.0 / 2.54)),
+        "mm" => Ok(px(96.0 / 25.4)),
+        "q" => Ok(px(96.0 / 101.6)),
+        unit if RELATIVE.contains(&unit) => Err(Unusable::Unsupported),
+        _ => Err(Unusable::Invalid),
+    }
+}
+
+fn angle(s: &str) -> Result<f64, Unusable> {
+    let (value, unit) = split(s).ok_or(Unusable::Invalid)?;
+    match unit.as_str() {
+        "deg" => Ok(value),
+        "" if value == 0.0 => Ok(0.0),
+        "grad" => Ok(value * 0.9),
+        "rad" => Ok(value.to_degrees()),
+        "turn" => Ok(value * 360.0),
+        _ => Err(Unusable::Invalid),
+    }
+}
+
+fn number(s: &str) -> Result<f64, Unusable> {
+    match split(s) {
+        Some((value, unit)) if unit.is_empty() => Ok(value),
+        Some((_, unit)) if unit == "%" => Err(Unusable::Unsupported),
+        _ => Err(Unusable::Invalid),
+    }
+}
+
+pub(super) fn css(value: &str) -> Result<Vec<Operation>, Unusable> {
+    let value = value.trim().to_ascii_lowercase();
+    match value.as_str() {
+        "none" | "initial" | "unset" => return Ok(Vec::new()),
+        "inherit" | "revert" | "revert-layer" => return Err(Unusable::Unsupported),
+        "" => return Err(Unusable::Invalid),
+        _ => {}
+    }
+    let mut out = Vec::new();
+    let mut rest = value.as_str();
+    while !rest.is_empty() {
+        let (name, tail) = rest.split_once('(').ok_or(Unusable::Invalid)?;
+        let (args, tail) = tail.split_once(')').ok_or(Unusable::Invalid)?;
+        if args.contains('(') || matches!(name, "var" | "env") || SPATIAL.contains(&name) {
+            return Err(Unusable::Unsupported);
+        }
+        let args: Vec<&str> = args.split(',').map(str::trim).collect();
+        out.push(match (name, args.as_slice()) {
+            ("translate", [x]) | ("translatex", [x]) => Operation::Translate([length(x)?, ZERO]),
+            ("translate", [x, y]) => Operation::Translate([length(x)?, length(y)?]),
+            ("translatey", [y]) => Operation::Translate([ZERO, length(y)?]),
+            ("scale", [s]) => Operation::Scale([number(s)?; 2]),
+            ("scale", [x, y]) => Operation::Scale([number(x)?, number(y)?]),
+            ("scalex", [x]) => Operation::Scale([number(x)?, 1.0]),
+            ("scaley", [y]) => Operation::Scale([1.0, number(y)?]),
+            ("rotate", [a]) => Operation::Rotate(angle(a)?),
+            ("skewx", [a]) => Operation::SkewX(angle(a)?),
+            ("skewy", [a]) => Operation::SkewY(angle(a)?),
+            ("matrix", [a, b, c, d, e, f]) => Operation::Matrix([
+                number(a)?,
+                number(b)?,
+                number(c)?,
+                number(d)?,
+                number(e)?,
+                number(f)?,
+            ]),
+            _ => return Err(Unusable::Invalid),
+        });
+        rest = tail.trim_start();
+    }
+    Ok(out)
+}
+
+pub(super) fn attribute(value: &str) -> Vec<Operation> {
+    let px = |value: f32| Length {
+        value: value.into(),
+        percent: false,
+    };
+    let read = |(name, args): (&str, Vec<f32>)| {
+        Some(match (name, args.as_slice()) {
+            ("translate", &[x]) => Operation::Translate([px(x), ZERO]),
+            ("translate", &[x, y]) => Operation::Translate([px(x), px(y)]),
+            ("scale", &[s]) => Operation::Scale([s.into(); 2]),
+            ("scale", &[x, y]) => Operation::Scale([x.into(), y.into()]),
+            ("rotate", &[a]) => Operation::Rotate(a.into()),
+            ("rotate", &[a, x, y]) => Operation::RotateAt([a, x, y].map(f64::from)),
+            ("skewX", &[a]) => Operation::SkewX(a.into()),
+            ("skewY", &[a]) => Operation::SkewY(a.into()),
+            ("matrix", &[a, b, c, d, e, f]) => Operation::Matrix([a, b, c, d, e, f].map(f64::from)),
+            _ => return None,
+        })
+    };
+    style::functions(value)
+        .map(read)
+        .collect::<Option<_>>()
+        .unwrap_or_default()
+}
+
+pub(super) fn mix(from: &[Operation], to: &[Operation], t: f64) -> Option<Vec<Operation>> {
+    if from == to {
+        return Some(from.to_vec());
+    }
+    let blend = |a: f64, b: f64| a + (b - a) * t;
+    let one = |a: Operation, b: Operation| {
+        Some(match (a, b) {
+            (Operation::Rotate(a), Operation::Rotate(b)) => Operation::Rotate(blend(a, b)),
+            (Operation::SkewX(a), Operation::SkewX(b)) => Operation::SkewX(blend(a, b)),
+            (Operation::SkewY(a), Operation::SkewY(b)) => Operation::SkewY(blend(a, b)),
+            (Operation::Scale(a), Operation::Scale(b)) => {
+                Operation::Scale([blend(a[0], b[0]), blend(a[1], b[1])])
+            }
+            (Operation::Translate(a), Operation::Translate(b)) => {
+                let axis = |a: Length, b: Length| {
+                    let same = a.percent == b.percent || a.value == 0.0 || b.value == 0.0;
+                    same.then(|| Length {
+                        value: blend(a.value, b.value),
+                        percent: if b.value == 0.0 { a.percent } else { b.percent },
+                    })
+                };
+                Operation::Translate([axis(a[0], b[0])?, axis(a[1], b[1])?])
+            }
+            _ => return None,
+        })
+    };
+    let idle = |of: Operation| match of {
+        Operation::Rotate(_) => Operation::Rotate(0.0),
+        Operation::SkewX(_) => Operation::SkewX(0.0),
+        Operation::SkewY(_) => Operation::SkewY(0.0),
+        Operation::Scale(_) => Operation::Scale([1.0; 2]),
+        Operation::Translate(_) => Operation::Translate([ZERO; 2]),
+        other => other,
+    };
+    (0..from.len().max(to.len()))
+        .map(|i| match (from.get(i).copied(), to.get(i).copied()) {
+            (Some(a), Some(b)) => one(a, b),
+            (Some(a), None) => one(a, idle(a)),
+            (None, Some(b)) => one(idle(b), b),
+            (None, None) => None,
+        })
+        .collect()
+}
+
+pub(super) fn write(operations: &[Operation]) -> String {
+    let mut out = String::new();
+    let unit = |l: Length| if l.percent { "%" } else { "px" };
+    for operation in operations {
+        let _ = match *operation {
+            Operation::Matrix([a, b, c, d, e, f]) => {
+                write!(out, "matrix({a},{b},{c},{d},{e},{f})")
+            }
+            Operation::Rotate(a) => write!(out, "rotate({a}deg)"),
+            Operation::RotateAt([a, x, y]) => write!(
+                out,
+                "translate({x}px,{y}px)rotate({a}deg)translate({}px,{}px)",
+                -x, -y
+            ),
+            Operation::Scale([x, y]) => write!(out, "scale({x},{y})"),
+            Operation::SkewX(a) => write!(out, "skewX({a}deg)"),
+            Operation::SkewY(a) => write!(out, "skewY({a}deg)"),
+            Operation::Translate([x, y]) => write!(
+                out,
+                "translate({}{},{}{})",
+                x.value,
+                unit(x),
+                y.value,
+                unit(y)
+            ),
+        };
+    }
+    if out.is_empty() {
+        out.push_str("none");
+    }
+    out
+}
+
+fn resolved([x, y]: [Length; 2], (w, h): (f32, f32)) -> (f32, f32) {
+    let px = |l: Length, side: f32| match l.percent {
+        true => (l.value / 100.0 * f64::from(side)) as f32,
+        false => l.value as f32,
+    };
+    (px(x, w), px(y, h))
+}
+
+pub(super) fn matrix(operations: &[Operation], size: (f32, f32)) -> Transform {
+    let steps = operations.iter().map(|operation| match *operation {
+        Operation::Matrix(m) => {
+            let [a, b, c, d, e, f] = m.map(|v| v as f32);
+            Transform::from_row(a, b, c, d, e, f)
+        }
+        Operation::Rotate(a) => style::rotate(a as f32),
+        Operation::RotateAt([a, x, y]) => around(style::rotate(a as f32), (x as f32, y as f32)),
+        Operation::Scale([x, y]) => Transform::from_scale(x as f32, y as f32),
+        Operation::SkewX(a) => Transform::from_skew(style::slope(a as f32), 0.0),
+        Operation::SkewY(a) => Transform::from_skew(0.0, style::slope(a as f32)),
+        Operation::Translate(by) => {
+            let (x, y) = resolved(by, size);
+            Transform::from_translate(x, y)
+        }
+    });
+    steps.fold(Transform::identity(), |all, step| all.pre_concat(step))
+}
+
+pub(super) fn around(t: Transform, (x, y): (f32, f32)) -> Transform {
+    Transform::from_translate(x, y)
+        .pre_concat(t)
+        .pre_concat(Transform::from_translate(-x, -y))
+}
+
+pub(super) type Origin = [Length; 2];
+
+pub(super) fn origin(value: &str, attribute: bool) -> Result<Origin, Unusable> {
+    let value = value.trim().to_ascii_lowercase();
+    match value.as_str() {
+        "initial" | "unset" => return Ok([ZERO; 2]),
+        "inherit" | "revert" | "revert-layer" => return Err(Unusable::Unsupported),
+        v if v.contains('(') => return Err(Unusable::Unsupported),
+        _ => {}
+    }
+    let words: Vec<&str> = value.split_ascii_whitespace().collect();
+    if words.is_empty() || words.len() > 3 {
+        return Err(Unusable::Invalid);
+    }
+    let vertical = |w: &str| matches!(w, "top" | "bottom");
+    let turned = vertical(words[0]) || matches!(words.get(1), Some(&("left" | "right")));
+    let mut at = [HALF; 2];
+    for (i, &word) in words.iter().take(2).enumerate() {
+        let axis = usize::from((i == 1) != turned);
+        at[axis] = match (word, axis) {
+            ("left", 0) | ("top", 1) => ZERO,
+            ("right", 0) | ("bottom", 1) => WHOLE,
+            ("center", _) => HALF,
+            _ if turned => return Err(Unusable::Invalid),
+            _ => match split(word) {
+                Some((value, unit)) if attribute && unit.is_empty() => Length {
+                    value,
+                    percent: false,
+                },
+                _ => length(word)?,
+            },
+        };
+    }
+    Ok(at)
+}
+
+pub(super) fn point(origin: Origin, area: Rect) -> (f32, f32) {
+    let (x, y) = resolved(origin, (area.width(), area.height()));
+    (area.x() + x, area.y() + y)
+}

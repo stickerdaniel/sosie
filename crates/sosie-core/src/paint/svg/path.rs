@@ -415,7 +415,7 @@ fn corner_length(
     };
     let half = (from + to) / 2.0;
     let (start, end) = (point(from), point(to));
-    if to - from <= SMALLEST_STEP || apart(point(half), between(start, end, 0.5)) <= error {
+    if to - from < SMALLEST_STEP || apart(point(half), between(start, end, 0.5)) <= error {
         return Ok(start.distance(end));
     }
     Ok(corner_length(rx, ry, [from, half], error, budget)?
@@ -429,8 +429,8 @@ fn quad_length(
     budget: &mut Budget,
 ) -> Result<f32, ImageError> {
     budget.spend(CHORD_WORK)?;
-    let curved = apart(b, between(a, c, 0.5)) / 2.0 > error;
-    if step <= SMALLEST_STEP || !curved {
+    let off = |a: f32, b: f32, c: f32| (b * 0.5 - (a + c) * 0.5 * 0.5).abs() > error;
+    if step < SMALLEST_STEP || !(off(a.x, b.x, c.x) || off(a.y, b.y, c.y)) {
         return Ok(a.distance(c));
     }
     let (ab, bc) = (between(a, b, 0.5), between(b, c, 0.5));
@@ -447,7 +447,7 @@ fn cubic_length(
 ) -> Result<f32, ImageError> {
     budget.spend(CHORD_WORK)?;
     let off = |p: Point, t: f32| apart(p, between(a, d, t)) > error;
-    if step <= SMALLEST_STEP || !(off(b, 1.0 / 3.0) || off(c, 2.0 / 3.0)) {
+    if step < SMALLEST_STEP || !(off(b, 1.0 / 3.0) || off(c, 2.0 / 3.0)) {
         return Ok(a.distance(d));
     }
     let (ab, bc, cd) = (between(a, b, 0.5), between(b, c, 0.5), between(c, d, 0.5));

@@ -16,6 +16,7 @@ use tiny_skia::{FillRule, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
 const MAX_HREF_DEPTH: usize = 8;
+const DASH_WORK: u64 = 1 << 10;
 
 const UNRENDERED: [&str; 15] = [
     "defs",
@@ -1495,7 +1496,7 @@ fn dash_cost(p: &Path, dash: &[f32]) -> u64 {
     } else {
         dashes as u64
     };
-    count.saturating_add(dashes)
+    count.saturating_add(dashes).saturating_mul(DASH_WORK)
 }
 
 fn fraction(s: &str) -> Option<f32> {

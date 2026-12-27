@@ -2617,6 +2617,68 @@ fn an_emoji_is_drawn_in_the_same_rows_as_on_github() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+#[derive(Deserialize)]
+struct InlineBoxes {
+    cases: Vec<InlineBoxCase>,
+}
+
+#[derive(Deserialize)]
+struct InlineBoxCase {
+    html: String,
+    pages: Vec<InlineBoxPage>,
+}
+
+#[derive(Deserialize)]
+struct InlineBoxPage {
+    page_y: f32,
+    words: Vec<InlineBoxWord>,
+}
+
+#[derive(Deserialize)]
+struct InlineBoxWord {
+    text: String,
+    x: (u32, u32),
+    rows: (u32, u32),
+    lines: Vec<u32>,
+}
+
+#[test]
+fn the_text_around_an_inline_element_is_in_the_same_rows_as_on_github() {
+    let fonts = all_fonts();
+    let fixture: InlineBoxes = json("tests/fixtures/github/inline-boxes.json");
+    let mut wrong = Vec::new();
+    for case in &fixture.cases {
+        for page in &case.pages {
+            let opts = Options {
+                page_y: page.page_y,
+                ..Options::new(324.0, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+            let pm = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+            for word in &page.words {
+                let ink = |x: u32, y: u32| {
+                    let p = pm.pixel(x, y).unwrap();
+                    765 - [p.r, p.g, p.b].map(i32::from).iter().sum::<i32>() > 120
+                };
+                let columns = || word.x.0..word.x.1;
+                let mut rows = (0..pm.height).filter(|&y| columns().any(|x| ink(x, y)));
+                let top = rows.next().unwrap();
+                let rows = (top, rows.next_back().unwrap_or(top));
+                let lines = (0..pm.height).filter(|&y| columns().all(|x| ink(x, y)));
+                let drawn = (rows, lines.collect::<Vec<_>>());
+                let github = (word.rows, word.lines.clone());
+                if drawn != github {
+                    wrong.push(format!(
+                        "{} in {} at {}: {drawn:?}, on GitHub {github:?}",
+                        word.text, case.html, page.page_y
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn a_mention_stays_on_one_line_like_on_github() {
     sits_where_github_draws_it("mention-lines");

@@ -208,6 +208,17 @@ pub struct Line {
 pub struct Offset {
     pub relative: f32,
     pub aligned: f32,
+    pub boxed: bool,
+}
+
+impl Offset {
+    pub(crate) fn parent(&self, line: f32) -> f32 {
+        if self.boxed {
+            0.0
+        } else {
+            line
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -317,16 +328,17 @@ impl TextLayout {
                 });
             }
             for r in &line.runs {
-                let Offset { relative, aligned } = offset(r.inline);
-                let baseline = baseline + relative + aligned;
+                let offset = offset(r.inline);
+                let baseline = baseline + offset.relative + offset.aligned;
+                let parent = offset.parent(r.parent);
                 list.push(Item::Glyphs {
                     face: r.face,
                     size: r.size,
                     color: r.color,
                     x,
                     baseline: snap.map_or(baseline, |snap| {
-                        let top = baseline + r.parent;
-                        snap(top) - r.parent
+                        let top = baseline + parent;
+                        snap(top) - parent
                     }),
                     glyphs: r.glyphs.clone(),
                     notdef: r.notdef.clone(),

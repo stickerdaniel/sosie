@@ -1,0 +1,96 @@
+{
+ "source": "h3 and p with text around an inline element at four page heights, in issue comment 7429798165 on stickerdaniel/sosie-canary at 390 px page width, dpr 2, light, in Chromium 141.0.7390.37 in sosie-ref on 2026-12-27. page_y is the fraction of the y of the block on the page. x is the first and the end device column of a word, rows are its first and last device row with ink, and lines are the rows with ink in each of its columns, all from the start of the block.",
+ "cases": [
+  {"html": "<h3 dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">Link <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji> jumpy</a> HHH</h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [139, 257], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [257, 347], "rows": [10, 41], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [139, 257], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [257, 347], "rows": [9, 42], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [139, 257], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [257, 347], "rows": [11, 42], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [139, 257], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [257, 347], "rows": [10, 41], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><em>Slant <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji> jumpy</em> HHH</h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Slant", "x": [0, 94], "rows": [7, 34], "lines": []}, {"text": "jumpy", "x": [149, 260], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [260, 349], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Slant", "x": [0, 94], "rows": [8, 35], "lines": []}, {"text": "jumpy", "x": [149, 260], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [260, 349], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Slant", "x": [0, 94], "rows": [8, 35], "lines": []}, {"text": "jumpy", "x": [149, 260], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [260, 349], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Slant", "x": [0, 94], "rows": [7, 34], "lines": []}, {"text": "jumpy", "x": [149, 260], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [260, 349], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><del>Gone <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji> jumpy</del> HHH</h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Gone", "x": [0, 100], "rows": [8, 34], "lines": [20, 21]}, {"text": "jumpy", "x": [154, 273], "rows": [7, 42], "lines": [20, 21]}, {"text": "HHH", "x": [273, 362], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Gone", "x": [0, 100], "rows": [9, 35], "lines": [21, 22]}, {"text": "jumpy", "x": [154, 273], "rows": [8, 43], "lines": [21, 22]}, {"text": "HHH", "x": [273, 362], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Gone", "x": [0, 100], "rows": [9, 35], "lines": [21, 22]}, {"text": "jumpy", "x": [154, 273], "rows": [8, 43], "lines": [21, 22]}, {"text": "HHH", "x": [273, 362], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Gone", "x": [0, 100], "rows": [8, 34], "lines": [20, 21]}, {"text": "jumpy", "x": [154, 273], "rows": [7, 42], "lines": [20, 21]}, {"text": "HHH", "x": [273, 362], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">Link <strong>bold <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji> text</strong> jumpy</a> HHH</h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 41], "lines": [40, 41]}, {"text": "bold", "x": [84, 170], "rows": [7, 41], "lines": [40, 41]}, {"text": "text", "x": [225, 304], "rows": [11, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [304, 423], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [423, 512], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 42], "lines": [41, 42]}, {"text": "bold", "x": [84, 170], "rows": [8, 42], "lines": [41, 42]}, {"text": "text", "x": [225, 304], "rows": [12, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [304, 423], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [423, 512], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Link", "x": [0, 84], "rows": [9, 42], "lines": [41, 42]}, {"text": "bold", "x": [84, 170], "rows": [8, 42], "lines": [41, 42]}, {"text": "text", "x": [225, 304], "rows": [12, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [304, 423], "rows": [9, 44], "lines": []}, {"text": "HHH", "x": [423, 512], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 41], "lines": [40, 41]}, {"text": "bold", "x": [84, 170], "rows": [7, 41], "lines": [40, 41]}, {"text": "text", "x": [225, 304], "rows": [11, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [304, 423], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [423, 512], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><strong>Out <a href=\"https://example.com/a\" rel=\"nofollow\">link <em>slant</em> <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></a> jumpy</strong> HHH</h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Out", "x": [0, 75], "rows": [9, 35], "lines": []}, {"text": "link", "x": [75, 150], "rows": [7, 41], "lines": [40, 41]}, {"text": "slant", "x": [150, 234], "rows": [7, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [297, 416], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [416, 505], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Out", "x": [0, 75], "rows": [8, 34], "lines": []}, {"text": "link", "x": [75, 150], "rows": [8, 42], "lines": [41, 42]}, {"text": "slant", "x": [150, 234], "rows": [8, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [297, 416], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [416, 505], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Out", "x": [0, 75], "rows": [10, 36], "lines": []}, {"text": "link", "x": [75, 150], "rows": [8, 42], "lines": [41, 42]}, {"text": "slant", "x": [150, 234], "rows": [8, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [297, 416], "rows": [9, 44], "lines": []}, {"text": "HHH", "x": [416, 505], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Out", "x": [0, 75], "rows": [9, 35], "lines": []}, {"text": "link", "x": [75, 150], "rows": [7, 41], "lines": [40, 41]}, {"text": "slant", "x": [150, 234], "rows": [7, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [297, 416], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [416, 505], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">Link <code class=\"notranslate\">code</code> jumpy</a> HHH <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "code", "x": [91, 175], "rows": [8, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [182, 301], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [301, 399], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "code", "x": [91, 175], "rows": [9, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [182, 301], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [301, 399], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "code", "x": [91, 175], "rows": [9, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [182, 301], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [301, 399], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "code", "x": [91, 175], "rows": [8, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [182, 301], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [301, 399], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">Link <kbd>K</kbd> jumpy</a> HHH <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [117, 236], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [236, 335], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [117, 236], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [236, 335], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [117, 236], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [236, 335], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [117, 236], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [236, 335], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">Link <samp>samp</samp> jumpy</a> HHH <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "samp", "x": [84, 156], "rows": [18, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [156, 274], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [274, 373], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "samp", "x": [84, 156], "rows": [19, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [156, 274], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [274, 373], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "samp", "x": [84, 156], "rows": [19, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [156, 274], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [274, 373], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "samp", "x": [84, 156], "rows": [18, 41], "lines": [40, 41]}, {"text": "jumpy", "x": [156, 274], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [274, 373], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">Link <sub>sub</sub> jumpy</a> HHH <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "sub", "x": [84, 131], "rows": [22, 41], "lines": []}, {"text": "jumpy", "x": [131, 250], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [250, 348], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "sub", "x": [84, 131], "rows": [21, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [131, 250], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [250, 348], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Link", "x": [0, 84], "rows": [8, 42], "lines": [41, 42]}, {"text": "sub", "x": [84, 131], "rows": [21, 42], "lines": [41, 42]}, {"text": "jumpy", "x": [131, 250], "rows": [8, 43], "lines": []}, {"text": "HHH", "x": [250, 348], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Link", "x": [0, 84], "rows": [7, 41], "lines": [40, 41]}, {"text": "sub", "x": [84, 131], "rows": [22, 41], "lines": []}, {"text": "jumpy", "x": [131, 250], "rows": [7, 42], "lines": []}, {"text": "HHH", "x": [250, 348], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><em>HHH <tt>HHH</tt> HHH</em> HHH <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "HHH", "x": [0, 83], "rows": [9, 33], "lines": []}, {"text": "HHH", "x": [90, 153], "rows": [11, 33], "lines": []}, {"text": "HHH", "x": [160, 242], "rows": [9, 33], "lines": []}, {"text": "HHH", "x": [242, 341], "rows": [9, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "HHH", "x": [0, 83], "rows": [10, 34], "lines": []}, {"text": "HHH", "x": [90, 153], "rows": [12, 34], "lines": []}, {"text": "HHH", "x": [160, 242], "rows": [10, 34], "lines": []}, {"text": "HHH", "x": [242, 341], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "HHH", "x": [0, 83], "rows": [10, 34], "lines": []}, {"text": "HHH", "x": [90, 153], "rows": [12, 34], "lines": []}, {"text": "HHH", "x": [160, 242], "rows": [10, 34], "lines": []}, {"text": "HHH", "x": [242, 341], "rows": [10, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "HHH", "x": [0, 83], "rows": [9, 33], "lines": []}, {"text": "HHH", "x": [90, 153], "rows": [11, 33], "lines": []}, {"text": "HHH", "x": [160, 242], "rows": [9, 33], "lines": []}, {"text": "HHH", "x": [242, 341], "rows": [9, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\">HHH<sup>HHH</sup> HHH <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "HHH", "x": [0, 80], "rows": [10, 34], "lines": []}, {"text": "HHH", "x": [80, 141], "rows": [3, 21], "lines": []}, {"text": "HHH", "x": [141, 239], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "HHH", "x": [0, 80], "rows": [9, 33], "lines": []}, {"text": "HHH", "x": [80, 141], "rows": [2, 20], "lines": []}, {"text": "HHH", "x": [141, 239], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "HHH", "x": [0, 80], "rows": [11, 35], "lines": []}, {"text": "HHH", "x": [80, 141], "rows": [2, 20], "lines": []}, {"text": "HHH", "x": [141, 239], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "HHH", "x": [0, 80], "rows": [10, 34], "lines": []}, {"text": "HHH", "x": [80, 141], "rows": [3, 21], "lines": []}, {"text": "HHH", "x": [141, 239], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<h3 dir=\"auto\"><span class=\"issue-keyword tooltipped tooltipped-se\" aria-label=\"This pull request closes issue #1.\">Fixes</span> HHH <g-emoji class=\"g-emoji\" alias=\"tada\">🎉</g-emoji></h3>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "Fixes", "x": [0, 88], "rows": [7, 34], "lines": []}, {"text": "HHH", "x": [88, 186], "rows": [10, 34], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "Fixes", "x": [0, 88], "rows": [8, 35], "lines": []}, {"text": "HHH", "x": [88, 186], "rows": [9, 33], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "Fixes", "x": [0, 88], "rows": [8, 35], "lines": []}, {"text": "HHH", "x": [88, 186], "rows": [11, 35], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "Fixes", "x": [0, 88], "rows": [7, 34], "lines": []}, {"text": "HHH", "x": [88, 186], "rows": [10, 34], "lines": []}]}
+   ]},
+  {"html": "<p dir=\"auto\"><a href=\"https://example.com/a\" rel=\"nofollow\">HHH <code class=\"notranslate\">HHH</code> HHH</a> HHH</p>",
+   "pages": [
+    {"page_y": 0.125, "words": [{"text": "HHH", "x": [0, 70], "rows": [10, 37], "lines": [36, 37]}, {"text": "HHH", "x": [79, 122], "rows": [15, 37], "lines": [36, 37]}, {"text": "HHH", "x": [131, 201], "rows": [10, 37], "lines": [36, 37]}, {"text": "HHH", "x": [201, 270], "rows": [10, 29], "lines": []}]},
+    {"page_y": 0.375, "words": [{"text": "HHH", "x": [0, 70], "rows": [9, 36], "lines": [35, 36]}, {"text": "HHH", "x": [79, 122], "rows": [14, 36], "lines": [35, 36]}, {"text": "HHH", "x": [131, 201], "rows": [9, 36], "lines": [35, 36]}, {"text": "HHH", "x": [201, 270], "rows": [9, 28], "lines": []}]},
+    {"page_y": 0.625, "words": [{"text": "HHH", "x": [0, 70], "rows": [11, 38], "lines": [37, 38]}, {"text": "HHH", "x": [79, 122], "rows": [14, 38], "lines": [37, 38]}, {"text": "HHH", "x": [131, 201], "rows": [11, 38], "lines": [37, 38]}, {"text": "HHH", "x": [201, 270], "rows": [11, 30], "lines": []}]},
+    {"page_y": 0.875, "words": [{"text": "HHH", "x": [0, 70], "rows": [10, 37], "lines": [36, 37]}, {"text": "HHH", "x": [79, 122], "rows": [15, 37], "lines": [36, 37]}, {"text": "HHH", "x": [131, 201], "rows": [10, 37], "lines": [36, 37]}, {"text": "HHH", "x": [201, 270], "rows": [10, 29], "lines": []}]}
+   ]}
+ ]
+}

@@ -599,6 +599,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Axis-aligned text draws from glyph bitmaps on a whole device pixel baseline, also when the snapped box scales the two axes differently.
   The family list resolves as for HTML, so Shields' `Verdana,Geneva,DejaVu Sans,sans-serif` gives Noto Sans, the face Chromium picks in the reference container.
   Text without a known family is Noto Sans in its own weight and slant.
+  A size keyword such as `small` has the size of Chromium's table, and text without a size is `medium`, 16 px.
+  With `monospace` as the only family, `medium` is 13 px, and `em` and `%` follow it.
   A `foreignObject` draws one line of text: one `div` in the XHTML namespace that has only text and no other attribute, in the font, color, `text-align`, `letter-spacing` and `line-height` of the `style` of the `foreignObject`.
   Text that needs a second line, any other content and an SVG with `<style>` rules give the warning.
   An `@font-face` rule with a `data:` font in WOFF 1, TrueType or OpenType counts: at most 4 rules per SVG and 1 MiB per unpacked font.

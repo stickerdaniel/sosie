@@ -672,6 +672,91 @@ fn svg_text_is_bold_and_italic_in_a_family_that_sosie_does_not_have() {
 }
 
 #[test]
+fn text_without_a_size_in_pixels_is_as_large_as_in_chromium() {
+    let fonts = all_fonts();
+    let draw = |outer: &str, inner: &str| {
+        let svg = format!(
+            r#"<svg width="150" height="60"><g {outer}><text x="4" y="44" {inner}>Star</text></g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let mono = r#"font-family="monospace""#;
+    for (outer, inner, family, size) in [
+        ("", "", "sans-serif", 16.0),
+        ("", mono, "monospace", 13.0),
+        ("", r#"font-family="Monospace""#, "monospace", 13.0),
+        (
+            "",
+            r#"font-family="monospace, monospace""#,
+            "monospace",
+            16.0,
+        ),
+        ("", r#"font-family="'monospace'""#, "monospace", 16.0),
+        (mono, "", "monospace", 13.0),
+        (mono, r#"font-family="inherit""#, "monospace", 13.0),
+        (mono, r#"font-family="sans-serif""#, "sans-serif", 16.0),
+        (mono, r#"font-size="2em""#, "monospace", 26.0),
+        (r#"font-size="1.5em""#, mono, "monospace", 19.5),
+        (
+            r#"font-size="150%" font-family="monospace""#,
+            r#"font-family="serif""#,
+            "sans-serif",
+            24.0,
+        ),
+        (r#"font-size="20""#, mono, "monospace", 20.0),
+        (
+            r#"font-size="20""#,
+            r#"font-family="monospace" font-size="2em""#,
+            "monospace",
+            40.0,
+        ),
+        ("", r#"font-size="xx-small""#, "sans-serif", 9.0),
+        ("", r#"font-size="x-small""#, "sans-serif", 10.0),
+        ("", r#"font-size="small""#, "sans-serif", 13.0),
+        ("", r#"font-size="Large""#, "sans-serif", 18.0),
+        ("", r#"font-size="x-large""#, "sans-serif", 24.0),
+        ("", r#"font-size="xx-large""#, "sans-serif", 32.0),
+        ("", r#"font-size="xxx-large""#, "sans-serif", 48.0),
+        (
+            r#"font-size="20""#,
+            r#"font-size="medium""#,
+            "sans-serif",
+            16.0,
+        ),
+        (
+            r#"font-size="20""#,
+            r#"font-size="initial""#,
+            "sans-serif",
+            16.0,
+        ),
+        (
+            r#"font-size="20""#,
+            r#"font-size="smaller""#,
+            "sans-serif",
+            20.0 / 1.2,
+        ),
+        (
+            r#"font-size="20""#,
+            r#"font-size="larger""#,
+            "sans-serif",
+            24.0,
+        ),
+        (r#"font-size="20""#, r#"font-size="-3""#, "sans-serif", 20.0),
+        (mono, r#"font-size="xx-small""#, "monospace", 9.0),
+        (mono, r#"font-size="x-small""#, "monospace", 10.0),
+        (mono, r#"font-size="small""#, "monospace", 12.0),
+        (mono, r#"font-size="large""#, "monospace", 16.0),
+        (mono, r#"font-size="x-large""#, "monospace", 20.0),
+        (mono, r#"font-size="xx-large""#, "monospace", 26.0),
+        (mono, r#"font-size="xxx-large""#, "monospace", 39.0),
+        (r#"font-size="small""#, mono, "monospace", 12.0),
+    ] {
+        let want = draw("", &format!(r#"font-family="{family}" font-size="{size}""#));
+        assert!(draw(outer, inner) == want, "{outer} | {inner} is {size} px");
+    }
+}
+
+#[test]
 fn letter_spacing_is_one_gap_after_each_letter_in_the_size_of_its_text() {
     let fonts = all_fonts();
     let draw = |text: &str| {

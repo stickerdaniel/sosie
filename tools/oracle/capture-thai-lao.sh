@@ -10,8 +10,8 @@ id="$(docker image inspect "$image" --format '{{.Id}}')"
 mkdir -p "$stage"
 tools/oracle/ref/passed.sh "$image" > "$stage/verify-record"
 
-docker run --rm --platform linux/amd64 -v "$root:/work" -w /work "$image" \
+docker run --rm --user "$(id -u):$(id -g)" --platform linux/amd64 -v "$root:/work" -w /work "$image" \
   node tools/oracle/thai-lao-lines.mjs tools/oracle/testdata/thai-lao-texts.json crates/sosie-core/tests/thai-lao-breaks.json | tee "$stage/thai-lao.log"
-docker run --rm --platform linux/amd64 -v "$root:/work" -w /work "$image" \
+docker run --rm --user "$(id -u):$(id -g)" --platform linux/amd64 -v "$root:/work" -w /work "$image" \
   node tools/oracle/thai-line-starts.mjs crates/sosie-core/tests/thai-line-starts.json | tee -a "$stage/thai-lao.log"
 echo "$id" > "$stage/image-id"

@@ -18,7 +18,7 @@ node tools/oracle/paint-cases.mjs 4242 "$text/corpus-2.json" "$paint/cases-1.jso
 node tools/oracle/paint-cases.mjs 99 "$text/corpus-1.json" "$paint/cases-2.json"
 
 oracle() {
-  docker run --rm --platform linux/amd64 -v "$root:/work" -w /work "$image" node tools/oracle/text-parity.mjs "$@"
+  docker run --rm --user "$(id -u):$(id -g)" --platform linux/amd64 -v "$root:/work" -w /work "$image" node tools/oracle/text-parity.mjs "$@"
 }
 
 oracle geometry "$text/corpus-1.json" "$text/chrome-1.json" | tee "$stage/geometry-1.log"

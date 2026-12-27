@@ -10,6 +10,6 @@ id="$(docker image inspect "$image" --format '{{.Id}}')"
 mkdir -p "$stage"
 tools/oracle/ref/passed.sh "$image" > "$stage/verify-record"
 
-docker run --rm --platform linux/amd64 -v "$root:/work" -w /work "$image" \
+docker run --rm --user "$(id -u):$(id -g)" --platform linux/amd64 -v "$root:/work" -w /work "$image" \
   node tools/oracle/glyph-coverage.mjs crates/sosie-core/tests/glyph-coverage.json | tee "$stage/glyph-coverage.log"
 echo "$id" > "$stage/image-id"

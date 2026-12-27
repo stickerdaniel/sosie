@@ -18,6 +18,7 @@ RUN curl -fsSL https://nodejs.org/dist/v22.11.0/node-v22.11.0-linux-x64.tar.xz |
  && ln -s /opt/node-v22.11.0-linux-x64/bin/npm /usr/local/bin/npm \
  && ln -s /opt/node-v22.11.0-linux-x64/bin/npx /usr/local/bin/npx
 WORKDIR /oracle
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 RUN npm init -y >/dev/null && npm install playwright-core@1.56.1 pngjs@7.0.0 \
  && npx playwright-core install chromium-headless-shell
 COPY fonts.conf /etc/fonts/local.conf

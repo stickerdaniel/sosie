@@ -4,7 +4,7 @@
     { "id": "issue-comment", "build": "comment", "fixture": "m36-python", "widths": [390] },
     { "id": "pull-request-comment", "build": "comment", "fixture": "m57-bug-report", "widths": [390] },
     { "id": "markdown-body", "build": "markdown", "blocks": [["m55-release-notes", 0], ["m55-release-notes", 1], ["m55-release-notes", 4], ["m54-quote-code", 1]], "widths": [390] },
-    { "id": "review", "build": "review", "fixture": "review-6151527002", "widths": [390] },
+    { "id": "review", "build": "review", "fixture": "review-6151527002", "now": "2026-12-02T15:19:11Z", "widths": [390] },
     { "id": "review-comment", "build": "review", "fixture": "r2-one-line-wrap", "widths": [390] },
     { "id": "metric-chart", "build": "chart", "input": "site/chart.json", "widths": [814] }
   ]

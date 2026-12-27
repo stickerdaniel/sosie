@@ -41,9 +41,10 @@ function markdown(root, picks) {
   return { kind: "markdown", body: { html: html.join("\n"), origin: "markdown-endpoint" } };
 }
 
-function review(root, fixture) {
+function review(root, { fixture, now }) {
   if (!inParity(root, fixture)) throw new Error(`${fixture}: fixture is not in the parity suite`);
-  return readJson(root, `tests/fixtures/github/review/resolved/${fixture}.json`);
+  const source = readJson(root, `tests/fixtures/github/review/resolved/${fixture}.json`);
+  return now ? { ...source, now } : source;
 }
 
 const fromFile = (root, slot) => readFileSync(join(root, slot.input), "utf8");
@@ -51,7 +52,7 @@ const fromFile = (root, slot) => readFileSync(join(root, slot.input), "utf8");
 const BUILDERS = {
   comment: (root, slot) => JSON.stringify(resolved(root, { id: slot.id, fixture: slot.fixture, width: 390 })),
   markdown: (root, slot) => JSON.stringify(markdown(root, slot.blocks)),
-  review: (root, slot) => JSON.stringify(review(root, slot.fixture)),
+  review: (root, slot) => JSON.stringify(review(root, slot)),
   example: fromFile,
   chart: fromFile,
 };

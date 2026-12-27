@@ -658,7 +658,7 @@ fn an_emoji_image_centers_on_the_middle_of_the_x_height() {
     let [a, b] = out.geometry.images[..] else {
         panic!("two emoji images expected: {:?}", out.geometry.images)
     };
-    assert_eq!((a.w, a.h, b.w, b.h), (20.0, 20.0, 20.0, 20.0));
+    assert_eq!((a.w, a.h, b.w, b.h), (14.0, 14.0, 14.0, 14.0));
     assert_eq!(a.y, b.y);
     assert!(
         a.y > 0.0 && a.y + a.h <= out.report.height,

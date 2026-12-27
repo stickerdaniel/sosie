@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { CHIPS } from "../src/lib/demo/on/chips.ts";
 import { CLIP_HINT, ERROR_COPY, fallbackCopy, LIMIT_NOTICE, resetsIn, REVIEW_NOTICE, SIGN_IN_NOTICE, SIGN_IN_WARNING, WARNING_COPY } from "../src/lib/demo/on/copy.ts";
 import { ASSETS } from "../src/lib/sosie/assets.gen.ts";
+import { LOSS } from "../../tools/loss.mjs";
 import { expect, RENDERED, sequence, stream, test, type Exchange, type Handler, type Mock } from "./mock.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
 
@@ -38,6 +39,7 @@ declare global {
 }
 
 const IMAGE_HTML = '<p dir="auto"><a target="_blank" rel="noopener noreferrer nofollow" href="https://example.invalid/a.png"><img src="https://example.invalid/a.png" alt="example" style="max-width: 100%;"></a></p>';
+const LOSS_HTML: string = JSON.parse(readFileSync(`../tests/fixtures/github/markdown/${LOSS.fixture}.json`, "utf8")).bodyHtml;
 const LONG = "let clipped = [" + Array.from({ length: 12 }, (_, i) => `value_${i}`).join(", ") + "];";
 const CODE_HTML = `<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="${LONG}"><pre class="notranslate"><code class="notranslate">${LONG}\n</code></pre></div>`;
 const linkOf = (t: Trace) => ("link" in t.input ? t.input.link : "");
@@ -1822,7 +1824,7 @@ test.describe("reveal", () => {
     await page.setViewportSize({ width: 320, height: 810 });
     await open(page, mock);
     const paragraphs = Array.from({ length: 28 }, (_, i) => `<p dir="auto">Paragraph ${i + 1} of the comment.</p>`).join("");
-    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${paragraphs}${IMAGE_HTML}<p><math-renderer class="js-inline-math" style="display: inline-block">$x$</math-renderer></p>`))));
+    mock.handle(sequence(edited(COMMENT, 0, (body) => (body.body_html = `${paragraphs}${IMAGE_HTML}${LOSS_HTML}`))));
     await enter(page, linkOf(COMMENT));
     const items = page.locator('[data-demo-banner="warnings"] li');
     await expect(items).toHaveCount(2, RENDERED);

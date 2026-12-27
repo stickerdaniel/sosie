@@ -204,6 +204,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const goldens = resolve(process.env.GOLDENS_DIR ?? join(root, "target/goldens"));
   const binary = resolve(bin);
+  const missing = COMPARED.map((kind) => `page-${kind}`).filter((name) => !existsSync(join(goldens, name)));
+  if (missing.length) {
+    console.error(`${goldens} lacks ${missing.join(" and ")}. Run tools/fetch-goldens.sh, or set GOLDENS_DIR to a folder with the captures.`);
+    process.exit(1);
+  }
   if (mode === "--write") {
     write(root, binary, goldens);
     console.log(`wrote ${GALLERY}`);

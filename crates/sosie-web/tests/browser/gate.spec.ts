@@ -5,6 +5,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { resolved as galleryComment } from "../../../../tools/gallery.mjs";
+import { LOSS } from "../../../../tools/loss.mjs";
 import { images as slotImages, LOCK, slots } from "../../../../tools/slots.mjs";
 import { ROOT, SOSIE } from "./paths.ts";
 import type { FormatName, Job, Outcome, ThemeName, Warning } from "./protocol.ts";
@@ -207,9 +208,9 @@ function explain(file: string, width: number): Warning[] {
   return JSON.parse(out).warnings;
 }
 
-function withNote(code: string, element: string): string {
+function withNote({ fixture, code, element }: typeof LOSS): string {
   const surface = JSON.parse(read(`${CANARIES}/r3-multi-line-py.json`));
-  surface.thread.body.html = fixtureHtml("f07-math-inline");
+  surface.thread.body.html = fixtureHtml(fixture);
   surface.resolve.warnings = [{ code, element }];
   return JSON.stringify(surface);
 }
@@ -237,11 +238,11 @@ const WARNED: readonly { name: string; input: string; loss: boolean }[] = [
   { name: "f01-table", input: markdown(fixtureHtml("f01-table")), loss: false },
   { name: "f02-alert", input: markdown(fixtureHtml("f02-alert")), loss: false },
   { name: "f03-task-list", input: markdown(fixtureHtml("f03-task-list")), loss: false },
-  { name: "f07-math-inline", input: markdown(fixtureHtml("f07-math-inline")), loss: true },
+  { name: LOSS.fixture, input: markdown(fixtureHtml(LOSS.fixture)), loss: true },
   { name: "arabic", input: markdown('<p dir="auto">\u0645\u0631\u062d\u0628\u0627</p>'), loss: true },
   { name: "style", input: markdown('<p style="display:none">hidden</p>'), loss: true },
   { name: "inline-dir", input: markdown('<p dir="auto"><span dir="ltr">&#x0661;</span>-&#x0662;</p>'), loss: true },
-  { name: "both-origins", input: withNote("unsupported-element", "math-renderer"), loss: true },
+  { name: "both-origins", input: withNote(LOSS), loss: true },
   { name: "f04-image", input: withMedia("f04-image"), loss: false },
   { name: "i02-image-alone", input: withMedia("i02-image-alone"), loss: false },
   { name: "i03-gif", input: withMedia("i03-gif"), loss: false },
@@ -275,7 +276,7 @@ for (const { name, input, loss } of WARNED) {
     );
     expect(listed.some((w) => w.impact === "loss")).toBe(loss);
     if (name === "both-origins") {
-      const both = listed.filter((w) => w.code === "unsupported-element" && w.element === "math-renderer");
+      const both = listed.filter((w) => w.code === LOSS.code && w.element === LOSS.element);
       expect(both.map((w) => w.origin).sort()).toEqual(["render", "resolve"]);
     }
     expect(errors).toEqual([]);

@@ -71,11 +71,23 @@ impl Laid {
 
 struct Ch {
     c: char,
+    node: NodeId,
     style: usize,
     x: Option<f32>,
     y: Option<f32>,
     dx: Option<f32>,
     dy: Option<f32>,
+}
+
+impl Ch {
+    fn starts_part(&self, before: &Ch) -> bool {
+        let own = [self.x, self.y, self.dx, self.dy];
+        self.node != before.node || own.iter().any(Option::is_some)
+    }
+}
+
+fn on_grid(v: f32, round: fn(f32) -> f32) -> f32 {
+    round(v * 64.0) / 64.0
 }
 
 impl<'a> Renderer<'a> {
@@ -103,6 +115,7 @@ impl<'a> Renderer<'a> {
                         }
                         chars.push(Ch {
                             c,
+                            node: k,
                             style: at,
                             x: None,
                             y: None,
@@ -151,7 +164,12 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    pub(super) fn layout(&mut self, id: NodeId, style: &Style) -> Result<Laid, ImageError> {
+    pub(super) fn layout(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+        zoom: f32,
+    ) -> Result<Laid, ImageError> {
         let mut styles = vec![style.clone()];
         let mut chars = Vec::new();
         self.gather(id, 0, &mut styles, &mut chars);
@@ -211,18 +229,10 @@ impl<'a> Renderer<'a> {
         }
         let mut glyphs = Vec::new();
         let mut owner = Vec::new();
-        let mut chunks: Vec<(usize, f32, Anchor)> = Vec::new();
-        let (mut pen_x, mut pen_y) = (0.0f32, 0.0f32);
         let mut shaped: Vec<ShapedGlyph> = Vec::new();
         let mut i = 0;
         while i < chars.len() {
             let ch = &chars[i];
-            if ch.x.is_some() || ch.y.is_some() {
-                pen_x = ch.x.unwrap_or(pen_x);
-                pen_y = ch.y.unwrap_or(pen_y);
-                let start = pen_x + ch.dx.unwrap_or(0.0);
-                chunks.push((glyphs.len(), start, styles[ch.style].anchor));
-            }
             let st = &styles[ch.style];
             let (start, face, code) = selected[i];
             let mut j = i + 1;
@@ -230,8 +240,8 @@ impl<'a> Renderer<'a> {
                 let n = &chars[j];
                 let next = &styles[n.style];
                 let same = next.size == st.size && next.spacing == st.spacing;
-                let moves = n.x.is_some() || n.y.is_some();
-                if !same || moves || (selected[j].1, selected[j].2) != (face, code) {
+                let apart = n.x.is_some() || n.y.is_some() || (zoom != 1.0 && n.node != ch.node);
+                if !same || apart || (selected[j].1, selected[j].2) != (face, code) {
                     break;
                 }
                 j += 1;
@@ -247,7 +257,7 @@ impl<'a> Renderer<'a> {
             shape_with(
                 self.face(face),
                 &text[start..end],
-                st.size,
+                st.size * zoom,
                 Advances::FreeType,
                 false,
                 if st.spacing == 0.0 {
@@ -261,40 +271,65 @@ impl<'a> Renderer<'a> {
             if face >= EMBEDDED {
                 self.budget.spend(shaped.len() as u64 * PLACE_WORK)?;
             }
-            let mut moved = i;
             for (n, g) in shaped.iter().enumerate() {
                 let next = shaped.get(n + 1).map(|next| next.cluster);
                 let ends = next != Some(g.cluster);
-                let adv = g.adv + if ends { st.spacing } else { 0.0 };
                 let k = selected[i..j]
                     .partition_point(|&(b, _, _)| b <= start + g.cluster as usize)
                     .saturating_sub(1);
-                for ch in &chars[moved.min(i + k + 1)..=i + k] {
-                    pen_x += ch.dx.unwrap_or(0.0);
-                    pen_y += ch.dy.unwrap_or(0.0);
-                }
-                moved = moved.max(i + k + 1);
                 glyphs.push(Placed {
                     face,
                     glyph: g.id,
-                    x: pen_x + g.dx,
-                    y: pen_y - g.dy,
-                    adv,
+                    x: g.dx,
+                    y: -g.dy / zoom,
+                    adv: g.adv + if ends { st.spacing * zoom } else { 0.0 },
                     style: chars[i + k].style,
                 });
                 owner.push(i + k);
-                pen_x += adv;
             }
             i = j;
         }
-        let mut stretch = 1.0;
-        if let Some(length) = self
+        let length = self
             .attr(id, "textLength")
             .and_then(|v| style::length(v, style.size, self.viewport.0))
-            .filter(|&l| l > 0.0 && !glyphs.is_empty())
-        {
+            .map(|l| l * zoom)
+            .filter(|&l| l > 0.0);
+        let stretches = self.attr(id, "lengthAdjust") == Some("spacingAndGlyphs");
+        let spread = length.is_some() && !stretches;
+        let mut chunks: Vec<(usize, f32, Anchor)> = Vec::new();
+        let mut parts = Vec::new();
+        let (mut from, mut width, mut pen_y, mut moved) = (0.0f32, 0.0f32, 0.0f32, 0);
+        for n in 0..glyphs.len() {
+            for at in moved..=owner[n] {
+                let ch = &chars[at];
+                if at > 0 && !spread && !ch.starts_part(&chars[at - 1]) {
+                    continue;
+                }
+                let whole = on_grid(width, f32::ceil);
+                if n > 0 {
+                    glyphs[n - 1].adv += whole - width;
+                }
+                from = ch.x.map_or(from + whole, |x| x * zoom) + ch.dx.unwrap_or(0.0) * zoom;
+                pen_y = ch.y.unwrap_or(pen_y) + ch.dy.unwrap_or(0.0);
+                if ch.x.is_some() || ch.y.is_some() {
+                    chunks.push((n, from, styles[ch.style].anchor));
+                }
+                parts.push(n);
+                width = 0.0;
+            }
+            moved = moved.max(owner[n] + 1);
+            let g = &mut glyphs[n];
+            g.x += from + width;
+            g.y += pen_y;
+            width += g.adv;
+        }
+        if let Some(last) = glyphs.last_mut() {
+            last.adv += on_grid(width, f32::ceil) - width;
+        }
+        let mut stretch = 1.0;
+        if let Some(length) = length.filter(|_| !glyphs.is_empty()) {
             let (min, max) = extent(&glyphs);
-            if self.attr(id, "lengthAdjust") == Some("spacingAndGlyphs") {
+            if stretches {
                 if max > min {
                     stretch = length / (max - min);
                     if chunks.len() > 1 {
@@ -325,9 +360,17 @@ impl<'a> Renderer<'a> {
                 Anchor::End => 1.0,
             };
             let origin = start - (max - min) * k;
-            let shift = (origin * 64.0).trunc() / 64.0 - min;
             for g in part {
-                g.x += shift;
+                g.x += origin - min;
+            }
+        }
+        for (n, &from) in parts.iter().enumerate() {
+            let to = parts.get(n + 1).copied().unwrap_or(glyphs.len());
+            let part = &mut glyphs[from..to];
+            let cut = part.first().map_or(0.0, |g| on_grid(g.x, f32::trunc) - g.x);
+            for g in part {
+                g.x = (g.x + cut) / zoom;
+                g.adv /= zoom;
             }
         }
         let bbox = glyphs.iter().fold(None, |acc: Option<Rect>, g| {
@@ -388,7 +431,7 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         style: &Style,
     ) -> Result<Option<Path>, ImageError> {
-        let laid = self.layout(id, style)?;
+        let laid = self.layout(id, style, self.zoom(style))?;
         let glyphs: Vec<&Placed> = laid.glyphs.iter().collect();
         let path = self.glyph_path(&laid, &glyphs)?;
         let wide = Transform::from_scale(laid.stretch, 1.0);
@@ -429,7 +472,7 @@ impl<'a> Renderer<'a> {
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
-        let laid = self.layout(id, style)?;
+        let laid = self.layout(id, style, self.zoom(style))?;
         self.glyphs(&laid, ctm, canvas, clip)
     }
 

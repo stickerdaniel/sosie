@@ -52,6 +52,7 @@ pub(super) struct Renderer<'a> {
     level: usize,
     uses: Vec<NodeId>,
     pub viewport: (f32, f32),
+    space: Transform,
     pub own_glyphs: HashMap<text::Key, Option<Rc<glyph::Bitmap>>>,
 }
 
@@ -271,6 +272,7 @@ impl<'a> Renderer<'a> {
             level: 0,
             uses: Vec::new(),
             viewport: (300.0, 150.0),
+            space: Transform::identity(),
             own_glyphs: HashMap::new(),
         }
     }
@@ -369,7 +371,8 @@ impl<'a> Renderer<'a> {
         if let Some(whole) = Rect::from_xywh(0.0, 0.0, canvas.w as f32, canvas.h as f32) {
             self.ground(root, whole, canvas, None)?;
         }
-        let ctm = base.pre_concat(view_box(vb, par, size.0, size.1));
+        self.space = view_box(vb, par, size.0, size.1);
+        let ctm = base.pre_concat(self.space);
         self.node(root, &Style::default(), ctm, canvas, None)
     }
 
@@ -426,11 +429,11 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             self.hidden(id, "visibility");
         }
-        let mut ctm = match self.attr(id, "transform") {
-            Some(t) if id != svg.root => ctm.pre_concat(style::transform(t)),
-            _ => ctm,
-        };
-        let saved = self.viewport;
+        let own = self.attr(id, "transform").filter(|_| id != svg.root);
+        let own = own.map(style::transform).unwrap_or_default();
+        let mut ctm = ctm.pre_concat(own);
+        let saved = (self.viewport, self.space);
+        self.space = self.space.pre_concat(own);
         let mut viewport_clip = None;
         if tag == "svg" && id != svg.root {
             let Some((frame, inside, viewport)) = self.window(id, &style) else {
@@ -441,12 +444,23 @@ impl<'a> Renderer<'a> {
                 viewport_clip = Some(canvas.clip(&r, FillRule::Winding, self.budget)?);
             }
             ctm = ctm.pre_concat(inside);
+            self.space = self.space.pre_concat(inside);
             self.viewport = viewport;
         }
         self.effects(id, tag, &style, ctm, canvas, clip, viewport_clip)?;
-        self.viewport = saved;
+        (self.viewport, self.space) = saved;
         self.level -= 1;
         Ok(())
+    }
+
+    pub fn zoom(&self, text: &Style) -> f32 {
+        let Transform { sx, ky, kx, sy, .. } = self.space;
+        let zoom = ((sx * sx + ky * ky + kx * kx + sy * sy) / 2.0).sqrt();
+        if text.geometric || zoom == 0.0 {
+            1.0
+        } else {
+            zoom
+        }
     }
 
     fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Transform, (f32, f32))> {
@@ -804,7 +818,7 @@ impl<'a> Renderer<'a> {
         let style = parent.cascade(|p| svg.value(id, p));
         let own = self.attr(id, "transform").map(style::transform);
         let mut own = own.unwrap_or_default();
-        let saved = self.viewport;
+        let saved = (self.viewport, self.space);
         if tag == "svg" && id != svg.root {
             let Some((_, inside, viewport)) = self.window(id, &style) else {
                 return Ok(None);
@@ -812,8 +826,9 @@ impl<'a> Renderer<'a> {
             own = own.pre_concat(inside);
             self.viewport = viewport;
         }
+        self.space = self.space.pre_concat(own);
         let b = self.bbox(id, &style)?;
-        self.viewport = saved;
+        (self.viewport, self.space) = saved;
         Ok(b.and_then(|b| mapped(b, own)))
     }
 
@@ -846,7 +861,7 @@ impl<'a> Renderer<'a> {
                 }
                 _ => None,
             },
-            "text" => self.layout(id, style)?.bbox,
+            "text" => self.layout(id, style, self.zoom(style))?.bbox,
             "image" | "foreignObject" => (|| {
                 Rect::from_xywh(
                     self.len(id, "x", 0, style.size).unwrap_or(0.0),

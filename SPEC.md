@@ -1480,7 +1480,7 @@ A pool is one origin in one theme over both widths, with threads and whole revie
 | markdown-endpoint review dark | 6 | 0.0045 / 0.4900 % | 0.0053 % (dark-800/review-6151527002) |
 | markdown-endpoint review light | 6 | 0.0008 / 0.6614 % | 0.0015 % (light-800/review-6151527002) |
 
-`review_page.rs` prints the values of the table.
+`markdown.rs`, `comment.rs` and `review_page.rs` compare the tables for their pages with the measured values.
 All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included.
 `crates/sosie-core/tests/review_page.rs` also requires, on pull request 14, at least 40 parity threads, 3 whole reviews whose threads are all in the parity suite, 10 threads with a wrapped suggested row at 390 px, and the one-line, multi-line and across-deleted classes in the parity suite at both widths.
 The three fallback threads reach 0.00 to 0.71 % (`r1-deletion`), 0.03 to 2.59 % (`r1-wrap`) and 0.02 to 2.80 % (`r2-insertion-wrap`), and the two whole reviews that hold them 0.01 to 0.33 %; the `markdown-endpoint` origin gives the higher value of each.

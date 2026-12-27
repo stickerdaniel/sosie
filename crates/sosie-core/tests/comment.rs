@@ -484,7 +484,7 @@ fn page_comments_within_the_gates() {
                     }
                 }
                 let theme_name = &variant[..variant.find('-').unwrap_or(0)];
-                let pool = format!("{origin}/comment/{theme_name}");
+                let pool = format!("comment/{origin}/{theme_name}");
                 let off = Off::between(&pm.rgba, &expected, &mask);
                 pools.add("comment", &pool, &key, off);
                 for (i, r) in copies.iter().enumerate() {
@@ -543,6 +543,7 @@ fn page_comments_within_the_gates() {
         failures.len()
     );
     pools.check();
+    pools.check_spec("Comment pages");
 }
 
 fn out_label(parts: &[sosie_core::github::Part]) -> String {

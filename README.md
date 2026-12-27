@@ -97,9 +97,8 @@ sosie render resolved.json comment
 ```sh
 export GH_TOKEN=$(gh auth token)
 sosie resolve \
-  "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159498" \
-  thread.json
-sosie render thread.json thread --width 1011
+  "https://github.com/stickerdaniel/sosie-canary/pull/14#discussion_r4767159498" - \
+  | sosie render - thread --width 1011
 ```
 
 To see a comment before you post it, save its Markdown as `body.md`:
@@ -117,10 +116,12 @@ sosie preview body.md --repo owner/name --issue 1 --author-association OWNER
 | Command | Does |
 | --- | --- |
 | `sosie preview <input>` | Draws a draft, spec.json or link in light and dark in one step |
-| `sosie resolve <link> <resolved.json>` | Gets GitHub's HTML for a link or spec.json |
-| `sosie render <resolved.json> <out-prefix>` | Draws the light and dark image, offline |
+| `sosie resolve <link> -` | Prints GitHub's HTML for a link or spec.json as JSON |
+| `sosie render - <out-prefix>` | Draws that JSON as a light and a dark image, offline |
 | `sosie chart <metrics.json> <out-prefix>` | Draws before and after numbers as bars |
-| `sosie explain <resolved.json>` | Prints the layout and its warnings as JSON |
+| `sosie explain -` | Prints the layout of that JSON and its warnings |
+
+`-` is standard input or output, so you can pipe `resolve` into `render`. A file path works in its place, and Windows PowerShell 5.1 needs one: its pipe loses characters outside ASCII.
 
 `sosie <command> --help` lists the options and exit codes. [`examples`](examples) holds a sample input for each command.
 

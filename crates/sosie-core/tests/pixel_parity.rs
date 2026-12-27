@@ -118,4 +118,5 @@ fn text_and_fills_raster_within_the_limit_of_their_pool() {
     assert!(text_fixtures >= 50, "only {text_fixtures} text fixtures");
     assert_eq!(pools.len(), 8, "expected 8 pools of stratum and theme");
     pools.check();
+    pools.check_spec("Pixels");
 }

@@ -1338,13 +1338,13 @@ The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) we
 | Surface height | within 1 px |
 | Differing pixel | more than 8 levels from Chromium's on any channel |
 | Differing pixels, `sans-prose` pools | at most 0.015 % |
-| Differing pixels, `mono-code` pools | at most 0.014 % |
+| Differing pixels, `mono-code` pools | at most 0.0094 % |
 | Differing pixels, `emoji` pools | at most 0.0065 % |
 | Differing pixels, `borders-fills` pools | at most 0.025 % |
 | Differing pixels, `markdown` pools | at most 0.0075 % |
 | Differing pixels, `comment` pools | at most 0.0095 % |
-| Differing pixels, `thread` pools | at most 0.0085 % |
-| Differing pixels, `review` pools | at most 0.0095 % |
+| Differing pixels, `thread` pools | at most 0.0062 % |
+| Differing pixels, `review` pools | at most 0.0074 % |
 | Differing pixels per capture | at most 0.3 % |
 | Masked area per capture | at most 5 % |
 
@@ -1397,15 +1397,20 @@ The comparison checks the fractional case height (`rawH`) separately from the sc
 The case and `pre` backgrounds end at the nearest CSS pixel.
 The full screenshot counts, including the white page below the case.
 
-| Stratum | Captures | Dark gate / strict | Light gate / strict | Worst capture |
-| --- | --- | --- | --- | --- |
-| sans-prose | 144 | 0.0102 / 1.6206 % | 0.0037 / 3.4052 % | 0.1128 % (set-2/sans-prose-dark-9) |
-| mono-code | 144 | 0.0097 / 1.1307 % | 0.0051 / 2.3410 % | 0.0664 % (set-2/mono-code-dark-17) |
-| emoji | 96 | 0.0045 / 0.5737 % | 0.0011 / 1.2215 % | 0.0106 % (set-2/emoji-dark-10) |
-| borders-fills | 96 | 0.0181 / 0.0733 % | 0.0079 / 0.0509 % | 0.2189 % (set-1/fills-dark-0) |
+| Pool | Captures | Gate / strict | Worst capture |
+| --- | --- | --- | --- |
+| sans-prose dark | 72 | 0.0102 / 1.6206 % | 0.1128 % (set-2/sans-prose-dark-9) |
+| sans-prose light | 72 | 0.0037 / 3.4052 % | 0.1036 % (set-2/sans-prose-light-9) |
+| mono-code dark | 72 | 0.0063 / 1.0506 % | 0.0338 % (set-2/mono-code-dark-17) |
+| mono-code light | 72 | 0.0026 / 2.3375 % | 0.0285 % (set-2/mono-code-light-17) |
+| emoji dark | 48 | 0.0045 / 0.5737 % | 0.0106 % (set-2/emoji-dark-10) |
+| emoji light | 48 | 0.0011 / 1.2215 % | 0.0062 % (set-2/emoji-light-4) |
+| borders-fills dark | 48 | 0.0180 / 0.0686 % | 0.2189 % (set-1/fills-dark-0) |
+| borders-fills light | 48 | 0.0079 / 0.0507 % | 0.1632 % (set-2/fills-light-23) |
 
 Text captures: 384.
 Fill captures: 96.
+`pixel_parity.rs` compares the table with the measured values.
 No capture exceeds the limit of 0.3 %.
 The bundle `goldens-2` holds the same 480 PNG files as `goldens-1`, byte for byte, under the paths `synthetic-paint/<set>/<case>.png`.
 

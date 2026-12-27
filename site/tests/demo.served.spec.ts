@@ -7,7 +7,7 @@ import { fallbackCopy } from "../src/lib/demo/on/copy.ts";
 import type { Progress, View } from "../src/lib/sosie/job.ts";
 import type { Setup, Summary } from "./demo/page.ts";
 import { expect, HELD, sequence, test, type Exchange, type Mock } from "./mock.ts";
-import { busiestLeaf, mainThreadMs } from "./processes.ts";
+import { busiestThread, cpuMs } from "./processes.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
 
 const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
@@ -159,7 +159,7 @@ test.describe("images", () => {
       const visit = async () => {
         const page = await browser.newPage();
         await open(page, { now: t.now, frozen: true, holds: "render" });
-        const busy = await busiestLeaf(browserServer.process().pid!, async () => {
+        const busy = await busiestThread(browserServer.process().pid!, async () => {
           await page.evaluate(() => {
             let sum = 1;
             for (let step = 0; step < 100_000_000; step += 1) sum = (Math.imul(sum, 48_271) + step) | 0;
@@ -172,13 +172,13 @@ test.describe("images", () => {
         await page.evaluate(() => window.demoTest.hold(true));
         const index = await start(page, linkOf(t));
         await expect.poll(() => page.evaluate(() => window.demoTest.held()), { timeout: 30_000 }).toBeGreaterThan(0);
-        const before = mainThreadMs(busy.pid);
+        const before = cpuMs(busy.thread);
         const kind = await page.evaluate((index) => {
           window.demoTest.hold(false);
           window.demoTest.release();
           return window.demoTest.kind(index);
         }, index);
-        const worked = mainThreadMs(busy.pid) - before;
+        const worked = cpuMs(busy.thread) - before;
         await page.close();
         expect(kind).toBe("image");
         expect(worked).toBeGreaterThan(0);

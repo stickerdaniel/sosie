@@ -11,6 +11,7 @@ mod text;
 mod timed;
 mod transform;
 mod unread;
+mod vars;
 mod webfont;
 
 pub(crate) use color::css as css_color;
@@ -21,6 +22,7 @@ use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
 pub(super) use path::parse as path;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
@@ -205,6 +207,7 @@ impl Svg {
         let style::Sheet {
             rules,
             mut decls,
+            vars: custom,
             mut faces,
             fonts: font_rules,
             keyframes,
@@ -212,7 +215,7 @@ impl Svg {
         let mut clock = moment::Clock::new(now);
         let targets = timed::apply(&mut tree, root, &timed, &mut clock);
         let styled = !rules.is_empty();
-        let cost: usize = rules.iter().map(|(sel, _, _)| sel.cost()).sum();
+        let cost: usize = rules.iter().map(|rule| rule.selector.cost()).sum();
         if order.len().saturating_mul(cost) > MAX_CASCADE {
             return Err(ImageError::Limit(LimitError::SvgWork));
         }
@@ -228,6 +231,8 @@ impl Svg {
         }
         let mut styles = HashMap::new();
         let mut missing = BTreeSet::new();
+        let vars = vars::Vars::new();
+        let mut scopes: HashMap<NodeId, Rc<vars::Scope>> = HashMap::new();
         for &id in &order {
             let tag = tree.name(id).unwrap_or_default();
             if tag == "textPath" {
@@ -241,19 +246,36 @@ impl Svg {
                 .collect();
             let mut matched: Vec<&style::Rule> = rules
                 .iter()
-                .filter(|(sel, _, _)| sel.matches(tag, key, &classes))
+                .filter(|r| r.selector.matches(tag, key, &classes, id == root))
                 .collect();
-            matched.retain(|(sel, _, range)| {
-                missing.extend(sel.unread.filter(|_| !range.is_empty()));
-                sel.unread.is_none()
+            matched.retain(|r| {
+                let empty = r.decls.is_empty() && r.vars.is_empty();
+                missing.extend(r.selector.unread.filter(|_| !empty));
+                r.selector.unread.is_none()
             });
+            matched.sort_by_key(|r| (r.selector.specificity, r.order));
             let inline = tree.attr(id, "style");
             let target = targets.get(&id);
-            if matched.is_empty() && inline.is_none() && target.is_none() {
+            let above = tree.parent(id).and_then(|parent| scopes.get(&parent));
+            let sheet = matched.iter().flat_map(|r| &custom[r.vars.clone()]);
+            let sheet = sheet.map(|(name, value)| (name.as_str(), value.as_str()));
+            let own = inline.into_iter().flat_map(vars::declared);
+            let scope = vars.scope(above, sheet.chain(own));
+            if let Some(scope) = &scope {
+                scopes.insert(id, Rc::clone(scope));
+            }
+            let open: Vec<(u8, &str)> = match tree.node(id) {
+                Node::Element { attrs, .. } => attrs
+                    .iter()
+                    .filter(|(_, value)| vars::has(value) && vars::valid(value))
+                    .filter_map(|(name, value)| Some((style::presentation(name)?, value.as_str())))
+                    .collect(),
+                _ => Vec::new(),
+            };
+            if matched.is_empty() && inline.is_none() && target.is_none() && open.is_empty() {
                 missing.extend(style::missing_colors(|p| tree.attr(id, p)));
                 continue;
             }
-            matched.sort_by_key(|(sel, order, _)| (sel.specificity, *order));
             let mut slots = [u32::MAX; style::SLOTS];
             let mut take = |range: std::ops::Range<usize>, decls: &[style::Decl]| {
                 for i in range {
@@ -264,22 +286,51 @@ impl Svg {
                     slots[prop as usize] = i as u32;
                 }
             };
-            for (_, _, range) in matched {
-                take(range.clone(), &decls);
+            for rule in matched {
+                take(rule.decls.clone(), &decls);
             }
+            let first = decls.len();
             if let Some(css) = inline {
-                let start = decls.len();
-                style::declarations(css, &mut decls);
-                take(start..decls.len(), &decls);
+                style::declarations(css, style::Origin::Attribute, &mut decls);
+                take(first..decls.len(), &decls);
             }
             let faded = target.and_then(|t| t.opacity.clone());
             if let Some((value, prop)) = faded.zip(style::property("opacity")) {
                 slots[prop as usize] = decls.len() as u32;
-                decls.push(style::Decl {
-                    prop,
-                    value,
-                    missing: false,
-                });
+                decls.push(style::Decl::new(prop, value));
+            }
+            for prop in 0..style::SLOTS as u8 {
+                let slot = slots[prop as usize];
+                let own = decls.get(slot as usize).map(|d| (d.open, d.value.as_str()));
+                let value = match own {
+                    Some((true, value)) => value,
+                    None => match open.iter().find(|(p, _)| *p == prop) {
+                        Some((_, value)) => value,
+                        None => continue,
+                    },
+                    _ => continue,
+                };
+                let value = vars.text(value, scope.as_ref());
+                slots[prop as usize] = u32::MAX;
+                if value == Err(vars::Lost::Limit) {
+                    missing.insert(style::name(prop));
+                    continue;
+                }
+                let start = decls.len();
+                if let Ok(value) = &value {
+                    let origin = if (slot as usize) < first {
+                        style::Origin::Sheet
+                    } else {
+                        style::Origin::Attribute
+                    };
+                    style::declaration(prop, value, origin, &mut decls);
+                }
+                if decls.len() == start {
+                    decls.push(style::Decl::new(prop, "unset".to_string()));
+                }
+                for (i, decl) in decls.iter().enumerate().skip(start) {
+                    slots[decl.prop as usize] = i as u32;
+                }
             }
             let has = |slots: &[u32; style::SLOTS], prop: &str| {
                 style::property(prop).is_some_and(|k| slots[k as usize] != u32::MAX)
@@ -297,16 +348,14 @@ impl Svg {
                     slots: &slots,
                     id,
                     moves,
+                    vars: &vars,
+                    scope: scope.as_ref(),
                 };
                 let found = clock.values(&keyframes, &place);
                 missing.extend(found.missing);
                 for (prop, value) in found.values {
                     slots[prop as usize] = decls.len() as u32;
-                    decls.push(style::Decl {
-                        prop,
-                        value,
-                        missing: false,
-                    });
+                    decls.push(style::Decl::new(prop, value));
                 }
             }
             if let Some(target) = target.filter(|t| t.lost) {
@@ -320,21 +369,27 @@ impl Svg {
                 }
             }
             let moved = has(&slots, "transform") || tree.attr(id, "transform").is_some();
-            let own: Vec<(u8, u32)> = (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
+            let mut own: Vec<(u8, u32)> =
+                (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
+            let sides = if id == root { &[] } else { style::sides(tag) };
             let lost = own.iter().filter(|(_, i)| decls[*i as usize].missing);
             let lost = lost.map(|&(k, _)| style::name(k));
             missing.extend(lost.filter(|&name| match name {
                 "background-color" => id == root,
                 "transform-box" | "transform-origin" => moved,
+                _ if style::SIDES.contains(&name) => sides.contains(&name),
                 _ => true,
             }));
             missing.extend(style::missing_colors(|p| {
                 let styled = style::property(p).is_some_and(|k| own.iter().any(|o| o.0 == k));
                 tree.attr(id, p).filter(|_| !styled)
             }));
+            own.retain(|&(k, i)| {
+                !decls[i as usize].missing || !style::SIDES.contains(&style::name(k))
+            });
             styles.insert(id, own);
         }
-        let left = work.checked_sub(clock.work());
+        let left = work.checked_sub(clock.work() + vars.work());
         *work = left.unwrap_or(0);
         left.ok_or(LimitError::SvgWork)?;
         let sheet = unread::Sheet {
@@ -411,8 +466,9 @@ impl Svg {
     }
 
     fn declared(&self, id: NodeId, prop: &str) -> Option<&str> {
+        let own = self.styles.get(&id)?;
         let key = style::property(prop)?;
-        let (_, i) = self.styles.get(&id)?.iter().find(|(p, _)| *p == key)?;
+        let (_, i) = own.iter().find(|(p, _)| *p == key)?;
         Some(self.decls[*i as usize].value.trim())
     }
 

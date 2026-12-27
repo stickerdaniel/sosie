@@ -200,7 +200,7 @@ fn a_color_sosie_cannot_read_adds_a_warning() {
             vec!["svg[stop-color]"],
         ),
         (
-            r##"<g style="color:#1a7f37;color:var(--x)"><rect width="20" height="20" fill="currentColor"/></g>"##.to_string(),
+            r##"<g style="color:#1a7f37;color:color-mix(in srgb, red, blue)"><rect width="20" height="20" fill="currentColor"/></g>"##.to_string(),
             vec!["svg[color]"],
         ),
         (
@@ -373,7 +373,11 @@ fn a_box_style_of_the_outer_svg_adds_a_warning_and_none_of_an_inner_one() {
     };
     for (style, element) in [
         ("background: linear-gradient(red, blue)", "svg[background]"),
-        ("background-color: var(--x)", "svg[background-color]"),
+        (
+            "background-color: color(xyz 0 1 0)",
+            "svg[background-color]",
+        ),
+        ("background: var(--x, url(a.png))", "svg[background]"),
         ("border-top-left-radius: 9px", "svg[border-radius]"),
         ("border-left: 2px solid", "svg[border]"),
         ("padding-left: 9px", "svg[padding]"),
@@ -424,7 +428,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<g opacity="0"><rect width="9" height="9"/><animate attributeName="opacity" values="0;1" dur="1s"/></g>"#.to_string(), vec!["svg[animation]"]),
         (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in 1s forwards}}</style>{rect}"), vec![]),
         (format!("<style>@keyframes in{{to{{visibility:visible}}}} rect{{animation:in 1s forwards}}</style>{rect}"), vec!["svg[animation]"]),
-        (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:var(--in)}}</style>{rect}"), vec!["svg[animation]"]),
+        (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in calc(1s) forwards}}</style>{rect}"), vec!["svg[animation]"]),
         (r#"<rect width="9" height="9" style="transform:rotate3d(0,0,1,9deg)"/>"#.to_string(), vec!["svg[transform]"]),
         (r#"<rect width="9" height="9" style="transform:rotate(9deg);transform-box:stroke-box"/>"#.to_string(), vec!["svg[transform-box]"]),
         (r##"<linearGradient id="g" style="transform:rotate(9deg)"><stop/></linearGradient><rect width="9" height="9" fill="url(#g)"/>"##.to_string(), vec!["svg[transform]"]),
@@ -433,7 +437,11 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<text y="15">word<textPath href="none">word</textPath></text>"#.to_string(), vec!["svg[textPath]"]),
         (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
         (r#"<rect width="1rem" height="9"/>"#.to_string(), vec!["svg[width]"]),
-        (r#"<rect style="width:9px" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r#"<rect style="width:calc(9px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r#"<circle r="4" style="cx:1rem"/>"#.to_string(), vec!["svg[cx]"]),
+        (r#"<g style="width:calc(9px);x:1rem"><circle r="4" style="height:1rem"/></g>"#.to_string(), vec![]),
+        (r#"<image width="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
+        (format!("<style>@media (prefers-color-scheme: dark){{rect{{--a:red}}}}</style>{rect}"), vec!["svg[@media]"]),
         (r#"<rect width="9" height="9" style="rotate:20deg"/>"#.to_string(), vec!["svg[rotate]"]),
         (r#"<text y="15" rotate="0 20">word</text>"#.to_string(), vec!["svg[rotate]"]),
         (r#"<text y="15" xml:space="preserve">two  words</text>"#.to_string(), vec!["svg[xml:space]"]),
@@ -1395,6 +1403,220 @@ fn an_image_shows_one_moment_and_an_svg_in_it_its_first() {
             let (_, _, px) = image(&fonts, svg.as_bytes()).unwrap();
             assert!(px.chunks(4).all(|p| p == color), "{svg}: {:?}", &px[..4]);
         }
+    }
+}
+
+#[test]
+fn a_shape_with_its_sides_in_css_is_where_chromium_has_it() {
+    let fonts = Fonts::new();
+    let draw = |css: &str, body: &str| {
+        let svg = format!(
+            r##"<svg width="200" height="100"><style>{css}</style><g font-size="10" fill="#080">{body}</g></svg>"##
+        );
+        let warnings = render(&fonts, svg.as_bytes()).report.warnings;
+        let drawn = warnings.iter().all(|w| !w.element.starts_with("svg"));
+        assert!(drawn, "{svg}: {warnings:?}");
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let blank = draw("", "");
+    let rect = r#"<rect x="3" y="4" width="10" height="12"/>"#;
+    let round = r#"<rect width="60" height="40" rx="4"/>"#;
+    let inner =
+        r#"<svg id="s" x="5" y="6" width="100" height="60"><rect width="50%" height="50%"/></svg>"#;
+    let twice = r##"<defs><path id="p" d="M0 0H9V9z"/></defs><use href="#p" x="3" y="4"/>"##;
+    for (css, body, same) in [
+        (
+            "rect{x:30px;y:50%;width:2em;height:1in}",
+            rect,
+            r#"<rect x="30" y="50" width="20" height="96"/>"#,
+        ),
+        (
+            "rect{x:30;y:-5;width:30;height:-5px}",
+            rect,
+            r#"<rect x="30" y="-5" width="10" height="12"/>"#,
+        ),
+        (
+            "rect{x:auto;y:unset;width:50%;height:30PX}",
+            rect,
+            r#"<rect x="3" width="100" height="30"/>"#,
+        ),
+        (
+            "rect{width:60px;height:var(--h,30px)}",
+            r#"<rect/>"#,
+            r#"<rect width="60" height="30"/>"#,
+        ),
+        (
+            "",
+            r#"<rect style="width:60;height:30"/>"#,
+            r#"<rect width="60" height="30"/>"#,
+        ),
+        (
+            "rect{rx:9px}",
+            round,
+            r#"<rect width="60" height="40" rx="9"/>"#,
+        ),
+        ("rect{rx:-3px}", round, round),
+        (
+            "rect{rx:auto;ry:8px}",
+            round,
+            r#"<rect width="60" height="40" rx="8"/>"#,
+        ),
+        (
+            "circle{cx:50%;cy:2em;r:10%}",
+            r#"<circle r="3"/>"#,
+            r#"<circle cx="100" cy="20" r="15.811388"/>"#,
+        ),
+        (
+            "circle{r:auto}",
+            r#"<circle r="30"/>"#,
+            r#"<circle r="30"/>"#,
+        ),
+        (
+            "ellipse{rx:auto}",
+            r#"<ellipse cx="40" cy="40" rx="6" ry="8"/>"#,
+            r#"<circle cx="40" cy="40" r="8"/>"#,
+        ),
+        (
+            "",
+            r#"<ellipse cx="40" cy="40" rx="6"/>"#,
+            r#"<circle cx="40" cy="40" r="6"/>"#,
+        ),
+        ("use{x:30px}", twice, r#"<path d="M30 4H39V13z"/>"#),
+        (
+            "#s{x:20px;width:50px}",
+            inner,
+            r#"<rect x="5" y="6" width="25" height="30"/>"#,
+        ),
+        (
+            "#s{width:auto}",
+            inner,
+            r#"<rect x="5" y="6" width="100" height="30"/>"#,
+        ),
+    ] {
+        let shape = draw(css, body);
+        assert!(shape != blank, "{css} {body}");
+        assert!(shape == draw("", same), "{css} {body}");
+    }
+    let sized = |style: &str| {
+        let svg = format!(
+            r#"<svg width="200" height="100"><rect width="60" height="30" style="{style}"/></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    assert!(sized("width:calc(9px)") == sized(""));
+    assert!(sized("width:9px") != sized(""));
+}
+
+#[test]
+fn a_declaration_without_a_value_keeps_the_inherited_one() {
+    let fonts = Fonts::new();
+    let draw = |inherited: &str, style: &str| {
+        let svg = format!(
+            r##"<svg width="99" height="20"><g stroke="#080" {inherited}><path d="M0 9H99" style="{style}"/></g></svg>"##
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for (prop, inherited, own) in [
+        ("stroke", "red", "blue"),
+        ("stroke-dasharray", "4", "9"),
+        ("stroke-width", "4", "9"),
+        ("visibility", "hidden", "visible"),
+    ] {
+        let attr = format!(r#"{prop}="{inherited}""#);
+        let attr = if prop == "stroke" { "" } else { &attr };
+        let kept = draw(attr, "");
+        assert!(
+            draw(attr, &format!("{prop}:{own};{prop}:var(--none)")) == kept,
+            "{prop}"
+        );
+        assert!(
+            draw(attr, &format!("{prop}:var(--none,{own})")) != kept,
+            "{prop}"
+        );
+    }
+}
+
+#[test]
+fn the_root_selector_is_as_strong_as_a_class() {
+    let fonts = Fonts::new();
+    let fill = |css: &str| {
+        let svg = format!(
+            r#"<svg class="a" width="9" height="9"><style>{css}</style><rect width="9" height="9"/></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap().2[..3].to_vec()
+    };
+    let green = fill(":root{fill:#080}");
+    assert!(green != fill(""));
+    assert_eq!(fill(":root{--c:#080}rect{fill:var(--c)}"), green);
+    assert_eq!(fill(":root{fill:#080}svg{fill:red}"), green);
+    assert_eq!(fill(".a{fill:red}:root{fill:#080}"), green);
+    assert_eq!(fill(":root{fill:#080}rect:root{fill:red}"), green);
+    assert_eq!(fill(".a:root{fill:#080}:root{fill:red}"), green);
+}
+
+#[test]
+fn hostile_custom_properties_end_soon() {
+    let fonts = Fonts::new();
+    let names =
+        |n: usize, value: &str| -> String { (0..n).map(|i| format!("--a{i}:{value};")).collect() };
+    let shapes = |n: usize| r#"<rect class="a" width="9" height="9"/>"#.repeat(n);
+    let wide = "x".repeat(200_000);
+    let depth = 100;
+    let open: String = [
+        "clip-path",
+        "clip-rule",
+        "color",
+        "cx",
+        "cy",
+        "display",
+        "fill",
+        "filter",
+        "font-size",
+        "height",
+        "mask",
+        "opacity",
+        "r",
+        "rx",
+        "ry",
+        "stroke",
+        "transform",
+        "width",
+        "x",
+        "y",
+    ]
+    .map(|name| format!("{name}:var(--b);"))
+    .concat();
+    for (css, body) in [
+        (
+            format!(".a{{{}fill:var(--a1)}}", names(20_000, "red")),
+            shapes(10_000),
+        ),
+        (
+            format!(":root{{--a:{wide}}}.a{{fill:var(--a)}}"),
+            shapes(20_000),
+        ),
+        (
+            format!(".a{{fill:{}}}", "var(--b,".repeat(100_000)),
+            shapes(9),
+        ),
+        (format!(".a{{fill:{wide}var(--b)}}"), shapes(20_000)),
+        (
+            format!(".a{{--{wide}:1;fill:var(--{wide})}}"),
+            shapes(20_000),
+        ),
+        (format!(".a{{{open}}}"), shapes(90_000)),
+        (
+            ".a{fill:var(--b)}".to_string(),
+            format!(
+                "{}{}{}",
+                r#"<g style="--c:1">"#.repeat(depth),
+                shapes(40_000),
+                "</g>".repeat(depth)
+            ),
+        ),
+    ] {
+        let svg = format!(r#"<svg width="9" height="9"><style>{css}</style>{body}</svg>"#);
+        soon(&fonts, &svg);
     }
 }
 

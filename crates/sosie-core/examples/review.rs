@@ -3,7 +3,7 @@ use base64::Engine;
 use serde::Deserialize;
 use sosie_core::github::code::{CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{render_review, DiffRow, Event, Person, Review, Side, Thread};
-use sosie_core::github::{self, Instant, Options, Origin};
+use sosie_core::github::{Instant, Options, Origin};
 use sosie_core::{encode, rasterize, Fonts, Format, Pack, Theme};
 use std::error::Error;
 use std::path::Path;
@@ -193,22 +193,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let preflight = Fonts::preflight();
     render_review(&preflight, &review, &options)?;
-    let mut packs = preflight.wanted();
-    let bodies = r.body.iter().chain(r.threads.iter().map(|t| &t.body));
-    let rows = r
-        .threads
-        .iter()
-        .flat_map(|t| t.rows.iter().chain(t.suggestions.iter().flatten()));
-    let styled = bodies
-        .map(|b| &b.html)
-        .chain(rows.map(|row| &row.html))
-        .flat_map(|html| github::style_packs(html, options.limits.max_nesting));
-    for pack in styled {
-        if !packs.contains(pack) {
-            packs.push(*pack);
-        }
-    }
-    let fonts = fonts_for(packs)?;
+    let fonts = fonts_for(preflight.wanted())?;
     for (theme, name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
         options.theme = theme;
         let out = render_review(&fonts, &review, &options)?;

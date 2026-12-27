@@ -1,7 +1,7 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::Deserialize;
-use sosie_core::github::{self, render_comment, Comment, Instant, Options, Origin, Page};
+use sosie_core::github::{render_comment, Comment, Instant, Options, Origin, Page};
 use sosie_core::{encode, rasterize, Fonts, Format, Pack, Theme};
 use std::error::Error;
 use std::path::Path;
@@ -82,12 +82,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let preflight = Fonts::preflight();
     render_comment(&preflight, &comment, &options)?;
-    let mut packs = preflight.wanted();
-    packs.extend(github::style_packs(
-        comment.body_html,
-        options.limits.max_nesting,
-    ));
-    let fonts = fonts_for(packs)?;
+    let fonts = fonts_for(preflight.wanted())?;
     for (theme, name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
         options.theme = theme;
         let out = render_comment(&fonts, &comment, &options)?;

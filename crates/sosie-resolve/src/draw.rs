@@ -4,10 +4,9 @@ use sosie_core::github::code::{self, CodeRow, RowKind, Suggestion};
 use sosie_core::github::review::{DiffRow, Event, Reply, Side, Thread, ThreadLabel};
 use sosie_core::github::{
     render_comment, render_markdown, render_review, render_thread, Comment, CommentError, Impact,
-    Instant, MarkdownError, Options, Origin, Page, Person, Report, Review, Surface, TimeError,
-    WarningCode,
+    Instant, MarkdownError, Options, Origin, Page, Person, Reaction, Report, Review, Surface,
+    TimeError, WarningCode,
 };
-use sosie_core::github::{style_packs, Reaction};
 use sosie_core::{DisplayList, Fonts, ImageError, LayoutError, LimitError, Limits, Pack, Theme};
 use std::fmt;
 
@@ -233,15 +232,11 @@ pub fn packs_for(
         view.theme = Theme::Dark;
         layout(resolved, &preflight, &view)?;
     }
-    Ok(packs_after(resolved, limits, &preflight))
+    Ok(packs_after(resolved, &preflight))
 }
 
-pub fn packs_after(resolved: &Resolved, limits: &Limits, fonts: &Fonts) -> Vec<Pack> {
+pub fn packs_after(resolved: &Resolved, fonts: &Fonts) -> Vec<Pack> {
     let mut packs = fonts.wanted();
-    let rows = threads(resolved).into_iter().flat_map(|t| {
-        let rows = t.rows.iter().map(|r| r.html.as_str());
-        rows.chain(t.suggestions.iter().flatten().map(|r| r.html.as_str()))
-    });
     let emoji = match resolved {
         Resolved::Comment(c) if c.page == PageKind::Issue => Reaction::ALL
             .into_iter()
@@ -250,13 +245,7 @@ pub fn packs_after(resolved: &Resolved, limits: &Limits, fonts: &Fonts) -> Vec<P
             .collect(),
         _ => String::new(),
     };
-    let found = resolved
-        .bodies()
-        .into_iter()
-        .chain(rows)
-        .flat_map(|html| style_packs(html, limits.max_nesting).iter().copied())
-        .chain(Pack::needed_by(&emoji));
-    for pack in found {
+    for pack in Pack::needed_by(&emoji) {
         if !packs.contains(&pack) {
             packs.push(pack);
         }

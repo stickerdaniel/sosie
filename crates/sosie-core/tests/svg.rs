@@ -468,7 +468,17 @@ fn italic_svg_text_requests_the_faces_it_draws_with() {
             "thin <tspan font-weight='700'>fat</tspan>",
             &Pack::SANS_ITALIC,
         ),
-        ("monospace, sans-serif", "‽", &[Pack::SansItalic]),
+        (
+            "monospace, sans-serif",
+            "‽",
+            &[Pack::SansItalic, Pack::MonoItalic],
+        ),
+        ("monospace", "thin", &[Pack::MonoItalic]),
+        (
+            "monospace",
+            "<tspan font-weight='700'>fat</tspan>",
+            &[Pack::MonoBoldItalic],
+        ),
     ] {
         let svg = format!(
             "<svg width='90' height='24'><text x='2' y='16' font-family='{families}' font-style='italic'>{text}</text></svg>"

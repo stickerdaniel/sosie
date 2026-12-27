@@ -543,6 +543,13 @@ fn fanned(size: u32, leaf: &str, levels: usize) -> String {
 }
 
 #[test]
+fn a_stroked_curve_in_map_coordinates_draws() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="500000 5500000 20 20"><path fill="none" stroke="red" stroke-width="4" d="M500000 5500010c5-8 15 8 20 0"/></svg>"##;
+    let (_, _, px) = image(&all_fonts(), svg.as_bytes()).unwrap();
+    assert!(px.chunks(4).any(|p| p == [255, 0, 0, 255]));
+}
+
+#[test]
 fn an_svg_past_its_budget_draws_as_absent() {
     let fonts = all_fonts();
     let named = |n: usize| {
@@ -560,6 +567,15 @@ fn an_svg_past_its_budget_draws_as_absent() {
         "<svg width=\"20\" height=\"20\"></svg><p>{open}</p>{}",
         "<p>x</p>".repeat(100)
     );
+    let stroked = |width: f32, scale: f32, d: &str| {
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><path fill=\"none\" stroke=\"red\" stroke-width=\"{width}\" transform=\"scale({scale})\" d=\"{d}\"/></svg>"
+        )
+    };
+    let long = stroked(0.1, 6e6, "M52 0C63 0 63 0 0 89");
+    let cusps = "M0 0C6.2220783 4.5069304 0 0 6.222076 4.5069366";
+    let rough = stroked(100.0, 5e3, cusps);
+    let parts = stroked(100.0, 1e3, &cusps.repeat(40));
     let visits = fanned(20, "<g id=\"a0\"/>", 7);
     let zigzag = "L1 1L2 0".repeat(2_500);
     let heavy = fanned(20, &format!("<path id=\"a0\" d=\"M0 0{zigzag}\"/>"), 3);
@@ -626,6 +642,9 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ("attributes", attributes),
         ("attributes of an image in it", attributes_again),
         ("copies of open tags", copies),
+        ("a long stroked curve", long),
+        ("a stroked curve without a direction", rough),
+        ("parts of stroked curves", parts),
     ] {
         let out = render(&fonts, svg.as_bytes());
         assert!(missing(&out), "{name}: {:?}", out.report.warnings);

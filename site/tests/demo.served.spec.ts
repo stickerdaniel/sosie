@@ -7,6 +7,7 @@ import { fallbackCopy } from "../src/lib/demo/on/copy.ts";
 import type { Progress, View } from "../src/lib/sosie/job.ts";
 import type { Setup, Summary } from "./demo/page.ts";
 import { expect, HELD, sequence, test, type Exchange, type Mock } from "./mock.ts";
+import { busiestLeaf, mainThreadMs } from "./processes.ts";
 import { trace, TRACES, type Trace } from "./traces.ts";
 
 const LOCK: Record<string, string> = JSON.parse(readFileSync(join(TRACES, "renders.lock.json"), "utf8"));
@@ -151,17 +152,41 @@ test.describe("images", () => {
   });
 
   for (const name of ["review-6151527002", "issue-comment-emoji"]) {
-    test(`the main thread keeps every frame gap at 50 ms or less while ${name} renders`, async ({ page, mock }) => {
-      test.setTimeout(60_000);
+    test(`the main thread works for 50 ms or less from the render start of ${name} to its image`, async ({ browser, browserServer, mock }) => {
+      test.skip(process.platform !== "linux", "only Linux lists the CPU time of each thread under /proc");
+      test.setTimeout(90_000);
       const t = trace(name);
-      await open(page, { now: t.now, frozen: true });
-      mock.handle(sequence(t.exchanges));
-      const { summary, renderGap, wholeGap, renderMs } = await page.evaluate(([link, view]) => window.demoTest.framed(link, view), [linkOf(t), LIGHT] as const);
-      expect(summary.kind).toBe("image");
-      test.info().annotations.push({ type: "worst frame gap", description: `${renderGap.toFixed(1)} ms from the worker's render start to the image, which took ${renderMs.toFixed(1)} ms; ${wholeGap.toFixed(1)} ms from submit to image` });
-      expect(renderMs).toBeGreaterThan(0);
-      expect(renderGap).toBeGreaterThan(0);
-      expect(renderGap).toBeLessThanOrEqual(50);
+      const visit = async () => {
+        const page = await browser.newPage();
+        await open(page, { now: t.now, frozen: true, holds: "render" });
+        const busy = await busiestLeaf(browserServer.process().pid!, async () => {
+          await page.evaluate(() => {
+            let sum = 1;
+            for (let step = 0; step < 100_000_000; step += 1) sum = (Math.imul(sum, 48_271) + step) | 0;
+            return sum;
+          });
+        });
+        expect(busy.ms, "CPU time of the main thread for 100 million steps in the page").toBeGreaterThan(30);
+
+        mock.handle(sequence(t.exchanges));
+        await page.evaluate(() => window.demoTest.hold(true));
+        const index = await start(page, linkOf(t));
+        await expect.poll(() => page.evaluate(() => window.demoTest.held()), { timeout: 30_000 }).toBeGreaterThan(0);
+        const before = mainThreadMs(busy.pid);
+        const kind = await page.evaluate((index) => {
+          window.demoTest.hold(false);
+          window.demoTest.release();
+          return window.demoTest.kind(index);
+        }, index);
+        const worked = mainThreadMs(busy.pid) - before;
+        await page.close();
+        expect(kind).toBe("image");
+        expect(worked).toBeGreaterThan(0);
+        return worked;
+      };
+      const visits = [await visit(), await visit(), await visit()];
+      test.info().annotations.push({ type: "main thread", description: visits.map((ms) => `${ms.toFixed(1)} ms`).join(", ") });
+      expect(Math.min(...visits), "CPU time of the main thread in the visit with the least load beside it").toBeLessThanOrEqual(50);
     });
   }
 });
@@ -483,7 +508,7 @@ test.describe("rate limits", () => {
     expect(summary.fetches).toBe(0);
   };
 
-  test.beforeEach(async ({ page }) => open(page, { now: T0, holdBudget: true }));
+  test.beforeEach(async ({ page }) => open(page, { now: T0, holds: "budget" }));
 
   test("a full block refuses every link until its reset without a worker", async ({ page, mock }) => {
     mock.handle(sequence([{ ...DESCRIPTION.exchanges[0]!, status: 429, headers: { "Retry-After": "120" }, body: { text: "{}" } }]));

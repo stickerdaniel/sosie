@@ -16,7 +16,7 @@ export type Setup = {
   worker?: DemoUrl;
   wasm?: DemoUrl;
   packs?: Partial<Record<PackFile, DemoUrl>>;
-  holdBudget?: boolean;
+  holds?: keyof typeof HOLDS;
   breaks?: "spawn" | "post";
 };
 
@@ -77,15 +77,21 @@ function assets(setup: Setup): Assets {
   return { ...ASSETS, worker: setup.worker ?? ASSETS.worker, wasm, packs };
 }
 
-class BudgetHeld implements JobWorker {
+const HOLDS = {
+  budget: (message: FromWorker) => "budget" in message,
+  render: (message: FromWorker) => "drawn" in message || ("progress" in message && message.progress.stage === "render"),
+};
+
+class MessagesHeld implements JobWorker {
   private readonly listeners: Array<(event: MessageEvent<FromWorker>) => void> = [];
 
   constructor(
     private readonly worker: Worker,
     private readonly session: Session,
+    holds: (message: FromWorker) => boolean,
   ) {
     worker.addEventListener("message", (event: MessageEvent<FromWorker>) => {
-      if (this.session.holding && "budget" in event.data) this.session.held.push(() => this.deliver(event));
+      if (this.session.holding && holds(event.data)) this.session.held.push(() => this.deliver(event));
       else this.deliver(event);
     });
   }
@@ -135,7 +141,7 @@ class Session {
   progress: Progress[][] = [];
   spawned = 0;
   readonly demo: Demo;
-  readonly pending: Array<Promise<Summary>> = [];
+  readonly pending: Array<Promise<Redrawn>> = [];
 
   constructor(setup: Setup) {
     this.now = setup.now ?? Date.now();
@@ -151,7 +157,7 @@ class Session {
         if (setup.breaks === "spawn") throw new DOMException("worker blocked", "SecurityError");
         const worker = new Worker(chosen.worker, { type: "module" });
         if (setup.breaks === "post") return new PostThrows(worker);
-        return setup.holdBudget ? new BudgetHeld(worker, this) : worker;
+        return setup.holds ? new MessagesHeld(worker, this, HOLDS[setup.holds]) : worker;
       },
     });
   }
@@ -159,18 +165,22 @@ class Session {
   start(link: string, view: View): number {
     const seen: Progress[] = [];
     this.progress.push(seen);
-    this.pending.push(this.demo.submit(link, view, (p) => seen.push(p)).then(summary));
+    this.pending.push(this.demo.submit(link, view, (p) => seen.push(p)));
     return this.pending.length - 1;
   }
 
   redraw(view: View): number {
     this.progress.push([]);
-    this.pending.push(this.demo.redraw(view).then(summary));
+    this.pending.push(this.demo.redraw(view));
     return this.pending.length - 1;
   }
 
-  result(index: number): Promise<Summary> {
-    return this.pending[index]!;
+  async kind(index: number): Promise<Redrawn["kind"]> {
+    return (await this.pending[index]!).kind;
+  }
+
+  async result(index: number): Promise<Summary> {
+    return summary(await this.pending[index]!);
   }
 
   release(): void {
@@ -199,35 +209,6 @@ function legacy(link: string, nowMs: number, partial: boolean): Promise<FromWork
 }
 
 let session: Session | undefined;
-
-const epoch = () => performance.timeOrigin + performance.now();
-
-function frames(): { stop(): Promise<number[]> } {
-  const times = [epoch()];
-  let running = true;
-  const tick = () => {
-    times.push(epoch());
-    if (running) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-  return {
-    async stop() {
-      running = false;
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      times.push(epoch());
-      return times;
-    },
-  };
-}
-
-function worstGap(times: number[], from = -Infinity, to = Infinity): number {
-  let worst = 0;
-  for (let i = 1; i < times.length; i += 1) {
-    const [before, after] = [times[i - 1]!, times[i]!];
-    if (before < to && after > from) worst = Math.max(worst, after - before);
-  }
-  return worst;
-}
 
 function held<T>(): { promise: Promise<T>; release(value: T): void } {
   let release!: (value: T) => void;
@@ -412,6 +393,7 @@ const harness = {
   },
   start: (link: string, view: View) => harness.session.start(link, view),
   redraw: (view: View) => harness.session.redraw(view),
+  kind: (index: number) => harness.session.kind(index),
   result: (index: number) => harness.session.result(index),
   progress: (index: number) => harness.session.progress[index] ?? [],
   spawned: () => harness.session.spawned,
@@ -422,16 +404,6 @@ const harness = {
   release: () => harness.session.release(),
   legacy,
   cancel: () => harness.session.demo.cancel(),
-  async framed(link: string, view: View): Promise<{ summary: Summary; renderGap: number; wholeGap: number; renderMs: number }> {
-    const watch = frames();
-    let start = Number.NaN;
-    const shown = await harness.session.demo.submit(link, view, (progress) => {
-      if (progress.stage === "render") start = progress.at;
-    });
-    const end = epoch();
-    const times = await watch.stop();
-    return { summary: await summary(shown), renderGap: worstGap(times, start, end), wholeGap: worstGap(times), renderMs: end - start };
-  },
   seams,
   bench,
   assets: ASSETS,

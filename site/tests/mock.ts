@@ -6,7 +6,7 @@ import { createServer as https } from "node:https";
 import type { AddressInfo, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type BrowserServer } from "@playwright/test";
 import { variant } from "../plugins/demo.ts";
 import { headersFor, siteHeaders, typeOf, TYPES } from "./headers.ts";
 
@@ -300,7 +300,7 @@ export async function startMock(pages: string, on = pages): Promise<Mock & { clo
   });
 }
 
-export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Promise<void> } }>({
+export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Promise<void> }; browserServer: BrowserServer }>({
   server: [
     async ({}, use) => {
       const server = await startMock(join(process.cwd(), ".pages"), join(process.cwd(), variant(process.cwd(), "on").staged));
@@ -309,11 +309,17 @@ export const test = base.extend<{ mock: Mock }, { server: Mock & { close(): Prom
     },
     { scope: "worker" },
   ],
-  browser: [
+  browserServer: [
     async ({ playwright, browserName, server }, use) => {
       const launched = await playwright[browserName].launchServer({ proxy: { server: server.proxy, bypass: "127.0.0.1" } });
-      await use(await playwright[browserName].connect(launched.wsEndpoint()));
+      await use(launched);
       await launched.kill();
+    },
+    { scope: "worker" },
+  ],
+  browser: [
+    async ({ playwright, browserName, browserServer }, use) => {
+      await use(await playwright[browserName].connect(browserServer.wsEndpoint()));
     },
     { scope: "worker" },
   ],

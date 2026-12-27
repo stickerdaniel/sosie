@@ -509,6 +509,11 @@ fn half_leading(
     (above, line_height - above)
 }
 
+pub(crate) fn line_ascent(fonts: &Fonts, s: &TextStyle, dpr: f32) -> f32 {
+    let face = fonts.primary(&s.family, s.weight, s.italic);
+    half_leading(fonts, face, s.size, s.line_height, dpr > 1.0).0
+}
+
 fn resolve(fonts: &Fonts, s: &TextStyle) -> Style {
     Style {
         family: s.family.clone(),

@@ -1791,6 +1791,44 @@ fn attributes_above_the_limit_fail() {
     }
 }
 
+#[test]
+fn copies_of_open_tags_above_the_limit_fail() {
+    let fonts = Fonts::new();
+    let render =
+        |body: &str| render_markdown(&fonts, body, &Options::new(454.0, Theme::Light)).map(|_| ());
+    let open: String = (0..100).map(|i| format!("<b a{i}>")).collect();
+    let plain = "<b><big><code><em><i><s><small><strike><strong><tt><u>".repeat(3);
+    let names: String = (0..2_000).map(|i| format!(" a{i}")).collect();
+    let value = "v".repeat(10_000);
+    let few = render(&format!("<p>{open}</p>{}", "<p>x</p>".repeat(20)));
+    assert!(few.is_ok(), "{few:?}");
+    for (name, body) in [
+        (
+            "elements",
+            format!("<p>{open}</p>{}", "<p>x</p>".repeat(100)),
+        ),
+        (
+            "elements without attributes",
+            format!("<p>{plain}</p>{}", "<p>x</p>".repeat(1_000)),
+        ),
+        (
+            "attributes",
+            format!("<p><b{names}></p>{}", "<p>x</p>".repeat(20)),
+        ),
+        (
+            "a long value",
+            format!("<p><b a={value}></p>{}", "<p>x</p>".repeat(20)),
+        ),
+        ("texts and comments", "x<!---->".repeat(131_072)),
+    ] {
+        let got = render(&body);
+        assert!(
+            matches!(got, Err(MarkdownError::Limit(LimitError::Elements))),
+            "{name}: {got:?}"
+        );
+    }
+}
+
 fn warned(out: &sosie_core::github::markdown::Rendered) -> Vec<&str> {
     out.report
         .warnings

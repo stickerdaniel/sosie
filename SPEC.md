@@ -563,7 +563,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Its declared `aspect-ratio` sizes it, as in Chromium, also where the file differs: `2000 / 479` on a 2904 × 696 upload makes it 108.71875 px tall at 454 px.
   `tests/fixtures/github/private-images.json` holds Chromium 141.0.7390.37's corners of such images from a github.com issue, opaque and transparent, in light and dark, and `a_private_upload_image_takes_github_s_rounded_corners_and_muted_background` checks that each corner cuts the same area within 4 device px².
   `an_image_takes_its_declared_aspect_ratio_over_its_natural_one_like_github` checks that size against Chromium for an upload from a microsoft/vscode issue.
-  An emoji image (`img.emoji`) aligns its top with the top of the text.
+  An emoji image (`img.emoji`) is as wide and as high as the font size of its text, and its top is at the top of the text.
   A `themed-picture` draws the `source` whose `prefers-color-scheme` matches the theme, else its `img`, also when another theme's source has bytes.
   The image keys are the URLs without their query.
 - Aligned blocks: `align` on `p`, `div` and `h1` to `h6` aligns the lines of the block and of every block inside it, also of list items, quotes, code blocks and summaries, until another `align`.

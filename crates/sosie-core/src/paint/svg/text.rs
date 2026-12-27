@@ -669,6 +669,10 @@ impl<'a> Renderer<'a> {
         let mut bytes = 0;
         for g in glyphs {
             let f = self.face(g.face);
+            if f.is_emoji() {
+                self.missing.insert("emoji");
+                continue;
+            }
             let style = &laid.styles[g.style];
             let size = effective_size(style.size);
             let path = if f.is_embedded() {
@@ -755,7 +759,9 @@ impl<'a> Renderer<'a> {
         let upright = ctm.kx.abs() < 1e-6 && ctm.ky.abs() < 1e-6;
         let groups = laid.groups();
         for (st, glyphs) in laid.styles.iter().zip(&groups) {
-            if !st.visible || glyphs.is_empty() {
+            let strokes = st.stroke != Paint::None && st.stroke_width > 0.0;
+            let inked = st.visible && (strokes || st.fill != Paint::None);
+            if !inked || glyphs.is_empty() {
                 continue;
             }
             let solid = match st.fill {
@@ -836,7 +842,7 @@ impl<'a> Renderer<'a> {
                 };
                 canvas.blend(&r, &b.data, |c| u32::from(lut[c as usize]), clip, &src);
             }
-            if st.stroke != Paint::None && st.stroke_width > 0.0 {
+            if strokes {
                 if let Some(p) = self.glyph_path(laid, glyphs)? {
                     let st = Style {
                         fill: Paint::None,

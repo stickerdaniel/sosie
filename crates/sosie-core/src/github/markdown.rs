@@ -633,6 +633,7 @@ enum Edges {
     Quote,
     List,
     Wrapper,
+    Bullet,
     Plain,
 }
 
@@ -1400,8 +1401,11 @@ impl<'a> Engine<'a> {
             }
             if self.is_block(k) {
                 self.paragraph(std::mem::take(&mut para), ctx, x, w, flow)?;
-                let zero_top =
-                    matches!(edges, Edges::Root | Edges::Top | Edges::Quote) && Some(k) == first;
+                let zero_top = match edges {
+                    Edges::Root | Edges::Top | Edges::Quote => Some(k) == first,
+                    Edges::Bullet => self.tree.name(k) == Some("p"),
+                    _ => false,
+                };
                 let zero_bottom =
                     matches!(edges, Edges::Root | Edges::Quote | Edges::Wrapper) && Some(k) == last;
                 self.block(k, ctx, x, w, flow, (zero_top, zero_bottom), (prev, number))?;
@@ -2067,6 +2071,22 @@ impl<'a> Engine<'a> {
             rect: Rect { x, y, w, h: 0.0 },
         });
         self.geometry.blocks.len() - 1
+    }
+
+    fn wait_box(&mut self, tag: &'static str, x: f32, w: f32) -> usize {
+        let index = self.open_box(tag, x, w, f32::NAN);
+        self.waiting.push(index);
+        index
+    }
+
+    fn close_box(&mut self, index: usize, flow: &Flow) {
+        self.waiting.retain(|&i| i != index);
+        let rect = &mut self.geometry.blocks[index].rect;
+        if rect.y.is_nan() {
+            rect.y = flow.y + flow.margin;
+        } else {
+            rect.h = flow.y - rect.y;
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -5716,9 +5736,8 @@ impl<'a> Engine<'a> {
             rules::TASK_CONTAINER_TOP * s
         };
         flow.margin = flow.margin.max(first_gap);
-        let top = self.resolve(flow);
         let tag = if ordered { "ol" } else { "ul" };
-        let index = self.open_box(tag, x, w, top);
+        let index = self.wait_box(tag, x, w);
         self.record(id, Dispatch::Drawn);
         let mut ctx = parent.clone();
         ctx.lists.push(if ordered {
@@ -5734,18 +5753,14 @@ impl<'a> Engine<'a> {
             depth: 0,
             nested: None,
         };
-        let mut y = top;
         let mut prev_li = None;
         for li in items {
-            y = self.task_item(li, &ctx, &level, base, x + w, y, &mut prev_li)?;
+            self.task_item(li, &ctx, &level, base, x + w, flow, &mut prev_li)?;
         }
-        self.geometry.blocks[index].rect.h = y - top;
-        flow.y = y;
-        flow.margin = if zero_bottom || !parent.lists.is_empty() {
-            0.0
-        } else {
-            rules::LIST_MARGIN * s
-        };
+        self.close_box(index, flow);
+        if !zero_bottom && parent.lists.is_empty() {
+            flow.margin = flow.margin.max(rules::LIST_MARGIN * s);
+        }
         Ok(())
     }
 
@@ -5757,15 +5772,15 @@ impl<'a> Engine<'a> {
         level: &Level,
         base: Base,
         edge: f32,
-        y: f32,
+        outer: &mut Flow,
         prev_li: &mut Option<bool>,
-    ) -> Result<f32, MarkdownError> {
+    ) -> Result<(), MarkdownError> {
         let s = self.scale;
         self.record(li, Dispatch::Drawn);
         let mut nested = self.elements(li);
         nested.retain(|&k| self.is_list(k));
         let Some(input) = self.checkbox_of(li) else {
-            return self.task_bullet(li, ctx, level, (base, edge), y, prev_li, nested);
+            return self.task_bullet(li, ctx, level, (base, edge), outer, prev_li, nested);
         };
         if ctx.in_task_label {
             nested.retain(|&k| self.is_task_list(k));
@@ -5778,7 +5793,9 @@ impl<'a> Engine<'a> {
             Some(_) => rules::TASK_ROW_GAP * s,
         };
         *prev_li = Some(as_li);
-        let top = y + gap;
+        outer.margin = outer.margin.max(gap);
+        let top = self.resolve(outer);
+        let markers = std::mem::take(&mut self.markers);
         let pull = if base == Base::Mixed && level.depth == 0 {
             rules::LIST_INDENT * s
         } else {
@@ -5805,7 +5822,7 @@ impl<'a> Engine<'a> {
         c.line_height = LineHeight::Px(rules::TASK_TEXT_LINE_HEIGHT * s);
         let pad = rules::TASK_TEXT_PADDING * s;
         let row = self.open_box("task", check_x, level.right - check_x, top);
-        let nested_row = level.row
+        let nested_row = level.row - pull
             + (rules::TASK_NESTED_INDENT + rules::LIST_INDENT + rules::TASK_ROW_SHIFT) * s;
         let inner = (nested_row, level.depth + 1);
         let mut text_y = top + pad;
@@ -5838,9 +5855,9 @@ impl<'a> Engine<'a> {
                     if ctx.in_task_label {
                         let gap = rules::TASK_ROW_GAP * s;
                         flow.margin = flow.margin.max(pad + gap);
-                        let start = self.resolve(&mut flow);
-                        flow.y =
-                            self.task_nested(&[k], ctx, inner, (base, edge), start - gap)? - pad;
+                        flow.y = self.resolve(&mut flow) - gap;
+                        self.task_nested(&[k], ctx, inner, (base, edge), &mut flow)?;
+                        flow.y -= pad;
                     }
                     continue;
                 }
@@ -5884,8 +5901,12 @@ impl<'a> Engine<'a> {
         }
         let height = (text_y + pad - top).max(rules::TASK_ACTIONS * s);
         self.geometry.blocks[row].rect.h = height;
+        outer.y = top + height;
+        for m in markers {
+            self.draw_marker(m, outer.y, self.snap(outer.y), ctx);
+        }
         if ctx.in_task_label {
-            return Ok(top + height);
+            return Ok(());
         }
         let side = rules::TASK_CHECKBOX * s;
         let rect = Rect {
@@ -5898,7 +5919,7 @@ impl<'a> Engine<'a> {
         self.items
             .extend(checkbox::primer(rect, checked, self.pal, self.dpr));
         self.geometry.checkboxes.push(Checkbox { rect, checked });
-        self.task_nested(&nested, ctx, inner, (base, edge), top + height)
+        self.task_nested(&nested, ctx, inner, (base, edge), outer)
     }
 
     fn task_nested(
@@ -5907,8 +5928,8 @@ impl<'a> Engine<'a> {
         ctx: &Ctx,
         (row, depth): (f32, usize),
         (base, edge): (Base, f32),
-        mut bottom: f32,
-    ) -> Result<f32, MarkdownError> {
+        flow: &mut Flow,
+    ) -> Result<(), MarkdownError> {
         let s = self.scale;
         let mut inner = Level {
             row,
@@ -5926,14 +5947,14 @@ impl<'a> Engine<'a> {
             items.extend(self.elements(list).into_iter().map(|li| (kind, li)));
         }
         if items.first().is_some_and(|&(_, li)| self.is_task(li)) {
-            bottom += rules::TASK_ROW_GAP * s;
+            flow.margin = flow.margin.max(rules::TASK_ROW_GAP * s);
         }
         let mut prev = None;
         for (number, (kind, li)) in (1..).zip(items) {
             inner.nested = (!ctx.in_task_label).then_some((kind, number));
-            bottom = self.task_item(li, ctx, &inner, base, edge, bottom, &mut prev)?;
+            self.task_item(li, ctx, &inner, base, edge, flow, &mut prev)?;
         }
-        Ok(bottom)
+        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -5943,17 +5964,15 @@ impl<'a> Engine<'a> {
         ctx: &Ctx,
         level: &Level,
         (base, edge): (Base, f32),
-        y: f32,
+        flow: &mut Flow,
         prev_li: &mut Option<bool>,
         nested: Vec<NodeId>,
-    ) -> Result<f32, MarkdownError> {
+    ) -> Result<(), MarkdownError> {
         let s = self.scale;
-        let gap = match *prev_li {
-            Some(true) => floor64(rules::LIST_ITEM_GAP * ctx.size),
-            _ => 0.0,
-        };
+        if *prev_li == Some(true) {
+            flow.margin = flow.margin.max(floor64(rules::LIST_ITEM_GAP * ctx.size));
+        }
         *prev_li = Some(true);
-        let top = y + gap;
         let (kind, number) = level.nested.unwrap_or((ListKind::Unordered, 0));
         let indent = match level.nested {
             None => 0.0,
@@ -5963,13 +5982,14 @@ impl<'a> Engine<'a> {
         let x = level.row + (indent - rules::TASK_ROW_SHIFT) * s;
         let right = edge + rules::TASK_ROW_OVERHANG * s;
         let width = (right - rules::TASK_BULLET_END * s - x).max(0.0);
-        let mut c = ctx.clone();
-        c.block = "li";
+        let c = Ctx {
+            block: "li",
+            avail: width,
+            ..ctx.clone()
+        };
         let end = if level.nested.is_some() { right } else { edge };
-        let at = self.open_box("li", x, end - x, top);
-        let para = self.task_text(li, &c);
-        let mut laid = self.lay(&para, &c, width, OverflowWrap::Anywhere)?;
-        align_lines(&mut laid, c.align, width);
+        let at = self.wait_box("li", x, end - x);
+        let pending = self.markers.len();
         self.markers.push(Marker {
             item: at,
             ascent: line_ascent(self.fonts, &self.style(&c), self.dpr),
@@ -5982,19 +6002,19 @@ impl<'a> Engine<'a> {
             weight: c.weight,
             italic: c.italic,
         });
-        self.marker_at(&laid, top, &c);
-        self.paint(&laid, &para, x, top);
-        self.record_lines("li", &laid, x);
-        let nested_row = x + rules::TASK_ROW_SHIFT * s;
-        let bottom = self.task_nested(
-            &nested,
-            ctx,
-            (nested_row, level.depth + 1),
-            (base, edge),
-            top + laid.height,
-        )?;
-        self.geometry.blocks[at].rect.h = bottom - top;
-        Ok(bottom)
+        let mut kids = self.tree.children(li).to_vec();
+        kids.retain(|&k| !self.is_list(k));
+        self.flow(li, &kids, &c, x, width, flow, Edges::Bullet)?;
+        let inner = (x + rules::TASK_ROW_SHIFT * s, level.depth + 1);
+        self.task_nested(&nested, ctx, inner, (base, edge), flow)?;
+        if self.markers.len() > pending {
+            let margin = flow.margin;
+            self.strut(at, &c, width, flow)?;
+            self.markers.truncate(pending);
+            flow.margin = margin;
+        }
+        self.close_box(at, flow);
+        Ok(())
     }
 
     fn is_task_block(&self, id: NodeId) -> bool {
@@ -6040,7 +6060,7 @@ impl<'a> Engine<'a> {
         for &k in self.tree.children(node) {
             if self.is_checkbox(k) {
                 self.record(k, Dispatch::Drawn);
-            } else if self.is_list(k) || (self.tree.name(k) == Some("p") && self.is_task(node)) {
+            } else if self.is_list(k) || self.tree.name(k) == Some("p") {
                 continue;
             } else if self.is_block(k) {
                 self.flatten(k, WarningCode::UnsupportedElement);

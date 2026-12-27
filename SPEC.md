@@ -603,6 +603,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The width of each part rounds up to 1/64 px at that scale, and its start truncates to 1/64 px at that scale before the transform, as in Blink's `LayoutUnit::FromFloatCeil` and `PhysicalRect::FastAndLossyFromRectF`.
   Letters in one font and size keep their kerning across `dx`, `dy` and, at scale 1, `tspan`, and a `dx` on the first letter moves the anchored text.
   `the_letter_after_many_parts_of_a_text_is_where_chromium_has_it` checks the letter after the parts of 13 texts.
+  `dominant-baseline` and `alignment-baseline` move a text down by a rise in the px of that scale, from the whole ascent A, the whole descent D and the x-height X of the first font of the text: (A − D) / 2 for `central`, X / 2 for `middle`, 4 A / 5 for `hanging`, A / 2 for `mathematical`, A for `text-before-edge` and `before-edge`, and −D for `text-after-edge`, `after-edge` and `ideographic`.
+  `middle` and `hanging` round to 1/64 px, `alignment-baseline` wins, and any other value has no effect.
+  In a `tspan`, with the rise L of the baseline of its `text`, d of its own `dominant-baseline` and a of its `alignment-baseline` or else its `dominant-baseline`, all in its own font, the text moves by d − L + round(a − d + L), and `auto` counts as L before the rounding and as 0 in it, as measured in 815 texts in Chromium 141.
+  `text_with_a_baseline_is_in_the_row_where_chromium_has_it` checks 25 texts at 10 heights each.
   For `text-rendering="geometricPrecision"`, the glyph scale on each axis rounds to 1/1024 as in Skia's `sk_relax`.
   Glyph positions keep the original transform.
   Axis-aligned text draws from glyph bitmaps on a whole device pixel baseline, also when the snapped box scales the two axes differently.

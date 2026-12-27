@@ -1,6 +1,6 @@
 use super::canvas::{scan_cost, Canvas, Clip, Region, Solid};
 use super::draw::{premul, Done, Renderer};
-use super::style::{self, Anchor, Paint, Style};
+use super::style::{self, Anchor, Baseline, Paint, Style};
 use crate::fonts::{
     effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
 };
@@ -164,6 +164,31 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    fn rise(&self, face: FaceId, style: &Style, line: Option<Baseline>, zoom: f32) -> f32 {
+        let (face, size) = (self.face(face), style.size * zoom);
+        let (ascent, descent) = face.rounded_metrics(size, false);
+        let half_x = face.x_height * size / face.upem / 2.0;
+        let above = |baseline| match baseline {
+            Baseline::Auto | Baseline::Alphabetic => 0.0,
+            Baseline::Central => (ascent - descent) / 2.0,
+            Baseline::Hanging => ascent - on_grid(ascent / 5.0, f32::round),
+            Baseline::Mathematical => ascent / 2.0,
+            Baseline::Middle => ascent - on_grid(ascent - half_x, f32::round),
+            Baseline::Over => ascent,
+            Baseline::Under => -descent,
+        };
+        let own = above(style.baseline);
+        let rise = line.map_or(own, |line| {
+            let (line, flow) = (above(line), above(style.dominant));
+            let shown = match style.dominant {
+                Baseline::Auto => line,
+                _ => flow,
+            };
+            shown - line + (own - flow + line + 0.5).floor()
+        });
+        rise / zoom
+    }
+
     pub(super) fn layout(
         &mut self,
         id: NodeId,
@@ -184,6 +209,7 @@ impl<'a> Renderer<'a> {
         let scripts = script::resolve(&text);
         self.fonts.want(&text, &scripts);
         let mut selected = Vec::with_capacity(chars.len());
+        let mut rises = vec![0.0; styles.len()];
         let mut previous = None;
         let mut stack: Option<(usize, Rc<FamilyList>, FaceId, Vec<FaceId>)> = None;
         for bounds in linebreak::grapheme_boundaries(&text).windows(2) {
@@ -199,6 +225,9 @@ impl<'a> Renderer<'a> {
                     self.budget.spend(st.names.len() as u64 * NAME_WORK)?;
                     own = self.svg.embedded(&st.names);
                 }
+                let first = own.first().copied().unwrap_or(primary);
+                let line = (index > 0).then_some(styles[0].dominant);
+                rises[index] = self.rise(first, st, line, zoom);
                 stack = Some((index, families, primary, own));
             }
             let (_, families, primary, own) = stack.as_ref().unwrap();
@@ -320,7 +349,7 @@ impl<'a> Renderer<'a> {
             moved = moved.max(owner[n] + 1);
             let g = &mut glyphs[n];
             g.x += from + width;
-            g.y += pen_y;
+            g.y += pen_y + rises[g.style];
             width += g.adv;
         }
         if let Some(last) = glyphs.last_mut() {

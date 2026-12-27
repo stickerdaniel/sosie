@@ -1,6 +1,6 @@
 use super::canvas::{Canvas, Clip};
 use super::draw::{Done, Renderer};
-use super::style::{self, Anchor, Paint, Style};
+use super::style::{self, Anchor, Baseline, Paint, Style};
 use crate::github::html::{Node, NodeId};
 use tiny_skia::Transform;
 
@@ -83,6 +83,8 @@ impl Renderer<'_> {
             fill_opacity: 1.0,
             stroke: Paint::None,
             anchor: Anchor::Start,
+            dominant: Baseline::Auto,
+            baseline: Baseline::Auto,
             ..style.clone()
         };
         let face = self.fonts.primary(&text.family, text.weight, text.italic);

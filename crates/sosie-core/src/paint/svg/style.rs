@@ -23,6 +23,43 @@ pub(super) enum Anchor {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Baseline {
+    Auto,
+    Alphabetic,
+    Central,
+    Hanging,
+    Mathematical,
+    Middle,
+    Over,
+    Under,
+}
+
+impl Baseline {
+    pub fn dominant(v: &str) -> Option<Self> {
+        Some(match v {
+            "auto" | "initial" => Baseline::Auto,
+            "alphabetic" | "use-script" => Baseline::Alphabetic,
+            "central" => Baseline::Central,
+            "hanging" => Baseline::Hanging,
+            "mathematical" => Baseline::Mathematical,
+            "middle" => Baseline::Middle,
+            "text-before-edge" => Baseline::Over,
+            "ideographic" | "text-after-edge" => Baseline::Under,
+            _ => return None,
+        })
+    }
+
+    pub fn alignment(v: &str) -> Option<Self> {
+        match v {
+            "before-edge" => Some(Baseline::Over),
+            "after-edge" => Some(Baseline::Under),
+            "auto" | "initial" | "use-script" => None,
+            _ => Baseline::dominant(v),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Basis {
     Keyword(usize),
     Relative,
@@ -67,6 +104,8 @@ pub(super) struct Style {
     pub spacing: f32,
     pub italic: bool,
     pub anchor: Anchor,
+    pub dominant: Baseline,
+    pub baseline: Baseline,
     pub crisp: bool,
     pub geometric: bool,
 }
@@ -97,6 +136,8 @@ impl Default for Style {
             spacing: 0.0,
             italic: false,
             anchor: Anchor::Start,
+            dominant: Baseline::Auto,
+            baseline: Baseline::Auto,
             crisp: false,
             geometric: false,
         }
@@ -215,6 +256,11 @@ impl Style {
             Some("start") => Anchor::Start,
             _ => s.anchor,
         };
+        if let Some(b) = value("dominant-baseline").and_then(Baseline::dominant) {
+            s.dominant = b;
+        }
+        let own = value("alignment-baseline").and_then(Baseline::alignment);
+        s.baseline = own.unwrap_or(s.dominant);
         s.crisp = match value("shape-rendering") {
             Some("crispEdges" | "optimizeSpeed") => true,
             Some("auto" | "geometricPrecision") => false,
@@ -249,7 +295,8 @@ impl Style {
     }
 }
 
-const PROPERTIES: [&str; 33] = [
+const PROPERTIES: [&str; 35] = [
+    "alignment-baseline",
     "animation",
     "animation-name",
     "background-color",
@@ -257,6 +304,7 @@ const PROPERTIES: [&str; 33] = [
     "clip-rule",
     "color",
     "display",
+    "dominant-baseline",
     "fill",
     "fill-opacity",
     "fill-rule",

@@ -1748,6 +1748,49 @@ fn nesting_stops_the_parse_near_the_limit() {
     }
 }
 
+#[test]
+fn a_byte_order_mark_never_joins_a_tag() {
+    let fonts = Fonts::new();
+    let body = format!("<p>{}<\u{feff}b zz>x</p>", "y ".repeat(254));
+    assert_eq!(body.find('\u{feff}'), Some(512));
+    let out = render_markdown(&fonts, &body, &Options::new(454.0, Theme::Light)).unwrap();
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+}
+
+#[test]
+fn attributes_above_the_limit_fail() {
+    let fonts = Fonts::new();
+    let render =
+        |body: &str| render_markdown(&fonts, body, &Options::new(454.0, Theme::Light)).map(|_| ());
+    let names = |n: usize| (0..n).map(|i| format!(" a{i}")).collect::<String>();
+    let most = render(&format!("<p{}>x</p>", names(8_192)));
+    assert!(most.is_ok(), "{most:?}");
+    let over = names(8_193);
+    for (name, body) in [
+        ("one tag", format!("<p{over}>x</p>")),
+        ("a tag without an end", format!("<p{over}")),
+        ("an end tag", format!("<p>x</p{over}>")),
+        (
+            "after a tag in quotes",
+            format!("<p x=\"<b y=\"{over}>x</p>"),
+        ),
+        (
+            "after a tag in single quotes",
+            format!("<p x='<b y='{over}>x</p>"),
+        ),
+        ("two tags", format!("<p{0}>x</p><p{0}>x</p>", names(6_000))),
+    ] {
+        let got = render(&body);
+        assert!(
+            matches!(
+                got,
+                Err(MarkdownError::Limit(LimitError::Attributes { .. }))
+            ),
+            "{name}: {got:?}"
+        );
+    }
+}
+
 fn warned(out: &sosie_core::github::markdown::Rendered) -> Vec<&str> {
     out.report
         .warnings

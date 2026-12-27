@@ -577,8 +577,7 @@ impl Ctx<'_> {
             inlines,
             underlines,
         } = if row.kind == RowKind::Hunk {
-            let text = super::code::text_of(&row.html, max)
-                .map_err(|depth| LimitError::Nesting { depth, max })?;
+            let text = super::code::text_of(&row.html, max)?;
             CodeInlines {
                 inlines: vec![styled(&text, base.clone())],
                 underlines: vec![None],
@@ -801,8 +800,7 @@ impl Ctx<'_> {
             let wrap = soft_wraps(t.path).then_some(right - text_x - CODE_PADDING_RIGHT);
             for row in t.rows {
                 let max = self.opts.limits.max_nesting;
-                let found = markup::check(&row.html, Root::Row, max)
-                    .map_err(|depth| LimitError::Nesting { depth, max })?;
+                let found = markup::check(&row.html, Root::Row, max)?;
                 self.warnings.extend(found);
                 let (text, underlines) = self.row_text(p, row, wrap)?;
                 let h = if row.kind == RowKind::Hunk {

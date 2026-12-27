@@ -1,10 +1,12 @@
+use crate::limits::LimitError;
 use html5ever::interface::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::interface::ElemName;
 use html5ever::tendril::{StrTendril, TendrilSink};
-use html5ever::{local_name, ns, parse_fragment, Attribute, QualName};
+use html5ever::{local_name, ns, parse_fragment, Attribute, ParseOpts, QualName};
 use html5ever::{LocalName, Namespace};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
+use std::cmp::Reverse;
 
 pub type NodeId = usize;
 
@@ -356,16 +358,7 @@ impl TreeSink for Sink {
 
     fn set_quirks_mode(&self, _: QuirksMode) {}
 
-    fn add_attrs_if_missing(&self, target: &NodeId, attrs: Vec<Attribute>) {
-        if let Node::Element { attrs: have, .. } = &mut self.nodes.borrow_mut()[*target] {
-            for a in attrs {
-                let key = a.name.local.to_string();
-                if !have.iter().any(|(k, _)| *k == key) {
-                    have.push((key, a.value.to_string()));
-                }
-            }
-        }
-    }
+    fn add_attrs_if_missing(&self, _: &NodeId, _: Vec<Attribute>) {}
 
     fn remove_from_parent(&self, target: &NodeId) {
         self.detach(*target);
@@ -379,12 +372,93 @@ impl TreeSink for Sink {
 }
 
 const CHUNK: usize = 512;
+const MAX_COMPARISONS: u64 = 1 << 25;
 
-pub fn parse(html: &str, max_depth: usize) -> Result<Tree, usize> {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum InTag {
+    Name,
+    Space,
+    Key,
+    AfterKey,
+    Equals,
+    Value,
+    DoubleQuoted,
+    SingleQuoted,
+}
+
+impl InTag {
+    fn after(self, b: u8) -> Option<InTag> {
+        use InTag::*;
+        Some(match (self, b) {
+            (DoubleQuoted, b'"') | (SingleQuoted, b'\'') => Space,
+            (DoubleQuoted | SingleQuoted, _) => self,
+            (_, b'>') => return None,
+            (Equals, b'"') => DoubleQuoted,
+            (Equals, b'\'') => SingleQuoted,
+            (Key | AfterKey, b'=') => Equals,
+            (Name | Space | Key | AfterKey, b'/') => Space,
+            (_, b'\t' | b'\n' | b'\x0c' | b'\r' | b' ') => match self {
+                Key | AfterKey => AfterKey,
+                Equals => Equals,
+                _ => Space,
+            },
+            (Space | AfterKey, _) => Key,
+            (Equals, _) => Value,
+            _ => self,
+        })
+    }
+}
+
+pub(crate) fn comparisons(html: &str) -> u64 {
+    let mut open: Vec<(InTag, Reverse<u64>)> = Vec::new();
+    let mut sum = 0;
+    let mut before = [0; 2];
+    for b in html.bytes() {
+        let mut most = 0;
+        open.retain_mut(|(at, Reverse(attributes))| {
+            let Some(to) = at.after(b) else {
+                return false;
+            };
+            if to == InTag::Key && *at != InTag::Key {
+                most = most.max(*attributes);
+                *attributes += 1;
+            }
+            *at = to;
+            true
+        });
+        sum += most;
+        if b.is_ascii_alphabetic() && (before[1] == b'<' || before == *b"</") {
+            open.push((InTag::Name, Reverse(0)));
+        }
+        if open.len() > 1 {
+            open.sort_unstable();
+            open.dedup_by_key(|(at, _)| *at);
+        }
+        before = [before[1], b];
+    }
+    sum
+}
+
+pub fn parse(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
+    if comparisons(html) > MAX_COMPARISONS {
+        return Err(LimitError::Attributes {
+            max: MAX_COMPARISONS,
+        });
+    }
+    build(html, max_depth)
+}
+
+pub(crate) fn build(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
+    let too_deep = |depth| LimitError::Nesting {
+        depth,
+        max: max_depth,
+    };
     let context = QualName::new(None, ns!(html), local_name!("div"));
     let sink = Sink::new(max_depth);
-    let mut parser = parse_fragment(sink, Default::default(), context, Vec::new(), false);
-    let mut rest = html;
+    let mut opts = ParseOpts::default();
+    opts.tokenizer.discard_bom = false;
+    let mut parser = parse_fragment(sink, opts, context, Vec::new(), false);
+    let mut rest = html.strip_prefix('\u{feff}').unwrap_or(html);
     while !rest.is_empty() {
         let mut at = rest.len().min(CHUNK);
         while !rest.is_char_boundary(at) {
@@ -394,13 +468,13 @@ pub fn parse(html: &str, max_depth: usize) -> Result<Tree, usize> {
         parser.process(StrTendril::from_slice(head));
         let deepest = parser.tokenizer.sink.sink.deepest.get();
         if deepest > max_depth {
-            return Err(deepest);
+            return Err(too_deep(deepest));
         }
         rest = tail;
     }
     let tree = parser.finish();
     match tree.depth() {
-        depth if depth > max_depth => Err(depth),
+        depth if depth > max_depth => Err(too_deep(depth)),
         _ => Ok(tree),
     }
 }

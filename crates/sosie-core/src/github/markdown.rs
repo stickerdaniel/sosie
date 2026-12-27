@@ -294,10 +294,7 @@ pub fn render_markdown_with(
     limits.surface(opts.width, opts.font_scale)?;
     limits.page_y(opts.page_y)?;
     opts.canvas(fonts, opts.width, 1.0)?;
-    let tree = html::parse(body_html, limits.max_nesting).map_err(|depth| LimitError::Nesting {
-        depth,
-        max: limits.max_nesting,
-    })?;
+    let tree = html::parse(body_html, limits.max_nesting)?;
     let (pal, diff) = match opts.theme {
         Theme::Light => (&rules::LIGHT, &rules::DIFF_LIGHT),
         Theme::Dark => (&rules::DARK, &rules::DIFF_DARK),
@@ -350,12 +347,7 @@ pub fn render_markdown_with(
         grid_slots: grid::MAX_SLOTS,
     };
     for row in suggestions.iter().flat_map(|s| &s.rows) {
-        let found = markup::check(&row.html, Root::Row, limits.max_nesting).map_err(|depth| {
-            LimitError::Nesting {
-                depth,
-                max: limits.max_nesting,
-            }
-        })?;
+        let found = markup::check(&row.html, Root::Row, limits.max_nesting)?;
         engine.warnings.extend(found);
     }
     let root = Ctx::root(pal, engine.em(rules::BASE_SIZE), engine.root_em());
@@ -976,10 +968,7 @@ pub(crate) fn code_inlines(
     radius: f32,
     max_depth: usize,
 ) -> Result<CodeInlines, LimitError> {
-    let runs = code::runs(html, max_depth).map_err(|depth| LimitError::Nesting {
-        depth,
-        max: max_depth,
-    })?;
+    let runs = code::runs(html, max_depth)?;
     let mut out = Vec::new();
     let mut underlines = Vec::new();
     for run in runs {
@@ -4861,13 +4850,20 @@ impl<'a> Engine<'a> {
             return Ok(Natural::Raster(media_info(bytes, self.limits)?));
         }
         self.charge(true, bytes.len() as u64 * SVG_BYTE_WORK)?;
-        Ok(Natural::Vector(Svg::measure(bytes, &self.limits.media())?))
+        let left = self.work_left();
+        let mut work = left;
+        let natural = Svg::measure(bytes, &self.limits.media(), &mut work);
+        self.spent.work += left - work;
+        Ok(Natural::Vector(natural?))
+    }
+
+    fn work_left(&self) -> u64 {
+        (self.limits.max_media_work - self.reservations.bytes.work).saturating_sub(self.spent.work)
     }
 
     fn vector(&mut self, bytes: &[u8], size: (f32, f32), target: (u32, u32)) -> Option<Bitmap> {
         let mut missing = BTreeSet::new();
-        let left = (self.limits.max_media_work - self.reservations.bytes.work)
-            .saturating_sub(self.spent.work);
+        let left = self.work_left();
         let mut work = left;
         let drawn = render_svg(
             self.fonts,

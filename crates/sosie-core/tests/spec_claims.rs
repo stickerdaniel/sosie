@@ -145,15 +145,19 @@ fn section<'a>(text: &'a str, heading: &str) -> &'a str {
     &text[from.min(text.len())..to.min(text.len())]
 }
 
-fn items(section: &str) -> Vec<&str> {
-    section
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| {
-            l.strip_prefix("- ")
-                .unwrap_or_else(|| panic!("SPEC.md list line {l:?} does not start with \"- \""))
-        })
-        .collect()
+fn items(section: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in section.lines().filter(|l| !l.trim().is_empty()) {
+        if let Some(item) = line.strip_prefix("- ") {
+            out.push(item.to_string());
+        } else if let (Some(more), Some(item)) = (line.strip_prefix("  "), out.last_mut()) {
+            item.push(' ');
+            item.push_str(more);
+        } else {
+            panic!("SPEC.md list line {line:?} does not start with \"- \"");
+        }
+    }
+    out
 }
 
 fn ticks(line: &str) -> Vec<&str> {
@@ -223,6 +227,32 @@ fn has_element(html: &str, selector: &str) -> bool {
 }
 
 #[test]
+fn each_line_of_the_spec_holds_one_sentence() {
+    let text = spec();
+    let prose = text.lines().filter(|l| !l.starts_with(['|', '#']));
+    let long: Vec<&str> = prose
+        .filter(|line| {
+            let number = |c: char| c.is_ascii_digit();
+            let line = line.trim_start().trim_start_matches(number);
+            let mut plain = line
+                .strip_prefix(". ")
+                .unwrap_or(line)
+                .split('`')
+                .step_by(2);
+            plain.any(|part| {
+                [". ", ".) ", "? ", "! "]
+                    .iter()
+                    .any(|end| part.contains(end))
+            })
+        })
+        .collect();
+    assert!(
+        long.is_empty(),
+        "start a new line after each sentence of SPEC.md: {long:#?}"
+    );
+}
+
+#[test]
 fn every_element_drawn_within_the_gates_has_a_parity_fixture() {
     let text = spec();
     let drawn = items(section(&text, "### Drawn within the gates"));
@@ -238,7 +268,7 @@ fn every_element_drawn_within_the_gates_has_a_parity_fixture() {
         .collect();
     let events = captured_review_events();
     let mut missing = Vec::new();
-    for item in drawn {
+    for item in &drawn {
         let selectors = ticks(item);
         assert!(!selectors.is_empty(), "item {item:?} names no element");
         for s in selectors {
@@ -336,7 +366,7 @@ fn nothing_listed_as_not_drawn_is_listed_as_drawn() {
         !not_drawn.is_empty(),
         "the list of what is not drawn is empty"
     );
-    for item in not_drawn {
+    for item in &not_drawn {
         for name in ticks(item) {
             assert!(
                 !listed.contains(&name),

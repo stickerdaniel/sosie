@@ -1,7 +1,7 @@
 {
  "chromium": "141.0.7390.37",
  "captured": "2026-12-12, logged out, 800 px, dpr 2, light and dark, in the body of https://github.com/cli/cli/issues/12172#issuecomment-3562556145",
- "note": "samePixels compares a screenshot of the comment body with html and with bare; sameComputedStyles compares every computed style of every element; for pre[lang] only -webkit-locale differs",
+ "note": "samePixels compares a screenshot of the comment body with html and with bare; sameComputedStyles compares every computed style of every element; for pre[lang] only -webkit-locale differs, for code[dir] only unicode-bidi",
  "cases": [
   {
    "name": "a-rel",
@@ -228,6 +228,114 @@
     "dark": {
      "samePixels": true,
      "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "a-name",
+   "source": "the attribute of https://github.com/django/django/blob/main/README.rst in a short body",
+   "captured": "2026-12-27, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<a name=\"user-content-top\"></a>\n<div class=\"markdown-heading\" dir=\"auto\"><h2 class=\"heading-element\" dir=\"auto\">Head</h2><a id=\"user-content-x\" class=\"anchor\" aria-label=\"Permalink: x\" href=\"#x\"><svg class=\"octicon octicon-link\" viewBox=\"0 0 16 16\" version=\"1.1\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"m7.775 3.275 1.25-1.25a3.5 3.5 0 1 1 4.95 4.95l-2.5 2.5a3.5 3.5 0 0 1-4.95 0 .751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018 1.998 1.998 0 0 0 2.83 0l2.5-2.5a2.002 2.002 0 0 0-2.83-2.83l-1.25 1.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042Zm-4.69 9.64a1.998 1.998 0 0 0 2.83 0l1.25-1.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042l-1.25 1.25a3.5 3.5 0 1 1-4.95-4.95l2.5-2.5a3.5 3.5 0 0 1 4.95 0 .751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018 1.998 1.998 0 0 0-2.83 0l-2.5 2.5a1.998 1.998 0 0 0 0 2.83Z\"></path></svg></a></div>\n<p dir=\"auto\">Text around the element, long enough to wrap on a phone.</p>",
+   "bare": "<a></a>\n<div class=\"markdown-heading\" dir=\"auto\"><h2 class=\"heading-element\" dir=\"auto\">Head</h2><a id=\"user-content-x\" class=\"anchor\" aria-label=\"Permalink: x\" href=\"#x\"><svg class=\"octicon octicon-link\" viewBox=\"0 0 16 16\" version=\"1.1\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"m7.775 3.275 1.25-1.25a3.5 3.5 0 1 1 4.95 4.95l-2.5 2.5a3.5 3.5 0 0 1-4.95 0 .751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018 1.998 1.998 0 0 0 2.83 0l2.5-2.5a2.002 2.002 0 0 0-2.83-2.83l-1.25 1.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042Zm-4.69 9.64a1.998 1.998 0 0 0 2.83 0l1.25-1.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042l-1.25 1.25a3.5 3.5 0 1 1-4.95-4.95l2.5-2.5a3.5 3.5 0 0 1 4.95 0 .751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018 1.998 1.998 0 0 0-2.83 0l-2.5 2.5a1.998 1.998 0 0 0 0 2.83Z\"></path></svg></a></div>\n<p dir=\"auto\">Text around the element, long enough to wrap on a phone.</p>",
+   "bareIs": "name removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "a-name-around-text",
+   "source": "the attribute of https://github.com/nuxt/nuxt/blob/main/README.md in a short body",
+   "captured": "2026-12-27, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\">One <a name=\"user-content-top\">named</a> word</p>",
+   "bare": "<p dir=\"auto\">One <a>named</a> word</p>",
+   "bareIs": "name removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "a-name-with-href",
+   "source": "the attribute of https://github.com/nuxt/nuxt/blob/main/README.md in a short body",
+   "captured": "2026-12-27, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\">One <a name=\"user-content-top\" href=\"https://example.com\" rel=\"nofollow\">named</a> word</p>",
+   "bare": "<p dir=\"auto\">One <a href=\"https://example.com\" rel=\"nofollow\">named</a> word</p>",
+   "bareIs": "name removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "div-type",
+   "source": "the attribute of https://github.com/ghostty-org/ghostty/issues/15683 in a short body",
+   "captured": "2026-12-27, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<div type=\"discussions-op-text\" dir=\"auto\">\n<p dir=\"auto\">Some text in a block</p>\n<ul dir=\"auto\">\n<li>one</li>\n</ul>\n</div>",
+   "bare": "<div dir=\"auto\">\n<p dir=\"auto\">Some text in a block</p>\n<ul dir=\"auto\">\n<li>one</li>\n</ul>\n</div>",
+   "bareIs": "type removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "p-valign",
+   "source": "the attribute of https://github.com/nuxt/nuxt/blob/main/README.md in a short body",
+   "captured": "2026-12-27, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p valign=\"center\" dir=\"auto\">|  <a href=\"https://example.com\" rel=\"nofollow\">site</a> |</p>\n<p dir=\"auto\">Text around the element, long enough to wrap on a phone.</p>",
+   "bare": "<p dir=\"auto\">|  <a href=\"https://example.com\" rel=\"nofollow\">site</a> |</p>\n<p dir=\"auto\">Text around the element, long enough to wrap on a phone.</p>",
+   "bareIs": "valign removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
+  },
+  {
+   "name": "code-dir",
+   "source": "the attribute of https://github.com/numpy/numpy/pull/33842 in a short body",
+   "captured": "2026-12-27, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\">Run <code dir=\"ltr\" class=\"notranslate\">numpy-dev</code><span> conda env</span></p>",
+   "bare": "<p dir=\"auto\">Run <code class=\"notranslate\">numpy-dev</code><span> conda env</span></p>",
+   "bareIs": "dir removed",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": false
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": false
     }
    }
   }

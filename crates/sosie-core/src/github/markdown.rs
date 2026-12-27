@@ -2898,7 +2898,16 @@ impl<'a> Engine<'a> {
         let inner: i64 = widths.iter().sum();
         let table_w = (inner + outer) as f32 / 64.0;
         let block_w = table_w.min(w);
-        let x = x + parent.align.shift(w - block_w);
+        let centered = self
+            .tree
+            .attr(id, "align")
+            .is_some_and(|a| a.eq_ignore_ascii_case("center"));
+        let align = if centered {
+            Align::Center
+        } else {
+            parent.align
+        };
+        let x = x + align.shift(w - block_w);
         let mut top = self.resolve(flow);
         let index = self.open_box("table", x, block_w, top);
         let paint_at = self.items.len();

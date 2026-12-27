@@ -2773,6 +2773,11 @@ fn sample_text_and_variables_sit_where_github_draws_them() {
 }
 
 #[test]
+fn accepted_parents_add_no_loss_and_draw_like_github() {
+    sits_where_github_draws_it("accepted-parents");
+}
+
+#[test]
 fn video_panels_sit_where_github_draws_them() {
     sits_where_github_draws_it("video-panels");
 }

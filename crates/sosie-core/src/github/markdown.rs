@@ -3765,6 +3765,7 @@ impl<'a> Engine<'a> {
                 };
                 c.font = Font::Mono;
                 c.size = ctx.size * size;
+                c.offset.boxed = false;
                 c.ws = WhiteSpace::BreakSpaces;
                 c.tab = rules::CODE_TAB;
                 c.background = Some(InlineBackground {
@@ -3972,6 +3973,7 @@ impl<'a> Engine<'a> {
                 return;
             }
         }
+        c.offset.boxed |= self.has_box(id, name);
         let reference = name == "a" && self.tree.attr(id, "data-footnote-ref").is_some();
         if reference {
             self.generated("[", &c, para);
@@ -3980,6 +3982,17 @@ impl<'a> Engine<'a> {
         if reference {
             self.generated("]", &c, para);
         }
+    }
+
+    fn has_box(&self, id: NodeId, name: &str) -> bool {
+        matches!(name, "sub" | "sup")
+            || self.tree.has_class(id, "issue-keyword")
+            || self.tree.children(id).iter().any(|&k| {
+                matches!(
+                    self.tree.name(k),
+                    Some("img" | "kbd" | "g-emoji" | "code" | "tt" | "samp" | "sub" | "sup")
+                )
+            })
     }
 
     fn phrase(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) {
@@ -5426,6 +5439,7 @@ impl<'a> Engine<'a> {
                     continue;
                 };
                 let baseline = y + line.baseline + d.offset.relative;
+                let parent = d.offset.parent(seg.parent);
                 let Decorations {
                     underline,
                     underline_size,
@@ -5474,7 +5488,7 @@ impl<'a> Engine<'a> {
                 ] {
                     let Some(u) = u else { continue };
                     let at = y + line.baseline + relative + u.gap(size, self.scale);
-                    let glyphs = self.snap(baseline + seg.parent) - seg.parent;
+                    let glyphs = self.snap(baseline + parent) - parent;
                     for (a, b) in underline_pieces(
                         self.fonts,
                         line,
@@ -5512,8 +5526,7 @@ impl<'a> Engine<'a> {
                         color: l.color,
                     });
                 };
-                let text_top_page =
-                    (baseline + seg.parent + self.lift + 0.5).floor() - seg.parent - ascent;
+                let text_top_page = (baseline + parent + self.lift + 0.5).floor() - parent - ascent;
                 for l in [strike, code_strike].into_iter().flatten() {
                     let offset = 2.0 * l.ascent / 3.0 - (l.size / 10.0).max(1.0) / 2.0;
                     fill(l, (text_top_page + offset + 0.5).floor() - self.lift);

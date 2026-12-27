@@ -196,6 +196,25 @@ pub(in crate::paint) fn parse(d: &str, icon_scale: Option<f32>) -> Option<Path> 
     pb.finish()
 }
 
+pub(super) fn mix(from: &str, to: &str, blend: impl Fn(f32, f32) -> f32) -> Option<String> {
+    if from == to {
+        return Some(from.to_string());
+    }
+    let [mut a, mut b] = [from, to].map(|d| Scanner {
+        s: d.as_bytes(),
+        at: 0,
+    });
+    let mut out = String::new();
+    loop {
+        match (a.command(), b.command()) {
+            (Some(c), Some(d)) if c == d && !c.eq_ignore_ascii_case(&b'A') => out.push(c.into()),
+            (None, None) if a.at == a.s.len() && b.at == b.s.len() => return Some(out),
+            (None, None) => out += &format!(" {}", blend(a.number()?, b.number()?)),
+            _ => return None,
+        }
+    }
+}
+
 fn arc(
     pb: &mut PathBuilder,
     (x1, y1): (f32, f32),

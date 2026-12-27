@@ -67,6 +67,15 @@ impl Tree {
         }
     }
 
+    pub fn set_attr(&mut self, id: NodeId, key: &str, value: String) {
+        if let Node::Element { attrs, .. } = &mut self.nodes[id] {
+            match attrs.iter_mut().find(|(k, _)| k == key) {
+                Some((_, v)) => *v = value,
+                None => attrs.push((key.to_string(), value)),
+            }
+        }
+    }
+
     pub fn has_class(&self, id: NodeId, class: &str) -> bool {
         self.attr(id, "class")
             .is_some_and(|c| c.split_ascii_whitespace().any(|c| c == class))

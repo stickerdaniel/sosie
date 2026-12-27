@@ -1381,17 +1381,20 @@ fn an_element_with_a_css_transform_is_where_chromium_has_it() {
 #[test]
 fn an_image_shows_one_moment_and_an_svg_in_it_its_first() {
     let fonts = all_fonts();
-    let css = "@keyframes k{from{fill:#f00}to{fill:#00f}}rect{animation:k 17s linear infinite}";
-    let moving = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><style>{css}</style><rect width="20" height="20"/></svg>"#
-    );
-    let inner = BASE64.encode(&moving);
-    let outer = format!(
-        r#"<svg width="20" height="20"><image width="20" height="20" href="data:image/svg+xml;base64,{inner}"/></svg>"#
-    );
-    for (svg, color) in [(moving, [128, 0, 128, 255]), (outer, [255, 0, 0, 255])] {
-        let (_, _, px) = image(&fonts, svg.as_bytes()).unwrap();
-        assert!(px.chunks(4).all(|p| p == color), "{svg}: {:?}", &px[..4]);
+    let styled = r#"<style>@keyframes k{from{fill:#f00}to{fill:#00f}}rect{animation:k 17s linear infinite}</style><rect width="20" height="20"/>"#;
+    let timed = r##"<rect width="20" height="20" fill="#f00"/><path fill="#00f"><animate attributeName="d" values="M0 0H0V20H0z;M0 0H40V20H0z" dur="17s" repeatCount="indefinite"/></path>"##;
+    for (body, at_the_moment) in [(styled, [128, 0, 128, 255]), (timed, [0, 0, 255, 255])] {
+        let moving = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">{body}</svg>"#
+        );
+        let inner = BASE64.encode(&moving);
+        let outer = format!(
+            r#"<svg width="20" height="20"><image width="20" height="20" href="data:image/svg+xml;base64,{inner}"/></svg>"#
+        );
+        for (svg, color) in [(moving, at_the_moment), (outer, [255, 0, 0, 255])] {
+            let (_, _, px) = image(&fonts, svg.as_bytes()).unwrap();
+            assert!(px.chunks(4).all(|p| p == color), "{svg}: {:?}", &px[..4]);
+        }
     }
 }
 
@@ -1401,6 +1404,15 @@ fn hostile_animations_end_soon() {
     let many = |css: &str, n: usize| {
         let shapes = r#"<g class="a"/>"#.repeat(n);
         format!(r#"<svg width="9" height="9"><style>{css}</style>{shapes}</svg>"#)
+    };
+    let timed = |value: &str, n: usize| {
+        let run = r#"dur="17s" repeatCount="indefinite""#;
+        let animate =
+            format!(r#"<animate attributeName="d" values="M0 0{value};M9 9{value}" {run}/>"#);
+        format!(
+            r#"<svg width="9" height="9"><path>{}</path></svg>"#,
+            animate.repeat(n)
+        )
     };
     let long = "translate(1px,1px) ".repeat(1_000);
     let names = |n: usize| "a,".repeat(n) + "a";
@@ -1415,6 +1427,9 @@ fn hostile_animations_end_soon() {
         many(&format!("@keyframes b{{to{{opacity:0}}}}.a{{animation:{}}}", names(500_000)), 1),
         many(&format!("@keyframes a{{to{{{prefixed}opacity:0}}}}.a{{animation:a 9s}}"), 1),
         many(&format!("@keyframes b{{from,to{{transform:{list}}}}}@keyframes a{{50%{{transform:none}}}}.a{{animation:9s b,{}}}", "9s a,".repeat(1_500) + "a"), 1),
+        timed(&"M1e38 1e38L9 9".repeat(20), 30_000),
+        timed(&"L1e38 1e38".repeat(20_000), 9),
+        timed(&"0;".repeat(200_000), 9),
     ] {
         soon(&fonts, &svg);
     }

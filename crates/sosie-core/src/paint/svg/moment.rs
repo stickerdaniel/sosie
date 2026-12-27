@@ -8,7 +8,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 
 pub(crate) const MOMENT: f64 = 8.5;
-const MAX_UNITS: usize = 1 << 19;
+pub(super) const MAX_UNITS: usize = 1 << 19;
 const UNIT_WORK: u64 = 64;
 const ELEMENT_UNITS: usize = 256;
 const ENTRY_UNITS: usize = 64;
@@ -525,7 +525,7 @@ impl<'a> Place<'a> {
     }
 }
 
-enum Stop {
+pub(super) enum Stop {
     Limit,
     Unread,
 }
@@ -553,7 +553,11 @@ impl Clock {
         (MAX_UNITS - self.units) as u64 * UNIT_WORK
     }
 
-    fn take(&mut self, units: usize) -> Result<(), Stop> {
+    pub fn now(&self) -> f64 {
+        self.now
+    }
+
+    pub fn take(&mut self, units: usize) -> Result<(), Stop> {
         let left = self.units.checked_sub(units);
         self.units = left.unwrap_or(0);
         left.map(|_| ()).ok_or(Stop::Limit)
@@ -589,6 +593,7 @@ impl Clock {
         let held = ANIMATED.iter().filter_map(|p| place.value(p));
         let held = ENTRY_UNITS + held.map(str::len).sum::<usize>();
         let mut missing = BTreeSet::new();
+        let mut faded = false;
         let mut out: Vec<(u8, Value)> = Vec::new();
         for (i, name) in lists[NAME].iter().enumerate() {
             let Some(rule) = rules.named.get(*name) else {
@@ -603,6 +608,10 @@ impl Clock {
             let (Some(run), Some(Some((x, before))), None, false) = (run, at, rule.unread, lost)
             else {
                 missing.insert(rule.unread.unwrap_or("animation"));
+                faded |= rule
+                    .props
+                    .iter()
+                    .any(|&prop| style::name(prop) == "opacity");
                 continue;
             };
             if rule.lost {
@@ -626,7 +635,10 @@ impl Clock {
                         out.push((prop, value));
                     }
                     Err(Stop::Limit) => return Err(Stop::Limit),
-                    _ => _ = missing.insert("animation"),
+                    _ => {
+                        missing.insert("animation");
+                        faded |= style::name(prop) == "opacity";
+                    }
                 }
             }
         }
@@ -636,7 +648,7 @@ impl Clock {
             .collect();
         let shown = values.iter().find(|(p, _)| style::name(*p) == "opacity");
         let shown = shown.map(|(_, v)| v.as_str()).or(place.value("opacity"));
-        if shown.and_then(style::opacity) == Some(0.0) {
+        if !faded && shown.and_then(style::opacity) == Some(0.0) {
             missing.clear();
         }
         Ok(Found { values, missing })
@@ -693,13 +705,19 @@ impl Clock {
         if let Some(value) = held {
             return Ok(value);
         }
+        let read = |v: &str| match Value::read(prop, v) {
+            Some(Value::Number(v)) if prop.ends_with("opacity") => {
+                Ok(Value::Number(v.clamp(0.0, 1.0)))
+            }
+            value => value.ok_or(Stop::Unread),
+        };
         if let Some(v) = place.declared(prop) {
-            return Value::read(prop, v).ok_or(Stop::Unread);
+            return read(v);
         }
         if let Some(v) = place.tree.attr(place.id, prop) {
             return match prop {
                 "transform" => Ok(Value::Transform(transform::attribute(v))),
-                _ => Value::read(prop, v).ok_or(Stop::Unread),
+                _ => read(v),
             };
         }
         if prop == "transform" {
@@ -792,6 +810,8 @@ mod tests {
         let half = 0.5f64.sqrt();
         for (own, attrs, prop, to, want) in [
             ("", "", "opacity", "0", vec![0.75]),
+            ("opacity:1.5;", "", "opacity", "0", vec![0.75]),
+            ("", "opacity='-1'", "opacity", "1", vec![0.25]),
             ("", "", "fill-opacity", "0", vec![0.75]),
             ("", "", "stroke-dashoffset", "-24", vec![-6.0]),
             (
@@ -1091,6 +1111,8 @@ mod tests {
         let css =
             format!("{HALF}@keyframes m{{to{{stroke-width:9}}}}#e{{opacity:0;animation:m 9s}}");
         assert!(parsed(&css, "<rect id='e'/>").missing.is_empty());
+        let css = "@keyframes k{to{opacity:var(--a)}}#e{opacity:0;animation:k 9s infinite}";
+        assert!(!parsed(css, "<rect id='e'/>").missing.is_empty());
     }
 
     #[test]

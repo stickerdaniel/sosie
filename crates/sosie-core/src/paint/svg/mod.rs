@@ -8,6 +8,7 @@ mod noise;
 mod path;
 mod style;
 mod text;
+mod timed;
 mod transform;
 mod unread;
 mod webfont;
@@ -166,12 +167,13 @@ impl Svg {
         work: &mut u64,
         now: f64,
     ) -> Result<Svg, ImageError> {
-        let (tree, root) = document(bytes, limits, work)?;
+        let (mut tree, root) = document(bytes, limits, work)?;
         let mut ids = HashMap::new();
         let mut sheet = style::Sheet::default();
         let mut count = 0usize;
         let mut stack = vec![root];
         let mut order = Vec::new();
+        let mut timed = Vec::new();
         while let Some(id) = stack.pop() {
             if !matches!(tree.node(id), Node::Element { .. }) {
                 continue;
@@ -194,6 +196,9 @@ impl Svg {
                     .collect();
                 style::sheet(&css, &mut sheet);
             }
+            if tree.name(id).is_some_and(timed::is_timed) {
+                timed.push(id);
+            }
             order.push(id);
             stack.extend(tree.children(id).iter().rev());
         }
@@ -205,6 +210,7 @@ impl Svg {
             keyframes,
         } = sheet;
         let mut clock = moment::Clock::new(now);
+        let targets = timed::apply(&mut tree, root, &timed, &mut clock);
         let styled = !rules.is_empty();
         let cost: usize = rules.iter().map(|(sel, _, _)| sel.cost()).sum();
         if order.len().saturating_mul(cost) > MAX_CASCADE {
@@ -242,7 +248,8 @@ impl Svg {
                 sel.unread.is_none()
             });
             let inline = tree.attr(id, "style");
-            if matched.is_empty() && inline.is_none() {
+            let target = targets.get(&id);
+            if matched.is_empty() && inline.is_none() && target.is_none() {
                 missing.extend(style::missing_colors(|p| tree.attr(id, p)));
                 continue;
             }
@@ -264,6 +271,15 @@ impl Svg {
                 let start = decls.len();
                 style::declarations(css, &mut decls);
                 take(start..decls.len(), &decls);
+            }
+            let faded = target.and_then(|t| t.opacity.clone());
+            if let Some((value, prop)) = faded.zip(style::property("opacity")) {
+                slots[prop as usize] = decls.len() as u32;
+                decls.push(style::Decl {
+                    prop,
+                    value,
+                    missing: false,
+                });
             }
             let has = |slots: &[u32; style::SLOTS], prop: &str| {
                 style::property(prop).is_some_and(|k| slots[k as usize] != u32::MAX)
@@ -291,6 +307,16 @@ impl Svg {
                         value,
                         missing: false,
                     });
+                }
+            }
+            if let Some(target) = target.filter(|t| t.lost) {
+                let slot = style::property("opacity").map(|p| slots[p as usize]);
+                let own = slot
+                    .and_then(|i| decls.get(i as usize))
+                    .map(|d| d.value.as_str());
+                let opacity = own.or(tree.attr(id, "opacity")).and_then(style::opacity);
+                if target.faded || opacity != Some(0.0) {
+                    missing.insert("animation");
                 }
             }
             let moved = has(&slots, "transform") || tree.attr(id, "transform").is_some();

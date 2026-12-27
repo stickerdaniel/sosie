@@ -278,17 +278,6 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn hidden(&mut self, id: NodeId, prop: &str) {
-        let tree = &self.svg.tree;
-        let shows = |&k: &NodeId| {
-            matches!(tree.name(k), Some("animate" | "set"))
-                && tree.attr(k, "attributeName") == Some(prop)
-        };
-        if tree.children(id).iter().any(shows) {
-            self.missing.insert("animation");
-        }
-    }
-
     fn refers(&self, id: NodeId, prop: &str) -> bool {
         self.svg
             .value(id, prop)
@@ -414,7 +403,6 @@ impl<'a> Renderer<'a> {
         };
         self.charge(id)?;
         if svg.value(id, "display") == Some("none") {
-            self.hidden(id, "display");
             return Ok(());
         }
         if UNRENDERED.contains(&tag) {
@@ -422,9 +410,6 @@ impl<'a> Renderer<'a> {
         }
         self.enter()?;
         let style = parent.cascade(|p| svg.value(id, p));
-        if !style.visible {
-            self.hidden(id, "visibility");
-        }
         let (own, _) = self.own_transform(id, &style)?;
         let mut ctm = ctm.pre_concat(own);
         let saved = (self.viewport, self.space);
@@ -547,7 +532,6 @@ impl<'a> Renderer<'a> {
             .and_then(style::opacity)
             .unwrap_or(1.0);
         if opacity <= 0.0 {
-            self.hidden(id, "opacity");
             if let Some(o) = own {
                 self.budget.free(o);
             }

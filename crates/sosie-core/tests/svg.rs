@@ -572,7 +572,7 @@ fn an_svg_past_its_budget_draws_as_absent() {
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><path fill=\"none\" stroke=\"red\" stroke-width=\"{width}\" transform=\"scale({scale})\" d=\"{d}\"/></svg>"
         )
     };
-    let long = stroked(0.1, 6e6, "M52 0C63 0 63 0 0 89");
+    let long = stroked(0.1, 2e6, "M0 0C2 1 4 1 6 0");
     let cusps = "M0 0C6.2220783 4.5069304 0 0 6.222076 4.5069366";
     let rough = stroked(100.0, 5e3, cusps);
     let parts = stroked(100.0, 1e3, &cusps.repeat(40));

@@ -321,7 +321,10 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 - Emoji: the 109 ppem CBDT strike with premultiplied 8-bit texels, one 2 by 2 box mip level per halving, rounded down, then Skia's bilinear sampling with weights in sixteenths and clamped edges for each pixel whose center is in the image.
   The texel positions step in 32.32 fixed point along a row and in 16.16 down the rows.
 - Images: the same half-size levels and the same sampling as for an emoji.
-- Blending: `(s*a + d*(255 - a) + 127) / 255` per channel, for an emoji `s + (d*(256 - a) >> 8)` with premultiplied `s`, for an image with clip coverage `c` `(s*(c + 1) + d*b) >> 8`, where `b` is Skia's `SkAlphaMulInv256(a, c + 1)`.
+- Blending of a glyph, per channel: `(s*a + d*(255 - a) + 127) / 255`.
+  An emoji has `s + (d*(256 - a) >> 8)` with premultiplied `s`.
+  A fill has the same formula after `s` and `a` are scaled by the coverage `c` of the pixel, `s*(c + 1) >> 8`, as in Skia's `SkARGB32_Blitter::blitAntiH`.
+  An image with clip coverage `c` has `(s*(c + 1) + d*b) >> 8`, where `b` is Skia's `SkAlphaMulInv256(a, c + 1)`.
   The page background must be opaque.
 - Rounded rects: each corner has a horizontal and a vertical radius, as CSS `border-radius` does.
   When the radii along a side sum past its length, every radius shrinks by the smallest ratio of length to sum over the four sides, as CSS does.
@@ -1415,8 +1418,8 @@ A pool is one theme over both widths.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 242 | 0.0050 / 0.5827 % | 0.0405 % (dark-390/m16-heading-wrap) |
-| light | 242 | 0.0021 / 1.1777 % | 0.0288 % (light-800/i10-emoji-image) |
+| dark | 242 | 0.0050 / 0.5710 % | 0.0405 % (dark-390/m16-heading-wrap) |
+| light | 242 | 0.0021 / 1.1775 % | 0.0288 % (light-800/i10-emoji-image) |
 
 All 484 captures pass every geometry gate.
 The largest masked share is 4.39 % (light-390/m43-pre-long-line).
@@ -1449,10 +1452,10 @@ A pool is one origin in one theme over both pages and widths.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 108 | 0.0066 / 0.3920 % | 0.0266 % (dark-390/m16-heading-wrap) |
-| posted light | 108 | 0.0045 / 0.7766 % | 0.0270 % (light-800/m27-blockquote) |
-| markdown-endpoint dark | 108 | 0.0066 / 0.3920 % | 0.0266 % (dark-390/m16-heading-wrap) |
-| markdown-endpoint light | 108 | 0.0045 / 0.7766 % | 0.0270 % (light-800/m27-blockquote) |
+| posted dark | 108 | 0.0066 / 0.3850 % | 0.0266 % (dark-390/m16-heading-wrap) |
+| posted light | 108 | 0.0045 / 0.7760 % | 0.0270 % (light-800/m27-blockquote) |
+| markdown-endpoint dark | 108 | 0.0066 / 0.3850 % | 0.0266 % (dark-390/m16-heading-wrap) |
+| markdown-endpoint light | 108 | 0.0045 / 0.7760 % | 0.0270 % (light-800/m27-blockquote) |
 
 All 432 captures pass every geometry gate.
 The largest masked share is 3.02 %.
@@ -1475,14 +1478,14 @@ A pool is one origin in one theme over both widths, with threads and whole revie
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.0049 / 0.5552 % | 0.0088 % (dark-390/r1-whitespace) |
-| posted thread light | 102 | 0.0006 / 0.7428 % | 0.0035 % (light-800/r3-no-newline) |
-| posted review dark | 6 | 0.0045 / 0.4900 % | 0.0053 % (dark-800/review-6151527002) |
-| posted review light | 6 | 0.0008 / 0.6614 % | 0.0015 % (light-800/review-6151527002) |
-| markdown-endpoint thread dark | 102 | 0.0049 / 0.5552 % | 0.0088 % (dark-390/r1-whitespace) |
-| markdown-endpoint thread light | 102 | 0.0006 / 0.7428 % | 0.0035 % (light-800/r3-no-newline) |
-| markdown-endpoint review dark | 6 | 0.0045 / 0.4900 % | 0.0053 % (dark-800/review-6151527002) |
-| markdown-endpoint review light | 6 | 0.0008 / 0.6614 % | 0.0015 % (light-800/review-6151527002) |
+| posted thread dark | 102 | 0.0022 / 0.4586 % | 0.0053 % (dark-800/r3-no-newline) |
+| posted thread light | 102 | 0.0007 / 0.7426 % | 0.0037 % (light-800/r3-no-newline) |
+| posted review dark | 6 | 0.0020 / 0.4049 % | 0.0029 % (dark-800/review-6151527002) |
+| posted review light | 6 | 0.0010 / 0.6612 % | 0.0017 % (light-800/review-6151527002) |
+| markdown-endpoint thread dark | 102 | 0.0022 / 0.4586 % | 0.0053 % (dark-800/r3-no-newline) |
+| markdown-endpoint thread light | 102 | 0.0007 / 0.7426 % | 0.0037 % (light-800/r3-no-newline) |
+| markdown-endpoint review dark | 6 | 0.0020 / 0.4049 % | 0.0029 % (dark-800/review-6151527002) |
+| markdown-endpoint review light | 6 | 0.0010 / 0.6612 % | 0.0017 % (light-800/review-6151527002) |
 
 `markdown.rs`, `comment.rs` and `review_page.rs` compare the tables for their pages with the measured values.
 All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included.
@@ -1495,14 +1498,14 @@ Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 ga
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.0057 / 0.5312 % | 0.0068 % (dark-390/t1-task-thread) |
-| posted thread light | 4 | 0.0019 / 0.9705 % | 0.0029 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.0064 / 0.4885 % | 0.0069 % (dark-800/review-6199623565) |
-| posted review light | 2 | 0.0030 / 0.9307 % | 0.0037 % (light-800/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.0057 / 0.5312 % | 0.0068 % (dark-390/t1-task-thread) |
-| markdown-endpoint thread light | 4 | 0.0019 / 0.9705 % | 0.0029 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.0064 / 0.4885 % | 0.0069 % (dark-800/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.0030 / 0.9307 % | 0.0037 % (light-800/review-6199623565) |
+| posted thread dark | 4 | 0.0042 / 0.4841 % | 0.0051 % (dark-390/t1-task-thread) |
+| posted thread light | 4 | 0.0019 / 0.9702 % | 0.0029 % (light-390/t1-task-thread) |
+| posted review dark | 2 | 0.0050 / 0.4783 % | 0.0056 % (dark-800/review-6199623565) |
+| posted review light | 2 | 0.0030 / 0.9306 % | 0.0037 % (light-800/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.0042 / 0.4841 % | 0.0051 % (dark-390/t1-task-thread) |
+| markdown-endpoint thread light | 4 | 0.0019 / 0.9702 % | 0.0029 % (light-390/t1-task-thread) |
+| markdown-endpoint review dark | 2 | 0.0050 / 0.4783 % | 0.0056 % (dark-800/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.0030 / 0.9306 % | 0.0037 % (light-800/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

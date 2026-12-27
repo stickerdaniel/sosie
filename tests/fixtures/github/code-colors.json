@@ -1,0 +1,13 @@
+{
+ "source": "The background of inline code in a paragraph, on a plain and on a gray table row, in issue comment 7429798165 on stickerdaniel/sosie-canary and in the README of stickerdaniel/sosie at 390 px page width, dpr 2, in Chromium 141.0.7390.37 in sosie-ref on 2026-12-27. area is x, y, width and height of a part without text in device px.",
+ "cases": [
+  {"page": "issue", "theme": "light", "width": 324, "html": "<table><thead><tr><th>a</th></tr></thead><tbody><tr><td><code class=\"notranslate\">plain row</code></td></tr><tr><td><code class=\"notranslate\">gray row</code></td></tr></tbody></table>", "codes": [{"area": [31, 102, 4, 8], "color": "#f0f1f2"}, {"area": [31, 172, 4, 8], "color": "#e8eaed"}]},
+  {"page": "issue", "theme": "light", "width": 324, "html": "<p dir=\"auto\">Run <code class=\"notranslate\">cargo test</code> first</p>", "codes": [{"area": [63, 20, 4, 8], "color": "#f0f1f2"}]},
+  {"page": "issue", "theme": "dark", "width": 324, "html": "<table><thead><tr><th>a</th></tr></thead><tbody><tr><td><code class=\"notranslate\">plain row</code></td></tr><tr><td><code class=\"notranslate\">gray row</code></td></tr></tbody></table>", "codes": [{"area": [31, 102, 4, 8], "color": "#1e232a"}, {"area": [31, 172, 4, 8], "color": "#242b34"}]},
+  {"page": "issue", "theme": "dark", "width": 324, "html": "<p dir=\"auto\">Run <code class=\"notranslate\">cargo test</code> first</p>", "codes": [{"area": [63, 20, 4, 8], "color": "#1e232a"}]},
+  {"page": "file", "theme": "light", "width": 324, "html": "<table><thead><tr><th>a</th></tr></thead><tbody><tr><td><code class=\"notranslate\">plain row</code></td></tr><tr><td><code class=\"notranslate\">gray row</code></td></tr></tbody></table>", "codes": [{"area": [31, 116, 4, 8], "color": "#f0f1f2"}, {"area": [31, 194, 4, 8], "color": "#e8eaed"}]},
+  {"page": "file", "theme": "light", "width": 324, "html": "<p dir=\"auto\">Run <code class=\"notranslate\">cargo test</code> first</p>", "codes": [{"area": [71, 28, 4, 8], "color": "#f0f1f2"}]},
+  {"page": "file", "theme": "dark", "width": 324, "html": "<table><thead><tr><th>a</th></tr></thead><tbody><tr><td><code class=\"notranslate\">plain row</code></td></tr><tr><td><code class=\"notranslate\">gray row</code></td></tr></tbody></table>", "codes": [{"area": [31, 116, 4, 8], "color": "#1e232a"}, {"area": [31, 194, 4, 8], "color": "#242b34"}]},
+  {"page": "file", "theme": "dark", "width": 324, "html": "<p dir=\"auto\">Run <code class=\"notranslate\">cargo test</code> first</p>", "codes": [{"area": [71, 28, 4, 8], "color": "#1e232a"}]}
+ ]
+}

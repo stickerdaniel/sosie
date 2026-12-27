@@ -176,11 +176,16 @@ pub fn check_owner(dir: &Path, root: &Path) -> io::Result<()> {
         .env("TEMP", dir)
         .env("TMP", dir)
         .arg(r#"$ErrorActionPreference = 'Stop'
-        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $administrators = [Security.Principal.SecurityIdentifier]'S-1-5-32-544'
+        $member = [Security.Claims.ClaimTypes]::GroupSid, [Security.Claims.ClaimTypes]::DenyOnlySid |
+            Where-Object { $identity.HasClaim($_, $administrators.Value) }
+        $owners = @($identity.User)
+        if ($member) { $owners += $administrators }
         $dir = $pwd.Path
         foreach ($path in @($env:SOSIE_ROOT, [IO.Path]::GetDirectoryName($dir), $dir, "$dir\sosie.exe", "$dir\.sosie.zip")) {
             $acl = if ([IO.Directory]::Exists($path)) { [IO.Directory]::GetAccessControl($path) } else { [IO.File]::GetAccessControl($path) }
-            if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) { exit 1 }
+            if ($owners -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier])) { exit 1 }
         }
         exit 0"#).output()?;
     if !result.status.success() {

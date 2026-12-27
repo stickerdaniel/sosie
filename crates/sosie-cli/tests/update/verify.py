@@ -5,6 +5,7 @@ import io
 import json
 import os
 import platform
+import secrets
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,7 @@ release = latest
 waiting = threading.Event()
 resume = threading.Event()
 resume.set()
+account = None
 
 
 def sums(version):
@@ -149,14 +151,7 @@ def install(location=reserved, version=old, binary=previous):
     cache.write_bytes(assets[archive(version)])
     requests.clear()
     if windows:
-        paths = root, folder.parent, folder, exe, cache
-        if location == reserved:
-            owners = windows_owners(*paths)
-            if not all(owners):
-                assert "installation owner" in rejected(2, []).stderr
-                assert windows_owners(*paths) == owners
-                print("foreign owner refused before lookup", flush=True)
-        windows_owners(*paths, prepare=True)
+        windows_owners(folder.parent, folder, exe, cache, prepare=True)
 
 
 def pair():
@@ -197,8 +192,39 @@ def powershell(command, **extra):
     return out.stdout.splitlines()[-1]
 
 
+def signed_in(line):
+    name, password = account
+    out, err = (Path(home) / stream for stream in ("stdout", "stderr"))
+    status = powershell(f"""$password = ConvertTo-SecureString $env:SECRET -AsPlainText -Force
+        $user = [Management.Automation.PSCredential]::new('.\\{name}', $password)
+        $process = Start-Process cmd.exe {quote(f'/d /c "{line}"')} -Credential $user -LoadUserProfile `
+            -WorkingDirectory $env:SystemRoot -Wait -PassThru `
+            -RedirectStandardOutput {quote(out)} -RedirectStandardError {quote(err)}
+        $process.ExitCode""", SECRET=password)
+    return subprocess.CompletedProcess(line, int(status), out.read_text(), err.read_text())
+
+
+def sign_up(name, group):
+    global account, root
+    account = name, secrets.token_urlsafe(24) + "aA1!"
+    powershell(f"""$password = ConvertTo-SecureString $env:SECRET -AsPlainText -Force
+        New-LocalUser {name} -Password $password
+        Add-LocalGroupMember -SID {group} -Member {name}""", SECRET=account[1])
+    assert signed_in("ver").returncode == 0
+    root = Path.home().parent / name / "AppData/Local"
+
+
+def own(owner, *paths):
+    for path in paths:
+        subprocess.run(["icacls", path, "/setowner", owner], check=True, stdout=subprocess.DEVNULL)
+
+
 def invoke(*args, status=0):
-    out = subprocess.run([exe, *args], cwd=root, env=env, capture_output=True, text=True, timeout=90)
+    if account:
+        settings = f"set SOSIE_TEST_ROOT={root}&& set SOSIE_TEST_PORT={server.server_port}"
+        out = signed_in(f"{settings}&& {exe} {' '.join(args)}")
+    else:
+        out = subprocess.run([exe, *args], cwd=root, env=env, capture_output=True, text=True, timeout=90)
     assert out.returncode == status, (args, out.returncode, out.stdout, out.stderr, requests)
     if status:
         assert not out.stdout and out.stderr, out
@@ -676,5 +702,27 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
     if windows:
         assert before_path == user_path()
     print("closed stdout: reported committed upgrade, next verification warm", flush=True)
+
+    if windows and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+        administrators, system = "*S-1-5-32-544", "*S-1-5-18"
+        sign_up("sosie-user", "S-1-5-32-545")
+        install(default)
+        paths = exe.parent.parent, exe.parent, exe, cache
+        own(administrators, *paths)
+        assert "installation owner" in rejected(2, []).stderr
+        own("sosie-user", *paths)
+        verify(latest, upgrade)
+        print("new user: own install updated, install of an administrator refused", flush=True)
+
+        sign_up("sosie-admin", "S-1-5-32-544")
+        install(default)
+        paths = exe.parent.parent, exe.parent, exe, cache
+        own(administrators, *paths)
+        verify(latest, upgrade)
+        for path in (*paths, root):
+            own(system, path)
+            assert "installation owner" in rejected(2, []).stderr, path
+            own(administrators, path)
+        print("administrator: install from an elevated window updated, install of the system refused", flush=True)
 server.shutdown()
 server.server_close()

@@ -11,6 +11,6 @@ image="$(docker image inspect "$image" --format '{{.Id}}')"
 mkdir -p "$stage"
 record="$(tools/oracle/ref/passed.sh "$image")"
 
-docker run --rm --platform linux/amd64 -v "$root:/work" -w /work "$image" \
+docker run --rm --user "$(id -u):$(id -g)" --platform linux/amd64 -v "$root:/work" -w /work "$image" \
   node tools/oracle/strike-rows.mjs "$strike/cases.json" "$strike/chrome.json" | tee "$stage/strike.log"
 node tools/golden-stamp.mjs --record strike "$record"

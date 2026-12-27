@@ -20,8 +20,7 @@ case "$host_arch" in
 esac
 
 status=0
-docker run --rm --platform linux/amd64 -v "$root:/work:ro" -v "$root/$out:/work/$out" -w /work \
-  -e GOLDENS_DIR=target/goldens -e SOSIE_IMAGE_ID="$id" -e SOSIE_HOST="$(uname -n)" -e SOSIE_HOST_ARCH="$host_arch" -e SOSIE_CONTAINER="$mode" \
-  -e OWNER="$(id -u):$(id -g)" "$image" sh -c 'node tools/oracle/ref/verify.mjs "$0"; s=$?; chown -R "$OWNER" "$0"; exit $s' "$out" || status=$?
+docker run --rm --user "$(id -u):$(id -g)" --platform linux/amd64 -v "$root:/work:ro" -v "$root/$out:/work/$out" -w /work \
+  -e GOLDENS_DIR=target/goldens -e SOSIE_IMAGE_ID="$id" -e SOSIE_HOST="$(uname -n)" -e SOSIE_HOST_ARCH="$host_arch" -e SOSIE_CONTAINER="$mode" "$image" node tools/oracle/ref/verify.mjs "$out" || status=$?
 echo "$out/verify.json"
 exit "$status"

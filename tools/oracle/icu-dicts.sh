@@ -7,7 +7,7 @@ out="$root/assets/chromium/icu"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
-docker run --rm --platform linux/amd64 -v "$stage:/out" "$image" \
+docker run --rm --user "$(id -u):$(id -g)" --platform linux/amd64 -v "$stage:/out" "$image" \
   sh -c 'cp "$(find / -name icudtl.dat -path "*chrom*" 2>/dev/null | head -1)" /out/icudtl.dat'
 mkdir -p "$out"
 python3 - "$stage/icudtl.dat" "$out" "$root/assets/dictionaries.lock.json" <<'PY'

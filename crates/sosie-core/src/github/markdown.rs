@@ -5078,7 +5078,7 @@ impl<'a> Engine<'a> {
         let in_cell = ctx.cell.is_some() && self.shrinks(id);
         let avail = if in_cell { f32::INFINITY } else { ctx.avail };
         let emoji = self.tree.has_class(id, "emoji");
-        let (w, h) = if emoji && self.surface == Surface::File {
+        let (w, h) = if emoji {
             (floor64(ctx.size), floor64(ctx.size))
         } else {
             self.image_size(id, avail, natural)

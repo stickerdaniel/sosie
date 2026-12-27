@@ -563,7 +563,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Its declared `aspect-ratio` sizes it, as in Chromium, also where the file differs: `2000 / 479` on a 2904 × 696 upload makes it 108.71875 px tall at 454 px.
   `tests/fixtures/github/private-images.json` holds Chromium 141.0.7390.37's corners of such images from a github.com issue, opaque and transparent, in light and dark, and `a_private_upload_image_takes_github_s_rounded_corners_and_muted_background` checks that each corner cuts the same area within 4 device px².
   `an_image_takes_its_declared_aspect_ratio_over_its_natural_one_like_github` checks that size against Chromium for an upload from a microsoft/vscode issue.
-  An emoji image (`img.emoji`) aligns its top with the top of the text.
+  An emoji image (`img.emoji`) is as wide and as high as the font size of its text, and its top is at the top of the text.
   A `themed-picture` draws the `source` whose `prefers-color-scheme` matches the theme, else its `img`, also when another theme's source has bytes.
   The image keys are the URLs without their query.
 - Aligned blocks: `align` on `p`, `div` and `h1` to `h6` aligns the lines of the block and of every block inside it, also of list items, quotes, code blocks and summaries, until another `align`.
@@ -1312,13 +1312,10 @@ On one VM, pages at 390 px sometimes lay out 100 px higher.
   `tools/oracle/capture-strike.sh` records the device rows where at least 3 pixels change by more than 64 levels between the paragraph with `span` and with the tag.
   The test requires the same rows.
 - Markdown pages: `tests/golden/page/markdown`.
-  124 fixtures from `tests/fixtures/github/markdown`, posted as comments and descriptions to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh` on 2026-12-23, on a linux/amd64 server after `verify.sh` passed on the same host.
-  Geometry is in git, the 496 PNGs in `goldens-21`.
-  490 PNGs of `goldens-20` are equal byte for byte in `goldens-21`; 4 new PNGs show the fixture `p01-closing-keywords`.
-  The 2 PNGs of `m57-bug-report` at 390 px differ in at most 42 pixels by at most 4 levels.
-  The comments of pull request 10 sit 25 px higher on GitHub's 390 px page since then, because its description header takes one row instead of two.
+  124 fixtures from `tests/fixtures/github/markdown`, posted as comments and descriptions to `stickerdaniel/sosie-canary` by `tools/canary/seed.mjs`, captured from github.com at 390 and 800 px in light and dark by `tools/oracle/capture-pages.sh` on 2026-12-27, on a linux/amd64 server after `verify.sh` passed on the same host.
+  Geometry is in git, the 496 PNGs in `goldens-23`.
+  492 PNGs of `goldens-21` are equal byte for byte in `goldens-23`; the 4 PNGs of `i10-emoji-image` show the image emoji at 14 px instead of 20 px.
   Two captures on that server gave the same 496 PNGs byte for byte.
-  An earlier capture that day differs in 3 pixels of `l11-italic-code` at 390 px, by 1 level.
   The seeder pins each image's bytes under `tests/fixtures/github/media`, named by SHA-256, and the capture records each visible image's box.
   The crop is the content box of the comment's innermost `.markdown-body`, with the copy buttons of code blocks masked.
   `assets/upstream.lock.json` lists the pages and the stylesheet hashes of the capture.
@@ -1467,8 +1464,8 @@ A pool is one theme over both widths.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 242 | 0.0050 / 0.5710 % | 0.0405 % (dark-390/m16-heading-wrap) |
-| light | 242 | 0.0021 / 1.1775 % | 0.0288 % (light-800/i10-emoji-image) |
+| dark | 242 | 0.0050 / 0.5704 % | 0.0405 % (dark-390/m16-heading-wrap) |
+| light | 242 | 0.0021 / 1.1768 % | 0.0184 % (light-800/m52-cyrillic-greek) |
 
 All 484 captures pass every geometry gate.
 The largest masked share is 4.39 % (light-390/m43-pre-long-line).
@@ -1485,7 +1482,7 @@ The captures hold 196 pieces of link underlines.
 In the box of each piece plus 1 px on each side, at most 5 % of the device pixels differ by more than 8 levels; the worst is 3.33 % (light-390/m08-links).
 
 The 48 drawn images in the image captures each have the box Chromium gives them, within 0.5 px per edge.
-In each image box, at most 0.5 % of the device pixels differ by more than 8 levels; the worst is 0.32 % (light-800/i10-emoji-image).
+In each image box, at most 0.5 % of the device pixels differ by more than 8 levels; the worst is 0.03 % (dark-800/i07-raw-height).
 Chromium samples a scaled image from the half-size level that still covers the drawn size, and sosie samples the same level.
 
 The masks leave the copy buttons out of these ratios, so the same PNGs give each button a check of its own.

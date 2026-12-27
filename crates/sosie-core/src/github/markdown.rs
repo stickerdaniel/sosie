@@ -2239,10 +2239,16 @@ impl<'a> Engine<'a> {
         let (ctx, para) = self.pre_text(id, parent);
         let inner = (w - 2.0 * pad).max(0.0);
         let mut laid = self.lay(&para, &ctx, inner, OverflowWrap::Normal)?;
-        align_lines(&mut laid, ctx.align, inner);
-        let text_height = laid.height;
         let button_w = self.file_button(kind);
         let beside = button_w > 0.0;
+        let text_w = if beside {
+            let widest = laid.lines.iter().fold(0.0_f32, |w, l| w.max(l.advance));
+            widest.min((inner - button_w).max(0.0))
+        } else {
+            inner
+        };
+        align_lines(&mut laid, ctx.align, text_w);
+        let text_height = laid.height;
         let min_height = match kind {
             Pre::Highlighted => rules::PRE_MIN_HEIGHT * s,
             Pre::Wrapped { .. } | Pre::Bare { .. } => button_w,

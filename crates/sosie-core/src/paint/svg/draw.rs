@@ -346,7 +346,8 @@ impl<'a> Renderer<'a> {
             1 => h,
             _ => ((w * w + h * h) / 2.0).sqrt(),
         };
-        style::length(self.attr(id, name)?, em, base)
+        let own = self.svg.declared(id, name);
+        style::length(own.or_else(|| self.attr(id, name))?, em, base)
     }
 
     pub fn document(&mut self, base: Transform, size: (f32, f32), canvas: &mut Canvas) -> Done {
@@ -505,7 +506,12 @@ impl<'a> Renderer<'a> {
 
     fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Transform, (f32, f32))> {
         let at = |name: &str, axis: u8| self.len(id, name, axis, style.size);
-        let (x, y) = (at("x", 0).unwrap_or(0.0), at("y", 1).unwrap_or(0.0));
+        let place = |name: &str, percent: f32| {
+            let own = self.attr(id, name);
+            own.and_then(|v| style::length(v, style.size, percent))
+        };
+        let x = place("x", self.viewport.0).unwrap_or(0.0);
+        let y = place("y", self.viewport.1).unwrap_or(0.0);
         let w = at("width", 0).unwrap_or(self.viewport.0);
         let h = at("height", 1).unwrap_or(self.viewport.1);
         let frame = Rect::from_xywh(x, y, w, h).filter(|_| w > 0.0 && h > 0.0)?;
@@ -841,14 +847,13 @@ impl<'a> Renderer<'a> {
     fn radii(&self, id: NodeId, tag: &str, style: &Style) -> Option<(f32, f32)> {
         let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         match tag {
-            "rect" => Some(match (l("rx", 0), l("ry", 1)) {
+            "ellipse" | "rect" => Some(match (l("rx", 0), l("ry", 1)) {
                 (Some(x), Some(y)) => (x, y),
                 (Some(x), None) => (x, x),
                 (None, Some(y)) => (y, y),
                 (None, None) => (0.0, 0.0),
             }),
             "circle" => l("r", 2).map(|r| (r, r)),
-            "ellipse" => Some((l("rx", 0)?, l("ry", 1)?)),
             _ => None,
         }
     }
@@ -1394,6 +1399,7 @@ impl<'a> Renderer<'a> {
             self.len(id, "width", 0, style.size),
             self.len(id, "height", 1, style.size),
         ) else {
+            self.missing.insert("image");
             return Ok(());
         };
         let Some(frame) = Rect::from_xywh(x, y, w, h) else {

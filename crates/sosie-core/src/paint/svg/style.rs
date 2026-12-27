@@ -1,10 +1,11 @@
 use super::color::{self, Read};
 use super::transform::{self, Unusable};
 use super::unread::{self, Condition, UNREAD};
-use super::{moment, webfont};
+use super::{moment, vars, webfont};
 use crate::color::Rgba;
 use crate::fonts::FamilyList;
 use std::collections::HashSet;
+use std::ops::Range;
 use std::rc::Rc;
 use tiny_skia::{FillRule, LineCap, LineJoin, Transform};
 
@@ -212,7 +213,7 @@ impl Style {
         if let Some(v) = value("stroke-dashoffset").and_then(|v| length(v, s.size, 0.0)) {
             s.dash_offset = v;
         }
-        if let Some(v) = value("stroke-dasharray") {
+        if let Some(v) = value("stroke-dasharray").filter(|v| !kept(v)) {
             s.dash = numbers(v)
                 .filter(|d| d.iter().all(|&x| x >= 0.0))
                 .unwrap_or_default()
@@ -309,7 +310,7 @@ impl Style {
     }
 }
 
-const PROPERTIES: [&str; 47] = [
+const PROPERTIES: [&str; 56] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -326,6 +327,8 @@ const PROPERTIES: [&str; 47] = [
     "clip-path",
     "clip-rule",
     "color",
+    "cx",
+    "cy",
     "display",
     "dominant-baseline",
     "fill",
@@ -336,10 +339,14 @@ const PROPERTIES: [&str; 47] = [
     "font-size",
     "font-style",
     "font-weight",
+    "height",
     "letter-spacing",
     "mask",
     "mask-type",
     "opacity",
+    "r",
+    "rx",
+    "ry",
     "shape-rendering",
     "stop-color",
     "stop-opacity",
@@ -357,7 +364,24 @@ const PROPERTIES: [&str; 47] = [
     "transform-box",
     "transform-origin",
     "visibility",
+    "width",
+    "x",
+    "y",
 ];
+
+pub(super) const SIDES: [&str; 9] = ["cx", "cy", "height", "r", "rx", "ry", "width", "x", "y"];
+
+pub(super) fn sides(tag: &str) -> &'static [&'static str] {
+    match tag {
+        "circle" => &["cx", "cy", "r"],
+        "ellipse" => &["cx", "cy", "rx", "ry"],
+        "foreignObject" | "image" => &["height", "width", "x", "y"],
+        "rect" => &["height", "rx", "ry", "width", "x", "y"],
+        "svg" => &["height", "width"],
+        "use" => &["x", "y"],
+        _ => &[],
+    }
+}
 
 pub(super) const SLOTS: usize = PROPERTIES.len() + UNREAD.len();
 
@@ -365,6 +389,18 @@ pub(super) struct Decl {
     pub prop: u8,
     pub value: String,
     pub missing: bool,
+    pub open: bool,
+}
+
+impl Decl {
+    pub fn new(prop: u8, value: String) -> Decl {
+        Decl {
+            prop,
+            value,
+            missing: false,
+            open: false,
+        }
+    }
 }
 
 pub(super) fn property(name: &str) -> Option<u8> {
@@ -383,7 +419,14 @@ pub(super) fn name(slot: u8) -> &'static str {
     }
 }
 
-pub(super) fn longhands(slot: u8) -> std::ops::Range<u8> {
+pub(super) fn presentation(name: &str) -> Option<u8> {
+    let sheet = name.starts_with("animation") || name.starts_with("transform");
+    let sheet = sheet || SIDES.contains(&name) || name == "background-color";
+    let read = PROPERTIES.contains(&name) && !sheet;
+    property(name).filter(|_| read)
+}
+
+pub(super) fn longhands(slot: u8) -> Range<u8> {
     let start = slot + 1;
     let after = PROPERTIES.iter().skip(start.into());
     let own = after.take_while(|p| p.starts_with("animation-")).count();
@@ -395,7 +438,13 @@ pub(super) fn unread(slot: u8) -> Option<&'static unread::Unread> {
     UNREAD.get(usize::from(slot).checked_sub(PROPERTIES.len())?)
 }
 
-pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Origin {
+    Attribute,
+    Sheet,
+}
+
+pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
     let start = out.len();
     for d in css.split(';') {
         let Some((prop, value)) = d.split_once(':') else {
@@ -416,15 +465,15 @@ pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
             ("color" | "fill" | "stop-color", "initial") => "black",
             _ => value,
         };
-        let support = support(name(k), value);
+        let support = support(name(k), value, origin);
         if support != Support::Invalid && !longhands(k).is_empty() {
             let later = out.split_off(start).into_iter();
             out.extend(later.filter(|d| !longhands(k).contains(&d.prop)));
         }
         let decl = Decl {
-            prop: k,
-            value: value.to_string(),
             missing: support == Support::Missing,
+            open: vars::has(value),
+            ..Decl::new(k, value.to_string())
         };
         match out[start..].iter_mut().find(|d| d.prop == k) {
             _ if support == Support::Invalid => {}
@@ -433,6 +482,14 @@ pub(super) fn declarations(css: &str, out: &mut Vec<Decl>) {
             None => out.push(decl),
         }
     }
+}
+
+pub(super) fn declaration(slot: u8, value: &str, origin: Origin, out: &mut Vec<Decl>) {
+    let name = match name(slot) {
+        "background-color" => "background",
+        name => name,
+    };
+    declarations(&format!("{name}:{value}"), origin, out);
 }
 
 fn background(value: &str) -> (&'static str, &str) {
@@ -450,13 +507,21 @@ pub(super) struct Selector {
     tag: Option<String>,
     id: Option<String>,
     classes: Vec<String>,
+    root: bool,
     pub specificity: u32,
     pub unread: Option<&'static str>,
 }
 
 impl Selector {
-    pub fn matches(&self, tag: &str, id: Option<&str>, classes: &HashSet<&str>) -> bool {
-        self.tag.as_deref().is_none_or(|t| t == tag)
+    pub fn matches(
+        &self,
+        tag: &str,
+        id: Option<&str>,
+        classes: &HashSet<&str>,
+        root: bool,
+    ) -> bool {
+        (root || !self.root)
+            && self.tag.as_deref().is_none_or(|t| t == tag)
             && self.id.as_deref().is_none_or(|i| Some(i) == id)
             && self.classes.iter().all(|c| classes.contains(c.as_str()))
     }
@@ -477,6 +542,12 @@ fn selector(s: &str) -> Option<Selector> {
 }
 
 fn simple(s: &str) -> Option<Selector> {
+    let (before, after) = s.split_once(":root").unwrap_or((s, ""));
+    let root = before.len() + after.len() < s.len();
+    if !after.is_empty() && !after.starts_with(['.', '#']) {
+        return None;
+    }
+    let s = &[before, after].concat();
     let start = s.find(['.', '#']).unwrap_or(s.len());
     let tag = &s[..start];
     if !tag
@@ -489,7 +560,8 @@ fn simple(s: &str) -> Option<Selector> {
         tag: (!tag.is_empty() && tag != "*").then(|| tag.to_string()),
         id: None,
         classes: Vec::new(),
-        specificity: u32::from(!tag.is_empty() && tag != "*"),
+        root,
+        specificity: u32::from(!tag.is_empty() && tag != "*") + (u32::from(root) << 8),
         unread: None,
     };
     let mut rest = &s[start..];
@@ -516,7 +588,12 @@ fn simple(s: &str) -> Option<Selector> {
     Some(sel)
 }
 
-pub(super) type Rule = (Selector, usize, std::ops::Range<usize>);
+pub(super) struct Rule {
+    pub selector: Selector,
+    pub order: usize,
+    pub decls: Range<usize>,
+    pub vars: Range<usize>,
+}
 
 const MAX_RULE_DEPTH: usize = 4;
 
@@ -524,6 +601,7 @@ const MAX_RULE_DEPTH: usize = 4;
 pub(super) struct Sheet {
     pub rules: Vec<Rule>,
     pub decls: Vec<Decl>,
+    pub vars: Vec<(String, String)>,
     pub faces: HashSet<String>,
     pub fonts: Vec<(String, String)>,
     pub keyframes: moment::Rules,
@@ -582,12 +660,19 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet
                 blocks(body, unread, level + 1, out);
             }
         } else {
-            let start = out.decls.len();
-            declarations(body, &mut out.decls);
-            for mut s in prelude.split(',').filter_map(selector) {
-                s.unread = unread.or(s.unread);
-                let range = start..out.decls.len();
-                out.rules.push((s, out.rules.len(), range));
+            let (start, first) = (out.decls.len(), out.vars.len());
+            declarations(body, Origin::Sheet, &mut out.decls);
+            let own = vars::declared(body);
+            out.vars
+                .extend(own.map(|(name, value)| (name.to_string(), value.to_string())));
+            for mut selector in prelude.split(',').filter_map(selector) {
+                selector.unread = unread.or(selector.unread);
+                out.rules.push(Rule {
+                    selector,
+                    order: out.rules.len(),
+                    decls: start..out.decls.len(),
+                    vars: first..out.vars.len(),
+                });
             }
         }
         rest = &rest[close + 1..];
@@ -611,7 +696,7 @@ pub(super) fn length(s: &str, em: f32, percent_of: f32) -> Option<f32> {
     let s = s.trim();
     let split = super::path::number_end(s.as_bytes());
     let v = number(&s[..split])?;
-    let unit = match &s[split..] {
+    let unit = match s[split..].to_ascii_lowercase().as_str() {
         "" | "px" => 1.0,
         "%" => percent_of / 100.0,
         "em" => em,
@@ -674,7 +759,14 @@ enum Support {
     Invalid,
 }
 
-fn support(prop: &str, value: &str) -> Support {
+fn support(prop: &str, value: &str, origin: Origin) -> Support {
+    if vars::has(value) {
+        return if vars::valid(value) {
+            Support::Drawn
+        } else {
+            Support::Invalid
+        };
+    }
     let value = value.to_ascii_lowercase();
     let paint = PAINTS.contains(&value.as_str()) || value.starts_with("url(");
     if paint && matches!(prop, "background-color" | "color" | "stop-color") {
@@ -693,6 +785,7 @@ fn support(prop: &str, value: &str) -> Support {
     match prop {
         "transform" => return usable(transform::css(&value).err()),
         "transform-origin" => return usable(transform::origin(&value, false).err()),
+        _ if SIDES.contains(&prop) => return side(prop, &value, origin),
         _ if prop.starts_with("animation") => {
             let valid = moment::valid(prop, &value);
             return if valid {
@@ -721,11 +814,40 @@ fn support(prop: &str, value: &str) -> Support {
     }
 }
 
+fn side(prop: &str, value: &str, origin: Origin) -> Support {
+    let size = matches!(prop, "height" | "width");
+    let radius = matches!(prop, "rx" | "ry");
+    let keyword = match value {
+        "auto" => Some(size || radius),
+        "initial" | "revert" | "revert-layer" | "unset" => Some(true),
+        _ => None,
+    };
+    let unread = match value {
+        "inherit" => true,
+        "-webkit-fill-available" | "fit-content" | "max-content" | "min-content" | "stretch" => {
+            size
+        }
+        _ => unread::function(value) || unread::unit(value),
+    };
+    let plain = !size || origin == Origin::Attribute;
+    let positive = size || radius || prop == "r";
+    let split = super::path::number_end(value.as_bytes());
+    let valid = |v: f32| (v >= 0.0 || !positive) && (plain || v == 0.0 || split < value.len());
+    let known = length(value, 1.0, 100.0).is_some_and(valid);
+    match keyword {
+        Some(true) => Support::Drawn,
+        None if unread => Support::Missing,
+        None if known => Support::Drawn,
+        _ => Support::Invalid,
+    }
+}
+
 pub(super) fn missing_colors<'v>(
     value: impl Fn(&str) -> Option<&'v str>,
 ) -> impl Iterator<Item = &'static str> {
-    let missing =
-        move |prop: &&str| value(prop).is_some_and(|v| support(prop, v.trim()) == Support::Missing);
+    let missing = move |prop: &&str| {
+        value(prop).is_some_and(|v| support(prop, v.trim(), Origin::Attribute) == Support::Missing)
+    };
     COLORS.into_iter().filter(missing)
 }
 

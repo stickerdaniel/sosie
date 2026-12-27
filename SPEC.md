@@ -592,11 +592,21 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.
   On the outer `svg`, a gradient or a `pattern`, a CSS `transform` has no effect and adds `svg[transform]`.
   `an_element_with_a_css_transform_is_where_chromium_has_it` checks shapes, groups, `use` and `clipPath`.
+  In CSS, `x`, `y`, `width` and `height` win over the attributes of `rect`, `image` and `foreignObject`, `rx` and `ry` over those of `rect` and `ellipse`, `cx` and `cy` over those of `circle` and `ellipse`, `r` over that of `circle`, `x` and `y` over those of `use`, and `width` and `height` over those of an inner `svg`.
+  A `width` or `height` without a unit counts in a `style` and is invalid in a rule, and `auto` for one of `rx` and `ry` takes the other.
+  A value in `rem`, `ex` or a viewport unit, `inherit`, a keyword such as `min-content` and a function such as `calc()` leave the attribute and add a warning such as `svg[width]`.
+  `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
+  `var()` in a rule, a `style`, a presentation attribute or a keyframe has the value of the custom property at that element, else its fallback.
+  A custom property in a cycle has no value, and a declaration with a `var()` without a value leaves the inherited or the initial value.
+  The tests in `vars.rs` check 32 values of Chromium 141.
+  The custom properties of one SVG have 524,288 units: one for each byte of a value with `var()` and of a custom property that sosie reads, and one for each byte of a name at each element that declares it and at each one around an element where sosie looks it up.
+  Each unit is 64 units of the work budget.
+  Past the limit, and for more than 64 values inside each other, the property keeps its value from around it and adds a warning such as `svg[fill]`.
   An animated image shows the moment 8.5 s after its start, and an SVG in an `image` its first, as in Chromium 141.
   The properties of `@keyframes` are `opacity`, `fill-opacity`, `stroke-dashoffset`, `font-size`, `fill` and `transform`, with every timing function except `linear()`.
   Rules in `@media (prefers-reduced-motion: no-preference)` apply.
   Without a keyframe at 0 % or 100 %, the animation takes the value of the element, else 1 for `opacity` and `fill-opacity`, 0 for `stroke-dashoffset`, `medium` for `font-size`, black for `fill` and `none` for `transform`.
-  The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `var()`, a start value from an element around it, two `transform` lists with different functions, `animation-composition` and `animation-timeline`.
+  The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `calc()`, a start value from an element around it, two `transform` lists with different functions, `animation-composition` and `animation-timeline`.
   An `<animate>` changes the `opacity` or the `d` of the element around it, and an `<animateTransform>` of the type `translate` its `transform`.
   Both have `values`, `dur` and `repeatCount="indefinite"`, and they may have `keyTimes` and times in `begin`.
   The last time in `begin` before the moment counts, and of two animations of one attribute the one that began last.
@@ -1102,7 +1112,7 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - README files
 - The frames after the first of an animated GIF
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
-- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `var()`, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors other than type, class and id, at-rules, embedded fonts in WOFF 2, emoji, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
+- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors other than type, class, id and `:root`, at-rules, embedded fonts in WOFF 2, emoji, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)

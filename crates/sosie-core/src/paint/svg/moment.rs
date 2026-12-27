@@ -2,10 +2,12 @@ use super::color::{self, Color, Read};
 use super::path::number_end;
 use super::style::{self, Decl, SLOTS};
 use super::transform::{self, Operation};
+use super::vars::{Scope, Vars};
 use crate::color::Rgba;
 use crate::github::html::{Node, NodeId, Tree};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
+use std::rc::Rc;
 
 pub(crate) const MOMENT: f64 = 8.5;
 pub(super) const MAX_UNITS: usize = 1 << 19;
@@ -121,7 +123,7 @@ pub(super) fn keyframes(
         let plain: Vec<&str> = body.split(';').filter(|d| !d.contains('!')).collect();
         let body = &plain.join(";");
         let start = decls.len();
-        style::declarations(body, decls);
+        style::declarations(body, style::Origin::Sheet, decls);
         let own = start..decls.len();
         out.lost |= decls[own.clone()].iter().any(|d| d.missing) || unknown(body);
         for prop in decls[own.clone()].iter().map(|d| d.prop) {
@@ -504,16 +506,18 @@ impl Value {
     }
 }
 
-pub(super) struct Place<'a> {
+pub(super) struct Place<'a, 's> {
     pub tree: &'a Tree,
     pub styles: &'a HashMap<NodeId, Vec<(u8, u32)>>,
     pub decls: &'a [Decl],
     pub slots: &'a [u32; SLOTS],
     pub id: NodeId,
     pub moves: bool,
+    pub vars: &'a Vars,
+    pub scope: Option<&'a Rc<Scope<'s>>>,
 }
 
-impl<'a> Place<'a> {
+impl<'a> Place<'a, '_> {
     fn declared(&self, prop: &str) -> Option<&'a str> {
         let slot = self.slots[usize::from(style::property(prop)?)];
         self.decls.get(slot as usize).map(|d| d.value.as_str())
@@ -674,7 +678,10 @@ impl Clock {
                 to = Some((f.at, v));
             }
         }
-        let read = |v: &str| Value::read(prop, v).ok_or(Stop::Unread);
+        let read = |v: &str| {
+            let v = place.vars.fill(v, place.scope).ok();
+            v.and_then(|v| Value::read(prop, &v)).ok_or(Stop::Unread)
+        };
         let start = match (from, to) {
             (Some(from), None) if from.0 >= 1.0 => return read(from.1),
             (Some(_), Some(_)) => None,
@@ -740,7 +747,7 @@ impl Clock {
         })
     }
 
-    fn above<'a>(&mut self, prop: &str, place: &Place<'a>) -> Result<Option<&'a str>, Stop> {
+    fn above<'a>(&mut self, prop: &str, place: &Place<'a, '_>) -> Result<Option<&'a str>, Stop> {
         let key = style::property(prop);
         let mut at = place.tree.parent(place.id);
         while let Some(id) = at {

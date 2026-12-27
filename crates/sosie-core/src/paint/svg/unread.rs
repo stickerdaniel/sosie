@@ -39,15 +39,13 @@ const fn read(scope: Scope, name: &'static str, idle: &'static [&'static str]) -
 
 use Scope::{Element, Gaps, Inner, Nested, Root, Text};
 
-pub(super) const UNREAD: [Unread; 55] = [
+pub(super) const UNREAD: [Unread; 46] = [
     styled(Root, "background"),
     styled(Root, "background-image"),
     read(Text, "baseline-shift", &["baseline"]),
     styled(Root, "border"),
     styled(Root, "border-radius"),
     read(Element, "color-interpolation", &["srgb"]),
-    styled(Inner, "cx"),
-    styled(Inner, "cy"),
     styled(Inner, "d"),
     read(Text, "direction", &["ltr"]),
     styled(Text, "font"),
@@ -61,7 +59,6 @@ pub(super) const UNREAD: [Unread; 55] = [
     styled(Text, "font-variant-numeric"),
     styled(Text, "font-variant-position"),
     styled(Text, "font-variation-settings"),
-    styled(Inner, "height"),
     read(Element, "image-rendering", &["optimizequality", "smooth"]),
     styled(Root, "margin"),
     styled(Element, "marker"),
@@ -80,10 +77,7 @@ pub(super) const UNREAD: [Unread; 55] = [
     read(Nested, "overflow", &["clip", "hidden", "scroll"]),
     styled(Root, "padding"),
     read(Element, "paint-order", &["fill", "fill stroke"]),
-    styled(Inner, "r"),
     styled(Element, "rotate"),
-    styled(Inner, "rx"),
-    styled(Inner, "ry"),
     styled(Element, "scale"),
     read(Text, "text-decoration", &[]),
     styled(Text, "text-decoration-line"),
@@ -92,11 +86,8 @@ pub(super) const UNREAD: [Unread; 55] = [
     styled(Element, "translate"),
     read(Element, "vector-effect", &["non-scaling-size"]),
     styled(Gaps, "white-space"),
-    styled(Inner, "width"),
     read(Text, "word-spacing", &[]),
     read(Text, "writing-mode", &["horizontal-tb", "lr", "lr-tb"]),
-    styled(Inner, "x"),
-    styled(Inner, "y"),
     styled(Root, "zoom"),
 ];
 
@@ -162,11 +153,19 @@ pub(super) fn property(name: &str) -> &str {
     }
 }
 
+pub(super) fn unit(value: &str) -> bool {
+    let value = value.trim().to_ascii_lowercase();
+    let end = super::path::number_end(value.as_bytes());
+    end > 0 && UNITS.contains(&&value[end..])
+}
+
+pub(super) fn function(value: &str) -> bool {
+    FUNCTIONS.iter().any(|f| value.contains(f))
+}
+
 fn length(name: &str, value: &str) -> Option<&'static str> {
     let name = LENGTHS.into_iter().find(|g| *g == name)?;
-    let value = value.trim().to_ascii_lowercase();
-    let unit = &value[super::path::number_end(value.as_bytes())..];
-    UNITS.contains(&unit).then_some(name)
+    unit(value).then_some(name)
 }
 
 #[derive(Clone, Copy)]
@@ -260,9 +259,10 @@ impl Sheet<'_> {
         }
         let name = style::name(slot);
         let animated = name.starts_with("animation");
-        let function = || !animated && FUNCTIONS.iter().any(|f| value.contains(f));
+        let function = || !animated && function(value);
         let lost = length(name, value)
-            .or_else(|| (!style::COLORS.contains(&name) && function()).then_some(name));
+            .or_else(|| (!style::COLORS.contains(&name) && function()).then_some(name))
+            .filter(|name| !style::SIDES.contains(name));
         let families = name == "font-family" && !self.faces.is_empty();
         let own = families && value.split(',').any(|f| self.faces.contains(&family(f)));
         Found {

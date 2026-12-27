@@ -1753,10 +1753,10 @@ impl<'a> Para<'a> {
             if st.background.is_some() {
                 let x0 = (s..k).map(|j| vpos[j - ls].0).fold(f32::INFINITY, f32::min)
                     - self.g[s].pad_before;
-                let x1 = (s..k)
+                let text_end = (s..k)
                     .map(|j| vpos[j - ls].1)
-                    .fold(f32::NEG_INFINITY, f32::max)
-                    + self.g[k - 1].pad_after;
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let x1 = ceil64(text_end) + self.g[k - 1].pad_after;
                 let joined = |other: usize| joined(&self.styles, span, other);
                 let opens = s == 0 || !joined(self.g[s - 1].span);
                 let end = k + usize::from(b.forced && k == le);

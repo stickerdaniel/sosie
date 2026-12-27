@@ -570,7 +570,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
 - SVG images: sosie parses an SVG with html5ever as foreign content and rasterizes it at the drawn device size.
   Its natural size follows Chromium 141: `width` and `height` in absolute units or em at 16 px, a missing side from the `viewBox` ratio, and the container width when only a `viewBox` is set.
   Without a ratio, which also holds for a `viewBox` with `preserveAspectRatio="none"`, a missing side is 300 or 150 px, also when the `img` sets the other side, and `max-width` or `max-height` shrink one side only.
-  With only a ratio, the height rounds down to 1/64 px, and the width of a `picture`'s `img` follows from that height, in and outside tables, as in Chromium 141.
+  Its natural sides round to 1/64 px, and the sides from attributes round down.
+  With a ratio, a height without an attribute follows from the width and rounds down to 1/64 px, and without both attributes the width then follows from that height, so an 800 × 533.333 image is 799.984375 × 533.328125 px, as `the_sides_of_an_image_are_as_long_as_in_chromium` checks for 12 images.
   In a table cell, the `img` of a `picture` whose SVG has only a ratio adds no width to its column and fills the cell's content width.
   Past a limit, it stays blank and adds `missing-media`.
   `a_ratio_only_svg_fills_its_table_cell_like_chromium` checks Chromium's 80.46875 × 32.1875 px under a `Build result` header and 0 × 0 px in an empty column.
@@ -595,8 +596,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.
   Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each character after the first moves by its index times the length difference over the character count minus 1, before the anchor applies.
   With `lengthAdjust="spacingAndGlyphs"`, the letters and gaps of the text scale to its `textLength`, and text with a second `x` or `y` gives the warning.
-  Letters in one font and size keep their kerning across `dx`, `dy` and `tspan`, and a `dx` on the first letter moves the anchored text.
-  The anchored text origin truncates to 1/64 px before the transform, as in Blink's `PhysicalBoxRect`.
+  Chromium lays text out at its size on the page: the scale is the root of half the sum of the squares of the four factors in the matrix from the text to the CSS px of the `img`, and 1 for `text-rendering="geometricPrecision"`.
+  A part of a text starts at each text node and at each `x`, `y`, `dx` or `dy`, and with `textLength` and `lengthAdjust="spacing"` at each letter.
+  The width of each part rounds up to 1/64 px at that scale, and its start truncates to 1/64 px at that scale before the transform, as in Blink's `LayoutUnit::FromFloatCeil` and `PhysicalRect::FastAndLossyFromRectF`.
+  Letters in one font and size keep their kerning across `dx`, `dy` and, at scale 1, `tspan`, and a `dx` on the first letter moves the anchored text.
+  `the_letter_after_many_parts_of_a_text_is_where_chromium_has_it` checks the letter after 40 parts for 12 texts.
   For `text-rendering="geometricPrecision"`, the glyph scale on each axis rounds to 1/1024 as in Skia's `sk_relax`.
   Glyph positions keep the original transform.
   Axis-aligned text draws from glyph bitmaps on a whole device pixel baseline, also when the snapped box scales the two axes differently.

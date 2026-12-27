@@ -4684,57 +4684,39 @@ impl<'a> Engine<'a> {
         let (nw, nh) = natural.size(avail);
         let declared = decl("aspect-ratio").and_then(markup::ratio);
         let ratio = declared.or(natural.ratio);
-        let scaled = |length: f32, to: f64, from: f64| {
+        let own = |length: f32| round64(length * self.scale);
+        let share = |length: f32, to: f64, from: f64| {
             ((f64::from(length) * to / from * 64.0).floor() / 64.0) as f32
         };
-        let wide = |h: f32, (across, down): (f64, f64)| h * (across / down) as f32;
+        let wide = |h: f32| ratio.map_or(own(nw), |(across, down)| share(h, across, down));
+        let tall = |w: f32| ratio.map_or(own(nh), |(across, down)| share(w, down, across));
         let width = match self.dimension(id, "width") {
-            Some(Length::Px(v)) => Some(v * self.scale),
+            Some(Length::Px(v)) => Some(floor64(v * self.scale)),
             Some(Length::Percent(v)) if avail.is_finite() => Some(floor64(avail * v / 100.0)),
             _ => None,
         };
         let height = match self.dimension(id, "height") {
-            Some(Length::Px(v)) => Some(v * self.scale),
+            Some(Length::Px(v)) => Some(floor64(v * self.scale)),
             _ => None,
         };
-        let picture = self.parent_name(id) == Some("picture");
-        let (mut w, mut h) = match (width, height) {
-            (Some(w), Some(h)) => (w, h),
-            (Some(w), None) => (
-                w,
-                ratio.map_or(nh * self.scale, |(across, down)| scaled(w, down, across)),
-            ),
-            (None, Some(h)) => (ratio.map_or(nw * self.scale, |r| wide(h, r)), h),
-            (None, None) => match (natural.width, natural.height, ratio) {
-                (None, None, Some((across, down))) => {
-                    let h = scaled(avail, down, across);
-                    let w = if picture {
-                        scaled(h, across, down)
-                    } else {
-                        avail
-                    };
-                    (w, h)
-                }
-                _ => {
-                    let w = nw * self.scale;
-                    let tall = |(across, down)| scaled(w, down, across);
-                    (w, declared.map_or(nh * self.scale, tall))
-                }
-            },
+        let mut w = match (width, height, natural.width, natural.height) {
+            (Some(w), ..) => w,
+            (None, Some(h), ..) => wide(h),
+            (None, None, None, Some(_)) => wide(own(nh)),
+            (None, None, None, None) if ratio.is_some() => avail,
+            _ => own(nw),
         };
-        if self.shrinks(id) && w > avail {
-            w = avail;
-            if let Some((across, down)) = ratio.filter(|_| height.is_none()) {
-                h = scaled(w, down, across);
-                if width.is_none() {
-                    w = scaled(h, across, down);
-                }
-            }
+        if self.shrinks(id) {
+            w = w.min(avail);
+        }
+        let mut h = height.unwrap_or_else(|| tall(w));
+        if width.is_none() && height.is_none() && ratio.is_some() {
+            w = wide(h);
         }
         if let Some(m) = max_height.filter(|&m| h > m) {
-            h = m;
-            if let Some(r) = ratio.filter(|_| width.is_none()) {
-                w = wide(h, r);
+            h = floor64(m);
+            if width.is_none() && ratio.is_some() {
+                w = wide(h);
             }
         }
         (w, h)

@@ -757,6 +757,69 @@ fn text_without_a_size_in_pixels_is_as_large_as_in_chromium() {
 }
 
 #[test]
+fn the_letter_after_many_parts_of_a_text_is_where_chromium_has_it() {
+    let fonts = all_fonts();
+    let draw = |width: u32, group: &str, text: &str| {
+        let height = width * 3 / 20;
+        let svg = format!(
+            r#"<svg width="{width}" height="{height}" viewBox="0 0 200 30"><g fill="none" {group}><text y="20" {text}</text></g></svg>"#
+        );
+        shot(&fonts, svg.as_bytes(), 4.0, Theme::Light).unwrap()
+    };
+    let each = |letters: &str, count: usize| {
+        let part = |c: char| format!("<tspan>{c}</tspan>");
+        letters.chars().map(part).collect::<String>().repeat(count)
+    };
+    let gaps = format!(r#"x="4" font-size="11.3" dx="{}""#, "0.3 ".repeat(40));
+    let small = r#"x="4" font-size="11.3""#;
+    let precise = r#"x="4" font-size="11.3" text-rendering="geometricPrecision""#;
+    let end = r#"x="180" font-size="11.3" text-anchor="end""#;
+    let long = r#"x="4" font-size="8.6" textLength="170""#;
+    for (width, group, attrs, body, x) in [
+        (200, "", small, each("i", 40), 120.875),
+        (300, "", small, each("i", 40), 120.66667),
+        (140, "", small, each("i", 40), 120.96429),
+        (
+            200,
+            r#"transform="scale(1.3 1)""#,
+            r#"x="4" font-size="9.1""#,
+            each("i", 40),
+            98.30983,
+        ),
+        (300, "", precise, each("i", 40), 120.875),
+        (200, "", small, "i".repeat(40), 120.59375),
+        (300, "", small, "i".repeat(40), 120.53125),
+        (200, "", &gaps, "i".repeat(40), 132.875),
+        (200, "", r#"x="4" font-size="12""#, each("To", 12), 161.3125),
+        (300, "", r#"x="4" font-size="12""#, each("To", 12), 171.25),
+        (
+            200,
+            r#"transform="translate(100)""#,
+            r#"x="-90.315625" font-size="11.3""#,
+            each("i", 10),
+            -61.09375,
+        ),
+        (200, "", end, each("i", 40), 109.84375),
+        (200, "", long, "o".repeat(20), 112.9140625),
+    ] {
+        let last = r##"font-size="16" fill="#000">H"##;
+        let split = format!("{attrs}>{body}<tspan {last}</tspan>{}", "i".repeat(20));
+        let alone = format!(
+            r#"x="{x}" {} {last}"#,
+            if attrs == precise {
+                r#"text-rendering="geometricPrecision""#
+            } else {
+                ""
+            }
+        );
+        assert!(
+            draw(width, group, &split) == draw(width, group, &alone),
+            "{width} px, {group} {attrs}"
+        );
+    }
+}
+
+#[test]
 fn letter_spacing_is_one_gap_after_each_letter_in_the_size_of_its_text() {
     let fonts = all_fonts();
     let draw = |text: &str| {
@@ -1236,7 +1299,7 @@ fn the_stroke_of_stretched_text_is_as_wide_as_its_letters() {
     let fonts = Fonts::new();
     let draw = |length: u32, scale: u32| {
         let svg = format!(
-            r#"<svg width="120" height="40"><g transform="scale({scale} 1)"><text y="30" fill="none" stroke="red" stroke-width="2" lengthAdjust="spacingAndGlyphs" textLength="{length}">Star</text></g></svg>"#
+            r#"<svg width="120" height="40"><g transform="scale({scale} 1)"><text y="30" text-rendering="geometricPrecision" fill="none" stroke="red" stroke-width="2" lengthAdjust="spacingAndGlyphs" textLength="{length}">Star</text></g></svg>"#
         );
         image(&fonts, svg.as_bytes()).unwrap()
     };
@@ -1441,6 +1504,54 @@ fn a_ratio_only_svg_picture_floors_its_height_like_chromium() {
         assert!(!missing(&out), "{view_box}: {:?}", out.report.warnings);
         let r = out.geometry.images[0];
         assert_eq!((f64::from(r.w), f64::from(r.h)), size, "{view_box}");
+    }
+}
+
+#[test]
+fn the_sides_of_an_image_are_as_long_as_in_chromium() {
+    let fonts = all_fonts();
+    let url = "https://camo.githubusercontent.com/sides";
+    for (svg, img, size) in [
+        (
+            r#"width="800" height="533.333""#,
+            "",
+            (799.984375, 533.328125),
+        ),
+        (r#"width="800" height="533.25""#, "", (800.0, 533.25)),
+        (r#"width="479.7""#, "", (479.703125, 150.0)),
+        (r#"height="194.6""#, "", (300.0, 194.59375)),
+        (
+            r#"height="35" viewBox="0 0 880 412.1""#,
+            "",
+            (74.703125, 34.984375),
+        ),
+        (
+            r#"width="567" viewBox="0 0 374 29""#,
+            "",
+            (566.84375, 43.953125),
+        ),
+        (r#"viewBox="0 0 148 39""#, "", (799.9375, 210.796875)),
+        (r#"width="913" height="234""#, "", (799.96875, 205.03125)),
+        (
+            r#"viewBox="0 0 750 383""#,
+            r#"height="56.92""#,
+            (111.421875, 56.90625),
+        ),
+        (r#"width="153""#, r#"height="70.98""#, (153.0, 70.96875)),
+        (r#"height="53""#, r#"width="117.752""#, (117.75, 53.0)),
+        (r#"height="375.151""#, r#"width="33%""#, (264.0, 375.15625)),
+    ] {
+        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" {svg}/>"#);
+        let html = format!(r#"<p><img src="{url}" {img} style="max-width: 100%;"></p>"#);
+        let opts = Options {
+            media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+            ..Options::new(800.0, Theme::Light)
+        };
+        let r = render_markdown(&fonts, &html, &opts)
+            .unwrap()
+            .geometry
+            .images[0];
+        assert_eq!((f64::from(r.w), f64::from(r.h)), size, "{svg} {img}");
     }
 }
 

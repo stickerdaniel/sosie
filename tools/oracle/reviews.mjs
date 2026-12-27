@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { BLOCKED_URLS, LAUNCH_ARGS, launch, clipScrollers, visit } from "./lib.mjs";
+import { BLOCKED_URLS, LAUNCH_ARGS, launch, clipScrollers, steady, visit } from "./lib.mjs";
 import { installTasks } from "./tasks.mjs";
 
 const { PNG } = createRequire("/oracle/package.json")("pngjs");
@@ -269,6 +269,7 @@ async function capture(theme, width) {
     if (rule.onPage.join() !== api.join()) throw new Error(`capture rule fails in ${variant}: page threads ${rule.onPage.length} differ from API threads ${api.length}`);
     if (listed.join() !== want.join()) throw new Error(`fixture ids differ from API ids: ${want.length} against ${listed.length}`);
     await clipScrollers(tab);
+    await steady(tab);
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { items: slim, ok: false });
     if (JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant}`);

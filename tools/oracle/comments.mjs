@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { BLOCKED_URLS, LAUNCH_ARGS, launch, clipScrollers, visit } from "./lib.mjs";
+import { BLOCKED_URLS, LAUNCH_ARGS, launch, clipScrollers, steady, visit } from "./lib.mjs";
 import { moved } from "./moved.mjs";
 import { installTasks } from "./tasks.mjs";
 
@@ -278,6 +278,7 @@ async function capture(theme, width, page) {
     const onPage = [...rule.onPage].sort();
     if (onPage.join() !== page.api.join()) throw new Error(`capture rule fails on ${page.url} in ${variant}: page ids ${onPage.join(", ")} differ from API ids ${page.api.join(", ")}`);
     await clipScrollers(tab);
+    await steady(tab);
     const shot = PNG.sync.read(await tab.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }));
     const after = await tab.evaluate(hydration, { ids, ok: false });
     if (after.problems.length || JSON.stringify(after.labels) !== JSON.stringify(before.labels)) throw new Error(`time labels changed during the screenshot in ${variant} ${page.url}`);

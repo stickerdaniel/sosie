@@ -1259,8 +1259,11 @@ An `info` warning describes the request or its target.
 The reference is Chromium 141.0.7390.37 in the container built from `tools/oracle/ref/Dockerfile` (linux/amd64), with the fonts from `assets/fonts.lock.json`, locale en-US, timezone UTC, a fixed clock and dpr 2.
 `tools/oracle/ref/verify.sh` checks an image by content: the browser build, the font hashes, the faces Chromium picks, the text geometry and the paint boxes in git, and the 480 paint PNGs of `goldens-2` byte for byte.
 `capture.sh` and `capture-pages.sh` run only with an image that passed the check on the same host, and each stamp records that run.
-Before each screenshot, the page, comment and review captures set `overflow: clip` on every `pre` and `table` inside `.markdown-body`.
+Before each screenshot, the page, comment and review captures set `overflow: clip` and `min-width: 0` on every `pre` and `table` inside `.markdown-body`.
 Without it, a horizontally scrolling code block that GitHub's layout moves after the load paints its bottom CSS px row with the page background in some loads.
+Without `min-width: 0`, a clipped `pre` on a file page is as wide as its code and pushes the copy button out of its block.
+Then each capture takes screenshots until two of them leave the boxes of all bodies unchanged and no text has the ascent of a stand-in font.
+In about half of the loads of an issue page with task lists, the first one or two screenshots have such an ascent, and a line with inline code is 1 px taller.
 Before each page load, the captures block GitHub's telemetry beacons to `collector.github.com` and `api.github.com/_private/browser/stats`.
 Chromium never reports some of those beacons as finished, so `networkidle` never comes and the load times out after 30 s.
 A page or comment capture also reloads the page when a fixture's `box.y` or comment `frame.y` differs from the geometry in git, and after 4 loads it fails with the shift in px, such as `m43-pre-long-line box.y is 1648, git has 1748 (-100 px)`.

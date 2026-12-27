@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { clipScrollers, launch, newPage, visit } from "./lib.mjs";
+import { clipScrollers, launch, newPage, steady, visit } from "./lib.mjs";
 
 const FIXTURE = "tests/fixtures/github/code-blocks.json";
 const PAIRS = "tests/fixtures/github/markdown";
@@ -127,6 +127,7 @@ async function captureBatch(browser, url, target, theme, width, cases, label) {
       await page.waitForFunction(place, target, { timeout: 60000 });
       await page.waitForTimeout(SETTLE_MS);
       await page.mouse.move(0, 0);
+      await steady(page);
       if (!(await markersMatch(page, target))) {
         console.error(`${label}: marker control failed before batch ${attempt}`);
         continue;

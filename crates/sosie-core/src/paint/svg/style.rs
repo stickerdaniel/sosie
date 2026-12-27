@@ -22,6 +22,26 @@ pub(super) enum Anchor {
     End,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Basis {
+    Keyword(usize),
+    Relative,
+    Absolute,
+}
+
+const MEDIUM: usize = 3;
+const SIZE_KEYWORDS: [(&str, f32, f32); 8] = [
+    ("xx-small", 9.0, 9.0),
+    ("x-small", 10.0, 10.0),
+    ("small", 13.0, 12.0),
+    ("medium", 16.0, 13.0),
+    ("large", 18.0, 16.0),
+    ("x-large", 24.0, 20.0),
+    ("xx-large", 32.0, 26.0),
+    ("xxx-large", 48.0, 39.0),
+];
+const MONO_SCALE: f32 = 13.0 / 16.0;
+
 #[derive(Clone, Debug)]
 pub(super) struct Style {
     pub fill: Paint,
@@ -40,7 +60,9 @@ pub(super) struct Style {
     pub clip_rule: FillRule,
     pub family: Rc<FamilyList>,
     pub names: Rc<str>,
+    pub mono: bool,
     pub size: f32,
+    pub basis: Basis,
     pub weight: u16,
     pub spacing: f32,
     pub italic: bool,
@@ -68,7 +90,9 @@ impl Default for Style {
             clip_rule: FillRule::Winding,
             family: Rc::new(FamilyList::parse("")),
             names: "".into(),
+            mono: false,
             size: 16.0,
+            basis: Basis::Keyword(MEDIUM),
             weight: 400,
             spacing: 0.0,
             italic: false,
@@ -103,9 +127,22 @@ impl Style {
         if let Some(r) = value("clip-rule").and_then(rule) {
             s.clip_rule = r;
         }
-        if let Some(v) = value("font-size").and_then(|v| length(v, self.size, self.size)) {
-            s.size = v.max(0.0);
+        let kept = |f: &&str| matches!(*f, "inherit" | "unset");
+        if let Some(f) = value("font-family").filter(|f| !kept(f)) {
+            s.family = Rc::new(FamilyList::parse(f));
+            s.names = f.into();
+            s.mono = f.eq_ignore_ascii_case("monospace");
         }
+        if let Some((size, basis)) = value("font-size").and_then(|v| self.font_size(v)) {
+            (s.size, s.basis) = (size, basis);
+        }
+        s.size = match s.basis {
+            Basis::Keyword(k) if s.mono => SIZE_KEYWORDS[k].2,
+            Basis::Keyword(k) => SIZE_KEYWORDS[k].1,
+            Basis::Relative if s.mono && !self.mono => s.size * MONO_SCALE,
+            Basis::Relative if self.mono && !s.mono => s.size / MONO_SCALE,
+            _ => s.size,
+        };
         if let Some(v) = value("letter-spacing") {
             let normal = matches!(v, "normal" | "initial");
             let length = length(v, s.size, 0.0).filter(|_| !v.ends_with('%'));
@@ -143,10 +180,6 @@ impl Style {
             Some("visible") => true,
             _ => s.visible,
         };
-        if let Some(f) = value("font-family") {
-            s.family = Rc::new(FamilyList::parse(f));
-            s.names = f.into();
-        }
         s.weight = match value("font-weight") {
             Some("normal") => 400,
             Some("bold") => 700,
@@ -193,6 +226,26 @@ impl Style {
             _ => s.geometric,
         };
         s
+    }
+
+    fn font_size(&self, v: &str) -> Option<(f32, Basis)> {
+        let v = v.to_ascii_lowercase();
+        let name = if v == "initial" { "medium" } else { &v };
+        if let Some(k) = SIZE_KEYWORDS.iter().position(|s| s.0 == name) {
+            return Some((self.size, Basis::Keyword(k)));
+        }
+        let inherited = match self.basis {
+            Basis::Absolute => Basis::Absolute,
+            _ => Basis::Relative,
+        };
+        match name {
+            "smaller" => return Some((self.size / 1.2, inherited)),
+            "larger" => return Some((self.size * 1.2, inherited)),
+            _ => {}
+        }
+        let size = length(&v, self.size, self.size).filter(|size| *size >= 0.0)?;
+        let relative = ["em", "ex", "%"].iter().any(|unit| v.ends_with(unit));
+        Some((size, if relative { inherited } else { Basis::Absolute }))
     }
 }
 

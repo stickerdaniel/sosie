@@ -2559,6 +2559,11 @@ fn columns_with_code_are_as_wide_as_on_github() {
 }
 
 #[test]
+fn items_between_tasks_sit_where_github_draws_them() {
+    sits_where_github_draws_it("task-bullets");
+}
+
+#[test]
 fn a_heading_in_a_list_item_sits_where_github_draws_it() {
     sits_where_github_draws_it("list-headings");
 }
@@ -2909,7 +2914,7 @@ fn luma(image: &Pixmap, x: usize, y: usize) -> i32 {
 
 fn marker_ink(image: &Pixmap, item: Rect) -> Option<[usize; 4]> {
     let [left, right] = [item.x - 27.0, item.x - 1.0].map(|x| (x * DPR) as usize);
-    let [top, bottom] = [item.y, item.y + 21.0].map(|y| (y * DPR) as usize);
+    let [top, bottom] = [item.y, item.y + item.h.max(21.0)].map(|y| (y * DPR) as usize);
     let plain = luma(image, left, top);
     let inked = |&(x, y): &(usize, usize)| (luma(image, x, y) - plain).abs() > 64;
     (top..bottom)

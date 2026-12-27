@@ -284,12 +284,7 @@ fn a_keycap_mark_in_a_new_face_draws_as_a_separate_emoji() {
     let draw = |html: &str| {
         let preflight = Fonts::preflight();
         render_markdown(&preflight, html, &opts).unwrap();
-        let mut packs = preflight.wanted();
-        packs.extend(sosie_core::github::style_packs(
-            html,
-            opts.limits.max_nesting,
-        ));
-        let fonts = with_packs(&packs);
+        let fonts = with_packs(&preflight.wanted());
         let out = render_markdown(&fonts, html, &opts).unwrap();
         assert!(out.report.warnings.is_empty(), "{html}");
         let glyphs: Vec<_> = out

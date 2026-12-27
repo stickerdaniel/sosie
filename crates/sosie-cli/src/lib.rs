@@ -562,7 +562,7 @@ fn surface(
     let mut fonts = load(Pack::SANS_ITALIC.to_vec())?;
     let mut layouts = lay_out(&fonts);
     let needed = match &layouts {
-        Ok(_) => Ok(draw::packs_after(&resolved, &light_opts.limits, &fonts)),
+        Ok(_) => Ok(draw::packs_after(&resolved, &fonts)),
         Err(_) => draw::packs_for(&resolved, light_opts, None),
     }
     .map_err(|e| drawn(e, &name))?;

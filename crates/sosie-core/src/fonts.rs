@@ -882,10 +882,8 @@ impl Fonts {
 
     fn want_face(&self, drawn: FaceId, weight: u16, italic: bool) {
         let family = SPECS[drawn as usize].family;
-        let face = closest(family, weight, italic, |_| true);
-        let pack = face.map(|id| SPECS[id as usize].pack);
-        if let Some(pack) = pack.filter(|pack| Pack::SANS_ITALIC.contains(pack)) {
-            self.mark(pack);
+        if let Some(id) = closest(family, weight, italic, |_| true) {
+            self.mark(SPECS[id as usize].pack);
         }
     }
 

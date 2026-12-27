@@ -150,7 +150,7 @@ fn a_layout_without_packs_names_the_packs_it_needs() {
         let Ok(_) = draw::layout(&resolved, &fonts, &opts) else {
             panic!("{path}");
         };
-        let packs = draw::packs_after(&resolved, &opts.limits, &fonts);
+        let packs = draw::packs_after(&resolved, &fonts);
         let expected = draw::packs_for(&resolved, &opts, None).unwrap();
         assert_eq!(packs, expected, "{path}");
         seen.extend(packs);
@@ -159,7 +159,7 @@ fn a_layout_without_packs_names_the_packs_it_needs() {
 }
 
 #[test]
-fn an_italic_diff_row_needs_the_italic_mono_packs() {
+fn an_italic_diff_row_needs_the_italic_mono_pack() {
     let mut v: Value = serde_json::from_slice(&read(
         "tests/fixtures/github/review/resolved/r1-context.json",
     ))
@@ -170,13 +170,19 @@ fn an_italic_diff_row_needs_the_italic_mono_packs() {
     };
     assert_eq!(packs(&v), []);
     v["thread"]["rows"][1]["html"] = Value::from(r#"*<span class="pl-mi">x</span>*"#);
-    assert_eq!(packs(&v), Pack::MONO_ITALIC);
+    assert_eq!(packs(&v), [Pack::MonoItalic]);
 }
 
 #[test]
-fn italic_code_needs_the_italic_mono_packs() {
-    let italic = &Pack::MONO_ITALIC[..];
-    let bold = [Pack::SansBoldItalic, Pack::MonoItalic, Pack::MonoBoldItalic];
+fn italic_code_needs_the_italic_mono_pack_of_its_weight() {
+    let italic = &[Pack::MonoItalic][..];
+    let bold = [Pack::SansBoldItalic, Pack::MonoBoldItalic];
+    let recorded: Value =
+        serde_json::from_slice(&read("tests/fixtures/github/permalink-snippet.json")).unwrap();
+    let snippet = recorded["cases"][0]["bodyHtml"]
+        .as_str()
+        .unwrap()
+        .replace("pl-smi", "pl-mi");
     for (html, want) in [
         ("<p><em><code>x</code></em></p>", italic),
         ("<p><i><tt>x</tt></i></p>", italic),
@@ -184,17 +190,14 @@ fn italic_code_needs_the_italic_mono_packs() {
             "<p><strong><em>a <a href=\"https://x.y\"><code>x</code></a></em></strong></p>",
             &bold,
         ),
-        ("<h3><em><code>x</code></em></h3>", italic),
+        ("<h3><em><code>x</code></em></h3>", &[Pack::MonoBoldItalic]),
         ("<dl><dt><code>x</code></dt></dl>", &bold),
         ("<dl><dd><code>x</code></dd></dl>", &[]),
         (
             "<div class=\"highlight\"><pre><span class=\"pl-mi\">*x*</span></pre></div>",
             italic,
         ),
-        (
-            "<table><tr><td class=\"blob-code-inner\"><span class=\"pl-mi\">x</span></td></tr></table>",
-            italic,
-        ),
+        (&snippet, italic),
         ("<p><code>x</code> and <em>y</em></p>", &[Pack::SansItalic]),
         (
             "<div class=\"highlight\"><pre><span class=\"pl-mb\">**x**</span></pre></div>",

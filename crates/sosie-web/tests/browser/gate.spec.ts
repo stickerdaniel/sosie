@@ -351,8 +351,8 @@ test("a fresh worker loads the CJK pack for the alt text of an image", async ({ 
 
 const ITALIC: readonly { key: string; packs: string[] }[] = [
   { key: "l02-i", packs: ["NotoSans-Italic.ttf"] },
-  { key: "l11-italic-code", packs: ["NotoSans-Italic.ttf", "LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf"] },
-  { key: "l12-bold-italic-code", packs: ["NotoSans-BoldItalic.ttf", "LiberationMono-Italic.ttf", "LiberationMono-BoldItalic.ttf"] },
+  { key: "l11-italic-code", packs: ["NotoSans-Italic.ttf", "LiberationMono-Italic.ttf"] },
+  { key: "l12-bold-italic-code", packs: ["NotoSans-BoldItalic.ttf", "LiberationMono-BoldItalic.ttf"] },
 ];
 
 for (const { key, packs } of ITALIC) {

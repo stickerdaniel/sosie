@@ -83,11 +83,10 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   A cluster of exactly `−` (U+2212) and one acute (U+0301 or U+0341) needs the cjk pack, even in monospace.
   A character that only Noto Color Emoji and Noto Sans CJK cover, such as `⚠` (U+26A0), needs the emoji pack when its grapheme cluster goes to Noto Color Emoji by the fallback rule below, such as `☝` (U+261D) or the arrow in `🚶‍➡` (U+1F6B6 U+200D U+27A1), else the cjk pack, so `☝︎` with VS15 and without VS16 needs the cjk pack.
   `crates/sosie-core/tests/emoji-cjk-faces.json` holds the face Chromium draws for each, captured by `tools/oracle/capture-emoji-cjk.sh`.
-  A surface needs the sansitalic or sansbolditalic pack when an italic element or italic SVG text picks that face as its primary face or by its family list for a cluster.
-  The CLI embeds and loads both.
-  The site fetches them before it draws.
-  After its first picture it loads both for the next comment, unless the browser saves data (`navigator.connection.saveData`).
-  A surface needs both mono italic packs when text sits inside `code`, `tt`, `samp` or `pre` and inside `em`, `i`, `var` or `dt`, or inside a syntax class that GitHub draws italic.
+  A surface needs the sansitalic, sansbolditalic, monoitalic or monobolditalic pack when an italic element, a syntax class that GitHub draws italic or italic SVG text picks that face as its primary face or by its family list for a cluster.
+  The CLI embeds the four packs and loads the two Noto Sans packs before the first layout.
+  The site fetches the packs before it draws.
+  After its first picture it loads the two Noto Sans packs for the next comment, unless the browser saves data (`navigator.connection.saveData`).
   A surface needs the thai-words, lao-words, khmer-words or burmese-words pack for a Thai, Lao, Khmer or Myanmar letter of class SA.
   `draw::packs` returns them.
   `assets/dictionaries.lock.json` pins the four word lists; the CLI embeds them, and the site fetches them like a font pack before it draws.

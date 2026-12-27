@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "captured": "2026-12-23T09:54:55.421Z",
+  "captured": "2026-12-27T19:37:55.562Z",
   "browser": "141.0.7390.37",
   "pages": [
     "https://github.com/stickerdaniel/sosie-canary/issues/15",
@@ -27,16 +27,16 @@
       "sha256": "d8202fe24c884a0b209595486c81b37c55281f706d2e5a1f1922dc59ab59b899"
     },
     {
-      "url": "https://github.githubassets.com/assets/10583.f2338af651a62609.module.css",
-      "sha256": "5547b9b0ee829bd1e023fc7b6197ba7c064951c96c2fe57fc3baa629edc47f6d"
+      "url": "https://github.githubassets.com/assets/10583.ab9c401f3028069c.module.css",
+      "sha256": "318541a4cc018cda5c65f5dc8a10e2c50e13c00be6a3687853d5a9182cf9efaa"
     },
     {
       "url": "https://github.githubassets.com/assets/11679.4c6a3ce4d7b3afe5.module.css",
       "sha256": "7461156cfe9880f5bc9111450c11ac74c8b464360dafbaadc237dce3a8cd8772"
     },
     {
-      "url": "https://github.githubassets.com/assets/21956.afdf53cdb3d93730.module.css",
-      "sha256": "307f198cfae54948c4d73393df48e3e231901fda04e90af43412b24bd875c4fb"
+      "url": "https://github.githubassets.com/assets/21956.6cd2f229af97a364.module.css",
+      "sha256": "c03aa56222e2a548077b799e6e641dfbc67000b870ae02a37dc29b54eec9e6d2"
     },
     {
       "url": "https://github.githubassets.com/assets/22441.38c9e2cac2b65a01.module.css",
@@ -47,8 +47,8 @@
       "sha256": "b57ef3d22a3b8fdd2b1a976685a2d217e66d1b808e7eb3b848b4197a59f67b93"
     },
     {
-      "url": "https://github.githubassets.com/assets/25854.0e9def8265713cbb.module.css",
-      "sha256": "509dc533c315cb2954778b3fcb51d61d602778e0c9a3fcf2bb2ec436a539dd8d"
+      "url": "https://github.githubassets.com/assets/25854.7d62248e9ba214ca.module.css",
+      "sha256": "b107aca2206ac7d61b69809cd21e2ff283b40081517d451641ec1f5b20b350e4"
     },
     {
       "url": "https://github.githubassets.com/assets/26020.950a05ac15531885.module.css",
@@ -59,16 +59,16 @@
       "sha256": "c96ef031eabe69f7bb27ab3cceb11438485932c9ab1accece1f0c7c98007614b"
     },
     {
-      "url": "https://github.githubassets.com/assets/29083.6d915b6053ca94a4.module.css",
-      "sha256": "8737b4a420b452c923abb824134c9aa27103da63824f9cdcf33a2a26b2f7d6a2"
+      "url": "https://github.githubassets.com/assets/29083.41c4c700c32643cb.module.css",
+      "sha256": "7473633bb08415b764df305f19533bd5624a830854c9eb5732e64a6fa4cc7eed"
     },
     {
       "url": "https://github.githubassets.com/assets/29185.d475a62fc0aa0ef4.module.css",
       "sha256": "fd36d4f48fdd17461ee3c9003a62e2e9e34172128ac2bd813c5cb48235863d14"
     },
     {
-      "url": "https://github.githubassets.com/assets/32536.41dcbe6c9754af8f.module.css",
-      "sha256": "8b8659a1fa3840b6b62dcdf64096abb447bb59d4d88600691c0f497ad1300f61"
+      "url": "https://github.githubassets.com/assets/32536.831b1b6dff10a70b.module.css",
+      "sha256": "73055c171c7ec07b493b73bae76339cb201be83630f62c680b28fb52c9553e5d"
     },
     {
       "url": "https://github.githubassets.com/assets/34019.bd7879412e763660.module.css",
@@ -119,8 +119,8 @@
       "sha256": "17f5d0f3fb30a8e569112085b29ba1b3dc83a798b4109381f2e07a9d347fe42b"
     },
     {
-      "url": "https://github.githubassets.com/assets/60881.d50f8afc43ac2d75.module.css",
-      "sha256": "f6697911c56365691c63b0496da34319a0471fd94bbadec8a2d5d16c2d054569"
+      "url": "https://github.githubassets.com/assets/60881.57e40758a5271cf4.module.css",
+      "sha256": "3b6708370c7b1aa66165f63dd3cb8bbcdd0bc39882290089bd2fc489aabd61e7"
     },
     {
       "url": "https://github.githubassets.com/assets/6578.d6ace7633c4c9e43.module.css",
@@ -179,8 +179,8 @@
       "sha256": "55230af42a865fb0f054ae9fdfbbd352410112d01e6140736eef6ed685801442"
     },
     {
-      "url": "https://github.githubassets.com/assets/global-688b61a7c9890463.css",
-      "sha256": "4177fb6cc52cf21a64b915c2403a56651593b8d3f048a0d09560c145195d70d8"
+      "url": "https://github.githubassets.com/assets/global-772ec94cbdca0037.css",
+      "sha256": "7315bb1630c2bb3a70002986a9c5816534ef94308b412b2220c3a3daeac3dcff"
     },
     {
       "url": "https://github.githubassets.com/assets/light_high_contrast-7a378cbb4cdfd17c.css",

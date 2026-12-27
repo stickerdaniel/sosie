@@ -484,7 +484,7 @@
         "tests/golden/page/markdown/dark-390/i07-raw-height.json": "7fb62e12320a56817337a1235b50c921b9a3298e4d9c6d0823ed209f9c2565c2",
         "tests/golden/page/markdown/dark-390/i08-themed-picture.json": "0ad87a43aa3f1f100cd19d16ae69d7202708ce35798b12f821a63d615ef25625",
         "tests/golden/page/markdown/dark-390/i09-linked-image.json": "8e1f94b10ef1d6273eeaae31faa9627a439e3f81e5f1a284b6ffdbeb00d8bc6a",
-        "tests/golden/page/markdown/dark-390/i10-emoji-image.json": "c65fee130a09a818a2a7b3eff5af8dc0896cb879f843dac22581be1307953d21",
+        "tests/golden/page/markdown/dark-390/i10-emoji-image.json": "0982c19288a101833c021e0cb4f57584649979b09a3caf780bc8e88ff49ed079",
         "tests/golden/page/markdown/dark-390/k00-task-issue-body.json": "30447d4b1a0c1286bfcb784e4a5cffd5543336b1ce557fe54b328559d1dd7e72",
         "tests/golden/page/markdown/dark-390/k01-task-tight.json": "dda20e4c448d365568f98a27ed8c1da098c09dd66f3d585b360f784d758a746e",
         "tests/golden/page/markdown/dark-390/k02-task-nested.json": "3a3496045a2bcca8f488774bfbdb9b57e8afa1d0df8e8fc03a9f1158d3444e7b",
@@ -608,7 +608,7 @@
         "tests/golden/page/markdown/dark-800/i07-raw-height.json": "0435719593401eb8e4515d880c175f51b5ba0e5b81aad7ca4cabb647cbdb60e1",
         "tests/golden/page/markdown/dark-800/i08-themed-picture.json": "cd2ff066b7dff23907460232fb924e2866ee42cb51f794f0fa1ea88aa180376f",
         "tests/golden/page/markdown/dark-800/i09-linked-image.json": "2c21443a830372519169347e9a01dc3ae139dba5f11deea06bbe00410d9cf97a",
-        "tests/golden/page/markdown/dark-800/i10-emoji-image.json": "879cfb1a8df2bc0b93522175c202cbd1c3b47994f43bae0f269f5b220ca47e9b",
+        "tests/golden/page/markdown/dark-800/i10-emoji-image.json": "0832de9509eed6c3b14f9fe4bf6d2f3dd49ff4b2b1f0a0ca901b194bda60b58c",
         "tests/golden/page/markdown/dark-800/k00-task-issue-body.json": "5b2f0d1be43a4d9a327dd0b2933262ff37916664a471fc18f1eae8c0e9b80259",
         "tests/golden/page/markdown/dark-800/k01-task-tight.json": "6655c3f05254d5442ec35255e444b229aed600b8f80ac471e33004a11203f469",
         "tests/golden/page/markdown/dark-800/k02-task-nested.json": "558c01f582fb231a2dbd25ce1408520c4602ad4dffb0bb3819e1f5a0f05ded2a",
@@ -732,7 +732,7 @@
         "tests/golden/page/markdown/light-390/i07-raw-height.json": "860e9340dd1324b1fefb6f84211f308e9cc7ebadf122f827fb9cc4c313c9fd0c",
         "tests/golden/page/markdown/light-390/i08-themed-picture.json": "70957c357876f017c5b8d5714312d1794b2ee1bc6f22e429aee6e303b3a99839",
         "tests/golden/page/markdown/light-390/i09-linked-image.json": "649f03c016c73f19bf72696a62e57cca6b09d5c3eb7e4a9c716e3c7ed67c6bfa",
-        "tests/golden/page/markdown/light-390/i10-emoji-image.json": "eb5f1fa84f8cf73fd819c7bdffa5e0cc5c327f0882a4908e65a4d032e6c46c06",
+        "tests/golden/page/markdown/light-390/i10-emoji-image.json": "93c6ac138f9a8098eb49bb85e4372f2a0935f889eb99fcbcd4b036e12b3b4946",
         "tests/golden/page/markdown/light-390/k00-task-issue-body.json": "0655cf68f20ba282c3e2ae996685c0cf2e65e1edef30947443e2d88d6e79a238",
         "tests/golden/page/markdown/light-390/k01-task-tight.json": "121daac109225a3bb191d5cc2bbe3e636dbe3e93a45c231b09dc29132b4a3ed5",
         "tests/golden/page/markdown/light-390/k02-task-nested.json": "39f2323f95c9d88304967db6ee7403ab59533155c5c2674a350ba823790b65cb",
@@ -856,7 +856,7 @@
         "tests/golden/page/markdown/light-800/i07-raw-height.json": "90c9c2d6ee1dc4e812d049e02b191edbaa7074ae60652b7b286ce2029fc13b5b",
         "tests/golden/page/markdown/light-800/i08-themed-picture.json": "474ad02a9621f3f548f756ba21088f41288c88be5819be4a879a518a838d557f",
         "tests/golden/page/markdown/light-800/i09-linked-image.json": "95ce7ed2d881f5a05c68829197e4728a51bcb946f14904c4c1c5641eb5db4257",
-        "tests/golden/page/markdown/light-800/i10-emoji-image.json": "bff7fbb1fb39d71388832d8b878f02bc62299efe599fda11cf6760dbc3bffc82",
+        "tests/golden/page/markdown/light-800/i10-emoji-image.json": "557edf442df44241c0db305c5befdae8a25987dffeb98d5f29179b3a591c1d5a",
         "tests/golden/page/markdown/light-800/k00-task-issue-body.json": "f89a9b5e8750cda95d7ff7460ed2f91cc9f2f9423d2ab65c00e5ee98cb364286",
         "tests/golden/page/markdown/light-800/k01-task-tight.json": "0ed0fc5541db1ce58bebf0db7cf8b14a935d7addf028442a07f713670a2daaae",
         "tests/golden/page/markdown/light-800/k02-task-nested.json": "259edefc46113981dd5570a74f255f15a32475a358b7d6feaec386a17edac966",
@@ -972,15 +972,15 @@
       },
       "capture": {
         "reference": {
-          "image": "sha256:5b1373ee864d085167879c138155cce589564232a85b888ef11bad8bc1c72104",
+          "image": "sha256:24d9d3a60f335955689e2ae6a5c9829cc2f4a563a3e885a071e2267222fe323e",
           "host": "t3-daniel",
           "arch": "x86_64",
           "container": "native",
           "browser": "141.0.7390.37",
-          "date": "2026-12-23T07:37:28.850Z"
+          "date": "2026-12-27T18:13:30.646Z"
         },
         "browser": "141.0.7390.37",
-        "harness": "f4d6319462760117032f1713fb03ea05fb5331e04c5b6ab6dcfc39c1a374ad41",
+        "harness": "7b096ecd40feda222b1db1eb44fad394c7a9f988bf8705084c93828a67ee077f",
         "launchArgs": [
           "--font-render-hinting=none",
           "--disable-lcd-text"
@@ -999,26 +999,13 @@
         "masks": [
           "clipboard-copy"
         ],
-        "date": "2026-12-23"
-      },
-      "compatible": {
-        "fonts": {
-          "assets/fonts.lock.json#reference": "96e14e206ecbf47ef76825bdbd12ed5b89cdadc509b846e25158f4932e7ccdb3"
-        },
-        "reference": {
-          "image": "sha256:24d9d3a60f335955689e2ae6a5c9829cc2f4a563a3e885a071e2267222fe323e",
-          "host": "t3-daniel",
-          "arch": "x86_64",
-          "container": "native",
-          "browser": "141.0.7390.37",
-          "date": "2026-12-27T18:13:30.646Z"
-        }
+        "date": "2026-12-27"
       },
       "bundle": {
-        "tag": "goldens-21",
-        "asset": "page-markdown-12.tar.gz",
-        "sha256": "e28323aa1bf219a5494ca68781b70165cb58ae72d748c4cc057c44fe6c249fc2",
-        "bytes": 12657719
+        "tag": "goldens-23",
+        "asset": "page-markdown-13.tar.gz",
+        "sha256": "931d1e34d937e8a5c86d4b0dc73d6e79a964e0108663e5e4edfcf62a939be4ad",
+        "bytes": 12647003
       }
     },
     "page-comment": {

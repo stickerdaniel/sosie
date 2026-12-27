@@ -53,6 +53,11 @@ async function apiThreadIds() {
   return ids;
 }
 
+async function openResolved() {
+  await customElements.whenDefined("review-thread-collapsible");
+  for (const button of document.querySelectorAll('[data-resolved="true"] .review-thread-chevron[aria-expanded="false"]')) button.click();
+}
+
 function hydration({ items, ok }) {
   const problems = [];
   const pending = [];
@@ -60,7 +65,8 @@ function hydration({ items, ok }) {
   for (const it of items) {
     const anchor = document.querySelector(it.sel);
     if (!anchor) {
-      problems.push(`${it.key}: not on the page`);
+      const closed = document.querySelector(`[data-resolved="true"][data-hidden-comment-ids*="${it.id}"]`);
+      problems.push(`${it.key}: ${closed ? "in a resolved thread that is still closed" : "not on the page"}`);
       continue;
     }
     const root = anchor.closest(it.up) ?? anchor;
@@ -237,7 +243,7 @@ mkdirSync(join(outDir, "avatars"), { recursive: true });
 
 async function capture(theme, width) {
   const variant = `${theme}-${width}`;
-  const slim = items.map(({ key, sel, up }) => ({ key, sel, up }));
+  const slim = items.map(({ key, id, sel, up }) => ({ key, id, sel, up }));
   for (let attempt = 1; ; attempt++) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: DPR, colorScheme: theme, locale: "en-US", timezoneId: "UTC" });
     await context.clock.setFixedTime(CLOCK);
@@ -252,6 +258,7 @@ async function capture(theme, width) {
     const resp = await visit(tab, URL_);
     await tab.evaluate(() => document.fonts.ready);
     await tab.evaluate(installTasks);
+    await tab.evaluate(openResolved);
     await tab.mouse.move(0, 0);
     try {
       await tab.waitForFunction(hydration, { items: slim, ok: true }, { timeout: HYDRATION_TIMEOUT, polling: 100 });

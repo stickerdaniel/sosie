@@ -574,7 +574,20 @@ fn an_svg_past_its_budget_draws_as_absent() {
         "<stop class=\"s\"/>".repeat(100),
         "<rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>".repeat(100)
     );
+    let dashed = |shape: &str, count: usize| {
+        let shapes = format!("<{shape} pathLength=\"9\"/>").repeat(count);
+        format!(
+            "<svg width=\"20\" height=\"20\"><g stroke=\"red\" stroke-dasharray=\"5\" visibility=\"hidden\">{shapes}</g></svg>"
+        )
+    };
+    let far = 2f32.powi(114);
+    let cubic = format!("path d=\"M0 0C{far} 0 {far} {far} 0 {far}\"");
+    let quad = format!("path d=\"M0 0Q{far} 0 {far} {far}\"");
+    let circle = format!("circle r=\"{far}\"");
     for (name, svg) in [
+        ("long cubics", dashed(&cubic, 20)),
+        ("long quads", dashed(&quad, 150)),
+        ("long circles", dashed(&circle, 30)),
         ("visits", visits),
         ("heavy", heavy),
         ("viewports", viewports),

@@ -16,7 +16,6 @@ use tiny_skia::{FillRule, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
 const MAX_HREF_DEPTH: usize = 8;
-const CHORD_WORK: u64 = 1 << 6;
 
 const UNRENDERED: [&str; 15] = [
     "defs",
@@ -760,9 +759,8 @@ impl<'a> Renderer<'a> {
         let Some(own) = own.filter(|&own| own >= 0.0) else {
             return Ok(None);
         };
-        self.budget.spend(path::chords(p) * CHORD_WORK)?;
         let radii = self.radii(id, tag, style).unwrap_or_default();
-        Ok(Some(path::length(p, radii) / own))
+        Ok(Some(path::length(p, radii, self.budget)? / own))
     }
 
     fn dashed(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {

@@ -3,6 +3,7 @@ use super::markdown::{effective_class, syntax_look, Warning};
 use super::octicon;
 use super::rules::{self, Palette};
 use super::warning::WarningCode;
+use crate::limits::LimitError;
 use crate::paint::css_color;
 use std::fmt;
 use std::str::FromStr;
@@ -2023,7 +2024,7 @@ pub fn decide(sig: &Signature) -> Decision {
     }
 }
 
-pub fn signatures(html: &str, root: Root, max_depth: usize) -> Result<Vec<Signature>, usize> {
+pub fn signatures(html: &str, root: Root, max_depth: usize) -> Result<Vec<Signature>, LimitError> {
     let tree = html::parse(html, max_depth)?;
     let rtl = directions(&tree);
     Ok(tree
@@ -2032,7 +2033,7 @@ pub fn signatures(html: &str, root: Root, max_depth: usize) -> Result<Vec<Signat
         .collect())
 }
 
-pub fn check(html: &str, root: Root, max_depth: usize) -> Result<Vec<Warning>, usize> {
+pub fn check(html: &str, root: Root, max_depth: usize) -> Result<Vec<Warning>, LimitError> {
     let tree = html::parse(html, max_depth)?;
     let rtl = directions(&tree);
     let mut found = std::collections::BTreeSet::new();
@@ -2042,7 +2043,7 @@ pub fn check(html: &str, root: Root, max_depth: usize) -> Result<Vec<Warning>, u
     Ok(found.into_iter().collect())
 }
 
-pub fn outside_code(html: &str, max_depth: usize) -> Result<Vec<Warning>, usize> {
+pub fn outside_code(html: &str, max_depth: usize) -> Result<Vec<Warning>, LimitError> {
     let tree = html::parse(html, max_depth)?;
     let mut out = Vec::new();
     let mut stack = vec![Tree::ROOT];

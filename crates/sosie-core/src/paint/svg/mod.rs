@@ -89,15 +89,13 @@ fn svg_start(bytes: &[u8]) -> Option<&[u8]> {
     }
 }
 
-fn document(bytes: &[u8], limits: &Limits) -> Result<(Tree, NodeId), ImageError> {
+fn document(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<(Tree, NodeId), ImageError> {
     limits.image_bytes(bytes.len())?;
     let text = String::from_utf8_lossy(svg_start(bytes).ok_or(ImageError::Unsupported)?);
-    let tree = html::parse(&text, limits.max_nesting).map_err(|depth| {
-        ImageError::Limit(LimitError::Nesting {
-            depth,
-            max: limits.max_nesting,
-        })
-    })?;
+    *work = work
+        .checked_sub(html::comparisons(&text))
+        .ok_or(LimitError::SvgWork)?;
+    let tree = html::build(&text, limits.max_nesting)?;
     let root = tree
         .children(Tree::ROOT)
         .iter()
@@ -138,7 +136,7 @@ fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
 }
 
 impl Svg {
-    pub fn measure(bytes: &[u8], limits: &Limits) -> Result<Intrinsic, ImageError> {
+    pub fn measure(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<Intrinsic, ImageError> {
         limits.image_bytes(bytes.len())?;
         let tag = svg_start(bytes).ok_or(ImageError::Unsupported)?;
         let mut quote = None;
@@ -154,12 +152,12 @@ impl Svg {
                 false
             })
             .ok_or(ImageError::Unsupported)?;
-        let (tree, root) = document(&tag[..=end], limits)?;
+        let (tree, root) = document(&tag[..=end], limits, work)?;
         Ok(intrinsic(&tree, root))
     }
 
     pub fn parse(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<Svg, ImageError> {
-        let (tree, root) = document(bytes, limits)?;
+        let (tree, root) = document(bytes, limits, work)?;
         let mut ids = HashMap::new();
         let mut sheet = style::Sheet::default();
         let mut count = 0usize;

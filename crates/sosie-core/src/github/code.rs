@@ -1,4 +1,5 @@
 use super::html::{self, Node, NodeId, Tree};
+use crate::limits::LimitError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowKind {
@@ -28,7 +29,7 @@ pub struct Run {
     pub mark: bool,
 }
 
-pub fn runs(html: &str, max_depth: usize) -> Result<Vec<Run>, usize> {
+pub fn runs(html: &str, max_depth: usize) -> Result<Vec<Run>, LimitError> {
     let tree = html::parse(html, max_depth)?;
     let mut out = Vec::new();
     walk(&tree, Tree::ROOT, &mut Vec::new(), false, &mut out);
@@ -75,7 +76,7 @@ fn walk(tree: &Tree, id: NodeId, syntax: &mut Vec<String>, mark: bool, out: &mut
     }
 }
 
-pub fn text_of(html: &str, max_depth: usize) -> Result<String, usize> {
+pub fn text_of(html: &str, max_depth: usize) -> Result<String, LimitError> {
     Ok(runs(html, max_depth)?.into_iter().map(|r| r.text).collect())
 }
 
@@ -160,7 +161,7 @@ fn lines_of(tree: &Tree, pre: NodeId) -> Vec<Vec<Run>> {
     lines
 }
 
-pub fn highlighted_blocks(html: &str, max_depth: usize) -> Result<Vec<Vec<Vec<Run>>>, usize> {
+pub fn highlighted_blocks(html: &str, max_depth: usize) -> Result<Vec<Vec<Vec<Run>>>, LimitError> {
     let tree = html::parse(html, max_depth)?;
     let mut blocks = Vec::new();
     let mut stack = vec![Tree::ROOT];
@@ -214,7 +215,10 @@ pub(crate) fn parse_blob(tree: &Tree, blob: NodeId) -> Suggestion {
     Suggestion { rows }
 }
 
-pub fn posted_suggestions(body_html: &str, max_depth: usize) -> Result<Vec<Suggestion>, usize> {
+pub fn posted_suggestions(
+    body_html: &str,
+    max_depth: usize,
+) -> Result<Vec<Suggestion>, LimitError> {
     let tree = html::parse(body_html, max_depth)?;
     let mut out = Vec::new();
     let mut stack = vec![Tree::ROOT];

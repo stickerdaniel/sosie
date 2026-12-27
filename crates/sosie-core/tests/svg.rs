@@ -555,6 +555,11 @@ fn an_svg_past_its_budget_draws_as_absent() {
         "<svg width=\"20\" height=\"20\"><image id=\"a\" width=\"20\" height=\"20\" href=\"data:image/svg+xml;base64,{inner}\"/>{}</svg>",
         "<use href=\"#a\"/>".repeat(100)
     );
+    let open: String = (0..100).map(|i| format!("<b a{i}>")).collect();
+    let copies = format!(
+        "<svg width=\"20\" height=\"20\"></svg><p>{open}</p>{}",
+        "<p>x</p>".repeat(100)
+    );
     let visits = fanned(20, "<g id=\"a0\"/>", 7);
     let zigzag = "L1 1L2 0".repeat(2_500);
     let heavy = fanned(20, &format!("<path id=\"a0\" d=\"M0 0{zigzag}\"/>"), 3);
@@ -620,6 +625,7 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ("styled stops", styled),
         ("attributes", attributes),
         ("attributes of an image in it", attributes_again),
+        ("copies of open tags", copies),
     ] {
         let out = render(&fonts, svg.as_bytes());
         assert!(missing(&out), "{name}: {:?}", out.report.warnings);

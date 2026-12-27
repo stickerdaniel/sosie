@@ -375,6 +375,7 @@ An SVG may hold at most 100,000 elements, match its elements against its style r
 Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, its layer and blur work, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
+The limits of a page body for elements, texts and comments and for copies of open tags hold for an SVG too.
 The renderer checks the available bytes before allocating a layer, clip, mask, coverage bitmap, blur line buffer or embedded image payload.
 It draws hairline segments one at a time.
 Past a limit, the SVG draws as absent.
@@ -451,7 +452,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
 
 - Options: width 200 to 2,000 CSS px, dpr 1 to 4, font scale 0.5 to 2, theme light or dark, `page_y` from 0 to below 1.
   Each value outside its range fails with its code: `width-out-of-range`, `dpr-out-of-range`, `font-scale-out-of-range`, `page-y-out-of-range`.
-- Input limits: at most 1 MiB of HTML (`html-too-large`, checked before parsing), at most 33,554,432 comparisons of attribute names with the names before them in their tag (`html-too-large`, counted before parsing; 8,192 attributes in one tag are allowed, 8,193 are not) and an element depth of at most 128 (`nesting-too-deep`, checked after every 512 bytes of parsing, so a deeper body stops the parse early).
+- Input limits: at most 1 MiB of HTML (`html-too-large`, checked before parsing), at most 33,554,432 comparisons of attribute names with the names before them in their tag (`html-too-large`, counted before parsing; 8,192 attributes in one tag are allowed, 8,193 are not), at most 262,144 elements, texts and comments (`html-too-large`, checked after every 512 bytes of parsing) and an element depth of at most 128 (`nesting-too-deep`, checked after every 512 bytes of parsing, so a deeper body stops the parse early).
+  The parser may add copies of open tags, as it does for each paragraph after an open `<b>`, up to 16,384 bytes more than the size of the input, and stops above that with `html-too-large`.
   The output limits of Limits apply to the drawn surface (`output-too-large`).
 - Blocks drawn: `p`, `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`, `div.markdown-alert`, `table` with `thead`, `tbody`, `tfoot`, `tr`, `th` and `td`, `details` with its `summary`, `dl` with `dt` and `dd`, `section.footnotes`, and the `div.Box` of a permalink snippet.
   An empty block without padding or border lets its margins collapse with the margins around it, as the empty `p` that GitHub puts after a permalink snippet does.

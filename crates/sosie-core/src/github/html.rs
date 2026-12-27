@@ -151,16 +151,18 @@ struct Sink {
     names: RefCell<Vec<Option<QualName>>>,
     cap: usize,
     deepest: Cell<usize>,
+    room: Cell<Option<usize>>,
 }
 
 impl Sink {
-    fn new(cap: usize) -> Sink {
+    fn new(cap: usize, room: usize) -> Sink {
         Sink {
             nodes: RefCell::new(vec![Node::Root]),
             links: RefCell::new(vec![Links::default()]),
             names: RefCell::new(vec![None]),
             cap,
             deepest: Cell::new(0),
+            room: Cell::new(Some(room)),
         }
     }
 
@@ -170,6 +172,10 @@ impl Sink {
         self.links.borrow_mut().push(Links::default());
         self.names.borrow_mut().push(name);
         nodes.len() - 1
+    }
+
+    fn full(&self) -> bool {
+        self.room.get().is_none() || self.nodes.borrow().len() > MAX_NODES
     }
 
     fn detach(&self, id: NodeId) {
@@ -301,8 +307,12 @@ impl TreeSink for Sink {
     }
 
     fn create_element(&self, name: QualName, attrs: Vec<Attribute>, _: ElementFlags) -> NodeId {
-        let attrs = attrs
-            .into_iter()
+        let bytes = |a: &Attribute| 1 + a.name.local.len() + a.value.len();
+        let tag = 2 + name.local.len() + attrs.iter().map(bytes).sum::<usize>();
+        let room = self.room.get().and_then(|left| left.checked_sub(tag));
+        self.room.set(room);
+        let kept = attrs.into_iter().filter(|_| room.is_some());
+        let attrs = kept
             .map(|a| (a.name.local.to_string(), a.value.to_string()))
             .collect();
         self.add(
@@ -373,6 +383,8 @@ impl TreeSink for Sink {
 
 const CHUNK: usize = 512;
 const MAX_COMPARISONS: u64 = 1 << 25;
+const MAX_ADDED: usize = 1 << 14;
+const MAX_NODES: usize = 1 << 18;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum InTag {
@@ -454,7 +466,7 @@ pub(crate) fn build(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
         max: max_depth,
     };
     let context = QualName::new(None, ns!(html), local_name!("div"));
-    let sink = Sink::new(max_depth);
+    let sink = Sink::new(max_depth, html.len() + MAX_ADDED);
     let mut opts = ParseOpts::default();
     opts.tokenizer.discard_bom = false;
     let mut parser = parse_fragment(sink, opts, context, Vec::new(), false);
@@ -466,9 +478,13 @@ pub(crate) fn build(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
         }
         let (head, tail) = rest.split_at(at);
         parser.process(StrTendril::from_slice(head));
-        let deepest = parser.tokenizer.sink.sink.deepest.get();
+        let sink = &parser.tokenizer.sink.sink;
+        let deepest = sink.deepest.get();
         if deepest > max_depth {
             return Err(too_deep(deepest));
+        }
+        if sink.full() {
+            return Err(LimitError::Elements);
         }
         rest = tail;
     }

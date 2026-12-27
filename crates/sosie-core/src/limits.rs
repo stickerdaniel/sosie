@@ -66,6 +66,7 @@ pub enum LimitError {
     Html { bytes: usize, max: usize },
     Nesting { depth: usize, max: usize },
     Attributes { max: u64 },
+    Elements,
     SurfaceWidth { width: f32, min: f32, max: f32 },
     FontScale { scale: f32, min: f32, max: f32 },
     PageY { page_y: f32 },
@@ -85,7 +86,9 @@ impl LimitError {
             | LimitError::Height { .. }
             | LimitError::Pixels { .. }
             | LimitError::Bytes { .. } => "output-too-large",
-            LimitError::Html { .. } | LimitError::Attributes { .. } => "html-too-large",
+            LimitError::Html { .. } | LimitError::Attributes { .. } | LimitError::Elements => {
+                "html-too-large"
+            }
             LimitError::Nesting { .. } => "nesting-too-deep",
             LimitError::SurfaceWidth { .. } => "width-out-of-range",
             LimitError::FontScale { .. } => "font-scale-out-of-range",
@@ -124,6 +127,7 @@ impl fmt::Display for LimitError {
                     "the attributes need more than {max} comparisons of their names"
                 )
             }
+            LimitError::Elements => write!(f, "the HTML has too many elements"),
             LimitError::SurfaceWidth { width, min, max } => {
                 write!(f, "width {width} px is outside {min} to {max} px")
             }

@@ -593,6 +593,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A fill closes each open subpath.
   A crispEdges fill covers a device pixel fully when the antialiased coverage reaches half and leaves it empty otherwise.
   A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels, scaled by the stroke width.
+  With `pathLength`, each dash, each gap and the offset are longer by the length of the shape divided by its value.
+  The length is that of Skia's contour measure: a curve splits in half until its control points are at most 0.5 units from the chord, and circles, ellipses and rounded corners are conics.
+  A `pathLength` of 0 or with an invalid value gives a line without gaps, and a negative one has no effect.
+  `a_dash_pattern_counts_in_the_path_length_of_the_author` checks 11 shapes and 4 values.
   A filter with a lone `feGaussianBlur` uses the triple box blur of Filter Effects for a device σ of 2 or more and a Gaussian kernel below.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.

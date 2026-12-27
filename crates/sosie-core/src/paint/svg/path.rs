@@ -1,5 +1,5 @@
 use super::super::shapes::{Conic, KAPPA};
-use tiny_skia::{Path, PathBuilder, Rect};
+use tiny_skia::{Path, PathBuilder, PathSegment, Point, Rect};
 
 pub(super) fn number_end(s: &[u8]) -> usize {
     let mut i = 0;
@@ -348,6 +348,86 @@ pub(super) fn poly(points: &[f32], close: bool) -> Option<Path> {
         pb.close();
     }
     pb.finish()
+}
+
+const CHORD_ERROR: f32 = 0.5;
+const SMALLEST_STEP: f32 = 1.0 / (1 << 20) as f32;
+
+pub(super) fn chords(p: &Path) -> u64 {
+    let pairs = p.points().windows(2);
+    pairs
+        .map(|w| 2 + 2 * w[0].distance(w[1]).sqrt() as u64)
+        .sum()
+}
+
+pub(super) fn length(p: &Path, (rx, ry): (f32, f32)) -> f32 {
+    let b = p.bounds();
+    let (rx, ry) = (rx.min(b.width() / 2.0), ry.min(b.height() / 2.0));
+    if rx > 0.0 && ry > 0.0 {
+        let sides = b.width() - 2.0 * rx + b.height() - 2.0 * ry;
+        return 4.0 * corner_length(rx, ry, 0.0, 1.0) + 2.0 * sides;
+    }
+    let (mut start, mut at, mut sum) = (Point::zero(), Point::zero(), 0.0);
+    for segment in p.segments() {
+        let (length, end) = match segment {
+            PathSegment::MoveTo(to) => {
+                start = to;
+                (0.0, to)
+            }
+            PathSegment::LineTo(to) => (at.distance(to), to),
+            PathSegment::QuadTo(a, to) => (quad_length([at, a, to], 1.0), to),
+            PathSegment::CubicTo(a, b, to) => (cubic_length([at, a, b, to], 1.0), to),
+            PathSegment::Close => (at.distance(start), start),
+        };
+        sum += length;
+        at = end;
+    }
+    sum
+}
+
+fn between(a: Point, b: Point, t: f32) -> Point {
+    Point::from_xy(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+}
+
+fn apart(a: Point, b: Point) -> f32 {
+    (a.x - b.x).abs().max((a.y - b.y).abs())
+}
+
+fn corner_length(rx: f32, ry: f32, from: f32, to: f32) -> f32 {
+    let point = |t: f32| {
+        let (a, b, c) = (
+            (1.0 - t) * (1.0 - t),
+            std::f32::consts::SQRT_2 * t * (1.0 - t),
+            t * t,
+        );
+        Point::from_xy(rx * (a + b) / (a + b + c), ry * (b + c) / (a + b + c))
+    };
+    let half = (from + to) / 2.0;
+    let (start, end) = (point(from), point(to));
+    if to - from < SMALLEST_STEP || apart(point(half), between(start, end, 0.5)) <= CHORD_ERROR {
+        return start.distance(end);
+    }
+    corner_length(rx, ry, from, half) + corner_length(rx, ry, half, to)
+}
+
+fn quad_length([a, b, c]: [Point; 3], step: f32) -> f32 {
+    if step < SMALLEST_STEP || apart(b, between(a, c, 0.5)) / 2.0 <= CHORD_ERROR {
+        return a.distance(c);
+    }
+    let (ab, bc) = (between(a, b, 0.5), between(b, c, 0.5));
+    let mid = between(ab, bc, 0.5);
+    quad_length([a, ab, mid], step / 2.0) + quad_length([mid, bc, c], step / 2.0)
+}
+
+fn cubic_length([a, b, c, d]: [Point; 4], step: f32) -> f32 {
+    let off = |p: Point, t: f32| apart(p, between(a, d, t)) > CHORD_ERROR;
+    if step < SMALLEST_STEP || !(off(b, 1.0 / 3.0) || off(c, 2.0 / 3.0)) {
+        return a.distance(d);
+    }
+    let (ab, bc, cd) = (between(a, b, 0.5), between(b, c, 0.5), between(c, d, 0.5));
+    let (abc, bcd) = (between(ab, bc, 0.5), between(bc, cd, 0.5));
+    let mid = between(abc, bcd, 0.5);
+    cubic_length([a, ab, abc, mid], step / 2.0) + cubic_length([mid, bcd, cd, d], step / 2.0)
 }
 
 #[cfg(test)]

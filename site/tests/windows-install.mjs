@@ -141,6 +141,13 @@ if ($env:TEST_ARCH) {
   $env:PROCESSOR_ARCHITECTURE = 'x86'
 }
 if ($env:HOLD_EXE) { $hold = [IO.File]::OpenRead($env:HOLD_EXE) }
+if ($env:TEST_PORT) {
+  $local = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback, $env:TEST_PORT)
+  function Invoke-WebRequest {
+    $local.Start()
+    Microsoft.PowerShell.Utility\Invoke-WebRequest @args
+  }
+}
 try {
   Write-Host 'starting installer'
   & "$PSScriptRoot\install.ps1" -NoPath
@@ -149,6 +156,7 @@ try {
   }
 } finally {
   if ($hold) { $hold.Dispose() }
+  if ($local) { $local.Stop() }
 }
 `;
 
@@ -189,7 +197,7 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
   writeFileSync(join(root, "driver.ps1"), driver);
   const oldExe = readFileSync(join(root, "old.exe"));
   const newExe = readFileSync(join(root, "current.exe"));
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(SOSIE_.*|LOCALAPPDATA|PATH|HOLD_EXE|HOLDER|TEST_ARCH)$/i.test(key)));
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(SOSIE_.*|LOCALAPPDATA|PATH|HOLD_EXE|HOLDER|TEST_ARCH|TEST_PORT)$/i.test(key)));
   function cachedArchive(bin) {
     const paths = readdirSync(bin).map((file) => join(bin, file));
     const matches = paths.filter((file) => readFileSync(file).equals(assets.get(download(old))));
@@ -425,6 +433,18 @@ test("Windows latest installer", { skip: process.platform !== "win32" }, async (
       const stdout = success(await holding("none", (_, release) => install({}, { [waiting]: release }), cache));
       assert.ok(stdout.includes(waiting), stdout);
       assert.deepEqual(requests, [latest, sums(old)]);
+    });
+
+    await t.test(`${shell} waits while the local port of a download is in use`, async () => {
+      const { exe, install } = setup();
+      const other = createServer().listen(0, "127.0.0.1");
+      await once(other, "listening");
+      const result = await install({ TEST_PORT: other.address().port }, { [waiting]: () => other.close() });
+      other.close();
+      const stdout = success(result);
+      assert.ok(stdout.includes(waiting), stdout);
+      assert.deepEqual(requests, [latest, sums(old), download(old)]);
+      assert.deepEqual(readFileSync(exe), oldExe);
     });
 
     await t.test(`${shell} keeps the old program and its archive if the new program stays open`, async () => {

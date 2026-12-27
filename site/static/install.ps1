@@ -75,8 +75,10 @@ param([switch]$NoPath)
     while ($true) {
       try {
         return & $step
-      } catch [IO.IOException] {
-        if ($_.Exception.GetBaseException().HResult -ne $sharingViolation) { throw }
+      } catch {
+        $cause = $_.Exception.GetBaseException()
+        $noFreePort = $cause -is [Net.Sockets.SocketException] -and $cause.SocketErrorCode -in 'AddressAlreadyInUse', 'NoBufferSpaceAvailable'
+        if (!$noFreePort -and $cause.HResult -ne $sharingViolation) { throw }
       }
       if (-not $wait) {
         $wait = [Diagnostics.Stopwatch]::StartNew()
@@ -132,7 +134,7 @@ param([switch]$NoPath)
     $hasExe = Test-RegularFile $installed
     $hasCache = Test-RegularFile $cache
     if ($env:SOSIE_CACHE_ONLY -eq '1' -and !$env:SOSIE_VERSION) { throw "sosie install: cache verification needs SOSIE_VERSION" }
-    $version = if ($env:SOSIE_VERSION) { $env:SOSIE_VERSION -replace '^v', '' } else { Get-LatestVersion }
+    $version = if ($env:SOSIE_VERSION) { $env:SOSIE_VERSION -replace '^v', '' } else { Invoke-WhenFree 'the local ports' { Get-LatestVersion } }
     if ($version -notmatch '\A[0-9][0-9A-Za-z.+-]*\z') {
       throw "sosie install: `"$version`" is no sosie version"
     }
@@ -140,7 +142,7 @@ param([switch]$NoPath)
     $name = "sosie-$version-win32-x64"
     $archive = "$name.zip"
     $base = "$releases/download/v$version"
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $sums
+    Invoke-WhenFree 'the local ports' { Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $sums }
     $entries = @([IO.File]::ReadAllLines($sums) | Where-Object { ($_ -split '\s+', 3)[1] -cin $archive, "*$archive" })
     if ($entries.Count -ne 1 -or $entries[0] -cnotmatch '\A([0-9a-fA-F]{64})\s+\S+\z') {
       throw "sosie install: expected one SHA-256 for $archive in SHA256SUMS"
@@ -158,7 +160,7 @@ param([switch]$NoPath)
     if ($download) {
       if ($env:SOSIE_CACHE_ONLY -eq '1') { throw "sosie install: the cached archive does not match $archive" }
       Write-Host "sosie install: downloading $archive"
-      Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $snapshot
+      Invoke-WhenFree 'the local ports' { Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $snapshot }
       $got = Invoke-WhenFree $snapshot { Get-Sha256 $snapshot }
       if ($got -ne $want) {
         throw "sosie install: $archive has SHA-256 $got, SHA256SUMS lists $want"

@@ -11,17 +11,17 @@ function unlessGone<T>(read: () => T, gone: T): T {
 
 const words = (file: string) => unlessGone(() => readFileSync(file, "utf8").split(/\s+/).filter(Boolean), []);
 
-function leaves(pid: number): number[] {
-  const threads = unlessGone(() => readdirSync(`/proc/${pid}/task`), []);
-  const children = threads.flatMap((thread) => words(`/proc/${pid}/task/${thread}/children`));
-  return children.length === 0 ? [pid] : children.flatMap((child) => leaves(Number(child)));
+function threadsOfLeaves(pid: number): string[] {
+  const threads = unlessGone(() => readdirSync(`/proc/${pid}/task`), []).map((id) => `/proc/${pid}/task/${id}`);
+  const children = threads.flatMap((thread) => words(`${thread}/children`));
+  return children.length === 0 ? threads : children.flatMap((child) => threadsOfLeaves(Number(child)));
 }
 
-export const mainThreadMs = (pid: number) => Number(words(`/proc/${pid}/schedstat`)[0] ?? 0) / 1e6;
+export const cpuMs = (thread: string) => Number(words(`${thread}/schedstat`)[0] ?? 0) / 1e6;
 
-export async function busiestLeaf(root: number, run: () => Promise<void>): Promise<{ pid: number; ms: number }> {
-  const before = leaves(root).map((pid) => ({ pid, ms: mainThreadMs(pid) }));
+export async function busiestThread(root: number, run: () => Promise<unknown>): Promise<{ thread: string; ms: number }> {
+  const before = threadsOfLeaves(root).map((thread) => ({ thread, ms: cpuMs(thread) }));
   await run();
-  const worked = before.map(({ pid, ms }) => ({ pid, ms: mainThreadMs(pid) - ms }));
-  return worked.reduce((busiest, process) => (process.ms > busiest.ms ? process : busiest));
+  const worked = before.map(({ thread, ms }) => ({ thread, ms: cpuMs(thread) - ms }));
+  return worked.reduce((busiest, one) => (one.ms > busiest.ms ? one : busiest));
 }

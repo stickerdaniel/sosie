@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Result } from "../src/lib/sosie/job.ts";
 import { expect, sequence, test, type Exchange, type Handler, type Mock } from "./mock.ts";
+import { busiestThread, cpuMs } from "./processes.ts";
 import type { Ran } from "./replay/worker.ts";
 import { specBytes, trace, traces, type Trace } from "./traces.ts";
 
@@ -15,7 +16,7 @@ async function replay(page: Page, t: Trace, frozen = true): Promise<Ran> {
   const input = t.input;
   if ("link" in input) {
     const result = await page.evaluate(([link, now, frozen]) => window.sosie.link(link, now, frozen), [input.link, t.now, frozen] as const);
-    return { result, steps: [], memory: 0, ms: 0, fails: [] };
+    return { result, memory: 0, ms: 0, fails: [] };
   }
   if ("spec" in input) {
     return (await page.evaluate(([bytes, now]) => window.sosie.run({ kind: "spec", bytes: new Uint8Array(bytes), nowMs: now }), [specBytes(t), t.now] as const)) as Ran;
@@ -82,24 +83,35 @@ test("the production clock reports the network time of the link in resolve.ms", 
 
 const COST = { sum: 2_000, step: 250, memory: 256 * 1024 * 1024 };
 
-test("replaying 30 calls of 32 MiB stays inside the replay cost gate", async ({ page, mock, browserName }) => {
+test("replaying 30 calls of 32 MiB stays inside the replay cost gate", async ({ page, mock, browserName, browserServer }) => {
+  test.skip(process.platform !== "linux", "only Linux lists the CPU time of each thread under /proc");
   test.setTimeout(120_000);
+  const worker = await busiestThread(browserServer.process().pid!, () => page.evaluate(() => window.sosie.run({ kind: "spin" })));
+  expect(worker.ms, "CPU time of the worker for 100 million steps").toBeGreaterThan(30);
   const lines: string[] = [];
   for (const name of ["calls-30", "review-spec", "review-25"]) {
     const t = trace(name);
-    mock.handle(sequence(t.exchanges));
+    const answer = sequence(t.exchanges);
+    const marks = [cpuMs(worker.thread)];
+    mock.handle((...exchange) => {
+      marks.push(cpuMs(worker.thread));
+      answer(...exchange);
+    });
     const ran = "link" in t.input
       ? ((await page.evaluate(([link, now]) => window.sosie.run({ kind: "link", link, nowMs: now, frozen: true }), [t.input.link, t.now] as const)) as Ran)
       : await replay(page, t);
     expect(output(ran.result)).toBe(t.expected);
-    const sum = ran.steps.reduce((a, b) => a + b, 0);
-    const largest = Math.max(...ran.steps);
-    const line = `${browserName} ${name}: ${ran.steps.length} steps, ${sum.toFixed(1)} ms summed, ${largest.toFixed(1)} ms largest, ${ran.memory} bytes of WebAssembly memory`;
+    marks.push(cpuMs(worker.thread));
+    const steps = marks.slice(1).map((mark, i) => mark - marks[i]!);
+    const sum = steps.reduce((a, b) => a + b, 0);
+    const largest = Math.max(...steps);
+    const line = `${browserName} ${name}: ${steps.length} steps, ${sum.toFixed(1)} ms of CPU time summed, ${largest.toFixed(1)} ms largest, ${ran.memory} bytes of WebAssembly memory`;
     lines.push(line);
     test.info().annotations.push({ type: "replay cost", description: line });
     if (name === "calls-30") {
-      expect(sum).toBeLessThan(COST.sum);
-      expect(largest).toBeLessThan(COST.step);
+      expect(steps).toHaveLength(t.exchanges.length + 1);
+      expect(sum, "CPU time of the worker for the whole replay").toBeLessThan(COST.sum);
+      expect(largest, "CPU time of the worker between two requests").toBeLessThan(COST.step);
       expect(ran.memory).toBeLessThan(COST.memory);
     }
   }

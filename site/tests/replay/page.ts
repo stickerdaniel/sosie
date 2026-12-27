@@ -1,6 +1,6 @@
 import { Jobs, record, type Block, type JobWorker, type RateError, type Submitted } from "../../src/lib/sosie/cooldown.ts";
 import type { Decision, FromWorker, Job, Result, ToWorker } from "../../src/lib/sosie/job.ts";
-import type { Direct, Ran, Run } from "./worker.ts";
+import type { Direct, Ran, Run, Spun } from "./worker.ts";
 
 const LINK_WORKER = "/replay-test/link-worker.js";
 const TEST_WORKER = "/replay-test/test-worker.js";
@@ -77,7 +77,7 @@ class Harness {
 }
 
 const tester = new Worker(TEST_WORKER, { type: "module" });
-const pending = new Map<number, (reply: Ran | Direct) => void>();
+const pending = new Map<number, (reply: Ran | Direct | Spun) => void>();
 let next = 0;
 const ready = new Promise<{ ready: boolean; bytes?: number; error?: string }>((resolve) => {
   tester.addEventListener("message", ({ data }) => {
@@ -86,7 +86,7 @@ const ready = new Promise<{ ready: boolean; bytes?: number; error?: string }>((r
   });
 });
 
-function run(message: Run): Promise<Ran | Direct> {
+function run(message: Run): Promise<Ran | Direct | Spun> {
   const id = next++;
   return new Promise((resolve) => {
     pending.set(id, resolve);

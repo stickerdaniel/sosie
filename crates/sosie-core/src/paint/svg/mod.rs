@@ -214,7 +214,7 @@ impl Svg {
             keyframes,
         } = sheet;
         let mut clock = moment::Clock::new(now);
-        let targets = timed::apply(&mut tree, root, &timed, &mut clock);
+        let targets = timed::apply(&mut tree, root, &ids, &timed, &mut clock);
         let styled = !rules.is_empty();
         let cost: usize = rules.iter().map(|rule| rule.selector.cost()).sum();
         if order.len().saturating_mul(cost) > MAX_CASCADE {

@@ -2,17 +2,20 @@ use super::moment::Clock;
 use super::path::{self, number_end};
 use super::style;
 use crate::github::html::{NodeId, Tree};
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 
 const UNITS: usize = 256;
+const STEP: usize = 16;
 const ELEMENTS: [&str; 4] = ["animate", "animateMotion", "animateTransform", "set"];
-const USUAL: [(&str, &str); 4] = [
+const USUAL: [(&str, &str); 3] = [
     ("accumulate", "none"),
     ("additive", "replace"),
     ("calcMode", "linear"),
-    ("restart", "always"),
 ];
-const UNREAD: [&str; 4] = ["end", "href", "max", "repeatDur"];
+const UNREAD: [&str; 4] = ["end", "max", "min", "repeatDur"];
+const FOREVER: i64 = i64::MAX;
+const LONGEST: f64 = 1e15;
 
 #[derive(Default)]
 pub(super) struct Target {
@@ -29,8 +32,31 @@ enum Kind {
 }
 
 struct Run {
-    begin: f64,
+    begin: i64,
     value: String,
+}
+
+struct Play {
+    each: i64,
+    whole: i64,
+    freeze: bool,
+    begin: Option<i64>,
+}
+
+struct Next {
+    play: usize,
+    at_end: bool,
+    wait: i64,
+}
+
+enum Begin<'a> {
+    Never,
+    At(i64),
+    After {
+        id: &'a str,
+        at_end: bool,
+        wait: i64,
+    },
 }
 
 pub(super) fn is_timed(tag: &str) -> bool {
@@ -40,18 +66,22 @@ pub(super) fn is_timed(tag: &str) -> bool {
 pub(super) fn apply(
     tree: &mut Tree,
     root: NodeId,
+    ids: &HashMap<String, NodeId>,
     timed: &[NodeId],
     clock: &mut Clock,
 ) -> HashMap<NodeId, Target> {
     let mut targets: HashMap<NodeId, Target> = HashMap::new();
     let mut runs: HashMap<(NodeId, Kind), Run> = HashMap::new();
-    for &id in timed {
+    let plays = plays(tree, ids, timed, clock);
+    for (&id, play) in timed.iter().zip(plays) {
         let Some(target) = tree.parent(id) else {
             continue;
         };
         let own = targets.entry(target).or_default();
         let kind = kind(tree, id).filter(|kind| *kind != Kind::Translate || target != root);
-        let run = kind.map(|kind| (kind, run(tree, id, kind, clock)));
+        let run = kind
+            .zip(play)
+            .map(|(kind, play)| (kind, run(tree, id, kind, &play, clock)));
         let Some((kind, Some(run))) = run else {
             own.lost = true;
             own.faded |= tree.attr(id, "attributeName") == Some("opacity");
@@ -77,7 +107,7 @@ pub(super) fn apply(
 
 fn kind(tree: &Tree, id: NodeId) -> Option<Kind> {
     let usual = |(name, usual)| tree.attr(id, name).is_none_or(|v| v == usual);
-    let read = USUAL.into_iter().all(usual) && UNREAD.iter().all(|n| tree.attr(id, n).is_none());
+    let read = USUAL.into_iter().all(usual) && tree.attr(id, "href").is_none();
     let name = tree.attr(id, "attributeName").filter(|_| read)?;
     match (tree.name(id)?, name, tree.attr(id, "type")) {
         ("animate", "opacity", _) => Some(Kind::Opacity),
@@ -91,38 +121,174 @@ fn kind(tree: &Tree, id: NodeId) -> Option<Kind> {
     }
 }
 
-fn run(tree: &Tree, id: NodeId, kind: Kind, clock: &mut Clock) -> Option<Option<Run>> {
+fn plays(
+    tree: &Tree,
+    ids: &HashMap<String, NodeId>,
+    timed: &[NodeId],
+    clock: &mut Clock,
+) -> Vec<Option<Play>> {
+    let places: HashMap<NodeId, usize> = timed.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+    let mut nexts: Vec<Vec<Next>> = timed.iter().map(|_| Vec::new()).collect();
+    let mut queue = BinaryHeap::new();
+    let mut plays = Vec::new();
+    for (i, &id) in timed.iter().enumerate() {
+        let read = play(tree, id, clock);
+        let (play, begins) = read.map_or((None, Vec::new()), |(play, begins)| (Some(play), begins));
+        plays.push(play);
+        for begin in begins {
+            match begin {
+                Begin::At(at) => queue.push(Reverse((at, i))),
+                Begin::After { id, at_end, wait } => {
+                    if let Some(&first) = ids.get(id).and_then(|id| places.get(id)) {
+                        nexts[first].push(Next {
+                            play: i,
+                            at_end,
+                            wait,
+                        });
+                    }
+                }
+                Begin::Never => {}
+            }
+        }
+    }
+    let mut lost = Vec::new();
+    for (i, play) in plays.iter().enumerate() {
+        let whole = play.as_ref().map_or(0, |play| play.whole);
+        let from = |next: &Next| if next.at_end { whole } else { 0 };
+        let early = nexts[i]
+            .iter()
+            .filter(|next| from(next) + next.wait.min(0) < 0);
+        lost.extend(early.map(|next| next.play));
+        lost.extend(play.is_none().then_some(i));
+    }
+    let now = micros(clock.now());
+    while let Some(Reverse((at, i))) = queue.pop().filter(|Reverse((at, _))| *at <= now) {
+        let Some(play) = &mut plays[i] else {
+            continue;
+        };
+        let end = at.saturating_add(play.whole);
+        if play.begin == Some(at) || end <= 0 {
+            continue;
+        }
+        if clock.take(STEP * (1 + nexts[i].len())).is_err() {
+            return timed.iter().map(|_| None).collect();
+        }
+        let before = play.begin.replace(at);
+        let cut = before.is_some_and(|before| before.saturating_add(play.whole) > at);
+        for next in &nexts[i] {
+            let from = match next.at_end {
+                true => [(end < FOREVER).then_some(end), cut.then_some(at)],
+                false => [Some(at), None],
+            };
+            for from in from.into_iter().flatten() {
+                let begin = from + next.wait;
+                if begin < at.max(0) {
+                    lost.push(next.play);
+                }
+                queue.push(Reverse((begin, next.play)));
+            }
+        }
+    }
+    while let Some(i) = lost.pop() {
+        plays[i] = None;
+        lost.extend(nexts[i].drain(..).map(|next| next.play));
+    }
+    plays
+}
+
+fn play<'a>(tree: &'a Tree, id: NodeId, clock: &mut Clock) -> Option<(Play, Vec<Begin<'a>>)> {
     let get = |name: &str| tree.attr(id, name);
-    let (values, times) = (get("values")?, get("keyTimes"));
     let begin = get("begin").unwrap_or("0");
-    let bytes = values.len() + times.map_or(0, str::len) + begin.len();
-    clock.take(UNITS + bytes).ok()?;
-    let forever = get("repeatCount")?.trim() == "indefinite";
-    let each = seconds(get("dur")?).filter(|each| *each > 0.0 && forever)?;
-    let begins: Vec<f64> = begin.split(';').map(seconds).collect::<Option<_>>()?;
-    if begins.len() > 1 && begins.iter().any(|begin| *begin < 0.0) {
+    clock.take(UNITS + begin.len()).ok()?;
+    let read = UNREAD.iter().all(|name| get(name).is_none());
+    if !read || get("restart").is_some_and(|v| v != "always") {
         return None;
     }
-    let started = begins.into_iter().filter(|begin| *begin <= clock.now());
-    let Some(begin) = started.max_by(f64::total_cmp) else {
+    let begins = begin.split(';').map(str::trim).filter(|v| !v.is_empty());
+    let begins = begins.map(start).collect::<Option<Vec<_>>>()?;
+    let early = |begin: &Begin| matches!(begin, Begin::At(at) if *at < 0);
+    if begins.len() > 1 && begins.iter().any(early) {
+        return None;
+    }
+    let each = seconds(get("dur")?).filter(|each| *each > 0)?;
+    let whole = match get("repeatCount").map(str::trim) {
+        None => each,
+        Some("indefinite") => FOREVER,
+        Some(count) => {
+            let count = style::number(count).filter(|count| *count > 0.0)?;
+            (each as f64 * f64::from(count)) as i64
+        }
+    };
+    let play = Play {
+        each,
+        whole,
+        freeze: get("fill") == Some("freeze"),
+        begin: None,
+    };
+    Some((play, begins))
+}
+
+fn start(s: &str) -> Option<Begin<'_>> {
+    if let Some(at) = seconds(s) {
+        return Some(Begin::At(at));
+    }
+    let (name, wait) = match s.find('+').or_else(|| s.find('-')) {
+        Some(sign) => {
+            let back = s[sign..].starts_with('-');
+            let wait = seconds(&s[sign + 1..]).map(|wait| if back { -wait } else { wait });
+            (s[..sign].trim(), wait)
+        }
+        None => (s, Some(0)),
+    };
+    let Some(wait) = wait else {
+        return Some(Begin::Never);
+    };
+    let (id, edge) = name.split_once('.').filter(|(id, _)| !id.is_empty())?;
+    match edge {
+        "begin" | "end" => Some(Begin::After {
+            id,
+            at_end: edge == "end",
+            wait,
+        }),
+        _ => None,
+    }
+}
+
+fn run(tree: &Tree, id: NodeId, kind: Kind, play: &Play, clock: &mut Clock) -> Option<Option<Run>> {
+    let (values, times) = (tree.attr(id, "values")?, tree.attr(id, "keyTimes"));
+    clock.take(values.len() + times.map_or(0, str::len)).ok()?;
+    let Some(begin) = play.begin else {
         return Some(None);
     };
-    let turns = (clock.now() - begin) / each;
-    let value = value(kind, values, times, turns.fract())?;
+    let past = micros(clock.now()) - begin;
+    let turn = match past < play.whole {
+        true => past % play.each,
+        false if play.freeze => match play.whole % play.each {
+            0 => play.each,
+            rest => rest,
+        },
+        false => return Some(None),
+    };
+    let value = value(kind, values, times, turn as f64 / play.each as f64)?;
     Some(Some(Run { begin, value }))
 }
 
-fn seconds(s: &str) -> Option<f64> {
+fn micros(seconds: f64) -> i64 {
+    (seconds * 1e6).clamp(-LONGEST, LONGEST) as i64
+}
+
+fn seconds(s: &str) -> Option<i64> {
     let s = s.trim();
     let (value, unit) = s.split_at(number_end(s.as_bytes()));
     let value = value.parse::<f64>().ok().filter(|v| v.is_finite())?;
-    match unit {
-        "" | "s" => Some(value),
-        "ms" => Some(value / 1000.0),
-        "min" => Some(value * 60.0),
-        "h" => Some(value * 3600.0),
-        _ => None,
-    }
+    let value = match unit {
+        "" | "s" => value,
+        "ms" => value / 1000.0,
+        "min" => value * 60.0,
+        "h" => value * 3600.0,
+        _ => return None,
+    };
+    Some(micros(value))
 }
 
 fn list(s: &str) -> Vec<&str> {
@@ -280,6 +446,114 @@ mod tests {
         assert_eq!(drawn(css, "", body, "transform"), "scale(2)");
     }
 
+    fn chain(first: &str, second: &str) -> Svg {
+        let animate = |id: &str, attrs: &str| {
+            let own = |name: &str, usual: &str| match attrs.contains(&format!("{name}=")) {
+                true => String::new(),
+                false => format!("{name}='{usual}'"),
+            };
+            let (id, values) = (own("id", id), own("values", "0;1"));
+            format!("<animate attributeName='opacity' {id} {values} {attrs}/>")
+        };
+        let (first, second) = (animate("a", first), animate("b", second));
+        let svg = format!("<svg><g>{first}</g><path id='e' opacity='.9'>{second}</path></svg>");
+        let mut work = u64::MAX;
+        Svg::parse(svg.as_bytes(), &Limits::default(), &mut work, MOMENT).unwrap()
+    }
+
+    #[test]
+    fn an_animation_starts_after_another_one_as_in_chromium() {
+        for (first, second, want) in [
+            ("dur='2s'", "begin='a.end' dur='13s'", 0.5),
+            ("begin='1s' dur='9s'", "begin='a.begin+1s' dur='13s'", 0.5),
+            ("begin='1s' dur='2s'", "begin='a.end - 1s' dur='13s'", 0.5),
+            (
+                "begin='0s;6s' dur='20s'",
+                "begin='a.end' dur='17s'",
+                0.147_059,
+            ),
+            ("dur='2s'", "begin='a.end' dur='2s'", 0.9),
+            ("dur='2s'", "begin='a.end' dur='2s' fill='freeze'", 1.0),
+            (
+                "dur='2s'",
+                "begin='a.end' dur='2s' fill='freeze' repeatCount='1.5'",
+                0.499999,
+            ),
+            ("dur='2s'", "begin='a.end' dur='2s' repeatCount='4'", 0.25),
+            ("begin='0s;b.end' dur='5s'", "begin='a.end' dur='5s'", 0.7),
+            ("dur='2s'", "begin='0s;b.end' dur='2s'", 0.25),
+            (
+                "begin='0s;1s' dur='4s'",
+                "begin='a.end' dur='15s'",
+                0.233333,
+            ),
+            (
+                "dur='2s' repeatCount='indefinite'",
+                "begin='a.end' dur='15s'",
+                0.9,
+            ),
+            (
+                "dur='2s' repeatCount='indefinite'",
+                "begin='a.end+1s' dur='15s'",
+                0.9,
+            ),
+            ("dur='2s'", "begin='c.end' dur='15s'", 0.9),
+            ("dur='2s'", "begin='e.end' dur='15s'", 0.9),
+            ("begin='b.end' dur='2s'", "begin='a.end' dur='15s'", 0.9),
+            ("begin='-3s' dur='2s'", "begin='a.end' dur='15s'", 0.9),
+            ("begin='-3s' dur='4s'", "begin='a.end' dur='15s'", 0.5),
+            ("id='a-b' dur='2s'", "begin='a-b.end' dur='13s'", 0.9),
+            ("id='a-b' dur='2s'", "begin='a-b.end+0s' dur='13s'", 0.5),
+            ("dur='2s'", "begin='' dur='13s'", 0.9),
+            ("dur='2s'", "begin=';2s;' dur='13s'", 0.5),
+            (
+                "dur='1.7s' repeatCount='5'",
+                "begin='a.end' dur='13s' values='.5;1'",
+                0.5,
+            ),
+            ("dur='8.5s'", "dur='8.5s'", 0.9),
+            (
+                "begin='0s;b.begin' dur='4s'",
+                "begin='a.begin' dur='17s'",
+                0.5,
+            ),
+            ("dur='9e99h'", "begin='a.begin--9e99h' dur='9s'", 0.9),
+        ] {
+            let svg = chain(first, second);
+            let own = svg.value(svg.ids["e"], "opacity").unwrap();
+            let own: f32 = own.parse().unwrap();
+            assert!((own - want).abs() < 0.001, "{first} {second}: {own} {want}");
+            assert!(svg.missing.is_empty(), "{first} {second}");
+        }
+    }
+
+    #[test]
+    fn a_start_that_sosie_cannot_know_leaves_a_warning() {
+        for (first, second) in [
+            ("dur='2s' end='1s'", "begin='a.end' dur='9s'"),
+            ("dur='2s' min='3s'", "begin='a.end' dur='9s'"),
+            ("dur='2s' restart='never'", "begin='a.end' dur='9s'"),
+            ("dur='2s'", "begin='a.begin-1s' dur='9s'"),
+            ("dur='2s'", "begin='a.end-3s' dur='9s'"),
+            ("dur='2s'", "begin='a.click' dur='9s'"),
+            ("dur='2s'", "begin='-1s;a.end' dur='9s'"),
+            ("dur='2s' begin='click'", "begin='a.end' dur='9s'"),
+            ("dur='.1ms' begin='0s;a.end'", "begin='a.end' dur='9s'"),
+            ("begin='9s' dur='2s'", "begin='a.begin-1s' dur='9s'"),
+            ("begin='0s;3s' dur='5s'", "begin='a.end-1s' dur='9s'"),
+            ("dur='2s' end='1s'", "begin='0s;a.end' dur='9s'"),
+        ] {
+            let svg = chain(first, second);
+            let own = svg.value(svg.ids["e"], "opacity");
+            assert_eq!(own, Some(".9"), "{first} {second}");
+            assert_eq!(
+                svg.missing,
+                BTreeSet::from(["animation"]),
+                "{first} {second}"
+            );
+        }
+    }
+
     #[test]
     fn an_animate_element_that_sosie_cannot_draw_leaves_a_warning() {
         let lost = BTreeSet::from(["animation"]);
@@ -287,8 +561,7 @@ mod tests {
         let long = format!("{FADE} begin='{}0s'", "0s;".repeat(MAX_UNITS / 3));
         for body in [
             timed("attributeName='opacity' from='0' to='1' dur='9s' repeatCount='indefinite'"),
-            timed("attributeName='opacity' values='0;1' dur='9s'"),
-            timed("attributeName='opacity' values='0;1' dur='9s' repeatCount='2'"),
+            timed("attributeName='opacity' values='0;1' dur='9s' repeatCount='0'"),
             timed("attributeName='opacity' values='0;1' repeatCount='indefinite'"),
             timed("attributeName='r' values='0;1' dur='9s' repeatCount='indefinite'"),
             timed(&format!("{FADE} begin='click'")),

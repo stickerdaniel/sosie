@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150">
+  <linearGradient id="across"><stop stop-color="#e11d48"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+  <linearGradient id="down" x2="0" y2="1"><stop stop-color="#f59e0b"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+  <radialGradient id="round"><stop stop-color="#fef08a"/><stop offset="1" stop-color="#166534"/></radialGradient>
+  <pattern id="halves" width=".5" height=".5"><rect width="9" height="9" fill="#0969da"/></pattern>
+  <clipPath id="half" clipPathUnits="objectBoundingBox"><rect width=".5" height=".75"/></clipPath>
+  <mask id="top" maskUnits="objectBoundingBox" x="0" y="0" width="1" height=".5"><rect width="200" height="150" fill="#fff"/></mask>
+  <path d="M5 40C5 -25 55 -25 55 40Z" fill="url(#down)"/>
+  <path d="M65 45Q165 25 65 5Z" fill="url(#across)"/>
+  <path d="M125 40C125 -20 185 -20 185 40" fill="none" stroke="url(#down)" stroke-width="7"/>
+  <path d="M10 60A22 14 30 0 1 50 90Z" fill="url(#round)"/>
+  <path d="M60 95C60 30 100 30 100 95Z" fill="url(#halves)"/>
+  <path d="M110 95C110 30 150 30 150 95Z" fill="#8250df" clip-path="url(#half)"/>
+  <g mask="url(#top)"><path d="M155 95C155 30 195 30 195 95Z" fill="#bf3989"/></g>
+  <path d="M10 140C10 60 70 180 70 100L60 145Z" fill="url(#across)" transform="rotate(-4 40 120)"/>
+  <g clip-path="url(#half)"><path d="M80 140Q120 60 160 140Z" fill="url(#across)" transform="translate(4 2)"/></g>
+  <ellipse cx="178" cy="122" rx="17.3" ry="21.4" fill="url(#down)"/>
+</svg>

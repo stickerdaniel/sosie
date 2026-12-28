@@ -1853,6 +1853,14 @@ fn the_stroke_is_under_the_fill_where_chromium_has_it() {
 }
 
 #[test]
+fn the_box_of_a_curve_is_that_of_chromium() {
+    off_from_chromium("boxes", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 8).count();
+        assert!(far * 200 <= off.len(), "{name}: {far} px over 8 levels");
+    });
+}
+
+#[test]
 fn the_root_selector_is_as_strong_as_a_class() {
     let fonts = Fonts::new();
     let fill = |css: &str| {

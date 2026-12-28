@@ -749,7 +749,7 @@ impl<'a> Renderer<'a> {
         clip: Option<&Clip>,
     ) -> Done {
         if stretch == 1.0 {
-            return self.paint_path(path, style, ctm, canvas, clip);
+            return self.paint_path(path.into(), style, ctm, canvas, clip);
         }
         let wide = Transform::from_scale(stretch, 1.0);
         if let Some(path) = path.clone().transform(wide) {
@@ -757,13 +757,13 @@ impl<'a> Renderer<'a> {
                 stroke: Paint::None,
                 ..style.clone()
             };
-            self.paint_path(&path, &fill, ctm, canvas, clip)?;
+            self.paint_path((&path).into(), &fill, ctm, canvas, clip)?;
         }
         let stroke = Style {
             fill: Paint::None,
             ..style.clone()
         };
-        self.paint_path(path, &stroke, ctm.pre_concat(wide), canvas, clip)
+        self.paint_path(path.into(), &stroke, ctm.pre_concat(wide), canvas, clip)
     }
 
     pub(super) fn text(
@@ -881,7 +881,7 @@ impl<'a> Renderer<'a> {
                     crisp: false,
                     ..st.clone()
                 };
-                self.paint_path(&p, &st, ctm, canvas, clip)?;
+                self.paint_path((&p).into(), &st, ctm, canvas, clip)?;
             }
             for g in straight {
                 let f = self.face(g.face);

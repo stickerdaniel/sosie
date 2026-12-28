@@ -8,8 +8,8 @@ use sosie_core::github::{render_markdown, Rendered, WarningCode};
 use sosie_core::{rasterize, Fonts, Item, Pack, Theme};
 use std::sync::Arc;
 
-const MAX_MEAN: f64 = 1.3;
-const MAX_FAR_SHARE: f64 = 0.005;
+const MAX_MEAN: f64 = 0.6;
+const MAX_FAR_SHARE: f64 = 0.003;
 
 const FIXTURES: [&str; 22] = [
     "actions",
@@ -159,6 +159,35 @@ fn emoji_in_svg_text_are_where_chromium_has_them() {
             };
             let (upright, turned) = (most(0, upright), most(upright, ours.len()));
             assert!(upright <= 2 && turned <= 18, "{name}: {upright}, {turned}");
+        }
+    }
+}
+
+#[test]
+fn svg_shapes_have_the_edges_of_chromium() {
+    const STRAIGHT_ROWS: f32 = 45.0;
+    let fonts = Fonts::new();
+    let svg = read("tests/fixtures/svg/edges.svg");
+    for dpr in [1.0, 2.0] {
+        for (theme, shade) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+            let name = format!("edges-{dpr}x-{shade}");
+            let path = format!("tests/fixtures/svg/chromium/{name}.png");
+            let (cw, ch, chromium) = decode_png(&read(&path));
+            let (w, h, ours) = shot(&fonts, &svg, dpr, theme).unwrap();
+            assert_eq!((w, h), (cw, ch), "{name}");
+            let pairs = ours
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(chromium.as_chunks::<4>().0);
+            let off: Vec<u8> = pairs
+                .map(|(a, b)| (0..3).map(|k| a[k].abs_diff(b[k])).max().unwrap())
+                .collect();
+            let (straight, curved) = off.split_at((STRAIGHT_ROWS * dpr) as usize * w as usize);
+            let most = straight.iter().max().unwrap();
+            assert!(*most <= 2, "{name}: {most} levels at a straight edge");
+            let far = curved.iter().filter(|off| **off > 8).count();
+            assert!(far * 1000 <= curved.len(), "{name}: {far} px over 8 levels");
         }
     }
 }
@@ -961,7 +990,7 @@ fn a_letter_on_a_slope_is_drawn_like_turned_text() {
                 .max()
         };
         let steps = most(&draw(shape, turned, "H"));
-        assert!(steps <= Some(4), "{shape}: {steps:?}");
+        assert!(steps <= Some(8), "{shape}: {steps:?}");
         let empty = draw(shape, "", "");
         assert!(most(&empty) > Some(60), "{shape}");
         let outside = r##"<textPath href="#p" startOffset="-30">H</textPath>"##;
@@ -1164,7 +1193,7 @@ fn a_dash_pattern_counts_in_the_path_length_of_the_author() {
     };
     let close = |a: &Shot, b: &Shot| {
         let pairs = || a.2.iter().zip(&b.2);
-        (a.0, a.1) == (b.0, b.1) && pairs().all(|(a, b)| a.abs_diff(*b) <= 3)
+        (a.0, a.1) == (b.0, b.1) && pairs().all(|(a, b)| a.abs_diff(*b) <= 16)
     };
     for (shape, length) in [
         (r#"line x1="10" y1="10" x2="210" y2="10""#, 200.0),

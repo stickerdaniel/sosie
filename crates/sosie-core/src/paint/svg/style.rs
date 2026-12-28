@@ -901,7 +901,14 @@ pub(super) fn slope(deg: f32) -> f32 {
 }
 
 pub(super) fn rotate(deg: f32) -> Transform {
-    let (sin, cos) = libm::sincosf(radians(deg));
+    let quarters = (deg / 90.0).round();
+    let (sin, cos) = libm::sincosf(radians(deg - quarters * 90.0));
+    let (sin, cos) = match quarters.rem_euclid(4.0) as u8 {
+        0 => (sin, cos),
+        1 => (cos, -sin),
+        2 => (-sin, -cos),
+        _ => (-cos, sin),
+    };
     Transform::from_row(cos, sin, -sin, cos, 0.0, 0.0)
 }
 

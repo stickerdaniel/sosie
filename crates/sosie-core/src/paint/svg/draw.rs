@@ -1,4 +1,4 @@
-use super::canvas::{Budget, Canvas, Clip, Cover, Region, Solid, Source};
+use super::canvas::{Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
 use super::filter::Filter;
 use super::style::{self, Paint, Style};
@@ -11,7 +11,7 @@ use crate::paint::images::{self, Bitmap};
 use crate::paint::{glyph, ImageError};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
-use tiny_skia::{FillRule, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform};
+use tiny_skia::{FillRule, LineJoin, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform};
 
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
@@ -106,6 +106,38 @@ fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
             a.bottom().max(b.bottom()),
         ),
         (a, b) => a.or(b),
+    }
+}
+
+fn growth(t: Transform) -> f32 {
+    (t.sx * t.sy - t.kx * t.ky).abs().sqrt()
+}
+
+pub(super) struct Shape<'p> {
+    fill: &'p Path,
+    line: &'p Path,
+    framed: bool,
+}
+
+impl<'p> From<&'p Path> for Shape<'p> {
+    fn from(p: &'p Path) -> Shape<'p> {
+        Shape {
+            fill: p,
+            line: p,
+            framed: false,
+        }
+    }
+}
+
+impl Shape<'_> {
+    fn frame(&self, style: &Style, ctm: Transform) -> Option<Frame> {
+        let straight = (ctm.kx, ctm.ky) == (0.0, 0.0) || (ctm.sx, ctm.sy) == (0.0, 0.0);
+        let sharp = style.join == LineJoin::Miter && style.miter >= std::f32::consts::SQRT_2;
+        let plain = straight && sharp && style.dash.is_empty() && !style.crisp;
+        let r = (plain && self.framed).then(|| mapped(self.line.bounds(), ctm))??;
+        let w = style.stroke_width;
+        let width = (w * (ctm.sx + ctm.kx).abs(), w * (ctm.sy + ctm.ky).abs());
+        Some(Frame::line(&r, width))
     }
 }
 
@@ -691,16 +723,27 @@ impl<'a> Renderer<'a> {
             "foreignObject" => self.foreign(id, style, ctm, canvas, clip),
             "image" => self.image(id, style, ctm, canvas, clip),
             _ => {
-                let Some(p) = self.geometry(id, tag, style) else {
+                let Some(fill) = self.geometry(id, tag, style, Some(growth(ctm))) else {
                     return Ok(());
                 };
-                let scale = self.dash_scale(id, tag, &p, style)?;
+                let line = match style.stroke {
+                    Paint::None => None,
+                    _ => self.geometry(id, tag, style, None),
+                };
+                let line = line.as_ref().unwrap_or(&fill);
+                let scale = self.dash_scale(id, tag, line, style)?;
                 let scaled = scale.map(|k| Style {
                     dash: style.dash.iter().map(|d| d * k).collect(),
                     dash_offset: style.dash_offset * k,
                     ..style.clone()
                 });
-                self.paint_path(&p, scaled.as_ref().unwrap_or(style), ctm, canvas, clip)
+                let (rx, ry) = self.radii(id, tag, style).unwrap_or_default();
+                let shape = Shape {
+                    fill: &fill,
+                    line,
+                    framed: tag == "rect" && rx <= 0.0 && ry <= 0.0,
+                };
+                self.paint_path(shape, scaled.as_ref().unwrap_or(style), ctm, canvas, clip)
             }
         }
     }
@@ -717,7 +760,7 @@ impl<'a> Renderer<'a> {
 
     pub fn paint_path(
         &mut self,
-        p: &Path,
+        shape: Shape,
         style: &Style,
         ctm: Transform,
         canvas: &mut Canvas,
@@ -726,12 +769,18 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             return Ok(());
         }
+        let Shape { fill, line: p, .. } = shape;
         let bbox = p.bounds();
         self.charge_paint(&style.fill)?;
         self.charge_paint(&style.stroke)?;
-        let fill = self.painted(&style.fill, style.fill_opacity, bbox, ctm, style.color)?;
-        if let Some((src, bytes)) = fill {
-            if let Some(dev) = p.clone().transform(ctm) {
+        let paint = self.painted(&style.fill, style.fill_opacity, bbox, ctm, style.color)?;
+        if let Some((src, bytes)) = paint {
+            let dev = fill.clone().transform(ctm);
+            let exact = shape.framed && !style.crisp;
+            let sides = dev.as_ref().filter(|_| exact).and_then(glyph::upright_rect);
+            if let Some(sides) = sides {
+                canvas.frame(&Frame::full(sides), clip, src.as_ref(), self.budget)?;
+            } else if let Some(dev) = dev {
                 canvas.fill(
                     &dev,
                     style.fill_rule,
@@ -756,7 +805,9 @@ impl<'a> Renderer<'a> {
                     style.stroke_width * ctm.sx.hypot(ctm.ky),
                     style.stroke_width * ctm.kx.hypot(ctm.sy),
                 );
-                if !style.crisp && wx <= 1.0 && wy <= 1.0 {
+                if let Some(frame) = shape.frame(style, ctm) {
+                    canvas.frame(&frame, clip, src.as_ref(), self.budget)?;
+                } else if !style.crisp && wx <= 1.0 && wy <= 1.0 {
                     if let Some(dev) = self.dashed(p, style, ctm).and_then(|d| d.transform(ctm)) {
                         canvas.hairline(&dev, (wx + wy) / 2.0, clip, src.as_ref(), self.budget)?;
                     }
@@ -865,25 +916,26 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    pub fn geometry(&self, id: NodeId, tag: &str, style: &Style) -> Option<Path> {
+    pub fn geometry(
+        &self,
+        id: NodeId,
+        tag: &str,
+        style: &Style,
+        scale: Option<f32>,
+    ) -> Option<Path> {
         let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         match tag {
             "rect" => {
                 let (w, h) = (l("width", 0)?, l("height", 1)?);
                 let (rx, ry) = self.radii(id, tag, style)?;
-                path::rect(
-                    l("x", 0).unwrap_or(0.0),
-                    l("y", 1).unwrap_or(0.0),
-                    w,
-                    h,
-                    rx,
-                    ry,
-                )
+                let (x, y) = (l("x", 0).unwrap_or(0.0), l("y", 1).unwrap_or(0.0));
+                path::rect((x, y, w, h), (rx, ry), scale)
             }
             "circle" | "ellipse" => {
                 let (rx, ry) = self.radii(id, tag, style)?;
                 (rx > 0.0 && ry > 0.0).then_some(())?;
-                path::ellipse(l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0), rx, ry)
+                let center = (l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0));
+                path::ellipse(center, (rx, ry), scale)
             }
             "line" => {
                 let v = |n: &str, axis: u8| l(n, axis).unwrap_or(0.0);
@@ -892,7 +944,7 @@ impl<'a> Renderer<'a> {
             "polyline" | "polygon" => {
                 path::poly(&style::numbers(self.attr(id, "points")?)?, tag == "polygon")
             }
-            "path" => path::parse(self.attr(id, "d")?, None),
+            "path" => path::parse(self.attr(id, "d")?, scale),
             _ => None,
         }
     }
@@ -962,7 +1014,7 @@ impl<'a> Renderer<'a> {
                     self.len(id, "height", 1, style.size)?,
                 )
             })(),
-            _ => self.geometry(id, tag, style).map(|p| p.bounds()),
+            _ => self.geometry(id, tag, style, None).map(|p| p.bounds()),
         };
         self.level -= 1;
         Ok(b)
@@ -1277,12 +1329,12 @@ impl<'a> Renderer<'a> {
                 shapes.extend(pictures);
                 letters
             } else {
-                self.geometry(target, ttag, &s)
+                self.geometry(target, ttag, &s, Some(growth(t)))
             };
             let Some(dev) = p.and_then(|p| p.transform(t)) else {
                 continue;
             };
-            if let Some(shape) = canvas.coverage(&dev, s.clip_rule, self.budget)? {
+            if let Some(shape) = canvas.coverage(&dev, s.clip_rule, false, self.budget)? {
                 self.budget.hold(shape.1.len() as u64)?;
                 shapes.push(shape);
             }

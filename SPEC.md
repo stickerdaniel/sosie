@@ -630,6 +630,12 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A `pattern` draws its tile once, at the device size rounded up to whole pixels as in Skia, and repeats it with bilinear sampling.
   It inherits its styles from the elements around it, not from the shape that uses it.
   A fill closes each open subpath.
+  The edges of a shape are lines as in `paint/curve.rs`, with each line end on 1/4 device px in y, and a round shape is made of conics, each cut into quadratic curves within 1/4 device px.
+  A `rect` without radii that stays upright covers its pixels exactly, with its sides on 1/256 device px, and so does its stroke with a miter limit of at least √2 and without dashes, as in Skia's `antifilldot8` and `AntiFrameRect`.
+  Another path that is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes.
+  For any other shape in a larger pixel box or in a `clipPath`, coverage below 8 of 255 is 0 and above 247 is 255.
+  A turn by a multiple of 90° is exact.
+  `svg_shapes_have_the_edges_of_chromium` compares `edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: upright edges are within 2 levels, and at most 1 of 1,000 pixels at round and slanted edges is more than 8 levels away.
   A crispEdges fill covers a device pixel fully when the antialiased coverage reaches half and leaves it empty otherwise.
   A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels, scaled by the stroke width.
   With `pathLength`, each dash, each gap and the offset are longer by the length of the shape divided by its value.
@@ -682,8 +688,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `preserveAspectRatio="none"` on the `image` stretches its natural size.
   An outer SVG without a `viewBox` follows the same rule in the box of its `img`.
   Trigonometry goes through `libm`, and tiny-skia's path code builds with `no-std-float`, so the Determinism set holds an SVG render.
-  `svg_images_draw_like_chromium` renders 22 SVGs of `tests/fixtures/svg` in a Markdown body at dpr 1 and 2 in light and dark and compares each box with Chromium's capture in `tests/fixtures/svg/chromium`, taken by `tools/oracle/capture-svg-images.sh`: each of the 88 captures has a mean absolute RGB difference of at most 1.3 levels.
-  At most 0.5 % of its pixels differ by more than 32 levels in any channel.
+  `svg_images_draw_like_chromium` renders 22 SVGs of `tests/fixtures/svg` in a Markdown body at dpr 1 and 2 in light and dark and compares each box with Chromium's capture in `tests/fixtures/svg/chromium`, taken by `tools/oracle/capture-svg-images.sh`: each of the 88 captures has a mean absolute RGB difference of at most 0.6 levels.
+  At most 0.3 % of its pixels differ by more than 32 levels in any channel.
   `emoji_in_svg_text_are_where_chromium_has_them` compares `emoji.svg` in the same folder in the same way: upright emoji are within 2 levels of Chromium's, the others within 18.
 - `page_y` is the fractional page y of the surface's top in CSS px.
   Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body.

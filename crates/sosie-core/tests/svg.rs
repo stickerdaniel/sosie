@@ -734,7 +734,7 @@ fn an_svg_past_its_budget_draws_as_absent() {
 #[test]
 fn the_svgs_of_one_body_share_one_budget() {
     let fonts = all_fonts();
-    let zigzag = "L1 1L2 0".repeat(5_000);
+    let zigzag = "L1 1L2 0".repeat(2_500);
     let svg = fanned(20, &format!("<path id=\"a0\" d=\"M0 0{zigzag}\"/>"), 2);
     let url = "https://camo.githubusercontent.com/heavy";
     let html: String = [20, 21, 22]
@@ -779,6 +779,24 @@ fn a_hostile_svg_finishes() {
             "{body}"
         );
     }
+}
+
+#[test]
+fn lines_cost_more_when_they_cross() {
+    let fonts = Fonts::new();
+    let drawn = |lines: String| {
+        let svg = format!(r#"<svg width="800" height="800"><path d="M0 0{lines}"/></svg>"#);
+        !refused_soon(&fonts, &svg)
+    };
+    let mut seed = 7u32;
+    let mut random = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) % 800
+    };
+    let crossing = (0..12_500).map(|_| format!("L{} {}", random(), random()));
+    assert!(!drawn(crossing.collect()));
+    let apart = (0..80_000).map(|i| format!("L{} {}", i % 2 * 9, i as f32 / 100.0));
+    assert!(drawn(apart.collect()));
 }
 
 #[test]

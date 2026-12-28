@@ -810,7 +810,10 @@ pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
         .segments()
         .filter(|s| matches!(s, PathSegment::QuadTo(..) | PathSegment::CubicTo(..)))
         .count() as u64;
-    (spans * coverage::SMALL_SUBSAMPLES as f32) as u64 + curves * (1 << coverage::MAX_DEPTH)
+    let in_a_row = (spans / rows.max(1) as f32) as u64;
+    let to_sort = 1 + u64::from(in_a_row.max(1).ilog2() / 4);
+    (spans * coverage::SMALL_SUBSAMPLES as f32) as u64 * to_sort
+        + curves * (1 << coverage::MAX_DEPTH)
 }
 
 struct Kernel {

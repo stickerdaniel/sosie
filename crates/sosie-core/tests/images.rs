@@ -990,8 +990,8 @@ fn an_image_wider_than_any_output_shows_its_alt_text() {
 }
 
 #[test]
-fn a_jpeg_with_print_colors_looks_like_in_chromium() {
-    for name in ["cmyk", "ycck"] {
+fn a_jpeg_has_the_pixels_of_chromium() {
+    for name in ["420", "422", "440", "gray", "rgb", "cmyk", "ycck"] {
         let bytes = read(&format!("tests/fixtures/images/{name}.jpg"));
         let chromium = read(&format!("tests/fixtures/images/{name}-chromium.png"));
         let (width, height, expected) = decode_png(&chromium);
@@ -999,6 +999,6 @@ fn a_jpeg_with_print_colors_looks_like_in_chromium() {
         assert_eq!((shown.width, shown.height), (width, height));
         let pixels = shown.premultiplied.iter().zip(&expected);
         let off = pixels.map(|(a, b)| a.abs_diff(*b)).max();
-        assert!(off <= Some(2), "{name}: {off:?}");
+        assert_eq!(off, Some(0), "{name}");
     }
 }

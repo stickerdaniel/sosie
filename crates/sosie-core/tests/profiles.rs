@@ -36,7 +36,7 @@ fn an_image_with_a_profile_has_the_colors_of_chromium() {
         ("gray.png", 1),
         ("gray-rgb.png", 1),
         ("p3.webp", 1),
-        ("p3.jpg", 5),
+        ("p3.jpg", 1),
         ("srgb.png", 0),
         ("gamma.png", 1),
         ("usual-gamma.png", 0),

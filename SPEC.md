@@ -365,7 +365,8 @@ PNG and JPEG decode; any other format fails with `image-unsupported`, a truncate
 A body image may hold at most 10 MiB, 16,384 px per side and 16M pixels.
 PNG, JPEG, WebP, the first frame of a GIF and SVG decode, picked by their first bytes.
 An ICC profile with a matrix and curves converts a PNG, JPEG or WebP to sRGB while it decodes, before it scales, also a gray profile of a gray image.
-`an_image_with_a_profile_has_the_colors_of_chromium` keeps each channel within 1 level of Chromium 141, and within 5 for a JPEG.
+`an_image_with_a_profile_has_the_colors_of_chromium` keeps each channel within 1 level of Chromium 141.
+`a_jpeg_has_the_pixels_of_chromium` keeps a JPEG equal to Chromium 141, with halved colors, gray, RGB and print colors.
 A profile that keeps every color within 1 level counts as sRGB, and so does a broken one, as in Chromium.
 A PNG without a profile is converted by its `cICP`, or else by its `gAMA` and `cHRM`, unless it has `sRGB`.
 A `cICP` counts before a profile.
@@ -1537,7 +1538,7 @@ A pool is one theme over both widths.
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
 | dark | 242 | 0.0050 / 0.5704 % | 0.0405 % (dark-390/m16-heading-wrap) |
-| light | 242 | 0.0021 / 1.1768 % | 0.0184 % (light-800/m52-cyrillic-greek) |
+| light | 242 | 0.0021 / 1.1767 % | 0.0184 % (light-800/m52-cyrillic-greek) |
 
 All 484 captures pass every geometry gate.
 The largest masked share is 4.39 % (light-390/m43-pre-long-line).

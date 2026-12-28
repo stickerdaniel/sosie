@@ -24,6 +24,7 @@ mod webfont;
 pub(crate) use color::css as css_color;
 
 use self::selector::{Element, Matcher};
+use self::transform::Space;
 use super::curve::Figure;
 use super::images::{Bitmap, ImageError};
 use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
@@ -560,9 +561,10 @@ pub(crate) fn render(
         nodes: MAX_VISITS,
     };
     let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?;
-    let scale = tiny_skia::Transform::from_scale(width as f32 / size.0, height as f32 / size.1);
+    let whole = [0.0, 0.0, width as f32, height as f32];
+    let space = Space::of_image(Transform::identity(), whole, size);
     let drawn = draw::Renderer::new(&svg, fonts, limits, &mut budget, missing, 0).document(
-        scale,
+        space,
         size,
         &mut canvas,
     );

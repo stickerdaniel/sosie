@@ -261,11 +261,11 @@ fn resolved([x, y]: [Length; 2], (w, h): (f32, f32)) -> (f32, f32) {
 pub(super) fn matrix(operations: &[Operation], size: (f32, f32)) -> Matrix {
     let steps = operations.iter().map(|operation| match *operation {
         Operation::Matrix(m) => Matrix::from_row(m),
-        Operation::Rotate(a) => Matrix::rotate(a as f32),
-        Operation::RotateAt([a, x, y]) => Matrix::rotate(a as f32).around((x as f32, y as f32)),
+        Operation::Rotate(a) => Matrix::rotate(a),
+        Operation::RotateAt([a, x, y]) => Matrix::rotate(a).around((x as f32, y as f32)),
         Operation::Scale([x, y]) => Matrix::scale(x as f32, y as f32),
-        Operation::SkewX(a) => Matrix::skew_x(a as f32),
-        Operation::SkewY(a) => Matrix::skew_y(a as f32),
+        Operation::SkewX(a) => Matrix::skew_x(a),
+        Operation::SkewY(a) => Matrix::skew_y(a),
         Operation::Translate(by) => {
             let (x, y) = resolved(by, size);
             Matrix::translate(x, y)
@@ -303,21 +303,21 @@ impl Matrix {
         Matrix([x.into(), 0.0, 0.0, y.into(), 0.0, 0.0])
     }
 
-    pub fn skew_x(degrees: f32) -> Matrix {
+    pub fn skew_x(degrees: f64) -> Matrix {
         Matrix([1.0, 0.0, slope(degrees), 1.0, 0.0, 0.0])
     }
 
-    pub fn skew_y(degrees: f32) -> Matrix {
+    pub fn skew_y(degrees: f64) -> Matrix {
         Matrix([1.0, slope(degrees), 0.0, 1.0, 0.0, 0.0])
     }
 
-    pub fn rotate(degrees: f32) -> Matrix {
+    pub fn rotate(degrees: f64) -> Matrix {
         let (sin, cos) = match degrees.rem_euclid(360.0) {
             0.0 => (0.0, 1.0),
             90.0 => (1.0, 0.0),
             180.0 => (0.0, -1.0),
             270.0 => (-1.0, 0.0),
-            _ => libm::sincos(f64::from(degrees) * (PI / 180.0)),
+            _ => libm::sincos(degrees * (PI / 180.0)),
         };
         Matrix([cos, sin, -sin, cos, 0.0, 0.0])
     }
@@ -335,8 +335,59 @@ impl Matrix {
     }
 }
 
-fn slope(degrees: f32) -> f64 {
-    libm::tan(f64::from(degrees) * (PI / 180.0))
+#[derive(Clone, Copy)]
+pub(super) struct Space {
+    start: Transform,
+    since: Matrix,
+}
+
+impl From<Transform> for Space {
+    fn from(start: Transform) -> Space {
+        let since = Matrix::default();
+        Space { start, since }
+    }
+}
+
+impl Space {
+    pub fn of_image(outer: Transform, [x, y, w, h]: [f32; 4], size: (f32, f32)) -> Space {
+        let whole = |side: f32| side.round().max(1.0);
+        let part = |to: f32, side: f32| to / (side * (whole(side) / side));
+        let place = Transform::from_row(part(w, size.0), 0.0, 0.0, part(h, size.1), x, y);
+        let inner = laid_out(size);
+        let snap = Matrix::scale(whole(size.0) / inner.0, whole(size.1) / inner.1);
+        Space::from(joined(outer, place)).pre_concat(snap)
+    }
+
+    pub fn pre_concat(self, own: Matrix) -> Space {
+        let since = self.since.pre_concat(own);
+        Space { since, ..self }
+    }
+
+    pub fn rounded(self) -> Transform {
+        joined(self.start, self.since.into())
+    }
+}
+
+pub(super) fn laid_out((w, h): (f32, f32)) -> (f32, f32) {
+    let floored = |side: f32| (side * 64.0).floor() / 64.0;
+    (floored(w), floored(h))
+}
+
+fn joined(outer: Transform, own: Transform) -> Transform {
+    let x = |x: f32, y: f32, z: f32| outer.sx * x + (outer.kx * y + z);
+    let y = |x: f32, y: f32, z: f32| outer.ky * x + (outer.sy * y + z);
+    Transform {
+        sx: x(own.sx, own.ky, 0.0),
+        ky: y(own.sx, own.ky, 0.0),
+        kx: x(own.kx, own.sy, 0.0),
+        sy: y(own.kx, own.sy, 0.0),
+        tx: x(own.tx, own.ty, outer.tx),
+        ty: y(own.tx, own.ty, outer.ty),
+    }
+}
+
+fn slope(degrees: f64) -> f64 {
+    libm::tan(degrees * (PI / 180.0))
 }
 
 pub(super) type Origin = [Length; 2];

@@ -229,6 +229,11 @@ fn groups_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn nested_groups_and_images_in_an_svg_are_those_of_chromium() {
+    every_channel_is_within(1, "matrices");
+}
+
+#[test]
 fn a_noise_filter_in_a_clip_is_that_of_chromium() {
     few_pixels_are_over_8_levels("shakes");
 }

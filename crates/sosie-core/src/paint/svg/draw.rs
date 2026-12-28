@@ -4,6 +4,7 @@ use super::outline::Outline;
 use super::picture::Place;
 use super::style::{self, Paint, Style};
 use super::track::{self, Track};
+use super::transform::{Matrix, Space};
 use super::{path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
@@ -89,15 +90,16 @@ impl Align {
     }
 }
 
-pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Transform {
-    let (sx, sy) = (w / vb[2], h / vb[3]);
+pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Matrix {
+    let ([x, y, across, down], w, h) = (vb.map(f64::from), f64::from(w), f64::from(h));
+    let (sx, sy) = (w / across, h / down);
     let Some(align) = Align::read(par) else {
-        return Transform::from_row(sx, 0.0, 0.0, sy, -vb[0] * sx, -vb[1] * sy);
+        return Matrix::from_row([sx, 0.0, 0.0, sy, -x * sx, -y * sy]);
     };
     let s = if align.slice { sx.max(sy) } else { sx.min(sy) };
-    let tx = (w - vb[2] * s) * align.x - vb[0] * s;
-    let ty = (h - vb[3] * s) * align.y - vb[1] * s;
-    Transform::from_row(s, 0.0, 0.0, s, tx, ty)
+    let tx = (w - across * s) * f64::from(align.x) - x * s;
+    let ty = (h - down * s) * f64::from(align.y) - y * s;
+    Matrix::from_row([s, 0.0, 0.0, s, tx, ty])
 }
 
 fn bbox_transform(b: Rect) -> Transform {
@@ -375,15 +377,16 @@ impl<'a> Renderer<'a> {
         style::length(own.or_else(|| self.attr(id, name))?, em, base)
     }
 
-    pub fn document(&mut self, base: Transform, size: (f32, f32), canvas: &mut Canvas) -> Done {
+    pub fn document(&mut self, base: Space, size: (f32, f32), canvas: &mut Canvas) -> Done {
         let root = self.svg.root;
         let (vb, par) = self.svg.frame(size);
         self.viewport = (vb[2], vb[3]);
         if let Some(whole) = Rect::from_xywh(0.0, 0.0, canvas.w as f32, canvas.h as f32) {
             self.ground(root, whole, canvas, None)?;
         }
-        self.space = view_box(vb, par, size.0, size.1);
-        let ctm = base.pre_concat(self.space);
+        let inside = view_box(vb, par, size.0, size.1);
+        self.space = inside.into();
+        let ctm = base.pre_concat(inside);
         self.node(root, &Style::default(), ctm, canvas, None)
     }
 
@@ -419,7 +422,7 @@ impl<'a> Renderer<'a> {
         &mut self,
         id: NodeId,
         parent: &Style,
-        ctm: Transform,
+        ctm: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
@@ -439,19 +442,22 @@ impl<'a> Renderer<'a> {
         let (own, _) = self.own_transform(id, &style)?;
         let mut ctm = ctm.pre_concat(own);
         let saved = (self.viewport, self.space);
-        self.space = self.space.pre_concat(own);
+        self.space = self.space.pre_concat(own.into());
         let mut window = None;
         if tag == "svg" && id != svg.root {
             let Some((frame, inside, viewport)) = self.window(id, &style) else {
                 self.level -= 1;
                 return Ok(());
             };
-            let content = ctm.pre_concat(inside);
-            if let Some(frame) = inside.invert().and_then(|back| mapped(frame, back)) {
+            let content = ctm.pre_concat(inside).rounded();
+            if let Some(frame) = Transform::from(inside)
+                .invert()
+                .and_then(|back| mapped(frame, back))
+            {
                 window = Some(canvas.joined_window(frame, content, clip, self.budget)?);
             }
-            ctm = content;
-            self.space = self.space.pre_concat(inside);
+            ctm = content.into();
+            self.space = self.space.pre_concat(inside.into());
             self.viewport = viewport;
         }
         self.effects(id, tag, &style, ctm, canvas, window.as_ref().or(clip))?;
@@ -478,7 +484,7 @@ impl<'a> Renderer<'a> {
         &mut self,
         id: NodeId,
         style: &Style,
-    ) -> Result<(Transform, Option<Option<Rect>>), ImageError> {
+    ) -> Result<(Matrix, Option<Option<Rect>>), ImageError> {
         let svg = self.svg;
         if id == svg.root {
             return Ok(Default::default());
@@ -519,14 +525,14 @@ impl<'a> Renderer<'a> {
         }
         let area = area.or(Rect::from_xywh(0.0, 0.0, 0.0, 0.0));
         let Some(area) = area else {
-            return Ok((matrix((0.0, 0.0)).into(), known));
+            return Ok((matrix((0.0, 0.0)), known));
         };
         let own = matrix((area.width(), area.height()));
         let own = match origin {
             None if known.is_none() => own,
             _ => own.around(transform::point(origin.unwrap_or_default(), area)),
         };
-        Ok((own.into(), known))
+        Ok((own, known))
     }
 
     fn corner(&self, id: NodeId, size: f32) -> (f32, f32) {
@@ -534,7 +540,7 @@ impl<'a> Renderer<'a> {
         (at("x", 0), at("y", 1))
     }
 
-    fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Transform, (f32, f32))> {
+    fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Matrix, (f32, f32))> {
         let at = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         let place = |name: &str, percent: f32| {
             let own = self.attr(id, name);
@@ -547,7 +553,7 @@ impl<'a> Renderer<'a> {
         let frame = Rect::from_xywh(x, y, w, h).filter(|_| w > 0.0 && h > 0.0)?;
         let view = self.svg.view_box(id).unwrap_or([0.0, 0.0, w, h]);
         let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
-        let inside = Transform::from_translate(x, y).pre_concat(view_box(view, par, w, h));
+        let inside = Matrix::translate(x, y).pre_concat(view_box(view, par, w, h));
         Some((frame, inside, (view[2], view[3])))
     }
 
@@ -557,11 +563,12 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         tag: &str,
         style: &Style,
-        ctm: Transform,
+        space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
         let svg = self.svg;
+        let ctm = space.rounded();
         let opacity = svg
             .value(id, "opacity")
             .and_then(style::opacity)
@@ -620,7 +627,8 @@ impl<'a> Renderer<'a> {
             (style, opacity)
         };
         if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() {
-            self.content(id, tag, style, ctm, canvas, clip)?;
+            let space = if own.is_some() { ctm.into() } else { space };
+            self.content(id, tag, style, space, canvas, clip)?;
             if let Some(own) = own {
                 self.budget.free(own);
             }
@@ -633,11 +641,12 @@ impl<'a> Renderer<'a> {
         let masked_away = mask_ref.is_some() && region.is_none();
         if masked_away || shown.area() == 0 || at.area() == 0 {
             let nothing = Clip::hold(Region::default(), Vec::new(), self.budget)?;
-            self.content(id, tag, style, ctm, canvas, Some(&nothing))?;
+            self.content(id, tag, style, ctm.into(), canvas, Some(&nothing))?;
         } else {
             self.budget.spend(at.area())?;
             let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
-            self.content(id, tag, style, in_layer(ctm, &at), &mut layer, None)?;
+            let inside = in_layer(ctm, &at).into();
+            self.content(id, tag, style, inside, &mut layer, None)?;
             let at = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
                 None => at,
@@ -665,20 +674,21 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         tag: &str,
         style: &Style,
-        ctm: Transform,
+        space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
         let svg = self.svg;
+        let ctm = space.rounded();
         match tag {
             "g" | "a" | "svg" => {
                 for &k in svg.tree.children(id) {
-                    self.node(k, style, ctm, canvas, clip)?;
+                    self.node(k, style, space, canvas, clip)?;
                 }
                 Ok(())
             }
             "switch" => match self.first(id) {
-                Some(k) => self.node(k, style, ctm, canvas, clip),
+                Some(k) => self.node(k, style, space, canvas, clip),
                 None => Ok(()),
             },
             "use" => {
@@ -696,7 +706,7 @@ impl<'a> Renderer<'a> {
                 let done = self.node(
                     target,
                     style,
-                    ctm.pre_concat(Transform::from_translate(x, y)),
+                    space.pre_concat(Matrix::translate(x, y)),
                     canvas,
                     clip,
                 );
@@ -976,13 +986,13 @@ impl<'a> Renderer<'a> {
             own = own.pre_concat(inside);
             self.viewport = viewport;
         }
-        self.space = self.space.pre_concat(own);
+        self.space = self.space.pre_concat(own.into());
         let b = match known {
             Some(b) => b,
             None => self.bbox(id, &style)?,
         };
         (self.viewport, self.space) = saved;
-        Ok(b.and_then(|b| mapped(b, own)))
+        Ok(b.and_then(|b| mapped(b, own.into())))
     }
 
     pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
@@ -1240,7 +1250,7 @@ impl<'a> Renderer<'a> {
         };
         let view = chain.iter().find_map(|&p| svg.view_box(p));
         let inner = match view {
-            Some(view) => view_box(view, attr("preserveAspectRatio").unwrap_or(""), w, h),
+            Some(view) => view_box(view, attr("preserveAspectRatio").unwrap_or(""), w, h).into(),
             None if attr("patternContentUnits") == Some("objectBoundingBox") => {
                 Transform::from_scale(bbox.width(), bbox.height())
             }
@@ -1257,7 +1267,7 @@ impl<'a> Renderer<'a> {
         let tiled = std::mem::replace(&mut self.tiled, true);
         let base = self.style_above(content)?;
         for &k in svg.tree.children(content) {
-            self.node(k, &base, scale.pre_concat(inner), &mut drawn, None)?;
+            self.node(k, &base, scale.pre_concat(inner).into(), &mut drawn, None)?;
         }
         self.tiled = tiled;
         self.viewport = saved;
@@ -1317,7 +1327,7 @@ impl<'a> Renderer<'a> {
         let mut last = None;
         let svg = self.svg;
         let base = parent.cascade(|p| svg.value(id, p));
-        space = space.pre_concat(self.own_transform(id, &base)?.0);
+        space = space.pre_concat(self.own_transform(id, &base)?.0.into());
         for &k in svg.tree.children(id) {
             let Some(tag) = svg.tree.name(k) else {
                 continue;
@@ -1326,13 +1336,13 @@ impl<'a> Renderer<'a> {
                 continue;
             }
             let own = base.cascade(|p| svg.value(k, p));
-            let mut t = space.pre_concat(self.own_transform(k, &own)?.0);
+            let mut t = space.pre_concat(self.own_transform(k, &own)?.0.into());
             let target = if tag == "use" {
                 let Some(r) = self.href(k) else { continue };
                 let (x, y) = self.corner(k, base.size);
                 t = t.pre_concat(Transform::from_translate(x, y));
                 let own = base.cascade(|p| svg.value(r, p));
-                t = t.pre_concat(self.own_transform(r, &own)?.0);
+                t = t.pre_concat(self.own_transform(r, &own)?.0.into());
                 r
             } else {
                 k
@@ -1445,8 +1455,9 @@ impl<'a> Renderer<'a> {
         let svg = self.svg;
         let base = Style::default().cascade(|p| svg.value(id, p));
         let window = layer.sharp_window(region, in_layer(ctm, shown), self.budget)?;
+        let inside = Space::from(in_layer(space, shown));
         for &k in svg.tree.children(id) {
-            self.node(k, &base, in_layer(space, shown), &mut layer, Some(&window))?;
+            self.node(k, &base, inside, &mut layer, Some(&window))?;
         }
         self.budget.free(window);
         let alpha = if svg.value(id, "mask-type") == Some("alpha") {
@@ -1549,12 +1560,12 @@ impl<'a> Renderer<'a> {
             let own = inner.intrinsic();
             let natural = own.ratio.is_some() && par.trim_start().starts_with("none");
             let size = Some(own.size(w)).filter(|size| natural && size.0 > 0.0 && size.1 > 0.0);
-            let (iw, ih) = size.unwrap_or((w, h));
+            let size = size.unwrap_or((w, h));
+            let (iw, ih) = transform::laid_out(size);
             let (vb, par) = inner.frame((iw, ih));
             let window = canvas.window(frame, ctm, clip, self.budget)?;
-            let t = ctm
-                .pre_concat(Transform::from_row(w / iw, 0.0, 0.0, h / ih, x, y))
-                .pre_concat(view_box(vb, par, iw, ih));
+            let space = Space::of_image(ctm, [x, y, w, h], size);
+            let t = space.pre_concat(view_box(vb, par, iw, ih));
             let mut nested = Renderer::new(
                 &inner,
                 self.fonts,

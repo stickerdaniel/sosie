@@ -675,7 +675,7 @@ impl<'a> Renderer<'a> {
         let moves = self.svg.value(target, "transform").is_some();
         let own = if moves {
             let style = self.style_above(target)?;
-            self.own_transform(target, &style)?.0
+            self.own_transform(target, &style)?.0.into()
         } else {
             Transform::identity()
         };

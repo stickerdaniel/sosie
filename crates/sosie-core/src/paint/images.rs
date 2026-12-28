@@ -1,7 +1,7 @@
 use super::profile::{Chunks, Pixels, Profile};
 use super::rows::{collect, packed, Cut, Halved, Rows, Scaled, Turned, Whole};
 use super::sampler::{blend, blend_level, level_taps, taps, Upright};
-use super::turn::Turn;
+use super::turn::{self, Turn};
 use crate::limits::{LimitError, Limits};
 use std::fmt;
 use std::io::Cursor;
@@ -119,6 +119,7 @@ type JpegHeader<'b> = (JpegDecoder<Cursor<&'b [u8]>>, u32, u32);
 #[derive(Clone, Copy)]
 pub(crate) struct MediaInfo {
     pub size: (u32, u32),
+    pub natural: (u32, u32),
     pub turn: Turn,
     pub cost: u64,
     pub profile_work: u64,
@@ -157,6 +158,7 @@ pub(crate) fn media_info(bytes: &[u8], limits: &Limits) -> Result<MediaInfo, Ima
     let turn = Turn::of(bytes);
     Ok(MediaInfo {
         size: turn.size(size),
+        natural: turn.size(turn::natural_size(bytes, size)),
         turn,
         cost,
         profile_work: profile.1,

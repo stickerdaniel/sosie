@@ -2,9 +2,14 @@ use tiny_skia::Transform;
 
 const MAX_ENTRIES: usize = 1024;
 const ORIENTATION: u32 = 0x0112;
+const RESOLUTION: (u32, u32) = (0x011a, 0x011b);
+const RESOLUTION_UNIT: u32 = 0x0128;
+const INCH: u32 = 2;
 const EXIF_DIRECTORY: u32 = 0x8769;
+const PIXELS: (u32, u32) = (0xa002, 0xa003);
 const SHORT: u32 = 3;
 const LONG: u32 = 4;
+const RATIONAL: u32 = 5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Turn {
@@ -22,7 +27,14 @@ impl Turn {
         } else {
             None
         };
-        exif.and_then(origin).map(Turn::from).unwrap_or_default()
+        let tiff = exif.and_then(Tiff::new);
+        let origin = tiff.and_then(|tiff| {
+            tiff.first(|entry| {
+                tiff.short(entry, ORIENTATION)
+                    .filter(|v| (1..=8).contains(v))
+            })
+        });
+        origin.map(Turn::from).unwrap_or_default()
     }
 
     pub fn size<T>(self, (width, height): (T, T)) -> (T, T) {
@@ -72,6 +84,24 @@ impl From<u32> for Turn {
     }
 }
 
+pub(super) fn natural_size(image: &[u8], pixels: (u32, u32)) -> (u32, u32) {
+    let exif = image.strip_prefix(&[0xff, 0xd8]).and_then(jpeg_exif);
+    let own = exif.and_then(Tiff::new).and_then(|tiff| {
+        let unit = tiff.first(|entry| tiff.short(entry, RESOLUTION_UNIT));
+        let side = |pixels: u32, resolution: u32, tag: u32| {
+            let resolution = tiff.first(|entry| tiff.ratio(entry, resolution))?;
+            let whole = |entry: &Entry| tiff.short(entry, tag).or_else(|| tiff.long(entry, tag));
+            let side = tiff.first(whole)?;
+            let shown = (pixels * 72) as f32 / resolution;
+            (side > 0 && shown.round() == side as f32).then_some(side)
+        };
+        let width = side(pixels.0, RESOLUTION.0, PIXELS.0)?;
+        let height = side(pixels.1, RESOLUTION.1, PIXELS.1)?;
+        (unit == Some(INCH)).then_some((width, height))
+    });
+    own.unwrap_or(pixels)
+}
+
 fn png_exif(mut chunks: &[u8]) -> Option<&[u8]> {
     loop {
         let (length, rest) = chunks.split_first_chunk::<4>()?;
@@ -103,6 +133,7 @@ fn jpeg_exif(mut segments: &[u8]) -> Option<&[u8]> {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Tiff<'a> {
     bytes: &'a [u8],
     little_endian: bool,
@@ -111,6 +142,25 @@ struct Tiff<'a> {
 type Entry = [u8; 12];
 
 impl<'a> Tiff<'a> {
+    fn new(bytes: &'a [u8]) -> Option<Tiff<'a>> {
+        let little_endian = match bytes.first_chunk()? {
+            b"II" => true,
+            b"MM" => false,
+            _ => return None,
+        };
+        Some(Tiff {
+            bytes,
+            little_endian,
+        })
+    }
+
+    fn first<T>(&self, read: impl Fn(&Entry) -> Option<T>) -> Option<T> {
+        let root = self.entries(self.number(self.bytes.get(4..8)?));
+        root.flat_map(|entry| std::iter::once(entry).chain(self.inner(entry)))
+            .take(MAX_ENTRIES)
+            .find_map(read)
+    }
+
     fn number(&self, digits: &[u8]) -> u32 {
         let add = |number: u32, &digit: &u8| number << 8 | u32::from(digit);
         if self.little_endian {
@@ -132,30 +182,28 @@ impl<'a> Tiff<'a> {
         (found, of, self.number(&entry[4..8])) == (tag, kind, 1)
     }
 
-    fn origin(&self, entry: &Entry) -> Option<u32> {
-        let origin = self.number(&entry[8..10]);
-        (self.holds(entry, ORIENTATION, SHORT) && (1..=8).contains(&origin)).then_some(origin)
+    fn short(&self, entry: &Entry, tag: u32) -> Option<u32> {
+        let held = self.holds(entry, tag, SHORT);
+        held.then(|| self.number(&entry[8..10]))
+    }
+
+    fn long(&self, entry: &Entry, tag: u32) -> Option<u32> {
+        let held = self.holds(entry, tag, LONG);
+        held.then(|| self.number(&entry[8..]))
+    }
+
+    fn ratio(&self, entry: &Entry, tag: u32) -> Option<f32> {
+        let held = self.holds(entry, tag, RATIONAL);
+        let at = held.then(|| self.number(&entry[8..]) as usize)?;
+        let (above, below) = self.bytes.get(at..)?.get(..8)?.split_at(4);
+        match self.number(below) {
+            0 => Some(0.0),
+            below => Some(self.number(above) as f32 / below as f32),
+        }
     }
 
     fn inner(&self, entry: &Entry) -> impl Iterator<Item = &'a Entry> {
-        let points = self.holds(entry, EXIF_DIRECTORY, LONG);
-        let at = points.then(|| self.number(&entry[8..]));
+        let at = self.long(entry, EXIF_DIRECTORY);
         at.map(|at| self.entries(at)).into_iter().flatten()
     }
-}
-
-fn origin(exif: &[u8]) -> Option<u32> {
-    let little_endian = match exif.first_chunk()? {
-        b"II" => true,
-        b"MM" => false,
-        _ => return None,
-    };
-    let tiff = Tiff {
-        bytes: exif,
-        little_endian,
-    };
-    tiff.entries(tiff.number(exif.get(4..8)?))
-        .flat_map(|entry| std::iter::once(entry).chain(tiff.inner(entry)))
-        .take(MAX_ENTRIES)
-        .find_map(|entry| tiff.origin(entry))
 }

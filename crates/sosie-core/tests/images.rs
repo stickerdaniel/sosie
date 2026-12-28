@@ -1,5 +1,6 @@
 mod common;
 
+use base64::{prelude::BASE64_STANDARD as BASE64, Engine as _};
 use common::{all_fonts, decode_png, json, read};
 use cpu_time::ThreadTime;
 use serde::Deserialize;
@@ -1173,6 +1174,108 @@ fn a_photo_has_the_orientation_that_chromium_reads() {
     let webp = read("tests/fixtures/images/photo.webp");
     let (_, rect) = shown(&fonts, "", webp);
     assert_eq!((rect.w, rect.h), (27.0, 18.0), "a WebP with 6");
+}
+
+type Ratio = (u32, u32);
+
+fn at_dpi(
+    x: Ratio,
+    y: Ratio,
+    (width, height): (u32, u32),
+    more: &[(u16, u16, u32, u32)],
+) -> Vec<u8> {
+    let at = 8 + 2 + 12 * (3 + more.len() as u32) + 4;
+    let outer = [
+        &[(0x011a, 5, 1, at), (0x011b, 5, 1, at + 8)],
+        more,
+        &[(0x8769, 4, 1, at + 16)],
+    ]
+    .concat();
+    let ratios = [x.0, x.1, y.0, y.1].map(u32::to_be_bytes).concat();
+    let inner = directory(&[(0xa002, 4, 1, width), (0xa003, 4, 1, height)]);
+    [tiff(&outer), ratios, inner].concat()
+}
+
+#[test]
+fn a_photo_has_the_box_of_its_resolution_like_in_chromium() {
+    let inch = (0x0128, 3, 1, 2);
+    let same = |dpi: u32, size: (u32, u32)| at_dpi((dpi, 1), (dpi, 1), size, &[inch]);
+    let small = (9, 6);
+    let turned = at_dpi((216, 1), (216, 1), small, &[inch, (0x0112, 3, 1, 6)]);
+    let fonts = Fonts::new();
+    let jpeg = read("tests/fixtures/images/photo.jpg");
+    let size = |bytes: Vec<u8>| {
+        let (_, rect) = shown(&fonts, "", bytes);
+        (rect.w, rect.h)
+    };
+    for (name, exif, shown) in [
+        ("216 dpi", same(216, small), (9.0, 6.0)),
+        ("24 dpi", same(24, (81, 54)), (81.0, 54.0)),
+        ("the size in pixels", same(216, (27, 18)), (27.0, 18.0)),
+        ("19.44 px is 19", same(100, (19, 13)), (19.0, 13.0)),
+        ("19.44 px is 20", same(100, (20, 13)), (27.0, 18.0)),
+        ("13.5 px is 14", same(144, (14, 9)), (14.0, 9.0)),
+        ("13.5 px is 13", same(144, (13, 9)), (27.0, 18.0)),
+        (
+            "one side",
+            at_dpi((108, 1), (72, 1), (18, 18), &[inch]),
+            (18.0, 18.0),
+        ),
+        ("one wrong side", same(216, (9, 7)), (27.0, 18.0)),
+        (
+            "a fraction",
+            at_dpi((2160, 10), (432, 2), small, &[inch]),
+            (9.0, 6.0),
+        ),
+        (
+            "below 0",
+            at_dpi((216, 0), (216, 1), small, &[inch]),
+            (27.0, 18.0),
+        ),
+        (
+            "centimetres",
+            at_dpi((216, 1), (216, 1), small, &[(0x0128, 3, 1, 3)]),
+            (27.0, 18.0),
+        ),
+        (
+            "no unit",
+            at_dpi((216, 1), (216, 1), small, &[]),
+            (27.0, 18.0),
+        ),
+        ("turned", turned, (6.0, 9.0)),
+        ("0 px", same(5000, (0, 0)), (27.0, 18.0)),
+        ("cut", same(216, small)[..60].to_vec(), (27.0, 18.0)),
+    ] {
+        assert_eq!(size(with_exif(&jpeg, &exif)), shown, "{name}");
+    }
+    let png = read("tests/fixtures/images/photo.png");
+    assert_eq!(
+        size(with_exif(&png, &same(216, small))),
+        (27.0, 18.0),
+        "a PNG"
+    );
+}
+
+#[test]
+fn a_photo_in_an_svg_has_the_sides_of_its_resolution() {
+    let fonts = Fonts::new();
+    let jpeg = read("tests/fixtures/images/photo.jpg");
+    let square = at_dpi((108, 1), (72, 1), (18, 18), &[(0x0128, 3, 1, 2)]);
+    let draw = |photo: &[u8], ratio: &str| {
+        let photo = BASE64.encode(photo);
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><image width="40" height="40" preserveAspectRatio="{ratio}" href="data:image/jpeg;base64,{photo}"/></svg>"#
+        );
+        let (out, _) = shown(&fonts, "", svg.into_bytes());
+        rasterize(&fonts, &out.list, 2.0, &Limits::default())
+            .unwrap()
+            .rgba
+    };
+    assert!(draw(&jpeg, "xMidYMid") != draw(&jpeg, "none"));
+    let square = with_exif(&jpeg, &square);
+    for ratio in ["xMidYMid", "xMinYMax slice"] {
+        assert!(draw(&square, ratio) == draw(&jpeg, "none"), "{ratio}");
+    }
 }
 
 #[test]

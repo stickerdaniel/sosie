@@ -252,11 +252,25 @@ impl Source for Tile {
     fn at(&self, x: f32, y: f32) -> [f32; 4] {
         let mut p = tiny_skia::Point::from_xy(x, y);
         self.inv.map_point(&mut p);
-        let (w, h) = (i64::from(self.drawn.w), i64::from(self.drawn.h));
+        let (w, h) = (self.drawn.w, self.drawn.h);
         let texels = self.drawn.px.as_chunks::<4>().0;
-        let texel = |x: i64, y: i64| texels[(y.rem_euclid(h) * w + x.rem_euclid(w)) as usize];
-        images::bilinear(texel, p.x, p.y).map(|v| v * self.opacity)
+        let texel = |x: u32, y: u32| texels[y as usize * w as usize + x as usize];
+        let (column, row) = (|x| repeated(x, w), |y| repeated(y, h));
+        let whole = |v: f32| v == v.trunc();
+        let at_texels = !self.inv.has_scale() && !self.inv.has_skew();
+        let color = if at_texels && whole(self.inv.tx) && whole(self.inv.ty) {
+            texel(column(p.x), row(p.y)).map(f32::from)
+        } else {
+            images::bilinear(texel, (column, p.x), (row, p.y))
+        };
+        color.map(|v| v * self.opacity)
     }
+}
+
+fn repeated(v: f32, side: u32) -> u32 {
+    let length = side as f32;
+    let tiles = images::floor(v * (1.0 / length));
+    ((v - tiles * length) as u32).min(side - 1)
 }
 
 impl<'a> Renderer<'a> {

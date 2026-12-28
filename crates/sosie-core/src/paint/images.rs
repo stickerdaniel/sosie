@@ -662,17 +662,27 @@ pub(crate) fn decode_part(
     })
 }
 
-pub(crate) fn bilinear(texel: impl Fn(i64, i64) -> [u8; 4], x: f32, y: f32) -> [f32; 4] {
-    let (x, y) = (x - 0.5, y - 0.5);
-    let (left, top) = (x.floor(), y.floor());
-    let (across, down) = (x - left, y - top);
-    let (left, top) = (left as i64, top as i64);
-    let row = |y| {
-        let (a, b) = (texel(left, y), texel(left + 1, y));
+pub(crate) fn floor(v: f32) -> f32 {
+    if v.abs() >= (1 << f32::MANTISSA_DIGITS) as f32 {
+        return v;
+    }
+    let near = v as i32 as f32;
+    near - f32::from(u8::from(near > v))
+}
+
+pub(crate) fn bilinear(
+    texel: impl Fn(u32, u32) -> [u8; 4],
+    (column, x): (impl Fn(f32) -> u32, f32),
+    (row, y): (impl Fn(f32) -> u32, f32),
+) -> [f32; 4] {
+    let past = |v: f32| v - 0.5 - floor(v - 0.5);
+    let (left, right, across) = (column(x - 0.5), column(x + 0.5), past(x));
+    let mixed = |row| {
+        let (a, b) = (texel(left, row), texel(right, row));
         [0, 1, 2, 3].map(|k| f32::from(a[k]) + (f32::from(b[k]) - f32::from(a[k])) * across)
     };
-    let (a, b) = (row(top), row(top + 1));
-    [0, 1, 2, 3].map(|k| a[k] + (b[k] - a[k]) * down)
+    let (a, b) = (mixed(row(y - 0.5)), mixed(row(y + 0.5)));
+    [0, 1, 2, 3].map(|k| a[k] + (b[k] - a[k]) * past(y))
 }
 
 #[cfg(test)]

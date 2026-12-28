@@ -224,6 +224,34 @@ fn turned_photos_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn the_tiles_of_a_pattern_are_those_of_chromium() {
+    every_channel_is_within(3, "tiles");
+}
+
+#[test]
+fn a_pattern_has_the_same_tiles_before_its_first_one() {
+    let fonts = Fonts::new();
+    let draw = |side: &str, start: &str| {
+        let svg = format!(
+            r#"<svg width="90" height="90"><pattern id="p" x="{start}" y="{start}" width="{side}" height="{side}" patternUnits="userSpaceOnUse"><path d="M2 3H15L7 17z" fill="red"/></pattern><path d="M0 0H90V90H0" fill="url(#p)"/></svg>"#
+        );
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+    };
+    for (side, start) in [("20", "60"), ("20.3", "60.9")] {
+        let pairs = draw(side, "0").into_iter().zip(draw(side, start));
+        let off = pairs.map(|(a, b)| a.abs_diff(b)).max();
+        assert!(off <= Some(1), "{side}: {off:?} levels");
+    }
+}
+
+#[test]
+fn a_tile_wider_than_the_whole_numbers_of_f32_draws_its_last_column() {
+    let svg = br#"<svg width="30" height="8"><pattern id="p" x="9" width="20000000" height=".01" patternUnits="userSpaceOnUse"><path d="M0 0H20000000V1H0" fill="red"/></pattern><path d="M0 0H30V8H0" fill="url(#p)"/></svg>"#;
+    let (w, _, rgba) = shot(&Fonts::new(), svg, 1.0, Theme::Light).unwrap();
+    assert_eq!(rgba[..w as usize * 4], [255, 0, 0, 255].repeat(w as usize));
+}
+
+#[test]
 fn a_raster_image_a_hair_beside_a_pixel_looks_like_one_on_it() {
     let fonts = Fonts::new();
     let picture = small_png(9, 9);

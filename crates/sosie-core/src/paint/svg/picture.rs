@@ -222,10 +222,16 @@ impl Source for Blended {
     fn at(&self, x: f32, y: f32) -> [f32; 4] {
         let at = mapped(&self.back, x, y);
         let sampled = |level: &Bitmap| {
-            let held = |i: i64, texels: u32| i.clamp(0, i64::from(texels) - 1) as u32;
-            let texel = |x, y| level.texel(held(x, level.width), held(y, level.height));
-            let (w, h) = (level.width as f32, level.height as f32);
-            bilinear(texel, at.x * (w / self.size.0), at.y * (h / self.size.1))
+            let (w, h) = (level.width, level.height);
+            let column = (
+                |v: f32| (v as u32).min(w - 1),
+                at.x * (w as f32 / self.size.0),
+            );
+            let row = (
+                |v: f32| (v as u32).min(h - 1),
+                at.y * (h as f32 / self.size.1),
+            );
+            bilinear(|x, y| level.texel(x, y), column, row)
         };
         let fine = sampled(&self.fine);
         let Some(coarse) = &self.coarse else {

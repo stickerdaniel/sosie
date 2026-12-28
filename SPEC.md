@@ -630,6 +630,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The same holds for a valid color sosie cannot read, and it adds `unsupported-element` with `svg[fill]`, `svg[stroke]`, `svg[stop-color]` or `svg[color]`, as `a_color_sosie_cannot_read_adds_a_warning` checks.
   `svg_colors_match_chromium` keeps every channel of 218 swatches and 6 gradients within 6 levels of Chromium.
   A `pattern` draws its tile once, at the device size rounded up to whole pixels as in Skia, and repeats it with bilinear sampling.
+  A tile moved by whole device pixels repeats without bilinear sampling.
+  A sample repeats by `x - floor(x × (1 / n)) × n` in `f32` as in Skia, so between two tiles of 41 px a sample is the last pixel of the tile before.
+  `the_tiles_of_a_pattern_are_those_of_chromium` keeps every channel of 8 patterns within 3 levels of Chromium.
   A raster `image` is the level of Chromium's `cc::MipMapUtil` that still covers its device size, with Skia's bilinear samples: weights in sixteenths, or in 1/65536 for a turned image.
   A scale within 1/32768 of 1 counts as 1, and such an image within 1/256 device px of whole pixels keeps its pixels.
   The level is that of the part `slice` leaves, and the edges of the image have the coverage of a `rect`.

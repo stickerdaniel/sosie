@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+  <clipPath id="badge"><rect x="4" y="4" width="92" height="22" rx="4.5"/></clipPath>
+  <g clip-path="url(#badge)">
+    <path d="M4 4H42V26H4Z" fill="#57606a"/>
+    <path d="M42 4H96V26H42Z" fill="#1a7f37"/>
+    <path d="M20 2C-10 5 -4 21 23 23Z" fill="#fff"/>
+    <circle cx="33.4" cy="15.2" r="5.7" fill="#d4a72c"/>
+    <path d="M50 27C58 -6 66 37 74 11S88 9 99 21L93 30Z" fill="#8250df"/>
+  </g>
+  <path d="M104 5L196 9.5L190 27L108 22Z" fill="#0969da"/>
+  <path d="M4 31L98 34L5 36.5Z" fill="#cf222e"/>
+  <path d="M103 30L105.5 70L102 72Z" fill="#9a6700"/>
+  <circle cx="24.3" cy="59.6" r="18.7" fill="#bf3989"/>
+  <ellipse cx="72.5" cy="58.2" rx="23.4" ry="13.1" fill="#1b7c83"/>
+  <path d="M112 51C112 30 146 30 146 52S178 74 178 50S150 32 146 52S112 72 112 51Z" fill="#fb8f44"/>
+  <path d="M184 32Q199 41 186 51T188 74Q178 60 184 32Z" fill="#6e7781"/>
+  <path d="M27 82L38 118L6 95H48L15 118Z" fill="#a475f9" fill-rule="evenodd"/>
+  <path d="M73 116C36 92 54 74 73 90C92 74 110 92 73 116Z" fill="#e85aad"/>
+  <path d="M104 98A19 19 0 0 1 142 98A19 19 0 0 1 104 98M105.4 98A17.6 17.6 0 0 0 140.6 98A17.6 17.6 0 0 0 105.4 98Z" fill="#2da44e"/>
+  <rect x="148.3" y="83.6" width="47.1" height="31.7" rx="6.4" fill="#4d2d00"/>
+  <path d="M4 160L14 124L20 158L31 126L35 161L47 122L50 157L62 127L66 159L78 125L81 160L90 129L96 161L100 124L46 141L3 129Z" fill="#cf222e" fill-rule="evenodd"/>
+  <path d="M106 158C120 98 134 190 148 140S164 121 172 152S190 168 197 126V160Z" fill="#0550ae"/>
+  <path d="M108 126L126 122.5L139 131L121 135Z M152 122L166 125L160 137.5L149 133Z" fill="#116329"/>
+  <clipPath id="bowl"><path d="M22 168C-14 170 -10 216 48 199C98 214 100 150 84 168Z"/></clipPath>
+  <g clip-path="url(#bowl)">
+    <path d="M0 172C30 160 4 200 40 180S70 214 98 170V176C80 230 40 190 30 199S8 180 0 186Z" fill="#24292f"/>
+    <path d="M34 160L40 176L47 163L52 178L59 161L61 174L48 172Z" fill="#cf222e"/>
+  </g>
+  <clipPath id="pill"><rect x="104" y="168" width="92" height="28" rx="13"/></clipPath>
+  <g clip-path="url(#pill)" fill="#24292f">
+    <path d="M108 195L111 170L113.5 193.4L117 169.2L119.3 194.1L123 170.6L125.1 195.3L128 171.3L130 194.4L122 182.3Z"/>
+    <path d="M136 170Q149 176.3 137.4 183T141 194Q160 188 148 180.2T160 171.7Z"/>
+    <path d="M166 171C180 171.3 178 194 190 193.2C176 196 180 173 166 173.1Z"/>
+    <circle cx="187.9" cy="176.3" r="4.3"/>
+  </g>
+</svg>

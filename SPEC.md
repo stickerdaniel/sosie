@@ -313,7 +313,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 - Glyph curves: a quadratic or cubic curve is cut at its y extrema, and each part becomes 2 to 64 lines from its top to its bottom, stepped in 16.16 fixed point as in Skia's `SkAnalyticQuadraticEdge` and `SkAnalyticCubicEdge`.
   A line of a quadratic curve that falls 2 device px or more ends on a whole device row.
   In an outline that is not convex, each line starts where the line before it ended after the rounding.
-- Coverage: analytic area coverage with 16 y-subsamples per pixel.
+- Coverage: analytic area coverage with 16 y-subsamples per pixel, except for the shapes of an SVG image.
 - Glyphs: x quantized to 1/4 device px, baseline y rounded to the device pixel.
 - Mask gamma: Skia's preblend with contrast 0.2 and gamma 1.2.
   The table is chosen by the top 3 bits of the luminance `(r*54 + g*183 + b*19) >> 8`.
@@ -630,16 +630,19 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A `pattern` draws its tile once, at the device size rounded up to whole pixels as in Skia, and repeats it with bilinear sampling.
   It inherits its styles from the elements around it, not from the shape that uses it.
   A fill closes each open subpath.
-  The edges of a shape are lines as in `paint/curve.rs`, with each line end on 1/4 device px in y, and a round shape is made of conics, each cut into quadratic curves within 1/4 device px.
-  A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own lines.
+  The coverage of a shape is that of Skia's `SkScan_AAAPath.cpp` in integers, in `paint/walk.rs`: from row to row between the left and the right edge, with one way for a convex shape and one for all others.
+  A round shape is made of conics, each cut into quadratic curves within 1/4 device px.
+  A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own edge.
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.
-  Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out.
-  `shapes_across_the_edge_of_their_svg_are_those_of_chromium` compares `cuts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 500 pixels is more than 8 levels away.
+  The box of a `clipPath` is from its first to its last row and column with coverage, as in Skia's `SkAAClip::trimBounds`.
+  Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out, and the captures in `tests/fixtures/svg/chromium` have one tile.
+  `shapes_across_the_edge_of_their_svg_are_those_of_chromium` compares `cuts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels is more than 8 levels away.
+  `svg_shapes_are_filled_like_those_of_chromium` does the same for `fills.svg`, with slanted, round, crossing and clipped shapes: every pixel is within 4 levels.
   A `rect` without radii that stays upright covers its pixels exactly, with its sides on 1/256 device px, and so does its stroke with a miter limit of at least √2 and without dashes, as in Skia's `antifilldot8` and `AntiFrameRect`.
   Another path that is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes.
-  For any other shape in a larger pixel box or in a `clipPath`, coverage below 8 of 255 is 0 and above 247 is 255.
+  For any other shape in a larger pixel box or in a clip with soft sides, a pixel with coverage from parts of a row has 0 below 8 of 255 and 255 above 247.
   A turn by a multiple of 90° is exact.
-  `svg_shapes_have_the_edges_of_chromium` compares `edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: upright edges are within 2 levels, and at most 1 of 1,000 pixels at round and slanted edges is more than 8 levels away.
+  `svg_shapes_have_the_edges_of_chromium` compares `edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A crispEdges fill covers a device pixel fully when the antialiased coverage reaches half and leaves it empty otherwise.
   `paint-order` puts the stroke of a shape or of letters under their fill when it names `stroke` before `fill`.
   A value with an unknown or a repeated name has no effect.
@@ -724,6 +727,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
 | Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
 | Glyph curves become lines in Skia's steps, from top to bottom | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdge.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 22 glyphs at 14 px within 10 of 255 levels, `●` within 26 |
 | A round corner is a conic, cut into quadratic curves within 1/4 device px. A border of one width is a stroked rounded rect. | source, captured | Skia `5eefbe51`, `src/core/SkGeometry.cpp` (`SkConic::computeQuadPOW2`); Blink `GraphicsContext::FillDRRect`, `platform/graphics/graphics_context.cc`; the `borders-fills` pools of `tests/golden/synthetic/paint` |
+| The coverage of a shape in an SVG image, from row to row between its edges | source, captured | Skia `5eefbe51`, `src/core/SkScan_AAAPath.cpp`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdgeBuilder.cpp`; `fills.svg`, `edges.svg` and `cuts.svg` in `tests/fixtures/svg` |
 | Glyph edge y snapped to 1/4 device px with halves rounded down the page | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.h:52`; `tests/golden/synthetic/rows`: 1,248 of 1,248 first rows |
 | A glyph whose outline is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes. Coverage below 8 of 255 is 0 and above 247 is 255. Other glyphs snap as in the row above. | source, captured | Skia `try_blit_fat_anti_rect` in `src/core/SkScan_AAAPath.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 180 cases of `−`, `-`, `_`, `|`, `l` and `.` within 8 of 255 levels, captured by `tools/oracle/capture-glyph-coverage.sh` |
 | A bold or italic glyph of a regular face: its outline on the grid of 1/64 device px leans by 1/4. The bold stroke runs along it at the CSS size and joins it under the nonzero rule. | source, captured | Skia `useStrokeForFakeBold` in `src/core/SkScalerContext.cpp` and `SkStroke::strokePath` in `src/core/SkStroke.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 11 of 19 glyphs at 14 px within 10 of 255 levels, `►`, `Հ`, `ש`, `ক্ষ`, `ខ្មែ`, `ທີ່`, `கொ` and `あ` within 48 |

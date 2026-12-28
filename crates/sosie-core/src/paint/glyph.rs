@@ -69,13 +69,6 @@ fn cache() -> &'static Mutex<Cache> {
     })
 }
 
-pub(crate) fn stamp(path: &Path, stretch: f32, xq: f32) -> Option<Bitmap> {
-    let path = path
-        .clone()
-        .transform(Transform::from_scale(stretch, 1.0))?;
-    cover(&path, f32::from(subpixel(xq)) / SUBPIXEL)
-}
-
 pub(crate) fn bitmap(
     face: &Face,
     style: Synthetic,
@@ -123,8 +116,10 @@ pub(crate) fn bitmap(
     Some(bmp)
 }
 
-pub(crate) fn outline_path(face: &Face, style: Synthetic, glyph: u32, size: f32) -> Option<Path> {
-    outline(face, style, glyph, size, 1.0)
+pub(crate) fn drawn_or_box(face: &Face, glyph: u32, size: f32) -> Option<Path> {
+    let missing = glyph == 0 && !face.is_embedded();
+    let empty = || missing.then(|| synthetic_notdef(&face.font_ref(), size))?;
+    drawn(face, glyph, size).or_else(empty)
 }
 
 fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
@@ -135,11 +130,11 @@ fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> 
     }
 }
 
-pub(crate) fn flattened(path: &Path) -> Option<Path> {
+fn flattened(path: &Path) -> Option<Path> {
     curve::flatten(path, curve::convex(path))
 }
 
-pub(crate) fn drawn(face: &Face, glyph: u32, size: f32) -> Option<Path> {
+fn drawn(face: &Face, glyph: u32, size: f32) -> Option<Path> {
     let mut raw = Raw::default();
     face.font_ref()
         .outline_glyphs()
@@ -159,15 +154,11 @@ fn contours(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) ->
         path = path.transform(Transform::from_row(1.0, 0.0, -slant, 1.0, 0.0, 0.0))?;
     }
     if width > 0.0 {
-        path = thickened(path, width, size, scale)?;
+        let local = path.transform(Transform::from_scale(1.0 / scale, 1.0 / scale))?;
+        path = embolden(&local, width, (MAX_SIZE * scale / size).min(1.0))?
+            .transform(Transform::from_scale(scale, scale))?;
     }
     Some(path)
-}
-
-pub(crate) fn thickened(path: Path, width: f32, size: f32, scale: f32) -> Option<Path> {
-    let local = path.transform(Transform::from_scale(1.0 / scale, 1.0 / scale))?;
-    embolden(&local, width, (MAX_SIZE * scale / size).min(1.0))?
-        .transform(Transform::from_scale(scale, scale))
 }
 
 fn embolden(path: &Path, width: f32, resolution: f32) -> Option<Path> {
@@ -175,8 +166,12 @@ fn embolden(path: &Path, width: f32, resolution: f32) -> Option<Path> {
         width,
         ..Stroke::default()
     };
+    with_outline(path, &path.stroke(&stroke, resolution)?)
+}
+
+pub(crate) fn with_outline(path: &Path, outline: &Path) -> Option<Path> {
     let mut out = PathBuilder::new();
-    out.push_path(&path.stroke(&stroke, resolution)?);
+    out.push_path(outline);
     out.push_path(&clockwise(path)?);
     out.finish()
 }

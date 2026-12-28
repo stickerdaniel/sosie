@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="300">
+  <linearGradient id="across"><stop stop-color="#e11d48"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+  <linearGradient id="down" x2="0" y2="1"><stop stop-color="#1a7f37"/><stop offset="1" stop-color="#bf3989"/></linearGradient>
+  <linearGradient id="dark"><stop stop-color="#111"/><stop offset=".6" stop-color="#222"/></linearGradient>
+  <linearGradient id="pale"><stop offset=".2" stop-color="#fff"/><stop offset="1" stop-color="#ddd"/></linearGradient>
+  <pattern id="squares" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fa0"/><rect width="3" height="3" fill="#06c"/></pattern>
+  <clipPath id="turned"><text x="8" y="140" font-size="22" transform="rotate(-6 8 140)">Clip a dog</text></clipPath>
+  <path id="arc" d="M136 96C166 56 222 56 252 96" fill="none"/>
+  <text x="8" y="22" font-size="22" fill="url(#down)">wean</text>
+  <text x="70.3" y="22.4" font-size="22">Good <tspan fill="url(#down)">dogs</tspan></text>
+  <text x="180" y="22" font-size="22" fill="url(#dark)">run far</text>
+  <rect y="30" width="130" height="28" fill="#0d1117"/>
+  <text x="8" y="51" font-size="20" fill="url(#pale)">Pale words</text>
+  <text x="138" y="52" font-size="24" font-weight="700" fill="url(#squares)">Squares</text>
+  <text x="8" y="84" font-size="20" transform="rotate(-9 8 84)">Good dogs</text>
+  <text x="112" y="62" font-size="16" transform="rotate(45 112 62)" fill="#8250df">turn</text>
+  <text x="24" y="226" font-size="16" transform="rotate(-90 24 226)" fill="#cf222e">Upright</text>
+  <text font-size="15" fill="#0969da"><textPath href="#arc">Around the arc again</textPath></text>
+  <text x="6" y="104" font-size="18" transform="scale(1.4 1)">Wide dogs</text>
+  <text x="138" y="116" font-size="18" fill="url(#across)" textLength="112" lengthAdjust="spacingAndGlyphs">Longer</text>
+  <rect width="130" height="34" y="112" fill="#57606a" clip-path="url(#turned)"/>
+  <text x="138" y="146" font-size="28" fill="none" stroke="#111">Lines</text>
+  <text x="34" y="178" font-size="30" fill="#ffd33d" stroke="url(#across)" stroke-width="1.5" stroke-linejoin="round">Both</text>
+  <text x="34" y="220" font-size="34" fill="none" stroke="#1a7f37" stroke-width="2" stroke-dasharray="5 3">Dash</text>
+  <text x="8.3" y="291.2" font-size="80" fill="#57606a">li</text>
+  <text x="130.3" y="291.4" font-size="140" fill="#0969da">l</text>
+  <text x="180.4" y="386.2" font-size="300" fill="#9a6700">l</text>
+</svg>

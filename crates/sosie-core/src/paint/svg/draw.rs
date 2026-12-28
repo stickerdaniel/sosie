@@ -573,7 +573,10 @@ impl<'a> Renderer<'a> {
                 None => shape,
             });
         }
-        let filter = filter_ref.and_then(|f| self.filter(f, bbox, ctm));
+        let filter = match filter_ref {
+            Some(f) => self.filter(f, bbox, ctm)?,
+            None => None,
+        };
         let idle = filter_ref.is_some_and(|f| self.keeps_colors(f));
         for (prop, drawn) in [
             ("clip-path", clip_ref.is_some()),

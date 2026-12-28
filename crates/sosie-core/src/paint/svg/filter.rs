@@ -2,22 +2,24 @@ use super::canvas::Canvas;
 use super::draw::{Done, Renderer};
 use super::{noise, style};
 use crate::github::html::NodeId;
+use crate::paint::ImageError;
 use tiny_skia::{Point, Rect, Transform};
 
 pub(super) struct Filter {
-    pub kind: Kind,
+    kind: Kind,
+    linear: bool,
     region: [i64; 4],
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum Kind {
+enum Kind {
     Blur(f32, f32),
     Glow(f32, f32),
     Shake(Shake),
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Shake {
+struct Shake {
     reach: (f32, f32),
     frequency: (f32, f32),
     channels: [usize; 2],
@@ -34,7 +36,40 @@ impl Filter {
 }
 
 impl Renderer<'_> {
-    pub(super) fn filter(&self, id: NodeId, bbox: Option<Rect>, ctm: Transform) -> Option<Filter> {
+    pub(super) fn filter(
+        &mut self,
+        id: NodeId,
+        bbox: Option<Rect>,
+        ctm: Transform,
+    ) -> Result<Option<Filter>, ImageError> {
+        let Some(mut filter) = self.chain(id, bbox, ctm) else {
+            return Ok(None);
+        };
+        let svg = self.svg;
+        for &part in svg.tree.children(id) {
+            if svg.tree.name(part).is_some() {
+                filter.linear &= self.linear(part)?;
+            }
+        }
+        let known = filter.linear || matches!(filter.kind, Kind::Blur(..));
+        Ok(known.then_some(filter))
+    }
+
+    fn linear(&mut self, id: NodeId) -> Result<bool, ImageError> {
+        let mut at = Some(id);
+        while let Some(id) = at {
+            self.budget.spend(self.svg.weight(id))?;
+            let space = self.svg.value(id, "color-interpolation-filters");
+            match space.unwrap_or_default().to_ascii_lowercase().as_str() {
+                "auto" | "srgb" => return Ok(false),
+                "initial" | "linearrgb" => return Ok(true),
+                _ => at = self.svg.tree.parent(id),
+            }
+        }
+        Ok(true)
+    }
+
+    fn chain(&self, id: NodeId, bbox: Option<Rect>, ctm: Transform) -> Option<Filter> {
         let space = match self.attr(id, "primitiveUnits") {
             Some("objectBoundingBox") => {
                 let b = bbox?;
@@ -47,6 +82,7 @@ impl Renderer<'_> {
         let r = self.region(id, "filterUnits", ctm, bbox, 16.0)?;
         Some(Filter {
             kind,
+            linear: true,
             region: [
                 r.left().floor() as i64,
                 r.top().floor() as i64,
@@ -70,10 +106,9 @@ impl Renderer<'_> {
             let result = self.attr(parts[0], "result");
             result.is_some() && self.attr(k, name) == result
         };
-        let plain = [&[id][..], &parts].concat().into_iter().all(|k| {
-            let sub = ["x", "y", "width", "height"].iter();
-            let whole = k == id || sub.clone().all(|name| self.attr(k, name).is_none());
-            whole && self.attr(k, "color-interpolation-filters").is_none()
+        let plain = parts.iter().all(|&k| {
+            let mut sub = ["x", "y", "width", "height"].iter();
+            sub.all(|name| self.attr(k, name).is_none())
         });
         match (&names[..], &parts[..]) {
             (["feGaussianBlur"], &[blur]) if of_source(blur, "in") => {
@@ -135,16 +170,18 @@ impl Renderer<'_> {
     }
 
     pub(super) fn filtered(&mut self, filter: &Filter, layer: &mut Canvas) -> Done {
+        let linear = filter.linear && !matches!(filter.kind, Kind::Shake(_));
+        if linear {
+            self.budget.spend(layer.bytes() / 4)?;
+            layer.each(noise::linear);
+        }
         match filter.kind {
             Kind::Blur(x, y) => layer.blur(x, y, filter.region, self.budget)?,
             Kind::Glow(x, y) => {
-                self.budget.spend(layer.bytes())?;
-                layer.each(noise::linear);
                 let source = layer.copy(self.budget)?;
                 layer.blur(x, y, filter.region, self.budget)?;
                 layer.composite(&source, 255);
                 self.budget.release(source.bytes());
-                layer.each(noise::encoded);
             }
             Kind::Shake(shake) => {
                 let moved = |x: i64, y: i64| {
@@ -161,6 +198,9 @@ impl Renderer<'_> {
                 layer.displace(filter.margin(), self.budget, moved)?;
                 layer.each(|p| noise::encoded(noise::linear(p)));
             }
+        }
+        if linear {
+            layer.each(noise::encoded);
         }
         layer.keep(filter.region);
         Ok(())

@@ -1997,6 +1997,11 @@ fn only_the_two_known_filter_chains_draw_without_a_warning() {
     let shake = format!("{noise}{shift}");
     let glow = format!("{blur}{merge}");
     assert_eq!((elements(&shake), elements(&glow)), (vec![], vec![]));
+    let linear = glow.replace(
+        "stdDeviation",
+        "color-interpolation-filters=\"linearRGB\" stdDeviation",
+    );
+    assert_eq!(elements(&linear), [""; 0]);
     for filter in [
         shake.replace(".05\"", ".05\" seed=\"4\""),
         shake.replace(".05\"", ".05\" numOctaves=\"3\""),
@@ -2007,6 +2012,10 @@ fn only_the_two_known_filter_chains_draw_without_a_warning() {
         shake.replace("scale=", "x=\"4\" scale="),
         shake.replace("scale=", "color-interpolation-filters=\"sRGB\" scale="),
         format!("{shake}{blur}"),
+        glow.replace(
+            "stdDeviation",
+            "color-interpolation-filters=\"sRGB\" stdDeviation",
+        ),
         glow.replace("<feMergeNode in=\"a\"/>", ""),
         glow.replace("stdDeviation", "in=\"SourceAlpha\" stdDeviation"),
     ] {
@@ -2032,6 +2041,45 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
         image(&fonts, svg.as_bytes()).unwrap()
     };
     assert!(draw(r#"filter="url(#f)""#) == draw(""));
+}
+
+#[test]
+fn a_blur_mixes_colors_in_the_space_of_chromium() {
+    let fonts = Fonts::new();
+    let linear = [213, 208, 201, 192, 183, 172, 159, 146, 132, 117, 101, 86];
+    let srgb = [202, 192, 179, 165, 149, 132, 115, 98, 82, 68, 55, 45];
+    let draw = |before: &str, root: &str, filter: &str, part: &str| {
+        let svg = format!(
+            r##"<svg width="200" height="100" {root}>{before}<g><filter id="f" {filter}><feGaussianBlur stdDeviation="5" {part}/></filter></g><rect width="200" height="100" fill="white"/><g filter="url(#f)"><rect x="20" y="20" width="80" height="50" fill="#e11d48"/><rect x="100" y="20" width="80" height="50" fill="#16a34a"/></g></svg>"##
+        );
+        let (w, _, px) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
+        let row: [u8; 12] = std::array::from_fn(|i| px[(45 * w as usize + 94 + i) * 4]);
+        row
+    };
+    let attr = |value: &str| format!(r#"color-interpolation-filters="{value}""#);
+    let style = |value: &str| format!(r#"style="color-interpolation-filters: {value}""#);
+    let rule = "<style>feGaussianBlur{color-interpolation-filters:sRGB}</style>";
+    let (s, l) = (attr("sRGB"), attr("linearRGB"));
+    for (before, root, filter, part, want) in [
+        ("", "", "", "", linear),
+        ("", "", &*s, "", srgb),
+        ("", "", "", &*s, srgb),
+        ("", &*s, "", "", srgb),
+        ("", "", &*s, &*l, linear),
+        ("", "", &*s, &*attr("inherit"), srgb),
+        ("", "", &*s, &*attr("rgb"), srgb),
+        ("", "", "", &*attr("SRGB"), srgb),
+        ("", "", "", &*attr("auto"), srgb),
+        ("", "", &*s, &*style("initial"), linear),
+        ("", "", &*l, &*style("sRGB"), srgb),
+        (rule, "", "", &*l, srgb),
+    ] {
+        assert_eq!(
+            draw(before, root, filter, part),
+            want,
+            "{before} {root} {filter} {part}"
+        );
+    }
 }
 
 #[test]

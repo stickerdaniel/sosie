@@ -310,7 +310,7 @@ impl Style {
     }
 }
 
-const PROPERTIES: [&str; 56] = [
+const PROPERTIES: [&str; 57] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -327,6 +327,7 @@ const PROPERTIES: [&str; 56] = [
     "clip-path",
     "clip-rule",
     "color",
+    "color-interpolation-filters",
     "cx",
     "cy",
     "display",

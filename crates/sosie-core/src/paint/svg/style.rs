@@ -1,4 +1,5 @@
 use super::color::{self, Read};
+use super::font::{self, Font};
 use super::selector::Selector;
 use super::transform::{self, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
@@ -8,6 +9,7 @@ use crate::fonts::FamilyList;
 use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::LazyLock;
 use tiny_skia::{FillRule, LineCap, LineJoin};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -259,11 +261,9 @@ impl Style {
                     100
                 }
             }
-            Some(v) => v
-                .parse::<u16>()
-                .ok()
-                .filter(|w| (1..=1000).contains(w))
-                .unwrap_or(s.weight),
+            Some(v) => number(v)
+                .filter(|w| (1.0..=1000.0).contains(w))
+                .map_or(s.weight, |w| w as u16),
             None => s.weight,
         };
         s.italic = match value("font-style") {
@@ -446,12 +446,24 @@ pub(super) fn presentation(name: &str) -> Option<u8> {
     property(name).filter(|_| read)
 }
 
-pub(super) fn longhands(slot: u8) -> Range<u8> {
-    let start = slot + 1;
-    let after = PROPERTIES.iter().skip(start.into());
-    let own = after.take_while(|p| p.starts_with("animation-")).count();
-    let short = PROPERTIES.get(usize::from(slot)) == Some(&"animation");
-    start..start + if short { own as u8 } else { 0 }
+static LONGHANDS: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| {
+    let slots = 0..SLOTS as u8;
+    let parts = |short: &str| {
+        let part = |k: &u8| name(*k).strip_prefix(short);
+        let parts = slots
+            .clone()
+            .filter(|k| part(k).is_some_and(|rest| rest.starts_with('-')));
+        parts.collect()
+    };
+    let own = slots.clone().map(|slot| match name(slot) {
+        short @ ("animation" | "font") => parts(short),
+        _ => Vec::new(),
+    });
+    own.collect()
+});
+
+pub(super) fn longhands(slot: u8) -> &'static [u8] {
+    &LONGHANDS[usize::from(slot)]
 }
 
 pub(super) fn unread(slot: u8) -> Option<&'static unread::Unread> {
@@ -485,14 +497,18 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
             ("color" | "fill" | "stop-color", "initial") => "black",
             _ => value,
         };
-        let support = support(name(k), value, origin);
+        let open = vars::has(value);
+        let support = match name(k) {
+            "font" if !open && font::read(value).is_none() => Support::Invalid,
+            name => support(name, value, origin),
+        };
         if support != Support::Invalid && !longhands(k).is_empty() {
             let later = out.split_off(start).into_iter();
             out.extend(later.filter(|d| !longhands(k).contains(&d.prop)));
         }
         let decl = Decl {
             missing: support == Support::Missing,
-            open: vars::has(value),
+            open,
             ..Decl::new(k, value.to_string())
         };
         match out[start..].iter_mut().find(|d| d.prop == k) {
@@ -504,12 +520,38 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
     }
 }
 
+pub(super) fn font_parts(font: usize, out: &mut Vec<Decl>) -> Range<usize> {
+    let start = out.len();
+    let value = std::mem::take(&mut out[font].value);
+    if let Some(Font::Parts(parts)) = font::read(&value) {
+        out.extend(
+            parts.into_iter().filter_map(|(name, value)| {
+                property(name).map(|k| Decl::new(k, value.to_string()))
+            }),
+        );
+    } else {
+        out[font].value = value;
+    }
+    start..out.len()
+}
+
+pub(super) fn unset(slot: u8, out: &mut Vec<Decl>) {
+    match name(slot) {
+        "font" => declaration(slot, "unset", Origin::Attribute, out),
+        _ => out.push(Decl::new(slot, "unset".to_string())),
+    }
+}
+
 pub(super) fn declaration(slot: u8, value: &str, origin: Origin, out: &mut Vec<Decl>) {
+    let start = out.len();
     let name = match name(slot) {
         "background-color" => "background",
         name => name,
     };
     declarations(&format!("{name}:{value}"), origin, out);
+    if name == "font" && out.len() > start {
+        font_parts(start, out);
+    }
 }
 
 fn background(value: &str) -> (&'static str, &str) {

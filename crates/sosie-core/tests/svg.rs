@@ -782,7 +782,9 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<image width="20" height="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
         (r#"<text y="15" word-spacing="2">word</text>"#.to_string(), vec!["svg[word-spacing]"]),
         (format!(r#"<g style="letter-spacing: .1rem">{word}</g>"#), vec!["svg[letter-spacing]"]),
-        (format!(r#"<style>text{{font: italic 9px serif}}</style>{word}"#), vec!["svg[font]"]),
+        (format!(r#"<style>text{{font: italic 9px serif}}</style>{word}"#), vec![]),
+        (format!(r#"<style>text{{font: caption}}</style>{word}"#), vec!["svg[font]"]),
+        (format!(r#"<style>text{{font: small-caps 1rem serif}}</style>{word}"#), vec!["svg[font-size]", "svg[font-variant]"]),
         ("<text y=\"15\">\u{1f600}</text>".to_string(), vec![]),
         ("<text y=\"15\" font-size=\"5000\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
         ("<text y=\"15\" font-size=\"5000\" fill=\"none\">\u{1f600}</text>".to_string(), vec![]),
@@ -2178,6 +2180,183 @@ fn the_parts_of_a_selector_add_up_to_its_strength() {
         ".b{fill:#080}svg>g>rect{fill:red}",
     ] {
         assert_eq!(fill(css), green, "{css}");
+    }
+}
+
+#[test]
+fn the_short_form_font_has_the_parts_of_chromium() {
+    let fonts = all_fonts();
+    let draw = |css: &str| {
+        let svg = format!(
+            r#"<svg width="160" height="40"><style>text{{{css}}}</style><g font-family="sans-serif" font-size="14" font-style="italic" font-weight="600"><text y="30">Rag 14</text></g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap().2
+    };
+    for (font, [style, weight, size, family]) in [
+        ("700 24px monospace", ["normal", "700", "24px", "monospace"]),
+        ("italic 9px serif", ["italic", "400", "9px", "serif"]),
+        (
+            "28px Georgia, 'Times New Roman', serif",
+            [
+                "normal",
+                "400",
+                "28px",
+                "Georgia, \"Times New Roman\", serif",
+            ],
+        ),
+        ("12px/1.5 monospace", ["normal", "400", "12px", "monospace"]),
+        ("12px / 2 monospace", ["normal", "400", "12px", "monospace"]),
+        (
+            "12px/20px monospace",
+            ["normal", "400", "12px", "monospace"],
+        ),
+        (
+            "normal normal normal normal 20px monospace",
+            ["normal", "400", "20px", "monospace"],
+        ),
+        (
+            "italic bold 20px monospace",
+            ["italic", "700", "20px", "monospace"],
+        ),
+        (
+            "bold italic 20px sans-serif",
+            ["italic", "700", "20px", "sans-serif"],
+        ),
+        (
+            "oblique 10deg 20px sans-serif",
+            ["italic", "400", "20px", "sans-serif"],
+        ),
+        ("650 20px monospace", ["normal", "650", "20px", "monospace"]),
+        (
+            "400.5 20px sans-serif",
+            ["normal", "400", "20px", "sans-serif"],
+        ),
+        (
+            "bolder 20px monospace",
+            ["normal", "900", "20px", "monospace"],
+        ),
+        (
+            "BOLD 20PX MONOSPACE",
+            ["normal", "700", "20px", "monospace"],
+        ),
+        ("0 monospace", ["normal", "400", "0px", "monospace"]),
+        ("2em monospace", ["normal", "400", "28px", "monospace"]),
+        ("200% monospace", ["normal", "400", "28px", "monospace"]),
+        ("x-large monospace", ["normal", "400", "20px", "monospace"]),
+        (
+            "smaller monospace",
+            ["normal", "400", "11.6667px", "monospace"],
+        ),
+        ("medium monospace", ["normal", "400", "13px", "monospace"]),
+        (
+            "16pt monospace",
+            ["normal", "400", "21.3333px", "monospace"],
+        ),
+        (
+            "20px\"Liberation Mono\"",
+            ["normal", "400", "20px", "\"Liberation Mono\""],
+        ),
+        (
+            "20px 'a, b', monospace",
+            ["normal", "400", "20px", "\"a, b\", monospace"],
+        ),
+        (
+            "20px --x, monospace",
+            ["normal", "400", "20px", "\"--x\", monospace"],
+        ),
+        ("initial", ["normal", "400", "16px", "\"Times New Roman\""]),
+        ("unset", ["italic", "600", "14px", "sans-serif"]),
+    ] {
+        let parts = format!(
+            "font-style:{style};font-weight:{weight};font-size:{size};font-family:{family}"
+        );
+        assert!(draw(&format!("font:{font}")) == draw(&parts), "{font}");
+    }
+    let none = draw("");
+    for invalid in [
+        "12px/ monospace",
+        "12px/-1 monospace",
+        "normal normal normal normal normal 20px monospace",
+        "bold bold 20px monospace",
+        "italic 10deg 20px sans-serif",
+        "50% 20px sans-serif",
+        "0 20px monospace",
+        "1001 20px monospace",
+        "20 monospace",
+        "bold 20 monospace",
+        "20px",
+        "monospace",
+        "-20px monospace",
+        "5furlongs monospace",
+        "20px 3D, monospace",
+        "20px monospace,",
+        "20px , monospace",
+        "20px monospace serif",
+        "20px inherit, monospace",
+        "inherit 20px monospace",
+        "none",
+        "20px monospace bold",
+    ] {
+        assert!(draw(&format!("font:{invalid}")) == none, "{invalid}");
+    }
+}
+
+#[test]
+fn the_short_form_font_is_in_the_cascade_like_its_parts() {
+    let fonts = all_fonts();
+    let draw = |rule: &str, attributes: &str| {
+        let svg = format!(
+            r#"<svg width="160" height="40"><style>text{{{rule}}}</style><g font-family="sans-serif" font-size="14"><text y="16" {attributes}>Rag 14</text><text y="36" {attributes}>Rag 14</text></g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap().2
+    };
+    let mono = |size: u32| draw(&format!("font-family:monospace;font-size:{size}px"), "");
+    let (small, large) = (mono(12), mono(20));
+    for (rule, attributes, want) in [
+        ("font:20px monospace;font-size:12px", "", &small),
+        (
+            "font-size:12px;font-weight:bold;font:20px monospace",
+            "",
+            &large,
+        ),
+        ("font:italic 12px serif;font:20px monospace", "", &large),
+        ("font:20px monospace;font:italic", "", &large),
+        (
+            "font:20px monospace",
+            "font-size='12' font-weight='bold'",
+            &large,
+        ),
+        ("font:20px monospace", "style='font-size:12px'", &small),
+        (
+            "font-size:12px;font-style:italic",
+            "style='font:20px monospace'",
+            &large,
+        ),
+        (
+            "--f:20px monospace;font:var(--f)",
+            "font-weight='bold'",
+            &large,
+        ),
+        (
+            "--f:20px monospace;font:var(--f);font-size:12px",
+            "",
+            &small,
+        ),
+        (
+            "--f:20px monospace;font-size:12px;font:var(--f)",
+            "",
+            &large,
+        ),
+        ("--f:20px;font-weight:bold;font:var(--f)", "", &draw("", "")),
+        (
+            "--f:20px monospace;font:var(--f)",
+            "font-size='var(--s,12px)'",
+            &large,
+        ),
+        ("font-variant:small-caps;font:20px monospace", "", &large),
+        ("", "font='20px monospace'", &draw("", "")),
+    ] {
+        assert!(draw(rule, attributes) == *want, "{rule} {attributes}");
     }
 }
 

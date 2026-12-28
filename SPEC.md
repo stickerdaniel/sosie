@@ -600,6 +600,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
   A selector has a type, classes, an id and `:root`, or several of these with a space, `>`, `+` or `~` between them.
   `a_selector_with_several_parts_has_the_elements_of_chromium` checks 28 selectors.
+  `font` in a rule or a `style` sets `font-style`, `font-weight`, `font-size` and `font-family` and resets the other font properties, and a later one of them wins.
+  `the_short_form_font_has_the_parts_of_chromium` checks 26 valid values and 22 without an effect.
+  A system font such as `caption` adds `svg[font]`.
   `var()` in a rule, a `style`, a presentation attribute or a keyframe has the value of the custom property at that element, else its fallback.
   A custom property in a cycle has no value, and a declaration with a `var()` without a value leaves the inherited or the initial value.
   The tests in `vars.rs` check 32 values of Chromium 141.

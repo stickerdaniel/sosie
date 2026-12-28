@@ -2,6 +2,7 @@ mod canvas;
 mod color;
 mod draw;
 mod filter;
+mod font;
 mod foreign;
 mod hair;
 mod moment;
@@ -29,6 +30,7 @@ use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
 use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
 use std::collections::{BTreeSet, HashMap};
+use std::ops::Range;
 use std::rc::Rc;
 use tiny_skia::Transform;
 
@@ -246,6 +248,8 @@ impl Svg {
         let mut missing = BTreeSet::new();
         let vars = vars::Vars::new();
         let mut scopes: HashMap<NodeId, Rc<vars::Scope>> = HashMap::new();
+        let font = style::property("font").unwrap_or_default();
+        let mut font_parts = HashMap::new();
         for &id in &order {
             let tag = tree.name(id).unwrap_or_default();
             let element = Element {
@@ -288,10 +292,10 @@ impl Svg {
                 continue;
             }
             let mut slots = [u32::MAX; style::SLOTS];
-            let mut take = |range: std::ops::Range<usize>, decls: &[style::Decl]| {
+            let mut take = |range: Range<usize>, decls: &[style::Decl]| {
                 for i in range {
                     let prop = decls[i].prop;
-                    for longhand in style::longhands(prop) {
+                    for &longhand in style::longhands(prop) {
                         slots[longhand as usize] = u32::MAX;
                     }
                     slots[prop as usize] = i as u32;
@@ -310,7 +314,16 @@ impl Svg {
                 slots[prop as usize] = decls.len() as u32;
                 decls.push(style::Decl::new(prop, value));
             }
-            for prop in 0..style::SLOTS as u8 {
+            let place = |slots: &mut [u32], prop, range: Range<usize>, decls: &[style::Decl]| {
+                for i in range {
+                    let slot = &mut slots[decls[i].prop as usize];
+                    let later = style::longhands(prop).contains(&decls[i].prop);
+                    if !later || *slot == u32::MAX {
+                        *slot = i as u32;
+                    }
+                }
+            };
+            for prop in std::iter::once(font).chain(0..style::SLOTS as u8) {
                 let slot = slots[prop as usize];
                 let own = decls.get(slot as usize).map(|d| (d.open, d.value.as_str()));
                 let value = match own {
@@ -319,6 +332,13 @@ impl Svg {
                         Some((_, value)) => value,
                         None => continue,
                     },
+                    Some(_) if prop == font => {
+                        let parts = font_parts
+                            .entry(slot)
+                            .or_insert_with(|| style::font_parts(slot as usize, &mut decls));
+                        place(&mut slots, prop, parts.clone(), &decls);
+                        continue;
+                    }
                     _ => continue,
                 };
                 let value = vars.text(value, scope.as_ref());
@@ -337,11 +357,9 @@ impl Svg {
                     style::declaration(prop, value, origin, &mut decls);
                 }
                 if decls.len() == start {
-                    decls.push(style::Decl::new(prop, "unset".to_string()));
+                    style::unset(prop, &mut decls);
                 }
-                for (i, decl) in decls.iter().enumerate().skip(start) {
-                    slots[decl.prop as usize] = i as u32;
-                }
+                place(&mut slots, prop, start..decls.len(), &decls);
             }
             let has = |slots: &[u32; style::SLOTS], prop: &str| {
                 style::property(prop).is_some_and(|k| slots[k as usize] != u32::MAX)

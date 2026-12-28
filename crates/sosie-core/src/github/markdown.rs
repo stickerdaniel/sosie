@@ -747,7 +747,9 @@ enum Natural {
 impl Natural {
     fn intrinsic(self) -> Intrinsic {
         match self {
-            Natural::Raster(MediaInfo { size: (w, h), .. }) => Intrinsic {
+            Natural::Raster(MediaInfo {
+                natural: (w, h), ..
+            }) => Intrinsic {
                 width: Some(w as f32),
                 height: Some(h as f32),
                 ratio: Some((f64::from(w), f64::from(h))),

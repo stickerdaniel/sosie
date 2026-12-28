@@ -74,8 +74,11 @@ impl Place {
     ) -> Option<Place> {
         let rect = |[x, y, w, h]: [f32; 4]| Rect::from_xywh(x, y, w, h);
         let turn = info.turn;
-        let upright = (info.size.0 as f32, info.size.1 as f32);
-        let (from, onto) = fit(align, upright, frame);
+        let float = |(w, h): (u32, u32)| (w as f32, h as f32);
+        let (upright, natural) = (float(info.size), float(info.natural));
+        let ([x, y, w, h], onto) = fit(align, natural, frame);
+        let (across, down) = (upright.0 / natural.0, upright.1 / natural.1);
+        let from = [x * across, y * down, w * across, h * down];
         let (from, size) = (turn.stored(from, upright), turn.size(info.size));
         let (whole, onto) = (rect(from)?, rect(onto)?);
         let (ctm, frame) = if turn == Turn::default() {

@@ -960,7 +960,7 @@ impl<'a> Renderer<'a> {
                 path::poly(&[v("x1", 0), v("y1", 1), v("x2", 0), v("y2", 1)], false)
             }
             "polyline" | "polygon" => {
-                path::poly(&style::numbers(self.attr(id, "points")?)?, tag == "polygon")
+                path::poly(&path::points(self.attr(id, "points")?), tag == "polygon")
             }
             "path" => path::parse(self.attr(id, "d")?),
             _ => None,

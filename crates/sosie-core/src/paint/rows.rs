@@ -1,4 +1,4 @@
-use super::images::{Bitmap, ImageError};
+use super::images::{Bitmap, ImageError, Part};
 use super::sampler::Tap;
 
 const CHANNELS: usize = 4;
@@ -33,6 +33,38 @@ impl Rows for Whole<'_> {
         if let Some(row) = self.rows.next() {
             out.copy_from_slice(row);
         }
+        Ok(())
+    }
+}
+
+pub(super) struct Cut<R> {
+    from: R,
+    part: Part,
+    row: Vec<u8>,
+    above: u32,
+}
+
+impl<R: Rows> Cut<R> {
+    pub fn new(from: R, part: Part) -> Cut<R> {
+        Cut {
+            row: vec![0; from.size().0 as usize * CHANNELS],
+            from,
+            above: part.top,
+            part,
+        }
+    }
+}
+
+impl<R: Rows> Rows for Cut<R> {
+    fn size(&self) -> (u32, u32) {
+        self.part.size()
+    }
+
+    fn next(&mut self, out: &mut [u8]) -> Result<(), ImageError> {
+        for _ in 0..=std::mem::take(&mut self.above) {
+            self.from.next(&mut self.row)?;
+        }
+        out.copy_from_slice(&self.row[self.part.left as usize * CHANNELS..][..out.len()]);
         Ok(())
     }
 }

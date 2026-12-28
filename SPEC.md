@@ -374,7 +374,7 @@ A `gAMA` within 5 % of 1/2.2 without `cHRM` counts as sRGB, as in Chromium.
 A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not applied and adds `unsupported-element` with `img[color-profile]`.
 A GIF's profile has no effect in Chromium either.
 An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
-Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, its layer and blur work, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, 128 units for each part in the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
+Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, the area of a turned image or an image in a pattern once more, its layer and blur work, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, 128 units for each part in the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
 The limits of a page body for elements, texts and comments and for copies of open tags hold for an SVG too.
@@ -628,6 +628,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The same holds for a valid color sosie cannot read, and it adds `unsupported-element` with `svg[fill]`, `svg[stroke]`, `svg[stop-color]` or `svg[color]`, as `a_color_sosie_cannot_read_adds_a_warning` checks.
   `svg_colors_match_chromium` keeps every channel of 218 swatches and 6 gradients within 6 levels of Chromium.
   A `pattern` draws its tile once, at the device size rounded up to whole pixels as in Skia, and repeats it with bilinear sampling.
+  A raster `image` is the level of Chromium's `cc::MipMapUtil` that still covers its device size, with Skia's bilinear samples: weights in sixteenths, or in 1/65536 for a turned image.
+  The level is that of the part `slice` leaves, and the edges of the image have the coverage of a `rect`.
+  In a `pattern` the image is a mix of Skia's two mip levels around log2(√(w × h / (W × H))) - 0.5, where W × H is the device size of the w × h image, and a part that `slice` leaves has no mip level.
+  `raster_images_in_an_svg_are_those_of_chromium` keeps every channel within 2 levels of Chromium.
   It inherits its styles from the elements around it, not from the shape that uses it.
   A fill closes each open subpath.
   The coverage of a shape is that of Skia's `SkScan_AAAPath.cpp` in integers, in `paint/walk.rs`: from row to row between the left and the right edge, with one way for a convex shape and one for all others.
@@ -695,7 +699,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `svg_letters_are_those_of_chromium` compares `letters.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 2,000 pixels is more than 8 levels away.
   An emoji in text keeps its colors: a fill and a stroke draw it once each, with the alpha of their paint.
   In a `clipPath`, the alpha of the emoji is the shape.
-  Under a turn, a skew, a mirror or on a path, each device pixel takes its color from the place in the bitmap that its center maps to, with the bitmap level and the mix of an upright emoji.
+  Under a turn, a skew, a mirror or on a path, each device pixel takes its color from the place in the bitmap that its center maps to, with the bitmap level of an upright emoji.
+  The weights of the mix are sixteenths, or 1/65536 for a turned or skewed emoji.
   The matrix of an emoji at its size in device px rounds to 1/1024, as in Skia's `sk_relax`.
   On a path, the left end and the top of each part are cut to 1/64 px before the turn, as in Blink.
   The family list resolves as for HTML, so Shields' `Verdana,Geneva,DejaVu Sans,sans-serif` gives Noto Sans, the face Chromium picks in the reference container.
@@ -715,7 +720,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Trigonometry goes through `libm`, and tiny-skia's path code builds with `no-std-float`, so the Determinism set holds an SVG render.
   `svg_images_draw_like_chromium` renders 22 SVGs of `tests/fixtures/svg` in a Markdown body at dpr 1 and 2 in light and dark and compares each box with Chromium's capture in `tests/fixtures/svg/chromium`, taken by `tools/oracle/capture-svg-images.sh`: each of the 88 captures has a mean absolute RGB difference of at most 0.6 levels.
   At most 0.3 % of its pixels differ by more than 32 levels in any channel.
-  `emoji_in_svg_text_are_where_chromium_has_them` compares `emoji.svg` in the same folder in the same way: upright emoji are within 2 levels of Chromium's, the others within 18.
+  `emoji_in_svg_text_are_those_of_chromium` compares `emoji.svg` in the same folder in the same way and keeps every channel within 1 level.
 - `page_y` is the fractional page y of the surface's top in CSS px.
   Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body.
   A standalone render uses 0.

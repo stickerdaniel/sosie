@@ -4,6 +4,7 @@ use crate::limits::LimitError;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
 use std::cell::OnceCell;
+use std::ops::Range;
 use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect, Transform};
 
 const BLOCK: u32 = 16;
@@ -133,6 +134,10 @@ impl Clip {
 pub(super) trait Source {
     fn at(&self, x: f32, y: f32) -> [f32; 4];
 
+    fn over(&self, dst: &mut [u8; 4], x: f32, y: f32, c: u32) {
+        over_float(dst, self.at(x, y), c);
+    }
+
     fn solid(&self) -> Option<[u8; 4]> {
         None
     }
@@ -150,11 +155,23 @@ impl Source for Solid {
     }
 }
 
-fn over_float(dst: &mut [u8], s: [f32; 4], c: u32) {
+fn over_float(dst: &mut [u8; 4], s: [f32; 4], c: u32) {
     let k = c as f32 / 255.0;
     let inv = 1.0 - s[3] * k / 255.0;
     for (d, sk) in dst.iter_mut().zip(s) {
         *d = (sk * k + *d as f32 * inv + 0.5).clamp(0.0, 255.0) as u8;
+    }
+}
+
+pub(super) fn over_texel(dst: &mut [u8; 4], s: [u8; 4], c: u32) {
+    let (share, a) = (c + 1, u32::from(s[3]));
+    let hidden = 0xffff - a * share;
+    let left = match c {
+        255 => 256 - a,
+        _ => (hidden + (hidden >> 8)) >> 8,
+    };
+    for (d, s) in dst.iter_mut().zip(s) {
+        *d = ((u32::from(s) * share + u32::from(*d) * left) >> 8).min(255) as u8;
     }
 }
 
@@ -171,16 +188,17 @@ fn scaled(p: u64, by: u64) -> u64 {
     ((p + (p >> 8 & LANES)) >> 8) & LANES
 }
 
-fn over(dst: &mut [u8], s: u64, c: u32) {
+fn over(dst: &mut [u8; 4], s: u64, c: u32) {
     let s = scaled(s, u64::from(c));
-    let below = lanes([dst[0], dst[1], dst[2], dst[3]]);
+    let below = lanes(*dst);
     let sum = s + scaled(below, 255 - (s >> 48));
     let sum = sum - (sum >> 8 & 0x0001_0001_0001_0001);
     let sum = (sum | sum >> 8) & 0x0000_ffff_0000_ffff;
-    dst.copy_from_slice(&((sum | sum >> 16) as u32).to_le_bytes());
+    *dst = ((sum | sum >> 16) as u32).to_le_bytes();
 }
 
 pub(super) type Cover = (Region, Vec<u8>);
+pub(super) type Pixels = (Range<u32>, Range<u32>);
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct Region {
@@ -280,8 +298,7 @@ impl Canvas {
     ) -> Result<Option<Cover>, ImageError> {
         budget.spend(path.len() as u64)?;
         let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
-        let [left, top, right, bottom] = walk::round_out(path);
-        let r = Region::within(left, top, right, bottom).shared(&within);
+        let r = self.reach(path).shared(&within);
         if r.area() == 0 {
             return Ok(None);
         }
@@ -440,10 +457,10 @@ impl Canvas {
             return;
         }
         let i = (y * i64::from(self.w) + x) as usize;
-        let dst = &mut self.px[i * 4..i * 4 + 4];
+        let dst = &mut self.px.as_chunks_mut::<4>().0[i];
         match solid {
             Some(s) => over(dst, s, c),
-            None => over_float(dst, src.at(x as f32 + 0.5, y as f32 + 0.5), c),
+            None => src.over(dst, x as f32 + 0.5, y as f32 + 0.5, c),
         }
     }
 
@@ -499,15 +516,7 @@ impl Canvas {
                 if s[3] == 0 || c == 0 {
                     continue;
                 }
-                let (share, a) = (c + 1, u32::from(s[3]));
-                let hidden = 0xffff - a * share;
-                let left = match c {
-                    255 => 256 - a,
-                    _ => (hidden + (hidden >> 8)) >> 8,
-                };
-                for (d, s) in d.iter_mut().zip(s) {
-                    *d = ((u32::from(*s) * share + u32::from(*d) * left) >> 8).min(255) as u8;
-                }
+                over_texel(d, *s, c);
             }
         }
     }
@@ -524,6 +533,17 @@ impl Canvas {
                 over(d, lanes(*s), alpha);
             }
         }
+    }
+
+    pub fn pixels(&self, frame: &Frame) -> Pixels {
+        let r = self.whole().shared(&frame.region());
+        let (left, top) = (r.left as u32, r.top as u32);
+        (left..left + r.w, top..top + r.h)
+    }
+
+    pub fn reach(&self, path: &Path) -> Region {
+        let [left, top, right, bottom] = walk::round_out(path);
+        Region::within(left, top, right, bottom).shared(&self.whole())
     }
 
     pub fn whole(&self) -> Region {

@@ -477,8 +477,10 @@ impl Renderer<'_> {
         let axis = |from: f32, length: f32, texels: u32| {
             sampler::Axis::new(from, length / texels as f32, texels, texels)
         };
-        let across = axis(dev.x - r.left, dev.w, bitmap.width).across(r.w);
-        let down = axis(dev.y - r.top, dev.h, bitmap.height).down(r.h);
+        let across = axis(dev.x - r.left, dev.w, bitmap.width);
+        let across = across.across(across.inside(r.w));
+        let down = axis(dev.y - r.top, dev.h, bitmap.height);
+        let down = down.down(down.inside(r.h));
         let (xs, ys) = self.clip.visible(r.left as i64, r.w, r.top as i64, r.h);
         for ty in down.iter().filter(|t| ys.contains(&i64::from(t.pixel))) {
             for tx in across.iter().filter(|t| xs.contains(&i64::from(t.pixel))) {

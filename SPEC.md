@@ -652,7 +652,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   It mixes colors in linear RGB, or in sRGB where `color-interpolation-filters` is `sRGB` or `auto`, and is then within 1 level of Chromium.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.
-  Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each character after the first moves by its index times the length difference over the character count minus 1, before the anchor applies.
+  Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each letter after the first moves by its index times the length difference over the letter count minus 1, before the anchor applies.
+  A ligature, a letter with its accents and an emoji of several code points are one letter each, and the text of each element starts a new one, also inside a ligature.
+  For the anchor, the characters inside such a letter are one gap after its start.
+  `letters_of_a_text_with_a_length_are_where_chromium_has_them` compares `lengths.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 4,000 pixels is more than 8 levels away.
   With `lengthAdjust="spacingAndGlyphs"`, the letters and gaps of the text scale to its `textLength`, and text with a second `x` or `y` gives the warning.
   Chromium lays text out at its size on the page: the scale is the root of half the sum of the squares of the four factors in the matrix from the text to the CSS px of the `img`, and 1 for `text-rendering="geometricPrecision"`.
   A part of a text starts at each text node and at each `x`, `y`, `dx` or `dy`, and with `textLength` and `lengthAdjust="spacing"` at each letter.

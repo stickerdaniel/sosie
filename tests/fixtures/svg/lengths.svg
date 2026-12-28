@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="194" font-size="13">
+  <text x="6" y="16" textLength="80">first workflow</text>
+  <text x="190" text-anchor="end" y="16" textLength="88">office first</text>
+  <text x="6" y="35" textLength="80">Ae&#x301;Bx&#x323;&#x301;</text>
+  <text x="102 130 150" y="35" textLength="88">office first</text>
+  <text x="6" y="54" textLength="80">A❤️B</text>
+  <text x="102" dx="0 3 0 5 0 7" y="54" textLength="88">office first</text>
+  <text x="6" y="73" textLength="80">A👨‍👩‍👧B🇩🇪</text>
+  <text x="102" y="73" textLength="88">of <tspan x="150">first flow</tspan></text>
+  <text x="6" y="92" textLength="80">A1️⃣B👍🏽C</text>
+  <text x="102" letter-spacing="1" y="92" textLength="88">first flow</text>
+  <text x="6" y="111" textLength="80">ที่นี่</text>
+  <text x="102" y="111" textLength="88">fi</text>
+  <text x="6" y="130" textLength="80">of<tspan fill="#cf222e">fi</tspan>ce</text>
+  <text x="102" lengthAdjust="spacingAndGlyphs" y="130" textLength="88">first</text>
+  <text x="6" y="149" textLength="80">f<tspan fill="#cf222e">i</tspan>t</text>
+  <text x="102" y="149" textLength="88">क्षत्रिय</text>
+  <text x="6" y="168" textLength="80">fit A&#x301;</text>
+  <text x="190" text-anchor="end" y="168" textLength="88">of x&#x323;&#x301;</text>
+  <text x="370" y="1860" font-size="110" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" text-anchor="middle" transform="scale(.1)" textLength="530">Cloud版本</text>
+</svg>

@@ -228,6 +228,14 @@ fn svg_letters_are_those_of_chromium() {
 }
 
 #[test]
+fn letters_of_a_text_with_a_length_are_where_chromium_has_them() {
+    off_from_chromium("lengths", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 8).count();
+        assert!(far * 4000 <= off.len(), "{name}: {far} px over 8 levels");
+    });
+}
+
+#[test]
 fn text_that_chromium_draws_the_same_has_the_same_pixels() {
     let fonts = all_fonts();
     let draw = |body: &str| {

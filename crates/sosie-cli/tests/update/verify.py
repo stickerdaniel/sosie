@@ -140,6 +140,13 @@ def windows_owners(*paths, prepare=False):
     return owned
 
 
+def assert_unused(folder):
+    import _winapi
+    share_nothing, backup_semantics = 0, 0x02000000
+    _winapi.CloseHandle(_winapi.CreateFile(str(folder), _winapi.GENERIC_READ, share_nothing, 0, _winapi.OPEN_EXISTING,
+                                           backup_semantics, 0))
+
+
 def install(location=reserved, version=old, binary=previous):
     global exe, cache
     folder = root / location
@@ -437,13 +444,17 @@ with tempfile.TemporaryDirectory(dir=scratch, prefix="update with spaces and o'q
         rejected(2, [])
         assert other.read_bytes() == b"untouched" and other.samefile(lock)
         lock.unlink()
-        folder = exe.parent
-        saved = root / "real"
-        folder.rename(saved)
-        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", folder, saved], check=True)
+        assert_unused(exe.parent)
+        install("real")
+        env["SOSIE_TEST_ROOT"] = str(root / "redirected")
+        folder = root / "redirected" / default
+        folder.parent.mkdir(parents=True)
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", folder, exe.parent], check=True)
+        exe, cache = folder / exe.name, folder / cache.name
         rejected(2, [])
         folder.rmdir()
-        saved.rename(folder)
+        env["SOSIE_TEST_ROOT"] = str(root)
+        install(default)
     else:
         for field in (exe, cache):
             saved = field.with_suffix(".saved")

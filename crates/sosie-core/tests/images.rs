@@ -1041,12 +1041,17 @@ fn oriented(value: u32) -> Vec<u8> {
 }
 
 fn shown(fonts: &Fonts, attributes: &str, bytes: Vec<u8>) -> (Rendered, Rect) {
+    first_of(1, fonts, attributes, bytes)
+}
+
+fn first_of(count: usize, fonts: &Fonts, attributes: &str, bytes: Vec<u8>) -> (Rendered, Rect) {
     let url = "https://raw.githubusercontent.com/a/b/c/photo";
     let opts = Options {
         media: Media::new([(url.to_string(), Fetched::Loaded(bytes.into()))]),
         ..Options::new(454.0, Theme::Light)
     };
-    let html = format!(r#"<p><img src="{url}" {attributes} alt="" style="max-width: 100%;"></p>"#);
+    let photo = format!(r#"<img src="{url}" {attributes} alt="" style="max-width: 100%;">"#);
+    let html = format!("<p>{}</p>", photo.repeat(count));
     let out = render_markdown(fonts, &html, &opts).unwrap();
     let rect = out.list.items.iter().find_map(|i| match i {
         Item::Image { rect, .. } => Some(*rect),
@@ -1055,12 +1060,30 @@ fn shown(fonts: &Fonts, attributes: &str, bytes: Vec<u8>) -> (Rendered, Rect) {
     (out, rect.expect("the photo"))
 }
 
+fn levels_off(
+    fonts: &Fonts,
+    (out, rect): &(Rendered, Rect),
+    (width, _, chromium): &(u32, u32, Vec<u8>),
+    (left, top): (u32, u32),
+) -> u8 {
+    let ours = rasterize(fonts, &out.list, 2.0, &Limits::default()).unwrap();
+    let [x, y, w, h] = [rect.x, rect.y, rect.w, rect.h].map(|v| (v * 2.0).round() as u32);
+    let off = (0..h)
+        .flat_map(|j| (0..w).map(move |i| (i, j)))
+        .map(|(i, j)| {
+            let own = &ours.rgba[((y + j) * ours.width + x + i) as usize * 4..][..3];
+            let there = &chromium[((top + j) * width + left + i) as usize * 4..][..3];
+            own.iter().zip(there).map(|(a, b)| a.abs_diff(*b)).max()
+        });
+    off.max().flatten().expect("the pixels of the photo")
+}
+
 #[test]
 fn a_photo_is_turned_by_its_orientation_like_in_chromium() {
     let fonts = all_fonts();
     let photo = |kind: &str| read(&format!("tests/fixtures/images/photo.{kind}"));
     let (jpeg, png) = (photo("jpg"), photo("png"));
-    let (width, _, chromium) = decode_png(&read("tests/fixtures/images/photo-chromium.png"));
+    let chromium = decode_png(&read("tests/fixtures/images/photo-chromium.png"));
     for origin in 1..=8 {
         let size = |w: u32, h: u32| {
             let (w, h) = if origin > 4 { (h, w) } else { (w, h) };
@@ -1073,20 +1096,8 @@ fn a_photo_is_turned_by_its_orientation_like_in_chromium() {
         ];
         for (row, (photo, attributes)) in rows.into_iter().enumerate() {
             let turned = with_exif(photo, &oriented(origin));
-            let (out, rect) = shown(&fonts, &attributes, turned);
-            let ours = rasterize(&fonts, &out.list, 2.0, &Limits::default()).unwrap();
-            let [x, y, w, h] = [rect.x, rect.y, rect.w, rect.h].map(|v| (v * 2.0).round() as u32);
-            let (left, top) = ((origin - 1) * 120, row as u32 * 120);
-            let off = (0..h)
-                .flat_map(|j| (0..w).map(move |i| (i, j)))
-                .map(|(i, j)| {
-                    let [a, b] = [
-                        &ours.rgba[((y + j) * ours.width + x + i) as usize * 4..][..3],
-                        &chromium[((top + j) * width + left + i) as usize * 4..][..3],
-                    ];
-                    a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap()
-                });
-            let most = off.max().unwrap();
+            let at = ((origin - 1) * 120, row as u32 * 120);
+            let most = levels_off(&fonts, &shown(&fonts, &attributes, turned), &chromium, at);
             let rounded = origin <= 4 && row == 2;
             let limit = if rounded { 255 / 16 } else { 1 };
             assert!(
@@ -1113,6 +1124,23 @@ fn a_turned_photo_is_decoded_once_for_all_its_places() {
         assert_eq!(shown.len(), 3);
         let shared = shown.iter().all(|b| Arc::ptr_eq(b, &shown[0]));
         assert!(shared, "orientation {origin}");
+    }
+}
+
+#[test]
+fn a_scaled_image_has_the_columns_of_chromium() {
+    let fonts = all_fonts();
+    let wide = read("tests/fixtures/images/wide.png");
+    let chromium = decode_png(&read("tests/fixtures/images/wide-chromium.png"));
+    for (size, top) in [
+        (r#"width="308" height="12""#, 0),
+        (r#"width="101" height="3""#, 24),
+    ] {
+        for count in [1, 2] {
+            let image = first_of(count, &fonts, size, wide.clone());
+            let most = levels_off(&fonts, &image, &chromium, (0, top));
+            assert!(most <= 1, "{size}, {count} times: {most} levels");
+        }
     }
 }
 

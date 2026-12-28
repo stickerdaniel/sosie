@@ -344,7 +344,11 @@ fn arc(
     }
 }
 
-pub(super) fn rect(x: f32, y: f32, w: f32, h: f32, rx: f32, ry: f32) -> Option<Path> {
+pub(super) fn rect(
+    (x, y, w, h): (f32, f32, f32, f32),
+    (rx, ry): (f32, f32),
+    scale: Option<f32>,
+) -> Option<Path> {
     if !(w > 0.0 && h > 0.0) {
         return None;
     }
@@ -352,30 +356,47 @@ pub(super) fn rect(x: f32, y: f32, w: f32, h: f32, rx: f32, ry: f32) -> Option<P
     if rx <= 0.0 || ry <= 0.0 {
         return Some(PathBuilder::from_rect(Rect::from_xywh(x, y, w, h)?));
     }
-    let (kx, ky) = (rx * KAPPA, ry * KAPPA);
     let (r, b) = (x + w, y + h);
     let mut pb = PathBuilder::new();
     pb.move_to(x + rx, y);
     pb.line_to(r - rx, y);
-    pb.cubic_to(r - rx + kx, y, r, y + ry - ky, r, y + ry);
+    quarter(&mut pb, [(r - rx, y), (r, y), (r, y + ry)], scale);
     pb.line_to(r, b - ry);
-    pb.cubic_to(r, b - ry + ky, r - rx + kx, b, r - rx, b);
+    quarter(&mut pb, [(r, b - ry), (r, b), (r - rx, b)], scale);
     pb.line_to(x + rx, b);
-    pb.cubic_to(x + rx - kx, b, x, b - ry + ky, x, b - ry);
+    quarter(&mut pb, [(x + rx, b), (x, b), (x, b - ry)], scale);
     pb.line_to(x, y + ry);
-    pb.cubic_to(x, y + ry - ky, x + rx - kx, y, x + rx, y);
+    quarter(&mut pb, [(x, y + ry), (x, y), (x + rx, y)], scale);
     pb.close();
     pb.finish()
 }
 
-pub(super) fn ellipse(cx: f32, cy: f32, rx: f32, ry: f32) -> Option<Path> {
-    let (kx, ky) = (rx * KAPPA, ry * KAPPA);
+fn quarter(pb: &mut PathBuilder, points: [(f32, f32); 3], scale: Option<f32>) {
+    if let Some(scale) = scale {
+        let weight = std::f32::consts::FRAC_1_SQRT_2;
+        return Conic { points, weight }.fill(pb, scale);
+    }
+    let [from, corner, to] = points;
+    let toward = |p: (f32, f32)| {
+        let along = |a: f32, b: f32| a + (b - a) * KAPPA;
+        (along(p.0, corner.0), along(p.1, corner.1))
+    };
+    let (a, b) = (toward(from), toward(to));
+    pb.cubic_to(a.0, a.1, b.0, b.1, to.0, to.1);
+}
+
+pub(super) fn ellipse(
+    (cx, cy): (f32, f32),
+    (rx, ry): (f32, f32),
+    scale: Option<f32>,
+) -> Option<Path> {
+    let (l, t, r, b) = (cx - rx, cy - ry, cx + rx, cy + ry);
     let mut pb = PathBuilder::new();
-    pb.move_to(cx + rx, cy);
-    pb.cubic_to(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry);
-    pb.cubic_to(cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy);
-    pb.cubic_to(cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry);
-    pb.cubic_to(cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy);
+    pb.move_to(r, cy);
+    quarter(&mut pb, [(r, cy), (r, b), (cx, b)], scale);
+    quarter(&mut pb, [(cx, b), (l, b), (l, cy)], scale);
+    quarter(&mut pb, [(l, cy), (l, t), (cx, t)], scale);
+    quarter(&mut pb, [(cx, t), (r, t), (r, cy)], scale);
     pb.close();
     pb.finish()
 }

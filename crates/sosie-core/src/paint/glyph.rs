@@ -437,7 +437,7 @@ impl OutlinePen for Raw {
     }
 }
 
-fn upright_rect(path: &Path) -> Option<[f32; 4]> {
+pub(super) fn upright_rect(path: &Path) -> Option<[f32; 4]> {
     let lines = path
         .segments()
         .skip(1)
@@ -470,13 +470,25 @@ fn rect_outline(
     Some([l - side, t - side, r + side, b + side])
 }
 
-const FAT_RECT: std::ops::RangeInclusive<u32> = 3..=32;
-const FAT_RECT_BYTES: u32 = 1024;
+const MASK_WIDTH: u32 = 32;
+const MASK_BYTES: u32 = 1024;
 
-fn fat_rect([left, top, right, bottom]: [f32; 4]) -> Option<Bitmap> {
+pub(super) fn fits_mask(w: u32, h: u32) -> bool {
+    w <= MASK_WIDTH && (w == 0 || h <= MASK_BYTES / w.next_multiple_of(4))
+}
+
+pub(super) fn run_alpha(a: u8) -> u8 {
+    match a {
+        0..8 => 0,
+        248.. => 255,
+        a => a,
+    }
+}
+
+pub(super) fn fat_rect([left, top, right, bottom]: [f32; 4]) -> Option<Bitmap> {
     let (x0, y0, x1, y1) = (left.floor(), top.floor(), right.ceil(), bottom.ceil());
     let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
-    if !FAT_RECT.contains(&w) || h == 0 || h > FAT_RECT_BYTES / w.next_multiple_of(4) {
+    if w < 3 || h == 0 || !fits_mask(w, h) {
         return None;
     }
     let across = |x: u32| match x {
@@ -490,11 +502,7 @@ fn fat_rect([left, top, right, bottom]: [f32; 4]) -> Option<Bitmap> {
         y if y == h - 1 => bottom - (y1 - 1.0),
         _ => 1.0,
     };
-    let alpha = |coverage: f32| match (coverage * 255.0) as u8 {
-        0..8 => 0,
-        248.. => 255,
-        a => a,
-    };
+    let alpha = |coverage: f32| run_alpha((coverage * 255.0) as u8);
     Some(Bitmap {
         w,
         h,

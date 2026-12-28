@@ -1,8 +1,8 @@
-use super::super::coverage;
+use super::super::{coverage, curve, glyph};
 use crate::limits::LimitError;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
-use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point};
+use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point, Rect};
 
 const BLOCK: u32 = 16;
 const MOVE_WORK: u64 = 16;
@@ -226,19 +226,28 @@ impl Canvas {
         &self,
         path: &Path,
         rule: FillRule,
+        masked: bool,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
         budget.spend(path.len() as u64)?;
         let Some(r) = self.region(path) else {
             return Ok(None);
         };
-        let pixels = u64::from(r.w) * u64::from(r.h);
-        budget.spend(pixels + scan_cost(path, r.h))?;
-        budget.check_bytes(pixels)?;
-        Ok(
-            coverage::mask_small(path, r.w, r.h, rule, r.left as f32, r.top as f32)
-                .map(|cov| (r, cov)),
-        )
+        budget.spend(r.area() + scan_cost(path, r.h))?;
+        budget.check_bytes(r.area())?;
+        let b = path.bounds();
+        let across = b.right().ceil() - b.left().floor();
+        let down = b.bottom().ceil() - b.top().floor();
+        let faint = masked && glyph::fits_mask(across as u32, down as u32)
+            || glyph::upright_rect(path).is_some();
+        let Some(path) = &curve::flatten(path, curve::convex(path)) else {
+            return Ok(None);
+        };
+        let mut cov = coverage::mask_small(path, r.w, r.h, rule, r.left as f32, r.top as f32);
+        for c in cov.iter_mut().flatten().filter(|_| !faint) {
+            *c = glyph::run_alpha(*c);
+        }
+        Ok(cov.map(|cov| (r, cov)))
     }
 
     pub fn clip(
@@ -247,9 +256,25 @@ impl Canvas {
         rule: FillRule,
         budget: &mut Budget,
     ) -> Result<Clip, ImageError> {
-        let (region, alpha) = self.coverage(path, rule, budget)?.unwrap_or_default();
+        let (region, alpha) = self
+            .coverage(path, rule, false, budget)?
+            .unwrap_or_default();
         budget.hold(alpha.len() as u64)?;
         Ok(Clip { region, alpha })
+    }
+
+    pub fn frame(
+        &mut self,
+        frame: &Frame,
+        clip: Option<&Clip>,
+        src: &dyn Source,
+        budget: &mut Budget,
+    ) -> Result<(), ImageError> {
+        let r = self.whole().shared(&frame.region());
+        budget.spend(r.area())?;
+        budget.check_bytes(r.area())?;
+        self.blend(&r, &frame.alpha(&r), |c| c, clip, src);
+        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -274,7 +299,19 @@ impl Canvas {
         } else {
             path
         };
-        let Some((r, cov)) = self.coverage(path, rule, budget)? else {
+        let rect = glyph::upright_rect(path).filter(|_| !crisp);
+        if let Some(b) = rect.and_then(glyph::fat_rect) {
+            let r = Region {
+                left: i64::from(b.left),
+                top: i64::from(b.top),
+                w: b.w,
+                h: b.h,
+            };
+            budget.spend(r.area())?;
+            self.blend(&r, &b.data, |c| c, clip, src);
+            return Ok(());
+        }
+        let Some((r, cov)) = self.coverage(path, rule, true, budget)? else {
             return Ok(());
         };
         if crisp {
@@ -660,6 +697,78 @@ fn polyline(
         cur = to;
     }
     Ok(())
+}
+
+pub(super) struct Frame {
+    outer: [i64; 4],
+    inner: Option<[i64; 4]>,
+}
+
+const FARTHEST: f32 = 1e9;
+
+fn dot8(sides: [f32; 4]) -> [i64; 4] {
+    sides.map(|v| (v.clamp(-FARTHEST, FARTHEST) * 256.0) as i64)
+}
+
+fn share(from: i64, to: i64, pixel: i64) -> i64 {
+    (to.min((pixel + 1) << 8) - from.max(pixel << 8)).max(0)
+}
+
+impl Frame {
+    pub fn full(sides: [f32; 4]) -> Frame {
+        Frame {
+            outer: dot8(sides),
+            inner: None,
+        }
+    }
+
+    pub fn line(r: &Rect, (wx, wy): (f32, f32)) -> Frame {
+        let (x, y) = (wx / 2.0, wy / 2.0);
+        let mut outer = dot8([r.left() - x, r.top() - y, r.right() + x, r.bottom() + y]);
+        let mut inner = dot8([r.left() + x, r.top() + y, r.right() - x, r.bottom() - y]);
+        if wx < 1.0 || wy < 1.0 {
+            for side in 0..4 {
+                let (low, high) = if side < 2 {
+                    (&mut outer[side], &mut inner[side])
+                } else {
+                    (&mut inner[side], &mut outer[side])
+                };
+                if *low >> 8 == *high >> 8 {
+                    *high -= *low & 255;
+                    *low &= !255;
+                }
+            }
+        }
+        let open = inner[0] < inner[2] && inner[1] < inner[3];
+        Frame {
+            outer,
+            inner: open.then_some(inner),
+        }
+    }
+
+    fn region(&self) -> Region {
+        let [left, top, right, bottom] = self.outer;
+        Region::within(left >> 8, top >> 8, (right + 255) >> 8, (bottom + 255) >> 8)
+    }
+
+    fn alpha(&self, region: &Region) -> Vec<u8> {
+        let columns = |[left, _, right, _]: [i64; 4]| -> Vec<i64> {
+            let across = region.left..region.left + i64::from(region.w);
+            across.map(|x| share(left, right, x)).collect()
+        };
+        let (outer, inner) = (columns(self.outer), self.inner.map(columns));
+        let mut alpha = Vec::with_capacity(region.area() as usize);
+        for y in region.rows() {
+            let row = |[_, top, _, bottom]: [i64; 4]| share(top, bottom, y);
+            let high = row(self.outer);
+            let hole = self.inner.map_or(0, row);
+            alpha.extend(outer.iter().enumerate().map(|(x, wide)| {
+                let hole = inner.as_ref().map_or(0, |inner| inner[x] * hole);
+                ((wide * high - hole) >> 8).min(255) as u8
+            }));
+        }
+        alpha
+    }
 }
 
 fn pixel_snapped(path: &Path) -> Option<Path> {

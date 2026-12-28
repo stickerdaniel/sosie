@@ -2,6 +2,7 @@ mod canvas;
 mod color;
 mod draw;
 mod filter;
+mod font;
 mod foreign;
 mod hair;
 mod moment;
@@ -291,7 +292,7 @@ impl Svg {
             let mut take = |range: std::ops::Range<usize>, decls: &[style::Decl]| {
                 for i in range {
                     let prop = decls[i].prop;
-                    for longhand in style::longhands(prop) {
+                    for &longhand in style::longhands(prop) {
                         slots[longhand as usize] = u32::MAX;
                     }
                     slots[prop as usize] = i as u32;
@@ -337,10 +338,14 @@ impl Svg {
                     style::declaration(prop, value, origin, &mut decls);
                 }
                 if decls.len() == start {
-                    decls.push(style::Decl::new(prop, "unset".to_string()));
+                    style::unset(prop, &mut decls);
                 }
                 for (i, decl) in decls.iter().enumerate().skip(start) {
-                    slots[decl.prop as usize] = i as u32;
+                    let slot = &mut slots[decl.prop as usize];
+                    let later = style::longhands(prop).contains(&decl.prop);
+                    if !later || *slot == u32::MAX {
+                        *slot = i as u32;
+                    }
                 }
             }
             let has = |slots: &[u32; style::SLOTS], prop: &str| {

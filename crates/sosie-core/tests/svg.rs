@@ -1802,6 +1802,25 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
 }
 
 #[test]
+fn a_number_with_nothing_after_its_point_is_no_number_as_in_chromium() {
+    let fonts = all_fonts();
+    let square = |attrs: &str| format!(r#"<rect width="20" height="20" {attrs}/>"#);
+    for (dotted, same) in [
+        (
+            r#"<path d="M5 5H40V30L5 20V25. H9z"/>"#.to_string(),
+            r#"<path d="M5 5H40V30L5 20"/>"#.to_string(),
+        ),
+        (square(r#"transform="translate(9. 9)""#), square("")),
+    ] {
+        let draw = |body: &str| {
+            let svg = format!(r#"<svg width="60" height="40">{body}</svg>"#);
+            image(&fonts, svg.as_bytes()).unwrap()
+        };
+        assert!(draw(&dotted) == draw(&same), "{dotted}");
+    }
+}
+
+#[test]
 fn an_element_with_a_css_transform_is_where_chromium_has_it() {
     let fonts = all_fonts();
     let rect = r##"x="20" y="20" width="60" height="40" fill="#080""##;

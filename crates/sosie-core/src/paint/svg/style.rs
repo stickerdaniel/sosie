@@ -222,7 +222,9 @@ impl Style {
             s.dash_offset = v;
         }
         if let Some(v) = value("stroke-dasharray").filter(|v| !kept(v)) {
-            s.dash = numbers(v)
+            s.dash = items(v)
+                .map(number)
+                .collect::<Option<Vec<_>>>()
                 .filter(|d| d.iter().all(|&x| x >= 0.0))
                 .unwrap_or_default()
                 .into();
@@ -689,10 +691,12 @@ pub(super) fn length(s: &str, em: f32, percent_of: f32) -> Option<f32> {
 }
 
 pub(super) fn numbers(s: &str) -> Option<Vec<f32>> {
+    items(s).map(super::path::number).collect()
+}
+
+fn items(s: &str) -> impl Iterator<Item = &str> {
     s.split(|c: char| c == ',' || c.is_ascii_whitespace())
         .filter(|p| !p.is_empty())
-        .map(number)
-        .collect()
 }
 
 fn rule(s: &str) -> Option<FillRule> {

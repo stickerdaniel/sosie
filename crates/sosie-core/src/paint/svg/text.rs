@@ -1066,7 +1066,7 @@ impl<'a> Renderer<'a> {
                 }
                 self.charge_paint(paint)?;
                 let tint = self.tint(paint, st.color);
-                let alpha = premul(tint, opacity)[3];
+                let alpha = u32::from(premul(tint, opacity)[3]);
                 for g in pictures.iter().filter(|_| alpha > 0) {
                     if let Some(sprite) = self.picture(laid, g, ctm)? {
                         canvas.stamp(&sprite, alpha, clip);

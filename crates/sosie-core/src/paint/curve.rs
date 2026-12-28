@@ -1,6 +1,6 @@
 use tiny_skia::{Path, PathBuilder, PathSegment};
 
-type Point = (f32, f32);
+pub(super) type Point = (f32, f32);
 type Fixed = [i64; 2];
 pub(super) type Sides = [f32; 4];
 
@@ -221,11 +221,11 @@ fn trim<const N: usize>(
     emit(headed(part, turn));
 }
 
-fn turned((x, y): Point) -> Point {
+pub(super) fn turned((x, y): Point) -> Point {
     (y, x)
 }
 
-fn split<const N: usize>(p: [Point; N], t: f32) -> ([Point; N], [Point; N]) {
+pub(super) fn split<const N: usize>(p: [Point; N], t: f32) -> ([Point; N], [Point; N]) {
     let (mut start, mut end, mut row) = (p, p, p);
     for k in 0..N {
         start[k] = row[0];

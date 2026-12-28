@@ -58,10 +58,10 @@ pub(super) struct Renderer<'a> {
     pub masks: text::Masks,
 }
 
-pub(super) fn premul(c: Rgba, opacity: f32) -> [u32; 4] {
+pub(super) fn premul(c: Rgba, opacity: f32) -> [u8; 4] {
     let a = (c.a as f32 * opacity).round().clamp(0.0, 255.0) as u32;
-    let p = |v: u8| (v as u32 * a + 127) / 255;
-    [p(c.r), p(c.g), p(c.b), a]
+    let p = |v: u8| ((v as u32 * a + 127) / 255) as u8;
+    [p(c.r), p(c.g), p(c.b), a as u8]
 }
 
 pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Transform {
@@ -108,10 +108,6 @@ fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
         ),
         (a, b) => a.or(b),
     }
-}
-
-fn growth(t: Transform) -> f32 {
-    (t.sx * t.sy - t.kx * t.ky).abs().sqrt()
 }
 
 pub(super) struct Shape<'p> {
@@ -726,7 +722,7 @@ impl<'a> Renderer<'a> {
             "foreignObject" => self.foreign(id, style, ctm, canvas, clip),
             "image" => self.image(id, style, ctm, canvas, clip),
             _ => {
-                let Some(fill) = self.geometry(id, tag, style, Some(growth(ctm))) else {
+                let Some(fill) = self.geometry(id, tag, style, Some(ctm)) else {
                     return Ok(());
                 };
                 let line = match style.stroke {
@@ -824,16 +820,18 @@ impl<'a> Renderer<'a> {
         let stroke = self.painted(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)?;
         if let Some((src, bytes)) = stroke {
             let detail = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
-            let (wx, wy) = (
-                style.stroke_width * ctm.sx.hypot(ctm.ky),
-                style.stroke_width * ctm.kx.hypot(ctm.sy),
-            );
+            let wide = [(ctm.sx, ctm.ky), (ctm.kx, ctm.sy)].map(|(x, y)| {
+                let (x, y) = (style.stroke_width * x.abs(), style.stroke_width * y.abs());
+                x.max(y) + x.min(y) / 2.0
+            });
             if let Some(frame) = shape.frame(style, ctm) {
                 canvas.frame(&frame, clip, src.as_ref(), self.budget)?;
-            } else if !style.crisp && wx <= 1.0 && wy <= 1.0 {
-                let dashed = self.dashed(p, style, detail)?;
+            } else if !style.crisp && wide.iter().all(|w| *w <= 1.0) {
+                let dashed = self.dashed(shape.fill, style, detail)?;
                 if let Some(dev) = dashed.and_then(|d| d.transform(ctm)) {
-                    canvas.hairline(&dev, (wx + wy) / 2.0, clip, src.as_ref(), self.budget)?;
+                    let share = ((wide[0] + wide[1]) / 2.0 * 256.0) as u32;
+                    let alpha = (255 * share) >> 8;
+                    canvas.hairline(&dev, style.cap, alpha, clip, src.as_ref(), self.budget)?;
                 }
             } else if let Some(dev) = self
                 .stroke(p, style, detail)?
@@ -949,7 +947,7 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         tag: &str,
         style: &Style,
-        scale: Option<f32>,
+        grid: Option<Transform>,
     ) -> Option<Path> {
         let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         match tag {
@@ -957,13 +955,13 @@ impl<'a> Renderer<'a> {
                 let (w, h) = (l("width", 0)?, l("height", 1)?);
                 let (rx, ry) = self.radii(id, tag, style)?;
                 let (x, y) = (l("x", 0).unwrap_or(0.0), l("y", 1).unwrap_or(0.0));
-                path::rect((x, y, w, h), (rx, ry), scale)
+                path::rect((x, y, w, h), (rx, ry), grid)
             }
             "circle" | "ellipse" => {
                 let (rx, ry) = self.radii(id, tag, style)?;
                 (rx > 0.0 && ry > 0.0).then_some(())?;
                 let center = (l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0));
-                path::ellipse(center, (rx, ry), scale)
+                path::ellipse(center, (rx, ry), grid)
             }
             "line" => {
                 let v = |n: &str, axis: u8| l(n, axis).unwrap_or(0.0);
@@ -972,7 +970,7 @@ impl<'a> Renderer<'a> {
             "polyline" | "polygon" => {
                 path::poly(&style::numbers(self.attr(id, "points")?)?, tag == "polygon")
             }
-            "path" => path::parse(self.attr(id, "d")?, scale),
+            "path" => path::parse(self.attr(id, "d")?, grid),
             _ => None,
         }
     }
@@ -1361,7 +1359,7 @@ impl<'a> Renderer<'a> {
                 shapes.extend(self.covers(target, &s, t, canvas)?);
                 continue;
             }
-            let p = self.geometry(target, ttag, &s, Some(growth(t)));
+            let p = self.geometry(target, ttag, &s, Some(t));
             let Some(dev) = p.and_then(|p| p.transform(t)) else {
                 continue;
             };

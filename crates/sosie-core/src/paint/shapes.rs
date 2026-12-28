@@ -80,10 +80,11 @@ pub(super) struct Conic {
 }
 
 impl Conic {
-    fn miss(&self) -> f32 {
+    fn miss(&self, grid: Transform) -> f32 {
         let [a, b, c] = self.points;
         let bend = (self.weight - 1.0) / (4.0 * (1.0 + self.weight));
         let (x, y) = (a.0 - 2.0 * b.0 + c.0, a.1 - 2.0 * b.1 + c.1);
+        let (x, y) = (grid.sx * x + grid.kx * y, grid.ky * x + grid.sy * y);
         bend.abs() * (x * x + y * y).sqrt()
     }
 
@@ -97,8 +98,8 @@ impl Conic {
         [[a, left, middle], [middle, right, c]].map(|points| Conic { points, weight })
     }
 
-    pub fn fill(self, p: &mut PathBuilder, scale: f32) {
-        let mut miss = self.miss() * scale;
+    pub fn fill(self, p: &mut PathBuilder, grid: Transform) {
+        let mut miss = self.miss(grid);
         let mut level = 0;
         while miss > CONIC_TOLERANCE && level < MAX_LEVEL {
             miss *= 0.25;
@@ -119,7 +120,7 @@ impl Conic {
     }
 
     fn stroke(self, p: &mut PathBuilder, level: u32) {
-        if level == 0 || self.miss() <= CONIC_TOLERANCE {
+        if level == 0 || self.miss(Transform::identity()) <= CONIC_TOLERANCE {
             self.split(p, 0);
         } else {
             for half in self.halves() {
@@ -141,8 +142,7 @@ pub(crate) fn scale_rect(r: Rect, dpr: f32) -> Rect {
 pub(crate) fn icon(d: &str, place: Transform, dpr: f32) -> Vec<Vec<[f32; 2]>> {
     let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
     let place = place.post_scale(dpr, dpr);
-    let scale = (place.sx * place.sy - place.kx * place.ky).abs().sqrt();
-    let path = svg::path(d, Some(scale)).and_then(|p| p.transform(place));
+    let path = svg::path(d, Some(place)).and_then(|p| p.transform(place));
     let lines = path.and_then(|p| curve::flatten(&p, curve::convex(&p)));
     for segment in lines.iter().flat_map(Path::segments) {
         match segment {
@@ -204,7 +204,7 @@ fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Path> {
             };
             match kind {
                 Contour::Stroked => arc.stroke(&mut p, MAX_LEVEL),
-                _ => arc.fill(&mut p, 1.0),
+                _ => arc.fill(&mut p, Transform::identity()),
             }
         }
     }

@@ -2,7 +2,7 @@ use super::super::shapes::{Conic, KAPPA};
 use super::canvas::Budget;
 use crate::limits::LimitError;
 use crate::paint::ImageError;
-use tiny_skia::{Path, PathBuilder, PathSegment, Point, Rect, Stroke};
+use tiny_skia::{Path, PathBuilder, PathSegment, Point, Rect, Stroke, Transform};
 
 pub(super) fn number_end(s: &[u8]) -> usize {
     let mut i = 0;
@@ -90,11 +90,11 @@ pub(super) type Weights = Vec<(usize, f32)>;
 enum Arcs<'a> {
     Cubics,
     Conics(&'a mut Weights),
-    Quads(f32),
+    Quads(Transform),
 }
 
-pub(in crate::paint) fn parse(d: &str, icon_scale: Option<f32>) -> Option<Path> {
-    read(d, icon_scale.map_or(Arcs::Cubics, Arcs::Quads))
+pub(in crate::paint) fn parse(d: &str, grid: Option<Transform>) -> Option<Path> {
+    read(d, grid.map_or(Arcs::Cubics, Arcs::Quads))
 }
 
 pub(super) fn conics(d: &str) -> Option<(Path, Weights)> {
@@ -316,7 +316,7 @@ fn arc(
             let corner = map((x + reach * rx * s, y - reach * ry * c));
             let points = [from, corner, to];
             match arcs {
-                Arcs::Quads(scale) => Conic { points, weight }.fill(pb, *scale),
+                Arcs::Quads(grid) => Conic { points, weight }.fill(pb, *grid),
                 Arcs::Conics(weights) => {
                     pb.quad_to(corner.0, corner.1, to.0, to.1);
                     weights.push((pb.len() - 1, weight));
@@ -347,7 +347,7 @@ fn arc(
 pub(super) fn rect(
     (x, y, w, h): (f32, f32, f32, f32),
     (rx, ry): (f32, f32),
-    scale: Option<f32>,
+    grid: Option<Transform>,
 ) -> Option<Path> {
     if !(w > 0.0 && h > 0.0) {
         return None;
@@ -360,21 +360,21 @@ pub(super) fn rect(
     let mut pb = PathBuilder::new();
     pb.move_to(x + rx, y);
     pb.line_to(r - rx, y);
-    quarter(&mut pb, [(r - rx, y), (r, y), (r, y + ry)], scale);
+    quarter(&mut pb, [(r - rx, y), (r, y), (r, y + ry)], grid);
     pb.line_to(r, b - ry);
-    quarter(&mut pb, [(r, b - ry), (r, b), (r - rx, b)], scale);
+    quarter(&mut pb, [(r, b - ry), (r, b), (r - rx, b)], grid);
     pb.line_to(x + rx, b);
-    quarter(&mut pb, [(x + rx, b), (x, b), (x, b - ry)], scale);
+    quarter(&mut pb, [(x + rx, b), (x, b), (x, b - ry)], grid);
     pb.line_to(x, y + ry);
-    quarter(&mut pb, [(x, y + ry), (x, y), (x + rx, y)], scale);
+    quarter(&mut pb, [(x, y + ry), (x, y), (x + rx, y)], grid);
     pb.close();
     pb.finish()
 }
 
-fn quarter(pb: &mut PathBuilder, points: [(f32, f32); 3], scale: Option<f32>) {
-    if let Some(scale) = scale {
+fn quarter(pb: &mut PathBuilder, points: [(f32, f32); 3], grid: Option<Transform>) {
+    if let Some(grid) = grid {
         let weight = std::f32::consts::FRAC_1_SQRT_2;
-        return Conic { points, weight }.fill(pb, scale);
+        return Conic { points, weight }.fill(pb, grid);
     }
     let [from, corner, to] = points;
     let toward = |p: (f32, f32)| {
@@ -388,15 +388,15 @@ fn quarter(pb: &mut PathBuilder, points: [(f32, f32); 3], scale: Option<f32>) {
 pub(super) fn ellipse(
     (cx, cy): (f32, f32),
     (rx, ry): (f32, f32),
-    scale: Option<f32>,
+    grid: Option<Transform>,
 ) -> Option<Path> {
     let (l, t, r, b) = (cx - rx, cy - ry, cx + rx, cy + ry);
     let mut pb = PathBuilder::new();
     pb.move_to(r, cy);
-    quarter(&mut pb, [(r, cy), (r, b), (cx, b)], scale);
-    quarter(&mut pb, [(cx, b), (l, b), (l, cy)], scale);
-    quarter(&mut pb, [(l, cy), (l, t), (cx, t)], scale);
-    quarter(&mut pb, [(cx, t), (r, t), (r, cy)], scale);
+    quarter(&mut pb, [(r, cy), (r, b), (cx, b)], grid);
+    quarter(&mut pb, [(cx, b), (l, b), (l, cy)], grid);
+    quarter(&mut pb, [(l, cy), (l, t), (cx, t)], grid);
+    quarter(&mut pb, [(cx, t), (r, t), (r, cy)], grid);
     pb.close();
     pb.finish()
 }

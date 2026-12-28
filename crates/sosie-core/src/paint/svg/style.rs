@@ -832,21 +832,9 @@ pub(super) fn missing_colors<'v>(
     COLORS.into_iter().filter(missing)
 }
 
-pub(super) fn functions(s: &str) -> impl Iterator<Item = (&str, Vec<f32>)> {
-    let mut rest = s.trim();
-    std::iter::from_fn(move || {
-        let open = rest.find('(')?;
-        let name = rest[..open].trim_matches(|c: char| c == ',' || c.is_ascii_whitespace());
-        let close = open + rest[open..].find(')')?;
-        let args = numbers(&rest[open + 1..close]).unwrap_or_default();
-        rest = &rest[close + 1..];
-        Some((name, args))
-    })
-}
-
 pub(super) fn transform(s: &str) -> Matrix {
     let mut t = Matrix::default();
-    for (name, args) in functions(s) {
+    let valid = super::path::functions(s, |name, args| {
         let a = |i: usize| args.get(i).copied();
         let step = match (name, args.len()) {
             ("matrix", 6) => Matrix::from_row([0, 1, 2, 3, 4, 5].map(|i| args[i].into())),
@@ -856,11 +844,12 @@ pub(super) fn transform(s: &str) -> Matrix {
             ("rotate", 3) => Matrix::rotate(args[0].into()).around((args[1], args[2])),
             ("skewX", 1) => Matrix::skew_x(args[0].into()),
             ("skewY", 1) => Matrix::skew_y(args[0].into()),
-            _ => return Matrix::default(),
+            _ => return None,
         };
         t = t.pre_concat(step);
-    }
-    t
+        Some(())
+    });
+    valid.map_or_else(Matrix::default, |()| t)
 }
 
 #[cfg(test)]

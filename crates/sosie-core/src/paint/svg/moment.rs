@@ -881,6 +881,20 @@ mod tests {
             ),
             (
                 "",
+                "transform='translate(20-10)'",
+                "transform",
+                "translate(40px,0)",
+                vec![1.0, 0.0, 0.0, 1.0, 25.0, -7.5],
+            ),
+            (
+                "",
+                "transform='translate(20 10)rotate(20 9)'",
+                "transform",
+                "translate(40px,0)",
+                vec![1.0, 0.0, 0.0, 1.0, 10.0, 0.0],
+            ),
+            (
+                "",
                 "transform='rotate(30)'",
                 "transform",
                 "rotate(90deg)",

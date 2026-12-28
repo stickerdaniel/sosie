@@ -1,4 +1,4 @@
-use super::canvas::{Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
+use super::canvas::{rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
 use super::filter::Filter;
 use super::outline::Outline;
@@ -10,12 +10,11 @@ use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
-use crate::paint::curve::Figure;
 use crate::paint::images;
 use crate::paint::{glyph, ImageError};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
-use tiny_skia::{FillRule, LineJoin, Path, PathBuilder, Rect, Stroke, Transform};
+use tiny_skia::{FillRule, LineJoin, Path, Rect, Stroke, Transform};
 
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
@@ -102,10 +101,6 @@ pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Transform {
     Transform::from_row(s, 0.0, 0.0, s, tx, ty)
 }
 
-fn rect_path(r: Rect) -> Figure {
-    PathBuilder::from_rect(r).into()
-}
-
 fn bbox_transform(b: Rect) -> Transform {
     Transform::from_row(b.width(), 0.0, 0.0, b.height(), b.x(), b.y())
 }
@@ -138,6 +133,11 @@ impl Shape<'_> {
         let width = (w * (ctm.sx + ctm.kx).abs(), w * (ctm.sy + ctm.ky).abs());
         Some(Frame::line(&r, width))
     }
+}
+
+fn whole_units(r: Rect) -> Option<Rect> {
+    let (left, top) = (r.left().floor(), r.top().floor());
+    Rect::from_ltrb(left, top, r.right().ceil(), r.bottom().ceil())
 }
 
 fn mapped(r: Rect, t: Transform) -> Option<Rect> {
@@ -423,20 +423,24 @@ impl<'a> Renderer<'a> {
         let mut ctm = ctm.pre_concat(own);
         let saved = (self.viewport, self.space);
         self.space = self.space.pre_concat(own);
-        let mut viewport_clip = None;
+        let mut window = None;
         if tag == "svg" && id != svg.root {
             let Some((frame, inside, viewport)) = self.window(id, &style) else {
                 self.level -= 1;
                 return Ok(());
             };
-            if let Some(r) = rect_path(frame).transform(ctm) {
-                viewport_clip = Some(canvas.clip(&r, FillRule::Winding, self.budget)?);
+            let content = ctm.pre_concat(inside);
+            if let Some(frame) = inside.invert().and_then(|back| mapped(frame, back)) {
+                window = Some(canvas.joined_window(frame, content, clip, self.budget)?);
             }
-            ctm = ctm.pre_concat(inside);
+            ctm = content;
             self.space = self.space.pre_concat(inside);
             self.viewport = viewport;
         }
-        self.effects(id, tag, &style, ctm, canvas, clip, viewport_clip)?;
+        self.effects(id, tag, &style, ctm, canvas, window.as_ref().or(clip))?;
+        if let Some(window) = window {
+            self.budget.free(window);
+        }
         (self.viewport, self.space) = saved;
         self.level -= 1;
         Ok(())
@@ -539,7 +543,6 @@ impl<'a> Renderer<'a> {
         ctm: Transform,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
-        mut own: Option<Clip>,
     ) -> Done {
         let svg = self.svg;
         let opacity = svg
@@ -547,9 +550,6 @@ impl<'a> Renderer<'a> {
             .and_then(style::opacity)
             .unwrap_or(1.0);
         if opacity <= 0.0 {
-            if let Some(o) = own {
-                self.budget.free(o);
-            }
             return Ok(());
         }
         let refer = |prop: &str, want: &str| {
@@ -571,17 +571,11 @@ impl<'a> Renderer<'a> {
         } else {
             None
         };
-        if let Some(c) = clip_ref {
-            let shape = self.clip_path(c, style, ctm, bbox, canvas)?;
-            own = Some(match own {
-                Some(mut o) => {
-                    o.intersect(&shape, self.budget)?;
-                    self.budget.free(shape);
-                    o
-                }
-                None => shape,
-            });
-        }
+        let own = match clip_ref {
+            Some(c) => Some(self.clip_path(c, style, ctm, bbox, canvas, clip)?),
+            None => None,
+        };
+        let clip = own.as_ref().or(clip);
         let filter = match filter_ref {
             Some(f) => self.filter(f, bbox, ctm)?,
             None => None,
@@ -609,19 +603,9 @@ impl<'a> Renderer<'a> {
             (style, opacity)
         };
         if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() {
-            let combined = match (clip, own) {
-                (Some(outer), Some(mut o)) => {
-                    o.intersect(outer, self.budget)?;
-                    Some(o)
-                }
-                (None, o) => o,
-                (Some(outer), None) => {
-                    return self.content(id, tag, style, ctm, canvas, Some(outer))
-                }
-            };
-            self.content(id, tag, style, ctm, canvas, combined.as_ref())?;
-            if let Some(c) = combined {
-                self.budget.free(c);
+            self.content(id, tag, style, ctm, canvas, clip)?;
+            if let Some(own) = own {
+                self.budget.free(own);
             }
             return Ok(());
         }
@@ -635,17 +619,16 @@ impl<'a> Renderer<'a> {
         if let Some(filter) = &filter {
             self.filtered(filter, &mut layer)?;
         }
-        if let Some(o) = own {
-            layer.multiply(&o);
-            self.budget.free(o);
-        }
         if let Some(m) = mask_ref {
             let alpha = self.mask(m, style, ctm, bbox, canvas)?;
             layer.multiply(&alpha);
             self.budget.free(alpha);
         }
-        if let Some(outer) = clip {
-            layer.multiply(outer);
+        if let Some(clip) = clip {
+            layer.multiply(clip);
+        }
+        if let Some(own) = own {
+            self.budget.free(own);
         }
         canvas.composite(&layer, (opacity * 255.0).round() as u32);
         self.budget.release(layer.bytes());
@@ -1291,20 +1274,23 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn clip_path(
+    fn clip_path<'c>(
         &mut self,
         id: NodeId,
         parent: &Style,
         ctm: Transform,
         bbox: Option<Rect>,
         canvas: &Canvas,
-    ) -> Result<Clip, ImageError> {
+        outer: Option<&'c Clip<'c>>,
+    ) -> Result<Clip<'c>, ImageError> {
         let nothing = Region::default();
         let own = Transform::identity();
         let Some(mut space) = self.units_space(id, "clipPathUnits", own, bbox) else {
             return Clip::hold(nothing, Vec::new(), self.budget);
         };
         let mut shapes: Vec<Cover> = Vec::new();
+        let mut frames = Vec::new();
+        let mut last = None;
         let svg = self.svg;
         let base = parent.cascade(|p| svg.value(id, p));
         space = space.pre_concat(self.own_transform(id, &base)?.0);
@@ -1337,16 +1323,29 @@ impl<'a> Renderer<'a> {
             };
             if ttag == "text" {
                 shapes.extend(self.covers(target, &s, ctm.pre_concat(t), canvas)?);
+                frames.push(None);
                 continue;
             }
-            let line = self.geometry(target, ttag, &s, true);
-            let Some(dev) = line.and_then(|line| line.transform(t).filled(ctm)) else {
+            let Some(line) = self.geometry(target, ttag, &s, true) else {
                 continue;
             };
-            if let Some(shape) = canvas.coverage(&dev, s.clip_rule, false, None, self.budget)? {
+            let line = line.transform(t);
+            let Some(dev) = line.filled(ctm) else {
+                continue;
+            };
+            frames.push(line.tight_box().filter(|_| s.stroke == Paint::None));
+            last = Some(line);
+            if let Some(shape) = canvas.coverage(&dev, s.clip_rule, false, outer, self.budget)? {
                 self.budget.hold(shape.1.len() as u64)?;
                 shapes.push(shape);
             }
+        }
+        let lone = last.filter(|_| frames.len() == 1);
+        if let Some(frame) = lone.as_ref().and_then(Outline::upright_rect) {
+            for (_, alpha) in shapes {
+                self.budget.release(alpha.len() as u64);
+            }
+            return canvas.joined_window(frame, ctm, outer, self.budget);
         }
         let whole = shapes.iter().fold(nothing, |all, (r, _)| all.joined(r));
         self.budget.spend(whole.area())?;
@@ -1363,7 +1362,16 @@ impl<'a> Renderer<'a> {
             }
             self.budget.release(cov.len() as u64);
         }
-        Clip::hold(whole, alpha, self.budget)
+        let clip = Clip::hold(whole, alpha, self.budget)?;
+        let frames = match lone {
+            Some(line) if line.is_round() => None,
+            _ => frames.into_iter().collect::<Option<Vec<_>>>(),
+        };
+        let frame = frames.and_then(|frames| frames.into_iter().map(Some).fold(None, union));
+        let Some(frame) = frame.and_then(whole_units) else {
+            return clip.within(outer, self.budget);
+        };
+        canvas.boxed(clip, frame, ctm, outer, self.budget)
     }
 
     pub(super) fn region(
@@ -1408,7 +1416,7 @@ impl<'a> Renderer<'a> {
         ctm: Transform,
         bbox: Option<Rect>,
         canvas: &Canvas,
-    ) -> Result<Clip, ImageError> {
+    ) -> Result<Clip<'static>, ImageError> {
         let region = self.region(id, "maskUnits", ctm, bbox, parent.size);
         let space = self.units_space(id, "maskContentUnits", ctm, bbox);
         let (Some(region), Some(space)) = (region, space) else {
@@ -1426,9 +1434,9 @@ impl<'a> Renderer<'a> {
         } else {
             layer.luminance()
         };
-        let mut out = Clip::hold(canvas.whole(), alpha, self.budget)?;
-        let keep = canvas.clip(&rect_path(region), FillRule::Winding, self.budget)?;
-        out.intersect(&keep, self.budget)?;
+        let out = Clip::hold(canvas.whole(), alpha, self.budget)?;
+        let keep = canvas.clip(&rect_path(region), None, self.budget)?;
+        let out = out.within(Some(&keep), self.budget)?;
         self.budget.free(keep);
         self.budget.release(layer.bytes());
         Ok(out)
@@ -1503,8 +1511,10 @@ impl<'a> Renderer<'a> {
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Result<bool, ImageError> {
-        let frame = Rect::from_xywh(x, y, w, h);
-        let Some(dev) = frame.and_then(|frame| rect_path(frame).transform(ctm)) else {
+        let Some(frame) = Rect::from_xywh(x, y, w, h) else {
+            return Ok(true);
+        };
+        let Some(shown) = rect_path(frame).transform(ctm) else {
             return Ok(true);
         };
         let media = self.limits.media();
@@ -1524,10 +1534,7 @@ impl<'a> Renderer<'a> {
             let size = Some(own.size(w)).filter(|size| natural && size.0 > 0.0 && size.1 > 0.0);
             let (iw, ih) = size.unwrap_or((w, h));
             let (vb, par) = inner.frame((iw, ih));
-            let mut window = canvas.clip(&dev, FillRule::Winding, self.budget)?;
-            if let Some(outer) = clip {
-                window.intersect(outer, self.budget)?;
-            }
+            let window = canvas.window(frame, ctm, clip, self.budget)?;
             let t = ctm
                 .pre_concat(Transform::from_row(w / iw, 0.0, 0.0, h / ih, x, y))
                 .pre_concat(view_box(vb, par, iw, ih));
@@ -1542,7 +1549,7 @@ impl<'a> Renderer<'a> {
             nested.viewport = (vb[2], vb[3]);
             nested.level = self.level;
             nested.tiled = self.tiled;
-            nested.ground(inner.root, dev.bounds(), canvas, Some(&window))?;
+            nested.ground(inner.root, shown.bounds(), canvas, Some(&window))?;
             nested.node(inner.root, &Style::default(), t, canvas, Some(&window))?;
             self.budget.free(window);
             self.budget.release(weight);

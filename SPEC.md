@@ -644,6 +644,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own edge.
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.
   The box of a `clipPath` is from its first to its last row and column with coverage, as in Skia's `SkAAClip::trimBounds`.
+  An upright rectangle that is a clip, such as a lone `rect` in a `clipPath` or the box of an inner `svg`, has its sides at whole pixels when all four are within 1/8 device px of one, as in Skia's `SkRasterClip::op`, unless a clip around it has soft sides.
+  Rectangles inside each other with no transform between them are one rectangle first, as in Blink's `CombineClip`.
+  A clip of any other shape also ends at its box, with the sides at whole units of its coordinates.
+  A lone round shape, a shape with a stroke and text have no such box.
+  `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out, and the captures in `tests/fixtures/svg/chromium` have one tile.
   `shapes_across_the_edge_of_their_svg_are_those_of_chromium` compares `cuts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels is more than 8 levels away.
   `svg_shapes_are_filled_like_those_of_chromium` does the same for `fills.svg`, with slanted, round, crossing and clipped shapes: every pixel is within 4 levels.

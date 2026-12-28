@@ -7,12 +7,27 @@ use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
 use std::cell::OnceCell;
 use std::ops::Range;
-use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect};
+use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect, Transform};
 
 const BLOCK: u32 = 16;
 const MOVE_WORK: u64 = 16;
 const STEP_WORK: u64 = 4;
 const SHADED_STEP_WORK: u64 = 16;
+const NEAR_WHOLE: f32 = 0.125;
+
+pub(super) fn rect_path(r: Rect) -> Figure {
+    PathBuilder::from_rect(r).into()
+}
+
+fn shared(a: Rect, b: Rect) -> Option<Rect> {
+    let (left, top) = (a.left().max(b.left()), a.top().max(b.top()));
+    Rect::from_ltrb(
+        left,
+        top,
+        a.right().min(b.right()),
+        a.bottom().min(b.bottom()),
+    )
+}
 
 pub(super) struct Budget {
     pub work: u64,
@@ -65,18 +80,26 @@ pub(super) struct Canvas {
     pub px: Vec<u8>,
 }
 
-pub(super) struct Clip {
+struct Run<'a> {
+    frame: Rect,
+    space: Transform,
+    under: Option<&'a Clip<'a>>,
+}
+
+pub(super) struct Clip<'a> {
     pub region: Region,
     pub alpha: Vec<u8>,
     soft: OnceCell<bool>,
+    run: Option<Run<'a>>,
 }
 
-impl Clip {
-    pub fn hold(region: Region, alpha: Vec<u8>, budget: &mut Budget) -> Result<Clip, ImageError> {
+impl<'a> Clip<'a> {
+    pub fn hold(region: Region, alpha: Vec<u8>, budget: &mut Budget) -> Result<Self, ImageError> {
         let whole = Clip {
             region,
             alpha,
             soft: OnceCell::new(),
+            run: None,
         };
         let region = whole.ink();
         let clip = if region == whole.region {
@@ -87,13 +110,17 @@ impl Clip {
                 region,
                 alpha: rows.copied().collect(),
                 soft: OnceCell::new(),
+                run: None,
             }
         };
         budget.hold(clip.alpha.len() as u64)?;
         Ok(clip)
     }
 
-    pub fn intersect(&mut self, other: &Clip, budget: &mut Budget) -> Result<(), ImageError> {
+    pub fn within(self, outer: Option<&Clip>, budget: &mut Budget) -> Result<Self, ImageError> {
+        let Some(other) = outer else {
+            return Ok(self);
+        };
         let region = self.region.shared(&other.region);
         budget.spend(region.area())?;
         let mut alpha = Vec::with_capacity(region.area() as usize);
@@ -102,8 +129,12 @@ impl Clip {
             alpha.extend(rows.map(|(&a, &b)| ((u32::from(a) * u32::from(b) + 127) / 255) as u8));
         }
         let shared = Clip::hold(region, alpha, budget)?;
-        budget.free(std::mem::replace(self, shared));
-        Ok(())
+        budget.free(self);
+        Ok(shared)
+    }
+
+    fn run_in(&self, space: Transform) -> Option<&Run<'a>> {
+        self.run.as_ref().filter(|run| run.space == space)
     }
 
     fn soft(&self) -> bool {
@@ -319,16 +350,88 @@ impl Canvas {
         )))
     }
 
-    pub fn clip(
+    pub fn clip<'a>(
         &self,
         path: &Figure,
-        rule: FillRule,
+        outer: Option<&Clip>,
         budget: &mut Budget,
-    ) -> Result<Clip, ImageError> {
-        let (region, alpha) = self
-            .coverage(path, rule, false, None, budget)?
-            .unwrap_or_default();
-        Clip::hold(region, alpha, budget)
+    ) -> Result<Clip<'a>, ImageError> {
+        let cover = self.coverage(path, FillRule::Winding, false, outer, budget)?;
+        let (region, alpha) = cover.unwrap_or_default();
+        Clip::hold(region, alpha, budget)?.within(outer, budget)
+    }
+
+    pub fn window<'a>(
+        &self,
+        frame: Rect,
+        ctm: Transform,
+        outer: Option<&'a Clip<'a>>,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
+        let Some(path) = rect_path(frame).transform(ctm) else {
+            return Clip::hold(Region::default(), Vec::new(), budget);
+        };
+        let near = |v: &f32| (v + NEAR_WHOLE).rem_euclid(1.0) < NEAR_WHOLE * 2.0;
+        let sides = glyph::upright_rect(&path).filter(|sides| {
+            let hard = !outer.is_some_and(Clip::soft);
+            hard && !ctm.has_skew() && sides.iter().all(near)
+        });
+        let Some(sides) = sides else {
+            return self.clip(&path, outer, budget);
+        };
+        let [left, top, right, bottom] = sides.map(|v| (v + 0.5).floor() as i64);
+        let region = Region::within(left, top, right, bottom).shared(&self.whole());
+        budget.spend(region.area())?;
+        budget.check_bytes(region.area())?;
+        let alpha = vec![255; region.area() as usize];
+        Clip::hold(region, alpha, budget)?.within(outer, budget)
+    }
+
+    pub fn joined_window<'a>(
+        &self,
+        frame: Rect,
+        space: Transform,
+        outer: Option<&'a Clip<'a>>,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
+        let (frame, under) = match outer.and_then(|outer| outer.run_in(space)) {
+            Some(run) => (shared(run.frame, frame), run.under),
+            None => (Some(frame), outer),
+        };
+        let Some(frame) = frame else {
+            return Clip::hold(Region::default(), Vec::new(), budget);
+        };
+        let clip = self.window(frame, space, under, budget)?;
+        let run = Some(Run {
+            frame,
+            space,
+            under,
+        });
+        Ok(Clip { run, ..clip })
+    }
+
+    pub fn boxed<'a>(
+        &self,
+        clip: Clip<'a>,
+        frame: Rect,
+        space: Transform,
+        outer: Option<&Clip>,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
+        let sides = rect_path(frame).transform(space);
+        let sides = sides.and_then(|path| glyph::upright_rect(&path));
+        let holds = sides.is_some_and(|[left, top, right, bottom]| {
+            let (left, top) = (left.ceil() as i64, top.ceil() as i64);
+            let within = Region::within(left, top, right.floor() as i64, bottom.floor() as i64);
+            within.shared(&clip.region) == clip.region
+        });
+        if holds && outer.is_none_or(|outer| outer.run_in(space).is_none()) {
+            return clip.within(outer, budget);
+        }
+        let window = self.joined_window(frame, space, outer, budget)?;
+        let clip = clip.within(Some(&window), budget)?;
+        budget.free(window);
+        Ok(clip)
     }
 
     pub fn frame(

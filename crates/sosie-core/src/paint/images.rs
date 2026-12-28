@@ -18,6 +18,10 @@ pub struct Bitmap {
 }
 
 impl Bitmap {
+    pub(crate) fn upright_size(&self) -> (u32, u32) {
+        self.turn.size((self.width, self.height))
+    }
+
     pub(super) fn texel(&self, x: u32, y: u32) -> [u8; 4] {
         let at = (y * self.width + x) as usize;
         let texels = self.width as usize * self.height as usize;

@@ -86,7 +86,7 @@ impl Media {
     ) -> Result<Arc<Bitmap>, ImageError> {
         let mut pixels = self.pixels();
         let decoded = pixels.entry(key(url).to_string()).or_default();
-        let same = |(l, b): &&(Size, Arc<Bitmap>)| *l == level && (b.width, b.height) == size;
+        let same = |(l, b): &&(Size, Arc<Bitmap>)| *l == level && b.upright_size() == size;
         if let Some((_, bitmap)) = decoded.kept.iter().find(same) {
             return Ok(bitmap.clone());
         }

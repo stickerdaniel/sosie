@@ -539,16 +539,17 @@ impl Canvas {
         budget.spend(6 * rw as u64 * rh as u64)?;
         let stride = self.w as usize * 4;
         let base = y0 as usize * stride + x0 as usize * 4;
-        let longest = rw.max(rh);
-        budget.check_bytes((4 * longest * std::mem::size_of::<[u32; 4]>()) as u64)?;
-        let mut line = Vec::with_capacity(longest);
-        for y in 0..rh {
-            let at = base + y * stride;
-            blur_line(&mut self.px[at..], rw, 4, sx, &mut line);
-        }
-        for x in 0..rw {
-            let at = base + x * 4;
-            blur_line(&mut self.px[at..], rh, stride, sy, &mut line);
+        for (sigma, n, step, lines, next) in [(sx, rw, 4, rh, stride), (sy, rh, stride, rw, 4)] {
+            let Some(kernel) = Kernel::new(sigma) else {
+                continue;
+            };
+            budget.spend(kernel.reach as u64 * lines as u64)?;
+            let longest = kernel.length() + n + kernel.reach;
+            budget.check_bytes((longest * std::mem::size_of::<[u64; 4]>()) as u64)?;
+            let mut sums = Vec::with_capacity(longest);
+            for line in 0..lines {
+                kernel.line(&mut self.px[base + line * next..], n, step, &mut sums);
+            }
         }
         Ok(())
     }
@@ -636,7 +637,7 @@ fn pixel_snapped(path: &Path) -> Option<Path> {
     pb.finish()
 }
 
-const MAX_BOX: usize = 1 << 24;
+const WIDEST: f32 = 532.0;
 
 pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
     let spans: f32 = path
@@ -651,89 +652,66 @@ pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
     (spans * coverage::SMALL_SUBSAMPLES as f32) as u64 + curves * (1 << coverage::MAX_DEPTH)
 }
 
-fn blur_line(px: &mut [u8], n: usize, step: usize, sigma: f32, tmp: &mut Vec<[u32; 4]>) {
-    if sigma.is_nan() || sigma <= 0.0 {
-        return;
-    }
-    tmp.clear();
-    tmp.extend((0..n).map(|i| {
-        let p = &px[i * step..i * step + 4];
-        [p[0] as u32, p[1] as u32, p[2] as u32, p[3] as u32]
-    }));
-    let out: Vec<[u32; 4]> = if sigma < 2.0 {
-        gauss(tmp, sigma)
-    } else {
-        let d = ((sigma * 3.0 * (2.0 * std::f32::consts::PI).sqrt() / 4.0 + 0.5).floor() as usize)
-            .min(MAX_BOX);
-        if d == 0 {
-            return;
-        }
-        if d % 2 == 1 {
-            let r = d / 2;
-            let a = boxed(tmp, r, r);
-            let b = boxed(&a, r, r);
-            boxed(&b, r, r)
-        } else {
-            let a = boxed(tmp, d / 2, d / 2 - 1);
-            let b = boxed(&a, d / 2 - 1, d / 2);
-            boxed(&b, d / 2, d / 2)
-        }
-    };
-    for (i, v) in out.into_iter().enumerate() {
-        for (k, c) in v.into_iter().enumerate() {
-            px[i * step + k] = c.min(255) as u8;
-        }
-    }
+struct Kernel {
+    window: usize,
+    last: usize,
+    reach: usize,
+    half: u64,
+    factor: u64,
+    shift: u32,
 }
 
-fn boxed(src: &[[u32; 4]], left: usize, right: usize) -> Vec<[u32; 4]> {
-    let n = src.len();
-    let d = (left + right + 1) as u64;
-    let mut sum = [0u64; 4];
-    let add = |sum: &mut [u64; 4], v: &[u32; 4], sign: bool| {
-        for k in 0..4 {
-            if sign {
-                sum[k] += u64::from(v[k]);
-            } else {
-                sum[k] -= u64::from(v[k]);
-            }
-        }
-    };
-    for v in src.iter().take(right.min(n)) {
-        add(&mut sum, v, true);
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        if let Some(v) = src.get(i + right) {
-            add(&mut sum, v, true);
-        }
-        out.push(sum.map(|s| ((s + d / 2) / d) as u32));
-        if i >= left {
-            add(&mut sum, &src[i - left], false);
-        }
-    }
-    out
-}
-
-fn gauss(src: &[[u32; 4]], sigma: f32) -> Vec<[u32; 4]> {
-    let r = (3.0 * sigma).ceil() as i64;
-    let weights: Vec<f32> = (-r..=r)
-        .map(|i| libm::expf(-(i * i) as f32 / (2.0 * sigma * sigma)))
-        .collect();
-    let total: f32 = weights.iter().sum();
-    let n = src.len() as i64;
-    (0..n)
-        .map(|i| {
-            let mut acc = [0f32; 4];
-            for (j, w) in weights.iter().enumerate() {
-                let k = i + j as i64 - r;
-                if (0..n).contains(&k) {
-                    for c in 0..4 {
-                        acc[c] += src[k as usize][c] as f32 * w;
-                    }
-                }
-            }
-            acc.map(|a| (a / total).round() as u32)
+impl Kernel {
+    fn new(sigma: f32) -> Option<Kernel> {
+        let gauss = 3.0 * (2.0 * std::f32::consts::PI).sqrt() / 4.0;
+        let window = (sigma.min(WIDEST) * gauss + 0.5).floor() as usize;
+        let last = window + 1 - window % 2;
+        let divisor = (window * window * last) as u64;
+        let shift = 32 + divisor.checked_ilog2()?.saturating_sub(23);
+        (window > 1).then_some(Kernel {
+            window,
+            last,
+            reach: (2 * window + last - 3) / 2,
+            half: divisor.div_ceil(2),
+            factor: ((1u64 << shift) as f64 / divisor as f64).round() as u64,
+            shift,
         })
-        .collect()
+    }
+
+    fn length(&self) -> usize {
+        2 * self.window + self.last
+    }
+
+    fn line(&self, px: &mut [u8], n: usize, step: usize, sums: &mut Vec<[u64; 4]>) {
+        let (mut one, mut two, mut three) = ([0; 4], [0; 4], [0; 4]);
+        sums.resize(self.length(), [0; 4]);
+        for i in 0..n + self.reach {
+            if i < n {
+                for (one, &v) in one.iter_mut().zip(&px[i * step..][..4]) {
+                    *one += u64::from(v);
+                }
+            } else if one == [0; 4] {
+                return;
+            }
+            for c in 0..4 {
+                two[c] += one[c];
+                three[c] += two[c];
+            }
+            sums.push(three);
+        }
+        let (window, last, length) = (self.window, self.last, self.length());
+        for (i, from) in sums
+            .windows(length + 1)
+            .skip(self.reach)
+            .take(n)
+            .enumerate()
+        {
+            let [a, b, c] = [0, window, 2 * window].map(|back| from[length - back]);
+            let [d, e, f] = [0, window, 2 * window].map(|back| from[length - last - back]);
+            for (k, to) in px[i * step..][..4].iter_mut().enumerate() {
+                let sum = (a[k] + c[k] + 2 * e[k]) - (2 * b[k] + d[k] + f[k]);
+                *to = (((sum + self.half) * self.factor) >> self.shift).min(255) as u8;
+            }
+        }
+    }
 }

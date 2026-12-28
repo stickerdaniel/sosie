@@ -636,7 +636,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The length is that of Skia's contour measure: a curve splits in half until its control points are at most 0.5 units from the chord, and circles, ellipses and rounded corners are conics.
   A `pathLength` of 0 or with an invalid value gives a line without gaps, and a negative one has no effect.
   `a_dash_pattern_counts_in_the_path_length_of_the_author` checks 11 shapes and 4 values.
-  A filter with a lone `feGaussianBlur` uses the triple box blur of Filter Effects for a device σ of 2 or more and a Gaussian kernel below.
+  A filter with a lone `feGaussianBlur` has Skia's triple box blur, with one rounding per axis.
+  It has the pixels of Chromium 141 up to a device σ of 135 and is within 2 of 255 levels above.
+  A σ over 532 counts as 532, and one below 0.798 has no effect.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.
   Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each character after the first moves by its index times the length difference over the character count minus 1, before the anchor applies.

@@ -179,10 +179,7 @@ fn svg_shapes_have_the_edges_of_chromium() {
 
 #[test]
 fn shapes_across_the_edge_of_their_svg_are_those_of_chromium() {
-    off_from_chromium("cuts", |name, _, _, off| {
-        let far = off.iter().filter(|off| **off > 8).count();
-        assert!(far * 3000 <= off.len(), "{name}: {far} px over 8 levels");
-    });
+    few_pixels_are_over_8_levels("cuts");
 }
 
 #[test]
@@ -198,6 +195,13 @@ fn thin_lines_in_an_svg_are_those_of_chromium() {
     off_from_chromium("thin", |name, _, _, off| {
         let most = off.iter().max().unwrap();
         assert!(*most <= 5, "{name}: {most} levels");
+    });
+}
+
+fn few_pixels_are_over_8_levels(fixture: &str) {
+    off_from_chromium(fixture, |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 8).count();
+        assert!(far * 3000 <= off.len(), "{name}: {far} px over 8 levels");
     });
 }
 
@@ -221,6 +225,11 @@ fn clips_in_an_svg_are_those_of_chromium() {
 #[test]
 fn groups_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(4, "groups");
+}
+
+#[test]
+fn a_noise_filter_in_a_clip_is_that_of_chromium() {
+    few_pixels_are_over_8_levels("shakes");
 }
 
 #[test]

@@ -780,35 +780,35 @@ impl Canvas {
 
     pub fn displace(
         &mut self,
-        margin: u32,
+        [left, top]: [u32; 2],
         budget: &mut Budget,
         moved: impl Fn(i64, i64) -> (i64, i64),
     ) -> Result<(), ImageError> {
-        let (w, h) = (self.w - 2 * margin, self.h - 2 * margin);
+        let (w, h) = (self.w - 2 * left, self.h - 2 * top);
         let mut out = Canvas::reserve(w, h, budget)?;
         budget.spend(self.bytes())?;
-        let (reach, across) = (2 * margin as usize, w.div_ceil(BLOCK) as usize);
+        let across = w.div_ceil(BLOCK) as usize;
         let mut painted = vec![false; across * h.div_ceil(BLOCK) as usize];
         let block = BLOCK as usize;
-        let blocks = |at: usize, side: u32| {
+        let blocks = |at: usize, side: u32, margin: u32| {
             let last = at.min(side as usize - 1);
-            at.saturating_sub(reach) / block..last / block + 1
+            at.saturating_sub(2 * margin as usize) / block..last / block + 1
         };
         for (y, row) in self.px.chunks_exact(self.w as usize * 4).enumerate() {
             for (x, pixel) in row.as_chunks::<4>().0.iter().enumerate() {
                 if pixel[3] == 0 {
                     continue;
                 }
-                for down in blocks(y, h) {
-                    painted[down * across..][blocks(x, w)].fill(true);
+                for down in blocks(y, h, top) {
+                    painted[down * across..][blocks(x, w, left)].fill(true);
                 }
             }
         }
         let count = painted.iter().filter(|p| **p).count() as u64;
         budget.spend(count * u64::from(BLOCK * BLOCK) * MOVE_WORK)?;
         let source = |x: i64, y: i64| {
-            let x = usize::try_from(x + i64::from(margin)).ok()?;
-            let y = usize::try_from(y + i64::from(margin)).ok()?;
+            let x = usize::try_from(x + i64::from(left)).ok()?;
+            let y = usize::try_from(y + i64::from(top)).ok()?;
             let row = self.px.chunks_exact(self.w as usize * 4).nth(y)?;
             row.as_chunks::<4>().0.get(x).copied()
         };

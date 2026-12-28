@@ -33,15 +33,17 @@ impl Filter {
                 let [x, y] = [x, y].map(|sigma| (3.0 * sigma).ceil() as u32);
                 shown.wider(x, y).shared(&self.region).shared(&whole)
             }
-            Kind::Shake(shake) => shown.wider(shake.margin(), shake.margin()),
+            Kind::Shake(shake) => {
+                let [x, y] = shake.margin();
+                shown.wider(x, y)
+            }
         }
     }
 }
 
 impl Shake {
-    fn margin(&self) -> u32 {
-        let (x, y) = self.reach;
-        (x.max(y) / 2.0).ceil() as u32 + 1
+    fn margin(&self) -> [u32; 2] {
+        [self.reach.0, self.reach.1].map(|reach| (reach / 2.0).ceil() as u32)
     }
 }
 

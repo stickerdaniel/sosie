@@ -1,5 +1,5 @@
 use super::images::{Bitmap, ImageError, Part};
-use super::sampler::Tap;
+use super::sampler::{Tap, Upright};
 
 const CHANNELS: usize = 4;
 
@@ -197,6 +197,34 @@ where
     }
 }
 
+pub(super) struct Turned<'a> {
+    picture: Upright<'a>,
+    row: usize,
+}
+
+impl<'a> Turned<'a> {
+    pub fn new(picture: Upright<'a>) -> Turned<'a> {
+        Turned { picture, row: 0 }
+    }
+}
+
+impl Rows for Turned<'_> {
+    fn size(&self) -> (u32, u32) {
+        let Upright { across, down, .. } = &self.picture;
+        (across.len() as u32, down.len() as u32)
+    }
+
+    fn next(&mut self, out: &mut [u8]) -> Result<(), ImageError> {
+        let Upright { across, down, .. } = &self.picture;
+        let out = out.as_chunks_mut::<CHANNELS>().0;
+        for (o, &x) in out.iter_mut().zip(across) {
+            *o = self.picture.texel(x, down[self.row]);
+        }
+        self.row += 1;
+        Ok(())
+    }
+}
+
 impl<R: Rows + ?Sized> Rows for Box<R> {
     fn size(&self) -> (u32, u32) {
         (**self).size()
@@ -218,6 +246,7 @@ pub(super) fn collect(mut rows: impl Rows) -> Result<Bitmap, ImageError> {
         width,
         height,
         premultiplied,
+        ..Bitmap::default()
     })
 }
 
@@ -247,5 +276,6 @@ pub(super) fn packed(mut rows: impl Rows) -> Result<Bitmap, ImageError> {
         width,
         height,
         premultiplied,
+        ..Bitmap::default()
     })
 }

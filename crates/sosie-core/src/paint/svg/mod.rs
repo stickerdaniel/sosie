@@ -550,5 +550,6 @@ pub(crate) fn render(
         width,
         height,
         premultiplied: canvas.px,
+        ..Bitmap::default()
     })
 }

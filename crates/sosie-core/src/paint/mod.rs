@@ -12,6 +12,7 @@ mod rows;
 mod sampler;
 mod shapes;
 mod svg;
+mod turn;
 mod walk;
 
 pub(crate) use svg::css_color;
@@ -24,8 +25,10 @@ pub use encode::{encode, encode_png, EncodeError, Format, WEBP_MAX_SIDE};
 pub(crate) use glyph::intercept;
 pub use images::{decode as decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 pub(crate) use images::{decode_scaled, media_info, mip_size, MediaInfo};
+use sampler::{Tap, Upright};
 pub(crate) use shapes::icon;
 use std::fmt;
+use std::ops::Range;
 pub(crate) use svg::{is_svg, render as render_svg, Intrinsic, Svg, BYTE_WORK as SVG_BYTE_WORK};
 use tiny_skia::{FillRule, Path};
 
@@ -474,21 +477,17 @@ impl Renderer<'_> {
         else {
             return;
         };
-        let axis = |from: f32, length: f32, texels: u32| {
-            sampler::Axis::new(from, length / texels as f32, texels, texels)
-        };
-        let across = axis(dev.x - r.left, dev.w, bitmap.width);
-        let across = across.across(across.inside(r.w));
-        let down = axis(dev.y - r.top, dev.h, bitmap.height);
-        let down = down.down(down.inside(r.h));
+        let onto = [dev.x - r.left, dev.y - r.top, dev.w, dev.h];
+        let picture = Upright::new(bitmap, onto, (r.w, r.h));
         let (xs, ys) = self.clip.visible(r.left as i64, r.w, r.top as i64, r.h);
-        for ty in down.iter().filter(|t| ys.contains(&i64::from(t.pixel))) {
-            for tx in across.iter().filter(|t| xs.contains(&i64::from(t.pixel))) {
+        let shown = |pixels: &Range<i64>, tap: &Tap| pixels.contains(&i64::from(tap.pixel));
+        for ty in picture.down.iter().filter(|tap| shown(&ys, tap)) {
+            for tx in picture.across.iter().filter(|tap| shown(&xs, tap)) {
                 let c = u32::from(cov[(ty.pixel * r.w + tx.pixel) as usize]);
                 if c == 0 {
                     continue;
                 }
-                let src = sampler::mix(bitmap, *tx, *ty).map(u32::from);
+                let src = picture.texel(*tx, *ty).map(u32::from);
                 let hidden = 0xffff - src[3] * (c + 1);
                 let behind = (hidden + (hidden >> 8)) >> 8;
                 let x = r.left as i64 + i64::from(tx.pixel);

@@ -367,6 +367,10 @@ PNG, JPEG, WebP, the first frame of a GIF and SVG decode, picked by their first 
 An ICC profile with a matrix and curves converts a PNG, JPEG or WebP to sRGB while it decodes, before it scales, also a gray profile of a gray image.
 `an_image_with_a_profile_has_the_colors_of_chromium` keeps each channel within 1 level of Chromium 141.
 `a_jpeg_has_the_pixels_of_chromium` keeps a JPEG equal to Chromium 141, with halved colors, gray, RGB and print colors.
+A JPEG or PNG is turned by its EXIF orientation in a comment, a review and an SVG, and its box has the turned size; a WebP stays as it is stored, as in Chromium.
+The orientation is that of the first `Exif` block before the pixels, from its first directory or the EXIF directory inside, as one short from 1 to 8; any other block leaves the image as it is stored.
+Its decoder and its smaller level have the stored rows, and only the samples are turned, so a PNG still decodes row by row.
+`a_photo_is_turned_by_its_orientation_like_in_chromium` keeps the eight orientations within 1 level of Chromium 141, and `a_photo_has_the_orientation_that_chromium_reads` keeps the box for whole and broken blocks.
 A profile that keeps every color within 1 level counts as sRGB, and so does a broken one, as in Chromium.
 A PNG without a profile is converted by its `cICP`, or else by its `gAMA` and `cHRM`, unless it has `sRGB`.
 A `cICP` counts before a profile.

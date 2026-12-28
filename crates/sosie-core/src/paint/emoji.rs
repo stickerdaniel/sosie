@@ -97,6 +97,7 @@ fn decode(face: &Face, glyph: u32, size_dev: f32) -> Option<Strike> {
             width: info.width,
             height: info.height,
             premultiplied,
+            ..Bitmap::default()
         })]),
     })
 }

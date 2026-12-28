@@ -216,9 +216,10 @@ fn an_oversized_svg_is_rejected_without_allocating_its_descendants() {
     assert!(peak < 1 << 20, "peak {peak} bytes");
 }
 
-#[test]
-fn twenty_screenshots_are_scaled_without_their_whole_frames_in_memory() {
-    let (width, height) = (2880, 1800);
+const SCREENSHOT: (u32, u32) = (2880, 1800);
+
+fn peak_of_screenshots(count: usize, exif: Option<&[u8]>) -> i64 {
+    let (width, height) = SCREENSHOT;
     let pixels = vec![0x80; width as usize * height as usize * 3];
     let bytes = png(
         width,
@@ -226,10 +227,10 @@ fn twenty_screenshots_are_scaled_without_their_whole_frames_in_memory() {
         png::ColorType::Rgb,
         png::BitDepth::Eight,
         &pixels,
-        None,
+        exif,
     );
     let url = |i: usize| format!("https://private-user-images.githubusercontent.com/{i}.png");
-    let html: String = (0..20)
+    let html: String = (0..count)
         .map(|i| {
             let url = url(i);
             format!(
@@ -238,7 +239,7 @@ fn twenty_screenshots_are_scaled_without_their_whole_frames_in_memory() {
         })
         .collect();
     let opts = Options {
-        media: Media::new((0..20).map(|i| (url(i), Fetched::Loaded(bytes.clone().into())))),
+        media: Media::new((0..count).map(|i| (url(i), Fetched::Loaded(bytes.clone().into())))),
         ..Options::new(800.0, Theme::Light)
     };
     let fonts = Fonts::new();
@@ -247,7 +248,22 @@ fn twenty_screenshots_are_scaled_without_their_whole_frames_in_memory() {
     let out = render_markdown(&fonts, &html, &opts).unwrap();
     let peak = PEAK.with(Cell::get);
     assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    peak
+}
+
+#[test]
+fn twenty_screenshots_are_scaled_without_their_whole_frames_in_memory() {
+    let peak = peak_of_screenshots(20, None);
     let kept = 20 * 1600 * 1000 * 3;
-    let frame = i64::from(width) * i64::from(height) * 3;
+    let frame = i64::from(SCREENSHOT.0) * i64::from(SCREENSHOT.1) * 3;
     assert!(peak < kept + frame / 4, "{peak} bytes for {kept} kept");
+}
+
+#[test]
+fn turned_screenshots_are_scaled_with_one_frame_in_memory() {
+    let turned = b"MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+    let peak = peak_of_screenshots(4, Some(turned));
+    let kept = 4 * 1600 * 2560 * 3;
+    let frame = i64::from(SCREENSHOT.0) * i64::from(SCREENSHOT.1) * 4;
+    assert!(peak < kept + frame / 4 * 5, "{peak} bytes for {kept} kept");
 }

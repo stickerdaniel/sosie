@@ -219,6 +219,11 @@ fn clips_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn turned_photos_in_an_svg_are_those_of_chromium() {
+    every_channel_is_within(3, "turned");
+}
+
+#[test]
 fn a_raster_image_a_hair_beside_a_pixel_looks_like_one_on_it() {
     let fonts = Fonts::new();
     let picture = small_png(9, 9);

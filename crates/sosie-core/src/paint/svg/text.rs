@@ -512,6 +512,14 @@ impl<'a> Renderer<'a> {
             .filter(|&l| l > 0.0);
         let stretches = self.attr(id, "lengthAdjust") == Some("spacingAndGlyphs");
         let spread = length.is_some() && !stretches;
+        let mut letter = vec![0; chars.len()];
+        for &at in &owner {
+            letter[at] = 1;
+        }
+        for at in 1..chars.len() {
+            let other = chars[at].node != chars[at - 1].node;
+            letter[at] = letter[at - 1] + letter[at].max(usize::from(other));
+        }
         let mut chunks = Vec::new();
         let mut gaps = Vec::with_capacity(glyphs.len());
         let mut parts = Vec::new();
@@ -533,7 +541,7 @@ impl<'a> Renderer<'a> {
                 line.add(whole);
                 if ch.x.is_some() {
                     line.shift = 0.0;
-                    placed = at;
+                    placed = letter[at];
                 }
                 line.shift += dx;
                 pen_y = ch.y.unwrap_or(pen_y) + ch.dy.unwrap_or(0.0);
@@ -542,7 +550,7 @@ impl<'a> Renderer<'a> {
                     chunks.push(Chunk {
                         from: n,
                         start: from,
-                        gaps: at - placed,
+                        gaps: letter[at].saturating_sub(placed),
                         anchor: styles[ch.style].anchor,
                     });
                 }
@@ -555,7 +563,7 @@ impl<'a> Renderer<'a> {
                 width = 0.0;
             }
             moved = moved.max(owner[n] + 1);
-            gaps.push(owner[n].saturating_sub(placed));
+            gaps.push(letter[owner[n]].saturating_sub(placed));
             let g = &mut glyphs[n];
             g.x += from + width;
             g.y += pen_y + rises[g.style].letters;
@@ -580,20 +588,27 @@ impl<'a> Renderer<'a> {
                     g.x = min + (g.x - min) * stretch;
                     g.adv *= stretch;
                 }
-            } else if chars.len() > 1 {
-                gap = (length - line.width()) / (chars.len() - 1) as f32;
+            } else if let Some(&n) = letter.last().filter(|&&n| n > 1) {
+                gap = (length - line.width()) / (n - 1) as f32;
                 for (g, own) in glyphs.iter_mut().zip(gaps) {
                     g.x += own as f32 * gap;
                 }
             }
         }
+        let long = |n: usize| {
+            let at = owner[n];
+            (n == 0 || owner[n - 1] != at) && letter.get(at + 1) == Some(&letter[at])
+        };
         for (n, chunk) in chunks.iter().enumerate() {
             let to = chunks.get(n + 1).map_or(glyphs.len(), |next| next.from);
             let part = &mut glyphs[chunk.from..to];
             if part.is_empty() {
                 continue;
             }
-            let (min, max) = extent(part);
+            let inner = part.iter().zip(chunk.from..).filter(|&(_, n)| long(n));
+            let (min, max) = inner.fold(extent(part), |(min, max), (g, _)| {
+                (min.min(g.x + gap), max.max(g.x + gap))
+            });
             let k = match chunk.anchor {
                 Anchor::Start => 0.0,
                 Anchor::Middle => 0.5,

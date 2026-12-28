@@ -1,6 +1,7 @@
 use super::profile::{Chunks, Pixels, Profile};
-use super::rows::{collect, packed, Cut, Halved, Rows, Scaled, Whole};
-use super::sampler::{blend, blend_level, level_taps, taps};
+use super::rows::{collect, packed, Cut, Halved, Rows, Scaled, Turned, Whole};
+use super::sampler::{blend, blend_level, level_taps, taps, Upright};
+use super::turn::Turn;
 use crate::limits::{LimitError, Limits};
 use std::fmt;
 use std::io::Cursor;
@@ -13,6 +14,7 @@ pub struct Bitmap {
     pub width: u32,
     pub height: u32,
     pub premultiplied: Vec<u8>,
+    pub(super) turn: Turn,
 }
 
 impl Bitmap {
@@ -84,6 +86,7 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
         width,
         height,
         premultiplied: premultiplied(rgba),
+        turn: Turn::of(bytes),
     })
 }
 
@@ -101,6 +104,7 @@ pub fn decode_media(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError>
         width,
         height,
         premultiplied: premultiplied(rgba),
+        ..Bitmap::default()
     })
 }
 
@@ -111,6 +115,7 @@ type JpegHeader<'b> = (JpegDecoder<Cursor<&'b [u8]>>, u32, u32);
 #[derive(Clone, Copy)]
 pub(crate) struct MediaInfo {
     pub size: (u32, u32),
+    pub turn: Turn,
     pub cost: u64,
     pub profile_work: u64,
     pub unread_profile: bool,
@@ -145,8 +150,10 @@ pub(crate) fn media_info(bytes: &[u8], limits: &Limits) -> Result<MediaInfo, Ima
     } else {
         return Err(ImageError::Unsupported);
     };
+    let turn = Turn::of(bytes);
     Ok(MediaInfo {
-        size,
+        size: turn.size(size),
+        turn,
         cost,
         profile_work: profile.1,
         unread_profile: profile.0.is_unread(),
@@ -556,11 +563,13 @@ pub(crate) fn mip_size(size: (u32, u32), target: (u32, u32)) -> (u32, u32) {
 }
 
 pub fn mip(bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
-    let level = mip_size((bitmap.width, bitmap.height), (width, height));
+    let turn = bitmap.turn;
+    let level = mip_size((bitmap.width, bitmap.height), turn.size((width, height)));
     if level == (bitmap.width, bitmap.height) {
         return bitmap;
     }
-    collect(reduced(Box::new(Whole::new(&bitmap)), level)).unwrap_or_default()
+    let level = collect(reduced(Box::new(Whole::new(&bitmap)), level)).unwrap_or_default();
+    Bitmap { turn, ..level }
 }
 
 fn halved<'a>(rows: Box<dyn Rows + 'a>, times: u32) -> Box<dyn Rows + 'a> {
@@ -600,13 +609,19 @@ pub(crate) fn decode_scaled(
     size: (u32, u32),
     limits: &Limits,
 ) -> Result<Bitmap, ImageError> {
+    let turn = Turn::of(bytes);
     read(bytes, &limits.media(), |rows| {
-        let rows = reduced(rows, level);
-        if size == level {
-            return collect(rows);
+        let rows = reduced(rows, turn.size(level));
+        if size != level && turn == Turn::default() {
+            return packed(Scaled::new(rows, taps(level, size), blend));
         }
-        let taps = taps(level, size);
-        packed(Scaled::new(rows, taps, blend))
+        let drawn = collect(rows)?;
+        let drawn = Bitmap { turn, ..drawn };
+        if size == level {
+            return Ok(drawn);
+        }
+        let onto = [0.0, 0.0, size.0 as f32, size.1 as f32];
+        packed(Turned::new(Upright::new(&drawn, onto, size)))
     })
 }
 
@@ -671,6 +686,7 @@ mod tests {
             premultiplied: (0..height)
                 .flat_map(|_| (0..width).flat_map(&row))
                 .collect(),
+            ..Bitmap::default()
         }
     }
 
@@ -713,6 +729,7 @@ mod tests {
                     .flat_map(|y| (0..w).map(move |x| gray(x, y)))
                     .flat_map(|g| [g, g, g, 255])
                     .collect(),
+                ..Bitmap::default()
             };
             let m = mip(source, across, down);
             assert_eq!((m.width, m.height), (across, down));

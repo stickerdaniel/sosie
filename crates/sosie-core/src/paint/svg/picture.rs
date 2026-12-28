@@ -1,7 +1,8 @@
 use super::canvas::{over_texel, Pixels, Source};
 use super::draw::Align;
-use crate::paint::images::{bilinear, half, mip_size, Bitmap, Detail, Part};
+use crate::paint::images::{bilinear, half, mip_size, Bitmap, Detail, MediaInfo, Part};
 use crate::paint::sampler::{mix, mix_smooth, smooth, Axis, Tap};
+use crate::paint::turn::Turn;
 use tiny_skia::{Point, Rect, Transform};
 
 const OWN_SIZE: f32 = 1.0 / 32768.0;
@@ -66,14 +67,26 @@ fn fit(align: Option<Align>, size: (f32, f32), frame: [f32; 4]) -> ([f32; 4], [f
 impl Place {
     pub fn new(
         align: Option<Align>,
-        size: (u32, u32),
+        info: &MediaInfo,
         frame: [f32; 4],
         ctm: Transform,
         tiled: bool,
     ) -> Option<Place> {
         let rect = |[x, y, w, h]: [f32; 4]| Rect::from_xywh(x, y, w, h);
-        let (from, onto) = fit(align, (size.0 as f32, size.1 as f32), frame);
+        let turn = info.turn;
+        let upright = (info.size.0 as f32, info.size.1 as f32);
+        let (from, onto) = fit(align, upright, frame);
+        let (from, size) = (turn.stored(from, upright), turn.size(info.size));
         let (whole, onto) = (rect(from)?, rect(onto)?);
+        let (ctm, frame) = if turn == Turn::default() {
+            (ctm, onto)
+        } else {
+            let drawn = (onto.width(), onto.height());
+            let (w, h) = turn.size(drawn);
+            let turned = ctm.pre_translate(onto.left(), onto.top());
+            let turned = turned.pre_concat(turn.upright(drawn));
+            (turned, rect([0.0, 0.0, w, h])?)
+        };
         let part = Part {
             left: whole.left().floor() as u32,
             top: whole.top().floor() as u32,
@@ -91,7 +104,7 @@ impl Place {
                 from[2] * across,
                 from[3] * down,
             ])?;
-            let to = ctm.pre_concat(from_to(held, onto));
+            let to = ctm.pre_concat(from_to(held, frame));
             Some((to, to.invert()?))
         };
         let (to, back) = placed((1.0, 1.0))?;

@@ -1,6 +1,7 @@
 mod common;
 
 use common::{all_fonts, decode_png, json, read};
+use cpu_time::ThreadTime;
 use serde::Deserialize;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
@@ -434,6 +435,7 @@ fn an_image_scaled_while_it_decodes_draws_the_pixels_of_the_whole_image() {
         (911, 1),
         (1, 1),
     ];
+    let area = |b: &sosie_core::Bitmap| b.width * b.height;
     let mut smaller = 0;
     for (n, (&(width, height), color)) in sizes
         .iter()
@@ -441,6 +443,7 @@ fn an_image_scaled_while_it_decodes_draws_the_pixels_of_the_whole_image() {
         .enumerate()
     {
         let bytes = noise_png(width, height, color, n as u32 + 7);
+        let bytes = with_exif(&bytes, &oriented((n as u32 + 4) % 8 + 1));
         let url = "https://camo.githubusercontent.com/noise.png";
         let media = [(url.to_string(), Fetched::Loaded(bytes.clone().into()))];
         for (css, dpr) in [(454.0, 2.0), (301.0, 1.0), (333.0, 3.0), (454.0, 1.5)] {
@@ -460,7 +463,7 @@ fn an_image_scaled_while_it_decodes_draws_the_pixels_of_the_whole_image() {
                 if let Item::Image { rect, bitmap, .. } = item {
                     let device = |v: f32| (v * dpr).round() as u32;
                     let level = mip(whole.clone(), device(rect.w), device(rect.h));
-                    smaller += u32::from(bitmap.width < level.width);
+                    smaller += u32::from(area(bitmap) < area(&level));
                     *bitmap = Arc::new(level);
                 }
             }
@@ -1000,5 +1003,183 @@ fn a_jpeg_has_the_pixels_of_chromium() {
         let pixels = shown.premultiplied.iter().zip(&expected);
         let off = pixels.map(|(a, b)| a.abs_diff(*b)).max();
         assert_eq!(off, Some(0), "{name}");
+    }
+}
+
+fn with_exif(photo: &[u8], exif: &[u8]) -> Vec<u8> {
+    let (at, block) = if photo.starts_with(b"\x89PNG") {
+        let length = (exif.len() as u32).to_be_bytes();
+        (33, [&length, &b"eXIf"[..], exif, &[0; 4]].concat())
+    } else {
+        let length = (exif.len() as u16 + 8).to_be_bytes();
+        let start = [&[0xff, 0xe1][..], &length, b"Exif\0\0"].concat();
+        (20, [&start, exif].concat())
+    };
+    let (head, rest) = photo.split_at(at);
+    [head, &block, rest].concat()
+}
+
+fn directory(entries: &[(u16, u16, u32, u32)]) -> Vec<u8> {
+    let mut out = (entries.len() as u16).to_be_bytes().to_vec();
+    for &(tag, kind, count, value) in entries {
+        out.extend(tag.to_be_bytes());
+        out.extend(kind.to_be_bytes());
+        out.extend(count.to_be_bytes());
+        let value = if kind == 3 { value << 16 } else { value };
+        out.extend(value.to_be_bytes());
+    }
+    out.extend([0; 4]);
+    out
+}
+
+fn tiff(entries: &[(u16, u16, u32, u32)]) -> Vec<u8> {
+    [b"MM\0\x2a\0\0\0\x08", &directory(entries)[..]].concat()
+}
+
+fn oriented(value: u32) -> Vec<u8> {
+    tiff(&[(0x0112, 3, 1, value)])
+}
+
+fn shown(fonts: &Fonts, attributes: &str, bytes: Vec<u8>) -> (Rendered, Rect) {
+    let url = "https://raw.githubusercontent.com/a/b/c/photo";
+    let opts = Options {
+        media: Media::new([(url.to_string(), Fetched::Loaded(bytes.into()))]),
+        ..Options::new(454.0, Theme::Light)
+    };
+    let html = format!(r#"<p><img src="{url}" {attributes} alt="" style="max-width: 100%;"></p>"#);
+    let out = render_markdown(fonts, &html, &opts).unwrap();
+    let rect = out.list.items.iter().find_map(|i| match i {
+        Item::Image { rect, .. } => Some(*rect),
+        _ => None,
+    });
+    (out, rect.expect("the photo"))
+}
+
+#[test]
+fn a_photo_is_turned_by_its_orientation_like_in_chromium() {
+    let fonts = all_fonts();
+    let photo = |kind: &str| read(&format!("tests/fixtures/images/photo.{kind}"));
+    let (jpeg, png) = (photo("jpg"), photo("png"));
+    let (width, _, chromium) = decode_png(&read("tests/fixtures/images/photo-chromium.png"));
+    for origin in 1..=8 {
+        let size = |w: u32, h: u32| {
+            let (w, h) = if origin > 4 { (h, w) } else { (w, h) };
+            format!(r#"width="{w}" height="{h}""#)
+        };
+        let rows = [
+            (&jpeg, String::new()),
+            (&png, size(54, 36)),
+            (&jpeg, size(20, 13)),
+        ];
+        for (row, (photo, attributes)) in rows.into_iter().enumerate() {
+            let turned = with_exif(photo, &oriented(origin));
+            let (out, rect) = shown(&fonts, &attributes, turned);
+            let ours = rasterize(&fonts, &out.list, 2.0, &Limits::default()).unwrap();
+            let [x, y, w, h] = [rect.x, rect.y, rect.w, rect.h].map(|v| (v * 2.0).round() as u32);
+            let (left, top) = ((origin - 1) * 120, row as u32 * 120);
+            let off = (0..h)
+                .flat_map(|j| (0..w).map(move |i| (i, j)))
+                .map(|(i, j)| {
+                    let [a, b] = [
+                        &ours.rgba[((y + j) * ours.width + x + i) as usize * 4..][..3],
+                        &chromium[((top + j) * width + left + i) as usize * 4..][..3],
+                    ];
+                    a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap()
+                });
+            let most = off.max().unwrap();
+            let rounded = origin <= 4 && row == 2;
+            let limit = if rounded { 255 / 16 } else { 1 };
+            assert!(
+                most <= limit,
+                "orientation {origin}, row {row}: {most} levels"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_photo_has_the_orientation_that_chromium_reads() {
+    const ORIENTATION: u16 = 0x0112;
+    const DIRECTORY: u16 = 0x8769;
+    let six = (ORIENTATION, 3, 1, 6);
+    let three = (ORIENTATION, 3, 1, 3);
+    let inner = |outer: &[(u16, u16, u32, u32)]| [tiff(outer), directory(&[six])].concat();
+    let little = b"II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0";
+    let mut long = *little;
+    long[12] = 4;
+    let edit = |at: usize, bytes: &[u8]| {
+        let mut exif = oriented(6);
+        exif[at..at + bytes.len()].copy_from_slice(bytes);
+        exif
+    };
+    let cases = [
+        ("big-endian", oriented(6), true),
+        ("little-endian", little.to_vec(), true),
+        ("0", oriented(0), false),
+        ("9", oriented(9), false),
+        ("a long", long.to_vec(), false),
+        ("two values", tiff(&[(ORIENTATION, 3, 2, 6)]), false),
+        ("0, then 6", tiff(&[(ORIENTATION, 3, 1, 0), six]), true),
+        ("3, then 6", tiff(&[three, six]), false),
+        ("the inner directory", inner(&[(DIRECTORY, 4, 1, 26)]), true),
+        (
+            "an inner 6, then 3",
+            inner(&[(DIRECTORY, 4, 1, 38), three]),
+            true,
+        ),
+        ("more entries than bytes", edit(8, &[3, 132]), true),
+        ("no entries", edit(8, &[0, 0]), false),
+        ("another byte order", edit(0, b"MI"), false),
+        ("a directory past the end", edit(4, &[0xff; 4]), false),
+        ("cut after the entry", oriented(6)[..22].to_vec(), true),
+        ("cut in the entry", oriented(6)[..20].to_vec(), false),
+        ("empty", Vec::new(), false),
+    ];
+    let fonts = Fonts::new();
+    for kind in ["jpg", "png"] {
+        let photo = read(&format!("tests/fixtures/images/photo.{kind}"));
+        let is_turned = |bytes| {
+            let (_, rect) = shown(&fonts, "", bytes);
+            assert!([(27.0, 18.0), (18.0, 27.0)].contains(&(rect.w, rect.h)));
+            rect.w < rect.h
+        };
+        for (name, exif, turned) in &cases {
+            let bytes = with_exif(&photo, exif);
+            assert_eq!(is_turned(bytes), *turned, "{kind}, {name}");
+        }
+        let two = |first: &[u8], then: &[u8]| with_exif(&with_exif(&photo, then), first);
+        assert!(is_turned(two(&oriented(6), &oriented(3))), "{kind}");
+        assert!(!is_turned(two(&tiff(&[]), &oriented(6))), "{kind}");
+    }
+    let webp = read("tests/fixtures/images/photo.webp");
+    let (_, rect) = shown(&fonts, "", webp);
+    assert_eq!((rect.w, rect.h), (27.0, 18.0), "a WebP with 6");
+}
+
+#[test]
+fn a_photo_with_a_loop_in_its_exif_draws_soon() {
+    let photo = read("tests/fixtures/images/photo.png");
+    let looped = with_exif(&photo, &tiff(&[(0x8769, 4, 1, 8); 65_535]));
+    let start = ThreadTime::now();
+    let (_, rect) = shown(&Fonts::new(), "", looped);
+    assert!(start.elapsed().as_secs() < 1, "{:?}", start.elapsed());
+    assert_eq!((rect.w, rect.h), (27.0, 18.0));
+}
+
+#[test]
+fn a_turned_photo_fits_the_comment_by_its_turned_size() {
+    let fonts = Fonts::new();
+    let wide = with_exif(&flat_png(300, 600), &oriented(6));
+    let tall = with_exif(&flat_png(600, 300), &oriented(6));
+    for (photo, attributes, size) in [
+        (&wide, "", (454.0, 227.0)),
+        (&tall, "", (300.0, 600.0)),
+        (&tall, r#"width="100""#, (100.0, 200.0)),
+        (&tall, r#"height="100""#, (50.0, 100.0)),
+        (&wide, r#"height="300""#, (454.0, 300.0)),
+        (&tall, r#"width="200" height="70""#, (200.0, 70.0)),
+    ] {
+        let (_, rect) = shown(&fonts, attributes, photo.clone());
+        assert_eq!((rect.w, rect.h), size, "{attributes}");
     }
 }

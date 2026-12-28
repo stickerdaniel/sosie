@@ -1562,7 +1562,7 @@ impl<'a> Renderer<'a> {
         self.budget.spend(cost + info.profile_work)?;
         self.budget.hold(cost)?;
         let align = Align::read(par);
-        let Some(place) = Place::new(align, info.size, [x, y, w, h], ctm, self.tiled) else {
+        let Some(place) = Place::new(align, &info, [x, y, w, h], ctm, self.tiled) else {
             self.budget.release(cost);
             return Ok(true);
         };

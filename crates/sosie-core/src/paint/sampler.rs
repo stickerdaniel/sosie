@@ -63,11 +63,67 @@ impl Axis {
             .collect()
     }
 
+    fn smooth(&self, pixels: Range<u32>) -> Vec<Tap> {
+        let at = |pixel: u32| self.each * (pixel as f32 + 0.5) - self.from * self.each;
+        pixels
+            .map(|pixel| Tap {
+                pixel,
+                ..smooth(at(pixel), self.texels)
+            })
+            .collect()
+    }
+
     pub fn down(&self, pixels: Range<u32>) -> Vec<Tap> {
         const UNIT: f64 = (1u64 << 16) as f64;
         pixels
             .map(|p| tap(p, self.at(p, UNIT), self.texels, 4))
             .collect()
+    }
+}
+
+pub(super) struct Upright<'a> {
+    bitmap: &'a Bitmap,
+    pub across: Vec<Tap>,
+    pub down: Vec<Tap>,
+}
+
+impl Upright<'_> {
+    pub fn new(
+        bitmap: &Bitmap,
+        [x, y, w, h]: [f32; 4],
+        (columns, rows): (u32, u32),
+    ) -> Upright<'_> {
+        let turn = bitmap.turn;
+        let (wide, high) = turn.size((bitmap.width, bitmap.height));
+        let axis = |from: f32, length: f32, texels: u32, back: bool| {
+            let scale = length / texels as f32;
+            if back {
+                Axis::new(from + length, -scale, texels, texels)
+            } else {
+                Axis::new(from, scale, texels, texels)
+            }
+        };
+        let across = axis(x, w, wide, turn.from_right);
+        let down = axis(y, h, high, turn.from_bottom);
+        let (columns, rows) = (across.inside(columns), down.inside(rows));
+        let (across, down) = if turn.swaps {
+            (across.smooth(columns), down.smooth(rows))
+        } else {
+            (across.across(columns), down.down(rows))
+        };
+        Upright {
+            bitmap,
+            across,
+            down,
+        }
+    }
+
+    pub fn texel(&self, across: Tap, down: Tap) -> [u8; 4] {
+        if self.bitmap.turn.swaps {
+            mix_smooth(self.bitmap, down, across)
+        } else {
+            mix(self.bitmap, across, down)
+        }
     }
 }
 

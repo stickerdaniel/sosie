@@ -772,7 +772,12 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             return Ok(());
         }
-        let bbox = shape.line.bounds();
+        let boxed = [&style.fill, &style.stroke].map(|p| matches!(p, Paint::Server(..)));
+        let bbox = if boxed.contains(&true) {
+            path::tight_box(shape.line)
+        } else {
+            shape.line.bounds()
+        };
         self.charge_paint(&style.fill)?;
         self.charge_paint(&style.stroke)?;
         if style.stroke_first {
@@ -1037,7 +1042,7 @@ impl<'a> Renderer<'a> {
                     self.len(id, "height", 1, style.size)?,
                 )
             })(),
-            _ => self.geometry(id, tag, style, None).map(|p| p.bounds()),
+            _ => (self.geometry(id, tag, style, None)).map(|p| path::tight_box(&p)),
         };
         self.level -= 1;
         Ok(b)

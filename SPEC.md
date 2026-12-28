@@ -682,6 +682,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   In a `clipPath` that color is black.
   A larger letter draws as a path at its exact place, from its outline at 64 px.
   Before that, the left side and the top of the box of each part of a text round to 1/64 px toward 0, in the px of the font scale.
+  The box of a shape for a gradient, a `pattern`, a clip, a mask and a filter is around its curves, without their control points, as in Skia's `computeTightBounds`.
+  `the_box_of_a_curve_is_that_of_chromium` compares `boxes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 200 pixels is more than 8 levels away.
   The box of a gradient or `pattern` on text is the box of the whole `text`, also in a `tspan`.
   A stroke has the detail and the dashes of the font scale, without the device scale.
   `svg_letters_are_those_of_chromium` compares `letters.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 2,000 pixels is more than 8 levels away.

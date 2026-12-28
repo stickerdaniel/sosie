@@ -419,6 +419,10 @@ pub(super) const CHORD_ERROR: f32 = 0.5;
 const SMALLEST_STEP: f32 = 1.0 / (1 << 20) as f32;
 const CHORD_WORK: u64 = 1 << 7;
 
+pub(super) fn tight_box(p: &Path) -> Rect {
+    p.compute_tight_bounds().unwrap_or_else(|| p.bounds())
+}
+
 pub(super) fn length(
     p: &Path,
     (rx, ry): (f32, f32),

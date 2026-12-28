@@ -715,7 +715,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         ("<text y=\"15\" font-size=\"5000\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
         ("<text y=\"15\" font-size=\"5000\" fill=\"none\">\u{1f600}</text>".to_string(), vec![]),
         ("<text y=\"15\" font-size=\"5000\" fill=\"#0000\">\u{1f600}</text>".to_string(), vec![]),
-        (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
+        (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec![]),
         (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
         (format!("<style>@media (min-width: 9px){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
         (format!("<style>@media (prefers-color-scheme: dark){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
@@ -913,6 +913,11 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ".a{fill:red}".repeat(2_000),
         "<rect class=\"a\" width=\"1\" height=\"1\"/>".repeat(1_000)
     );
+    let chain = format!(
+        "<svg width=\"20\" height=\"20\"><style>{}rect{{fill:red}}</style>{}</svg>",
+        "*~".repeat(2_000),
+        "<rect width=\"1\" height=\"1\"/>".repeat(1_000)
+    );
     let gradients = format!(
         "<svg width=\"20\" height=\"20\"><linearGradient id=\"g\"><stop stop-color=\"lab(50 9 9)\"/>{}</linearGradient>{}</svg>",
         "<stop/>".repeat(100),
@@ -955,6 +960,7 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ("tall", tall),
         ("deep", deep),
         ("cascade", cascade),
+        ("chain", chain),
         ("gradients", gradients),
         ("styled stops", styled),
         ("attributes", attributes),
@@ -2023,6 +2029,84 @@ fn the_root_selector_is_as_strong_as_a_class() {
     assert_eq!(fill(".a{fill:red}:root{fill:#080}"), green);
     assert_eq!(fill(":root{fill:#080}rect:root{fill:red}"), green);
     assert_eq!(fill(".a:root{fill:#080}:root{fill:red}"), green);
+}
+
+#[test]
+fn a_selector_with_several_parts_has_the_elements_of_chromium() {
+    let fonts = Fonts::new();
+    let body = r#"<g class="a" id="i"><rect/><rect class="b" x="8"/><g><rect class="b" x="16"/></g></g><rect x="24"/><g><rect class="b" x="32"/><svg><rect x="40"/></svg></g><rect class="a b" x="48"/><rect x="56"/>"#
+        .replace("<rect", r#"<rect width="8" height="8""#);
+    for (selector, elements) in [
+        ("g rect", "xxx.xx.."),
+        ("g>rect", "xxx.x..."),
+        ("g > rect", "xxx.x..."),
+        ("g g rect", "..x....."),
+        ("g>g>rect", "..x....."),
+        ("svg svg rect", ".....x.."),
+        ("svg>rect", "...x.xxx"),
+        (":root>g .b", ".xx.x..."),
+        (".a .b", ".xx....."),
+        (".a>.b", ".x......"),
+        ("#i rect", "xxx....."),
+        ("#i>g>.b", "..x....."),
+        ("g+rect", "...x..x."),
+        ("g + rect.b", "......x."),
+        ("g~rect", "...x..xx"),
+        ("g ~ .b", "......x."),
+        ("g~g rect", "....xx.."),
+        ("rect+rect", ".x.....x"),
+        ("rect + rect + rect", "........"),
+        ("rect+g rect", "..x.xx.."),
+        (".b+rect", ".......x"),
+        ("* * * rect", "..x..x.."),
+        ("rect rect", "........"),
+        ("g\n\trect", "xxx.xx.."),
+        (".a+rect~rect", "......xx"),
+        ("g > > rect", "........"),
+        ("> rect", "........"),
+        ("g rect >", "........"),
+    ] {
+        let svg = format!(
+            r#"<svg width="64" height="8"><style>{selector}{{fill:#fff}}</style>{body}</svg>"#
+        );
+        let warnings = render(&fonts, svg.as_bytes()).report.warnings;
+        let unread = warnings.iter().any(|w| w.element == "svg[selector]");
+        assert!(!unread, "{selector}");
+        let (_, _, rgba) = image(&fonts, svg.as_bytes()).unwrap();
+        let drawn: String = (0..8)
+            .map(|k| {
+                if rgba[(k * 16 + 8) * 4] > 127 {
+                    'x'
+                } else {
+                    '.'
+                }
+            })
+            .collect();
+        assert_eq!(drawn, elements, "{selector}");
+    }
+}
+
+#[test]
+fn the_parts_of_a_selector_add_up_to_its_strength() {
+    let fonts = Fonts::new();
+    let fill = |css: &str| {
+        let svg = format!(
+            r#"<svg width="9" height="9"><style>{css}</style><g class="a" id="i"><rect class="b" width="9" height="9"/></g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap().2[..3].to_vec()
+    };
+    let green = fill("rect{fill:#080}");
+    let classes = ".b".repeat(300);
+    for css in [
+        &format!("#i rect{{fill:#080}}{classes}{{fill:red}}"),
+        "g rect{fill:#080}rect{fill:red}",
+        ".a .b{fill:#080}.b{fill:red}g rect{fill:red}",
+        "#i rect{fill:#080}.a .b{fill:red}",
+        "g rect{fill:red}svg rect{fill:#080}",
+        ".b{fill:#080}svg>g>rect{fill:red}",
+    ] {
+        assert_eq!(fill(css), green, "{css}");
+    }
 }
 
 #[test]

@@ -378,7 +378,7 @@ sosie reads the colors of `sRGB`, Display P3 and BT.2020 with the curves of `sRG
 A `gAMA` within 5 % of 1/2.2 without `cHRM` counts as sRGB, as in Chromium.
 A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not applied and adds `unsupported-element` with `img[color-profile]`.
 A GIF's profile has no effect in Chromium either.
-An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
+An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, with `g > rect` as two rules, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
 Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, the area of a turned image or an image in a pattern once more, its layer and blur work, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 1 for each number in the dash list of a shape, 128 units for each chord that measures a shape with dashes, 128 units for each part sosie tries for the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
@@ -598,6 +598,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A `width` or `height` without a unit counts in a `style` and is invalid in a rule, and `auto` for one of `rx` and `ry` takes the other.
   A value in `rem`, `ex` or a viewport unit, `inherit`, a keyword such as `min-content` and a function such as `calc()` leave the attribute and add a warning such as `svg[width]`.
   `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
+  A selector has a type, classes, an id and `:root`, or several of these with a space, `>`, `+` or `~` between them.
+  `a_selector_with_several_parts_has_the_elements_of_chromium` checks 28 selectors.
   `var()` in a rule, a `style`, a presentation attribute or a keyframe has the value of the custom property at that element, else its fallback.
   A custom property in a cycle has no value, and a declaration with a `var()` without a value leaves the inherited or the initial value.
   The tests in `vars.rs` check 32 values of Chromium 141.
@@ -1187,7 +1189,7 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - README files
 - The frames after the first of an animated GIF
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
-- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors other than type, class, id and `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
+- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)

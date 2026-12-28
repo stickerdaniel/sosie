@@ -34,6 +34,31 @@ pub(super) fn number_end(s: &[u8]) -> usize {
     i
 }
 
+pub(super) fn number(s: &str) -> Option<f32> {
+    let (value, exponent) = s.split_once(['e', 'E']).unwrap_or((s, "0"));
+    if s.is_empty() || number_end(s.as_bytes()) != s.len() || value.ends_with('.') {
+        return None;
+    }
+    let size = value.trim_start_matches(['+', '-']);
+    let (integer, fraction) = size.split_once('.').unwrap_or((size, ""));
+    let digit = |b: u8| f32::from(b - b'0');
+    let mut place = 1.0;
+    let integer = integer.bytes().rev().fold(0.0, |sum, b| {
+        let sum = sum + place * digit(b);
+        place *= 10.0;
+        sum
+    });
+    let mut place = 1.0;
+    let fraction = fraction.bytes().fold(0.0, |sum, b| {
+        place *= 0.1;
+        sum + digit(b) * place
+    });
+    let size: f32 = integer + fraction;
+    let power = libm::pow(10.0, exponent.parse().ok()?) as f32;
+    let value = if value.starts_with('-') { -size } else { size } * power;
+    value.is_finite().then_some(value)
+}
+
 struct Scanner<'a> {
     s: &'a [u8],
     at: usize,
@@ -53,11 +78,7 @@ impl Scanner<'_> {
     fn number(&mut self) -> Option<f32> {
         self.skip();
         let n = number_end(&self.s[self.at..]);
-        let v = std::str::from_utf8(&self.s[self.at..self.at + n])
-            .ok()?
-            .parse::<f32>()
-            .ok()
-            .filter(|v| v.is_finite())?;
+        let v = number(std::str::from_utf8(&self.s[self.at..self.at + n]).ok()?)?;
         self.at += n;
         Some(v)
     }
@@ -369,6 +390,29 @@ mod tests {
     fn bounds(d: &str) -> [f32; 4] {
         let b = parse(d).unwrap().bounds().unwrap();
         [b.left(), b.top(), b.right(), b.bottom()]
+    }
+
+    #[test]
+    fn a_number_has_the_bits_that_chromium_reads() {
+        for (written, bits) in [
+            ("1.5", 0x3fc0_0000),
+            ("0.786336", 0x3f49_4d50),
+            ("-.029", 0xbced_916a),
+            ("228.943016", 0x4364_f16a),
+            ("-10e-4", 0xba83_126e),
+            ("+.0905E4", 0x4462_4001),
+            ("1e38", 0x7e96_7699),
+            ("1e-99999999999", 0),
+            (&format!("{}1", "0".repeat(38)), 0x3f80_0000),
+        ] {
+            assert_eq!(number(written).map(f32::to_bits), Some(bits), "{written}");
+        }
+        let long = format!("{}1", "0".repeat(39));
+        for written in [
+            "", "-", ".", "1.", "1.e2", "1e", "1e39", "0e39", "1einf", "inf", &long,
+        ] {
+            assert_eq!(number(written), None, "{written}");
+        }
     }
 
     #[test]

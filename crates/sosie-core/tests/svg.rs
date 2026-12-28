@@ -199,6 +199,27 @@ fn svg_shapes_have_the_edges_of_chromium() {
 }
 
 #[test]
+fn shapes_across_the_edge_of_their_svg_are_those_of_chromium() {
+    off_from_chromium("cuts", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 8).count();
+        assert!(far * 500 <= off.len(), "{name}: {far} px over 8 levels");
+    });
+}
+
+#[test]
+fn a_shape_across_an_edge_is_the_same_open_and_closed() {
+    let fonts = all_fonts();
+    let draw = |d: &str| {
+        let svg = format!(r#"<svg width="30" height="30"><path d="{d}"/></svg>"#);
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+    };
+    let shape = "M-9 22L19 -8L38 17";
+    assert_eq!(draw(shape), draw(&format!("{shape}Z")));
+    let two = |end: &str| draw(&format!("{shape}{end}M3 3H9V9Z"));
+    assert_eq!(two(""), two("Z"));
+}
+
+#[test]
 fn svg_letters_are_those_of_chromium() {
     off_from_chromium("letters", |name, _, _, off| {
         let far = off.iter().filter(|off| **off > 8).count();

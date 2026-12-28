@@ -1342,7 +1342,7 @@ impl<'a> Renderer<'a> {
             let Some(dev) = p.and_then(|p| p.transform(t)) else {
                 continue;
             };
-            if let Some(shape) = canvas.coverage(&dev, s.clip_rule, false, self.budget)? {
+            if let Some(shape) = canvas.coverage(&dev, s.clip_rule, false, None, self.budget)? {
                 self.budget.hold(shape.1.len() as u64)?;
                 shapes.push(shape);
             }

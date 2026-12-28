@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="290" height="150">
+  <linearGradient id="fade"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient>
+  <path id="arc" fill="none" d="M10 80C60 40 140 40 190 80"/>
+  <clipPath id="shape"><text x="200" y="80" font-size="30">🚀</text></clipPath>
+  <text x="4" y="26" font-size="24">🚀📚</text>
+  <text x="66.3" y="26" font-size="13">❤️✅🎈</text>
+  <text x="120" y="26" font-size="24" fill-opacity=".4">🚀</text>
+  <text x="152" y="26" font-size="24" fill="url(#fade)">📚</text>
+  <text x="184" y="26" font-size="24" fill="none" stroke="red">🎈</text>
+  <text x="216" y="26" font-size="24" fill="none">🚀</text>
+  <text x="250" y="26" font-size="24" text-anchor="end" fill="#0000">🚀</text>
+  <text transform="scale(.1)" x="2600" y="260" font-size="200" text-rendering="geometricPrecision">📚</text>
+  <text font-size="18"><textPath href="#arc">🚀📚🎈🚀📚🎈</textPath></text>
+  <rect x="190" y="40" width="60" height="50" fill="green" clip-path="url(#shape)"/>
+  <text x="4" y="120" font-size="24" font-style="italic">🚀📚</text>
+  <text x="70" y="110" font-size="24" transform="rotate(20 70 110)">🚀📚</text>
+  <text transform="translate(150 120) scale(1.6 1)" font-size="18">🎈🚀</text>
+  <text transform="translate(222 100) rotate(90)" font-size="24">📚</text>
+  <text transform="translate(256 120) scale(-1 1)" font-size="14">🚀</text>
+  <text x="4" y="146" font-size="16" textLength="80" lengthAdjust="spacingAndGlyphs">🚀📚🎈</text>
+  <text x="100" y="146" font-size="16" letter-spacing="6">🚀📚🎈</text>
+</svg>

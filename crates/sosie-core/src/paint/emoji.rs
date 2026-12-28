@@ -1,12 +1,13 @@
 use super::glyph::quantize;
 use super::images::{half, Bitmap};
-use super::sampler::{mix, Axis};
+use super::sampler::{mix, turned, Axis};
 use crate::fonts::Face;
 use skrifa::bitmap::{BitmapData, BitmapStrikes};
 use skrifa::instance::Size;
 use skrifa::GlyphId;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
+use tiny_skia::{Point, Transform};
 
 pub(crate) struct Sprite {
     pub w: u32,
@@ -25,6 +26,8 @@ struct Strike {
     levels: Mutex<Vec<Arc<Bitmap>>>,
 }
 
+const LONGEST: u32 = 4096;
+pub(crate) const LARGEST: f32 = 3200.0;
 const CACHE_BYTES: usize = 64 << 20;
 
 #[derive(Default)]
@@ -110,38 +113,83 @@ impl Strike {
 }
 
 pub(crate) fn sprite(face: &Face, glyph: u32, size_dev: f32, x: f32, y: f32) -> Option<Sprite> {
-    if !size_dev.is_finite() || size_dev <= 0.0 || !x.is_finite() || !y.is_finite() {
+    placed(
+        face,
+        glyph,
+        Transform::from_row(size_dev, 0.0, 0.0, size_dev, x, y),
+    )
+}
+
+pub(crate) fn placed(face: &Face, glyph: u32, to: Transform) -> Option<Sprite> {
+    let area = (to.sx * to.sy - to.kx * to.ky).abs();
+    if !to.is_finite() || !area.is_finite() || area <= 0.0 {
         return None;
     }
-    let st = strike(face, glyph, size_dev)?;
-    let s = size_dev / st.ppem;
-    let (x, y) = (quantize(x), y.round());
-    let ox = x - x.floor() + st.bearing_x * s;
-    let oy = -st.bearing_y * s;
-    let (left, top) = (ox.floor(), oy.floor());
-    let w = ((ox + st.w as f32 * s).ceil() - left) as u32;
-    let h = ((oy + st.h as f32 * s).ceil() - top) as u32;
-    if w == 0 || h == 0 || w > 4096 || h > 4096 {
+    let st = strike(face, glyph, area.sqrt())?;
+    let level = to.kx == 0.0 && to.ky == 0.0;
+    let x = if to.sx == 0.0 && to.sy == 0.0 {
+        to.tx.round()
+    } else {
+        quantize(to.tx)
+    };
+    let y = if level {
+        to.ty.round()
+    } else {
+        quantize(to.ty)
+    };
+    let (partx, party) = (x - x.floor(), y - y.floor());
+    let down = area / to.sx.hypot(to.ky);
+    let fx = (to.sx * partx + to.kx * party) / down;
+    let fy = (to.ky * partx + to.sy * party) / down;
+    let [sx, ky, kx, sy] = [to.sx, to.ky, to.kx, to.sy].map(|v| v / st.ppem);
+    let to = Transform::from_row(sx, ky, kx, sy, fx, fy).pre_translate(st.bearing_x, -st.bearing_y);
+    let (sw, sh) = (st.w as f32, st.h as f32);
+    let mut ends = [(0.0, 0.0), (sw, 0.0), (sw, sh), (0.0, sh)].map(Point::from);
+    to.map_points(&mut ends);
+    let least = |of: fn(&Point) -> f32| ends.iter().map(of).fold(f32::INFINITY, f32::min).floor();
+    let most = |of: fn(&Point) -> f32| ends.iter().map(of).fold(f32::NEG_INFINITY, f32::max).ceil();
+    let (left, top) = (least(|p| p.x), least(|p| p.y));
+    let (w, h) = ((most(|p| p.x) - left) as u32, (most(|p| p.y) - top) as u32);
+    if w == 0 || h == 0 || w > LONGEST || h > LONGEST {
         return None;
     }
+    let s = area.sqrt() / st.ppem;
     let mut n = 0;
     while n < 16 && s * (2u32 << n) as f32 <= 1.0 {
         n += 1;
     }
     let lvl = st.level(n);
-    let across = Axis::new(ox - left, s, st.w, lvl.width).across(w);
     let mut data = vec![0u8; (w * h * 4) as usize];
-    for ty in Axis::new(oy - top, s, st.h, lvl.height).down(h) {
-        for &tx in &across {
-            let o = ((ty.pixel * w + tx.pixel) * 4) as usize;
-            data[o..o + 4].copy_from_slice(&mix(&lvl, tx, ty));
+    let mut set = |x: u32, y: u32, color: [u8; 4]| {
+        let o = ((y * w + x) * 4) as usize;
+        data[o..o + 4].copy_from_slice(&color);
+    };
+    if level && to.sx > 0.0 && to.sy > 0.0 {
+        let across = Axis::new(to.tx - left, to.sx, st.w, lvl.width).across(w);
+        for ty in Axis::new(to.ty - top, to.sy, st.h, lvl.height).down(h) {
+            for &tx in &across {
+                set(tx.pixel, ty.pixel, mix(&lvl, tx, ty));
+            }
+        }
+    } else {
+        let back = to.post_translate(-left, -top).invert()?;
+        let (kx, ky) = (lvl.width as f32 / sw, lvl.height as f32 / sh);
+        for y in 0..h {
+            for x in 0..w {
+                let mut at = Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
+                back.map_point(&mut at);
+                if (0.0..sw).contains(&at.x) && (0.0..sh).contains(&at.y) {
+                    let (tx, ty) = (turned(at.x * kx, lvl.width), turned(at.y * ky, lvl.height));
+                    set(x, y, mix(&lvl, tx, ty));
+                }
+            }
         }
     }
     Some(Sprite {
         w,
         h,
         left: (x.floor() + left) as i32,
-        top: (y + top) as i32,
+        top: (y.floor() + top) as i32,
         data,
     })
 }

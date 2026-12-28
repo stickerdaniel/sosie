@@ -234,6 +234,11 @@ fn nested_groups_and_images_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn number_lists_without_spaces_or_with_a_broken_part_are_those_of_chromium() {
+    every_channel_is_within(1, "points");
+}
+
+#[test]
 fn a_noise_filter_in_a_clip_is_that_of_chromium() {
     few_pixels_are_over_8_levels("shakes");
 }

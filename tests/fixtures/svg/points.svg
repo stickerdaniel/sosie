@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="250" fill="#0969da">
+<g transform="translate(0 0)"><polygon points="5 5 40 5 40 30 5-30"/></g>
+<g transform="translate(60 0)"><polyline points="5-5-20 40 50,30"/></g>
+<g transform="translate(120 0)"><polygon points="5.5.5 40.5.5 40 30"/></g>
+<g transform="translate(180 0)"><polyline points="5+5+40+5+40+30"/></g>
+<g transform="translate(240 0)"><polygon points="5 5 40 5 40 30 9"/></g>
+<g transform="translate(300 0)"><polyline points="5 5 40 5 40 30 x 30"/></g>
+<g transform="translate(0 50)"><polygon points="5 5 40 5 40 30x 5 30"/></g>
+<g transform="translate(60 50)"><polyline points="5,5 40,5 40,30,,5,30"/></g>
+<g transform="translate(120 50)"><polygon points="5,5 40,5 40,30,"/></g>
+<g transform="translate(180 50)"><polyline points=",5,5 40,5 40,30"/></g>
+<g transform="translate(240 50)"><polygon points="5 5 40 5 40 30 5 1e39"/></g>
+<g transform="translate(300 50)"><polyline points="5 5 40 5 40 30 5E 30"/></g>
+<g transform="translate(0 100)"><polygon points="5 5 40 5 40 30E"/></g>
+<g transform="translate(60 100)"><polyline points="5 5 40 5 40 30 5 30e+"/></g>
+<g transform="translate(120 100)"><polygon points="5 5 40 5 40 30em 5 30"/></g>
+<g transform="translate(180 100)"><polyline points="5 5 40 5 40 30 5 30ex"/></g>
+<g transform="translate(240 100)"><polygon points="5 5 40 5 40 30 5. 30"/></g>
+<g transform="translate(300 100)"><polyline points="5 5 40 5 40 30) 5 30"/></g>
+<g transform="translate(0 150)"><path d="M5 5h40v30L5-30z"/></g>
+<g transform="translate(60 150)"><path d="M5 5h40v30h-20.5E 5"/></g>
+<g transform="translate(120 150)"><path d="M5 5h40v30h-20.5E"/></g>
+<g transform="translate(180 150)"><path d="M5 5h40v30h-20e+"/></g>
+<g transform="translate(240 150)"><path d="M5 5h40v30h-20em"/></g>
+<g transform="translate(300 150)"><path d="M5 5h40v30L5,,30z"/></g>
+<g transform="translate(0 200)"><path d="M5 5h40v30L,5 30z"/></g>
+<g transform="translate(60 200)"><path d="M5 5h40v20z,l20 30v-30z"/></g>
+<g transform="translate(120 200)"><path d="M5 5h40,,v30h-10z"/></g>
+<g transform="translate(180 200)"><path d="M5 5h40,v30h-10"/></g>
+<g transform="translate(240 200)"><path d="M5 25a10 10 0 0,1,30 0"/></g>
+<g transform="translate(300 200)"><path d="M5 5h40v20a10 10 0 0,,1-30 0"/></g>
+</svg>

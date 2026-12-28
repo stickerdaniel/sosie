@@ -64,38 +64,55 @@ struct Scanner<'a> {
     at: usize,
 }
 
-impl Scanner<'_> {
-    fn skip(&mut self) {
-        while self
-            .s
-            .get(self.at)
-            .is_some_and(|c| c.is_ascii_whitespace() || *c == b',')
-        {
+impl<'a> Scanner<'a> {
+    fn of(s: &'a str) -> Scanner<'a> {
+        Scanner {
+            s: s.as_bytes(),
+            at: 0,
+        }
+    }
+
+    fn spaces(&mut self) {
+        let rest = &self.s[self.at..];
+        self.at += rest.iter().take_while(|c| c.is_ascii_whitespace()).count();
+    }
+
+    fn separator(&mut self) {
+        self.spaces();
+        if self.s.get(self.at) == Some(&b',') {
             self.at += 1;
+            self.spaces();
         }
     }
 
     fn number(&mut self) -> Option<f32> {
-        self.skip();
-        let n = number_end(&self.s[self.at..]);
-        let v = number(std::str::from_utf8(&self.s[self.at..self.at + n]).ok()?)?;
-        self.at += n;
-        Some(v)
+        self.spaces();
+        let rest = &self.s[self.at..];
+        let (own, after) = rest.split_at(number_end(rest));
+        let own = std::str::from_utf8(own).ok()?;
+        let powerless = matches!(after, [b'e' | b'E', next, ..] if !matches!(next, b'x' | b'm'));
+        if powerless && !own.contains(['e', 'E']) {
+            return None;
+        }
+        let value = number(own)?;
+        self.at += own.len();
+        self.separator();
+        Some(value)
     }
 
     fn flag(&mut self) -> Option<bool> {
-        self.skip();
         let f = match self.s.get(self.at)? {
             b'0' => false,
             b'1' => true,
             _ => return None,
         };
         self.at += 1;
+        self.separator();
         Some(f)
     }
 
     fn command(&mut self) -> Option<u8> {
-        self.skip();
+        self.spaces();
         let c = *self.s.get(self.at)?;
         c.is_ascii_alphabetic().then(|| {
             self.at += 1;
@@ -105,10 +122,7 @@ impl Scanner<'_> {
 }
 
 pub(super) fn parse(d: &str) -> Option<Outline> {
-    let mut sc = Scanner {
-        s: d.as_bytes(),
-        at: 0,
-    };
+    let mut sc = Scanner::of(d);
     let mut out = Outline::default();
     let (mut x, mut y) = (0.0f32, 0.0f32);
     let (mut sx, mut sy) = (0.0f32, 0.0f32);
@@ -205,7 +219,6 @@ pub(super) fn parse(d: &str) -> Option<Outline> {
             }
             continue;
         }
-        sc.skip();
         match sc.s.get(sc.at) {
             None => break,
             Some(c) if c.is_ascii_alphabetic() => cmd = sc.command()?,
@@ -367,6 +380,11 @@ pub(super) fn oval([l, t, r, b]: [f32; 4], first: usize) -> Option<Outline> {
     }
     out.close();
     out.round()
+}
+
+pub(super) fn points(list: &str) -> Vec<f32> {
+    let mut sc = Scanner::of(list);
+    std::iter::from_fn(|| sc.number()).collect()
 }
 
 pub(super) fn poly(points: &[f32], close: bool) -> Option<Outline> {

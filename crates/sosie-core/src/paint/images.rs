@@ -1,5 +1,5 @@
 use super::profile::{Chunks, Pixels, Profile};
-use super::rows::{collect, packed, Halved, Rows, Scaled, Whole};
+use super::rows::{collect, packed, Cut, Halved, Rows, Scaled, Whole};
 use super::sampler::{blend, blend_level, level_taps, taps};
 use crate::limits::{LimitError, Limits};
 use std::fmt;
@@ -549,12 +549,14 @@ pub fn mip(bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
     collect(reduced(Box::new(Whole::new(&bitmap)), level)).unwrap_or_default()
 }
 
-fn reduced<'a>(mut rows: Box<dyn Rows + 'a>, level: (u32, u32)) -> Box<dyn Rows + 'a> {
+fn halved<'a>(rows: Box<dyn Rows + 'a>, times: u32) -> Box<dyn Rows + 'a> {
+    (0..times).fold(rows, |rows, _| Box::new(Halved::new(rows)))
+}
+
+fn reduced<'a>(rows: Box<dyn Rows + 'a>, level: (u32, u32)) -> Box<dyn Rows + 'a> {
     let area = |(w, h): (u32, u32)| u64::from(w) * u64::from(h);
     let ratio = area(rows.size()) / area(level).max(1);
-    for _ in 0..ratio.max(1).ilog2() / 2 {
-        rows = Box::new(Halved::new(rows));
-    }
+    let rows = halved(rows, ratio.max(1).ilog2() / 2);
     if rows.size() == level {
         return rows;
     }
@@ -566,52 +568,82 @@ pub(super) fn half(bitmap: &Bitmap) -> Bitmap {
     collect(Halved::new(Whole::new(bitmap))).unwrap_or_default()
 }
 
+fn read<T>(
+    bytes: &[u8],
+    media: &Limits,
+    then: impl FnOnce(Box<dyn Rows + '_>) -> Result<T, ImageError>,
+) -> Result<T, ImageError> {
+    media.image_bytes(bytes.len())?;
+    match png_rows(bytes, media)? {
+        Some(rows) => then(Box::new(rows)),
+        None => then(Box::new(Whole::new(&decode_media(bytes, media)?))),
+    }
+}
+
 pub(crate) fn decode_scaled(
     bytes: &[u8],
     level: (u32, u32),
     size: (u32, u32),
     limits: &Limits,
 ) -> Result<Bitmap, ImageError> {
-    let media = limits.media();
-    media.image_bytes(bytes.len())?;
-    let whole;
-    let rows: Box<dyn Rows + '_> = match png_rows(bytes, &media)? {
-        Some(rows) => Box::new(rows),
-        None => {
-            whole = decode_media(bytes, limits)?;
-            Box::new(Whole::new(&whole))
+    read(bytes, &limits.media(), |rows| {
+        let rows = reduced(rows, level);
+        if size == level {
+            return collect(rows);
         }
-    };
-    let rows = reduced(rows, level);
-    if size == level {
-        return collect(rows);
-    }
-    let taps = taps(level, size);
-    packed(Scaled::new(rows, taps, blend))
+        let taps = taps(level, size);
+        packed(Scaled::new(rows, taps, blend))
+    })
 }
 
-pub(crate) fn sample(bitmap: &Bitmap, x: f32, y: f32) -> [u32; 4] {
-    let (w, h) = (bitmap.width as i64, bitmap.height as i64);
-    let fx = x.floor();
-    let fy = y.floor();
-    let (tx, ty) = (x - fx, y - fy);
-    let at = |ix: i64, iy: i64| -> [f32; 4] {
-        let i = ((iy.clamp(0, h - 1) * w + ix.clamp(0, w - 1)) * 4) as usize;
-        let p = &bitmap.premultiplied[i..i + 4];
-        [p[0] as f32, p[1] as f32, p[2] as f32, p[3] as f32]
-    };
-    let (ix, iy) = (fx as i64, fy as i64);
-    let (a, b, c, d) = (
-        at(ix, iy),
-        at(ix + 1, iy),
-        at(ix, iy + 1),
-        at(ix + 1, iy + 1),
-    );
-    std::array::from_fn(|k| {
-        let top = a[k] + (b[k] - a[k]) * tx;
-        let bottom = c[k] + (d[k] - c[k]) * tx;
-        (top + (bottom - top) * ty).round().clamp(0.0, 255.0) as u32
+#[derive(Clone, Copy)]
+pub(crate) struct Part {
+    pub left: u32,
+    pub top: u32,
+    pub right: u32,
+    pub bottom: u32,
+}
+
+impl Part {
+    pub fn size(&self) -> (u32, u32) {
+        (self.right - self.left, self.bottom - self.top)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Detail {
+    Level((u32, u32)),
+    Halves(u32),
+}
+
+pub(crate) fn decode_part(
+    bytes: &[u8],
+    part: Part,
+    detail: Detail,
+    media: &Limits,
+) -> Result<Bitmap, ImageError> {
+    read(bytes, media, |mut rows| {
+        if part.size() != rows.size() {
+            rows = Box::new(Cut::new(rows, part));
+        }
+        collect(match detail {
+            Detail::Level(level) => reduced(rows, level),
+            Detail::Halves(times) => halved(rows, times),
+        })
     })
+}
+
+pub(crate) fn bilinear(texel: impl Fn(i64, i64) -> [u8; 4], x: f32, y: f32) -> [f32; 4] {
+    let (x, y) = (x - 0.5, y - 0.5);
+    let (left, top) = (x.floor(), y.floor());
+    let (across, down) = (x - left, y - top);
+    let (left, top) = (left as i64, top as i64);
+    let row = |y| {
+        let (a, b) = (texel(left, y), texel(left + 1, y));
+        [0, 1, 2, 3].map(|k| f32::from(a[k]) + (f32::from(b[k]) - f32::from(a[k])) * across)
+    };
+    let (a, b) = (row(top), row(top + 1));
+    [0, 1, 2, 3].map(|k| a[k] + (b[k] - a[k]) * down)
 }
 
 #[cfg(test)]

@@ -142,25 +142,8 @@ fn svg_images_draw_like_chromium() {
 }
 
 #[test]
-fn emoji_in_svg_text_are_where_chromium_has_them() {
-    let fonts = all_fonts();
-    let svg = read("tests/fixtures/svg/emoji.svg");
-    for dpr in [1.0, 2.0] {
-        for (theme, shade) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
-            let name = format!("emoji-{dpr}x-{shade}");
-            let path = format!("tests/fixtures/svg/chromium/{name}.png");
-            let (cw, ch, chromium) = decode_png(&read(&path));
-            let (w, h, ours) = shot(&fonts, &svg, dpr, theme).unwrap();
-            assert_eq!((w, h), (cw, ch), "{name}");
-            let upright = (34.0 * dpr) as usize * w as usize * 4;
-            let most = |from: usize, to: usize| {
-                let pairs = ours[from..to].iter().zip(&chromium[from..to]);
-                pairs.map(|(a, b)| a.abs_diff(*b)).max().unwrap()
-            };
-            let (upright, turned) = (most(0, upright), most(upright, ours.len()));
-            assert!(upright <= 2 && turned <= 18, "{name}: {upright}, {turned}");
-        }
-    }
+fn emoji_in_svg_text_are_those_of_chromium() {
+    every_channel_is_within(1, "emoji");
 }
 
 fn off_from_chromium(name: &str, mut each: impl FnMut(&str, u32, u32, &[u8])) {
@@ -216,6 +199,36 @@ fn thin_lines_in_an_svg_are_those_of_chromium() {
         let most = off.iter().max().unwrap();
         assert!(*most <= 5, "{name}: {most} levels");
     });
+}
+
+fn every_channel_is_within(levels: u8, fixture: &str) {
+    off_from_chromium(fixture, |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        assert!(*most <= levels, "{name}: {most} levels");
+    });
+}
+
+#[test]
+fn raster_images_in_an_svg_are_those_of_chromium() {
+    every_channel_is_within(2, "pictures");
+}
+
+#[test]
+fn a_raster_image_a_hair_beside_a_pixel_looks_like_one_on_it() {
+    let fonts = Fonts::new();
+    let picture = small_png(9, 9);
+    let draw = |at: &str| {
+        let svg = format!(
+            r#"<svg width="30" height="30"><image x="{at}" y="{at}" width="18" height="18" href="data:image/png;base64,{picture}"/></svg>"#
+        );
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+    };
+    let on = draw("4");
+    for at in ["3.9999998", "4.0000005"] {
+        let beside = draw(at);
+        let off = beside.iter().zip(&on).map(|(a, b)| a.abs_diff(*b));
+        assert!(off.max().unwrap() <= 255 / 15, "{at}");
+    }
 }
 
 #[test]
@@ -980,6 +993,51 @@ fn lines_cost_more_when_they_cross() {
     assert!(!drawn(crossing.collect()));
     let apart = (0..80_000).map(|i| format!("L{} {}", i % 2 * 9, i as f32 / 100.0));
     assert!(drawn(apart.collect()));
+}
+
+#[test]
+fn an_image_at_its_own_size_keeps_its_pixels() {
+    let fonts = Fonts::new();
+    for (x, y, w, h) in [(1, 30, 29, 31), (0, 5, 26, 28), (52, 2, 27, 29)] {
+        let picture = small_png(w, h);
+        let svg = format!(
+            r#"<svg width="90" height="70"><image x="{x}" y="{y}" width="{w}" height="{h}" href="data:image/png;base64,{picture}"/></svg>"#
+        );
+        let (wide, _, px) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
+        let rows = px
+            .chunks(wide as usize * 4)
+            .skip(y as usize)
+            .take(h as usize);
+        let shown: Vec<u8> = rows
+            .flat_map(|row| row.chunks(4).skip(x as usize).take(w as usize))
+            .map(|p| p[0])
+            .collect();
+        assert!(shown == texels(w, h), "{x} {y}");
+    }
+}
+
+#[test]
+fn an_image_in_a_pattern_costs_twice_as_much() {
+    let fonts = Fonts::new();
+    let picture = small_png(9, 9);
+    let drawn = |count: usize, tiled: bool| {
+        let uses = r##"<use href="#i"/>"##.repeat(count);
+        let images = format!(r#"<g clip-path="url(#c)">{uses}</g>"#);
+        let body = if tiled {
+            format!(
+                r#"<pattern id="p" width="1" height="1">{images}</pattern><path d="M0 0H800V800H0" fill="url(#p)"/>"#
+            )
+        } else {
+            images
+        };
+        let svg = format!(
+            r#"<svg width="800" height="800"><defs><clipPath id="c"><path d="M0 0H9V9"/></clipPath><image id="i" width="800" height="800" preserveAspectRatio="none" href="data:image/png;base64,{picture}"/></defs>{body}</svg>"#
+        );
+        !refused_soon(&fonts, &svg)
+    };
+    assert!(drawn(80, false));
+    assert!(drawn(40, true));
+    assert!(!drawn(80, true));
 }
 
 #[test]
@@ -2043,6 +2101,20 @@ fn hostile_animations_end_soon() {
         "</g>".repeat(24)
     );
     assert!(!refused_soon(&fonts, &nested));
+}
+
+fn texels(w: u32, h: u32) -> Vec<u8> {
+    (0..w * h).map(|k| (k * 50 % 251) as u8).collect()
+}
+
+fn small_png(w: u32, h: u32) -> String {
+    let mut picture = Vec::new();
+    let mut encoder = png::Encoder::new(&mut picture, w, h);
+    encoder.set_color(png::ColorType::Grayscale);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&texels(w, h)).unwrap();
+    writer.finish().unwrap();
+    BASE64.encode(picture)
 }
 
 fn refused_soon(fonts: &Fonts, svg: &str) -> bool {

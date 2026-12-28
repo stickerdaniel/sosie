@@ -7,6 +7,7 @@ mod hair;
 mod moment;
 mod noise;
 mod path;
+mod picture;
 mod style;
 mod text;
 mod timed;

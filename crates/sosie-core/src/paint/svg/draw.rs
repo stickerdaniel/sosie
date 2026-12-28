@@ -1,13 +1,14 @@
 use super::canvas::{Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
 use super::filter::Filter;
+use super::picture::Place;
 use super::style::{self, Paint, Style};
 use super::{path, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
-use crate::paint::images::{self, Bitmap};
+use crate::paint::images;
 use crate::paint::{glyph, ImageError};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
@@ -51,6 +52,7 @@ pub(super) struct Renderer<'a> {
     pub missing: &'a mut BTreeSet<&'static str>,
     depth: usize,
     level: usize,
+    tiled: bool,
     uses: Vec<NodeId>,
     pub viewport: (f32, f32),
     space: Transform,
@@ -64,29 +66,37 @@ pub(super) fn premul(c: Rgba, opacity: f32) -> [u8; 4] {
     [p(c.r), p(c.g), p(c.b), a as u8]
 }
 
+pub(super) struct Align {
+    pub x: f32,
+    pub y: f32,
+    pub slice: bool,
+}
+
+impl Align {
+    pub fn read(par: &str) -> Option<Align> {
+        let mut parts = par.split_ascii_whitespace();
+        let align = parts.next().unwrap_or("xMidYMid");
+        let share = |key: Option<&str>| match key {
+            Some("Min") => 0.0,
+            Some("Max") => 1.0,
+            _ => 0.5,
+        };
+        (align != "none").then(|| Align {
+            x: share(align.get(1..4)),
+            y: share(align.get(5..8)),
+            slice: parts.next() == Some("slice"),
+        })
+    }
+}
+
 pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Transform {
     let (sx, sy) = (w / vb[2], h / vb[3]);
-    let mut parts = par.split_ascii_whitespace();
-    let align = parts.next().unwrap_or("xMidYMid");
-    if align == "none" {
+    let Some(align) = Align::read(par) else {
         return Transform::from_row(sx, 0.0, 0.0, sy, -vb[0] * sx, -vb[1] * sy);
-    }
-    let s = if parts.next() == Some("slice") {
-        sx.max(sy)
-    } else {
-        sx.min(sy)
     };
-    let free = |len: f32, inner: f32, key: &str| match key {
-        "Min" => 0.0,
-        "Max" => len - inner,
-        _ => (len - inner) / 2.0,
-    };
-    let (ax, ay) = (
-        align.get(1..4).unwrap_or("Mid"),
-        align.get(5..8).unwrap_or("Mid"),
-    );
-    let tx = free(w, vb[2] * s, ax) - vb[0] * s;
-    let ty = free(h, vb[3] * s, ay) - vb[1] * s;
+    let s = if align.slice { sx.max(sy) } else { sx.min(sy) };
+    let tx = (w - vb[2] * s) * align.x - vb[0] * s;
+    let ty = (h - vb[3] * s) * align.y - vb[1] * s;
     Transform::from_row(s, 0.0, 0.0, s, tx, ty)
 }
 
@@ -240,19 +250,6 @@ impl Source for Gradient {
     }
 }
 
-struct Picture<'b> {
-    bitmap: &'b Bitmap,
-    inv: Transform,
-}
-
-impl Source for Picture<'_> {
-    fn at(&self, x: f32, y: f32) -> [f32; 4] {
-        let mut p = tiny_skia::Point::from_xy(x, y);
-        self.inv.map_point(&mut p);
-        images::sample(self.bitmap, p.x - 0.5, p.y - 0.5).map(|v| v as f32)
-    }
-}
-
 struct Tile {
     drawn: Canvas,
     inv: Transform,
@@ -263,22 +260,10 @@ impl Source for Tile {
     fn at(&self, x: f32, y: f32) -> [f32; 4] {
         let mut p = tiny_skia::Point::from_xy(x, y);
         self.inv.map_point(&mut p);
-        let (x, y) = (p.x - 0.5, p.y - 0.5);
-        let (left, top) = (x.floor(), y.floor());
-        let (across, down) = (x - left, y - top);
-        let texel = |x: i64, y: i64| {
-            let x = x.rem_euclid(i64::from(self.drawn.w));
-            let y = y.rem_euclid(i64::from(self.drawn.h));
-            let at = (y * i64::from(self.drawn.w) + x) as usize * 4;
-            [0, 1, 2, 3].map(|k| f32::from(self.drawn.px[at + k]))
-        };
-        let (left, top) = (left as i64, top as i64);
-        let row = |y| {
-            let (a, b) = (texel(left, y), texel(left + 1, y));
-            [0, 1, 2, 3].map(|k| a[k] + (b[k] - a[k]) * across)
-        };
-        let (a, b) = (row(top), row(top + 1));
-        [0, 1, 2, 3].map(|k| (a[k] + (b[k] - a[k]) * down) * self.opacity)
+        let (w, h) = (i64::from(self.drawn.w), i64::from(self.drawn.h));
+        let texels = self.drawn.px.as_chunks::<4>().0;
+        let texel = |x: i64, y: i64| texels[(y.rem_euclid(h) * w + x.rem_euclid(w)) as usize];
+        images::bilinear(texel, p.x, p.y).map(|v| v * self.opacity)
     }
 }
 
@@ -300,6 +285,7 @@ impl<'a> Renderer<'a> {
             missing,
             depth,
             level: 0,
+            tiled: false,
             uses: Vec::new(),
             viewport: (300.0, 150.0),
             space: Transform::identity(),
@@ -1270,10 +1256,12 @@ impl<'a> Renderer<'a> {
         if let Some([_, _, vw, vh]) = view {
             self.viewport = (vw, vh);
         }
+        let tiled = std::mem::replace(&mut self.tiled, true);
         let base = self.style_above(content)?;
         for &k in svg.tree.children(content) {
             self.node(k, &base, scale.pre_concat(inner), &mut drawn, None)?;
         }
+        self.tiled = tiled;
         self.viewport = saved;
         self.uses.pop();
         self.level -= 1;
@@ -1495,9 +1483,6 @@ impl<'a> Renderer<'a> {
             self.missing.insert("image");
             return Ok(());
         };
-        let Some(frame) = Rect::from_xywh(x, y, w, h) else {
-            return Ok(());
-        };
         let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
         let capacity = payload.len() as u64;
         self.budget.hold(capacity)?;
@@ -1507,7 +1492,7 @@ impl<'a> Renderer<'a> {
             Some(percent(payload))
         };
         let drawn = match bytes {
-            Some(bytes) => self.embedded(&bytes, frame, par, ctm, canvas, clip)?,
+            Some(bytes) => self.embedded(&bytes, [x, y, w, h], par, ctm, canvas, clip)?,
             None => false,
         };
         if !drawn {
@@ -1520,14 +1505,14 @@ impl<'a> Renderer<'a> {
     fn embedded(
         &mut self,
         bytes: &[u8],
-        frame: Rect,
+        [x, y, w, h]: [f32; 4],
         par: &str,
         ctm: Transform,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Result<bool, ImageError> {
-        let (x, y, w, h) = (frame.x(), frame.y(), frame.width(), frame.height());
-        let Some(dev) = rect_path(frame).transform(ctm) else {
+        let frame = Rect::from_xywh(x, y, w, h);
+        let Some(dev) = frame.and_then(|frame| rect_path(frame).transform(ctm)) else {
             return Ok(true);
         };
         let media = self.limits.media();
@@ -1564,6 +1549,7 @@ impl<'a> Renderer<'a> {
             );
             nested.viewport = (vb[2], vb[3]);
             nested.level = self.level;
+            nested.tiled = self.tiled;
             nested.ground(inner.root, dev.bounds(), canvas, Some(&window))?;
             nested.node(inner.root, &Style::default(), t, canvas, Some(&window))?;
             self.budget.free(window);
@@ -1576,38 +1562,29 @@ impl<'a> Renderer<'a> {
         let cost = info.cost;
         self.budget.spend(cost + info.profile_work)?;
         self.budget.hold(cost)?;
-        let Ok(bitmap) = images::decode_media(bytes, &media) else {
-            self.budget.release(cost);
-            return Ok(false);
-        };
-        let (bw, bh) = (bitmap.width as f32, bitmap.height as f32);
-        let t = ctm
-            .pre_concat(Transform::from_translate(x, y))
-            .pre_concat(view_box([0.0, 0.0, bw, bh], par, w, h));
-        let Some(inv) = t.invert() else {
+        let align = Align::read(par);
+        let Some(place) = Place::new(align, info.size, [x, y, w, h], ctm, self.tiled) else {
             self.budget.release(cost);
             return Ok(true);
         };
-        let pic = Picture {
-            bitmap: &bitmap,
-            inv,
+        let Ok(level) = images::decode_part(bytes, place.part, place.detail, &media) else {
+            self.budget.release(cost);
+            return Ok(false);
         };
-        let shown = Rect::from_xywh(0.0, 0.0, bw, bh).and_then(|r| rect_path(r).transform(t));
-        let mut window = canvas.clip(&dev, FillRule::Winding, self.budget)?;
-        if let Some(outer) = clip {
-            window.intersect(outer, self.budget)?;
+        if let Some(shown) = rect_path(place.onto).transform(ctm) {
+            let frame = glyph::upright_rect(&shown).map(Frame::full);
+            let pixels = frame.as_ref().map(|frame| canvas.pixels(frame));
+            if self.tiled || frame.is_none() {
+                self.budget.spend(canvas.reach(&shown).area())?;
+            }
+            let picture = place.picture(level, pixels);
+            if let Some(frame) = frame {
+                canvas.frame(&frame, clip, picture.as_ref(), self.budget)?;
+            } else {
+                let rule = FillRule::Winding;
+                canvas.fill(&shown, rule, false, clip, picture.as_ref(), self.budget)?;
+            }
         }
-        if let Some(shown) = shown {
-            canvas.fill(
-                &shown,
-                FillRule::Winding,
-                false,
-                Some(&window),
-                &pic,
-                self.budget,
-            )?;
-        }
-        self.budget.free(window);
         self.budget.release(cost);
         Ok(true)
     }

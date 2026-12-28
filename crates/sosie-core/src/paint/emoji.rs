@@ -1,6 +1,6 @@
 use super::glyph::quantize;
 use super::images::{half, Bitmap};
-use super::sampler::{mix, turned, Axis};
+use super::sampler::{mix, mix_smooth, smooth, Axis};
 use crate::fonts::Face;
 use skrifa::bitmap::{BitmapData, BitmapStrikes};
 use skrifa::instance::Size;
@@ -164,9 +164,11 @@ pub(crate) fn placed(face: &Face, glyph: u32, to: Transform) -> Option<Sprite> {
         let o = ((y * w + x) * 4) as usize;
         data[o..o + 4].copy_from_slice(&color);
     };
-    if level && to.sx > 0.0 && to.sy > 0.0 {
-        let across = Axis::new(to.tx - left, to.sx, st.w, lvl.width).across(w);
-        for ty in Axis::new(to.ty - top, to.sy, st.h, lvl.height).down(h) {
+    if level {
+        let across = Axis::new(to.tx - left, to.sx, st.w, lvl.width);
+        let across = across.across(across.inside(w));
+        let down = Axis::new(to.ty - top, to.sy, st.h, lvl.height);
+        for ty in down.down(down.inside(h)) {
             for &tx in &across {
                 set(tx.pixel, ty.pixel, mix(&lvl, tx, ty));
             }
@@ -179,8 +181,8 @@ pub(crate) fn placed(face: &Face, glyph: u32, to: Transform) -> Option<Sprite> {
                 let mut at = Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
                 back.map_point(&mut at);
                 if (0.0..sw).contains(&at.x) && (0.0..sh).contains(&at.y) {
-                    let (tx, ty) = (turned(at.x * kx, lvl.width), turned(at.y * ky, lvl.height));
-                    set(x, y, mix(&lvl, tx, ty));
+                    let (tx, ty) = (smooth(at.x * kx, lvl.width), smooth(at.y * ky, lvl.height));
+                    set(x, y, mix_smooth(&lvl, tx, ty));
                 }
             }
         }

@@ -1,4 +1,5 @@
 use super::images::Bitmap;
+use std::ops::Range;
 
 #[derive(Clone, Copy)]
 pub(super) struct Tap {
@@ -19,8 +20,8 @@ fn tap(pixel: u32, at: i64, texels: u32, bits: u32) -> Tap {
     }
 }
 
-pub(super) fn turned(at: f32, texels: u32) -> Tap {
-    tap(0, (f64::from(at) * 65536.0).floor() as i64, texels, 4)
+pub(super) fn smooth(at: f32, texels: u32) -> Tap {
+    tap(0, (at * 65536.0 + 0.5).floor() as i64, texels, 16)
 }
 
 pub(super) struct Axis {
@@ -40,8 +41,11 @@ impl Axis {
         }
     }
 
-    fn pixels(&self, count: u32) -> impl Iterator<Item = u32> + '_ {
-        (0..count).filter(|&i| (self.from..self.to).contains(&(i as f32 + 0.5)))
+    pub fn inside(&self, count: u32) -> Range<u32> {
+        let ends = self.from.min(self.to)..self.from.max(self.to);
+        let held = |&i: &u32| ends.contains(&(i as f32 + 0.5));
+        let first = (0..count).find(held).unwrap_or(count);
+        first..(first..count).find(|i| !held(i)).unwrap_or(count)
     }
 
     fn at(&self, pixel: u32, unit: f64) -> i64 {
@@ -49,20 +53,19 @@ impl Axis {
         (f64::from(texel) * unit).floor() as i64
     }
 
-    pub fn across(&self, count: u32) -> Vec<Tap> {
+    pub fn across(&self, pixels: Range<u32>) -> Vec<Tap> {
         const UNIT: f64 = (1u64 << 32) as f64;
         let step = (f64::from(self.each) * UNIT).floor() as i64;
-        let mut pixels = self.pixels(count).peekable();
-        let first = pixels.peek().map_or(0, |&p| self.at(p, UNIT));
+        let first = self.at(pixels.start, UNIT);
         pixels
             .zip(0..)
             .map(|(p, k)| tap(p, (first + k * step) >> 16, self.texels, 4))
             .collect()
     }
 
-    pub fn down(&self, count: u32) -> Vec<Tap> {
+    pub fn down(&self, pixels: Range<u32>) -> Vec<Tap> {
         const UNIT: f64 = (1u64 << 16) as f64;
-        self.pixels(count)
+        pixels
             .map(|p| tap(p, self.at(p, UNIT), self.texels, 4))
             .collect()
     }
@@ -74,8 +77,8 @@ pub(super) fn taps(texels: (u32, u32), (width, height): (u32, u32)) -> (Vec<Tap>
         Axis::new(0.0, scale, texels, texels)
     };
     (
-        axis(width, texels.0).across(width),
-        axis(height, texels.1).down(height),
+        axis(width, texels.0).across(0..width),
+        axis(height, texels.1).down(0..height),
     )
 }
 
@@ -90,17 +93,25 @@ pub(super) fn level_taps(texels: (u32, u32), size: (u32, u32)) -> (Vec<Tap>, Vec
     (axis(size.0, texels.0), axis(size.1, texels.1))
 }
 
-pub(super) fn mix(bitmap: &Bitmap, x: Tap, y: Tap) -> [u8; 4] {
-    if x.weight == 0 && y.weight == 0 {
-        return bitmap.texel(x.near, y.near);
-    }
+fn around(bitmap: &Bitmap, x: Tap, y: Tap) -> [[u8; 4]; 4] {
     let four = [
         (x.near, y.near),
         (x.far, y.near),
         (x.near, y.far),
         (x.far, y.far),
     ];
-    blend(four.map(|(x, y)| bitmap.texel(x, y)), x, y)
+    four.map(|(x, y)| bitmap.texel(x, y))
+}
+
+pub(super) fn mix(bitmap: &Bitmap, x: Tap, y: Tap) -> [u8; 4] {
+    if x.weight == 0 && y.weight == 0 {
+        return bitmap.texel(x.near, y.near);
+    }
+    blend(around(bitmap, x, y), x, y)
+}
+
+pub(super) fn mix_smooth(bitmap: &Bitmap, x: Tap, y: Tap) -> [u8; 4] {
+    blend_level(around(bitmap, x, y), x, y)
 }
 
 pub(super) fn blend(four: [[u8; 4]; 4], x: Tap, y: Tap) -> [u8; 4] {

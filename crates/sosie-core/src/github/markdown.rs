@@ -1051,6 +1051,7 @@ const PERMALINK_LINE_HEIGHT: f32 = 1.25;
 const PERMALINK_HEADER_PADDING: [f32; 2] = [8.0, 16.0];
 const PERMALINK_RADIUS: f32 = 6.0;
 const PERMALINK_CODE_LINE: f32 = 20.0;
+const PERMALINK_CODE_HEIGHT: f32 = 240.0;
 const PERMALINK_CELL_PADDING: f32 = 16.0;
 const PERMALINK_NUMBER_WIDTH: f32 = 50.0;
 const PERMALINK_SHA_SIZE: f64 = 0.9;
@@ -3480,13 +3481,18 @@ impl<'a> Engine<'a> {
             x: x + 1.0,
             y: top + header_h,
             w: (w - 2.0).max(0.0),
-            h: rows.len() as f32 * PERMALINK_CODE_LINE * s,
+            h: (rows.len() as f32 * PERMALINK_CODE_LINE * s).min(PERMALINK_CODE_HEIGHT * s - 1.0),
         };
+        let end = table.y + table.h;
         let code_x = table.x + num_w + cell;
         let limit = table.x + table.w;
         let mut clipped = 0;
         let mut y = table.y;
-        for (row, (num, nl)) in rows.iter().zip(numbers) {
+        for (at, (row, (num, nl))) in rows.iter().zip(numbers).enumerate() {
+            if y >= end {
+                clipped += rows.len() - at;
+                break;
+            }
             let nw = nl.lines.first().map_or(0.0, |l| l.advance);
             self.paint(&nl, &num, table.x + num_w - cell - nw, y);
             self.record_lines("td.blob-num", &nl, table.x + num_w - cell - nw);
@@ -3524,9 +3530,9 @@ impl<'a> Engine<'a> {
                     color,
                 });
             }
-            y + 2.0 - top
+            end + 2.0 - top
         } else {
-            y + 1.0 - top
+            end + 1.0 - top
         };
         under.push(Item::Border {
             shape: Shape {

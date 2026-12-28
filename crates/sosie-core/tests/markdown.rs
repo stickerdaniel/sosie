@@ -4042,6 +4042,28 @@ struct PermalinkPage {
 }
 
 #[derive(Deserialize)]
+struct LongPermalinks {
+    cases: Vec<LongPermalink>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LongPermalink {
+    key: String,
+    body_html: String,
+    last_line: String,
+    github: BTreeMap<String, LongPermalinkPage>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LongPermalinkPage {
+    body_width: f32,
+    after: f32,
+    height: f32,
+}
+
+#[derive(Deserialize)]
 struct PermalinkBullet {
     top: f32,
     bottom: f32,
@@ -4246,6 +4268,39 @@ fn permalink_snippets_draw_like_github() {
         }
     }
     assert_eq!(checked, 8);
+}
+
+#[test]
+fn a_long_permalink_snippet_ends_after_240_px_of_code() {
+    let fonts = all_fonts();
+    let fixture: LongPermalinks = json("tests/fixtures/github/permalink-long.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= 0.01;
+    let mut clipped = BTreeMap::new();
+    for case in &fixture.cases {
+        for (surface, page) in &case.github {
+            let at = format!("{} {surface}", case.key);
+            let opts = Options {
+                surface: match surface.as_str() {
+                    "issue" => Surface::Issue,
+                    _ => Surface::PullRequest,
+                },
+                ..Options::new(page.body_width, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.body_html, &opts).unwrap();
+            let after = out.geometry.blocks.iter().rfind(|b| b.tag == "p").unwrap();
+            assert!(near(after.rect.y, page.after), "{at}: {:?}", after.rect);
+            assert!(near(out.report.height, page.height), "{at}");
+            let texts = out.geometry.texts.iter();
+            let numbers: Vec<_> = texts.filter(|t| t.tag == "td.blob-num").collect();
+            let last = &numbers.last().unwrap().lines[0].text;
+            assert_eq!((numbers.len(), last), (12, &case.last_line), "{at}");
+            clipped.insert(at, out.report.clipped_lines);
+        }
+    }
+    for surface in ["issue", "pull"] {
+        let of = |lines: &str| clipped[&format!("{lines}-lines {surface}")];
+        assert_eq!(of("thirteen"), of("twelve") + 1, "{clipped:?}");
+    }
 }
 
 #[test]

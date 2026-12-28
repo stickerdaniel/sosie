@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" fill="none" stroke="#24292f" stroke-width="5">
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 34L22.4 8.2L37.7 32M44 10.6H70.3M47.5 20V38"/>
+    <path d="M57 32.3L74 24.1L62 39" stroke="#0969da" stroke-width="3.4"/>
+    <path d="M112.2 34.4a15 15 0 1 1-10.4-20.8" stroke="#cf222e"/>
+    <path d="M124 26a14.6 14.6 0 0 1 28.4 4" stroke="#1a7f37" stroke-width="6.5"/>
+    <path d="M160 32C166 -14 184 52 194 10" stroke="#8250df"/>
+  </g>
+  <g stroke-linecap="square" stroke-linejoin="bevel">
+    <path d="M8 70L22.4 46.2L37.7 68"/>
+    <path d="M44.3 48.7h0" stroke-width="5.7"/>
+    <path d="M52 48.7h1.3M61.2 48.7H69M46 58.2V70.9" stroke-width="5.7"/>
+    <path d="M112.2 72.4a15 15 0 1 1-10.4-20.8" stroke="#cf222e"/>
+    <path d="M124 64a14.6 14.6 0 0 1 28.4 4" stroke="#1a7f37" stroke-width="6.5"/>
+    <path d="M160 70C166 24 184 90 194 48" stroke="#8250df"/>
+  </g>
+  <circle cx="22.3" cy="97.6" r="14.2" stroke="#0969da" stroke-width="4"/>
+  <ellipse cx="62" cy="98" rx="20" ry="10.6" transform="rotate(31 62 98)" stroke="#bf3989"/>
+  <ellipse cx="103" cy="97" rx="15" ry="4" stroke="#9a6700" stroke-width="9"/>
+  <rect x="127.4" y="84" width="27" height="25.6" rx="8" stroke="#1b7c83" stroke-width="4.3"/>
+  <path d="M164 112C196 78 158 78 194 112M162 84Q208 84 176 84" stroke-width="3"/>
+  <g stroke-width="3">
+    <circle cx="22.3" cy="135.6" r="14.2" stroke-dasharray="4 7 2" stroke-linecap="round" stroke="#0969da"/>
+    <ellipse cx="62" cy="136" rx="20" ry="10.6" transform="rotate(31 62 136)" stroke-dasharray="9 6" stroke-linecap="square" stroke="#bf3989"/>
+    <path d="M114.2 140.4a15 15 0 1 1-10.4-20.8" stroke-dasharray="12 5 1 5" stroke-dashoffset="-4" stroke="#cf222e"/>
+    <path d="M122 142C132 104 150 172 160 122" stroke-dasharray="0 6" stroke-linecap="round" stroke="#1a7f37"/>
+    <path d="M166 140L181.4 122.2L194 141Z" stroke-dasharray="9 6" stroke-dashoffset="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g stroke-width="2" stroke-dasharray="9 6">
+    <rect x="8" y="164" width="30" height="20" transform="rotate(17 23 174)"/>
+    <rect x="50" y="164" width="30" height="20" transform="rotate(-14 65 174)" stroke-dashoffset="7" stroke-linejoin="round"/>
+    <rect x="92" y="164" width="30" height="20" transform="rotate(17 107 174)" stroke-dashoffset="5" stroke-linecap="square"/>
+    <path d="M130 162h0" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <g stroke-width=".8" stroke-linecap="round">
+    <path d="M172 178.4a15 15 0 1 1-10.4-20.8"/>
+    <circle cx="186" cy="172" r="10" stroke-dasharray="6 4" stroke-linecap="square" stroke="#cf222e"/>
+  </g>
+</svg>

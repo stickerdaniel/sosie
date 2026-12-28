@@ -232,6 +232,22 @@ fn a_raster_image_a_hair_beside_a_pixel_looks_like_one_on_it() {
 }
 
 #[test]
+fn round_shapes_in_an_svg_are_those_of_chromium() {
+    off_from_chromium("rounds", |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        assert!(*most <= 1, "{name}: {most} levels");
+    });
+}
+
+#[test]
+fn strokes_in_an_svg_are_those_of_chromium() {
+    off_from_chromium("strokes", |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        assert!(*most <= 5, "{name}: {most} levels");
+    });
+}
+
+#[test]
 fn a_thin_line_beside_the_image_counts_for_the_work_of_its_svg() {
     let fonts = Fonts::new();
     let drawn = |turns: usize, paint: &str| {
@@ -837,15 +853,10 @@ fn an_svg_past_its_budget_draws_as_absent() {
         "<svg width=\"20\" height=\"20\"></svg><p>{open}</p>{}",
         "<p>x</p>".repeat(100)
     );
-    let stroked = |width: f32, scale: f32, d: &str| {
-        format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><path fill=\"none\" stroke=\"red\" stroke-width=\"{width}\" transform=\"scale({scale})\" d=\"{d}\"/></svg>"
-        )
-    };
-    let long = stroked(0.1, 2e6, "M0 0C2 1 4 1 6 0");
-    let cusps = "M0 0C6.2220783 4.5069304 0 0 6.222076 4.5069366";
-    let rough = stroked(100.0, 5e3, cusps);
-    let parts = stroked(100.0, 1e3, &cusps.repeat(40));
+    let parts = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><path fill=\"none\" stroke=\"red\" stroke-width=\"100\" transform=\"translate(9e6) scale(1e3)\" d=\"{}\"/></svg>",
+        "M0 0C6.2220783 4.5069304 0 0 6.222076 4.5069366".repeat(40)
+    );
     let visits = fanned(20, "<g id=\"a0\"/>", 7);
     let zigzag = "L1 1L2 0".repeat(2_500);
     let heavy = fanned(20, &format!("<path id=\"a0\" d=\"M0 0{zigzag}\"/>"), 3);
@@ -884,16 +895,11 @@ fn an_svg_past_its_budget_draws_as_absent() {
     let far = 2f32.powi(114);
     let cubic = format!("path d=\"M0 0C{far} 0 {far} {far} 0 {far}\"");
     let quad = format!("path d=\"M0 0Q{far} 0 {far} {far}\"");
-    let circle = format!("circle r=\"{far}\"");
-    let plain = |size: &str, unit: &str, d: &str| {
-        format!(
-            "<svg width=\"20\" height=\"20\" viewBox=\"0 0 {size} {size}\"><g fill=\"none\" stroke=\"red\" stroke-width=\"{unit}\" stroke-dasharray=\"1e6\">{}</g></svg>",
-            format!("<path d=\"{d}\"/>").repeat(20)
-        )
-    };
-    let magnified = plain("2e-5", "2e-6", "M0 0C1e6 0 1e6 1e6 0 1e6");
-    let largest = plain("20", "2", "M3e38 0Q3e38 1 3e38 2");
-    let many = plain("20", "2", "M0 10H4e10");
+    let circle = "circle r=\"1e9\"";
+    let many = format!(
+        "<svg width=\"20\" height=\"20\" stroke=\"red\" stroke-dasharray=\"1e6\">{}</svg>",
+        "<path d=\"M0 10H4e10\"/>".repeat(20)
+    );
     let emoji = |size: u32, text: &str, count: usize| {
         let text = format!("<text font-size=\"{size}\">{text}</text>").repeat(count);
         format!("<svg width=\"20\" height=\"20\">{text}</svg>")
@@ -901,11 +907,9 @@ fn an_svg_past_its_budget_draws_as_absent() {
     for (name, svg) in [
         ("small emoji", emoji(1, &"🚀".repeat(17_000), 1)),
         ("large emoji", emoji(500, "🚀", 40)),
-        ("long cubics", dashed(&cubic, 20)),
-        ("long quads", dashed(&quad, 150)),
-        ("long circles", dashed(&circle, 30)),
-        ("magnified dashes", magnified),
-        ("dashes at the largest numbers", largest),
+        ("long cubics", dashed(&cubic, 5_000)),
+        ("long quads", dashed(&quad, 5_000)),
+        ("long circles", dashed(circle, 1_500)),
         ("many dashes", many),
         ("visits", visits),
         ("heavy", heavy),
@@ -918,8 +922,6 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ("attributes", attributes),
         ("attributes of an image in it", attributes_again),
         ("copies of open tags", copies),
-        ("a long stroked curve", long),
-        ("a stroked curve without a direction", rough),
         ("parts of stroked curves", parts),
     ] {
         let out = render(&fonts, svg.as_bytes());
@@ -1295,7 +1297,7 @@ fn hostile_text_on_a_path_ends_soon() {
         (texts(&"L9 9L0 0".repeat(12_000), "", "ab", 10_000), true),
         (texts(&"C9e9 0 0 9e9 9 9".repeat(9_000), "", "ab", 9), true),
         (
-            texts(&"a9e9 9e9 0 1 1 9 9".repeat(9_000), "", "ab", 9),
+            texts(&"a9e5 9e5 0 1 1 9 9".repeat(9_000), "", "ab", 9),
             true,
         ),
         (

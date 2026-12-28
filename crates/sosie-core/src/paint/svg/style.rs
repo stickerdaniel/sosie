@@ -1,5 +1,5 @@
 use super::color::{self, Read};
-use super::transform::{self, Unusable};
+use super::transform::{self, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
 use super::{moment, vars, webfont};
 use crate::color::Rgba;
@@ -7,7 +7,7 @@ use crate::fonts::FamilyList;
 use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
-use tiny_skia::{FillRule, LineCap, LineJoin, Transform};
+use tiny_skia::{FillRule, LineCap, LineJoin};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Paint {
@@ -882,52 +882,23 @@ pub(super) fn functions(s: &str) -> impl Iterator<Item = (&str, Vec<f32>)> {
     })
 }
 
-pub(super) fn transform(s: &str) -> Transform {
-    let mut t = Transform::identity();
+pub(super) fn transform(s: &str) -> Matrix {
+    let mut t = Matrix::default();
     for (name, args) in functions(s) {
         let a = |i: usize| args.get(i).copied();
         let step = match (name, args.len()) {
-            ("matrix", 6) => Some(Transform::from_row(
-                args[0], args[1], args[2], args[3], args[4], args[5],
-            )),
-            ("translate", 1 | 2) => Some(Transform::from_translate(args[0], a(1).unwrap_or(0.0))),
-            ("scale", 1 | 2) => Some(Transform::from_scale(args[0], a(1).unwrap_or(args[0]))),
-            ("rotate", 1) => Some(rotate(args[0])),
-            ("rotate", 3) => Some(
-                Transform::from_translate(args[1], args[2])
-                    .pre_concat(rotate(args[0]))
-                    .pre_concat(Transform::from_translate(-args[1], -args[2])),
-            ),
-            ("skewX", 1) => Some(Transform::from_skew(slope(args[0]), 0.0)),
-            ("skewY", 1) => Some(Transform::from_skew(0.0, slope(args[0]))),
-            _ => None,
+            ("matrix", 6) => Matrix::from_row([0, 1, 2, 3, 4, 5].map(|i| args[i].into())),
+            ("translate", 1 | 2) => Matrix::translate(args[0], a(1).unwrap_or(0.0)),
+            ("scale", 1 | 2) => Matrix::scale(args[0], a(1).unwrap_or(args[0])),
+            ("rotate", 1) => Matrix::rotate(args[0]),
+            ("rotate", 3) => Matrix::rotate(args[0]).around((args[1], args[2])),
+            ("skewX", 1) => Matrix::skew_x(args[0]),
+            ("skewY", 1) => Matrix::skew_y(args[0]),
+            _ => return Matrix::default(),
         };
-        match step {
-            Some(step) => t = t.pre_concat(step),
-            None => return Transform::identity(),
-        }
+        t = t.pre_concat(step);
     }
     t
-}
-
-fn radians(deg: f32) -> f32 {
-    deg * std::f32::consts::PI / 180.0
-}
-
-pub(super) fn slope(deg: f32) -> f32 {
-    libm::tanf(radians(deg))
-}
-
-pub(super) fn rotate(deg: f32) -> Transform {
-    let quarters = (deg / 90.0).round();
-    let (sin, cos) = libm::sincosf(radians(deg - quarters * 90.0));
-    let (sin, cos) = match quarters.rem_euclid(4.0) as u8 {
-        0 => (sin, cos),
-        1 => (cos, -sin),
-        2 => (-sin, -cos),
-        _ => (-cos, sin),
-    };
-    Transform::from_row(cos, sin, -sin, cos, 0.0, 0.0)
 }
 
 #[cfg(test)]

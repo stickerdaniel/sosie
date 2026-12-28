@@ -1,11 +1,11 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use super::{curve, svg};
+use super::curve::{self, Figure};
+use super::svg;
 use crate::display::{Corner, Radii, Rect, Shape};
 use std::f32::consts::FRAC_1_SQRT_2;
 use tiny_skia::{Path, PathBuilder, PathSegment, Rect as SkRect, Transform};
 
-pub(crate) const KAPPA: f32 = 0.552_284_8;
 const CONIC_TOLERANCE: f32 = 0.25;
 const MAX_LEVEL: u32 = 5;
 
@@ -80,54 +80,71 @@ pub(super) struct Conic {
 }
 
 impl Conic {
-    fn miss(&self, grid: Transform) -> f32 {
+    fn miss(&self) -> f32 {
         let [a, b, c] = self.points;
-        let bend = (self.weight - 1.0) / (4.0 * (1.0 + self.weight));
-        let (x, y) = (a.0 - 2.0 * b.0 + c.0, a.1 - 2.0 * b.1 + c.1);
-        let (x, y) = (grid.sx * x + grid.kx * y, grid.ky * x + grid.sy * y);
-        bend.abs() * (x * x + y * y).sqrt()
+        let less = self.weight - 1.0;
+        let bend = less / (4.0 * (2.0 + less));
+        let x = bend * (a.0 - 2.0 * b.0 + c.0);
+        let y = bend * (a.1 - 2.0 * b.1 + c.1);
+        (x * x + y * y).sqrt()
     }
 
     fn halves(self) -> [Conic; 2] {
         let ([a, b, c], w) = (self.points, self.weight);
-        let sum = |a: (f32, f32), b: (f32, f32), k: f32| ((a.0 + b.0) * k, (a.1 + b.1) * k);
-        let (b, k) = ((b.0 * w, b.1 * w), 1.0 / (1.0 + w));
-        let (left, right) = (sum(a, b, k), sum(b, c, k));
-        let middle = sum(left, right, 0.5);
+        let k = 1.0 / (1.0 + w);
+        let bent = (b.0 * w, b.1 * w);
+        let sum = |a: (f32, f32), b: (f32, f32)| (a.0 + b.0, a.1 + b.1);
+        let times = |a: (f32, f32), k: f32| (a.0 * k, a.1 * k);
+        let mut left = times(sum(a, bent), k);
+        let mut right = times(sum(bent, c), k);
+        let mut middle = times(times(sum(sum(a, times(bent, 2.0)), c), k), 0.5);
+        if between(a.1, b.1, c.1) {
+            if !between(a.1, middle.1, c.1) {
+                let first = (middle.1 - a.1).abs() < (middle.1 - c.1).abs();
+                middle.1 = if first { a.1 } else { c.1 };
+            }
+            if !between(a.1, left.1, middle.1) {
+                left.1 = a.1;
+            }
+            if !between(middle.1, right.1, c.1) {
+                right.1 = c.1;
+            }
+        }
         let weight = (0.5 + w * 0.5).sqrt();
         [[a, left, middle], [middle, right, c]].map(|points| Conic { points, weight })
     }
 
-    pub fn fill(self, p: &mut PathBuilder, grid: Transform) {
-        let mut miss = self.miss(grid);
-        let mut level = 0;
-        while miss > CONIC_TOLERANCE && level < MAX_LEVEL {
+    pub fn quads(self) -> Vec<[(f32, f32); 2]> {
+        let mut miss = self.miss();
+        let mut parts = vec![self];
+        while miss > CONIC_TOLERANCE && parts.len() < 1 << MAX_LEVEL {
             miss *= 0.25;
-            level += 1;
+            parts = parts.into_iter().flat_map(Conic::halves).collect();
         }
-        self.split(p, level);
+        let ends = |part: Conic| [part.points[1], part.points[2]];
+        parts.into_iter().map(ends).collect()
     }
 
-    fn split(self, p: &mut PathBuilder, level: u32) {
-        if level == 0 {
-            let [_, b, c] = self.points;
-            p.quad_to(b.0, b.1, c.0, c.1);
-        } else {
-            for half in self.halves() {
-                half.split(p, level - 1);
-            }
+    pub fn fill(self, p: &mut PathBuilder) {
+        for [bend, end] in self.quads() {
+            p.quad_to(bend.0, bend.1, end.0, end.1);
         }
     }
 
     fn stroke(self, p: &mut PathBuilder, level: u32) {
-        if level == 0 || self.miss(Transform::identity()) <= CONIC_TOLERANCE {
-            self.split(p, 0);
+        if level == 0 || self.miss() <= CONIC_TOLERANCE {
+            let [_, bend, end] = self.points;
+            p.quad_to(bend.0, bend.1, end.0, end.1);
         } else {
             for half in self.halves() {
                 half.stroke(p, level - 1);
             }
         }
     }
+}
+
+fn between(from: f32, at: f32, to: f32) -> bool {
+    (from - at) * (to - at) <= 0.0
 }
 
 pub(crate) fn scale_rect(r: Rect, dpr: f32) -> Rect {
@@ -142,8 +159,8 @@ pub(crate) fn scale_rect(r: Rect, dpr: f32) -> Rect {
 pub(crate) fn icon(d: &str, place: Transform, dpr: f32) -> Vec<Vec<[f32; 2]>> {
     let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
     let place = place.post_scale(dpr, dpr);
-    let path = svg::path(d, Some(place)).and_then(|p| p.transform(place));
-    let lines = path.and_then(|p| curve::flatten(&p, curve::convex(&p)));
+    let path = svg::icon(d, place);
+    let lines = path.and_then(|p| curve::flatten(&p));
     for segment in lines.iter().flat_map(Path::segments) {
         match segment {
             PathSegment::MoveTo(p) => out.push(vec![[p.x / dpr, p.y / dpr]]),
@@ -169,7 +186,7 @@ pub(crate) fn polygons(polygons: &[Vec<[f32; 2]>], dpr: f32) -> Option<Path> {
         }
         p.close();
     }
-    curve::flatten(&p.finish()?, true)
+    curve::flatten(&p.finish()?.into())
 }
 
 pub(crate) fn rect_path(r: Rect) -> Option<Path> {
@@ -204,10 +221,10 @@ fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Path> {
             };
             match kind {
                 Contour::Stroked => arc.stroke(&mut p, MAX_LEVEL),
-                _ => arc.fill(&mut p, Transform::identity()),
+                _ => arc.fill(&mut p),
             }
         }
     }
     p.close();
-    curve::flatten(&p.finish()?, kind == Contour::Filled)
+    curve::flatten(&Figure::new(p.finish()?, kind == Contour::Filled))
 }

@@ -185,11 +185,18 @@ def powershell(command, **extra):
     shell = system / "WindowsPowerShell/v1.0"
     environment = dict(SystemRoot=os.environ["SystemRoot"], PATH=str(system), PSModulePath=str(shell / "Modules"),
                        PROCESSOR_ARCHITECTURE="AMD64", PATHEXT=".EXE", TEMP=home, TMP=home, **extra)
-    out = subprocess.run([shell / "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                          "Bypass", "-Command", command], cwd=root, env=environment, capture_output=True, text=True,
-                         timeout=90)
-    assert out.returncode == 0, out
-    return out.stdout.splitlines()[-1]
+    modules = ", ".join(f'"$PSHOME/Modules/Microsoft.PowerShell.{name}"'
+                        for name in ("Management", "Utility", "Security", "LocalAccounts"))
+    process = subprocess.Popen([shell / "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                                "Bypass", "-Command", f"Import-Module {modules}; {command}"], cwd=root, env=environment,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        out, err = process.communicate(timeout=90)
+    except subprocess.TimeoutExpired:
+        subprocess.run([system / "taskkill.exe", "/F", "/T", "/PID", str(process.pid)], check=True)
+        raise AssertionError("PowerShell ran for 90 seconds", process.communicate(), requests, os.listdir(exe.parent))
+    assert process.returncode == 0, (out, err)
+    return out.splitlines()[-1]
 
 
 def signed_in(line):

@@ -174,6 +174,10 @@ impl Outline {
         self.kinds == [Kind::Move, Kind::Line] && self.still(0)
     }
 
+    pub fn is_round(&self) -> bool {
+        self.round
+    }
+
     pub fn upright_rect(&self) -> Option<Rect> {
         let sides = self.kinds.strip_prefix(&[Kind::Move])?;
         let sides = sides.strip_suffix(&[Kind::Close]).unwrap_or(sides);

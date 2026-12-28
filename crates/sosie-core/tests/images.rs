@@ -1098,6 +1098,25 @@ fn a_photo_is_turned_by_its_orientation_like_in_chromium() {
 }
 
 #[test]
+fn a_turned_photo_is_decoded_once_for_all_its_places() {
+    let fonts = all_fonts();
+    let url = "https://camo.githubusercontent.com/photo";
+    let image = format!(r#"<p><img src="{url}" alt="" style="max-width: 100%;"></p>"#);
+    for origin in 1..=8 {
+        let photo = with_exif(&flat_png(60, 40), &oriented(origin));
+        let opts = Options {
+            media: Media::new([(url.to_string(), Fetched::Loaded(photo.into()))]),
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &image.repeat(3), &opts).unwrap();
+        let shown = drawn(&out);
+        assert_eq!(shown.len(), 3);
+        let shared = shown.iter().all(|b| Arc::ptr_eq(b, &shown[0]));
+        assert!(shared, "orientation {origin}");
+    }
+}
+
+#[test]
 fn a_photo_has_the_orientation_that_chromium_reads() {
     const ORIENTATION: u16 = 0x0112;
     const DIRECTORY: u16 = 0x8769;

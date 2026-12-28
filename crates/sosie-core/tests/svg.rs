@@ -163,17 +163,15 @@ fn emoji_in_svg_text_are_where_chromium_has_them() {
     }
 }
 
-#[test]
-fn svg_shapes_have_the_edges_of_chromium() {
-    const STRAIGHT_ROWS: f32 = 45.0;
-    let fonts = Fonts::new();
-    let svg = read("tests/fixtures/svg/edges.svg");
-    for dpr in [1.0, 2.0] {
+fn off_from_chromium(name: &str, mut each: impl FnMut(&str, u32, u32, &[u8])) {
+    let fonts = all_fonts();
+    let svg = read(&format!("tests/fixtures/svg/{name}.svg"));
+    for dpr in [1, 2] {
         for (theme, shade) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
-            let name = format!("edges-{dpr}x-{shade}");
+            let name = format!("{name}-{dpr}x-{shade}");
             let path = format!("tests/fixtures/svg/chromium/{name}.png");
             let (cw, ch, chromium) = decode_png(&read(&path));
-            let (w, h, ours) = shot(&fonts, &svg, dpr, theme).unwrap();
+            let (w, h, ours) = shot(&fonts, &svg, dpr as f32, theme).unwrap();
             assert_eq!((w, h), (cw, ch), "{name}");
             let pairs = ours
                 .as_chunks::<4>()
@@ -183,12 +181,119 @@ fn svg_shapes_have_the_edges_of_chromium() {
             let off: Vec<u8> = pairs
                 .map(|(a, b)| (0..3).map(|k| a[k].abs_diff(b[k])).max().unwrap())
                 .collect();
-            let (straight, curved) = off.split_at((STRAIGHT_ROWS * dpr) as usize * w as usize);
-            let most = straight.iter().max().unwrap();
-            assert!(*most <= 2, "{name}: {most} levels at a straight edge");
-            let far = curved.iter().filter(|off| **off > 8).count();
-            assert!(far * 1000 <= curved.len(), "{name}: {far} px over 8 levels");
+            each(&name, dpr, w, &off);
         }
+    }
+}
+
+#[test]
+fn svg_shapes_have_the_edges_of_chromium() {
+    const STRAIGHT_ROWS: u32 = 45;
+    off_from_chromium("edges", |name, dpr, w, off| {
+        let (straight, curved) = off.split_at((STRAIGHT_ROWS * dpr * w) as usize);
+        let most = straight.iter().max().unwrap();
+        assert!(*most <= 2, "{name}: {most} levels at a straight edge");
+        let far = curved.iter().filter(|off| **off > 8).count();
+        assert!(far * 1000 <= curved.len(), "{name}: {far} px over 8 levels");
+    });
+}
+
+#[test]
+fn svg_letters_are_those_of_chromium() {
+    off_from_chromium("letters", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 8).count();
+        assert!(far * 2000 <= off.len(), "{name}: {far} px over 8 levels");
+    });
+}
+
+#[test]
+fn text_that_chromium_draws_the_same_has_the_same_pixels() {
+    let fonts = all_fonts();
+    let draw = |body: &str| {
+        let svg = format!(r#"<svg width="60" height="60">{body}</svg>"#);
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+    };
+    let text = |attrs: &str| format!(r#"<text font-size="16" {attrs}>dog</text>"#);
+    let at = |x: f32, y: f32, turn: &str| {
+        draw(&text(&format!(r#"transform="translate({x} {y}) {turn}""#)))
+    };
+    let turned = "rotate(-90)";
+    assert_eq!(at(24.0, 50.0, turned), at(24.4, 50.0, turned));
+    assert_ne!(at(24.0, 50.0, turned), at(24.6, 50.0, turned));
+    assert_ne!(at(24.0, 50.0, turned), at(24.0, 50.3, turned));
+    assert_eq!(at(9.0, 24.0, ""), at(9.0, 24.4, ""));
+    assert_ne!(at(9.0, 24.0, ""), at(9.0, 24.6, ""));
+    assert_ne!(at(9.0, 24.0, ""), at(9.3, 24.0, ""));
+
+    let gradient = |first: &str| {
+        let fill = text(r#"y="24" fill="url(#g)""#);
+        draw(&format!(
+            r##"<linearGradient id="g">{first}<stop offset=".4" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>{fill}"##
+        ))
+    };
+    assert_eq!(gradient(""), gradient(r##"<stop stop-color="#000"/>"##));
+
+    let clip = format!("<clipPath id=\"c\">{}</clipPath>", text(r#"y="24""#));
+    let clipped = format!(r##"{clip}<rect width="60" height="60" clip-path="url(#c)"/>"##);
+    assert_eq!(draw(&clipped), draw(&text(r#"y="24""#)));
+
+    let thin = text(r#"y="24" stroke="red""#);
+    let thick = text(r#"y="24" stroke="red" stroke-width="3""#);
+    assert_ne!(
+        draw(&format!("{thin}{thick}")),
+        draw(&format!("{thin}{thin}"))
+    );
+}
+
+#[test]
+fn a_letter_in_a_clip_is_the_same_at_the_edge_of_the_image() {
+    let fonts = all_fonts();
+    let clipped = |x: i32, y: i32| -> Vec<u8> {
+        let draw = |shape: &str| {
+            let svg = format!(
+                r##"<svg width="60" height="60"><clipPath id="c"><text x="{x}" y="{y}" font-size="40">l</text></clipPath><g clip-path="url(#c)">{shape}</g></svg>"##
+            );
+            shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+        };
+        let (left, top) = (x, y - 31);
+        let small = format!(r#"<path d="M{left} {top}h20v32h-20z"/>"#);
+        let whole = draw(r#"<rect width="60" height="60"/>"#);
+        assert_eq!(draw(&small), whole, "{x}, {y}");
+        whole
+    };
+    let inside = clipped(20, 45);
+    assert!(inside.as_chunks::<4>().0.iter().any(|p| p[0] < 99));
+    for (dx, dy) in [
+        (-26, 0),
+        (34, 0),
+        (0, -30),
+        (0, 40),
+        (-26, 40),
+        (-70, 0),
+        (0, 90),
+    ] {
+        let moved = clipped(20 + dx, 45 + dy);
+        for (i, px) in moved.as_chunks::<4>().0.iter().enumerate() {
+            let (x, y) = (i as i32 % 60 - dx, i as i32 / 60 - dy);
+            if (0..60).contains(&x) && (0..60).contains(&y) {
+                let at = (y * 60 + x) as usize * 4;
+                assert_eq!(px[..], inside[at..at + 4], "{dx}, {dy}: {x}, {y}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_letter_counts_once_at_the_same_size_and_each_time_above_it() {
+    let fonts = all_fonts();
+    let zigzag = read("tests/fixtures/svg/zigzag.woff");
+    let many = |size: u32, attrs: &str| {
+        let text = format!(r#"<text x="900" font-size="{size}" {attrs}>A</text>"#);
+        with_font(&zigzag, "", &text.repeat(400))
+    };
+    for attrs in ["", r#"font-weight="700""#, r#"stroke="red""#] {
+        assert!(!refused_soon(&fonts, &many(20, attrs)), "{attrs}");
+        assert!(refused_soon(&fonts, &many(300, attrs)), "{attrs}");
     }
 }
 
@@ -2474,7 +2579,7 @@ fn bold_fallback_text_counts_toward_the_work_limit() {
     let badge = |n: usize| {
         let text = "漢".repeat(n);
         format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><g transform="scale(0.0001)"><text y="100000" font-weight="700" font-size="100000">{text}</text></g></svg>"#
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><g transform="scale(0.003)"><text y="100000" font-weight="700" font-size="100000">{text}</text></g></svg>"#
         )
     };
     assert!(image(&fonts, badge(4).as_bytes()).is_some());

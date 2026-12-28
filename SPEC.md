@@ -667,7 +667,14 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `text_with_a_baseline_is_in_the_row_where_chromium_has_it` checks 25 texts at 10 heights each.
   For `text-rendering="geometricPrecision"`, the glyph scale on each axis rounds to 1/1024 as in Skia's `sk_relax`.
   Glyph positions keep the original transform.
-  Axis-aligned text draws from glyph bitmaps on a whole device pixel baseline, also when the snapped box scales the two axes differently.
+  A letter up to 256 device px in size draws as a mask, as in Skia: along the baseline its place rounds to 1/4 device px, across an upright baseline to a whole device px, and in turned text both round to 1/4 device px.
+  Its coverage goes through the gamma table of the paint color, for a gradient of the mean of its stops, including the copy at 0 or 1 where the first or last stop is elsewhere, and for a `pattern` of the gray `#7f807f`.
+  In a `clipPath` that color is black.
+  A larger letter draws as a path at its exact place, from its outline at 64 px.
+  Before that, the left side and the top of the box of each part of a text round to 1/64 px toward 0, in the px of the font scale.
+  The box of a gradient or `pattern` on text is the box of the whole `text`, also in a `tspan`.
+  A stroke has the detail and the dashes of the font scale, without the device scale.
+  `svg_letters_are_those_of_chromium` compares `letters.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 2,000 pixels is more than 8 levels away.
   An emoji in text keeps its colors: a fill and a stroke draw it once each, with the alpha of their paint.
   In a `clipPath`, the alpha of the emoji is the shape.
   Under a turn, a skew, a mirror or on a path, each device pixel takes its color from the place in the bitmap that its center maps to, with the bitmap level and the mix of an upright emoji.

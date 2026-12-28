@@ -54,7 +54,8 @@ pub(super) struct Renderer<'a> {
     uses: Vec<NodeId>,
     pub viewport: (f32, f32),
     space: Transform,
-    pub own_glyphs: HashMap<text::Key, Option<Rc<glyph::Bitmap>>>,
+    pub outlines: HashMap<text::Key, Option<Rc<Path>>>,
+    pub masks: text::Masks,
 }
 
 pub(super) fn premul(c: Rgba, opacity: f32) -> [u32; 4] {
@@ -306,7 +307,8 @@ impl<'a> Renderer<'a> {
             uses: Vec::new(),
             viewport: (300.0, 150.0),
             space: Transform::identity(),
-            own_glyphs: HashMap::new(),
+            outlines: HashMap::new(),
+            masks: text::Masks::default(),
         }
     }
 
@@ -335,7 +337,7 @@ impl<'a> Renderer<'a> {
         self.gradient(self.href(id)?)
     }
 
-    fn charge_paint(&mut self, paint: &Paint) -> Done {
+    pub fn charge_paint(&mut self, paint: &Paint) -> Done {
         let Paint::Server(key, _) = paint else {
             return Ok(());
         };
@@ -468,7 +470,8 @@ impl<'a> Renderer<'a> {
 
     pub fn zoom(&self, text: &Style) -> f32 {
         let Transform { sx, ky, kx, sy, .. } = self.space;
-        let zoom = ((sx * sx + ky * ky + kx * kx + sy * sy) / 2.0).sqrt();
+        let squares = [sx, ky, kx, sy].map(|v| f64::from(v) * f64::from(v));
+        let zoom = (squares.iter().sum::<f64>() / 2.0).sqrt() as f32;
         if text.geometric || zoom == 0.0 {
             1.0
         } else {
@@ -796,11 +799,7 @@ impl<'a> Renderer<'a> {
             let stroke =
                 self.painted(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)?;
             if let Some((src, bytes)) = stroke {
-                if !style.dash.is_empty() {
-                    self.budget.spend(dash_cost(p, &style.dash))?;
-                    let scale = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
-                    path::length(p, (0.0, 0.0), scale, self.budget)?;
-                }
+                let detail = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
                 let (wx, wy) = (
                     style.stroke_width * ctm.sx.hypot(ctm.ky),
                     style.stroke_width * ctm.kx.hypot(ctm.sy),
@@ -808,10 +807,14 @@ impl<'a> Renderer<'a> {
                 if let Some(frame) = shape.frame(style, ctm) {
                     canvas.frame(&frame, clip, src.as_ref(), self.budget)?;
                 } else if !style.crisp && wx <= 1.0 && wy <= 1.0 {
-                    if let Some(dev) = self.dashed(p, style, ctm).and_then(|d| d.transform(ctm)) {
+                    let dashed = self.dashed(p, style, detail)?;
+                    if let Some(dev) = dashed.and_then(|d| d.transform(ctm)) {
                         canvas.hairline(&dev, (wx + wy) / 2.0, clip, src.as_ref(), self.budget)?;
                     }
-                } else if let Some(dev) = self.stroke(p, style, ctm)? {
+                } else if let Some(dev) = self
+                    .stroke(p, style, detail)?
+                    .and_then(|p| p.transform(ctm))
+                {
                     canvas.fill(
                         &dev,
                         FillRule::Winding,
@@ -827,7 +830,7 @@ impl<'a> Renderer<'a> {
         Ok(())
     }
 
-    fn painted(
+    pub fn painted(
         &mut self,
         paint: &Paint,
         opacity: f32,
@@ -869,26 +872,29 @@ impl<'a> Renderer<'a> {
         Ok(Some(path::length(p, radii, 1.0, self.budget)? / own))
     }
 
-    fn dashed(&self, p: &Path, style: &Style, ctm: Transform) -> Option<Path> {
-        let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
+    fn dashed(&mut self, p: &Path, style: &Style, detail: f32) -> Result<Option<Path>, ImageError> {
+        if style.dash.is_empty() {
+            return Ok(Some(p.clone()));
+        }
+        self.budget.spend(dash_cost(p, &style.dash))?;
+        path::length(p, (0.0, 0.0), detail, self.budget)?;
         let mut dash = style.dash.to_vec();
         if dash.len() % 2 == 1 {
             dash.extend_from_slice(&style.dash);
         }
-        match StrokeDash::new(dash, style.dash_offset) {
-            Some(d) => p.dash(&d, res),
+        Ok(match StrokeDash::new(dash, style.dash_offset) {
+            Some(d) => p.dash(&d, detail),
             None => Some(p.clone()),
-        }
+        })
     }
 
-    fn stroke(
+    pub fn stroke(
         &mut self,
         p: &Path,
         style: &Style,
-        ctm: Transform,
+        detail: f32,
     ) -> Result<Option<Path>, ImageError> {
-        let res = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
-        let Some(dashed) = self.dashed(p, style, ctm) else {
+        let Some(dashed) = self.dashed(p, style, detail)? else {
             return Ok(None);
         };
         let stroke = Stroke {
@@ -898,8 +904,7 @@ impl<'a> Renderer<'a> {
             line_join: style.join,
             dash: None,
         };
-        let outline = path::stroke(&dashed, &stroke, res, self.budget)?;
-        Ok(outline.and_then(|o| o.transform(ctm)))
+        path::stroke(&dashed, &stroke, detail, self.budget)
     }
 
     fn radii(&self, id: NodeId, tag: &str, style: &Style) -> Option<(f32, f32)> {
@@ -1031,32 +1036,7 @@ impl<'a> Renderer<'a> {
         None
     }
 
-    fn source(
-        &self,
-        paint: &Paint,
-        opacity: f32,
-        bbox: Rect,
-        ctm: Transform,
-        current: Rgba,
-    ) -> Option<Box<dyn Source>> {
-        let solid =
-            |c: Rgba| -> Option<Box<dyn Source>> { Some(Box::new(Solid(premul(c, opacity)))) };
-        let (key, fallback) = match paint {
-            Paint::None => return None,
-            Paint::Color(c) => return solid(*c),
-            Paint::Current => return solid(current),
-            Paint::Server(key, fallback) => (key, fallback),
-        };
-        let fallback = || fallback.and_then(solid);
-        let Some(&id) = self.svg.ids.get(&**key) else {
-            return fallback();
-        };
-        let tag = self.svg.tree.name(id)?;
-        let radial = match tag {
-            "linearGradient" => false,
-            "radialGradient" => true,
-            _ => return fallback(),
-        };
+    pub fn stops(&self, id: NodeId, current: Rgba) -> Vec<(f32, Color)> {
         let mut stops: Vec<(f32, Color)> = Vec::new();
         let mut at = Some(id);
         for _ in 0..MAX_HREF_DEPTH {
@@ -1089,6 +1069,36 @@ impl<'a> Renderer<'a> {
             }
             at = self.template(g);
         }
+        stops
+    }
+
+    fn source(
+        &self,
+        paint: &Paint,
+        opacity: f32,
+        bbox: Rect,
+        ctm: Transform,
+        current: Rgba,
+    ) -> Option<Box<dyn Source>> {
+        let solid =
+            |c: Rgba| -> Option<Box<dyn Source>> { Some(Box::new(Solid(premul(c, opacity)))) };
+        let (key, fallback) = match paint {
+            Paint::None => return None,
+            Paint::Color(c) => return solid(*c),
+            Paint::Current => return solid(current),
+            Paint::Server(key, fallback) => (key, fallback),
+        };
+        let fallback = || fallback.and_then(solid);
+        let Some(&id) = self.svg.ids.get(&**key) else {
+            return fallback();
+        };
+        let tag = self.svg.tree.name(id)?;
+        let radial = match tag {
+            "linearGradient" => false,
+            "radialGradient" => true,
+            _ => return fallback(),
+        };
+        let stops = self.stops(id, current);
         match stops.len() {
             0 => return None,
             1 => return solid(stops[0].1.into()),
@@ -1324,13 +1334,11 @@ impl<'a> Renderer<'a> {
             let Some(ttag) = svg.tree.name(target) else {
                 continue;
             };
-            let p = if ttag == "text" {
-                let (letters, pictures) = self.outline(target, &s, t, canvas)?;
-                shapes.extend(pictures);
-                letters
-            } else {
-                self.geometry(target, ttag, &s, Some(growth(t)))
-            };
+            if ttag == "text" {
+                shapes.extend(self.covers(target, &s, t, canvas)?);
+                continue;
+            }
+            let p = self.geometry(target, ttag, &s, Some(growth(t)));
             let Some(dev) = p.and_then(|p| p.transform(t)) else {
                 continue;
             };

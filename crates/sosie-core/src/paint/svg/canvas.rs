@@ -2,7 +2,7 @@ use super::super::{coverage, curve, glyph};
 use crate::limits::LimitError;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
-use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point, Rect};
+use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point, Rect, Transform};
 
 const BLOCK: u32 = 16;
 const MOVE_WORK: u64 = 16;
@@ -151,7 +151,7 @@ impl Region {
         }
     }
 
-    fn area(&self) -> u64 {
+    pub fn area(&self) -> u64 {
         u64::from(self.w) * u64::from(self.h)
     }
 
@@ -171,13 +171,21 @@ impl Region {
         }
     }
 
-    fn shared(&self, other: &Region) -> Region {
+    pub fn shared(&self, other: &Region) -> Region {
         Region::within(
             self.left.max(other.left),
             self.top.max(other.top),
             (self.left + i64::from(self.w)).min(other.left + i64::from(other.w)),
             (self.top + i64::from(self.h)).min(other.top + i64::from(other.h)),
         )
+    }
+
+    pub fn moved(&self, x: i64, y: i64) -> Region {
+        Region {
+            left: self.left + x,
+            top: self.top + y,
+            ..*self
+        }
     }
 
     pub fn joined(&self, other: &Region) -> Region {
@@ -299,27 +307,63 @@ impl Canvas {
         } else {
             path
         };
-        let rect = glyph::upright_rect(path).filter(|_| !crisp);
-        if let Some(b) = rect.and_then(glyph::fat_rect) {
-            let r = Region {
-                left: i64::from(b.left),
-                top: i64::from(b.top),
-                w: b.w,
-                h: b.h,
-            };
-            budget.spend(r.area())?;
-            self.blend(&r, &b.data, |c| c, clip, src);
-            return Ok(());
-        }
-        let Some((r, cov)) = self.coverage(path, rule, true, budget)? else {
-            return Ok(());
-        };
         if crisp {
-            self.blend(&r, &cov, |c| if c >= 128 { 255 } else { 0 }, clip, src);
-        } else {
+            if let Some((r, cov)) = self.coverage(path, rule, true, budget)? {
+                self.blend(&r, &cov, |c| if c >= 128 { 255 } else { 0 }, clip, src);
+            }
+        } else if let Some((r, cov)) = self.stencil(path, rule, budget)? {
             self.blend(&r, &cov, |c| c, clip, src);
         }
         Ok(())
+    }
+
+    pub fn stencil(
+        &self,
+        path: &Path,
+        rule: FillRule,
+        budget: &mut Budget,
+    ) -> Result<Option<Cover>, ImageError> {
+        let Some(b) = glyph::upright_rect(path).and_then(glyph::fat_rect) else {
+            return self.coverage(path, rule, true, budget);
+        };
+        let r = Region {
+            left: i64::from(b.left),
+            top: i64::from(b.top),
+            w: b.w,
+            h: b.h,
+        };
+        budget.spend(r.area())?;
+        Ok(self.crop(&r, &b.data))
+    }
+
+    pub fn crop(&self, r: &Region, alpha: &[u8]) -> Option<Cover> {
+        let shown = self.whole().shared(r);
+        let rows = shown.rows().map(|y| {
+            let from = (y - r.top) * i64::from(r.w) + shown.left - r.left;
+            &alpha[from as usize..][..shown.w as usize]
+        });
+        let alpha = rows.collect::<Vec<_>>().concat();
+        (!alpha.is_empty()).then_some((shown, alpha))
+    }
+
+    pub fn holds(path: &Path, side: f32) -> bool {
+        let b = path.bounds();
+        b.width().max(b.height()) <= side
+    }
+
+    pub fn mask(path: Path, budget: &mut Budget) -> Result<Option<Cover>, ImageError> {
+        let b = path.bounds();
+        let (left, top) = (b.left().floor(), b.top().floor());
+        let room = Canvas {
+            w: (b.right().ceil() - left) as u32,
+            h: (b.bottom().ceil() - top) as u32,
+            px: Vec::new(),
+        };
+        let Some(path) = path.transform(Transform::from_translate(-left, -top)) else {
+            return Ok(None);
+        };
+        let mask = room.stencil(&path, FillRule::Winding, budget)?;
+        Ok(mask.map(|(r, alpha)| (r.moved(left as i64, top as i64), alpha)))
     }
 
     pub fn hairline(

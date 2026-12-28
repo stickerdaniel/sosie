@@ -1,4 +1,4 @@
-use super::canvas::{scan_cost, Canvas, Clip, Cover, Region, Solid};
+use super::canvas::{Canvas, Clip, Cover, Region};
 use super::draw::{premul, Done, Renderer};
 use super::path;
 use super::style::{self, Anchor, Baseline, Paint, Style};
@@ -13,8 +13,9 @@ use crate::shape::{shape_with, Ligatures, ShapedGlyph};
 use crate::text::Advances;
 use crate::Rgba;
 use crate::{linebreak, script};
+use std::collections::HashMap;
 use std::rc::Rc;
-use tiny_skia::{Path, PathBuilder, Rect, Transform};
+use tiny_skia::{FillRule, Path, Rect, Stroke, Transform};
 
 const NAME_WORK: u64 = 1 << 3;
 const RUN_WORK: u64 = 1 << 16;
@@ -26,15 +27,68 @@ const POINT_WORK: u64 = 1 << 6;
 const EMOJI_WORK: u64 = 1 << 14;
 const EMOJI_PIXEL_WORK: u64 = 4;
 const OUTLINE_WORK: u64 = 4096;
+const LARGEST_MASK: f32 = 256.0;
+const CANONICAL: f32 = 64.0;
+const LARGEST_KEPT: f32 = 512.0;
+const MASK_BYTES: u64 = 128;
+const MASKS_KEPT: u64 = 1 << 23;
+const FARTHEST: f32 = 1e6;
+
+const GRAY: Rgba = Rgba::rgb(127, 128, 127);
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct Key {
     face: FaceId,
     glyph: u32,
     size: u32,
-    stretch: u32,
-    shift: u32,
+}
+
+impl Key {
+    fn new(face: &Face, glyph: u32, size: f32) -> Key {
+        Key {
+            face: face.id,
+            glyph,
+            size: size.to_bits(),
+        }
+    }
+}
+
+#[derive(PartialEq, Eq, Hash)]
+struct MaskKey {
+    outline: Key,
+    place: [u32; 7],
     bold: bool,
+    stroke: Option<[u32; 4]>,
+}
+
+#[derive(Default)]
+pub(super) struct Masks {
+    known: HashMap<MaskKey, Option<Rc<Cover>>>,
+    bytes: u64,
+}
+
+struct Pen<'s> {
+    size: f32,
+    drawn: f32,
+    bold: bool,
+    stroke: Option<&'s Style>,
+    zoom: f32,
+}
+
+struct Letter {
+    region: Region,
+    alpha: Rc<Cover>,
+    masked: bool,
+}
+
+impl Letter {
+    fn new(cover: Cover, masked: bool) -> Letter {
+        Letter {
+            region: cover.0,
+            alpha: Rc::new(cover),
+            masked,
+        }
+    }
 }
 
 pub(super) struct Placed {
@@ -67,6 +121,17 @@ impl Laid {
             glyph.x += x;
             glyph.y += y;
         }
+    }
+
+    fn place(&self, g: &Placed, ctm: Transform) -> (Transform, f32) {
+        let at = ctm
+            .pre_concat(g.turn.unwrap_or_default())
+            .pre_translate(g.x, g.y)
+            .pre_scale(self.stretch, 1.0);
+        let [sx, ky, kx, sy] =
+            [at.sx, at.ky, at.kx, at.sy].map(|v| relaxed(v / self.zoom) * self.zoom);
+        let size = effective_size(self.styles[g.style].size * self.zoom) / self.zoom;
+        (Transform::from_row(sx, ky, kx, sy, at.tx, at.ty), size)
     }
 
     fn shown(&self) -> impl Iterator<Item = &Placed> {
@@ -541,13 +606,17 @@ impl<'a> Renderer<'a> {
             }
         }
         self.follow(&mut glyphs, &parts, &chars, (&paths, &styles), zoom)?;
-        for (n, part) in parts.iter().enumerate() {
+        for (n, box_part) in parts.iter().enumerate() {
             let to = parts.get(n + 1).map_or(glyphs.len(), |next| next.from);
-            let part = &mut glyphs[part.from..to];
+            let part = &mut glyphs[box_part.from..to];
             let first = part.first().filter(|g| g.turn.is_none());
-            let cut = first.map_or(0.0, |g| on_grid(g.x, f32::trunc) - g.x);
+            let cut = |v: f32| on_grid(v, f32::trunc) - v;
+            let (left, up) = first.map_or((0.0, 0.0), |g| {
+                (cut(g.x), cut(g.y * zoom - box_part.ascent) / zoom)
+            });
             for g in part {
-                g.x = (g.x + cut) / zoom;
+                g.x = (g.x + left) / zoom;
+                g.y += up;
                 g.adv /= zoom;
             }
         }
@@ -680,57 +749,210 @@ impl<'a> Renderer<'a> {
         Ok(())
     }
 
-    fn glyph_path(&mut self, laid: &Laid, glyphs: &[&Placed]) -> Result<Option<Path>, ImageError> {
-        let mut pb = PathBuilder::new();
-        let mut bytes = 0;
-        for g in glyphs {
-            let f = self.face(g.face);
-            let style = &laid.styles[g.style];
-            let size = effective_size(style.size);
-            let path = if f.is_embedded() {
-                if style.italic {
-                    self.missing.insert("@font-face");
-                }
-                self.own_outline(f, g.glyph, (size, 1.0), style.weight >= 600)?
-            } else {
-                let synthetic = Synthetic::of(g.face);
-                if synthetic.is_bold() {
-                    self.budget.spend(OUTLINE_WORK)?;
-                }
-                glyph::outline_path(f, synthetic, g.glyph, size)
-            };
-            let moved = Transform::from_translate(g.x / laid.stretch, g.y);
-            let moved = g.turn.map_or(moved, |turn| turn.pre_concat(moved));
-            if let Some(p) = path.and_then(|p| p.transform(moved)) {
-                bytes += p.len() + std::mem::size_of_val(p.points());
-                self.budget.spend(p.len() as u64)?;
-                self.budget.check_bytes(bytes as u64)?;
-                pb.push_path(&p);
+    fn letter(
+        &mut self,
+        laid: &Laid,
+        g: &Placed,
+        ctm: Transform,
+        stroke: Option<&Style>,
+        canvas: &Canvas,
+    ) -> Result<Option<Letter>, ImageError> {
+        let (face, style) = (self.face(g.face), &laid.styles[g.style]);
+        let bold = if face.is_embedded() {
+            if style.italic {
+                self.missing.insert("@font-face");
             }
+            style.weight >= 600
+        } else {
+            Synthetic::of(g.face).is_bold()
+        };
+        let (mut at, size) = laid.place(g, ctm);
+        let across = at.sx.hypot(at.ky);
+        let down = (at.sx / across * at.sy - at.ky / across * at.kx).abs();
+        let masked = across.max(at.kx.hypot(at.sy)) * size <= LARGEST_MASK;
+        let drawn = if masked { size * down } else { CANONICAL };
+        if !(size > 0.0 && drawn > 0.0) {
+            return Ok(None);
         }
-        Ok(pb.finish())
+        let pen = Pen {
+            size,
+            drawn,
+            bold,
+            stroke,
+            zoom: laid.zoom,
+        };
+        if !masked {
+            let Some(path) = self.outline(g, &pen, at)? else {
+                return Ok(None);
+            };
+            let cover = canvas.stencil(&path, FillRule::Winding, self.budget)?;
+            return Ok(cover.map(|cover| Letter::new(cover, false)));
+        }
+        let near = |v: f32| v.abs() <= FARTHEST;
+        if !near(at.tx) || !near(at.ty) {
+            return Ok(None);
+        }
+        let snap = |v: f32, whole: bool| match whole {
+            true => (v + 0.5).floor(),
+            false => glyph::quantize(v),
+        };
+        let (x, y) = (snap(at.tx, at.sx == 0.0), snap(at.ty, at.ky == 0.0));
+        let (left, top) = (x.floor(), y.floor());
+        (at.tx, at.ty) = (x - left, y - top);
+        let key = stroke.is_none_or(|s| s.dash.is_empty()).then(|| MaskKey {
+            outline: Key::new(face, g.glyph, size),
+            place: [at.sx, at.ky, at.kx, at.sy, at.tx, at.ty, laid.zoom].map(f32::to_bits),
+            bold,
+            stroke: stroke.map(|s| {
+                let [width, miter] = [s.stroke_width, s.miter].map(f32::to_bits);
+                [width, miter, s.cap as u32, s.join as u32]
+            }),
+        });
+        let known = key.as_ref().and_then(|key| self.masks.known.get(key));
+        let mask = if let Some(mask) = known {
+            mask.clone()
+        } else {
+            let path = self.outline(g, &pen, at)?;
+            if let Some(path) = path.as_ref().filter(|p| !Canvas::holds(p, LARGEST_KEPT)) {
+                let path = path.clone().transform(Transform::from_translate(left, top));
+                let Some(path) = path else { return Ok(None) };
+                let cover = canvas.stencil(&path, FillRule::Winding, self.budget)?;
+                return Ok(cover.map(|cover| Letter::new(cover, true)));
+            }
+            let mask = match path {
+                Some(path) => Canvas::mask(path, self.budget)?.map(Rc::new),
+                None => None,
+            };
+            if let Some(key) = key {
+                self.keep(key, mask.clone());
+            }
+            mask
+        };
+        let Some(alpha) = mask else { return Ok(None) };
+        let region = alpha.0.moved(left as i64, top as i64);
+        self.budget.spend(canvas.whole().shared(&region).area())?;
+        Ok(Some(Letter {
+            region,
+            alpha,
+            masked,
+        }))
     }
 
-    pub(super) fn outline(
+    fn keep(&mut self, key: MaskKey, mask: Option<Rc<Cover>>) {
+        let bytes = MASK_BYTES + mask.as_ref().map_or(0, |mask| mask.1.len() as u64);
+        if self.masks.bytes + bytes > MASKS_KEPT {
+            self.budget.release(self.masks.bytes);
+            self.masks = Masks::default();
+        }
+        if self.budget.hold(bytes).is_ok() {
+            self.masks.bytes += bytes;
+            self.masks.known.insert(key, mask);
+        }
+    }
+
+    fn outline(
+        &mut self,
+        g: &Placed,
+        pen: &Pen,
+        at: Transform,
+    ) -> Result<Option<Path>, ImageError> {
+        let &Pen { size, drawn, .. } = pen;
+        let face = self.face(g.face);
+        let Some(path) = self.drawn(face, g.glyph, drawn)? else {
+            return Ok(None);
+        };
+        self.budget.spend(path.len() as u64 * POINT_WORK)?;
+        let slant = if face.is_embedded() {
+            0.0
+        } else {
+            Synthetic::of(g.face).slant()
+        };
+        let lean = Transform::from_skew(-slant, 0.0);
+        if !pen.bold && pen.stroke.is_none() {
+            let [sx, ky, kx, sy] = [at.sx, at.ky, at.kx, at.sy].map(|v| v * size / drawn);
+            let device = Transform::from_row(sx, ky, kx, sy, at.tx, at.ty);
+            return Ok(Path::clone(&path).transform(device.pre_concat(lean)));
+        }
+        let user = Transform::from_scale(size / drawn, size / drawn).pre_concat(lean);
+        let Some(path) = Path::clone(&path).transform(user) else {
+            return Ok(None);
+        };
+        let extra = if pen.bold {
+            fake_bold(size * pen.zoom) / pen.zoom
+        } else {
+            0.0
+        };
+        let path = if let Some(stroke) = pen.stroke {
+            let stroke = Style {
+                stroke_width: stroke.stroke_width + extra,
+                ..stroke.clone()
+            };
+            self.stroke(&path, &stroke, pen.zoom)?
+        } else {
+            self.budget.spend(OUTLINE_WORK)?;
+            let stroke = Stroke {
+                width: extra,
+                ..Stroke::default()
+            };
+            let outline = path::stroke(&path, &stroke, pen.zoom, self.budget)?;
+            outline.and_then(|outline| glyph::with_outline(&path, &outline))
+        };
+        Ok(path.and_then(|p| p.transform(at)))
+    }
+
+    fn drawn(
+        &mut self,
+        face: &Face,
+        glyph: u32,
+        size: f32,
+    ) -> Result<Option<Rc<Path>>, ImageError> {
+        let key = Key::new(face, glyph, size);
+        if let Some(known) = self.outlines.get(&key) {
+            return Ok(known.clone());
+        }
+        if face.is_embedded() {
+            self.budget.spend(GLYPH_WORK)?;
+        }
+        let path = glyph::drawn_or_box(face, glyph, size).map(Rc::new);
+        if let Some(path) = &path {
+            self.budget.spend(path.len() as u64 * POINT_WORK)?;
+            self.budget
+                .hold((path.len() + std::mem::size_of_val(path.points())) as u64)?;
+        }
+        self.outlines.insert(key, path.clone());
+        Ok(path)
+    }
+
+    pub(super) fn covers(
         &mut self,
         id: NodeId,
         style: &Style,
         ctm: Transform,
         canvas: &Canvas,
-    ) -> Result<(Option<Path>, Vec<Cover>), ImageError> {
+    ) -> Result<Vec<Cover>, ImageError> {
         let laid = self.layout(id, style, self.zoom(style))?;
         let (pictures, letters) = self.split(laid.shown());
-        let path = self.glyph_path(&laid, &letters)?;
-        let wide = Transform::from_scale(laid.stretch, 1.0);
         let mut covers = Vec::new();
-        for g in pictures {
-            let sprite = self.picture(&laid, g, ctm)?;
-            if let Some((region, alpha)) = sprite.and_then(|s| canvas.cover(&s)) {
-                self.budget.hold(alpha.len() as u64)?;
-                covers.push((region, alpha));
+        for g in letters {
+            let letter = self.letter(&laid, g, ctm, None, canvas)?;
+            let cover = letter.and_then(|l| Some((canvas.crop(&l.region, &l.alpha.1)?, l.masked)));
+            if let Some((mut cover, masked)) = cover {
+                let lut = glyph::gamma_table(Rgba::BLACK);
+                for c in cover.1.iter_mut().filter(|_| masked) {
+                    *c = lut[usize::from(*c)];
+                }
+                self.budget.hold(cover.1.len() as u64)?;
+                covers.push(cover);
             }
         }
-        Ok((path.and_then(|p| p.transform(wide)), covers))
+        for g in pictures {
+            let sprite = self.picture(&laid, g, ctm)?;
+            if let Some(cover) = sprite.and_then(|s| canvas.cover(&s)) {
+                self.budget.hold(cover.1.len() as u64)?;
+                covers.push(cover);
+            }
+        }
+        Ok(covers)
     }
 
     fn split<'g>(
@@ -738,32 +960,6 @@ impl<'a> Renderer<'a> {
         glyphs: impl Iterator<Item = &'g Placed>,
     ) -> (Vec<&'g Placed>, Vec<&'g Placed>) {
         glyphs.partition(|g| self.face(g.face).is_emoji())
-    }
-
-    fn paint_stretched(
-        &mut self,
-        path: &Path,
-        style: &Style,
-        (stretch, ctm): (f32, Transform),
-        canvas: &mut Canvas,
-        clip: Option<&Clip>,
-    ) -> Done {
-        if stretch == 1.0 {
-            return self.paint_path(path.into(), style, ctm, canvas, clip);
-        }
-        let wide = Transform::from_scale(stretch, 1.0);
-        if let Some(path) = path.clone().transform(wide) {
-            let fill = Style {
-                stroke: Paint::None,
-                ..style.clone()
-            };
-            self.paint_path((&path).into(), &fill, ctm, canvas, clip)?;
-        }
-        let stroke = Style {
-            fill: Paint::None,
-            ..style.clone()
-        };
-        self.paint_path(path.into(), &stroke, ctm.pre_concat(wide), canvas, clip)
     }
 
     pub(super) fn text(
@@ -778,17 +974,32 @@ impl<'a> Renderer<'a> {
         self.glyphs(&laid, ctm, canvas, clip)
     }
 
-    fn alpha(&self, paint: &Paint, opacity: f32, current: Rgba) -> u32 {
-        let of = |color: Rgba| premul(color, opacity)[3];
-        match paint {
-            Paint::None => 0,
-            Paint::Color(color) => of(*color),
-            Paint::Current => of(current),
-            Paint::Server(key, _) if self.svg.ids.contains_key(&**key) => {
-                (opacity * 255.0).round() as u32
-            }
-            Paint::Server(_, fallback) => fallback.map_or(0, of),
-        }
+    fn tint(&self, paint: &Paint, current: Rgba) -> Rgba {
+        let (key, fallback) = match paint {
+            Paint::None => return Rgba::TRANSPARENT,
+            Paint::Color(color) => return *color,
+            Paint::Current => return current,
+            Paint::Server(key, fallback) => (key, fallback),
+        };
+        let id = self.svg.ids.get(&**key).copied();
+        let stops = match id.and_then(|id| Some((id, self.svg.tree.name(id)?))) {
+            Some((id, "linearGradient" | "radialGradient")) => self.stops(id, current),
+            Some((_, "pattern")) => Vec::new(),
+            _ => return fallback.unwrap_or(Rgba::TRANSPARENT),
+        };
+        let (Some(first), Some(last)) = (stops.first(), stops.last()) else {
+            return GRAY;
+        };
+        let before = Some(first).filter(|(offset, _)| *offset > 0.0);
+        let after = Some(last).filter(|(offset, _)| *offset < 1.0);
+        let colors = stops.iter().chain(before).chain(after);
+        let (sum, count) = colors.fold(([0; 3], 0), |([r, g, b], n), (_, color)| {
+            let c = Rgba::from(*color);
+            let sum = [r + u32::from(c.r), g + u32::from(c.g), b + u32::from(c.b)];
+            (sum, n + 1)
+        });
+        let [r, g, b] = sum.map(|v| ((v + count / 2) / count) as u8);
+        Rgba::rgb(r, g, b)
     }
 
     fn picture(
@@ -798,16 +1009,11 @@ impl<'a> Renderer<'a> {
         ctm: Transform,
     ) -> Result<Option<Sprite>, ImageError> {
         let style = &laid.styles[g.style];
-        let size = effective_size(style.size);
         let lean = if style.italic { -0.25 } else { 0.0 };
-        let at = ctm
-            .pre_concat(g.turn.unwrap_or_default())
-            .pre_translate(g.x, g.y)
-            .pre_scale(laid.stretch, 1.0);
-        let [sx, ky, kx, sy] =
-            [at.sx, at.ky, at.kx, at.sy].map(|v| relaxed(v / laid.zoom) * laid.zoom * size);
-        let to = Transform::from_row(sx, ky, kx, sy, at.tx, at.ty)
-            .pre_concat(Transform::from_skew(lean, 0.0));
+        let (at, size) = laid.place(g, ctm);
+        let at = at.pre_scale(size, size);
+        let to = at.pre_concat(Transform::from_skew(lean, 0.0));
+        let Transform { sx, ky, kx, sy, .. } = at;
         let (across, down) = (sx.abs() + kx.abs(), ky.abs() + sy.abs());
         if across.max(down) > emoji::LARGEST {
             self.missing.insert("emoji");
@@ -826,176 +1032,46 @@ impl<'a> Renderer<'a> {
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
-        let upright = ctm.kx.abs() < 1e-6 && ctm.ky.abs() < 1e-6;
-        let groups = laid.groups();
-        for (st, glyphs) in laid.styles.iter().zip(&groups) {
-            let strokes = st.stroke != Paint::None && st.stroke_width > 0.0;
-            let inked = st.visible && (strokes || st.fill != Paint::None);
-            if !inked || glyphs.is_empty() {
-                continue;
-            }
+        let Some(bbox) = laid.bbox else {
+            return Ok(());
+        };
+        for (st, glyphs) in laid.styles.iter().zip(&laid.groups()) {
             let (pictures, letters) = self.split(glyphs.iter().copied());
-            let glyphs = &letters;
-            let stroke = if strokes { &st.stroke } else { &Paint::None };
-            for (paint, opacity) in [(&st.fill, st.fill_opacity), (stroke, st.stroke_opacity)] {
-                let alpha = self.alpha(paint, opacity, st.color);
+            let fill = (&st.fill, st.fill_opacity, None);
+            let stroke = (&st.stroke, st.stroke_opacity, Some(st));
+            for (paint, opacity, stroke) in [fill, stroke] {
+                let empty = stroke.is_some_and(|st| st.stroke_width <= 0.0);
+                if !st.visible || empty || *paint == Paint::None || glyphs.is_empty() {
+                    continue;
+                }
+                self.charge_paint(paint)?;
+                let tint = self.tint(paint, st.color);
+                let alpha = premul(tint, opacity)[3];
                 for g in pictures.iter().filter(|_| alpha > 0) {
                     if let Some(sprite) = self.picture(laid, g, ctm)? {
                         canvas.stamp(&sprite, alpha, clip);
                     }
                 }
-            }
-            let solid = match st.fill {
-                Paint::Color(c) => Some(c),
-                Paint::Current => Some(st.color),
-                _ => None,
-            };
-            let scale = |v: f32| {
-                if st.geometric {
-                    relaxed(v)
-                } else {
-                    v
-                }
-            };
-            let (sx, sy) = (scale(ctm.sx * laid.stretch), scale(ctm.sy));
-            let size_dev = (effective_size(st.size) * sy * 64.0).floor() / 64.0;
-            let Some(color) = solid
-                .filter(|_| upright && sx > 0.0 && size_dev > 0.0 && size_dev <= glyph::MAX_SIZE)
-            else {
-                if let Some(p) = self.glyph_path(laid, glyphs)? {
-                    let st = Style {
-                        crisp: false,
-                        ..st.clone()
-                    };
-                    self.paint_stretched(&p, &st, (laid.stretch, ctm), canvas, clip)?;
-                }
-                continue;
-            };
-            let src = Solid(premul(color, st.fill_opacity));
-            let lut = glyph::gamma_table(color);
-            let (turned, straight): (Vec<&Placed>, Vec<&Placed>) =
-                glyphs.iter().partition(|g| g.turn.is_some());
-            if let Some(p) = self.glyph_path(laid, &turned)? {
-                let st = Style {
-                    stroke: Paint::None,
-                    crisp: false,
-                    ..st.clone()
+                let Some((src, bytes)) = self.painted(paint, opacity, bbox, ctm, st.color)? else {
+                    continue;
                 };
-                self.paint_path((&p).into(), &st, ctm, canvas, clip)?;
-            }
-            for g in straight {
-                let f = self.face(g.face);
-                let xq = glyph::quantize(ctm.sx * g.x + ctm.tx);
-                let yq = (ctm.sy * g.y + ctm.ty).round();
-                let scale = (size_dev, sy, sx / sy);
-                let own;
-                let shared;
-                let b: &glyph::Bitmap = if f.is_embedded() {
-                    if st.italic {
-                        self.missing.insert("@font-face");
+                let lut = glyph::gamma_table(tint);
+                for g in &letters {
+                    if let Some(letter) = self.letter(laid, g, ctm, stroke, canvas)? {
+                        let shape = |c: u32| {
+                            if letter.masked {
+                                u32::from(lut[c as usize])
+                            } else {
+                                c
+                            }
+                        };
+                        canvas.blend(&letter.region, &letter.alpha.1, shape, clip, src.as_ref());
                     }
-                    own = self.own_glyph(f, g.glyph, scale, xq, st.weight >= 600)?;
-                    match &own {
-                        Some(bitmap) => bitmap,
-                        None => continue,
-                    }
-                } else {
-                    let synthetic = Synthetic::of(g.face);
-                    if synthetic.is_bold() {
-                        self.budget.spend(OUTLINE_WORK)?;
-                    }
-                    shared = glyph::bitmap(f, synthetic, g.glyph, size_dev, sy, sx / sy, xq);
-                    match &shared {
-                        Some(bitmap) => bitmap,
-                        None => continue,
-                    }
-                };
-                self.budget.spend(u64::from(b.w) * u64::from(b.h))?;
-                let r = Region {
-                    left: (xq.floor() as i64).saturating_add(i64::from(b.left)),
-                    top: (yq as i64).saturating_add(i64::from(b.top)),
-                    w: b.w,
-                    h: b.h,
-                };
-                canvas.blend(&r, &b.data, |c| u32::from(lut[c as usize]), clip, &src);
-            }
-            if strokes {
-                if let Some(p) = self.glyph_path(laid, glyphs)? {
-                    let st = Style {
-                        fill: Paint::None,
-                        crisp: false,
-                        ..st.clone()
-                    };
-                    self.paint_stretched(&p, &st, (laid.stretch, ctm), canvas, clip)?;
                 }
+                self.budget.release(bytes);
             }
         }
         Ok(())
-    }
-}
-
-impl Renderer<'_> {
-    fn own_outline(
-        &mut self,
-        face: &Face,
-        glyph: u32,
-        (size, scale): (f32, f32),
-        bold: bool,
-    ) -> Result<Option<Path>, ImageError> {
-        if size.is_nan() || size <= 0.0 {
-            return Ok(None);
-        }
-        self.budget.spend(GLYPH_WORK)?;
-        let held = size.min(glyph::MAX_SIZE);
-        let Some(mut path) = glyph::drawn(face, glyph, held) else {
-            return Ok(None);
-        };
-        self.budget.spend(path.len() as u64 * POINT_WORK)?;
-        if bold {
-            let width = fake_bold(size / scale);
-            let Some(thick) = glyph::thickened(path, width, held, scale * held / size) else {
-                return Ok(None);
-            };
-            self.budget.spend(thick.len() as u64 * POINT_WORK)?;
-            path = thick;
-        }
-        let whole = Transform::from_scale(size / held, size / held);
-        Ok(glyph::flattened(&path).and_then(|path| path.transform(whole)))
-    }
-
-    fn own_glyph(
-        &mut self,
-        face: &Face,
-        glyph: u32,
-        scale: (f32, f32, f32),
-        x: f32,
-        bold: bool,
-    ) -> Result<Option<Rc<glyph::Bitmap>>, ImageError> {
-        let key = Key {
-            face: face.id,
-            glyph,
-            size: scale.0.to_bits(),
-            stretch: scale.2.to_bits(),
-            shift: (x - x.floor()).to_bits(),
-            bold,
-        };
-        if let Some(known) = self.own_glyphs.get(&key) {
-            return Ok(known.clone());
-        }
-        let (size, dpr, stretch) = scale;
-        let path = self.own_outline(face, glyph, (size, dpr), bold)?;
-        if let Some(path) = &path {
-            let area = path.bounds().width() * stretch * path.bounds().height();
-            self.budget
-                .spend(area as u64 + scan_cost(path, path.bounds().height() as u32))?;
-        }
-        let drawn = path.and_then(|path| glyph::stamp(&path, stretch, x));
-        let drawn = drawn.map(Rc::new);
-        if let Some(bitmap) = &drawn {
-            self.budget.hold(bitmap.data.len() as u64)?;
-        }
-        self.own_glyphs.insert(key, drawn.clone());
-        Ok(drawn)
     }
 }
 

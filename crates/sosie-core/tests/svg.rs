@@ -2026,6 +2026,56 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
 }
 
 #[test]
+fn a_blur_has_the_pixels_of_chromium() {
+    let fonts = Fonts::new();
+    for (deviation, row, column) in [
+        (
+            "0.6",
+            [225, 225, 225, 225, 225, 225, 22, 22, 22, 22, 22, 22],
+            [255, 255, 255, 255, 255, 255, 29, 29, 29, 29, 29, 29],
+        ),
+        (
+            "1",
+            [225, 225, 225, 225, 208, 157, 90, 39, 22, 22, 22, 22],
+            [255, 255, 255, 255, 236, 180, 104, 48, 29, 29, 29, 29],
+        ),
+        (
+            "3",
+            [217, 209, 197, 180, 159, 136, 111, 88, 67, 50, 38, 30],
+            [255, 237, 224, 204, 181, 156, 128, 103, 80, 60, 47, 38],
+        ),
+        (
+            "8 1",
+            [176, 167, 158, 149, 139, 129, 118, 108, 98, 89, 80, 71],
+            [255, 255, 255, 255, 236, 180, 104, 48, 29, 29, 29, 29],
+        ),
+        (
+            "40",
+            [199, 198, 197, 196, 195, 195, 194, 193, 192, 191, 190, 189],
+            [255, 193, 192, 191, 190, 189, 189, 188, 187, 186, 185, 185],
+        ),
+    ] {
+        let svg = format!(
+            r##"<svg width="200" height="100"><filter id="f" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="{deviation}"/></filter><rect width="200" height="100" fill="white"/><g filter="url(#f)"><rect x="20" y="20" width="80" height="50" fill="#e11d48"/><rect x="100" y="20" width="80" height="50" fill="#16a34a"/></g></svg>"##
+        );
+        let (w, _, px) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
+        let at = |x: usize, y: usize, channel: usize| px[(y * w as usize + x) * 4 + channel];
+        let own: [u8; 12] = std::array::from_fn(|i| at(94 + i, 45, 0));
+        assert_eq!(own, row, "row at {deviation}");
+        let own: [u8; 12] = std::array::from_fn(|i| at(50, 14 + i, 1));
+        assert_eq!(own, column, "column at {deviation}");
+    }
+    let strips = |count: usize| {
+        let strip = r##"<rect width="1" height="1000" filter="url(#f)"/>"##.repeat(count);
+        format!(
+            r#"<svg width="1" height="1000"><filter id="f"><feGaussianBlur stdDeviation="9e9 0"/></filter>{strip}</svg>"#
+        )
+    };
+    assert!(!missing(&render(&fonts, strips(9).as_bytes())));
+    assert!(missing(&render(&fonts, strips(200).as_bytes())));
+}
+
+#[test]
 fn the_stroke_of_stretched_text_is_as_wide_as_its_letters() {
     let fonts = Fonts::new();
     let draw = |length: u32, scale: u32| {

@@ -495,15 +495,20 @@ fn jpeg_profile(decoder: &JpegDecoder<Cursor<&[u8]>>) -> (Profile, u64) {
 fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
     let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
     let (profile, _) = jpeg_profile(&decoder);
-    let input = decoder.input_colorspace();
-    let inks = matches!(input, Some(ColorSpace::CMYK | ColorSpace::YCCK));
-    if inks {
-        let options = decoder.options().jpeg_set_out_colorspace(ColorSpace::RGB);
+    let colors = match decoder.input_colorspace() {
+        Some(ColorSpace::RGB) => ColorSpace::RGB,
+        Some(ColorSpace::CMYK | ColorSpace::YCCK) => ColorSpace::CMYK,
+        _ => ColorSpace::RGBA,
+    };
+    if colors != ColorSpace::RGBA {
+        let options = decoder.options().jpeg_set_out_colorspace(colors);
         decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
     }
     let mut rgba = decoder.decode().map_err(jpeg_corrupt)?;
-    if inks {
-        rgba = opaque(&rgba);
+    match colors {
+        ColorSpace::RGB => rgba = opaque(&rgba),
+        ColorSpace::CMYK => mix_inks(&mut rgba),
+        _ => {}
     }
     if rgba.len() != width as usize * height as usize * 4 {
         return Err(ImageError::Corrupt(format!(
@@ -513,6 +518,15 @@ fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), Image
     }
     profile.convert(&mut rgba);
     Ok((width, height, rgba))
+}
+
+fn mix_inks(cmyk: &mut [u8]) {
+    for [c, m, y, k] in cmyk.as_chunks_mut::<4>().0 {
+        for ink in [c, m, y] {
+            *ink = (u16::from(*ink) * u16::from(*k) / 255) as u8;
+        }
+        *k = 255;
+    }
 }
 
 fn premultiplied(mut rgba: Vec<u8>) -> Vec<u8> {

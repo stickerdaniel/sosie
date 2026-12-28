@@ -2234,7 +2234,7 @@ fn the_short_form_font_is_in_the_cascade_like_its_parts() {
     let fonts = all_fonts();
     let draw = |rule: &str, attributes: &str| {
         let svg = format!(
-            r#"<svg width="160" height="40"><style>text{{{rule}}}</style><g font-family="sans-serif" font-size="14"><text y="30" {attributes}>Rag 14</text></g></svg>"#
+            r#"<svg width="160" height="40"><style>text{{{rule}}}</style><g font-family="sans-serif" font-size="14"><text y="16" {attributes}>Rag 14</text><text y="36" {attributes}>Rag 14</text></g></svg>"#
         );
         image(&fonts, svg.as_bytes()).unwrap().2
     };
@@ -2276,6 +2276,11 @@ fn the_short_form_font_is_in_the_cascade_like_its_parts() {
             &large,
         ),
         ("--f:20px;font-weight:bold;font:var(--f)", "", &draw("", "")),
+        (
+            "--f:20px monospace;font:var(--f)",
+            "font-size='var(--s,12px)'",
+            &large,
+        ),
         ("font-variant:small-caps;font:20px monospace", "", &large),
         ("", "font='20px monospace'", &draw("", "")),
     ] {

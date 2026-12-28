@@ -498,14 +498,9 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
             _ => value,
         };
         let open = vars::has(value);
-        let read = (name(k) == "font" && !open).then(|| font::read(value));
-        let support = match read {
-            Some(None) => Support::Invalid,
-            _ => support(name(k), value, origin),
-        };
-        let parts = match read.flatten() {
-            Some(Font::Parts(parts)) => Some(parts),
-            _ => None,
+        let support = match name(k) {
+            "font" if !open && font::read(value).is_none() => Support::Invalid,
+            name => support(name, value, origin),
         };
         if support != Support::Invalid && !longhands(k).is_empty() {
             let later = out.split_off(start).into_iter();
@@ -514,7 +509,7 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
         let decl = Decl {
             missing: support == Support::Missing,
             open,
-            ..Decl::new(k, parts.map_or(value, |_| "").to_string())
+            ..Decl::new(k, value.to_string())
         };
         match out[start..].iter_mut().find(|d| d.prop == k) {
             _ if support == Support::Invalid => {}
@@ -522,12 +517,22 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
             Some(slot) => *slot = decl,
             None => out.push(decl),
         }
-        let parts = parts.into_iter().flatten();
-        out.extend(parts.filter_map(|(name, value)| {
-            let value = value.to_string();
-            property(name).map(|k| Decl::new(k, value))
-        }));
     }
+}
+
+pub(super) fn font_parts(font: usize, out: &mut Vec<Decl>) -> Range<usize> {
+    let start = out.len();
+    let value = std::mem::take(&mut out[font].value);
+    if let Some(Font::Parts(parts)) = font::read(&value) {
+        out.extend(
+            parts.into_iter().filter_map(|(name, value)| {
+                property(name).map(|k| Decl::new(k, value.to_string()))
+            }),
+        );
+    } else {
+        out[font].value = value;
+    }
+    start..out.len()
 }
 
 pub(super) fn unset(slot: u8, out: &mut Vec<Decl>) {
@@ -538,11 +543,15 @@ pub(super) fn unset(slot: u8, out: &mut Vec<Decl>) {
 }
 
 pub(super) fn declaration(slot: u8, value: &str, origin: Origin, out: &mut Vec<Decl>) {
+    let start = out.len();
     let name = match name(slot) {
         "background-color" => "background",
         name => name,
     };
     declarations(&format!("{name}:{value}"), origin, out);
+    if name == "font" && out.len() > start {
+        font_parts(start, out);
+    }
 }
 
 fn background(value: &str) -> (&'static str, &str) {

@@ -639,6 +639,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A filter with a lone `feGaussianBlur` has Skia's triple box blur, with one rounding per axis.
   It has the pixels of Chromium 141 up to a device σ of 135 and is within 2 of 255 levels above.
   A σ over 532 counts as 532, and one below 0.798 has no effect.
+  It mixes colors in linear RGB, or in sRGB where `color-interpolation-filters` is `sRGB` or `auto`, and is then within 1 level of Chromium.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.
   Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each character after the first moves by its index times the length difference over the character count minus 1, before the anchor applies.

@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
 use std::sync::OnceLock;
 
 const SIZE: usize = 256;
@@ -81,37 +82,35 @@ pub(super) fn fractal(x: f32, y: f32) -> [f32; 3] {
     [0, 1, 2].map(|k| ((value(k) * alpha * 255.0).round() / stored).min(1.0))
 }
 
-fn table(curve: fn(f32) -> f32) -> [u8; 256] {
-    std::array::from_fn(|i| (curve(i as f32 / 255.0) * 255.0).round() as u8)
-}
+type Cells = [AtomicU16; 1 << 16];
 
-fn through(table: &[u8; 256], [r, g, b, a]: [u8; 4]) -> [u8; 4] {
-    if a == 0 {
-        return [0; 4];
-    }
-    let alpha = u32::from(a);
+fn through(cells: &Cells, curve: fn(f32) -> f32, [r, g, b, a]: [u8; 4]) -> [u8; 4] {
     let color = [r, g, b].map(|c| {
-        let plain = (u32::from(c) * 255 + alpha / 2) / alpha;
-        let shown = u32::from(table[plain.min(255) as usize]);
-        ((shown * alpha + 127) / 255) as u8
+        let cell = &cells[usize::from(a) << 8 | usize::from(c)];
+        if let Some(known) = cell.load(Relaxed).checked_sub(1) {
+            return known as u8;
+        }
+        let shown = curve(f32::from(c.min(a)) / f32::from(a.max(1))) * f32::from(a);
+        cell.store(shown.round() as u16 + 1, Relaxed);
+        shown.round() as u8
     });
     [color[0], color[1], color[2], a]
 }
 
 pub(super) fn linear(pixel: [u8; 4]) -> [u8; 4] {
-    static TABLE: OnceLock<[u8; 256]> = OnceLock::new();
+    static CELLS: Cells = [const { AtomicU16::new(0) }; 1 << 16];
     let curve = |v: f32| match v <= 0.040_45 {
         true => v / 12.92,
         false => libm::powf((v + 0.055) / 1.055, 2.4),
     };
-    through(TABLE.get_or_init(|| table(curve)), pixel)
+    through(&CELLS, curve, pixel)
 }
 
 pub(super) fn encoded(pixel: [u8; 4]) -> [u8; 4] {
-    static TABLE: OnceLock<[u8; 256]> = OnceLock::new();
+    static CELLS: Cells = [const { AtomicU16::new(0) }; 1 << 16];
     let curve = |v: f32| match v <= 0.003_130_8 {
         true => 12.92 * v,
         false => 1.055 * libm::powf(v, 1.0 / 2.4) - 0.055,
     };
-    through(TABLE.get_or_init(|| table(curve)), pixel)
+    through(&CELLS, curve, pixel)
 }

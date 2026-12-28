@@ -374,7 +374,7 @@ A `gAMA` within 5 % of 1/2.2 without `cHRM` counts as sRGB, as in Chromium.
 A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not applied and adds `unsupported-element` with `img[color-profile]`.
 A GIF's profile has no effect in Chromium either.
 An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
-Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, its layer and blur work, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, 128 units for each part in the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
+Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, its layer and blur work, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, 128 units for each part in the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
 The limits of a page body for elements, texts and comments and for copies of open tags hold for an SVG too.
@@ -662,6 +662,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   For `text-rendering="geometricPrecision"`, the glyph scale on each axis rounds to 1/1024 as in Skia's `sk_relax`.
   Glyph positions keep the original transform.
   Axis-aligned text draws from glyph bitmaps on a whole device pixel baseline, also when the snapped box scales the two axes differently.
+  An emoji in text keeps its colors: a fill and a stroke draw it once each, with the alpha of their paint.
+  In a `clipPath`, the alpha of the emoji is the shape.
+  Under a turn, a skew, a mirror or on a path, each device pixel takes its color from the place in the bitmap that its center maps to, with the bitmap level and the mix of an upright emoji.
+  The matrix of an emoji at its size in device px rounds to 1/1024, as in Skia's `sk_relax`.
+  On a path, the left end and the top of each part are cut to 1/64 px before the turn, as in Blink.
   The family list resolves as for HTML, so Shields' `Verdana,Geneva,DejaVu Sans,sans-serif` gives Noto Sans, the face Chromium picks in the reference container.
   Text without a known family is Noto Sans in its own weight and slant.
   A size keyword such as `small` has the size of Chromium's table, and text without a size is `medium`, 16 px.
@@ -677,8 +682,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `preserveAspectRatio="none"` on the `image` stretches its natural size.
   An outer SVG without a `viewBox` follows the same rule in the box of its `img`.
   Trigonometry goes through `libm`, and tiny-skia's path code builds with `no-std-float`, so the Determinism set holds an SVG render.
-  `svg_images_draw_like_chromium` renders the 22 SVGs in `tests/fixtures/svg` in a Markdown body at dpr 1 and 2 in light and dark and compares each box with Chromium's capture in `tests/fixtures/svg/chromium`, taken by `tools/oracle/capture-svg-images.sh`: each of the 88 captures has a mean absolute RGB difference of at most 1.3 levels.
+  `svg_images_draw_like_chromium` renders 22 SVGs of `tests/fixtures/svg` in a Markdown body at dpr 1 and 2 in light and dark and compares each box with Chromium's capture in `tests/fixtures/svg/chromium`, taken by `tools/oracle/capture-svg-images.sh`: each of the 88 captures has a mean absolute RGB difference of at most 1.3 levels.
   At most 0.5 % of its pixels differ by more than 32 levels in any channel.
+  `emoji_in_svg_text_are_where_chromium_has_them` compares `emoji.svg` in the same folder in the same way: upright emoji are within 2 levels of Chromium's, the others within 18.
 - `page_y` is the fractional page y of the surface's top in CSS px.
   Chromium rounds paint positions on the page grid, so the page gate passes the y of the captured body.
   A standalone render uses 0.
@@ -1125,7 +1131,7 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - README files
 - The frames after the first of an animated GIF
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
-- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors other than type, class, id and `:root`, at-rules, embedded fonts in WOFF 2, emoji, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
+- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors other than type, class, id and `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)

@@ -1,5 +1,6 @@
 use super::super::coverage;
 use crate::limits::LimitError;
+use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
 use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point};
 
@@ -130,6 +131,8 @@ fn over(dst: &mut [u8], s: [u32; 4], c: u32) {
     }
 }
 
+pub(super) type Cover = (Region, Vec<u8>);
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct Region {
     pub left: i64,
@@ -139,6 +142,15 @@ pub(super) struct Region {
 }
 
 impl Region {
+    fn of(sprite: &Sprite) -> Region {
+        Region {
+            left: i64::from(sprite.left),
+            top: i64::from(sprite.top),
+            w: sprite.w,
+            h: sprite.h,
+        }
+    }
+
     fn area(&self) -> u64 {
         u64::from(self.w) * u64::from(self.h)
     }
@@ -215,7 +227,7 @@ impl Canvas {
         path: &Path,
         rule: FillRule,
         budget: &mut Budget,
-    ) -> Result<Option<(Region, Vec<u8>)>, ImageError> {
+    ) -> Result<Option<Cover>, ImageError> {
         budget.spend(path.len() as u64)?;
         let Some(r) = self.region(path) else {
             return Ok(None);
@@ -387,6 +399,46 @@ impl Canvas {
                 match solid {
                     Some(s) => over(dst, s, c),
                     None => over_float(dst, src.at(px as f32 + 0.5, py as f32 + 0.5), c),
+                }
+            }
+        }
+    }
+
+    pub fn cover(&self, sprite: &Sprite) -> Option<Cover> {
+        let r = Region::of(sprite);
+        let shown = self.whole().shared(&r);
+        let mut alpha = Vec::with_capacity(shown.area() as usize);
+        for py in shown.rows() {
+            let row = (py - r.top) * i64::from(r.w) + shown.left - r.left;
+            let row = &sprite.data[row as usize * 4..][..shown.w as usize * 4];
+            alpha.extend(row.iter().skip(3).step_by(4));
+        }
+        (!alpha.is_empty()).then_some((shown, alpha))
+    }
+
+    pub fn stamp(&mut self, sprite: &Sprite, alpha: u32, clip: Option<&Clip>) {
+        let r = Region::of(sprite);
+        let shown = clip.map_or(self.whole(), |clip| clip.region).shared(&r);
+        for py in shown.rows() {
+            let row = (py - r.top) * i64::from(r.w) + shown.left - r.left;
+            let row = &sprite.data[row as usize * 4..][..shown.w as usize * 4];
+            let clip = clip.map(|clip| clip.row(py, &shown));
+            let at = (py * i64::from(self.w) + shown.left) as usize * 4;
+            let under = &mut self.px[at..][..shown.w as usize * 4];
+            let pixels = under.as_chunks_mut::<4>().0.iter_mut();
+            for (x, (d, s)) in pixels.zip(row.as_chunks::<4>().0).enumerate() {
+                let c = clip.map_or(alpha, |clip| (alpha * u32::from(clip[x]) + 127) / 255);
+                if s[3] == 0 || c == 0 {
+                    continue;
+                }
+                let (share, a) = (c + 1, u32::from(s[3]));
+                let hidden = 0xffff - a * share;
+                let left = match c {
+                    255 => 256 - a,
+                    _ => (hidden + (hidden >> 8)) >> 8,
+                };
+                for (d, s) in d.iter_mut().zip(s) {
+                    *d = ((u32::from(*s) * share + u32::from(*d) * left) >> 8).min(255) as u8;
                 }
             }
         }

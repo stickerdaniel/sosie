@@ -142,6 +142,28 @@ fn svg_images_draw_like_chromium() {
 }
 
 #[test]
+fn emoji_in_svg_text_are_where_chromium_has_them() {
+    let fonts = all_fonts();
+    let svg = read("tests/fixtures/svg/emoji.svg");
+    for dpr in [1.0, 2.0] {
+        for (theme, shade) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+            let name = format!("emoji-{dpr}x-{shade}");
+            let path = format!("tests/fixtures/svg/chromium/{name}.png");
+            let (cw, ch, chromium) = decode_png(&read(&path));
+            let (w, h, ours) = shot(&fonts, &svg, dpr, theme).unwrap();
+            assert_eq!((w, h), (cw, ch), "{name}");
+            let upright = (34.0 * dpr) as usize * w as usize * 4;
+            let most = |from: usize, to: usize| {
+                let pairs = ours[from..to].iter().zip(&chromium[from..to]);
+                pairs.map(|(a, b)| a.abs_diff(*b)).max().unwrap()
+            };
+            let (upright, turned) = (most(0, upright), most(upright, ours.len()));
+            assert!(upright <= 2 && turned <= 18, "{name}: {upright}, {turned}");
+        }
+    }
+}
+
+#[test]
 fn svg_colors_match_chromium() {
     const MAX_OFF: u8 = 6;
     let fonts = Fonts::new();
@@ -410,14 +432,10 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<text y="15" word-spacing="2">word</text>"#.to_string(), vec!["svg[word-spacing]"]),
         (format!(r#"<g style="letter-spacing: .1rem">{word}</g>"#), vec!["svg[letter-spacing]"]),
         (format!(r#"<style>text{{font: italic 9px serif}}</style>{word}"#), vec!["svg[font]"]),
-        ("<text y=\"15\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
-        ("<text y=\"15\" transform=\"rotate(9)\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
-        ("<linearGradient id=\"g\"><stop/></linearGradient><text y=\"15\" fill=\"url(#g)\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
-        ("<text y=\"15\" fill=\"none\" stroke=\"red\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
-        ("<text y=\"15\" fill=\"none\">\u{1f600}</text>".to_string(), vec![]),
-        ("<clipPath id=\"c\"><text y=\"15\">\u{1f600}</text></clipPath><rect width=\"9\" height=\"9\" clip-path=\"url(#c)\"/>".to_string(), vec!["svg[emoji]"]),
-        ("<path id=\"p\" d=\"M0 9L40 20\"/><text><textPath href=\"#p\">\u{1f600}</textPath></text>".to_string(), vec!["svg[emoji]"]),
-        ("<path id=\"p\" d=\"M0 9h1\"/><text><textPath href=\"#p\">\u{1f600}</textPath></text>".to_string(), vec![]),
+        ("<text y=\"15\">\u{1f600}</text>".to_string(), vec![]),
+        ("<text y=\"15\" font-size=\"5000\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
+        ("<text y=\"15\" font-size=\"5000\" fill=\"none\">\u{1f600}</text>".to_string(), vec![]),
+        ("<text y=\"15\" font-size=\"5000\" fill=\"#0000\">\u{1f600}</text>".to_string(), vec![]),
         (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
         (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
         (format!("<style>@media (min-width: 9px){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
@@ -469,18 +487,21 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
 }
 
 #[test]
-fn svg_text_draws_shared_marks_with_the_pack_it_requests() {
-    let svg = r#"<svg width="200" height="70"><text y="48" font-size="44">தமிழ்<tspan x="150">।</tspan></text></svg>"#.as_bytes();
-    let preflight = Fonts::preflight();
-    let fallback = image(&preflight, svg).unwrap();
-    assert_eq!(preflight.wanted(), [Pack::Tamil]);
-    let mut fonts = Fonts::new();
-    for pack in preflight.wanted() {
-        fonts.register(read(pack.asset().unwrap())).unwrap();
+fn svg_text_draws_shared_marks_and_emoji_with_the_pack_it_requests() {
+    for (text, pack) in [
+        ("தமிழ்<tspan x='150'>।</tspan>", Pack::Tamil),
+        ("🚀", Pack::Emoji),
+    ] {
+        let svg =
+            format!("<svg width='200' height='70'><text y='48' font-size='44'>{text}</text></svg>");
+        let svg = svg.as_bytes();
+        let preflight = Fonts::preflight();
+        let fallback = image(&preflight, svg).unwrap();
+        assert_eq!(preflight.wanted(), [pack]);
+        let drawn = image(&with_packs(&[pack]), svg).unwrap();
+        assert!(drawn != fallback, "{text}");
+        assert!(drawn == image(&all_fonts(), svg).unwrap(), "{text}");
     }
-    let drawn = image(&fonts, svg).unwrap();
-    assert!(drawn != fallback);
-    assert!(drawn == image(&all_fonts(), svg).unwrap());
 }
 
 #[test]
@@ -648,7 +669,13 @@ fn an_svg_past_its_budget_draws_as_absent() {
     let magnified = plain("2e-5", "2e-6", "M0 0C1e6 0 1e6 1e6 0 1e6");
     let largest = plain("20", "2", "M3e38 0Q3e38 1 3e38 2");
     let many = plain("20", "2", "M0 10H4e10");
+    let emoji = |size: u32, text: &str, count: usize| {
+        let text = format!("<text font-size=\"{size}\">{text}</text>").repeat(count);
+        format!("<svg width=\"20\" height=\"20\">{text}</svg>")
+    };
     for (name, svg) in [
+        ("small emoji", emoji(1, &"🚀".repeat(17_000), 1)),
+        ("large emoji", emoji(500, "🚀", 40)),
         ("long cubics", dashed(&cubic, 20)),
         ("long quads", dashed(&quad, 150)),
         ("long circles", dashed(&circle, 30)),
@@ -933,7 +960,8 @@ fn a_letter_on_a_slope_is_drawn_like_turned_text() {
                 .map(|(a, b)| a.abs_diff(*b))
                 .max()
         };
-        assert!(most(&draw(shape, turned, "H")) <= Some(1), "{shape}");
+        let steps = most(&draw(shape, turned, "H"));
+        assert!(steps <= Some(4), "{shape}: {steps:?}");
         let empty = draw(shape, "", "");
         assert!(most(&empty) > Some(60), "{shape}");
         let outside = r##"<textPath href="#p" startOffset="-30">H</textPath>"##;

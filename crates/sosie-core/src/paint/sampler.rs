@@ -19,6 +19,10 @@ fn tap(pixel: u32, at: i64, texels: u32, bits: u32) -> Tap {
     }
 }
 
+pub(super) fn turned(at: f32, texels: u32) -> Tap {
+    tap(0, (f64::from(at) * 65536.0).floor() as i64, texels, 4)
+}
+
 pub(super) struct Axis {
     from: f32,
     to: f32,

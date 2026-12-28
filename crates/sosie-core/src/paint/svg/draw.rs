@@ -1,4 +1,4 @@
-use super::canvas::{Budget, Canvas, Clip, Region, Solid, Source};
+use super::canvas::{Budget, Canvas, Clip, Cover, Region, Solid, Source};
 use super::color::{self, Color};
 use super::filter::Filter;
 use super::style::{self, Paint, Style};
@@ -1241,7 +1241,7 @@ impl<'a> Renderer<'a> {
         let Some(mut space) = self.units_space(id, "clipPathUnits", ctm, bbox) else {
             return Clip::new(nothing, self.budget);
         };
-        let mut shapes: Vec<(Region, Vec<u8>)> = Vec::new();
+        let mut shapes: Vec<Cover> = Vec::new();
         let svg = self.svg;
         let base = parent.cascade(|p| svg.value(id, p));
         space = space.pre_concat(self.own_transform(id, &base)?.0);
@@ -1273,7 +1273,9 @@ impl<'a> Renderer<'a> {
                 continue;
             };
             let p = if ttag == "text" {
-                self.outline(target, &s)?
+                let (letters, pictures) = self.outline(target, &s, t, canvas)?;
+                shapes.extend(pictures);
+                letters
             } else {
                 self.geometry(target, ttag, &s)
             };

@@ -1,4 +1,4 @@
-use super::canvas::{scan_cost, Canvas, Clip, Region, Solid};
+use super::canvas::{scan_cost, Canvas, Clip, Cover, Region, Solid};
 use super::draw::{premul, Done, Renderer};
 use super::path;
 use super::style::{self, Anchor, Baseline, Paint, Style};
@@ -7,9 +7,11 @@ use crate::fonts::{
     effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
 };
 use crate::github::html::{Node, NodeId};
+use crate::paint::emoji::{self, Sprite};
 use crate::paint::{glyph, ImageError};
 use crate::shape::{shape_with, Ligatures, ShapedGlyph};
 use crate::text::Advances;
+use crate::Rgba;
 use crate::{linebreak, script};
 use std::rc::Rc;
 use tiny_skia::{Path, PathBuilder, Rect, Transform};
@@ -21,6 +23,8 @@ const RULE_WORK: u64 = 1 << 6;
 const GLYPH_WORK: u64 = 1 << 18;
 const PLACE_WORK: u64 = 1 << 8;
 const POINT_WORK: u64 = 1 << 6;
+const EMOJI_WORK: u64 = 1 << 14;
+const EMOJI_PIXEL_WORK: u64 = 4;
 const OUTLINE_WORK: u64 = 4096;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -48,6 +52,7 @@ pub(super) struct Laid {
     glyphs: Vec<Placed>,
     styles: Vec<Style>,
     stretch: f32,
+    zoom: f32,
     pub bbox: Option<Rect>,
 }
 
@@ -95,6 +100,7 @@ struct Gathered {
 struct Rise {
     letters: f32,
     line: f32,
+    ascent: f32,
 }
 
 #[derive(Default)]
@@ -130,6 +136,7 @@ struct Part {
     from: usize,
     at: usize,
     y: f32,
+    ascent: f32,
 }
 
 struct Ch {
@@ -150,6 +157,10 @@ impl Ch {
         let own = [self.x, self.y, self.dx, self.dy];
         self.node != before.node || own.iter().any(Option::is_some)
     }
+}
+
+fn relaxed(v: f32) -> f32 {
+    (v * 1024.0).round() / 1024.0
 }
 
 fn on_grid(v: f32, round: fn(f32) -> f32) -> f32 {
@@ -282,6 +293,7 @@ impl<'a> Renderer<'a> {
         Rise {
             letters: rise / zoom,
             line: (rise - flow) / zoom,
+            ascent,
         }
     }
 
@@ -473,6 +485,7 @@ impl<'a> Renderer<'a> {
                     from: n,
                     at,
                     y: pen_y + rises[ch.style].line,
+                    ascent: rises[ch.style].ascent,
                 });
                 width = 0.0;
             }
@@ -561,6 +574,7 @@ impl<'a> Renderer<'a> {
             glyphs,
             styles,
             stretch,
+            zoom,
             bbox,
         })
     }
@@ -642,7 +656,9 @@ impl<'a> Renderer<'a> {
                     } else {
                         let turn = Transform::from_translate(point.x, point.y);
                         g.turn = Some(turn.pre_concat(Transform::from_rotate(angle)));
-                        g.x -= x + half;
+                        let (left, top) = (point.x * zoom, point.y * zoom - part.ascent);
+                        g.x += on_grid(left, f32::trunc) - left - x - half;
+                        g.y += (on_grid(top, f32::trunc) - top) / zoom;
                     }
                 }
             } else {
@@ -669,10 +685,6 @@ impl<'a> Renderer<'a> {
         let mut bytes = 0;
         for g in glyphs {
             let f = self.face(g.face);
-            if f.is_emoji() {
-                self.missing.insert("emoji");
-                continue;
-            }
             let style = &laid.styles[g.style];
             let size = effective_size(style.size);
             let path = if f.is_embedded() {
@@ -703,12 +715,29 @@ impl<'a> Renderer<'a> {
         &mut self,
         id: NodeId,
         style: &Style,
-    ) -> Result<Option<Path>, ImageError> {
+        ctm: Transform,
+        canvas: &Canvas,
+    ) -> Result<(Option<Path>, Vec<Cover>), ImageError> {
         let laid = self.layout(id, style, self.zoom(style))?;
-        let glyphs: Vec<&Placed> = laid.shown().collect();
-        let path = self.glyph_path(&laid, &glyphs)?;
+        let (pictures, letters) = self.split(laid.shown());
+        let path = self.glyph_path(&laid, &letters)?;
         let wide = Transform::from_scale(laid.stretch, 1.0);
-        Ok(path.and_then(|p| p.transform(wide)))
+        let mut covers = Vec::new();
+        for g in pictures {
+            let sprite = self.picture(&laid, g, ctm)?;
+            if let Some((region, alpha)) = sprite.and_then(|s| canvas.cover(&s)) {
+                self.budget.hold(alpha.len() as u64)?;
+                covers.push((region, alpha));
+            }
+        }
+        Ok((path.and_then(|p| p.transform(wide)), covers))
+    }
+
+    fn split<'g>(
+        &self,
+        glyphs: impl Iterator<Item = &'g Placed>,
+    ) -> (Vec<&'g Placed>, Vec<&'g Placed>) {
+        glyphs.partition(|g| self.face(g.face).is_emoji())
     }
 
     fn paint_stretched(
@@ -749,6 +778,47 @@ impl<'a> Renderer<'a> {
         self.glyphs(&laid, ctm, canvas, clip)
     }
 
+    fn alpha(&self, paint: &Paint, opacity: f32, current: Rgba) -> u32 {
+        let of = |color: Rgba| premul(color, opacity)[3];
+        match paint {
+            Paint::None => 0,
+            Paint::Color(color) => of(*color),
+            Paint::Current => of(current),
+            Paint::Server(key, _) if self.svg.ids.contains_key(&**key) => {
+                (opacity * 255.0).round() as u32
+            }
+            Paint::Server(_, fallback) => fallback.map_or(0, of),
+        }
+    }
+
+    fn picture(
+        &mut self,
+        laid: &Laid,
+        g: &Placed,
+        ctm: Transform,
+    ) -> Result<Option<Sprite>, ImageError> {
+        let style = &laid.styles[g.style];
+        let size = effective_size(style.size);
+        let lean = if style.italic { -0.25 } else { 0.0 };
+        let at = ctm
+            .pre_concat(g.turn.unwrap_or_default())
+            .pre_translate(g.x, g.y)
+            .pre_scale(laid.stretch, 1.0);
+        let [sx, ky, kx, sy] =
+            [at.sx, at.ky, at.kx, at.sy].map(|v| relaxed(v / laid.zoom) * laid.zoom * size);
+        let to = Transform::from_row(sx, ky, kx, sy, at.tx, at.ty)
+            .pre_concat(Transform::from_skew(lean, 0.0));
+        let (across, down) = (sx.abs() + kx.abs(), ky.abs() + sy.abs());
+        if across.max(down) > emoji::LARGEST {
+            self.missing.insert("emoji");
+            return Ok(None);
+        }
+        let pixels = (2.0 * across * down) as u64;
+        self.budget.spend(EMOJI_WORK + EMOJI_PIXEL_WORK * pixels)?;
+        self.budget.check_bytes(4 * pixels)?;
+        Ok(emoji::placed(self.face(g.face), g.glyph, to))
+    }
+
     pub(super) fn glyphs(
         &mut self,
         laid: &Laid,
@@ -764,6 +834,17 @@ impl<'a> Renderer<'a> {
             if !inked || glyphs.is_empty() {
                 continue;
             }
+            let (pictures, letters) = self.split(glyphs.iter().copied());
+            let glyphs = &letters;
+            let stroke = if strokes { &st.stroke } else { &Paint::None };
+            for (paint, opacity) in [(&st.fill, st.fill_opacity), (stroke, st.stroke_opacity)] {
+                let alpha = self.alpha(paint, opacity, st.color);
+                for g in pictures.iter().filter(|_| alpha > 0) {
+                    if let Some(sprite) = self.picture(laid, g, ctm)? {
+                        canvas.stamp(&sprite, alpha, clip);
+                    }
+                }
+            }
             let solid = match st.fill {
                 Paint::Color(c) => Some(c),
                 Paint::Current => Some(st.color),
@@ -771,7 +852,7 @@ impl<'a> Renderer<'a> {
             };
             let scale = |v: f32| {
                 if st.geometric {
-                    (v * 1024.0).round() / 1024.0
+                    relaxed(v)
                 } else {
                     v
                 }
@@ -804,10 +885,6 @@ impl<'a> Renderer<'a> {
             }
             for g in straight {
                 let f = self.face(g.face);
-                if f.is_emoji() {
-                    self.missing.insert("emoji");
-                    continue;
-                }
                 let xq = glyph::quantize(ctm.sx * g.x + ctm.tx);
                 let yq = (ctm.sy * g.y + ctm.ty).round();
                 let scale = (size_dev, sy, sx / sy);

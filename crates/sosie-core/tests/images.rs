@@ -1,5 +1,6 @@
 mod common;
 
+use base64::{prelude::BASE64_STANDARD as BASE64, Engine as _};
 use common::{all_fonts, decode_png, json, read};
 use cpu_time::ThreadTime;
 use serde::Deserialize;
@@ -1106,6 +1107,64 @@ fn a_photo_is_turned_by_its_orientation_like_in_chromium() {
             );
         }
     }
+}
+
+#[test]
+fn a_smaller_jpeg_has_the_pixels_of_chromium() {
+    let fonts = all_fonts();
+    let whole = read("tests/fixtures/images/blocks.jpg");
+    let chromium = decode_png(&read("tests/fixtures/images/blocks-chromium.png"));
+    let at = whole.windows(2).position(|m| m == [0xff, 0xc0]).unwrap() + 5;
+    let mut broken = whole.clone();
+    broken[at..at + 4].copy_from_slice(&[0, 88, 0, 152]);
+    let turned = with_exif(&whole, &oriented(6));
+    for (name, photo, places) in [
+        (
+            "whole blocks",
+            whole,
+            &[(40, 24, 0), (20, 12, 26), (10, 6, 40)][..],
+        ),
+        ("half a block", broken, &[(38, 22, 48), (19, 11, 72)]),
+        (
+            "turned",
+            turned,
+            &[(24, 40, 85), (12, 20, 127), (6, 10, 149)],
+        ),
+    ] {
+        for &(width, height, top) in places {
+            let size = format!(r#"width="{width}" height="{height}""#);
+            let image = shown(&fonts, &size, photo.clone());
+            let most = levels_off(&fonts, &image, &chromium, (0, top * 2));
+            assert!(most <= 1, "{name}, {size}: {most} levels");
+        }
+    }
+}
+
+#[test]
+fn a_part_of_a_jpeg_has_the_pixels_of_the_whole_photo() {
+    let fonts = all_fonts();
+    let jpeg = read("tests/fixtures/images/blocks.jpg");
+    let photo = decode_media(&jpeg, &Limits::default()).unwrap();
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, photo.width, photo.height);
+    encoder.set_color(png::ColorType::Rgba);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&photo.premultiplied).unwrap();
+    writer.finish().unwrap();
+    let draw = |photo: &[u8], (width, height): (u32, u32), ratio: &str| {
+        let photo = BASE64.encode(photo);
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><image width="{width}" height="{height}" preserveAspectRatio="{ratio}" href="data:image/png;base64,{photo}"/></svg>"#
+        );
+        let (out, _) = shown(&fonts, "", svg.into_bytes());
+        rasterize(&fonts, &out.list, 2.0, &Limits::default())
+            .unwrap()
+            .rgba
+    };
+    let same = |size, ratio| draw(&jpeg, size, ratio) == draw(&png, size, ratio);
+    assert!(!same((20, 20), "none"));
+    assert!(same((20, 20), "xMidYMid slice"));
+    assert!(same((32, 19), "xMidYMin slice"));
 }
 
 #[test]

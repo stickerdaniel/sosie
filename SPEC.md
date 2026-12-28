@@ -631,6 +631,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   It inherits its styles from the elements around it, not from the shape that uses it.
   A fill closes each open subpath.
   The edges of a shape are lines as in `paint/curve.rs`, with each line end on 1/4 device px in y, and a round shape is made of conics, each cut into quadratic curves within 1/4 device px.
+  A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own lines.
+  The box is the whole image, or that of a `clipPath` or of an inner `svg`.
+  Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out.
+  `shapes_across_the_edge_of_their_svg_are_those_of_chromium` compares `cuts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 500 pixels is more than 8 levels away.
   A `rect` without radii that stays upright covers its pixels exactly, with its sides on 1/256 device px, and so does its stroke with a miter limit of at least √2 and without dashes, as in Skia's `antifilldot8` and `AntiFrameRect`.
   Another path that is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes.
   For any other shape in a larger pixel box or in a `clipPath`, coverage below 8 of 255 is 0 and above 247 is 255.

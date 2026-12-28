@@ -2,6 +2,7 @@ use tiny_skia::{Path, PathBuilder, PathSegment};
 
 type Point = (f32, f32);
 type Fixed = [i64; 2];
+pub(super) type Sides = [f32; 4];
 
 const ONE: i64 = 1 << 16;
 const MAX_SHIFT: u32 = 6;
@@ -29,11 +30,14 @@ fn slope(from: Fixed, to: Fixed) -> Option<i64> {
     (dy != 0).then(|| (dot6(to[0] - from[0]) << 16) / dy)
 }
 
+fn row(y: f32) -> f32 {
+    (y * 4.0 + 0.5).floor() / 4.0
+}
+
 pub(super) fn flatten(path: &Path, convex: bool) -> Option<Path> {
     let carry = !convex;
     let mut out = PathBuilder::new();
     let mut last = (0.0, 0.0);
-    let row = |y: f32| (y * 4.0 + 0.5).floor() / 4.0;
     for segment in path.segments() {
         let at = |p: tiny_skia::Point| (p.x, p.y);
         match segment {
@@ -61,6 +65,177 @@ pub(super) fn flatten(path: &Path, convex: bool) -> Option<Path> {
         }
     }
     out.finish()
+}
+
+pub(super) fn flatten_within(path: &Path, convex: bool, sides: Sides) -> Option<Path> {
+    let b = path.bounds();
+    let [left, top, right, bottom] = sides;
+    if b.left() >= left && b.top() >= top && b.right() <= right && b.bottom() <= bottom {
+        return flatten(path, convex);
+    }
+    let carry = !convex;
+    let mut out = PathBuilder::new();
+    let (mut first, mut last) = ((0.0, 0.0), (0.0, 0.0));
+    for segment in path.segments().chain([PathSegment::Close]) {
+        let at = |p: tiny_skia::Point| (p.x, p.y);
+        match segment {
+            PathSegment::MoveTo(p) => {
+                cut(&mut out, [last, first], sides, |_| Vec::new());
+                out.close();
+                out.move_to(p.x.clamp(left, right), row(p.y.clamp(top, bottom)));
+                (first, last) = (at(p), at(p));
+            }
+            PathSegment::LineTo(p) => {
+                cut(&mut out, [last, at(p)], sides, |_| Vec::new());
+                last = at(p);
+            }
+            PathSegment::QuadTo(c, p) => {
+                for part in chop_quad([last, at(c), at(p)]) {
+                    for part in chop_quad(part.map(turned)) {
+                        cut(&mut out, part.map(turned), sides, |p| quad_steps(p, carry));
+                    }
+                }
+                last = at(p);
+            }
+            PathSegment::CubicTo(a, b, p) => {
+                for part in chop_cubic([last, at(a), at(b), at(p)]) {
+                    for part in chop_cubic(part.map(turned)) {
+                        cut(&mut out, part.map(turned), sides, |p| cubic_steps(p, carry));
+                    }
+                }
+                last = at(p);
+            }
+            PathSegment::Close => {
+                cut(&mut out, [last, first], sides, |_| Vec::new());
+                last = first;
+            }
+        }
+    }
+    out.close();
+    out.finish()
+}
+
+fn turned((x, y): Point) -> Point {
+    (y, x)
+}
+
+fn cut<const N: usize>(
+    out: &mut PathBuilder,
+    mut part: [Point; N],
+    [left, top, right, bottom]: Sides,
+    steps: impl Fn([Point; N]) -> Vec<Fixed>,
+) {
+    let up = part[0].1 > part[N - 1].1;
+    if up {
+        part.reverse();
+    }
+    if part[N - 1].1 <= top || part[0].1 >= bottom {
+        return;
+    }
+    if part[0].1 < top {
+        part = split(part, reach(part.map(|p| p.1), top)).1;
+        part[0].1 = top;
+        part[1].1 = part[1].1.max(top);
+    }
+    if part[N - 1].1 > bottom {
+        part = split(part, reach(part.map(|p| p.1), bottom)).0;
+        part[N - 1].1 = bottom;
+        part[N - 2].1 = part[N - 2].1.min(bottom);
+    }
+    let back = part[0].0 > part[N - 1].0;
+    if back {
+        part.reverse();
+    }
+    let mut pieces: [Option<Piece<N>>; 3] = [None, None, None];
+    let ends = |p: &[Point; N]| (p[0].1, p[N - 1].1);
+    let mut rest = Some(part);
+    if part[0].0 < left {
+        let (out, inside) = if part[N - 1].0 <= left {
+            (part, None)
+        } else {
+            let (out, mut inside) = split(part, reach(part.map(|p| p.0), left));
+            inside[0].0 = left;
+            inside[1].0 = inside[1].0.max(left);
+            (out, Some(inside))
+        };
+        pieces[0] = Some(Piece::Side(left, ends(&out)));
+        rest = inside;
+    }
+    if let Some(part) = rest {
+        if part[0].0 >= right {
+            pieces[2] = Some(Piece::Side(right, ends(&part)));
+        } else if part[N - 1].0 > right {
+            let (mut inside, out) = split(part, reach(part.map(|p| p.0), right));
+            inside[N - 1].0 = right;
+            inside[N - 2].0 = inside[N - 2].0.min(right);
+            pieces[1] = Some(Piece::Curve(inside));
+            pieces[2] = Some(Piece::Side(right, ends(&out)));
+        } else {
+            pieces[1] = Some(Piece::Curve(part));
+        }
+    }
+    let reverse = up != back;
+    if reverse {
+        pieces.reverse();
+    }
+    for piece in pieces.into_iter().flatten() {
+        match piece {
+            Piece::Side(x, (from, to)) => {
+                let (from, to) = if reverse { (to, from) } else { (from, to) };
+                out.line_to(x, row(from));
+                out.line_to(x, row(to));
+            }
+            Piece::Curve(mut part) => {
+                if reverse {
+                    part.reverse();
+                }
+                if N == 2 {
+                    out.line_to(part[0].0, row(part[0].1));
+                    out.line_to(part[1].0, row(part[1].1));
+                } else {
+                    lines(out, part, &steps);
+                }
+            }
+        }
+    }
+}
+
+enum Piece<const N: usize> {
+    Side(f32, (f32, f32)),
+    Curve([Point; N]),
+}
+
+fn split<const N: usize>(p: [Point; N], t: f32) -> ([Point; N], [Point; N]) {
+    let (mut start, mut end, mut row) = (p, p, p);
+    for k in 0..N {
+        start[k] = row[0];
+        end[N - 1 - k] = row[N - 1 - k];
+        for i in 0..N - 1 - k {
+            row[i] = mix(row[i], row[i + 1], t);
+        }
+    }
+    (start, end)
+}
+
+fn reach<const N: usize>(p: [f32; N], to: f32) -> f32 {
+    let p = p.map(f64::from);
+    let up = p[N - 1] > p[0];
+    let (mut low, mut high) = (0.0, 1.0);
+    for _ in 0..40 {
+        let t = (low + high) / 2.0;
+        let mut row = p;
+        for k in 1..N {
+            for i in 0..N - k {
+                row[i] += (row[i + 1] - row[i]) * t;
+            }
+        }
+        if (row[0] < f64::from(to)) == up {
+            low = t;
+        } else {
+            high = t;
+        }
+    }
+    low as f32
 }
 
 fn lines<const N: usize>(
@@ -250,4 +425,41 @@ fn chop_cubic(p: [Point; 4]) -> Vec<[Point; 4]> {
     }
     out.push(rest);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shape_across_the_sides_of_a_box_has_all_its_points_in_the_box() {
+        let bow = [(20.0, 30.0), (110.0, 40.0), (20.0, 50.0)];
+        let wave = [(20.0, 30.0), (110.0, 40.0), (-50.0, 44.0), (20.0, 50.0)];
+        let corner = [(95.0, 35.0), (40.0, 90.0), (30.0, 20.0)];
+        let ways: [fn(Point) -> Point; 4] = [
+            |p| p,
+            |(x, y)| (80.0 - x, y),
+            |(x, y)| (y, x),
+            |(x, y)| (y, 80.0 - x),
+        ];
+        for way in ways {
+            let ([a, b, c], [d, e, f, g]) = (bow.map(way), wave.map(way));
+            let mut path = PathBuilder::new();
+            path.move_to(a.0, a.1);
+            path.quad_to(b.0, b.1, c.0, c.1);
+            let [h, i, j] = corner.map(way);
+            path.move_to(h.0, h.1);
+            path.line_to(i.0, i.1);
+            path.line_to(j.0, j.1);
+            path.move_to(d.0, d.1);
+            path.cubic_to(e.0, e.1, f.0, f.1, g.0, g.1);
+            let path = path.finish().unwrap();
+            for convex in [false, true] {
+                let b = flatten_within(&path, convex, [10.0, 10.0, 60.0, 60.0]);
+                let b = b.unwrap().bounds();
+                let ends = [b.left(), b.top(), b.right(), b.bottom()];
+                assert!(ends.iter().all(|v| (10.0..=60.0).contains(v)), "{ends:?}");
+            }
+        }
+    }
 }

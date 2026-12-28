@@ -785,7 +785,7 @@ impl<'a> Renderer<'a> {
             let Some(path) = self.outline(g, &pen, at)? else {
                 return Ok(None);
             };
-            let cover = canvas.stencil(&path, FillRule::Winding, self.budget)?;
+            let cover = canvas.stencil(&path, FillRule::Winding, None, self.budget)?;
             return Ok(cover.map(|cover| Letter::new(cover, false)));
         }
         let near = |v: f32| v.abs() <= FARTHEST;
@@ -816,7 +816,7 @@ impl<'a> Renderer<'a> {
             if let Some(path) = path.as_ref().filter(|p| !Canvas::holds(p, LARGEST_KEPT)) {
                 let path = path.clone().transform(Transform::from_translate(left, top));
                 let Some(path) = path else { return Ok(None) };
-                let cover = canvas.stencil(&path, FillRule::Winding, self.budget)?;
+                let cover = canvas.stencil(&path, FillRule::Winding, None, self.budget)?;
                 return Ok(cover.map(|cover| Letter::new(cover, true)));
             }
             let mask = match path {

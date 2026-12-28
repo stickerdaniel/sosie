@@ -180,6 +180,11 @@ impl Region {
         )
     }
 
+    fn sides(&self) -> curve::Sides {
+        let (right, bottom) = (self.left + i64::from(self.w), self.top + i64::from(self.h));
+        [self.left, self.top, right, bottom].map(|v| v as f32)
+    }
+
     pub fn moved(&self, x: i64, y: i64) -> Region {
         Region {
             left: self.left + x,
@@ -235,10 +240,13 @@ impl Canvas {
         path: &Path,
         rule: FillRule,
         masked: bool,
+        clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
         budget.spend(path.len() as u64)?;
-        let Some(r) = self.region(path) else {
+        let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
+        let r = self.region(path).map(|r| r.shared(&within));
+        let Some(r) = r.filter(|r| r.area() > 0) else {
             return Ok(None);
         };
         budget.spend(r.area() + scan_cost(path, r.h))?;
@@ -248,7 +256,7 @@ impl Canvas {
         let down = b.bottom().ceil() - b.top().floor();
         let faint = masked && glyph::fits_mask(across as u32, down as u32)
             || glyph::upright_rect(path).is_some();
-        let Some(path) = &curve::flatten(path, curve::convex(path)) else {
+        let Some(path) = &curve::flatten_within(path, curve::convex(path), within.sides()) else {
             return Ok(None);
         };
         let mut cov = coverage::mask_small(path, r.w, r.h, rule, r.left as f32, r.top as f32);
@@ -265,7 +273,7 @@ impl Canvas {
         budget: &mut Budget,
     ) -> Result<Clip, ImageError> {
         let (region, alpha) = self
-            .coverage(path, rule, false, budget)?
+            .coverage(path, rule, false, None, budget)?
             .unwrap_or_default();
         budget.hold(alpha.len() as u64)?;
         Ok(Clip { region, alpha })
@@ -308,10 +316,10 @@ impl Canvas {
             path
         };
         if crisp {
-            if let Some((r, cov)) = self.coverage(path, rule, true, budget)? {
+            if let Some((r, cov)) = self.coverage(path, rule, true, clip, budget)? {
                 self.blend(&r, &cov, |c| if c >= 128 { 255 } else { 0 }, clip, src);
             }
-        } else if let Some((r, cov)) = self.stencil(path, rule, budget)? {
+        } else if let Some((r, cov)) = self.stencil(path, rule, clip, budget)? {
             self.blend(&r, &cov, |c| c, clip, src);
         }
         Ok(())
@@ -321,10 +329,11 @@ impl Canvas {
         &self,
         path: &Path,
         rule: FillRule,
+        clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
         let Some(b) = glyph::upright_rect(path).and_then(glyph::fat_rect) else {
-            return self.coverage(path, rule, true, budget);
+            return self.coverage(path, rule, true, clip, budget);
         };
         let r = Region {
             left: i64::from(b.left),
@@ -362,7 +371,7 @@ impl Canvas {
         let Some(path) = path.transform(Transform::from_translate(-left, -top)) else {
             return Ok(None);
         };
-        let mask = room.stencil(&path, FillRule::Winding, budget)?;
+        let mask = room.stencil(&path, FillRule::Winding, None, budget)?;
         Ok(mask.map(|(r, alpha)| (r.moved(left as i64, top as i64), alpha)))
     }
 

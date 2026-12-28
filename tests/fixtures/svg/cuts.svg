@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="126">
+  <svg x="5" y="4" width="36" height="26"><circle cx="9" cy="14" r="17.3" fill="#0969da"/></svg>
+  <svg x="44" y="4" width="36" height="26"><circle cx="30" cy="31" r="22.4" fill="none" stroke="#1a7f37" stroke-width="5"/></svg>
+  <svg x="83" y="4" width="36" height="26"><path d="M-6 9C8 -4 14 31 24 12S38 2 46 21V40H-6Z" fill="#8250df"/></svg>
+  <svg x="5" y="33" width="36" height="26"><path d="M-9 -6Q31 -4 40 15T12 34Z" fill="#cf222e"/></svg>
+  <svg x="44" y="33" width="36" height="26"><path d="M-7 5L43 -9L31 33L4 29Z" fill="#9a6700"/></svg>
+  <svg x="83" y="33" width="36" height="26"><path d="M4 40C2 -30 30 -34 33 44M-4 13C12 9 21 17 41 12" fill="none" stroke="#bf3989" stroke-width="3"/></svg>
+  <svg x="5" y="62" width="36" height="26"><rect x="-4" y="4.5" width="33" height="29" rx="11" fill="#0d1117"/></svg>
+  <svg x="44" y="62" width="36" height="26"><ellipse cx="18" cy="13" rx="19.5" ry="9.2" fill="#fb8f44" transform="rotate(14 18 13)"/></svg>
+  <svg x="83" y="62" width="36" height="26"><path d="M18 -8C60 10 -20 14 18 36" fill="#57606a"/></svg>
+  <svg x="5" y="91" width="36" height="26"><path d="M2 3H30L18 29Z M9 8V40L40 14Z" fill="#1b7c83"/></svg>
+  <svg x="44" y="91" width="36" height="26"><path d="M-5 20A24 15 30 0 1 40 9V20Q18 34 -5 20Z" fill="#4d2d00"/></svg>
+  <svg x="83" y="91" width="36" height="26"><path d="M8 -3C-14 9 -14 18 9 30C48 12 40 4 8 -3Z" fill="#e85aad"/></svg>
+  <path d="M-12 121C20 112 44 133 70 122S110 114 140 124V140H-12Z" fill="#2da44e"/>
+  <circle cx="126" cy="60" r="7.7" fill="#a475f9"/>
+  <path d="M-3 30L3.5 60L-3 97Z" fill="#d4a72c"/>
+</svg>

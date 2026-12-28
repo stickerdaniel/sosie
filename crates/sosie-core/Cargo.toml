@@ -20,7 +20,7 @@ fdeflate = "0.3"
 libm = "0.2"
 zlib-rs = { version = "0.6.9", default-features = false, features = ["std"] }
 sha2 = "0.10"
-zune-jpeg = { version = "0.5.19", default-features = false, features = ["std"] }
+zune-jpeg = { version = "0.5.19", default-features = false, features = ["scaled", "std"] }
 gif = { version = "0.14", default-features = false, features = ["std"] }
 webp = { package = "image-webp", git = "https://github.com/stickerdaniel/image-webp", rev = "bc242cbb2614e4f52756a0e637173ec5306a59b5" }
 

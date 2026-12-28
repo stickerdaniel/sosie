@@ -7,7 +7,7 @@ use std::fmt;
 use std::io::Cursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
-use zune_jpeg::JpegDecoder;
+use zune_jpeg::{JpegDecoder, JpegScale};
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Bitmap {
@@ -95,8 +95,8 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
     limits.image_bytes(bytes.len())?;
     let (width, height, rgba) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         png_rgba(bytes, limits)?
-    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-        jpeg_rgba(bytes, limits)?
+    } else if is_jpeg(bytes) {
+        return jpeg_at(bytes, limits, |_| None);
     } else {
         return Err(ImageError::Unsupported);
     };
@@ -163,7 +163,7 @@ pub(crate) fn media_info(bytes: &[u8], limits: &Limits) -> Result<MediaInfo, Ima
         let plan = png_plan(bytes, &limits)?;
         profile = plan.profile();
         ((plan.width, plan.height), plan.rgba)
-    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+    } else if is_jpeg(bytes) {
         let (decoder, width, height) = jpeg_header(bytes, &limits)?;
         profile = jpeg_profile(&decoder);
         ((width, height), limits.image_size(width, height)?)
@@ -520,16 +520,47 @@ fn jpeg_profile(decoder: &JpegDecoder<Cursor<&[u8]>>) -> (Profile, u64) {
     }
 }
 
-fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), ImageError> {
+fn is_jpeg(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xff, 0xd8, 0xff])
+}
+
+fn jpeg_scale(
+    decoder: &mut JpegDecoder<Cursor<&[u8]>>,
+    (width, height): (u32, u32),
+    level: (u32, u32),
+) -> Option<JpegScale> {
+    let planes = decoder.raw_output().layout()?;
+    let across = planes.iter().map(|p| p.horizontal_sampling_factor).max()?;
+    let down = planes.iter().map(|p| p.vertical_sampling_factor).max()?;
+    let blocks = |side: u32, factor: usize| (side as usize).is_multiple_of(8 * factor);
+    let level = (level.0 as usize, level.1 as usize);
+    let fits = |&scale: &JpegScale| {
+        blocks(width, across)
+            && blocks(height, down)
+            && decoder.scaled_dimensions(scale) == Some(level)
+    };
+    let scales = [JpegScale::Half, JpegScale::Quarter, JpegScale::Eighth];
+    scales.into_iter().find(fits)
+}
+
+fn jpeg_at(
+    bytes: &[u8],
+    limits: &Limits,
+    level: impl FnOnce((u32, u32)) -> Option<(u32, u32)>,
+) -> Result<Bitmap, ImageError> {
     let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
+    let whole = (width, height);
+    let smaller = level(whole).and_then(|to| Some((to, jpeg_scale(&mut decoder, whole, to)?)));
+    let (width, height) = smaller.map_or(whole, |(level, _)| level);
     let (profile, _) = jpeg_profile(&decoder);
     let colors = match decoder.input_colorspace() {
         Some(ColorSpace::RGB) => ColorSpace::RGB,
         Some(ColorSpace::CMYK | ColorSpace::YCCK) => ColorSpace::CMYK,
         _ => ColorSpace::RGBA,
     };
-    if colors != ColorSpace::RGBA {
+    if colors != ColorSpace::RGBA || smaller.is_some() {
         let options = decoder.options().jpeg_set_out_colorspace(colors);
+        let options = options.jpeg_set_scale(smaller.map(|(_, scale)| scale));
         decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
     }
     let mut rgba = decoder.decode().map_err(jpeg_corrupt)?;
@@ -545,7 +576,13 @@ fn jpeg_rgba(bytes: &[u8], limits: &Limits) -> Result<(u32, u32, Vec<u8>), Image
         )));
     }
     profile.convert(&mut rgba);
-    Ok((width, height, rgba))
+    Ok(Bitmap {
+        width,
+        height,
+        premultiplied: premultiplied(rgba),
+        turn: Turn::of(bytes),
+        whole: smaller.map(|_| whole),
+    })
 }
 
 fn mix_inks(cmyk: &mut [u8]) {
@@ -615,13 +652,19 @@ pub(super) fn half(bitmap: &Bitmap) -> Bitmap {
 fn read<T>(
     bytes: &[u8],
     media: &Limits,
-    then: impl FnOnce(Box<dyn Rows + '_>) -> Result<T, ImageError>,
+    level: impl FnOnce((u32, u32)) -> Option<(u32, u32)>,
+    then: impl FnOnce((u32, u32), Box<dyn Rows + '_>) -> Result<T, ImageError>,
 ) -> Result<T, ImageError> {
     media.image_bytes(bytes.len())?;
-    match png_rows(bytes, media)? {
-        Some(rows) => then(Box::new(rows)),
-        None => then(Box::new(Whole::new(&decode_media(bytes, media)?))),
+    if let Some(rows) = png_rows(bytes, media)? {
+        return then(rows.size(), Box::new(rows));
     }
+    let bitmap = if is_jpeg(bytes) {
+        jpeg_at(bytes, media, level)?
+    } else {
+        decode_media(bytes, media)?
+    };
+    then(bitmap.whole(), Box::new(Whole::new(&bitmap)))
 }
 
 pub(crate) fn decode_scaled(
@@ -631,19 +674,24 @@ pub(crate) fn decode_scaled(
     limits: &Limits,
 ) -> Result<Bitmap, ImageError> {
     let turn = Turn::of(bytes);
-    read(bytes, &limits.media(), |rows| {
-        let whole = rows.size();
-        let rows = reduced(rows, turn.size(level));
-        if size != level && turn == Turn::default() {
-            return packed(Scaled::new(rows, taps(whole, level, size), blend));
-        }
-        let drawn = collect(rows)?.level_of(whole, turn);
-        if size == level {
-            return Ok(drawn);
-        }
-        let onto = [0.0, 0.0, size.0 as f32, size.1 as f32];
-        packed(Turned::new(Upright::new(&drawn, onto, size)))
-    })
+    let to = turn.size(level);
+    read(
+        bytes,
+        &limits.media(),
+        |_| Some(to),
+        |whole, rows| {
+            let rows = reduced(rows, to);
+            if size != level && turn == Turn::default() {
+                return packed(Scaled::new(rows, taps(whole, level, size), blend));
+            }
+            let drawn = collect(rows)?.level_of(whole, turn);
+            if size == level {
+                return Ok(drawn);
+            }
+            let onto = [0.0, 0.0, size.0 as f32, size.1 as f32];
+            packed(Turned::new(Upright::new(&drawn, onto, size)))
+        },
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -672,8 +720,12 @@ pub(crate) fn decode_part(
     detail: Detail,
     media: &Limits,
 ) -> Result<Bitmap, ImageError> {
-    read(bytes, media, |mut rows| {
-        if part.size() != rows.size() {
+    let level = |whole| match detail {
+        Detail::Level(level) if part.size() == whole => Some(level),
+        _ => None,
+    };
+    read(bytes, media, level, |whole, mut rows| {
+        if part.size() != whole {
             rows = Box::new(Cut::new(rows, part));
         }
         collect(match detail {

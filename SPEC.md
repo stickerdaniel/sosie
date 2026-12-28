@@ -323,6 +323,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 - Images: the smallest level that still covers the drawn size, with the same sampling as for an emoji.
   Level k has 1/2^k of the width and height, rounded up, as in Chromium's `cc::MipMapUtil`.
   The texel positions come from the width of the level as `whole × (level / whole)` in `f32`, so a level of 303 px for an image of 1210 px counts as 302.99997 px.
+  A JPEG has the pixels of libjpeg's smaller inverse DCT at 1/2, 1/4 and 1/8, as in Chromium, when the whole image is drawn and both sides are whole blocks of 8 px times its largest sampling factor, such as 16 px for 4:2:0.
   When a halving meets an odd side, Skia draws the level bilinearly, with weights in 1/65536, from the mip level floor(log2(√(w × h / (W × H)))) of the w × h image, where W × H is the size of the level.
 - Blending of a glyph, per channel: `(s*a + d*(255 - a) + 127) / 255`.
   An emoji has `s + (d*(256 - a) >> 8)` with premultiplied `s`.

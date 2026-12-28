@@ -1,6 +1,8 @@
 use super::images::Bitmap;
 use std::ops::Range;
 
+const SPAN: u32 = 127;
+
 #[derive(Clone, Copy)]
 pub(super) struct Tap {
     pub pixel: u32,
@@ -55,11 +57,14 @@ impl Axis {
 
     pub fn across(&self, pixels: Range<u32>) -> Vec<Tap> {
         const UNIT: f64 = (1u64 << 32) as f64;
-        let step = (f64::from(self.each) * UNIT).floor() as i64;
-        let first = self.at(pixels.start, UNIT);
+        let step = (f64::from(self.each) * UNIT) as i64;
+        let start = pixels.start;
         pixels
-            .zip(0..)
-            .map(|(p, k)| tap(p, (first + k * step) >> 16, self.texels, 4))
+            .map(|p| {
+                let k = (p - start) % SPAN;
+                let first = self.at(p - k, UNIT);
+                tap(p, (first + i64::from(k) * step) >> 16, self.texels, 4)
+            })
             .collect()
     }
 
@@ -94,17 +99,18 @@ impl Upright<'_> {
         (columns, rows): (u32, u32),
     ) -> Upright<'_> {
         let turn = bitmap.turn;
-        let (wide, high) = turn.size((bitmap.width, bitmap.height));
-        let axis = |from: f32, length: f32, texels: u32, back: bool| {
-            let scale = length / texels as f32;
+        let (wide, high) = bitmap.upright_size();
+        let whole = turn.size(bitmap.whole());
+        let axis = |from: f32, length: f32, (whole, texels): (u32, u32), back: bool| {
+            let scale = length / share(whole, texels);
             if back {
                 Axis::new(from + length, -scale, texels, texels)
             } else {
                 Axis::new(from, scale, texels, texels)
             }
         };
-        let across = axis(x, w, wide, turn.from_right);
-        let down = axis(y, h, high, turn.from_bottom);
+        let across = axis(x, w, (whole.0, wide), turn.from_right);
+        let down = axis(y, h, (whole.1, high), turn.from_bottom);
         let (columns, rows) = (across.inside(columns), down.inside(rows));
         let (across, down) = if turn.swaps {
             (across.smooth(columns), down.smooth(rows))
@@ -127,14 +133,22 @@ impl Upright<'_> {
     }
 }
 
-pub(super) fn taps(texels: (u32, u32), (width, height): (u32, u32)) -> (Vec<Tap>, Vec<Tap>) {
-    let axis = |size: u32, texels: u32| {
-        let scale = size as f32 / texels as f32;
+fn share(whole: u32, level: u32) -> f32 {
+    whole as f32 * (level as f32 / whole as f32)
+}
+
+pub(super) fn taps(
+    whole: (u32, u32),
+    level: (u32, u32),
+    (width, height): (u32, u32),
+) -> (Vec<Tap>, Vec<Tap>) {
+    let axis = |size: u32, whole: u32, texels: u32| {
+        let scale = size as f32 / share(whole, texels);
         Axis::new(0.0, scale, texels, texels)
     };
     (
-        axis(width, texels.0).across(0..width),
-        axis(height, texels.1).down(0..height),
+        axis(width, whole.0, level.0).across(0..width),
+        axis(height, whole.1, level.1).down(0..height),
     )
 }
 

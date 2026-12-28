@@ -15,11 +15,25 @@ pub struct Bitmap {
     pub height: u32,
     pub premultiplied: Vec<u8>,
     pub(super) turn: Turn,
+    pub(super) whole: Option<(u32, u32)>,
 }
 
 impl Bitmap {
     pub(crate) fn upright_size(&self) -> (u32, u32) {
         self.turn.size((self.width, self.height))
+    }
+
+    pub(super) fn whole(&self) -> (u32, u32) {
+        self.whole.unwrap_or((self.width, self.height))
+    }
+
+    fn level_of(self, whole: (u32, u32), turn: Turn) -> Bitmap {
+        let smaller = whole != (self.width, self.height);
+        Bitmap {
+            turn,
+            whole: smaller.then_some(whole),
+            ..self
+        }
     }
 
     pub(super) fn texel(&self, x: u32, y: u32) -> [u8; 4] {
@@ -91,6 +105,7 @@ pub fn decode(bytes: &[u8], limits: &Limits) -> Result<Bitmap, ImageError> {
         height,
         premultiplied: premultiplied(rgba),
         turn: Turn::of(bytes),
+        ..Bitmap::default()
     })
 }
 
@@ -573,7 +588,7 @@ pub fn mip(bitmap: Bitmap, width: u32, height: u32) -> Bitmap {
         return bitmap;
     }
     let level = collect(reduced(Box::new(Whole::new(&bitmap)), level)).unwrap_or_default();
-    Bitmap { turn, ..level }
+    level.level_of(bitmap.whole(), turn)
 }
 
 fn halved<'a>(rows: Box<dyn Rows + 'a>, times: u32) -> Box<dyn Rows + 'a> {
@@ -615,12 +630,12 @@ pub(crate) fn decode_scaled(
 ) -> Result<Bitmap, ImageError> {
     let turn = Turn::of(bytes);
     read(bytes, &limits.media(), |rows| {
+        let whole = rows.size();
         let rows = reduced(rows, turn.size(level));
         if size != level && turn == Turn::default() {
-            return packed(Scaled::new(rows, taps(level, size), blend));
+            return packed(Scaled::new(rows, taps(whole, level, size), blend));
         }
-        let drawn = collect(rows)?;
-        let drawn = Bitmap { turn, ..drawn };
+        let drawn = collect(rows)?.level_of(whole, turn);
         if size == level {
             return Ok(drawn);
         }

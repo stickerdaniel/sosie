@@ -319,9 +319,10 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   The table is chosen by the top 3 bits of the luminance `(r*54 + g*183 + b*19) >> 8`.
   The 8 tables are embedded as bytes, so no float library call reaches the output.
 - Emoji: the 109 ppem CBDT strike with premultiplied 8-bit texels, one 2 by 2 box mip level per halving, rounded down, then Skia's bilinear sampling with weights in sixteenths and clamped edges for each pixel whose center is in the image.
-  The texel positions step in 32.32 fixed point along a row and in 16.16 down the rows.
+  The texel positions step in 32.32 fixed point along a row, from a new start every 127 columns as in Skia, and in 16.16 down the rows.
 - Images: the smallest level that still covers the drawn size, with the same sampling as for an emoji.
   Level k has 1/2^k of the width and height, rounded up, as in Chromium's `cc::MipMapUtil`.
+  The texel positions come from the width of the level as `whole × (level / whole)` in `f32`, so a level of 303 px for an image of 1210 px counts as 302.99997 px.
   When a halving meets an odd side, Skia draws the level bilinearly, with weights in 1/65536, from the mip level floor(log2(√(w × h / (W × H)))) of the w × h image, where W × H is the size of the level.
 - Blending of a glyph, per channel: `(s*a + d*(255 - a) + 127) / 255`.
   An emoji has `s + (d*(256 - a) >> 8)` with premultiplied `s`.

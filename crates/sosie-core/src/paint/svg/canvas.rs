@@ -1,11 +1,13 @@
 use super::super::{coverage, curve, glyph, walk};
 use super::hair;
+use super::outline::Outline;
 use crate::limits::LimitError;
+use crate::paint::curve::Figure;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
 use std::cell::OnceCell;
 use std::ops::Range;
-use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect, Transform};
+use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect};
 
 const BLOCK: u32 = 16;
 const MOVE_WORK: u64 = 16;
@@ -290,7 +292,7 @@ impl Canvas {
 
     pub fn coverage(
         &self,
-        path: &Path,
+        path: &Figure,
         rule: FillRule,
         masked: bool,
         clip: Option<&Clip>,
@@ -319,7 +321,7 @@ impl Canvas {
 
     pub fn clip(
         &self,
-        path: &Path,
+        path: &Figure,
         rule: FillRule,
         budget: &mut Budget,
     ) -> Result<Clip, ImageError> {
@@ -346,7 +348,7 @@ impl Canvas {
     #[allow(clippy::too_many_arguments)]
     pub fn fill(
         &mut self,
-        path: &Path,
+        path: &Figure,
         rule: FillRule,
         crisp: bool,
         clip: Option<&Clip>,
@@ -377,7 +379,7 @@ impl Canvas {
 
     pub fn stencil(
         &self,
-        path: &Path,
+        path: &Figure,
         rule: FillRule,
         clip: Option<&Clip>,
         budget: &mut Budget,
@@ -405,12 +407,12 @@ impl Canvas {
         (!alpha.is_empty()).then_some((shown, alpha))
     }
 
-    pub fn holds(path: &Path, side: f32) -> bool {
+    pub fn holds(path: &Figure, side: f32) -> bool {
         let b = path.bounds();
         b.width().max(b.height()) <= side
     }
 
-    pub fn mask(path: Path, budget: &mut Budget) -> Result<Option<Cover>, ImageError> {
+    pub fn mask(path: Figure, budget: &mut Budget) -> Result<Option<Cover>, ImageError> {
         let b = path.bounds();
         let (left, top) = (b.left().floor(), b.top().floor());
         let room = Canvas {
@@ -418,7 +420,7 @@ impl Canvas {
             h: (b.bottom().ceil() - top) as u32,
             px: Vec::new(),
         };
-        let Some(path) = path.transform(Transform::from_translate(-left, -top)) else {
+        let Some(path) = path.moved(-left, -top) else {
             return Ok(None);
         };
         let mask = room.stencil(&path, FillRule::Winding, None, budget)?;
@@ -428,7 +430,7 @@ impl Canvas {
     #[allow(clippy::too_many_arguments)]
     pub fn hairline(
         &mut self,
-        path: &Path,
+        line: &Outline,
         cap: LineCap,
         alpha: u32,
         clip: Option<&Clip>,
@@ -442,7 +444,7 @@ impl Canvas {
             sides: shown.sides(),
             step_work: solid.map_or(SHADED_STEP_WORK, |_| STEP_WORK),
         };
-        hair::trace(path, cap, &window, budget, |x, y, c| {
+        hair::trace(line, cap, &window, budget, |x, y, c| {
             let mut c = (c * alpha + 127) / 255;
             if let Some(clip) = clip {
                 let held = clip.row(y, &shown)[(x - shown.left) as usize];
@@ -541,7 +543,7 @@ impl Canvas {
         (left..left + r.w, top..top + r.h)
     }
 
-    pub fn reach(&self, path: &Path) -> Region {
+    pub fn reach(&self, path: &Figure) -> Region {
         let [left, top, right, bottom] = walk::round_out(path);
         Region::within(left, top, right, bottom).shared(&self.whole())
     }
@@ -767,7 +769,7 @@ impl Frame {
     }
 }
 
-fn pixel_snapped(path: &Path) -> Option<Path> {
+fn pixel_snapped(path: &Path) -> Option<Figure> {
     let r = |p: Point| ((p.x + 0.5).floor(), (p.y + 0.5).floor());
     let mut pb = PathBuilder::new();
     for seg in path.segments() {
@@ -791,7 +793,7 @@ fn pixel_snapped(path: &Path) -> Option<Path> {
             PathSegment::Close => pb.close(),
         }
     }
-    pb.finish()
+    pb.finish().map(Figure::from)
 }
 
 const WIDEST: f32 = 532.0;

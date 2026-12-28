@@ -1,12 +1,14 @@
 use super::canvas::{Canvas, Clip, Cover, Region};
 use super::draw::{premul, Done, Renderer};
-use super::path;
+use super::outline::Outline;
 use super::style::{self, Anchor, Baseline, Paint, Style};
 use super::track::Track;
+use super::{path, pen};
 use crate::fonts::{
     effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
 };
 use crate::github::html::{Node, NodeId};
+use crate::paint::curve::Figure;
 use crate::paint::emoji::{self, Sprite};
 use crate::paint::{glyph, ImageError};
 use crate::shape::{shape_with, Ligatures, ShapedGlyph};
@@ -669,7 +671,7 @@ impl<'a> Renderer<'a> {
             return Ok(None);
         };
         self.charge(target)?;
-        let path = self.attr(target, "d").and_then(path::conics);
+        let path = self.attr(target, "d").and_then(path::parse);
         let moves = self.svg.value(target, "transform").is_some();
         let own = if moves {
             let style = self.style_above(target)?;
@@ -677,11 +679,10 @@ impl<'a> Renderer<'a> {
         } else {
             Transform::identity()
         };
-        let path = path.and_then(|(path, weights)| Some((path.transform(own)?, weights)));
-        let Some((path, weights)) = path else {
+        let Some(path) = path else {
             return Ok(None);
         };
-        let track = Track::new(&path, &weights, self.budget)?;
+        let track = Track::new(&path.transform(own), 1.0, self.budget)?;
         let own = self.path_length(target);
         let start = self.attr(id, "startOffset");
         let start = start.and_then(|v| style::length(v, size, own.unwrap_or(track.length)));
@@ -829,9 +830,9 @@ impl<'a> Renderer<'a> {
         } else {
             let path = self.outline(g, &pen, at)?;
             if let Some(path) = path.as_ref().filter(|p| !Canvas::holds(p, LARGEST_KEPT)) {
-                let path = path.clone().transform(Transform::from_translate(left, top));
+                let path = Path::clone(path).transform(Transform::from_translate(left, top));
                 let Some(path) = path else { return Ok(None) };
-                let cover = canvas.stencil(&path, FillRule::Winding, None, self.budget)?;
+                let cover = canvas.stencil(&path.into(), FillRule::Winding, None, self.budget)?;
                 return Ok(cover.map(|cover| Letter::new(cover, true)));
             }
             let mask = match path {
@@ -870,7 +871,7 @@ impl<'a> Renderer<'a> {
         g: &Placed,
         pen: &Pen,
         at: Transform,
-    ) -> Result<Option<Path>, ImageError> {
+    ) -> Result<Option<Figure>, ImageError> {
         let &Pen { size, drawn, .. } = pen;
         let face = self.face(g.face);
         let Some(path) = self.drawn(face, g.glyph, drawn)? else {
@@ -886,7 +887,8 @@ impl<'a> Renderer<'a> {
         if !pen.bold && pen.stroke.is_none() {
             let [sx, ky, kx, sy] = [at.sx, at.ky, at.kx, at.sy].map(|v| v * size / drawn);
             let device = Transform::from_row(sx, ky, kx, sy, at.tx, at.ty);
-            return Ok(Path::clone(&path).transform(device.pre_concat(lean)));
+            let path = Path::clone(&path).transform(device.pre_concat(lean));
+            return Ok(path.map(Figure::from));
         }
         let user = Transform::from_scale(size / drawn, size / drawn).pre_concat(lean);
         let Some(path) = Path::clone(&path).transform(user) else {
@@ -902,17 +904,20 @@ impl<'a> Renderer<'a> {
                 stroke_width: stroke.stroke_width + extra,
                 ..stroke.clone()
             };
-            self.stroke(&path, &stroke, pen.zoom)?
+            let outline = self.stroke(&Outline::from(&path), &stroke, pen.zoom)?;
+            return Ok(outline.and_then(|outline| outline.path(at)));
         } else {
             self.budget.spend(OUTLINE_WORK)?;
             let stroke = Stroke {
                 width: extra,
                 ..Stroke::default()
             };
-            let outline = path::stroke(&path, &stroke, pen.zoom, self.budget)?;
+            let line = Outline::from(&path);
+            let outline = pen::stroke(&line, &stroke, pen.zoom, self.budget)?;
+            let outline = outline.and_then(|outline| outline.path(Transform::identity()));
             outline.and_then(|outline| glyph::with_outline(&path, &outline))
         };
-        Ok(path.and_then(|p| p.transform(at)))
+        Ok(path.and_then(|p| p.transform(at)).map(Figure::from))
     }
 
     fn drawn(

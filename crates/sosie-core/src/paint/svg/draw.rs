@@ -1,23 +1,25 @@
 use super::canvas::{Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
 use super::filter::Filter;
+use super::outline::Outline;
 use super::picture::Place;
 use super::style::{self, Paint, Style};
-use super::{path, text, transform, Svg, MAX_IMAGE_DEPTH};
+use super::track::{self, Track};
+use super::{path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
+use crate::paint::curve::Figure;
 use crate::paint::images;
 use crate::paint::{glyph, ImageError};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
-use tiny_skia::{FillRule, LineJoin, Path, PathBuilder, Rect, Stroke, StrokeDash, Transform};
+use tiny_skia::{FillRule, LineJoin, Path, PathBuilder, Rect, Stroke, Transform};
 
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
 const MAX_HREF_DEPTH: usize = 8;
-const DASH_WORK: u64 = 1 << 10;
 
 const UNRENDERED: [&str; 15] = [
     "defs",
@@ -100,8 +102,8 @@ pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Transform {
     Transform::from_row(s, 0.0, 0.0, s, tx, ty)
 }
 
-fn rect_path(r: Rect) -> Path {
-    PathBuilder::from_rect(r)
+fn rect_path(r: Rect) -> Figure {
+    PathBuilder::from_rect(r).into()
 }
 
 fn bbox_transform(b: Rect) -> Transform {
@@ -121,19 +123,8 @@ fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
 }
 
 pub(super) struct Shape<'p> {
-    fill: &'p Path,
-    line: &'p Path,
+    line: &'p Outline,
     framed: bool,
-}
-
-impl<'p> From<&'p Path> for Shape<'p> {
-    fn from(p: &'p Path) -> Shape<'p> {
-        Shape {
-            fill: p,
-            line: p,
-            framed: false,
-        }
-    }
 }
 
 impl Shape<'_> {
@@ -141,7 +132,8 @@ impl Shape<'_> {
         let straight = (ctm.kx, ctm.ky) == (0.0, 0.0) || (ctm.sx, ctm.sy) == (0.0, 0.0);
         let sharp = style.join == LineJoin::Miter && style.miter >= std::f32::consts::SQRT_2;
         let plain = straight && sharp && style.dash.is_empty() && !style.crisp;
-        let r = (plain && self.framed).then(|| mapped(self.line.bounds(), ctm))??;
+        let own = (plain && self.framed).then(|| self.line.bounds())?;
+        let r = mapped(own?, ctm)?;
         let w = style.stroke_width;
         let width = (w * (ctm.sx + ctm.kx).abs(), w * (ctm.sy + ctm.ky).abs());
         Some(Frame::line(&r, width))
@@ -494,7 +486,7 @@ impl<'a> Renderer<'a> {
             self.missing.insert("transform-box");
         } else if filled {
             let outer = self.space;
-            self.space = outer.pre_concat(matrix((0.0, 0.0)));
+            self.space = outer.pre_concat(matrix((0.0, 0.0)).into());
             let b = self.bbox(id, style)?;
             self.space = outer;
             known = Some(b);
@@ -506,14 +498,14 @@ impl<'a> Renderer<'a> {
         }
         let area = area.or(Rect::from_xywh(0.0, 0.0, 0.0, 0.0));
         let Some(area) = area else {
-            return Ok((matrix((0.0, 0.0)), known));
+            return Ok((matrix((0.0, 0.0)).into(), known));
         };
         let own = matrix((area.width(), area.height()));
         let own = match origin {
             None if known.is_none() => own,
-            _ => transform::around(own, transform::point(origin.unwrap_or_default(), area)),
+            _ => own.around(transform::point(origin.unwrap_or_default(), area)),
         };
-        Ok((own, known))
+        Ok((own.into(), known))
     }
 
     fn corner(&self, id: NodeId, size: f32) -> (f32, f32) {
@@ -708,15 +700,10 @@ impl<'a> Renderer<'a> {
             "foreignObject" => self.foreign(id, style, ctm, canvas, clip),
             "image" => self.image(id, style, ctm, canvas, clip),
             _ => {
-                let Some(fill) = self.geometry(id, tag, style, Some(ctm)) else {
+                let Some(line) = self.geometry(id, tag, style, false) else {
                     return Ok(());
                 };
-                let line = match style.stroke {
-                    Paint::None => None,
-                    _ => self.geometry(id, tag, style, None),
-                };
-                let line = line.as_ref().unwrap_or(&fill);
-                let scale = self.dash_scale(id, tag, line, style)?;
+                let scale = self.dash_scale(id, &line, style)?;
                 let scaled = scale.map(|k| Style {
                     dash: style.dash.iter().map(|d| d * k).collect(),
                     dash_offset: style.dash_offset * k,
@@ -724,8 +711,7 @@ impl<'a> Renderer<'a> {
                 });
                 let (rx, ry) = self.radii(id, tag, style).unwrap_or_default();
                 let shape = Shape {
-                    fill: &fill,
-                    line,
+                    line: &line,
                     framed: tag == "rect" && rx <= 0.0 && ry <= 0.0,
                 };
                 self.paint_path(shape, scaled.as_ref().unwrap_or(style), ctm, canvas, clip)
@@ -756,9 +742,12 @@ impl<'a> Renderer<'a> {
         }
         let boxed = [&style.fill, &style.stroke].map(|p| matches!(p, Paint::Server(..)));
         let bbox = if boxed.contains(&true) {
-            path::tight_box(shape.line)
+            shape.line.tight_box()
         } else {
             shape.line.bounds()
+        };
+        let Some(bbox) = bbox else {
+            return Ok(());
         };
         self.charge_paint(&style.fill)?;
         self.charge_paint(&style.stroke)?;
@@ -767,9 +756,12 @@ impl<'a> Renderer<'a> {
         }
         let paint = self.painted(&style.fill, style.fill_opacity, bbox, ctm, style.color)?;
         if let Some((src, bytes)) = paint {
-            let dev = shape.fill.clone().transform(ctm);
+            let dev = shape.line.filled(ctm);
             let exact = shape.framed && !style.crisp;
-            let sides = dev.as_ref().filter(|_| exact).and_then(glyph::upright_rect);
+            let sides = dev
+                .as_ref()
+                .filter(|_| exact)
+                .and_then(|dev| glyph::upright_rect(dev));
             if let Some(sides) = sides {
                 canvas.frame(&Frame::full(sides), clip, src.as_ref(), self.budget)?;
             } else if let Some(dev) = dev {
@@ -813,15 +805,15 @@ impl<'a> Renderer<'a> {
             if let Some(frame) = shape.frame(style, ctm) {
                 canvas.frame(&frame, clip, src.as_ref(), self.budget)?;
             } else if !style.crisp && wide.iter().all(|w| *w <= 1.0) {
-                let dashed = self.dashed(shape.fill, style, detail)?;
-                if let Some(dev) = dashed.and_then(|d| d.transform(ctm)) {
+                if let Some(dashed) = self.dashed(p, style, detail)? {
+                    let dev = dashed.transform(ctm);
                     let share = ((wide[0] + wide[1]) / 2.0 * 256.0) as u32;
                     let alpha = (255 * share) >> 8;
                     canvas.hairline(&dev, style.cap, alpha, clip, src.as_ref(), self.budget)?;
                 }
             } else if let Some(dev) = self
                 .stroke(p, style, detail)?
-                .and_then(|p| p.transform(ctm))
+                .and_then(|line| line.path(ctm))
             {
                 canvas.fill(
                     &dev,
@@ -865,8 +857,7 @@ impl<'a> Renderer<'a> {
     fn dash_scale(
         &mut self,
         id: NodeId,
-        tag: &str,
-        p: &Path,
+        line: &Outline,
         style: &Style,
     ) -> Result<Option<f32>, ImageError> {
         if style.dash.is_empty() || style.stroke == Paint::None {
@@ -875,33 +866,32 @@ impl<'a> Renderer<'a> {
         let Some(own) = self.path_length(id) else {
             return Ok(None);
         };
-        let radii = self.radii(id, tag, style).unwrap_or_default();
-        Ok(Some(path::length(p, radii, 1.0, self.budget)? / own))
+        self.budget.spend(style.dash.len() as u64)?;
+        Ok(Some(Track::new(line, 1.0, self.budget)?.length / own))
     }
 
-    fn dashed(&mut self, p: &Path, style: &Style, detail: f32) -> Result<Option<Path>, ImageError> {
+    fn dashed(
+        &mut self,
+        line: &Outline,
+        style: &Style,
+        detail: f32,
+    ) -> Result<Option<Outline>, ImageError> {
         if style.dash.is_empty() {
-            return Ok(Some(p.clone()));
+            return Ok(Some(line.clone()));
         }
-        self.budget.spend(dash_cost(p, &style.dash))?;
-        path::length(p, (0.0, 0.0), detail, self.budget)?;
-        let mut dash = style.dash.to_vec();
-        if dash.len() % 2 == 1 {
-            dash.extend_from_slice(&style.dash);
-        }
-        Ok(match StrokeDash::new(dash, style.dash_offset) {
-            Some(d) => p.dash(&d, detail),
-            None => Some(p.clone()),
-        })
+        self.budget.spend(style.dash.len() as u64)?;
+        let twice = 1 + style.dash.len() % 2;
+        let dash = style.dash.repeat(twice);
+        track::dashed(line, (&dash, style.dash_offset), detail, self.budget)
     }
 
     pub fn stroke(
         &mut self,
-        p: &Path,
+        line: &Outline,
         style: &Style,
         detail: f32,
-    ) -> Result<Option<Path>, ImageError> {
-        let Some(dashed) = self.dashed(p, style, detail)? else {
+    ) -> Result<Option<Outline>, ImageError> {
+        let Some(dashed) = self.dashed(line, style, detail)? else {
             return Ok(None);
         };
         let stroke = Stroke {
@@ -911,7 +901,7 @@ impl<'a> Renderer<'a> {
             line_join: style.join,
             dash: None,
         };
-        path::stroke(&dashed, &stroke, detail, self.budget)
+        pen::stroke(&dashed, &stroke, detail, self.budget)
     }
 
     fn radii(&self, id: NodeId, tag: &str, style: &Style) -> Option<(f32, f32)> {
@@ -928,26 +918,25 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    pub fn geometry(
-        &self,
-        id: NodeId,
-        tag: &str,
-        style: &Style,
-        grid: Option<Transform>,
-    ) -> Option<Path> {
+    pub fn geometry(&self, id: NodeId, tag: &str, style: &Style, clips: bool) -> Option<Outline> {
         let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         match tag {
             "rect" => {
                 let (w, h) = (l("width", 0)?, l("height", 1)?);
                 let (rx, ry) = self.radii(id, tag, style)?;
                 let (x, y) = (l("x", 0).unwrap_or(0.0), l("y", 1).unwrap_or(0.0));
-                path::rect((x, y, w, h), (rx, ry), grid)
+                path::rect((x, y, w, h), (rx, ry))
             }
             "circle" | "ellipse" => {
                 let (rx, ry) = self.radii(id, tag, style)?;
                 (rx > 0.0 && ry > 0.0).then_some(())?;
-                let center = (l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0));
-                path::ellipse(center, (rx, ry), grid)
+                let (cx, cy) = (l("cx", 0).unwrap_or(0.0), l("cy", 1).unwrap_or(0.0));
+                if clips {
+                    path::ellipse((cx, cy), (rx, ry))
+                } else {
+                    let (l, t) = (cx - rx, cy - ry);
+                    path::oval([l, t, l + rx * 2.0, t + ry * 2.0], 0)
+                }
             }
             "line" => {
                 let v = |n: &str, axis: u8| l(n, axis).unwrap_or(0.0);
@@ -956,7 +945,7 @@ impl<'a> Renderer<'a> {
             "polyline" | "polygon" => {
                 path::poly(&style::numbers(self.attr(id, "points")?)?, tag == "polygon")
             }
-            "path" => path::parse(self.attr(id, "d")?, grid),
+            "path" => path::parse(self.attr(id, "d")?),
             _ => None,
         }
     }
@@ -1026,7 +1015,9 @@ impl<'a> Renderer<'a> {
                     self.len(id, "height", 1, style.size)?,
                 )
             })(),
-            _ => (self.geometry(id, tag, style, None)).map(|p| path::tight_box(&p)),
+            _ => self
+                .geometry(id, tag, style, false)
+                .and_then(|line| line.tight_box()),
         };
         self.level -= 1;
         Ok(b)
@@ -1131,7 +1122,7 @@ impl<'a> Renderer<'a> {
             space = space.pre_concat(bbox_transform(bbox));
         }
         if let Some(t) = self.inherited(id, "gradientTransform") {
-            space = space.pre_concat(style::transform(t));
+            space = space.pre_concat(style::transform(t).into());
         }
         let inv = space.invert()?;
         let spread = match self.inherited(id, "spreadMethod") {
@@ -1225,7 +1216,7 @@ impl<'a> Renderer<'a> {
         if !user {
             (x, y) = (x + bbox.x(), y + bbox.y());
         }
-        let moved = attr("patternTransform").map(style::transform);
+        let moved = attr("patternTransform").map(|t| style::transform(t).into());
         let space = ctm
             .pre_concat(moved.unwrap_or_default())
             .pre_concat(Transform::from_translate(x, y));
@@ -1309,7 +1300,8 @@ impl<'a> Renderer<'a> {
         canvas: &Canvas,
     ) -> Result<Clip, ImageError> {
         let nothing = Region::default();
-        let Some(mut space) = self.units_space(id, "clipPathUnits", ctm, bbox) else {
+        let own = Transform::identity();
+        let Some(mut space) = self.units_space(id, "clipPathUnits", own, bbox) else {
             return Clip::hold(nothing, Vec::new(), self.budget);
         };
         let mut shapes: Vec<Cover> = Vec::new();
@@ -1344,11 +1336,11 @@ impl<'a> Renderer<'a> {
                 continue;
             };
             if ttag == "text" {
-                shapes.extend(self.covers(target, &s, t, canvas)?);
+                shapes.extend(self.covers(target, &s, ctm.pre_concat(t), canvas)?);
                 continue;
             }
-            let p = self.geometry(target, ttag, &s, Some(t));
-            let Some(dev) = p.and_then(|p| p.transform(t)) else {
+            let line = self.geometry(target, ttag, &s, true);
+            let Some(dev) = line.and_then(|line| line.transform(t).filled(ctm)) else {
                 continue;
             };
             if let Some(shape) = canvas.coverage(&dev, s.clip_rule, false, None, self.budget)? {
@@ -1588,29 +1580,6 @@ impl<'a> Renderer<'a> {
         self.budget.release(cost);
         Ok(true)
     }
-}
-
-fn dash_cost(p: &Path, dash: &[f32]) -> u64 {
-    let count = dash.len() as u64;
-    let period: f32 = dash.iter().sum();
-    if period.is_nan() || period <= 0.0 {
-        return count;
-    }
-    let length: f32 = p
-        .points()
-        .windows(2)
-        .map(|w| {
-            let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
-            (dx * dx + dy * dy).sqrt()
-        })
-        .sum();
-    let dashes = length / period * dash.len() as f32;
-    let dashes = if dashes.is_nan() {
-        u64::MAX
-    } else {
-        dashes as u64
-    };
-    count.saturating_add(dashes).saturating_mul(DASH_WORK)
 }
 
 fn fraction(s: &str) -> Option<f32> {

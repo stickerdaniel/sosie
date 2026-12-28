@@ -1,4 +1,5 @@
-use tiny_skia::{Path, PathBuilder, PathSegment};
+use std::ops::Deref;
+use tiny_skia::{Path, PathBuilder, PathSegment, Rect, Transform};
 
 pub(super) type Point = (f32, f32);
 type Fixed = [i64; 2];
@@ -6,7 +7,6 @@ pub(super) type Sides = [f32; 4];
 
 const ONE: i64 = 1 << 16;
 const MAX_SHIFT: u32 = 6;
-const SMOOTH: f32 = 1e-3;
 
 fn dot8(p: Point) -> Fixed {
     [p.0, p.1].map(|v| (v * 256.0).floor() as i64)
@@ -35,11 +35,11 @@ fn row(y: f32) -> f32 {
     (y * 4.0 + 0.5).floor() / 4.0
 }
 
-pub(super) fn flatten(path: &Path, convex: bool) -> Option<Path> {
-    let carry = !convex;
+pub(super) fn flatten(figure: &Figure) -> Option<Path> {
+    let carry = !figure.convex;
     let mut out = PathBuilder::new();
     let mut last = (0.0, 0.0);
-    for segment in path.segments() {
+    for segment in figure.segments() {
         let at = |p: tiny_skia::Point| (p.x, p.y);
         match segment {
             PathSegment::MoveTo(p) => {
@@ -92,7 +92,7 @@ impl From<[Point; 4]> for Part {
     }
 }
 
-pub(super) fn parts(path: &Path, sides: Sides, cull: bool, mut emit: impl FnMut(Part)) {
+pub(super) fn parts(path: &Figure, sides: Sides, cull: bool, mut emit: impl FnMut(Part)) {
     let b = path.bounds();
     let [left, top, right, bottom] = sides;
     let whole = b.left() >= left && b.top() >= top && b.right() <= right && b.bottom() <= bottom;
@@ -276,74 +276,109 @@ fn lines<const N: usize>(
     }
 }
 
-pub(super) fn convex(path: &Path) -> bool {
-    let mut sides: Vec<Side> = Vec::new();
-    let (mut start, mut last) = (None, (0.0, 0.0));
-    for segment in path.segments() {
-        let ends = match segment {
-            PathSegment::MoveTo(p) if start.is_none() => {
-                last = (p.x, p.y);
-                start = Some(p);
-                continue;
-            }
-            PathSegment::MoveTo(_) => return false,
-            PathSegment::LineTo(p) => [Some(p), None, None],
-            PathSegment::QuadTo(a, p) => [Some(a), Some(p), None],
-            PathSegment::CubicTo(a, b, p) => [Some(a), Some(b), Some(p)],
-            PathSegment::Close => [start, None, None],
-        };
-        let bent = matches!(segment, PathSegment::QuadTo(..));
-        for p in ends.into_iter().flatten().map(|p| (p.x, p.y)) {
-            sides.extend(Side::new(last, p, bent));
-            last = p;
+pub(super) struct Figure {
+    path: Path,
+    convex: bool,
+    points: usize,
+    bounds: Rect,
+}
+
+impl Figure {
+    pub fn new(path: Path, convex: bool) -> Figure {
+        Figure {
+            points: path.points().len(),
+            bounds: path.bounds(),
+            path,
+            convex,
         }
     }
-    let start = start.map_or(last, |p| (p.x, p.y));
-    sides.extend(Side::new(last, start, false));
-    if sides.len() < 3 {
-        return false;
-    }
-    let turns = |axis: usize| {
-        let signs = sides.iter().map(|s| s.along[axis]).filter(|v| *v != 0.0);
-        let signs: Vec<bool> = signs.map(|v| v > 0.0).collect();
-        signs.windows(2).filter(|s| s[0] != s[1]).count()
-    };
-    let next = sides.iter().cycle().skip(1);
-    let bends: Vec<f32> = sides.iter().zip(next).map(|(a, b)| a.bend(b)).collect();
-    let one_way = bends.iter().all(|v| *v >= 0.0) || bends.iter().all(|v| *v <= 0.0);
-    one_way && turns(0) <= 2 && turns(1) <= 2
-}
 
-fn length([x, y]: [f32; 2]) -> f32 {
-    (x * x + y * y).sqrt()
-}
-
-struct Side {
-    along: [f32; 2],
-    noise: f32,
-}
-
-impl Side {
-    fn new(from: Point, to: Point, bent: bool) -> Option<Side> {
-        let along = [to.0 - from.0, to.1 - from.1];
-        let noise = if bent { SMOOTH } else { 0.0 };
-        let least = noise * length(along);
-        (from != to).then(|| Side {
-            along: along.map(|v| if v.abs() > least { v } else { 0.0 }),
-            noise,
+    pub fn curved(path: Path, convex: bool, points: &[tiny_skia::Point]) -> Option<Figure> {
+        Some(Figure {
+            path,
+            convex,
+            points: points.len(),
+            bounds: Rect::from_points(points)?,
         })
     }
 
-    fn bend(&self, next: &Side) -> f32 {
-        let ([a, b], [c, d]) = (self.along, next.along);
-        let bend = a * d - b * c;
-        let least = self.noise.max(next.noise) * length([a, b]) * length([c, d]);
-        if bend.abs() > least {
-            bend
-        } else {
-            0.0
-        }
+    pub fn is_convex(&self) -> bool {
+        self.convex
     }
+
+    pub fn is_dense(&self, rows: i64) -> bool {
+        self.points as i64 > rows * 2
+    }
+
+    pub fn bounds(&self) -> Rect {
+        self.bounds
+    }
+
+    pub fn transform(self, to: Transform) -> Option<Figure> {
+        self.path.transform(to).map(Figure::from)
+    }
+
+    pub fn moved(self, x: f32, y: f32) -> Option<Figure> {
+        let to = Transform::from_translate(x, y);
+        let (points, bounds) = (self.points, self.bounds.transform(to)?);
+        let moved = self.transform(to)?;
+        Some(Figure {
+            points,
+            bounds,
+            ..moved
+        })
+    }
+}
+
+impl From<Path> for Figure {
+    fn from(path: Path) -> Figure {
+        let mut later = path.segments().skip(1);
+        let convex = !later.any(|s| matches!(s, PathSegment::MoveTo(_))) && convex(path.points());
+        Figure::new(path, convex)
+    }
+}
+
+impl Deref for Figure {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.path
+    }
+}
+
+pub(super) fn convex(points: &[tiny_skia::Point]) -> bool {
+    let next = points.iter().cycle().skip(1);
+    let sides = points.iter().zip(next).map(|(a, b)| *b - *a);
+    let sides: Vec<_> = sides.filter(|side| !side.is_zero()).collect();
+    let flips = |axis: fn(&tiny_skia::Point) -> f32| {
+        let pairs = sides.windows(2);
+        pairs
+            .filter(|p| (axis(&p[0]) < 0.0) != (axis(&p[1]) < 0.0))
+            .count()
+    };
+    if points.len() > 3 && (flips(|side| side.x) > 2 || flips(|side| side.y) > 2) {
+        return false;
+    }
+    let Some(mut last) = sides.first() else {
+        return true;
+    };
+    let (mut right, mut turns) = (None, 0);
+    for side in sides.iter().cycle().skip(1).take(sides.len()) {
+        let cross = last.x * side.y - last.y * side.x;
+        if cross == 0.0 {
+            if last.x * side.x + last.y * side.y >= 0.0 {
+                continue;
+            }
+            turns += 1;
+        } else if !cross.is_finite() || *right.get_or_insert(cross > 0.0) != (cross > 0.0) {
+            return false;
+        }
+        if turns > 2 {
+            return false;
+        }
+        last = side;
+    }
+    true
 }
 
 fn quad_steps(p: [Point; 3], carry: bool) -> Vec<Fixed> {
@@ -513,7 +548,7 @@ mod tests {
             path.line_to(j.0, j.1);
             path.move_to(d.0, d.1);
             path.cubic_to(e.0, e.1, f.0, f.1, g.0, g.1);
-            let path = path.finish().unwrap();
+            let path = Figure::from(path.finish().unwrap());
             for convex in [false, true] {
                 parts(&path, [10.0, 10.0, 60.0, 60.0], !convex, |part| {
                     let points = match part {

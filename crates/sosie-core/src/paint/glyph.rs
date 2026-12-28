@@ -124,14 +124,10 @@ pub(crate) fn drawn_or_box(face: &Face, glyph: u32, size: f32) -> Option<Path> {
 
 fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
     match contours(face, style, glyph, size, scale) {
-        Some(path) => flattened(&path),
+        Some(path) => curve::flatten(&path.into()),
         None if glyph == 0 => synthetic_notdef(&face.font_ref(), size),
         None => None,
     }
-}
-
-fn flattened(path: &Path) -> Option<Path> {
-    curve::flatten(path, curve::convex(path))
 }
 
 fn drawn(face: &Face, glyph: u32, size: f32) -> Option<Path> {
@@ -433,20 +429,58 @@ impl OutlinePen for Raw {
 }
 
 pub(super) fn upright_rect(path: &Path) -> Option<[f32; 4]> {
-    let lines = path
-        .segments()
-        .skip(1)
-        .all(|s| matches!(s, PathSegment::LineTo(_) | PathSegment::Close));
-    let (a, b, c, d) = match *path.points() {
-        [a, b, c, d] => (a, b, c, d),
-        [a, b, c, d, e] if a == e => (a, b, c, d),
-        _ => return None,
-    };
-    let upright = |a: Point, b: Point, c: Point, d: Point| {
-        a.x == b.x && b.y == c.y && c.x == d.x && d.y == a.y
-    };
-    (lines && (upright(a, b, c, d) || upright(b, c, d, a)))
-        .then(|| [a.x.min(c.x), a.y.min(c.y), a.x.max(c.x), a.y.max(c.y)])
+    let mut points = Vec::with_capacity(path.len());
+    let mut shut = false;
+    for segment in path.segments() {
+        match segment {
+            _ if shut => return None,
+            PathSegment::MoveTo(p) if points.is_empty() => points.push(p),
+            PathSegment::LineTo(p) => points.push(p),
+            PathSegment::Close => shut = true,
+            _ => return None,
+        }
+    }
+    upright_sides(&points, shut)
+}
+
+pub(super) fn upright_sides(points: &[Point], shut: bool) -> Option<[f32; 4]> {
+    let (&first, &last) = (points.first()?, points.last()?);
+    let mut from = first;
+    let mut ways: Vec<u8> = Vec::with_capacity(4);
+    let mut corners = [first; 2];
+    let closing = shut.then_some((first, true));
+    for (to, closes) in points[1..].iter().map(|p| (*p, false)).chain(closing) {
+        let (across, down) = (to.x - from.x, to.y - from.y);
+        let way = match (across != 0.0, down != 0.0) {
+            (false, false) => continue,
+            (true, false) if across > 0.0 => 0,
+            (true, false) => 2,
+            (false, true) if down > 0.0 => 1,
+            (false, true) => 3,
+            (true, true) => return None,
+        };
+        if closes && ways.first() == Some(&way) {
+            break;
+        }
+        if ways.last() != Some(&way) {
+            let opposite = ways.len().checked_sub(2).map(|i| ways[i] ^ 2);
+            if ways.len() == 4 || opposite.is_some_and(|opposite| opposite != way) {
+                return None;
+            }
+            if ways.len() == 1 {
+                corners[0] = from;
+            }
+            ways.push(way);
+        }
+        if ways.len() == 3 {
+            corners[1] = to;
+        }
+        from = to;
+    }
+    let [a, b] = corners;
+    let whole = ways.len() > 2 && (first.x == last.x || first.y == last.y);
+    let sides = [a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)];
+    (whole && sides.iter().all(|v| v.is_finite())).then_some(sides)
 }
 
 fn rect_outline(

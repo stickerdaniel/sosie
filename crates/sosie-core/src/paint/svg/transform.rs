@@ -1,4 +1,4 @@
-use super::style;
+use std::f64::consts::PI;
 use std::fmt::Write;
 use tiny_skia::{Rect, Transform};
 
@@ -167,7 +167,7 @@ pub(super) fn attribute(value: &str) -> Vec<Operation> {
             _ => return None,
         })
     };
-    style::functions(value)
+    super::style::functions(value)
         .map(read)
         .collect::<Option<_>>()
         .unwrap_or_default()
@@ -258,29 +258,85 @@ fn resolved([x, y]: [Length; 2], (w, h): (f32, f32)) -> (f32, f32) {
     (px(x, w), px(y, h))
 }
 
-pub(super) fn matrix(operations: &[Operation], size: (f32, f32)) -> Transform {
+pub(super) fn matrix(operations: &[Operation], size: (f32, f32)) -> Matrix {
     let steps = operations.iter().map(|operation| match *operation {
-        Operation::Matrix(m) => {
-            let [a, b, c, d, e, f] = m.map(|v| v as f32);
-            Transform::from_row(a, b, c, d, e, f)
-        }
-        Operation::Rotate(a) => style::rotate(a as f32),
-        Operation::RotateAt([a, x, y]) => around(style::rotate(a as f32), (x as f32, y as f32)),
-        Operation::Scale([x, y]) => Transform::from_scale(x as f32, y as f32),
-        Operation::SkewX(a) => Transform::from_skew(style::slope(a as f32), 0.0),
-        Operation::SkewY(a) => Transform::from_skew(0.0, style::slope(a as f32)),
+        Operation::Matrix(m) => Matrix::from_row(m),
+        Operation::Rotate(a) => Matrix::rotate(a as f32),
+        Operation::RotateAt([a, x, y]) => Matrix::rotate(a as f32).around((x as f32, y as f32)),
+        Operation::Scale([x, y]) => Matrix::scale(x as f32, y as f32),
+        Operation::SkewX(a) => Matrix::skew_x(a as f32),
+        Operation::SkewY(a) => Matrix::skew_y(a as f32),
         Operation::Translate(by) => {
             let (x, y) = resolved(by, size);
-            Transform::from_translate(x, y)
+            Matrix::translate(x, y)
         }
     });
-    steps.fold(Transform::identity(), |all, step| all.pre_concat(step))
+    steps.fold(Matrix::default(), Matrix::pre_concat)
 }
 
-pub(super) fn around(t: Transform, (x, y): (f32, f32)) -> Transform {
-    Transform::from_translate(x, y)
-        .pre_concat(t)
-        .pre_concat(Transform::from_translate(-x, -y))
+#[derive(Clone, Copy)]
+pub(super) struct Matrix([f64; 6]);
+
+impl Default for Matrix {
+    fn default() -> Matrix {
+        Matrix::scale(1.0, 1.0)
+    }
+}
+
+impl From<Matrix> for Transform {
+    fn from(Matrix(m): Matrix) -> Transform {
+        let [sx, ky, kx, sy, tx, ty] = m.map(|v| v as f32);
+        Transform::from_row(sx, ky, kx, sy, tx, ty)
+    }
+}
+
+impl Matrix {
+    pub fn from_row(row: [f64; 6]) -> Matrix {
+        Matrix(row)
+    }
+
+    pub fn translate(x: f32, y: f32) -> Matrix {
+        Matrix([1.0, 0.0, 0.0, 1.0, x.into(), y.into()])
+    }
+
+    pub fn scale(x: f32, y: f32) -> Matrix {
+        Matrix([x.into(), 0.0, 0.0, y.into(), 0.0, 0.0])
+    }
+
+    pub fn skew_x(degrees: f32) -> Matrix {
+        Matrix([1.0, 0.0, slope(degrees), 1.0, 0.0, 0.0])
+    }
+
+    pub fn skew_y(degrees: f32) -> Matrix {
+        Matrix([1.0, slope(degrees), 0.0, 1.0, 0.0, 0.0])
+    }
+
+    pub fn rotate(degrees: f32) -> Matrix {
+        let (sin, cos) = match degrees.rem_euclid(360.0) {
+            0.0 => (0.0, 1.0),
+            90.0 => (1.0, 0.0),
+            180.0 => (0.0, -1.0),
+            270.0 => (-1.0, 0.0),
+            _ => libm::sincos(f64::from(degrees) * (PI / 180.0)),
+        };
+        Matrix([cos, sin, -sin, cos, 0.0, 0.0])
+    }
+
+    pub fn around(self, (x, y): (f32, f32)) -> Matrix {
+        let there = Matrix::translate(x, y);
+        there.pre_concat(self).pre_concat(Matrix::translate(-x, -y))
+    }
+
+    pub fn pre_concat(self, Matrix([a, b, c, d, e, f]): Matrix) -> Matrix {
+        let Matrix([sx, ky, kx, sy, tx, ty]) = self;
+        let at = |x: f64, y: f64| (sx * x + kx * y, ky * x + sy * y);
+        let ((a, b), (c, d), (e, f)) = (at(a, b), at(c, d), at(e, f));
+        Matrix([a, b, c, d, e + tx, f + ty])
+    }
+}
+
+fn slope(degrees: f32) -> f64 {
+    libm::tan(f64::from(degrees) * (PI / 180.0))
 }
 
 pub(super) type Origin = [Length; 2];

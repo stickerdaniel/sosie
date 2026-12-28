@@ -374,15 +374,12 @@ A `gAMA` within 5 % of 1/2.2 without `cHRM` counts as sRGB, as in Chromium.
 A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not applied and adds `unsupported-element` with `img[color-profile]`.
 A GIF's profile has no effect in Chromium either.
 An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
-Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, the area of a turned image or an image in a pattern once more, its layer and blur work, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 128 units for each chord that measures a shape with dashes, 128 units for each part in the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
+Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, the area of a turned image or an image in a pattern once more, its layer and blur work, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 1 for each number in the dash list of a shape, 128 units for each chord that measures a shape with dashes, 128 units for each part sosie tries for the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
 The limits of a page body for elements, texts and comments and for copies of open tags hold for an SVG too.
 The renderer checks the available bytes before allocating a layer, clip, mask, coverage bitmap, blur line buffer or embedded image payload.
 It draws hairline segments one at a time.
-It counts the parts of each curve before it draws the outline of the shape.
-A cubic curve with more than 4,194,304 device px between two of its points, or with so wide a stroke that 32-bit floats give no direction for a large share of it, is past the limit without a count.
-A curve with more parts than the budget has left uses all of it.
 Past a limit, the SVG draws as absent.
 Before it rasterizes, the renderer charges the drawn size against the 256 MiB work budget per render.
 The renderer decodes one image at a time, and the light and the dark image share the pixels.
@@ -636,7 +633,14 @@ The result holds the display list, a report (width, height, warnings, clipped li
   It inherits its styles from the elements around it, not from the shape that uses it.
   A fill closes each open subpath.
   The coverage of a shape is that of Skia's `SkScan_AAAPath.cpp` in integers, in `paint/walk.rs`: from row to row between the left and the right edge, with one way for a convex shape and one for all others.
-  A round shape is made of conics, each cut into quadratic curves within 1/4 device px.
+  A shape is convex when Skia's `SkPath::computeConvexity` calls its points convex in 32-bit floats, both in its own units and on the device.
+  The outline of a stroke is convex when its device points are, and an upright circle, ellipse or rounded rectangle always is.
+  The box of a shape and its number of points count the control points of its conics too.
+  `round_shapes_in_an_svg_are_those_of_chromium` compares `rounds.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 1 level.
+  A round shape and an arc of a path are made of conics, each cut into quadratic curves within 1/4 device px.
+  An arc has the points of Skia's `SkPath::arcTo` in 32-bit floats, and the matrix of a `transform` is a product in 64-bit floats, rounded once.
+  A stroke has the outline of Skia's `SkPathStroker`: quadratic curves on both sides, and conics for round caps and corners.
+  `strokes_in_an_svg_are_those_of_chromium` compares `strokes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 5 levels.
   A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own edge.
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.
   The box of a `clipPath` is from its first to its last row and column with coverage, as in Skia's `SkAAClip::trimBounds`.
@@ -657,7 +661,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A square cap makes such a line longer by 1/2 device px and a round one by π/8.
   `thin_lines_in_an_svg_are_those_of_chromium` compares `thin.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 5 levels.
   With `pathLength`, each dash, each gap and the offset are longer by the length of the shape divided by its value.
-  The length is that of Skia's contour measure: a curve splits in half until its control points are at most 0.5 units from the chord, and circles, ellipses and rounded corners are conics.
+  The length is that of Skia's contour measure: a curve splits in half, at most 8 times, until its control points are at most 0.5 units from the chord, and circles, ellipses and rounded corners are conics.
+  A `rect` with dashes and without radii is an open line around its sides, as in Skia's `SkDashPath`, with a corner at its start when a dash ends there and another begins.
   A `pathLength` of 0 or with an invalid value gives a line without gaps, and a negative one has no effect.
   `a_dash_pattern_counts_in_the_path_length_of_the_author` checks 11 shapes and 4 values.
   A filter with a lone `feGaussianBlur` has Skia's triple box blur, with one rounding per axis.

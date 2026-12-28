@@ -6,7 +6,9 @@ mod foreign;
 mod hair;
 mod moment;
 mod noise;
+mod outline;
 mod path;
+mod pen;
 mod picture;
 mod style;
 mod text;
@@ -19,13 +21,14 @@ mod webfont;
 
 pub(crate) use color::css as css_color;
 
+use super::curve::Figure;
 use super::images::{Bitmap, ImageError};
 use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
 use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
-pub(super) use path::parse as path;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
+use tiny_skia::Transform;
 
 pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
@@ -33,6 +36,10 @@ pub(crate) const MAX_VISITS: u64 = 1 << 17;
 const MAX_IMAGE_DEPTH: usize = 2;
 const MAX_CASCADE: usize = 1 << 20;
 pub(crate) const BYTE_WORK: u64 = 16;
+
+pub(super) fn icon(d: &str, place: Transform) -> Option<Figure> {
+    path::parse(d)?.filled(place)
+}
 
 pub(crate) struct Svg {
     tree: Tree,

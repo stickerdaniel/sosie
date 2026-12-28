@@ -1,8 +1,10 @@
 use super::canvas::Budget;
+use super::outline::{Outline, Piece};
 use crate::paint::curve::{split, turned, Point, Sides};
+use crate::paint::shapes::Conic;
 use crate::paint::ImageError;
 use std::f32::consts::PI;
-use tiny_skia::{LineCap, Path, PathSegment};
+use tiny_skia::LineCap;
 
 const HALF: i64 = 1 << 15;
 const LONGEST: i64 = 511 << 6;
@@ -17,7 +19,7 @@ pub(super) struct Window {
 }
 
 pub(super) fn trace(
-    path: &Path,
+    path: &Outline,
     cap: LineCap,
     window: &Window,
     budget: &mut Budget,
@@ -32,26 +34,23 @@ pub(super) fn trace(
     };
     let (mut first, mut last) = ((0.0, 0.0), (0.0, 0.0));
     let mut opens = false;
-    let mut segments = path.segments().peekable();
-    while let Some(segment) = segments.next() {
-        let next = segments.peek();
-        let ends = matches!(
-            next,
-            None | Some(PathSegment::MoveTo(_) | PathSegment::Close)
-        );
+    let mut pieces = path.pieces().peekable();
+    while let Some(piece) = pieces.next() {
+        let next = pieces.peek();
+        let ends = matches!(next, None | Some(Piece::Move(_) | Piece::Close));
         let at = |p: tiny_skia::Point| (p.x, p.y);
-        let start = match segment {
-            PathSegment::MoveTo(p) => {
+        let start = match piece {
+            Piece::Move(p) => {
                 (first, last, opens) = (at(p), at(p), true);
                 continue;
             }
-            PathSegment::LineTo(p) => {
+            Piece::Line(p) => {
                 let p = capped([last, at(p)], cap, opens, ends);
                 line(p)?;
                 last = p[1];
                 p[0]
             }
-            PathSegment::QuadTo(a, p) => {
+            Piece::Quad(a, p) => {
                 let p = capped([last, at(a), at(p)], cap, opens, ends);
                 if seen(&p, reach) {
                     quad(p, &mut line)?;
@@ -59,7 +58,19 @@ pub(super) fn trace(
                 last = p[2];
                 p[0]
             }
-            PathSegment::CubicTo(a, b, p) => {
+            Piece::Conic(a, p, weight) => {
+                let points = capped([last, at(a), at(p)], cap, opens, ends);
+                if seen(&points, reach) {
+                    let mut from = points[0];
+                    for [a, p] in (Conic { points, weight }).quads() {
+                        quad([from, a, p], &mut line)?;
+                        from = p;
+                    }
+                }
+                last = points[2];
+                points[0]
+            }
+            Piece::Cubic(a, b, p) => {
                 let p = capped([last, at(a), at(b), at(p)], cap, opens, ends);
                 if seen(&p, reach) {
                     cubic(p, &mut line)?;
@@ -67,7 +78,7 @@ pub(super) fn trace(
                 last = p[3];
                 p[0]
             }
-            PathSegment::Close => {
+            Piece::Close => {
                 line(capped([last, first], cap, opens, opens && ends))?;
                 last = first;
                 first

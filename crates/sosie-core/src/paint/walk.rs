@@ -1,6 +1,6 @@
-use super::curve::{self, dot6, from_line, shift, snap, Part};
+use super::curve::{self, dot6, from_line, shift, snap, Figure, Part};
 use super::glyph;
-use tiny_skia::{FillRule, Path};
+use tiny_skia::FillRule;
 
 const ONE: i64 = 1 << 16;
 const QUARTER: i64 = ONE >> 2;
@@ -8,7 +8,6 @@ const MOST: i64 = i32::MAX as i64;
 const NEVER: i64 = i64::MAX >> 8;
 const MAX_SHIFT: u32 = 6;
 const TABLE: i64 = 1024;
-const NOISE: f32 = 1.0 / 512.0;
 const FAR: f32 = 1e9;
 
 fn floor(v: i64) -> i64 {
@@ -677,15 +676,15 @@ pub(super) struct Area {
     pub h: u32,
 }
 
-pub(super) fn round_out(path: &Path) -> [i64; 4] {
+pub(super) fn round_out(path: &Figure) -> [i64; 4] {
     let b = path.bounds();
-    let (left, top) = ((b.left() + NOISE).floor(), (b.top() + NOISE).floor());
-    let (right, bottom) = ((b.right() - NOISE).ceil(), (b.bottom() - NOISE).ceil());
+    let (left, top) = (b.left().floor(), b.top().floor());
+    let (right, bottom) = (b.right().ceil(), b.bottom().ceil());
     [left, top, right, bottom].map(|v| v.clamp(-FAR, FAR) as i64)
 }
 
 pub(super) fn cover(
-    path: &Path,
+    path: &Figure,
     rule: FillRule,
     area: &Area,
     clip: curve::Sides,
@@ -693,7 +692,7 @@ pub(super) fn cover(
 ) -> Vec<u8> {
     let [from, top, to, bottom] = round_out(path);
     let masked = !runs && glyph::fits_mask((to - from) as u32, (bottom - top) as u32);
-    let convex = curve::convex(path);
+    let convex = path.is_convex();
     let mut edges = Vec::new();
     curve::parts(path, clip, !convex, |part| match part {
         Part::Line(p) => add_line(&mut edges, p),
@@ -725,7 +724,7 @@ pub(super) fn cover(
     if convex && edges.len() >= 2 {
         walk_convex(&mut edges, &mut sheet, rows, sides);
     } else {
-        let skip = path.len() as i64 > (rows.1 - rows.0) * 2;
+        let skip = path.is_dense(rows.1 - rows.0);
         let odd = rule == FillRule::EvenOdd;
         walk(&mut edges, &mut sheet, rows, sides, odd, runs, skip);
     }

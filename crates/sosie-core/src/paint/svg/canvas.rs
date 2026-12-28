@@ -251,6 +251,11 @@ impl Region {
         }
     }
 
+    pub fn around(r: &Rect) -> Region {
+        let (left, top) = (r.left().floor() as i64, r.top().floor() as i64);
+        Region::within(left, top, r.right().ceil() as i64, r.bottom().ceil() as i64)
+    }
+
     pub fn area(&self) -> u64 {
         u64::from(self.w) * u64::from(self.h)
     }
@@ -260,6 +265,8 @@ impl Region {
     }
 
     fn within(left: i64, top: i64, right: i64, bottom: i64) -> Region {
+        const FAR: i64 = 1 << 30;
+        let [left, top, right, bottom] = [left, top, right, bottom].map(|v| v.clamp(-FAR, FAR));
         if right <= left || bottom <= top {
             return Region::default();
         }
@@ -283,6 +290,12 @@ impl Region {
     fn sides(&self) -> curve::Sides {
         let (right, bottom) = (self.left + i64::from(self.w), self.top + i64::from(self.h));
         [self.left, self.top, right, bottom].map(|v| v as f32)
+    }
+
+    pub fn wider(&self, x: u32, y: u32) -> Region {
+        let (x, y) = (i64::from(x), i64::from(y));
+        let (right, bottom) = (self.left + i64::from(self.w), self.top + i64::from(self.h));
+        Region::within(self.left - x, self.top - y, right + x, bottom + y)
     }
 
     pub fn moved(&self, x: i64, y: i64) -> Region {
@@ -385,6 +398,41 @@ impl Canvas {
         budget.check_bytes(region.area())?;
         let alpha = vec![255; region.area() as usize];
         Clip::hold(region, alpha, budget)?.within(outer, budget)
+    }
+
+    pub fn sharp_window<'a>(
+        &self,
+        frame: Rect,
+        ctm: Transform,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
+        let whole = self.whole();
+        let path = rect_path(frame).transform(ctm);
+        if let Some(sides) = path.as_ref().and_then(|path| glyph::upright_rect(path)) {
+            let [left, top, right, bottom] = sides.map(|v| (v + 0.5).floor() as i64);
+            let region = Region::within(left, top, right, bottom).shared(&whole);
+            budget.spend(region.area())?;
+            budget.check_bytes(region.area())?;
+            return Clip::hold(region, vec![255; region.area() as usize], budget);
+        }
+        let mut sides = Vec::new();
+        if let Some(path) = &path {
+            curve::parts(path, whole.sides(), false, |part| {
+                if let curve::Part::Line([a, b]) = part {
+                    sides.extend(Side::new(a, b));
+                }
+            });
+        }
+        budget.spend(whole.area())?;
+        budget.check_bytes(whole.area())?;
+        let mut alpha = vec![0; whole.area() as usize];
+        for (y, row) in whole.rows().zip(alpha.chunks_exact_mut(self.w as usize)) {
+            let ends = sides.iter().filter_map(|side| side.at(y));
+            let ends = ends.map(|x| x.clamp(0, i64::from(self.w)) as usize);
+            let (left, right) = ends.fold((row.len(), 0), |(l, r), x| (l.min(x), r.max(x)));
+            row[left.min(right)..right].fill(255);
+        }
+        Clip::hold(whole, alpha, budget)
     }
 
     pub fn joined_window<'a>(
@@ -626,18 +674,27 @@ impl Canvas {
         }
     }
 
-    pub fn composite(&mut self, layer: &Canvas, alpha: u32) {
-        for (d, s) in self
-            .px
-            .as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .zip(layer.px.as_chunks::<4>().0)
-        {
-            if s[3] != 0 {
-                over(d, lanes(*s), alpha);
+    pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32) {
+        let shown = self.whole().shared(at);
+        let own = shown.moved(-at.left, -at.top);
+        for (y, from) in shown.rows().zip(own.rows()) {
+            let above = layer.row(from, &own);
+            for (d, s) in self.row_mut(y, &shown).iter_mut().zip(above) {
+                if s[3] != 0 {
+                    over(d, lanes(*s), alpha);
+                }
             }
         }
+    }
+
+    fn row(&self, y: i64, within: &Region) -> &[[u8; 4]] {
+        let from = (y * i64::from(self.w) + within.left) as usize;
+        &self.px.as_chunks::<4>().0[from..][..within.w as usize]
+    }
+
+    fn row_mut(&mut self, y: i64, within: &Region) -> &mut [[u8; 4]] {
+        let from = (y * i64::from(self.w) + within.left) as usize;
+        &mut self.px.as_chunks_mut::<4>().0[from..][..within.w as usize]
     }
 
     pub fn pixels(&self, frame: &Frame) -> Pixels {
@@ -660,13 +717,13 @@ impl Canvas {
         }
     }
 
-    pub fn multiply(&mut self, clip: &Clip) {
-        let Region { left, top, w, h } = clip.region;
-        self.keep([left, top, left + i64::from(w), top + i64::from(h)]);
-        for y in clip.region.rows() {
-            let from = (y * i64::from(self.w) + left) as usize * 4;
-            let row = self.px[from..][..w as usize * 4].as_chunks_mut::<4>().0;
-            for (p, &a) in row.iter_mut().zip(clip.row(y, &clip.region)) {
+    pub fn multiply(&mut self, clip: &Clip, at: &Region) {
+        let shown = clip.region.shared(at);
+        let own = shown.moved(-at.left, -at.top);
+        self.keep(&own);
+        for (y, from) in own.rows().zip(shown.rows()) {
+            let alpha = clip.row(from, &shown);
+            for (p, &a) in self.row_mut(y, &own).iter_mut().zip(alpha) {
                 for c in p.iter_mut() {
                     *c = ((*c as u32 * a as u32 + 127) / 255) as u8;
                 }
@@ -686,14 +743,18 @@ impl Canvas {
             .collect()
     }
 
-    pub fn keep(&mut self, region: [i64; 4]) {
-        let [x0, y0, x1, y1] = region;
-        for y in 0..self.h as i64 {
-            for x in 0..self.w as i64 {
-                if x < x0 || x >= x1 || y < y0 || y >= y1 {
-                    let i = ((y * self.w as i64 + x) * 4) as usize;
-                    self.px[i..i + 4].fill(0);
-                }
+    pub fn keep(&mut self, region: &Region) {
+        let whole = self.whole();
+        let kept = whole.shared(region);
+        let (left, right) = (kept.left as usize, kept.left as usize + kept.w as usize);
+        for y in whole.rows() {
+            let held = kept.rows().contains(&y);
+            let row = self.row_mut(y, &whole);
+            if held {
+                row[..left].fill([0; 4]);
+                row[right..].fill([0; 4]);
+            } else {
+                row.fill([0; 4]);
             }
         }
     }
@@ -719,35 +780,35 @@ impl Canvas {
 
     pub fn displace(
         &mut self,
-        margin: u32,
+        [left, top]: [u32; 2],
         budget: &mut Budget,
         moved: impl Fn(i64, i64) -> (i64, i64),
     ) -> Result<(), ImageError> {
-        let (w, h) = (self.w - 2 * margin, self.h - 2 * margin);
+        let (w, h) = (self.w - 2 * left, self.h - 2 * top);
         let mut out = Canvas::reserve(w, h, budget)?;
         budget.spend(self.bytes())?;
-        let (reach, across) = (2 * margin as usize, w.div_ceil(BLOCK) as usize);
+        let across = w.div_ceil(BLOCK) as usize;
         let mut painted = vec![false; across * h.div_ceil(BLOCK) as usize];
         let block = BLOCK as usize;
-        let blocks = |at: usize, side: u32| {
+        let blocks = |at: usize, side: u32, margin: u32| {
             let last = at.min(side as usize - 1);
-            at.saturating_sub(reach) / block..last / block + 1
+            at.saturating_sub(2 * margin as usize) / block..last / block + 1
         };
         for (y, row) in self.px.chunks_exact(self.w as usize * 4).enumerate() {
             for (x, pixel) in row.as_chunks::<4>().0.iter().enumerate() {
                 if pixel[3] == 0 {
                     continue;
                 }
-                for down in blocks(y, h) {
-                    painted[down * across..][blocks(x, w)].fill(true);
+                for down in blocks(y, h, top) {
+                    painted[down * across..][blocks(x, w, left)].fill(true);
                 }
             }
         }
         let count = painted.iter().filter(|p| **p).count() as u64;
         budget.spend(count * u64::from(BLOCK * BLOCK) * MOVE_WORK)?;
         let source = |x: i64, y: i64| {
-            let x = usize::try_from(x + i64::from(margin)).ok()?;
-            let y = usize::try_from(y + i64::from(margin)).ok()?;
+            let x = usize::try_from(x + i64::from(left)).ok()?;
+            let y = usize::try_from(y + i64::from(top)).ok()?;
             let row = self.px.chunks_exact(self.w as usize * 4).nth(y)?;
             row.as_chunks::<4>().0.get(x).copied()
         };
@@ -764,27 +825,10 @@ impl Canvas {
         Ok(())
     }
 
-    pub fn blur(
-        &mut self,
-        sx: f32,
-        sy: f32,
-        region: [i64; 4],
-        budget: &mut Budget,
-    ) -> Result<(), ImageError> {
-        let [x0, y0, x1, y1] = [
-            region[0].clamp(0, self.w as i64),
-            region[1].clamp(0, self.h as i64),
-            region[2].clamp(0, self.w as i64),
-            region[3].clamp(0, self.h as i64),
-        ];
-        let (rw, rh) = ((x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize);
-        if rw == 0 || rh == 0 {
-            return Ok(());
-        }
-        budget.spend(6 * rw as u64 * rh as u64)?;
-        let stride = self.w as usize * 4;
-        let base = y0 as usize * stride + x0 as usize * 4;
-        for (sigma, n, step, lines, next) in [(sx, rw, 4, rh, stride), (sy, rh, stride, rw, 4)] {
+    pub fn blur(&mut self, sx: f32, sy: f32, budget: &mut Budget) -> Result<(), ImageError> {
+        let (w, h, stride) = (self.w as usize, self.h as usize, self.w as usize * 4);
+        budget.spend(6 * self.whole().area())?;
+        for (sigma, n, step, lines, next) in [(sx, w, 4, h, stride), (sy, h, stride, w, 4)] {
             let Some(kernel) = Kernel::new(sigma) else {
                 continue;
             };
@@ -793,7 +837,7 @@ impl Canvas {
             budget.check_bytes((longest * std::mem::size_of::<[u64; 4]>()) as u64)?;
             let mut sums = Vec::with_capacity(longest);
             for line in 0..lines {
-                kernel.line(&mut self.px[base + line * next..], n, step, &mut sums);
+                kernel.line(&mut self.px[line * next..], n, step, &mut sums);
             }
         }
         Ok(())
@@ -915,6 +959,37 @@ pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
     let to_sort = 1 + u64::from(in_a_row.max(1).ilog2() / 4);
     (spans * coverage::SMALL_SUBSAMPLES as f32) as u64 * to_sort
         + curves * (1 << coverage::MAX_DEPTH)
+}
+
+struct Side {
+    top: i64,
+    bottom: i64,
+    x: i64,
+    slope: i64,
+}
+
+impl Side {
+    fn new(a: curve::Point, b: curve::Point) -> Option<Side> {
+        let dot6 = |v: f32| (v * 64.0) as i64;
+        let [a, b] = [a, b].map(|(x, y)| (dot6(x), dot6(y)));
+        let ((x0, y0), (x1, y1)) = if a.1 <= b.1 { (a, b) } else { (b, a) };
+        let (top, bottom) = ((y0 + 32) >> 6, (y1 + 32) >> 6);
+        (top < bottom).then(|| {
+            let slope = ((x1 - x0) << 16) / (y1 - y0);
+            let x = x0 + ((slope * ((top << 6) + 32 - y0)) >> 16);
+            Side {
+                top,
+                bottom,
+                x: x << 10,
+                slope,
+            }
+        })
+    }
+
+    fn at(&self, y: i64) -> Option<i64> {
+        let inside = (self.top..self.bottom).contains(&y);
+        inside.then(|| (self.x + self.slope * (y - self.top) + (1 << 15)) >> 16)
+    }
 }
 
 struct Kernel {

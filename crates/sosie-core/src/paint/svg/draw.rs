@@ -1,6 +1,5 @@
 use super::canvas::{rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
-use super::filter::Filter;
 use super::outline::Outline;
 use super::picture::Place;
 use super::style::{self, Paint, Style};
@@ -140,7 +139,11 @@ fn whole_units(r: Rect) -> Option<Rect> {
     Rect::from_ltrb(left, top, r.right().ceil(), r.bottom().ceil())
 }
 
-fn mapped(r: Rect, t: Transform) -> Option<Rect> {
+fn in_layer(ctm: Transform, at: &Region) -> Transform {
+    ctm.post_translate(-at.left as f32, -at.top as f32)
+}
+
+pub(super) fn mapped(r: Rect, t: Transform) -> Option<Rect> {
     rect_path(r).transform(t).map(|p| p.bounds())
 }
 
@@ -623,29 +626,36 @@ impl<'a> Renderer<'a> {
             }
             return Ok(());
         }
-        self.budget
-            .spend(u64::from(canvas.w) * u64::from(canvas.h))?;
-        let margin = filter.as_ref().map_or(0, Filter::margin);
-        let (w, h) = (canvas.w + 2 * margin, canvas.h + 2 * margin);
-        let mut layer = Canvas::reserve(w, h, self.budget)?;
-        let shifted = ctm.post_translate(margin as f32, margin as f32);
-        self.content(id, tag, style, shifted, &mut layer, None)?;
-        if let Some(filter) = &filter {
-            self.filtered(filter, &mut layer)?;
-        }
-        if let Some(m) = mask_ref {
-            let alpha = self.mask(m, style, ctm, bbox, canvas)?;
-            layer.multiply(&alpha);
-            self.budget.free(alpha);
-        }
-        if let Some(clip) = clip {
-            layer.multiply(clip);
+        let region = mask_ref.and_then(|m| self.user_region(m, "maskUnits", bbox, style.size));
+        let whole = canvas.whole();
+        let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
+        let at = filter.as_ref().map_or(shown, |f| f.source(shown, whole));
+        let masked_away = mask_ref.is_some() && region.is_none();
+        if masked_away || shown.area() == 0 || at.area() == 0 {
+            let nothing = Clip::hold(Region::default(), Vec::new(), self.budget)?;
+            self.content(id, tag, style, ctm, canvas, Some(&nothing))?;
+        } else {
+            self.budget.spend(at.area())?;
+            let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
+            self.content(id, tag, style, in_layer(ctm, &at), &mut layer, None)?;
+            let at = match &filter {
+                Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
+                None => at,
+            };
+            if let Some((m, region)) = mask_ref.zip(region) {
+                let alpha = self.mask(m, region, ctm, bbox, &shown)?;
+                layer.multiply(&alpha, &at);
+                self.budget.free(alpha);
+            }
+            if let Some(clip) = clip {
+                layer.multiply(clip, &at);
+            }
+            canvas.composite(&layer, &at, (opacity * 255.0).round() as u32);
+            self.budget.release(layer.bytes());
         }
         if let Some(own) = own {
             self.budget.free(own);
         }
-        canvas.composite(&layer, (opacity * 255.0).round() as u32);
-        self.budget.release(layer.bytes());
         Ok(())
     }
 
@@ -1388,11 +1398,10 @@ impl<'a> Renderer<'a> {
         canvas.boxed(clip, frame, ctm, outer, self.budget)
     }
 
-    pub(super) fn region(
+    pub(super) fn user_region(
         &self,
         id: NodeId,
         units: &str,
-        ctm: Transform,
         bbox: Option<Rect>,
         size: f32,
     ) -> Option<Rect> {
@@ -1413,45 +1422,39 @@ impl<'a> Renderer<'a> {
             v("width", 1.2, bw),
             v("height", 1.2, bh),
         )?;
-        let space = if user {
-            ctm
-        } else {
-            let b = bbox?;
-            (b.width() > 0.0 && b.height() > 0.0).then_some(())?;
-            ctm.pre_concat(bbox_transform(b))
-        };
-        mapped(r, space)
+        if user {
+            return Some(r);
+        }
+        let b = bbox.filter(|b| b.width() > 0.0 && b.height() > 0.0)?;
+        mapped(r, bbox_transform(b))
     }
 
     fn mask(
         &mut self,
         id: NodeId,
-        parent: &Style,
+        region: Rect,
         ctm: Transform,
         bbox: Option<Rect>,
-        canvas: &Canvas,
+        shown: &Region,
     ) -> Result<Clip<'static>, ImageError> {
-        let region = self.region(id, "maskUnits", ctm, bbox, parent.size);
-        let space = self.units_space(id, "maskContentUnits", ctm, bbox);
-        let (Some(region), Some(space)) = (region, space) else {
+        let Some(space) = self.units_space(id, "maskContentUnits", ctm, bbox) else {
             return Clip::hold(Region::default(), Vec::new(), self.budget);
         };
-        self.budget.spend(canvas.whole().area())?;
-        let mut layer = Canvas::reserve(canvas.w, canvas.h, self.budget)?;
+        self.budget.spend(shown.area())?;
+        let mut layer = Canvas::reserve(shown.w, shown.h, self.budget)?;
         let svg = self.svg;
         let base = Style::default().cascade(|p| svg.value(id, p));
+        let window = layer.sharp_window(region, in_layer(ctm, shown), self.budget)?;
         for &k in svg.tree.children(id) {
-            self.node(k, &base, space, &mut layer, None)?;
+            self.node(k, &base, in_layer(space, shown), &mut layer, Some(&window))?;
         }
+        self.budget.free(window);
         let alpha = if svg.value(id, "mask-type") == Some("alpha") {
             layer.px.as_chunks::<4>().0.iter().map(|p| p[3]).collect()
         } else {
             layer.luminance()
         };
-        let out = Clip::hold(canvas.whole(), alpha, self.budget)?;
-        let keep = canvas.clip(&rect_path(region), None, self.budget)?;
-        let out = out.within(Some(&keep), self.budget)?;
-        self.budget.free(keep);
+        let out = Clip::hold(*shown, alpha, self.budget)?;
         self.budget.release(layer.bytes());
         Ok(out)
     }

@@ -179,10 +179,7 @@ fn svg_shapes_have_the_edges_of_chromium() {
 
 #[test]
 fn shapes_across_the_edge_of_their_svg_are_those_of_chromium() {
-    off_from_chromium("cuts", |name, _, _, off| {
-        let far = off.iter().filter(|off| **off > 8).count();
-        assert!(far * 3000 <= off.len(), "{name}: {far} px over 8 levels");
-    });
+    few_pixels_are_over_8_levels("cuts");
 }
 
 #[test]
@@ -201,6 +198,13 @@ fn thin_lines_in_an_svg_are_those_of_chromium() {
     });
 }
 
+fn few_pixels_are_over_8_levels(fixture: &str) {
+    off_from_chromium(fixture, |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 8).count();
+        assert!(far * 3000 <= off.len(), "{name}: {far} px over 8 levels");
+    });
+}
+
 fn every_channel_is_within(levels: u8, fixture: &str) {
     off_from_chromium(fixture, |name, _, _, off| {
         let most = off.iter().max().unwrap();
@@ -216,6 +220,74 @@ fn raster_images_in_an_svg_are_those_of_chromium() {
 #[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
+}
+
+#[test]
+fn groups_in_an_svg_are_those_of_chromium() {
+    every_channel_is_within(4, "groups");
+}
+
+#[test]
+fn a_noise_filter_in_a_clip_is_that_of_chromium() {
+    few_pixels_are_over_8_levels("shakes");
+}
+
+#[test]
+fn a_clip_leaves_the_pixels_of_a_group_inside_it() {
+    let fonts = Fonts::new();
+    let draw = |effect: &str, clip: &str| {
+        let svg = format!(
+            r##"<svg width="80" height="60"><clipPath id="c"><path d="M23 17H61V44H23z"/></clipPath><mask id="m" maskUnits="userSpaceOnUse" x="19" y="12" width="33" height="29" maskContentUnits="objectBoundingBox"><path d="M0 0H.5V1H0z" fill="#fff"/><path d="M.5 0H1V.7H.5z" fill="#777"/></mask><filter id="b"><feGaussianBlur stdDeviation="3 5"/></filter><filter id="g"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="s"><feTurbulence type="fractalNoise" baseFrequency=".05" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="20" xChannelSelector="R" yChannelSelector="G"/></filter><g {clip}><g {effect}><path d="M9 6H40V31H9z" fill="#0969da"/><path d="M37 25H70V52H37z" fill="#cf222e"/></g></g></svg>"##
+        );
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+    };
+    for effect in [
+        r#"opacity=".6""#,
+        r##"mask="url(#m)""##,
+        r##"filter="url(#b)""##,
+        r##"filter="url(#g)""##,
+        r##"filter="url(#s)""##,
+    ] {
+        let (free, cut) = (draw(effect, ""), draw(effect, r##"clip-path="url(#c)""##));
+        for (at, (free, cut)) in free.chunks(4).zip(cut.chunks(4)).enumerate() {
+            let (x, y) = (at % 80, at / 80);
+            let inside = (23..61).contains(&x) && (17..44).contains(&y);
+            let expected = if inside { free } else { &[255; 4] };
+            assert_eq!(cut, expected, "{effect} at {x} {y}");
+        }
+    }
+}
+
+#[test]
+fn a_blur_is_the_same_in_a_region_of_any_size_around_the_image() {
+    let fonts = Fonts::new();
+    let draw = |start: &str, side: &str| {
+        let svg = format!(
+            r##"<svg width="60" height="40"><filter id="f" filterUnits="userSpaceOnUse" x="{start}" y="{start}" width="{side}" height="{side}"><feGaussianBlur stdDeviation="3"/></filter><path d="M10 10H40V25H10z" fill="#0969da" filter="url(#f)"/></svg>"##
+        );
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+    };
+    let near = draw("-90", "300");
+    assert!(near.iter().any(|&v| v < 128));
+    assert!(near == draw("-50", "9e9"));
+}
+
+#[test]
+fn a_mask_without_a_region_hides_its_element() {
+    let fonts = Fonts::new();
+    let empty = |mask: &str, shape: &str| {
+        let svg = format!(
+            r##"<svg width="60" height="40"><mask id="m" {mask}><path d="M0 0H60V40H0" fill="#fff"/></mask><path d="{shape}" stroke="red" stroke-width="12" mask="url(#m)"/></svg>"##
+        );
+        let (_, _, rgba) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
+        rgba.iter().all(|&v| v == 255)
+    };
+    let (line, block) = ("M10 20H50", "M10 10H50V30H10z");
+    assert!(!empty("", block));
+    assert!(empty(r#"width="0""#, block));
+    assert!(empty("", line));
+    let user = r#"maskUnits="userSpaceOnUse" width="60" height="40""#;
+    assert!(!empty(user, line));
 }
 
 #[test]

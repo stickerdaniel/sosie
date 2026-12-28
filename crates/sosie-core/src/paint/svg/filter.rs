@@ -1,5 +1,5 @@
-use super::canvas::Canvas;
-use super::draw::{Done, Renderer};
+use super::canvas::{Canvas, Region};
+use super::draw::{mapped, Renderer};
 use super::{noise, style};
 use crate::github::html::NodeId;
 use crate::paint::ImageError;
@@ -8,7 +8,7 @@ use tiny_skia::{Point, Rect, Transform};
 pub(super) struct Filter {
     kind: Kind,
     linear: bool,
-    region: [i64; 4],
+    region: Region,
 }
 
 #[derive(Clone, Copy)]
@@ -27,11 +27,23 @@ struct Shake {
 }
 
 impl Filter {
-    pub fn margin(&self) -> u32 {
+    pub fn source(&self, shown: Region, whole: Region) -> Region {
         match self.kind {
-            Kind::Shake(Shake { reach: (x, y), .. }) => (x.max(y) / 2.0).ceil() as u32 + 1,
-            _ => 0,
+            Kind::Blur(x, y) | Kind::Glow(x, y) => {
+                let [x, y] = [x, y].map(|sigma| (3.0 * sigma).ceil() as u32);
+                shown.wider(x, y).shared(&self.region).shared(&whole)
+            }
+            Kind::Shake(shake) => {
+                let [x, y] = shake.margin();
+                shown.wider(x, y)
+            }
         }
+    }
+}
+
+impl Shake {
+    fn margin(&self) -> [u32; 2] {
+        [self.reach.0, self.reach.1].map(|reach| (reach / 2.0).ceil() as u32)
     }
 }
 
@@ -79,16 +91,11 @@ impl Renderer<'_> {
             _ => ctm,
         };
         let kind = self.kind(id, space)?;
-        let r = self.region(id, "filterUnits", ctm, bbox, 16.0)?;
+        let r = mapped(self.user_region(id, "filterUnits", bbox, 16.0)?, ctm)?;
         Some(Filter {
             kind,
             linear: true,
-            region: [
-                r.left().floor() as i64,
-                r.top().floor() as i64,
-                r.right().ceil() as i64,
-                r.bottom().ceil() as i64,
-            ],
+            region: Region::around(&r),
         })
     }
 
@@ -169,41 +176,53 @@ impl Renderer<'_> {
         })
     }
 
-    pub(super) fn filtered(&mut self, filter: &Filter, layer: &mut Canvas) -> Done {
+    pub(super) fn filtered(
+        &mut self,
+        filter: &Filter,
+        layer: &mut Canvas,
+        at: Region,
+        shown: Region,
+    ) -> Result<Region, ImageError> {
         let linear = filter.linear && !matches!(filter.kind, Kind::Shake(_));
         if linear {
             self.budget.spend(layer.bytes() / 4)?;
             layer.each(noise::linear);
         }
-        match filter.kind {
-            Kind::Blur(x, y) => layer.blur(x, y, filter.region, self.budget)?,
+        let at = match filter.kind {
+            Kind::Blur(x, y) => {
+                layer.blur(x, y, self.budget)?;
+                at
+            }
             Kind::Glow(x, y) => {
                 let source = layer.copy(self.budget)?;
-                layer.blur(x, y, filter.region, self.budget)?;
-                layer.composite(&source, 255);
+                layer.blur(x, y, self.budget)?;
+                layer.composite(&source, &source.whole(), 255);
                 self.budget.release(source.bytes());
+                at
             }
             Kind::Shake(shake) => {
                 let moved = |x: i64, y: i64| {
-                    let mut at = Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
+                    let (x, y) = ((x + shown.left) as f32, (y + shown.top) as f32);
+                    let mut at = Point::from_xy(x + 0.5, y + 0.5);
                     shake.to_user.map_point(&mut at);
                     let (fx, fy) = shake.frequency;
                     let noise = noise::fractal((at.x + 0.5) * fx, (at.y + 0.5) * fy);
                     let [dx, dy] = shake.channels.map(|k| noise[k] - 0.5);
                     (
-                        (x as f32 + 0.5 + dx * shake.reach.0).floor() as i64,
-                        (y as f32 + 0.5 + dy * shake.reach.1).floor() as i64,
+                        (x + 0.5 + dx * shake.reach.0).floor() as i64 - shown.left,
+                        (y + 0.5 + dy * shake.reach.1).floor() as i64 - shown.top,
                     )
                 };
-                layer.displace(filter.margin(), self.budget, moved)?;
+                layer.displace(shake.margin(), self.budget, moved)?;
                 layer.each(|p| noise::encoded(noise::linear(p)));
+                shown
             }
-        }
+        };
         if linear {
             layer.each(noise::encoded);
         }
-        layer.keep(filter.region);
-        Ok(())
+        layer.keep(&filter.region.moved(-at.left, -at.top));
+        Ok(at)
     }
 }
 

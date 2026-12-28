@@ -57,6 +57,7 @@ const CASES = {
   "tools/changes.mjs": ALL,
   ".github/workflows/ci.yml": ALL,
   ".github/actions/playwright/action.yml": ALL,
+  ".github/actions/toolchain/action.yml": ALL,
   ".github/workflows/release.yml": RUST,
   "tools/oracle/capture.sh": RUST,
   "tools/canary/run.mjs": RUST,

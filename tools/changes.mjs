@@ -20,6 +20,7 @@ const WEB = [
   "tools/check-docs.mjs",
   ".github/workflows/ci.yml",
   ".github/actions/playwright/",
+  ".github/actions/toolchain/",
   "tools/changes.mjs",
   "site/static/_headers",
   "site/renders.json",

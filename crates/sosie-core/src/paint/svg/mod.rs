@@ -10,6 +10,7 @@ mod outline;
 mod path;
 mod pen;
 mod picture;
+mod selector;
 mod style;
 mod text;
 mod timed;
@@ -21,12 +22,13 @@ mod webfont;
 
 pub(crate) use color::css as css_color;
 
+use self::selector::{Element, Matcher};
 use super::curve::Figure;
 use super::images::{Bitmap, ImageError};
 use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
 use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 use tiny_skia::Transform;
 
@@ -239,22 +241,24 @@ impl Svg {
                 None => _ = faces.insert(name),
             }
         }
+        let mut matcher = Matcher::default();
         let mut styles = HashMap::new();
         let mut missing = BTreeSet::new();
         let vars = vars::Vars::new();
         let mut scopes: HashMap<NodeId, Rc<vars::Scope>> = HashMap::new();
         for &id in &order {
             let tag = tree.name(id).unwrap_or_default();
-            let key = tree.attr(id, "id");
-            let classes: HashSet<&str> = tree
-                .attr(id, "class")
-                .unwrap_or_default()
-                .split_ascii_whitespace()
-                .collect();
-            let mut matched: Vec<&style::Rule> = rules
-                .iter()
-                .filter(|r| r.selector.matches(tag, key, &classes, id == root))
-                .collect();
+            let element = Element {
+                tag,
+                id: tree.attr(id, "id"),
+                classes: tree
+                    .attr(id, "class")
+                    .unwrap_or_default()
+                    .split_ascii_whitespace()
+                    .collect(),
+                root: id == root,
+            };
+            let mut matched = matcher.rules(&rules, id, tree.parent(id), &element);
             matched.retain(|r| {
                 let empty = r.decls.is_empty() && r.vars.is_empty();
                 missing.extend(r.selector.unread.filter(|_| !empty));

@@ -1,4 +1,5 @@
 use super::color::{self, Read};
+use super::selector::Selector;
 use super::transform::{self, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
 use super::{moment, vars, webfont};
@@ -522,91 +523,6 @@ fn background(value: &str) -> (&'static str, &str) {
     }
 }
 
-pub(super) struct Selector {
-    tag: Option<String>,
-    id: Option<String>,
-    classes: Vec<String>,
-    root: bool,
-    pub specificity: u32,
-    pub unread: Option<&'static str>,
-}
-
-impl Selector {
-    pub fn matches(
-        &self,
-        tag: &str,
-        id: Option<&str>,
-        classes: &HashSet<&str>,
-        root: bool,
-    ) -> bool {
-        (root || !self.root)
-            && self.tag.as_deref().is_none_or(|t| t == tag)
-            && self.id.as_deref().is_none_or(|i| Some(i) == id)
-            && self.classes.iter().all(|c| classes.contains(c.as_str()))
-    }
-
-    pub fn cost(&self) -> usize {
-        1 + self.classes.len()
-    }
-}
-
-fn selector(s: &str) -> Option<Selector> {
-    let s = s.trim();
-    simple(s).or_else(|| {
-        Some(Selector {
-            unread: Some("selector"),
-            ..simple(unread::subject(s)?)?
-        })
-    })
-}
-
-fn simple(s: &str) -> Option<Selector> {
-    let (before, after) = s.split_once(":root").unwrap_or((s, ""));
-    let root = before.len() + after.len() < s.len();
-    if !after.is_empty() && !after.starts_with(['.', '#']) {
-        return None;
-    }
-    let s = &[before, after].concat();
-    let start = s.find(['.', '#']).unwrap_or(s.len());
-    let tag = &s[..start];
-    if !tag
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '*')
-    {
-        return None;
-    }
-    let mut sel = Selector {
-        tag: (!tag.is_empty() && tag != "*").then(|| tag.to_string()),
-        id: None,
-        classes: Vec::new(),
-        root,
-        specificity: u32::from(!tag.is_empty() && tag != "*") + (u32::from(root) << 8),
-        unread: None,
-    };
-    let mut rest = &s[start..];
-    while let Some(kind) = rest.chars().next() {
-        let body = &rest[1..];
-        let end = body.find(['.', '#']).unwrap_or(body.len());
-        let name = &body[..end];
-        if name.is_empty()
-            || !name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        {
-            return None;
-        }
-        if kind == '#' {
-            sel.id = Some(name.to_string());
-            sel.specificity += 1 << 16;
-        } else {
-            sel.classes.push(name.to_string());
-            sel.specificity += 1 << 8;
-        }
-        rest = &body[end..];
-    }
-    Some(sel)
-}
-
 pub(super) struct Rule {
     pub selector: Selector,
     pub order: usize,
@@ -684,7 +600,7 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet
             let own = vars::declared(body);
             out.vars
                 .extend(own.map(|(name, value)| (name.to_string(), value.to_string())));
-            for mut selector in prelude.split(',').filter_map(selector) {
+            for mut selector in prelude.split(',').filter_map(Selector::read) {
                 selector.unread = unread.or(selector.unread);
                 out.rules.push(Rule {
                     selector,

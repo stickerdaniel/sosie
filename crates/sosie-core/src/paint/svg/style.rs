@@ -852,10 +852,10 @@ pub(super) fn transform(s: &str) -> Matrix {
             ("matrix", 6) => Matrix::from_row([0, 1, 2, 3, 4, 5].map(|i| args[i].into())),
             ("translate", 1 | 2) => Matrix::translate(args[0], a(1).unwrap_or(0.0)),
             ("scale", 1 | 2) => Matrix::scale(args[0], a(1).unwrap_or(args[0])),
-            ("rotate", 1) => Matrix::rotate(args[0]),
-            ("rotate", 3) => Matrix::rotate(args[0]).around((args[1], args[2])),
-            ("skewX", 1) => Matrix::skew_x(args[0]),
-            ("skewY", 1) => Matrix::skew_y(args[0]),
+            ("rotate", 1) => Matrix::rotate(args[0].into()),
+            ("rotate", 3) => Matrix::rotate(args[0].into()).around((args[1], args[2])),
+            ("skewX", 1) => Matrix::skew_x(args[0].into()),
+            ("skewY", 1) => Matrix::skew_y(args[0].into()),
             _ => return Matrix::default(),
         };
         t = t.pre_concat(step);

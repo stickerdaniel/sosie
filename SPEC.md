@@ -657,6 +657,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates.
   A lone round shape, a shape with a stroke and text have no such box.
   `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  A group with `opacity`, a `mask` or a `filter` is a layer with the box of the clip around it, as in Skia, so its shapes are cut at that box too.
+  The region of a `mask` has hard sides at whole pixels, also a turned one, as in Skia without antialiasing.
+  `groups_in_an_svg_are_those_of_chromium` compares `groups.svg` the same way: every pixel is within 4 levels.
   Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out, and the captures in `tests/fixtures/svg/chromium` have one tile.
   `shapes_across_the_edge_of_their_svg_are_those_of_chromium` compares `cuts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels is more than 8 levels away.
   `svg_shapes_are_filled_like_those_of_chromium` does the same for `fills.svg`, with slanted, round, crossing and clipped shapes: every pixel is within 4 levels.
@@ -681,6 +684,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A filter with a lone `feGaussianBlur` has Skia's triple box blur, with one rounding per axis.
   It has the pixels of Chromium 141 up to a device σ of 135 and is within 2 of 255 levels above.
   A σ over 532 counts as 532, and one below 0.798 has no effect.
+  In a clip it also has the source up to 3 σ outside the box of that clip.
   It mixes colors in linear RGB, or in sRGB where `color-interpolation-filters` is `sRGB` or `auto`, and is then within 1 level of Chromium.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.

@@ -129,6 +129,14 @@ src/core/SkGeometry.cpp, read at Skia revision 5eefbe51. It keeps their
 integer arithmetic with accuracy shift 2 and returns lines in place of
 edges.
 
+paint/walk.rs is a port of SkAnalyticEdge.cpp, of the line merge of
+SkEdgeBuilder.cpp, and of aaa_walk_convex_edges, aaa_walk_edges,
+blit_trapezoid_row and the additive blitters of SkScan_AAAPath.cpp, all in
+src/core at Skia revision 5eefbe51. It keeps their integer arithmetic and
+returns the coverage of a box in place of calls to a blitter.
+paint/svg/canvas.rs trims a clip as SkAAClip::trimBounds in
+src/core/SkAAClip.cpp does.
+
 paint/glyph.rs covers a rectangular glyph as try_blit_fat_anti_rect in
 src/core/SkScan_AAAPath.cpp and blitFatAntiRect in src/core/SkBlitter.cpp
 do, both read at Skia revision 5eefbe51.

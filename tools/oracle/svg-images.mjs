@@ -4,7 +4,8 @@ import { launch, newPage } from "./lib.mjs";
 
 const [dir, out] = process.argv.slice(2);
 const CANVAS = { light: "#ffffff", dark: "#0d1117" };
-const browser = await launch();
+const ONE_TILE = ["default-tile", "max-untiled-layer"].flatMap((v) => [`--${v}-width=4096`, `--${v}-height=4096`]);
+const browser = await launch(ONE_TILE);
 for (const dpr of [1, 2]) {
   for (const theme of ["light", "dark"]) {
     const { context, page } = await newPage(browser, { width: 800, height: 600, dpr, theme });

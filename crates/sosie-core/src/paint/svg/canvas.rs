@@ -1,7 +1,8 @@
-use super::super::{coverage, curve, glyph};
+use super::super::{coverage, curve, glyph, walk};
 use crate::limits::LimitError;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
+use std::cell::OnceCell;
 use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point, Rect, Transform};
 
 const BLOCK: u32 = 16;
@@ -61,17 +62,29 @@ pub(super) struct Canvas {
 pub(super) struct Clip {
     pub region: Region,
     pub alpha: Vec<u8>,
+    soft: OnceCell<bool>,
 }
 
 impl Clip {
-    pub fn new(region: Region, budget: &mut Budget) -> Result<Clip, ImageError> {
-        let size = region.area();
-        budget.hold(size)?;
-        budget.spend(size)?;
-        Ok(Clip {
+    pub fn hold(region: Region, alpha: Vec<u8>, budget: &mut Budget) -> Result<Clip, ImageError> {
+        let whole = Clip {
             region,
-            alpha: vec![0; size as usize],
-        })
+            alpha,
+            soft: OnceCell::new(),
+        };
+        let region = whole.ink();
+        let clip = if region == whole.region {
+            whole
+        } else {
+            let rows = region.rows().flat_map(|y| whole.row(y, &region));
+            Clip {
+                region,
+                alpha: rows.copied().collect(),
+                soft: OnceCell::new(),
+            }
+        };
+        budget.hold(clip.alpha.len() as u64)?;
+        Ok(clip)
     }
 
     pub fn intersect(&mut self, other: &Clip, budget: &mut Budget) -> Result<(), ImageError> {
@@ -82,9 +95,29 @@ impl Clip {
             let rows = self.row(y, &region).iter().zip(other.row(y, &region));
             alpha.extend(rows.map(|(&a, &b)| ((u32::from(a) * u32::from(b) + 127) / 255) as u8));
         }
-        budget.release((self.alpha.len() - alpha.len()) as u64);
-        *self = Clip { region, alpha };
+        let shared = Clip::hold(region, alpha, budget)?;
+        budget.free(std::mem::replace(self, shared));
         Ok(())
+    }
+
+    fn soft(&self) -> bool {
+        let soft = || self.alpha.iter().any(|a| *a != 255);
+        *self.soft.get_or_init(soft)
+    }
+
+    fn ink(&self) -> Region {
+        let (mut left, mut right) = (self.region.w as usize, 0);
+        let (mut top, mut bottom) = (None, 0);
+        for (y, row) in self.region.rows().zip(self.alpha.chunks(left.max(1))) {
+            if let Some(first) = row.iter().position(|a| *a != 0) {
+                left = left.min(first);
+                right = right.max(row.iter().rposition(|a| *a != 0).map_or(0, |x| x + 1));
+                top.get_or_insert(y);
+                bottom = y + 1;
+            }
+        }
+        let x = |x: usize| self.region.left + x as i64;
+        Region::within(x(left), top.unwrap_or(bottom), x(right), bottom)
     }
 
     fn row(&self, y: i64, within: &Region) -> &[u8] {
@@ -133,7 +166,7 @@ fn over(dst: &mut [u8], s: [u32; 4], c: u32) {
 
 pub(super) type Cover = (Region, Vec<u8>);
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct Region {
     pub left: i64,
     pub top: i64,
@@ -221,20 +254,6 @@ impl Canvas {
         self.px.len() as u64
     }
 
-    pub fn region(&self, path: &Path) -> Option<Region> {
-        let b = path.bounds();
-        let left = b.left().floor().max(0.0);
-        let top = b.top().floor().max(0.0);
-        let right = b.right().ceil().min(self.w as f32);
-        let bottom = b.bottom().ceil().min(self.h as f32);
-        (right > left && bottom > top).then_some(Region {
-            left: left as i64,
-            top: top as i64,
-            w: (right - left) as u32,
-            h: (bottom - top) as u32,
-        })
-    }
-
     pub fn coverage(
         &self,
         path: &Path,
@@ -245,25 +264,24 @@ impl Canvas {
     ) -> Result<Option<Cover>, ImageError> {
         budget.spend(path.len() as u64)?;
         let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
-        let r = self.region(path).map(|r| r.shared(&within));
-        let Some(r) = r.filter(|r| r.area() > 0) else {
+        let [left, top, right, bottom] = walk::round_out(path);
+        let r = Region::within(left, top, right, bottom).shared(&within);
+        if r.area() == 0 {
             return Ok(None);
-        };
+        }
         budget.spend(r.area() + scan_cost(path, r.h))?;
         budget.check_bytes(r.area())?;
-        let b = path.bounds();
-        let across = b.right().ceil() - b.left().floor();
-        let down = b.bottom().ceil() - b.top().floor();
-        let faint = masked && glyph::fits_mask(across as u32, down as u32)
-            || glyph::upright_rect(path).is_some();
-        let Some(path) = &curve::flatten_within(path, curve::convex(path), within.sides()) else {
-            return Ok(None);
+        let area = walk::Area {
+            left: r.left,
+            top: r.top,
+            w: r.w,
+            h: r.h,
         };
-        let mut cov = coverage::mask_small(path, r.w, r.h, rule, r.left as f32, r.top as f32);
-        for c in cov.iter_mut().flatten().filter(|_| !faint) {
-            *c = glyph::run_alpha(*c);
-        }
-        Ok(cov.map(|cov| (r, cov)))
+        let runs = !masked || clip.is_some_and(Clip::soft);
+        Ok(Some((
+            r,
+            walk::cover(path, rule, &area, within.sides(), runs),
+        )))
     }
 
     pub fn clip(
@@ -275,8 +293,7 @@ impl Canvas {
         let (region, alpha) = self
             .coverage(path, rule, false, None, budget)?
             .unwrap_or_default();
-        budget.hold(alpha.len() as u64)?;
-        Ok(Clip { region, alpha })
+        Clip::hold(region, alpha, budget)
     }
 
     pub fn frame(

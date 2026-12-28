@@ -1319,7 +1319,7 @@ impl<'a> Renderer<'a> {
     ) -> Result<Clip, ImageError> {
         let nothing = Region::default();
         let Some(mut space) = self.units_space(id, "clipPathUnits", ctm, bbox) else {
-            return Clip::new(nothing, self.budget);
+            return Clip::hold(nothing, Vec::new(), self.budget);
         };
         let mut shapes: Vec<Cover> = Vec::new();
         let svg = self.svg;
@@ -1366,19 +1366,21 @@ impl<'a> Renderer<'a> {
             }
         }
         let whole = shapes.iter().fold(nothing, |all, (r, _)| all.joined(r));
-        let mut out = Clip::new(whole, self.budget)?;
+        self.budget.spend(whole.area())?;
+        self.budget.check_bytes(whole.area())?;
+        let mut alpha = vec![0u8; whole.area() as usize];
         for (r, cov) in shapes {
             let (left, top) = ((r.left - whole.left) as usize, (r.top - whole.top) as usize);
             for (y, row) in cov.chunks_exact(r.w as usize).enumerate() {
                 let from = (top + y) * whole.w as usize + left;
-                for (a, &b) in out.alpha[from..].iter_mut().zip(row) {
+                for (a, &b) in alpha[from..].iter_mut().zip(row) {
                     let (old, new) = (u32::from(*a), u32::from(b));
                     *a = (old + new - (old * new + 127) / 255) as u8;
                 }
             }
             self.budget.release(cov.len() as u64);
         }
-        Ok(out)
+        Clip::hold(whole, alpha, self.budget)
     }
 
     pub(super) fn region(
@@ -1427,20 +1429,21 @@ impl<'a> Renderer<'a> {
         let region = self.region(id, "maskUnits", ctm, bbox, parent.size);
         let space = self.units_space(id, "maskContentUnits", ctm, bbox);
         let (Some(region), Some(space)) = (region, space) else {
-            return Clip::new(Region::default(), self.budget);
+            return Clip::hold(Region::default(), Vec::new(), self.budget);
         };
-        let mut out = Clip::new(canvas.whole(), self.budget)?;
+        self.budget.spend(canvas.whole().area())?;
         let mut layer = Canvas::reserve(canvas.w, canvas.h, self.budget)?;
         let svg = self.svg;
         let base = Style::default().cascade(|p| svg.value(id, p));
         for &k in svg.tree.children(id) {
             self.node(k, &base, space, &mut layer, None)?;
         }
-        out.alpha = if svg.value(id, "mask-type") == Some("alpha") {
+        let alpha = if svg.value(id, "mask-type") == Some("alpha") {
             layer.px.as_chunks::<4>().0.iter().map(|p| p[3]).collect()
         } else {
             layer.luminance()
         };
+        let mut out = Clip::hold(canvas.whole(), alpha, self.budget)?;
         let keep = canvas.clip(&rect_path(region), FillRule::Winding, self.budget)?;
         out.intersect(&keep, self.budget)?;
         self.budget.free(keep);

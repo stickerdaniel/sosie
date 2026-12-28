@@ -6,8 +6,8 @@ export const FIXED_CLOCK = new Date("2026-11-26T00:00:00Z");
 export const LAUNCH_ARGS = ["--font-render-hinting=none", "--disable-lcd-text"];
 export const BLOCKED_URLS = ["https://collector.github.com/*", "https://api.github.com/_private/browser/stats"];
 
-export async function launch() {
-  return chromium.launch({ args: LAUNCH_ARGS });
+export async function launch(args = []) {
+  return chromium.launch({ args: [...LAUNCH_ARGS, ...args] });
 }
 
 export async function newPage(browser, { width = 800, height = 1200, dpr = 2, theme = "light" } = {}) {

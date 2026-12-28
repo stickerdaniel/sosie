@@ -188,13 +188,9 @@ fn off_from_chromium(name: &str, mut each: impl FnMut(&str, u32, u32, &[u8])) {
 
 #[test]
 fn svg_shapes_have_the_edges_of_chromium() {
-    const STRAIGHT_ROWS: u32 = 45;
-    off_from_chromium("edges", |name, dpr, w, off| {
-        let (straight, curved) = off.split_at((STRAIGHT_ROWS * dpr * w) as usize);
-        let most = straight.iter().max().unwrap();
-        assert!(*most <= 2, "{name}: {most} levels at a straight edge");
-        let far = curved.iter().filter(|off| **off > 8).count();
-        assert!(far * 1000 <= curved.len(), "{name}: {far} px over 8 levels");
+    off_from_chromium("edges", |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        assert!(*most <= 2, "{name}: {most} levels");
     });
 }
 
@@ -202,7 +198,15 @@ fn svg_shapes_have_the_edges_of_chromium() {
 fn shapes_across_the_edge_of_their_svg_are_those_of_chromium() {
     off_from_chromium("cuts", |name, _, _, off| {
         let far = off.iter().filter(|off| **off > 8).count();
-        assert!(far * 500 <= off.len(), "{name}: {far} px over 8 levels");
+        assert!(far * 3000 <= off.len(), "{name}: {far} px over 8 levels");
+    });
+}
+
+#[test]
+fn svg_shapes_are_filled_like_those_of_chromium() {
+    off_from_chromium("fills", |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        assert!(*most <= 4, "{name}: {most} levels");
     });
 }
 

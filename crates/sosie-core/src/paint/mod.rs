@@ -12,6 +12,7 @@ mod rows;
 mod sampler;
 mod shapes;
 mod svg;
+mod walk;
 
 pub(crate) use svg::css_color;
 

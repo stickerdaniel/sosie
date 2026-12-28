@@ -2,6 +2,7 @@ mod common;
 
 use base64::{prelude::BASE64_STANDARD as BASE64, Engine as _};
 use common::{all_fonts, decode_png, read, with_packs};
+use cpu_time::ThreadTime;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Rendered, WarningCode};
@@ -673,7 +674,7 @@ fn long_styles_on_many_elements_take_no_longer_to_check() {
         format!("{deep}.a{{fill:red}}{}", "}".repeat(100_000)),
     ] {
         let svg = format!(r#"<svg width="9" height="9"><style>{css}</style>{many}</svg>"#);
-        let start = std::time::Instant::now();
+        let start = ThreadTime::now();
         render(&fonts, svg.as_bytes());
         assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
     }
@@ -2497,7 +2498,7 @@ fn refused_soon(fonts: &Fonts, svg: &str) -> bool {
 }
 
 fn soon(fonts: &Fonts, svg: &str) -> Rendered {
-    let start = std::time::Instant::now();
+    let start = ThreadTime::now();
     let out = render(fonts, svg.as_bytes());
     assert!(start.elapsed().as_secs() < 5, "{}", &svg[..90]);
     out

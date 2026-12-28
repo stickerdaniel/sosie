@@ -1,12 +1,15 @@
 use super::super::{coverage, curve, glyph, walk};
+use super::hair;
 use crate::limits::LimitError;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
 use std::cell::OnceCell;
-use tiny_skia::{FillRule, Path, PathBuilder, PathSegment, Point, Rect, Transform};
+use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect, Transform};
 
 const BLOCK: u32 = 16;
 const MOVE_WORK: u64 = 16;
+const STEP_WORK: u64 = 4;
+const SHADED_STEP_WORK: u64 = 16;
 
 pub(super) struct Budget {
     pub work: u64,
@@ -130,19 +133,19 @@ impl Clip {
 pub(super) trait Source {
     fn at(&self, x: f32, y: f32) -> [f32; 4];
 
-    fn solid(&self) -> Option<[u32; 4]> {
+    fn solid(&self) -> Option<[u8; 4]> {
         None
     }
 }
 
-pub(super) struct Solid(pub [u32; 4]);
+pub(super) struct Solid(pub [u8; 4]);
 
 impl Source for Solid {
     fn at(&self, _: f32, _: f32) -> [f32; 4] {
-        self.0.map(|v| v as f32)
+        self.0.map(f32::from)
     }
 
-    fn solid(&self) -> Option<[u32; 4]> {
+    fn solid(&self) -> Option<[u8; 4]> {
         Some(self.0)
     }
 }
@@ -155,13 +158,26 @@ fn over_float(dst: &mut [u8], s: [f32; 4], c: u32) {
     }
 }
 
-fn over(dst: &mut [u8], s: [u32; 4], c: u32) {
-    let a = (s[3] * c + 127) / 255;
-    let inv = 255 - a;
-    for (d, sk) in dst.iter_mut().zip(s) {
-        let sk = (sk * c + 127) / 255;
-        *d = (sk + (*d as u32 * inv + 127) / 255).min(255) as u8;
-    }
+const LANES: u64 = 0x00ff_00ff_00ff_00ff;
+
+fn lanes(p: [u8; 4]) -> u64 {
+    let p = u64::from(u32::from_le_bytes(p));
+    let p = (p | p << 16) & 0x0000_ffff_0000_ffff;
+    (p | p << 8) & LANES
+}
+
+fn scaled(p: u64, by: u64) -> u64 {
+    let p = p * by + 0x0080_0080_0080_0080;
+    ((p + (p >> 8 & LANES)) >> 8) & LANES
+}
+
+fn over(dst: &mut [u8], s: u64, c: u32) {
+    let s = scaled(s, u64::from(c));
+    let below = lanes([dst[0], dst[1], dst[2], dst[3]]);
+    let sum = s + scaled(below, 255 - (s >> 48));
+    let sum = sum - (sum >> 8 & 0x0001_0001_0001_0001);
+    let sum = (sum | sum >> 8) & 0x0000_ffff_0000_ffff;
+    dst.copy_from_slice(&((sum | sum >> 16) as u32).to_le_bytes());
 }
 
 pub(super) type Cover = (Region, Vec<u8>);
@@ -392,89 +408,43 @@ impl Canvas {
         Ok(mask.map(|(r, alpha)| (r.moved(left as i64, top as i64), alpha)))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn hairline(
         &mut self,
         path: &Path,
-        alpha: f32,
+        cap: LineCap,
+        alpha: u32,
         clip: Option<&Clip>,
         src: &dyn Source,
         budget: &mut Budget,
     ) -> Result<(), ImageError> {
-        let b = path.bounds();
-        let left = (b.left().floor() - 1.0).max(0.0);
-        let top = (b.top().floor() - 1.0).max(0.0);
-        let right = (b.right().ceil() + 1.0).min(self.w as f32);
-        let bottom = (b.bottom().ceil() + 1.0).min(self.h as f32);
-        if right <= left || bottom <= top {
-            return Ok(());
+        let solid = src.solid().map(lanes);
+        let whole = self.whole();
+        let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
+        let window = hair::Window {
+            sides: shown.sides(),
+            step_work: solid.map_or(SHADED_STEP_WORK, |_| STEP_WORK),
+        };
+        hair::trace(path, cap, &window, budget, |x, y, c| {
+            let mut c = (c * alpha + 127) / 255;
+            if let Some(clip) = clip {
+                let held = clip.row(y, &shown)[(x - shown.left) as usize];
+                c = (c * u32::from(held) + 127) / 255;
+            }
+            self.dot((x, y), c, solid, src);
+        })
+    }
+
+    fn dot(&mut self, (x, y): (i64, i64), c: u32, solid: Option<u64>, src: &dyn Source) {
+        if c == 0 {
+            return;
         }
-        let r = Region {
-            left: left as i64,
-            top: top as i64,
-            w: (right - left) as u32,
-            h: (bottom - top) as u32,
-        };
-        let size = r.w as usize * r.h as usize;
-        budget.hold(size as u64)?;
-        budget.spend(size as u64)?;
-        let mut cov = vec![0u8; size];
-        let mut add = |x: f32, y: f32, c: f32| {
-            let (px, py) = (x as i64 - r.left, y as i64 - r.top);
-            if (0..r.w as i64).contains(&px) && (0..r.h as i64).contains(&py) {
-                let i = (py * r.w as i64 + px) as usize;
-                cov[i] = cov[i].saturating_add((c * alpha * 255.0).round() as u8);
-            }
-        };
-        polyline(path, |a, b| {
-            budget.spend(1)?;
-            let (dx, dy) = (b.x - a.x, b.y - a.y);
-            let along_x = dx.abs() >= dy.abs();
-            let (a, b, d, slope) = if along_x {
-                let (a, b) = if a.x <= b.x { (a, b) } else { (b, a) };
-                (a, b, b.x - a.x, if dx == 0.0 { 0.0 } else { dy / dx })
-            } else {
-                let (a, b) = if a.y <= b.y { (a, b) } else { (b, a) };
-                (a, b, b.y - a.y, dx / dy)
-            };
-            if d <= 0.0 {
-                return Ok(());
-            }
-            let (lo, hi) = if along_x {
-                (r.left as f32, (r.left + r.w as i64) as f32)
-            } else {
-                (r.top as f32, (r.top + r.h as i64) as f32)
-            };
-            let (start, end) = if along_x { (a.x, b.x) } else { (a.y, b.y) };
-            let (first, last) = (start.max(lo).floor() as i64, end.min(hi).ceil() as i64);
-            budget.spend(last.saturating_sub(first).max(0) as u64)?;
-            for i in first..last {
-                let i = i as f32;
-                let (c0, c1) = (start.max(i), end.min(i + 1.0));
-                if c1 <= c0 {
-                    continue;
-                }
-                let len = c1 - c0;
-                let mid = (c0 + c1) / 2.0;
-                let cross = if along_x {
-                    a.y + slope * (mid - a.x)
-                } else {
-                    a.x + slope * (mid - a.y)
-                } - 0.5;
-                let row = cross.floor();
-                let f = cross - row;
-                if along_x {
-                    add(i, row, (1.0 - f) * len);
-                    add(i, row + 1.0, f * len);
-                } else {
-                    add(row, i, (1.0 - f) * len);
-                    add(row + 1.0, i, f * len);
-                }
-            }
-            Ok(())
-        })?;
-        self.blend(&r, &cov, |c| c, clip, src);
-        budget.release(size as u64);
-        Ok(())
+        let i = (y * i64::from(self.w) + x) as usize;
+        let dst = &mut self.px[i * 4..i * 4 + 4];
+        match solid {
+            Some(s) => over(dst, s, c),
+            None => over_float(dst, src.at(x as f32 + 0.5, y as f32 + 0.5), c),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -486,7 +456,7 @@ impl Canvas {
         clip: Option<&Clip>,
         src: &dyn Source,
     ) {
-        let solid = src.solid();
+        let solid = src.solid().map(lanes);
         let shown = clip.map_or(self.whole(), |clip| clip.region).shared(r);
         for py in shown.rows() {
             let row = (py - r.top) * i64::from(r.w) + shown.left - r.left;
@@ -497,16 +467,7 @@ impl Canvas {
                 if let Some(clip) = clip {
                     c = (c * u32::from(clip[x]) + 127) / 255;
                 }
-                if c == 0 {
-                    continue;
-                }
-                let px = shown.left + x as i64;
-                let i = (py * i64::from(self.w) + px) as usize;
-                let dst = &mut self.px[i * 4..i * 4 + 4];
-                match solid {
-                    Some(s) => over(dst, s, c),
-                    None => over_float(dst, src.at(px as f32 + 0.5, py as f32 + 0.5), c),
-                }
+                self.dot((shown.left + x as i64, py), c, solid, src);
             }
         }
     }
@@ -560,7 +521,7 @@ impl Canvas {
             .zip(layer.px.as_chunks::<4>().0)
         {
             if s[3] != 0 {
-                over(d, s.map(u32::from), alpha);
+                over(d, lanes(*s), alpha);
             }
         }
     }
@@ -712,61 +673,6 @@ impl Canvas {
         }
         Ok(())
     }
-}
-
-fn polyline(
-    path: &Path,
-    mut line: impl FnMut(Point, Point) -> Result<(), ImageError>,
-) -> Result<(), ImageError> {
-    const STEPS: u32 = 16;
-    let (mut cur, mut start) = (Point::zero(), Point::zero());
-    for seg in path.segments() {
-        let to = match seg {
-            PathSegment::MoveTo(p) => {
-                (cur, start) = (p, p);
-                continue;
-            }
-            PathSegment::LineTo(p) => {
-                line(cur, p)?;
-                p
-            }
-            PathSegment::QuadTo(c, p) => {
-                let mut last = cur;
-                for k in 1..=STEPS {
-                    let t = k as f32 / STEPS as f32;
-                    let u = 1.0 - t;
-                    let q = Point::from_xy(
-                        u * u * cur.x + 2.0 * u * t * c.x + t * t * p.x,
-                        u * u * cur.y + 2.0 * u * t * c.y + t * t * p.y,
-                    );
-                    line(last, q)?;
-                    last = q;
-                }
-                p
-            }
-            PathSegment::CubicTo(c1, c2, p) => {
-                let mut last = cur;
-                for k in 1..=STEPS {
-                    let t = k as f32 / STEPS as f32;
-                    let u = 1.0 - t;
-                    let (w0, w1, w2, w3) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
-                    let q = Point::from_xy(
-                        w0 * cur.x + w1 * c1.x + w2 * c2.x + w3 * p.x,
-                        w0 * cur.y + w1 * c1.y + w2 * c2.y + w3 * p.y,
-                    );
-                    line(last, q)?;
-                    last = q;
-                }
-                p
-            }
-            PathSegment::Close => {
-                line(cur, start)?;
-                start
-            }
-        };
-        cur = to;
-    }
-    Ok(())
 }
 
 pub(super) struct Frame {
@@ -946,6 +852,29 @@ impl Kernel {
                 let sum = (a[k] + c[k] + 2 * e[k]) - (2 * b[k] + d[k] + f[k]);
                 *to = (((sum + self.half) * self.factor) >> self.shift).min(255) as u8;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_blend_rounds_each_channel_to_the_nearest_level() {
+        let near = |a: u32, b: u32| (a * b * 2 + 255) / 510;
+        for (alpha, c, below) in (0..256).flat_map(|a| (0..256).map(move |c| (a, c, a * 7 % 256))) {
+            let from = [0, alpha / 3, alpha, alpha];
+            let to = [below, 255, 255 - below, 255 - c];
+            let left = 255 - near(alpha, c);
+            let sum = [0, 1, 2, 3].map(|k| near(from[k], c) + near(to[k], left));
+            let mut dst = to.map(|v| v as u8);
+            over(&mut dst, lanes(from.map(|v| v as u8)), c);
+            assert_eq!(
+                dst.map(u32::from),
+                sum.map(|v| v.min(255)),
+                "{from:?} {c} {to:?}"
+            );
         }
     }
 }

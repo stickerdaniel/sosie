@@ -3,6 +3,7 @@ mod color;
 mod draw;
 mod filter;
 mod foreign;
+mod hair;
 mod moment;
 mod noise;
 mod path;

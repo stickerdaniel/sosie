@@ -211,6 +211,51 @@ fn svg_shapes_are_filled_like_those_of_chromium() {
 }
 
 #[test]
+fn thin_lines_in_an_svg_are_those_of_chromium() {
+    off_from_chromium("thin", |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        assert!(*most <= 5, "{name}: {most} levels");
+    });
+}
+
+#[test]
+fn a_thin_line_beside_the_image_counts_for_the_work_of_its_svg() {
+    let fonts = Fonts::new();
+    let drawn = |turns: usize, paint: &str| {
+        let svg = format!(
+            r##"<svg width="700" height="40"><linearGradient id="g" gradientUnits="userSpaceOnUse" x2="700"><stop stop-color="red"/><stop offset="1"/></linearGradient><path d="M0 -.9{}" fill="none" stroke="{paint}" stroke-width=".5"/></svg>"##,
+            "H700H0".repeat(turns)
+        );
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).is_some()
+    };
+    assert!(drawn(11_000, "url(#g)"));
+    assert!(!drawn(13_000, "url(#g)"));
+    assert!(drawn(13_000, "red"));
+}
+
+#[test]
+fn a_thin_line_with_a_point_past_the_numbers_of_an_svg_leaves_the_others() {
+    let fonts = all_fonts();
+    let draw = |far: &str| {
+        let svg = format!(
+            r##"<svg width="30" height="30" fill="none" stroke="#000"><path d="M3 5L28 21"/><path d="{far}" stroke="red"/></svg>"##
+        );
+        shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap().2
+    };
+    for far in [
+        "M0 0Q3e38 3e38 -3e38 9",
+        "M0 0Q-3e38 3e38 9 9",
+        "M0 0C3e38 3e38 -3e38 3e38 9 9",
+        "M0 0C3e38 -3e38 -3e38 3e38 3e38 9",
+        "M-3e38 -3e38L3e38 3e38",
+        "M3e38 0L-3e38 0Z",
+    ] {
+        let dark = |px: &[u8]| px.as_chunks::<4>().0.iter().filter(|p| p[0] < 99).count();
+        assert!(dark(&draw(far)) >= 20, "{far}");
+    }
+}
+
+#[test]
 fn a_shape_across_an_edge_is_the_same_open_and_closed() {
     let fonts = all_fonts();
     let draw = |d: &str| {

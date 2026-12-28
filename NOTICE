@@ -137,6 +137,13 @@ returns the coverage of a box in place of calls to a blitter.
 paint/svg/canvas.rs trims a clip as SkAAClip::trimBounds in
 src/core/SkAAClip.cpp does.
 
+paint/svg/hair.rs is a port of hair_path, hair_quad, hair_cubic and
+extend_pts of SkScan_Hairline.cpp and of do_anti_hairline of
+SkScan_Antihair.cpp, both in src/core at Skia revision 5eefbe51. It splits a
+cubic curve where SkChopCubicAtMaxCurvature in src/core/SkGeometry.cpp does.
+paint/svg/draw.rs draws a stroke in this way where DrawTreatAsHairline in
+src/core/SkDraw.cpp does.
+
 paint/glyph.rs covers a rectangular glyph as try_blit_fat_anti_rect in
 src/core/SkScan_AAAPath.cpp and blitFatAntiRect in src/core/SkBlitter.cpp
 do, both read at Skia revision 5eefbe51.

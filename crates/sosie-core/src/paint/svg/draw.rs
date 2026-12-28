@@ -772,13 +772,15 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             return Ok(());
         }
-        let Shape { fill, line: p, .. } = shape;
-        let bbox = p.bounds();
+        let bbox = shape.line.bounds();
         self.charge_paint(&style.fill)?;
         self.charge_paint(&style.stroke)?;
+        if style.stroke_first {
+            self.paint_line(&shape, style, bbox, ctm, canvas, clip)?;
+        }
         let paint = self.painted(&style.fill, style.fill_opacity, bbox, ctm, style.color)?;
         if let Some((src, bytes)) = paint {
-            let dev = fill.clone().transform(ctm);
+            let dev = shape.fill.clone().transform(ctm);
             let exact = shape.framed && !style.crisp;
             let sides = dev.as_ref().filter(|_| exact).and_then(glyph::upright_rect);
             if let Some(sides) = sides {
@@ -795,37 +797,53 @@ impl<'a> Renderer<'a> {
             }
             self.budget.release(bytes);
         }
-        if style.stroke_width > 0.0 {
-            let stroke =
-                self.painted(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)?;
-            if let Some((src, bytes)) = stroke {
-                let detail = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
-                let (wx, wy) = (
-                    style.stroke_width * ctm.sx.hypot(ctm.ky),
-                    style.stroke_width * ctm.kx.hypot(ctm.sy),
-                );
-                if let Some(frame) = shape.frame(style, ctm) {
-                    canvas.frame(&frame, clip, src.as_ref(), self.budget)?;
-                } else if !style.crisp && wx <= 1.0 && wy <= 1.0 {
-                    let dashed = self.dashed(p, style, detail)?;
-                    if let Some(dev) = dashed.and_then(|d| d.transform(ctm)) {
-                        canvas.hairline(&dev, (wx + wy) / 2.0, clip, src.as_ref(), self.budget)?;
-                    }
-                } else if let Some(dev) = self
-                    .stroke(p, style, detail)?
-                    .and_then(|p| p.transform(ctm))
-                {
-                    canvas.fill(
-                        &dev,
-                        FillRule::Winding,
-                        style.crisp,
-                        clip,
-                        src.as_ref(),
-                        self.budget,
-                    )?;
+        if !style.stroke_first {
+            self.paint_line(&shape, style, bbox, ctm, canvas, clip)?;
+        }
+        Ok(())
+    }
+
+    fn paint_line(
+        &mut self,
+        shape: &Shape,
+        style: &Style,
+        bbox: Rect,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        if style.stroke_width <= 0.0 {
+            return Ok(());
+        }
+        let p = shape.line;
+        let stroke = self.painted(&style.stroke, style.stroke_opacity, bbox, ctm, style.color)?;
+        if let Some((src, bytes)) = stroke {
+            let detail = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
+            let (wx, wy) = (
+                style.stroke_width * ctm.sx.hypot(ctm.ky),
+                style.stroke_width * ctm.kx.hypot(ctm.sy),
+            );
+            if let Some(frame) = shape.frame(style, ctm) {
+                canvas.frame(&frame, clip, src.as_ref(), self.budget)?;
+            } else if !style.crisp && wx <= 1.0 && wy <= 1.0 {
+                let dashed = self.dashed(p, style, detail)?;
+                if let Some(dev) = dashed.and_then(|d| d.transform(ctm)) {
+                    canvas.hairline(&dev, (wx + wy) / 2.0, clip, src.as_ref(), self.budget)?;
                 }
-                self.budget.release(bytes);
+            } else if let Some(dev) = self
+                .stroke(p, style, detail)?
+                .and_then(|p| p.transform(ctm))
+            {
+                canvas.fill(
+                    &dev,
+                    FillRule::Winding,
+                    style.crisp,
+                    clip,
+                    src.as_ref(),
+                    self.budget,
+                )?;
             }
+            self.budget.release(bytes);
         }
         Ok(())
     }

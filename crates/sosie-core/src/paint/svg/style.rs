@@ -102,6 +102,7 @@ pub(super) struct Style {
     pub stroke: Paint,
     pub stroke_opacity: f32,
     pub stroke_width: f32,
+    pub stroke_first: bool,
     pub cap: LineCap,
     pub join: LineJoin,
     pub miter: f32,
@@ -134,6 +135,7 @@ impl Default for Style {
             stroke: Paint::None,
             stroke_opacity: 1.0,
             stroke_width: 1.0,
+            stroke_first: false,
             cap: LineCap::Butt,
             join: LineJoin::Miter,
             miter: 4.0,
@@ -206,6 +208,9 @@ impl Style {
         }
         if let Some(v) = value("stroke-width").and_then(|v| length(v, s.size, 0.0)) {
             s.stroke_width = v.max(0.0);
+        }
+        if let Some(first) = value("paint-order").and_then(stroke_first) {
+            s.stroke_first = first;
         }
         if let Some(v) = value("stroke-miterlimit").and_then(number) {
             s.miter = v.max(1.0);
@@ -310,7 +315,19 @@ impl Style {
     }
 }
 
-const PROPERTIES: [&str; 57] = [
+fn stroke_first(v: &str) -> Option<bool> {
+    let names: Vec<&str> = v.split_ascii_whitespace().collect();
+    let place = |name: &str| names.iter().position(|n| n.eq_ignore_ascii_case(name));
+    if let ([_], Some(_)) = (&names[..], place("normal")) {
+        return Some(false);
+    }
+    let [fill, stroke, markers] = ["fill", "stroke", "markers"].map(place);
+    let known = [fill, stroke, markers].into_iter().flatten().count();
+    let first = stroke.is_some_and(|stroke| fill.is_none_or(|fill| stroke < fill));
+    (known > 0 && known == names.len()).then_some(first)
+}
+
+const PROPERTIES: [&str; 58] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -345,6 +362,7 @@ const PROPERTIES: [&str; 57] = [
     "mask",
     "mask-type",
     "opacity",
+    "paint-order",
     "r",
     "rx",
     "ry",

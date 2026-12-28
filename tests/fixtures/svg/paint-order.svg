@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="132">
+  <linearGradient id="g"><stop stop-color="#e11d48"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+  <style>.first{paint-order:stroke}.last{paint-order:normal}</style>
+  <rect x="6" y="6" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" />
+  <path d="M30 6l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" />
+  <rect x="56" y="6" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="stroke"/>
+  <path d="M80 6l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" paint-order="stroke"/>
+  <rect x="106" y="6" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" class="first"/>
+  <path d="M130 6l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width=".9" class="first"/>
+  <rect x="156" y="6" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="stroke fill markers"/>
+  <path d="M180 6l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" paint-order="stroke fill markers"/>
+  <rect x="6" y="38" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="markers stroke"/>
+  <path d="M30 38l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" paint-order="markers stroke"/>
+  <rect x="56" y="38" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="fill"/>
+  <path d="M80 38l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width=".9" paint-order="fill"/>
+  <rect x="106" y="38" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="markers"/>
+  <path d="M130 38l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" paint-order="markers"/>
+  <rect x="156" y="38" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="stroke stroke"/>
+  <path d="M180 38l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" paint-order="stroke stroke"/>
+  <rect x="6" y="70" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="STROKE"/>
+  <path d="M30 70l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width=".9" paint-order="STROKE"/>
+  <rect x="56" y="70" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" style="paint-order:markers fill stroke"/>
+  <path d="M80 70l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" style="paint-order:markers fill stroke"/>
+  <rect x="106" y="70" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="stroke" class="last"/>
+  <path d="M130 70l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width="5" paint-order="stroke" class="last"/>
+  <rect x="156" y="70" width="14" height="20" rx="3" fill="#fb8f44" stroke="#8250df" stroke-width="7" paint-order="line"/>
+  <path d="M180 70l12 9l-9 11z" fill="#fb8f44" stroke="#8250df" stroke-width=".9" paint-order="line"/>
+  <text x="5" y="118" font-size="22" font-weight="700" fill="#ffffff" stroke="#0969da" stroke-width="5" paint-order="stroke">ab</text>
+  <text x="52" y="118" font-size="22" font-weight="700" fill="#ffffff" stroke="#0969da" stroke-width="5" class="first">c<tspan class="last">d</tspan></text>
+  <text x="100" y="118" font-size="22" font-weight="700" fill="#ffffff" stroke="#0969da" stroke-width="5" >e<tspan class="first" fill="url(#g)">n</tspan></text>
+  <g paint-order="stroke"><path d="M150 102h40v8h-40z" fill="url(#g)" stroke="#1a7f37" stroke-width="5" opacity=".7"/><circle cx="160" cy="120" r="5" stroke="#d4a72c" stroke-width="4"/><circle cx="180" cy="120" r="5" stroke="#d4a72c" stroke-width="4" paint-order="normal"/></g>
+</svg>

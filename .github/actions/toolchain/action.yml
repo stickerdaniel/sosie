@@ -1,0 +1,23 @@
+name: Rust toolchain
+description: Installs the toolchain of rust-toolchain.toml and tries again for 3 minutes, because rustup downloads the channel manifest only once.
+inputs:
+  target:
+    description: Extra compilation target, such as wasm32-unknown-unknown.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install
+      shell: bash
+      env:
+        RUSTUP_DOWNLOAD_TIMEOUT: 30
+        TARGET: ${{ inputs.target }}
+      run: |
+        until rustup toolchain install --no-self-update && { [ -z "$TARGET" ] || rustup target add "$TARGET"; }; do
+          if [ "$SECONDS" -ge 180 ]; then
+            echo "::error::The Rust toolchain did not install within 3 minutes"
+            exit 1
+          fi
+          echo "::warning::The Rust toolchain did not install, next attempt in 15 seconds"
+          sleep 15
+        done

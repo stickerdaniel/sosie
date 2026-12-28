@@ -432,7 +432,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>@media print{{rect{{fill:red}}}} @media (prefers-reduced-motion: reduce){{rect{{fill:red}}}}</style>{rect}"), vec![]),
         (format!(r#"<style>@font-face{{font-family:Hand;src:url(https://example.com/a.woff2)}}</style><g font-family="Hand">{word}</g>"#), vec![]),
         (r#"<image width="20" height="20" href="https://example.com/a.png"/>"#.to_string(), vec![]),
-        (r#"<g opacity="0"><rect width="9" height="9"/><animate attributeName="opacity" values="0;1" dur="1s"/></g>"#.to_string(), vec!["svg[animation]"]),
+        (r#"<g opacity="0"><rect width="9" height="9"/><animate attributeName="opacity" from="0" to="1" dur="1s"/></g>"#.to_string(), vec!["svg[animation]"]),
         (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in 1s forwards}}</style>{rect}"), vec![]),
         (format!("<style>@keyframes in{{to{{visibility:visible}}}} rect{{animation:in 1s forwards}}</style>{rect}"), vec!["svg[animation]"]),
         (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in calc(1s) forwards}}</style>{rect}"), vec!["svg[animation]"]),
@@ -1735,6 +1735,11 @@ fn hostile_animations_end_soon() {
             animate.repeat(n)
         )
     };
+    let after = |begin: &str, n: usize| {
+        let fade = r#"<animate attributeName="opacity" values="0;1" dur=".001ms""#;
+        let waits = format!(r#"{fade} begin="{begin}"/>"#).repeat(n);
+        format!(r#"<svg width="9" height="9"><g>{fade} id="a" begin="0;a.end"/>{waits}</g></svg>"#)
+    };
     let long = "translate(1px,1px) ".repeat(1_000);
     let names = |n: usize| "a,".repeat(n) + "a";
     let nested =
@@ -1751,6 +1756,10 @@ fn hostile_animations_end_soon() {
         timed(&"M1e38 1e38L9 9".repeat(20), 30_000),
         timed(&"L1e38 1e38".repeat(20_000), 9),
         timed(&"0;".repeat(200_000), 9),
+        after("a.end", 1),
+        after("a.end;a.begin+1s", 1_800),
+        after(&"a.end;".repeat(1_000), 80),
+        after(&"0;".repeat(200_000), 2),
     ] {
         soon(&fonts, &svg);
     }

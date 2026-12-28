@@ -608,13 +608,17 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Without a keyframe at 0 % or 100 %, the animation takes the value of the element, else 1 for `opacity` and `fill-opacity`, 0 for `stroke-dashoffset`, `medium` for `font-size`, black for `fill` and `none` for `transform`.
   The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `calc()`, a start value from an element around it, two `transform` lists with different functions, `animation-composition` and `animation-timeline`.
   An `<animate>` changes the `opacity` or the `d` of the element around it, and an `<animateTransform>` of the type `translate` its `transform`.
-  Both have `values`, `dur` and `repeatCount="indefinite"`, and they may have `keyTimes` and times in `begin`.
-  The last time in `begin` before the moment counts, and of two animations of one attribute the one that began last.
+  Both have `values` and `dur`, and they may have `keyTimes`, `repeatCount`, `fill="freeze"` and a list of starts in `begin`.
+  A start is a time, or the `begin` or `end` of another animation with an offset, such as `a.end+1s`.
+  The last start before the moment counts, and of two animations of one attribute the one that began last.
+  An animation that is over keeps its last value with `fill="freeze"` and has no effect without it.
+  An animation that starts again before its end has two ends for the animations after it, as in Chromium 141.
+  An animation never starts after a name without an animation, after one that never ends, or with an offset that is no time, such as `a-b.end`.
   An `opacity` from `<animate>` wins over CSS rules and `style` and loses to `@keyframes`, and a `transform` in CSS wins over `<animateTransform>`.
-  Every other `<animate>`, `<animateTransform>`, `<animateMotion>` and `<set>` adds `svg[animation]`, such as one with `from`, `calcMode="spline"`, `additive="sum"`, a finite `repeatCount`, an event in `begin`, a negative time beside another one, or two paths with different commands.
+  Every other `<animate>`, `<animateTransform>`, `<animateMotion>` and `<set>` adds `svg[animation]`, such as one with `from`, `calcMode="spline"`, `additive="sum"`, `restart`, `min`, `max` or `end`, an event in `begin`, a negative time beside another start, a start before the one it waits for, or two paths with different commands.
   An element that is transparent at that moment adds no warning, except for an animation of its `opacity`.
   The tests in `moment.rs` and `timed.rs` check 110 values of Chromium 141.
-  The animations of one SVG have 524,288 units: one for each byte of a keyframe value that an element uses or sosie reads, 8 for each keyframe and each of its values that sosie reads, 256 for each animated element, 256 and one for each byte of `values`, `keyTimes` and `begin` for each `<animate>` and `<animateTransform>`, 64 for each of its animations and each entry of `animation`, 8 for each function of a `transform` that a later animation starts from, and one for each attribute of an element around it that sosie asks for a value.
+  The animations of one SVG have 524,288 units: one for each byte of a keyframe value that an element uses or sosie reads, 8 for each keyframe and each of its values that sosie reads, 256 for each animated element, 256 and one for each byte of `values`, `keyTimes` and `begin` for each `<animate>` and `<animateTransform>`, 16 for each of its starts and each animation that waits for it, 64 for each of its animations and each entry of `animation`, 8 for each function of a `transform` that a later animation starts from, and one for each attribute of an element around it that sosie asks for a value.
   Each unit is 64 units of the work budget, and an animation past the limit adds `svg[animation]`.
   A color in `background` or `background-color` of the outer `svg` fills the whole image, also when that `svg` is hidden or has an `opacity`.
   Colors are hex values, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()` with `srgb`, `srgb-linear`, `display-p3` or `rec2020`.

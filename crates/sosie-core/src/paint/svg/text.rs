@@ -1039,7 +1039,12 @@ impl<'a> Renderer<'a> {
             let (pictures, letters) = self.split(glyphs.iter().copied());
             let fill = (&st.fill, st.fill_opacity, None);
             let stroke = (&st.stroke, st.stroke_opacity, Some(st));
-            for (paint, opacity, stroke) in [fill, stroke] {
+            let order = if st.stroke_first {
+                [stroke, fill]
+            } else {
+                [fill, stroke]
+            };
+            for (paint, opacity, stroke) in order {
                 let empty = stroke.is_some_and(|st| st.stroke_width <= 0.0);
                 if !st.visible || empty || *paint == Paint::None || glyphs.is_empty() {
                     continue;

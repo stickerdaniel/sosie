@@ -641,6 +641,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A turn by a multiple of 90° is exact.
   `svg_shapes_have_the_edges_of_chromium` compares `edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: upright edges are within 2 levels, and at most 1 of 1,000 pixels at round and slanted edges is more than 8 levels away.
   A crispEdges fill covers a device pixel fully when the antialiased coverage reaches half and leaves it empty otherwise.
+  `paint-order` puts the stroke of a shape or of letters under their fill when it names `stroke` before `fill`.
+  A value with an unknown or a repeated name has no effect.
+  `the_stroke_is_under_the_fill_where_chromium_has_it` compares `paint-order.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 1,000 pixels is more than 8 levels away.
   A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels, scaled by the stroke width.
   With `pathLength`, each dash, each gap and the offset are longer by the length of the shape divided by its value.
   The length is that of Skia's contour measure: a curve splits in half until its control points are at most 0.5 units from the chord, and circles, ellipses and rounded corners are conics.

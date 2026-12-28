@@ -1518,8 +1518,8 @@ The full screenshot counts, including the white page below the case.
 | mono-code light | 72 | 0.0026 / 2.3375 % | 0.0285 % (set-2/mono-code-light-17) |
 | emoji dark | 48 | 0.0045 / 0.5737 % | 0.0106 % (set-2/emoji-dark-10) |
 | emoji light | 48 | 0.0011 / 1.2215 % | 0.0062 % (set-2/emoji-light-4) |
-| borders-fills dark | 48 | 0.0180 / 0.0686 % | 0.2189 % (set-1/fills-dark-0) |
-| borders-fills light | 48 | 0.0079 / 0.0507 % | 0.1632 % (set-2/fills-light-23) |
+| borders-fills dark | 48 | 0.0180 / 0.0686 % | 0.2194 % (set-1/fills-dark-0) |
+| borders-fills light | 48 | 0.0079 / 0.0507 % | 0.1627 % (set-2/fills-light-23) |
 
 Text captures: 384.
 Fill captures: 96.
@@ -1617,11 +1617,11 @@ Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 ga
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
 | posted thread dark | 4 | 0.0042 / 0.4841 % | 0.0051 % (dark-390/t1-task-thread) |
-| posted thread light | 4 | 0.0019 / 0.9702 % | 0.0029 % (light-390/t1-task-thread) |
+| posted thread light | 4 | 0.0019 / 0.9701 % | 0.0029 % (light-390/t1-task-thread) |
 | posted review dark | 2 | 0.0050 / 0.4783 % | 0.0056 % (dark-800/review-6199623565) |
 | posted review light | 2 | 0.0030 / 0.9306 % | 0.0037 % (light-800/review-6199623565) |
 | markdown-endpoint thread dark | 4 | 0.0042 / 0.4841 % | 0.0051 % (dark-390/t1-task-thread) |
-| markdown-endpoint thread light | 4 | 0.0019 / 0.9702 % | 0.0029 % (light-390/t1-task-thread) |
+| markdown-endpoint thread light | 4 | 0.0019 / 0.9701 % | 0.0029 % (light-390/t1-task-thread) |
 | markdown-endpoint review dark | 2 | 0.0050 / 0.4783 % | 0.0056 % (dark-800/review-6199623565) |
 | markdown-endpoint review light | 2 | 0.0030 / 0.9306 % | 0.0037 % (light-800/review-6199623565) |
 

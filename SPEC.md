@@ -629,6 +629,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `svg_colors_match_chromium` keeps every channel of 218 swatches and 6 gradients within 6 levels of Chromium.
   A `pattern` draws its tile once, at the device size rounded up to whole pixels as in Skia, and repeats it with bilinear sampling.
   A raster `image` is the level of Chromium's `cc::MipMapUtil` that still covers its device size, with Skia's bilinear samples: weights in sixteenths, or in 1/65536 for a turned image.
+  A scale within 1/32768 of 1 counts as 1, and such an image within 1/256 device px of whole pixels keeps its pixels.
   The level is that of the part `slice` leaves, and the edges of the image have the coverage of a `rect`.
   In a `pattern` the image is a mix of Skia's two mip levels around log2(√(w × h / (W × H))) - 0.5, where W × H is the device size of the w × h image, and a part that `slice` leaves has no mip level.
   `raster_images_in_an_svg_are_those_of_chromium` keeps every channel within 2 levels of Chromium.

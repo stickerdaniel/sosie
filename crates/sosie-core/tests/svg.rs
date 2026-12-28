@@ -216,7 +216,7 @@ fn raster_images_in_an_svg_are_those_of_chromium() {
 #[test]
 fn a_raster_image_a_hair_beside_a_pixel_looks_like_one_on_it() {
     let fonts = Fonts::new();
-    let picture = small_png();
+    let picture = small_png(9, 9);
     let draw = |at: &str| {
         let svg = format!(
             r#"<svg width="30" height="30"><image x="{at}" y="{at}" width="18" height="18" href="data:image/png;base64,{picture}"/></svg>"#
@@ -996,9 +996,30 @@ fn lines_cost_more_when_they_cross() {
 }
 
 #[test]
+fn an_image_at_its_own_size_keeps_its_pixels() {
+    let fonts = Fonts::new();
+    for (x, y, w, h) in [(1, 30, 29, 31), (0, 5, 26, 28), (52, 2, 27, 29)] {
+        let picture = small_png(w, h);
+        let svg = format!(
+            r#"<svg width="90" height="70"><image x="{x}" y="{y}" width="{w}" height="{h}" href="data:image/png;base64,{picture}"/></svg>"#
+        );
+        let (wide, _, px) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
+        let rows = px
+            .chunks(wide as usize * 4)
+            .skip(y as usize)
+            .take(h as usize);
+        let shown: Vec<u8> = rows
+            .flat_map(|row| row.chunks(4).skip(x as usize).take(w as usize))
+            .map(|p| p[0])
+            .collect();
+        assert!(shown == texels(w, h), "{x} {y}");
+    }
+}
+
+#[test]
 fn an_image_in_a_pattern_costs_twice_as_much() {
     let fonts = Fonts::new();
-    let picture = small_png();
+    let picture = small_png(9, 9);
     let drawn = |count: usize, tiled: bool| {
         let uses = r##"<use href="#i"/>"##.repeat(count);
         let images = format!(r#"<g clip-path="url(#c)">{uses}</g>"#);
@@ -2082,13 +2103,16 @@ fn hostile_animations_end_soon() {
     assert!(!refused_soon(&fonts, &nested));
 }
 
-fn small_png() -> String {
+fn texels(w: u32, h: u32) -> Vec<u8> {
+    (0..w * h).map(|k| (k * 50 % 251) as u8).collect()
+}
+
+fn small_png(w: u32, h: u32) -> String {
     let mut picture = Vec::new();
-    let mut encoder = png::Encoder::new(&mut picture, 9, 9);
+    let mut encoder = png::Encoder::new(&mut picture, w, h);
     encoder.set_color(png::ColorType::Grayscale);
-    let texels: Vec<u8> = (0..81).map(|k| k * 50 % 251).collect();
     let mut writer = encoder.write_header().unwrap();
-    writer.write_image_data(&texels).unwrap();
+    writer.write_image_data(&texels(w, h)).unwrap();
     writer.finish().unwrap();
     BASE64.encode(picture)
 }

@@ -4,6 +4,9 @@ use crate::paint::images::{bilinear, half, mip_size, Bitmap, Detail, Part};
 use crate::paint::sampler::{mix, mix_smooth, smooth, Axis, Tap};
 use tiny_skia::{Point, Rect, Transform};
 
+const OWN_SIZE: f32 = 1.0 / 32768.0;
+const WHOLE_PIXEL: f32 = 1.0 / 256.0;
+
 pub(super) struct Place {
     pub part: Part,
     pub detail: Detail,
@@ -17,6 +20,18 @@ fn from_to(from: Rect, onto: Rect) -> Transform {
     let (sx, sy) = (onto.width() / from.width(), onto.height() / from.height());
     let (tx, ty) = (onto.left() - from.left() * sx, onto.top() - from.top() * sy);
     Transform::from_row(sx, 0.0, 0.0, sy, tx, ty)
+}
+
+fn settled(to: Transform) -> Transform {
+    let own_size = |scale: f32| (scale - 1.0).abs() <= OWN_SIZE;
+    if to.kx != 0.0 || to.ky != 0.0 || !own_size(to.sx) || !own_size(to.sy) {
+        return to;
+    }
+    let (x, y) = (to.tx.round(), to.ty.round());
+    if (to.tx - x).abs() <= WHOLE_PIXEL && (to.ty - y).abs() <= WHOLE_PIXEL {
+        return Transform::from_translate(x, y);
+    }
+    Transform::from_translate(to.tx, to.ty)
 }
 
 fn fit(align: Option<Align>, size: (f32, f32), frame: [f32; 4]) -> ([f32; 4], [f32; 4]) {
@@ -98,6 +113,7 @@ impl Place {
         let target = (shown(w, to.sx, to.ky), shown(h, to.kx, to.sy));
         let level = mip_size((w, h), target);
         let (to, back) = placed((level.0 as f32 / w as f32, level.1 as f32 / h as f32))?;
+        let to = settled(to);
         Some(Place {
             part,
             detail: Detail::Level(level),

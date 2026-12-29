@@ -763,6 +763,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A rule with other descriptors than `font-family`, `src`, `font-display` and normal values, WOFF 2, a broken font and italic text give `svg[@font-face]`.
   An `image` draws only a `data:` URL, an SVG nested at most 2 deep or a raster format; sosie loads nothing from outside the SVG's bytes.
   A nested SVG fills the frame of its `image`: with a `viewBox` by its own `preserveAspectRatio`, without one stretched on each side that has a size and at its own scale on the others, or on both when a size is 0.
+  Without a `viewBox`, a size in percent is that part of the frame, so the content of an SVG with `width="50%"` is twice as wide.
   `preserveAspectRatio="none"` on the `image` stretches its natural size.
   An outer SVG without a `viewBox` follows the same rule in the box of its `img`.
   An `svg` whose `viewBox` has a width or height from 0 to 8 × 2⁻²³ draws nothing except the color behind the outer `svg`, as in Chromium 141, and a `pattern` with such a `viewBox` gives way to the fallback color.

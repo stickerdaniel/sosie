@@ -434,7 +434,7 @@ impl<'a> Renderer<'a> {
         if svg.value(id, "display") == Some("none") {
             return Ok(());
         }
-        if UNRENDERED.contains(&tag) {
+        if UNRENDERED.contains(&tag) || (tag == "svg" && svg.has_empty_view(id)) {
             return Ok(());
         }
         self.enter()?;
@@ -1248,7 +1248,11 @@ impl<'a> Renderer<'a> {
         else {
             return Ok(None);
         };
-        let view = chain.iter().find_map(|&p| svg.view_box(p));
+        let viewed = chain.iter().copied().find(|&p| svg.states_view(p));
+        if viewed.is_some_and(|p| svg.has_empty_view(p)) {
+            return Ok(None);
+        }
+        let view = viewed.and_then(|p| svg.view_box(p));
         let inner = match view {
             Some(view) => view_box(view, attr("preserveAspectRatio").unwrap_or(""), w, h).into(),
             None if attr("patternContentUnits") == Some("objectBoundingBox") => {

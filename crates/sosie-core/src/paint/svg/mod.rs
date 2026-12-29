@@ -39,6 +39,7 @@ pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
 pub(crate) const MAX_VISITS: u64 = 1 << 17;
 const MAX_IMAGE_DEPTH: usize = 2;
+const WIDEST_EMPTY: f32 = 8.0 * f32::EPSILON;
 const MAX_CASCADE: usize = 1 << 20;
 pub(crate) const BYTE_WORK: u64 = 16;
 
@@ -128,9 +129,17 @@ fn document(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<(Tree, Node
 
 const STILL: [&str; 3] = ["linearGradient", "pattern", "radialGradient"];
 
-fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
+fn stated_view(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
     let v = path::list(tree.attr(id, "viewBox")?)?;
-    (v.len() == 4 && v[2] > 0.0 && v[3] > 0.0).then(|| [v[0], v[1], v[2], v[3]])
+    (v.len() == 4 && v[2] >= 0.0 && v[3] >= 0.0).then(|| [v[0], v[1], v[2], v[3]])
+}
+
+fn is_empty(view: &[f32; 4]) -> bool {
+    view[2].min(view[3]) <= WIDEST_EMPTY
+}
+
+fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
+    stated_view(tree, id).filter(|view| !is_empty(view))
 }
 
 fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
@@ -517,6 +526,14 @@ impl Svg {
 
     fn view_box(&self, id: NodeId) -> Option<[f32; 4]> {
         view_box(&self.tree, id)
+    }
+
+    fn states_view(&self, id: NodeId) -> bool {
+        stated_view(&self.tree, id).is_some()
+    }
+
+    fn has_empty_view(&self, id: NodeId) -> bool {
+        stated_view(&self.tree, id).is_some_and(|view| is_empty(&view))
     }
 
     fn frame(&self, size: (f32, f32)) -> ([f32; 4], &str) {

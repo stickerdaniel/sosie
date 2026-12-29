@@ -257,6 +257,11 @@ fn number_lists_without_spaces_or_with_a_broken_part_are_those_of_chromium() {
 }
 
 #[test]
+fn mirrored_curves_in_an_svg_are_those_of_chromium() {
+    every_channel_is_within(1, "mirrors");
+}
+
+#[test]
 fn transforms_and_view_boxes_without_spaces_or_with_a_broken_part_are_those_of_chromium() {
     every_channel_is_within(1, "transforms");
 }

@@ -383,6 +383,7 @@ A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not app
 A GIF's profile has no effect in Chromium either.
 An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, with `g > rect` as two rules, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
 Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, the area of a turned image or an image in a pattern once more, its layer and blur work, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 1 for each number in the dash list of a shape, 128 units for each chord that measures a shape with dashes, 128 units for each part sosie tries for the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
+The search for the boxes of its layers has one eighth of both limits on top, and past that a layer has the box of the clip around it.
 The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
 Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
 The limits of a page body for elements, texts and comments and for copies of open tags hold for an SVG too.
@@ -665,9 +666,13 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates.
   A lone round shape, a shape with a stroke and text have no such box.
   `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
-  A group with `opacity`, a `mask` or a `filter` is a layer with the box of the clip around it, as in Skia, so its shapes are cut at that box too.
+  A group with `opacity` or a `mask` is a layer with the box of its shapes, their strokes and the region of the `mask`, as in Blink, and with the box of the clip around it as its limit.
+  The box of a shape has its sides at whole units of its coordinates, and the layer has its sides at whole pixels around all boxes.
+  The shapes of a layer are cut at its box, and their points are 32-bit floats from its corner.
+  A layer with one shape and no `mask`, which Chromium draws without a layer, and one with a text, a `foreignObject` or a `filter` has the box of the clip around it.
   The region of a `mask` has hard sides at whole pixels, also a turned one, as in Skia without antialiasing.
   `groups_in_an_svg_are_those_of_chromium` compares `groups.svg` the same way: every pixel is within 4 levels.
+  `layers_in_an_svg_are_those_of_chromium` compares `layers.svg` the same way: every pixel is within 6 levels.
   Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out, and the captures in `tests/fixtures/svg/chromium` have one tile.
   `shapes_across_the_edge_of_their_svg_are_those_of_chromium` compares `cuts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels is more than 8 levels away.
   `svg_shapes_are_filled_like_those_of_chromium` does the same for `fills.svg`, with slanted, round, crossing and clipped shapes: every pixel is within 4 levels.

@@ -615,6 +615,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Each unit is 64 units of the work budget.
   Past the limit, and for more than 64 values inside each other, the property keeps its value from around it and adds a warning such as `svg[fill]`.
   An animated image shows the moment 8.5 s after its start, and an SVG in an `image` its first, as in Chromium 141.
+  An SVG in an `image` has the size of its box, or with `preserveAspectRatio="none"` its concrete object size in that box, and it is empty when a side of that size rounds to 0.
   The properties of `@keyframes` are `opacity`, `fill-opacity`, `stroke-dashoffset`, `font-size`, `fill` and `transform`, with every timing function except `linear()`.
   Rules in `@media (prefers-reduced-motion: no-preference)` apply.
   Without a keyframe at 0 % or 100 %, the animation takes the value of the element, else 1 for `opacity` and `fill-opacity`, 0 for `stroke-dashoffset`, `medium` for `font-size`, black for `fill` and `none` for `transform`.

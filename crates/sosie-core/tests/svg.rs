@@ -751,6 +751,56 @@ fn an_svg_with_an_empty_view_box_draws_nothing_as_in_chromium() {
 }
 
 #[test]
+fn an_svg_image_with_a_side_under_half_a_unit_is_empty_as_in_chromium() {
+    let fonts = Fonts::new();
+    let red = r#"<path d="M-999-999h1999v1999h-1999z" fill="red"/>"#;
+    let (large, meet, none) = (
+        r#"width="100" height="80""#,
+        "",
+        r#"preserveAspectRatio="none""#,
+    );
+    for (width, height, fit, own, drawn) in [
+        (0.6, 0.6, meet, large, true),
+        (0.5, 0.9, meet, large, true),
+        (0.49999, 0.9, meet, large, false),
+        (0.9, 0.4999, meet, large, false),
+        (0.9, 0.9, meet, r#"width=".4" height=".4""#, true),
+        (0.9, 0.9, none, r#"width=".5" height=".5""#, true),
+        (0.9, 0.9, none, r#"width=".4" height="80""#, false),
+        (0.9, 0.9, none, r#"width=".6" height=".4""#, false),
+        (0.9, 0.9, none, r#"width="0" height="40""#, false),
+        (0.9, 0.9, none, r#"width=".4""#, false),
+        (0.9, 0.9, none, r#"viewBox="0 0 4 900""#, false),
+        (0.9, 0.9, none, r#"viewBox="0 0 .4 .4""#, true),
+        (0.4, 0.4, none, large, true),
+        (
+            0.9,
+            0.9,
+            none,
+            r#"width=".4" preserveAspectRatio="none""#,
+            true,
+        ),
+        (
+            0.9,
+            0.4,
+            none,
+            r#"height="1.6" preserveAspectRatio="none""#,
+            false,
+        ),
+    ] {
+        let data = BASE64.encode(format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" {own}>{red}</svg>"#
+        ));
+        let svg = format!(
+            r#"<svg width="100" height="100"><g transform="scale(100)"><image width="{width}" height="{height}" {fit} href="data:image/svg+xml;base64,{data}"/></g></svg>"#
+        );
+        let (_, _, pixels) = image(&fonts, svg.as_bytes()).unwrap();
+        let found = pixels.as_chunks::<4>().0.contains(&[255, 0, 0, 255]);
+        assert_eq!(found, drawn, "{width} x {height} {fit} {own}");
+    }
+}
+
+#[test]
 fn long_styles_on_many_elements_take_no_longer_to_check() {
     let fonts = Fonts::new();
     let long = "a ".repeat(500_000);

@@ -82,6 +82,17 @@ impl Intrinsic {
             (None, None, None) => (300.0, 150.0),
         }
     }
+
+    pub fn size_in(&self, (w, h): (f32, f32)) -> (f32, f32) {
+        let ratio = self.ratio.map(|(w, h)| (w / h) as f32);
+        match (self.width, self.height, ratio) {
+            (Some(own), None, None) => (own, h),
+            (None, Some(own), None) => (w, own),
+            (None, None, None) => (w, h),
+            (None, None, Some(r)) if h * r <= w => (h * r, h),
+            _ => self.size(w),
+        }
+    }
 }
 
 pub(crate) fn is_svg(bytes: &[u8]) -> bool {

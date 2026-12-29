@@ -394,6 +394,11 @@ fn half_circles_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn lengths_of_svg_strokes_are_those_of_chromium() {
+    every_channel_is_within(2, "dashes");
+}
+
+#[test]
 fn strokes_in_an_svg_are_those_of_chromium() {
     off_from_chromium("strokes", |name, _, _, off| {
         let most = off.iter().max().unwrap();
@@ -957,6 +962,8 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" xml:space="preserve">a  b</textPath></text>"##.to_string(), vec!["svg[xml:space]"]),
         (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
         (r#"<rect width="1rem" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r#"<path d="M0 9h9" stroke="red" stroke-dasharray="1px 1rem"/>"#.to_string(), vec!["svg[stroke-dasharray]"]),
+        (r#"<path d="M0 9h9" stroke="red" style="stroke-dashoffset:1ch"/>"#.to_string(), vec!["svg[stroke-dashoffset]"]),
         (r#"<rect style="width:calc(9px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
         (r#"<circle r="4" style="cx:1rem"/>"#.to_string(), vec!["svg[cx]"]),
         (r#"<g style="width:calc(9px);x:1rem"><circle r="4" style="height:1rem"/></g>"#.to_string(), vec![]),

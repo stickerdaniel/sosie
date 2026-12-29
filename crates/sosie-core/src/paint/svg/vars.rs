@@ -302,7 +302,7 @@ mod tests {
             ("", "opacity='var(--z,.4)'", "opacity", ".4"),
             ("#g{--b:lime}", "style='--b:blue' fill='var(--b)'", "fill", "blue"),
             ("#g{--w:5}#e{stroke-width:var(--w)}", "", "stroke-width", "5"),
-            ("#g{--w:5}#e{stroke-width:var(--w)px}", "", "stroke-width", "5 px"),
+            ("#g{--w:5}#e{stroke-width:var(--w)px}", "", "stroke-width", "unset"),
             ("#g{--w:12}", "style='width:var(--w)'", "width", "12"),
             ("#g{--w:12}#e{width:var(--w)}", "width='5'", "width", "unset"),
             (

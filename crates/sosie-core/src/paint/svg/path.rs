@@ -77,15 +77,20 @@ impl<'a> Scanner<'a> {
         self.at += rest.iter().take_while(|c| c.is_ascii_whitespace()).count();
     }
 
-    fn separator(&mut self) {
-        self.spaces();
-        if self.s.get(self.at) == Some(&b',') {
-            self.at += 1;
-            self.spaces();
-        }
+    fn taken(&mut self, wanted: u8) -> bool {
+        let taken = self.s.get(self.at) == Some(&wanted);
+        self.at += usize::from(taken);
+        taken
     }
 
-    fn number(&mut self) -> Option<f32> {
+    fn separator(&mut self) -> bool {
+        self.spaces();
+        let comma = self.taken(b',');
+        self.spaces();
+        comma
+    }
+
+    fn value(&mut self) -> Option<f32> {
         self.spaces();
         let rest = &self.s[self.at..];
         let (own, after) = rest.split_at(number_end(rest));
@@ -96,8 +101,23 @@ impl<'a> Scanner<'a> {
         }
         let value = number(own)?;
         self.at += own.len();
+        Some(value)
+    }
+
+    fn number(&mut self) -> Option<f32> {
+        let value = self.value()?;
         self.separator();
         Some(value)
+    }
+
+    fn list(&mut self, end: Option<u8>) -> Option<Vec<f32>> {
+        let mut out = Vec::new();
+        loop {
+            out.push(self.value()?);
+            if !self.separator() && self.s.get(self.at).copied() == end {
+                return Some(out);
+            }
+        }
     }
 
     fn flag(&mut self) -> Option<bool> {
@@ -385,6 +405,32 @@ pub(super) fn oval([l, t, r, b]: [f32; 4], first: usize) -> Option<Outline> {
 pub(super) fn points(list: &str) -> Vec<f32> {
     let mut sc = Scanner::of(list);
     std::iter::from_fn(|| sc.number()).collect()
+}
+
+pub(super) fn list(list: &str) -> Option<Vec<f32>> {
+    Scanner::of(list).list(None)
+}
+
+pub(super) fn functions(
+    list: &str,
+    mut read: impl FnMut(&str, &[f32]) -> Option<()>,
+) -> Option<()> {
+    let mut sc = Scanner::of(list);
+    let mut comma = false;
+    sc.spaces();
+    while sc.at < list.len() {
+        let rest = &list[sc.at..];
+        let end = rest.find(|c: char| !c.is_ascii_alphabetic())?;
+        sc.at += end;
+        sc.spaces();
+        if !sc.taken(b'(') {
+            return None;
+        }
+        read(&rest[..end], &sc.list(Some(b')'))?)?;
+        sc.taken(b')');
+        comma = sc.separator();
+    }
+    (!comma).then_some(())
 }
 
 pub(super) fn poly(points: &[f32], close: bool) -> Option<Outline> {

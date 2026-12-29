@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="200" fill="#0969da">
+<g transform="translate(0 0)"><g transform="translate(20-2)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(60 0)"><g transform="rotate(30-9 9)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(120 0)"><g transform="matrix(1 0 0-1 9 30)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(180 0)"><g transform="translate(9.5.5)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(240 0)"><g transform="translate(9+5)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(300 0)"><g transform="translate (9 5)scale(1.2)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(360 0)"><g transform="translate(9 5),scale(1.2)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(420 0)"><g transform="translate(9,,5)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(0 50)"><g transform="translate(9,5,)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(60 50)"><g transform="translate(,9 5)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(120 50)"><g transform="translate(9 5),,scale(1.2)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(180 50)"><g transform="translate(9 5),"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(240 50)"><g transform="translate(9 5);"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(300 50)"><g transform="translate(9E 5)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(360 50)"><g transform="translate(9 5E)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(420 50)"><g transform="translate(9 5) x"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(0 100)"><g transform="translate(9 5)scale()"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(60 100)"><g transform="translate(9 5)rotate(20 9)"><path d="M3 3h20v8H13v14H3z"/></g></g>
+<g transform="translate(120 100)"><linearGradient id="g0" gradientUnits="userSpaceOnUse" x2="50" gradientTransform="translate(20-2)scale(.5.4)"><stop stop-color="#0969da"/><stop offset="1" stop-color="#fff"/></linearGradient><rect width="50" height="40" fill="url(#g0)"/></g>
+<g transform="translate(180 100)"><linearGradient id="g1" gradientUnits="userSpaceOnUse" x2="50" gradientTransform="translate(20 2)scale(1 2 3)"><stop stop-color="#0969da"/><stop offset="1" stop-color="#fff"/></linearGradient><rect width="50" height="40" fill="url(#g1)"/></g>
+<g transform="translate(240 100)"><radialGradient id="g2" gradientUnits="userSpaceOnUse" cx="25" cy="20" r="20" gradientTransform="rotate(30-9 9)"><stop stop-color="#0969da"/><stop offset="1" stop-color="#fff"/></radialGradient><rect width="50" height="40" fill="url(#g2)"/></g>
+<g transform="translate(300 100)"><radialGradient id="g3" gradientUnits="userSpaceOnUse" cx="25" cy="20" r="20" gradientTransform="rotate(30 9 9,)"><stop stop-color="#0969da"/><stop offset="1" stop-color="#fff"/></radialGradient><rect width="50" height="40" fill="url(#g3)"/></g>
+<g transform="translate(360 100)"><pattern id="p0" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="translate(6-2)"><path d="M0 0h10v10H0z"/></pattern><rect width="50" height="40" fill="url(#p0)"/></g>
+<g transform="translate(420 100)"><pattern id="p1" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="translate(6 2);"><path d="M0 0h10v10H0z"/></pattern><rect width="50" height="40" fill="url(#p1)"/></g>
+<g transform="translate(0 150)"><svg width="50" height="40" viewBox="0-9 30 25"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+<g transform="translate(60 150)"><svg width="50" height="40" viewBox=".5.5 30 25"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+<g transform="translate(120 150)"><svg width="50" height="40" viewBox="0,0,30,25"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+<g transform="translate(180 150)"><svg width="50" height="40" viewBox="0,,0 30 25"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+<g transform="translate(240 150)"><svg width="50" height="40" viewBox="0 0 30 25,"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+<g transform="translate(300 150)"><svg width="50" height="40" viewBox="0 0 30 25 9"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+<g transform="translate(360 150)"><svg width="50" height="40" viewBox="0 0 30-25"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+<g transform="translate(420 150)"><svg width="50" height="40" viewBox="0 0 30 25E"><path d="M3 3h20v8H13v14H3z"/></svg></g>
+</svg>

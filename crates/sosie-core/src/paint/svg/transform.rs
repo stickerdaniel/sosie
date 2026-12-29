@@ -153,8 +153,9 @@ pub(super) fn attribute(value: &str) -> Vec<Operation> {
         value: value.into(),
         percent: false,
     };
-    let read = |(name, args): (&str, Vec<f32>)| {
-        Some(match (name, args.as_slice()) {
+    let mut out = Vec::new();
+    let valid = super::path::functions(value, |name, args| {
+        out.push(match (name, args) {
             ("translate", &[x]) => Operation::Translate([px(x), ZERO]),
             ("translate", &[x, y]) => Operation::Translate([px(x), px(y)]),
             ("scale", &[s]) => Operation::Scale([s.into(); 2]),
@@ -165,12 +166,10 @@ pub(super) fn attribute(value: &str) -> Vec<Operation> {
             ("skewY", &[a]) => Operation::SkewY(a.into()),
             ("matrix", &[a, b, c, d, e, f]) => Operation::Matrix([a, b, c, d, e, f].map(f64::from)),
             _ => return None,
-        })
-    };
-    super::style::functions(value)
-        .map(read)
-        .collect::<Option<_>>()
-        .unwrap_or_default()
+        });
+        Some(())
+    });
+    valid.map_or_else(Vec::new, |()| out)
 }
 
 pub(super) fn mix(from: &[Operation], to: &[Operation], t: f64) -> Option<Vec<Operation>> {

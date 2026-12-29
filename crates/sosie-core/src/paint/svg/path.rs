@@ -110,11 +110,11 @@ impl<'a> Scanner<'a> {
         Some(value)
     }
 
-    fn list(&mut self, end: Option<u8>) -> Option<Vec<f32>> {
+    fn bracketed(&mut self) -> Option<Vec<f32>> {
         let mut out = Vec::new();
         loop {
             out.push(self.value()?);
-            if !self.separator() && self.s.get(self.at).copied() == end {
+            if !self.separator() && self.s.get(self.at) == Some(&b')') {
                 return Some(out);
             }
         }
@@ -407,8 +407,15 @@ pub(super) fn points(list: &str) -> Vec<f32> {
     std::iter::from_fn(|| sc.number()).collect()
 }
 
-pub(super) fn list(list: &str) -> Option<Vec<f32>> {
-    Scanner::of(list).list(None)
+pub(super) fn four(list: &str) -> Option<[f32; 4]> {
+    let mut sc = Scanner::of(list);
+    let mut comma = false;
+    let mut four = [0.0; 4];
+    for value in &mut four {
+        *value = sc.value()?;
+        comma = sc.separator();
+    }
+    (!comma && sc.at == list.len()).then_some(four)
 }
 
 pub(super) fn functions(
@@ -426,7 +433,7 @@ pub(super) fn functions(
         if !sc.taken(b'(') {
             return None;
         }
-        read(&rest[..end], &sc.list(Some(b')'))?)?;
+        read(&rest[..end], &sc.bracketed()?)?;
         sc.taken(b')');
         comma = sc.separator();
     }

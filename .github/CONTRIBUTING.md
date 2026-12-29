@@ -109,7 +109,7 @@ The README may show images in `docs/readme`, which a line of `examples/commands.
 
 ## Changelog fragments
 
-[`docs/CHANGELOG.md`](../docs/CHANGELOG.md) describes the `sosie` CLI and library. A pull request adds its entry as a fragment, and the version bump folds the fragments into a section.
+[`docs/CHANGELOG.md`](../docs/CHANGELOG.md) describes the `sosie` CLI and library. A pull request adds its entry as a fragment, and the release pull request folds the fragments into a section.
 
 1. A pull request whose title has the type `feat`, `fix` or `perf`, or a `!` before the colon, adds `changelog.d/<PR number>.<type>.md`. The type is `breaking` for a `!` title and the title's type otherwise. A title with the scope `site`, `ci` or `deps` needs no fragment.
 2. The file holds one line of at most 90 characters, ending in a newline, that says what changes for a user. The fold adds the PR link and the author. At 90 characters an entry and its link fit one line of the GitHub release page at desktop width, so details go in the PR description.
@@ -125,26 +125,32 @@ Its tests also hold every bullet in `docs/CHANGELOG.md` to 90 characters, withou
 
 - A pull request that changes the workflow, `tools/release/`, `examples/`, `Cargo.toml`, `Cargo.lock` or `docs/CHANGELOG.md` starts a validation run.
 - A manual dispatch on `main` starts a dry run. It requires a green `ci` run on that commit and keeps the archives and `SHA256SUMS` as workflow artifacts for 7 days.
-- A pushed tag `v<version>` on a commit of `main` starts the release. `<version>` must equal the workspace version in `Cargo.toml`.
+- A push to `main` that changes `docs/CHANGELOG.md`, such as a merged release pull request, starts the release of the workspace version in `Cargo.toml`. The run ends without a build when that version already has a published GitHub Release.
 
-Every run builds and packs each target, unpacks each archive on its own runner, checks the binary's file format and architecture, and requires the hashes of `examples/expected.json`. It installs `sosie-cli` from the commit into an empty `CARGO_HOME`, checks `SHA256SUMS`, and plants five faults that the checks must catch. Only a tag runs `publish`, which attests each archive's build provenance and publishes the archives and `SHA256SUMS` as the latest GitHub Release.
+Every run builds and packs each target, unpacks each archive on its own runner, checks the binary's file format and architecture, and requires the hashes of `examples/expected.json`. It installs `sosie-cli` from the commit into an empty `CARGO_HOME`, checks `SHA256SUMS`, and plants five faults that the checks must catch. Only a push to `main` runs `publish`. It waits up to 60 minutes for a green `ci` run on the same commit, attests each archive's build provenance, creates the tag `v<version>` on that commit and publishes the archives and `SHA256SUMS` as the latest GitHub Release.
 
-A release starts with a bump pull request, `chore(release): Bump the version to <version>`. After the version in `Cargo.toml` changes, the maintainer folds the fragments:
+### Release pull request
 
-```sh
-node tools/release/changelog.mjs fold <version> --dry-run
-node tools/release/changelog.mjs fold <version>
-```
-
-The fold writes a section `## [<version>] - YYYY-MM-DD` with the groups Breaking changes, Added, Fixed and Performance, links each pull request and its author, and deletes the fragments. It refuses a version that differs from `Cargo.toml`, except with `--dry-run`, which prints the result and changes no file. The maintainer may add a `### Highlights` group at the top of the section by hand: at most three bullets of the form `- **Lead-in.** Sentence. ([#N](<PR URL>) by @<login>)`, each within 90 characters without the link. The `gate` job fails without the section, and a tag or a dry run fails while `changelog.d/` still holds a fragment. The GitHub Release shows the section as its notes, built by `tools/release/notes.sh`, which folds the Fixed group into a `<details>` block with its count when another group sits beside it.
-
-A maintainer pushes a tag only after a green dry run on the same commit:
+A release is one pull request, `chore(release): Release v<version>`. The maintainer approves the release by merging it, and the run creates the tag. Merges into `main` pause until the release is published. This command writes its changes:
 
 ```sh
-gh workflow run release.yml --ref main
-git tag v<version> <commit>
-git push origin v<version>
+RELEASE_DATE=<YYYY-MM-DD> tools/release/prepare.sh <version>
 ```
+
+The script needs `gh` with read access and Node.js, and no Rust build. It sets the version in `Cargo.toml` and in the workspace crates of `Cargo.lock`. Then `node tools/release/changelog.mjs fold <version>` writes a section `## [<version>] - YYYY-MM-DD` with the groups Breaking changes, Added, Fixed and Performance, links each pull request and its author, and deletes the fragments. Without `RELEASE_DATE` the section has today's date. `node tools/release/changelog.mjs fold <version> --dry-run` prints the changelog of the next release and changes no file.
+
+For highlights, a pull request adds `.github/release-highlights.md` to `main` before the release: one to three lines of the form `- **Lead-in.** Sentence. ([#N](<PR URL>) by @<login>)`, each within 90 characters without the link. The fold puts them as `### Highlights` at the top of the section and deletes the file.
+
+The GitHub Release shows the section as its notes, built by `tools/release/notes.sh`, which folds the Fixed group into a `<details>` block with its count when another group sits beside it.
+
+### Release that stopped
+
+The `gate` job stops a release before the build when the section is missing, when `changelog.d/` still holds a fragment, or when the tag `v<version>` is on another commit. The first two also stop a dry run.
+
+- A fragment merged just before the release pull request, or a real `ci` failure on the release commit: open `chore(release): Repair v<version>`. It holds the fix, puts the entry of the fix and each late entry with its link into the section of that version, and deletes their fragments. A late `breaking` entry also raises the version. The changed `docs/CHANGELOG.md` starts the release again from the merge.
+- A cancelled `ci` run on the release commit: rerun `ci`, then the failed `publish` job.
+- A tag that GitHub refuses with HTTP 403: `main` got a changed workflow file after the release commit, and the token of a run may not tag the older commit. Run `git push origin <commit>:refs/tags/v<version>` with a maintainer's login, then rerun the failed job.
+- A failure in `publish` after the tag exists: rerun the failed job or all jobs. The run continues with the tag and the draft on the same commit.
 
 ## Reporting
 

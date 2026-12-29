@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { bulletSentences, ChangelogError, check, fold, MAX_CHARS, parseName, readFragments } from "./changelog.mjs";
+import { bulletSentences, ChangelogError, check, fold, HIGHLIGHTS, MAX_CHARS, parseName, readFragments, readHighlights } from "./changelog.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, "changelog.mjs");
 const notes = join(here, "notes.sh");
+const prepare = join(here, "prepare.sh");
 const root = join(here, "..", "..");
 
 const CHANGELOG = `# Changelog
@@ -94,10 +95,13 @@ function checkout(files, cargoVersion = "0.4.0") {
 const runFold = (dir, ...args) =>
   spawnSync("node", [script, "fold", ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` } });
 
+const dirs = [];
+process.on("exit", () => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
 const fragmentsOf = (files) => Object.entries(files).map(([name, text]) => ({ ...parseName(name), name, text }));
 function dirOf(files) {
   const dir = checkout(files);
-  process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
+  dirs.push(dir);
   return dir;
 }
 
@@ -178,6 +182,73 @@ test("fold refuses a malformed fragment before it writes", () => {
   assert.equal(readFileSync(join(dir, "docs", "CHANGELOG.md"), "utf8"), CHANGELOG);
 });
 
+const CARGO = (version) => ({
+  "Cargo.toml": `[workspace]\nmembers = ["crates/sosie-core"]\n\n[workspace.package]\nversion = "${version}"\n`,
+  "Cargo.lock": `version = 4
+
+[[package]]
+name = "png"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "sosie-cli"
+version = "${version}"
+dependencies = [
+ "sosie-core",
+]
+
+[[package]]
+name = "sosie-core"
+version = "${version}"
+`,
+});
+const highlight = (lead, sentence, number) => `- **${lead}** ${sentence} ([#${number}](https://github.com/stickerdaniel/sosie/pull/${number}) by @stickerdaniel)`;
+
+function runPrepare(highlights) {
+  const dir = dirOf(FRAGMENTS);
+  for (const [name, text] of Object.entries(CARGO("0.4.0"))) writeFileSync(join(dir, name), text);
+  mkdirSync(join(dir, ".github"));
+  if (highlights) writeFileSync(join(dir, HIGHLIGHTS), `${highlights.join("\n")}\n`);
+  const env = { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, RELEASE_DATE: "2026-12-20" };
+  const result = spawnSync(prepare, ["0.5.0"], { cwd: dir, encoding: "utf8", env });
+  return { ...result, dir, read: (name) => readFileSync(join(dir, name), "utf8") };
+}
+
+test("prepare bumps the workspace crates and folds with the given date", () => {
+  const { status, stderr, dir, read } = runPrepare();
+  assert.equal(status, 0, stderr);
+  for (const [name, text] of Object.entries(CARGO("0.5.0"))) assert.equal(read(name), text);
+  assert.equal(read("docs/CHANGELOG.md"), FOLDED);
+  assert.deepEqual(readdirSync(join(dir, "changelog.d")), ["README.md"]);
+});
+
+test("prepare puts the highlights on top of the new section and deletes their file", () => {
+  const bullets = [highlight("Task lists.", "`sosie render` draws them.", 90), highlight("Titles.", "Charts have one.", 81)];
+  const { status, stderr, dir, read } = runPrepare(bullets);
+  assert.equal(status, 0, stderr);
+  assert.equal(read("docs/CHANGELOG.md"), FOLDED.replace("### Breaking changes", `### Highlights\n\n${bullets.join("\n")}\n\n### Breaking changes`));
+  assert.equal(existsSync(join(dir, HIGHLIGHTS)), false);
+});
+
+test("prepare refuses highlights that do not fit the release page", () => {
+  const fits = highlight("Task lists.", "x".repeat(MAX_CHARS - "**Task lists.** ".length), 90);
+  assert.equal(runPrepare([fits, fits, fits]).status, 0);
+  const cases = [
+    [[fits, fits, fits, fits], /4 lines, write one to 3 bullets/],
+    [[fits.replace(" ([#90]", "x ([#90]")], /91 characters/],
+    [[""], /0 lines/],
+    [["- Task lists."], /write each bullet as/],
+    [[fits.replace(/ \(\[#90.*/, "")], /write each bullet as/],
+  ];
+  for (const [bullets, message] of cases) {
+    const { status, stderr, read } = runPrepare(bullets);
+    assert.equal(status, 1);
+    assert.match(stderr, message);
+    assert.equal(read("docs/CHANGELOG.md"), CHANGELOG);
+  }
+});
+
 const added = (name, text) => ({ path: `changelog.d/${name}`, status: "A", mode: "100644", text });
 
 test("check requires the PR's own fragment by title type", () => {
@@ -224,7 +295,7 @@ test("check refuses a title without a conventional type", () => {
 
 function repo() {
   const dir = mkdtempSync(join(tmpdir(), "sosie-changelog-git-"));
-  process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
+  dirs.push(dir);
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" }).trim();
   git("init", "-q", "-b", "main");
   mkdirSync(join(dir, "changelog.d"));
@@ -316,6 +387,7 @@ test("the CI check reads a symlinked fragment as a link, not as its target", () 
 test("every fragment in the repository passes the fragment rules", () => {
   assert.ok(existsSync(join(root, "changelog.d", "README.md")));
   readFragments(root);
+  readHighlights(root);
 });
 
 test("a bullet counts its sentence without the PR links and the author", () => {

@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 export const DIR = "changelog.d";
+export const HIGHLIGHTS = ".github/release-highlights.md";
+export const MAX_HIGHLIGHTS = 3;
 export const REPO = "stickerdaniel/sosie";
 export const MAX_CHARS = 90;
 export const EXEMPT_SCOPES = ["site", "ci", "deps"];
@@ -83,7 +85,7 @@ const newer = (a, b) => {
   return i >= 0 && x[i] > y[i];
 };
 
-export function fold({ changelog, fragments, version, date, authors }) {
+export function fold({ changelog, fragments, highlights = [], version, date, authors }) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new ChangelogError(`${version} is not a version x.y.z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ChangelogError(`${date} is not a date YYYY-MM-DD`);
   if (!fragments.length) throw new ChangelogError(`${DIR} holds no fragment, so ${version} has no entry`);
@@ -95,6 +97,7 @@ export function fold({ changelog, fragments, version, date, authors }) {
   if (!newer(version, previous)) throw new ChangelogError(`${version} is not newer than ${previous}, the latest section`);
 
   const lines = [`## [${version}] - ${date}`, ""];
+  if (highlights.length) lines.push("### Highlights", "", ...highlights, "");
   for (const type of TYPES) {
     const entries = fragments.filter((fragment) => fragment.type === type).sort((a, b) => a.number - b.number);
     if (!entries.length) continue;
@@ -126,6 +129,21 @@ export function readFragments(root) {
   });
 }
 
+export function readHighlights(root) {
+  const path = join(root, HIGHLIGHTS);
+  if (!existsSync(path)) return [];
+  const rows = readFileSync(path, "utf8").split("\n").filter((row) => row.trim());
+  if (!rows.length || rows.length > MAX_HIGHLIGHTS) throw new ChangelogError(`${HIGHLIGHTS}: ${rows.length} lines, write one to ${MAX_HIGHLIGHTS} bullets`);
+  for (const row of rows) {
+    if (!/^- \*\*[^*]+\.\*\* \S/.test(row) || !CREDIT.test(row)) {
+      throw new ChangelogError(`${HIGHLIGHTS}: write each bullet as - **Lead-in.** Sentence. ([#N](https://github.com/${REPO}/pull/N) by @login)`);
+    }
+    const length = [...bulletSentences(row)[0]].length;
+    if (length > MAX_CHARS) throw new ChangelogError(`${HIGHLIGHTS}: ${length} characters without the PR link, the limit is ${MAX_CHARS}: ${row}`);
+  }
+  return rows;
+}
+
 const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: "utf8", maxBuffer: 1 << 26 });
 
 function lookupAuthors(numbers) {
@@ -149,10 +167,12 @@ export function foldCommand(root, args) {
     throw new ChangelogError(`Cargo.toml holds version ${workspace}; bump it to ${version} first, or pass --dry-run`);
   }
   const fragments = readFragments(root);
+  const highlights = readHighlights(root);
   const path = join(root, "docs", "CHANGELOG.md");
   const folded = fold({
     changelog: readFileSync(path, "utf8"),
     fragments,
+    highlights,
     version,
     date,
     authors: lookupAuthors(fragments.map((fragment) => fragment.number)),
@@ -160,6 +180,7 @@ export function foldCommand(root, args) {
   if (dryRun) return process.stdout.write(folded);
   writeFileSync(path, folded);
   for (const { name } of fragments) rmSync(join(root, DIR, name));
+  rmSync(join(root, HIGHLIGHTS), { force: true });
   console.log(`folded ${fragments.length} fragments into ## [${version}] - ${date}`);
 }
 

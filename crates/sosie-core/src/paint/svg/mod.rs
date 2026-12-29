@@ -13,6 +13,7 @@ mod pen;
 mod picture;
 mod selector;
 mod style;
+mod tangent;
 mod text;
 mod timed;
 mod track;

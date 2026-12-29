@@ -349,6 +349,21 @@ laodict.dict, khmerdict.dict and burmesedict.dict unchanged. ICU code and
 data are under the Unicode License V3; assets/chromium/icu/LICENSE carries
 it and the terms of the Lao and Burmese word lists.
 
+glibc
+
+paint/svg/tangent.rs is a port of __kernel_tanf in
+sysdeps/ieee754/flt-32/k_tanf.c of glibc 2.39,
+https://sourceware.org/git/glibc.git, for angles up to 60 degrees, with the
+first step of __ieee754_rem_pio2f in fdlibm. Both are distributed under this
+license:
+
+  Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+  Developed at SunPro, a Sun Microsystems, Inc. business.
+  Permission to use, copy, modify, and distribute this
+  software is freely granted, provided that this notice
+  is preserved.
+
 Reaction images
 
 assets/github/reactions holds the eight images github.com draws for its

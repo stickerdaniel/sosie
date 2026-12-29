@@ -21,4 +21,6 @@
 <g transform="translate(64 192)"><path d="M22.9 34.1a17.9 17.9 0 0 1 35.8 0z" fill="#1a7f37" transform="rotate(33 30 30)"/></g>
 <g transform="translate(128 192)"><path d="M16.7 26.3a17.7 17.7 0 0 1 35.4 0z" fill="#8250df"/></g>
 <g transform="translate(192 192)"><path d="M16.7 26.3a17.7 17.7 0 0 1 35.4 0z" fill="#cf222e" transform="rotate(33 30 30)"/></g>
+<g transform="translate(256 192)"><path d="M13.0 37.8A19.0 16.602 17.23 0 1 54.53 27.0z" fill="#8250df"/></g>
+<g transform="translate(320 192)"><path d="M11.0 20.11A23.6 8.8 45 0 1 40.0 19.608z" fill="#8250df"/></g>
 </svg>

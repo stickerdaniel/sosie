@@ -1,4 +1,5 @@
 use super::outline::{times, Outline, Piece, NEAR};
+use super::tangent::tangent;
 use std::f32::consts::PI;
 use tiny_skia::{Point, Transform};
 
@@ -321,7 +322,7 @@ fn arc(
     }
     let parts = (whole / (2.0 * PI / 3.0)).abs().ceil();
     let step = whole / parts;
-    let tangent = libm::tan(f64::from(0.5 * step)) as f32;
+    let tangent = tangent(0.5 * step);
     if !tangent.is_finite() {
         return;
     }

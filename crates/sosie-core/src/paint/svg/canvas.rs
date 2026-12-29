@@ -33,9 +33,15 @@ pub(super) struct Budget {
     pub work: u64,
     pub bytes: u64,
     pub nodes: u64,
+    pub looks: (u64, u64),
 }
 
 impl Budget {
+    pub fn look(&mut self) {
+        let own = (self.work, self.nodes);
+        (self.work, self.nodes) = std::mem::replace(&mut self.looks, own);
+    }
+
     pub fn visit(&mut self) -> Result<(), ImageError> {
         self.nodes = self
             .nodes
@@ -306,6 +312,41 @@ impl Region {
         }
     }
 
+    pub fn sharp_window<'a>(
+        &self,
+        frame: Rect,
+        ctm: Transform,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
+        let whole = self.moved(-self.left, -self.top);
+        let path = rect_path(frame).transform(ctm);
+        if let Some(sides) = path.as_ref().and_then(|path| glyph::upright_rect(path)) {
+            let [left, top, right, bottom] = sides.map(|v| (v + 0.5).floor() as i64);
+            let region = Region::within(left, top, right, bottom).shared(&whole);
+            budget.spend(region.area())?;
+            budget.check_bytes(region.area())?;
+            return Clip::hold(region, vec![255; region.area() as usize], budget);
+        }
+        let mut sides = Vec::new();
+        if let Some(path) = &path {
+            curve::parts(path, whole.sides(), false, |part| {
+                if let curve::Part::Line([a, b]) = part {
+                    sides.extend(Side::new(a, b));
+                }
+            });
+        }
+        budget.spend(whole.area())?;
+        budget.check_bytes(whole.area())?;
+        let mut alpha = vec![0; whole.area() as usize];
+        for (y, row) in whole.rows().zip(alpha.chunks_exact_mut(self.w as usize)) {
+            let ends = sides.iter().filter_map(|side| side.at(y));
+            let ends = ends.map(|x| x.clamp(0, i64::from(self.w)) as usize);
+            let (left, right) = ends.fold((row.len(), 0), |(l, r), x| (l.min(x), r.max(x)));
+            row[left.min(right)..right].fill(255);
+        }
+        Clip::hold(whole, alpha, budget)
+    }
+
     pub fn joined(&self, other: &Region) -> Region {
         if self.area() == 0 {
             return *other;
@@ -398,41 +439,6 @@ impl Canvas {
         budget.check_bytes(region.area())?;
         let alpha = vec![255; region.area() as usize];
         Clip::hold(region, alpha, budget)?.within(outer, budget)
-    }
-
-    pub fn sharp_window<'a>(
-        &self,
-        frame: Rect,
-        ctm: Transform,
-        budget: &mut Budget,
-    ) -> Result<Clip<'a>, ImageError> {
-        let whole = self.whole();
-        let path = rect_path(frame).transform(ctm);
-        if let Some(sides) = path.as_ref().and_then(|path| glyph::upright_rect(path)) {
-            let [left, top, right, bottom] = sides.map(|v| (v + 0.5).floor() as i64);
-            let region = Region::within(left, top, right, bottom).shared(&whole);
-            budget.spend(region.area())?;
-            budget.check_bytes(region.area())?;
-            return Clip::hold(region, vec![255; region.area() as usize], budget);
-        }
-        let mut sides = Vec::new();
-        if let Some(path) = &path {
-            curve::parts(path, whole.sides(), false, |part| {
-                if let curve::Part::Line([a, b]) = part {
-                    sides.extend(Side::new(a, b));
-                }
-            });
-        }
-        budget.spend(whole.area())?;
-        budget.check_bytes(whole.area())?;
-        let mut alpha = vec![0; whole.area() as usize];
-        for (y, row) in whole.rows().zip(alpha.chunks_exact_mut(self.w as usize)) {
-            let ends = sides.iter().filter_map(|side| side.at(y));
-            let ends = ends.map(|x| x.clamp(0, i64::from(self.w)) as usize);
-            let (left, right) = ends.fold((row.len(), 0), |(l, r), x| (l.min(x), r.max(x)));
-            row[left.min(right)..right].fill(255);
-        }
-        Clip::hold(whole, alpha, budget)
     }
 
     pub fn joined_window<'a>(

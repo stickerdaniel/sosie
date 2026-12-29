@@ -658,7 +658,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `round_shapes_in_an_svg_are_those_of_chromium` compares `rounds.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 1 level.
   `half_circles_in_an_svg_are_those_of_chromium` compares `halves.svg` the same way: every pixel is within 1 level.
   A round shape and an arc of a path are made of conics, each cut into quadratic curves within 1/4 device px.
-  An arc has the points of Skia's `SkPath::arcTo` in 32-bit floats, with the `tanf` of glibc 2.39, the version of the reference image, and the matrix of a `transform` is a product in 64-bit floats, rounded once.
+  An arc has the points of Skia's `SkPath::arcTo` in 32-bit floats, with the `sinf`, `cosf` and `tanf` of glibc 2.39, the version of the reference image, and the matrix of a `transform` is a product in 64-bit floats, rounded once.
   The translates and scales before the first rotation, skew or `matrix()` of a list are a product in 32-bit floats, as in Blink's `gfx::Transform`, with `transform-origin` as the first translate.
   A list with only translates has no `transform-origin`.
   The mirrored control point of `S` and `T` is `c + (c - l)` in 32-bit floats, as in Blink's `SVGPathBuilder`.

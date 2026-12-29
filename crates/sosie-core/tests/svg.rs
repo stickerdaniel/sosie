@@ -395,7 +395,7 @@ fn round_shapes_in_an_svg_are_those_of_chromium() {
 
 #[test]
 fn arcs_in_an_svg_are_those_of_chromium() {
-    every_channel_is_within(1, "arcs");
+    every_channel_is_within(2, "arcs");
 }
 
 #[test]

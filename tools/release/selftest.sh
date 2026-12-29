@@ -104,7 +104,8 @@ case "$1 $2" in
       published) echo '{"isDraft":false,"assets":[]}' ;;
       error) echo "HTTP 502" >&2; exit 1 ;;
     esac ;;
-  "release upload") [ -z "${STUB_FAIL_UPLOAD:-}" ] || { echo "upload failed" >&2; exit 1; } ;;
+  "api repos/{owner}/{repo}/git/refs") [ "${STUB_FAIL:-}" != tag ] || { echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit 1; } ;;
+  "release upload") [ "${STUB_FAIL:-}" != upload ] || { echo "upload failed" >&2; exit 1; } ;;
 esac
 STUB
 chmod +x "$work/stub/gh"
@@ -126,11 +127,11 @@ notes_match() {
   esac
 }
 publish_case() {
-  local label=$1 state=$2 tagged=$3 want_status=$4 want_calls=$5 fail_upload=${6:-}
+  local label=$1 state=$2 tagged=$3 want_status=$4 want_calls=$5 failing=${6:-}
   : > "$work/calls.log"
   rm -f "$work/notes.md"
   local status=0
-  PATH="$work/stub:$PATH" STUB_LOG="$work/calls.log" STUB_NOTES="$work/notes.md" STUB_DIR="$work/set" STUB_STATE="$state" STUB_TAGGED="$tagged" STUB_FAIL_UPLOAD="$fail_upload" \
+  PATH="$work/stub:$PATH" STUB_LOG="$work/calls.log" STUB_NOTES="$work/notes.md" STUB_DIR="$work/set" STUB_STATE="$state" STUB_TAGGED="$tagged" STUB_FAIL="$failing" \
     "$release_dir/publish.sh" "$version" "$work/set" "$commit" > "$work/out.log" 2>&1 || status=$?
   local calls
   calls="$(cat "$work/calls.log")"
@@ -169,7 +170,11 @@ $view"
 publish_case "failing upload" none "$commit" fail "$lookup
 $view
 $create
-$upload" 1
+$upload" upload
+publish_case "refused tag" none none fail "$lookup
+$view
+$tag_create" tag
+grep -q "git push origin $commit:refs/tags/$tag" "$work/out.log" || { echo "FAIL publish: the refused tag names no repair"; failures=$((failures + 1)); }
 
 [ "$failures" -eq 0 ] || fail "$failures selftest cases failed"
 echo "selftest ok"

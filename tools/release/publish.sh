@@ -19,7 +19,8 @@ view="$(release_view "$tag")"
 notes="$(mktemp)"
 trap 'rm -f "$notes"' EXIT
 "$release_dir/notes.sh" "$version" > "$notes"
-[ -n "$tagged" ] || gh api "repos/{owner}/{repo}/git/refs" -f "ref=refs/tags/$tag" -f "sha=$commit" --silent
+[ -n "$tagged" ] || gh api "repos/{owner}/{repo}/git/refs" -f "ref=refs/tags/$tag" -f "sha=$commit" --silent ||
+  fail "GitHub refused tag $tag. If main has a newer workflow file, a maintainer runs git push origin $commit:refs/tags/$tag and reruns this job"
 if [ -n "$view" ]; then
   while IFS= read -r asset; do
     [ -z "$asset" ] || gh release delete-asset "$tag" "$asset" --yes

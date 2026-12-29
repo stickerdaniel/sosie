@@ -131,7 +131,7 @@ Every run builds and packs each target, unpacks each archive on its own runner, 
 
 ### Release pull request
 
-A release is one pull request, `chore(release): Release v<version>`. The maintainer approves the release by merging it, and nobody pushes a tag by hand. This command writes its changes:
+A release is one pull request, `chore(release): Release v<version>`. The maintainer approves the release by merging it, and the run creates the tag. Merges into `main` pause until the release is published. This command writes its changes:
 
 ```sh
 RELEASE_DATE=<YYYY-MM-DD> tools/release/prepare.sh <version>
@@ -149,6 +149,7 @@ The `gate` job stops a release before the build when the section is missing, whe
 
 - A fragment merged just before the release pull request, or a real `ci` failure on the release commit: open `chore(release): Repair v<version>`. It holds the fix, puts the entry of the fix and each late entry with its link into the section of that version, and deletes their fragments. A late `breaking` entry also raises the version. The changed `docs/CHANGELOG.md` starts the release again from the merge.
 - A cancelled `ci` run on the release commit: rerun `ci`, then the failed `publish` job.
+- A tag that GitHub refuses with HTTP 403: `main` got a changed workflow file after the release commit, and the token of a run may not tag the older commit. Run `git push origin <commit>:refs/tags/v<version>` with a maintainer's login, then rerun the failed job.
 - A failure in `publish` after the tag exists: rerun the failed job or all jobs. The run continues with the tag and the draft on the same commit.
 
 ## Reporting

@@ -748,6 +748,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A nested SVG fills the frame of its `image`: with a `viewBox` by its own `preserveAspectRatio`, without one stretched on each side that has a size and at its own scale on the others, or on both when a size is 0.
   `preserveAspectRatio="none"` on the `image` stretches its natural size.
   An outer SVG without a `viewBox` follows the same rule in the box of its `img`.
+  An `svg` whose `viewBox` has a width or height from 0 to 8 × 2⁻²³ draws nothing except the color behind the outer `svg`, as in Chromium 141, and a `pattern` with such a `viewBox` gives way to the fallback color.
+  A `viewBox` with a negative side counts as missing.
   Trigonometry goes through `libm`, and tiny-skia's path code builds with `no-std-float`, so the Determinism set holds an SVG render.
   `svg_images_draw_like_chromium` renders 22 SVGs of `tests/fixtures/svg` in a Markdown body at dpr 1 and 2 in light and dark and compares each box with Chromium's capture in `tests/fixtures/svg/chromium`, taken by `tools/oracle/capture-svg-images.sh`: each of the 88 captures has a mean absolute RGB difference of at most 0.6 levels.
   At most 0.3 % of its pixels differ by more than 32 levels in any channel.

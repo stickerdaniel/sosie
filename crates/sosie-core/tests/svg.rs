@@ -679,6 +679,50 @@ fn the_color_behind_the_outer_svg_fills_its_image_as_in_chromium() {
 }
 
 #[test]
+fn an_svg_with_an_empty_view_box_draws_nothing_as_in_chromium() {
+    let fonts = Fonts::new();
+    let red = r#"<path d="M0 0h9v9H0z" fill="red"/>"#;
+    let size = r#"width="30" height="20""#;
+    for (view, drawn) in [
+        ("0 0 9 9", true),
+        ("0 0 0 9", false),
+        ("0 0 9 0", false),
+        ("0 0 -0 9", false),
+        ("0 0 1e-60 9", false),
+        ("0 0 9e-7 9", false),
+        ("0 0 1e-6 1e-6", true),
+        ("0 0 -9 9", true),
+        ("0 0 0 9 9", true),
+    ] {
+        let own = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" {size} viewBox="{view}">{red}</svg>"#
+        );
+        let data = BASE64.encode(&own);
+        for (outer, body) in [
+            (format!(r#"viewBox="{view}""#), red.to_string()),
+            (String::new(), own),
+            (
+                String::new(),
+                format!(r#"<image {size} href="data:image/svg+xml;base64,{data}"/>"#),
+            ),
+            (
+                String::new(),
+                format!(
+                    r##"<pattern id="p" {size} patternUnits="userSpaceOnUse" viewBox="{view}">{red}</pattern><path d="M0 0h30v20H0z" fill="url(#p) lime"/>"##
+                ),
+            ),
+        ] {
+            let svg = format!(r#"<svg {size} style="background:lime" {outer}>{body}</svg>"#);
+            let (_, _, pixels) = image(&fonts, svg.as_bytes()).unwrap();
+            let pixels = pixels.as_chunks::<4>().0;
+            let found = pixels.contains(&[255, 0, 0, 255]);
+            let blank = pixels.iter().all(|p| *p == [0, 255, 0, 255]);
+            assert_eq!((found, blank), (drawn, !drawn), "{svg}");
+        }
+    }
+}
+
+#[test]
 fn long_styles_on_many_elements_take_no_longer_to_check() {
     let fonts = Fonts::new();
     let long = "a ".repeat(500_000);

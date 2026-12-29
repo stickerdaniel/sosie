@@ -94,7 +94,9 @@ for arg in "$@"; do
 done
 echo "$line" >> "$STUB_LOG"
 case "$1 $2" in
-  "api repos/{owner}/{repo}/commits/"*) echo "$STUB_TAGGED" ;;
+  "api repos/{owner}/{repo}/commits/"*)
+    [ "$STUB_TAGGED" != none ] || { echo "gh: No commit found for SHA: ${2##*/} (HTTP 422)" >&2; exit 1; }
+    echo "$STUB_TAGGED" ;;
   "release view")
     case "$STUB_STATE" in
       none) echo "release not found" >&2; exit 1 ;;
@@ -110,6 +112,7 @@ chmod +x "$work/stub/gh"
 tag="v$version"
 lookup="gh api repos/{owner}/{repo}/commits/$tag --jq .sha"
 view="gh release view $tag --json isDraft,assets"
+tag_create="gh api repos/{owner}/{repo}/git/refs -f ref=refs/tags/$tag -f sha=$commit --silent"
 create="gh release create $tag --draft --verify-tag --title $tag --notes-file NOTES"
 upload="gh release upload $tag SHA256SUMS $(archive_names "$version" | tr '\n' ' ' | sed 's/ $//')"
 edit="gh release edit $tag --draft=false --latest --notes-file NOTES"
@@ -142,7 +145,13 @@ publish_case() {
   failures=$((failures + 1))
 }
 other=fedcba9876543210fedcba9876543210fedcba98
-publish_case "no release" none "$commit" 0 "$lookup
+publish_case "no tag and no release" none none 0 "$lookup
+$view
+$tag_create
+$create
+$upload
+$edit"
+publish_case "tag at the same commit without a release" none "$commit" 0 "$lookup
 $view
 $create
 $upload

@@ -2,7 +2,8 @@ name: release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [docs/CHANGELOG.md]
   workflow_dispatch:
   pull_request:
     paths:
@@ -32,6 +33,7 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
       targets: ${{ steps.meta.outputs.targets }}
+      published: ${{ steps.release.outputs.published }}
       commit: ${{ steps.meta.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -55,15 +57,25 @@ jobs:
         run: |
           tools/release/notes.test.sh
           tools/release/notes.sh "$VERSION"
-      - name: Tag, ancestry and ci
-        if: github.event_name != 'pull_request'
+      - name: Gate and ci wait tests
+        run: node --test tools/release/gate.test.mjs
+      - id: release
+        name: Published release and tag
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: tools/release/gate.sh "$VERSION" "$COMMIT" >> "$GITHUB_OUTPUT"
+      - name: Fragments, ancestry and ci
+        if: github.event_name != 'pull_request' && steps.release.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           COMMIT: ${{ github.sha }}
-          VERSION: ${{ steps.meta.outputs.version }}
-          REPO: ${{ github.repository }}
         run: |
           if [ "$EVENT" = workflow_dispatch ] && [ "$REF" != refs/heads/main ]; then
             echo "a dry run runs on main, not on $REF" >&2
@@ -78,20 +90,13 @@ jobs:
             echo "$COMMIT is not on main" >&2
             exit 1
           fi
-          if [ "$EVENT" = push ] && [ "$REF" != "refs/tags/v$VERSION" ]; then
-            echo "tag ${REF#refs/tags/} differs from v$VERSION, the workspace version" >&2
-            exit 1
+          if [ "$EVENT" = workflow_dispatch ]; then
+            tools/release/wait-ci.sh "$COMMIT" 0
           fi
-          ci="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&per_page=1" \
-            --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"')"
-          echo "ci on $COMMIT: $ci"
-          case "$ci" in
-            "completed success "*) ;;
-            *) echo "ci on $COMMIT is not green" >&2; exit 1 ;;
-          esac
 
   build:
     needs: gate
+    if: needs.gate.outputs.published != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -153,6 +158,7 @@ jobs:
 
   install:
     needs: gate
+    if: needs.gate.outputs.published != 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -219,10 +225,11 @@ jobs:
         run: tools/release/selftest.sh "dist/sosie-$VERSION-linux-x64.tar.gz" "$VERSION"
 
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [gate, build, verify, install, manifest, selftest]
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -230,6 +237,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Wait for a green ci run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: tools/release/wait-ci.sh "$COMMIT" 60
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release

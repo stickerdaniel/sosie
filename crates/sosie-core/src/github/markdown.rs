@@ -4067,7 +4067,7 @@ impl<'a> Engine<'a> {
                     c.color = self.pal.accent;
                 }
                 if self.tree.has_class(id, "user-mention") {
-                    c.color = ctx.color;
+                    c.color = self.pal.fg;
                     c.weight = rules::MENTION_WEIGHT;
                     c.ws = WhiteSpace::NoWrap;
                 }

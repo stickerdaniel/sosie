@@ -4387,6 +4387,28 @@ fn a_task_draws_the_blocks_after_its_permalink() {
 }
 
 #[test]
+fn a_permalink_snippet_keeps_its_space_at_the_start_of_a_quote() {
+    let fonts = all_fonts();
+    let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");
+    let task = &fixture.tasks[0].body_html;
+    let snippet = &task[task.find("<div class=\"Box ").unwrap()..task.rfind("</li>").unwrap()];
+    let quoted = |inner: &str| format!("<blockquote>\n{inner}\n</blockquote>");
+    let listed = |inner: &str| format!("<ul dir=\"auto\">\n<li>\n{inner}\n</li>\n</ul>");
+    for (body, chromium) in [
+        (snippet.to_string(), 0.0),
+        (quoted(snippet), 8.0),
+        (quoted(&quoted(snippet)), 8.0),
+        (quoted(&listed(snippet)), 8.0),
+        (listed(&quoted(snippet)), 8.0),
+    ] {
+        let out = render_markdown(&fonts, &body, &Options::new(324.0, Theme::Light)).unwrap();
+        let mut blocks = out.geometry.blocks.iter();
+        let found = blocks.find(|b| b.tag == "div.Box").unwrap();
+        assert_eq!(found.rect.y, chromium, "{body}");
+    }
+}
+
+#[test]
 fn a_permalink_snippet_paints_nothing_right_of_its_code_column() {
     let fonts = all_fonts();
     let fixture: Permalinks = json("tests/fixtures/github/permalink-snippet.json");

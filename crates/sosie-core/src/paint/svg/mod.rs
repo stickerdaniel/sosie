@@ -1,3 +1,4 @@
+mod bounds;
 mod canvas;
 mod color;
 mod draw;

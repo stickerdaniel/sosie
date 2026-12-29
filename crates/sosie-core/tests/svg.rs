@@ -3029,6 +3029,8 @@ fn an_inner_svg_with_a_side_of_zero_keeps_its_own_scale() {
     };
     let own = draw("");
     assert!(draw("width='20' height='25'") != own);
+    let lone = "width='20' preserveAspectRatio='none'";
+    assert!(draw(lone) == draw("width='20'") && draw(lone) != own);
     for root in [
         "width='0' height='25'",
         "width='20' height='0'",
@@ -3050,6 +3052,21 @@ fn svg_intrinsic_sizes_match_chromium() {
             "viewBox=\"0 0 100 40\" preserveAspectRatio=\"none\"",
             "",
             (300.0, 150.0),
+        ),
+        (
+            "width=\"100\" preserveAspectRatio=\"none\"",
+            "",
+            (300.0, 150.0),
+        ),
+        (
+            "height=\"80\" viewBox=\"0 0 100 40\" preserveAspectRatio=\"none\"",
+            "",
+            (300.0, 150.0),
+        ),
+        (
+            "width=\"100\" height=\"80\" preserveAspectRatio=\"none\"",
+            "",
+            (100.0, 80.0),
         ),
         ("viewBox=\"0 0 100 40\"", "", (800.0, 320.0)),
         (

@@ -61,7 +61,7 @@ pub(crate) struct Svg {
     fonts: Vec<(String, Face)>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Intrinsic {
     pub width: Option<f32>,
     pub height: Option<f32>,
@@ -144,18 +144,24 @@ fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
     stated_view(tree, id).filter(|view| !is_empty(view))
 }
 
-fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
-    let size = |name: &str| {
+fn sides(tree: &Tree, root: NodeId) -> [Option<f32>; 2] {
+    ["width", "height"].map(|name| {
         tree.attr(root, name)
             .filter(|v| !v.trim().ends_with('%'))
             .and_then(|v| style::length(v, 16.0, 0.0))
             .filter(|v| *v >= 0.0)
-    };
-    let (width, height) = (size("width"), size("height"));
+    })
+}
+
+fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
+    let [width, height] = sides(tree, root);
     let stretched = tree
         .attr(root, "preserveAspectRatio")
         .and_then(|v| v.split_ascii_whitespace().next())
         == Some("none");
+    if stretched && (width.is_none() || height.is_none()) {
+        return Intrinsic::default();
+    }
     let ratio = match (width, height, view_box(tree, root)) {
         (Some(w), Some(h), _) if w > 0.0 && h > 0.0 => Some((f64::from(w), f64::from(h))),
         (_, _, Some(vb)) if !stretched => Some((f64::from(vb[2]), f64::from(vb[3]))),
@@ -543,7 +549,7 @@ impl Svg {
             let ratio = self.tree.attr(self.root, "preserveAspectRatio");
             return (view, ratio.unwrap_or(""));
         }
-        let Intrinsic { width, height, .. } = self.intrinsic();
+        let [width, height] = sides(&self.tree, self.root);
         let empty = width == Some(0.0) || height == Some(0.0);
         let side = |own: Option<f32>, frame| own.filter(|_| !empty).unwrap_or(frame);
         (

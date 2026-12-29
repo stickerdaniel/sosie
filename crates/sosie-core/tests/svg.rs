@@ -366,6 +366,11 @@ fn round_shapes_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn half_circles_in_an_svg_are_those_of_chromium() {
+    every_channel_is_within(1, "halves");
+}
+
+#[test]
 fn strokes_in_an_svg_are_those_of_chromium() {
     off_from_chromium("strokes", |name, _, _, off| {
         let most = off.iter().max().unwrap();

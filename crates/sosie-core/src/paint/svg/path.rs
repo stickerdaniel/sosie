@@ -321,7 +321,7 @@ fn arc(
     }
     let parts = (whole / (2.0 * PI / 3.0)).abs().ceil();
     let step = whole / parts;
-    let tangent = libm::tanf(0.5 * step);
+    let tangent = libm::tan(f64::from(0.5 * step)) as f32;
     if !tangent.is_finite() {
         return;
     }

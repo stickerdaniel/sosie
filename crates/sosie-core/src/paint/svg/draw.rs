@@ -5,7 +5,7 @@ use super::picture::Place;
 use super::style::{self, Paint, Style};
 use super::track::{self, Track};
 use super::transform::{Matrix, Space};
-use super::{path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
+use super::{layer, path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
@@ -20,7 +20,7 @@ const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
 const MAX_HREF_DEPTH: usize = 8;
 
-const UNRENDERED: [&str; 15] = [
+pub(super) const UNRENDERED: [&str; 15] = [
     "defs",
     "linearGradient",
     "radialGradient",
@@ -52,11 +52,11 @@ pub(super) struct Renderer<'a> {
     pub budget: &'a mut Budget,
     pub missing: &'a mut BTreeSet<&'static str>,
     depth: usize,
-    level: usize,
+    pub level: usize,
     tiled: bool,
-    uses: Vec<NodeId>,
+    pub uses: Vec<NodeId>,
     pub viewport: (f32, f32),
-    space: Transform,
+    pub space: Transform,
     pub outlines: HashMap<text::Key, Option<Rc<Path>>>,
     pub masks: text::Masks,
 }
@@ -106,7 +106,7 @@ fn bbox_transform(b: Rect) -> Transform {
     Transform::from_row(b.width(), 0.0, 0.0, b.height(), b.x(), b.y())
 }
 
-fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
+pub(super) fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
     match (a, b) {
         (Some(a), Some(b)) => Rect::from_ltrb(
             a.left().min(b.left()),
@@ -139,10 +139,6 @@ impl Shape<'_> {
 fn whole_units(r: Rect) -> Option<Rect> {
     let (left, top) = (r.left().floor(), r.top().floor());
     Rect::from_ltrb(left, top, r.right().ceil(), r.bottom().ceil())
-}
-
-fn in_layer(ctm: Transform, at: &Region) -> Transform {
-    ctm.post_translate(-at.left as f32, -at.top as f32)
 }
 
 pub(super) fn mapped(r: Rect, t: Transform) -> Option<Rect> {
@@ -305,7 +301,7 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn refers(&self, id: NodeId, prop: &str) -> bool {
+    pub fn refers(&self, id: NodeId, prop: &str) -> bool {
         self.svg
             .value(id, prop)
             .is_some_and(|v| match style::url(v) {
@@ -328,6 +324,12 @@ impl<'a> Renderer<'a> {
 
     fn template(&self, id: NodeId) -> Option<NodeId> {
         self.gradient(self.href(id)?)
+    }
+
+    pub fn refer(&self, id: NodeId, prop: &str, want: &str) -> Option<NodeId> {
+        let (key, _) = self.svg.value(id, prop).and_then(style::url)?;
+        let found = self.svg.ids.get(key).copied();
+        found.filter(|&found| self.svg.tree.name(found) == Some(want))
     }
 
     pub fn charge_paint(&mut self, paint: &Paint) -> Done {
@@ -354,7 +356,7 @@ impl<'a> Renderer<'a> {
         Ok(())
     }
 
-    fn enter(&mut self) -> Done {
+    pub fn enter(&mut self) -> Done {
         if self.level >= self.limits.max_nesting {
             return Err(ImageError::Limit(LimitError::SvgWork));
         }
@@ -449,14 +451,14 @@ impl<'a> Renderer<'a> {
                 self.level -= 1;
                 return Ok(());
             };
-            let content = ctm.pre_concat(inside).rounded();
+            let content = ctm.pre_concat(inside).settled();
             if let Some(frame) = Transform::from(inside)
                 .invert()
                 .and_then(|back| mapped(frame, back))
             {
-                window = Some(canvas.joined_window(frame, content, clip, self.budget)?);
+                window = Some(canvas.joined_window(frame, content.rounded(), clip, self.budget)?);
             }
-            ctm = content.into();
+            ctm = content;
             self.space = self.space.pre_concat(inside.into());
             self.viewport = viewport;
         }
@@ -535,12 +537,12 @@ impl<'a> Renderer<'a> {
         Ok((own, known))
     }
 
-    fn corner(&self, id: NodeId, size: f32) -> (f32, f32) {
+    pub fn corner(&self, id: NodeId, size: f32) -> (f32, f32) {
         let at = |name: &str, axis: u8| self.len(id, name, axis, size).unwrap_or(0.0);
         (at("x", 0), at("y", 1))
     }
 
-    fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Matrix, (f32, f32))> {
+    pub fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Matrix, (f32, f32))> {
         let at = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         let place = |name: &str, percent: f32| {
             let own = self.attr(id, name);
@@ -576,16 +578,10 @@ impl<'a> Renderer<'a> {
         if opacity <= 0.0 {
             return Ok(());
         }
-        let refer = |prop: &str, want: &str| {
-            svg.value(id, prop)
-                .and_then(style::url)
-                .and_then(|(key, _)| svg.ids.get(key).copied())
-                .filter(|&r| svg.tree.name(r) == Some(want))
-        };
         let (clip_ref, mask_ref, filter_ref) = (
-            refer("clip-path", "clipPath"),
-            refer("mask", "mask"),
-            refer("filter", "filter"),
+            self.refer(id, "clip-path", "clipPath"),
+            self.refer(id, "mask", "mask"),
+            self.refer(id, "filter", "filter"),
         );
         for used in [clip_ref, mask_ref, filter_ref].into_iter().flatten() {
             self.budget.spend(svg.weight(used))?;
@@ -627,7 +623,11 @@ impl<'a> Renderer<'a> {
             (style, opacity)
         };
         if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() {
-            let space = if own.is_some() { ctm.into() } else { space };
+            let space = if own.is_some() {
+                space.settled()
+            } else {
+                space
+            };
             self.content(id, tag, style, space, canvas, clip)?;
             if let Some(own) = own {
                 self.budget.free(own);
@@ -637,22 +637,34 @@ impl<'a> Renderer<'a> {
         let region = mask_ref.and_then(|m| self.user_region(m, "maskUnits", bbox, style.size));
         let whole = canvas.whole();
         let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
+        let extent = match filter {
+            None => self.extent(id, tag, style),
+            Some(_) => None,
+        };
+        let shown = match extent.filter(|extent| mask_ref.is_some() || !extent.folds()) {
+            Some(extent) => {
+                let area = extent.joined(region.and_then(layer::enclosing));
+                area.map_or(Region::default(), |area| layer::pixels(area, ctm))
+                    .shared(&shown)
+            }
+            None => shown,
+        };
         let at = filter.as_ref().map_or(shown, |f| f.source(shown, whole));
         let masked_away = mask_ref.is_some() && region.is_none();
         if masked_away || shown.area() == 0 || at.area() == 0 {
             let nothing = Clip::hold(Region::default(), Vec::new(), self.budget)?;
-            self.content(id, tag, style, ctm.into(), canvas, Some(&nothing))?;
+            self.content(id, tag, style, space.settled(), canvas, Some(&nothing))?;
         } else {
             self.budget.spend(at.area())?;
             let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
-            let inside = in_layer(ctm, &at).into();
+            let inside = space.settled().within(&at);
             self.content(id, tag, style, inside, &mut layer, None)?;
             let at = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
                 None => at,
             };
             if let Some((m, region)) = mask_ref.zip(region) {
-                let alpha = self.mask(m, region, ctm, bbox, &shown)?;
+                let alpha = self.mask(m, region, space.settled(), bbox, &shown)?;
                 layer.multiply(&alpha, &at);
                 self.budget.free(alpha);
             }
@@ -692,12 +704,9 @@ impl<'a> Renderer<'a> {
                 None => Ok(()),
             },
             "use" => {
-                let Some(target) = self.href(id) else {
+                let Some(target) = self.used(id) else {
                     return Ok(());
                 };
-                if self.uses.len() >= MAX_USE_DEPTH || self.uses.contains(&target) {
-                    return Ok(());
-                }
                 if svg.tree.name(target) == Some("symbol") {
                     self.missing.insert("symbol");
                 }
@@ -715,7 +724,7 @@ impl<'a> Renderer<'a> {
             }
             "text" => self.text(id, style, ctm, canvas, clip),
             "foreignObject" => self.foreign(id, style, ctm, canvas, clip),
-            "image" => self.image(id, style, ctm, canvas, clip),
+            "image" => self.image(id, style, space, canvas, clip),
             _ => {
                 let Some(line) = self.geometry(id, tag, style, false) else {
                     return Ok(());
@@ -736,7 +745,13 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn first(&self, id: NodeId) -> Option<NodeId> {
+    pub fn used(&self, id: NodeId) -> Option<NodeId> {
+        let target = self.href(id)?;
+        let fresh = self.uses.len() < MAX_USE_DEPTH && !self.uses.contains(&target);
+        fresh.then_some(target)
+    }
+
+    pub fn first(&self, id: NodeId) -> Option<NodeId> {
         let mut children = self.svg.tree.children(id).iter().copied();
         children.find(|&k| self.svg.tree.name(k).is_some())
     }
@@ -1013,8 +1028,8 @@ impl<'a> Renderer<'a> {
                 Some(k) => self.part(k, style)?,
                 None => None,
             },
-            "use" => match self.href(id) {
-                Some(r) if self.uses.len() < MAX_USE_DEPTH && !self.uses.contains(&r) => {
+            "use" => match self.used(id) {
+                Some(r) => {
                     let (x, y) = self.corner(id, style.size);
                     self.uses.push(r);
                     let b = self.part(r, style)?;
@@ -1447,29 +1462,34 @@ impl<'a> Renderer<'a> {
         &mut self,
         id: NodeId,
         region: Rect,
-        ctm: Transform,
+        space: Space,
         bbox: Option<Rect>,
         shown: &Region,
     ) -> Result<Clip<'static>, ImageError> {
-        let Some(space) = self.units_space(id, "maskContentUnits", ctm, bbox) else {
+        let unit = Transform::identity();
+        let Some(units) = self.units_space(id, "maskContentUnits", unit, bbox) else {
             return Clip::hold(Region::default(), Vec::new(), self.budget);
         };
-        self.budget.spend(shown.area())?;
-        let mut layer = Canvas::reserve(shown.w, shown.h, self.budget)?;
+        let outer = space.within(shown);
+        let window = shown.sharp_window(region, outer.rounded(), self.budget)?;
+        let at = window.region;
+        self.budget.spend(at.area())?;
+        let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
         let svg = self.svg;
         let base = Style::default().cascade(|p| svg.value(id, p));
-        let window = layer.sharp_window(region, in_layer(ctm, shown), self.budget)?;
-        let inside = Space::from(in_layer(space, shown));
+        let inside = outer.within(&at).placed(units);
         for &k in svg.tree.children(id) {
-            self.node(k, &base, inside, &mut layer, Some(&window))?;
+            self.node(k, &base, inside, &mut layer, None)?;
         }
+        layer.multiply(&window, &at);
         self.budget.free(window);
         let alpha = if svg.value(id, "mask-type") == Some("alpha") {
             layer.px.as_chunks::<4>().0.iter().map(|p| p[3]).collect()
         } else {
             layer.luminance()
         };
-        let out = Clip::hold(*shown, alpha, self.budget)?;
+        let at = at.moved(shown.left, shown.top);
+        let out = Clip::hold(at, alpha, self.budget)?;
         self.budget.release(layer.bytes());
         Ok(out)
     }
@@ -1491,7 +1511,7 @@ impl<'a> Renderer<'a> {
         &mut self,
         id: NodeId,
         style: &Style,
-        ctm: Transform,
+        space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
@@ -1524,7 +1544,7 @@ impl<'a> Renderer<'a> {
             Some(percent(payload))
         };
         let drawn = match bytes {
-            Some(bytes) => self.embedded(&bytes, [x, y, w, h], par, ctm, canvas, clip)?,
+            Some(bytes) => self.embedded(&bytes, [x, y, w, h], par, space, canvas, clip)?,
             None => false,
         };
         if !drawn {
@@ -1539,13 +1559,14 @@ impl<'a> Renderer<'a> {
         bytes: &[u8],
         [x, y, w, h]: [f32; 4],
         par: &str,
-        ctm: Transform,
+        space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Result<bool, ImageError> {
         let Some(frame) = Rect::from_xywh(x, y, w, h) else {
             return Ok(true);
         };
+        let ctm = space.rounded();
         let Some(shown) = rect_path(frame).transform(ctm) else {
             return Ok(true);
         };
@@ -1568,7 +1589,7 @@ impl<'a> Renderer<'a> {
             let (iw, ih) = transform::laid_out(size);
             let (vb, par) = inner.frame((iw, ih));
             let window = canvas.window(frame, ctm, clip, self.budget)?;
-            let space = Space::of_image(ctm, [x, y, w, h], size);
+            let space = Space::of_image(space, [x, y, w, h], size);
             let t = space.pre_concat(view_box(vb, par, iw, ih));
             let mut nested = Renderer::new(
                 &inner,

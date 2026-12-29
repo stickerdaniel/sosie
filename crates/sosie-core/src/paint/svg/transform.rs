@@ -1,3 +1,4 @@
+use super::canvas::Region;
 use std::f64::consts::PI;
 use std::fmt::Write;
 use tiny_skia::{Rect, Transform};
@@ -273,7 +274,7 @@ pub(super) fn matrix(operations: &[Operation], size: (f32, f32)) -> Matrix {
     steps.fold(Matrix::default(), Matrix::pre_concat)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(super) struct Matrix([f64; 6]);
 
 impl Default for Matrix {
@@ -332,29 +333,46 @@ impl Matrix {
         let ((a, b), (c, d), (e, f)) = (at(a, b), at(c, d), at(e, f));
         Matrix([a, b, c, d, e + tx, f + ty])
     }
+
+    pub fn mapped(self, area: Rect) -> Option<Rect> {
+        let Matrix([sx, ky, kx, sy, tx, ty]) = self;
+        let across = [area.left(), area.right()].map(f64::from);
+        let down = [area.top(), area.bottom()].map(f64::from);
+        let ends = |a: f64, b: f64, by: f64| {
+            let [(near, far), (above, below)] =
+                [across.map(|v| v * a), down.map(|v| v * b)].map(|[u, v]| (u.min(v), u.max(v)));
+            [near + above + by, far + below + by].map(|v| v as f32)
+        };
+        let ([left, right], [top, bottom]) = (ends(sx, kx, tx), ends(ky, sy, ty));
+        Rect::from_ltrb(left, top, right, bottom)
+    }
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Space {
     start: Transform,
     since: Matrix,
+    corner: (i64, i64),
 }
 
 impl From<Transform> for Space {
     fn from(start: Transform) -> Space {
-        let since = Matrix::default();
-        Space { start, since }
+        Space {
+            start,
+            since: Matrix::default(),
+            corner: (0, 0),
+        }
     }
 }
 
 impl Space {
-    pub fn of_image(outer: Transform, [x, y, w, h]: [f32; 4], size: (f32, f32)) -> Space {
+    pub fn of_image(outer: Space, [x, y, w, h]: [f32; 4], size: (f32, f32)) -> Space {
         let whole = |side: f32| side.round().max(1.0);
         let part = |to: f32, side: f32| to / (side * (whole(side) / side));
         let place = Transform::from_row(part(w, size.0), 0.0, 0.0, part(h, size.1), x, y);
         let inner = laid_out(size);
         let snap = Matrix::scale(whole(size.0) / inner.0, whole(size.1) / inner.1);
-        Space::from(joined(outer, place)).pre_concat(snap)
+        outer.placed(place).pre_concat(snap)
     }
 
     pub fn pre_concat(self, own: Matrix) -> Space {
@@ -362,8 +380,37 @@ impl Space {
         Space { since, ..self }
     }
 
+    pub fn placed(self, inner: Transform) -> Space {
+        let outer = self.settled();
+        Space {
+            start: joined(outer.start, inner),
+            ..outer
+        }
+    }
+
+    pub fn settled(self) -> Space {
+        Space {
+            start: joined(self.start, self.since.into()),
+            since: Matrix::default(),
+            ..self
+        }
+    }
+
+    pub fn within(self, layer: &Region) -> Space {
+        let (left, top) = self.corner;
+        Space {
+            corner: (left + layer.left, top + layer.top),
+            ..self
+        }
+    }
+
     pub fn rounded(self) -> Transform {
-        joined(self.start, self.since.into())
+        let whole = self.settled().start;
+        Transform {
+            tx: whole.tx - self.corner.0 as f32,
+            ty: whole.ty - self.corner.1 as f32,
+            ..whole
+        }
     }
 }
 

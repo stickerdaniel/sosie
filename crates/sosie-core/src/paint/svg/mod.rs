@@ -5,6 +5,7 @@ mod filter;
 mod font;
 mod foreign;
 mod hair;
+mod layer;
 mod moment;
 mod noise;
 mod outline;
@@ -38,6 +39,7 @@ use tiny_skia::Transform;
 pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
 pub(crate) const MAX_VISITS: u64 = 1 << 17;
+const LOOK_SHARE: u64 = 8;
 const MAX_IMAGE_DEPTH: usize = 2;
 const WIDEST_EMPTY: f32 = 8.0 * f32::EPSILON;
 const MAX_CASCADE: usize = 1 << 20;
@@ -576,16 +578,18 @@ pub(crate) fn render(
         work: allowance,
         bytes: limits.max_decoded_bytes,
         nodes: MAX_VISITS,
+        looks: (allowance / LOOK_SHARE, MAX_VISITS / LOOK_SHARE),
     };
     let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?;
     let whole = [0.0, 0.0, width as f32, height as f32];
-    let space = Space::of_image(Transform::identity(), whole, size);
+    let space = Space::of_image(Transform::identity().into(), whole, size);
     let drawn = draw::Renderer::new(&svg, fonts, limits, &mut budget, missing, 0).document(
         space,
         size,
         &mut canvas,
     );
-    *work -= allowance - budget.work;
+    let looked = allowance / LOOK_SHARE - budget.looks.0;
+    *work = work.saturating_sub(allowance - budget.work + looked);
     drawn?;
     Ok(Bitmap {
         width,

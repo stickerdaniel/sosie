@@ -229,6 +229,24 @@ fn groups_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn layers_in_an_svg_are_those_of_chromium() {
+    every_channel_is_within(6, "layers");
+}
+
+#[test]
+fn an_svg_has_room_for_many_small_layers() {
+    let fonts = Fonts::new();
+    let shapes = r#"<path d="M9 9h9v9z"/><path d="M12 9h9v9z"/>"#;
+    let mask = r##"<mask id="m"><path d="M0 0h40v40H0z" fill="#fff"/></mask>"##;
+    for layer in [r#"opacity=".9""#, r#"mask="url(#m)""#] {
+        let groups = format!("<g {layer}>{shapes}</g>").repeat(2_000);
+        let svg = format!(r#"<svg width="400" height="400">{mask}{groups}</svg>"#);
+        let drawn = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light);
+        assert!(drawn.is_some(), "{layer}");
+    }
+}
+
+#[test]
 fn nested_groups_and_images_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(1, "matrices");
 }

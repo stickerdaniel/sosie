@@ -597,6 +597,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A shape with only a fill or only a stroke has its `opacity` in the color of that fill or stroke.
   In Chromium 141 both forms of a plain color have the same pixels.
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.
+  The box of a group or a `use` has the position and the size of Blink's `gfx::RectF` in 32-bit floats, also after a union.
+  `groups_turned_in_their_own_box_are_those_of_chromium` compares `unions.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 1 level.
   On the outer `svg`, a gradient or a `pattern`, a CSS `transform` has no effect and adds `svg[transform]`.
   `an_element_with_a_css_transform_is_where_chromium_has_it` checks shapes, groups, `use` and `clipPath`.
   In CSS, `x`, `y`, `width` and `height` win over the attributes of `rect`, `image` and `foreignObject`, `rx` and `ry` over those of `rect` and `ellipse`, `cx` and `cy` over those of `circle` and `ellipse`, `r` over that of `circle`, `x` and `y` over those of `use`, and `width` and `height` over those of an inner `svg`.

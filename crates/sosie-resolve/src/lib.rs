@@ -476,11 +476,6 @@ impl fmt::Display for ResolveError {
 
 impl std::error::Error for ResolveError {}
 
-pub(crate) enum Policy<'a> {
-    Spec,
-    Link { cap: u32, clock: &'a dyn Clock },
-}
-
 type Answered = (Request, Result<Response, FetchError>);
 
 pub(crate) struct Session<'a> {
@@ -489,26 +484,30 @@ pub(crate) struct Session<'a> {
     cache: &'a dyn Cache,
     calls: Cell<u32>,
     extra: Cell<u32>,
-    policy: Policy<'a>,
+    clock: &'a dyn Clock,
+    cap: Option<u32>,
 }
 
 impl<'a> Session<'a> {
-    pub(crate) fn new(fetch: &'a dyn Fetch, cache: &'a dyn Cache, policy: Policy<'a>) -> Self {
+    pub(crate) fn new(
+        fetch: &'a dyn Fetch,
+        cache: &'a dyn Cache,
+        clock: &'a dyn Clock,
+        cap: Option<u32>,
+    ) -> Self {
         Session {
             fetch,
             ahead: RefCell::default(),
             cache,
             calls: Cell::new(0),
             extra: Cell::new(0),
-            policy,
+            clock,
+            cap,
         }
     }
 
     fn cap(&self) -> Option<u32> {
-        match self.policy {
-            Policy::Spec => None,
-            Policy::Link { cap, .. } => Some(cap + self.extra.get()),
-        }
+        self.cap.map(|cap| cap + self.extra.get())
     }
 
     pub(crate) fn grant(&self, calls: u32) {
@@ -569,11 +568,7 @@ impl<'a> Session<'a> {
         if (200..300).contains(&response.status) {
             return Ok(response);
         }
-        let answer = match self.policy {
-            Policy::Spec => None,
-            Policy::Link { clock, .. } => Answer::classify(&response, clock.now()),
-        };
-        Err(match answer {
+        Err(match Answer::classify(&response, self.clock.now()) {
             Some(answer) => ResolveError::Answered {
                 answer,
                 url: request.url,
@@ -815,7 +810,7 @@ fn any(
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
-    let session = Session::new(fetch, cache, Policy::Spec);
+    let session = Session::new(fetch, cache, clock, None);
     let named = match spec {
         AnySpec::Comment(s) => titles::named(&s.body, &s.repo),
         AnySpec::Review(_) | AnySpec::ReviewComment(_) => Vec::new(),
@@ -977,14 +972,7 @@ mod tests {
     #[test]
     fn a_link_session_refuses_the_request_past_its_cap_before_sending_it() {
         let fetch = Counted(Cell::new(0));
-        let session = Session::new(
-            &fetch,
-            &NoCache,
-            Policy::Link {
-                cap: 2,
-                clock: &Epoch,
-            },
-        );
+        let session = Session::new(&fetch, &NoCache, &Epoch, Some(2));
         for _ in 0..2 {
             session.get(format!("{API}/user")).unwrap();
         }
@@ -993,7 +981,7 @@ mod tests {
         assert!(err.is_input());
         assert_eq!(fetch.0.get(), 2);
 
-        let spec = Session::new(&fetch, &NoCache, Policy::Spec);
+        let spec = Session::new(&fetch, &NoCache, &Epoch, None);
         for _ in 0..40 {
             spec.get(format!("{API}/user")).unwrap();
         }

@@ -3,8 +3,8 @@ use crate::model::{BodyPage, Html, MarkdownSurface, Origin};
 use crate::path::percent_encoded;
 use crate::url::{named_today, posted, rate_limited, renamed, segments, Repo};
 use crate::{
-    checked, get_request, Accept, Answer, Cache, Clock, Fetch, LinkRefusal, Policy, RepoPath,
-    Request, ResolveError, Resolved, Session, API,
+    checked, get_request, Accept, Answer, Cache, Clock, Fetch, LinkRefusal, RepoPath, Request,
+    ResolveError, Resolved, Session, API,
 };
 use sosie_core::Limits;
 
@@ -101,7 +101,7 @@ pub fn resolve_file(
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
-    let session = Session::new(fetch, cache, Policy::Link { cap: CALLS, clock });
+    let session = Session::new(fetch, cache, clock, Some(CALLS));
     let (repo, url, response) = named_today(&session, &target.repo)?;
     rate_limited(&response, 1, url, clock)?;
     let mut warnings = Vec::new();

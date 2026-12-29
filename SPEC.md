@@ -970,7 +970,7 @@ A body whose answer holds a `<pre lang="…">` lost its highlighting and is rend
 GitHub never colours `log`, `mermaid`, `none`, `output`, `plain`, `plaintext`, `release-note`, `release-notes`, `suggestion`, `terminal` and `text`, so these names keep the first answer.
 A `div.highlight` without `pl-` spans is code that has no colours on GitHub, and it keeps the first answer too.
 Every answer must fit the render limits: HTML up to 1 MiB, except the highlight answer of a review below, the avatar up to 5 MiB, the resolved JSON up to 32 MiB (`resolved-too-large`).
-Any answer outside 200 to 299 fails with `github-status` and the HTTP status.
+An answer outside 200 to 299 fails with the name that a link gives it below.
 The result records calls, milliseconds, context, origin and warnings.
 A spec has no reactions.
 
@@ -1056,7 +1056,7 @@ The native transport follows a redirect inside a call to another public HTTPS ho
 Answers outside 200 to 299 take the first matching row: 403 or 429 with `Retry-After` fails with `rate-limited-secondary` and that wait; a 403 or 429 whose message names the secondary rate limit with `rate-limited-secondary`, until `X-RateLimit-Reset` when `X-RateLimit-Remaining` is 0 and the reset is valid, else 60 s; with `X-RateLimit-Remaining: 0` with `rate-limited` until `X-RateLimit-Reset`, 3,600 s without a valid reset; any other 429 with `rate-limited-secondary` and 60 s; another 403 with `forbidden`; a 404 with `not-found-or-private`.
 Other statuses keep `github-status`.
 A comment answer with `X-RateLimit-Remaining: 0` fails with `rate-limited` before the issue request.
-A spec keeps `github-status` for every status and has no request cap.
+A spec gives these answers the same names and has no request cap.
 
 For the state of each thread of a review or review comment link, `sosie-resolve` asks GitHub's GraphQL API for the pull request's `reviewThreads`, 100 a page, with `isResolved`, `isCollapsed` and the `databaseId` and `lastEditedAt` of up to 100 comments, keyed by the first comment's `databaseId`; GraphQL answers only a request with a token and refuses one without it with 403 and `x-ratelimit-limit: 0`.
 When no answer comes, because the request had no token, failed with any status, ended with `fetch-refused` or `fetch-failed`, as in the browser, whose driver sends `POST /graphql` only with a signed-in visitor's token, or would not fit the link's cap, each thread draws open and the render warns `thread-state-unknown` with the thread's path.

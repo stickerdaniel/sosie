@@ -45,7 +45,7 @@ fn run(source: &str, stdin: &str, fetch: &dyn Fetch) -> (u8, String) {
 }
 
 #[test]
-fn spec_and_link_input_answer_the_same_github_status_side_by_side() {
+fn a_refused_request_has_the_same_error_for_a_spec_and_a_link() {
     let rate = |remaining, reset, retry_after| Rate {
         remaining,
         reset,
@@ -53,50 +53,50 @@ fn spec_and_link_input_answer_the_same_github_status_side_by_side() {
     };
     let issue = format!("{API}/repos/{CANARY}/issues/3");
     let comment = format!("{API}/repos/{CANARY}/issues/comments/7323763965");
-    for (status, headers, message, link) in [
+    for (status, headers, message, reason) in [
         (
             404,
             rate(Some(57), None, None),
             "Not Found",
-            format!("not-found-or-private: GitHub answered HTTP 404 for {comment}: private, deleted or missing"),
+            "not-found-or-private: GitHub answered HTTP 404 for URL: private, deleted or missing",
         ),
         (
             403,
             rate(Some(57), None, None),
             "Resource not accessible by integration",
-            format!("forbidden: GitHub answered HTTP 403 for {comment}"),
+            "forbidden: GitHub answered HTTP 403 for URL",
         ),
         (
             403,
             rate(Some(0), Some(NOW + 1200), None),
             "API rate limit exceeded for 203.0.113.7.",
-            format!("rate-limited: GitHub allows 0 more API calls from this address before its limit resets in 1200 s, too few for {comment}; GH_TOKEN raises the limit"),
+            "rate-limited: GitHub allows 0 more API calls from this address before its limit resets in 1200 s, too few for URL; GH_TOKEN raises the limit",
         ),
         (
             403,
             rate(Some(57), None, Some(30)),
             "You have exceeded a secondary rate limit.",
-            format!("rate-limited-secondary: GitHub's secondary rate limit refused {comment}; retry in 30 s"),
+            "rate-limited-secondary: GitHub's secondary rate limit refused URL; retry in 30 s",
         ),
         (
             429,
             Rate::default(),
             "Too many requests",
-            format!("rate-limited-secondary: GitHub's secondary rate limit refused {comment}; retry in 60 s"),
+            "rate-limited-secondary: GitHub's secondary rate limit refused URL; retry in 60 s",
         ),
     ] {
         let fetch = Answering(status, headers, message);
         assert_eq!(
             run("-", SPEC, &fetch),
-            (
-                1,
-                format!("sosie: stdin: github-status: GitHub answered HTTP {status} for {issue}")
-            ),
+            (1, format!("sosie: stdin: {}", reason.replace("URL", &issue))),
             "spec {status} {message}"
         );
         assert_eq!(
             run(LINK, "", &fetch),
-            (1, format!("sosie: {LINK}: {link}")),
+            (
+                1,
+                format!("sosie: {LINK}: {}", reason.replace("URL", &comment))
+            ),
             "link {status} {message}"
         );
     }

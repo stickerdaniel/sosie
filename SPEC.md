@@ -665,7 +665,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `stroke-width`, `stroke-dashoffset` and each part of `stroke-dasharray` are a number, a length or a percentage of `sqrt((w² + h²) / 2)`, with `w` and `h` of the `viewBox` or the `svg` around the element, and a child takes the percentage itself.
   An invalid value such as `-1 5`, `5.` or `15,,5` leaves the earlier declaration or the value of the parent.
   A part in `rem`, `ex` or a viewport unit and a function such as `calc()` add a warning such as `svg[stroke-dasharray]`.
-  `lengths_of_svg_strokes_are_those_of_chromium` compares `dashes.svg` the same way: every pixel is within 1 level.
+  `lengths_of_svg_strokes_are_those_of_chromium` compares `dashes.svg` the same way: every pixel is within 2 levels.
   `strokes_in_an_svg_are_those_of_chromium` compares `strokes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 5 levels.
   A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own edge.
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.

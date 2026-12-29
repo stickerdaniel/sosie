@@ -147,7 +147,13 @@ export function readHighlights(root) {
 const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: "utf8", maxBuffer: 1 << 26 });
 
 function lookupAuthors(numbers) {
-  return new Map(numbers.map((number) => [number, run("gh", ["api", `repos/${REPO}/pulls/${number}`, "--jq", ".user.login"]).trim()]));
+  const [owner, name] = REPO.split("/");
+  const fields = numbers.map((number) => `p${number}: pullRequest(number: ${number}) { number author { __typename login } }`);
+  const query = `{ repository(owner: "${owner}", name: "${name}") { ${fields.join(" ")} } }`;
+  const { data } = JSON.parse(run("gh", ["api", "graphql", "-f", `query=${query}`]));
+  return new Map(
+    Object.values(data.repository).map(({ number, author }) => [number, author?.__typename === "Bot" ? `${author.login}[bot]` : (author?.login ?? "ghost")]),
+  );
 }
 
 export function foldCommand(root, args) {

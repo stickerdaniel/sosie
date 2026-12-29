@@ -130,8 +130,8 @@ fn document(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<(Tree, Node
 const STILL: [&str; 3] = ["linearGradient", "pattern", "radialGradient"];
 
 fn stated_view(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
-    let v = path::list(tree.attr(id, "viewBox")?)?;
-    (v.len() == 4 && v[2] >= 0.0 && v[3] >= 0.0).then(|| [v[0], v[1], v[2], v[3]])
+    let view = path::four(tree.attr(id, "viewBox")?)?;
+    (view[2] >= 0.0 && view[3] >= 0.0).then_some(view)
 }
 
 fn is_empty(view: &[f32; 4]) -> bool {

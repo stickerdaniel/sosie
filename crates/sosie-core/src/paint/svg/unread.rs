@@ -102,7 +102,7 @@ const IDLE: [&str; 10] = [
     "transparent",
     "unset",
 ];
-const LENGTHS: [&str; 20] = [
+const LENGTHS: [&str; 22] = [
     "cx",
     "cy",
     "dx",
@@ -122,6 +122,8 @@ const LENGTHS: [&str; 20] = [
     "y2",
     "font-size",
     "letter-spacing",
+    "stroke-dasharray",
+    "stroke-dashoffset",
     "stroke-width",
 ];
 const UNITS: [&str; 13] = [
@@ -165,7 +167,7 @@ pub(super) fn function(value: &str) -> bool {
 
 fn length(name: &str, value: &str) -> Option<&'static str> {
     let name = LENGTHS.into_iter().find(|g| *g == name)?;
-    unit(value).then_some(name)
+    style::items(value).any(unit).then_some(name)
 }
 
 #[derive(Clone, Copy)]

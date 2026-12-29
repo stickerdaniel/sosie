@@ -3,6 +3,7 @@ use super::draw::{premul, Done, Renderer};
 use super::outline::Outline;
 use super::style::{self, Anchor, Baseline, Paint, Style};
 use super::track::Track;
+use super::transform::Length;
 use super::{path, pen};
 use crate::fonts::{
     effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
@@ -820,7 +821,8 @@ impl<'a> Renderer<'a> {
             place: [at.sx, at.ky, at.kx, at.sy, at.tx, at.ty, laid.zoom].map(f32::to_bits),
             bold,
             stroke: stroke.map(|s| {
-                let [width, miter] = [s.stroke_width, s.miter].map(f32::to_bits);
+                let width = s.stroke_width.of(self.diagonal());
+                let [width, miter] = [width, s.miter].map(f32::to_bits);
                 [width, miter, s.cap as u32, s.join as u32]
             }),
         });
@@ -900,8 +902,9 @@ impl<'a> Renderer<'a> {
             0.0
         };
         let path = if let Some(stroke) = pen.stroke {
+            let width = stroke.stroke_width.of(self.diagonal()) + extra;
             let stroke = Style {
-                stroke_width: stroke.stroke_width + extra,
+                stroke_width: Length::new(width.into(), false),
                 ..stroke.clone()
             };
             let outline = self.stroke(&Outline::from(&path), &stroke, pen.zoom)?;
@@ -1065,7 +1068,7 @@ impl<'a> Renderer<'a> {
                 [fill, stroke]
             };
             for (paint, opacity, stroke) in order {
-                let empty = stroke.is_some_and(|st| st.stroke_width <= 0.0);
+                let empty = stroke.is_some_and(|st| st.stroke_width.of(self.diagonal()) <= 0.0);
                 if !st.visible || empty || *paint == Paint::None || glyphs.is_empty() {
                     continue;
                 }

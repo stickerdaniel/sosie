@@ -4,7 +4,7 @@ use super::outline::Outline;
 use super::picture::Place;
 use super::style::{self, Paint, Style};
 use super::track::{self, Track};
-use super::transform::{Matrix, Space};
+use super::transform::{Length, Matrix, Space};
 use super::{layer, path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
@@ -124,13 +124,12 @@ pub(super) struct Shape<'p> {
 }
 
 impl Shape<'_> {
-    fn frame(&self, style: &Style, ctm: Transform) -> Option<Frame> {
+    fn frame(&self, style: &Style, w: f32, ctm: Transform) -> Option<Frame> {
         let straight = (ctm.kx, ctm.ky) == (0.0, 0.0) || (ctm.sx, ctm.sy) == (0.0, 0.0);
         let sharp = style.join == LineJoin::Miter && style.miter >= std::f32::consts::SQRT_2;
         let plain = straight && sharp && style.dash.is_empty() && !style.crisp;
         let own = (plain && self.framed).then(|| self.line.bounds())?;
         let r = mapped(own?, ctm)?;
-        let w = style.stroke_width;
         let width = (w * (ctm.sx + ctm.kx).abs(), w * (ctm.sy + ctm.ky).abs());
         Some(Frame::line(&r, width))
     }
@@ -368,12 +367,17 @@ impl<'a> Renderer<'a> {
         self.svg.tree.attr(id, name)
     }
 
+    pub fn diagonal(&self) -> f32 {
+        let (w, h) = self.viewport;
+        ((w * w + h * h) / 2.0).sqrt()
+    }
+
     pub fn len(&self, id: NodeId, name: &str, axis: u8, em: f32) -> Option<f32> {
         let (w, h) = self.viewport;
         let base = match axis {
             0 => w,
             1 => h,
-            _ => ((w * w + h * h) / 2.0).sqrt(),
+            _ => self.diagonal(),
         };
         let own = self.svg.declared(id, name);
         style::length(own.or_else(|| self.attr(id, name))?, em, base)
@@ -725,9 +729,11 @@ impl<'a> Renderer<'a> {
                     return Ok(());
                 };
                 let scale = self.dash_scale(id, &line, style)?;
+                let side = self.diagonal();
+                let scaled = |l: Length, k: f32| Length::new((l.of(side) * k).into(), false);
                 let scaled = scale.map(|k| Style {
-                    dash: style.dash.iter().map(|d| d * k).collect(),
-                    dash_offset: style.dash_offset * k,
+                    dash: style.dash.iter().map(|d| scaled(*d, k)).collect(),
+                    dash_offset: scaled(style.dash_offset, k),
                     ..style.clone()
                 });
                 let (rx, ry) = self.radii(id, tag, style).unwrap_or_default();
@@ -818,7 +824,8 @@ impl<'a> Renderer<'a> {
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
-        if style.stroke_width <= 0.0 {
+        let width = style.stroke_width.of(self.diagonal());
+        if width <= 0.0 {
             return Ok(());
         }
         let p = shape.line;
@@ -826,10 +833,10 @@ impl<'a> Renderer<'a> {
         if let Some((src, bytes)) = stroke {
             let detail = tiny_skia::PathStroker::compute_resolution_scale(&ctm);
             let wide = [(ctm.sx, ctm.ky), (ctm.kx, ctm.sy)].map(|(x, y)| {
-                let (x, y) = (style.stroke_width * x.abs(), style.stroke_width * y.abs());
+                let (x, y) = (width * x.abs(), width * y.abs());
                 x.max(y) + x.min(y) / 2.0
             });
-            if let Some(frame) = shape.frame(style, ctm) {
+            if let Some(frame) = shape.frame(style, width, ctm) {
                 canvas.frame(&frame, clip, src.as_ref(), self.budget)?;
             } else if !style.crisp && wide.iter().all(|w| *w <= 1.0) {
                 if let Some(dashed) = self.dashed(p, style, detail)? {
@@ -908,8 +915,15 @@ impl<'a> Renderer<'a> {
         }
         self.budget.spend(style.dash.len() as u64)?;
         let twice = 1 + style.dash.len() % 2;
-        let dash = style.dash.repeat(twice);
-        track::dashed(line, (&dash, style.dash_offset), detail, self.budget)
+        let side = self.diagonal();
+        let dash = style.dash.iter().map(|d| d.of(side));
+        let dash = dash.collect::<Vec<_>>().repeat(twice);
+        track::dashed(
+            line,
+            (&dash, style.dash_offset.of(side)),
+            detail,
+            self.budget,
+        )
     }
 
     pub fn stroke(
@@ -922,7 +936,7 @@ impl<'a> Renderer<'a> {
             return Ok(None);
         };
         let stroke = Stroke {
-            width: style.stroke_width,
+            width: style.stroke_width.of(self.diagonal()),
             miter_limit: style.miter,
             line_cap: style.cap,
             line_join: style.join,
@@ -1143,7 +1157,6 @@ impl<'a> Renderer<'a> {
             }
             .unwrap_or(0.0)
         };
-        let diag = ((vw * vw + vh * vh) / 2.0).sqrt();
         let mut space = ctm;
         if !user {
             space = space.pre_concat(bbox_transform(bbox));
@@ -1160,7 +1173,7 @@ impl<'a> Renderer<'a> {
         let (line, radial) = if radial {
             let cx = coord("cx", "50%", vw);
             let cy = coord("cy", "50%", vh);
-            let r = coord("r", "50%", diag);
+            let r = coord("r", "50%", self.diagonal());
             let fx = self
                 .inherited(id, "fx")
                 .map_or(cx, |_| coord("fx", "50%", vw));

@@ -64,8 +64,8 @@ pub(super) fn pixels(area: Rect, ctm: Transform) -> Region {
     sides.map_or(Region::default(), |sides| Region::around(&sides))
 }
 
-fn outset(tag: &str, style: &Style) -> f32 {
-    let half = style.stroke_width / 2.0;
+fn outset(tag: &str, style: &Style, width: f32) -> f32 {
+    let half = width / 2.0;
     let bent = matches!(tag, "path" | "polygon" | "polyline");
     let square = style.cap == LineCap::Square && (bent || tag == "line");
     let miter = f64::from(style.miter);
@@ -225,12 +225,13 @@ impl Renderer<'_> {
                 let Some(area) = line.and_then(|line| line.tight_box()) else {
                     return Some(());
                 };
-                let stroked = style.stroke_width > 0.0 && self.paints(&style.stroke);
+                let width = style.stroke_width.of(self.diagonal());
+                let stroked = width > 0.0 && self.paints(&style.stroke);
                 let draws = usize::from(self.paints(&style.fill)) + usize::from(stroked);
                 let wide = match style.stroke {
                     Paint::None => Some(area),
                     _ => {
-                        let by = outset(tag, style);
+                        let by = outset(tag, style, width);
                         area.outset(by, by)
                     }
                 };

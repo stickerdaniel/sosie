@@ -4147,6 +4147,28 @@ struct LongPermalinkPage {
 }
 
 #[derive(Deserialize)]
+struct WrappedPermalinks {
+    cases: Vec<WrappedPermalink>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WrappedPermalink {
+    key: String,
+    body_html: String,
+    github: BTreeMap<String, WrappedPermalinkPage>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WrappedPermalinkPage {
+    body_width: f32,
+    after: f32,
+    height: f32,
+    rows: Vec<Vec<(String, f32, f32)>>,
+}
+
+#[derive(Deserialize)]
 struct PermalinkBullet {
     top: f32,
     bottom: f32,
@@ -4383,6 +4405,46 @@ fn a_long_permalink_snippet_ends_after_240_px_of_code() {
     for surface in ["issue", "pull"] {
         let of = |lines: &str| clipped[&format!("{lines}-lines {surface}")];
         assert_eq!(of("thirteen"), of("twelve") + 1, "{clipped:?}");
+    }
+}
+
+#[test]
+fn a_permalink_snippet_wraps_in_a_description_like_on_github() {
+    let fonts = all_fonts();
+    let fixture: WrappedPermalinks = json("tests/fixtures/github/permalink-wrap.json");
+    let near = |a: f32, b: f32| (a - b).abs() <= 0.01;
+    for case in &fixture.cases {
+        for (viewport, page) in &case.github {
+            let at = format!("{} {viewport}", case.key);
+            let opts = Options {
+                surface: Surface::PullRequestDescription,
+                ..Options::new(page.body_width, Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.body_html, &opts).unwrap();
+            let after = out.geometry.blocks.iter().rfind(|b| b.tag == "p").unwrap();
+            assert!(near(after.rect.y, page.after), "{at}: {:?}", after.rect);
+            assert!(near(out.report.height, page.height), "{at}");
+            let texts = out.geometry.texts.iter().filter(|t| t.tag == "td");
+            let rows: Vec<_> = texts
+                .map(|t| t.lines.iter().filter(|l| !l.text.trim().is_empty()))
+                .map(|lines| lines.collect::<Vec<_>>())
+                .filter(|lines| !lines.is_empty())
+                .collect();
+            let cut = case.key.starts_with("cut") && viewport == "390";
+            assert_eq!(out.report.clipped_lines > 0, cut, "{at}");
+            assert!(cut || rows.len() == page.rows.len(), "{at}: rows");
+            for (row, github) in rows.iter().zip(&page.rows) {
+                let drawn: Vec<_> = row.iter().map(|l| normalize(&l.text)).collect();
+                let expected: Vec<_> = github.iter().map(|l| normalize(&l.0)).collect();
+                assert_eq!(drawn, expected, "{at}");
+                for (line, (text, x, width)) in row.iter().zip(github) {
+                    let indented = text.starts_with([' ', '\t']);
+                    let placed = indented || (line.x - x).abs() <= LINE_WIDTH;
+                    let wide = (line.width - width).abs() <= LINE_WIDTH;
+                    assert!(placed && wide, "{at}: {line:?} against {x} {width}");
+                }
+            }
+        }
     }
 }
 

@@ -3480,32 +3480,48 @@ impl<'a> Engine<'a> {
             .filter_map(|(_, l)| l.lines.first().map(|l| l.advance))
             .fold(0.0, f32::max);
         let num_w = (PERMALINK_NUMBER_WIDTH * s).max(widest + 2.0 * cell);
+        let inner_w = (w - 2.0).max(0.0);
+        let code_x = x + 1.0 + num_w + cell;
+        let (room, wrap) = match self.surface {
+            Surface::PullRequestDescription => {
+                code.ws = WhiteSpace::PreWrap;
+                let room = inner_w - num_w - 2.0 * cell;
+                (room.max(0.0), OverflowWrap::Anywhere)
+            }
+            _ => (f32::MAX, OverflowWrap::Normal),
+        };
+        let most = PERMALINK_CODE_HEIGHT * s - 1.0;
+        let mut tall = 0.0;
+        let mut shown = Vec::new();
+        for row in &rows {
+            if tall >= most {
+                break;
+            }
+            let para = self.code_para(row, &code, self.pal.fg)?;
+            let laid = self.lay(&para, &code, room, wrap)?;
+            let height = laid.height.max(code.line_px());
+            shown.push((para, laid, tall));
+            tall += height;
+        }
         let table = Rect {
             x: x + 1.0,
             y: top + header_h,
-            w: (w - 2.0).max(0.0),
-            h: (rows.len() as f32 * PERMALINK_CODE_LINE * s).min(PERMALINK_CODE_HEIGHT * s - 1.0),
+            w: inner_w,
+            h: tall.min(most),
         };
         let end = table.y + table.h;
-        let code_x = table.x + num_w + cell;
         let limit = table.x + table.w;
-        let mut clipped = 0;
-        let mut y = table.y;
-        for (at, (row, (num, nl))) in rows.iter().zip(numbers).enumerate() {
-            if y >= end {
-                clipped += rows.len() - at;
-                break;
-            }
+        let mut clipped = rows.len() - shown.len();
+        for ((para, laid, down), (num, nl)) in shown.into_iter().zip(numbers) {
+            let y = table.y + down;
             let nw = nl.lines.first().map_or(0.0, |l| l.advance);
             self.paint(&nl, &num, table.x + num_w - cell - nw, y);
             self.record_lines("td.blob-num", &nl, table.x + num_w - cell - nw);
-            let para = self.code_para(row, &code, self.pal.fg)?;
-            let laid = self.lay(&para, &code, f32::MAX, OverflowWrap::Normal)?;
-            if laid
+            let wide = laid
                 .lines
                 .iter()
-                .any(|l| l.segments.iter().any(|g| code_x + g.x1 > limit + 0.01))
-            {
+                .any(|l| l.segments.iter().any(|g| code_x + g.x1 > limit + 0.01));
+            if wide || down + laid.height > PERMALINK_CODE_HEIGHT * s + 0.01 {
                 clipped += 1;
             }
             self.items.push(Item::ClipText { rect: Some(table) });
@@ -3516,7 +3532,6 @@ impl<'a> Engine<'a> {
             }
             self.items.push(Item::ClipText { rect: None });
             self.record_lines("td", &laid, code_x);
-            y += PERMALINK_CODE_LINE * s;
         }
         let flush = self.surface == Surface::Issue && self.tree.parent(id) == Some(Tree::ROOT);
         let height = if flush {

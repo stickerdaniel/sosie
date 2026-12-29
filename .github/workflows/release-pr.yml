@@ -1,0 +1,44 @@
+name: release-pr
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - changelog.d/**
+      - docs/CHANGELOG.md
+      - Cargo.toml
+      - .github/release-highlights.md
+      - .github/workflows/release-pr.yml
+      - tools/release/prepare.sh
+      - tools/release/changelog.mjs
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Replaces the computed version
+      dry-run:
+        type: boolean
+  pull_request:
+    paths:
+      - .github/workflows/release-pr.yml
+      - tools/release/prepare.sh
+      - tools/release/changelog.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  release-pr:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: stickerdaniel/pr-guardrails/.github/workflows/release-pr.yml@d631a1f5a18547e44e2c3afe3e91a03f761733bb
+    with:
+      version: ${{ inputs.version }}
+      dry-run: ${{ github.event_name == 'pull_request' || inputs.dry-run == true }}
+      changelog: docs/CHANGELOG.md
+      fragment-categories: '{"breaking":"breaking","feat":"feat","fix":"fix","perf":"perf"}'
+      release-files: |
+        Cargo.toml
+        Cargo.lock
+        .github/release-highlights.md
+      prepare: tools/release/prepare.sh "$VERSION"

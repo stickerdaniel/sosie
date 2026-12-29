@@ -799,7 +799,8 @@ mod tests {
                 vec![r.into(), g.into(), b.into(), c.alpha.into()]
             }
             Some(Value::Transform(t)) => {
-                let m = tiny_skia::Transform::from(transform::matrix(&t, (200.0, 100.0)));
+                let m =
+                    tiny_skia::Transform::from(transform::matrix(&t, (200.0, 100.0), (0.0, 0.0)));
                 [m.sx, m.ky, m.kx, m.sy, m.tx, m.ty].map(f64::from).to_vec()
             }
             Some(Value::Number(v)) => vec![v],

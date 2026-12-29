@@ -491,8 +491,13 @@ impl<'a> Renderer<'a> {
         if id == svg.root {
             return Ok(Default::default());
         }
-        let css = svg.declared(id, "transform");
-        let css = css.map(|v| transform::css(v).unwrap_or_default());
+        let operations = match svg.declared(id, "transform") {
+            Some(v) => transform::css(v).unwrap_or_default(),
+            None => match self.attr(id, "transform") {
+                Some(v) => transform::attribute(v),
+                None => return Ok(Default::default()),
+            },
+        };
         let origin = match svg.declared(id, "transform-origin") {
             Some(v) => transform::origin(v, false).ok(),
             None => {
@@ -500,14 +505,7 @@ impl<'a> Renderer<'a> {
                 own.and_then(|v| transform::origin(v, true).ok())
             }
         };
-        let attribute = self.attr(id, "transform").map(style::transform);
-        let matrix = |size| match &css {
-            Some(operations) => transform::matrix(operations, size),
-            None => attribute.unwrap_or_default(),
-        };
-        if css.is_none() && attribute.is_none() {
-            return Ok(Default::default());
-        }
+        let matrix = |size, origin| transform::matrix(&operations, size, origin);
         let filled = svg.declared(id, "transform-box") == Some("fill-box");
         let mut known = None;
         let mut area = Rect::from_xywh(0.0, 0.0, self.viewport.0, self.viewport.1);
@@ -515,7 +513,7 @@ impl<'a> Renderer<'a> {
             self.missing.insert("transform-box");
         } else if filled {
             let outer = self.space;
-            self.space = outer.pre_concat(matrix((0.0, 0.0)).into());
+            self.space = outer.pre_concat(matrix((0.0, 0.0), (0.0, 0.0)).into());
             let b = self.bbox(id, style)?;
             self.space = outer;
             known = Some(b);
@@ -527,13 +525,10 @@ impl<'a> Renderer<'a> {
         }
         let area = area.or(Rect::from_xywh(0.0, 0.0, 0.0, 0.0));
         let Some(area) = area else {
-            return Ok((matrix((0.0, 0.0)), known));
+            return Ok((matrix((0.0, 0.0), (0.0, 0.0)), known));
         };
-        let own = matrix((area.width(), area.height()));
-        let own = match origin {
-            None if known.is_none() => own,
-            _ => own.around(transform::point(origin.unwrap_or_default(), area)),
-        };
+        let origin = transform::point(origin.unwrap_or_default(), area);
+        let own = matrix((area.width(), area.height()), origin);
         Ok((own, known))
     }
 

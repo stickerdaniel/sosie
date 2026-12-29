@@ -252,26 +252,88 @@ pub(super) fn write(operations: &[Operation]) -> String {
 
 fn resolved([x, y]: [Length; 2], (w, h): (f32, f32)) -> (f32, f32) {
     let px = |l: Length, side: f32| match l.percent {
-        true => (l.value / 100.0 * f64::from(side)) as f32,
+        true => side * l.value as f32 / 100.0,
         false => l.value as f32,
     };
     (px(x, w), px(y, h))
 }
 
-pub(super) fn matrix(operations: &[Operation], size: (f32, f32)) -> Matrix {
-    let steps = operations.iter().map(|operation| match *operation {
-        Operation::Matrix(m) => Matrix::from_row(m),
-        Operation::Rotate(a) => Matrix::rotate(a),
-        Operation::RotateAt([a, x, y]) => Matrix::rotate(a).around((x as f32, y as f32)),
-        Operation::Scale([x, y]) => Matrix::scale(x as f32, y as f32),
-        Operation::SkewX(a) => Matrix::skew_x(a),
-        Operation::SkewY(a) => Matrix::skew_y(a),
-        Operation::Translate(by) => {
-            let (x, y) = resolved(by, size);
-            Matrix::translate(x, y)
+#[derive(Clone, Copy)]
+enum Product {
+    Upright { scale: [f32; 2], shift: [f32; 2] },
+    Turned(Matrix),
+}
+
+impl Product {
+    fn moved(self, (x, y): (f32, f32)) -> Product {
+        match self {
+            Product::Upright { scale, shift } => Product::Upright {
+                scale,
+                shift: [shift[0] + x * scale[0], shift[1] + y * scale[1]],
+            },
+            Product::Turned(matrix) => Product::Turned(matrix.pre_concat(Matrix::translate(x, y))),
         }
-    });
-    steps.fold(Matrix::default(), Matrix::pre_concat)
+    }
+
+    fn scaled(self, (x, y): (f32, f32)) -> Product {
+        match self {
+            Product::Upright { scale, shift } => Product::Upright {
+                scale: [scale[0] * x, scale[1] * y],
+                shift,
+            },
+            Product::Turned(matrix) => Product::Turned(matrix.pre_concat(Matrix::scale(x, y))),
+        }
+    }
+
+    fn turned(self, by: Matrix) -> Product {
+        Product::Turned(Matrix::from(self).pre_concat(by))
+    }
+
+    fn rotated(self, degrees: f64) -> Product {
+        match degrees % 360.0 {
+            0.0 => self,
+            _ => self.turned(Matrix::rotate(degrees)),
+        }
+    }
+}
+
+impl From<Product> for Matrix {
+    fn from(product: Product) -> Matrix {
+        match product {
+            Product::Upright { scale, shift } => {
+                Matrix::translate(shift[0], shift[1]).pre_concat(Matrix::scale(scale[0], scale[1]))
+            }
+            Product::Turned(matrix) => matrix,
+        }
+    }
+}
+
+pub(super) fn matrix(operations: &[Operation], size: (f32, f32), origin: (f32, f32)) -> Matrix {
+    let moves = |operation: &Operation| matches!(operation, Operation::Translate(_));
+    let (x, y) = match operations.iter().all(moves) {
+        true => (0.0, 0.0),
+        false => origin,
+    };
+    let start = Product::Upright {
+        scale: [1.0; 2],
+        shift: [x, y],
+    };
+    let steps = operations
+        .iter()
+        .fold(start, |product, operation| match *operation {
+            Operation::Matrix(m) => product.turned(Matrix::from_row(m)),
+            Operation::Rotate(a) => product.rotated(a),
+            Operation::RotateAt([a, x, y]) => {
+                let (x, y) = (x as f32, y as f32);
+                product.moved((x, y)).rotated(a).moved((-x, -y))
+            }
+            Operation::Scale([x, y]) => product.scaled((x as f32, y as f32)),
+            Operation::SkewX(0.0) | Operation::SkewY(0.0) => product,
+            Operation::SkewX(a) => product.turned(Matrix::skew_x(a)),
+            Operation::SkewY(a) => product.turned(Matrix::skew_y(a)),
+            Operation::Translate(by) => product.moved(resolved(by, size)),
+        });
+    steps.moved((-x, -y)).into()
 }
 
 #[derive(Clone, Copy, PartialEq)]

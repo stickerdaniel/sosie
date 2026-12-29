@@ -1562,8 +1562,9 @@ impl<'a> Engine<'a> {
                 return self.pre(id, &ctx, x, w, flow, Pre::Bare { zero_bottom });
             }
             "div" if self.tree.has_class(id, "Box") => {
-                let first = zero_top && self.tree.parent(id) == Some(Tree::ROOT);
-                return self.permalink(id, &ctx, x, w, flow, (first, zero_bottom));
+                let outer = self.tree.parent(id) == Some(Tree::ROOT);
+                let edges = (outer && zero_top, outer && zero_bottom);
+                return self.permalink(id, &ctx, x, w, flow, edges);
             }
             "div" if self.tree.has_class(id, "js-suggested-changes-blob") => {
                 self.record(id, Dispatch::Drawn);

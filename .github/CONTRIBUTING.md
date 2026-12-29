@@ -147,7 +147,7 @@ For highlights, a pull request adds `.github/release-highlights.md` to `main` be
 
 The GitHub Release shows the section as its notes, built by `tools/release/notes.sh`, which folds the Fixed group into a `<details>` block with its count when another group sits beside it.
 
-After the release, the job `comment` tells each other author on the merged pull request that the change is live. A rerun posts only the comments that are missing.
+After the release, the job `comment` tells each other author on the merged pull request that the change is live. "Re-run failed jobs" posts only the comments that are missing.
 
 ### Release that stopped
 

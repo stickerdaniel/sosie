@@ -1461,14 +1461,20 @@ impl<'a> Para<'a> {
     fn line(&self, b: &breaker::Break, top: f32) -> Line {
         let (ls, le, spans) = (b.start, b.end, &b.spans);
         let padded = |g: &G| g.nl && g.pad_before + g.pad_after > 0.0;
+        let trail = self.trail(ls, le);
         let t = if b.forced && self.g.get(le).is_some_and(padded) {
             le + 1
         } else {
-            self.trail(ls, le)
+            trail
         };
         let skip = b.skip.filter(|&k| k < t);
         let (mut adv, mut trims) = self.shape_range(ls, t);
-        for k in skip.into_iter().chain(b.collapsed.iter().copied()) {
+        let normal = |k: usize| self.styles[self.g[k].span].ws.collapses();
+        let hidden = (trail..t).filter(|&k| self.g[k].hang && normal(k));
+        for k in (skip.into_iter())
+            .chain(b.collapsed.iter().copied())
+            .chain(hidden)
+        {
             if (ls..t).contains(&k) {
                 adv[k - ls] = 0.0;
             }
@@ -1483,7 +1489,6 @@ impl<'a> Para<'a> {
             .map(|k| self.g[k].pad_after)
             .sum();
         let full = full + hang_pad;
-        let normal = |k: usize| self.styles[self.g[k].span].ws.collapses();
         let base = u8::from(self.rtl_base);
         let kept = |k: usize| {
             normal(k) && self.g[k].span == self.g[t - 1].span && !b.collapsed.contains(&k)

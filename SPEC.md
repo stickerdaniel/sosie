@@ -809,6 +809,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A side of that layer has at most 2,048 px, or twice the longer side of the image when that is more.
   `a_blur_turns_with_its_shape_as_in_chromium` compares `turned-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   Outside a pattern tile, a color is multiplied by its coverage plus 1 and the color below by 256 minus the alpha of the result, and both products lose their fractions, as in the blitters of Skia for `kN32` surfaces.
+  A curve may cover up to one column beside its bounds, as the edges of Skia do at the tip of a circle.
   The result of a filter in linear RGB turns into sRGB as it meets the page, and a turned blur gets its bilinear samples there: each mixes with the page in floating point and rounds once to the nearest value, as in Skia's raster pipeline.
   `the_edges_of_a_blurred_shape_have_the_colors_of_chromium` compares `dark-edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   The layer blur of Figma has two primitives in front of its `feGaussianBlur`: a `feFlood` with a `flood-opacity` of 0 and a `feBlend` of the source over it.

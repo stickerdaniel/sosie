@@ -168,9 +168,32 @@ fn plan_for(
     })
 }
 
+#[derive(Clone, Copy)]
+pub struct Excerpt<'a> {
+    pub before: &'a str,
+    pub text: &'a str,
+    pub after: &'a str,
+}
+
+impl<'a> Excerpt<'a> {
+    pub fn of(whole: &'a str, part: std::ops::Range<usize>) -> Self {
+        Excerpt {
+            before: &whole[..part.start],
+            text: &whole[part.start..part.end],
+            after: &whole[part.end..],
+        }
+    }
+}
+
+impl<'a> From<&'a str> for Excerpt<'a> {
+    fn from(text: &'a str) -> Self {
+        Excerpt::of(text, 0..text.len())
+    }
+}
+
 pub fn shape(
     face: &Face,
-    text: &str,
+    text: Excerpt<'_>,
     size: f32,
     advances: Advances,
     rtl: bool,
@@ -192,7 +215,11 @@ pub fn shape(
 #[allow(clippy::too_many_arguments)]
 pub fn shape_with(
     face: &Face,
-    text: &str,
+    Excerpt {
+        before,
+        text,
+        after,
+    }: Excerpt<'_>,
     size: f32,
     advances: Advances,
     rtl: bool,
@@ -214,6 +241,8 @@ pub fn shape_with(
     } else {
         buffer.push_str(text);
     }
+    buffer.set_pre_context(before);
+    buffer.set_post_context(after);
     match script {
         Some(s) => buffer.set_script(Some(s)),
         None => buffer.guess_segment_properties(),

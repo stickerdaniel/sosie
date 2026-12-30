@@ -508,7 +508,7 @@ impl<'a> Renderer<'a> {
             }
             shape_with(
                 self.face(face),
-                &text[start..end],
+                text[start..end].into(),
                 st.size * zoom,
                 Advances::FreeType,
                 false,

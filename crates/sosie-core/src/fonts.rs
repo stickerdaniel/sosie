@@ -1241,6 +1241,10 @@ pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
     use icu_properties::props::{EmojiModifier, ExtendedPictographic, GraphemeClusterBreak};
     use icu_properties::{CodePointMapData, CodePointSetData};
     let mut cuts = Vec::new();
+    if let Some(end) = text_emoji_end(cluster) {
+        cuts.push(end);
+        return cuts;
+    }
     if cluster.chars().nth(1).is_none() || emoji_prefix(cluster).is_none() {
         return cuts;
     }
@@ -1263,11 +1267,12 @@ pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
     let mut previous = chars.next().map_or('\0', |(_, c)| c);
     let keycap = matches!(previous, '0'..='9' | '#' | '*');
     let mut emoji = true;
-    for (at, c) in chars {
+    while let Some((at, c)) = chars.next() {
+        let mut selected = || chars.peek().is_some_and(|&(_, next)| next == '\u{fe0f}');
         if emoji && !joins(c) && !(keycap && previous == '\u{fe0f}' && c == '\u{20e3}') {
             cuts.push(at);
             emoji = false;
-        } else if !emoji && picture(c) {
+        } else if !emoji && picture(c) && (is_emoji_presentation(c) || selected()) {
             cuts.push(at);
             emoji = true;
         }
@@ -1276,8 +1281,20 @@ pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
     cuts
 }
 
+fn text_emoji_end(cluster: &str) -> Option<usize> {
+    let mut chars = cluster.chars();
+    let base = chars.next()?;
+    let marks = chars.as_str().strip_prefix('\u{fe0e}')?;
+    let emoji = icu_properties::CodePointSetData::new::<icu_properties::props::Emoji>();
+    (emoji.contains(base) && !marks.is_empty() && !marks.contains('\u{20e3}'))
+        .then_some(cluster.len() - marks.len())
+}
+
 pub(crate) fn emoji_prefix(cluster: &str) -> Option<&str> {
     let first = cluster.chars().next()?;
+    if cluster[first.len_utf8()..].starts_with('\u{20e0}') {
+        return None;
+    }
     let keycap = cluster.contains('\u{20e3}');
     if keycap || cluster.contains('\u{fe0f}') {
         use icu_properties::props::{Emoji, EmojiModifier, GraphemeClusterBreak};

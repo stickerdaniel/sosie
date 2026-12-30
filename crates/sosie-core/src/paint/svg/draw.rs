@@ -783,7 +783,10 @@ impl<'a> Renderer<'a> {
             (style, opacity)
         };
         let item = Item { style, ..item };
-        let direct = one_paint || !clip_ref.is_some_and(|c| self.clips_as_mask(c));
+        let direct = match clip_ref.filter(|_| !one_paint) {
+            Some(clip) => !self.clips_as_mask(clip, style)?,
+            None => true,
+        };
         if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() && direct {
             let space = if own.is_some() {
                 space.settled()
@@ -1568,24 +1571,21 @@ impl<'a> Renderer<'a> {
         Ok(left.then_some((shape.region, shape.alpha)))
     }
 
-    fn clips_as_mask(&self, clip: NodeId) -> bool {
-        let tree = &self.svg.tree;
-        let above = |id: &NodeId| self.refer(*id, "clip-path", "clipPath");
-        let used = |id: NodeId| self.href(id).filter(|_| tree.name(id) == Some("use"));
-        let hidden = |id: NodeId| {
-            let visibility = self.svg.value(id, "visibility");
-            self.svg.value(id, "display") == Some("none")
-                || visibility.is_some_and(|v| v != "visible")
-        };
-        let masks = |id: NodeId| above(&id).is_some() || tree.name(id) == Some("text");
-        let mut chain = std::iter::successors(Some(clip), above).take(MAX_HREF_DEPTH);
-        chain.any(|clip| {
-            let mut shown = tree.children(clip).iter().copied().filter(|&id| {
-                tree.name(id).is_some() && !hidden(id) && !used(id).is_some_and(hidden)
-            });
-            shown.clone().count() > MOST_JOINED_SHAPES
-                || shown.any(|id| masks(id) || used(id).is_some_and(masks))
-        })
+    fn clips_as_mask(&mut self, clip: NodeId, parent: &Style) -> Result<bool, ImageError> {
+        let svg = self.svg;
+        let mut next = Some(clip);
+        for _ in 0..MAX_HREF_DEPTH {
+            let Some(clip) = next else { break };
+            let base = parent.cascade(|p| svg.value(clip, p));
+            let parts = self.clip_parts(clip, &base, Transform::identity())?;
+            let masks =
+                |part: &ClipPart| !part.users.is_empty() || svg.tree.name(part.id) == Some("text");
+            if parts.len() > MOST_JOINED_SHAPES || parts.iter().any(masks) {
+                return Ok(true);
+            }
+            next = self.refer(clip, "clip-path", "clipPath");
+        }
+        Ok(false)
     }
 
     fn clip_parts(
@@ -1595,38 +1595,42 @@ impl<'a> Renderer<'a> {
         space: Transform,
     ) -> Result<Vec<ClipPart>, ImageError> {
         let svg = self.svg;
+        let clips = |tag: &str| tag == "text" || SHAPES.contains(&tag);
+        let shown = |id: NodeId| svg.value(id, "display") != Some("none");
         let mut parts = Vec::new();
         for &k in svg.tree.children(id) {
             let Some(tag) = svg.tree.name(k) else {
                 continue;
             };
-            if svg.value(k, "display") == Some("none") {
+            self.charge(k)?;
+            if !shown(k) || !(clips(tag) || tag == "use") {
                 continue;
             }
-            let own = base.cascade(|p| svg.value(k, p));
-            let mut at = space.pre_concat(self.own_transform(k, &own)?.0.into());
+            let mut id = k;
+            let mut style = base.cascade(|p| svg.value(k, p));
+            let mut at = space.pre_concat(self.own_transform(k, &style)?.0.into());
             let mut users = Vec::new();
-            let mut last = (k, own);
             if tag == "use" {
-                let shown = |id: &NodeId| svg.value(*id, "display") != Some("none");
-                let Some(target) = self.href(k).filter(shown) else {
+                let target = self.href(k).filter(|id| shown(*id));
+                let Some(target) = target.filter(|id| svg.tree.name(*id).is_some_and(clips)) else {
                     continue;
                 };
-                let (x, y) = self.corner(k, base.size);
+                self.charge(target)?;
+                let (x, y) = self.corner(k, style.size);
                 at = at.pre_concat(Transform::from_translate(x, y));
-                users.push((last.0, last.1, at));
-                let own = base.cascade(|p| svg.value(target, p));
+                let own = style.cascade(|p| svg.value(target, p));
+                if self.refer(k, "clip-path", "clipPath").is_some() {
+                    users.push((k, style, at));
+                }
                 at = at.pre_concat(self.own_transform(target, &own)?.0.into());
-                last = (target, own);
+                (id, style) = (target, own);
             }
-            let id = last.0;
-            users.push((last.0, last.1, at));
-            self.charge(id)?;
-            let style = base.cascade(|p| svg.value(id, p));
             if !style.visible {
                 continue;
             }
-            users.retain(|(user, ..)| self.refer(*user, "clip-path", "clipPath").is_some());
+            if self.refer(id, "clip-path", "clipPath").is_some() {
+                users.push((id, style.clone(), at));
+            }
             parts.push(ClipPart {
                 id,
                 style,

@@ -70,6 +70,7 @@ pub(super) struct Renderer<'a> {
     pub inks: HashMap<(FaceId, u32), Option<[f32; 4]>>,
     pub masks: text::Masks,
     clips: Vec<NodeId>,
+    masked: HashMap<(NodeId, bool), bool>,
 }
 
 struct ClipPart {
@@ -332,6 +333,7 @@ impl<'a> Renderer<'a> {
             inks: HashMap::new(),
             masks: text::Masks::default(),
             clips: Vec::new(),
+            masked: HashMap::new(),
         }
     }
 
@@ -1572,6 +1574,16 @@ impl<'a> Renderer<'a> {
     }
 
     fn clips_as_mask(&mut self, clip: NodeId, parent: &Style) -> Result<bool, ImageError> {
+        let key = (clip, parent.visible);
+        if let Some(&masks) = self.masked.get(&key) {
+            return Ok(masks);
+        }
+        let masks = self.needs_mask(clip, parent)?;
+        self.masked.insert(key, masks);
+        Ok(masks)
+    }
+
+    fn needs_mask(&mut self, clip: NodeId, parent: &Style) -> Result<bool, ImageError> {
         let svg = self.svg;
         let mut next = Some(clip);
         for _ in 0..MAX_HREF_DEPTH {

@@ -199,6 +199,21 @@ const PARAGRAPH_PARENTS: &[&str] = &[
     "h5",
     "h6",
 ];
+const AROUND_BLOCK: &[&str] = &[
+    "strong", "b", "em", "i", "var", "samp", "del", "s", "strike", "ins", "a", "span", "sub", "sup",
+];
+const FLOWS: &[&str] = &[
+    "li",
+    "blockquote",
+    "div.markdown-alert",
+    "div.markdown-heading",
+    "div",
+    "details",
+    "dd",
+    "dt",
+    "th",
+    "td",
+];
 const TASK_FLOW: &[&str] = &[
     ROOT,
     "li",
@@ -1225,6 +1240,7 @@ impl Names {
 pub(crate) struct Marks<'t> {
     tree: &'t Tree,
     rtl: Vec<bool>,
+    holds_heading: Vec<bool>,
     names: Vec<OnceCell<Names>>,
 }
 
@@ -1233,6 +1249,7 @@ impl<'t> Marks<'t> {
         Marks {
             tree,
             rtl: directions(tree),
+            holds_heading: holding_headings(tree),
             names: (0..tree.node_count()).map(|_| OnceCell::new()).collect(),
         }
     }
@@ -1454,18 +1471,52 @@ fn is_plain_span(tree: &Tree, id: NodeId) -> bool {
             .is_none_or(|c| c.split_ascii_whitespace().next().is_none())
 }
 
-fn parent(tree: &Tree, id: NodeId) -> Option<NodeId> {
+pub(crate) fn is_around_block(tree: &Tree, id: NodeId) -> bool {
+    tree.name(id).is_some_and(|tag| AROUND_BLOCK.contains(&tag))
+}
+
+pub(crate) fn flow_parent(marks: &Marks, id: NodeId) -> Option<Option<NodeId>> {
+    let tree = marks.tree;
+    let anywhere = entry(marks.key(id)).is_some_and(|e| e.parents.contains(&ROOT));
+    let around = |&p: &NodeId| !is_around_block(tree, p);
+    let outer = ancestors(tree, id).find(around);
+    let flows = outer.is_none_or(|p| FLOWS.contains(&marks.key(p)));
+    (anywhere && flows).then_some(outer)
+}
+
+fn holding_headings(tree: &Tree) -> Vec<bool> {
+    let heading =
+        |&k: &NodeId| matches!(tree.name(k), Some("h1" | "h2" | "h3" | "h4" | "h5" | "h6"));
+    let mut holds = vec![false; tree.node_count()];
+    for id in tree.elements().filter(heading) {
+        let around = ancestors(tree, id).take_while(|&p| is_around_block(tree, p));
+        for p in around {
+            if std::mem::replace(&mut holds[p], true) {
+                break;
+            }
+        }
+    }
+    holds
+}
+
+fn parent(marks: &Marks, id: NodeId) -> Option<NodeId> {
+    let tree = marks.tree;
     let direct = tree.parent(id).filter(|&p| tree.name(p).is_some())?;
     let tag = tree.name(id).unwrap_or_default();
-    if is_plain_span(tree, direct) && tag != "input" && !is_block(tag) {
-        parent(tree, direct)
+    if is_block(tag) && is_around_block(tree, direct) {
+        return flow_parent(marks, id).unwrap_or(Some(direct));
+    }
+    let around_heading = marks.key(direct) == HEADING_BLOCK && marks.holds_heading[id];
+    let in_span = is_plain_span(tree, direct) && tag != "input" && !is_block(tag);
+    if around_heading || in_span {
+        parent(marks, direct)
     } else {
         Some(direct)
     }
 }
 
 fn parent_label(marks: &Marks, id: NodeId, root: Root) -> String {
-    let label = match (parent(marks.tree, id), root) {
+    let label = match (parent(marks, id), root) {
         (Some(p), _) => &marks.names(p).label,
         (None, Root::Markdown) => ROOT,
         (None, Root::Row) => ROW,
@@ -1994,7 +2045,7 @@ pub fn decide(sig: &Signature) -> Decision {
 
 pub(crate) fn decision(marks: &Marks, id: NodeId, root: Root) -> Decision {
     let sig = signature(marks, id, root);
-    let around = parent(marks.tree, id).map_or(sig.parent.as_str(), |p| marks.key(p));
+    let around = parent(marks, id).map_or(sig.parent.as_str(), |p| marks.key(p));
     decide_in(around, &sig)
 }
 

@@ -1457,7 +1457,6 @@ fn a_plain_span_gives_only_inline_content_the_parent_around_it() {
             vec![],
         ),
         ("<div><span>a</span> b</div>", vec![]),
-        ("<span><p>a</p></span>", vec!["p in span"]),
         (
             r#"<ul class="contains-task-list"><li class="task-list-item"><span><input type="checkbox" class="task-list-item-checkbox" disabled=""></span> a</li></ul>"#,
             vec![
@@ -1479,6 +1478,34 @@ fn a_plain_span_gives_only_inline_content_the_parent_around_it() {
         ),
     ] {
         assert_eq!(unknown(html), elements, "{html}");
+    }
+}
+
+#[test]
+fn a_block_in_inline_elements_has_the_block_around_them_as_its_parent() {
+    let heading = r#"<h1 dir="auto">a</h1>"#;
+    for (html, elements) in [
+        ("<span><p>a</p></span>".to_string(), vec![]),
+        (
+            "<ul><li><em><del><hr></del></em></li></ul>".to_string(),
+            vec![],
+        ),
+        ("<h2><em><p>a</p></em></h2>".to_string(), vec!["p in em"]),
+        ("<em><li>a</li></em>".to_string(), vec!["li in em"]),
+        (
+            format!(
+                r#"<div class="markdown-heading"><a href="https://example.com/">{heading}</a></div>"#
+            ),
+            vec![],
+        ),
+        (
+            format!(
+                r#"<div class="markdown-heading"><a href="https://example.com/">b</a>{heading}</div>"#
+            ),
+            vec!["a in div.markdown-heading"],
+        ),
+    ] {
+        assert_eq!(unknown(&html), elements, "{html}");
     }
 }
 

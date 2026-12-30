@@ -538,6 +538,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The copy button hides code too: when ink of a code character lies under it, the render adds `overflow-clipped` with the element `clipboard-copy`, as `code_under_the_copy_button_is_reported_once_per_line` checks.
   Spaces under the button add no warning.
   Such a line counts once in `clipped_lines`, also when the block's or the table's edge clips it as well.
+- A block inside inline elements, such as an `hr` in an `em` or a heading in a link, is a block of the page in the style of these elements, as `blocks_in_inline_elements_sit_where_github_draws_them` checks for 52 bodies of `tests/fixtures/github/inline-blocks.json`.
+  A link with a `p`, a plain `div`, a `pre` or a `blockquote` directly in it is a block as wide as its content, at most as wide as the space around it, and at the left, in the middle or at the right of an aligned block, as GitHub has `width: fit-content` for it.
+  A link with a `pre` directly in it has the whole width.
+  In a `sub`, `sup` or `samp`, the size of a heading, the indent of a list and the padding of a quote are in `em` of the smaller letters.
+  An underline or a strike of such an element has the thickness and the place for the letters of the block.
 - Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run.
   It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class.
   Inside a code block every element except `span` and `code` adds the warning.

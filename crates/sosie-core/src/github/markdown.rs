@@ -24,8 +24,9 @@ use crate::text::{
     TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
+use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -300,14 +301,16 @@ pub fn render_markdown_with(
         Theme::Dark => (&rules::DARK, &rules::DIFF_DARK),
     };
     let lift = (opts.page_y * opts.dpr).round() / opts.dpr;
+    let marks = Marks::new(&tree);
     let mut engine = Engine {
+        around_block: around_block(&tree, &marks),
         diff,
         suggestions,
         next_suggestion: 0,
         max_depth: limits.max_nesting,
         fonts,
         tree: &tree,
-        marks: Marks::new(&tree),
+        marks,
         pal,
         width: opts.width,
         scale: opts.font_scale,
@@ -490,6 +493,21 @@ struct Decorations {
     strike: Option<Line>,
     code_strike: Option<Line>,
     dotted_border: Option<Rgba>,
+}
+
+impl Decorations {
+    fn resize(&mut self, line: Line, relative: f32) {
+        self.underline_size = line.size;
+        self.underline_relative = relative;
+        self.inserted_size = line.size;
+        self.inserted_relative = relative;
+        for own in [&mut self.strike, &mut self.code_strike] {
+            *own = own.map(|own| Line {
+                color: own.color,
+                ..line
+            });
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -711,14 +729,21 @@ struct Engine<'a> {
     headers: HashMap<&'a str, Result<Natural, Failed>>,
     drawn: HashMap<(&'a str, Size), Option<Arc<Bitmap>>>,
     uses: HashMap<String, usize>,
+    around_block: HashSet<NodeId>,
     reservations: Reservations<'a>,
     hidden: bool,
     grid_slots: usize,
 }
 
+struct Piece {
+    id: NodeId,
+    style: Option<Rc<Ctx>>,
+    prev: Option<NodeId>,
+}
+
 #[derive(Default)]
 struct Reservations<'a> {
-    pictures: std::collections::HashSet<(&'a str, Size)>,
+    pictures: HashSet<(&'a str, Size)>,
     bytes: MediaSpent,
 }
 
@@ -1207,7 +1232,23 @@ impl<'a> Engine<'a> {
     }
 
     fn is_block(&self, id: NodeId) -> bool {
-        self.tree.name(id).is_some_and(markup::is_block)
+        self.tree.name(id).is_some_and(markup::is_block) || self.is_block_link(id)
+    }
+
+    fn is_block_link(&self, id: NodeId) -> bool {
+        let block = |&k: &NodeId| {
+            let name = self.tree.name(k);
+            matches!(name, Some("blockquote" | "div" | "p" | "pre"))
+        };
+        self.tree.name(id) == Some("a")
+            && self.holds_block(id)
+            && self.tree.children(id).iter().any(block)
+    }
+
+    fn holds_code_block(&self, id: NodeId) -> bool {
+        let snippet = |&k: &NodeId| self.tree.has_class(k, "snippet-clipboard-content");
+        let code = |&k: &NodeId| self.tree.name(k) == Some("pre");
+        self.tree.children(id).iter().any(code) || self.descendants(id).iter().any(snippet)
     }
 
     fn warn(&mut self, id: NodeId, code: WarningCode) {
@@ -1374,14 +1415,16 @@ impl<'a> Engine<'a> {
             .collect();
         let first = elements.first().copied();
         let last = elements.last().copied();
-        let mut prev = None;
         let mut number = self
             .tree
             .attr(id, "start")
             .and_then(|s| s.trim().parse::<i64>().ok())
             .unwrap_or(1);
+        let mut pieces = Vec::new();
+        self.pieces(kids, None, ctx, &mut pieces);
         let mut para = Para::default();
-        for &k in kids {
+        for Piece { id: k, style, prev } in pieces {
+            let inner = style.as_deref().unwrap_or(ctx);
             if self.heading_anchor(k, id) || self.tree.has_class(k, "zeroclipboard-container") {
                 self.consume(k, id);
                 continue;
@@ -1401,18 +1444,55 @@ impl<'a> Engine<'a> {
                 };
                 let zero_bottom =
                     matches!(edges, Edges::Root | Edges::Quote | Edges::Wrapper) && Some(k) == last;
-                self.block(k, ctx, x, w, flow, (zero_top, zero_bottom), (prev, number))?;
+                let margins = (zero_top, zero_bottom);
+                let shift = inner.offset.relative - ctx.offset.relative;
+                let placed = style.as_deref().map(|style| Ctx {
+                    offset: ctx.offset,
+                    ..style.clone()
+                });
+                let own = placed.as_ref().unwrap_or(ctx);
+                flow.y += shift;
+                self.block(k, own, x, w, flow, margins, (prev, number))?;
+                flow.y -= shift;
                 if self.tree.name(k) == Some("li") {
                     number = number.saturating_add(1);
                 }
             } else {
-                self.inline(k, ctx, &mut para);
-            }
-            if self.tree.name(k).is_some() {
-                prev = Some(k);
+                self.inline(k, inner, &mut para);
             }
         }
         self.paragraph(para, ctx, x, w, flow)
+    }
+
+    fn holds_block(&self, id: NodeId) -> bool {
+        self.around_block.contains(&id)
+    }
+
+    fn pieces(
+        &mut self,
+        kids: &[NodeId],
+        style: Option<&Rc<Ctx>>,
+        ctx: &Ctx,
+        out: &mut Vec<Piece>,
+    ) {
+        let mut prev = None;
+        for &id in kids {
+            if self.holds_block(id) && !self.is_block(id) {
+                self.record(id, Dispatch::Drawn);
+                let parent = style.map_or(ctx, |c| c);
+                let name = self.tree.name(id).unwrap_or_default();
+                let inner = self.inline_style(id, name, parent);
+                let inner = Rc::new(inner.unwrap_or_else(|| parent.clone()));
+                let tree = self.tree;
+                self.pieces(tree.children(id), Some(&inner), ctx, out);
+            } else {
+                let style = style.cloned();
+                out.push(Piece { id, style, prev });
+            }
+            if self.tree.name(id).is_some() {
+                prev = Some(id);
+            }
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1432,6 +1512,7 @@ impl<'a> Engine<'a> {
         let reorder = self.surface == Surface::PullRequestDescription;
         let mut ctx = parent.clone();
         ctx.align = self.text_align(id).unwrap_or(ctx.align);
+        self.resize_decorations(&mut ctx);
         let mut spec = Spec::new("div");
         let mut edges = Edges::Plain;
         let in_list = !parent.lists.is_empty();
@@ -1484,6 +1565,7 @@ impl<'a> Engine<'a> {
                 if level == 5 {
                     ctx.color = self.pal.h6;
                 }
+                self.resize_decorations(&mut ctx);
             }
             "ul" | "ol"
                 if self.surface == Surface::Issue
@@ -1672,6 +1754,17 @@ impl<'a> Engine<'a> {
                     edges = Edges::Wrapper;
                 }
             }
+            "a" => {
+                ctx = self.inline_style(id, name, &ctx).unwrap_or(ctx);
+                if !self.holds_code_block(id) {
+                    let (least, most) = self.flow_widths(id, &ctx)?;
+                    let own = w.min(least.max(most));
+                    x += parent.align.shift(w - own);
+                    w = own;
+                }
+                self.record(id, Dispatch::Drawn);
+                return self.children(id, &ctx, x, w, flow, Edges::Plain);
+            }
             _ => {
                 return self.fallback(id, &ctx, x, w, flow);
             }
@@ -1713,6 +1806,7 @@ impl<'a> Engine<'a> {
             Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
             Some("ul" | "ol") => true,
             Some("div") => self.code_wrapper(id) || self.is_plain_div(id),
+            Some("a") => true,
             _ => false,
         }
     }
@@ -2577,13 +2671,17 @@ impl<'a> Engine<'a> {
                 return Ok(out);
             }
         }
+        let tree = self.tree;
+        let mut pieces = Vec::new();
+        self.pieces(tree.children(id), None, ctx, &mut pieces);
         let mut para = Para::default();
-        for &k in self.tree.children(id) {
+        for Piece { id: k, style, .. } in pieces {
+            let inner = style.as_deref().unwrap_or(ctx);
             if Some(k) == summary || self.tree.has_class(k, "zeroclipboard-container") {
                 continue;
             }
             if !self.is_block(k) {
-                self.inline(k, ctx, &mut para);
+                self.inline(k, inner, &mut para);
                 continue;
             }
             let run = std::mem::take(&mut para);
@@ -2592,7 +2690,8 @@ impl<'a> Engine<'a> {
             } else {
                 self.para_widths(&run, ctx)?
             }];
-            let block = self.tree.name(k).filter(|_| self.cell_block(k));
+            let quote = ctx.cell.is_none() && self.tree.name(k) == Some("blockquote");
+            let block = self.tree.name(k).filter(|_| self.cell_block(k) || quote);
             let measure_tasks =
                 self.surface == Surface::Issue && block == Some("ul") && self.is_task_list(k);
             let indent = match block {
@@ -2605,19 +2704,24 @@ impl<'a> Engine<'a> {
                         * s
                 }
                 Some("li") if reorder => REORDER_ITEM_INDENT * s,
+                Some("blockquote") => {
+                    let padding = floor64(rules::QUOTE_PADDING_X * s * ctx.em);
+                    2.0 * padding + self.quote_border(ctx)
+                }
                 _ => 0.0,
             };
             widths.push(match block {
-                Some("ul") if measure_tasks => self.task_widths(k, ctx)?,
+                Some("ul") if measure_tasks => self.task_widths(k, inner)?,
                 Some("pre") => {
-                    let w = self.pre_width(k, ctx)?;
+                    let w = self.pre_width(k, inner)?;
                     (w, w)
                 }
-                Some(_) => self.flow_widths(k, ctx)?,
+                Some(_) => self.flow_widths(k, inner)?,
+                None if ctx.cell.is_none() => (0.0, f32::INFINITY),
                 None => {
                     let mut text = Para::default();
                     let t = self.tree.text_content(k);
-                    self.text(&t, ctx, &mut text);
+                    self.text(&t, inner, &mut text);
                     self.para_widths(&text, ctx)?
                 }
             });
@@ -2860,7 +2964,8 @@ impl<'a> Engine<'a> {
                 let spot = spots[cells.len()];
                 let column = room(&planned, &spot).unwrap_or(w);
                 let ctx = self.cell_context(c, parent, CellPass::Paint { column });
-                let blocks = self.tree.children(c).iter().any(|&k| self.is_block(k));
+                let holds = |&k: &NodeId| self.is_block(k) || self.holds_block(k);
+                let blocks = self.tree.children(c).iter().any(holds);
                 let (content, widths) = if blocks {
                     (Content::Blocks(c), self.flow_widths(c, &ctx)?)
                 } else {
@@ -3660,6 +3765,11 @@ impl<'a> Engine<'a> {
         }
     }
 
+    fn resize_decorations(&self, ctx: &mut Ctx) {
+        let line = self.line(ctx);
+        ctx.decorations.resize(line, ctx.offset.relative);
+    }
+
     fn half_x(&self, ctx: &Ctx) -> f32 {
         let style = self.style(ctx);
         let face = self
@@ -3724,7 +3834,9 @@ impl<'a> Engine<'a> {
     }
 
     fn inline_element(&mut self, id: NodeId, name: &str, ctx: &Ctx, para: &mut Para) {
-        let mut c = ctx.clone();
+        let styled = self.inline_style(id, name, ctx);
+        let has_style = styled.is_some();
+        let mut c = styled.unwrap_or_else(|| ctx.clone());
         if matches!(
             name,
             "strong"
@@ -3749,21 +3861,6 @@ impl<'a> Engine<'a> {
             self.record(id, Dispatch::Drawn);
         }
         match name {
-            "strong" | "b" => c.weight = rules::STRONG_WEIGHT,
-            "em" | "i" | "var" => c.italic = true,
-            "samp" => {
-                c.font = Font::Mono;
-                c.size = ctx.size * rules::CODE_SIZE;
-            }
-            "del" | "s" | "strike" => c.decorations.strike = Some(self.line(ctx)),
-            "ins" => {
-                c.decorations.inserted = Some(Underline {
-                    color: ctx.color,
-                    auto: ctx.decorations.underline.is_none(),
-                });
-                c.decorations.inserted_size = ctx.size;
-                c.decorations.inserted_relative = ctx.offset.relative;
-            }
             "code" | "tt" => {
                 let (size, padding_x, padding_y) = if ctx.in_heading {
                     (
@@ -3826,38 +3923,6 @@ impl<'a> Engine<'a> {
                 self.consume(id, self.tree.parent(id).unwrap_or(Tree::ROOT));
                 return;
             }
-            "a" => {
-                if self.tree.attr(id, "href").is_some() {
-                    c.color = self.pal.accent;
-                }
-                if self.tree.has_class(id, "user-mention") {
-                    c.color = ctx.color;
-                    c.weight = rules::MENTION_WEIGHT;
-                    c.ws = WhiteSpace::NoWrap;
-                }
-                if self.tree.has_class(id, "commit-link") {
-                    c.weight = 400;
-                }
-                if self.tree.has_class(id, "commit-tease-sha") {
-                    c.color = self.pal.fg;
-                    c.font = Font::Mono;
-                    c.size = (f64::from(ctx.size) * PERMALINK_SHA_SIZE) as f32;
-                }
-                c.decorations.underline = Some(Underline {
-                    color: c.color,
-                    auto: false,
-                });
-                c.decorations.underline_size = c.size;
-                c.decorations.underline_relative = ctx.offset.relative;
-            }
-            "g-emoji" => {
-                c.font = Font::Emoji;
-                c.size = ctx.size * rules::EMOJI_SIZE;
-                c.line_height = LineHeight::Factor(1.0);
-                c.offset.aligned =
-                    ctx.offset.aligned + floor64(-rules::EMOJI_VERTICAL_ALIGN * c.size);
-                c.decorations = Decorations::default();
-            }
             "br" => {
                 let mut b = ctx.clone();
                 b.ws = WhiteSpace::Pre;
@@ -3866,20 +3931,6 @@ impl<'a> Engine<'a> {
                 return;
             }
             "span" if self.fold(id, ctx, para) => return,
-            "span" => {
-                if self.tree.has_class(id, "issue-keyword") {
-                    c.decorations.dotted_border = Some(self.pal.table_border);
-                }
-                if self.surface != Surface::Issue {
-                    if self.tree.has_class(id, "reference") {
-                        c.weight = rules::STRONG_WEIGHT;
-                    }
-                    if self.tree.has_class(id, "issue-shorthand") {
-                        c.weight = 400;
-                        c.color = self.pal.muted;
-                    }
-                }
-            }
             "svg" if self.is_state_icon(id) => {
                 self.state_icon(id, ctx, para);
                 return;
@@ -3899,15 +3950,6 @@ impl<'a> Engine<'a> {
                 };
                 self.text(&label, &c, para);
                 return;
-            }
-            "sub" | "sup" => {
-                c.size = ctx.size * SCRIPT_SIZE;
-                c.line_height = LineHeight::Factor(0.0);
-                c.offset.relative += if name == "sub" {
-                    floor64(SUB_BOTTOM * c.size)
-                } else {
-                    -floor64(SUP_TOP * c.size)
-                };
             }
             "kbd" if self.key(id, ctx, para) => return,
             "input" if self.surface != Surface::Issue && self.is_checkbox(id) => {
@@ -3973,6 +4015,7 @@ impl<'a> Engine<'a> {
                 }
                 return;
             }
+            _ if has_style => {}
             _ => {
                 let media = matches!(name, "img" | "picture");
                 self.flatten(
@@ -3990,7 +4033,6 @@ impl<'a> Engine<'a> {
                 return;
             }
         }
-        c.offset.boxed |= self.has_box(id, name);
         let reference = name == "a" && self.tree.attr(id, "data-footnote-ref").is_some();
         if reference {
             self.generated("[", &c, para);
@@ -3999,6 +4041,87 @@ impl<'a> Engine<'a> {
         if reference {
             self.generated("]", &c, para);
         }
+    }
+
+    fn inline_style(&self, id: NodeId, name: &str, ctx: &Ctx) -> Option<Ctx> {
+        let mut c = ctx.clone();
+        match name {
+            "strong" | "b" => c.weight = rules::STRONG_WEIGHT,
+            "em" | "i" | "var" => c.italic = true,
+            "samp" => {
+                c.font = Font::Mono;
+                c.size = ctx.size * rules::CODE_SIZE;
+                c.em = ctx.em * rules::CODE_SIZE;
+            }
+            "del" | "s" | "strike" => c.decorations.strike = Some(self.line(ctx)),
+            "ins" => {
+                c.decorations.inserted = Some(Underline {
+                    color: ctx.color,
+                    auto: ctx.decorations.underline.is_none(),
+                });
+                c.decorations.inserted_size = ctx.size;
+                c.decorations.inserted_relative = ctx.offset.relative;
+            }
+            "a" => {
+                if self.tree.attr(id, "href").is_some() {
+                    c.color = self.pal.accent;
+                }
+                if self.tree.has_class(id, "user-mention") {
+                    c.color = ctx.color;
+                    c.weight = rules::MENTION_WEIGHT;
+                    c.ws = WhiteSpace::NoWrap;
+                }
+                if self.tree.has_class(id, "commit-link") {
+                    c.weight = 400;
+                }
+                if self.tree.has_class(id, "commit-tease-sha") {
+                    c.color = self.pal.fg;
+                    c.font = Font::Mono;
+                    c.size = (f64::from(ctx.size) * PERMALINK_SHA_SIZE) as f32;
+                }
+                c.decorations.underline = Some(Underline {
+                    color: c.color,
+                    auto: false,
+                });
+                c.decorations.underline_size = c.size;
+                c.decorations.underline_relative = ctx.offset.relative;
+            }
+            "g-emoji" => {
+                c.font = Font::Emoji;
+                c.size = ctx.size * rules::EMOJI_SIZE;
+                c.line_height = LineHeight::Factor(1.0);
+                c.offset.aligned =
+                    ctx.offset.aligned + floor64(-rules::EMOJI_VERTICAL_ALIGN * c.size);
+                c.decorations = Decorations::default();
+            }
+            "span" => {
+                if self.tree.has_class(id, "issue-keyword") {
+                    c.decorations.dotted_border = Some(self.pal.table_border);
+                }
+                if self.surface != Surface::Issue {
+                    if self.tree.has_class(id, "reference") {
+                        c.weight = rules::STRONG_WEIGHT;
+                    }
+                    if self.tree.has_class(id, "issue-shorthand") {
+                        c.weight = 400;
+                        c.color = self.pal.muted;
+                    }
+                }
+            }
+            "sub" | "sup" => {
+                c.size = ctx.size * SCRIPT_SIZE;
+                c.em = ctx.em * SCRIPT_SIZE;
+                c.line_height = LineHeight::Factor(0.0);
+                c.offset.relative += if name == "sub" {
+                    floor64(SUB_BOTTOM * c.size)
+                } else {
+                    -floor64(SUP_TOP * c.size)
+                };
+            }
+            _ => return None,
+        }
+        c.offset.boxed |= self.has_box(id, name);
+        Some(c)
     }
 
     fn has_box(&self, id: NodeId, name: &str) -> bool {
@@ -5685,7 +5808,7 @@ impl<'a> Engine<'a> {
     }
 
     fn quote_border(&self, parent: &Ctx) -> f32 {
-        let px = if parent.in_heading {
+        let px = if parent.in_heading || parent.em != self.root_em() {
             (QUOTE_BORDER_EM * rules::BASE_SIZE * parent.em).floor()
         } else if self.surface == Surface::File {
             FILE_QUOTE_BORDER
@@ -6118,6 +6241,20 @@ impl Align {
             Align::Right => free.max(0.0),
         }
     }
+}
+
+fn around_block(tree: &Tree, marks: &Marks) -> HashSet<NodeId> {
+    let mut out = HashSet::new();
+    let block = |&id: &NodeId| tree.name(id).is_some_and(markup::is_block);
+    let placed = |&id: &NodeId| markup::flow_parent(marks, id).is_some();
+    for id in tree.elements().filter(block).filter(placed) {
+        let inline = |&p: &NodeId| markup::is_around_block(tree, p);
+        let mut around = tree.parent(id).filter(inline);
+        while let Some(p) = around.filter(|&p| out.insert(p)) {
+            around = tree.parent(p).filter(inline);
+        }
+    }
+    out
 }
 
 fn align_lines(laid: &mut TextLayout, align: Align, w: f32) {

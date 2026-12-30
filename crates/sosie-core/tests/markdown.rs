@@ -2333,6 +2333,30 @@ fn text_directly_in_details_sits_where_github_draws_it() {
 }
 
 #[test]
+fn blocks_in_inline_elements_sit_where_github_draws_them() {
+    sits_where_github_draws_it("inline-blocks");
+}
+
+#[test]
+fn an_element_around_a_heading_looks_like_one_in_it() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let items = |body: &str| render_markdown(&fonts, body, &opts).unwrap().list.items;
+    for (open, close) in [
+        (r#"<a href="/license">"#, "</a>"),
+        ("<del>", "</del>"),
+        ("<ins>", "</ins>"),
+        ("<em>", "</em>"),
+    ] {
+        for level in 1..=5 {
+            let around = items(&format!("<p>a</p>{open}<h{level}>b</h{level}>{close}"));
+            let inside = items(&format!("<p>a</p><h{level}>{open}b{close}</h{level}>"));
+            assert_eq!(around, inside, "{open} h{level}");
+        }
+    }
+}
+
+#[test]
 fn images_in_cells_are_as_large_as_on_github() {
     sits_where_github_draws_it("cell-images");
 }
@@ -2926,40 +2950,62 @@ fn many_terms_cost_like_definitions() {
 }
 
 #[test]
-fn elements_in_one_with_many_classes_cost_like_others() {
+fn elements_in_many_classes_cost_like_others() {
     let fonts = all_fonts();
-    let cost = |around: &str, kid: &str, names: &str| {
-        let html = format!(
-            "<{around} class=\"{names}\">{}</{around}>",
-            kid.repeat(20_000)
+    let names = |count: usize| (0..count).map(|n| format!("c{n} ")).collect::<String>();
+    let same = "<b></b>".repeat(20_000);
+    let syntax = (0..5_000)
+        .map(|n| format!(r#"<span class="pl-k{n}"></span>"#))
+        .collect::<String>();
+    for (tag, depth, kids, names) in [
+        ("div", 1, &same, names(120)),
+        ("div", 1, &same, names(2_500)),
+        ("span", 120, &syntax, "pl- ".repeat(128)),
+        ("span", 1, &syntax, "pl- ".repeat(4_000)),
+    ] {
+        let cost = |names: &str| {
+            let open = format!("<{tag} class=\"{names}\">").repeat(depth);
+            let close = format!("</{tag}>").repeat(depth);
+            let html = format!("{open}{kids}{close}");
+            let opts = Options::new(324.0, Theme::Light);
+            let start = ThreadTime::now();
+            render_markdown(&fonts, &html, &opts).unwrap();
+            start.elapsed()
+        };
+        assert_linear(
+            &format!("{} bytes of classes on {depth} {tag}", names.len()),
+            || cost(&names),
+            || cost(""),
         );
-        let opts = Options::new(324.0, Theme::Light);
+    }
+}
+
+#[test]
+fn an_element_around_a_paragraph_in_a_cell_looks_like_one_in_it() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let items = |cell: &str| {
+        let html = format!("<table><tbody><tr><td>{cell} beside</td></tr></tbody></table>");
+        render_markdown(&fonts, &html, &opts).unwrap().list.items
+    };
+    for tag in ["em", "del", "strong"] {
+        let around = items(&format!("<{tag}><p>a</p></{tag}>"));
+        let inside = items(&format!("<div><p><{tag}>a</{tag}></p></div>"));
+        assert_eq!(around, inside, "{tag}");
+    }
+}
+
+#[test]
+fn elements_next_to_a_heading_cost_like_others() {
+    let fonts = all_fonts();
+    let cost = |class: &str| {
+        let kids = "<b></b>".repeat(40_000);
+        let html = format!("<div class=\"{class}\"><span>{kids}<h2>A</h2></span></div>");
         let start = ThreadTime::now();
-        render_markdown(&fonts, &html, &opts).unwrap();
+        render_markdown(&fonts, &html, &Options::new(324.0, Theme::Light)).unwrap();
         start.elapsed()
     };
-    let names = |prefix: &str, longest: usize| {
-        let mut names = String::new();
-        for name in (0..).map(|n| format!("{prefix}{n} ")) {
-            if names.len() + name.len() > longest {
-                break;
-            }
-            names += &name;
-        }
-        names
-    };
-    for (around, kid, prefix) in [
-        ("div", "<b></b>", "c"),
-        ("span", r#"<span class="pl-k"></span>"#, "pl-"),
-    ] {
-        for longest in [512, 15_000] {
-            assert_linear(
-                &format!("{longest} bytes of classes of a {around}"),
-                || cost(around, kid, &names(prefix, longest)),
-                || cost(around, kid, ""),
-            );
-        }
-    }
+    assert_linear("a heading block", || cost("markdown-heading"), || cost("a"));
 }
 
 #[test]

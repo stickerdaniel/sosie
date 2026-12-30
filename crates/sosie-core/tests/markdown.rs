@@ -2778,6 +2778,11 @@ fn a_mention_stays_on_one_line_like_on_github() {
 }
 
 #[test]
+fn a_line_breaks_beside_an_emoji_where_github_breaks_it() {
+    sits_where_github_draws_it("emoji-breaks");
+}
+
+#[test]
 fn an_h6_on_a_file_page_sits_where_github_draws_it() {
     sits_where_github_draws_it("file-h6");
 }

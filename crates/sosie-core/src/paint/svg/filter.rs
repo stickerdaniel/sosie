@@ -1,4 +1,4 @@
-use super::canvas::{rect_path, Canvas, Region, Source, WIDEST};
+use super::canvas::{levels, rect_path, Canvas, Region, Shade, Source, WIDEST};
 use super::draw::{mapped, Renderer};
 use super::transform::Space;
 use super::{layer, noise, style};
@@ -293,7 +293,7 @@ impl Renderer<'_> {
         layer: &mut Canvas,
         at: Region,
         shown: Region,
-    ) -> Result<Region, ImageError> {
+    ) -> Result<(Region, Option<Shade>), ImageError> {
         let linear = filter.linear && !matches!(filter.kind, Kind::Shake(_));
         if linear {
             self.budget.spend(layer.bytes() / 4)?;
@@ -307,7 +307,7 @@ impl Renderer<'_> {
             Kind::Glow(x, y) => {
                 let source = layer.copy(self.budget)?;
                 layer.blur(x, y, self.budget)?;
-                layer.composite(&source, &source.whole(), 255);
+                layer.composite(&source, &source.whole(), 255, None);
                 self.budget.release(source.bytes());
                 at
             }
@@ -325,18 +325,17 @@ impl Renderer<'_> {
                     )
                 };
                 layer.displace(shake.margin(), self.budget, moved)?;
-                layer.each(|p| noise::encoded(noise::linear(p)));
+                layer.each(noise::linear);
                 shown
             }
         };
         if let Some(turn) = &filter.turn {
-            return self.turned(filter, turn, layer, (at, shown));
-        }
-        if linear {
-            layer.each(noise::encoded);
+            let at = self.turned(filter, turn, layer, (at, shown))?;
+            return Ok((at, Some(levels)));
         }
         layer.keep(&filter.region.moved(-at.left, -at.top));
-        Ok(at)
+        let shaken = matches!(filter.kind, Kind::Shake(_));
+        Ok((at, (linear || shaken).then_some(noise::encoded)))
     }
 
     fn turned(

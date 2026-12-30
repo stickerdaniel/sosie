@@ -257,6 +257,10 @@ impl Source for Solid {
     }
 }
 
+pub(super) fn levels(pixel: [u8; 4]) -> [f32; 4] {
+    pixel.map(f32::from)
+}
+
 fn over_float(dst: &mut [u8; 4], s: [f32; 4], c: u32) {
     let k = c as f32 / 255.0;
     let inv = 1.0 - s[3] * k / 255.0;
@@ -319,6 +323,7 @@ fn mix_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
     }
 }
 
+pub(super) type Shade = fn([u8; 4]) -> [f32; 4];
 pub(super) type Cover = (Region, Vec<u8>);
 pub(super) type Pixels = (Range<u32>, Range<u32>);
 
@@ -890,7 +895,7 @@ impl Canvas {
         }
     }
 
-    pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32) {
+    pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32, shade: Option<Shade>) {
         let shown = self.whole().shared(at);
         let own = shown.moved(-at.left, -at.top);
         let over: fn(&mut [u8; 4], [u8; 4], u32) = match self.tile {
@@ -900,8 +905,10 @@ impl Canvas {
         for (y, from) in shown.rows().zip(own.rows()) {
             let above = layer.row(from, &own);
             for (d, s) in self.row_mut(y, &shown).iter_mut().zip(above) {
-                if s[3] != 0 {
-                    over(d, *s, alpha);
+                match shade {
+                    _ if s[3] == 0 => {}
+                    Some(shade) => over_float(d, shade(*s), alpha),
+                    None => over(d, *s, alpha),
                 }
             }
         }

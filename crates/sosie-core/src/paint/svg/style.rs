@@ -1,5 +1,6 @@
 use super::color::{self, Read};
 use super::font::{self, Font};
+use super::scheme::Scheme;
 use super::selector::Selector;
 use super::transform::{self, Length, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
@@ -597,7 +598,7 @@ pub(super) struct Sheet {
     pub keyframes: moment::Rules,
 }
 
-pub(super) fn sheet(css: &str, out: &mut Sheet) {
+pub(super) fn sheet(css: &str, unread: Option<&'static str>, scheme: &Scheme, out: &mut Sheet) {
     let mut text = String::with_capacity(css.len());
     let mut rest = css;
     while let Some(at) = rest.find("/*") {
@@ -607,10 +608,10 @@ pub(super) fn sheet(css: &str, out: &mut Sheet) {
             .map_or("", |end| &rest[at + 2 + end + 2..]);
     }
     text.push_str(rest);
-    blocks(&text, None, 0, out);
+    blocks(&text, unread, 0, scheme, out);
 }
 
-fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet) {
+fn blocks(css: &str, unread: Option<&'static str>, level: usize, scheme: &Scheme, out: &mut Sheet) {
     let mut rest = css;
     while let Some(open) = rest.find('{') {
         let prelude = rest[..open].trim();
@@ -641,13 +642,13 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet
         } else if let Some(name) = moment::keyframes_name(prelude) {
             moment::keyframes(name, body, unread, &mut out.decls, &mut out.keyframes);
         } else if prelude.starts_with('@') {
-            let inner = match unread::rule(prelude) {
+            let inner = match unread::rule(prelude, scheme) {
                 Condition::Always => Some(unread),
                 Condition::Never => None,
                 Condition::Unread(rule) => Some(Some(rule)),
             };
             if let Some(unread) = inner.filter(|_| level < MAX_RULE_DEPTH) {
-                blocks(body, unread, level + 1, out);
+                blocks(body, unread, level + 1, scheme, out);
             }
         } else {
             let (start, first) = (out.decls.len(), out.vars.len());

@@ -248,11 +248,19 @@ mod tests {
     use super::super::Svg;
     use crate::limits::Limits;
     use std::collections::BTreeSet;
+    use std::rc::Rc;
 
     fn parsed(css: &str, attrs: &str) -> Svg {
         let svg = format!("<svg><style>{css}</style><g id='g'><rect id='e' {attrs}/></g></svg>");
         let mut work = u64::MAX;
-        Svg::parse(svg.as_bytes(), &Limits::default(), &mut work, MOMENT).unwrap()
+        Svg::parse(
+            svg.as_bytes(),
+            &Limits::default(),
+            &mut work,
+            MOMENT,
+            &Rc::default(),
+        )
+        .unwrap()
     }
 
     fn value(css: &str, attrs: &str, prop: &str) -> String {

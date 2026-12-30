@@ -1127,7 +1127,7 @@ mod tests {
         let svg = format!("<svg><path id='p' {path}/><text id='t' {attrs}>{body}</text></svg>");
         let limits = Limits::default();
         let mut work = u64::MAX;
-        let svg = Svg::parse(svg.as_bytes(), &limits, &mut work, MOMENT).unwrap();
+        let svg = Svg::parse(svg.as_bytes(), &limits, &mut work, MOMENT, &Rc::default()).unwrap();
         let (fonts, mut missing) = (Fonts::new(), BTreeSet::new());
         let mut budget = Budget {
             work,

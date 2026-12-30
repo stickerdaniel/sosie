@@ -629,6 +629,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   An SVG in an `image` has the size of its box, or with `preserveAspectRatio="none"` its concrete object size in that box, and it is empty when a side of that size rounds to 0.
   The properties of `@keyframes` are `opacity`, `fill-opacity`, `stroke-dashoffset`, `font-size`, `fill` and `transform`, with every timing function except `linear()`.
   Rules in `@media (prefers-reduced-motion: no-preference)` apply.
+  Rules in `@media (prefers-color-scheme: dark)` apply in the dark theme and those in `@media (prefers-color-scheme: light)` in the light theme, also in the `media` attribute of a `style` and in an SVG in an `image`, as `rules_for_a_color_scheme_are_those_of_chromium` checks.
+  A condition may have the types `all`, `screen` and `print`, with `only`, `not`, `and`, `or` and commas.
+  A condition that depends on another feature, such as `min-width`, adds the warning `svg[@media]`, and its rules have no effect.
   Without a keyframe at 0 % or 100 %, the animation takes the value of the element, else 1 for `opacity` and `fill-opacity`, 0 for `stroke-dashoffset`, `medium` for `font-size`, black for `fill` and `none` for `transform`.
   The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `calc()`, a start value from an element around it, two `transform` lists with different functions, `animation-composition` and `animation-timeline`.
   An `<animate>` changes the `opacity` or the `d` of the element around it, and an `<animateTransform>` of the type `translate` its `transform`.

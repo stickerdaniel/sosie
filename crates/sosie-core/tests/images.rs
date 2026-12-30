@@ -8,7 +8,9 @@ use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Dispatch, Rendered, WarningCode};
 use sosie_core::paint::mip;
-use sosie_core::{decode_media, rasterize, Fonts, ImageError, Item, Limits, Pack, Rect, Theme};
+use sosie_core::{
+    decode_media, rasterize, Bitmap, Fonts, ImageError, Item, Limits, Pack, Rect, Theme,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -1199,19 +1201,35 @@ fn svg_page(svgs: &[(&str, &str)]) -> (String, Media) {
     (html, Media::new(media))
 }
 
-#[test]
-fn both_themes_share_the_drawing_of_an_svg() {
+fn in_both_themes(svg: &str) -> [Arc<Bitmap>; 4] {
     let fonts = all_fonts();
-    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 87 15"><path d="M3 2h70v9z"/></svg>"#;
     let (html, media) = svg_page(&[(LOGO, svg)]);
-    let [light, dark] = [Theme::Light, Theme::Dark].map(|theme| {
+    [Theme::Light, Theme::Dark, Theme::Light, Theme::Dark].map(|theme| {
         let opts = Options {
             media: media.clone(),
             ..Options::new(838.0, theme)
         };
         drawn(&render_markdown(&fonts, &html, &opts).unwrap()).remove(0)
-    });
+    })
+}
+
+#[test]
+fn both_themes_share_the_drawing_of_an_svg() {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 87 15"><path d="M3 2h70v9z"/></svg>"#;
+    let [light, dark, ..] = in_both_themes(svg);
     assert!(Arc::ptr_eq(&light, &dark));
+}
+
+#[test]
+fn an_svg_with_a_rule_for_a_theme_has_one_drawing_for_each() {
+    for (scheme, black) in [("dark", [true, false]), ("light", [false, true])] {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><style>@media (prefers-color-scheme: {scheme}) {{ path {{ fill: #fff }} }}</style><path d="M0 0h8v8H0z"/></svg>"#
+        );
+        let all = in_both_themes(&svg);
+        assert_eq!([&all[0], &all[1]].map(|b| b.premultiplied[0] == 0), black);
+        assert!(Arc::ptr_eq(&all[0], &all[2]) && Arc::ptr_eq(&all[1], &all[3]));
+    }
 }
 
 #[test]

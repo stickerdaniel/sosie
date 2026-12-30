@@ -2151,6 +2151,7 @@ fn a_letter_size_without_a_unit_counts_where_chromium_reads_it() {
         ("letter-spacing", "5", "0", "0", "0"),
         ("letter-spacing", "5", "-2", "5", "-2"),
         ("letter-spacing", "5", "-2px", "-2", "-2"),
+        ("letter-spacing", "5", "NORMAL", "0", "0"),
         ("letter-spacing", "5", "wide", "5", "5"),
     ] {
         let css = format!("{name}:{first}px;{name}:{value}");

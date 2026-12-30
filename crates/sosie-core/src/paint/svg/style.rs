@@ -205,7 +205,9 @@ impl Style {
             _ => s.size,
         };
         if let Some(v) = value("letter-spacing") {
-            let normal = matches!(v, "normal" | "initial");
+            let normal = ["normal", "initial"]
+                .iter()
+                .any(|n| v.eq_ignore_ascii_case(n));
             let length = length(v, s.size, 0.0).filter(|_| !v.ends_with('%'));
             s.spacing = length.unwrap_or(if normal { 0.0 } else { s.spacing });
         }
@@ -865,7 +867,7 @@ fn measured(value: &str, origin: Origin) -> bool {
 
 fn lengths(known: bool, value: &str) -> Support {
     let unread = unread::function(value) || items(value).any(unread::unit);
-    match known || KEYWORDS.contains(&value) {
+    match known || value != "currentcolor" && KEYWORDS.contains(&value) {
         true => Support::Drawn,
         false if unread => Support::Missing,
         false => Support::Invalid,

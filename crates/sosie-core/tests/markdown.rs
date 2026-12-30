@@ -2635,6 +2635,11 @@ fn columns_with_code_are_as_wide_as_on_github() {
 }
 
 #[test]
+fn tasks_in_tasks_break_their_lines_where_github_breaks_them() {
+    sits_where_github_draws_it("nested-tasks");
+}
+
+#[test]
 fn items_between_tasks_sit_where_github_draws_them() {
     sits_where_github_draws_it("task-bullets");
 }

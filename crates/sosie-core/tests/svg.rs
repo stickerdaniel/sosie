@@ -2720,6 +2720,10 @@ fn hostile_custom_properties_end_soon() {
             shapes(10_000),
         ),
         (
+            format!(".a{{{}}}", names(40_000, "red!important")),
+            shapes(90_000),
+        ),
+        (
             format!(":root{{--a:{wide}}}.a{{fill:var(--a)}}"),
             shapes(20_000),
         ),

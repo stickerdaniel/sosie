@@ -308,10 +308,6 @@ impl Svg {
             let sheet = matched.iter().flat_map(|r| &custom[r.vars.clone()]);
             let sheet = sheet.map(|(name, value, first)| (name.as_str(), value.as_str(), *first));
             let own = sheet.chain(inline.into_iter().flat_map(vars::declared));
-            let own = IMPORTANCE.into_iter().flat_map(|important| {
-                let level = own.clone().filter(move |own| own.2 == important);
-                level.map(|(name, value, _)| (name, value))
-            });
             let scope = vars.scope(above, own);
             if let Some(scope) = &scope {
                 scopes.insert(id, Rc::clone(scope));

@@ -440,7 +440,7 @@ fn a_tick_sits_where_github_draws_it_at_every_page_height() {
         };
         let out = render_markdown(&fonts, &fixture.html, &opts).unwrap();
         let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
-        let light = |x: usize, y: usize| image.rgba[(y * image.width as usize + x) * 4] > 130;
+        let light = |x: usize, y: usize| image.rgba[(y * image.width as usize + x) * 4] > 190;
         let checked = out.geometry.checkboxes.iter().filter(|c| c.checked);
         let ticks: Vec<[usize; 4]> = checked
             .map(|c| {

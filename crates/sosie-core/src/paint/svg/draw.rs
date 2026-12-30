@@ -1194,11 +1194,6 @@ impl<'a> Renderer<'a> {
         Ok(bounds.and_then(|b| b.rect()))
     }
 
-    fn user_box(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
-        let bounds = self.bounds(id, style)?;
-        Ok(bounds.and_then(|b| b.rect()))
-    }
-
     fn bounds(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {
         let svg = self.svg;
         let Some(tag) = svg.tree.name(id) else {
@@ -1794,7 +1789,7 @@ impl<'a> Renderer<'a> {
             let around = around.as_ref().filter(|_| !part.users.is_empty());
             let mut within = shared(shown, around);
             for (user, style, at) in part.users {
-                let bbox = self.user_box(user, &style)?;
+                let bbox = self.bbox(user, &style)?;
                 let at = ctm.pre_concat(at);
                 let clip = self.clip(user, &style, at, bbox, &canvas.limited(within), None)?;
                 within = shared(within, clip.as_ref());

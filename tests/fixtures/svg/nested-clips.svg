@@ -85,7 +85,7 @@
   <g transform="translate(0 200)"><use href="#in" clip-path="url(#a29)"/></g>
   <g transform="translate(40 200)"><use href="#in" clip-path="url(#a30)"/></g>
   <g transform="translate(80 200)"><use href="#in" clip-path="url(#a31)"/></g>
-  <g transform="translate(120.4 200.3)"><use href="#in" clip-path="url(#a32)"/></g>
+  <g transform="translate(120.4 200.3)"><path d="M0 0h40v40H0z" fill="#0969da" clip-path="url(#a32)"/></g>
   <g transform="translate(160 200)"><use href="#in" clip-path="url(#a33)"/></g>
   <g transform="translate(200 200)"><use href="#in" clip-path="url(#a34)"/></g>
 </svg>

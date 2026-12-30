@@ -905,7 +905,7 @@ fn resolve_command(
     Ok(())
 }
 
-const FILE_WIDTH: f32 = 846.0;
+const FILE_WIDTH: f32 = 838.0;
 const ASSOCIATIONS: [&str; 5] = ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR", "NONE"];
 
 fn preview_command(

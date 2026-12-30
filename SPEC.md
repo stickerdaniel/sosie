@@ -1222,7 +1222,7 @@ A file asks for no titles, because its page shows none in front of the reference
 The API answers a symbolic link with the content of its target, while GitHub's page shows the path of the target.
 `tests/fixtures/github/files` holds the answers for five files, a folder and a source file of the canary with the HTML of their pages, recorded by `tools/canary/record-files.mjs`, and `a_recorded_file_draws_like_the_html_of_its_page` compares the drawings.
 
-`resolve_file_draft` resolves a Markdown file that is not pushed: its text, the repository, the path the file will have there and an optional ref (`--repo`, `--file` and `--ref` of `sosie preview`, 846 px wide).
+`resolve_file_draft` resolves a Markdown file that is not pushed: its text, the repository, the path the file will have there and an optional ref (`--repo`, `--file` and `--ref` of `sosie preview`, 838 px wide like a README on the page of its repository).
 The caller reads the text, and `sosie-resolve` opens no file.
 A text of 400,000 bytes or more fails with `file-too-large` before any request, because GitHub's API refuses it.
 The API also refuses a request body over about 401 KiB, in which each line break and quote of the text takes two bytes, and that fails with the same name.
@@ -1243,7 +1243,7 @@ The page of a file differs from the answer in six ways, and `from_markdown` appl
   It moves back into the `picture`.
   Where the text has a space between `</picture>` and `</a>`, the link gets it back, because GitHub underlines it.
   This needs as many `</picture>` in the text as in the answer; otherwise the space stays outside the link.
-- **Round corners:** an image outside a `picture` whose address is on a host under `githubusercontent.com`, with a `width` and a `height` of digits only, gets their ratio, a muted background and corners of 6 px.
+- **Round corners:** an image outside a `picture` whose address is on a host under `githubusercontent.com` or starts with `https://github.com/user-attachments/assets/`, with a `width` and a `height` of digits only, gets their ratio, a muted background and corners of 6 px.
 - **Clean picture:** an image inside a `picture` has no link of its own and no `style`.
 - **Table:** a `table` outside every other table stands in a `markdown-accessiblity-table`, so the last one of the file keeps its bottom margin.
 
@@ -1266,7 +1266,7 @@ Four differences give no warning:
 - text between a linked `picture` and the end of its link, which the answer puts behind the link
 
 A `suggestion` block in a file is a code block like any other.
-`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 56 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings.
+`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 57 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings.
 
 `sosie-resolve-net` fetches over HTTPS only, follows at most 3 redirects, allows 10 s per request and 30 s in total, connects only to the public address it validated (no loopback, private, link-local or unspecified address, also after a redirect) and sends the token only to `api.github.com`, never with a `.` or `..` in the path, also percent-encoded, and never to a path that is still encoded after 8 rounds of decoding.
 A redirect of a contents request keeps the token only to `/repositories/<number>/contents/` with the same path and ref.

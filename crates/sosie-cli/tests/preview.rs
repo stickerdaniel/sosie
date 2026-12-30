@@ -718,13 +718,13 @@ fn png_width(path: &Path) -> u32 {
     u32::from_be_bytes(bytes[16..20].try_into().unwrap())
 }
 
-fn a_file_draft_is_846_px_wide_without_a_width() {
+fn a_file_draft_is_838_px_wide_without_a_width() {
     let case = Case::new("file");
     let body = case.file("body.md", BODY.as_bytes());
     let base = ["--repo", CANARY, "--file", "docs/a.md", "--format", "png"];
     for (input, stdin, flags, width) in [
-        (body.as_str(), &b""[..], &[][..], 1692),
-        ("-", BODY.as_bytes(), &["--ref", "dev"], 1692),
+        (body.as_str(), &b""[..], &[][..], 1676),
+        ("-", BODY.as_bytes(), &["--ref", "dev"], 1676),
         (&body, b"", &["--width", "500"], 1000),
     ] {
         let run = case.run(
@@ -831,7 +831,7 @@ fn main() -> ExitCode {
             a_tokenless_comment_asks_for_login_and_leaves_no_directory,
         ),
         ("out", out_writes_like_render),
-        ("file", a_file_draft_is_846_px_wide_without_a_width),
+        ("file", a_file_draft_is_838_px_wide_without_a_width),
         ("defaults", defaults_equal_the_stated_values),
         (
             "tall",

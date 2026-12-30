@@ -28,7 +28,7 @@ const DRAWN_BY_A_SCRIPT: [(&str, &[&str]); 6] = [
     ("front/spaces.md", &["front matter"]),
     ("math.md", &["math"]),
 ];
-const DRAWN_APART: [&str; 2] = ["footnotes.md", "pictures.md"];
+const DRAWN_APART: [&str; 3] = ["attachments.md", "footnotes.md", "pictures.md"];
 const MATH_WITHOUT_A_WARNING: [&str; 3] = ["$x $", "<p>$x$</p>", "\\$x$"];
 
 fn drafts() -> Value {
@@ -124,7 +124,7 @@ fn a_draft_draws_like_the_same_file_after_its_push() {
         let pushed = resolve_file(&target, &fetch, &NoCache, &FixedClock).unwrap();
         let drafted = Resolved::Markdown(drafted);
         for theme in [Theme::Light, Theme::Dark] {
-            let opts = Options::new(846.0, theme);
+            let opts = Options::new(838.0, theme);
             let [drafted, pushed] =
                 [&drafted, &pushed].map(|r| draw::layout(r, &fonts, &opts).unwrap());
             assert!(drafted.list == pushed.list, "{name}: {theme:?}");
@@ -192,7 +192,7 @@ fn a_draft_names_what_the_page_draws_with_a_script_or_a_table() {
     let file = &recorded_drafts["files"]["footnotes.md"];
     let fetch = answering(text(file, "markdown"));
     let surface = resolve(&draft("a.md", None, text(file, "source")), &fetch).unwrap();
-    let opts = Options::new(846.0, Theme::Light);
+    let opts = Options::new(838.0, Theme::Light);
     let drawn = draw::layout(&Resolved::Markdown(surface), &all_fonts(), &opts).unwrap();
     assert!(drawn.report.warnings.iter().any(|w| w.element == "section"));
 }

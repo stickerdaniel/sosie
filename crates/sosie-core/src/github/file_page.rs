@@ -48,6 +48,7 @@ const DEFAULT_SUMMARY: &str = "<summary>Details</summary>";
 const TABLE_PARENT: &str = "markdown-accessiblity-table";
 const PICTURE_END: &str = "</picture>";
 const REMOTE_IMAGES: &str = ".githubusercontent.com";
+const ATTACHMENTS: &str = "https://github.com/user-attachments/assets/";
 const TORN: [(bool, &str); 6] = [
     (true, "picture"),
     (true, "themed-picture"),
@@ -170,13 +171,11 @@ impl<'a> Tag<'a> {
                 .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
         };
         let (width, height) = (number("width")?, number("height")?);
-        let host = self
-            .attribute("src")?
-            .strip_prefix("https://")?
-            .split('/')
-            .next()?;
+        let source = self.attribute("src")?;
+        let host = source.strip_prefix("https://")?.split('/').next()?;
+        let hosted = host.ends_with(REMOTE_IMAGES) || source.starts_with(ATTACHMENTS);
         let style = self.attribute("style")?;
-        host.ends_with(REMOTE_IMAGES).then(|| {
+        hosted.then(|| {
             self.with_style(&format!(
                 " style=\"{style}; aspect-ratio: {width} / {height}; background-color: var(--bgColor-muted); border-radius: 6px\" class=\"js-gh-image-fallback\""
             ))

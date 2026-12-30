@@ -203,7 +203,7 @@ Replies and other URLs are refused."#,
                 name: "--width",
                 value: "<css px>",
                 default: "800",
-                help: "page width for a comment, body width for markdown, 846 with --file",
+                help: "page width for a comment, body width for markdown, 838 with --file",
             },
             DPR,
             FONT_SCALE,
@@ -224,7 +224,7 @@ comment, review or review comment, or a GitHub link. An <input> of - reads
 Markdown from stdin with --repo and JSON without.
 
 With --repo and --file, <input> is a Markdown file that is not pushed yet,
-and preview draws it as github.com draws the file at that path, 846 px wide
+and preview draws it as github.com draws the file at that path, 838 px wide
 unless --width says otherwise.
 A relative image comes from the repository at --ref, so a new image needs a
 pushed branch. A file has no author: --issue, --login and

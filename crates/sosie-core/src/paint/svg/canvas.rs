@@ -6,7 +6,8 @@ use crate::paint::curve::Figure;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
 use std::cell::OnceCell;
-use std::ops::Range;
+use std::num::Wrapping;
+use std::ops::{Add, AddAssign, Range, Sub};
 use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect, Transform};
 
 const BLOCK: u32 = 16;
@@ -934,11 +935,10 @@ impl Canvas {
                 continue;
             };
             budget.spend(kernel.reach as u64 * lines as u64)?;
-            let longest = kernel.length() + n + kernel.reach;
-            budget.check_bytes((longest * std::mem::size_of::<[u64; 4]>()) as u64)?;
-            let mut sums = Vec::with_capacity(longest);
-            for line in 0..lines {
-                kernel.line(&mut self.px[line * next..], n, step, &mut sums);
+            let starts = (0..lines).map(|line| line * next);
+            match kernel.window < 256 {
+                true => kernel.lines::<u32>(&mut self.px, starts, n, step, budget)?,
+                false => kernel.lines::<u64>(&mut self.px, starts, n, step, budget)?,
             }
         }
         Ok(())
@@ -1119,41 +1119,53 @@ impl Kernel {
         })
     }
 
-    fn length(&self) -> usize {
-        2 * self.window + self.last
-    }
-
-    fn line(&self, px: &mut [u8], n: usize, step: usize, sums: &mut Vec<[u64; 4]>) {
-        let (mut one, mut two, mut three) = ([0; 4], [0; 4], [0; 4]);
-        sums.resize(self.length(), [0; 4]);
-        for i in 0..n + self.reach {
-            if i < n {
-                for (one, &v) in one.iter_mut().zip(&px[i * step..][..4]) {
-                    *one += u64::from(v);
+    fn lines<T>(
+        &self,
+        px: &mut [u8],
+        starts: impl Iterator<Item = usize>,
+        n: usize,
+        step: usize,
+        budget: &Budget,
+    ) -> Result<(), ImageError>
+    where
+        T: Copy + Default + PartialEq + From<u8> + Into<u64>,
+        Wrapping<T>: AddAssign + Add<Output = Wrapping<T>> + Sub<Output = Wrapping<T>>,
+    {
+        let (window, last, length) = (self.window, self.last, 2 * self.window + self.last);
+        let longest = length + n + self.reach;
+        budget.check_bytes((longest * std::mem::size_of::<[T; 4]>()) as u64)?;
+        let none = [Wrapping(T::default()); 4];
+        let mut sums = Vec::with_capacity(longest);
+        'lines: for start in starts {
+            let px = &mut px[start..];
+            let (mut one, mut two, mut three) = (none, none, none);
+            sums.resize(length, none);
+            for i in 0..n + self.reach {
+                if i < n {
+                    for (one, &v) in one.iter_mut().zip(&px[i * step..][..4]) {
+                        *one += Wrapping(T::from(v));
+                    }
+                } else if one == none {
+                    continue 'lines;
                 }
-            } else if one == [0; 4] {
-                return;
+                for c in 0..4 {
+                    two[c] += one[c];
+                    three[c] += two[c];
+                }
+                sums.push(three);
             }
-            for c in 0..4 {
-                two[c] += one[c];
-                three[c] += two[c];
-            }
-            sums.push(three);
-        }
-        let (window, last, length) = (self.window, self.last, self.length());
-        for (i, from) in sums
-            .windows(length + 1)
-            .skip(self.reach)
-            .take(n)
-            .enumerate()
-        {
-            let [a, b, c] = [0, window, 2 * window].map(|back| from[length - back]);
-            let [d, e, f] = [0, window, 2 * window].map(|back| from[length - last - back]);
-            for (k, to) in px[i * step..][..4].iter_mut().enumerate() {
-                let sum = (a[k] + c[k] + 2 * e[k]) - (2 * b[k] + d[k] + f[k]);
-                *to = (((sum + self.half) * self.factor) >> self.shift).min(255) as u8;
+            let ends = sums.windows(length + 1).skip(self.reach);
+            for (i, from) in ends.take(n).enumerate() {
+                let [a, b, c] = [0, window, 2 * window].map(|back| from[length - back]);
+                let [d, e, f] = [0, window, 2 * window].map(|back| from[length - last - back]);
+                for (k, to) in px[i * step..][..4].iter_mut().enumerate() {
+                    let sum = (a[k] + c[k] + e[k] + e[k]) - (b[k] + b[k] + d[k] + f[k]);
+                    let sum: u64 = sum.0.into();
+                    *to = (((sum + self.half) * self.factor) >> self.shift).min(255) as u8;
+                }
             }
         }
+        Ok(())
     }
 }
 

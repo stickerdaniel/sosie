@@ -3168,6 +3168,19 @@ fn a_blur_mixes_colors_in_the_space_of_chromium() {
 }
 
 #[test]
+fn a_wide_blur_leaves_the_middle_of_a_large_shape_as_it_is() {
+    let fonts = Fonts::new();
+    for deviation in [40, 135, 137, 180, 400] {
+        let svg = format!(
+            r##"<svg width="60" height="60"><filter id="f" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="4060" height="4060"><feGaussianBlur stdDeviation="{deviation}"/></filter><rect x="-2000" y="-2000" width="4060" height="4060" filter="url(#f)"/></svg>"##
+        );
+        let (_, _, px) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
+        let middle = &px[(30 * 60 + 30) * 4..][..4];
+        assert_eq!(middle, [0, 0, 0, 255], "{deviation}");
+    }
+}
+
+#[test]
 fn a_blur_has_the_pixels_of_chromium() {
     let fonts = Fonts::new();
     for (deviation, row, column) in [

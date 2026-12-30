@@ -1110,7 +1110,9 @@ impl<'a> Renderer<'a> {
                     ..letters
                 }),
             };
+            self.enter()?;
             self.effects(part, space, canvas, clip, None)?;
+            self.level -= 1;
             next = laid.spans[next].end;
         }
         Ok(())

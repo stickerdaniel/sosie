@@ -5821,12 +5821,7 @@ impl<'a> Engine<'a> {
         };
         let check_x = level.row - pull + (rules::TASK_HANDLE + rules::TASK_HANDLE_GAP) * s;
         let text_x = check_x + (rules::TASK_CHECKBOX + rules::TASK_TEXT_GAP) * s;
-        let reserve = if level.depth > 0 {
-            rules::TASK_ACTIONS_GAP * s
-        } else {
-            0.0
-        };
-        let width = (level.right - reserve - text_x).max(0.0);
+        let width = (level.right - text_x).max(0.0);
         self.record(
             input,
             if ctx.in_task_label {

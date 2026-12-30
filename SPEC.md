@@ -737,6 +737,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `shapes_of_a_clip_are_joined_as_in_chromium` compares `joined-shapes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   Only one with coverage 255 everywhere and its first row at the top of the image has hard edges, as in Skia's `SkAAClip::isRect`.
   Rectangles inside each other with no transform between them are one rectangle first, as in Blink's `CombineClip`.
+  After a shape, a text, an `image` or a layer that has only the outer rectangle, the inner one is a second clip in it, and an edge of both has the product of their shares.
+  `nested_clips_are_one_only_with_nothing_drawn_between_as_in_chromium` compares `clips-between.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates, and a lone shape is cut at that box first.
   The box is around the shape before its `transform` and that of the `clipPath`, and each of them has the box around the turned box, as in Blink's `ResourceBoundingBox`.
   A lone round shape, a shape with a stroke and text have no such box.

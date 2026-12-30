@@ -1038,6 +1038,7 @@ impl<'a> Renderer<'a> {
                 layer.multiply(clip, &at);
             }
             canvas.composite(&layer, &at, alpha, shade);
+            canvas.shown(clip);
             self.budget.release(layer.bytes());
         }
         if let Some(own) = own {
@@ -2034,7 +2035,7 @@ impl<'a> Renderer<'a> {
             }
             None => canvas
                 .path_clip(&path, *rule, outer, self.budget)?
-                .within(outer, self.budget),
+                .apart_in(outer, self.budget),
         };
         clip.map(Some)
     }
@@ -2205,15 +2206,20 @@ impl<'a> Renderer<'a> {
             self.budget.free(above);
         }
         if nested && svg.tree.name(user) == Some("clipPath") {
+            return clip.apart_in(outer, self.budget);
+        }
+        let round = lone.filter(Outline::is_round);
+        let round = round.and_then(|line| line.bounds());
+        if round.is_some_and(|round| outer.is_some_and(|outer| outer.holds(round, ctm))) {
             return clip.within(outer, self.budget);
         }
-        let frames = match lone {
-            Some(line) if line.is_round() => None,
-            _ => frames.into_iter().collect::<Option<Vec<_>>>(),
+        let frames = match round {
+            Some(_) => None,
+            None => frames.into_iter().collect::<Option<Vec<_>>>(),
         };
         let frame = frames.and_then(|frames| frames.into_iter().map(Some).fold(None, union));
         let Some(frame) = frame.and_then(whole_units) else {
-            return clip.within(outer, self.budget);
+            return clip.apart_in(outer, self.budget);
         };
         canvas.boxed(clip, frame, ctm, outer, self.budget)
     }
@@ -2340,6 +2346,9 @@ impl<'a> Renderer<'a> {
         }
         if found != Found::Drawn && in_url(href).is_some() {
             self.missing.insert("image");
+        }
+        if found == Found::Drawn {
+            canvas.shown(clip);
         }
         self.budget.release(capacity);
         Ok(())

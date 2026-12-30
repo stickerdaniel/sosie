@@ -2821,6 +2821,22 @@ fn an_emoji_covers_the_underline_of_its_link() {
 }
 
 #[test]
+fn the_underline_of_linked_code_is_over_its_box() {
+    let fonts = all_fonts();
+    let html = "<p><a href=\"https://example.com/\"><code>nnn</code></a></p>";
+    let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+    let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+    let blue = |row: &[u8]| {
+        row.chunks_exact(4)
+            .filter(|px| *px == [9, 105, 218, 255])
+            .count()
+    };
+    let rows = image.rgba.chunks_exact(image.width as usize * 4);
+    let longest = rows.map(blue).max().unwrap();
+    assert!(longest >= 40, "the line has {longest} px in the link color");
+}
+
+#[test]
 fn the_line_of_inserted_text_stays_straight_under_sub_and_sup() {
     let fonts = all_fonts();
     let html = "<p><ins>H<sub>2</sub>O and x<sup>2</sup></ins></p>";

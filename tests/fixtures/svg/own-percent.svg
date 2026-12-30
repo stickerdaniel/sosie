@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" font-family="sans-serif">
+<svg width="80" height="40" viewBox="0 0 40 20"><mask id="p0" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><rect x="5%" y="5%" width="50%" height="90%" fill="#fff"/></mask></svg>
+<g transform="translate(0 0)"><path d="M0 0h80v40H0z" fill="#0969da" mask="url(#p0)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><mask id="p1" maskUnits="userSpaceOnUse" x="5%" y="5%" width="50%" height="90%"><path d="M0 0h400v200H0z" fill="#fff"/></mask></svg>
+<g transform="translate(80 0)"><path d="M0 0h80v40H0z" fill="#0969da" mask="url(#p1)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><clipPath id="p2"><rect x="5%" y="5%" width="50%" height="90%"/></clipPath></svg>
+<g transform="translate(160 0)"><path d="M0 0h80v40H0z" fill="#0969da" clip-path="url(#p2)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><clipPath id="p3"><use href="#rp3"/></clipPath><rect id="rp3" fill="none" x="5%" y="5%" width="50%" height="90%"/></svg>
+<g transform="translate(240 0)"><path d="M0 0h80v40H0z" fill="#0969da" clip-path="url(#p3)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><linearGradient id="p4" gradientUnits="userSpaceOnUse"><stop stop-color="#0969da"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#cf222e"/></linearGradient></svg>
+<g transform="translate(320 0)"><path d="M0 0h80v40H0z" fill="url(#p4)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><linearGradient id="p5" gradientUnits="userSpaceOnUse" x1="10%" y1="20%" x2="90%" y2="80%"><stop stop-color="#0969da"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#cf222e"/></linearGradient></svg>
+<g transform="translate(0 40)"><path d="M0 0h80v40H0z" fill="url(#p5)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><radialGradient id="p6" gradientUnits="userSpaceOnUse"><stop stop-color="#0969da"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#cf222e"/></radialGradient></svg>
+<g transform="translate(80 40)"><path d="M0 0h80v40H0z" fill="url(#p6)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><radialGradient id="p7" gradientUnits="userSpaceOnUse" cx="50%" cy="50%" r="50%"><stop stop-color="#0969da"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#cf222e"/></radialGradient></svg>
+<g transform="translate(160 40)"><path d="M0 0h80v40H0z" fill="url(#p7)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><pattern id="p8" patternUnits="userSpaceOnUse" x="5%" y="5%" width="50%" height="50%"><path d="M0 0h8v6H0z" fill="#0969da"/></pattern></svg>
+<g transform="translate(240 40)"><path d="M0 0h80v40H0z" fill="url(#p8)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><pattern id="p9" patternUnits="userSpaceOnUse" width="40" height="20"><rect x="5%" y="5%" width="50%" height="50%" fill="#0969da"/></pattern></svg>
+<g transform="translate(320 40)"><path d="M0 0h80v40H0z" fill="url(#p9)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><filter id="p10" filterUnits="userSpaceOnUse" x="5%" y="5%" width="50%" height="90%"><feColorMatrix values="0 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0 0 1 0" color-interpolation-filters="sRGB"/></filter></svg>
+<g transform="translate(0 80)"><path d="M0 0h80v40H0z" fill="#0969da" filter="url(#p10)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><mask id="p11" maskUnits="userSpaceOnUse"><path d="M0 0h400v200H0z" fill="#fff"/></mask></svg>
+<g transform="translate(80 80)"><path d="M0 0h80v40H0z" fill="#0969da" mask="url(#p11)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><linearGradient id="p12" gradientUnits="userSpaceOnUse" href="#hp12"/></svg><linearGradient id="hp12" x1="10%" x2="90%"><stop stop-color="#0969da"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#cf222e"/></linearGradient>
+<g transform="translate(160 80)"><path d="M0 0h80v40H0z" fill="url(#p12)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><mask id="p13" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><path d="M0 10h80" stroke="#fff" stroke-width="20%"/></mask></svg>
+<g transform="translate(240 80)"><path d="M0 0h80v40H0z" fill="#0969da" mask="url(#p13)"/></g>
+<mask id="p14" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><rect x="5%" y="5%" width="5%" height="20%" fill="#fff"/></mask>
+<g transform="translate(320 80)"><svg width="80" height="40" viewBox="0 0 40 20"><path d="M0 0h80v40H0z" fill="#0969da" mask="url(#p14)"/></svg></g>
+<linearGradient id="p15" gradientUnits="userSpaceOnUse" x1="0" x2="10%"><stop stop-color="#0969da"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#cf222e"/></linearGradient>
+<g transform="translate(0 120)"><svg width="80" height="40" viewBox="0 0 40 20"><path d="M0 0h80v40H0z" fill="url(#p15)"/></svg></g>
+<symbol id="sp16" viewBox="0 0 40 20"><linearGradient id="p16" gradientUnits="userSpaceOnUse"><stop stop-color="#0969da"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#cf222e"/></linearGradient></symbol>
+<g transform="translate(80 120)"><path d="M0 0h80v40H0z" fill="url(#p16)"/></g>
+<svg width="80" height="40" viewBox="0 0 40 20"><mask id="p17" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><text x="10%" y="90%" font-size="18" fill="#fff">Sg</text></mask></svg>
+<g transform="translate(160 120)"><path d="M0 0h80v40H0z" fill="#0969da" mask="url(#p17)"/></g>
+</svg>

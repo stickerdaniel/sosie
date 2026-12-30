@@ -262,6 +262,19 @@ fn a_broken_image_in_an_svg_has_the_icon_of_chromium() {
 }
 
 #[test]
+fn a_filter_that_changes_no_color_cuts_its_shape() {
+    every_channel_is_within(2, "idle-filters");
+}
+
+#[test]
+fn a_turned_filter_region_cuts_along_its_sides() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><filter id="f" x="0" y="0" width=".5" height="1"><feColorMatrix/></filter><path d="M20 20h60v60H20z" filter="url(#f)" transform="rotate(45 50 50)"/></svg>"##;
+    let (width, _, pixels) = image(&Fonts::new(), svg.as_bytes()).unwrap();
+    let red = |at: u32| pixels[((at * width + at) * 4) as usize];
+    assert_eq!([red(78), red(122)], [0, 255]);
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }
@@ -3286,7 +3299,13 @@ fn only_the_known_filter_chains_draw_without_a_warning() {
         "color-interpolation-filters=\"linearRGB\" stdDeviation",
     );
     assert_eq!(elements(&linear), [""; 0]);
+    let same = r#"<feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/>"#;
+    assert_eq!(elements(&same.repeat(5)), [""; 0]);
     for filter in [
+        format!("{same}{blur}"),
+        same.repeat(5).replacen("1 0\"", "2 0\"", 1),
+        same.repeat(5) + "<feColorMatrix type=\"saturate\" values=\"0\"/>",
+        same.replace("values", "width=\"9\" values"),
         shake.replace(".05\"", ".05\" seed=\"4\""),
         shake.replace(".05\"", ".05\" numOctaves=\"3\""),
         shake.replace("fractalNoise", "turbulence"),

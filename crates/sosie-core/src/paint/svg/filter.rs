@@ -16,6 +16,7 @@ pub(super) struct Filter {
     region: Region,
     pub space: Space,
     turn: Option<Turn>,
+    pub turned: Option<Rect>,
 }
 
 struct Turn {
@@ -69,6 +70,7 @@ impl Source for Turned<'_> {
 
 #[derive(Clone, Copy)]
 enum Kind {
+    Keep,
     Blur(f32, f32),
     Layer(f32, f32),
     Glow(f32, f32),
@@ -96,6 +98,10 @@ impl Filter {
         let drawn =
             drawn.map(|area| area.map_or(Region::default(), |area| layer::pixels(area, ctm)));
         match self.kind {
+            Kind::Keep => {
+                let shown = shown.shared(&self.region);
+                drawn.map_or(shown, |drawn| drawn.shared(&shown))
+            }
             Kind::Blur(x, y) | Kind::Glow(x, y) | Kind::Layer(x, y) => {
                 let (shown, drawn) = match &self.turn {
                     Some(turn) => (turn.source(shown), drawn.map(|drawn| drawn.wider(1, 1))),
@@ -134,20 +140,34 @@ impl Renderer<'_> {
         space: Space,
         share: (f32, f32),
     ) -> Result<Option<Filter>, ImageError> {
-        let (space, turn) = match Turn::split(space.rounded(), share) {
+        let parts: Vec<NodeId> = self.primitives(id).collect();
+        if parts.is_empty() || self.is_flat(id, bbox) {
+            return Ok(Some(Filter {
+                kind: Kind::Keep,
+                linear: false,
+                region: Region::default(),
+                space: space.settled(),
+                turn: None,
+                turned: None,
+            }));
+        }
+        let split = Turn::split(space.rounded(), share);
+        let split = split.filter(|_| !parts.iter().all(|&k| self.keeps_colors(k)));
+        let (space, turn) = match split {
             Some((space, turn)) => (space, Some(turn)),
             None => (space.settled(), None),
         };
         let Some(mut filter) = self.chain(id, bbox, space) else {
             return Ok(None);
         };
+        if matches!(filter.kind, Kind::Keep) {
+            filter.linear = false;
+            return Ok(Some(filter));
+        }
         if turn.is_some() && matches!(filter.kind, Kind::Shake(_)) {
             return Ok(None);
         }
         filter.turn = turn;
-        let svg = self.svg;
-        let children = svg.tree.children(id).iter().copied();
-        let parts: Vec<NodeId> = children.filter(|&k| svg.tree.name(k).is_some()).collect();
         let blurs = matches!(filter.kind, Kind::Blur(..) | Kind::Layer(..));
         let first = if blurs { parts.len() - 1 } else { 0 };
         for &part in &parts[first..] {
@@ -156,6 +176,23 @@ impl Renderer<'_> {
         let known = filter.linear || blurs;
         filter.linear &= !matches!(filter.kind, Kind::Blur(x, y) if x.max(y) <= SHARP);
         Ok(known.then_some(filter))
+    }
+
+    fn primitives(&self, id: NodeId) -> impl Iterator<Item = NodeId> + use<'_> {
+        let tree = &self.svg.tree;
+        let children = tree.children(id).iter().copied();
+        children.filter(|&k| tree.name(k).is_some_and(|name| name.starts_with("fe")))
+    }
+
+    fn is_flat(&self, id: NodeId, bbox: Option<Rect>) -> bool {
+        let flat = |side| {
+            let side = self.attr(id, side);
+            side.and_then(|v| style::length(v, 16.0, 1.0))
+                .is_some_and(|v| v <= 0.0)
+        };
+        let of_box = self.attr(id, "filterUnits") != Some("userSpaceOnUse");
+        let flat_box = bbox.is_some_and(|b| b.width() <= 0.0 || b.height() <= 0.0);
+        flat("width") || flat("height") || (of_box && flat_box)
     }
 
     fn linear(&mut self, id: NodeId) -> Result<bool, ImageError> {
@@ -183,23 +220,21 @@ impl Renderer<'_> {
             _ => ctm,
         };
         let kind = self.kind(id, units)?;
-        let r = mapped(self.user_region(id, "filterUnits", bbox, 16.0)?, ctm)?;
+        let own = self.user_region(id, "filterUnits", bbox, 16.0)?;
+        let turned = ctm.has_skew() && (ctm.sx != 0.0 || ctm.sy != 0.0);
         Some(Filter {
             kind,
             linear: true,
-            region: Region::around(&r),
+            region: Region::around(&mapped(own, ctm)?),
             space,
             turn: None,
+            turned: turned.then_some(own),
         })
     }
 
     fn kind(&self, id: NodeId, space: Transform) -> Option<Kind> {
         let tree = &self.svg.tree;
-        let elements = |id: NodeId| {
-            let children = tree.children(id).iter().copied();
-            children.filter(|&k| tree.name(k).is_some())
-        };
-        let parts: Vec<NodeId> = elements(id).take(4).collect();
+        let parts: Vec<NodeId> = self.primitives(id).take(4).collect();
         let names: Vec<&str> = parts.iter().filter_map(|&k| tree.name(k)).collect();
         let of_source =
             |k: NodeId, name: &str| matches!(self.attr(k, name), None | Some("SourceGraphic"));
@@ -213,10 +248,7 @@ impl Renderer<'_> {
             let opacity = self.svg.value(k, "flood-opacity");
             opacity.and_then(style::opacity) == Some(0.0)
         };
-        let plain = parts.iter().all(|&k| {
-            let mut sub = ["x", "y", "width", "height"].iter();
-            sub.all(|name| self.attr(k, name).is_none())
-        });
+        let plain = parts.iter().all(|&k| self.has_no_box(k));
         match (&names[..], &parts[..]) {
             (["feGaussianBlur"], &[blur]) if of_source(blur, "in") => {
                 let (x, y) = self.deviation(blur, space)?;
@@ -234,7 +266,7 @@ impl Renderer<'_> {
                 Some(Kind::Layer(x, y))
             }
             (["feGaussianBlur", "feMerge"], &[blur, merge]) if plain && of_source(blur, "in") => {
-                let nodes: Vec<NodeId> = elements(merge).take(3).collect();
+                let nodes: Vec<NodeId> = self.primitives(merge).take(3).collect();
                 let &[below, above] = &nodes[..] else {
                     return None;
                 };
@@ -247,8 +279,23 @@ impl Renderer<'_> {
             {
                 self.shake(noise, map, space).map(Kind::Shake)
             }
+            _ if self.primitives(id).all(|k| self.keeps_colors(k)) => Some(Kind::Keep),
             _ => None,
         }
+    }
+
+    fn has_no_box(&self, part: NodeId) -> bool {
+        let mut sub = ["x", "y", "width", "height"].iter();
+        sub.all(|name| self.attr(part, name).is_none())
+    }
+
+    fn keeps_colors(&self, part: NodeId) -> bool {
+        let values = self.attr(part, "values").and_then(style::numbers);
+        let identity = (0..20).map(|i| f32::from(u8::from(i % 6 == 0)));
+        self.has_no_box(part)
+            && self.svg.tree.name(part) == Some("feColorMatrix")
+            && matches!(self.attr(part, "type"), None | Some("matrix"))
+            && values.is_none_or(|v| v.into_iter().eq(identity))
     }
 
     fn deviation(&self, blur: NodeId, space: Transform) -> Option<(f32, f32)> {
@@ -300,6 +347,7 @@ impl Renderer<'_> {
             layer.each(noise::linear);
         }
         let at = match filter.kind {
+            Kind::Keep => at,
             Kind::Blur(x, y) | Kind::Layer(x, y) => {
                 layer.blur(x, y, self.budget)?;
                 at

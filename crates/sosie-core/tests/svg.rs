@@ -2136,6 +2136,50 @@ fn an_image_shows_one_moment_and_an_svg_in_it_its_first() {
 }
 
 #[test]
+fn bolder_and_lighter_step_to_the_weights_of_chromium() {
+    let fonts = all_fonts();
+    let draw = |steps: &[&str]| {
+        let open: String = steps
+            .iter()
+            .map(|w| format!(r#"<g font-weight="{w}">"#))
+            .collect();
+        let svg = format!(
+            r#"<svg width="200" height="60">{open}<text x="4" y="44" font-size="30">Ham</text>{}</svg>"#,
+            "</g>".repeat(steps.len())
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let (regular, bold) = (draw(&["400"]), draw(&["700"]));
+    assert!(regular != bold);
+    for (steps, is_bold) in [
+        (&["100", "bolder"] as &[&str], false),
+        (&["349", "bolder"], false),
+        (&["349", "bolder", "bolder"], true),
+        (&["350", "bolder"], true),
+        (&["549", "bolder", "lighter"], false),
+        (&["550", "bolder", "lighter"], true),
+        (&["900", "bolder", "lighter"], true),
+        (&["800", "lighter"], true),
+        (&["750", "lighter"], true),
+        (&["749", "lighter"], false),
+        (&["750", "lighter", "lighter"], false),
+        (&["550", "lighter", "bolder"], true),
+        (&["549", "lighter", "bolder"], false),
+    ] {
+        let drawn = draw(steps);
+        assert!(
+            drawn
+                == if is_bold {
+                    bold.clone()
+                } else {
+                    regular.clone()
+                },
+            "{steps:?}"
+        );
+    }
+}
+
+#[test]
 fn a_letter_size_without_a_unit_counts_where_chromium_reads_it() {
     let fonts = all_fonts();
     let draw = |css: &str, text: &str| {

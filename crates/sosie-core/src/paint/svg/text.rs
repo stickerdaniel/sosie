@@ -1342,6 +1342,7 @@ mod tests {
             bytes: u64::MAX,
             nodes: 9,
             looks: (0, 0),
+            joins: 0,
         };
         let mut renderer = Renderer::new(&svg, &fonts, &limits, &mut budget, &mut missing, 0);
         renderer.viewport = (200.0, 100.0);

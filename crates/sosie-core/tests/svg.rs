@@ -3859,3 +3859,8 @@ fn a_large_svg_with_hundreds_of_faded_shapes_is_drawn() {
     let out = render(&Fonts::new(), svg.as_bytes());
     assert!(!missing(&out), "{:?}", out.report.warnings);
 }
+
+#[test]
+fn shapes_of_a_clip_are_joined_as_in_chromium() {
+    every_channel_is_within(2, "joined-shapes");
+}

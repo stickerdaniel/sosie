@@ -1,7 +1,7 @@
 use super::color::{self, Color, Read};
 use super::path::number_end;
 use super::style::{self, Decl, SLOTS};
-use super::transform::{self, Operation};
+use super::transform::{self, Length, Operation};
 use super::vars::{Scope, Vars};
 use crate::color::Rgba;
 use crate::github::html::{Node, NodeId, Tree};
@@ -45,10 +45,11 @@ const RESERVED: [&str; 7] = [
     "revert-layer",
     "unset",
 ];
-const ANIMATED: [&str; 6] = [
+const ANIMATED: [&str; 7] = [
     "fill",
     "fill-opacity",
     "font-size",
+    "offset-distance",
     "opacity",
     "stroke-dashoffset",
     "transform",
@@ -423,6 +424,7 @@ impl Run {
 #[derive(Clone)]
 enum Value {
     Color(Color),
+    Length(Length),
     Number(f64),
     Paint(String),
     Transform(Vec<Operation>),
@@ -441,6 +443,7 @@ impl Value {
                 Some(v) => number(v).map(|v| Value::Number(v / 100.0)),
                 None => number(s).map(Value::Number),
             },
+            "offset-distance" => transform::distance(s).ok().map(Value::Length),
             "transform" => transform::css(s).ok().map(Value::Transform),
             _ => {
                 let s = s.to_ascii_lowercase();
@@ -454,6 +457,7 @@ impl Value {
     fn mix(self, to: Value, t: f64) -> Option<Value> {
         let blend = |a: f64, b: f64| a + (b - a) * t;
         Some(match (self, to) {
+            (Value::Length(a), Value::Length(b)) => Value::Length(a.mix(b, t)?),
             (Value::Number(a), Value::Number(b)) => Value::Number(blend(a, b)),
             (Value::Transform(a), Value::Transform(b)) => {
                 Value::Transform(transform::mix(&a, &b, t)?)
@@ -486,7 +490,7 @@ impl Value {
 
     fn units(&self) -> usize {
         match self {
-            Value::Color(_) | Value::Number(_) => 1,
+            Value::Color(_) | Value::Length(_) | Value::Number(_) => 1,
             Value::Paint(v) => v.len(),
             Value::Transform(v) => v.len() * OPERATION_UNITS,
         }
@@ -498,6 +502,7 @@ impl Value {
                 let Rgba { r, g, b, .. } = Rgba::from(*c);
                 format!("rgba({r},{g},{b},{})", c.alpha)
             }
+            Value::Length(v) => v.write(),
             Value::Number(v) if prop == "font-size" => v.max(0.0).to_string(),
             Value::Number(v) => v.to_string(),
             Value::Paint(v) => v.clone(),
@@ -622,7 +627,8 @@ impl Clock {
                 missing.insert("animation");
             }
             for &prop in &rule.props {
-                let moved = style::name(prop) != "transform" || place.moves;
+                let placed = ["offset-distance", "transform"].contains(&style::name(prop));
+                let moved = !placed || place.moves;
                 let held = out.iter().find(|(p, _)| *p == prop).map(|(_, v)| v);
                 self.take(held.map_or(0, Value::units))?;
                 let held = held.cloned();
@@ -727,8 +733,10 @@ impl Clock {
                 _ => read(v),
             };
         }
-        if prop == "transform" {
-            return Ok(Value::Transform(Vec::new()));
+        match prop {
+            "offset-distance" => return Ok(Value::Length(Length::default())),
+            "transform" => return Ok(Value::Transform(Vec::new())),
+            _ => {}
         }
         if prop != "opacity" && self.above(prop, place)?.is_some() {
             return Err(Stop::Unread);

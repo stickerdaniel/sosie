@@ -673,7 +673,8 @@ impl<'a> Renderer<'a> {
         };
         self.charge(target)?;
         let path = self.attr(target, "d").and_then(path::parse);
-        let moves = self.svg.value(target, "transform").is_some();
+        let on_line = self.svg.declared(target, "offset-path").is_some();
+        let moves = on_line || self.svg.value(target, "transform").is_some();
         let own = if moves {
             let style = self.style_above(target)?;
             self.own_transform(target, &style)?.0.into()

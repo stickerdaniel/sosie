@@ -15,6 +15,22 @@ impl Length {
         Length { value, percent }
     }
 
+    pub fn mix(self, to: Length, t: f64) -> Option<Length> {
+        let percent = match (self.value == 0.0, to.value == 0.0) {
+            (true, _) => to.percent,
+            (_, true) => self.percent,
+            _ if self.percent == to.percent => self.percent,
+            _ => return None,
+        };
+        let value = self.value + (to.value - self.value) * t;
+        Some(Length { value, percent })
+    }
+
+    pub fn write(self) -> String {
+        let unit = if self.percent { "%" } else { "px" };
+        format!("{}{unit}", self.value)
+    }
+
     pub fn of(self, side: f32) -> f32 {
         match self.percent {
             true => side * self.value as f32 / 100.0,
@@ -100,7 +116,15 @@ fn length(s: &str) -> Result<Length, Unusable> {
     }
 }
 
-fn angle(s: &str) -> Result<f64, Unusable> {
+pub(super) fn distance(value: &str) -> Result<Length, Unusable> {
+    match value.to_ascii_lowercase().as_str() {
+        "initial" | "revert" | "revert-layer" | "unset" => Ok(ZERO),
+        v if v == "inherit" || v.contains('(') => Err(Unusable::Unsupported),
+        v => length(v),
+    }
+}
+
+pub(super) fn angle(s: &str) -> Result<f64, Unusable> {
     let (value, unit) = split(s).ok_or(Unusable::Invalid)?;
     match unit.as_str() {
         "deg" => Ok(value),

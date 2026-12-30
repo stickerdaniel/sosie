@@ -39,7 +39,7 @@ const fn read(scope: Scope, name: &'static str, idle: &'static [&'static str]) -
 
 use Scope::{Element, Gaps, Inner, Root, Text};
 
-pub(super) const UNREAD: [Unread; 44] = [
+pub(super) const UNREAD: [Unread; 43] = [
     styled(Root, "background"),
     styled(Root, "background-image"),
     read(Text, "baseline-shift", &["baseline"]),
@@ -71,7 +71,6 @@ pub(super) const UNREAD: [Unread; 44] = [
         ..styled(Element, "mix-blend-mode")
     },
     styled(Element, "offset"),
-    styled(Element, "offset-path"),
     styled(Element, "outline"),
     styled(Element, "outline-style"),
     styled(Root, "padding"),
@@ -262,7 +261,7 @@ impl Sheet<'_> {
         let function = || !animated && function(value);
         let lost = length(name, value)
             .or_else(|| (!style::COLORS.contains(&name) && function()).then_some(name))
-            .filter(|name| !style::SIDES.contains(name));
+            .filter(|name| !style::SIDES.contains(name) && !name.starts_with("offset-"));
         let families = name == "font-family" && !self.faces.is_empty();
         let own = families && value.split(',').any(|f| self.faces.contains(&family(f)));
         Found {

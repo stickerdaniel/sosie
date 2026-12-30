@@ -6,7 +6,7 @@ use super::picture::Place;
 use super::style::{self, Overflow, Paint, Style};
 use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
-use super::{layer, path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
+use super::{layer, motion, path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
@@ -15,7 +15,7 @@ use crate::paint::images;
 use crate::paint::{glyph, ImageError};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
-use tiny_skia::{FillRule, LineJoin, Path, Rect, Stroke, Transform};
+use tiny_skia::{FillRule, LineJoin, Path, Point, Rect, Stroke, Transform};
 
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
@@ -534,17 +534,45 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    fn motion(&mut self, id: NodeId) -> Result<Option<(Point, f64)>, ImageError> {
+        let svg = self.svg;
+        let read = |prop: &str| svg.declared(id, prop);
+        let Some(data) = read("offset-path") else {
+            return Ok(None);
+        };
+        self.budget.spend(data.len() as u64)?;
+        let Ok(Some(line)) = motion::line(data) else {
+            return Ok(None);
+        };
+        let track = Track::new(&line, 1.0, self.budget)?;
+        let distance = read("offset-distance").and_then(|v| transform::distance(v).ok());
+        let distance = distance.unwrap_or_default().of(track.length);
+        let distance = if line.closed() && track.length > 0.0 {
+            distance.rem_euclid(track.length)
+        } else {
+            distance.clamp(0.0, track.length)
+        };
+        let turn = read("offset-rotate").and_then(|v| motion::turn(v).ok());
+        let turn = turn.unwrap_or_default();
+        let (point, along) = track.at(distance).unwrap_or_default();
+        let along = if turn.follows { along.into() } else { 0.0 };
+        Ok(Some((point, turn.degrees + along)))
+    }
+
     pub fn own_transform(
         &mut self,
         id: NodeId,
         style: &Style,
     ) -> Result<(Matrix, Option<Option<Bounds>>), ImageError> {
         let svg = self.svg;
-        let stated = Some(id).filter(|id| *id != svg.root);
-        let Some((operations, origin)) = stated.and_then(|id| self.stated_transform(id)) else {
+        if id == svg.root {
+            return Ok(Default::default());
+        }
+        let track = self.motion(id)?;
+        let alone = track.map(|_| (Vec::new(), self.stated_origin(id)));
+        let Some((mut operations, origin)) = self.stated_transform(id).or(alone) else {
             return Ok(Default::default());
         };
-        let matrix = |size, origin| transform::matrix(&operations, size, origin);
         let filled = svg.declared(id, "transform-box") == Some("fill-box");
         let mut known = None;
         let mut area = Bounds {
@@ -555,14 +583,30 @@ impl<'a> Renderer<'a> {
             self.missing.insert("transform-box");
         } else if filled {
             let outer = self.space;
-            self.space = outer.pre_concat(matrix((0.0, 0.0), (0.0, 0.0)).into());
+            let own = transform::matrix(&operations, (0.0, 0.0), (0.0, 0.0));
+            self.space = outer.pre_concat(own.into());
             let inner = self.bounds(id, style)?;
             self.space = outer;
             known = Some(inner);
             area = inner.unwrap_or_default();
         }
         let origin = transform::point(origin.unwrap_or_default(), area);
-        let own = matrix(area.size, origin);
+        if let Some((point, degrees)) = track {
+            let anchor = svg.declared(id, "offset-anchor");
+            let anchor = anchor.and_then(|v| motion::anchor(v).ok().flatten());
+            let anchor = anchor.map_or(origin, |anchor| transform::point(anchor, area));
+            let by = |x: f32, y: f32| {
+                let [x, y] = [x, y].map(|v| Length::new(v.into(), false));
+                Operation::Translate([x, y])
+            };
+            let placed = [
+                by(point.x - origin.0, point.y - origin.1),
+                Operation::Rotate(degrees),
+                by(origin.0 - anchor.0, origin.1 - anchor.1),
+            ];
+            operations.splice(..0, placed);
+        }
+        let own = transform::matrix(&operations, area.size, origin);
         Ok((own, known))
     }
 
@@ -572,14 +616,15 @@ impl<'a> Renderer<'a> {
             Some(v) => transform::css(v).unwrap_or_default(),
             None => transform::attribute(self.attr(id, "transform")?),
         };
-        let origin = match svg.declared(id, "transform-origin") {
+        Some((operations, self.stated_origin(id)))
+    }
+
+    fn stated_origin(&self, id: NodeId) -> Option<Origin> {
+        let origin = match self.svg.declared(id, "transform-origin") {
             Some(v) => transform::origin(v, false),
-            None => match self.attr(id, "transform-origin") {
-                Some(v) => transform::origin(v, true),
-                None => Ok(None),
-            },
+            None => transform::origin(self.attr(id, "transform-origin")?, true),
         };
-        Some((operations, origin.ok().flatten()))
+        origin.ok().flatten()
     }
 
     pub fn offset(&self, id: NodeId, style: &Style) -> Matrix {

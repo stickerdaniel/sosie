@@ -4,7 +4,7 @@ use super::scheme::Scheme;
 use super::selector::Selector;
 use super::transform::{self, Length, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
-use super::{moment, vars, webfont};
+use super::{moment, motion, vars, webfont};
 use crate::color::Rgba;
 use crate::fonts::FamilyList;
 use std::collections::HashSet;
@@ -326,7 +326,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 60] = [
+const PROPERTIES: [&str; 64] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -361,6 +361,10 @@ const PROPERTIES: [&str; 60] = [
     "letter-spacing",
     "mask",
     "mask-type",
+    "offset-anchor",
+    "offset-distance",
+    "offset-path",
+    "offset-rotate",
     "opacity",
     "overflow",
     "paint-order",
@@ -442,7 +446,8 @@ pub(super) fn name(slot: u8) -> &'static str {
 }
 
 pub(super) fn presentation(name: &str) -> Option<u8> {
-    let sheet = name.starts_with("animation") || name.starts_with("transform");
+    let sheet = ["animation", "offset", "transform"];
+    let sheet = sheet.iter().any(|group| name.starts_with(group));
     let sheet = sheet || SIDES.contains(&name) || name == "background-color";
     let read = PROPERTIES.contains(&name) && !sheet;
     property(name).filter(|_| read)
@@ -829,6 +834,11 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
         Some(Unusable::Unsupported) => Support::Missing,
     };
     match prop {
+        "offset-anchor" if value == "auto" => return Support::Drawn,
+        "offset-anchor" => return usable(motion::anchor(&value).err()),
+        "offset-distance" => return usable(transform::distance(&value).err()),
+        "offset-path" => return usable(motion::line(&value).err()),
+        "offset-rotate" => return usable(motion::turn(&value).err()),
         "transform" => return usable(transform::css(&value).err()),
         "transform-origin" => return usable(transform::origin(&value, false).err()),
         _ if SIDES.contains(&prop) => return side(prop, &value, origin),

@@ -2852,11 +2852,8 @@ fn the_text_below_a_nested_key_is_over_its_frame() {
     let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
     let rows: Vec<&[u8]> = image.rgba.chunks_exact(image.width as usize * 4).collect();
     let dark = |y: usize| {
-        let below_the_frame = &rows[y][208 * 4..310 * 4];
-        below_the_frame
-            .chunks_exact(4)
-            .filter(|px| px[1] < 110)
-            .count()
+        let below_the_frame = rows[y][208 * 4..310 * 4].as_chunks::<4>().0;
+        below_the_frame.iter().filter(|px| px[1] < 110).count()
     };
     assert_eq!(
         [48, 49].map(dark),

@@ -2952,35 +2952,29 @@ fn many_terms_cost_like_definitions() {
 #[test]
 fn elements_in_many_classes_cost_like_others() {
     let fonts = all_fonts();
-    let names = |prefix: &str, longest: usize| {
-        let mut names = String::new();
-        for name in (0..).map(|n| format!("{prefix}{n} ")) {
-            if names.len() + name.len() > longest {
-                break;
-            }
-            names += &name;
-        }
-        names
-    };
-    let syntax = r#"<span class="pl-k"></span>"#;
-    for (tag, depth, kid, prefix, longest) in [
-        ("div", 1, "<b></b>", "c", 512),
-        ("div", 1, "<b></b>", "c", 15_000),
-        ("span", 60, syntax, "pl-", 512),
-        ("span", 1, syntax, "pl-", 15_000),
+    let names = |count: usize| (0..count).map(|n| format!("c{n} ")).collect::<String>();
+    let same = "<b></b>".repeat(20_000);
+    let syntax = (0..5_000)
+        .map(|n| format!(r#"<span class="pl-k{n}"></span>"#))
+        .collect::<String>();
+    for (tag, depth, kids, names) in [
+        ("div", 1, &same, names(120)),
+        ("div", 1, &same, names(2_500)),
+        ("span", 120, &syntax, "pl- ".repeat(128)),
+        ("span", 1, &syntax, "pl- ".repeat(4_000)),
     ] {
         let cost = |names: &str| {
             let open = format!("<{tag} class=\"{names}\">").repeat(depth);
             let close = format!("</{tag}>").repeat(depth);
-            let html = format!("{open}{}{close}", kid.repeat(20_000));
+            let html = format!("{open}{kids}{close}");
             let opts = Options::new(324.0, Theme::Light);
             let start = ThreadTime::now();
             render_markdown(&fonts, &html, &opts).unwrap();
             start.elapsed()
         };
         assert_linear(
-            &format!("{longest} bytes of classes on {depth} {tag}"),
-            || cost(&names(prefix, longest)),
+            &format!("{} bytes of classes on {depth} {tag}", names.len()),
+            || cost(&names),
             || cost(""),
         );
     }

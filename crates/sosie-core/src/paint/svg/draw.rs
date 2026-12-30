@@ -7,7 +7,7 @@ use super::style::{self, Overflow, Paint, Style};
 use super::text::{self, Letters};
 use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
-use super::{layer, motion, path, pen, transform, Svg, MAX_IMAGE_DEPTH};
+use super::{layer, motion, path, pen, transform, unread, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::{FaceId, Fonts};
 use crate::github::html::NodeId;
@@ -311,7 +311,7 @@ impl<'a> Renderer<'a> {
             level: 0,
             tiled: false,
             uses: Vec::new(),
-            viewport: (300.0, 150.0),
+            viewport: super::DEFAULT_SIZE,
             space: Transform::identity(),
             outlines: HashMap::new(),
             inks: HashMap::new(),
@@ -1215,7 +1215,13 @@ impl<'a> Renderer<'a> {
                 let laid = self.layout(id, style, self.zoom(style))?;
                 self.frame(&laid)?.map(Bounds::from)
             }
-            "rect" | "image" | "foreignObject" => (|| {
+            "image" => {
+                let at = self.corner(id, style.size);
+                let area = self.picture_size(id, style)?;
+                let area = area.map(|size| Bounds { at, size });
+                area.filter(|b| b.rect().is_some())
+            }
+            "rect" | "foreignObject" => (|| {
                 let size = (
                     self.len(id, "width", 0, style.size)?,
                     self.len(id, "height", 1, style.size)?,
@@ -1704,33 +1710,24 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             return Ok(());
         }
-        let Some(data) = self
-            .attr(id, "href")
-            .and_then(|s| s.trim().strip_prefix("data:"))
-        else {
+        let Some((data, coded)) = self.payload(id) else {
             return Ok(());
         };
-        let Some((meta, payload)) = data.split_once(',') else {
-            return Ok(());
-        };
-        let (x, y) = self.corner(id, style.size);
-        let (Some(w), Some(h)) = (
-            self.len(id, "width", 0, style.size),
-            self.len(id, "height", 1, style.size),
-        ) else {
+        let computed = |name| self.attr(id, name).is_some_and(unread::function);
+        if ["width", "height"].into_iter().any(computed) {
             self.missing.insert("image");
             return Ok(());
-        };
+        }
+        let (x, y) = self.corner(id, style.size);
+        let sides = self.picture_sides(id, style);
         let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
-        let capacity = payload.len() as u64;
+        let capacity = data.len() as u64;
         self.budget.hold(capacity)?;
-        let bytes = if meta.ends_with(";base64") {
-            base64(payload)
-        } else {
-            Some(percent(payload))
-        };
-        let drawn = match bytes {
-            Some(bytes) => self.embedded(&bytes, [x, y, w, h], par, space, canvas, clip)?,
+        let drawn = match unpacked(data, coded) {
+            Some(bytes) => match self.sized(sides, &bytes) {
+                Some((w, h)) => self.embedded(&bytes, [x, y, w, h], par, space, canvas, clip)?,
+                None => false,
+            },
             None => false,
         };
         if !drawn {
@@ -1738,6 +1735,63 @@ impl<'a> Renderer<'a> {
         }
         self.budget.release(capacity);
         Ok(())
+    }
+
+    fn payload(&self, id: NodeId) -> Option<(&'a str, bool)> {
+        let data = self.attr(id, "href")?.trim().strip_prefix("data:")?;
+        let (meta, payload) = data.split_once(',')?;
+        Some((payload, meta.ends_with(";base64")))
+    }
+
+    fn picture_sides(&self, id: NodeId, style: &Style) -> [Option<f32>; 2] {
+        [("width", 0), ("height", 1)].map(|(name, axis)| {
+            let side = self.len(id, name, axis, style.size);
+            let styled = self.svg.declared(id, name).is_some();
+            if side.is_none() && !styled && self.attr(id, name).is_some() {
+                return Some(0.0);
+            }
+            side.filter(|side| *side >= 0.0)
+        })
+    }
+
+    fn sized(&mut self, sides: [Option<f32>; 2], bytes: &[u8]) -> Option<(f32, f32)> {
+        if let [Some(w), Some(h)] = sides {
+            return Some((w, h));
+        }
+        let media = self.limits.media();
+        let ((nw, nh), in_ratio) = if super::is_svg(bytes) {
+            let own = Svg::measure(bytes, &media, &mut self.budget.work).ok()?;
+            (own.size_in(super::DEFAULT_SIZE), own.ratio.is_some())
+        } else {
+            let (w, h) = images::media_info(bytes, &media).ok()?.natural;
+            ((w as f32, h as f32), true)
+        };
+        let in_ratio = in_ratio && nw > 0.0 && nh > 0.0;
+        Some(match sides {
+            [Some(w), _] => (w, if in_ratio { w * nh / nw } else { nh }),
+            [_, Some(h)] => (if in_ratio { h * nw / nh } else { nw }, h),
+            _ => (nw, nh),
+        })
+    }
+
+    fn picture_size(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+    ) -> Result<Option<(f32, f32)>, ImageError> {
+        let sides = self.picture_sides(id, style);
+        if let [Some(w), Some(h)] = sides {
+            return Ok(Some((w, h)));
+        }
+        let Some((data, coded)) = self.payload(id) else {
+            return Ok(None);
+        };
+        let weight = data.len() as u64;
+        self.budget.spend(weight)?;
+        self.budget.hold(weight)?;
+        let size = unpacked(data, coded).and_then(|bytes| self.sized(sides, &bytes));
+        self.budget.release(weight);
+        Ok(size)
     }
 
     fn embedded(
@@ -1838,6 +1892,13 @@ fn fraction(s: &str) -> Option<f32> {
     match s.strip_suffix('%') {
         Some(p) => style::number(p).map(|v| v / 100.0),
         None => style::number(s),
+    }
+}
+
+fn unpacked(payload: &str, coded: bool) -> Option<Vec<u8>> {
+    match coded {
+        true => base64(payload),
+        false => Some(percent(payload)),
     }
 }
 

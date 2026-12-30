@@ -233,7 +233,7 @@ fn bars_under_a_soft_clip_are_those_of_chromium() {
 
 #[test]
 fn lengths_in_every_unit_and_function_are_those_of_chromium() {
-    few_pixels_are_over_8_levels("measures");
+    every_channel_is_within(2, "measures");
 }
 
 #[test]
@@ -1193,6 +1193,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" xml:space="preserve">a  b</textPath></text>"##.to_string(), vec!["svg[xml:space]"]),
         (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
         (r#"<rect width="mod(9px,5px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (format!(r#"<rect width="min({}9px)" height="9"/>"#, "9px,".repeat(300)), vec!["svg[width]"]),
         (r#"<path d="M0 9h9" stroke="red" stroke-dasharray="1px hypot(3px,4px)"/>"#.to_string(), vec!["svg[stroke-dasharray]"]),
         (r#"<path d="M0 9h9" stroke="red" style="stroke-dashoffset:rem(9px,5px)"/>"#.to_string(), vec!["svg[stroke-dashoffset]"]),
         (r#"<rect style="width:calc(9px * sign(1px))" height="9"/>"#.to_string(), vec!["svg[width]"]),
@@ -2190,6 +2191,11 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
         format!(
             r#"<g stroke="red" stroke-dasharray="{list}">{}</g>"#,
             many(r#"<path d="M0 0H9"/>"#)
+        ),
+        format!(
+            r#"<style>path{{line-height:1ex}}</style><g font-family="{}"><path stroke-width="1ch"/>{}</g>"#,
+            "f,".repeat(50_000),
+            many("<path/>")
         ),
     ] {
         let svg = format!(r#"<svg width="9" height="9">{body}</svg>"#);

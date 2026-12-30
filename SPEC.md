@@ -650,7 +650,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A length in an attribute or in CSS has every unit of Chromium 141 and the functions `calc()`, `min()`, `max()`, `clamp()` and `abs()`, also inside each other, as `lengths_in_every_unit_and_function_are_those_of_chromium` checks.
   A viewport or container unit is a share of the box of the image, and `ex`, `ch`, `cap`, `ic` and `lh` follow the font of the element.
   A `letter-spacing` attribute with a function has no effect, as in Chromium.
-  Another function such as `round()`, `inherit` and a keyword such as `min-content` leave the attribute and add a warning such as `svg[width]`.
+  Another function such as `round()`, one with more than 256 values, `inherit` and a keyword such as `min-content` leave the attribute and add a warning such as `svg[width]`.
   A length in a unit of the font inside the target of a `use` adds that warning too when the `use` has another font than the target.
   `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
   A `font-size` or `letter-spacing` without a unit also counts in a `style` and is invalid in a rule.

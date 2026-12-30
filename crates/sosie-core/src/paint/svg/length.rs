@@ -4,6 +4,7 @@ use std::fmt;
 
 const MAX_DEPTH: usize = 100;
 const MAX_TERMS: usize = 8;
+const MAX_ARGS: usize = 256;
 const LONGEST: f64 = 33_554_429.0;
 const ABSOLUTE: [(&str, f64); 8] = [
     ("", 1.0),
@@ -473,6 +474,9 @@ impl<'s> Reader<'s> {
         self.take(1);
         let mut args = Vec::new();
         loop {
+            if args.len() == MAX_ARGS {
+                return Err(Unusable::Unsupported);
+            }
             args.push(self.sum(depth + 1)?);
             if self.operator([',', ',']).is_none() {
                 break;

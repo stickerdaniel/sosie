@@ -443,12 +443,10 @@ impl From<Transform> for Space {
 
 impl Space {
     pub fn of_image(outer: Space, [x, y, w, h]: [f32; 4], size: (f32, f32)) -> Space {
-        let whole = |side: f32| side.round().max(1.0);
-        let part = |to: f32, side: f32| to / (side * (whole(side) / side));
-        let place = Transform::from_row(part(w, size.0), 0.0, 0.0, part(h, size.1), x, y);
-        let inner = laid_out(size);
-        let snap = Matrix::scale(whole(size.0) / inner.0, whole(size.1) / inner.1);
-        outer.placed(place).pre_concat(snap)
+        let whole = whole(size);
+        let part = |to: f32, side: f32, whole: f32| to / (side * (whole / side));
+        let (sx, sy) = (part(w, size.0, whole.0), part(h, size.1, whole.1));
+        outer.placed(Transform::from_row(sx, 0.0, 0.0, sy, x, y))
     }
 
     pub fn pre_concat(self, own: Matrix) -> Space {
@@ -490,6 +488,15 @@ impl Space {
     }
 }
 
+pub(super) fn whole((w, h): (f32, f32)) -> (f32, f32) {
+    (w.round().max(1.0), h.round().max(1.0))
+}
+
+pub(super) fn snap(size: (f32, f32)) -> Matrix {
+    let (whole, inner) = (whole(size), laid_out(size));
+    Matrix::scale(whole.0 / inner.0, whole.1 / inner.1)
+}
+
 pub(super) fn laid_out((w, h): (f32, f32)) -> (f32, f32) {
     let floored = |side: f32| (side * 64.0).floor() / 64.0;
     (floored(w), floored(h))
@@ -514,10 +521,12 @@ fn slope(degrees: f64) -> f64 {
 
 pub(super) type Origin = [Length; 2];
 
-pub(super) fn origin(value: &str, attribute: bool) -> Result<Origin, Unusable> {
+pub(super) const CENTER: Origin = [HALF; 2];
+
+pub(super) fn origin(value: &str, attribute: bool) -> Result<Option<Origin>, Unusable> {
     let value = value.trim().to_ascii_lowercase();
     match value.as_str() {
-        "initial" | "unset" => return Ok([ZERO; 2]),
+        "initial" | "unset" => return Ok(None),
         "inherit" | "revert" | "revert-layer" => return Err(Unusable::Unsupported),
         v if v.contains('(') => return Err(Unusable::Unsupported),
         _ => {}
@@ -528,7 +537,7 @@ pub(super) fn origin(value: &str, attribute: bool) -> Result<Origin, Unusable> {
     }
     let vertical = |w: &str| matches!(w, "top" | "bottom");
     let turned = vertical(words[0]) || matches!(words.get(1), Some(&("left" | "right")));
-    let mut at = [HALF; 2];
+    let mut at = CENTER;
     for (i, &word) in words.iter().take(2).enumerate() {
         let axis = usize::from((i == 1) != turned);
         at[axis] = match (word, axis) {
@@ -545,7 +554,7 @@ pub(super) fn origin(value: &str, attribute: bool) -> Result<Origin, Unusable> {
             },
         };
     }
-    Ok(at)
+    Ok(Some(at))
 }
 
 pub(super) fn point(origin: Origin, area: Bounds) -> (f32, f32) {

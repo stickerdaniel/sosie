@@ -599,7 +599,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.
   The box of a group or a `use` has the position and the size of Blink's `gfx::RectF` in 32-bit floats, also after a union.
   `groups_turned_in_their_own_box_are_those_of_chromium` compares `unions.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
-  On the outer `svg`, a gradient or a `pattern`, a CSS `transform` has no effect and adds `svg[transform]`.
+  On a gradient or a `pattern`, a CSS `transform` has no effect and adds `svg[transform]`.
+  A `transform` on the outer `svg` has the middle of the image as its origin and CSS px of the image's box as its units.
+  The content has its cut at the box of the image before the move.
+  `an_image_with_a_transform_on_its_outer_element_is_that_of_chromium` compares `outers.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels is more than 8 levels away.
   `an_element_with_a_css_transform_is_where_chromium_has_it` checks shapes, groups, `use` and `clipPath`.
   In CSS, `x`, `y`, `width` and `height` win over the attributes of `rect`, `image` and `foreignObject`, `rx` and `ry` over those of `rect` and `ellipse`, `cx` and `cy` over those of `circle` and `ellipse`, `r` over that of `circle`, `x` and `y` over those of `use`, and `width` and `height` over those of an inner `svg`.
   A `width` or `height` without a unit counts in a `style` and is invalid in a rule, and `auto` for one of `rx` and `ry` takes the other.

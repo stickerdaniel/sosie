@@ -396,7 +396,7 @@ impl Svg {
             let has = |slots: &[u32; style::SLOTS], prop: &str| {
                 style::property(prop).is_some_and(|k| slots[k as usize] != u32::MAX)
             };
-            let moves = id != root && !STILL.contains(&tag);
+            let moves = !STILL.contains(&tag);
             if has(&slots, "transform") && !moves {
                 missing.insert("transform");
             }

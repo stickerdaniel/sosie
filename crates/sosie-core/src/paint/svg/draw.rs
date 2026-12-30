@@ -5,7 +5,7 @@ use super::outline::Outline;
 use super::picture::Place;
 use super::style::{self, Paint, Style};
 use super::track::{self, Track};
-use super::transform::{Length, Matrix, Space};
+use super::transform::{Length, Matrix, Operation, Origin, Space};
 use super::{layer, path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
@@ -393,8 +393,40 @@ impl<'a> Renderer<'a> {
         }
         let inside = view_box(vb, par, size.0, size.1);
         self.space = inside.into();
-        let ctm = base.pre_concat(inside);
-        self.node(root, &Style::default(), ctm, canvas, None)
+        self.outer(base, size, inside, canvas, None)
+    }
+
+    fn outer(
+        &mut self,
+        mut space: Space,
+        size: (f32, f32),
+        inside: Matrix,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let root = self.svg.root;
+        let mut window = None;
+        if let Some((operations, origin)) = self.stated_transform(root) {
+            let area = Bounds {
+                size: transform::laid_out(size),
+                ..Bounds::default()
+            };
+            let origin = transform::point(origin.unwrap_or(transform::CENTER), area);
+            let own = transform::matrix(&operations, area.size, origin);
+            space = space.pre_concat(own).settled();
+            self.space = Transform::from(own).pre_concat(self.space);
+            let (w, h) = transform::whole(size);
+            if let Some(frame) = Rect::from_xywh(0.0, 0.0, w, h) {
+                window = Some(canvas.joined_window(frame, space.rounded(), clip, self.budget)?);
+            }
+        }
+        let space = space.pre_concat(transform::snap(size)).pre_concat(inside);
+        let clip = window.as_ref().or(clip);
+        self.node(root, &Style::default(), space, canvas, clip)?;
+        if let Some(window) = window {
+            self.budget.free(window);
+        }
+        Ok(())
     }
 
     fn ground(
@@ -493,22 +525,9 @@ impl<'a> Renderer<'a> {
         style: &Style,
     ) -> Result<(Matrix, Option<Option<Bounds>>), ImageError> {
         let svg = self.svg;
-        if id == svg.root {
+        let stated = Some(id).filter(|id| *id != svg.root);
+        let Some((operations, origin)) = stated.and_then(|id| self.stated_transform(id)) else {
             return Ok(Default::default());
-        }
-        let operations = match svg.declared(id, "transform") {
-            Some(v) => transform::css(v).unwrap_or_default(),
-            None => match self.attr(id, "transform") {
-                Some(v) => transform::attribute(v),
-                None => return Ok(Default::default()),
-            },
-        };
-        let origin = match svg.declared(id, "transform-origin") {
-            Some(v) => transform::origin(v, false).ok(),
-            None => {
-                let own = self.attr(id, "transform-origin");
-                own.and_then(|v| transform::origin(v, true).ok())
-            }
         };
         let matrix = |size, origin| transform::matrix(&operations, size, origin);
         let filled = svg.declared(id, "transform-box") == Some("fill-box");
@@ -530,6 +549,22 @@ impl<'a> Renderer<'a> {
         let origin = transform::point(origin.unwrap_or_default(), area);
         let own = matrix(area.size, origin);
         Ok((own, known))
+    }
+
+    fn stated_transform(&self, id: NodeId) -> Option<(Vec<Operation>, Option<Origin>)> {
+        let svg = self.svg;
+        let operations = match svg.declared(id, "transform") {
+            Some(v) => transform::css(v).unwrap_or_default(),
+            None => transform::attribute(self.attr(id, "transform")?),
+        };
+        let origin = match svg.declared(id, "transform-origin") {
+            Some(v) => transform::origin(v, false),
+            None => match self.attr(id, "transform-origin") {
+                Some(v) => transform::origin(v, true),
+                None => Ok(None),
+            },
+        };
+        Some((operations, origin.ok().flatten()))
     }
 
     pub fn corner(&self, id: NodeId, size: f32) -> (f32, f32) {
@@ -1628,7 +1663,7 @@ impl<'a> Renderer<'a> {
             let (vb, par) = inner.frame((iw, ih));
             let window = canvas.window(frame, ctm, clip, self.budget)?;
             let space = Space::of_image(space, [x, y, w, h], size);
-            let t = space.pre_concat(view_box(vb, par, iw, ih));
+            let inside = view_box(vb, par, iw, ih);
             let mut nested = Renderer::new(
                 &inner,
                 self.fonts,
@@ -1641,7 +1676,7 @@ impl<'a> Renderer<'a> {
             nested.level = self.level;
             nested.tiled = self.tiled;
             nested.ground(inner.root, shown.bounds(), canvas, Some(&window))?;
-            nested.node(inner.root, &Style::default(), t, canvas, Some(&window))?;
+            nested.outer(space, size, inside, canvas, Some(&window))?;
             self.budget.free(window);
             self.budget.release(weight);
             return Ok(true);

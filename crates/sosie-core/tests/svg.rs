@@ -277,6 +277,11 @@ fn groups_turned_in_their_own_box_are_those_of_chromium() {
 }
 
 #[test]
+fn an_image_with_a_transform_on_its_outer_element_is_that_of_chromium() {
+    few_pixels_are_over_8_levels("outers");
+}
+
+#[test]
 fn a_noise_filter_in_a_clip_is_that_of_chromium() {
     few_pixels_are_over_8_levels("shakes");
 }

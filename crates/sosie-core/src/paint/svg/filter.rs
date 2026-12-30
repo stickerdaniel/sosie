@@ -1,14 +1,70 @@
-use super::canvas::{Canvas, Region, WIDEST};
+use super::canvas::{rect_path, Canvas, Region, Source, WIDEST};
 use super::draw::{mapped, Renderer};
-use super::{noise, style};
+use super::transform::Space;
+use super::{layer, noise, style};
 use crate::github::html::NodeId;
-use crate::paint::ImageError;
-use tiny_skia::{Point, Rect, Transform};
+use crate::paint::{images, ImageError};
+use tiny_skia::{FillRule, Point, Rect, Transform};
+
+const SAMPLE_WORK: u64 = 8;
+const LAYER_SIDE: u32 = 2_048;
+const SHARP: f32 = 0.03;
 
 pub(super) struct Filter {
     kind: Kind,
     linear: bool,
     region: Region,
+    pub space: Space,
+    turn: Option<Turn>,
+}
+
+struct Turn {
+    out: Transform,
+    back: Transform,
+}
+
+impl Turn {
+    fn split(ctm: Transform, (x, y): (f32, f32)) -> Option<(Space, Turn)> {
+        let (sx, sy) = scales(ctm);
+        let (sx, sy) = (sx * x, sy * y);
+        let out = ctm.pre_scale(1.0 / sx, 1.0 / sy);
+        let back = out.invert().filter(|_| ctm.has_skew())?;
+        let scale = Transform::from_scale(sx, sy);
+        Some((scale.into(), Turn { out, back }))
+    }
+
+    fn source(&self, shown: Region) -> Region {
+        let around = shown.rect().and_then(|shown| mapped(shown, self.back));
+        around.map_or(Region::default(), |r| Region::around(&r).wider(1, 1))
+    }
+}
+
+struct Turned<'c> {
+    layer: &'c Canvas,
+    frame: Region,
+    back: Transform,
+    linear: bool,
+}
+
+impl Source for Turned<'_> {
+    fn at(&self, x: f32, y: f32) -> [f32; 4] {
+        let mut p = Point::from_xy(x, y);
+        self.back.map_point(&mut p);
+        let within = |v: f32, from: i64, side: u32| {
+            (v as i64).clamp(from, from + i64::from(side) - 1) as u32
+        };
+        let texels = self.layer.px.as_chunks::<4>().0;
+        let texel = |x: u32, y: u32| texels[y as usize * self.layer.w as usize + x as usize];
+        let column = |v| within(v, self.frame.left, self.frame.w);
+        let row = |v| within(v, self.frame.top, self.frame.h);
+        let color = images::bilinear(texel, (column, p.x), (row, p.y));
+        let [r, g, b, a] = color;
+        if !self.linear || a <= 0.0 {
+            return color;
+        }
+        let [r, g, b] = [r, g, b].map(|c| noise::curve(c / a) * a);
+        [r, g, b, a]
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -28,9 +84,23 @@ struct Shake {
 }
 
 impl Filter {
-    pub fn source(&self, shown: Region, drawn: Option<Region>) -> Region {
+    pub fn share_of(&self, at: Region, shown: Region) -> Option<(f32, f32)> {
+        let most = LAYER_SIDE.max(shown.w.max(shown.h).saturating_mul(2));
+        let too_large = self.turn.is_some() && at.w.max(at.h) > most;
+        let share = |side: u32| most.min(side) as f32 / side as f32;
+        too_large.then(|| (share(at.w), share(at.h)))
+    }
+
+    pub fn source(&self, shown: Region, drawn: Option<Option<Rect>>) -> Region {
+        let ctm = self.space.rounded();
+        let drawn =
+            drawn.map(|area| area.map_or(Region::default(), |area| layer::pixels(area, ctm)));
         match self.kind {
             Kind::Blur(x, y) | Kind::Glow(x, y) | Kind::Layer(x, y) => {
+                let (shown, drawn) = match &self.turn {
+                    Some(turn) => (turn.source(shown), drawn.map(|drawn| drawn.wider(1, 1))),
+                    None => (shown, drawn),
+                };
                 let [x, y] = [x, y].map(|sigma| (3.0 * sigma.min(WIDEST)).ceil() as u32);
                 let shown = shown.shared(&self.region);
                 let at = match drawn {
@@ -61,11 +131,20 @@ impl Renderer<'_> {
         &mut self,
         id: NodeId,
         bbox: Option<Rect>,
-        ctm: Transform,
+        space: Space,
+        share: (f32, f32),
     ) -> Result<Option<Filter>, ImageError> {
-        let Some(mut filter) = self.chain(id, bbox, ctm) else {
+        let (space, turn) = match Turn::split(space.rounded(), share) {
+            Some((space, turn)) => (space, Some(turn)),
+            None => (space.settled(), None),
+        };
+        let Some(mut filter) = self.chain(id, bbox, space) else {
             return Ok(None);
         };
+        if turn.is_some() && matches!(filter.kind, Kind::Shake(_)) {
+            return Ok(None);
+        }
+        filter.turn = turn;
         let svg = self.svg;
         let children = svg.tree.children(id).iter().copied();
         let parts: Vec<NodeId> = children.filter(|&k| svg.tree.name(k).is_some()).collect();
@@ -75,6 +154,7 @@ impl Renderer<'_> {
             filter.linear &= self.linear(part)?;
         }
         let known = filter.linear || blurs;
+        filter.linear &= !matches!(filter.kind, Kind::Blur(x, y) if x.max(y) <= SHARP);
         Ok(known.then_some(filter))
     }
 
@@ -92,8 +172,9 @@ impl Renderer<'_> {
         Ok(true)
     }
 
-    fn chain(&self, id: NodeId, bbox: Option<Rect>, ctm: Transform) -> Option<Filter> {
-        let space = match self.attr(id, "primitiveUnits") {
+    fn chain(&self, id: NodeId, bbox: Option<Rect>, space: Space) -> Option<Filter> {
+        let ctm = space.rounded();
+        let units = match self.attr(id, "primitiveUnits") {
             Some("objectBoundingBox") => {
                 let b = bbox?;
                 let (w, h) = (b.width(), b.height());
@@ -101,12 +182,14 @@ impl Renderer<'_> {
             }
             _ => ctm,
         };
-        let kind = self.kind(id, space)?;
+        let kind = self.kind(id, units)?;
         let r = mapped(self.user_region(id, "filterUnits", bbox, 16.0)?, ctm)?;
         Some(Filter {
             kind,
             linear: true,
             region: Region::around(&r),
+            space,
+            turn: None,
         })
     }
 
@@ -170,7 +253,7 @@ impl Renderer<'_> {
 
     fn deviation(&self, blur: NodeId, space: Transform) -> Option<(f32, f32)> {
         let (x, y) = pair(self.attr(blur, "stdDeviation").unwrap_or("0"))?;
-        let (sx, sy) = space.get_scale();
+        let (sx, sy) = scales(space);
         Some((x * sx, y * sy))
     }
 
@@ -246,12 +329,51 @@ impl Renderer<'_> {
                 shown
             }
         };
+        if let Some(turn) = &filter.turn {
+            return self.turned(filter, turn, layer, (at, shown));
+        }
         if linear {
             layer.each(noise::encoded);
         }
         layer.keep(&filter.region.moved(-at.left, -at.top));
         Ok(at)
     }
+
+    fn turned(
+        &mut self,
+        filter: &Filter,
+        turn: &Turn,
+        layer: &mut Canvas,
+        (at, shown): (Region, Region),
+    ) -> Result<Region, ImageError> {
+        let frame = at.shared(&filter.region);
+        let path = frame.rect().and_then(|r| rect_path(r).transform(turn.out));
+        let reach = path.as_ref().map(|path| Region::around(&path.bounds()));
+        let out = reach.unwrap_or_default().shared(&shown);
+        let mut drawn = Canvas::reserve(out.w, out.h, self.budget)?;
+        let (left, top) = (out.left as f32, out.top as f32);
+        if let Some(path) = path.and_then(|path| path.moved(-left, -top)) {
+            let source = Turned {
+                layer,
+                frame: frame.moved(-at.left, -at.top),
+                back: turn
+                    .back
+                    .pre_translate(left, top)
+                    .post_translate(-at.left as f32, -at.top as f32),
+                linear: filter.linear,
+            };
+            self.budget.spend(SAMPLE_WORK * out.area())?;
+            drawn.fill(&path, FillRule::Winding, false, None, &source, self.budget)?;
+        }
+        self.budget.release(layer.bytes());
+        *layer = drawn;
+        Ok(out)
+    }
+}
+
+fn scales(space: Transform) -> (f32, f32) {
+    let Transform { sx, ky, kx, sy, .. } = space;
+    ((sx * sx + ky * ky).sqrt(), (kx * kx + sy * sy).sqrt())
 }
 
 fn pair(value: &str) -> Option<(f32, f32)> {

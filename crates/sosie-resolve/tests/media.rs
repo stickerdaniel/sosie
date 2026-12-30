@@ -12,15 +12,22 @@ use std::cell::RefCell;
 
 const CAMO: &str = "https://camo.githubusercontent.com/";
 const SIGNED: &str = "https://private-user-images.githubusercontent.com/1/2-a.png";
+const LIGHT: &str =
+    "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b";
+const DARK: &str =
+    "https://github.com/user-attachments/assets/a9679f43-3edb-419b-b62a-576e2d82a058";
 const PNG: &[u8] = include_bytes!("../../../tests/fixtures/github/media/c99f7efe6f3babb7552a6772e514452b678d3f82d9f49230e0940802e92817b5.png");
+const WIDE: &[u8] = include_bytes!("../../../tests/fixtures/github/media/b49017d0c2357892feb15e91ddf9a1d99b800e30f61f9d715f165b5290aa67b1.png");
+
+type Answer = fn(&str) -> Result<Response, FetchError>;
 
 struct Fake {
     seen: RefCell<Vec<String>>,
-    answer: fn(&str) -> Result<Response, FetchError>,
+    answer: Answer,
 }
 
 impl Fake {
-    fn new(answer: fn(&str) -> Result<Response, FetchError>) -> Fake {
+    fn new(answer: Answer) -> Fake {
         Fake {
             seen: RefCell::new(Vec::new()),
             answer,
@@ -222,7 +229,7 @@ fn status(status: u16) -> Result<Response, FetchError> {
 }
 
 #[test]
-fn github_s_own_addresses_are_requested_only_for_badges_and_raw_files() {
+fn github_s_own_addresses_are_requested_only_for_badges_raw_files_and_attachments() {
     let asked = |url: &str| {
         let fetch = Fake::new(png);
         with_media(markdown(img(url)), &fetch, &NoCache);
@@ -242,10 +249,25 @@ fn github_s_own_addresses_are_requested_only_for_badges_and_raw_files() {
         "https://avatars1.githubusercontent.com/u/1",
         "https://avatars2.githubusercontent.com/u/1",
         "https://avatars3.githubusercontent.com/u/1",
+        LIGHT,
     ] {
         assert!(asked(url), "{url}");
     }
     for url in [
+        "https://github.com/user-attachments/assets",
+        "https://github.com/user-attachments/assets/",
+        "https://github.com/user-attachments/assets/a.png",
+        "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331g",
+        "https://github.com/user-attachments/assets/c36722dfb1124b1480e3cd91ded8331b",
+        "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b/",
+        "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b/x",
+        "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b?a=1",
+        "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b#a",
+        "https://github.com/user-attachments/assets/../c36722df-b112-4b14-80e3-cd91ded8331b",
+        "https://github.com/user-attachments/files/1/c36722df-b112-4b14-80e3-cd91ded8331b",
+        "https://GitHub.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b",
+        "http://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b",
+        "https://github-production-user-asset-6210df.s3.amazonaws.com/1/2-a.png?X-Amz-Signature=A",
         "https://github.com/login",
         "https://github.com/o/r",
         "https://github.com/o/r/badge.svg",
@@ -342,6 +364,72 @@ fn a_busy_host_and_a_large_file_pointer_are_no_broken_image() {
         states,
         [&Image::Unfetched, &Image::Broken, &Image::Unfetched]
     );
+}
+
+fn themed(light: &str, dark: &str) -> String {
+    format!("<p><themed-picture data-catalyst-inline=\"true\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"{dark}\"><img alt=\"CPU time\" src=\"{light}\"></picture></themed-picture></p>")
+}
+
+#[test]
+fn an_attachment_outside_a_picture_draws() {
+    let fetch = Fake::new(png);
+    let out = with_media(markdown(img(LIGHT)), &fetch, &NoCache);
+    assert_eq!(*fetch.seen.borrow(), [LIGHT]);
+    for theme in [Theme::Light, Theme::Dark] {
+        let drawn = draw::layout(&out, &Fonts::new(), &Options::new(454.0, theme)).unwrap();
+        assert_eq!(drawn.report.warnings, []);
+        let images = drawn.list.items.iter();
+        assert_eq!(
+            images.filter(|i| matches!(i, Item::Image { .. })).count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn a_picture_with_attachments_draws_one_for_each_theme() {
+    let fetch = Fake::new(|url| ok(if url == DARK { WIDE } else { PNG }));
+    let out = with_media(markdown(themed(LIGHT, DARK)), &fetch, &NoCache);
+    assert_eq!(*fetch.seen.borrow(), [DARK, LIGHT]);
+    let width = |theme| {
+        let drawn = draw::layout(&out, &Fonts::new(), &Options::new(800.0, theme)).unwrap();
+        assert_eq!(drawn.report.warnings, []);
+        let mut items = drawn.list.items.iter();
+        items.find_map(|i| match i {
+            Item::Image { bitmap, .. } => Some(bitmap.width),
+            _ => None,
+        })
+    };
+    assert_ne!(width(Theme::Light), None);
+    assert_ne!(width(Theme::Dark), None);
+    assert_ne!(width(Theme::Light), width(Theme::Dark));
+}
+
+#[test]
+fn an_attachment_without_an_image_warns_missing_media() {
+    let mp4 = |_: &str| ok(b"\0\0\0\x18ftypisom\0\0\x02\0isomiso2");
+    let login = |_: &str| {
+        Err(FetchError {
+            code: "fetch-refused",
+            reason: "redirects outside the image hosts".to_string(),
+        })
+    };
+    let answers: [Answer; 5] = [
+        |_| status(404),
+        |_| status(403),
+        |_| status(500),
+        login,
+        mp4,
+    ];
+    for (i, answer) in answers.into_iter().enumerate() {
+        let out = with_media(markdown(themed(LIGHT, DARK)), &Fake::new(answer), &NoCache);
+        let absent = out.images().values().all(|i| *i == Image::Unfetched);
+        assert_eq!(absent, i < 4, "{i}");
+        let drawn = draw::layout(&out, &Fonts::new(), &Options::new(454.0, Theme::Light)).unwrap();
+        let codes = drawn.report.warnings.iter().map(|w| w.code.as_str());
+        assert!(codes.clone().count() > 0, "{i}");
+        assert!(codes.clone().all(|c| c == "missing-media"), "{i}");
+    }
 }
 
 #[test]

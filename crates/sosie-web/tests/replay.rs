@@ -292,14 +292,18 @@ fn a_rate_limited_refusal_carries_the_wait_the_remaining_calls_and_the_reset() {
 }
 
 #[test]
-fn a_signed_image_in_a_linked_comment_reaches_the_browser_output_without_its_token() {
+fn the_browser_requests_no_image_of_a_linked_comment_and_shows_no_signature() {
     let mut t = all()
         .into_iter()
         .find(|t| t.name == "issue-comment")
         .unwrap();
     let signed =
         "https://private-user-images.githubusercontent.com/1/2-a.png?jwt=eyJ.synthetic.token";
-    let image = format!(r#"<p><a href="{signed}"><img src="{signed}" alt="a"></a></p>"#);
+    let attachment =
+        "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b";
+    let image = format!(
+        r#"<p><a href="{signed}"><img src="{signed}" alt="a"></a><picture><img src="{attachment}" alt="b"></picture></p>"#
+    );
     let mut injected = 0;
     for (_, response) in &mut t.exchanges {
         let Ok(mut v) = serde_json::from_slice::<Value>(&response.body) else {
@@ -316,6 +320,7 @@ fn a_signed_image_in_a_linked_comment_reaches_the_browser_output_without_its_tok
     assert_eq!(sent.len(), t.exchanges.len(), "no image request");
     assert!(!out.contains("eyJ.synthetic.token"), "{out}");
     assert!(out.contains("https://private-user-images.githubusercontent.com/1/2-a.png"));
+    assert!(out.contains(attachment));
 }
 
 fn outdated(name: &str) -> (String, u64, Vec<(Request, Response)>, Value) {

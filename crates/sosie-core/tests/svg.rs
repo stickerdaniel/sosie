@@ -3907,3 +3907,8 @@ fn a_turned_svg_image_far_beyond_the_page_covers_it() {
     let (_, _, px) = image(&Fonts::new(), svg.as_bytes()).unwrap();
     assert!(px.as_chunks().0.iter().all(|p| *p == [0, 0, 255, 255]));
 }
+
+#[test]
+fn nested_clips_are_one_only_with_nothing_drawn_between_as_in_chromium() {
+    every_channel_is_within(4, "clips-between");
+}

@@ -46,6 +46,7 @@ use std::rc::Rc;
 use tiny_skia::Transform;
 
 const IMPORTANCE: [bool; 2] = [false, true];
+const DEFAULT_SIZE: (f32, f32) = (300.0, 150.0);
 pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
 pub(crate) const MAX_VISITS: u64 = 1 << 17;
@@ -86,10 +87,10 @@ impl Intrinsic {
             (Some(w), Some(h), _) => (w, h),
             (Some(w), None, Some(r)) => (w, w / r),
             (None, Some(h), Some(r)) => (h * r, h),
-            (Some(w), None, None) => (w, 150.0),
-            (None, Some(h), None) => (300.0, h),
+            (Some(w), None, None) => (w, DEFAULT_SIZE.1),
+            (None, Some(h), None) => (DEFAULT_SIZE.0, h),
             (None, None, Some(r)) => (avail, avail / r),
-            (None, None, None) => (300.0, 150.0),
+            (None, None, None) => DEFAULT_SIZE,
         }
     }
 

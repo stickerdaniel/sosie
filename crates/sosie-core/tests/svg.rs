@@ -1062,6 +1062,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<circle r="4" style="cx:1rem"/>"#.to_string(), vec!["svg[cx]"]),
         (r#"<g style="width:calc(9px);x:1rem"><circle r="4" style="height:1rem"/></g>"#.to_string(), vec![]),
         (r#"<image width="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
+        (r#"<image width="calc(9px)" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
         (format!("<style>@media (prefers-color-scheme: dark){{rect{{--a:red}}}}</style>{rect}"), vec![]),
         (r#"<rect width="9" height="9" style="rotate:20deg"/>"#.to_string(), vec!["svg[rotate]"]),
         (r#"<text y="15" rotate="0 20">word</text>"#.to_string(), vec!["svg[rotate]"]),
@@ -1354,6 +1355,11 @@ fn lines_cost_more_when_they_cross() {
     assert!(!drawn(crossing.collect()));
     let apart = (0..80_000).map(|i| format!("L{} {}", i % 2 * 9, i as f32 / 100.0));
     assert!(drawn(apart.collect()));
+}
+
+#[test]
+fn an_image_without_a_side_has_the_size_of_chromium() {
+    every_channel_is_within(2, "natural-images");
 }
 
 #[test]

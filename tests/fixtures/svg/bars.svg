@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="120">
+  <clipPath id="top"><path d="M4.3 -5.3h34v38h-34z"/></clipPath>
+  <clipPath id="path"><path d="M4.3 3.7h34v28h-34z"/></clipPath>
+  <clipPath id="two"><rect x="4" y="3" width="10" height="28"/><rect x="14" y="3" width="24" height="28"/></clipPath>
   <clipPath id="c"><path d="M1 3l33 2-2 29-29-4z"/></clipPath>
   <svg x="2.2" y="2.2" width="36" height="36"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></svg>
   <svg x="42.4" y="2.4" width="36" height="36"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></svg>
@@ -18,4 +21,7 @@
   <g transform="translate(122 82)" clip-path="url(#c)"><g transform="translate(0 0)"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></g></g>
   <g transform="translate(162 82)" clip-path="url(#c)"><g transform="translate(0 .3)"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></g></g>
   <g transform="translate(202 82)" clip-path="url(#c)"><g transform="translate(0 .7)"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></g></g>
+  <g transform="translate(242.7 .3)" clip-path="url(#top)"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></g>
+  <g transform="translate(242.7 42.3)" clip-path="url(#path)"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></g>
+  <g transform="translate(242 82)" clip-path="url(#two)"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></g>
 </svg>

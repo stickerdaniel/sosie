@@ -2,7 +2,7 @@
   <defs>
     <clipPath id="round" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>
     <mask id="fade" maskContentUnits="objectBoundingBox"><rect width=".5" height="1" fill="#fff"/></mask>
-    <filter id="paint"><feFlood flood-color="#1a7f37" flood-opacity=".5"/><feBlend in2="SourceGraphic"/></filter>
+    <filter id="paint" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1"/></filter>
   </defs>
   <g transform="translate(4 4)"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAMCAIAAADtbgqsAAAAJElEQVR42mM8r6THgA1Yua9hIASYGCgAI1EzI2fmrdEAo5dmAGwkA68gUVF5AAAAAElFTkSuQmCC"/></g>
   <g transform="translate(44 4)"><image width="30" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAMCAIAAADtbgqsAAAAJElEQVR42mM8r6THgA1Yua9hIASYGCgAI1EzI2fmrdEAo5dmAGwkA68gUVF5AAAAAElFTkSuQmCC"/></g>

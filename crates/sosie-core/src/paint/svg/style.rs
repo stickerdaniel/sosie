@@ -708,7 +708,9 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, scheme: &Scheme
 }
 
 pub(super) fn number(s: &str) -> Option<f32> {
-    s.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+    let s = s.trim();
+    let dotted = s.split(['e', 'E']).any(|part| part.ends_with('.'));
+    s.parse::<f32>().ok().filter(|v| !dotted && v.is_finite())
 }
 
 pub(super) fn opacity(s: &str) -> Option<f32> {
@@ -773,8 +775,7 @@ fn measure(s: &str, em: f32) -> Option<Length> {
 pub(super) fn length(s: &str, em: f32, percent_of: f32) -> Option<f32> {
     let s = s.trim();
     let split = super::path::number_end(s.as_bytes());
-    let bare = |n: &&str| !n.split(['e', 'E']).any(|n| n.ends_with('.'));
-    let v = Some(&s[..split]).filter(bare).and_then(number)?;
+    let v = number(&s[..split])?;
     let unit = match s[split..].to_ascii_lowercase().as_str() {
         "" | "px" => 1.0,
         "%" => percent_of / 100.0,
@@ -957,13 +958,13 @@ pub(super) fn supports(name: &str, value: &str) -> Option<bool> {
     if name.starts_with("--") {
         return Some(true);
     }
-    if value.is_empty() {
-        return Some(false);
-    }
     property(&name).filter(|slot| usize::from(*slot) < PROPERTIES.len())?;
-    let value = value.strip_suffix("!important").unwrap_or(value).trim();
+    let (value, _) = importance(value);
+    if vars::has(value) {
+        return Some(vars::valid(value));
+    }
     let whole = ["inherit", "initial", "revert", "revert-layer", "unset"];
-    if whole.iter().any(|word| value.eq_ignore_ascii_case(word)) || vars::has(value) {
+    if whole.iter().any(|word| value.eq_ignore_ascii_case(word)) {
         return Some(true);
     }
     let read = COLORS.contains(&name.as_str())
@@ -974,7 +975,8 @@ pub(super) fn supports(name: &str, value: &str) -> Option<bool> {
         || name == "stroke-width";
     match name.as_str() {
         "fill-opacity" | "opacity" | "stop-opacity" | "stroke-opacity" => {
-            Some(opacity(value).is_some())
+            let known = opacity(value).is_some();
+            (known || !unread::function(value)).then_some(known)
         }
         _ if read => match support(&name, value, Origin::Sheet) {
             Support::Drawn => Some(true),

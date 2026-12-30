@@ -729,7 +729,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A filter with a lone `feGaussianBlur` has Skia's triple box blur, with one rounding per axis.
   It has the pixels of Chromium 141 up to a device σ of 135 and is within 2 of 255 levels above.
   A σ over 532 counts as 532, and one below 0.798 has no effect.
-  In a clip it also has the source up to 3 σ outside the box of that clip.
+  It also has the source up to 3 σ outside the image, the box of its clip and the filter region, and it is cut at the filter region afterwards.
+  `a_blur_has_the_part_of_its_shape_past_the_edges` compares `blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   It mixes colors in linear RGB, or in sRGB where `color-interpolation-filters` is `sRGB` or `auto`, and is then within 1 level of Chromium.
   The layer blur of Figma has two primitives in front of its `feGaussianBlur`: a `feFlood` with a `flood-opacity` of 0 and a `feBlend` of the source over it.
   It is the blur of the source inside the filter region, and `layer_blurs_of_figma_are_those_of_chromium` compares `layer-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.

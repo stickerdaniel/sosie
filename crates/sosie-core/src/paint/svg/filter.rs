@@ -1,4 +1,4 @@
-use super::canvas::{Canvas, Region};
+use super::canvas::{Canvas, Region, WIDEST};
 use super::draw::{mapped, Renderer};
 use super::{noise, style};
 use crate::github::html::NodeId;
@@ -27,11 +27,15 @@ struct Shake {
 }
 
 impl Filter {
-    pub fn source(&self, shown: Region, whole: Region) -> Region {
+    pub fn source(&self, shown: Region, drawn: Option<Region>) -> Region {
         match self.kind {
             Kind::Blur(x, y) | Kind::Glow(x, y) => {
-                let [x, y] = [x, y].map(|sigma| (3.0 * sigma).ceil() as u32);
-                shown.wider(x, y).shared(&self.region).shared(&whole)
+                let [x, y] = [x, y].map(|sigma| (3.0 * sigma.min(WIDEST)).ceil() as u32);
+                let shown = shown.shared(&self.region);
+                match drawn {
+                    Some(drawn) => drawn.blurred_in(shown, x, y),
+                    None => shown.wider(x, y),
+                }
             }
             Kind::Shake(shake) => {
                 let [x, y] = shake.margin();

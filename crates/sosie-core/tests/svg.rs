@@ -338,6 +338,11 @@ fn a_clip_leaves_the_pixels_of_a_group_inside_it() {
 }
 
 #[test]
+fn a_blur_has_the_part_of_its_shape_past_the_edges() {
+    every_channel_is_within(2, "blurs");
+}
+
+#[test]
 fn a_blur_is_the_same_in_a_region_of_any_size_around_the_image() {
     let fonts = Fonts::new();
     let draw = |start: &str, side: &str| {

@@ -121,6 +121,10 @@ impl Outline {
         })
     }
 
+    pub fn first(&self) -> Option<Point> {
+        self.points.first().copied()
+    }
+
     pub fn last(&self) -> Option<Point> {
         match self.kinds.last()? {
             Kind::Close => Some(self.start),

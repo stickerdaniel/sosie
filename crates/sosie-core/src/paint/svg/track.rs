@@ -24,10 +24,11 @@ pub(super) struct Track {
 impl Track {
     pub fn new(line: &Outline, scale: f32, budget: &mut Budget) -> Result<Track, ImageError> {
         let mut curves = line.curves().peekable();
+        let start = curves.peek().map(Curve::start).or(line.first());
         let mut track = Track {
             curves: Vec::new(),
             chords: Vec::new(),
-            start: curves.peek().map(Curve::start).unwrap_or_default(),
+            start: start.unwrap_or_default(),
             length: 0.0,
         };
         for curve in curves {

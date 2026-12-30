@@ -149,7 +149,7 @@ pub(super) fn parse(d: &str) -> Option<Outline> {
 
 pub(super) fn whole(d: &str) -> Option<Outline> {
     let (outline, whole) = read(d)?;
-    outline.drawn().filter(|_| whole)
+    (whole && outline.bounds().is_some()).then_some(outline)
 }
 
 fn read(d: &str) -> Option<(Outline, bool)> {

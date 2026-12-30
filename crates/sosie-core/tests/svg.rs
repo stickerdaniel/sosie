@@ -2048,6 +2048,17 @@ fn a_shape_on_a_line_is_where_chromium_has_it() {
 }
 
 #[test]
+fn a_shape_on_a_line_with_one_point_is_at_that_point() {
+    let fonts = Fonts::new();
+    let draw = |at: &str| unread(&fonts, &format!(r#"<path d="M0 0h6v3z" {at}/>"#));
+    let moved = draw(r#"transform="translate(12 8)""#);
+    for line in ["M12 8", "M12 8Z", "M12 8L12 8"] {
+        let style = format!("offset-path:path('{line}');offset-distance:9px");
+        assert!(draw(&format!(r#"style="{style}""#)) == moved, "{line}");
+    }
+}
+
+#[test]
 fn an_offset_that_is_invalid_in_chromium_has_no_effect() {
     let fonts = Fonts::new();
     let draw = |more: &str| {

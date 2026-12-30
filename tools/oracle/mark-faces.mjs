@@ -9,16 +9,22 @@ const BASES = [..."a1−→■①☺♥✔։中कก", "👍", "👨", "🇩�
 const MARKS = [0x300, 0x301, 0x302, 0x20d0, 0x20dd, 0x20e3, 0x93c, 0x5b0, 0x64b, 0x3099];
 const PAIRS = [[0x301, 0x300], [0x300, 0x301], [0x301, 0x20d0], [0x20d0, 0x301], [0x20dd, 0x301], [0x200d, 0x301]];
 const NEAR = ["বাংলা", "ქართ", "漢", "abc", "عربي"];
+const marked = (base, marks) => base + String.fromCodePoint(...marks);
 const SHARED = ["−\u0300", "−\u0302", "→\u0301", "1\u20dd", "1\u20d0", "։", "։\u0301", "։\u0308", "꣱", "👍\u0301", "👍\u20d0"];
 const JOINED = ["👨\u0301\u200d👩", "👨\u20d0\u200d👩", "👨\u200d\u0301👩", "👨\u200d👩\u0301", "👨\u200d👩\u0301\u200d👧", "👨\u0301\u0302\u200d👩", "👍\u0301🏽", "👍\u20d0🏽"];
+const CUT = [
+  ...["👍", "👨", "⚠", "👍🏽", "⚠️"].map((base) => marked(base, [0x20e0])),
+  ...["👍", "1", "⚠"].flatMap((base) => [0x301, 0x20d0, 0x20dd].map((mark) => marked(base, [0xfe0e, mark]))),
+  "👍\u20e0\u0301", "👍\ufe0e", "🇩\u0301🇪", "🚶\u0301\u200d➡", "🚶\u200d➡\u0301", "👨\u0301\u200d❤\ufe0f", "ب\ua8f1ب", "عربي\ua8f1عربي",
+];
 const STYLED = ["−\u0300", "→\u0301", "1\u20dd", "ა։", "👍\u20d0", "👍\u0301\u20d0", "👨\u0301\u200d👩"];
-const marked = (base, marks) => base + String.fromCodePoint(...marks);
 const TEXTS = [
   ...BASES,
   ...BASES.flatMap((base) => MARKS.map((mark) => marked(base, [mark]))),
   ...["1", "−", "→", "👍", "👨", "a"].flatMap((base) => PAIRS.map((pair) => marked(base, pair))),
   ...SHARED.flatMap((text) => NEAR.flatMap((near) => [text + near, near + text])),
   ...JOINED,
+  ...CUT,
 ];
 
 const [output] = process.argv.slice(2);

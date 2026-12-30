@@ -112,7 +112,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   In a single style, U+20E3 directly after the base or its VS15 draws as a missing-glyph box in the primary face, even with the emoji pack loaded.
   U+20E3 on its own or in a different face or size directly after the base uses Noto Color Emoji.
   A skin tone between VS15 and U+20E3 also uses Noto Color Emoji with the mark, leaving the base in the text face.
-  Without a keycap or variation selector, a cluster goes to Noto Color Emoji when it starts with emoji presentation, an emoji modifier base or a regional indicator, or is a ZWJ sequence with an emoji presentation character.
+  Without a keycap or variation selector, a cluster goes to Noto Color Emoji when it starts with emoji presentation, an emoji modifier base or two regional indicators, or is a ZWJ sequence with an emoji presentation character.
   If Noto Color Emoji lacks a base character, the primary text face shapes that base and its marks.
   Supported parts of the same grapheme keep their emoji ligatures.
   Every run of combining marks after an emoji draws after it in the text face of each mark's span, with that span's style and color.
@@ -120,6 +120,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   A ZWJ between the marks and the next pictograph stays with the marks, so `👨` with U+0301, U+200D and `👩` draws two emoji.
   A next pictograph with text presentation and without VS16, such as `➡`, is part of the marks and has their face, a missing-glyph box in Noto Sans.
   An emoji with U+20E0 directly after it is text, so both characters draw as missing-glyph boxes of the primary face.
+  A single regional indicator with a mark is text too: `🇩` with U+0301 is a missing-glyph box with an acute, and a `🇪` after it is a color letter.
   An emoji or a digit with VS15 ends before the marks after it: the base has the face it has without the marks, and the marks have their own.
   A mark no face covers draws as a missing-glyph box of the text face, and the report counts it as missing.
   A change of face inside a grapheme never adds a line break opportunity.

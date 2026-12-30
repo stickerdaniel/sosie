@@ -1,5 +1,5 @@
 use super::bounds::Bounds;
-use super::canvas::{rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
+use super::canvas::{levels, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
 use super::outline::Outline;
 use super::picture::Place;
@@ -828,10 +828,16 @@ impl<'a> Renderer<'a> {
             let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
             layer.within_edge(edge, inside.rounded());
             self.content(item, inside, &mut layer, None)?;
-            let at = match &filter {
+            let (at, mut shade) = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
-                None => at,
+                None => (at, None),
             };
+            let alpha = (opacity * 255.0).round() as u32;
+            let layered = mask_ref.is_some() || alpha < 255;
+            if let Some(kept) = shade.filter(|_| layered || clip.is_some()) {
+                layer.each(|p| kept(p).map(|v| v.round() as u8));
+                shade = (!layered).then_some(levels);
+            }
             if let Some((m, region)) = mask_ref.zip(region) {
                 let alpha = self.mask(m, region, space.settled(), bbox, &shown)?;
                 layer.multiply(&alpha, &at);
@@ -840,7 +846,7 @@ impl<'a> Renderer<'a> {
             if let Some(clip) = clip {
                 layer.multiply(clip, &at);
             }
-            canvas.composite(&layer, &at, (opacity * 255.0).round() as u32);
+            canvas.composite(&layer, &at, alpha, shade);
             self.budget.release(layer.bytes());
         }
         if let Some(own) = own {

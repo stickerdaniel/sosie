@@ -1136,6 +1136,7 @@ A spec has no cap, so these limits never apply to it.
 The URL of each call of a link starts with `https://api.github.com/` or `https://avatars.githubusercontent.com/`; any other URL fails with `fetch-refused` before it is sent.
 A request that the transport refuses with `fetch-refused`, as the browser driver refuses every `POST` outside `/markdown` and `/graphql` and a `POST /graphql` without a token, counts as no call.
 The native transport follows a redirect inside a call to another public HTTPS host, without the token.
+Only a request with a body, such as the text of a draft, stays on `api.github.com`: where a 307 or 308 leads it to another host, the call ends with `fetch-refused`.
 Answers outside 200 to 299 take the first matching row: 403 or 429 with `Retry-After` fails with `rate-limited-secondary` and that wait; a 403 or 429 whose message names the secondary rate limit with `rate-limited-secondary`, until `X-RateLimit-Reset` when `X-RateLimit-Remaining` is 0 and the reset is valid, else 60 s; with `X-RateLimit-Remaining: 0` with `rate-limited` until `X-RateLimit-Reset`, 3,600 s without a valid reset; any other 429 with `rate-limited-secondary` and 60 s; another 403 with `forbidden`; a 404 with `not-found-or-private`.
 Other statuses keep `github-status`.
 A comment answer with `X-RateLimit-Remaining: 0` fails with `rate-limited` before the issue request.
@@ -1266,7 +1267,8 @@ Four differences give no warning:
 - text between a linked `picture` and the end of its link, which the answer puts behind the link
 
 A `suggestion` block in a file is a code block like any other.
-`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 57 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings.
+`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 57 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings of 48 of them.
+Of the other 9, 8 differ as listed above, and the page of `attachments.md` has signed addresses.
 
 `sosie-resolve-net` fetches over HTTPS only, follows at most 3 redirects, allows 10 s per request and 30 s in total, connects only to the public address it validated (no loopback, private, link-local or unspecified address, also after a redirect) and sends the token only to `api.github.com`, never with a `.` or `..` in the path, also percent-encoded, and never to a path that is still encoded after 8 rounds of decoding.
 A redirect of a contents request keeps the token only to `/repositories/<number>/contents/` with the same path and ref.

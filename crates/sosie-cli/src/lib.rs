@@ -929,7 +929,11 @@ fn preview_command(
         return Err(usage(Some(p.command), "--file", "needs --repo"));
     }
     if drafted && !in_file && p.value("--ref").is_some() {
-        return Err(usage(Some(p.command), "--ref", "needs a link to a file"));
+        return Err(usage(
+            Some(p.command),
+            "--ref",
+            "needs --file or a link to a file",
+        ));
     }
     let (name, source) = if in_file {
         let (name, draft) = file_draft(p, stdin)?;

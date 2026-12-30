@@ -474,7 +474,7 @@ fn wrong_input_exits_2_before_any_fetch() {
         ),
         (
             vec!["preview", &body, "--repo", CANARY, "--ref", "dev"],
-            "sosie: --ref: needs a link to a file",
+            "sosie: --ref: needs --file or a link to a file",
         ),
         (
             vec!["preview", &body, "--file", "README.md"],

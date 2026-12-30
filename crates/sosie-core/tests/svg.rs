@@ -1232,6 +1232,21 @@ fn svg_fallback_keeps_the_accent_with_its_base() {
 }
 
 #[test]
+fn a_png_that_ends_too_early_has_no_icon() {
+    let fonts = all_fonts();
+    let cut = "iVBORw0KGgoAAAANSUhEUgAAABQAAAAKCAIAAAA7N+mxAAAAF0lEQVR4nGPkzLzFQC5gIlvnqOYRoxkALhIBYGtgGIkAAAAASUU=";
+    let draw = |href: &str| {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><image width="40" height="40" href="{href}"/></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    let empty = draw("");
+    assert!(draw(&format!("data:image/png;base64,{cut}")) == empty);
+    assert!(draw("data:image/png;base64,iVBORw0KGgo=") != empty);
+}
+
+#[test]
 fn an_svg_draws_nothing_from_outside_its_bytes() {
     let fonts = all_fonts();
     let plain = br##"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20" fill="#4c1"/><image href="data:," width="60" height="20"/><image href="data:," width="60" height="20"/><text x="4" y="14" fill="#fff" font-size="11">ok</text></svg>"##;

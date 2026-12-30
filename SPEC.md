@@ -885,7 +885,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   With `preserveAspectRatio="none"`, or without a `width` or `height`, there is no icon.
   A relative URL counts as no URL.
   `a_broken_image_in_an_svg_has_the_icon_of_chromium` compares `broken-images.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
-  An AVIF, BMP or ICO image has no icon, because Chromium draws it.
+  An AVIF, BMP or ICO image and a PNG that ends after the start of its pixels have no icon, because Chromium draws them.
+  Only an `image` with the type `image/svg+xml` in its URL is an SVG, and one with this type and other data is damaged.
+  The format of a raster image comes from its data, also when its URL has the type of another one.
   A nested SVG fills the frame of its `image`: with a `viewBox` by its own `preserveAspectRatio`, without one stretched on each side that has a size and at its own scale on the others, or on both when a size is 0.
   Without a `viewBox`, a size in percent is that part of the frame, so the content of an SVG with `width="50%"` is twice as wide.
   An `image` without a `width` or `height`, or with a negative one, has its natural size there: from the other side and its ratio, or without a ratio its own side or 300 × 150.

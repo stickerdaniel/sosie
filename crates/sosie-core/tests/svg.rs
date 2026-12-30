@@ -2146,6 +2146,7 @@ fn a_letter_size_without_a_unit_counts_where_chromium_reads_it() {
         ("font-size", "20", "-5px", "20", "20"),
         ("font-size", "20", "big", "20", "20"),
         ("font-size", "20", "150%", "36", "36"),
+        ("font-size", "20", "math", "24", "24"),
         ("letter-spacing", "5", "9", "5", "9"),
         ("letter-spacing", "5", "9px", "9", "9"),
         ("letter-spacing", "5", "0", "0", "0"),

@@ -851,7 +851,7 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
 fn font_size(value: &str, origin: Origin) -> bool {
     let size = |v: f32| v >= 0.0 && measured(value, origin);
     SIZE_KEYWORDS.iter().any(|k| k.0 == value)
-        || matches!(value, "initial" | "larger" | "smaller")
+        || matches!(value, "initial" | "larger" | "math" | "smaller")
         || length(value, 1.0, 1.0).is_some_and(size)
 }
 

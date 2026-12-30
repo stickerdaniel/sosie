@@ -371,7 +371,7 @@ pub(super) fn matrix(operations: &[Operation], size: (f32, f32), origin: (f32, f
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Matrix([f64; 6]);
+pub(super) struct Matrix(pub [f64; 6]);
 
 impl Default for Matrix {
     fn default() -> Matrix {

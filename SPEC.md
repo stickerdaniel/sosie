@@ -746,6 +746,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The box is around the shape before its `transform` and that of the `clipPath`, and each of them has the box around the turned box, as in Blink's `ResourceBoundingBox`.
   A lone round shape, a shape with a stroke and text have no such box.
   `a_clip_path_is_cut_at_its_own_box_as_in_chromium` compares `clip-frames.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  A shape or an `image` is absent when its box has no part inside the box of its clip, as in Blink's `PaintChunksToCcLayer`, so one that starts exactly at the edge of the clip has no pixel.
+  The box is at whole units around the shape and its stroke, with room for the corners of a stroke with `miter`.
+  The shapes of a group with `opacity`, a `mask` or a `filter` are drawn also without such a part.
+  `a_shape_with_no_box_in_its_clip_is_absent_as_in_chromium` compares `empty-clips.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   A path with the shape of an upright rectangle and up to 32 px wide has the exact share of each edge pixel, and under a clip with soft edges it has rows at a multiple of 1/4 px, as in Skia's `AAAFillPath`; `bars_under_a_soft_clip_are_those_of_chromium` compares `bars.svg` within 2 levels.
   The content of an element with a `mask` and of an inner `svg` with `opacity` is under such a clip when the region of the `mask`, at whole units, or the box of the `svg` has an edge inside a pixel.
   A rectangular clip in the content with the same coordinates is one rectangle with that region, and the content has the exact share when all sides of this rectangle are at whole pixels.

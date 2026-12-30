@@ -1348,7 +1348,7 @@ fn an_svg_past_its_budget_draws_as_absent() {
         "<use href=\"#a\"/>".repeat(100)
     );
     let parts = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><path fill=\"none\" stroke=\"red\" stroke-width=\"100\" transform=\"translate(9e6) scale(1e3)\" d=\"{}\"/></svg>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><g opacity=\".5\"><path fill=\"none\" stroke=\"red\" stroke-width=\"100\" transform=\"translate(9e6) scale(1e3)\" d=\"{}\"/></g></svg>",
         "M0 0C6.2220783 4.5069304 0 0 6.222076 4.5069366".repeat(40)
     );
     let visits = fanned(20, "<g id=\"a0\"/>", 7);
@@ -3876,4 +3876,9 @@ fn a_large_svg_with_hundreds_of_faded_shapes_is_drawn() {
 #[test]
 fn shapes_of_a_clip_are_joined_as_in_chromium() {
     every_channel_is_within(2, "joined-shapes");
+}
+
+#[test]
+fn a_shape_with_no_box_in_its_clip_is_absent_as_in_chromium() {
+    every_channel_is_within(4, "empty-clips");
 }

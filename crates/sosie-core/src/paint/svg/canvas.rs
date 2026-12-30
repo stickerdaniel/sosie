@@ -1,4 +1,5 @@
-use super::super::{coverage, curve, glyph, walk};
+use super::super::walk::{self, Pairs};
+use super::super::{coverage, curve, glyph};
 use super::hair;
 use super::outline::Outline;
 use crate::limits::LimitError;
@@ -126,6 +127,8 @@ pub(super) struct Canvas {
     pub px: Vec<u8>,
     edge: Option<Edge>,
     limit: Option<Region>,
+    tile: bool,
+    page: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -256,6 +259,10 @@ impl Source for Solid {
     }
 }
 
+pub(super) fn levels(pixel: [u8; 4]) -> [f32; 4] {
+    pixel.map(f32::from)
+}
+
 fn over_float(dst: &mut [u8; 4], s: [f32; 4], c: u32) {
     let k = c as f32 / 255.0;
     let inv = 1.0 - s[3] * k / 255.0;
@@ -290,14 +297,46 @@ fn scaled(p: u64, by: u64) -> u64 {
 }
 
 fn over(dst: &mut [u8; 4], s: u64, c: u32) {
-    let s = scaled(s, u64::from(c));
-    let below = lanes(*dst);
-    let sum = s + scaled(below, 255 - (s >> 48));
-    let sum = sum - (sum >> 8 & 0x0001_0001_0001_0001);
-    let sum = (sum | sum >> 8) & 0x0000_ffff_0000_ffff;
-    *dst = ((sum | sum >> 16) as u32).to_le_bytes();
+    let s = (s * u64::from(c + 1)) >> 8 & LANES;
+    let below = (lanes(*dst) * (256 - (s >> 48))) >> 8 & LANES;
+    *dst = packed(s + below);
 }
 
+fn over_pair(dst: &mut [u8; 4], s: [u8; 4], c: u32, page: bool) {
+    match s {
+        _ if (page && dst[3] < 255) || s == [0, 0, 0, 255] => over(dst, lanes(s), c),
+        [_, _, _, 255] => {
+            let c = u64::from(c + (c >> 7));
+            *dst = packed((lanes(s) * c + lanes(*dst) * (256 - c)) >> 8 & LANES);
+        }
+        _ => over_texel(dst, s, c),
+    }
+}
+
+fn packed(p: u64) -> [u8; 4] {
+    let p = (p | p >> 8) & 0x0000_ffff_0000_ffff;
+    ((p | p >> 16) as u32).to_le_bytes()
+}
+
+fn raised(p: u64) -> u64 {
+    ((p + LANES) >> 8) & LANES
+}
+
+fn over_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
+    let s = raised(s * u64::from(c));
+    *dst = packed(s + scaled(lanes(*dst), 255 - (s >> 48)));
+}
+
+fn mix_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
+    let (below, a, share) = (lanes(*dst), s >> 48, u64::from(c));
+    match (a, c) {
+        (255, _) => *dst = packed(raised(below * (255 - share) + s * share)),
+        (_, 255) => *dst = packed(s + raised(below * (255 - a))),
+        _ => over_in_tile(dst, s, c),
+    }
+}
+
+pub(super) type Shade = fn([u8; 4]) -> [f32; 4];
 pub(super) type Cover = (Region, Vec<u8>);
 pub(super) type Pixels = (Range<u32>, Range<u32>);
 
@@ -468,7 +507,17 @@ impl Canvas {
             px: vec![0; bytes as usize],
             edge: None,
             limit: None,
+            tile: false,
+            page: false,
         })
+    }
+
+    pub fn of_page(self) -> Canvas {
+        Canvas { page: true, ..self }
+    }
+
+    pub fn of_tile(self, tile: bool) -> Canvas {
+        Canvas { tile, ..self }
     }
 
     pub fn bytes(&self) -> u64 {
@@ -493,9 +542,24 @@ impl Canvas {
         clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
-        let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
+        let drawn = self.parts(path, rule, masked, false, clip, budget)?;
+        Ok(drawn.map(|(cover, _)| cover))
+    }
+
+    fn parts(
+        &self,
+        path: &Figure,
+        rule: FillRule,
+        masked: bool,
+        apart: bool,
+        clip: Option<&Clip>,
+        budget: &mut Budget,
+    ) -> Result<Option<(Cover, Pairs)>, ImageError> {
         budget.spend(path.len() as u64)?;
-        let r = self.reach(path).shared(&within);
+        let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
+        let reach = self.reach(path);
+        let beside = u32::from(masked && reach.area() > 0);
+        let r = reach.wider(beside, 0).shared(&within);
         if r.area() == 0 {
             return Ok(None);
         }
@@ -503,10 +567,9 @@ impl Canvas {
         budget.check_bytes(r.area())?;
         let area = r.sheet();
         let runs = !masked || self.soft_under(clip);
-        Ok(Some((
-            r,
-            walk::cover(path, rule, &area, within.sides(), runs),
-        )))
+        let apart = apart && !runs;
+        let (alpha, pairs) = walk::cover(path, rule, &area, within.sides(), runs, apart);
+        Ok(Some(((r, alpha), pairs)))
     }
 
     pub fn clip<'a>(
@@ -707,8 +770,23 @@ impl Canvas {
             if let Some((r, cov)) = self.coverage(path, rule, true, clip, budget)? {
                 self.blend(&r, &cov, |c| if c >= 128 { 255 } else { 0 }, clip, src);
             }
-        } else if let Some((r, cov)) = self.stencil(path, rule, clip, budget)? {
-            self.blend(&r, &cov, |c| c, clip, src);
+        } else if let Some(cover) = self.upright(path, clip, budget)? {
+            if let Some((r, cov)) = cover {
+                self.blend(&r, &cov, |c| c, clip, src);
+            }
+        } else {
+            let apart = clip.is_none() && !self.tile && self.surrounds(path);
+            let color = src.solid().filter(|_| apart);
+            let drawn = self.parts(path, rule, true, color.is_some(), clip, budget)?;
+            if let Some(((r, cov), pairs)) = drawn {
+                self.blend(&r, &cov, |c| c, clip, src);
+                for ((i, c), s) in pairs.into_iter().zip(color.into_iter().cycle()) {
+                    let (x, y) = (i64::from(i % r.w), i64::from(i / r.w));
+                    let at = ((r.top + y) * i64::from(self.w) + r.left + x) as usize;
+                    let dst = &mut self.px.as_chunks_mut::<4>().0[at];
+                    over_pair(dst, s, c.into(), self.page);
+                }
+            }
         }
         Ok(())
     }
@@ -720,9 +798,21 @@ impl Canvas {
         clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
+        match self.upright(path, clip, budget)? {
+            Some(cover) => Ok(cover),
+            None => self.coverage(path, rule, true, clip, budget),
+        }
+    }
+
+    fn upright(
+        &self,
+        path: &Figure,
+        clip: Option<&Clip>,
+        budget: &mut Budget,
+    ) -> Result<Option<Option<Cover>>, ImageError> {
         let sides = glyph::upright_rect(path).filter(|_| !self.soft_under(clip));
         let Some(b) = sides.and_then(glyph::fat_rect) else {
-            return self.coverage(path, rule, true, clip, budget);
+            return Ok(None);
         };
         let r = Region {
             left: i64::from(b.left),
@@ -731,7 +821,7 @@ impl Canvas {
             h: b.h,
         };
         budget.spend(r.area())?;
-        Ok(self.crop(&r, &b.data))
+        Ok(Some(self.crop(&r, &b.data)))
     }
 
     pub fn crop(&self, r: &Region, alpha: &[u8]) -> Option<Cover> {
@@ -758,6 +848,8 @@ impl Canvas {
             px: Vec::new(),
             edge: None,
             limit: None,
+            tile: false,
+            page: false,
         };
         let Some(path) = path.moved(-left, -top) else {
             return Ok(None);
@@ -800,6 +892,7 @@ impl Canvas {
         let i = (y * i64::from(self.w) + x) as usize;
         let dst = &mut self.px.as_chunks_mut::<4>().0[i];
         match solid {
+            Some(s) if self.tile => mix_in_tile(dst, s, c),
             Some(s) => over(dst, s, c),
             None => src.over(dst, x as f32 + 0.5, y as f32 + 0.5, c),
         }
@@ -862,14 +955,27 @@ impl Canvas {
         }
     }
 
-    pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32) {
+    pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32, shade: Option<Shade>) {
         let shown = self.whole().shared(at);
         let own = shown.moved(-at.left, -at.top);
+        let over: fn(&mut [u8; 4], [u8; 4], u32) = match self.tile {
+            true => |d, s, c| over_in_tile(d, lanes(s), c),
+            false => over_texel,
+        };
+        let mut last = (([0; 4], [0; 4]), [0; 4]);
         for (y, from) in shown.rows().zip(own.rows()) {
             let above = layer.row(from, &own);
             for (d, s) in self.row_mut(y, &shown).iter_mut().zip(above) {
-                if s[3] != 0 {
-                    over(d, lanes(*s), alpha);
+                match shade {
+                    _ if s[3] == 0 => {}
+                    Some(shade) => {
+                        if last.0 != (*d, *s) {
+                            last = ((*d, *s), *d);
+                            over_float(&mut last.1, shade(*s), alpha);
+                        }
+                        *d = last.1;
+                    }
+                    None => over(d, *s, alpha),
                 }
             }
         }
@@ -894,6 +1000,12 @@ impl Canvas {
     pub fn reach(&self, path: &Figure) -> Region {
         let [left, top, right, bottom] = walk::round_out(path);
         Region::within(left, top, right, bottom).shared(&self.whole())
+    }
+
+    fn surrounds(&self, path: &Figure) -> bool {
+        let [left, top, right, bottom] = walk::round_out(path);
+        let bounds = Region::within(left, top, right, bottom);
+        bounds.shared(&self.whole()) == bounds
     }
 
     pub fn whole(&self) -> Region {
@@ -964,6 +1076,8 @@ impl Canvas {
             px: self.px.clone(),
             edge: self.edge,
             limit: self.limit,
+            tile: self.tile,
+            page: self.page,
         })
     }
 
@@ -1053,6 +1167,10 @@ fn dot8(sides: [f32; 4]) -> [i64; 4] {
     sides.map(|v| (v.clamp(-FARTHEST, FARTHEST) * 256.0) as i64)
 }
 
+fn nearest_dot8(sides: [f32; 4]) -> [i64; 4] {
+    sides.map(|v| ((v.clamp(-FARTHEST, FARTHEST) * 65_536.0) as i64 + 128) >> 8)
+}
+
 fn share(from: i64, to: i64, pixel: i64) -> i64 {
     (to.min((pixel + 1) << 8) - from.max(pixel << 8)).max(0)
 }
@@ -1060,7 +1178,7 @@ fn share(from: i64, to: i64, pixel: i64) -> i64 {
 impl Frame {
     pub fn full(sides: [f32; 4]) -> Frame {
         Frame {
-            outer: dot8(sides),
+            outer: nearest_dot8(sides),
             inner: None,
         }
     }
@@ -1271,20 +1389,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_blend_rounds_each_channel_to_the_nearest_level() {
-        let near = |a: u32, b: u32| (a * b * 2 + 255) / 510;
+    fn a_blend_cuts_off_the_fractions_of_each_channel() {
         for (alpha, c, below) in (0..256).flat_map(|a| (0..256).map(move |c| (a, c, a * 7 % 256))) {
             let from = [0, alpha / 3, alpha, alpha];
             let to = [below, 255, 255 - below, 255 - c];
-            let left = 255 - near(alpha, c);
-            let sum = [0, 1, 2, 3].map(|k| near(from[k], c) + near(to[k], left));
+            let left = 256 - alpha * (c + 1) / 256;
+            let sum = [0, 1, 2, 3].map(|k| from[k] * (c + 1) / 256 + to[k] * left / 256);
             let mut dst = to.map(|v| v as u8);
             over(&mut dst, lanes(from.map(|v| v as u8)), c);
-            assert_eq!(
-                dst.map(u32::from),
-                sum.map(|v| v.min(255)),
-                "{from:?} {c} {to:?}"
-            );
+            assert_eq!(dst.map(u32::from), sum, "{from:?} {c} {to:?}");
         }
     }
 }

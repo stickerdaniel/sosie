@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::OnceLock;
 
 const SIZE: usize = 256;
@@ -82,32 +82,32 @@ pub(super) fn fractal(x: f32, y: f32) -> [f32; 3] {
     [0, 1, 2].map(|k| ((value(k) * alpha * 255.0).round() / stored).min(1.0))
 }
 
-type Cells = [AtomicU16; 1 << 16];
+type Cells = [AtomicU32; 1 << 16];
 
-fn through(cells: &Cells, curve: fn(f32) -> f32, [r, g, b, a]: [u8; 4]) -> [u8; 4] {
+fn through(cells: &Cells, curve: fn(f32) -> f32, [r, g, b, a]: [u8; 4]) -> [f32; 4] {
     let color = [r, g, b].map(|c| {
         let cell = &cells[usize::from(a) << 8 | usize::from(c)];
         if let Some(known) = cell.load(Relaxed).checked_sub(1) {
-            return known as u8;
+            return f32::from_bits(known);
         }
         let shown = curve(f32::from(c.min(a)) / f32::from(a.max(1))) * f32::from(a);
-        cell.store(shown.round() as u16 + 1, Relaxed);
-        shown.round() as u8
+        cell.store(shown.to_bits() + 1, Relaxed);
+        shown
     });
-    [color[0], color[1], color[2], a]
+    [color[0], color[1], color[2], f32::from(a)]
 }
 
 pub(super) fn linear(pixel: [u8; 4]) -> [u8; 4] {
-    static CELLS: Cells = [const { AtomicU16::new(0) }; 1 << 16];
+    static CELLS: Cells = [const { AtomicU32::new(0) }; 1 << 16];
     let curve = |v: f32| match v <= 0.040_45 {
         true => v / 12.92,
         false => libm::powf((v + 0.055) / 1.055, 2.4),
     };
-    through(&CELLS, curve, pixel)
+    through(&CELLS, curve, pixel).map(|v| v.round() as u8)
 }
 
-pub(super) fn encoded(pixel: [u8; 4]) -> [u8; 4] {
-    static CELLS: Cells = [const { AtomicU16::new(0) }; 1 << 16];
+pub(super) fn encoded(pixel: [u8; 4]) -> [f32; 4] {
+    static CELLS: Cells = [const { AtomicU32::new(0) }; 1 << 16];
     through(&CELLS, exact_curve, pixel)
 }
 

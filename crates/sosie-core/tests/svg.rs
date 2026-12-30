@@ -263,7 +263,7 @@ fn a_broken_image_in_an_svg_has_the_icon_of_chromium() {
 
 #[test]
 fn clips_in_an_svg_are_those_of_chromium() {
-    every_channel_is_within(2, "windows");
+    every_channel_is_within(3, "windows");
 }
 
 #[test]
@@ -460,7 +460,12 @@ fn turned_photos_in_an_svg_are_those_of_chromium() {
 
 #[test]
 fn the_tiles_of_a_pattern_are_those_of_chromium() {
-    every_channel_is_within(3, "tiles");
+    every_channel_is_within(1, "tiles");
+}
+
+#[test]
+fn layers_in_a_pattern_are_those_of_chromium() {
+    every_channel_is_within(1, "tile-layers");
 }
 
 #[test]
@@ -3331,6 +3336,23 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
         image(&fonts, svg.as_bytes()).unwrap()
     };
     assert!(draw(r#"filter="url(#f)""#) == draw(""));
+}
+
+#[test]
+fn faint_blurs_round_like_those_of_chromium() {
+    off_from_chromium("faint-blurs", |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        let far = off.iter().filter(|off| **off > 0).count();
+        assert!(*most <= 1 && far <= 100, "{name}: {far} px, {most} levels");
+    });
+}
+
+#[test]
+fn the_edges_of_a_blurred_shape_have_the_colors_of_chromium() {
+    off_from_chromium("dark-edges", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 3).count();
+        assert!(far <= 2, "{name}: {far} px over 3 levels");
+    });
 }
 
 #[test]

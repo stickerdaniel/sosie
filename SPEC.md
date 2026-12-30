@@ -686,7 +686,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The device size has the lengths of the two axes of the tile, which `skewed_patterns_are_those_of_chromium` checks for 9 tiles.
   A tile moved by whole device pixels repeats without bilinear sampling.
   A sample repeats by `x - floor(x × (1 / n)) × n` in `f32` as in Skia, so between two tiles of 41 px a sample is the last pixel of the tile before.
-  `the_tiles_of_a_pattern_are_those_of_chromium` keeps every channel of 8 patterns within 3 levels of Chromium.
+  A tile is an `RGBA_8888` image in Skia, so its colors round as in the raster pipeline: up in `(v + 255) >> 8` where an opaque color mixes with the one below by its coverage and where a color meets its coverage or opacity, and to the nearest value for the color below a soft edge or a layer.
+  `the_tiles_of_a_pattern_are_those_of_chromium` keeps every channel of 8 patterns within 1 level of Chromium, and `layers_in_a_pattern_are_those_of_chromium` those of 4 patterns with stacked edges and layers.
   A raster `image` is the level of Chromium's `cc::MipMapUtil` that still covers its device size, with Skia's bilinear samples: weights in sixteenths, or in 1/65536 for a turned image.
   A scale within 1/32768 of 1 counts as 1, and such an image within 1/256 device px of whole pixels keeps its pixels.
   The level is that of the part `slice` leaves, and the edges of the image have the coverage of a `rect`.
@@ -760,7 +761,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out, and the captures in `tests/fixtures/svg/chromium` have one tile.
   `shapes_across_the_edge_of_their_svg_are_those_of_chromium` compares `cuts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels is more than 8 levels away.
   `svg_shapes_are_filled_like_those_of_chromium` does the same for `fills.svg`, with slanted, round, crossing and clipped shapes: every pixel is within 4 levels.
-  A `rect` without radii that stays upright covers its pixels exactly, with its sides on 1/256 device px, and so does its stroke with a miter limit of at least √2 and without dashes, as in Skia's `antifilldot8` and `AntiFrameRect`.
+  A `rect` without radii that stays upright covers its pixels exactly, with its sides at the nearest 1/256 device px, and so does its stroke with a miter limit of at least √2 and without dashes, with its sides cut to 1/256 device px, as in Skia's `antifilldot8` and `AntiFrameRect`.
   Another path that is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes.
   For any other shape in a larger pixel box or in a clip with soft sides, a pixel with coverage from parts of a row has 0 below 8 of 255 and 255 above 247.
   A turn by a multiple of 90° is exact.
@@ -790,6 +791,12 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Under a rotation or a skew, the shape and its blur have a layer with the scale of the matrix alone, with the lengths of its columns, and the finished layer is turned with bilinear samples, as in Skia.
   A side of that layer has at most 2,048 px, or twice the longer side of the image when that is more.
   `a_blur_turns_with_its_shape_as_in_chromium` compares `turned-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
+  Outside a pattern tile, a color is multiplied by its coverage plus 1 and the color below by 256 minus the alpha of the result, and both products lose their fractions, as in the blitters of Skia for `kN32` surfaces.
+  A curve may cover up to one column beside its bounds, as the edges of Skia do at the tip of a circle.
+  Where the side of a curve covers two pixels of a row, their two products are added before the fraction is lost, as in `blitAntiH2`, and on the transparent ground of an image only over opaque pixels.
+  The result of a filter in linear RGB turns into sRGB as it meets the page, and a turned blur gets its bilinear samples there: each mixes with the page in floating point and rounds once to the nearest value, as in Skia's raster pipeline.
+  `the_edges_of_a_blurred_shape_have_the_colors_of_chromium` compares `dark-edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: all but 2 pixels are within 3 levels.
+  `faint_blurs_round_like_those_of_chromium` compares 5 blurs and a circle on opaque grounds in `faint-blurs.svg`: every pixel is within 1 level, and at most 100 differ at all.
   The layer blur of Figma has two primitives in front of its `feGaussianBlur`: a `feFlood` with a `flood-opacity` of 0 and a `feBlend` of the source over it.
   It is the blur of the source inside the filter region, and `layer_blurs_of_figma_are_those_of_chromium` compares `layer-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.

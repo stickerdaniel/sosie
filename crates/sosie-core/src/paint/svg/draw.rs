@@ -1,5 +1,7 @@
 use super::bounds::Bounds;
-use super::canvas::{self, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
+use super::canvas::{
+    self, levels, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source,
+};
 use super::color::{self, Color};
 use super::outline::Outline;
 use super::picture::Place;
@@ -859,16 +861,23 @@ impl<'a> Renderer<'a> {
             self.content(item, space.settled(), canvas, Some(&nothing))?;
         } else {
             self.budget.spend(at.area())?;
-            let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
+            let layer = Canvas::reserve(at.w, at.h, self.budget)?;
+            let mut layer = layer.of_tile(self.tiled);
             let inside = inside.within(&at);
             let edge = region.and_then(layer::enclosing).or(edge);
             let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
             layer.within_edge(edge, inside.rounded());
             self.content(item, inside, &mut layer, None)?;
-            let at = match &filter {
+            let (at, mut shade) = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
-                None => at,
+                None => (at, None),
             };
+            let alpha = (opacity * 255.0).round() as u32;
+            let layered = mask_ref.is_some() || alpha < 255;
+            if let Some(kept) = shade.filter(|_| layered || clip.is_some()) {
+                layer.each(|p| kept(p).map(|v| v.round() as u8));
+                shade = (!layered).then_some(levels);
+            }
             if let Some((m, region)) = mask_ref.zip(region) {
                 let alpha = self.mask(m, region, space.settled(), bbox, &shown)?;
                 layer.multiply(&alpha, &at);
@@ -877,7 +886,7 @@ impl<'a> Renderer<'a> {
             if let Some(clip) = clip {
                 layer.multiply(clip, &at);
             }
-            canvas.composite(&layer, &at, (opacity * 255.0).round() as u32);
+            canvas.composite(&layer, &at, alpha, shade);
             self.budget.release(layer.bytes());
         }
         if let Some(own) = own {
@@ -1518,7 +1527,8 @@ impl<'a> Renderer<'a> {
             }
             None => Transform::identity(),
         };
-        let mut drawn = Canvas::reserve(tw as u32, th as u32, self.budget)?;
+        let drawn = Canvas::reserve(tw as u32, th as u32, self.budget)?;
+        let mut drawn = drawn.of_tile(true);
         self.budget.spend(drawn.bytes())?;
         self.enter()?;
         self.uses.push(content);
@@ -1973,7 +1983,8 @@ impl<'a> Renderer<'a> {
         let window = shown.sharp_window(region, outer.rounded(), self.budget)?;
         let at = window.region;
         self.budget.spend(at.area())?;
-        let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
+        let layer = Canvas::reserve(at.w, at.h, self.budget)?;
+        let mut layer = layer.of_tile(self.tiled);
         let svg = self.svg;
         let base = self.style_above(id)?;
         let inside = outer.within(&at).placed(units);

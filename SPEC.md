@@ -585,6 +585,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `tests/fixtures/github/aligned-blocks.json` holds github.com's boxes and lines of 18 texts on the three kinds of page, which `aligned_blocks_sit_where_github_draws_them` and `aligned_lines_start_where_github_starts_them` check.
 - SVG images: sosie parses an SVG with html5ever as foreign content and rasterizes it at the drawn device size.
   Its natural size follows Chromium 141: `width` and `height` in absolute units or em at 16 px, a missing side from the `viewBox` ratio, and the container width when only a `viewBox` is set.
+  With `preserveAspectRatio="none"` and one side missing, it has no size of its own.
   Without a ratio, which also holds for a `viewBox` with `preserveAspectRatio="none"`, a missing side is 300 or 150 px, also when the `img` sets the other side, and `max-width` or `max-height` shrink one side only.
   Its natural sides round to 1/64 px, and the sides from attributes round down.
   With a ratio, a height without an attribute follows from the width and rounds down to 1/64 px, and without both attributes the width then follows from that height, so an 800 × 533.333 image is 799.984375 × 533.328125 px, as `the_sides_of_an_image_are_as_long_as_in_chromium` checks for 12 images.

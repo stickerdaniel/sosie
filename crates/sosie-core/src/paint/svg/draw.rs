@@ -1,5 +1,5 @@
 use super::bounds::Bounds;
-use super::canvas::{rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
+use super::canvas::{self, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
 use super::outline::Outline;
 use super::picture::Place;
@@ -14,7 +14,7 @@ use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
 use crate::paint::images;
 use crate::paint::{glyph, ImageError};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use tiny_skia::{FillRule, LineJoin, Path, Point, Rect, Stroke, Transform};
 
@@ -69,6 +69,20 @@ pub(super) struct Renderer<'a> {
     pub outlines: HashMap<text::Key, Option<Rc<Path>>>,
     pub inks: HashMap<(FaceId, u32), Option<[f32; 4]>>,
     pub masks: text::Masks,
+    clips: Vec<NodeId>,
+}
+
+struct ClipPart {
+    id: NodeId,
+    style: Style,
+    at: Transform,
+    users: Vec<(NodeId, Style, Transform)>,
+}
+
+struct ClipLine {
+    line: Outline,
+    rule: FillRule,
+    stroked: bool,
 }
 
 pub(super) fn premul(c: Rgba, opacity: f32) -> [u8; 4] {
@@ -316,6 +330,7 @@ impl<'a> Renderer<'a> {
             outlines: HashMap::new(),
             inks: HashMap::new(),
             masks: text::Masks::default(),
+            clips: Vec::new(),
         }
     }
 
@@ -738,10 +753,7 @@ impl<'a> Renderer<'a> {
         } else {
             None
         };
-        let own = match clip_ref {
-            Some(c) => Some(self.clip_path(c, style, ctm, bbox, canvas, clip)?),
-            None => None,
-        };
+        let own = self.clip(id, style, ctm, bbox, canvas, clip)?;
         let clip = own.as_ref().or(clip);
         let filter = match filter_ref {
             Some(f) => self.filter(f, bbox, ctm)?,
@@ -770,7 +782,8 @@ impl<'a> Renderer<'a> {
             (style, opacity)
         };
         let item = Item { style, ..item };
-        if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() {
+        let direct = one_paint || !clip_ref.is_some_and(|c| self.clips_as_mask(c));
+        if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() && direct {
             let space = if own.is_some() {
                 space.settled()
             } else {
@@ -1181,6 +1194,11 @@ impl<'a> Renderer<'a> {
         Ok(bounds.and_then(|b| b.rect()))
     }
 
+    fn user_box(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
+        let bounds = self.bounds(id, style)?;
+        Ok(bounds.and_then(|b| b.rect()))
+    }
+
     fn bounds(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {
         let svg = self.svg;
         let Some(tag) = svg.tree.name(id) else {
@@ -1520,6 +1538,204 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    fn clip<'c>(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+        ctm: Transform,
+        bbox: Option<Rect>,
+        canvas: &Canvas,
+        outer: Option<&'c Clip<'c>>,
+    ) -> Result<Option<Clip<'c>>, ImageError> {
+        let clip = self.refer(id, "clip-path", "clipPath");
+        let Some(clip) = clip.filter(|clip| !self.clips.contains(clip)) else {
+            return Ok(None);
+        };
+        self.enter()?;
+        self.clips.push(clip);
+        let cut = self.clip_path(clip, style, ctm, bbox, canvas, outer)?;
+        self.clips.pop();
+        self.level -= 1;
+        Ok(Some(cut))
+    }
+
+    fn cut(&mut self, shape: Cover, cuts: &[&Clip]) -> Result<Option<Cover>, ImageError> {
+        if cuts.is_empty() {
+            return Ok(Some(shape));
+        }
+        self.budget.release(shape.1.len() as u64);
+        let mut shape = Clip::hold(shape.0, shape.1, self.budget)?;
+        for cut in cuts {
+            shape = shape.within(Some(cut), self.budget)?;
+        }
+        let left = shape.region.area() > 0;
+        Ok(left.then_some((shape.region, shape.alpha)))
+    }
+
+    fn clips_as_mask(&self, clip: NodeId) -> bool {
+        let above = |id: &NodeId| self.refer(*id, "clip-path", "clipPath");
+        let clipped =
+            |id: &NodeId| above(id).is_some() || self.href(*id).as_ref().and_then(above).is_some();
+        std::iter::successors(Some(clip), above)
+            .take(MAX_HREF_DEPTH)
+            .any(|clip| self.svg.tree.children(clip).iter().any(clipped))
+    }
+
+    fn clip_parts(
+        &mut self,
+        id: NodeId,
+        base: &Style,
+        space: Transform,
+    ) -> Result<Vec<ClipPart>, ImageError> {
+        let svg = self.svg;
+        let mut parts = Vec::new();
+        for &k in svg.tree.children(id) {
+            let Some(tag) = svg.tree.name(k) else {
+                continue;
+            };
+            if svg.value(k, "display") == Some("none") {
+                continue;
+            }
+            let own = base.cascade(|p| svg.value(k, p));
+            let mut at = space.pre_concat(self.own_transform(k, &own)?.0.into());
+            let mut users = Vec::new();
+            let mut last = (k, own);
+            if tag == "use" {
+                let Some(target) = self.href(k) else { continue };
+                let (x, y) = self.corner(k, base.size);
+                at = at.pre_concat(Transform::from_translate(x, y));
+                users.push((last.0, last.1, at));
+                let own = base.cascade(|p| svg.value(target, p));
+                at = at.pre_concat(self.own_transform(target, &own)?.0.into());
+                last = (target, own);
+            }
+            let id = last.0;
+            users.push((last.0, last.1, at));
+            self.charge(id)?;
+            let style = base.cascade(|p| svg.value(id, p));
+            if !style.visible {
+                continue;
+            }
+            users.retain(|(user, ..)| self.refer(*user, "clip-path", "clipPath").is_some());
+            parts.push(ClipPart {
+                id,
+                style,
+                at,
+                users,
+            });
+        }
+        Ok(parts)
+    }
+
+    fn joined_paths(
+        &mut self,
+        id: NodeId,
+        parent: &Style,
+        bbox: Option<Rect>,
+    ) -> Result<Option<Vec<Vec<ClipLine>>>, ImageError> {
+        let svg = self.svg;
+        let mut seen = HashSet::new();
+        let mut groups = Vec::new();
+        let mut next = Some(id);
+        while let Some(id) = next {
+            seen.insert(id);
+            self.budget.spend(svg.weight(id))?;
+            let base = parent.cascade(|p| svg.value(id, p));
+            let own = self.own_transform(id, &base)?.0.into();
+            let Some(space) = self.units_space(id, "clipPathUnits", own, bbox) else {
+                return Ok(Some(vec![Vec::new()]));
+            };
+            let mut lines = Vec::new();
+            for part in self.clip_parts(id, &base, space)? {
+                let tag = svg.tree.name(part.id).unwrap_or_default();
+                if tag == "text" || !part.users.is_empty() {
+                    return Ok(None);
+                }
+                if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
+                    lines.push(ClipLine {
+                        line: line.transform(part.at),
+                        rule: part.style.clip_rule,
+                        stroked: part.style.stroke != Paint::None,
+                    });
+                }
+            }
+            groups.push(lines);
+            next = self
+                .refer(id, "clip-path", "clipPath")
+                .filter(|id| !seen.contains(id) && !self.clips.contains(id));
+        }
+        Ok(Some(groups))
+    }
+
+    fn joined_clip<'c>(
+        &mut self,
+        groups: &[Vec<ClipLine>],
+        ctm: Transform,
+        canvas: &Canvas,
+        outer: Option<&'c Clip<'c>>,
+    ) -> Result<Clip<'c>, ImageError> {
+        let lone = |group: &Vec<ClipLine>| match &group[..] {
+            [only] => only.line.upright_rect(),
+            _ => None,
+        };
+        let join = |frames: Vec<Rect>| {
+            let mut frames = frames.into_iter();
+            let first = frames.next()?;
+            frames.try_fold(first, canvas::shared)
+        };
+        if let Some(frames) = groups.iter().map(lone).collect() {
+            return match join(frames) {
+                Some(frame) => canvas.joined_window(frame, ctm, outer, self.budget),
+                None => Clip::hold(Region::default(), Vec::new(), self.budget),
+            };
+        }
+        let shapes = |group: &Vec<ClipLine>| {
+            let each = group.iter();
+            each.filter_map(|l| Some((l.line.filled(ctm)?, l.rule)))
+                .collect()
+        };
+        let shapes = groups.iter().map(shapes).collect();
+        let clip = canvas.joined_clip(shapes, outer, self.budget)?;
+        let around = |group: &Vec<ClipLine>| {
+            let boxes = group.iter().map(|l| l.line.tight_box());
+            boxes.fold(None, union)
+        };
+        let stroked = groups.iter().flatten().any(|l| l.stroked);
+        let frames = groups.iter().map(around).collect::<Option<Vec<_>>>();
+        let frame = frames.filter(|_| !stroked).and_then(join);
+        match frame.and_then(whole_units) {
+            Some(frame) => canvas.boxed(clip, frame, ctm, outer, self.budget),
+            None => clip.within(outer, self.budget),
+        }
+    }
+
+    fn clip_around_cut_shapes<'c>(
+        &mut self,
+        id: NodeId,
+        parent: &Style,
+        ctm: Transform,
+        canvas: &Canvas,
+    ) -> Result<Option<Clip<'c>>, ImageError> {
+        let above = self.refer(id, "clip-path", "clipPath");
+        let Some(above) = above.filter(|above| !self.clips.contains(above)) else {
+            return Ok(None);
+        };
+        let base = parent.cascade(|p| self.svg.value(id, p));
+        let bbox = self.bbox(id, &base)?;
+        if let Some(groups) = self.joined_paths(above, parent, bbox)? {
+            return self.joined_clip(&groups, ctm, canvas, None).map(Some);
+        }
+        let base = parent.cascade(|p| self.svg.value(above, p));
+        let own = self.own_transform(above, &base)?.0.into();
+        let space = self.units_space(above, "clipPathUnits", own, bbox);
+        let area = self.bbox(above, &base)?.zip(space);
+        let area = area.and_then(|(area, space)| mapped(area, space));
+        match area.and_then(whole_units) {
+            Some(frame) => canvas.window(frame, ctm, None, self.budget).map(Some),
+            None => Clip::hold(Region::default(), Vec::new(), self.budget).map(Some),
+        }
+    }
+
     fn clip_path<'c>(
         &mut self,
         id: NodeId,
@@ -1531,61 +1747,82 @@ impl<'a> Renderer<'a> {
     ) -> Result<Clip<'c>, ImageError> {
         let nothing = Region::default();
         let svg = self.svg;
+        self.budget.spend(svg.weight(id))?;
+        let above = self.refer(id, "clip-path", "clipPath");
+        let above = above.filter(|above| !self.clips.contains(above));
+        if above.is_some() {
+            if let Some(groups) = self.joined_paths(id, parent, bbox)? {
+                return self.joined_clip(&groups, ctm, canvas, outer);
+            }
+        }
         let base = parent.cascade(|p| svg.value(id, p));
         let own = self.own_transform(id, &base)?.0.into();
         let Some(space) = self.units_space(id, "clipPathUnits", own, bbox) else {
             return Clip::hold(nothing, Vec::new(), self.budget);
         };
+        let parts = self.clip_parts(id, &base, space)?;
+        let cut = parts.iter().any(|part| !part.users.is_empty());
+        let nested = cut || above.is_some();
+        let as_path = match above {
+            Some(above) => self.joined_paths(above, parent, bbox)?.is_some(),
+            None => false,
+        };
+        let shared = |region: Region, clip: Option<&Clip>| match clip {
+            Some(clip) => region.shared(&clip.region),
+            None => region,
+        };
+        let bare = canvas.limited(canvas.whole());
+        let above = self.clip(id, parent, ctm, bbox, &bare, None)?;
+        let limit = above.as_ref().filter(|_| as_path);
+        let shown = shared(shared(canvas.whole(), outer), limit);
+        let around = if cut {
+            let at = ctm.pre_concat(space);
+            self.clip_around_cut_shapes(id, parent, at, &canvas.limited(shown))?
+        } else {
+            None
+        };
         let mut shapes: Vec<Cover> = Vec::new();
         let mut frames = Vec::new();
         let mut last = None;
-        for &k in svg.tree.children(id) {
-            let Some(tag) = svg.tree.name(k) else {
+        for part in parts {
+            let Some(tag) = svg.tree.name(part.id) else {
                 continue;
             };
-            if svg.value(k, "display") == Some("none") {
-                continue;
+            let mut own = Vec::new();
+            let around = around.as_ref().filter(|_| !part.users.is_empty());
+            let mut within = shared(shown, around);
+            for (user, style, at) in part.users {
+                let bbox = self.user_box(user, &style)?;
+                let at = ctm.pre_concat(at);
+                let clip = self.clip(user, &style, at, bbox, &canvas.limited(within), None)?;
+                within = shared(within, clip.as_ref());
+                own.extend(clip);
             }
-            let own = base.cascade(|p| svg.value(k, p));
-            let mut t = space.pre_concat(self.own_transform(k, &own)?.0.into());
-            let target = if tag == "use" {
-                let Some(r) = self.href(k) else { continue };
-                let (x, y) = self.corner(k, base.size);
-                t = t.pre_concat(Transform::from_translate(x, y));
-                let own = base.cascade(|p| svg.value(r, p));
-                t = t.pre_concat(self.own_transform(r, &own)?.0.into());
-                r
-            } else {
-                k
-            };
-            self.charge(target)?;
-            let s = base.cascade(|p| svg.value(target, p));
-            if !s.visible {
-                continue;
-            }
-            let Some(ttag) = svg.tree.name(target) else {
-                continue;
-            };
-            if ttag == "text" {
-                shapes.extend(self.covers(target, &s, ctm.pre_concat(t), canvas)?);
+            let cuts: Vec<&Clip> = own.iter().chain(around).collect();
+            if tag == "text" {
+                let at = ctm.pre_concat(part.at);
+                for letter in self.covers(part.id, &part.style, at, canvas)? {
+                    shapes.extend(self.cut(letter, &cuts)?);
+                }
                 frames.push(None);
-                continue;
+            } else if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
+                let line = line.transform(part.at);
+                if let Some(dev) = line.filled(ctm) {
+                    let stroked = part.style.stroke != Paint::None;
+                    frames.push(line.tight_box().filter(|_| !stroked));
+                    last = Some(line);
+                    let rule = part.style.clip_rule;
+                    let area = canvas.limited(within);
+                    let shape = area.coverage(&dev, rule, false, None, self.budget)?;
+                    if let Some(shape) = shape {
+                        self.budget.hold(shape.1.len() as u64)?;
+                        shapes.extend(self.cut(shape, &cuts)?);
+                    }
+                }
             }
-            let Some(line) = self.geometry(target, ttag, &s, true) else {
-                continue;
-            };
-            let line = line.transform(t);
-            let Some(dev) = line.filled(ctm) else {
-                continue;
-            };
-            frames.push(line.tight_box().filter(|_| s.stroke == Paint::None));
-            last = Some(line);
-            if let Some(shape) = canvas.coverage(&dev, s.clip_rule, false, outer, self.budget)? {
-                self.budget.hold(shape.1.len() as u64)?;
-                shapes.push(shape);
-            }
+            own.into_iter().for_each(|cut| self.budget.free(cut));
         }
-        let lone = last.filter(|_| frames.len() == 1);
+        let lone = last.filter(|_| frames.len() == 1 && !nested);
         if let Some(frame) = lone.as_ref().and_then(Outline::upright_rect) {
             for (_, alpha) in shapes {
                 self.budget.release(alpha.len() as u64);
@@ -1607,7 +1844,15 @@ impl<'a> Renderer<'a> {
             }
             self.budget.release(cov.len() as u64);
         }
-        let clip = Clip::hold(whole, alpha, self.budget)?.of_path();
+        around.into_iter().for_each(|clip| self.budget.free(clip));
+        let mut clip = Clip::hold(whole, alpha, self.budget)?.of_path();
+        if let Some(above) = above {
+            clip = clip.within(Some(&above), self.budget)?;
+            self.budget.free(above);
+        }
+        if nested {
+            return clip.within(outer, self.budget);
+        }
         let frames = match lone {
             Some(line) if line.is_round() => None,
             _ => frames.into_iter().collect::<Option<Vec<_>>>(),

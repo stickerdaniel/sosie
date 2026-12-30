@@ -9,7 +9,7 @@ use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
 use super::{layer, motion, path, pen, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
-use crate::fonts::Fonts;
+use crate::fonts::{FaceId, Fonts};
 use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
 use crate::paint::images;
@@ -67,6 +67,7 @@ pub(super) struct Renderer<'a> {
     pub viewport: (f32, f32),
     pub space: Transform,
     pub outlines: HashMap<text::Key, Option<Rc<Path>>>,
+    pub inks: HashMap<(FaceId, u32), Option<[f32; 4]>>,
     pub masks: text::Masks,
 }
 
@@ -313,6 +314,7 @@ impl<'a> Renderer<'a> {
             viewport: (300.0, 150.0),
             space: Transform::identity(),
             outlines: HashMap::new(),
+            inks: HashMap::new(),
             masks: text::Masks::default(),
         }
     }
@@ -730,7 +732,7 @@ impl<'a> Renderer<'a> {
         }
         let bbox = if clip_ref.is_some() || mask_ref.is_some() || filter_ref.is_some() {
             match letters {
-                Some(letters) => letters.bbox(),
+                Some(letters) => self.frame(letters.laid)?,
                 None => self.bbox(id, style)?,
             }
         } else {
@@ -1211,7 +1213,7 @@ impl<'a> Renderer<'a> {
             },
             "text" => {
                 let laid = self.layout(id, style, self.zoom(style))?;
-                laid.bbox.map(Bounds::from)
+                self.frame(&laid)?.map(Bounds::from)
             }
             "rect" | "image" | "foreignObject" => (|| {
                 let size = (

@@ -1015,7 +1015,7 @@ impl Fonts {
         let Around { script, previous } = around;
         if emoji_prefix(cluster).is_some() {
             if let Some(e) = self.matching(Family::NotoColorEmoji, 400, false) {
-                return e;
+                return styled(e, weight, italic);
             }
         } else if cluster.contains('\u{20e3}') {
             return primary;
@@ -1038,12 +1038,7 @@ impl Fonts {
         if ignorable {
             return if covers(previous) { previous } else { primary };
         }
-        let drawn = |id: FaceId| {
-            let (spec, emoji) = (&SPECS[id as usize], self.expect(id).is_emoji());
-            let bold = !emoji && weight >= 600 && spec.weight < 600;
-            let slant = !emoji && italic && !spec.italic;
-            id | if bold { SYNTHETIC_BOLD } else { 0 } | if slant { SYNTHETIC_SLANT } else { 0 }
-        };
+        let drawn = |id: FaceId| styled(id, weight, italic);
         let covering = |&family: &Family| {
             self.matching(family, weight, italic)
                 .filter(|&id| covers(id))
@@ -1096,6 +1091,13 @@ impl Fonts {
             .or_else(|| script.iter().chain(system).find_map(fallback))
             .unwrap_or(primary)
     }
+}
+
+pub(crate) fn styled(id: FaceId, weight: u16, italic: bool) -> FaceId {
+    let spec = &SPECS[id as usize];
+    let bold = spec.family != Family::NotoColorEmoji && weight >= 600 && spec.weight < 600;
+    let slant = italic && !spec.italic;
+    id | if bold { SYNTHETIC_BOLD } else { 0 } | if slant { SYNTHETIC_SLANT } else { 0 }
 }
 
 fn closest(

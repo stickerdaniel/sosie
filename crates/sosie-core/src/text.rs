@@ -916,7 +916,7 @@ impl<'a> Para<'a> {
                     let face = if offset >= emoji_end || padded_joiner || !emoji.is_emoji() {
                         st.primary
                     } else if emoji.covers(ch) {
-                        emoji.id
+                        crate::fonts::styled(emoji.id, st.weight, st.italic)
                     } else {
                         text_face(st)
                     };

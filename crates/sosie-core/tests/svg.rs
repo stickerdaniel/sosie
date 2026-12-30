@@ -244,6 +244,11 @@ fn clips_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn an_inner_svg_with_a_clip_has_the_cuts_of_chromium() {
+    every_channel_is_within(2, "viewports");
+}
+
+#[test]
 fn clips_in_shares_of_a_shape_move_like_those_of_chromium() {
     every_channel_is_within(8, "shares");
 }

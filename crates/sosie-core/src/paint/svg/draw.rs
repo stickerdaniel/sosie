@@ -39,6 +39,12 @@ pub(super) const UNRENDERED: [&str; 15] = [
     "stop",
 ];
 
+const EFFECTS: [(&str, &str); 3] = [
+    ("clip-path", "clipPath"),
+    ("mask", "mask"),
+    ("filter", "filter"),
+];
+
 const SHAPES: [&str; 7] = [
     "circle", "ellipse", "line", "path", "polygon", "polyline", "rect",
 ];
@@ -490,10 +496,11 @@ impl<'a> Renderer<'a> {
                 return Ok(());
             };
             let content = ctm.pre_concat(inside).settled();
-            if let Some(frame) = Transform::from(inside)
-                .invert()
-                .and_then(|back| mapped(frame, back))
-            {
+            let replaced = EFFECTS
+                .iter()
+                .any(|(prop, server)| self.refer(id, prop, server).is_some());
+            let back = Transform::from(inside).invert().filter(|_| !replaced);
+            if let Some(frame) = back.and_then(|back| mapped(frame, back)) {
                 window = Some(canvas.joined_window(frame, content.rounded(), clip, self.budget)?);
                 edge = Some(frame);
             }
@@ -612,11 +619,8 @@ impl<'a> Renderer<'a> {
         if opacity <= 0.0 {
             return Ok(());
         }
-        let (clip_ref, mask_ref, filter_ref) = (
-            self.refer(id, "clip-path", "clipPath"),
-            self.refer(id, "mask", "mask"),
-            self.refer(id, "filter", "filter"),
-        );
+        let [clip_ref, mask_ref, filter_ref] =
+            EFFECTS.map(|(prop, server)| self.refer(id, prop, server));
         for used in [clip_ref, mask_ref, filter_ref].into_iter().flatten() {
             self.budget.spend(svg.weight(used))?;
         }

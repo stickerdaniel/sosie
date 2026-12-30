@@ -1,4 +1,5 @@
-use super::super::{coverage, curve, glyph, walk};
+use super::super::walk::{self, Pairs};
+use super::super::{coverage, curve, glyph};
 use super::hair;
 use super::outline::Outline;
 use crate::limits::LimitError;
@@ -127,6 +128,7 @@ pub(super) struct Canvas {
     edge: Option<Edge>,
     limit: Option<Region>,
     tile: bool,
+    page: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -298,6 +300,17 @@ fn over(dst: &mut [u8; 4], s: u64, c: u32) {
     let s = (s * u64::from(c + 1)) >> 8 & LANES;
     let below = (lanes(*dst) * (256 - (s >> 48))) >> 8 & LANES;
     *dst = packed(s + below);
+}
+
+fn over_pair(dst: &mut [u8; 4], s: [u8; 4], c: u32, page: bool) {
+    match s {
+        _ if (page && dst[3] < 255) || s == [0, 0, 0, 255] => over(dst, lanes(s), c),
+        [_, _, _, 255] => {
+            let c = u64::from(c + (c >> 7));
+            *dst = packed((lanes(s) * c + lanes(*dst) * (256 - c)) >> 8 & LANES);
+        }
+        _ => over_texel(dst, s, c),
+    }
 }
 
 fn packed(p: u64) -> [u8; 4] {
@@ -495,7 +508,12 @@ impl Canvas {
             edge: None,
             limit: None,
             tile: false,
+            page: false,
         })
+    }
+
+    pub fn of_page(self) -> Canvas {
+        Canvas { page: true, ..self }
     }
 
     pub fn of_tile(self, tile: bool) -> Canvas {
@@ -524,8 +542,21 @@ impl Canvas {
         clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
-        let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
+        let drawn = self.parts(path, rule, masked, false, clip, budget)?;
+        Ok(drawn.map(|(cover, _)| cover))
+    }
+
+    fn parts(
+        &self,
+        path: &Figure,
+        rule: FillRule,
+        masked: bool,
+        apart: bool,
+        clip: Option<&Clip>,
+        budget: &mut Budget,
+    ) -> Result<Option<(Cover, Pairs)>, ImageError> {
         budget.spend(path.len() as u64)?;
+        let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
         let reach = self.reach(path);
         let beside = u32::from(masked && reach.area() > 0);
         let r = reach.wider(beside, 0).shared(&within);
@@ -536,10 +567,9 @@ impl Canvas {
         budget.check_bytes(r.area())?;
         let area = r.sheet();
         let runs = !masked || self.soft_under(clip);
-        Ok(Some((
-            r,
-            walk::cover(path, rule, &area, within.sides(), runs),
-        )))
+        let apart = apart && !runs;
+        let (alpha, pairs) = walk::cover(path, rule, &area, within.sides(), runs, apart);
+        Ok(Some(((r, alpha), pairs)))
     }
 
     pub fn clip<'a>(
@@ -740,8 +770,23 @@ impl Canvas {
             if let Some((r, cov)) = self.coverage(path, rule, true, clip, budget)? {
                 self.blend(&r, &cov, |c| if c >= 128 { 255 } else { 0 }, clip, src);
             }
-        } else if let Some((r, cov)) = self.stencil(path, rule, clip, budget)? {
-            self.blend(&r, &cov, |c| c, clip, src);
+        } else if let Some(cover) = self.upright(path, clip, budget)? {
+            if let Some((r, cov)) = cover {
+                self.blend(&r, &cov, |c| c, clip, src);
+            }
+        } else {
+            let apart = clip.is_none() && !self.tile && self.surrounds(path);
+            let color = src.solid().filter(|_| apart);
+            let drawn = self.parts(path, rule, true, color.is_some(), clip, budget)?;
+            if let Some(((r, cov), pairs)) = drawn {
+                self.blend(&r, &cov, |c| c, clip, src);
+                for ((i, c), s) in pairs.into_iter().zip(color.into_iter().cycle()) {
+                    let (x, y) = (i64::from(i % r.w), i64::from(i / r.w));
+                    let at = ((r.top + y) * i64::from(self.w) + r.left + x) as usize;
+                    let dst = &mut self.px.as_chunks_mut::<4>().0[at];
+                    over_pair(dst, s, c.into(), self.page);
+                }
+            }
         }
         Ok(())
     }
@@ -753,9 +798,21 @@ impl Canvas {
         clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
+        match self.upright(path, clip, budget)? {
+            Some(cover) => Ok(cover),
+            None => self.coverage(path, rule, true, clip, budget),
+        }
+    }
+
+    fn upright(
+        &self,
+        path: &Figure,
+        clip: Option<&Clip>,
+        budget: &mut Budget,
+    ) -> Result<Option<Option<Cover>>, ImageError> {
         let sides = glyph::upright_rect(path).filter(|_| !self.soft_under(clip));
         let Some(b) = sides.and_then(glyph::fat_rect) else {
-            return self.coverage(path, rule, true, clip, budget);
+            return Ok(None);
         };
         let r = Region {
             left: i64::from(b.left),
@@ -764,7 +821,7 @@ impl Canvas {
             h: b.h,
         };
         budget.spend(r.area())?;
-        Ok(self.crop(&r, &b.data))
+        Ok(Some(self.crop(&r, &b.data)))
     }
 
     pub fn crop(&self, r: &Region, alpha: &[u8]) -> Option<Cover> {
@@ -792,6 +849,7 @@ impl Canvas {
             edge: None,
             limit: None,
             tile: false,
+            page: false,
         };
         let Some(path) = path.moved(-left, -top) else {
             return Ok(None);
@@ -937,6 +995,12 @@ impl Canvas {
         Region::within(left, top, right, bottom).shared(&self.whole())
     }
 
+    fn surrounds(&self, path: &Figure) -> bool {
+        let [left, top, right, bottom] = walk::round_out(path);
+        let bounds = Region::within(left, top, right, bottom);
+        bounds.shared(&self.whole()) == bounds
+    }
+
     pub fn whole(&self) -> Region {
         self.limit.unwrap_or(Region {
             left: 0,
@@ -1006,6 +1070,7 @@ impl Canvas {
             edge: self.edge,
             limit: self.limit,
             tile: self.tile,
+            page: self.page,
         })
     }
 

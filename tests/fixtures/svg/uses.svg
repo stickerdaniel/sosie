@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="96">
+  <defs>
+    <g id="s"><rect width="30" height="30" fill="#0969da"/><path d="M14 12h22v24l-9 -5z" fill="#1a7f37"/></g>
+    <clipPath id="clip"><path d="M2 3h20v20h-9z"/></clipPath>
+    <clipPath id="share" clipPathUnits="objectBoundingBox"><path d="M.1 .2h.5v.6h-.3z"/></clipPath>
+    <mask id="region" maskUnits="userSpaceOnUse" x="2" y="3" width="22" height="20"><path d="M0 0h40v40H0z" fill="#fff"/></mask>
+    <mask id="part"><path d="M4 5h16v20h-9z" fill="#fff"/></mask>
+    <filter id="cut" filterUnits="userSpaceOnUse" x="2" y="3" width="22" height="20" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0"/></filter>
+  </defs>
+  <g transform="translate(0 0)"><use href="#s" x="10" y="6" clip-path="url(#clip)"/></g>
+  <g transform="translate(48 0)"><use href="#s" x="10" y="6" clip-path="url(#share)"/></g>
+  <g transform="translate(96 0)"><use href="#s" x="10" y="6" mask="url(#region)"/></g>
+  <g transform="translate(144 0)"><use href="#s" x="10" y="6" mask="url(#part)"/></g>
+  <g transform="translate(192 0)"><use href="#s" x="10" y="6" filter="url(#cut)"/></g>
+  <g transform="translate(0 48)"><use href="#s" x="10" y="6" transform="rotate(10) scale(.9)" clip-path="url(#clip)"/></g>
+  <g transform="translate(48 48)"><use href="#s" x="4%" y="7%" mask="url(#region)"/></g>
+  <g transform="translate(96 48)"><use href="#s" x="7.4" y="5.3" clip-path="url(#clip)"/></g>
+  <g transform="translate(144 48)"><use href="#s" x="10" y="6" opacity=".5" clip-path="url(#clip)"/></g>
+  <g transform="translate(192 48)"><g opacity=".5"><use href="#s" x="10" y="6" clip-path="url(#clip)"/><use href="#s" x="24" y="20" mask="url(#part)"/></g></g>
+</svg>

@@ -614,6 +614,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.
   The box of a group or a `use` has the position and the size of Blink's `gfx::RectF` in 32-bit floats, also after a union.
   `groups_turned_in_their_own_box_are_those_of_chromium` compares `unions.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  A `clip-path`, `mask` or `filter` on a `use` is in the space after its `x` and `y`.
+  `effects_on_a_use_come_after_its_x_and_y` compares `uses.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   On a gradient or a `pattern`, a CSS `transform` has no effect and adds `svg[transform]`.
   A `transform` on the outer `svg` has the middle of the image as its origin and CSS px of the image's box as its units.
   The content has its cut at the box of the image before the move.

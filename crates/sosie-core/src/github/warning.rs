@@ -60,6 +60,7 @@ codes! {
     RtlUnsupported = "rtl-unsupported" => Loss,
     GlyphMissing = "glyph-missing" => Loss,
     MissingMedia = "missing-media" => Loss,
+    InvalidSvg = "invalid-svg" => Loss,
     SuggestionUnresolved = "suggestion-unresolved" => Loss,
     SuggestionWordMarksApproximate = "suggestion-word-marks-approximate" => Loss,
     SuggestionHighlightApproximate = "suggestion-highlight-approximate" => Loss,

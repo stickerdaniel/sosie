@@ -4,7 +4,6 @@ use super::style::{self, Anchor, Baseline, Paint, Style};
 use crate::github::html::{Node, NodeId};
 use tiny_skia::Transform;
 
-const XHTML: &str = "http://www.w3.org/1999/xhtml";
 const READ: [&str; 8] = [
     "color",
     "font-family",
@@ -60,9 +59,12 @@ impl Renderer<'_> {
         let Node::Element { name, attrs } = tree.node(block) else {
             return None;
         };
-        let html = matches!(&attrs[..], [(name, value)] if name == "xmlns" && value == XHTML);
         let words = |&k: &NodeId| tree.name(k).is_none();
-        if name != "div" || !html || self.svg.styled || !tree.children(block).iter().all(words) {
+        if name != "html:div"
+            || !attrs.is_empty()
+            || self.svg.styled
+            || !tree.children(block).iter().all(words)
+        {
             return None;
         }
         let (mut align, mut height) = ("start", None);

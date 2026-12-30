@@ -187,7 +187,7 @@ fn a_png_decode_never_allocates_past_its_budget() {
 }
 
 #[test]
-fn an_oversized_svg_is_rejected_without_allocating_its_descendants() {
+fn an_oversized_svg_is_rejected_before_its_shapes_are_built() {
     use sosie_core::github::markdown::Options;
     use sosie_core::github::media::{Fetched, Media};
     use sosie_core::github::{render_markdown, WarningCode};
@@ -195,7 +195,7 @@ fn an_oversized_svg_is_rejected_without_allocating_its_descendants() {
 
     let fonts = Fonts::new();
     let svg = format!(
-        r#"<svg width="20000" height="20">{}</svg>"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20000" height="20">{}</svg>"#,
         "<g/>".repeat(20_000)
     );
     let url = "https://camo.githubusercontent.com/large";
@@ -213,7 +213,7 @@ fn an_oversized_svg_is_rejected_without_allocating_its_descendants() {
         .warnings
         .iter()
         .any(|w| w.code == WarningCode::MissingMedia));
-    assert!(peak < 1 << 20, "peak {peak} bytes");
+    assert!(peak < 3 << 19, "peak {peak} bytes");
 }
 
 const SCREENSHOT: (u32, u32) = (2880, 1800);

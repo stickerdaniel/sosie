@@ -353,7 +353,7 @@ mod tests {
     const FADE: &str = "attributeName='opacity' values='0;1' dur='34s' repeatCount='indefinite'";
 
     fn parsed(css: &str, attrs: &str, body: &str) -> Svg {
-        let svg = format!("<svg><style>{css}</style><path id='e' {attrs}>{body}</path></svg>");
+        let svg = format!("<svg xmlns='http://www.w3.org/2000/svg'><style>{css}</style><path id='e' {attrs}>{body}</path></svg>");
         let mut work = u64::MAX;
         Svg::parse(
             svg.as_bytes(),
@@ -464,7 +464,7 @@ mod tests {
             format!("<animate attributeName='opacity' {id} {values} {attrs}/>")
         };
         let (first, second) = (animate("a", first), animate("b", second));
-        let svg = format!("<svg><g>{first}</g><path id='e' opacity='.9'>{second}</path></svg>");
+        let svg = format!("<svg xmlns='http://www.w3.org/2000/svg'><g>{first}</g><path id='e' opacity='.9'>{second}</path></svg>");
         let mut work = u64::MAX;
         Svg::parse(
             svg.as_bytes(),
@@ -606,7 +606,7 @@ mod tests {
 
     #[test]
     fn an_animation_of_the_transform_of_the_image_itself_leaves_a_warning() {
-        let svg = "<svg><animateTransform attributeName='transform' values='0;40' dur='34s' repeatCount='indefinite'/></svg>";
+        let svg = "<svg xmlns='http://www.w3.org/2000/svg'><animateTransform attributeName='transform' values='0;40' dur='34s' repeatCount='indefinite'/></svg>";
         let mut work = u64::MAX;
         let svg = Svg::parse(
             svg.as_bytes(),

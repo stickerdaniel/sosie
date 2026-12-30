@@ -1,13 +1,12 @@
 mod common;
 
 use base64::{prelude::BASE64_STANDARD as BASE64, Engine as _};
-use common::{all_fonts, decode_png, read, with_packs};
+use common::{all_fonts, decode_png, read, svg_file, with_packs};
 use cpu_time::ThreadTime;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Rendered, WarningCode};
 use sosie_core::{rasterize, Fonts, Item, Pack, Theme};
-use std::sync::Arc;
 
 const MAX_MEAN: f64 = 0.6;
 const MAX_FAR_SHARE: f64 = 0.003;
@@ -44,10 +43,14 @@ fn rendered(fonts: &Fonts, svg: &[u8], attrs: &str, dpr: f32, theme: Theme) -> R
     );
     let opts = Options {
         dpr,
-        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg)))]),
+        media: Media::new([(url.to_string(), Fetched::Loaded(svg_file(svg)))]),
         ..Options::new(800.0, theme)
     };
-    render_markdown(fonts, &html, &opts).unwrap_or_else(|e| panic!("{e}"))
+    let out = render_markdown(fonts, &html, &opts).unwrap_or_else(|e| panic!("{e}"));
+    let mut warnings = out.report.warnings.iter();
+    let invalid = warnings.find(|w| w.code == WarningCode::InvalidSvg);
+    assert_eq!(invalid, None, "an SVG of a test is valid XML");
+    out
 }
 
 fn render(fonts: &Fonts, svg: &[u8]) -> Rendered {
@@ -663,7 +666,9 @@ fn unread(fonts: &Fonts, body: &str) -> (Vec<String>, Vec<u8>) {
 fn a_color_sosie_cannot_read_adds_a_warning() {
     let fonts = Fonts::new();
     let green = unread(&fonts, r##"<rect width="20" height="20" fill="#1a7f37"/>"##).1;
-    let nested = "PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiPjxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgc3R5bGU9ImZpbGw6IzFhN2YzNztmaWxsOmNvbG9yKHh5eiAwIDEgMCkiLz48L3N2Zz4=";
+    let nested = BASE64.encode(svg_file(
+        br#"<svg width="20" height="20"><rect width="20" height="20" style="fill:#1a7f37;fill:color(xyz 0 1 0)"/></svg>"#,
+    ));
     for (body, warnings) in [
         (
             r##"<rect width="20" height="20" style="fill:#1a7f37;fill:color(a98-rgb 0 1 0)"/>"##.to_string(),
@@ -915,7 +920,6 @@ fn only_one_line_of_plain_text_in_a_foreign_object_is_drawn() {
         ("", r#"<div style="color:blue">word</div>"#),
         ("", "<p>word</p>"),
         ("", "word"),
-        ("", "<svg:div>word</svg:div>"),
         ("padding:4px", word),
         ("line-height:3", word),
         ("text-align:justify", word),
@@ -930,8 +934,13 @@ fn only_one_line_of_plain_text_in_a_foreign_object_is_drawn() {
     };
     let known = inside(r#"<div xmlns="http://www.w3.org/1999/xhtml">"#);
     let other = inside(r#"<div xmlns="other">"#);
+    let none = inside("<div>");
     assert_eq!(shown(&known).0, [""; 0]);
-    for body in [format!("<style>div{{padding:4px}}</style>{known}"), other] {
+    for body in [
+        format!("<style>div{{padding:4px}}</style>{known}"),
+        other,
+        none,
+    ] {
         assert_eq!(
             shown(&body),
             (vec!["svg[foreignObject]".to_string()], empty.clone())
@@ -1156,19 +1165,14 @@ fn a_stroked_curve_in_map_coordinates_draws() {
 fn an_svg_past_its_budget_draws_as_absent() {
     let fonts = all_fonts();
     let named = |n: usize| {
-        let names: String = (0..n).map(|i| format!(" a{i}")).collect();
-        format!("<svg width=\"20\" height=\"20\"{names}/>")
+        let names: String = (0..n).map(|i| format!(" a{i}=''")).collect();
+        format!("<svg xmlns='http://www.w3.org/2000/svg' width=\"20\" height=\"20\"{names}/>")
     };
     let attributes = named(17_000);
     let inner = BASE64.encode(named(8_000));
     let attributes_again = format!(
         "<svg width=\"20\" height=\"20\"><image id=\"a\" width=\"20\" height=\"20\" href=\"data:image/svg+xml;base64,{inner}\"/>{}</svg>",
         "<use href=\"#a\"/>".repeat(100)
-    );
-    let open: String = (0..100).map(|i| format!("<b a{i}>")).collect();
-    let copies = format!(
-        "<svg width=\"20\" height=\"20\"></svg><p>{open}</p>{}",
-        "<p>x</p>".repeat(100)
     );
     let parts = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><path fill=\"none\" stroke=\"red\" stroke-width=\"100\" transform=\"translate(9e6) scale(1e3)\" d=\"{}\"/></svg>",
@@ -1244,7 +1248,6 @@ fn an_svg_past_its_budget_draws_as_absent() {
         ("styled stops", styled),
         ("attributes", attributes),
         ("attributes of an image in it", attributes_again),
-        ("copies of open tags", copies),
         ("parts of stroked curves", parts),
     ] {
         let out = render(&fonts, svg.as_bytes());
@@ -1262,7 +1265,7 @@ fn the_svgs_of_one_body_share_one_budget() {
         .map(|w| format!("<p><img src=\"{url}\" alt=\"heavy\" width=\"{w}\"></p>"))
         .concat();
     let opts = Options {
-        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+        media: Media::new([(url.to_string(), Fetched::Loaded(svg_file(svg.as_bytes())))]),
         ..Options::new(800.0, Theme::Light)
     };
     let out = render_markdown(&fonts, &html, &opts).unwrap_or_else(|e| panic!("{e}"));
@@ -1831,7 +1834,7 @@ fn patterns_stay_within_the_limits_of_their_svg() {
         let url = "https://camo.githubusercontent.com/pattern";
         let html = format!(r#"<p dir="auto"><img src="{url}" alt="pattern"></p>"#);
         let mut opts = Options {
-            media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+            media: Media::new([(url.to_string(), Fetched::Loaded(svg_file(svg.as_bytes())))]),
             ..Options::new(800.0, Theme::Light)
         };
         opts.limits.max_decoded_bytes = max_decoded_bytes;
@@ -1956,7 +1959,7 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
     let comments = "<!---->".repeat(100_000);
     let titles = "<title/>".repeat(40_000);
     let long = format!(r#"<g transform="{}"/>"#, "rotate(1)".repeat(100_000));
-    let names: String = (0..20_000).map(|i| format!(" a{i}")).collect();
+    let names: String = (0..20_000).map(|i| format!(" a{i}=''")).collect();
     let named = format!("<g{names}/>");
     for (tag, attrs) in [
         (
@@ -2863,7 +2866,7 @@ fn web_font(name: &str) -> Vec<u8> {
 fn with_font(font: &[u8], rule: &str, text: &str) -> String {
     let data = BASE64.encode(font);
     format!(
-        r#"<svg width="90" height="30"><style>@font-face{{font-family:Own;src:url(data:font/woff;base64,{data});{rule}}}</style><g font-family="Own">{text}</g></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30"><style>@font-face{{font-family:Own;src:url(data:font/woff;base64,{data});{rule}}}</style><g font-family="Own">{text}</g></svg>"#
     )
 }
 
@@ -3287,7 +3290,7 @@ fn an_inner_svg_has_the_scale_of_its_own_sides_as_in_chromium() {
     let fonts = Fonts::new();
     let draw = |root: &str| {
         let inner = format!(
-            "<svg xmlns='http://www.w3.org/2000/svg' {root}><rect width='9' height='9' fill='red'/></svg>"
+            "%3Csvg xmlns='http://www.w3.org/2000/svg' {root}>%3Crect width='9' height='9' fill='red'/>%3C/svg>"
         );
         let svg = format!(
             r#"<svg width="60" height="60"><image width="40" height="50" href="data:image/svg+xml,{inner}"/></svg>"#
@@ -3384,7 +3387,7 @@ fn an_svg_fill_needs_room_for_the_coverage_mask() {
     let url = "https://camo.githubusercontent.com/fill";
     let html = format!(r#"<p dir="auto"><img src="{url}" alt="fill"></p>"#);
     let mut opts = Options {
-        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_slice())))]),
+        media: Media::new([(url.to_string(), Fetched::Loaded(svg_file(svg)))]),
         ..Options::new(800.0, Theme::Light)
     };
     let pixels = 200 * 200;
@@ -3409,7 +3412,7 @@ fn a_ratio_only_svg_fills_its_table_cell_like_chromium() {
     };
     let opts = Options {
         dpr: 2.0,
-        media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_slice())))]),
+        media: Media::new([(url.to_string(), Fetched::Loaded(svg_file(svg)))]),
         ..Options::new(390.0, Theme::Light)
     };
     for (header, size) in [(head, (80.46875, 32.1875)), ("", (0.0, 0.0))] {
@@ -3449,7 +3452,7 @@ fn a_ratio_only_svg_picture_floors_its_height_like_chromium() {
         );
         let opts = Options {
             dpr: 2.0,
-            media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+            media: Media::new([(url.to_string(), Fetched::Loaded(svg_file(svg.as_bytes())))]),
             ..Options::new(391.0, Theme::Light)
         };
         let out = render_markdown(&fonts, &html, &opts).unwrap();
@@ -3496,7 +3499,7 @@ fn the_sides_of_an_image_are_as_long_as_in_chromium() {
         let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" {svg}/>"#);
         let html = format!(r#"<p><img src="{url}" {img} style="max-width: 100%;"></p>"#);
         let opts = Options {
-            media: Media::new([(url.to_string(), Fetched::Loaded(Arc::from(svg.as_bytes())))]),
+            media: Media::new([(url.to_string(), Fetched::Loaded(svg_file(svg.as_bytes())))]),
             ..Options::new(800.0, Theme::Light)
         };
         let r = render_markdown(&fonts, &html, &opts)

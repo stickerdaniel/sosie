@@ -31,6 +31,21 @@ pub struct Tree {
 impl Tree {
     pub const ROOT: NodeId = 0;
 
+    pub(crate) fn of(read: Vec<(Option<NodeId>, Node)>) -> Tree {
+        let (parents, nodes): (Vec<_>, Vec<_>) = read.into_iter().unzip();
+        let mut children = vec![Vec::new(); nodes.len()];
+        for (id, parent) in parents.iter().enumerate() {
+            if let Some(parent) = parent {
+                children[*parent].push(id);
+            }
+        }
+        Tree {
+            nodes,
+            children,
+            parents,
+        }
+    }
+
     pub fn node(&self, id: NodeId) -> &Node {
         &self.nodes[id]
     }
@@ -409,7 +424,7 @@ impl TreeSink for Sink {
 const CHUNK: usize = 512;
 const MAX_COMPARISONS: u64 = 1 << 25;
 const MAX_ADDED: usize = 1 << 14;
-const MAX_NODES: usize = 1 << 18;
+pub(crate) const MAX_NODES: usize = 1 << 18;
 const LONGEST_NAME: usize = 128;
 const LONGEST_CLASS_LIST: usize = 512;
 
@@ -448,7 +463,7 @@ impl InTag {
     }
 }
 
-pub(crate) fn comparisons(html: &str) -> u64 {
+fn comparisons(html: &str) -> u64 {
     let mut open: Vec<(InTag, Reverse<u64>)> = Vec::new();
     let mut sum = 0;
     let mut before = [0; 2];
@@ -489,7 +504,7 @@ pub fn parse(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
     Ok(tree)
 }
 
-pub(crate) fn build(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
+fn build(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
     let too_deep = |depth| LimitError::Nesting {
         depth,
         max: max_depth,

@@ -251,7 +251,7 @@ mod tests {
     use std::rc::Rc;
 
     fn parsed(css: &str, attrs: &str) -> Svg {
-        let svg = format!("<svg><style>{css}</style><g id='g'><rect id='e' {attrs}/></g></svg>");
+        let svg = format!("<svg xmlns='http://www.w3.org/2000/svg'><style>{css}</style><g id='g'><rect id='e' {attrs}/></g></svg>");
         let mut work = u64::MAX;
         Svg::parse(
             svg.as_bytes(),

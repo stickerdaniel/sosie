@@ -7,6 +7,7 @@ export const WARNING_COPY = {
   "rtl-unsupported": "Right-to-left text is drawn left to right.",
   "glyph-missing": "Some characters have no glyph in the renderer's fonts, so their shapes are missing.",
   "missing-media": "Images are not drawn in the browser demo. The CLI draws them.",
+  "invalid-svg": "An SVG image is not valid XML, so GitHub shows a broken image.",
   "suggestion-unresolved": "A suggested change could not be matched to the file and shows without its diff.",
   "suggestion-word-marks-approximate": "The word marks in a suggested change are approximate.",
   "suggestion-highlight-approximate": "The syntax colours in a suggested change are approximate.",

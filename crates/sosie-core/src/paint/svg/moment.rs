@@ -786,7 +786,7 @@ mod tests {
     const HALF: &str = "@keyframes k{from{opacity:.2}to{opacity:.8}}";
 
     fn parsed(css: &str, body: &str) -> Svg {
-        let svg = format!("<svg width='200' height='100'><style>{css}</style>{body}</svg>");
+        let svg = format!("<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'><style>{css}</style>{body}</svg>");
         let mut work = u64::MAX;
         Svg::parse(
             svg.as_bytes(),
@@ -1147,7 +1147,7 @@ mod tests {
     #[test]
     fn an_image_that_uses_up_the_work_leaves_none_for_the_next() {
         let svg =
-            format!("<svg width='9' height='9'><style>{HALF}#e{{{TO}}}</style><g id='e'/></svg>");
+            format!("<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><style>{HALF}#e{{{TO}}}</style><g id='e'/></svg>");
         let parse = |work: &mut u64| {
             let svg = Svg::parse(
                 svg.as_bytes(),

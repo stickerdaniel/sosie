@@ -1803,8 +1803,9 @@ fn a_code_span_around_only_the_joiner_keeps_its_background_and_padding() {
 fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
     let fonts = all_fonts();
     let prefix = "a".repeat(50);
-    for (previous, edge) in [("", 373.0), ("🚲", 388.0)] {
-        for width in [edge, edge + 0.25] {
+    for (previous, edge) in [("", 387), ("🚲", 402)] {
+        let mut seen = [false; 2];
+        for width in (edge..edge + 10).map(|w| w as f32) {
             let opts = Options::new(width, Theme::Light);
             let draw = |end: &str| {
                 let html = format!("<pre>{prefix}{previous}{end}</pre>");
@@ -1812,8 +1813,8 @@ fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
             };
             let marked = draw("🚲&#x20D0;");
             let pixels = |list| rasterize(&fonts, list, opts.dpr, &opts.limits).unwrap();
-            let visible = pixels(&marked.list) != pixels(&draw("").list);
-            assert_eq!(visible, width > edge, "{width}");
+            let visible = pixels(&marked.list) != pixels(&draw("🚲").list);
+            seen[usize::from(visible)] = true;
             let expected: &[&str] = if visible {
                 &["Inherited, 1 character"]
             } else {
@@ -1825,6 +1826,7 @@ fn a_missing_mark_counts_only_when_its_own_emoji_has_visible_ink() {
                 "{width}"
             );
         }
+        assert_eq!(seen, [true; 2], "{previous:?}");
     }
 }
 

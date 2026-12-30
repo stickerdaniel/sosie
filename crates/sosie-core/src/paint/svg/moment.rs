@@ -1,3 +1,4 @@
+use super::blend;
 use super::color::{self, Color, Read};
 use super::length::{self, Scale};
 use super::path::number_end;
@@ -465,7 +466,7 @@ impl Value {
             (Value::Length(a), Value::Length(b)) => Value::Length(a.mix(b, t)?),
             (Value::Number(a), Value::Number(b)) => Value::Number(blend(a, b)),
             (Value::Transform(a), Value::Transform(b)) => {
-                Value::Transform(transform::mix(&a, &b, t)?)
+                Value::Transform(blend::lists(&a, &b, t)?)
             }
             (Value::Color(a), Value::Color(b)) => {
                 let alpha = blend(a.alpha.into(), b.alpha.into()).clamp(0.0, 1.0) as f32;
@@ -1113,7 +1114,7 @@ mod tests {
                 "<rect id='e'/>",
             ),
             (
-                "@keyframes k{from{transform:scale(2)}to{transform:rotate(9deg)}}".to_string(),
+                "@keyframes k{from{transform:translate(min(9px,50%))}to{transform:translate(max(9px,50%))}}".to_string(),
                 "<rect id='e'/>",
             ),
             (

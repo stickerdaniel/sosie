@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="150">
+  <path d="M0 50h400M0 100h400" stroke="#1a7f37"/>
+  <g transform="translate(0 0)"><image x="5" y="5" width="40" height="40" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(50 0)"><image x="5" y="10" width="40" height="24" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(100 0)"><image x="10" y="5" width="24" height="40" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(150 0)"><image x="5" y="5" width="40" height="24" href="data:image/png;base64,iVBORw0KGgo=" preserveAspectRatio="none"/></g>
+  <g transform="translate(200 0)"><image x="5" y="5" width="40" height="24" href="data:image/png;base64,iVBORw0KGgo=" preserveAspectRatio="xMinYMin slice"/></g>
+  <g transform="translate(250 0)"><image x="5" y="5" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(300 0)"><image x="5" y="5" width="30" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(350 0)"><image x="5" y="5" height="30" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(0 50)"><image x="5" y="5" width="40" height="40" href="data:image/png;base64,"/></g>
+  <g transform="translate(50 50)"><image x="6" y="5" width="40" height="40" href="data:image/png;base64,!!!!"/></g>
+  <g transform="translate(100 50)"><image x="5" y="5" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQQ=="/></g>
+  <g transform="translate(150 50)"><image x="5" y="5" width="40" height="40" href="data:text/html,hello"/></g>
+  <g transform="translate(200 50)"><image x="5" y="5" width="40" height="40" href="data:,"/></g>
+  <g transform="translate(250 50)"><image x="5" y="5" width="40" height="40" href="https://example.com/a.png"/></g>
+  <g transform="translate(300 50)"><image x="5" y="5" width="40" height="40" href="a.png"/></g>
+  <g transform="translate(350 50)"><image x="5" y="5" width="40" height="40" href=""/></g>
+  <g transform="translate(0 100)"><image x="5" y="5" width="40" height="40" href="data:image/svg+xml,&lt;svg"/></g>
+  <g transform="translate(50 100)"><image x="6" y="5" width="40" height="40" href="data:image/png;base64,iVBORw0KGgo=" opacity=".5"/></g>
+  <g transform="translate(100 100)"><image x="5.4" y="5.3" width="33.3" height="33.3" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(150 100)"><image x="0" y="0" width="30" height="30" transform="rotate(20) translate(12 0)" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(200 100)"><image x="5" y="5" width="16" height="16" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(250 100)"><image x="5" y="5" width="8" height="8" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(300 100)"><image x="5" y="5" width="40" height="40" href="data:image/avif;base64,AAAA"/></g>
+  <g transform="translate(350 100)"><image x="5" y="5" width="40" height="40" xlink:href="data:image/png;base64,iVBORw0KGgo="/></g>
+</svg>

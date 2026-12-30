@@ -3,8 +3,8 @@ use crate::model::{BodyPage, Html, MarkdownSurface, Origin};
 use crate::path::percent_encoded;
 use crate::url::{named_today, posted, rate_limited, renamed, segments, Repo};
 use crate::{
-    checked, get_request, Accept, Answer, Cache, Clock, Fetch, LinkRefusal, RepoPath, Request,
-    ResolveError, Resolved, Response, Session, API,
+    checked, get_request, Accept, Answer, Cache, Clock, Fetch, LinkRefusal, RepoPath, ResolveError,
+    Resolved, Response, Session, API,
 };
 use sosie_core::Limits;
 use std::collections::HashMap;

@@ -781,7 +781,7 @@ fn a_file_draft_draws_the_images_of_the_disk() {
         "requestBody": sent.to_string(),
         "status": 200,
         "headers": {},
-        "body": { "text": "<p><img src=\"img/a.png\"></p>" },
+        "body": { "text": "<p><a target=\"_blank\" rel=\"noopener noreferrer\" href=\"img/a.png\"><img src=\"img/a.png\" alt=\"A\" style=\"max-width: 100%;\"></a></p>" },
     }, {
         "method": "GET",
         "url": pushed,

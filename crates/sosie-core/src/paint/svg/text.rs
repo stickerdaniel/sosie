@@ -1,5 +1,5 @@
 use super::canvas::{Canvas, Clip, Cover, Region};
-use super::draw::{premul, Done, Item, Renderer};
+use super::draw::{premul, Done, Held, Item, Renderer};
 use super::outline::Outline;
 use super::style::{self, Anchor, Baseline, Paint, Style};
 use super::track::Track;
@@ -18,6 +18,7 @@ use crate::Rgba;
 use crate::{linebreak, script};
 use std::cell::OnceCell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 use tiny_skia::{FillRule, Path, Rect, Stroke, Transform};
 
@@ -108,13 +109,26 @@ pub(super) struct Placed {
 
 struct Span {
     id: NodeId,
+    parent: usize,
     end: usize,
+}
+
+struct Piece {
+    span: usize,
+    glyphs: Range<usize>,
+}
+
+struct Coat<'l> {
+    alpha: u32,
+    lut: &'static [u8; 256],
+    source: Option<Held>,
+    stroke: Option<&'l Style>,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Letters<'l> {
     pub laid: &'l Laid,
-    groups: &'l [Vec<&'l Placed>],
+    pieces: &'l [Piece],
     span: usize,
 }
 
@@ -122,6 +136,7 @@ pub(super) struct Laid {
     glyphs: Vec<Placed>,
     styles: Vec<Style>,
     spans: Vec<Span>,
+    pieces: Vec<Piece>,
     stretch: f32,
     zoom: f32,
     heights: Vec<(f32, f32)>,
@@ -154,14 +169,6 @@ impl Laid {
 
     fn shown(&self) -> impl Iterator<Item = &Placed> {
         self.glyphs.iter().filter(|g| !g.hidden)
-    }
-
-    fn groups(&self) -> Vec<Vec<&Placed>> {
-        let mut out = vec![Vec::new(); self.styles.len()];
-        for g in self.shown() {
-            out[g.style].push(g);
-        }
-        out
     }
 }
 
@@ -316,7 +323,11 @@ impl<'a> Renderer<'a> {
                 {
                     let style = text.styles[level.style].cascade(|p| svg.value(k, p));
                     text.styles.push(style);
-                    text.spans.push(Span { id: k, end: 0 });
+                    text.spans.push(Span {
+                        id: k,
+                        parent: level.style,
+                        end: 0,
+                    });
                     let mut inner = Level {
                         style: text.styles.len() - 1,
                         inner: level.path.is_some() && (level.inner || name == "tspan"),
@@ -405,7 +416,11 @@ impl<'a> Renderer<'a> {
     ) -> Result<Laid, ImageError> {
         let mut text = Gathered {
             styles: vec![style.clone()],
-            spans: vec![Span { id, end: 0 }],
+            spans: vec![Span {
+                id,
+                parent: 0,
+                end: 0,
+            }],
             ..Gathered::default()
         };
         self.gather(id, Level::default(), &mut text);
@@ -659,6 +674,7 @@ impl<'a> Renderer<'a> {
             }
         }
         self.follow(&mut glyphs, &parts, &chars, (&paths, &styles), zoom)?;
+        let mut pieces = Vec::with_capacity(parts.len());
         for (n, box_part) in parts.iter().enumerate() {
             let to = parts.get(n + 1).map_or(glyphs.len(), |next| next.from);
             let part = &mut glyphs[box_part.from..to];
@@ -667,16 +683,26 @@ impl<'a> Renderer<'a> {
             let (left, up) = first.map_or((0.0, 0.0), |g| {
                 (cut(g.x), cut(g.y * zoom - box_part.ascent) / zoom)
             });
-            for g in part {
+            for g in part.iter_mut() {
                 g.x = (g.x + left) / zoom;
                 g.y += up;
                 g.adv /= zoom;
+            }
+            let mut from = box_part.from;
+            for piece in part.chunk_by(|a, b| a.style == b.style) {
+                let to = from + piece.len();
+                pieces.push(Piece {
+                    span: piece[0].style,
+                    glyphs: from..to,
+                });
+                from = to;
             }
         }
         Ok(Laid {
             glyphs,
             styles,
             spans,
+            pieces,
             stretch,
             zoom,
             heights: rises.iter().map(|r| (r.ascent, r.descent)).collect(),
@@ -1145,7 +1171,7 @@ impl<'a> Renderer<'a> {
     ) -> Done {
         let letters = Letters {
             laid,
-            groups: &laid.groups(),
+            pieces: &laid.pieces,
             span: 0,
         };
         self.letters(letters, space, canvas, clip)
@@ -1158,37 +1184,59 @@ impl<'a> Renderer<'a> {
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
-        let Letters { laid, span, .. } = letters;
-        self.own_letters(letters, space.rounded(), canvas, clip)?;
-        let mut next = span + 1;
-        while next < laid.spans[span].end {
+        let Letters { laid, pieces, span } = letters;
+        let ctm = space.rounded();
+        let mut coats = None;
+        let mut rest = pieces;
+        while let Some(first) = rest.first() {
+            if first.span == span {
+                let own = match &coats {
+                    Some(own) => own,
+                    None => coats.insert(self.coats(laid, span, ctm)?),
+                };
+                for coat in own {
+                    let glyphs = &laid.glyphs[first.glyphs.clone()];
+                    self.paint_letters(laid, glyphs, coat, ctm, canvas, clip)?;
+                }
+                rest = &rest[1..];
+                continue;
+            }
+            let mut next = first.span;
+            while laid.spans[next].parent != span {
+                next = laid.spans[next].parent;
+            }
+            let inside = next..laid.spans[next].end;
+            let count = rest.iter().take_while(|p| inside.contains(&p.span)).count();
+            let (pieces, after) = rest.split_at(count);
+            rest = after;
             let part = Item {
                 id: laid.spans[next].id,
                 tag: "tspan",
                 style: &laid.styles[next],
                 letters: Some(Letters {
+                    laid,
+                    pieces,
                     span: next,
-                    ..letters
                 }),
             };
             self.enter()?;
             self.effects(part, space, canvas, clip, None)?;
             self.level -= 1;
-            next = laid.spans[next].end;
+        }
+        let sources = coats.into_iter().flatten().filter_map(|coat| coat.source);
+        for (_, bytes) in sources {
+            self.budget.release(bytes);
         }
         Ok(())
     }
 
-    fn own_letters(
+    fn coats<'l>(
         &mut self,
-        letters: Letters,
+        laid: &'l Laid,
+        span: usize,
         ctm: Transform,
-        canvas: &mut Canvas,
-        clip: Option<&Clip>,
-    ) -> Done {
-        let Letters { laid, groups, span } = letters;
-        let (st, glyphs) = (&laid.styles[span], &groups[span]);
-        let (pictures, letters) = self.split(glyphs.iter().copied());
+    ) -> Result<Vec<Coat<'l>>, ImageError> {
+        let st = &laid.styles[span];
         let fill = (&st.fill, st.fill_opacity, None);
         let stroke = (&st.stroke, st.stroke_opacity, Some(st));
         let order = if st.stroke_first {
@@ -1196,9 +1244,10 @@ impl<'a> Renderer<'a> {
         } else {
             [fill, stroke]
         };
+        let mut coats = Vec::new();
         for (paint, opacity, stroke) in order {
             let empty = stroke.is_some_and(|st| st.stroke_width.of(self.diagonal()) <= 0.0);
-            if !st.visible || empty || *paint == Paint::None || glyphs.is_empty() {
+            if !st.visible || empty || *paint == Paint::None {
                 continue;
             }
             self.charge_paint(paint)?;
@@ -1210,29 +1259,53 @@ impl<'a> Renderer<'a> {
                 continue;
             };
             let tint = self.tint(paint, st.color);
-            let alpha = u32::from(premul(tint, opacity)[3]);
-            for g in pictures.iter().filter(|_| alpha > 0) {
-                if let Some(sprite) = self.picture(laid, g, ctm)? {
-                    canvas.stamp(&sprite, alpha, clip);
+            coats.push(Coat {
+                alpha: u32::from(premul(tint, opacity)[3]),
+                lut: glyph::gamma_table(tint),
+                source: self.painted(paint, opacity, bbox, ctm, st.color)?,
+                stroke,
+            });
+        }
+        Ok(coats)
+    }
+
+    fn paint_letters(
+        &mut self,
+        laid: &Laid,
+        glyphs: &[Placed],
+        coat: &Coat,
+        ctm: Transform,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        for g in glyphs.iter().filter(|g| !g.hidden) {
+            if self.face(g.face).is_emoji() {
+                if coat.alpha > 0 {
+                    if let Some(sprite) = self.picture(laid, g, ctm)? {
+                        canvas.stamp(&sprite, coat.alpha, clip);
+                    }
                 }
+                continue;
             }
-            let Some((src, bytes)) = self.painted(paint, opacity, bbox, ctm, st.color)? else {
+            let Some((source, _)) = &coat.source else {
                 continue;
             };
-            let lut = glyph::gamma_table(tint);
-            for g in &letters {
-                if let Some(letter) = self.letter(laid, g, ctm, stroke, canvas)? {
-                    let shape = |c: u32| {
-                        if letter.masked {
-                            u32::from(lut[c as usize])
-                        } else {
-                            c
-                        }
-                    };
-                    canvas.blend(&letter.region, &letter.alpha.1, shape, clip, src.as_ref());
-                }
+            if let Some(letter) = self.letter(laid, g, ctm, coat.stroke, canvas)? {
+                let shape = |c: u32| {
+                    if letter.masked {
+                        u32::from(coat.lut[c as usize])
+                    } else {
+                        c
+                    }
+                };
+                canvas.blend(
+                    &letter.region,
+                    &letter.alpha.1,
+                    shape,
+                    clip,
+                    source.as_ref(),
+                );
             }
-            self.budget.release(bytes);
         }
         Ok(())
     }

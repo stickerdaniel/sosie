@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" font-family="sans-serif" font-size="20" fill="#24292f">
+  <path id="p" d="M8 32L62 16" fill="none"/>
+  <g transform="translate(0 0)"><text x="8" y="29" stroke="#54aeff" stroke-width="7">A<tspan stroke="none" fill="#cf222e">B</tspan>C</text></g>
+  <g transform="translate(80 0)"><text x="8" y="29" stroke="#54aeff" stroke-width="7">A<tspan stroke="none" fill="#cf222e">B<tspan stroke="#1a7f37">C</tspan>D</tspan>E</text></g>
+  <g transform="translate(160 0)"><text x="8 22 36" y="29" stroke="#54aeff" stroke-width="7" paint-order="stroke">ABC</text></g>
+  <g transform="translate(240 0)"><text x="8" y="29" dx="0 -3 -3" stroke="#54aeff" stroke-width="7" paint-order="stroke">ABC</text></g>
+  <g transform="translate(0 40)"><text x="8" y="29" letter-spacing="-4" stroke="#54aeff" stroke-width="7" paint-order="stroke">ABC</text></g>
+  <g transform="translate(80 40)"><text x="8" y="29" letter-spacing="-6">A😀B</text></g>
+  <g transform="translate(160 40)"><text x="8" y="29" letter-spacing="-6" stroke="#54aeff" stroke-width="7">A😀B</text></g>
+  <g transform="translate(240 40)"><text x="8" y="29" stroke="#54aeff" stroke-width="7">A<tspan stroke="none" fill="#cf222e">😀</tspan>C</text></g>
+  <g transform="translate(0 80)"><text stroke="#54aeff" stroke-width="7" paint-order="stroke"><textPath href="#p">ABC</textPath></text></g>
+  <g transform="translate(80 80)"><text x="8" y="29" textLength="36" stroke="#54aeff" stroke-width="7" paint-order="stroke">ABC</text></g>
+  <g transform="translate(160 80)"><text x="8" y="29" stroke="#54aeff" stroke-width="7">A<tspan opacity=".5" stroke="none" fill="#cf222e">B</tspan>C</text></g>
+  <g transform="translate(240 80)"><text x="8" y="29" stroke="#54aeff" stroke-width="7">A<a href="#"><tspan stroke="none" fill="#cf222e">B</tspan></a>C</text></g>
+  <g transform="translate(0 120)"><text x="8" y="29" stroke="#54aeff" stroke-width="7" paint-order="stroke">A<tspan stroke="none" fill="#cf222e">B</tspan>C</text></g>
+  <g transform="translate(80 120)"><text x="8" y="29" stroke="#54aeff" stroke-width="7">A<tspan opacity=".5" stroke="none" fill="#cf222e">B<tspan fill="#1a7f37">C</tspan>D</tspan>E</text></g>
+  <g transform="translate(160 120)"><text x="8" y="29" stroke="#54aeff" stroke-width="7" stroke-opacity=".5">AB<tspan stroke="none" fill="#cf222e">C</tspan></text></g>
+  <g transform="translate(240 120)"><text x="8" y="29" stroke="#54aeff" stroke-width="7">A<tspan stroke="none" fill="#cf222e"> <tspan visibility="hidden">B</tspan></tspan>C</text></g>
+</svg>

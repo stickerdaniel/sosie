@@ -88,6 +88,12 @@ struct ClipPart {
     users: Vec<(NodeId, Style, Transform)>,
 }
 
+enum ClipLines {
+    Empty,
+    Apart,
+    Joined(Vec<ClipLine>),
+}
+
 struct ClipLine {
     line: Outline,
     rule: FillRule,
@@ -789,7 +795,7 @@ impl<'a> Renderer<'a> {
         let own = self.clip(id, ctm, bbox, canvas, clip)?;
         let clip = own.as_ref().or(clip);
         let mut filter = match filter_ref {
-            Some(f) => self.filter(f, bbox, space, (1.0, 1.0))?,
+            Some(f) => self.at_home(f, |this| this.filter(f, bbox, space, (1.0, 1.0)))?,
             None => None,
         };
         let idle = filter_ref.is_some_and(|f| self.keeps_colors(f));
@@ -831,7 +837,10 @@ impl<'a> Renderer<'a> {
             }
             return Ok(());
         }
-        let region = mask_ref.and_then(|m| self.user_region(m, "maskUnits", bbox, style.size));
+        let region = match mask_ref {
+            Some(mask) => self.mask_region(mask, bbox, style.size)?,
+            None => None,
+        };
         let whole = canvas.whole();
         let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
         let extent = match letters {
@@ -843,7 +852,8 @@ impl<'a> Renderer<'a> {
                 let drawn = extent.as_ref().map(|extent| extent.joined(None));
                 let mut at = filter.source(shown, drawn);
                 if let Some(share) = filter.share_of(at, shown) {
-                    if let Some(smaller) = self.filter(f, bbox, space, share)? {
+                    let smaller = self.at_home(f, |this| this.filter(f, bbox, space, share))?;
+                    if let Some(smaller) = smaller {
                         *filter = smaller;
                         at = filter.source(shown, drawn);
                     }
@@ -1099,12 +1109,22 @@ impl<'a> Renderer<'a> {
         ctm: Transform,
         current: Rgba,
     ) -> Result<Option<Held>, ImageError> {
-        if let Some(tile) = self.tile(paint, opacity, bbox, ctm)? {
-            let bytes = tile.drawn.bytes();
-            return Ok(Some((Box::new(tile), bytes)));
-        }
-        let source = self.source(paint, opacity, bbox, ctm, current);
-        Ok(source.map(|source| (source, 0)))
+        let server = match paint {
+            Paint::Server(key, _) => self.svg.ids.get(&**key).copied(),
+            _ => None,
+        };
+        let Some(server) = server else {
+            let source = self.source(paint, opacity, bbox, ctm, current);
+            return Ok(source.map(|source| (source, 0)));
+        };
+        self.at_home(server, |this| {
+            if let Some(tile) = this.tile(paint, opacity, bbox, ctm)? {
+                let bytes = tile.drawn.bytes();
+                return Ok(Some((Box::new(tile) as Box<dyn Source>, bytes)));
+            }
+            let source = this.source(paint, opacity, bbox, ctm, current);
+            Ok(source.map(|source| (source, 0)))
+        })
     }
 
     pub fn path_length(&self, id: NodeId) -> Option<f32> {
@@ -1544,19 +1564,17 @@ impl<'a> Renderer<'a> {
         self.budget.spend(drawn.bytes())?;
         self.enter()?;
         self.uses.push(content);
-        let saved = self.viewport;
-        if let Some([_, _, vw, vh]) = view {
-            self.viewport = (vw, vh);
-        }
         let tiled = std::mem::replace(&mut self.tiled, true);
         let base = self.style_above(content)?;
         self.at_home(content, |this| {
+            if let Some([_, _, vw, vh]) = view {
+                this.viewport = (vw, vh);
+            }
             let inside = scale.pre_concat(inner).into();
             let mut children = svg.tree.children(content).iter();
             children.try_for_each(|&k| this.node(k, &base, inside, &mut drawn, None))
         })?;
         self.tiled = tiled;
-        self.viewport = saved;
         self.uses.pop();
         self.level -= 1;
         Ok(Some(Tile {
@@ -1592,10 +1610,11 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         draw: impl FnOnce(&mut Self) -> Result<T, ImageError>,
     ) -> Result<T, ImageError> {
-        let (_, space) = self.home_of(id)?;
-        let user = std::mem::replace(&mut self.space, space);
+        let home = self.home_of(id)?;
+        let user = (self.viewport, self.space);
+        (self.viewport, self.space) = home;
         let done = draw(self);
-        self.space = user;
+        (self.viewport, self.space) = user;
         done
     }
 
@@ -1778,31 +1797,39 @@ impl<'a> Renderer<'a> {
         while let Some(id) = next {
             seen.insert(id);
             self.budget.spend(svg.weight(id))?;
-            let base = self.style_above(id)?;
-            let own = self.own_transform(id, &base)?.0.into();
-            let Some(space) = self.units_space(id, "clipPathUnits", own, bbox) else {
-                return Ok(Some(vec![Vec::new()]));
-            };
-            let mut lines = Vec::new();
-            for part in self.clip_parts(id, &base, space)? {
-                let tag = svg.tree.name(part.id).unwrap_or_default();
-                if tag == "text" || !part.users.is_empty() {
-                    return Ok(None);
-                }
-                if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
-                    lines.push(ClipLine {
-                        line: line.transform(part.at),
-                        rule: part.style.clip_rule,
-                        stroked: part.style.stroke != Paint::None,
-                    });
-                }
+            match self.at_home(id, |this| this.clip_lines(id, bbox))? {
+                ClipLines::Empty => return Ok(Some(vec![Vec::new()])),
+                ClipLines::Apart => return Ok(None),
+                ClipLines::Joined(lines) => groups.push(lines),
             }
-            groups.push(lines);
             next = self
                 .refer(id, "clip-path", "clipPath")
                 .filter(|id| !seen.contains(id) && !self.clips.contains(id));
         }
         Ok(Some(groups))
+    }
+
+    fn clip_lines(&mut self, id: NodeId, bbox: Option<Rect>) -> Result<ClipLines, ImageError> {
+        let base = self.style_above(id)?;
+        let own = self.own_transform(id, &base)?.0.into();
+        let Some(space) = self.units_space(id, "clipPathUnits", own, bbox) else {
+            return Ok(ClipLines::Empty);
+        };
+        let mut lines = Vec::new();
+        for part in self.clip_parts(id, &base, space)? {
+            let tag = self.svg.tree.name(part.id).unwrap_or_default();
+            if tag == "text" || !part.users.is_empty() {
+                return Ok(ClipLines::Apart);
+            }
+            if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
+                lines.push(ClipLine {
+                    line: line.transform(part.at),
+                    rule: part.style.clip_rule,
+                    stroked: part.style.stroke != Paint::None,
+                });
+            }
+        }
+        Ok(ClipLines::Joined(lines))
     }
 
     fn joined_clip<'c>(
@@ -2003,6 +2030,17 @@ impl<'a> Renderer<'a> {
             return clip.within(outer, self.budget);
         };
         canvas.boxed(clip, frame, ctm, outer, self.budget)
+    }
+
+    pub(super) fn mask_region(
+        &mut self,
+        mask: NodeId,
+        bbox: Option<Rect>,
+        size: f32,
+    ) -> Result<Option<Rect>, ImageError> {
+        self.at_home(mask, |this| {
+            Ok(this.user_region(mask, "maskUnits", bbox, size))
+        })
     }
 
     pub(super) fn user_region(

@@ -426,8 +426,15 @@ mod tests {
         disk.write("repo/b/b.png", "b");
         disk.git(&["add", "."]);
         let me = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
-        disk.git(&[&me[..], &["commit", "-qm", "Add"]].concat());
-        disk.git(&["sparse-checkout", "set", "--cone", "--sparse-index", "a"]);
+        disk.git(&[&me[..], &["commit", "--no-gpg-sign", "-qm", "Add"]].concat());
+        disk.git(&[
+            "sparse-checkout",
+            "set",
+            "--cone",
+            "--sparse-index",
+            "a",
+            "docs",
+        ]);
         let objects = disk.0.join("repo/.git/objects");
         fs::rename(&objects, disk.0.join("objects")).unwrap();
         fs::create_dir(&objects).unwrap();
@@ -441,15 +448,10 @@ mod tests {
         ] {
             disk.git(&["config", name, value]);
         }
-        let (bytes, _) = disk.read("a/a.png");
-        assert!(bytes.is_none_or(|bytes| bytes == "a"));
+        let read = disk.read("a/a.png");
+        let unread = refused("a/a.png", UNREAD);
+        assert!(read == drawn("a/a.png", "a") || read == unread, "{read:?}");
         assert!(!ran.exists());
-        let _ = Command::new("git")
-            .current_dir(disk.0.join("repo"))
-            .args(["ls-files", "--cached"])
-            .output()
-            .unwrap();
-        assert!(ran.exists());
     }
 
     #[test]

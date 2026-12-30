@@ -1435,7 +1435,12 @@ impl<'a> Para<'a> {
 
     fn line(&self, b: &breaker::Break, top: f32) -> Line {
         let (ls, le, spans) = (b.start, b.end, &b.spans);
-        let t = self.trail(ls, le);
+        let padded = |g: &G| g.nl && g.pad_before + g.pad_after > 0.0;
+        let t = if b.forced && self.g.get(le).is_some_and(padded) {
+            le + 1
+        } else {
+            self.trail(ls, le)
+        };
         let skip = b.skip.filter(|&k| k < t);
         let (mut adv, mut trims) = self.shape_range(ls, t);
         for k in skip.into_iter().chain(b.collapsed.iter().copied()) {
@@ -1492,7 +1497,7 @@ impl<'a> Para<'a> {
             .filter(|&k| {
                 let g = &self.g[k];
                 let drawn = !g.atom || self.styles[g.span].holds_text();
-                drawn && !g.space && !g.tab && !g.cr
+                drawn && !g.space && !g.tab && !g.nl && !g.cr
             })
             .collect();
         let ink_width = match (ink.first(), ink.last()) {

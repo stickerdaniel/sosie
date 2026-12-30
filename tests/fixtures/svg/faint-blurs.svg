@@ -12,5 +12,5 @@
   <path fill="#010101" fill-opacity=".8" d="M180 20h40v40h-40z" filter="url(#s)"/>
   <path fill="#0969da" d="M20 100h40v40H20z" filter="url(#s)"/>
   <g transform="rotate(30 120 120)"><path fill="#010101" fill-opacity=".8" d="M100 100h40v40h-40z" filter="url(#f)"/></g>
-  <circle cx="200" cy="120" r="30" fill="#fff"/>
+  <circle cx="14" cy="4" r="16" fill="#fff" transform="translate(186 115) scale(1 1.1547005)"/>
 </svg>

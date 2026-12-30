@@ -865,7 +865,13 @@ impl<'a> Renderer<'a> {
             let edge = region.and_then(layer::enclosing).or(edge);
             let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
             layer.within_edge(edge, inside.rounded());
+            let sides = match frame.filter(|_| mask_ref.is_some()) {
+                Some(frame) => layer.soft_sides(frame, inside.rounded(), self.budget)?,
+                None => None,
+            };
+            layer.end_at(sides.as_ref());
             self.content(item, inside, &mut layer, None)?;
+            layer.end_at(None);
             let at = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
                 None => at,
@@ -874,9 +880,10 @@ impl<'a> Renderer<'a> {
                 let alpha = self.mask(m, region, space.settled(), bbox, &shown)?;
                 layer.multiply(&alpha, &at);
                 self.budget.free(alpha);
-                if let Some(frame) = frame {
-                    layer.fade(frame, inside.rounded(), self.budget)?;
-                }
+            }
+            if let Some(sides) = sides {
+                layer.fade(&sides);
+                self.budget.free(sides);
             }
             if let Some(clip) = clip {
                 layer.multiply(clip, &at);

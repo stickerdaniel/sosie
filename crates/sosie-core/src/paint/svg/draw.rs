@@ -1062,13 +1062,23 @@ impl<'a> Renderer<'a> {
                 let laid = self.layout(id, style, self.zoom(style))?;
                 laid.bbox.map(Bounds::from)
             }
-            "image" | "foreignObject" => (|| {
+            "rect" | "image" | "foreignObject" => (|| {
                 let size = (
                     self.len(id, "width", 0, style.size)?,
                     self.len(id, "height", 1, style.size)?,
                 );
                 let at = self.corner(id, style.size);
-                Some(Bounds { at, size }).filter(|b| b.rect().is_some())
+                let shown = tag != "rect" || size.0 > 0.0 && size.1 > 0.0;
+                Some(Bounds { at, size }).filter(|b| shown && b.rect().is_some())
+            })(),
+            "circle" | "ellipse" => (|| {
+                let (rx, ry) = self.radii(id, tag, style)?;
+                (rx > 0.0 && ry > 0.0).then_some(())?;
+                let center = |name, axis| self.len(id, name, axis, style.size).unwrap_or(0.0);
+                Some(Bounds {
+                    at: (center("cx", 0) - rx, center("cy", 1) - ry),
+                    size: (rx * 2.0, ry * 2.0),
+                })
             })(),
             _ => self
                 .geometry(id, tag, style, false)

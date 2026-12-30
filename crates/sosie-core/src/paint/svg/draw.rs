@@ -1743,11 +1743,10 @@ impl<'a> Renderer<'a> {
         [("width", 0), ("height", 1)].map(|(name, axis)| {
             let side = self.len(id, name, axis, style.size);
             let styled = self.svg.declared(id, name);
-            let value = styled.or_else(|| self.attr(id, name));
-            if side.is_none() && styled.is_none() && value.is_some() {
+            if side.is_none() && styled.is_none() && self.attr(id, name).is_some() {
                 return Some(0.0);
             }
-            let computed = value.is_some_and(length::is_function);
+            let computed = styled.is_some_and(length::is_function);
             let side = side.map(|side| if computed { side.max(0.0) } else { side });
             side.filter(|side| *side >= 0.0)
         })

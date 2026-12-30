@@ -1031,6 +1031,9 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>@keyframes in{{to{{opacity:1}}}} rect{{opacity:0;animation:in calc(1s) forwards}}</style>{rect}"), vec!["svg[animation]"]),
         (r#"<rect width="9" height="9" style="transform:rotate3d(0,0,1,9deg)"/>"#.to_string(), vec!["svg[transform]"]),
         (r#"<rect width="9" height="9" style="transform:rotate(9deg);transform-box:stroke-box"/>"#.to_string(), vec!["svg[transform-box]"]),
+        (r#"<rect width="9" height="9" style="offset-path:circle(5px)"/>"#.to_string(), vec!["svg[offset-path]"]),
+        (r#"<rect width="9" height="9" style="offset-path:path('M0 0H9');offset-distance:1em"/>"#.to_string(), vec!["svg[offset-distance]"]),
+        (r#"<rect width="9" height="9" style="offset-distance:1em;offset-rotate:calc(9deg)"/>"#.to_string(), vec![]),
         (r##"<linearGradient id="g" style="transform:rotate(9deg)"><stop/></linearGradient><rect width="9" height="9" fill="url(#g)"/>"##.to_string(), vec!["svg[transform]"]),
         (r#"<path d="M0 9H20" stroke="red" pathLength="1" stroke-dasharray=".5"/>"#.to_string(), vec![]),
         (r#"<g transform="scale(2)" style="transform-origin: calc(50%) 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
@@ -2035,6 +2038,11 @@ fn a_number_with_nothing_after_its_point_is_no_number_as_in_chromium() {
         };
         assert!(draw(&dotted) == draw(&same), "{dotted}");
     }
+}
+
+#[test]
+fn a_shape_on_a_line_is_where_chromium_has_it() {
+    every_channel_is_within(2, "motion");
 }
 
 #[test]

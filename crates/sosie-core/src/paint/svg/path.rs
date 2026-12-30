@@ -144,6 +144,15 @@ impl<'a> Scanner<'a> {
 }
 
 pub(super) fn parse(d: &str) -> Option<Outline> {
+    read(d).map(|(outline, _)| outline)?.drawn()
+}
+
+pub(super) fn whole(d: &str) -> Option<Outline> {
+    let (outline, whole) = read(d)?;
+    outline.drawn().filter(|_| whole)
+}
+
+fn read(d: &str) -> Option<(Outline, bool)> {
     let mut sc = Scanner::of(d);
     let mut out = Outline::default();
     let (mut x, mut y) = (0.0f32, 0.0f32);
@@ -232,7 +241,7 @@ pub(super) fn parse(d: &str) -> Option<Outline> {
             Some(())
         })();
         if ok.is_none() {
-            break;
+            return Some((out, false));
         }
         if cmd.eq_ignore_ascii_case(&b'Z') {
             match sc.command() {
@@ -247,7 +256,8 @@ pub(super) fn parse(d: &str) -> Option<Outline> {
             Some(_) => {}
         }
     }
-    out.drawn()
+    let whole = sc.at == sc.s.len();
+    Some((out, whole))
 }
 
 pub(super) fn mix(from: &str, to: &str, blend: impl Fn(f32, f32) -> f32) -> Option<String> {

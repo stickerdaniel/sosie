@@ -10,6 +10,7 @@ mod foreign;
 mod hair;
 mod layer;
 mod moment;
+mod motion;
 mod noise;
 mod outline;
 mod path;
@@ -364,8 +365,10 @@ impl Svg {
                 style::property(prop).is_some_and(|k| slots[k as usize] != u32::MAX)
             };
             let moves = !STILL.contains(&tag);
-            if has(&slots, "transform") && !moves {
-                missing.insert("transform");
+            for (prop, drawn) in [("offset-path", moves && id != root), ("transform", moves)] {
+                if has(&slots, prop) && !drawn {
+                    missing.insert(prop);
+                }
             }
             let runs = has(&slots, "animation") || has(&slots, "animation-name");
             if runs && !keyframes.is_empty() {
@@ -398,7 +401,8 @@ impl Svg {
                     missing.insert("animation");
                 }
             }
-            let moved = has(&slots, "transform") || tree.attr(id, "transform").is_some();
+            let on_line = has(&slots, "offset-path");
+            let moved = on_line || has(&slots, "transform") || tree.attr(id, "transform").is_some();
             let mut own: Vec<(u8, u32)> =
                 (0u8..).zip(slots).filter(|&(_, i)| i != u32::MAX).collect();
             let sides = if id == root { &[] } else { style::sides(tag) };
@@ -406,6 +410,7 @@ impl Svg {
             let lost = lost.map(|&(k, _)| style::name(k));
             missing.extend(lost.filter(|&name| match name {
                 "background-color" => id == root,
+                "offset-anchor" | "offset-distance" | "offset-rotate" => on_line,
                 "transform-box" | "transform-origin" => moved,
                 _ if style::SIDES.contains(&name) => sides.contains(&name),
                 _ => true,

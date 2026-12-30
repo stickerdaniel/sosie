@@ -71,7 +71,6 @@ pub(super) const UNREAD: [Unread; 44] = [
         ..styled(Element, "mix-blend-mode")
     },
     styled(Element, "offset"),
-    styled(Element, "offset-path"),
     styled(Element, "outline"),
     styled(Element, "outline-style"),
     styled(Root, "padding"),

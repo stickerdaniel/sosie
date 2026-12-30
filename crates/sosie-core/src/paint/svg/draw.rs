@@ -4,7 +4,7 @@ use super::canvas::{
 };
 use super::color::{self, Color};
 use super::combine;
-use super::length::Scale;
+use super::length::{self, Scale};
 use super::outline::Outline;
 use super::picture::Place;
 use super::sight::Sight;
@@ -12,7 +12,7 @@ use super::style::{self, Overflow, Paint, Style};
 use super::text::{self, Letters};
 use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
-use super::{layer, motion, path, pen, transform, unread, Svg, MAX_IMAGE_DEPTH};
+use super::{layer, motion, path, pen, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::{FaceId, Fonts};
 use crate::github::html::NodeId;
@@ -2318,11 +2318,6 @@ impl<'a> Renderer<'a> {
         if !is_absolute(href) {
             return Ok(());
         }
-        let computed = |name| self.attr(id, name).is_some_and(unread::function);
-        if ["width", "height"].into_iter().any(computed) {
-            self.missing.insert("image");
-            return Ok(());
-        }
         let payload = self.payload(id);
         let (x, y) = self.corner(id, style.size);
         let sides = self.picture_sides(id, style);
@@ -2366,10 +2361,13 @@ impl<'a> Renderer<'a> {
     fn picture_sides(&self, id: NodeId, style: &Style) -> [Option<f32>; 2] {
         [("width", 0), ("height", 1)].map(|(name, axis)| {
             let side = self.len(id, name, axis, style.size);
-            let styled = self.svg.declared(id, name).is_some();
-            if side.is_none() && !styled && self.attr(id, name).is_some() {
+            let styled = self.svg.declared(id, name);
+            let value = styled.or_else(|| self.attr(id, name));
+            if side.is_none() && styled.is_none() && value.is_some() {
                 return Some(0.0);
             }
+            let computed = value.is_some_and(length::is_function);
+            let side = side.map(|side| if computed { side.max(0.0) } else { side });
             side.filter(|side| *side >= 0.0)
         })
     }
@@ -2380,7 +2378,7 @@ impl<'a> Renderer<'a> {
         }
         let media = self.limits.media();
         let ((nw, nh), in_ratio) = if super::is_svg(bytes) {
-            let own = Svg::measure(bytes, &media, &mut self.budget.work).ok()?;
+            let own = Svg::measure(self.fonts, bytes, &media, &mut self.budget.work).ok()?;
             (own.size_in(super::DEFAULT_SIZE), own.ratio.is_some())
         } else {
             let (w, h) = images::media_info(bytes, &media).ok()?.natural;

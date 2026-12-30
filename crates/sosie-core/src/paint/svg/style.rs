@@ -1,5 +1,6 @@
 use super::color::{self, Read};
 use super::font::{self, Font};
+use super::length::{self, Scale};
 use super::scheme::Scheme;
 use super::selector::Selector;
 use super::transform::{self, Length, Matrix, Unusable};
@@ -243,7 +244,8 @@ impl Style {
             let length = length(v, s.size, 0.0).filter(|_| !v.ends_with('%'));
             s.spacing = length.unwrap_or(if normal { 0.0 } else { s.spacing });
         }
-        if let Some(v) = value("stroke-width").and_then(|v| stroke_width(v, s.size)) {
+        let scale = Scale::of(s.size);
+        if let Some(v) = value("stroke-width").and_then(|v| stroke_width(v, &scale).ok()) {
             s.stroke_width = v;
         }
         if let Some(first) = value("paint-order").and_then(stroke_first) {
@@ -252,10 +254,10 @@ impl Style {
         if let Some(v) = value("stroke-miterlimit").and_then(number) {
             s.miter = v.max(1.0);
         }
-        if let Some(v) = value("stroke-dashoffset").and_then(|v| dash_offset(v, s.size)) {
+        if let Some(v) = value("stroke-dashoffset").and_then(|v| dash_offset(v, &scale).ok()) {
             s.dash_offset = v;
         }
-        if let Some(v) = value("stroke-dasharray").and_then(|v| dashes(v, s.size)) {
+        if let Some(v) = value("stroke-dasharray").and_then(|v| dashes(v, &scale).ok()) {
             s.dash = v.into();
         }
         s.cap = match value("stroke-linecap") {
@@ -353,8 +355,14 @@ impl Style {
             "larger" => return Some((self.size * 1.2, inherited)),
             _ => {}
         }
-        let size = length(&v, self.size, self.size).filter(|size| *size >= 0.0)?;
-        let relative = ["em", "ex", "%"].iter().any(|unit| v.ends_with(unit));
+        let size = length(&v, self.size, self.size)?;
+        let size = if length::is_function(&v) {
+            size.max(0.0)
+        } else {
+            size
+        };
+        (size >= 0.0).then_some(())?;
+        let relative = v.ends_with("em") || v.ends_with('%');
         Some((size, if relative { inherited } else { Basis::Absolute }))
     }
 }
@@ -371,7 +379,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 66] = [
+const PROPERTIES: [&str; 67] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -405,6 +413,7 @@ const PROPERTIES: [&str; 66] = [
     "font-weight",
     "height",
     "letter-spacing",
+    "line-height",
     "mask",
     "mask-type",
     "offset-anchor",
@@ -440,6 +449,13 @@ const PROPERTIES: [&str; 66] = [
     "y",
 ];
 
+const LENGTHS: [&str; 5] = [
+    "font-size",
+    "letter-spacing",
+    "stroke-dasharray",
+    "stroke-dashoffset",
+    "stroke-width",
+];
 pub(super) const SIDES: [&str; 9] = ["cx", "cy", "height", "r", "rx", "ry", "width", "x", "y"];
 
 pub(super) fn sides(tag: &str) -> &'static [&'static str] {
@@ -492,10 +508,15 @@ pub(super) fn name(slot: u8) -> &'static str {
     }
 }
 
+pub(super) fn presents(name: &str, value: &str) -> bool {
+    name != "letter-spacing" || !length::is_function(value)
+}
+
 pub(super) fn presentation(name: &str) -> Option<u8> {
     let sheet = ["animation", "offset", "transform"];
     let sheet = sheet.iter().any(|group| name.starts_with(group));
-    let sheet = sheet || SIDES.contains(&name) || name == "background-color";
+    let sheet = sheet || SIDES.contains(&name);
+    let sheet = sheet || matches!(name, "background-color" | "line-height");
     let read = PROPERTIES.contains(&name) && !sheet;
     property(name).filter(|_| read)
 }
@@ -503,10 +524,13 @@ pub(super) fn presentation(name: &str) -> Option<u8> {
 static LONGHANDS: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| {
     let slots = 0..SLOTS as u8;
     let parts = |short: &str| {
-        let part = |k: &u8| name(*k).strip_prefix(short);
-        let parts = slots
-            .clone()
-            .filter(|k| part(k).is_some_and(|rest| rest.starts_with('-')));
+        let part = |k: &u8| match name(*k) {
+            "line-height" => short == "font",
+            own => own
+                .strip_prefix(short)
+                .is_some_and(|rest| rest.starts_with('-')),
+        };
+        let parts = slots.clone().filter(part);
         parts.collect()
     };
     let own = slots.clone().map(|slot| match name(slot) {
@@ -712,71 +736,44 @@ pub(super) fn opacity(s: &str) -> Option<f32> {
 
 const THIN: Length = Length::new(1.0, false);
 
-fn stroke_width(s: &str, em: f32) -> Option<Length> {
+fn stroke_width(s: &str, scale: &Scale) -> Result<Length, Unusable> {
     match s {
-        "initial" => Some(THIN),
-        _ => size(s, em),
+        "initial" => Ok(THIN),
+        _ => length::read(s, scale)?.size(),
     }
 }
 
-fn dash_offset(s: &str, em: f32) -> Option<Length> {
+fn dash_offset(s: &str, scale: &Scale) -> Result<Length, Unusable> {
     match s {
-        "initial" => Some(Length::default()),
-        _ => measure(s, em),
+        "initial" => Ok(Length::default()),
+        _ => length::read(s, scale).map(|own| own.length),
     }
 }
 
-fn dashes(s: &str, em: f32) -> Option<Vec<Length>> {
+pub(super) fn dashes(s: &str, scale: &Scale) -> Result<Vec<Length>, Unusable> {
     let mut dashes = Vec::new();
     if s == "initial" || s.eq_ignore_ascii_case("none") {
-        return Some(dashes);
+        return Ok(dashes);
     }
     let mut rest = s.trim_start();
     loop {
-        let number = super::path::number_end(rest.as_bytes());
-        let unit = &rest[number..];
-        let end = match unit.starts_with('%') {
-            true => 1,
-            false => unit
-                .find(|c: char| !c.is_alphanumeric())
-                .unwrap_or(unit.len()),
-        };
-        let (dash, after) = rest.split_at(number + end);
-        dashes.push(size(dash, em)?);
+        let (dash, after) = rest.split_at(length::end(rest));
+        dashes.push(length::read(dash, scale)?.size()?);
         rest = after.trim_start();
         if rest.is_empty() {
-            return Some(dashes);
+            return Ok(dashes);
         }
         rest = rest.strip_prefix(',').unwrap_or(rest).trim_start();
     }
 }
 
-fn size(s: &str, em: f32) -> Option<Length> {
-    measure(s, em).filter(|v| v.of(1.0) >= 0.0)
-}
-
-fn measure(s: &str, em: f32) -> Option<Length> {
-    let value = length(s, em, 100.0)?;
-    Some(Length::new(value.into(), s.trim_end().ends_with('%')))
-}
-
 pub(super) fn length(s: &str, em: f32, percent_of: f32) -> Option<f32> {
-    let s = s.trim();
-    let split = super::path::number_end(s.as_bytes());
-    let v = number(&s[..split])?;
-    let unit = match s[split..].to_ascii_lowercase().as_str() {
-        "" | "px" => 1.0,
-        "%" => percent_of / 100.0,
-        "em" => em,
-        "ex" => em / 2.0,
-        "pt" => 4.0 / 3.0,
-        "pc" => 16.0,
-        "in" => 96.0,
-        "cm" => 96.0 / 2.54,
-        "mm" => 96.0 / 25.4,
-        _ => return None,
+    let scale = Scale {
+        side: length::is_function(s).then_some(percent_of.into()),
+        ..Scale::of(em)
     };
-    Some(v * unit)
+    let own = length::read(s, &scale).ok()?;
+    Some(own.length.of(percent_of)).filter(|v| v.is_finite())
 }
 
 pub(super) fn numbers(s: &str) -> Option<Vec<f32>> {
@@ -852,6 +849,14 @@ enum Support {
     Invalid,
 }
 
+fn usable<T>(read: Result<T, Unusable>) -> Support {
+    match read {
+        Ok(_) => Support::Drawn,
+        Err(Unusable::Invalid) => Support::Invalid,
+        Err(Unusable::Unsupported) => Support::Missing,
+    }
+}
+
 fn support(prop: &str, value: &str, origin: Origin) -> Support {
     if vars::has(value) {
         return if vars::valid(value) {
@@ -870,25 +875,16 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
         Some((_, fallback)) => fallback,
         None => value.as_str(),
     };
-    let usable = |unusable: Option<Unusable>| match unusable {
-        None => Support::Drawn,
-        Some(Unusable::Invalid) => Support::Invalid,
-        Some(Unusable::Unsupported) => Support::Missing,
-    };
     match prop {
         "offset-anchor" if value == "auto" => return Support::Drawn,
-        "offset-anchor" => return usable(motion::anchor(&value).err()),
-        "offset-distance" => return usable(transform::distance(&value).err()),
-        "offset-path" => return usable(motion::line(&value).err()),
-        "offset-rotate" => return usable(motion::turn(&value).err()),
-        "transform" => return usable(transform::css(&value).err()),
-        "transform-origin" => return usable(transform::origin(&value, false).err()),
+        "offset-anchor" => return usable(motion::anchor(&value, &Scale::ANY)),
+        "offset-distance" => return usable(transform::distance(&value, &Scale::ANY)),
+        "offset-path" => return usable(motion::line(&value)),
+        "offset-rotate" => return usable(motion::turn(&value)),
+        "transform" => return usable(transform::list(&value, &Scale::ANY)),
+        "transform-origin" => return usable(transform::place(&value, false, &Scale::ANY)),
         _ if SIDES.contains(&prop) => return side(prop, &value, origin),
-        "stroke-dasharray" => return lengths(dashes(&value, 1.0).is_some(), &value),
-        "stroke-dashoffset" => return lengths(dash_offset(&value, 1.0).is_some(), &value),
-        "stroke-width" => return lengths(stroke_width(&value, 1.0).is_some(), &value),
-        "font-size" => return lengths(font_size(&value, origin), &value),
-        "letter-spacing" => return lengths(spaced(&value, origin), &value),
+        _ if LENGTHS.contains(&prop) => return usable(measured(prop, &value, origin)),
         _ if prop.starts_with("animation") => {
             let valid = moment::valid(prop, &value);
             return if valid {
@@ -947,21 +943,12 @@ pub(super) fn overflow(value: &str) -> Option<Overflow> {
     }
 }
 
-fn font_size(value: &str, origin: Origin) -> bool {
-    let size = |v: f32| v >= 0.0 && measured(value, origin);
-    SIZE_KEYWORDS.iter().any(|k| k.0 == value)
-        || matches!(value, "initial" | "larger" | "math" | "smaller")
-        || length(value, 1.0, 1.0).is_some_and(size)
-}
-
-fn spaced(value: &str, origin: Origin) -> bool {
-    let space = |_| !value.ends_with('%') && measured(value, origin);
-    matches!(value, "initial" | "normal") || length(value, 1.0, 1.0).is_some_and(space)
-}
-
-fn measured(value: &str, origin: Origin) -> bool {
-    let end = super::path::number_end(value.as_bytes());
-    origin == Origin::Attribute || end < value.len() || number(value) == Some(0.0)
+fn has_unit(own: &length::Read, origin: Origin) -> Result<(), Unusable> {
+    let plain = origin == Origin::Attribute || own.length == Length::default();
+    match !own.is_number || plain && !own.is_function {
+        true => Ok(()),
+        false => Err(Unusable::Invalid),
+    }
 }
 
 pub(super) fn supports(name: &str, value: &str) -> Option<bool> {
@@ -1001,39 +988,59 @@ pub(super) fn supports(name: &str, value: &str) -> Option<bool> {
     }
 }
 
-fn lengths(known: bool, value: &str) -> Support {
-    let unread = unread::function(value) || items(value).any(unread::unit);
-    match known || value != "currentcolor" && KEYWORDS.contains(&value) {
-        true => Support::Drawn,
-        false if unread => Support::Missing,
-        false => Support::Invalid,
+fn measured(prop: &str, value: &str, origin: Origin) -> Result<(), Unusable> {
+    let word = match prop {
+        "font-size" => {
+            SIZE_KEYWORDS.iter().any(|k| k.0 == value)
+                || matches!(value, "initial" | "larger" | "math" | "smaller")
+        }
+        "letter-spacing" => matches!(value, "initial" | "normal"),
+        _ => false,
+    };
+    if word || value != "currentcolor" && KEYWORDS.contains(&value) {
+        return Ok(());
+    }
+    match prop {
+        "stroke-dasharray" => dashes(value, &Scale::ANY).map(drop),
+        "stroke-dashoffset" => dash_offset(value, &Scale::ANY).map(drop),
+        "stroke-width" => stroke_width(value, &Scale::ANY).map(drop),
+        "font-size" => {
+            let own = length::read(value, &Scale::SIDE)?;
+            own.size()?;
+            has_unit(&own, origin)
+        }
+        _ => {
+            let own = length::read(value, &Scale::ANY)?;
+            own.length.px().ok_or(Unusable::Invalid)?;
+            has_unit(&own, origin)
+        }
     }
 }
 
 fn side(prop: &str, value: &str, origin: Origin) -> Support {
     let size = matches!(prop, "height" | "width");
     let radius = matches!(prop, "rx" | "ry");
-    let keyword = match value {
-        "auto" => Some(size || radius),
-        "initial" | "revert" | "revert-layer" | "unset" => Some(true),
-        _ => None,
-    };
-    let unread = match value {
-        "inherit" => true,
-        "-webkit-fill-available" | "fit-content" | "max-content" | "min-content" | "stretch" => {
-            size
+    match value {
+        "auto" if size || radius => return Support::Drawn,
+        "initial" | "revert" | "revert-layer" | "unset" => return Support::Drawn,
+        "inherit" => return Support::Missing,
+        "-webkit-fill-available" | "fit-content" | "max-content" | "min-content" | "stretch"
+            if size =>
+        {
+            return Support::Missing;
         }
-        _ => unread::function(value) || unread::unit(value),
-    };
-    let positive = size || radius || prop == "r";
-    let valid = |v: f32| (v >= 0.0 || !positive) && (!size || measured(value, origin));
-    let known = length(value, 1.0, 100.0).is_some_and(valid);
-    match keyword {
-        Some(true) => Support::Drawn,
-        None if unread => Support::Missing,
-        None if known => Support::Drawn,
-        _ => Support::Invalid,
+        _ => {}
     }
+    let read = length::read(value, &Scale::SIDE).and_then(|own| {
+        if size || radius || prop == "r" {
+            own.size()?;
+        }
+        if size {
+            has_unit(&own, origin)?;
+        }
+        Ok(())
+    });
+    usable(read)
 }
 
 pub(super) fn missing_colors<'v>(

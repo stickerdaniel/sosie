@@ -1490,7 +1490,7 @@ impl<'a> Renderer<'a> {
             }
             self.budget.release(cov.len() as u64);
         }
-        let clip = Clip::hold(whole, alpha, self.budget)?;
+        let clip = Clip::hold(whole, alpha, self.budget)?.of_path();
         let frames = match lone {
             Some(line) if line.is_round() => None,
             _ => frames.into_iter().collect::<Option<Vec<_>>>(),

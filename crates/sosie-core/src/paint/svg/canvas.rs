@@ -147,10 +147,17 @@ impl<'a> Clip<'a> {
         let mut shared = Clip::hold(region, alpha, budget)?;
         shared.joined = other.joined;
         if self.soft() || other.soft() {
-            shared.soft = OnceCell::from(true);
+            shared = shared.of_path();
         }
         budget.free(self);
         Ok(shared)
+    }
+
+    pub fn of_path(mut self) -> Self {
+        if self.region.top != 0 {
+            self.soft = OnceCell::from(true);
+        }
+        self
     }
 
     fn run_in(&self, space: Transform) -> Option<&Run<'a>> {
@@ -448,7 +455,8 @@ impl Canvas {
     ) -> Result<Clip<'a>, ImageError> {
         let cover = self.coverage(path, FillRule::Winding, false, outer, budget)?;
         let (region, alpha) = cover.unwrap_or_default();
-        Clip::hold(region, alpha, budget)?.within(outer, budget)
+        let clip = Clip::hold(region, alpha, budget)?.of_path();
+        clip.within(outer, budget)
     }
 
     pub fn window<'a>(

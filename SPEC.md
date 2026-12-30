@@ -684,6 +684,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.
   The box of a `clipPath` is from its first to its last row and column with coverage, as in Skia's `SkAAClip::trimBounds`.
   An upright rectangle that is a clip, such as a lone `rect` in a `clipPath` or the box of an inner `svg`, has its sides at whole pixels when all four are within 1/8 device px of one, as in Skia's `SkRasterClip::op`, unless a clip around it has soft sides.
+  Any other path, and two shapes in one `clipPath`, are a clip with soft edges, also with all sides at whole pixels.
+  Only one with coverage 255 everywhere and its first row at the top of the image has hard edges, as in Skia's `SkAAClip::isRect`.
   Rectangles inside each other with no transform between them are one rectangle first, as in Blink's `CombineClip`.
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates.
   A lone round shape, a shape with a stroke and text have no such box.

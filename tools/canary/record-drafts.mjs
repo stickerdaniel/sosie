@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { redact } from "../oracle/media.mjs";
 
 const REPO = "stickerdaniel/sosie-canary";
-const SHA = "0c667324debf05eb68b7b7a1fa70945672319a57";
+const SHA = "ff0893bfbb93af37532fcbc63a73988141a1c457";
 const API = "https://api.github.com";
 const FOLDER = "files/draft/";
 const MATH = [

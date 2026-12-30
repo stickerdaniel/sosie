@@ -542,6 +542,7 @@ enum Ornament {
 struct CellPicture {
     id: NodeId,
     natural: Intrinsic,
+    em: f32,
     fill: bool,
 }
 
@@ -4841,7 +4842,7 @@ impl<'a> Engine<'a> {
             .or_else(|| tree.attr(img, "src"))
     }
 
-    fn image_size(&self, id: NodeId, avail: f32, natural: Intrinsic) -> (f32, f32) {
+    fn image_size(&self, id: NodeId, avail: f32, natural: Intrinsic, em: f32) -> (f32, f32) {
         let style = markup::declarations(self.tree.attr(id, "style").unwrap_or_default());
         let decl = |prop: &str| {
             style
@@ -4865,10 +4866,12 @@ impl<'a> Engine<'a> {
         let width = match self.dimension(id, "width") {
             Some(Length::Px(v)) => Some(floor64(v * self.scale)),
             Some(Length::Percent(v)) if avail.is_finite() => Some(floor64(avail * v / 100.0)),
+            Some(Length::Em(v)) => Some(floor64(v * em)),
             _ => None,
         };
         let height = match self.dimension(id, "height") {
             Some(Length::Px(v)) => Some(floor64(v * self.scale)),
+            Some(Length::Em(v)) => Some(floor64(v * em)),
             _ => None,
         };
         let mut w = match (width, height, natural.width, natural.height) {
@@ -5213,7 +5216,7 @@ impl<'a> Engine<'a> {
             let Some(&Ok(found @ Natural::Raster(_))) = self.headers.get(url) else {
                 continue;
             };
-            let size = self.image_size(cell.id, column, cell.natural);
+            let size = self.image_size(cell.id, column, cell.natural, cell.em);
             let finer = self.resolution(url, found, size);
             if let (Ok(finer), Ok(_)) = (finer, self.load(url, found, size)) {
                 picture.source = Some(Source::Raster(cell.id, finer.level));
@@ -5254,11 +5257,12 @@ impl<'a> Engine<'a> {
         let (w, h) = if emoji {
             (floor64(ctx.size), floor64(ctx.size))
         } else {
-            self.image_size(id, avail, natural)
+            self.image_size(id, avail, natural, ctx.size)
         };
         let cell = in_cell.then_some(CellPicture {
             id,
             natural,
+            em: ctx.size,
             fill: !w.is_finite(),
         });
         if cell.as_ref().is_some_and(|c| c.fill) {
@@ -5296,7 +5300,7 @@ impl<'a> Engine<'a> {
                 }
                 | CellPass::Measure { column }
                 | CellPass::Paint { column },
-            ) if cell.is_some() => self.image_size(id, column, natural),
+            ) if cell.is_some() => self.image_size(id, column, natural, ctx.size),
             _ => (w, h),
         };
         if matches!(ctx.cell, Some(CellPass::Validate { .. })) {
@@ -5417,7 +5421,7 @@ impl<'a> Engine<'a> {
             let share = width < UNBOUNDED && self.is_share(cell.id);
             if cell.fill || share || b.width > width {
                 let avail = if cell.fill { fill } else { width };
-                (b.width, b.height) = self.image_size(cell.id, avail, cell.natural);
+                (b.width, b.height) = self.image_size(cell.id, avail, cell.natural, cell.em);
                 inlines.to_mut()[picture.at] = Inline::Box(b);
             }
         }

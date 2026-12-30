@@ -345,6 +345,11 @@ fn the_tiles_of_a_pattern_are_those_of_chromium() {
 }
 
 #[test]
+fn skewed_patterns_are_those_of_chromium() {
+    every_channel_is_within(3, "skews");
+}
+
+#[test]
 fn a_pattern_has_the_same_tiles_before_its_first_one() {
     let fonts = Fonts::new();
     let draw = |side: &str, start: &str| {

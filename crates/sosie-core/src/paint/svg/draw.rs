@@ -1260,7 +1260,8 @@ impl<'a> Renderer<'a> {
         let space = ctm
             .pre_concat(moved.unwrap_or_default())
             .pre_concat(Transform::from_translate(x, y));
-        let (sx, sy) = space.get_scale();
+        let axis = |x: f32, y: f32| (x * x + y * y).sqrt();
+        let (sx, sy) = (axis(space.sx, space.ky), axis(space.kx, space.sy));
         let smaller = (MAX_TILE / (w * sx * h * sy)).sqrt().min(1.0);
         let device = |v: f32| (v * smaller).ceil().max(1.0);
         let (tw, th) = (device(w * sx), device(h * sy));

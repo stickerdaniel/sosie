@@ -880,12 +880,19 @@ impl Canvas {
             true => |d, s, c| over_in_tile(d, lanes(s), c),
             false => over_texel,
         };
+        let mut last = (([0; 4], [0; 4]), [0; 4]);
         for (y, from) in shown.rows().zip(own.rows()) {
             let above = layer.row(from, &own);
             for (d, s) in self.row_mut(y, &shown).iter_mut().zip(above) {
                 match shade {
                     _ if s[3] == 0 => {}
-                    Some(shade) => over_float(d, shade(*s), alpha),
+                    Some(shade) => {
+                        if last.0 != (*d, *s) {
+                            last = ((*d, *s), *d);
+                            over_float(&mut last.1, shade(*s), alpha);
+                        }
+                        *d = last.1;
+                    }
                     None => over(d, *s, alpha),
                 }
             }

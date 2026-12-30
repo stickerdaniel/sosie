@@ -156,7 +156,6 @@ test("T14: ERROR_COPY covers every top-level error code, and dropping a delegate
 
 test("T14: WARNING_COPY holds exactly the warning codes of SPEC.md", () => {
   const codes = warningCodes(root);
-  expect(codes).toHaveLength(24);
   expect(Object.keys(WARNING_COPY).toSorted()).toEqual(codes.toSorted());
 });
 

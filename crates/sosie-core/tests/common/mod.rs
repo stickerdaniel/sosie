@@ -11,6 +11,7 @@ use sosie_core::{
     TextLayout, TextStyle, WhiteSpace, WordBreak,
 };
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub const SANS: &str = r#""Mona Sans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji""#;
 pub const MONO: &str =
@@ -447,4 +448,24 @@ pub fn assert_png_no_larger_than_png_crate(set: &str, pixmaps: &[(String, Pixmap
     }
     println!("{set}: encode_png {ours} B, png Balanced {theirs} B");
     assert!(ours <= theirs, "{set}: {ours} B against {theirs} B");
+}
+
+pub fn svg_file(svg: &[u8]) -> Arc<[u8]> {
+    let text = String::from_utf8_lossy(svg);
+    let tag = text.split_once("<svg").map(|(before, rest)| {
+        let named = rest
+            .split('>')
+            .next()
+            .is_some_and(|tag| tag.contains("xmlns="));
+        (before, rest, named)
+    });
+    match tag {
+        Some((before, rest, false)) => Arc::from(
+            format!(
+                "{before}<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"{rest}"
+            )
+            .into_bytes(),
+        ),
+        _ => Arc::from(svg),
+    }
 }

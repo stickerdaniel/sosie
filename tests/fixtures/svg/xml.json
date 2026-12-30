@@ -1,0 +1,478 @@
+{
+ "broken": [
+  "<svg width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/SVG\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"https://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\">A & B</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><a href=\"https://x.org/?a=1&b=2\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></a></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\">A&nbsp;B</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=2 y=2 width=36 height=26 fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>junk",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg><p/>",
+  "junk<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "\n<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></G></svg>",
+  "<SVG xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></SVG>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></defs><use xlink:href=\"#a\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><inkscape:grid/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\">A<br>B</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><!-- a -- b --><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect hidden x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style>rect{fill:#cf222e} /* a < b */</style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style>@import url(\"https://x.org/?a=1&b=2\");rect{fill:#cf222e}</style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\">A\bB</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\">A < B</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><g><rect x=\"4\" y=\"4\" wid",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\" class=\"a<b\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\"y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<html><body><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg></body></html>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\">A&#0;B</text></svg>",
+  "<\u0000?\u0000x\u0000m\u0000l\u0000 \u0000v\u0000e\u0000r\u0000s\u0000i\u0000o\u0000n\u0000=\u0000\"\u00001\u0000.\u00000\u0000\"\u0000 \u0000e\u0000n\u0000c\u0000o\u0000d\u0000i\u0000n\u0000g\u0000=\u0000\"\u0000U\u0000T\u0000F\u0000-\u00001\u00006\u0000\"\u0000?\u0000>\u0000<\u0000s\u0000v\u0000g\u0000 \u0000x\u0000m\u0000l\u0000n\u0000s\u0000=\u0000\"\u0000h\u0000t\u0000t\u0000p\u0000:\u0000/\u0000/\u0000w\u0000w\u0000w\u0000.\u0000w\u00003\u0000.\u0000o\u0000r\u0000g\u0000/\u00002\u00000\u00000\u00000\u0000/\u0000s\u0000v\u0000g\u0000\"\u0000 \u0000w\u0000i\u0000d\u0000t\u0000h\u0000=\u0000\"\u00004\u00000\u0000\"\u0000 \u0000h\u0000e\u0000i\u0000g\u0000h\u0000t\u0000=\u0000\"\u00003\u00000\u0000\"\u0000>\u0000<\u0000r\u0000e\u0000c\u0000t\u0000 \u0000x\u0000=\u0000\"\u00002\u0000\"\u0000 \u0000y\u0000=\u0000\"\u00002\u0000\"\u0000 \u0000w\u0000i\u0000d\u0000t\u0000h\u0000=\u0000\"\u00003\u00006\u0000\"\u0000 \u0000h\u0000e\u0000i\u0000g\u0000h\u0000t\u0000=\u0000\"\u00002\u00006\u0000\"\u0000 \u0000f\u0000i\u0000l\u0000l\u0000=\u0000\"\u0000#\u00000\u00009\u00006\u00009\u0000d\u0000a\u0000\"\u0000/\u0000>\u0000<\u0000/\u0000s\u0000v\u0000g\u0000>\u0000",
+  "<?xml version=\"2.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml encoding=\"UTF-8\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?XML version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml version=\"1.0\" standalone=\"maybe\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml version=\"1.0\"?><?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml version=\"1.0\" standalone=\"yes\" encoding=\"UTF-8\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><?xml version=\"1.0\"?><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg><![CDATA[a]]>",
+  "<!doctype svg><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<!DOCTYPE svg [<!ENTITY m '<g>'>]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/>&m;</g></svg>",
+  "<!DOCTYPE svg [<!ENTITY a \"&b;\"><!ENTITY b \"&a;\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">&a;</text></svg>",
+  "<!DOCTYPE svg [<!ENTITY % p \"<!ENTITY a '#cf222e'>\"> %p;]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&a;\"/></svg>",
+  "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a&nbsp;b</text></svg>",
+  "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g id=\"&nbsp;\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:q=\"http://www.w3.org/1999/xlink\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g><g id=\"b\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><use xlink:href=\"#a\" q:href=\"#b\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g><g id=\"b\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><g xmlns:xlink=\"http://www.w3.org/1999/xlink\"/><use xlink:href=\"#a\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g a:b:c=\"1\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g :a=\"1\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><1a/><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g 1a=\"1\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a]]>b</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">&#x110000;</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">&#xD800;</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a&#8;b</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a&ltb</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a\fb</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a\ufffeb</text></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>\u0000",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><!-- a ---><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg><!-- a",
+  "<g xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g>",
+  "<html xmlns=\"http://www.w3.org/1999/xhtml\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg></html>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g a=\"1\"></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/ ></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\">< rect/><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "",
+  "  \n",
+  "hello",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><script>if (1 && 2) {}</script></svg>",
+  "<?xml version=\"1.0\" encoding=\"\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml version=\"1.0\" encoding=\"8859\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml version=\"1.0\" encoding=\"utf 8\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<?xml version=\"1.0\" foo=\"1\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g xmlns:q=\"\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g xmlns:xml=\"x\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g xmlns:q=\"http://www.w3.org/XML/1998/namespace\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g :fill=\"color\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><:g/><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g a:=\"1\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g:/><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g :=\"1\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g xmlns:=\"u\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<!DOCTYPE svg [<!ENTITY a \"<g :b='1'/>\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\">&a;<rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g v-bind:fill=\"color\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g @click=\"go\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g fill={color}><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g [fill]=\"color\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g on:click=\"go\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>"
+ ],
+ "drawn": [
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg:svg xmlns:svg=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><svg:rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg:svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY c \"#cf222e\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&c;\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>\n\n",
+   "#0969da"
+  ],
+  [
+   "\n  <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><Rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#ffffff"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\" viewbox=\"0 0 20 15\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style><![CDATA[rect{fill:#cf222e} a>b{}]]></style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style>g>rect{fill:#cf222e}</style><g><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\">A&#8203;B&#x41;</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">\u00e9</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.0\" encoding=\"foo\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.0\" encoding=\"UTF-16\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "\ufeff<?xml version=\"1.0\" encoding=\"UTF-8\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "\ufeff\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "\ufeff\ufeff<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version='1.0' standalone='no'?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.1\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.0\"?><?xml-stylesheet type=\"text/css\" href=\"a.css\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><?php echo 1 ?><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:s=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><s:rect x=\"4\" y=\"4\" width=\"12\" height=\"12\" fill=\"#cf222e\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:s=\"urn:x\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><s:rect x=\"4\" y=\"4\" width=\"12\" height=\"12\" fill=\"#cf222e\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:s=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" s:fill=\"#cf222e\"/></svg>",
+   "#000000"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:sodipodi=\"http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd\" xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\" xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:cc=\"http://creativecommons.org/ns#\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" sodipodi:docname=\"a.svg\" width=\"40\" height=\"30\"><sodipodi:namedview id=\"b\" pagecolor=\"#fff\"><inkscape:grid type=\"xygrid\"/></sodipodi:namedview><metadata><rdf:RDF><cc:Work rdf:about=\"\"><dc:format>image/svg+xml</dc:format></cc:Work></rdf:RDF></metadata><g inkscape:label=\"A\" inkscape:groupmode=\"layer\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><rect xmlns=\"\" x=\"4\" y=\"4\" width=\"12\" height=\"12\" fill=\"#cf222e\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><g xmlns=\"http://www.w3.org/1999/xhtml\"><rect x=\"4\" y=\"4\" width=\"12\" height=\"12\" fill=\"#cf222e\"/></g></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><foo><rect x=\"4\" y=\"4\" width=\"12\" height=\"12\" fill=\"#cf222e\"/></foo></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style><![CDATA[rect{fill:#cf222e} a<b{}]]></style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\"><![CDATA[a<b]]></text></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style><!-- rect{fill:#cf222e} --></style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style>rect{fill:#cf222e}<g/></style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE html><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg SYSTEM \"a.dtd\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" []><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" [<!ELEMENT svg ANY><!NOTATION n SYSTEM \"x\"><!-- c --><?pi x?>]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" [<!ENTITY ns_svg \"http://www.w3.org/2000/svg\"><!ENTITY ns_xlink \"http://www.w3.org/1999/xlink\"><!ENTITY ns_ai \"http://ns.adobe.com/AdobeIllustrator/10.0/\">]><svg version=\"1.1\" xmlns:x=\"http://ns.adobe.com/Extensibility/1.0/\" xmlns:i=\"&ns_ai;\" xmlns=\"&ns_svg;\" xmlns:xlink=\"&ns_xlink;\" width=\"40\" height=\"30\" xml:space=\"preserve\"><g i:extraneous=\"self\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY a \"#cf\"><!ENTITY b \"&a;222e\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&b;\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY m '<rect x=\"4\" y=\"4\" width=\"12\" height=\"12\" fill=\"#cf222e\"/>'>]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/>&m;</svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY a \"#cf222e\"><!ENTITY a \"#1a7f37\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&a;\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY a SYSTEM \"a.txt\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">&a;</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY a \"&#35;cf222e\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&a;\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY nbsp \"&#160;\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a&nbsp;b</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><lineargradient id=\"g\"><stop stop-color=\"#cf222e\"/></lineargradient><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"url(#g) #0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><clippath id=\"c\"><rect width=\"9\" height=\"9\"/></clippath><g clip-path=\"url(#c)\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><foreignobject width=\"40\" height=\"30\"><div xmlns=\"http://www.w3.org/1999/xhtml\">word</div></foreignobject></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><linearGradient id=\"g\" gradienttransform=\"translate(1)\"><stop stop-color=\"#cf222e\"/><stop offset=\"1\" stop-color=\"#1a7f37\"/></linearGradient><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"url(#g)\"/></svg>",
+   "#a43830"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect X=\"9\" x=\"2\" y=\"2\" width=\"36\" height=\"26\" FILL=\"#cf222e\"/></svg>",
+   "#000000"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g><g id=\"b\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><use xlink:href=\"#a\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink/\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g><g id=\"b\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><use xlink:href=\"#a\"/></svg>",
+   "#ffffff"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:q=\"http://www.w3.org/1999/xlink\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g><g id=\"b\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><use q:href=\"#a\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g><g id=\"b\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><use xlink:href=\"#a\" href=\"#b\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><defs><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g><g id=\"b\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><g xmlns:xlink=\"http://www.w3.org/1999/xlink\"><use xlink:href=\"#a\"/></g></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\" xml:space=\"preserve\">a  b</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xml=\"http://www.w3.org/XML/1998/namespace\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><\u00e9/><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a>b</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">&#x1F600;</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">&lt;&gt;&amp;&quot;&apos;</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><text x=\"3\" y=\"20\" font-size=\"9\" fill=\"#fff\">a\u007f\u0085b</text></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg><!-- a -->\n<?pi x?>",
+   "#0969da"
+  ],
+  [
+   "<!-- a -->\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg >",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x = \"2\" y= \"2\" width =\"36\" height=\"26\" fill='#0969da' /></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><path fill=\"#0969da\" d=\"M2 2\n\tH38\r\nV28H2z\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><script><![CDATA[if (1 && 2) {}]]></script></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"40\" height=\"30\"><image width=\"40\" height=\"30\" xlink:href=\"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIzMCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjM2IiBoZWlnaHQ9IjI2IiBmaWxsPSIjMDk2OWRhIi8+PC9zdmc+\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml\nversion=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml\tversion=\"1.0\"\tencoding=\"UTF-8\"\t?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<?xml version=\"1.10\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY a PUBLIC \"-//x\" \"a.txt\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><title>&a;</title><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY a \"x&#38;#38;y\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><title>&a;</title><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY lt \"&#38;#60;\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><title>a &lt; b</title><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" [<!ENTITY ns_svg \"http://www.w3.org/2000/svg\"><!ENTITY ns_xlink \"http://www.w3.org/1999/xlink\">]><svg xmlns=\"&ns_svg;\" xmlns:xlink=\"&ns_xlink;\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [<!-- it's \"x\" ]> --><!ENTITY c \"#cf222e\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&c;\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE svg [<!ENTITY c \"]>\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><title>&c;</title><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<!DOCTYPE svg [\n  <!ENTITY c \"#cf222e\">\n]\n>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&c;\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE svg [<?a it's?><!ENTITY c \"#cf222e\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&c;\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<!DOCTYPE svg [<!NOTATION n SYSTEM \"x\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\"\n y=\"2\"\twidth=\"36\" height=\"26\" fill=\"\n#cf222e\t\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"&#10;#cf222e\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style xmlns=\"http://www.w3.org/1999/xhtml\">rect{fill:#cf222e}</style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><s:style xmlns:s=\"urn:x\">rect{fill:#cf222e}</s:style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style>rect{<![CDATA[fill:#cf222e}]]></style><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#cf222e"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><defs><s:a xmlns:s=\"urn:x\" id=\"a\"/><g id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><use href=\"#a\"/></svg>",
+   "#ffffff"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><defs><g xml:id=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></g></defs><use href=\"#a\"/></svg>",
+   "#ffffff"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><style>.a{fill:#cf222e}</style><g xmlns:s=\"urn:x\" s:class=\"a\"><rect class=\"\" x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect xmlns:s=\"urn:x\" s:fill=\"#cf222e\" x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/><foreignObject width=\"40\" height=\"30\"><p xmlns=\"http://www.w3.org/1999/xhtml\">a<br/>b</p></foreignObject></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><s:g xmlns:s=\"urn:x\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></s:g></svg>",
+   "#ffffff"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><desc><p>a</p></desc><metadata><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#cf222e\"/></metadata><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></svg>",
+   "#0969da"
+  ],
+  [
+   "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><g v-if=\"a\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"26\" fill=\"#0969da\"/></g></svg>",
+   "#0969da"
+  ]
+ ]
+}

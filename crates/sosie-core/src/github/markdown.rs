@@ -1131,6 +1131,7 @@ const DOT_BORDER: f32 = 1.0;
 const KEY_BORDER: f32 = 1.0;
 const KEY_RADIUS: f32 = 6.0;
 const KEY_DEPTH: usize = 2;
+const LONGEST_FILE_NAME: usize = 64;
 
 const FILE_SIZE: f32 = 16.0;
 const FILE_QUOTE_BORDER: f32 = 4.0;
@@ -4857,7 +4858,19 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    fn header(&mut self, bytes: &[u8]) -> Result<Natural, Failed> {
+    fn file_name(&self, img: NodeId, url: &'a str) -> &'a str {
+        let own = self.tree.attr(img, "src") == Some(url);
+        let canonical = self.tree.attr(img, "data-canonical-src");
+        let named = canonical.filter(|_| own).unwrap_or(url);
+        let path = named.split(['?', '#']).next().unwrap_or(named);
+        let name = path.rsplit('/').next().unwrap_or(path);
+        match name.len() {
+            1..=LONGEST_FILE_NAME => name,
+            _ => "svg",
+        }
+    }
+
+    fn header(&mut self, id: NodeId, url: &'a str, bytes: &[u8]) -> Result<Natural, Failed> {
         if !is_svg(bytes) {
             return Ok(Natural::Raster(media_info(bytes, self.limits)?));
         }
@@ -4866,6 +4879,13 @@ impl<'a> Engine<'a> {
         let mut work = left;
         let natural = Svg::measure(bytes, &self.limits.media(), &mut work);
         self.spent.work += left - work;
+        if let Err(ImageError::Corrupt(reason)) = &natural {
+            let found = format!("{}: {reason}", self.file_name(id, url));
+            self.warnings.insert(Warning {
+                code: WarningCode::InvalidSvg,
+                element: found.replace(char::is_control, "\u{fffd}"),
+            });
+        }
         Ok(Natural::Vector(natural?))
     }
 
@@ -5062,7 +5082,7 @@ impl<'a> Engine<'a> {
         let header = match self.headers.get(url) {
             Some(&known) => known,
             None => {
-                let found = self.header(bytes);
+                let found = self.header(id, url, bytes);
                 self.headers.insert(url, found);
                 found
             }

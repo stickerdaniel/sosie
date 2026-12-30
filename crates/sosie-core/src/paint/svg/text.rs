@@ -1124,7 +1124,7 @@ mod tests {
     const LINE: &str = "d='M10 40H190'";
 
     fn laid(path: &str, attrs: &str, body: &str) -> Laid {
-        let svg = format!("<svg><path id='p' {path}/><text id='t' {attrs}>{body}</text></svg>");
+        let svg = format!("<svg xmlns='http://www.w3.org/2000/svg'><path id='p' {path}/><text id='t' {attrs}>{body}</text></svg>");
         let limits = Limits::default();
         let mut work = u64::MAX;
         let svg = Svg::parse(svg.as_bytes(), &limits, &mut work, MOMENT, &Rc::default()).unwrap();

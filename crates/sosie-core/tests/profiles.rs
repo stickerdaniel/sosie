@@ -239,7 +239,7 @@ fn the_profile_of_each_image_in_an_svg_counts() {
         let data = BASE64.encode(image);
         let shape = r##"<use href="#p"/>"##.repeat(uses);
         let svg = format!(
-            r#"<svg width="9" height="9"><image id="p" width="1" height="1" href="data:image/png;base64,{data}"/>{shape}</svg>"#
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><image id="p" width="1" height="1" href="data:image/png;base64,{data}"/>{shape}</svg>"#
         );
         drawn(svg.into_bytes()).is_some()
     };

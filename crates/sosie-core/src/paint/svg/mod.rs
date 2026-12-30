@@ -2,6 +2,7 @@ mod bounds;
 mod canvas;
 mod color;
 mod condition;
+mod cost;
 mod draw;
 mod filter;
 mod font;
@@ -26,6 +27,7 @@ mod transform;
 mod unread;
 mod vars;
 mod webfont;
+mod xml;
 
 pub(crate) use color::css as css_color;
 
@@ -35,7 +37,7 @@ use self::transform::Space;
 use super::curve::Figure;
 use super::images::{Bitmap, ImageError};
 use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
-use crate::github::html::{self, Node, NodeId, Tree};
+use crate::github::html::{Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
@@ -103,49 +105,7 @@ impl Intrinsic {
 }
 
 pub(crate) fn is_svg(bytes: &[u8]) -> bool {
-    svg_start(bytes).is_some()
-}
-
-fn svg_start(bytes: &[u8]) -> Option<&[u8]> {
-    let mut rest = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    loop {
-        rest = rest.trim_ascii_start();
-        let end = |close: &[u8]| {
-            rest.windows(close.len())
-                .position(|w| w == close)
-                .map(|i| i + close.len())
-        };
-        let skip = if rest.starts_with(b"<?") {
-            end(b"?>")
-        } else if rest.starts_with(b"<!--") {
-            end(b"-->")
-        } else if rest.starts_with(b"<!") {
-            end(b">")
-        } else {
-            return (rest.len() > 4
-                && rest[..4].eq_ignore_ascii_case(b"<svg")
-                && matches!(rest[4], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r'))
-            .then_some(rest);
-        };
-        rest = &rest[skip?..];
-    }
-}
-
-fn document(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<(Tree, NodeId), ImageError> {
-    limits.image_bytes(bytes.len())?;
-    let text = String::from_utf8_lossy(svg_start(bytes).ok_or(ImageError::Unsupported)?);
-    *work = work
-        .checked_sub(html::comparisons(&text))
-        .ok_or(LimitError::SvgWork)?;
-    let tree = html::build(&text, limits.max_nesting)?;
-    let root = tree
-        .children(Tree::ROOT)
-        .iter()
-        .copied()
-        .find(|&k| tree.name(k).is_some())
-        .filter(|&k| tree.name(k) == Some("svg"))
-        .ok_or(ImageError::Unsupported)?;
-    Ok((tree, root))
+    xml::is_svg(bytes)
 }
 
 const STILL: [&str; 3] = ["linearGradient", "pattern", "radialGradient"];
@@ -195,23 +155,8 @@ fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
 
 impl Svg {
     pub fn measure(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<Intrinsic, ImageError> {
-        limits.image_bytes(bytes.len())?;
-        let tag = svg_start(bytes).ok_or(ImageError::Unsupported)?;
-        let mut quote = None;
-        let end = tag
-            .iter()
-            .position(|&b| {
-                match quote {
-                    Some(q) if q == b => quote = None,
-                    None if matches!(b, b'\'' | b'"') => quote = Some(b),
-                    None if b == b'>' => return true,
-                    _ => {}
-                }
-                false
-            })
-            .ok_or(ImageError::Unsupported)?;
-        let (tree, root) = document(&tag[..=end], limits, work)?;
-        Ok(intrinsic(&tree, root))
+        let tag = xml::parse(bytes, limits, work, |document| Ok(xml::tag(document)))?;
+        Ok(intrinsic(&tag, Tree::ROOT))
     }
 
     pub fn parse(
@@ -221,7 +166,7 @@ impl Svg {
         now: f64,
         scheme: &Rc<Scheme>,
     ) -> Result<Svg, ImageError> {
-        let (mut tree, root) = document(bytes, limits, work)?;
+        let (mut tree, root) = xml::parse(bytes, limits, work, |found| xml::tree(found, limits))?;
         let mut ids = HashMap::new();
         let mut sheet = style::Sheet::default();
         let mut count = 0usize;
@@ -239,7 +184,7 @@ impl Svg {
             if let Some(key) = tree.attr(id, "id") {
                 ids.entry(key.to_string()).or_insert(id);
             }
-            if tree.name(id) == Some("style") {
+            if matches!(tree.name(id), Some("style" | "html:style")) {
                 let css: String = tree
                     .children(id)
                     .iter()

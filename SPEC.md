@@ -384,9 +384,12 @@ A GIF's profile has no effect in Chromium either.
 An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, with `g > rect` as two rules, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
 Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, the area of a turned image or an image in a pattern once more, its layer and blur work, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 1 for each number in the dash list of a shape, 128 units for each chord that measures a shape with dashes, 128 units for each part sosie tries for the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The search for the boxes of its layers has one eighth of both limits on top, and past that a layer has the box of the clip around it.
-The natural size lookup charges 16 units per input byte before parsing only the opening SVG tag.
-Each comparison of an attribute name with a name before it in its tag, counted before parsing, takes one more unit.
-The limits of a page body for elements, texts and comments and for copies of open tags hold for an SVG too.
+The natural size lookup reads the whole SVG and charges 16 units per input byte before it.
+A tag with n attributes takes n² units, and long names and long namespaces take more.
+An SVG has at most 262,144 elements, texts and comments and 1,024 `<!ENTITY>` declarations.
+Each reference to an entity counts as many input bytes as the longest entity has, and 256 times as many when an entity has a reference in it.
+It also takes one unit for each `<!ENTITY>`.
+Each tag and each attribute takes 4 units for each namespace prefix, and each `xmlns` attribute takes 512 more.
 The renderer checks the available bytes before allocating a layer, clip, mask, coverage bitmap, blur line buffer or embedded image payload.
 It draws hairline segments one at a time.
 Past a limit, the SVG draws as absent.
@@ -586,7 +589,16 @@ The result holds the display list, a report (width, height, warnings, clipped li
   On an issue page the last element of a `div` directly in the body has no bottom margin.
   On an image, `align="center"` is `absmiddle`, and `bottom` and `baseline` change nothing.
   `tests/fixtures/github/aligned-blocks.json` holds github.com's boxes and lines of 18 texts on the three kinds of page, which `aligned_blocks_sit_where_github_draws_them` and `aligned_lines_start_where_github_starts_them` check.
-- SVG images: sosie parses an SVG with html5ever as foreign content and rasterizes it at the drawn device size.
+- SVG images: sosie parses an SVG as XML with roxmltree and rasterizes it at the drawn device size.
+  As in Chromium 141, a file that is not well-formed is a broken image, such as one with `&nbsp;`, a bare `&`, an attribute without quotes, a missing end tag, a prefix without `xmlns:` or a root without `xmlns="http://www.w3.org/2000/svg"`.
+  It adds `invalid-svg` with the file name, the reason and mostly the line and the column, such as `logo.svg: unknown entity reference 'nbsp' at 2:11`.
+  The names of elements and attributes are case-sensitive, and an element or an attribute of another namespace has no effect.
+  The text is UTF-8, or UTF-16 after its byte order mark, and the `encoding` of the XML declaration has no effect.
+  An entity in another file is empty, as in Chromium.
+  In sosie a default value in an `<!ATTLIST>` has no effect, and an SVG with more than 128 elements inside each other is missing.
+  An entity with more than 10 entities inside each other or with more than 255 references is broken in sosie.
+  An entity with a bare `&` in it, or one with an element that stands in an attribute, is drawn in sosie and broken in Chromium.
+  `an_svg_is_broken_where_chromium_cannot_read_it` compares the 187 files in `tests/fixtures/svg/xml.json` with Chromium's verdict and with the color of one of its pixels.
   Its natural size follows Chromium 141: `width` and `height` in absolute units or em at 16 px, a missing side from the `viewBox` ratio, and the container width when only a `viewBox` is set.
   With `preserveAspectRatio="none"` and one side missing, it has no size of its own.
   Without a ratio, which also holds for a `viewBox` with `preserveAspectRatio="none"`, a missing side is 300 or 150 px, also when the `img` sets the other side, and `max-width` or `max-height` shrink one side only.
@@ -1404,6 +1416,7 @@ An `info` warning describes the request or its target.
 | `rtl-unsupported` | loss |
 | `glyph-missing` | loss |
 | `missing-media` | loss |
+| `invalid-svg` | loss |
 | `suggestion-unresolved` | loss |
 | `suggestion-word-marks-approximate` | loss |
 | `suggestion-highlight-approximate` | loss |

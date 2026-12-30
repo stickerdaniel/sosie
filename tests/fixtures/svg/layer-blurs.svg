@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80">
+  <defs>
+    <filter id="f0" x="-10" y="-10" width="60" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="f1" x="12" y="8" width="16" height="30" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="f2" x="11.3" y="8.6" width="17.2" height="15.8" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="f3" x="-10" y="-10" width="60" height="60" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="f4" x="-10" y="-10" width="60" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="a"/><feBlend in="SourceGraphic" result="b"/><feGaussianBlur in="b" stdDeviation="3 1"/></filter>
+    <filter id="f5" x="-10" y="-10" width="60" height="60" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood style="flood-opacity:0%" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="f6" x="-10" y="-10" width="60" height="60" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="2" color-interpolation-filters="sRGB"/></filter>
+    <filter id="f7"><feFlood flood-opacity="0" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="1.5"/></filter>
+    <mask id="m" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="40" height="40"><path d="M8 4h26L22 20h10L10 38l4-14H4z"/></mask>
+    <clipPath id="c"><path d="M4 4h20v30H4z"/></clipPath>
+  </defs>
+  <g transform="translate(0 0)"><g filter="url(#f0)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(40 0)"><g filter="url(#f1)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(80 0)"><g filter="url(#f2)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(120 0)"><g filter="url(#f3)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(160 0)"><g filter="url(#f4)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(200 0)"><g filter="url(#f5)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(0 40)"><g filter="url(#f6)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(40 40)"><g filter="url(#f7)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(80 40)"><g filter="url(#f0)" opacity=".5"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(120 40)"><g mask="url(#m)"><path d="M0 0h40v40H0z" fill="#ede6ff"/><g filter="url(#f0)"><ellipse cx="4.5" cy="14" rx="4.5" ry="14" transform="matrix(.0584 -.9983 -.9983 -.0584 34 25)" fill="#863bff"/></g></g></g>
+  <g transform="translate(160 40)"><g filter="url(#f0)" clip-path="url(#c)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+  <g transform="translate(200 40)"><g filter="url(#f2)" transform="translate(4.4 .3) scale(.9)"><path d="M6 6h22v8H6z" fill="#7e14ff"/><circle cx="20" cy="24" r="9" fill="#47bfff"/></g></g>
+</svg>

@@ -244,6 +244,11 @@ fn clips_in_shares_of_a_shape_move_like_those_of_chromium() {
 }
 
 #[test]
+fn layer_blurs_of_figma_are_those_of_chromium() {
+    every_channel_is_within(4, "layer-blurs");
+}
+
+#[test]
 fn groups_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(4, "groups");
 }
@@ -3036,7 +3041,7 @@ fn every_text_in_its_own_font_counts() {
 }
 
 #[test]
-fn only_the_two_known_filter_chains_draw_without_a_warning() {
+fn only_the_known_filter_chains_draw_without_a_warning() {
     let fonts = Fonts::new();
     let noise = r#"<feTurbulence type="fractalNoise" baseFrequency=".05" result="a"/>"#;
     let shift = r#"<feDisplacementMap in="SourceGraphic" in2="a" scale="5" xChannelSelector="R" yChannelSelector="G"/>"#;
@@ -3053,6 +3058,10 @@ fn only_the_two_known_filter_chains_draw_without_a_warning() {
     let shake = format!("{noise}{shift}");
     let glow = format!("{blur}{merge}");
     assert_eq!((elements(&shake), elements(&glow)), (vec![], vec![]));
+    let flood = r#"<feFlood flood-opacity="0" result="c"/>"#;
+    let blend = r#"<feBlend mode="normal" in="SourceGraphic" in2="c" result="d"/>"#;
+    let layer = format!("{flood}{blend}{blur}");
+    assert_eq!(elements(&layer), [""; 0]);
     let linear = glow.replace(
         "stdDeviation",
         "color-interpolation-filters=\"linearRGB\" stdDeviation",
@@ -3072,6 +3081,14 @@ fn only_the_two_known_filter_chains_draw_without_a_warning() {
             "stdDeviation",
             "color-interpolation-filters=\"sRGB\" stdDeviation",
         ),
+        layer.replace("\"0\"", "\".1\""),
+        layer.replace("flood-opacity=\"0\"", ""),
+        layer.replace("normal", "multiply"),
+        layer.replace("in=\"SourceGraphic\"", ""),
+        layer.replace("in2=\"c\"", "in2=\"SourceGraphic\""),
+        layer.replace("stdDeviation", "in=\"c\" stdDeviation"),
+        layer.replace("<feBlend", "<feBlend x=\"2\""),
+        format!("{layer}{flood}"),
         glow.replace("<feMergeNode in=\"a\"/>", ""),
         glow.replace("stdDeviation", "in=\"SourceAlpha\" stdDeviation"),
     ] {
@@ -3104,9 +3121,9 @@ fn a_blur_mixes_colors_in_the_space_of_chromium() {
     let fonts = Fonts::new();
     let linear = [213, 208, 201, 192, 183, 172, 159, 146, 132, 117, 101, 86];
     let srgb = [202, 192, 179, 165, 149, 132, 115, 98, 82, 68, 55, 45];
-    let draw = |before: &str, root: &str, filter: &str, part: &str| {
+    let draw = |before: &str, root: &str, filter: &str, steps: &str, part: &str| {
         let svg = format!(
-            r##"<svg width="200" height="100" {root}>{before}<g><filter id="f" {filter}><feGaussianBlur stdDeviation="5" {part}/></filter></g><rect width="200" height="100" fill="white"/><g filter="url(#f)"><rect x="20" y="20" width="80" height="50" fill="#e11d48"/><rect x="100" y="20" width="80" height="50" fill="#16a34a"/></g></svg>"##
+            r##"<svg width="200" height="100" {root}>{before}<g><filter id="f" {filter}>{steps}<feGaussianBlur stdDeviation="5" {part}/></filter></g><rect width="200" height="100" fill="white"/><g filter="url(#f)"><rect x="20" y="20" width="80" height="50" fill="#e11d48"/><rect x="100" y="20" width="80" height="50" fill="#16a34a"/></g></svg>"##
         );
         let (w, _, px) = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light).unwrap();
         let row: [u8; 12] = std::array::from_fn(|i| px[(45 * w as usize + 94 + i) * 4]);
@@ -3131,11 +3148,13 @@ fn a_blur_mixes_colors_in_the_space_of_chromium() {
         (rule, "", "", &*l, srgb),
     ] {
         assert_eq!(
-            draw(before, root, filter, part),
+            draw(before, root, filter, "", part),
             want,
             "{before} {root} {filter} {part}"
         );
     }
+    let steps = format!(r#"<feFlood flood-opacity="0" {s}/><feBlend in="SourceGraphic" {s}/>"#);
+    assert_eq!(draw("", "", "", &steps, ""), linear);
 }
 
 #[test]

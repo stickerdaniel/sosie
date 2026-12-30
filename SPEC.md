@@ -729,6 +729,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A σ over 532 counts as 532, and one below 0.798 has no effect.
   In a clip it also has the source up to 3 σ outside the box of that clip.
   It mixes colors in linear RGB, or in sRGB where `color-interpolation-filters` is `sRGB` or `auto`, and is then within 1 level of Chromium.
+  The layer blur of Figma has two primitives in front of its `feGaussianBlur`: a `feFlood` with a `flood-opacity` of 0 and a `feBlend` of the source over it.
+  It is the blur of the source inside the filter region, and `layer_blurs_of_figma_are_those_of_chromium` compares `layer-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.
   Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each letter after the first moves by its index times the length difference over the letter count minus 1, before the anchor applies.

@@ -325,7 +325,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 58] = [
+const PROPERTIES: [&str; 59] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -351,6 +351,7 @@ const PROPERTIES: [&str; 58] = [
     "fill-opacity",
     "fill-rule",
     "filter",
+    "flood-opacity",
     "font-family",
     "font-size",
     "font-style",

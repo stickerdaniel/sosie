@@ -58,12 +58,14 @@ impl Renderer<'_> {
             return Ok(None);
         };
         let svg = self.svg;
-        for &part in svg.tree.children(id) {
-            if svg.tree.name(part).is_some() {
-                filter.linear &= self.linear(part)?;
-            }
+        let children = svg.tree.children(id).iter().copied();
+        let parts: Vec<NodeId> = children.filter(|&k| svg.tree.name(k).is_some()).collect();
+        let blurs = matches!(filter.kind, Kind::Blur(..));
+        let first = if blurs { parts.len() - 1 } else { 0 };
+        for &part in &parts[first..] {
+            filter.linear &= self.linear(part)?;
         }
-        let known = filter.linear || matches!(filter.kind, Kind::Blur(..));
+        let known = filter.linear || blurs;
         Ok(known.then_some(filter))
     }
 
@@ -105,13 +107,19 @@ impl Renderer<'_> {
             let children = tree.children(id).iter().copied();
             children.filter(|&k| tree.name(k).is_some())
         };
-        let parts: Vec<NodeId> = elements(id).take(3).collect();
+        let parts: Vec<NodeId> = elements(id).take(4).collect();
         let names: Vec<&str> = parts.iter().filter_map(|&k| tree.name(k)).collect();
         let of_source =
             |k: NodeId, name: &str| matches!(self.attr(k, name), None | Some("SourceGraphic"));
-        let linked = |k: NodeId, name: &str| {
-            let result = self.attr(parts[0], "result");
+        let linked = |k: NodeId, name: &str, to: NodeId| {
+            let result = self.attr(to, "result");
             result.is_some() && self.attr(k, name) == result
+        };
+        let follows =
+            |k: NodeId, name: &str, to: NodeId| self.attr(k, name).is_none() || linked(k, name, to);
+        let clear = |k: NodeId| {
+            let opacity = self.svg.value(k, "flood-opacity");
+            opacity.and_then(style::opacity) == Some(0.0)
         };
         let plain = parts.iter().all(|&k| {
             let mut sub = ["x", "y", "width", "height"].iter();
@@ -122,6 +130,17 @@ impl Renderer<'_> {
                 let (x, y) = self.deviation(blur, space)?;
                 Some(Kind::Blur(x, y))
             }
+            (["feFlood", "feBlend", "feGaussianBlur"], &[flood, blend, blur])
+                if plain
+                    && clear(flood)
+                    && matches!(self.attr(blend, "mode"), None | Some("normal"))
+                    && self.attr(blend, "in") == Some("SourceGraphic")
+                    && follows(blend, "in2", flood)
+                    && follows(blur, "in", blend) =>
+            {
+                let (x, y) = self.deviation(blur, space)?;
+                Some(Kind::Blur(x, y))
+            }
             (["feGaussianBlur", "feMerge"], &[blur, merge]) if plain && of_source(blur, "in") => {
                 let nodes: Vec<NodeId> = elements(merge).take(3).collect();
                 let &[below, above] = &nodes[..] else {
@@ -129,10 +148,10 @@ impl Renderer<'_> {
                 };
                 let source = self.attr(above, "in") == Some("SourceGraphic");
                 let (x, y) = self.deviation(blur, space)?;
-                (linked(below, "in") && source).then_some(Kind::Glow(x, y))
+                (linked(below, "in", blur) && source).then_some(Kind::Glow(x, y))
             }
             (["feTurbulence", "feDisplacementMap"], &[noise, map])
-                if plain && of_source(map, "in") && linked(map, "in2") =>
+                if plain && of_source(map, "in") && linked(map, "in2", noise) =>
             {
                 self.shake(noise, map, space).map(Kind::Shake)
             }

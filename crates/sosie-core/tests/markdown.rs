@@ -3290,9 +3290,14 @@ fn sits_where_github_draws_it(file: &str) {
                 let github: Vec<String> = b.lines.iter().map(|l| normalize(&l.text)).collect();
                 assert_eq!(shown, github, "{at}");
                 for (l, m) in a.lines.iter().zip(&b.lines) {
+                    let (ours, theirs) = match m.text.starts_with('\u{a0}') {
+                        true => (l.x + l.width, m.x + m.w),
+                        false => (l.width, m.w),
+                    };
+                    let spaced = m.text.starts_with([' ', '\u{a0}']);
                     assert!(
-                        (l.width - m.w).abs() <= LINE_WIDTH
-                            && (m.text.starts_with(' ') || (l.x - m.x).abs() <= LINE_WIDTH),
+                        (ours - theirs).abs() <= LINE_WIDTH
+                            && (spaced || (l.x - m.x).abs() <= LINE_WIDTH),
                         "{at}: {:?} is {} px wide at {}, on GitHub {} at {}",
                         m.text,
                         l.width,

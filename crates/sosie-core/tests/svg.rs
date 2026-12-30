@@ -2258,6 +2258,10 @@ fn an_important_font_keeps_its_parts() {
             ".a{font:12px serif!important}.a{font-size:30px!important}",
             "30px serif",
         ),
+        (
+            "@keyframes k{from,to{font-size:12px}}.a{font:30px serif!important;animation:k 9s}",
+            "30px serif",
+        ),
     ] {
         assert!(draw(css) == draw(&format!(".a{{font:{same}}}")), "{css}");
     }

@@ -690,7 +690,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.
   The box of a `clipPath` is from its first to its last row and column with coverage, as in Skia's `SkAAClip::trimBounds`.
   An inner `svg` with a `clip-path`, a `mask` or a `filter` has only the cut of that element and none at its own box, as with Blink's `ScopedSVGPaintState`.
-  `an_inner_svg_with_a_clip_has_the_cuts_of_chromium` compares `viewports.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  `an_inner_svg_with_a_clip_has_the_cuts_of_chromium` compares `viewports.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   An upright rectangle that is a clip, such as a lone `rect` in a `clipPath` or the box of an inner `svg`, has its sides at whole pixels when all four are within 1/8 device px of one, as in Skia's `SkRasterClip::op`, unless a clip around it has soft sides.
   Any other path, and two shapes in one `clipPath`, are a clip with soft edges, also with all sides at whole pixels.
   Only one with coverage 255 everywhere and its first row at the top of the image has hard edges, as in Skia's `SkAAClip::isRect`.

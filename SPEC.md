@@ -698,7 +698,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The device size has the lengths of the two axes of the tile, which `skewed_patterns_are_those_of_chromium` checks for 9 tiles.
   A tile moved by whole device pixels repeats without bilinear sampling.
   A sample repeats by `x - floor(x × (1 / n)) × n` in `f32` as in Skia, so between two tiles of 41 px a sample is the last pixel of the tile before.
-  `the_tiles_of_a_pattern_are_those_of_chromium` keeps every channel of 8 patterns within 3 levels of Chromium.
+  A tile is an `RGBA_8888` image in Skia, so its colors and the layers in it round as in the raster pipeline, `(v + 255) >> 8`, and an opaque color mixes with the one below by its coverage.
+  `the_tiles_of_a_pattern_are_those_of_chromium` keeps every channel of 8 patterns within 1 level of Chromium.
   A raster `image` is the level of Chromium's `cc::MipMapUtil` that still covers its device size, with Skia's bilinear samples: weights in sixteenths, or in 1/65536 for a turned image.
   A scale within 1/32768 of 1 counts as 1, and such an image within 1/256 device px of whole pixels keeps its pixels.
   The level is that of the part `slice` leaves, and the edges of the image have the coverage of a `rect`.

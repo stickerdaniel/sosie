@@ -130,9 +130,7 @@ pub(super) const LENGTHS: [&str; 24] = [
     "stroke-dashoffset",
     "stroke-width",
 ];
-const FUNCTIONS: [&str; 7] = [
-    "abs(", "calc(", "clamp(", "env(", "max(", "min(", "var(",
-];
+const FUNCTIONS: [&str; 7] = ["abs(", "calc(", "clamp(", "env(", "max(", "min(", "var("];
 
 impl Unread {
     fn changes(&self, value: &str) -> bool {

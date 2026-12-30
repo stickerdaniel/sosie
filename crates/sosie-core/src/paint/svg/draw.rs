@@ -40,6 +40,8 @@ pub(super) const UNRENDERED: [&str; 15] = [
     "stop",
 ];
 
+const MOVED: [&str; 5] = ["a", "g", "svg", "switch", "use"];
+
 const EFFECTS: [(&str, &str); 3] = [
     ("clip-path", "clipPath"),
     ("mask", "mask"),
@@ -66,6 +68,8 @@ pub(super) struct Renderer<'a> {
     pub uses: Vec<NodeId>,
     pub viewport: (f32, f32),
     pub space: Transform,
+    home: Home,
+    homes: HashMap<NodeId, Home>,
     pub outlines: HashMap<text::Key, Option<Rc<Path>>>,
     pub inks: HashMap<(FaceId, u32), Option<[f32; 4]>>,
     pub masks: text::Masks,
@@ -74,9 +78,12 @@ pub(super) struct Renderer<'a> {
     styles: HashMap<NodeId, Rc<Style>>,
 }
 
+type Home = ((f32, f32), Transform);
+
 struct ClipPart {
     id: NodeId,
     style: Style,
+    own: Transform,
     at: Transform,
     users: Vec<(NodeId, Style, Transform)>,
 }
@@ -347,6 +354,8 @@ impl<'a> Renderer<'a> {
             uses: Vec::new(),
             viewport: super::DEFAULT_SIZE,
             space: Transform::identity(),
+            home: Default::default(),
+            homes: HashMap::new(),
             outlines: HashMap::new(),
             inks: HashMap::new(),
             masks: text::Masks::default(),
@@ -448,6 +457,7 @@ impl<'a> Renderer<'a> {
         }
         let inside = view_box(vb, par, size.0, size.1);
         self.space = inside.into();
+        self.home = (self.viewport, self.space);
         self.outer(base, size, inside, canvas, None)
     }
 
@@ -470,6 +480,7 @@ impl<'a> Renderer<'a> {
             let own = transform::matrix(&operations, area.size, origin);
             space = space.pre_concat(own).settled();
             self.space = Transform::from(own).pre_concat(self.space);
+            self.home.1 = self.space;
             let (w, h) = transform::whole(size);
             if let Some(frame) = Rect::from_xywh(0.0, 0.0, w, h) {
                 window = Some(canvas.joined_window(frame, space.rounded(), clip, self.budget)?);
@@ -1539,9 +1550,11 @@ impl<'a> Renderer<'a> {
         }
         let tiled = std::mem::replace(&mut self.tiled, true);
         let base = self.style_above(content)?;
-        for &k in svg.tree.children(content) {
-            self.node(k, &base, scale.pre_concat(inner).into(), &mut drawn, None)?;
-        }
+        self.at_home(content, |this| {
+            let inside = scale.pre_concat(inner).into();
+            let mut children = svg.tree.children(content).iter();
+            children.try_for_each(|&k| this.node(k, &base, inside, &mut drawn, None))
+        })?;
         self.tiled = tiled;
         self.viewport = saved;
         self.uses.pop();
@@ -1574,6 +1587,54 @@ impl<'a> Renderer<'a> {
         Ok(style.cascade(|p| svg.value(id, p)))
     }
 
+    fn at_home<T>(
+        &mut self,
+        id: NodeId,
+        draw: impl FnOnce(&mut Self) -> Result<T, ImageError>,
+    ) -> Result<T, ImageError> {
+        let (_, space) = self.home_of(id)?;
+        let user = std::mem::replace(&mut self.space, space);
+        let done = draw(self);
+        self.space = user;
+        done
+    }
+
+    fn home_of(&mut self, id: NodeId) -> Result<Home, ImageError> {
+        let svg = self.svg;
+        let above = |id| svg.tree.parent(id).filter(|id| *id != svg.root);
+        let mut home = self.home;
+        let mut path = Vec::new();
+        let mut next = above(id);
+        while let Some(parent) = next {
+            if let Some(known) = self.homes.get(&parent) {
+                home = *known;
+                break;
+            }
+            path.push(parent);
+            next = above(parent);
+        }
+        let user = (self.viewport, self.space);
+        (self.viewport, self.space) = home;
+        for id in path.into_iter().rev() {
+            self.budget.spend(svg.weight(id))?;
+            let tag = svg.tree.name(id).unwrap_or_default();
+            if MOVED.contains(&tag) {
+                let style = self.style_above(id)?;
+                let own = self.own_transform(id, &style)?.0;
+                self.space = self.space.pre_concat(own.into());
+                let window = (tag == "svg").then(|| self.window(id, &style));
+                if let Some((_, inside, viewport)) = window.transpose()?.flatten() {
+                    self.space = self.space.pre_concat(inside.into());
+                    self.viewport = viewport;
+                }
+            }
+            self.homes.insert(id, (self.viewport, self.space));
+        }
+        let home = (self.viewport, self.space);
+        (self.viewport, self.space) = user;
+        Ok(home)
+    }
+
     fn units_space(
         &self,
         id: NodeId,
@@ -1603,7 +1664,9 @@ impl<'a> Renderer<'a> {
         };
         self.enter()?;
         self.clips.push(clip);
-        let cut = self.clip_path(clip, id, ctm, bbox, canvas, outer)?;
+        let cut = self.at_home(clip, |this| {
+            this.clip_path(clip, id, ctm, bbox, canvas, outer)
+        })?;
         self.clips.pop();
         self.level -= 1;
         Ok(Some(cut))
@@ -1668,7 +1731,7 @@ impl<'a> Renderer<'a> {
             }
             let mut id = k;
             let mut style = base.cascade(|p| svg.value(k, p));
-            let mut at = space.pre_concat(self.own_transform(k, &style)?.0.into());
+            let mut inside: Transform = self.own_transform(k, &style)?.0.into();
             let mut users = Vec::new();
             if tag == "use" {
                 let target = self.href(k).filter(|id| shown(*id));
@@ -1677,23 +1740,25 @@ impl<'a> Renderer<'a> {
                 };
                 self.charge(target)?;
                 let (x, y) = self.corner(k, style.size);
-                at = at.pre_concat(Transform::from_translate(x, y));
+                inside = inside.pre_concat(Transform::from_translate(x, y));
                 let own = style.cascade(|p| svg.value(target, p));
                 if self.refer(k, "clip-path", "clipPath").is_some() {
-                    users.push((k, style, at));
+                    users.push((k, style, space.pre_concat(inside)));
                 }
-                at = at.pre_concat(self.own_transform(target, &own)?.0.into());
+                inside = inside.pre_concat(self.own_transform(target, &own)?.0.into());
                 (id, style) = (target, own);
             }
             if !style.visible {
                 continue;
             }
+            let at = space.pre_concat(inside);
             if self.refer(id, "clip-path", "clipPath").is_some() {
                 users.push((id, style.clone(), at));
             }
             parts.push(ClipPart {
                 id,
                 style,
+                own: inside,
                 at,
                 users,
             });
@@ -1874,9 +1939,12 @@ impl<'a> Renderer<'a> {
             let cuts: Vec<&Clip> = own.iter().chain(around).collect();
             if tag == "text" {
                 let at = ctm.pre_concat(part.at);
+                let home = self.space;
+                self.space = home.pre_concat(part.own);
                 for letter in self.covers(part.id, &part.style, at, canvas)? {
                     shapes.extend(self.cut(letter, &cuts)?);
                 }
+                self.space = home;
                 frames.push(None);
             } else if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
                 let line = line.transform(part.at);
@@ -1988,9 +2056,10 @@ impl<'a> Renderer<'a> {
         let svg = self.svg;
         let base = self.style_above(id)?;
         let inside = outer.within(&at).placed(units);
-        for &k in svg.tree.children(id) {
-            self.node(k, &base, inside, &mut layer, None)?;
-        }
+        self.at_home(id, |this| {
+            let mut children = svg.tree.children(id).iter();
+            children.try_for_each(|&k| this.node(k, &base, inside, &mut layer, None))
+        })?;
         layer.multiply(&window, &at);
         self.budget.free(window);
         let alpha = if svg.value(id, "mask-type") == Some("alpha") {

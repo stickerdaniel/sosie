@@ -1,6 +1,7 @@
 mod bounds;
 mod canvas;
 mod color;
+mod combine;
 mod condition;
 mod cost;
 mod draw;
@@ -51,6 +52,7 @@ pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
 pub(crate) const MAX_VISITS: u64 = 1 << 17;
 pub(crate) const LOOK_SHARE: u64 = 8;
+const JOIN_SHARE: u64 = 8;
 const MAX_IMAGE_DEPTH: usize = 2;
 const WIDEST_EMPTY: f32 = 8.0 * f32::EPSILON;
 const MAX_CASCADE: usize = 1 << 20;
@@ -604,6 +606,7 @@ fn bitmap(
         bytes: limits.max_decoded_bytes,
         nodes: MAX_VISITS,
         looks: (allowance / LOOK_SHARE, MAX_VISITS / LOOK_SHARE),
+        joins: allowance / JOIN_SHARE,
     };
     let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?.of_page();
     let whole = [0.0, 0.0, width as f32, height as f32];
@@ -614,7 +617,8 @@ fn bitmap(
         &mut canvas,
     );
     let looked = allowance / LOOK_SHARE - budget.looks.0;
-    *work = work.saturating_sub(allowance - budget.work + looked);
+    let joined = allowance / JOIN_SHARE - budget.joins;
+    *work = work.saturating_sub(allowance - budget.work + looked + joined);
     drawn?;
     Ok(Bitmap {
         width,

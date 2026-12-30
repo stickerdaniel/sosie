@@ -31,50 +31,12 @@ pub(super) fn shared(a: Rect, b: Rect) -> Option<Rect> {
     )
 }
 
-pub(super) type Shapes = Vec<(Figure, FillRule)>;
-
-fn joined(groups: Vec<Shapes>, budget: &mut Budget) -> Result<Vec<Shapes>, ImageError> {
-    let convex = |group: &Shapes| matches!(&group[..], [(path, _)] if path.is_convex());
-    if !groups.iter().all(convex) {
-        return Ok(groups);
-    }
-    let mut polygon = None;
-    let mut curved = Vec::new();
-    for group in groups {
-        let Some(corners) = group[0].0.corners() else {
-            curved.push(group);
-            continue;
-        };
-        polygon = Some(match polygon {
-            None => corners,
-            Some(all) => {
-                budget.spend(Vec::len(&all) as u64 * corners.len() as u64)?;
-                curve::cut(all, &corners)
-            }
-        });
-    }
-    if let Some(polygon) = polygon {
-        let inside = |group: &Shapes| {
-            let frame = rect_path(group[0].0.bounds()).corners();
-            frame.is_some_and(|frame| curve::cut(frame.clone(), &polygon) == frame)
-        };
-        if !curved.iter().any(inside) {
-            let path = curve::polygon(&polygon);
-            curved.push(
-                path.map(|path| (path, FillRule::Winding))
-                    .into_iter()
-                    .collect(),
-            );
-        }
-    }
-    Ok(curved)
-}
-
 pub(super) struct Budget {
     pub work: u64,
     pub bytes: u64,
     pub nodes: u64,
     pub looks: (u64, u64),
+    pub joins: u64,
 }
 
 impl Budget {
@@ -97,6 +59,12 @@ impl Budget {
             .checked_sub(pixels)
             .ok_or(ImageError::Limit(LimitError::SvgWork))?;
         Ok(())
+    }
+
+    pub fn join(&mut self, work: u64) -> Option<()> {
+        let left = self.joins.checked_sub(work);
+        self.joins = left.unwrap_or(0);
+        left.map(|_| ())
     }
 
     pub fn check_bytes(&self, bytes: u64) -> Result<(), ImageError> {
@@ -399,15 +367,6 @@ impl Region {
         )
     }
 
-    fn sheet(&self) -> walk::Area {
-        walk::Area {
-            left: self.left,
-            top: self.top,
-            w: self.w,
-            h: self.h,
-        }
-    }
-
     fn sides(&self) -> curve::Sides {
         let (right, bottom) = (self.left + i64::from(self.w), self.top + i64::from(self.h));
         [self.left, self.top, right, bottom].map(|v| v as f32)
@@ -565,7 +524,12 @@ impl Canvas {
         }
         budget.spend(r.area() + scan_cost(path, r.h))?;
         budget.check_bytes(r.area())?;
-        let area = r.sheet();
+        let area = walk::Area {
+            left: r.left,
+            top: r.top,
+            w: r.w,
+            h: r.h,
+        };
         let runs = !masked || self.soft_under(clip);
         let apart = apart && !runs;
         let (alpha, pairs) = walk::cover(path, rule, &area, within.sides(), runs, apart);
@@ -578,46 +542,20 @@ impl Canvas {
         outer: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Clip<'a>, ImageError> {
-        let cover = self.coverage(path, FillRule::Winding, false, outer, budget)?;
-        let (region, alpha) = cover.unwrap_or_default();
-        let clip = Clip::hold(region, alpha, budget)?.of_path();
-        clip.within(outer, budget)
+        self.path_clip(path, FillRule::Winding, outer, budget)?
+            .within(outer, budget)
     }
 
-    pub fn joined_clip<'a>(
+    pub fn path_clip<'a>(
         &self,
-        groups: Vec<Shapes>,
+        path: &Figure,
+        rule: FillRule,
         outer: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Clip<'a>, ImageError> {
-        let groups = joined(groups, budget)?;
-        if let [group] = &groups[..] {
-            if let [(path, _)] = &group[..] {
-                let cover = self.coverage(path, FillRule::Winding, false, outer, budget)?;
-                let (region, alpha) = cover.unwrap_or_default();
-                return Ok(Clip::hold(region, alpha, budget)?.of_path());
-            }
-        }
-        let within = outer.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
-        let reach = |group: &Shapes| {
-            let each = group.iter().map(|(path, _)| self.reach(path));
-            each.fold(Region::default(), |all, r| all.joined(&r))
-        };
-        let r = groups
-            .iter()
-            .fold(within, |r, group| r.shared(&reach(group)));
-        if r.area() == 0 {
-            return Clip::hold(Region::default(), Vec::new(), budget);
-        }
-        let mut bytes = r.area();
-        for (path, _) in groups.iter().flatten() {
-            budget.spend(scan_cost(path, r.h) + u64::from(r.h))?;
-            bytes += path.points().len() as u64 * walk::EDGE_BYTES;
-        }
-        budget.spend(r.area())?;
-        budget.check_bytes(bytes)?;
-        let area = r.sheet();
-        Ok(Clip::hold(r, walk::shared(&groups, &area, r.sides()), budget)?.of_path())
+        let cover = self.coverage(path, rule, false, outer, budget)?;
+        let (region, alpha) = cover.unwrap_or_default();
+        Ok(Clip::hold(region, alpha, budget)?.of_path())
     }
 
     pub fn window<'a>(

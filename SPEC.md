@@ -736,7 +736,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   An inner `svg` with a `clip-path`, a `mask` or a `filter` has only the cut of that element and none at its own box, as with Blink's `ScopedSVGPaintState`.
   `an_inner_svg_with_a_clip_has_the_cuts_of_chromium` compares `viewports.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   An upright rectangle that is a clip, such as a lone `rect` in a `clipPath` or the box of an inner `svg`, has its sides at whole pixels when all four are within 1/8 device px of one, as in Skia's `SkRasterClip::op`, unless a clip around it has soft sides.
-  Any other path, and two shapes in one `clipPath`, are a clip with soft edges, also with all sides at whole pixels.
+  Any other path is a clip with soft edges, also with all sides at whole pixels.
+  Up to 42 shapes in one `clipPath`, also together with the `clipPath` around it, are one outline with one coverage per pixel, as with Skia's `SkOpBuilder`.
+  The outline is an upright rectangle only when its first point is a corner, as in Skia's `SkPath::isRect`: two `rect` that touch side by side have soft edges, and two that touch one above the other have hard ones.
+  `shapes_of_a_clip_are_joined_as_in_chromium` compares `joined-shapes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   Only one with coverage 255 everywhere and its first row at the top of the image has hard edges, as in Skia's `SkAAClip::isRect`.
   Rectangles inside each other with no transform between them are one rectangle first, as in Blink's `CombineClip`.
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates, and a lone shape is cut at that box first.

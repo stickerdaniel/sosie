@@ -269,8 +269,19 @@ impl Outline {
         !kinds.iter().skip(1).any(|kind| *kind == Kind::Move) && convex(points)
     }
 
+    pub fn is_convex(&self) -> bool {
+        self.round || self.convex(&self.points)
+    }
+
+    pub fn is_clockwise(&self) -> bool {
+        let next = self.points.iter().cycle().skip(1);
+        let sides = self.points.iter().zip(next);
+        let area: f64 = sides.map(|(a, b)| wedge(*a, *b)).sum();
+        area > 0.0
+    }
+
     pub fn filled(&self, to: Transform) -> Option<Figure> {
-        self.placed(to, self.round || self.convex(&self.points))
+        self.placed(to, self.is_convex())
     }
 
     pub fn path(&self, to: Transform) -> Option<Figure> {
@@ -320,6 +331,10 @@ fn push(out: &mut PathBuilder, piece: Piece) {
         Piece::Cubic(a, b, p) => out.cubic_to(a.x, a.y, b.x, b.y, p.x, p.y),
         Piece::Close => out.close(),
     }
+}
+
+pub(super) fn wedge(a: Point, b: Point) -> f64 {
+    f64::from(a.x) * f64::from(b.y) - f64::from(a.y) * f64::from(b.x)
 }
 
 fn conic_ends([a, b, c]: [Point; 3], w: f32) -> impl Iterator<Item = f32> {
@@ -448,6 +463,54 @@ impl Curve {
                 (at, if along.is_zero() { d - a } else { along })
             }
         }
+    }
+
+    pub fn turned(self) -> Curve {
+        match self {
+            Curve::Line([a, b]) => Curve::Line([b, a]),
+            Curve::Quad([a, b, c]) => Curve::Quad([c, b, a]),
+            Curve::Conic([a, b, c], w) => Curve::Conic([c, b, a], w),
+            Curve::Cubic([a, b, c, d]) => Curve::Cubic([d, c, b, a]),
+        }
+    }
+
+    pub fn knot(&self) -> Option<f32> {
+        let t = match *self {
+            Curve::Line(_) => None,
+            Curve::Quad([a, b, c]) | Curve::Conic([a, b, c], _) => {
+                let (first, bend) = (b - a, a - b - b + c);
+                let sharp = first.dot(c - b) < 0.0;
+                sharp.then(|| -first.dot(bend) / bend.dot(bend))
+            }
+            Curve::Cubic([a, b, c, d]) => {
+                let inside = |a: f32, b: f32, c: f32| (a - b) * (c - b) <= 0.0;
+                let within = |p: Point| inside(a.x, p.x, d.x) && inside(a.y, p.y, d.y);
+                let (first, bend) = (b - a, c - b - (b - a));
+                let whole = d - a + times(b - c, 3.0);
+                let (p, q, r) = (wedge(bend, whole), wedge(first, whole), wedge(first, bend));
+                let (middle, gap) = (-q / (2.0 * p), (q * q - 4.0 * p * r) / (4.0 * p * p));
+                let ends = |half: f64| [middle - half, middle + half];
+                let holds = |t: &f64| (0.0..=1.0).contains(t);
+                let t = if within(b) && within(c) {
+                    None
+                } else if p == 0.0 {
+                    Some(-r / q)
+                } else if gap < 0.0 {
+                    let own = ends((-3.0 * gap).sqrt()).iter().all(holds);
+                    own.then_some(middle)
+                } else {
+                    let turns = ends(gap.sqrt());
+                    match turns.map(|t| holds(&t)) {
+                        [true, true] => Some(middle),
+                        [true, false] => Some(turns[0]),
+                        [false, true] => Some(turns[1]),
+                        [false, false] => None,
+                    }
+                };
+                t.map(|t| t as f32)
+            }
+        };
+        t.filter(|t| 0.0 < *t && *t < 1.0)
     }
 
     pub fn part(&self, from: f32, to: f32) -> Option<Piece> {

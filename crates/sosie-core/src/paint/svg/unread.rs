@@ -261,7 +261,7 @@ impl Sheet<'_> {
         let function = || !animated && function(value);
         let lost = length(name, value)
             .or_else(|| (!style::COLORS.contains(&name) && function()).then_some(name))
-            .filter(|name| !style::SIDES.contains(name));
+            .filter(|name| !style::SIDES.contains(name) && !name.starts_with("offset-"));
         let families = name == "font-family" && !self.faces.is_empty();
         let own = families && value.split(',').any(|f| self.faces.contains(&family(f)));
         Found {

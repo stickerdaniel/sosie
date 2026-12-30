@@ -1,6 +1,6 @@
 use super::outline::Outline;
 use super::path;
-use super::transform::{self, Unusable};
+use super::transform::{self, Origin, Unusable};
 
 const UNREAD: [&str; 16] = [
     "border-box",
@@ -42,16 +42,18 @@ pub(super) fn line(value: &str) -> Result<Option<Outline>, Unusable> {
 }
 
 fn quoted(inner: &str) -> Option<&str> {
-    let (rule, text) = inner.split_at(inner.find(['"', '\''])?);
-    let rule = rule.trim().to_ascii_lowercase();
-    let ruled = match rule.strip_suffix(',') {
-        Some(rule) => matches!(rule.trim_end(), "evenodd" | "nonzero"),
-        None => rule.is_empty(),
-    };
-    let text = text.trim_end();
-    let mark = text.chars().next()?;
+    let text = inner.trim();
+    let mark = text.chars().next().filter(|c| matches!(c, '"' | '\''))?;
     let data = text[1..].strip_suffix(mark)?;
-    (ruled && !data.contains(mark)).then_some(data)
+    (!data.is_empty() && !data.contains(mark)).then_some(data)
+}
+
+pub(super) fn anchor(value: &str) -> Result<Option<Origin>, Unusable> {
+    match value.split_ascii_whitespace().count() {
+        3 if !value.contains('(') => Err(Unusable::Invalid),
+        4 => Err(Unusable::Unsupported),
+        _ => transform::origin(value, false),
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -85,7 +87,8 @@ pub(super) fn turn(value: &str) -> Result<Turn, Unusable> {
         };
         let seen = match half {
             Some(half) => follows.replace(half),
-            None => degrees.replace(transform::angle(word)?),
+            None if word.ends_with(char::is_alphabetic) => degrees.replace(transform::angle(word)?),
+            None => return Err(Unusable::Invalid),
         };
         if seen.is_some() {
             return Err(Unusable::Invalid);

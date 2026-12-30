@@ -835,7 +835,7 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
     };
     match prop {
         "offset-anchor" if value == "auto" => return Support::Drawn,
-        "offset-anchor" => return usable(transform::origin(&value, false).err()),
+        "offset-anchor" => return usable(motion::anchor(&value).err()),
         "offset-distance" => return usable(transform::distance(&value).err()),
         "offset-path" => return usable(motion::line(&value).err()),
         "offset-rotate" => return usable(motion::turn(&value).err()),

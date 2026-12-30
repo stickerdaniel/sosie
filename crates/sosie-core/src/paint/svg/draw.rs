@@ -592,7 +592,7 @@ impl<'a> Renderer<'a> {
         let origin = transform::point(origin.unwrap_or_default(), area);
         if let Some((point, degrees)) = track {
             let anchor = svg.declared(id, "offset-anchor");
-            let anchor = anchor.and_then(|v| transform::origin(v, false).ok().flatten());
+            let anchor = anchor.and_then(|v| motion::anchor(v).ok().flatten());
             let anchor = anchor.map_or(origin, |anchor| transform::point(anchor, area));
             let by = |x: f32, y: f32| {
                 let [x, y] = [x, y].map(|v| Length::new(v.into(), false));

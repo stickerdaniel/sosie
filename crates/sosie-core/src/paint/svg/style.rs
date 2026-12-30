@@ -952,6 +952,39 @@ fn measured(value: &str, origin: Origin) -> bool {
     origin == Origin::Attribute || end < value.len() || number(value) == Some(0.0)
 }
 
+pub(super) fn supports(name: &str, value: &str) -> Option<bool> {
+    let (name, value) = (name.to_ascii_lowercase(), value.trim());
+    if name.starts_with("--") {
+        return Some(true);
+    }
+    if value.is_empty() {
+        return Some(false);
+    }
+    property(&name).filter(|slot| usize::from(*slot) < PROPERTIES.len())?;
+    let value = value.strip_suffix("!important").unwrap_or(value).trim();
+    let whole = ["inherit", "initial", "revert", "revert-layer", "unset"];
+    if whole.iter().any(|word| value.eq_ignore_ascii_case(word)) || vars::has(value) {
+        return Some(true);
+    }
+    let read = COLORS.contains(&name.as_str())
+        || SIDES.contains(&name.as_str())
+        || ["animation", "offset", "stroke-dash", "transform"]
+            .iter()
+            .any(|group| name.starts_with(group))
+        || name == "stroke-width";
+    match name.as_str() {
+        "fill-opacity" | "opacity" | "stop-opacity" | "stroke-opacity" => {
+            Some(opacity(value).is_some())
+        }
+        _ if read => match support(&name, value, Origin::Sheet) {
+            Support::Drawn => Some(true),
+            Support::Missing => None,
+            Support::Invalid => Some(false),
+        },
+        _ => None,
+    }
+}
+
 fn lengths(known: bool, value: &str) -> Support {
     let unread = unread::function(value) || items(value).any(unread::unit);
     match known || value != "currentcolor" && KEYWORDS.contains(&value) {

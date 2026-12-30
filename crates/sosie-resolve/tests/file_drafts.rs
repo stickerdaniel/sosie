@@ -15,7 +15,7 @@ const CARD: &str = "c99f7efe6f3babb7552a6772e514452b678d3f82d9f49230e0940802e928
 const DARK: &str = "2f3b2a07352d367f282dec854dace5d9ee7fc5c5aa8b87efe1148dbdb61df6ca";
 const LIGHT: &str = "0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f";
 const REMOTE_CARDS: [&str; 4] = [
-    "https://camo.githubusercontent.com/43116f9e4a4d0fc816f8b58d4e9bd82513e27214aa3eebc89446f194b8120289/68747470733a2f2f737469636b657264616e69656c2e676974",
+    "https://camo.githubusercontent.com/43116f9e4a4d0fc816f8b58d4e9bd82513e27214aa3eebc89446f194b8120289/68747470733a2f2f737469636b657264616e69656c2e6769746875622e696f2f736f7369652d63616e6172792f6d656469612f636172642e706e67",
     "https://raw.githubusercontent.com/stickerdaniel/sosie-canary/main/media/card.png",
     "https://github.com/stickerdaniel/sosie-canary/raw/main/media/card.png",
     "https://avatars.githubusercontent.com/u/63877413?v=4",

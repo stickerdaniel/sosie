@@ -2961,7 +2961,7 @@ fn a_very_long_name_of_an_element_is_left_out_of_its_warning() {
     let warning = |html: &str| {
         let opts = Options::new(324.0, Theme::Light);
         let out = render_markdown(&all_fonts(), html, &opts).unwrap();
-        out.warnings[0].element.clone()
+        out.report.warnings[0].element.clone()
     };
     let class = |length: usize| format!("<div class=\"{}\">A</div>", "x".repeat(length));
     let tag = |length: usize| format!("<{0}>A</{0}>", "x".repeat(length));

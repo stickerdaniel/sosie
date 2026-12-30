@@ -826,7 +826,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   An `image` draws only a `data:` URL, an SVG nested at most 2 deep or a raster format; sosie loads nothing from outside the SVG's bytes.
   A nested SVG fills the frame of its `image`: with a `viewBox` by its own `preserveAspectRatio`, without one stretched on each side that has a size and at its own scale on the others, or on both when a size is 0.
   Without a `viewBox`, a size in percent is that part of the frame, so the content of an SVG with `width="50%"` is twice as wide.
-  An `image` without a `width` or `height`, or with a negative one, has its natural size there: from the other side and its ratio, or without a ratio its own side or 300 × 150. A side with an invalid attribute is 0, and `auto` in CSS is a missing side.
+  An `image` without a `width` or `height`, or with a negative one, has its natural size there: from the other side and its ratio, or without a ratio its own side or 300 × 150.
+  A side with an invalid attribute is 0, and `auto` in CSS is a missing side.
   `an_image_without_a_side_has_the_size_of_chromium` compares `natural-images.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   `preserveAspectRatio="none"` on the `image` stretches its natural size.
   An outer SVG without a `viewBox` follows the same rule in the box of its `img`.

@@ -1346,16 +1346,15 @@ impl<'a> Renderer<'a> {
         outer: Option<&'c Clip<'c>>,
     ) -> Result<Clip<'c>, ImageError> {
         let nothing = Region::default();
-        let own = Transform::identity();
-        let Some(mut space) = self.units_space(id, "clipPathUnits", own, bbox) else {
+        let svg = self.svg;
+        let base = parent.cascade(|p| svg.value(id, p));
+        let own = self.own_transform(id, &base)?.0.into();
+        let Some(space) = self.units_space(id, "clipPathUnits", own, bbox) else {
             return Clip::hold(nothing, Vec::new(), self.budget);
         };
         let mut shapes: Vec<Cover> = Vec::new();
         let mut frames = Vec::new();
         let mut last = None;
-        let svg = self.svg;
-        let base = parent.cascade(|p| svg.value(id, p));
-        space = space.pre_concat(self.own_transform(id, &base)?.0.into());
         for &k in svg.tree.children(id) {
             let Some(tag) = svg.tree.name(k) else {
                 continue;

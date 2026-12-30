@@ -84,6 +84,13 @@ pub(super) struct Canvas {
     pub w: u32,
     pub h: u32,
     pub px: Vec<u8>,
+    edge: Option<Edge>,
+}
+
+#[derive(Clone, Copy)]
+struct Edge {
+    frame: Rect,
+    space: Transform,
 }
 
 struct Run<'a> {
@@ -96,6 +103,7 @@ pub(super) struct Clip<'a> {
     pub region: Region,
     pub alpha: Vec<u8>,
     soft: OnceCell<bool>,
+    joined: bool,
     run: Option<Run<'a>>,
 }
 
@@ -105,6 +113,7 @@ impl<'a> Clip<'a> {
             region,
             alpha,
             soft: OnceCell::new(),
+            joined: false,
             run: None,
         };
         let region = whole.ink();
@@ -116,6 +125,7 @@ impl<'a> Clip<'a> {
                 region,
                 alpha: rows.copied().collect(),
                 soft: OnceCell::new(),
+                joined: false,
                 run: None,
             }
         };
@@ -134,7 +144,11 @@ impl<'a> Clip<'a> {
             let rows = self.row(y, &region).iter().zip(other.row(y, &region));
             alpha.extend(rows.map(|(&a, &b)| ((u32::from(a) * u32::from(b) + 127) / 255) as u8));
         }
-        let shared = Clip::hold(region, alpha, budget)?;
+        let mut shared = Clip::hold(region, alpha, budget)?;
+        shared.joined = other.joined;
+        if self.soft() || other.soft() {
+            shared.soft = OnceCell::from(true);
+        }
         budget.free(self);
         Ok(shared)
     }
@@ -360,6 +374,17 @@ impl Region {
     }
 }
 
+fn placed(frame: Rect, space: Transform) -> Option<(Figure, Option<[f32; 4]>)> {
+    let path = rect_path(frame).transform(space)?;
+    let sides = whole_sides(&path, space);
+    Some((path, sides))
+}
+
+fn whole_sides(frame: &Figure, ctm: Transform) -> Option<[f32; 4]> {
+    let near = |v: &f32| (v + NEAR_WHOLE).rem_euclid(1.0) < NEAR_WHOLE * 2.0;
+    glyph::upright_rect(frame).filter(|sides| !ctm.has_skew() && sides.iter().all(near))
+}
+
 impl Canvas {
     pub fn reserve(w: u32, h: u32, budget: &mut Budget) -> Result<Canvas, ImageError> {
         let bytes = u64::from(w) * u64::from(h) * 4;
@@ -368,11 +393,22 @@ impl Canvas {
             w,
             h,
             px: vec![0; bytes as usize],
+            edge: None,
         })
     }
 
     pub fn bytes(&self) -> u64 {
         self.px.len() as u64
+    }
+
+    fn soft_under(&self, clip: Option<&Clip>) -> bool {
+        let own = |clip: &Clip| clip.soft() || (self.edge.is_some() && !clip.joined);
+        clip.map_or(self.edge.is_some(), own)
+    }
+
+    pub fn within_edge(&mut self, frame: Option<Rect>, space: Transform) {
+        let soft = |frame: &Rect| placed(*frame, space).is_some_and(|(_, sides)| sides.is_none());
+        self.edge = frame.filter(soft).map(|frame| Edge { frame, space });
     }
 
     pub fn coverage(
@@ -397,7 +433,7 @@ impl Canvas {
             w: r.w,
             h: r.h,
         };
-        let runs = !masked || clip.is_some_and(Clip::soft);
+        let runs = !masked || self.soft_under(clip);
         Ok(Some((
             r,
             walk::cover(path, rule, &area, within.sides(), runs),
@@ -422,17 +458,21 @@ impl Canvas {
         outer: Option<&'a Clip<'a>>,
         budget: &mut Budget,
     ) -> Result<Clip<'a>, ImageError> {
-        let Some(path) = rect_path(frame).transform(ctm) else {
+        let Some((path, sides)) = placed(frame, ctm) else {
             return Clip::hold(Region::default(), Vec::new(), budget);
         };
-        let near = |v: &f32| (v + NEAR_WHOLE).rem_euclid(1.0) < NEAR_WHOLE * 2.0;
-        let sides = glyph::upright_rect(&path).filter(|sides| {
-            let hard = !outer.is_some_and(Clip::soft);
-            hard && !ctm.has_skew() && sides.iter().all(near)
-        });
-        let Some(sides) = sides else {
-            return self.clip(&path, outer, budget);
-        };
+        match sides.filter(|_| !self.soft_under(outer)) {
+            Some(sides) => self.whole_window(sides, outer, budget),
+            None => self.clip(&path, outer, budget),
+        }
+    }
+
+    fn whole_window<'a>(
+        &self,
+        sides: [f32; 4],
+        outer: Option<&Clip>,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
         let [left, top, right, bottom] = sides.map(|v| (v + 0.5).floor() as i64);
         let region = Region::within(left, top, right, bottom).shared(&self.whole());
         budget.spend(region.area())?;
@@ -455,13 +495,46 @@ impl Canvas {
         let Some(frame) = frame else {
             return Clip::hold(Region::default(), Vec::new(), budget);
         };
-        let clip = self.window(frame, space, under, budget)?;
+        let edge = self
+            .edge
+            .filter(|edge| under.is_none() && edge.space == space);
+        let clip = match edge {
+            Some(edge) => self.edge_window(frame, edge, budget)?,
+            None => self.window(frame, space, under, budget)?,
+        };
         let run = Some(Run {
             frame,
             space,
             under,
         });
         Ok(Clip { run, ..clip })
+    }
+
+    fn edge_window<'a>(
+        &self,
+        frame: Rect,
+        edge: Edge,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
+        let both = shared(edge.frame, frame).and_then(|both| placed(both, edge.space));
+        let Some((own, (_, sides))) = placed(frame, edge.space).zip(both) else {
+            return Clip::hold(Region::default(), Vec::new(), budget);
+        };
+        let clip = match sides {
+            Some(_) => {
+                let sides = own.0.bounds();
+                let sides = [sides.left(), sides.top(), sides.right(), sides.bottom()];
+                self.whole_window(sides, None, budget)?
+            }
+            None => Clip {
+                soft: OnceCell::from(true),
+                ..self.clip(&own.0, None, budget)?
+            },
+        };
+        Ok(Clip {
+            joined: true,
+            ..clip
+        })
     }
 
     pub fn boxed<'a>(
@@ -541,7 +614,7 @@ impl Canvas {
         clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
-        let sides = glyph::upright_rect(path).filter(|_| !clip.is_some_and(Clip::soft));
+        let sides = glyph::upright_rect(path).filter(|_| !self.soft_under(clip));
         let Some(b) = sides.and_then(glyph::fat_rect) else {
             return self.coverage(path, rule, true, clip, budget);
         };
@@ -577,6 +650,7 @@ impl Canvas {
             w: (b.right().ceil() - left) as u32,
             h: (b.bottom().ceil() - top) as u32,
             px: Vec::new(),
+            edge: None,
         };
         let Some(path) = path.moved(-left, -top) else {
             return Ok(None);
@@ -772,6 +846,7 @@ impl Canvas {
             w: self.w,
             h: self.h,
             px: self.px.clone(),
+            edge: self.edge,
         })
     }
 

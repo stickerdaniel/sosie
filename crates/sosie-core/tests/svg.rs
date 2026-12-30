@@ -229,6 +229,11 @@ fn important_declarations_win_as_in_chromium() {
 }
 
 #[test]
+fn bars_in_a_layer_with_soft_edges_are_those_of_chromium() {
+    every_channel_is_within(2, "soft-layers");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }

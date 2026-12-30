@@ -483,6 +483,7 @@ impl<'a> Renderer<'a> {
         let saved = (self.viewport, self.space);
         self.space = self.space.pre_concat(own.into());
         let mut window = None;
+        let mut edge = None;
         if tag == "svg" && id != svg.root {
             let Some((frame, inside, viewport)) = self.window(id, &style) else {
                 self.level -= 1;
@@ -494,12 +495,14 @@ impl<'a> Renderer<'a> {
                 .and_then(|back| mapped(frame, back))
             {
                 window = Some(canvas.joined_window(frame, content.rounded(), clip, self.budget)?);
+                edge = Some(frame);
             }
             ctm = content;
             self.space = self.space.pre_concat(inside.into());
             self.viewport = viewport;
         }
-        self.effects(id, tag, &style, ctm, canvas, window.as_ref().or(clip))?;
+        let clip = window.as_ref().or(clip);
+        self.effects(id, tag, &style, ctm, canvas, clip, edge)?;
         if let Some(window) = window {
             self.budget.free(window);
         }
@@ -598,6 +601,7 @@ impl<'a> Renderer<'a> {
         space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
+        edge: Option<Rect>,
     ) -> Done {
         let svg = self.svg;
         let ctm = space.rounded();
@@ -688,6 +692,9 @@ impl<'a> Renderer<'a> {
             self.budget.spend(at.area())?;
             let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
             let inside = space.settled().within(&at);
+            let edge = region.and_then(layer::enclosing).or(edge);
+            let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
+            layer.within_edge(edge, inside.rounded());
             self.content(id, tag, style, inside, &mut layer, None)?;
             let at = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,

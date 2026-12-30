@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">
+  <defs>
+    <mask id="one" maskUnits="userSpaceOnUse" x="3" y="2" width="31" height="32"><path d="M0 0h40v40H0z" fill="#fff"/></mask>
+    <mask id="two" maskUnits="userSpaceOnUse" x="3" y="2" width="31" height="32"><path d="M0 0h40v40H0z" fill="#fff"/><path d="M0 9h40v7H0z" fill="#888"/></mask>
+    <mask id="near" maskUnits="userSpaceOnUse" x="3.3" y="2.4" width="30.2" height="31.1"><path d="M0 0h40v40H0z" fill="#fff"/></mask>
+    <mask id="share"><path d="M0 0h40v40H0z" fill="#fff"/></mask>
+    <mask id="bar" maskUnits="userSpaceOnUse" x="3" y="2" width="31" height="32"><path d="M8.4 7.3h20v18h-20z" fill="#fff"/></mask>
+    <clipPath id="whole"><path d="M4 3h29v20H4z"/></clipPath>
+    <clipPath id="part"><path d="M4.4 3.4h28v20h-28z"/></clipPath>
+    <clipPath id="inner"><rect x="4.6" y="3.7" width="28" height="20"/></clipPath>
+    <clipPath id="wide"><path d="M.6 .7h36v20h-36z"/></clipPath>
+    <g id="in"><path d="M5 5h7v22h-7z" fill="#0969da"/><rect x="15" y="5" width="7" height="22" fill="#1a7f37"/><path d="M25 5h7v22h-7z" fill="#cf222e"/></g>
+  </defs>
+  <g transform="translate(0 0)"><g transform="translate(.4 .3)" mask="url(#one)"><use href="#in"/></g></g>
+  <g transform="translate(40 0)"><g transform="translate(.4 .3)" mask="url(#two)"><use href="#in"/></g></g>
+  <g transform="translate(80 0)"><g mask="url(#near)"><use href="#in" transform="translate(.4 .3)"/></g></g>
+  <g transform="translate(120 0)"><svg x=".4" y=".3" width="36" height="36" mask="url(#one)"><use href="#in"/></svg></g>
+  <g transform="translate(160 0)"><svg x=".4" y=".3" width="29" height="18" opacity=".5"><use href="#in"/></svg></g>
+  <g transform="translate(200 0)"><svg width="29" height="18" opacity=".5"><use href="#in" transform="translate(.4 .3)"/></svg></g>
+  <g transform="translate(0 40)"><g opacity=".5"><svg x=".4" y=".3" width="29" height="18"><use href="#in"/></svg></g></g>
+  <g transform="translate(40 40)"><g transform="translate(.4 .3)"><path d="M5 5h7v22h-7z" fill="#0969da" mask="url(#one)"/><path d="M25 5h7v22h-7z" fill="#cf222e" mask="url(#share)"/></g></g>
+  <g transform="translate(80 40)"><g transform="translate(.4 .3)" mask="url(#one)"><g opacity=".5"><use href="#in"/></g></g></g>
+  <g transform="translate(120 40)"><g transform="translate(.4 .3)" opacity=".5"><g mask="url(#one)"><use href="#in"/></g></g></g>
+  <g transform="translate(160 40)"><g mask="url(#one)"><svg x=".4" y=".3" width="29" height="18"><use href="#in"/></svg></g></g>
+  <g transform="translate(200 40)"><g transform="translate(.4 .3) rotate(4 20 20)" mask="url(#one)"><use href="#in"/></g></g>
+  <g transform="translate(0 80)"><g transform="translate(.4 .3)" clip-path="url(#whole)" mask="url(#one)"><use href="#in"/></g></g>
+  <g transform="translate(40 80)"><g clip-path="url(#part)" mask="url(#bar)"><use href="#in" transform="translate(.4 .3)"/></g></g>
+  <g transform="translate(80 80)"><g transform="translate(.4 .3)" mask="url(#one)"><g clip-path="url(#inner)"><use href="#in"/></g></g></g>
+  <g transform="translate(120 80)"><g transform="translate(.4 .3)" mask="url(#one)"><svg x="4.6" y="3.7" width="28" height="20"><use href="#in" transform="translate(-2.6 -2.7)"/></svg></g></g>
+  <g transform="translate(160 80)"><g transform="translate(.4 .3)" mask="url(#one)"><g clip-path="url(#wide)"><use href="#in"/></g></g></g>
+  <g transform="translate(200 80)"><g transform="translate(.4 .3)" mask="url(#bar)"><use href="#in"/></g></g>
+</svg>

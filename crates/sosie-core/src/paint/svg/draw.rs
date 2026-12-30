@@ -1,3 +1,4 @@
+use super::bounds::Bounds;
 use super::canvas::{rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source};
 use super::color::{self, Color};
 use super::outline::Outline;
@@ -490,7 +491,7 @@ impl<'a> Renderer<'a> {
         &mut self,
         id: NodeId,
         style: &Style,
-    ) -> Result<(Matrix, Option<Option<Rect>>), ImageError> {
+    ) -> Result<(Matrix, Option<Option<Bounds>>), ImageError> {
         let svg = self.svg;
         if id == svg.root {
             return Ok(Default::default());
@@ -512,27 +513,22 @@ impl<'a> Renderer<'a> {
         let matrix = |size, origin| transform::matrix(&operations, size, origin);
         let filled = svg.declared(id, "transform-box") == Some("fill-box");
         let mut known = None;
-        let mut area = Rect::from_xywh(0.0, 0.0, self.viewport.0, self.viewport.1);
+        let mut area = Bounds {
+            at: (0.0, 0.0),
+            size: self.viewport,
+        };
         if filled && svg.tree.name(id) == Some("svg") {
             self.missing.insert("transform-box");
         } else if filled {
             let outer = self.space;
             self.space = outer.pre_concat(matrix((0.0, 0.0), (0.0, 0.0)).into());
-            let b = self.bbox(id, style)?;
+            let inner = self.bounds(id, style)?;
             self.space = outer;
-            known = Some(b);
-            let (x, y) = match svg.tree.name(id) {
-                Some("use") => self.corner(id, style.size),
-                _ => (0.0, 0.0),
-            };
-            area = b.and_then(|b| mapped(b, Transform::from_translate(-x, -y)));
+            known = Some(inner);
+            area = inner.unwrap_or_default();
         }
-        let area = area.or(Rect::from_xywh(0.0, 0.0, 0.0, 0.0));
-        let Some(area) = area else {
-            return Ok((matrix((0.0, 0.0), (0.0, 0.0)), known));
-        };
         let origin = transform::point(origin.unwrap_or_default(), area);
-        let own = matrix((area.width(), area.height()), origin);
+        let own = matrix(area.size, origin);
         Ok((own, known))
     }
 
@@ -991,7 +987,7 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn part(&mut self, id: NodeId, parent: &Style) -> Result<Option<Rect>, ImageError> {
+    fn part(&mut self, id: NodeId, parent: &Style) -> Result<Option<Bounds>, ImageError> {
         let svg = self.svg;
         let Some(tag) = svg.tree.name(id).filter(|t| !UNRENDERED.contains(t)) else {
             return Ok(None);
@@ -1009,17 +1005,30 @@ impl<'a> Renderer<'a> {
             };
             own = own.pre_concat(inside);
             self.viewport = viewport;
+        } else if tag == "use" {
+            let (x, y) = self.corner(id, style.size);
+            own = own.pre_concat(Matrix::translate(x, y));
         }
         self.space = self.space.pre_concat(own.into());
         let b = match known {
             Some(b) => b,
-            None => self.bbox(id, &style)?,
+            None => self.bounds(id, &style)?,
         };
         (self.viewport, self.space) = saved;
-        Ok(b.and_then(|b| mapped(b, own.into())))
+        Ok(b.and_then(|b| b.mapped(own)))
     }
 
     pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
+        let (x, y) = match self.svg.tree.name(id) {
+            Some("use") => self.corner(id, style.size),
+            _ => (0.0, 0.0),
+        };
+        let inner = self.bounds(id, style)?;
+        let moved = inner.and_then(|b| b.mapped(Matrix::translate(x, y)));
+        Ok(moved.and_then(|b| b.rect()))
+    }
+
+    fn bounds(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {
         let svg = self.svg;
         let Some(tag) = svg.tree.name(id) else {
             return Ok(None);
@@ -1027,9 +1036,12 @@ impl<'a> Renderer<'a> {
         self.enter()?;
         let b = match tag {
             "g" | "a" | "clipPath" | "svg" => {
-                let mut acc = None;
+                let mut acc: Option<Bounds> = None;
                 for &k in svg.tree.children(id) {
-                    acc = union(acc, self.part(k, style)?);
+                    acc = match (acc, self.part(k, style)?) {
+                        (Some(a), Some(b)) => Some(a.joined(b)),
+                        (a, b) => a.or(b),
+                    };
                 }
                 acc
             }
@@ -1039,26 +1051,39 @@ impl<'a> Renderer<'a> {
             },
             "use" => match self.used(id) {
                 Some(r) => {
-                    let (x, y) = self.corner(id, style.size);
                     self.uses.push(r);
                     let b = self.part(r, style)?;
                     self.uses.pop();
-                    b.and_then(|b| mapped(b, Transform::from_translate(x, y)))
+                    b
                 }
                 _ => None,
             },
-            "text" => self.layout(id, style, self.zoom(style))?.bbox,
-            "image" | "foreignObject" => (|| {
-                Rect::from_xywh(
-                    self.len(id, "x", 0, style.size).unwrap_or(0.0),
-                    self.len(id, "y", 1, style.size).unwrap_or(0.0),
+            "text" => {
+                let laid = self.layout(id, style, self.zoom(style))?;
+                laid.bbox.map(Bounds::from)
+            }
+            "rect" | "image" | "foreignObject" => (|| {
+                let size = (
                     self.len(id, "width", 0, style.size)?,
                     self.len(id, "height", 1, style.size)?,
-                )
+                );
+                let at = self.corner(id, style.size);
+                let shown = tag != "rect" || size.0 > 0.0 && size.1 > 0.0;
+                Some(Bounds { at, size }).filter(|b| shown && b.rect().is_some())
+            })(),
+            "circle" | "ellipse" => (|| {
+                let (rx, ry) = self.radii(id, tag, style)?;
+                (rx > 0.0 && ry > 0.0).then_some(())?;
+                let center = |name, axis| self.len(id, name, axis, style.size).unwrap_or(0.0);
+                Some(Bounds {
+                    at: (center("cx", 0) - rx, center("cy", 1) - ry),
+                    size: (rx * 2.0, ry * 2.0),
+                })
             })(),
             _ => self
                 .geometry(id, tag, style, false)
-                .and_then(|line| line.tight_box()),
+                .and_then(|line| line.tight_box())
+                .map(Bounds::from),
         };
         self.level -= 1;
         Ok(b)

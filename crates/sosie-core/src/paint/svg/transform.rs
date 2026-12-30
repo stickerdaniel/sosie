@@ -1,3 +1,4 @@
+use super::bounds::Bounds;
 use super::canvas::Region;
 use std::f64::consts::PI;
 use std::fmt::Write;
@@ -393,6 +394,10 @@ impl Matrix {
         Matrix([cos, sin, -sin, cos, 0.0, 0.0])
     }
 
+    pub fn only_moves(&self) -> bool {
+        self.0[..4] == [1.0, 0.0, 0.0, 1.0]
+    }
+
     pub fn around(self, (x, y): (f32, f32)) -> Matrix {
         let there = Matrix::translate(x, y);
         there.pre_concat(self).pre_concat(Matrix::translate(-x, -y))
@@ -543,7 +548,7 @@ pub(super) fn origin(value: &str, attribute: bool) -> Result<Origin, Unusable> {
     Ok(at)
 }
 
-pub(super) fn point(origin: Origin, area: Rect) -> (f32, f32) {
-    let (x, y) = resolved(origin, (area.width(), area.height()));
-    (area.x() + x, area.y() + y)
+pub(super) fn point(origin: Origin, area: Bounds) -> (f32, f32) {
+    let (x, y) = resolved(origin, area.size);
+    (area.at.0 + x, area.at.1 + y)
 }

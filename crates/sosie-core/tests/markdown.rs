@@ -2734,6 +2734,37 @@ fn an_emoji_is_drawn_in_the_same_rows_as_on_github() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+#[test]
+fn an_emoji_in_italic_text_leans_like_on_github() {
+    let fonts = all_fonts();
+    let g = r#"<g-emoji class="g-emoji" alias="tada">🎉</g-emoji>"#;
+    for (name, emoji) in [("italic", "🎉"), ("g-emoji", g)] {
+        let html = format!("<p><em>italic {emoji} party</em> and {emoji}</p>");
+        for (dpr, theme, shade) in [
+            (1.0, Theme::Light, "light"),
+            (1.0, Theme::Dark, "dark"),
+            (2.0, Theme::Light, "light"),
+            (2.0, Theme::Dark, "dark"),
+        ] {
+            let name = format!("{name}-{dpr}x-{shade}");
+            let path = root().join(format!("tests/fixtures/emoji/{name}.png"));
+            let (w, h, github) = decode_png(&std::fs::read(path).unwrap());
+            let opts = Options {
+                dpr,
+                ..Options::new(324.0, theme)
+            };
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            let pm = rasterize(&fonts, &out.list, dpr, &Limits::default()).unwrap();
+            assert_eq!((pm.width, pm.height), (w, h), "{name}");
+            let most = (pm.rgba.as_chunks::<4>().0.iter())
+                .zip(github.as_chunks::<4>().0)
+                .flat_map(|(a, b)| (0..3).map(|k| a[k].abs_diff(b[k])))
+                .max();
+            assert!(most <= Some(10), "{name}: {most:?} levels");
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct InlineBoxes {
     cases: Vec<InlineBoxCase>,

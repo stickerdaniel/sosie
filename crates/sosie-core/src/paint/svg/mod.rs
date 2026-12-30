@@ -19,6 +19,7 @@ mod pen;
 mod picture;
 mod scheme;
 mod selector;
+mod sight;
 mod sine;
 mod style;
 mod tangent;

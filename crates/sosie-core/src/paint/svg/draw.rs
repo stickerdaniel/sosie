@@ -4,6 +4,7 @@ use super::color::{self, Color};
 use super::combine;
 use super::outline::Outline;
 use super::picture::Place;
+use super::sight::Sight;
 use super::style::{self, Overflow, Paint, Style};
 use super::text::{self, Letters};
 use super::track::{self, Track};
@@ -17,7 +18,7 @@ use crate::paint::images;
 use crate::paint::{glyph, ImageError};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
-use tiny_skia::{FillRule, LineJoin, Path, Point, Rect, Stroke, Transform};
+use tiny_skia::{FillRule, LineCap, LineJoin, Path, Point, Rect, Stroke, Transform};
 
 const MAX_USE_DEPTH: usize = 8;
 const MAX_TILE: f32 = 4e6;
@@ -55,7 +56,7 @@ const SHAPES: [&str; 7] = [
 
 pub(super) type Done = Result<(), ImageError>;
 pub type Held = (Box<dyn Source>, u64);
-type Window = (Option<Rect>, Matrix, (f32, f32));
+type Window = (Option<[f32; 4]>, Matrix, (f32, f32));
 
 pub(super) struct Renderer<'a> {
     pub svg: &'a Svg,
@@ -69,6 +70,7 @@ pub(super) struct Renderer<'a> {
     pub uses: Vec<NodeId>,
     pub viewport: (f32, f32),
     pub space: Transform,
+    sight: Option<Sight>,
     home: Home,
     homes: HashMap<NodeId, Home>,
     pub outlines: HashMap<text::Key, Option<Rc<Path>>>,
@@ -78,6 +80,7 @@ pub(super) struct Renderer<'a> {
     masked: HashMap<NodeId, bool>,
     joined: HashMap<NodeId, JoinedClip>,
     styles: HashMap<NodeId, Rc<Style>>,
+    boxes: HashMap<NodeId, Option<Sight>>,
 }
 
 type Home = ((f32, f32), Transform);
@@ -196,6 +199,7 @@ impl Found {
 
 pub(super) struct Shape<'p> {
     line: &'p Outline,
+    tag: &'p str,
     framed: bool,
 }
 
@@ -373,6 +377,7 @@ impl<'a> Renderer<'a> {
             uses: Vec::new(),
             viewport: super::DEFAULT_SIZE,
             space: Transform::identity(),
+            sight: None,
             home: Default::default(),
             homes: HashMap::new(),
             outlines: HashMap::new(),
@@ -382,6 +387,7 @@ impl<'a> Renderer<'a> {
             masked: HashMap::new(),
             joined: HashMap::new(),
             styles: HashMap::new(),
+            boxes: HashMap::new(),
         }
     }
 
@@ -478,6 +484,7 @@ impl<'a> Renderer<'a> {
         let inside = view_box(vb, par, size.0, size.1);
         self.space = inside.into();
         self.home = (self.viewport, self.space);
+        self.sight = Some(Sight::new([0.0, 0.0, size.0, size.1]));
         self.outer(base, size, inside, canvas, None)
     }
 
@@ -501,6 +508,7 @@ impl<'a> Renderer<'a> {
             space = space.pre_concat(own).settled();
             self.space = Transform::from(own).pre_concat(self.space);
             self.home.1 = self.space;
+            self.sight = None;
             let (w, h) = transform::whole(size);
             if let Some(frame) = Rect::from_xywh(0.0, 0.0, w, h) {
                 window = Some(canvas.joined_window(frame, space.rounded(), clip, self.budget)?);
@@ -567,7 +575,7 @@ impl<'a> Renderer<'a> {
         let own = self.own_transform(id, &style)?.0;
         let own = own.pre_concat(self.offset(id, &style));
         let mut ctm = ctm.pre_concat(own);
-        let saved = (self.viewport, self.space);
+        let saved = (self.viewport, self.space, self.sight);
         self.space = self.space.pre_concat(own.into());
         let mut window = None;
         let mut edge = None;
@@ -581,8 +589,11 @@ impl<'a> Renderer<'a> {
                 .iter()
                 .any(|(prop, server)| self.refer(id, prop, server).is_some());
             let back = Transform::from(inside).invert().filter(|_| !replaced);
+            let cut = back
+                .and(frame)
+                .map(|frame| Sight::new(frame).inside(inside));
             let frame = back
-                .zip(frame)
+                .zip(frame.and_then(|[x, y, w, h]| Rect::from_xywh(x, y, w, h)))
                 .and_then(|(back, frame)| mapped(frame, back));
             if let Some(frame) = frame {
                 window = Some(canvas.joined_window(frame, content.rounded(), clip, self.budget)?);
@@ -591,6 +602,9 @@ impl<'a> Renderer<'a> {
             ctm = content;
             self.space = self.space.pre_concat(inside.into());
             self.viewport = viewport;
+            if let Some(cut) = cut {
+                self.narrow(cut);
+            }
         }
         let clip = window.as_ref().or(clip);
         let item = Item {
@@ -603,9 +617,70 @@ impl<'a> Renderer<'a> {
         if let Some(window) = window {
             self.budget.free(window);
         }
-        (self.viewport, self.space) = saved;
+        (self.viewport, self.space, self.sight) = saved;
         self.level -= 1;
         Ok(())
+    }
+
+    fn narrow(&mut self, cut: Sight) {
+        let cut = cut.mapped(self.space);
+        self.sight = self.sight.map(|sight| sight.shared(cut));
+    }
+
+    fn unseen(&self, area: Option<Sight>) -> bool {
+        let Some(sight) = self.sight else {
+            return false;
+        };
+        area.is_some_and(|area| area.whole().mapped(self.space).shared(sight).is_empty())
+    }
+
+    fn drawn_box(&self, line: &Outline, tag: &str, style: &Style) -> Option<Sight> {
+        let width = style.stroke_width.of(self.diagonal());
+        let area = Sight::from(line.tight_box()?);
+        if style.stroke == Paint::None || width <= 0.0 {
+            return Some(area);
+        }
+        let square = match style.cap {
+            LineCap::Square => std::f32::consts::SQRT_2,
+            _ => 1.0,
+        };
+        let share = match tag {
+            "rect" | "circle" | "ellipse" => 1.0,
+            _ if line.is_segment() => square,
+            _ if style.join != LineJoin::Miter => square,
+            _ if style.miter < square => square,
+            _ => style.miter.max(1.0),
+        };
+        Some(area.grown(width / 2.0 * share))
+    }
+
+    fn clip_box(&mut self, clip: NodeId, bbox: Option<Rect>) -> Result<Option<Sight>, ImageError> {
+        let base = self.style_above(clip)?;
+        let own = self.own_transform(clip, &base)?.0;
+        let Some(space) = self.units_space(clip, "clipPathUnits", own, bbox) else {
+            return Ok(None);
+        };
+        let area = match self.boxes.get(&clip) {
+            Some(area) => *area,
+            None => {
+                let mut area = Some(Sight::default());
+                for part in self.clip_parts(clip, &base, Transform::identity())? {
+                    let tag = self.svg.tree.name(part.id).unwrap_or_default();
+                    let line = self.geometry(part.id, tag, &part.style, true);
+                    let drawn = line.and_then(|line| self.drawn_box(&line, tag, &part.style));
+                    let drawn = drawn.map(|drawn| drawn.mapped(part.own));
+                    area = match (area, drawn) {
+                        (Some(area), Some(drawn)) if area.is_empty() => Some(drawn),
+                        (Some(area), Some(drawn)) => Some(area.joined(drawn)),
+                        (_, None) if tag == "text" => None,
+                        (area, _) => area,
+                    };
+                }
+                self.boxes.insert(clip, area);
+                area
+            }
+        };
+        Ok(area.map(|area| area.mapped(space)))
     }
 
     pub fn zoom(&self, text: &Style) -> f32 {
@@ -757,6 +832,7 @@ impl<'a> Renderer<'a> {
         let w = at("width", 0).unwrap_or(self.viewport.0);
         let h = at("height", 1).unwrap_or(self.viewport.1);
         let frame = Rect::from_xywh(x, y, w, h).filter(|_| w > 0.0 && h > 0.0);
+        let frame = frame.map(|_| [x, y, w, h]);
         let view = self.svg.view_box(id).unwrap_or([0.0, 0.0, w, h]);
         let corner = Matrix::translate(x, y);
         let inside = if frame.is_some() {
@@ -808,6 +884,12 @@ impl<'a> Renderer<'a> {
         };
         let own = self.clip(id, ctm, bbox, canvas, clip)?;
         let clip = own.as_ref().or(clip);
+        if let Some(clip) = clip_ref.filter(|_| own.is_some() && self.sight.is_some()) {
+            let area = self.at_home(clip, |this| this.clip_box(clip, bbox))?;
+            if let Some(area) = area {
+                self.narrow(area);
+            }
+        }
         let mut filter = match filter_ref {
             Some(f) => self.at_home(f, |this| this.filter(f, bbox, space, (1.0, 1.0)))?,
             None => None,
@@ -850,6 +932,8 @@ impl<'a> Renderer<'a> {
             }
             return Ok(());
         }
+        let lone = SHAPES.contains(&tag) || tag == "image";
+        self.sight = self.sight.filter(|_| lone && filter.is_none());
         let region = match mask_ref {
             Some(mask) => self.mask_region(mask, bbox, style.size)?,
             None => None,
@@ -995,6 +1079,7 @@ impl<'a> Renderer<'a> {
                 let (rx, ry) = self.radii(id, tag, style).unwrap_or_default();
                 let shape = Shape {
                     line: &line,
+                    tag,
                     framed: tag == "rect" && rx <= 0.0 && ry <= 0.0,
                 };
                 self.paint_path(shape, scaled.as_ref().unwrap_or(style), ctm, canvas, clip)
@@ -1040,6 +1125,9 @@ impl<'a> Renderer<'a> {
         };
         self.charge_paint(&style.fill)?;
         self.charge_paint(&style.stroke)?;
+        if self.sight.is_some() && self.unseen(self.drawn_box(shape.line, shape.tag, style)) {
+            return Ok(());
+        }
         if style.stroke_first {
             self.paint_line(&shape, style, bbox, ctm, canvas, clip)?;
         }
@@ -1629,10 +1717,10 @@ impl<'a> Renderer<'a> {
         draw: impl FnOnce(&mut Self) -> Result<T, ImageError>,
     ) -> Result<T, ImageError> {
         let home = self.home_of(id)?;
-        let user = (self.viewport, self.space);
-        (self.viewport, self.space) = home;
+        let user = (self.viewport, self.space, self.sight);
+        (self.viewport, self.space, self.sight) = (home.0, home.1, None);
         let done = draw(self);
-        (self.viewport, self.space) = user;
+        (self.viewport, self.space, self.sight) = user;
         done
     }
 
@@ -2213,6 +2301,10 @@ impl<'a> Renderer<'a> {
         let mut found = Found::Missing;
         if let Some((w, h)) = self.sized(sides, &bytes) {
             let frame = [x, y, w, h];
+            if self.unseen(Some(Sight::new(frame))) {
+                self.budget.release(capacity);
+                return Ok(());
+            }
             found = self.embedded(&bytes, frame, par, space, canvas, clip)?;
             if found == Found::Broken && !par.trim_start().starts_with("none") {
                 self.embedded(BROKEN_IMAGE, frame, par, space, canvas, clip)?;

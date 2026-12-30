@@ -3352,6 +3352,11 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
 }
 
 #[test]
+fn the_edges_of_a_blurred_shape_have_the_colors_of_chromium() {
+    every_channel_is_within(3, "dark-edges");
+}
+
+#[test]
 fn a_blur_of_zero_leaves_a_shape_as_it_is() {
     let fonts = Fonts::new();
     let draw = |attrs: &str| {

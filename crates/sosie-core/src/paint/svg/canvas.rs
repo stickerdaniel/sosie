@@ -785,6 +785,55 @@ impl Canvas {
         }
     }
 
+    pub fn with(&mut self, other: &Canvas, mix: impl Fn([u8; 4], [u8; 4]) -> [u8; 4]) {
+        let others = other.px.as_chunks::<4>().0;
+        for (pixel, other) in self.px.as_chunks_mut::<4>().0.iter_mut().zip(others) {
+            *pixel = mix(*pixel, *other);
+        }
+    }
+
+    pub fn shift(&mut self, x: f32, y: f32, budget: &mut Budget) -> Result<(), ImageError> {
+        let mut out = Canvas::reserve(self.w, self.h, budget)?;
+        let (left, top) = (x.floor(), y.floor());
+        let (across, down) = (x - left, y - top);
+        let whole = self.whole().moved(left as i64, top as i64);
+        if across == 0.0 && down == 0.0 {
+            out.composite(self, &whole, 255);
+        } else {
+            let shares = [
+                (0, 0, (1.0 - across) * (1.0 - down)),
+                (1, 0, across * (1.0 - down)),
+                (0, 1, (1.0 - across) * down),
+                (1, 1, across * down),
+            ];
+            let mut sums = vec![[0.0f32; 4]; self.w as usize];
+            for y in out.whole().rows() {
+                sums.fill([0.0; 4]);
+                for (dx, dy, share) in shares {
+                    let from = whole.moved(dx, dy);
+                    let shown = out.whole().shared(&from);
+                    if !shown.rows().contains(&y) {
+                        continue;
+                    }
+                    let own = shown.moved(-from.left, -from.top);
+                    let row = self.row(y - from.top, &own);
+                    for (sum, pixel) in sums[shown.left as usize..].iter_mut().zip(row) {
+                        for (sum, &v) in sum.iter_mut().zip(pixel) {
+                            *sum += share * f32::from(v);
+                        }
+                    }
+                }
+                let within = out.whole();
+                for (pixel, sum) in out.row_mut(y, &within).iter_mut().zip(&sums) {
+                    *pixel = sum.map(|v| v.round() as u8);
+                }
+            }
+        }
+        budget.release(self.bytes());
+        *self = out;
+        Ok(())
+    }
+
     pub fn displace(
         &mut self,
         [left, top]: [u32; 2],

@@ -99,11 +99,14 @@ fn through(cells: &Cells, curve: fn(f32) -> f32, [r, g, b, a]: [u8; 4]) -> [u8; 
 
 pub(super) fn linear(pixel: [u8; 4]) -> [u8; 4] {
     static CELLS: Cells = [const { AtomicU16::new(0) }; 1 << 16];
-    let curve = |v: f32| match v <= 0.040_45 {
+    through(&CELLS, to_linear, pixel)
+}
+
+pub(super) fn to_linear(v: f32) -> f32 {
+    match v <= 0.040_45 {
         true => v / 12.92,
         false => libm::powf((v + 0.055) / 1.055, 2.4),
-    };
-    through(&CELLS, curve, pixel)
+    }
 }
 
 pub(super) fn encoded(pixel: [u8; 4]) -> [u8; 4] {

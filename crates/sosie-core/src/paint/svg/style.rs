@@ -325,7 +325,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 59] = [
+const PROPERTIES: [&str; 60] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -351,6 +351,7 @@ const PROPERTIES: [&str; 59] = [
     "fill-opacity",
     "fill-rule",
     "filter",
+    "flood-color",
     "flood-opacity",
     "font-family",
     "font-size",
@@ -502,7 +503,7 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
         };
         let value = match (name(k), value) {
             ("stroke", "initial") => "none",
-            ("color" | "fill" | "stop-color", "initial") => "black",
+            ("color" | "fill" | "flood-color" | "stop-color", "initial") => "black",
             _ => value,
         };
         let open = vars::has(value);
@@ -792,7 +793,14 @@ fn paint(s: &str) -> Option<Paint> {
     }
 }
 
-pub(super) const COLORS: [&str; 5] = ["background-color", "color", "fill", "stop-color", "stroke"];
+pub(super) const COLORS: [&str; 6] = [
+    "background-color",
+    "color",
+    "fill",
+    "flood-color",
+    "stop-color",
+    "stroke",
+];
 const PAINTS: [&str; 3] = ["context-fill", "context-stroke", "none"];
 const KEYWORDS: [&str; 5] = ["currentcolor", "inherit", "revert", "revert-layer", "unset"];
 
@@ -813,7 +821,12 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
     }
     let value = value.to_ascii_lowercase();
     let paint = PAINTS.contains(&value.as_str()) || value.starts_with("url(");
-    if paint && matches!(prop, "background-color" | "color" | "stop-color") {
+    if paint
+        && matches!(
+            prop,
+            "background-color" | "color" | "flood-color" | "stop-color"
+        )
+    {
         return Support::Invalid;
     }
     let color = match value.strip_prefix("url(").and_then(|v| v.split_once(')')) {

@@ -1,21 +1,60 @@
 use super::canvas::{Canvas, Region};
 use super::draw::{mapped, Renderer};
-use super::{noise, style};
+use super::{color, noise, style};
+use crate::color::Rgba;
 use crate::github::html::NodeId;
 use crate::paint::ImageError;
+use std::collections::HashMap;
 use tiny_skia::{Point, Rect, Transform};
 
 pub(super) struct Filter {
     kind: Kind,
-    linear: bool,
     region: Region,
 }
 
-#[derive(Clone, Copy)]
 enum Kind {
-    Blur(f32, f32),
-    Glow(f32, f32),
+    Steps(Steps),
     Shake(Shake),
+}
+
+#[derive(Default)]
+struct Steps {
+    list: Vec<Step>,
+    spill: [u32; 2],
+}
+
+struct Step {
+    act: Act,
+    inputs: Vec<Input>,
+    linear: bool,
+    cut: bool,
+    reach: [u32; 2],
+}
+
+#[derive(Clone, Copy)]
+enum Input {
+    Source,
+    Alpha,
+    Step(usize),
+}
+
+enum Act {
+    Blur(f32, f32),
+    Fill([u8; 4]),
+    Matrix([f32; 20]),
+    Merge,
+    Mix(Mix),
+    Shift(f32, f32),
+}
+
+#[derive(Clone, Copy)]
+enum Mix {
+    In,
+    Out,
+    Atop,
+    Xor,
+    Lighter,
+    Arithmetic([f32; 4]),
 }
 
 #[derive(Clone, Copy)]
@@ -28,10 +67,11 @@ struct Shake {
 
 impl Filter {
     pub fn source(&self, shown: Region, whole: Region) -> Region {
-        match self.kind {
-            Kind::Blur(x, y) | Kind::Glow(x, y) => {
-                let [x, y] = [x, y].map(|sigma| (3.0 * sigma).ceil() as u32);
-                shown.wider(x, y).shared(&self.region).shared(&whole)
+        match &self.kind {
+            Kind::Steps(steps) => {
+                let region = self.region.wider(steps.spill[0], steps.spill[1]);
+                let [x, y] = steps.list.last().map_or([0; 2], |step| step.reach);
+                shown.wider(x, y).shared(&region).shared(&whole)
             }
             Kind::Shake(shake) => {
                 let [x, y] = shake.margin();
@@ -39,6 +79,104 @@ impl Filter {
             }
         }
     }
+}
+
+impl Act {
+    fn margin(&self) -> [u32; 2] {
+        match *self {
+            Act::Blur(x, y) => [x, y].map(|sigma| (3.0 * sigma).ceil() as u32),
+            Act::Shift(x, y) => [x, y].map(|far| far.abs().ceil() as u32),
+            _ => [0; 2],
+        }
+    }
+}
+
+impl Steps {
+    fn add(&mut self, act: Act, inputs: Vec<Input>, linear: bool, cut: bool) -> Input {
+        let own = act.margin();
+        let far = |k: usize, all: bool| {
+            let steps = inputs.iter().filter_map(|&input| match input {
+                Input::Step(i) => Some(&self.list[i]),
+                _ => None,
+            });
+            let steps = steps.filter(|step| all || !step.cut);
+            let far = steps.map(|step| step.reach[k]).max();
+            far.unwrap_or(0).saturating_add(own[k])
+        };
+        let reach = [far(0, true), far(1, true)];
+        if !cut {
+            self.spill = [0, 1].map(|k| self.spill[k].max(far(k, false)));
+        }
+        self.list.push(Step {
+            act,
+            inputs,
+            linear,
+            cut,
+            reach,
+        });
+        Input::Step(self.list.len() - 1)
+    }
+
+    fn uses(&self) -> Vec<usize> {
+        let mut uses = vec![0; self.list.len() + 1];
+        if let Some(last) = uses.last_mut() {
+            *last = 1;
+        }
+        for (k, step) in self.list.iter().enumerate().rev() {
+            if uses[k + 1] > 0 {
+                for input in &step.inputs {
+                    uses[input.slot()] += 1;
+                }
+            }
+        }
+        uses
+    }
+}
+
+impl Input {
+    fn slot(self) -> usize {
+        match self {
+            Input::Source | Input::Alpha => 0,
+            Input::Step(k) => k + 1,
+        }
+    }
+}
+
+impl Mix {
+    fn of(self, above: [u8; 4], below: [u8; 4]) -> [u8; 4] {
+        let [s, d] = [above, below].map(|p| p.map(f32::from));
+        let (sa, da) = (s[3] / 255.0, d[3] / 255.0);
+        let mixed: [f32; 4] = std::array::from_fn(|k| match self {
+            Mix::In => s[k] * da,
+            Mix::Out => s[k] * (1.0 - da),
+            Mix::Atop => s[k] * da + d[k] * (1.0 - sa),
+            Mix::Xor => s[k] * (1.0 - da) + d[k] * (1.0 - sa),
+            Mix::Lighter => s[k] + d[k],
+            Mix::Arithmetic([k1, k2, k3, k4]) => {
+                k1 * s[k] * d[k] / 255.0 + k2 * s[k] + k3 * d[k] + k4 * 255.0
+            }
+        });
+        let alpha = mixed[3].clamp(0.0, 255.0);
+        mixed.map(|v| v.clamp(0.0, alpha).round() as u8)
+    }
+}
+
+fn through(matrix: &[f32; 20], pixel: [u8; 4]) -> [u8; 4] {
+    let [r, g, b, a] = pixel.map(f32::from);
+    let color = [r, g, b].map(|v| if a > 0.0 { v / a } else { 0.0 });
+    let from = [color[0], color[1], color[2], a / 255.0, 1.0];
+    let row = |k: usize| -> f32 {
+        let sum: f32 = (0..5).map(|i| matrix[5 * k + i] * from[i]).sum();
+        sum.clamp(0.0, 1.0)
+    };
+    let alpha = row(3);
+    let premul = |k: usize| (row(k) * alpha * 255.0).round() as u8;
+    [
+        premul(0),
+        premul(1),
+        premul(2),
+        (alpha * 255.0).round() as u8,
+    ]
 }
 
 impl Shake {
@@ -54,19 +192,31 @@ impl Renderer<'_> {
         bbox: Option<Rect>,
         ctm: Transform,
     ) -> Result<Option<Filter>, ImageError> {
-        let Some(mut filter) = self.chain(id, bbox, ctm) else {
+        let space = match self.attr(id, "primitiveUnits") {
+            Some("objectBoundingBox") => {
+                let Some(b) = bbox else {
+                    return Ok(None);
+                };
+                let (w, h) = (b.width(), b.height());
+                ctm.pre_concat(Transform::from_row(w, 0.0, 0.0, h, b.x(), b.y()))
+            }
+            _ => ctm,
+        };
+        let region = self.user_region(id, "filterUnits", bbox, 16.0);
+        let Some(region) = region.and_then(|r| mapped(r, ctm)) else {
             return Ok(None);
         };
         let svg = self.svg;
         let children = svg.tree.children(id).iter().copied();
         let parts: Vec<NodeId> = children.filter(|&k| svg.tree.name(k).is_some()).collect();
-        let blurs = matches!(filter.kind, Kind::Blur(..));
-        let first = if blurs { parts.len() - 1 } else { 0 };
-        for &part in &parts[first..] {
-            filter.linear &= self.linear(part)?;
-        }
-        let known = filter.linear || blurs;
-        Ok(known.then_some(filter))
+        let kind = match self.shaken(&parts, space)? {
+            Some(shake) => Some(Kind::Shake(shake)),
+            None => self.steps(&parts, space)?.map(Kind::Steps),
+        };
+        Ok(kind.map(|kind| Filter {
+            kind,
+            region: Region::around(&region),
+        }))
     }
 
     fn linear(&mut self, id: NodeId) -> Result<bool, ImageError> {
@@ -83,84 +233,165 @@ impl Renderer<'_> {
         Ok(true)
     }
 
-    fn chain(&self, id: NodeId, bbox: Option<Rect>, ctm: Transform) -> Option<Filter> {
-        let space = match self.attr(id, "primitiveUnits") {
-            Some("objectBoundingBox") => {
-                let b = bbox?;
-                let (w, h) = (b.width(), b.height());
-                ctm.pre_concat(Transform::from_row(w, 0.0, 0.0, h, b.x(), b.y()))
-            }
-            _ => ctm,
+    fn is_whole(&self, part: NodeId) -> bool {
+        let mut sub = ["x", "y", "width", "height"].iter();
+        sub.all(|name| self.attr(part, name).is_none())
+    }
+
+    fn shaken(&mut self, parts: &[NodeId], space: Transform) -> Result<Option<Shake>, ImageError> {
+        let &[noise, map] = parts else {
+            return Ok(None);
         };
-        let kind = self.kind(id, space)?;
-        let r = mapped(self.user_region(id, "filterUnits", bbox, 16.0)?, ctm)?;
-        Some(Filter {
-            kind,
-            linear: true,
-            region: Region::around(&r),
+        let tree = &self.svg.tree;
+        let result = self.attr(noise, "result");
+        let known = tree.name(noise) == Some("feTurbulence")
+            && tree.name(map) == Some("feDisplacementMap")
+            && self.is_whole(noise)
+            && self.is_whole(map)
+            && matches!(self.attr(map, "in"), None | Some("SourceGraphic"))
+            && result.is_some()
+            && self.attr(map, "in2") == result
+            && self.linear(noise)?
+            && self.linear(map)?;
+        Ok(known.then(|| self.shake(noise, map, space)).flatten())
+    }
+
+    fn steps(&mut self, parts: &[NodeId], space: Transform) -> Result<Option<Steps>, ImageError> {
+        let svg = self.svg;
+        let mut steps = Steps::default();
+        let mut named: HashMap<&str, Input> = HashMap::new();
+        let mut last = Input::Source;
+        for &part in parts {
+            let linear = self.linear(part)?;
+            let input = |id: NodeId, name: &str| match svg.tree.attr(id, name) {
+                Some("SourceGraphic") => Input::Source,
+                Some("SourceAlpha") => Input::Alpha,
+                Some(name) => named.get(name).copied().unwrap_or(last),
+                None => last,
+            };
+            let name = svg.tree.name(part).unwrap_or_default();
+            if !self.is_whole(part) && (name != "feGaussianBlur" || parts.len() > 1) {
+                return Ok(None);
+            }
+            let (one, two) = (input(part, "in"), input(part, "in2"));
+            let (act, inputs) = match name {
+                "feBlend" => match self.attr(part, "mode") {
+                    None | Some("normal") => (Some(Act::Merge), vec![two, one]),
+                    _ => (None, vec![]),
+                },
+                "feColorMatrix" => (self.matrix(part).map(Act::Matrix), vec![one]),
+                "feComposite" => match self.mix(part) {
+                    Some(None) => (Some(Act::Merge), vec![two, one]),
+                    mix => (mix.flatten().map(Act::Mix), vec![one, two]),
+                },
+                "feDropShadow" => {
+                    let shadow = self.shadow(part, linear, space);
+                    let Some((x, y, tint, dx, dy)) = shadow else {
+                        return Ok(None);
+                    };
+                    let blurred = steps.add(Act::Blur(x, y), vec![one], linear, false);
+                    let tinted = steps.add(Act::Matrix(tint), vec![blurred], linear, false);
+                    let shifted = steps.add(Act::Shift(dx, dy), vec![tinted], linear, false);
+                    (Some(Act::Merge), vec![shifted, one])
+                }
+                "feFlood" => (self.flood(part, linear).map(Act::Fill), vec![]),
+                "feGaussianBlur" => {
+                    let sigmas = self.deviation(part, "0", space);
+                    (sigmas.map(|(x, y)| Act::Blur(x, y)), vec![one])
+                }
+                "feMerge" => {
+                    let nodes = svg.tree.children(part).iter().copied();
+                    let nodes = nodes.filter(|&k| svg.tree.name(k) == Some("feMergeNode"));
+                    (Some(Act::Merge), nodes.map(|k| input(k, "in")).collect())
+                }
+                "feOffset" => {
+                    let by = self.offset(part, "0", space);
+                    let whole = |v: f32| (v - 0.5).ceil();
+                    let shift = by.map(|(x, y)| Act::Shift(whole(x), whole(y)));
+                    (shift, vec![one])
+                }
+                _ => (None, vec![]),
+            };
+            let Some(act) = act else {
+                return Ok(None);
+            };
+            self.budget.spend(inputs.len() as u64)?;
+            last = steps.add(act, inputs, linear, true);
+            match self.attr(part, "result") {
+                Some("SourceGraphic" | "SourceAlpha") => return Ok(None),
+                Some(name) => drop(named.insert(name, last)),
+                None => {}
+            }
+        }
+        Ok(Some(steps).filter(|steps| !steps.list.is_empty()))
+    }
+
+    fn matrix(&self, part: NodeId) -> Option<[f32; 20]> {
+        if !matches!(self.attr(part, "type"), None | Some("matrix")) {
+            return None;
+        }
+        let values = self.attr(part, "values").and_then(style::numbers);
+        let identity = || std::array::from_fn(|i| f32::from(u8::from(i % 6 == 0)));
+        Some(values.map_or_else(identity, |v| v.try_into().unwrap_or_else(|_| identity())))
+    }
+
+    fn mix(&self, part: NodeId) -> Option<Option<Mix>> {
+        Some(match self.attr(part, "operator") {
+            None | Some("over") => None,
+            Some("in") => Some(Mix::In),
+            Some("out") => Some(Mix::Out),
+            Some("atop") => Some(Mix::Atop),
+            Some("xor") => Some(Mix::Xor),
+            Some("lighter") => Some(Mix::Lighter),
+            Some("arithmetic") => {
+                let k = |name| self.attr(part, name).map_or(Some(0.0), style::number);
+                Some(Mix::Arithmetic([k("k1")?, k("k2")?, k("k3")?, k("k4")?]))
+            }
+            Some(_) => return None,
         })
     }
 
-    fn kind(&self, id: NodeId, space: Transform) -> Option<Kind> {
-        let tree = &self.svg.tree;
-        let elements = |id: NodeId| {
-            let children = tree.children(id).iter().copied();
-            children.filter(|&k| tree.name(k).is_some())
+    fn flood_color(&self, part: NodeId, linear: bool) -> Option<[f32; 4]> {
+        let color = match self.svg.value(part, "flood-color") {
+            Some(value) => color::read(value).color()?,
+            None => Rgba::BLACK.into(),
         };
-        let parts: Vec<NodeId> = elements(id).take(4).collect();
-        let names: Vec<&str> = parts.iter().filter_map(|&k| tree.name(k)).collect();
-        let of_source =
-            |k: NodeId, name: &str| matches!(self.attr(k, name), None | Some("SourceGraphic"));
-        let linked = |k: NodeId, name: &str, to: NodeId| {
-            let result = self.attr(to, "result");
-            result.is_some() && self.attr(k, name) == result
+        let opacity = self.svg.value(part, "flood-opacity");
+        let alpha = color.alpha * opacity.and_then(style::opacity).unwrap_or(1.0);
+        let [r, g, b] = match linear {
+            true => color.srgb.map(noise::to_linear),
+            false => color.srgb,
         };
-        let follows =
-            |k: NodeId, name: &str, to: NodeId| self.attr(k, name).is_none() || linked(k, name, to);
-        let clear = |k: NodeId| {
-            let opacity = self.svg.value(k, "flood-opacity");
-            opacity.and_then(style::opacity) == Some(0.0)
-        };
-        let plain = parts.iter().all(|&k| {
-            let mut sub = ["x", "y", "width", "height"].iter();
-            sub.all(|name| self.attr(k, name).is_none())
-        });
-        match (&names[..], &parts[..]) {
-            (["feGaussianBlur"], &[blur]) if of_source(blur, "in") => {
-                let (x, y) = self.deviation(blur, space)?;
-                Some(Kind::Blur(x, y))
-            }
-            (["feFlood", "feBlend", "feGaussianBlur"], &[flood, blend, blur])
-                if plain
-                    && clear(flood)
-                    && matches!(self.attr(blend, "mode"), None | Some("normal"))
-                    && self.attr(blend, "in") == Some("SourceGraphic")
-                    && follows(blend, "in2", flood)
-                    && follows(blur, "in", blend) =>
-            {
-                let (x, y) = self.deviation(blur, space)?;
-                Some(Kind::Blur(x, y))
-            }
-            (["feGaussianBlur", "feMerge"], &[blur, merge]) if plain && of_source(blur, "in") => {
-                let nodes: Vec<NodeId> = elements(merge).take(3).collect();
-                let &[below, above] = &nodes[..] else {
-                    return None;
-                };
-                let source = self.attr(above, "in") == Some("SourceGraphic");
-                let (x, y) = self.deviation(blur, space)?;
-                (linked(below, "in", blur) && source).then_some(Kind::Glow(x, y))
-            }
-            (["feTurbulence", "feDisplacementMap"], &[noise, map])
-                if plain && of_source(map, "in") && linked(map, "in2", noise) =>
-            {
-                self.shake(noise, map, space).map(Kind::Shake)
-            }
-            _ => None,
-        }
+        Some([r, g, b, alpha])
     }
 
-    fn deviation(&self, blur: NodeId, space: Transform) -> Option<(f32, f32)> {
-        let (x, y) = pair(self.attr(blur, "stdDeviation").unwrap_or("0"))?;
+    fn flood(&self, part: NodeId, linear: bool) -> Option<[u8; 4]> {
+        let [r, g, b, a] = self.flood_color(part, linear)?;
+        Some([r * a, g * a, b * a, a].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8))
+    }
+
+    fn shadow(
+        &self,
+        part: NodeId,
+        linear: bool,
+        space: Transform,
+    ) -> Option<(f32, f32, [f32; 20], f32, f32)> {
+        let (x, y) = self.deviation(part, "2", space)?;
+        let (dx, dy) = self.offset(part, "2", space)?;
+        let mut tint = [0.0; 20];
+        let [r, g, b, alpha] = self.flood_color(part, linear)?;
+        (tint[4], tint[9], tint[14], tint[18]) = (r, g, b, alpha);
+        Some((x, y, tint, dx, dy))
+    }
+
+    fn offset(&self, part: NodeId, default: &str, space: Transform) -> Option<(f32, f32)> {
+        let at = |name| style::number(self.attr(part, name).unwrap_or(default));
+        let (x, y) = (at("dx")?, at("dy")?);
+        Some((x * space.sx + y * space.kx, x * space.ky + y * space.sy))
+    }
+
+    fn deviation(&self, blur: NodeId, default: &str, space: Transform) -> Option<(f32, f32)> {
+        let (x, y) = pair(self.attr(blur, "stdDeviation").unwrap_or(default))?;
         let (sx, sy) = space.get_scale();
         Some((x * sx, y * sy))
     }
@@ -202,21 +433,10 @@ impl Renderer<'_> {
         at: Region,
         shown: Region,
     ) -> Result<Region, ImageError> {
-        let linear = filter.linear && !matches!(filter.kind, Kind::Shake(_));
-        if linear {
-            self.budget.spend(layer.bytes() / 4)?;
-            layer.each(noise::linear);
-        }
-        let at = match filter.kind {
-            Kind::Blur(x, y) => {
-                layer.blur(x, y, self.budget)?;
-                at
-            }
-            Kind::Glow(x, y) => {
-                let source = layer.copy(self.budget)?;
-                layer.blur(x, y, self.budget)?;
-                layer.composite(&source, &source.whole(), 255);
-                self.budget.release(source.bytes());
+        let at = match &filter.kind {
+            Kind::Steps(steps) => {
+                let source = std::mem::replace(layer, Canvas::reserve(0, 0, self.budget)?);
+                *layer = self.run(steps, source, &filter.region.moved(-at.left, -at.top))?;
                 at
             }
             Kind::Shake(shake) => {
@@ -237,11 +457,84 @@ impl Renderer<'_> {
                 shown
             }
         };
-        if linear {
-            layer.each(noise::encoded);
-        }
         layer.keep(&filter.region.moved(-at.left, -at.top));
         Ok(at)
+    }
+    fn run(
+        &mut self,
+        steps: &Steps,
+        source: Canvas,
+        region: &Region,
+    ) -> Result<Canvas, ImageError> {
+        let (w, h) = (source.w, source.h);
+        let mut uses = steps.uses();
+        let mut layers = vec![Some(source)];
+        for (k, step) in steps.list.iter().enumerate() {
+            if uses[k + 1] == 0 {
+                layers.push(None);
+                continue;
+            }
+            let mut inputs = Vec::new();
+            for &input in &step.inputs {
+                let slot = input.slot();
+                uses[slot] -= 1;
+                let held = &mut layers[slot];
+                let layer = match uses[slot] {
+                    0 => held.take(),
+                    _ => held.as_ref().map(|c| c.copy(self.budget)).transpose()?,
+                };
+                let Some(mut layer) = layer else { continue };
+                self.budget.spend(layer.whole().area())?;
+                let linear = slot > 0 && steps.list[slot - 1].linear;
+                match input {
+                    Input::Alpha => layer.each(|p| [0, 0, 0, p[3]]),
+                    _ if linear == step.linear => {}
+                    _ if linear => layer.each(noise::encoded),
+                    _ => layer.each(noise::linear),
+                }
+                inputs.push(layer);
+            }
+            let mut inputs = inputs.into_iter();
+            let mut out = match inputs.next() {
+                Some(first) => first,
+                None => Canvas::reserve(w, h, self.budget)?,
+            };
+            self.budget.spend(2 * out.whole().area())?;
+            match &step.act {
+                Act::Blur(x, y) => out.blur(*x, *y, self.budget)?,
+                Act::Fill(color) => out.each(|_| *color),
+                Act::Matrix(matrix) => out.each(|p| through(matrix, p)),
+                Act::Shift(x, y) => out.shift(*x, *y, self.budget)?,
+                Act::Merge => {
+                    for above in inputs {
+                        out.composite(&above, &above.whole(), 255);
+                        self.budget.release(above.bytes());
+                    }
+                }
+                Act::Mix(mix) => {
+                    for below in inputs {
+                        out.with(&below, |above, below| mix.of(above, below));
+                        self.budget.release(below.bytes());
+                    }
+                }
+            }
+            if step.cut {
+                out.keep(region);
+            }
+            layers.push(Some(out));
+        }
+        let last = layers.pop().flatten();
+        for left in layers.into_iter().flatten() {
+            self.budget.release(left.bytes());
+        }
+        let Some(mut out) = last else {
+            return Canvas::reserve(w, h, self.budget);
+        };
+        if steps.list.last().is_some_and(|step| step.linear) {
+            self.budget.spend(out.whole().area())?;
+            out.each(noise::encoded);
+        }
+        Ok(out)
     }
 }
 

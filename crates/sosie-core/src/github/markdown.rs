@@ -3,7 +3,7 @@ use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::grid::{self, Edge, Grid, Span, Spot};
 use super::html::{self, Node, NodeId, Tree};
 use super::markup::{self, Expect, Length, Root};
-use super::media::{self, Fetched, Media, Size};
+use super::media::{self, Fetched, Media, Place, Size};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
 use super::skip_ink;
@@ -15,8 +15,8 @@ use crate::display::{Corner, DisplayList, Item, Radii, Rect, Shape};
 use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{
-    css_color, decode_image, inked_baselines, is_svg, media_info, mip_size, render_svg, Bitmap,
-    ImageError, Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
+    css_color, decode_image, inked_baselines, is_svg, media_info, mip_size, Bitmap, ImageError,
+    Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
     layout_with_text_nodes, line_ascent, Advances, BoxAlign, BoxLabel, Direction, Inline,
@@ -721,7 +721,6 @@ struct Reservations<'a> {
 }
 
 struct Resolution {
-    target: Size,
     level: Size,
     kept: Size,
     cost: u64,
@@ -4873,26 +4872,21 @@ impl<'a> Engine<'a> {
         (self.limits.max_media_work - self.reservations.bytes.work).saturating_sub(self.spent.work)
     }
 
-    fn vector(&mut self, bytes: &[u8], size: (f32, f32), target: (u32, u32)) -> Option<Bitmap> {
-        let mut missing = BTreeSet::new();
-        let left = self.work_left();
-        let mut work = left;
-        let drawn = render_svg(
-            self.fonts,
-            bytes,
+    fn vector(&mut self, url: &str, size: (f32, f32), target: Size) -> Option<Arc<Bitmap>> {
+        let place = Place {
             size,
             target,
-            &self.limits.media(),
-            &mut work,
-            &mut missing,
-        );
-        self.spent.work += left - work;
+            limits: self.limits.media(),
+            work: self.work_left(),
+        };
+        let drawing = self.media.vector(url, self.fonts, place);
+        self.spent.work += drawing.spent;
         self.warnings
-            .extend(missing.into_iter().map(|prop| Warning {
+            .extend(drawing.missing.into_iter().map(|prop| Warning {
                 code: WarningCode::UnsupportedElement,
                 element: format!("svg[{prop}]"),
             }));
-        drawn.ok()
+        drawing.bitmap
     }
 
     fn hold(&mut self, bytes: u64) -> bool {
@@ -4902,10 +4896,8 @@ impl<'a> Engine<'a> {
         fits
     }
 
-    fn retain(&mut self, at: (&'a str, Size), bitmap: Option<Bitmap>) -> Option<Arc<Bitmap>> {
-        let kept = bitmap
-            .filter(|b| self.hold(b.premultiplied.len() as u64))
-            .map(Arc::new);
+    fn retain(&mut self, at: (&'a str, Size), bitmap: Option<Arc<Bitmap>>) -> Option<Arc<Bitmap>> {
+        let kept = bitmap.filter(|b| self.hold(b.premultiplied.len() as u64));
         self.drawn.insert(at, kept.clone());
         kept
     }
@@ -4916,13 +4908,9 @@ impl<'a> Engine<'a> {
         if let Some(known) = self.drawn.get(&at) {
             return known.clone();
         }
-        let media = self.media;
-        let Some(Fetched::Loaded(bytes)) = media.get(url) else {
-            return None;
-        };
         let cost = self.limits.media().image_size(target.0, target.1).ok()?;
         self.charge(true, cost).ok()?;
-        let drawn = self.vector(bytes, size, target);
+        let drawn = self.vector(url, size, target);
         self.retain(at, drawn)
     }
 
@@ -4964,18 +4952,19 @@ impl<'a> Engine<'a> {
         found: Natural,
         (w, h): (f32, f32),
     ) -> Result<Resolution, Failed> {
-        let target = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
+        let nearest = ((w * self.dpr).round() as u32, (h * self.dpr).round() as u32);
+        let snapped = self.device_size(w, h);
         let (level, cost) = match found {
-            Natural::Raster(info) => (mip_size(info.size, target), info.cost),
+            Natural::Raster(info) => (mip_size(info.size, nearest), info.cost),
             Natural::Vector(_) => {
+                let target = if area(snapped) > 0 { snapped } else { nearest };
                 let cost = self.limits.media().image_size(target.0, target.1);
                 (target, cost.map_err(|_| Failed::Absent)?)
             }
         };
         Ok(Resolution {
-            target,
             level,
-            kept: self.kept(url, level, self.device_size(w, h)),
+            kept: self.kept(url, level, snapped),
             cost,
             vector: matches!(found, Natural::Vector(_)),
         })
@@ -5017,20 +5006,17 @@ impl<'a> Engine<'a> {
         if let Some(known) = self.drawn.get(&at) {
             return known.clone().ok_or(Failed::Absent);
         }
-        let media = self.media;
-        let Some(Fetched::Loaded(bytes)) = media.get(url) else {
-            return Err(Failed::Absent);
-        };
         self.charge(resolution.vector, resolution.cost)?;
         if resolution.vector {
-            let drawn = self.vector(bytes, size, resolution.target);
+            let drawn = self.vector(url, size, resolution.level);
             return self.retain(at, drawn).ok_or(Failed::Absent);
         }
         if !self.hold(resolution.retained()) {
             self.drawn.insert(at, None);
             return Err(Failed::Absent);
         }
-        let checked = media.check(url, resolution.level, resolution.kept, self.limits);
+        let (level, kept) = (resolution.level, resolution.kept);
+        let checked = self.media.check(url, level, kept, self.limits);
         if let Err(e) = checked {
             let error = Failed::from(e);
             self.headers.insert(url, Err(error));

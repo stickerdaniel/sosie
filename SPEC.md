@@ -392,6 +392,8 @@ It draws hairline segments one at a time.
 Past a limit, the SVG draws as absent.
 Before it rasterizes, the renderer charges the drawn size against the 256 MiB work budget per render.
 The renderer decodes one image at a time, and the light and the dark image share the pixels.
+They share the drawing of an SVG too, and each of them charges its work.
+sosie draws an SVG before the layout, at the device size its box has at the top of a page, and once more only where the box has another device size.
 Before it decodes, it charges the decoded size its header names, a GIF's first frame included, against 640 MiB per render, and the charge stays when the decode fails.
 That is room for 32 screenshots of 2880 × 1800 px, more than the tallest image holds at 800 px and dpr 2.
 The renderer reads a PNG row by row unless it is interlaced, so its whole frame is never in memory.

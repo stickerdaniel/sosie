@@ -1,7 +1,7 @@
 use super::color::{self, Read};
 use super::font::{self, Font};
 use super::selector::Selector;
-use super::transform::{self, Matrix, Unusable};
+use super::transform::{self, Length, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
 use super::{moment, vars, webfont};
 use crate::color::Rgba;
@@ -104,13 +104,13 @@ pub(super) struct Style {
     pub fill_rule: FillRule,
     pub stroke: Paint,
     pub stroke_opacity: f32,
-    pub stroke_width: f32,
+    pub stroke_width: Length,
     pub stroke_first: bool,
     pub cap: LineCap,
     pub join: LineJoin,
     pub miter: f32,
-    pub dash: Rc<[f32]>,
-    pub dash_offset: f32,
+    pub dash: Rc<[Length]>,
+    pub dash_offset: Length,
     pub color: Rgba,
     pub visible: bool,
     pub clip_rule: FillRule,
@@ -137,13 +137,13 @@ impl Default for Style {
             fill_rule: FillRule::Winding,
             stroke: Paint::None,
             stroke_opacity: 1.0,
-            stroke_width: 1.0,
+            stroke_width: THIN,
             stroke_first: false,
             cap: LineCap::Butt,
             join: LineJoin::Miter,
             miter: 4.0,
             dash: Rc::default(),
-            dash_offset: 0.0,
+            dash_offset: Length::default(),
             color: Rgba::BLACK,
             visible: true,
             clip_rule: FillRule::Winding,
@@ -209,8 +209,8 @@ impl Style {
             let length = length(v, s.size, 0.0).filter(|_| !v.ends_with('%'));
             s.spacing = length.unwrap_or(if normal { 0.0 } else { s.spacing });
         }
-        if let Some(v) = value("stroke-width").and_then(|v| length(v, s.size, 0.0)) {
-            s.stroke_width = v.max(0.0);
+        if let Some(v) = value("stroke-width").and_then(|v| stroke_width(v, s.size)) {
+            s.stroke_width = v;
         }
         if let Some(first) = value("paint-order").and_then(stroke_first) {
             s.stroke_first = first;
@@ -218,16 +218,11 @@ impl Style {
         if let Some(v) = value("stroke-miterlimit").and_then(number) {
             s.miter = v.max(1.0);
         }
-        if let Some(v) = value("stroke-dashoffset").and_then(|v| length(v, s.size, 0.0)) {
+        if let Some(v) = value("stroke-dashoffset").and_then(|v| dash_offset(v, s.size)) {
             s.dash_offset = v;
         }
-        if let Some(v) = value("stroke-dasharray").filter(|v| !kept(v)) {
-            s.dash = items(v)
-                .map(number)
-                .collect::<Option<Vec<_>>>()
-                .filter(|d| d.iter().all(|&x| x >= 0.0))
-                .unwrap_or_default()
-                .into();
+        if let Some(v) = value("stroke-dasharray").and_then(|v| dashes(v, s.size)) {
+            s.dash = v.into();
         }
         s.cap = match value("stroke-linecap") {
             Some("round") => LineCap::Round,
@@ -671,10 +666,61 @@ pub(super) fn opacity(s: &str) -> Option<f32> {
     Some(v.clamp(0.0, 1.0))
 }
 
+const THIN: Length = Length::new(1.0, false);
+
+fn stroke_width(s: &str, em: f32) -> Option<Length> {
+    match s {
+        "initial" => Some(THIN),
+        _ => size(s, em),
+    }
+}
+
+fn dash_offset(s: &str, em: f32) -> Option<Length> {
+    match s {
+        "initial" => Some(Length::default()),
+        _ => measure(s, em),
+    }
+}
+
+fn dashes(s: &str, em: f32) -> Option<Vec<Length>> {
+    let mut dashes = Vec::new();
+    if s == "initial" || s.eq_ignore_ascii_case("none") {
+        return Some(dashes);
+    }
+    let mut rest = s.trim_start();
+    loop {
+        let number = super::path::number_end(rest.as_bytes());
+        let unit = &rest[number..];
+        let end = match unit.starts_with('%') {
+            true => 1,
+            false => unit
+                .find(|c: char| !c.is_alphanumeric())
+                .unwrap_or(unit.len()),
+        };
+        let (dash, after) = rest.split_at(number + end);
+        dashes.push(size(dash, em)?);
+        rest = after.trim_start();
+        if rest.is_empty() {
+            return Some(dashes);
+        }
+        rest = rest.strip_prefix(',').unwrap_or(rest).trim_start();
+    }
+}
+
+fn size(s: &str, em: f32) -> Option<Length> {
+    measure(s, em).filter(|v| v.of(1.0) >= 0.0)
+}
+
+fn measure(s: &str, em: f32) -> Option<Length> {
+    let value = length(s, em, 100.0)?;
+    Some(Length::new(value.into(), s.trim_end().ends_with('%')))
+}
+
 pub(super) fn length(s: &str, em: f32, percent_of: f32) -> Option<f32> {
     let s = s.trim();
     let split = super::path::number_end(s.as_bytes());
-    let v = number(&s[..split])?;
+    let bare = |n: &&str| !n.split(['e', 'E']).any(|n| n.ends_with('.'));
+    let v = Some(&s[..split]).filter(bare).and_then(number)?;
     let unit = match s[split..].to_ascii_lowercase().as_str() {
         "" | "px" => 1.0,
         "%" => percent_of / 100.0,
@@ -694,7 +740,7 @@ pub(super) fn numbers(s: &str) -> Option<Vec<f32>> {
     items(s).map(super::path::number).collect()
 }
 
-fn items(s: &str) -> impl Iterator<Item = &str> {
+pub(super) fn items(s: &str) -> impl Iterator<Item = &str> {
     s.split(|c: char| c == ',' || c.is_ascii_whitespace())
         .filter(|p| !p.is_empty())
 }
@@ -767,6 +813,9 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
         "transform" => return usable(transform::css(&value).err()),
         "transform-origin" => return usable(transform::origin(&value, false).err()),
         _ if SIDES.contains(&prop) => return side(prop, &value, origin),
+        "stroke-dasharray" => return lengths(dashes(&value, 1.0).is_some(), &value),
+        "stroke-dashoffset" => return lengths(dash_offset(&value, 1.0).is_some(), &value),
+        "stroke-width" => return lengths(stroke_width(&value, 1.0).is_some(), &value),
         _ if prop.starts_with("animation") => {
             let valid = moment::valid(prop, &value);
             return if valid {
@@ -792,6 +841,15 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
         Read::Color(_) => Support::Drawn,
         Read::Unsupported => Support::Missing,
         Read::Invalid => Support::Invalid,
+    }
+}
+
+fn lengths(known: bool, value: &str) -> Support {
+    let unread = unread::function(value) || items(value).any(unread::unit);
+    match known || KEYWORDS.contains(&value) {
+        true => Support::Drawn,
+        false if unread => Support::Missing,
+        false => Support::Invalid,
     }
 }
 

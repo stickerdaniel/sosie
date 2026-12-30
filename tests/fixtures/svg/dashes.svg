@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" fill="none" stroke="#1a7f37">
+<g transform="translate(0 0)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15px 5px"/></g>
+<g transform="translate(120 0)"><path d="M4 10H116" stroke-width="8" font-size="10" style="stroke-dasharray:1em .5em"/></g>
+<g transform="translate(240 0)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="3% 5"/></g>
+<g transform="translate(0 20)"><g stroke-dasharray="15 5"><path d="M4 10H116" stroke-width="8" stroke-dasharray="-1 5"/></g></g>
+<g transform="translate(120 20)"><g stroke-dasharray="15 5"><path d="M4 10H116" stroke-width="8" stroke-dasharray="5."/></g></g>
+<g transform="translate(240 20)"><path d="M4 10H116" stroke-width="8" style="stroke-dasharray:15 5;stroke-dasharray:foo"/></g>
+<g transform="translate(0 40)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15+5"/></g>
+<g transform="translate(120 40)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="4%5"/></g>
+<g transform="translate(240 40)"><g stroke-dasharray="9 5"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15,,5"/></g></g>
+<g transform="translate(0 60)"><g stroke-dasharray="9 5"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15 5,"/></g></g>
+<g transform="translate(120 60)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="9pt 1mm"/></g>
+<g transform="translate(240 60)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15PX , 5Px"/></g>
+<g transform="translate(0 80)"><g stroke-dasharray="9 5"><path d="M4 10H116" stroke-width="8" stroke-dasharray="none"/></g></g>
+<g transform="translate(120 80)"><g stroke-dasharray="9 5"><path d="M4 10H116" stroke-width="8" style="stroke-dasharray:initial"/></g></g>
+<g transform="translate(240 80)"><g stroke-dasharray="9 5"><path d="M4 10H116" stroke-width="8" stroke-dasharray="20" style="stroke-dasharray:inherit"/></g></g>
+<g transform="translate(0 100)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15 5" stroke-dashoffset="3%"/></g>
+<g transform="translate(120 100)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15 5" stroke-dashoffset="-1%"/></g>
+<g transform="translate(240 100)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15 5" font-size="7" stroke-dashoffset="1em"/></g>
+<g transform="translate(0 120)"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15 5" style="stroke-dashoffset:13;stroke-dashoffset:foo"/></g>
+<g transform="translate(120 120)"><g stroke-dashoffset="8"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15 5" stroke-dashoffset="initial"/></g></g>
+<g transform="translate(240 120)"><g stroke-dashoffset="8"><path d="M4 10H116" stroke-width="8" stroke-dasharray="15 5" stroke-dashoffset="5."/></g></g>
+<g transform="translate(0 140)"><path d="M4 10H116" stroke-width="3%"/></g>
+<g transform="translate(120 140)"><g stroke-width="8"><path d="M4 10H116" stroke-width="-3"/></g></g>
+<g transform="translate(240 140)"><path d="M4 10H116" stroke-width=".5em"/></g>
+<g transform="translate(0 160)"><g stroke-width="5"><path d="M4 10H116" stroke-width="8."/></g></g>
+<g transform="translate(120 160)"><path d="M4 10H116" style="stroke-width:12;stroke-width:-1"/></g>
+<g transform="translate(240 160)"><g stroke-width="12"><path d="M4 10H116" stroke-width="initial"/></g></g>
+<g transform="translate(0 180)"><g stroke-width="3%" stroke-dasharray="4% 2%"><svg width="120" height="20" viewBox="0 0 240 40"><path d="M8 20H232"/></svg></g></g>
+<g transform="translate(120 180)"><circle cx="60" cy="10" r="6" stroke-width="1%" stroke-dasharray="2% 1%"/></g>
+<g transform="translate(240 180)"><path d="M4 10H116" stroke-width="8" pathLength="50" stroke-dasharray="3% 1%" stroke-dashoffset="1%"/></g>
+<g transform="translate(0 200)"><text x="4" y="17" font-size="20" stroke-width=".5%">Dash</text></g>
+<g transform="translate(120 200)"><text x="4" y="17" font-size="20" stroke-dasharray=".5% 1px">Dash</text></g>
+<g transform="translate(240 200)"><defs><path id="p" d="M4 10H116"/></defs><use href="#p" stroke-width="2%" stroke-dasharray="2%"/></g>
+</svg>

@@ -9,6 +9,19 @@ pub(super) struct Length {
     percent: bool,
 }
 
+impl Length {
+    pub const fn new(value: f64, percent: bool) -> Length {
+        Length { value, percent }
+    }
+
+    pub fn of(self, side: f32) -> f32 {
+        match self.percent {
+            true => side * self.value as f32 / 100.0,
+            false => self.value as f32,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Operation {
     Matrix([f64; 6]),
@@ -251,11 +264,7 @@ pub(super) fn write(operations: &[Operation]) -> String {
 }
 
 fn resolved([x, y]: [Length; 2], (w, h): (f32, f32)) -> (f32, f32) {
-    let px = |l: Length, side: f32| match l.percent {
-        true => side * l.value as f32 / 100.0,
-        false => l.value as f32,
-    };
-    (px(x, w), px(y, h))
+    (x.of(w), y.of(h))
 }
 
 #[derive(Clone, Copy)]

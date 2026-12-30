@@ -7,7 +7,14 @@ use tiny_skia::Transform;
 const PRIMER_CHECK: &str = "M11.78.22a.75.75 0 0 1 0 1.061L4.52 8.541a.75.75 0 0 1-1.062 0L.202 5.285a.75.75 0 0 1 1.061-1.061l2.725 2.723L10.718.22a.75.75 0 0 1 1.062 0";
 const PRIMER_CHECK_BOX: [f32; 2] = [12.0, 9.0];
 
-pub(crate) fn primer(rect: Rect, checked: bool, pal: &Palette, dpr: f32) -> Vec<Item> {
+pub(crate) fn primer(
+    rect: Rect,
+    (x, y): (f32, f32),
+    snap: impl Fn(f32) -> f32,
+    checked: bool,
+    pal: &Palette,
+    dpr: f32,
+) -> Vec<Item> {
     let shape = Shape {
         rect,
         radii: Radii::all(rules::TASK_CHECKBOX_RADIUS),
@@ -29,16 +36,15 @@ pub(crate) fn primer(rect: Rect, checked: bool, pal: &Palette, dpr: f32) -> Vec<
     let mask_w = rect.w * rules::TASK_CHECK_MASK;
     let [box_w, box_h] = PRIMER_CHECK_BOX;
     let mask_h = box_h * mask_w / box_w;
-    let whole = |at: f32, size: f32| (at.round(), (at.round() + size).round() - at.round());
-    let (left, wide) = whole((rect.w - mask_w) / 2.0, mask_w);
-    let (top, high) = whole((rect.h - mask_h) / 2.0, mask_h);
+    let left = (x + (rect.w - mask_w) / 2.0).round();
+    let top = snap(y + (rect.h - mask_h) / 2.0);
     let place = Transform::from_row(
-        wide / box_w,
+        ((left + mask_w).round() - left) / box_w,
         0.0,
         0.0,
-        high / box_h,
-        rect.x + left,
-        rect.y + top,
+        (snap(top + mask_h) - top) / box_h,
+        left,
+        top,
     );
     vec![
         Item::Fill {

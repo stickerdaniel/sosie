@@ -5930,15 +5930,17 @@ impl<'a> Engine<'a> {
             return Ok(());
         }
         let side = rules::TASK_CHECKBOX * s;
+        let at = (check_x, top + rules::TASK_CHECKBOX_TOP * s);
         let rect = Rect {
-            x: check_x.round(),
-            y: self.snap(top + rules::TASK_CHECKBOX_TOP * s),
+            x: at.0.round(),
+            y: self.snap(at.1),
             w: side,
             h: side,
         };
         let checked = self.tree.attr(input, "checked").is_some();
-        self.items
-            .extend(checkbox::primer(rect, checked, self.pal, self.dpr));
+        let snap = |v| self.snap(v);
+        let drawn = checkbox::primer(rect, at, snap, checked, self.pal, self.dpr);
+        self.items.extend(drawn);
         self.geometry.checkboxes.push(Checkbox { rect, checked });
         self.task_nested(&nested, ctx, inner, (base, edge), outer)
     }

@@ -816,6 +816,8 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
         "stroke-dasharray" => return lengths(dashes(&value, 1.0).is_some(), &value),
         "stroke-dashoffset" => return lengths(dash_offset(&value, 1.0).is_some(), &value),
         "stroke-width" => return lengths(stroke_width(&value, 1.0).is_some(), &value),
+        "font-size" => return lengths(font_size(&value, origin), &value),
+        "letter-spacing" => return lengths(spaced(&value, origin), &value),
         _ if prop.starts_with("animation") => {
             let valid = moment::valid(prop, &value);
             return if valid {
@@ -844,6 +846,23 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
     }
 }
 
+fn font_size(value: &str, origin: Origin) -> bool {
+    let size = |v: f32| v >= 0.0 && measured(value, origin);
+    SIZE_KEYWORDS.iter().any(|k| k.0 == value)
+        || matches!(value, "initial" | "larger" | "smaller")
+        || length(value, 1.0, 1.0).is_some_and(size)
+}
+
+fn spaced(value: &str, origin: Origin) -> bool {
+    let space = |_| !value.ends_with('%') && measured(value, origin);
+    matches!(value, "initial" | "normal") || length(value, 1.0, 1.0).is_some_and(space)
+}
+
+fn measured(value: &str, origin: Origin) -> bool {
+    let end = super::path::number_end(value.as_bytes());
+    origin == Origin::Attribute || end < value.len() || number(value) == Some(0.0)
+}
+
 fn lengths(known: bool, value: &str) -> Support {
     let unread = unread::function(value) || items(value).any(unread::unit);
     match known || KEYWORDS.contains(&value) {
@@ -868,10 +887,8 @@ fn side(prop: &str, value: &str, origin: Origin) -> Support {
         }
         _ => unread::function(value) || unread::unit(value),
     };
-    let plain = !size || origin == Origin::Attribute;
     let positive = size || radius || prop == "r";
-    let split = super::path::number_end(value.as_bytes());
-    let valid = |v: f32| (v >= 0.0 || !positive) && (plain || v == 0.0 || split < value.len());
+    let valid = |v: f32| (v >= 0.0 || !positive) && (!size || measured(value, origin));
     let known = length(value, 1.0, 100.0).is_some_and(valid);
     match keyword {
         Some(true) => Support::Drawn,

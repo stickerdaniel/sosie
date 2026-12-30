@@ -608,6 +608,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A `width` or `height` without a unit counts in a `style` and is invalid in a rule, and `auto` for one of `rx` and `ry` takes the other.
   A value in `rem`, `ex` or a viewport unit, `inherit`, a keyword such as `min-content` and a function such as `calc()` leave the attribute and add a warning such as `svg[width]`.
   `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
+  A `font-size` or `letter-spacing` without a unit also counts in a `style` and is invalid in a rule.
+  `a_letter_size_without_a_unit_counts_where_chromium_reads_it` checks 12 values.
   A selector has a type, classes, an id and `:root`, or several of these with a space, `>`, `+` or `~` between them.
   `a_selector_with_several_parts_has_the_elements_of_chromium` checks 28 selectors.
   `font` in a rule or a `style` sets `font-style`, `font-weight`, `font-size` and `font-family` and resets the other font properties, and a later one of them wins.

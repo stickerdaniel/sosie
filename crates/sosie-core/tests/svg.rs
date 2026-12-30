@@ -2131,6 +2131,45 @@ fn an_image_shows_one_moment_and_an_svg_in_it_its_first() {
 }
 
 #[test]
+fn a_letter_size_without_a_unit_counts_where_chromium_reads_it() {
+    let fonts = all_fonts();
+    let draw = |css: &str, text: &str| {
+        let svg = format!(
+            r#"<svg width="200" height="60"><style>{css}</style><g font-size="24" letter-spacing="2"><text x="4" y="44" {text}>Ham</text></g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for (name, first, value, rule, style) in [
+        ("font-size", "20", "30", "20", "30"),
+        ("font-size", "20", "30px", "30", "30"),
+        ("font-size", "20", "0", "0", "0"),
+        ("font-size", "20", "-5px", "20", "20"),
+        ("font-size", "20", "big", "20", "20"),
+        ("font-size", "20", "150%", "36", "36"),
+        ("letter-spacing", "5", "9", "5", "9"),
+        ("letter-spacing", "5", "9px", "9", "9"),
+        ("letter-spacing", "5", "0", "0", "0"),
+        ("letter-spacing", "5", "-2", "5", "-2"),
+        ("letter-spacing", "5", "-2px", "-2", "-2"),
+        ("letter-spacing", "5", "wide", "5", "5"),
+    ] {
+        let css = format!("{name}:{first}px;{name}:{value}");
+        let in_rule = draw(&format!("text{{{css}}}"), "");
+        assert_eq!(
+            in_rule,
+            draw("", &format!(r#"{name}="{rule}""#)),
+            "{css} in a rule"
+        );
+        let in_style = draw("", &format!(r#"style="{css}""#));
+        assert_eq!(
+            in_style,
+            draw("", &format!(r#"{name}="{style}""#)),
+            "{css} in a style"
+        );
+    }
+}
+
+#[test]
 fn a_shape_with_its_sides_in_css_is_where_chromium_has_it() {
     let fonts = Fonts::new();
     let draw = |css: &str, body: &str| {

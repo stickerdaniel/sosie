@@ -578,7 +578,7 @@ impl<'a> Renderer<'a> {
         let saved = (self.viewport, self.space, self.sight);
         self.space = self.space.pre_concat(own.into());
         let mut window = None;
-        let mut edge = None;
+        let mut faded = None;
         if tag == "svg" && id != svg.root {
             let Some((frame, inside, viewport)) = self.window(id, &style)? else {
                 self.level -= 1;
@@ -596,8 +596,12 @@ impl<'a> Renderer<'a> {
                 .zip(frame.and_then(|[x, y, w, h]| Rect::from_xywh(x, y, w, h)))
                 .and_then(|(back, frame)| mapped(frame, back));
             if let Some(frame) = frame {
-                window = Some(canvas.joined_window(frame, content.rounded(), clip, self.budget)?);
-                edge = Some(frame);
+                if self.opacity(id) < 1.0 {
+                    faded = Some(frame);
+                } else {
+                    let space = content.rounded();
+                    window = Some(canvas.joined_window(frame, space, clip, self.budget)?);
+                }
             }
             ctm = content;
             self.space = self.space.pre_concat(inside.into());
@@ -613,13 +617,18 @@ impl<'a> Renderer<'a> {
             style: &style,
             letters: None,
         };
-        self.effects(item, ctm, canvas, clip, edge)?;
+        self.effects(item, ctm, canvas, clip, faded)?;
         if let Some(window) = window {
             self.budget.free(window);
         }
         (self.viewport, self.space, self.sight) = saved;
         self.level -= 1;
         Ok(())
+    }
+
+    fn opacity(&self, id: NodeId) -> f32 {
+        let stated = self.svg.value(id, "opacity");
+        stated.and_then(style::opacity).unwrap_or(1.0)
     }
 
     fn narrow(&mut self, cut: Sight) {
@@ -852,7 +861,7 @@ impl<'a> Renderer<'a> {
         space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
-        edge: Option<Rect>,
+        cut: Option<Rect>,
     ) -> Done {
         let Item {
             id,
@@ -862,10 +871,7 @@ impl<'a> Renderer<'a> {
         } = item;
         let svg = self.svg;
         let ctm = space.rounded();
-        let opacity = svg
-            .value(id, "opacity")
-            .and_then(style::opacity)
-            .unwrap_or(1.0);
+        let opacity = self.opacity(id);
         if opacity <= 0.0 {
             return Ok(());
         }
@@ -940,6 +946,7 @@ impl<'a> Renderer<'a> {
         };
         let whole = canvas.whole();
         let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
+        let shown = cut.map_or(shown, |cut| layer::pixels(cut, ctm).shared(&shown));
         let extent = match letters {
             None => self.extent(id, tag, style),
             Some(_) => None,
@@ -980,7 +987,7 @@ impl<'a> Renderer<'a> {
             self.budget.spend(at.area())?;
             let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
             let inside = inside.within(&at);
-            let edge = region.and_then(layer::enclosing).or(edge);
+            let edge = region.and_then(layer::enclosing);
             let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
             layer.within_edge(edge, inside.rounded());
             let sides = match frame.filter(|_| mask_ref.is_some()) {
@@ -988,7 +995,14 @@ impl<'a> Renderer<'a> {
                 None => None,
             };
             layer.end_at(sides.as_ref());
-            self.content(item, inside, &mut layer, None)?;
+            let window = match cut {
+                Some(cut) => Some(layer.joined_window(cut, inside.rounded(), None, self.budget)?),
+                None => None,
+            };
+            self.content(item, inside, &mut layer, window.as_ref())?;
+            if let Some(window) = window {
+                self.budget.free(window);
+            }
             layer.end_at(None);
             let at = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,

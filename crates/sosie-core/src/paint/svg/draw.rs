@@ -777,8 +777,8 @@ impl<'a> Renderer<'a> {
         };
         let own = self.clip(id, ctm, bbox, canvas, clip)?;
         let clip = own.as_ref().or(clip);
-        let filter = match filter_ref {
-            Some(f) => self.filter(f, bbox, ctm)?,
+        let mut filter = match filter_ref {
+            Some(f) => self.filter(f, bbox, space, (1.0, 1.0))?,
             None => None,
         };
         let idle = filter_ref.is_some_and(|f| self.keeps_colors(f));
@@ -827,13 +827,25 @@ impl<'a> Renderer<'a> {
             None => self.extent(id, tag, style),
             Some(_) => None,
         };
+        let source = match filter.as_mut().zip(filter_ref) {
+            Some((filter, f)) => {
+                let drawn = extent.as_ref().map(|extent| extent.joined(None));
+                let mut at = filter.source(shown, drawn);
+                if let Some(share) = filter.share_of(at, shown) {
+                    if let Some(smaller) = self.filter(f, bbox, space, share)? {
+                        *filter = smaller;
+                        at = filter.source(shown, drawn);
+                    }
+                }
+                Some(at)
+            }
+            None => None,
+        };
+        let inside = filter.as_ref().map_or(space.settled(), |f| f.space);
         let pixels =
             |area: Option<Rect>| area.map_or(Region::default(), |area| layer::pixels(area, ctm));
-        let (shown, at) = match (&filter, extent) {
-            (Some(filter), extent) => {
-                let drawn = extent.map(|extent| pixels(extent.joined(None)));
-                (shown, filter.source(shown, drawn))
-            }
+        let (shown, at) = match (source, extent) {
+            (Some(at), _) => (shown, at),
             (None, Some(extent)) if mask_ref.is_some() || !extent.folds() => {
                 let area = extent.joined(region.and_then(layer::enclosing));
                 let shown = pixels(area).shared(&shown);
@@ -848,7 +860,7 @@ impl<'a> Renderer<'a> {
         } else {
             self.budget.spend(at.area())?;
             let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
-            let inside = space.settled().within(&at);
+            let inside = inside.within(&at);
             let edge = region.and_then(layer::enclosing).or(edge);
             let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
             layer.within_edge(edge, inside.rounded());

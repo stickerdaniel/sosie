@@ -417,6 +417,11 @@ fn a_blur_has_the_part_of_its_shape_past_the_edges() {
 }
 
 #[test]
+fn a_blur_turns_with_its_shape_as_in_chromium() {
+    every_channel_is_within(3, "turned-blurs");
+}
+
+#[test]
 fn a_blur_is_the_same_in_a_region_of_any_size_around_the_image() {
     let fonts = Fonts::new();
     let draw = |start: &str, side: &str| {
@@ -3293,6 +3298,19 @@ fn only_the_known_filter_chains_draw_without_a_warning() {
     ] {
         assert_eq!(elements(&filter), ["svg[filter]"], "{filter}");
     }
+    let turned = |filter: &str| {
+        let shape = r##"<path transform="rotate(20)" d="M20 5H50V20H20z" filter="url(#f)"/>"##;
+        let svg =
+            format!(r#"<svg width="60" height="40"><filter id="f">{filter}</filter>{shape}</svg>"#);
+        let warnings = render(&fonts, svg.as_bytes()).report.warnings;
+        warnings.iter().any(|w| w.element == "svg[filter]")
+    };
+    assert_eq!(
+        [&shake, &glow, &layer].map(|f| turned(f)),
+        [true, false, false]
+    );
+    let steep = r##"<svg width="800" height="800"><filter id="f"><feGaussianBlur stdDeviation="40"/></filter><rect transform="skewX(89.9)" width="800" height="800" filter="url(#f)"/></svg>"##;
+    assert!(!missing(&render(&fonts, steep.as_bytes())));
     let shapes = |count: usize| {
         let shape = r##"<rect width="1000" height="1000" filter="url(#f)"/>"##.repeat(count);
         format!(r#"<svg width="1000" height="1000"><filter id="f">{shake}</filter>{shape}</svg>"#)
@@ -3310,6 +3328,19 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
         let noise = r#"<feTurbulence type="fractalNoise" baseFrequency=".05" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="20" xChannelSelector="R" yChannelSelector="G"/>"#;
         let svg =
             format!(r#"<svg width="60" height="60"><filter id="f">{noise}</filter>{shape}</svg>"#);
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    assert!(draw(r#"filter="url(#f)""#) == draw(""));
+}
+
+#[test]
+fn a_blur_of_zero_leaves_a_shape_as_it_is() {
+    let fonts = Fonts::new();
+    let draw = |attrs: &str| {
+        let filter = r#"<filter id="f"><feGaussianBlur stdDeviation="0"/></filter>"#;
+        let shape = r##"<path d="M9.3 8.6H40V30H9.3z" fill="#092169" ATTRS/>"##;
+        let shape = shape.replace("ATTRS", attrs);
+        let svg = format!(r#"<svg width="60" height="40">{filter}{shape}</svg>"#);
         image(&fonts, svg.as_bytes()).unwrap()
     };
     assert!(draw(r#"filter="url(#f)""#) == draw(""));

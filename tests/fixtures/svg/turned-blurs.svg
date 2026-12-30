@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240">
+  <defs>
+    <filter id="across" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="4 1"/></filter>
+    <filter id="down" color-interpolation-filters="sRGB" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1 4"/></filter>
+    <filter id="sharp" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="0"/></filter>
+    <filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="cut" x=".1" y=".2" width=".7" height=".6"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="card" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="-26" y="-22" width="52" height="44"><feFlood flood-opacity="0" result="a"/><feBlend mode="normal" in="SourceGraphic" in2="a" result="b"/><feGaussianBlur stdDeviation="3" result="c"/></filter>
+    <mask id="half" maskUnits="userSpaceOnUse" x="-40" y="-40" width="80" height="80"><path d="M-30-30H6V30H-30z" fill="#fff"/></mask>
+    <g id="two"><path d="M-18-13H0V13H-18z" fill="#e5989b"/><circle cx="9" cy="3" r="10" fill="#6aa9e0"/></g>
+  </defs>
+  <g transform="translate(40 32) rotate(30)"><use href="#two" filter="url(#across)"/></g>
+  <g transform="translate(120 32) skewX(-45)"><use href="#two" filter="url(#down)"/></g>
+  <g transform="translate(200 32) skewY(30)"><use href="#two" filter="url(#glow)"/></g>
+  <g transform="translate(40 90) rotate(25) scale(1.4 .8)"><use href="#two" filter="url(#cut)"/></g>
+  <g transform="translate(120 90) rotate(-40)"><use href="#two" filter="url(#card)"/></g>
+  <g transform="translate(200 90) rotate(90)"><use href="#two" filter="url(#across)"/></g>
+  <g transform="translate(40 150) skewX(30)"><use href="#two" filter="url(#glow)" opacity=".6"/></g>
+  <g transform="translate(120 150) rotate(15)"><use href="#two" filter="url(#down)" mask="url(#half)"/></g>
+  <g transform="translate(232 172) rotate(60)"><use href="#two" filter="url(#across)"/></g>
+  <g transform="translate(40 210) rotate(33)"><use href="#two" filter="url(#sharp)"/></g>
+  <g transform="translate(120 210) skewX(-20) rotate(12)"><use href="#two" filter="url(#sharp)"/></g>
+</svg>

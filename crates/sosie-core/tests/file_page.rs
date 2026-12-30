@@ -63,7 +63,10 @@ fn the_answer_gets_the_alerts_titles_and_pictures_of_the_page() {
             continue;
         }
         let page = skeleton(file["answer"].as_str().unwrap());
-        let draft = skeleton(&from_markdown(file["markdown"].as_str().unwrap()));
+        let draft = skeleton(&from_markdown(
+            file["markdown"].as_str().unwrap(),
+            file["source"].as_str().unwrap(),
+        ));
         assert_eq!(draft, page, "{name}");
         alerts += page.iter().filter(|t| *t == "alert title").count();
     }
@@ -89,6 +92,6 @@ fn an_answer_without_the_five_cases_stays_as_it_is() {
         "<details><summary>Title</summary></details>",
         "<a href=\"x\"><picture></picture></a><a href=\"y\"><img src=\"z\" style=\"a\"></a>",
     ] {
-        assert_eq!(from_markdown(html), html);
+        assert_eq!(from_markdown(html, ""), html);
     }
 }

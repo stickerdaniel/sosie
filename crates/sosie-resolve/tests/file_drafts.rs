@@ -251,6 +251,17 @@ fn a_text_over_githubs_limit_is_refused_before_any_request() {
 }
 
 #[test]
+fn a_text_that_github_refuses_for_its_size_is_a_wrong_input() {
+    let refusal = r#"{"message":"This API renders Markdown text up to 400 KB in size. The requested text is too large to render via the API.","errors":[{"resource":"Markdown","field":"data","code":"too_large"}],"documentation_url":"https://docs.github.com/rest/markdown/markdown#render-a-markdown-document","status":"403"}"#;
+    let mut fetch = answering("");
+    let refusal = answer(403, refusal.as_bytes().to_vec(), Rate::default());
+    fetch.known.insert(MARKDOWN.to_string(), refusal);
+    let e = resolve(&draft("a.md", None, "a\n"), &fetch).unwrap_err();
+    assert_eq!((e.code(), e.is_input()), ("file-too-large", true));
+    assert!(e.to_string().contains("refuses the text of 2 bytes"), "{e}");
+}
+
+#[test]
 fn a_draft_in_a_renamed_repository_takes_its_images_from_the_new_name() {
     let mut fetch = answering(r#"<p><img src="b.png"></p>"#);
     fetch

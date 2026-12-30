@@ -224,7 +224,8 @@ comment, review or review comment, or a GitHub link. An <input> of - reads
 Markdown from stdin with --repo and JSON without.
 
 With --repo and --file, <input> is a Markdown file that is not pushed yet,
-and preview draws it as github.com draws the file at that path, 846 px wide.
+and preview draws it as github.com draws the file at that path. Without
+--width the image is 846 px wide.
 A relative image comes from the repository at --ref, so a new image needs a
 pushed branch. A file has no author: --issue, --login and
 --author-association do not apply. GitHub's Markdown API reads at most

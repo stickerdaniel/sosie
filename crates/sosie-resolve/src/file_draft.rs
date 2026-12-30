@@ -34,6 +34,13 @@ impl FileDraft {
     }
 }
 
+fn too_large(reason: String) -> ResolveError {
+    ResolveError::Refused {
+        code: Answer::FileTooLarge.code(),
+        reason,
+    }
+}
+
 pub fn resolve_file_draft(
     draft: &FileDraft,
     fetch: &dyn Fetch,
@@ -42,12 +49,9 @@ pub fn resolve_file_draft(
 ) -> Result<Resolved, ResolveError> {
     let bytes = draft.text.len();
     if bytes > MAX_FILE_BYTES {
-        return Err(ResolveError::Refused {
-            code: Answer::FileTooLarge.code(),
-            reason: format!(
-                "the text of {bytes} bytes exceeds the {MAX_FILE_BYTES} bytes that GitHub's Markdown API reads"
-            ),
-        });
+        return Err(too_large(format!(
+            "the text of {bytes} bytes exceeds the {MAX_FILE_BYTES} bytes that GitHub's Markdown API reads"
+        )));
     }
     let start = clock.millis();
     let session = Session::new(fetch, cache, clock, None);
@@ -57,14 +61,22 @@ pub fn resolve_file_draft(
     let (repo, url, response) = named_today(&session, &draft.repo)?;
     let mut warnings = lost_in_source(&draft.text);
     renamed(&draft.repo, &repo, &mut warnings);
-    let answer = coloured(&session, &markdown, &mut warnings, 0)?;
+    let answer = coloured(&session, &markdown, &mut warnings, 0).map_err(|e| match e {
+        ResolveError::Answered {
+            answer: Answer::FileTooLarge,
+            ..
+        } => too_large(format!(
+            "GitHub's Markdown API refuses the text of {bytes} bytes: each line break and quote counts twice toward its limit of 401 KiB"
+        )),
+        e => e,
+    })?;
     if has_video(&answer) {
         warnings.push(Note {
             code: WarningCode::MissingMedia,
             element: "video".to_string(),
         });
     }
-    let html = file_page::from_markdown(&answer);
+    let html = file_page::from_markdown(&answer, &draft.text);
     Limits::default().html(&html).map_err(ResolveError::Limit)?;
     let resolved = Resolved::Markdown(MarkdownSurface {
         page: Some(BodyPage::File),

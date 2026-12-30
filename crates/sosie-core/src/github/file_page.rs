@@ -45,6 +45,7 @@ const VOID: [&str; 14] = [
     "track", "wbr",
 ];
 const DEFAULT_SUMMARY: &str = "<summary>Details</summary>";
+const PICTURE_END: &str = "</picture>";
 const REMOTE_IMAGES: &str = ".githubusercontent.com";
 const TORN: [(bool, &str); 6] = [
     (true, "picture"),
@@ -225,7 +226,7 @@ struct Open<'a> {
     marker: Option<Marker>,
 }
 
-fn torn_image<'t, 'a>(tags: &'t [Tag<'a>]) -> Option<(&'t Tag<'a>, Range<usize>)> {
+fn torn_image<'t, 'a>(tags: &'t [Tag<'a>]) -> Option<(&'t Tag<'a>, usize, Range<usize>)> {
     let tags = tags.get(..TORN.len())?;
     let same = tags
         .iter()
@@ -234,15 +235,30 @@ fn torn_image<'t, 'a>(tags: &'t [Tag<'a>]) -> Option<(&'t Tag<'a>, Range<usize>)
     let joined = tags
         .windows(2)
         .all(|pair| pair[0].at.end == pair[1].at.start);
-    let [.., link, image, end] = tags else {
+    let [.., link_end, link, image, end] = tags else {
         return None;
     };
     let own = link.attribute("href").is_some() && link.attribute("href") == image.attribute("src");
-    (same && joined && own).then(|| (image, link.at.start..end.at.end))
+    (same && joined && own).then(|| (image, link_end.at.start, link.at.start..end.at.end))
 }
 
-pub fn from_markdown(answer: &str) -> String {
+fn spaces_after_pictures(source: &str) -> Vec<bool> {
+    source
+        .split(PICTURE_END)
+        .skip(1)
+        .map(|rest| {
+            let link_end = rest.trim_start();
+            link_end.len() < rest.len() && link_end.starts_with("</a>")
+        })
+        .collect()
+}
+
+pub fn from_markdown(answer: &str, source: &str) -> String {
     let tags = tags(answer);
+    let spaces = spaces_after_pictures(source);
+    let pictures = tags.iter().filter(|t| t.closes && t.name == "picture");
+    let known = pictures.count() == spaces.len();
+    let mut spaces = spaces.into_iter().map(|space| space && known);
     let mut edits: Vec<(Range<usize>, String)> = Vec::new();
     let mut open: Vec<Open<'_>> = Vec::new();
     let mut moved = 0..0;
@@ -261,9 +277,13 @@ pub fn from_markdown(answer: &str) -> String {
             match tag.name {
                 "a" if in_picture => edits.push((tag.at.clone(), String::new())),
                 "picture" => {
-                    if let Some((image, torn)) = torn_image(&tags[i..]) {
+                    let space = spaces.next().unwrap_or_default();
+                    if let Some((image, link_end, torn)) = torn_image(&tags[i..]) {
                         let start = tag.at.start;
                         edits.push((start..start, image.with_style("")));
+                        if space {
+                            edits.push((link_end..link_end, " ".to_string()));
+                        }
                         edits.push((torn.clone(), String::new()));
                         moved = torn;
                     }

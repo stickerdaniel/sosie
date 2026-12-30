@@ -1225,10 +1225,11 @@ The API answers a symbolic link with the content of its target, while GitHub's p
 `resolve_file_draft` resolves a Markdown file that is not pushed: its text, the repository, the path the file will have there and an optional ref (`--repo`, `--file` and `--ref` of `sosie preview`, 846 px wide).
 The caller reads the text, and `sosie-resolve` opens no file.
 A text of 400,000 bytes or more fails with `file-too-large` before any request, because GitHub's API refuses it.
+The API also refuses a request body over about 401 KiB, in which each line break and quote of the text takes two bytes, and that fails with the same name.
 
 1. `GET /repos/<owner>/<repo>` and `POST /markdown` with `mode: markdown` go out together.
    Another name than the draft's adds `repository-renamed`.
-2. `github::file_page::from_markdown` turns the answer into the HTML of the file's page.
+2. `github::file_page::from_markdown` turns the answer into the HTML of the file's page, with the text of the draft beside it.
    The result has the limit of every other body, 1 MiB.
 3. Each image with a relative address follows step 3 above, from the ref, or from the default branch without one.
    An image that is not pushed there is `broken`.
@@ -1240,6 +1241,8 @@ The page of a file differs from the answer in five ways, and `from_markdown` app
 - **Title of a panel:** a `details` without a `summary` among its children gets `<summary>Details</summary>`.
 - **Linked picture:** in the answer, the image of a `picture` inside a link stands behind that link in a link of its own.
   It moves back into the `picture`.
+  Where the text has a space between `</picture>` and `</a>`, the link gets it back, because GitHub underlines it.
+  This needs as many `</picture>` in the text as in the answer; otherwise the space stays outside the link.
 - **Round corners:** an image outside a `picture` whose address is on a host under `githubusercontent.com`, with a `width` and a `height` of digits only, gets their ratio, a muted background and corners of 6 px.
 - **Clean picture:** an image inside a `picture` has no link of its own and no `style`.
 
@@ -1259,7 +1262,7 @@ Four differences give no warning:
 - the full address of an issue, which the page shortens to `#1750`
 - `&nbsp` without its semicolon
 - a last `<br>` in a paragraph, which the answer drops
-- text and spaces between a linked `picture` and the end of its link, which the answer puts behind the link
+- text between a linked `picture` and the end of its link, which the answer puts behind the link
 
 A `suggestion` block in a file is a code block like any other.
 `tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 55 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings.

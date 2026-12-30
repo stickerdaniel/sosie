@@ -923,21 +923,26 @@ impl Canvas {
         }
     }
 
-    pub fn fade(
-        &mut self,
+    pub fn soft_sides<'a>(
+        &self,
         frame: Rect,
         space: Transform,
         budget: &mut Budget,
-    ) -> Result<(), ImageError> {
-        let Some((path, None)) = placed(frame, space) else {
-            return Ok(());
-        };
-        let sides = self.clip(&path, None, budget)?;
-        for _ in 0..2 {
-            self.multiply(&sides, &self.whole());
+    ) -> Result<Option<Clip<'a>>, ImageError> {
+        match placed(frame, space) {
+            Some((path, None)) => self.clip(&path, None, budget).map(Some),
+            _ => Ok(None),
         }
-        budget.free(sides);
-        Ok(())
+    }
+
+    pub fn end_at(&mut self, sides: Option<&Clip>) {
+        self.limit = sides.map(|sides| sides.region);
+    }
+
+    pub fn fade(&mut self, sides: &Clip) {
+        for _ in 0..2 {
+            self.multiply(sides, &self.whole());
+        }
     }
 
     pub fn luminance(&self) -> Vec<u8> {

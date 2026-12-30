@@ -157,17 +157,17 @@ fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
     stated_view(tree, id).filter(|view| !is_empty(view))
 }
 
-fn sides(tree: &Tree, root: NodeId) -> [Option<f32>; 2] {
-    ["width", "height"].map(|name| {
-        tree.attr(root, name)
-            .filter(|v| !v.trim().ends_with('%'))
-            .and_then(|v| style::length(v, 16.0, 0.0))
-            .filter(|v| *v >= 0.0)
-    })
+fn side(tree: &Tree, root: NodeId, name: &str, frame: Option<f32>) -> Option<f32> {
+    let own = tree.attr(root, name)?;
+    let percent_of = match own.trim().ends_with('%') {
+        true => frame?,
+        false => 0.0,
+    };
+    style::length(own, 16.0, percent_of).filter(|v| *v >= 0.0)
 }
 
 fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
-    let [width, height] = sides(tree, root);
+    let [width, height] = ["width", "height"].map(|name| side(tree, root, name, None));
     let stretched = tree
         .attr(root, "preserveAspectRatio")
         .and_then(|v| v.split_ascii_whitespace().next())
@@ -562,13 +562,13 @@ impl Svg {
             let ratio = self.tree.attr(self.root, "preserveAspectRatio");
             return (view, ratio.unwrap_or(""));
         }
-        let [width, height] = sides(&self.tree, self.root);
-        let empty = width == Some(0.0) || height == Some(0.0);
-        let side = |own: Option<f32>, frame| own.filter(|_| !empty).unwrap_or(frame);
-        (
-            [0.0, 0.0, side(width, size.0), side(height, size.1)],
-            "none",
-        )
+        let own = |name, frame| side(&self.tree, self.root, name, Some(frame)).unwrap_or(frame);
+        let (width, height) = (own("width", size.0), own("height", size.1));
+        let (width, height) = match width == 0.0 || height == 0.0 {
+            true => size,
+            false => (width, height),
+        };
+        ([0.0, 0.0, width, height], "none")
     }
 
     pub fn intrinsic(&self) -> Intrinsic {

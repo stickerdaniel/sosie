@@ -3098,7 +3098,7 @@ fn an_svg_without_a_view_box_is_drawn_at_its_own_scale_on_a_side_without_a_size(
 }
 
 #[test]
-fn an_inner_svg_with_a_side_of_zero_keeps_its_own_scale() {
+fn an_inner_svg_has_the_scale_of_its_own_sides_as_in_chromium() {
     let fonts = Fonts::new();
     let draw = |root: &str| {
         let inner = format!(
@@ -3119,6 +3119,17 @@ fn an_inner_svg_with_a_side_of_zero_keeps_its_own_scale() {
         "width='0'",
     ] {
         assert!(draw(root) == own, "{root}");
+    }
+    for (percent, units) in [
+        ("width='50%25'", "width='20'"),
+        ("height='40%25'", "height='20'"),
+        ("width='200%25' height='25'", "width='80' height='25'"),
+        ("width='100%25' height='100%25'", ""),
+        ("width='0%25' height='25'", ""),
+        ("width='-50%25'", ""),
+        ("width='50%25' viewBox='0 0 9 9'", "viewBox='0 0 9 9'"),
+    ] {
+        assert!(draw(percent) == draw(units), "{percent}");
     }
 }
 
@@ -3150,6 +3161,7 @@ fn svg_intrinsic_sizes_match_chromium() {
             "",
             (100.0, 80.0),
         ),
+        ("width=\"50%\" height=\"40\"", "", (300.0, 40.0)),
         ("viewBox=\"0 0 100 40\"", "", (800.0, 320.0)),
         (
             "width=\"100\" height=\"40\"",

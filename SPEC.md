@@ -1256,7 +1256,7 @@ Each gives a loss, read from the text of the draft:
 - `unsupported-element` for `front matter`: a mapping, or broken YAML, between a first line `---` and the next one.
   GitHub draws a table or an error in its place.
 - `missing-media` for `video`: a link on `github.com/user-attachments/assets/` that shows its own address.
-- A footnote section warns as in every other body, and an attachment without a signed address is `unfetched`.
+- A footnote section warns as in every other body, and an uploaded image that GitHub shows only after a login is `unfetched`.
 
 Four differences give no warning:
 

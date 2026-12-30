@@ -293,6 +293,7 @@ const BREAK: &[&str] = &[
     "samp",
     "var",
     "a",
+    "summary",
     "sub",
     "sup",
     "div",

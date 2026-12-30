@@ -202,11 +202,12 @@ fn trim<const N: usize>(
         }
         return;
     }
+    let mut parts = [None, None, None];
     if part[0].0 < left {
         let (before, mut inside) = split(part, reach(part.map(|p| p.0), left));
         inside[0].0 = left;
         inside[1].0 = inside[1].0.max(left);
-        emit(side(left, &before));
+        parts[0] = Some(side(left, &before));
         part = inside;
     }
     if part[N - 1].0 > right {
@@ -214,11 +215,15 @@ fn trim<const N: usize>(
         inside[N - 1].0 = right;
         inside[N - 2].0 = inside[N - 2].0.min(right);
         if !cull {
-            emit(side(right, &after));
+            parts[2] = Some(side(right, &after));
         }
         part = inside;
     }
-    emit(headed(part, turn));
+    parts[1] = Some(headed(part, turn));
+    if N == 2 && turn {
+        parts.reverse();
+    }
+    parts.into_iter().flatten().for_each(emit);
 }
 
 pub(super) fn turned((x, y): Point) -> Point {

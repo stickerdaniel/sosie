@@ -3887,3 +3887,8 @@ fn texts_in_an_svg_image_are_those_of_chromium() {
 fn texts_under_two_scales_have_the_size_of_chromium() {
     every_channel_is_within(4, "double-scales");
 }
+
+#[test]
+fn curves_cut_at_a_clip_are_those_of_chromium() {
+    every_channel_is_within(8, "cut-curves");
+}

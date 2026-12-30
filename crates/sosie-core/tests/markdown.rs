@@ -2800,7 +2800,7 @@ fn an_emoji_covers_the_underline_of_its_link() {
         let linked = draw(&format!("<{tag}>{link}</{tag}>"));
         let (w, h) = (plain.width as usize, plain.height as usize);
         let pixel = |of: &[u8], x: usize, y: usize| of[(y * w + x) * 4..][..4].to_vec();
-        let paper = pixel(&plain.rgba, w - 1, h - 1);
+        let paper = pixel(&plain.rgba, w - 1, 0);
         let inked = |x: usize, y: usize| pixel(&plain.rgba, x, y) != paper;
         let changed = |x: usize, y: usize| pixel(&plain.rgba, x, y) != pixel(&linked.rgba, x, y);
         let inside = |x: usize, y: usize| {

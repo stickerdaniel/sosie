@@ -86,6 +86,7 @@ pub(super) struct Canvas {
     pub h: u32,
     pub px: Vec<u8>,
     edge: Option<Edge>,
+    tile: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -253,9 +254,29 @@ fn over(dst: &mut [u8; 4], s: u64, c: u32) {
     let s = scaled(s, u64::from(c));
     let below = lanes(*dst);
     let sum = s + scaled(below, 255 - (s >> 48));
-    let sum = sum - (sum >> 8 & 0x0001_0001_0001_0001);
-    let sum = (sum | sum >> 8) & 0x0000_ffff_0000_ffff;
-    *dst = ((sum | sum >> 16) as u32).to_le_bytes();
+    *dst = packed(sum - (sum >> 8 & 0x0001_0001_0001_0001));
+}
+
+fn packed(p: u64) -> [u8; 4] {
+    let p = (p | p >> 8) & 0x0000_ffff_0000_ffff;
+    ((p | p >> 16) as u32).to_le_bytes()
+}
+
+fn raised(p: u64) -> u64 {
+    ((p + LANES) >> 8) & LANES
+}
+
+fn over_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
+    let s = raised(s * u64::from(c));
+    *dst = packed(s + raised(lanes(*dst) * (255 - (s >> 48))));
+}
+
+fn mix_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
+    if s >> 48 < 255 {
+        return over_in_tile(dst, s, c);
+    }
+    let c = u64::from(c);
+    *dst = packed(raised(lanes(*dst) * (255 - c) + s * c));
 }
 
 pub(super) type Cover = (Region, Vec<u8>);
@@ -418,7 +439,12 @@ impl Canvas {
             h,
             px: vec![0; bytes as usize],
             edge: None,
+            tile: false,
         })
+    }
+
+    pub fn of_tile(self, tile: bool) -> Canvas {
+        Canvas { tile, ..self }
     }
 
     pub fn bytes(&self) -> u64 {
@@ -676,6 +702,7 @@ impl Canvas {
             h: (b.bottom().ceil() - top) as u32,
             px: Vec::new(),
             edge: None,
+            tile: false,
         };
         let Some(path) = path.moved(-left, -top) else {
             return Ok(None);
@@ -718,6 +745,7 @@ impl Canvas {
         let i = (y * i64::from(self.w) + x) as usize;
         let dst = &mut self.px.as_chunks_mut::<4>().0[i];
         match solid {
+            Some(s) if self.tile => mix_in_tile(dst, s, c),
             Some(s) => over(dst, s, c),
             None => src.over(dst, x as f32 + 0.5, y as f32 + 0.5, c),
         }
@@ -783,6 +811,7 @@ impl Canvas {
     pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32) {
         let shown = self.whole().shared(at);
         let own = shown.moved(-at.left, -at.top);
+        let over = if self.tile { over_in_tile } else { over };
         for (y, from) in shown.rows().zip(own.rows()) {
             let above = layer.row(from, &own);
             for (d, s) in self.row_mut(y, &shown).iter_mut().zip(above) {
@@ -872,6 +901,7 @@ impl Canvas {
             h: self.h,
             px: self.px.clone(),
             edge: self.edge,
+            tile: self.tile,
         })
     }
 

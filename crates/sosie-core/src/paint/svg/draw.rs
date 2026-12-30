@@ -821,7 +821,8 @@ impl<'a> Renderer<'a> {
             self.content(item, space.settled(), canvas, Some(&nothing))?;
         } else {
             self.budget.spend(at.area())?;
-            let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
+            let layer = Canvas::reserve(at.w, at.h, self.budget)?;
+            let mut layer = layer.of_tile(self.tiled);
             let inside = inside.within(&at);
             let edge = region.and_then(layer::enclosing).or(edge);
             let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
@@ -1480,7 +1481,8 @@ impl<'a> Renderer<'a> {
             }
             None => Transform::identity(),
         };
-        let mut drawn = Canvas::reserve(tw as u32, th as u32, self.budget)?;
+        let drawn = Canvas::reserve(tw as u32, th as u32, self.budget)?;
+        let mut drawn = drawn.of_tile(true);
         self.budget.spend(drawn.bytes())?;
         self.enter()?;
         self.uses.push(content);
@@ -1678,7 +1680,8 @@ impl<'a> Renderer<'a> {
         let window = shown.sharp_window(region, outer.rounded(), self.budget)?;
         let at = window.region;
         self.budget.spend(at.area())?;
-        let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
+        let layer = Canvas::reserve(at.w, at.h, self.budget)?;
+        let mut layer = layer.of_tile(self.tiled);
         let svg = self.svg;
         let base = Style::default().cascade(|p| svg.value(id, p));
         let inside = outer.within(&at).placed(units);

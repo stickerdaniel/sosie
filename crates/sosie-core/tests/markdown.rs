@@ -2196,6 +2196,8 @@ struct PlacedPage {
     fills: Vec<Filled>,
     #[serde(default, rename = "inkTops")]
     ink_tops: Vec<usize>,
+    #[serde(default, rename = "inkRows")]
+    ink_rows: Vec<[usize; 2]>,
     #[serde(default)]
     lines: Vec<DrawnLines>,
     #[serde(default)]
@@ -2771,6 +2773,11 @@ fn a_mention_stays_on_one_line_like_on_github() {
 }
 
 #[test]
+fn an_h6_on_a_file_page_sits_where_github_draws_it() {
+    sits_where_github_draws_it("file-h6");
+}
+
+#[test]
 fn inserted_text_sits_where_github_draws_it() {
     sits_where_github_draws_it("inserted-text");
 }
@@ -3072,6 +3079,20 @@ fn marker_ink(image: &Pixmap, item: Rect) -> Option<[usize; 4]> {
         })
 }
 
+fn ink_rows(image: &Pixmap) -> Vec<[usize; 2]> {
+    let (width, height) = (image.width as usize, image.height as usize);
+    let plain = luma(image, width - 1, 0);
+    let inked = |&y: &usize| (0..width).any(|x| (luma(image, x, y) - plain).abs() > 64);
+    let mut rows: Vec<[usize; 2]> = Vec::new();
+    for y in (0..height).filter(inked) {
+        match rows.last_mut() {
+            Some(last) if last[1] + 1 == y => last[1] = y,
+            _ => rows.push([y, y]),
+        }
+    }
+    rows
+}
+
 fn ink_top(image: &Pixmap, fill: Rect, text: f32) -> usize {
     let left = (text * DPR) as usize;
     let right = ((2.0 * fill.x + fill.w - text) * DPR) as usize;
@@ -3145,6 +3166,7 @@ fn sits_where_github_draws_it(file: &str) {
                 surface: match surface.split('-').next() {
                     Some("description") => Surface::PullRequestDescription,
                     Some("pull") => Surface::PullRequest,
+                    Some("file") => Surface::File,
                     _ => Surface::Issue,
                 },
                 media: pinned(&case.media),
@@ -3355,6 +3377,10 @@ fn sits_where_github_draws_it(file: &str) {
                 let tops = page.fills.iter().zip(&page.numbers);
                 let tops: Vec<usize> = tops.map(|(f, n)| ink_top(&image, f.rect, n.x)).collect();
                 assert_eq!(tops, page.ink_tops, "{at}: first row of each text");
+            }
+            if !page.ink_rows.is_empty() {
+                let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+                assert_eq!(ink_rows(&image), page.ink_rows, "{at}: rows with ink");
             }
             if !page.lines.is_empty() {
                 let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();

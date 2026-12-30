@@ -244,6 +244,18 @@ impl Ch {
     }
 }
 
+fn sides(path: &Path, slant: f32) -> [f32; 4] {
+    let mut sides = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for p in path.points() {
+        let at = [p.x - slant * p.y, p.y];
+        for k in 0..2 {
+            sides[k] = sides[k].min(at[k]);
+            sides[k + 2] = sides[k + 2].max(at[k]);
+        }
+    }
+    sides
+}
+
 fn relaxed(v: f32) -> f32 {
     (v * 1024.0).round() / 1024.0
 }
@@ -973,23 +985,24 @@ impl<'a> Renderer<'a> {
         }
         let style = &laid.styles[g.style];
         let size = effective_size(style.size * laid.zoom);
-        let Some(path) = self.drawn(face, g.glyph, CANONICAL)? else {
-            return Ok(None);
-        };
         let own = (!face.is_embedded()).then(|| Synthetic::of(g.face));
         let bold = own.map_or(style.weight >= 600, |own| own.is_bold());
         let slant = own.map_or(0.0, |own| own.slant());
         let extra = if bold { fake_bold(size) / 2.0 } else { 0.0 };
-        let share = size / CANONICAL;
-        let mut ends = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        for p in path.points() {
-            let at = [(p.x - slant * p.y) * share, p.y * share];
-            for k in 0..2 {
-                ends[k] = ends[k].min(at[k] - extra);
-                ends[k + 2] = ends[k + 2].max(at[k] + extra);
+        let sides = match self.inks.get(&(g.face, g.glyph)) {
+            Some(known) => *known,
+            None => {
+                let path = self.drawn(face, g.glyph, CANONICAL)?;
+                let sides = path.map(|path| sides(&path, slant));
+                *self.inks.entry((g.face, g.glyph)).or_insert(sides)
             }
-        }
-        let [left, top, right, bottom] = ends.map(|v| (v * 64.0).round() / 64.0);
+        };
+        let Some(sides) = sides else {
+            return Ok(None);
+        };
+        let [left, top, right, bottom] = sides.map(|v| v * size / CANONICAL);
+        let wider = [left - extra, top - extra, right + extra, bottom + extra];
+        let [left, top, right, bottom] = wider.map(|v| (v * 64.0).round() / 64.0);
         Ok(Some([
             left.floor(),
             top.floor(),

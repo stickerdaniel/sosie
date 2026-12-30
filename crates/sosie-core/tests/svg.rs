@@ -652,6 +652,26 @@ fn a_letter_counts_once_at_the_same_size_and_each_time_above_it() {
 }
 
 #[test]
+fn the_box_of_a_long_text_takes_as_long_as_the_text() {
+    let fonts = all_fonts();
+    let zigzag = read("tests/fixtures/svg/zigzag.woff");
+    let time = |fill: &str| {
+        let gradient = r##"<linearGradient id="g"><stop stop-color="#f00"/></linearGradient>"##;
+        let text = "A".repeat(9_000);
+        let text = format!(r#"{gradient}<text y="20" font-size=".01" fill="{fill}">{text}</text>"#);
+        let svg = with_font(&zigzag, "", &text);
+        let least = (0..3).map(|_| {
+            let start = ThreadTime::now();
+            assert!(!refused_soon(&fonts, &svg));
+            start.elapsed()
+        });
+        least.min().unwrap()
+    };
+    let (plain, boxed) = (time("red"), time("url(#g)"));
+    assert!(boxed < 4 * plain, "{plain:?} {boxed:?}");
+}
+
+#[test]
 fn svg_colors_match_chromium() {
     const MAX_OFF: u8 = 6;
     let fonts = Fonts::new();

@@ -39,7 +39,7 @@ const fn read(scope: Scope, name: &'static str, idle: &'static [&'static str]) -
 
 use Scope::{Element, Gaps, Inner, Root, Text};
 
-pub(super) const UNREAD: [Unread; 44] = [
+pub(super) const UNREAD: [Unread; 43] = [
     styled(Root, "background"),
     styled(Root, "background-image"),
     read(Text, "baseline-shift", &["baseline"]),

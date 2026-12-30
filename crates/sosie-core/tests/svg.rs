@@ -2068,7 +2068,7 @@ fn an_offset_that_is_invalid_in_chromium_has_no_effect() {
     let plain = draw("");
     assert_eq!(plain.0, Vec::<String>::new());
     for invalid in [
-        "offset-anchor:0 0 0",
+        "offset-anchor:9px 9px 0",
         "offset-anchor:1",
         "offset-anchor:normal",
         "offset-distance:5",

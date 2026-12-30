@@ -239,7 +239,7 @@ fn torn_image<'t, 'a>(tags: &'t [Tag<'a>]) -> Option<(&'t Tag<'a>, usize, Range<
         return None;
     };
     let own = link.attribute("href").is_some() && link.attribute("href") == image.attribute("src");
-    (same && joined && own).then(|| (image, link_end.at.start, link.at.start..end.at.end))
+    (same && joined && own).then_some((image, link_end.at.start, link.at.start..end.at.end))
 }
 
 fn spaces_after_pictures(source: &str) -> Vec<bool> {

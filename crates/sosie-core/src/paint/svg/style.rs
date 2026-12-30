@@ -246,20 +246,18 @@ impl Style {
         s.weight = match value("font-weight") {
             Some("normal") => 400,
             Some("bold") => 700,
-            Some("bolder") => {
-                if s.weight < 600 {
-                    700
-                } else {
-                    900
-                }
-            }
-            Some("lighter") => {
-                if s.weight > 500 {
-                    400
-                } else {
-                    100
-                }
-            }
+            Some("bolder") => match s.weight {
+                0..350 => 400,
+                350..550 => 700,
+                550..900 => 900,
+                same => same,
+            },
+            Some("lighter") => match s.weight {
+                0..100 => s.weight,
+                100..550 => 100,
+                550..750 => 400,
+                _ => 700,
+            },
             Some(v) => number(v)
                 .filter(|w| (1.0..=1000.0).contains(w))
                 .map_or(s.weight, |w| w as u16),

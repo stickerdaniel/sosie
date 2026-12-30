@@ -287,6 +287,11 @@ fn shapes_fade_at_the_edges_of_their_mask() {
 }
 
 #[test]
+fn texts_in_a_definition_have_the_scale_of_its_place() {
+    every_channel_is_within(4, "own-scale");
+}
+
+#[test]
 fn a_clip_is_cut_by_the_clips_on_it_and_on_its_shapes() {
     every_channel_is_within(3, "nested-clips");
 }

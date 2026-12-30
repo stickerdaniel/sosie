@@ -2669,6 +2669,11 @@ fn a_heading_in_a_list_item_sits_where_github_draws_it() {
 }
 
 #[test]
+fn a_rule_in_a_list_item_sits_where_github_draws_it() {
+    sits_where_github_draws_it("list-rules");
+}
+
+#[test]
 fn a_heading_with_an_emoji_is_as_high_as_on_github() {
     sits_where_github_draws_it("emoji-headings");
 }

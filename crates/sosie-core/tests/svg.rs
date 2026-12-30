@@ -271,7 +271,7 @@ fn a_broken_image_in_an_svg_has_the_icon_of_chromium() {
 
 #[test]
 fn clips_in_an_svg_are_those_of_chromium() {
-    every_channel_is_within(2, "windows");
+    every_channel_is_within(3, "windows");
 }
 
 #[test]

@@ -176,6 +176,7 @@ pub(super) fn mapped(r: Rect, t: Transform) -> Option<Rect> {
     rect_path(r).transform(t).map(|p| p.bounds())
 }
 
+const MOST_JOINED_SHAPES: usize = 42;
 const OKLAB_STEPS: usize = 256;
 const OKLAB_WORK: u64 = 200 * OKLAB_STEPS as u64;
 
@@ -1568,12 +1569,23 @@ impl<'a> Renderer<'a> {
     }
 
     fn clips_as_mask(&self, clip: NodeId) -> bool {
+        let tree = &self.svg.tree;
         let above = |id: &NodeId| self.refer(*id, "clip-path", "clipPath");
-        let clipped =
-            |id: &NodeId| above(id).is_some() || self.href(*id).as_ref().and_then(above).is_some();
-        std::iter::successors(Some(clip), above)
-            .take(MAX_HREF_DEPTH)
-            .any(|clip| self.svg.tree.children(clip).iter().any(clipped))
+        let used = |id: NodeId| self.href(id).filter(|_| tree.name(id) == Some("use"));
+        let hidden = |id: NodeId| {
+            let visibility = self.svg.value(id, "visibility");
+            self.svg.value(id, "display") == Some("none")
+                || visibility.is_some_and(|v| v != "visible")
+        };
+        let masks = |id: NodeId| above(&id).is_some() || tree.name(id) == Some("text");
+        let mut chain = std::iter::successors(Some(clip), above).take(MAX_HREF_DEPTH);
+        chain.any(|clip| {
+            let mut shown = tree.children(clip).iter().copied().filter(|&id| {
+                tree.name(id).is_some() && !hidden(id) && !used(id).is_some_and(hidden)
+            });
+            shown.clone().count() > MOST_JOINED_SHAPES
+                || shown.any(|id| masks(id) || used(id).is_some_and(masks))
+        })
     }
 
     fn clip_parts(
@@ -1596,7 +1608,10 @@ impl<'a> Renderer<'a> {
             let mut users = Vec::new();
             let mut last = (k, own);
             if tag == "use" {
-                let Some(target) = self.href(k) else { continue };
+                let shown = |id: &NodeId| svg.value(*id, "display") != Some("none");
+                let Some(target) = self.href(k).filter(shown) else {
+                    continue;
+                };
                 let (x, y) = self.corner(k, base.size);
                 at = at.pre_concat(Transform::from_translate(x, y));
                 users.push((last.0, last.1, at));

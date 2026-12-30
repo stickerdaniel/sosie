@@ -788,7 +788,14 @@ mod tests {
     fn parsed(css: &str, body: &str) -> Svg {
         let svg = format!("<svg width='200' height='100'><style>{css}</style>{body}</svg>");
         let mut work = u64::MAX;
-        Svg::parse(svg.as_bytes(), &Limits::default(), &mut work, MOMENT).unwrap()
+        Svg::parse(
+            svg.as_bytes(),
+            &Limits::default(),
+            &mut work,
+            MOMENT,
+            &Rc::default(),
+        )
+        .unwrap()
     }
 
     fn found(svg: &Svg, prop: &str) -> Vec<f64> {
@@ -1142,7 +1149,13 @@ mod tests {
         let svg =
             format!("<svg width='9' height='9'><style>{HALF}#e{{{TO}}}</style><g id='e'/></svg>");
         let parse = |work: &mut u64| {
-            let svg = Svg::parse(svg.as_bytes(), &Limits::default(), work, MOMENT);
+            let svg = Svg::parse(
+                svg.as_bytes(),
+                &Limits::default(),
+                work,
+                MOMENT,
+                &Rc::default(),
+            );
             svg.is_ok()
         };
         let mut left = u64::MAX;

@@ -348,13 +348,21 @@ mod tests {
     use super::super::Svg;
     use crate::limits::Limits;
     use std::collections::BTreeSet;
+    use std::rc::Rc;
 
     const FADE: &str = "attributeName='opacity' values='0;1' dur='34s' repeatCount='indefinite'";
 
     fn parsed(css: &str, attrs: &str, body: &str) -> Svg {
         let svg = format!("<svg><style>{css}</style><path id='e' {attrs}>{body}</path></svg>");
         let mut work = u64::MAX;
-        Svg::parse(svg.as_bytes(), &Limits::default(), &mut work, MOMENT).unwrap()
+        Svg::parse(
+            svg.as_bytes(),
+            &Limits::default(),
+            &mut work,
+            MOMENT,
+            &Rc::default(),
+        )
+        .unwrap()
     }
 
     fn drawn(css: &str, attrs: &str, body: &str, prop: &str) -> String {
@@ -458,7 +466,14 @@ mod tests {
         let (first, second) = (animate("a", first), animate("b", second));
         let svg = format!("<svg><g>{first}</g><path id='e' opacity='.9'>{second}</path></svg>");
         let mut work = u64::MAX;
-        Svg::parse(svg.as_bytes(), &Limits::default(), &mut work, MOMENT).unwrap()
+        Svg::parse(
+            svg.as_bytes(),
+            &Limits::default(),
+            &mut work,
+            MOMENT,
+            &Rc::default(),
+        )
+        .unwrap()
     }
 
     #[test]
@@ -593,7 +608,14 @@ mod tests {
     fn an_animation_of_the_transform_of_the_image_itself_leaves_a_warning() {
         let svg = "<svg><animateTransform attributeName='transform' values='0;40' dur='34s' repeatCount='indefinite'/></svg>";
         let mut work = u64::MAX;
-        let svg = Svg::parse(svg.as_bytes(), &Limits::default(), &mut work, MOMENT).unwrap();
+        let svg = Svg::parse(
+            svg.as_bytes(),
+            &Limits::default(),
+            &mut work,
+            MOMENT,
+            &Rc::default(),
+        )
+        .unwrap();
         assert_eq!(svg.missing, BTreeSet::from(["animation"]));
     }
 

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" fill="#d1242f">
+  <style>
+    @media (prefers-color-scheme: dark) { #c0 { fill: #1a7f37 } }
+    @media (prefers-color-scheme: light) { #c1 { fill: #1a7f37 } }
+    @media (prefers-color-scheme:dark) { #c2 { fill: #1a7f37 } }
+    @media screen and (prefers-color-scheme: dark) { #c3 { fill: #1a7f37 } }
+    @media not (prefers-color-scheme: dark) { #c4 { fill: #1a7f37 } }
+    @media not all and (prefers-color-scheme: dark) { #c5 { fill: #1a7f37 } }
+    @media print, (prefers-color-scheme: dark) { #c6 { fill: #1a7f37 } }
+    @media (prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference) { #c7 { fill: #1a7f37 } }
+    @media (prefers-color-scheme: dark) or (prefers-color-scheme: light) { #c8 { fill: #1a7f37 } }
+    @media (prefers-color-scheme) { #c9 { fill: #1a7f37 } }
+    @media only screen and (prefers-color-scheme: light) { #c10 { fill: #1a7f37 } }
+    @media (PREFERS-COLOR-SCHEME: DARK) { #c11 { fill: #1a7f37 } }
+    @media ((prefers-color-scheme: dark)) { #c12 { fill: #1a7f37 } }
+    @media (not (prefers-color-scheme: dark)) { #c13 { fill: #1a7f37 } }
+    @media not print { #c14 { fill: #1a7f37 } }
+    @media screen and (prefers-color-scheme: dark), print { #c15 { fill: #1a7f37 } }
+    @media (prefers-color-scheme: dark) { @media (prefers-reduced-motion: no-preference) { #c16 { fill: #1a7f37 } } }
+    #c17 { --a: #d1242f; fill: var(--a) }
+    @media (prefers-color-scheme: dark) { #c17 { --a: #1a7f37 } }
+    @media (prefers-color-scheme: dark) and (prefers-color-scheme: light) { #c18 { fill: #1a7f37 } }
+    @media (prefers-contrast: no-preference), print { #c19 { fill: #1a7f37 } }
+  </style>
+  <style media="(prefers-color-scheme: dark)">#c20 { fill: #1a7f37 }</style>
+  <style media="print, (prefers-color-scheme: light)">#c21 { fill: #1a7f37 }</style>
+  <style media="print">#c22 { fill: #1a7f37 }</style>
+  <style media="">#c23 { fill: #1a7f37 }</style>
+  <rect id="c0" x="2" y="2" width="16" height="16"/>
+  <rect id="c1" x="22" y="2" width="16" height="16"/>
+  <rect id="c2" x="42" y="2" width="16" height="16"/>
+  <rect id="c3" x="62" y="2" width="16" height="16"/>
+  <rect id="c4" x="82" y="2" width="16" height="16"/>
+  <rect id="c5" x="102" y="2" width="16" height="16"/>
+  <rect id="c6" x="122" y="2" width="16" height="16"/>
+  <rect id="c7" x="142" y="2" width="16" height="16"/>
+  <rect id="c8" x="2" y="22" width="16" height="16"/>
+  <rect id="c9" x="22" y="22" width="16" height="16"/>
+  <rect id="c10" x="42" y="22" width="16" height="16"/>
+  <rect id="c11" x="62" y="22" width="16" height="16"/>
+  <rect id="c12" x="82" y="22" width="16" height="16"/>
+  <rect id="c13" x="102" y="22" width="16" height="16"/>
+  <rect id="c14" x="122" y="22" width="16" height="16"/>
+  <rect id="c15" x="142" y="22" width="16" height="16"/>
+  <rect id="c16" x="2" y="42" width="16" height="16"/>
+  <rect id="c17" x="22" y="42" width="16" height="16"/>
+  <rect id="c18" x="42" y="42" width="16" height="16"/>
+  <rect id="c19" x="62" y="42" width="16" height="16"/>
+  <rect id="c20" x="82" y="42" width="16" height="16"/>
+  <rect id="c21" x="102" y="42" width="16" height="16"/>
+  <rect id="c22" x="122" y="42" width="16" height="16"/>
+  <rect id="c23" x="142" y="42" width="16" height="16"/>
+  <image x="2" y="62" width="16" height="16" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cstyle%3Erect{fill:%23d1242f}%40media (prefers-color-scheme: dark){rect{fill:%231a7f37}}%3C/style%3E%3Crect width='16' height='16'/%3E%3C/svg%3E"/>
+</svg>

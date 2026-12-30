@@ -224,6 +224,11 @@ fn bars_under_a_soft_clip_are_those_of_chromium() {
 }
 
 #[test]
+fn rules_for_a_color_scheme_are_those_of_chromium() {
+    every_channel_is_within(1, "scheme");
+}
+
+#[test]
 fn important_declarations_win_as_in_chromium() {
     every_channel_is_within(1, "important");
 }
@@ -985,7 +990,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec![]),
         (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
         (format!("<style>@media (min-width: 9px){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
-        (format!("<style>@media (prefers-color-scheme: dark){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
+        (format!("<style>@media (prefers-color-scheme: dark){{rect{{fill:red}}}}</style>{rect}"), vec![]),
         (format!("<style>@supports (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
         (format!(r#"<style>@font-face{{font-family:"Hand";src:url(data:font/woff2;base64,AAAA)}}</style><g font-family="hand, serif">{word}</g>"#), vec!["svg[@font-face]"]),
         (format!(r##"<defs><foreignObject><div>word</div></foreignObject></defs><pattern id="p">{rect}</pattern><symbol>{rect}</symbol>{rect}"##), vec![]),
@@ -1018,7 +1023,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<circle r="4" style="cx:1rem"/>"#.to_string(), vec!["svg[cx]"]),
         (r#"<g style="width:calc(9px);x:1rem"><circle r="4" style="height:1rem"/></g>"#.to_string(), vec![]),
         (r#"<image width="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
-        (format!("<style>@media (prefers-color-scheme: dark){{rect{{--a:red}}}}</style>{rect}"), vec!["svg[@media]"]),
+        (format!("<style>@media (prefers-color-scheme: dark){{rect{{--a:red}}}}</style>{rect}"), vec![]),
         (r#"<rect width="9" height="9" style="rotate:20deg"/>"#.to_string(), vec!["svg[rotate]"]),
         (r#"<text y="15" rotate="0 20">word</text>"#.to_string(), vec!["svg[rotate]"]),
         (r#"<text y="15" xml:space="preserve">two  words</text>"#.to_string(), vec!["svg[xml:space]"]),

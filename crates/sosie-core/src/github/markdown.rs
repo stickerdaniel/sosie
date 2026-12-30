@@ -3,7 +3,7 @@ use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::grid::{self, Edge, Grid, Span, Spot};
 use super::html::{self, Node, NodeId, Tree};
 use super::markup::{self, Expect, Length, Root};
-use super::media::{self, Fetched, Media, Place, Size};
+use super::media::{self, Fetched, Media, Size};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
 use super::skip_ink;
@@ -16,7 +16,7 @@ use crate::fonts::{FamilyList, Fonts};
 use crate::limits::{LimitError, Limits, MAX_ATOM_PX};
 use crate::paint::{
     css_color, decode_image, inked_baselines, is_svg, media_info, mip_size, Bitmap, ImageError,
-    Intrinsic, MediaInfo, Svg, SVG_BYTE_WORK,
+    Intrinsic, MediaInfo, Place, Svg, SVG_BYTE_WORK,
 };
 use crate::text::{
     layout_with_text_nodes, line_ascent, Advances, BoxAlign, BoxLabel, Direction, Inline,
@@ -4878,11 +4878,12 @@ impl<'a> Engine<'a> {
             target,
             limits: self.limits.media(),
             work: self.work_left(),
+            dark: self.theme == Theme::Dark,
         };
         let drawing = self.media.vector(url, self.fonts, place);
-        self.spent.work += drawing.spent;
+        self.spent.work += drawing.outcome.spent;
         self.warnings
-            .extend(drawing.missing.into_iter().map(|prop| Warning {
+            .extend(drawing.outcome.missing.into_iter().map(|prop| Warning {
                 code: WarningCode::UnsupportedElement,
                 element: format!("svg[{prop}]"),
             }));

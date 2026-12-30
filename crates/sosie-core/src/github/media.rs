@@ -1,8 +1,8 @@
 use super::html;
 use crate::fonts::Fonts;
 use crate::limits::Limits;
-use crate::paint::{decode_scaled, render_svg, Bitmap, ImageError, SVG_LOOK_SHARE};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use crate::paint::{decode_scaled, render_svg, Bitmap, ImageError, Outcome, Place, SVG_LOOK_SHARE};
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
@@ -21,41 +21,36 @@ struct Decoded {
     drawings: Vec<Drawn>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) struct Place {
-    pub size: (f32, f32),
-    pub target: Size,
-    pub limits: Limits,
-    pub work: u64,
-}
-
 #[derive(Default)]
 pub(crate) struct Drawing {
     pub bitmap: Option<Arc<Bitmap>>,
-    pub missing: BTreeSet<&'static str>,
-    pub spent: u64,
+    pub outcome: Outcome,
 }
 
 struct Drawn {
     fonts: Arc<()>,
     place: Place,
     bitmap: Weak<Bitmap>,
-    missing: BTreeSet<&'static str>,
-    spent: u64,
+    outcome: Outcome,
 }
 
 impl Drawn {
     fn again(&self, fonts: &Fonts, place: &Place) -> Option<Drawing> {
-        let work = self.place.work;
-        let ample = |work: u64| work / SVG_LOOK_SHARE > self.spent;
+        let Place { work, dark, .. } = self.place;
+        let ample = |work: u64| work / SVG_LOOK_SHARE > self.outcome.spent;
         let same = Arc::ptr_eq(&self.fonts, fonts.state())
-            && self.place == Place { work, ..*place }
+            && self.place
+                == Place {
+                    work,
+                    dark,
+                    ..*place
+                }
+            && (dark == place.dark || !self.outcome.themed)
             && (work == place.work || ample(work) && ample(place.work));
         let bitmap = same.then(|| self.bitmap.upgrade())??;
         Some(Drawing {
             bitmap: Some(bitmap),
-            missing: self.missing.clone(),
-            spent: self.spent,
+            outcome: self.outcome.clone(),
         })
     }
 }
@@ -152,33 +147,17 @@ impl Media {
             return known;
         }
         drawings.retain(|drawn| drawn.bitmap.strong_count() > 0);
-        let mut left = place.work;
-        let mut missing = BTreeSet::new();
-        let bitmap = render_svg(
-            fonts,
-            bytes,
-            place.size,
-            place.target,
-            &place.limits,
-            &mut left,
-            &mut missing,
-        );
-        let bitmap = bitmap.ok().map(Arc::new);
-        let spent = place.work - left;
+        let (bitmap, outcome) = render_svg(fonts, bytes, &place);
+        let bitmap = bitmap.map(Arc::new);
         if let Some(bitmap) = &bitmap {
             drawings.push(Drawn {
                 fonts: fonts.state().clone(),
                 place,
                 bitmap: Arc::downgrade(bitmap),
-                missing: missing.clone(),
-                spent,
+                outcome: outcome.clone(),
             });
         }
-        Drawing {
-            bitmap,
-            missing,
-            spent,
-        }
+        Drawing { bitmap, outcome }
     }
 }
 

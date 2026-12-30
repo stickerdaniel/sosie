@@ -13,7 +13,7 @@ for (const dpr of [1, 2]) {
     const { context, page } = await newPage(browser, { width: 800, height: 600, dpr, theme });
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".svg")).sort()) {
       const uri = `data:image/svg+xml;base64,${readFileSync(join(dir, file)).toString("base64")}`;
-      await page.setContent(`<!doctype html><body style="margin:0;background:${CANVAS[theme]}"><img id="i" style="display:block" src="${uri}">`);
+      await page.setContent(`<!doctype html><html style="color-scheme:${theme}"><body style="margin:0;background:${CANVAS[theme]}"><img id="i" style="display:block" src="${uri}">`);
       await page.waitForFunction(() => document.getElementById("i").complete);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const [width, height] = await page.evaluate(() => {

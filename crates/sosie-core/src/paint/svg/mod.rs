@@ -1,6 +1,7 @@
 mod bounds;
 mod canvas;
 mod color;
+mod condition;
 mod draw;
 mod filter;
 mod font;
@@ -13,6 +14,7 @@ mod outline;
 mod path;
 mod pen;
 mod picture;
+mod scheme;
 mod selector;
 mod sine;
 mod style;
@@ -27,6 +29,7 @@ mod webfont;
 
 pub(crate) use color::css as css_color;
 
+use self::scheme::Scheme;
 use self::selector::{Element, Matcher};
 use self::transform::Space;
 use super::curve::Figure;
@@ -63,6 +66,7 @@ pub(crate) struct Svg {
     missing: BTreeSet<&'static str>,
     styled: bool,
     fonts: Vec<(String, Face)>,
+    scheme: Rc<Scheme>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -215,6 +219,7 @@ impl Svg {
         limits: &Limits,
         work: &mut u64,
         now: f64,
+        scheme: &Rc<Scheme>,
     ) -> Result<Svg, ImageError> {
         let (mut tree, root) = document(bytes, limits, work)?;
         let mut ids = HashMap::new();
@@ -243,7 +248,12 @@ impl Svg {
                         _ => None,
                     })
                     .collect();
-                style::sheet(&css, &mut sheet);
+                let media = tree.attr(id, "media").unwrap_or_default();
+                let held = scheme.matches(media);
+                if held != Some(false) {
+                    let unread = held.is_none().then_some("@media");
+                    style::sheet(&css, unread, scheme, &mut sheet);
+                }
             }
             if tree.name(id).is_some_and(timed::is_timed) {
                 timed.push(id);
@@ -523,6 +533,7 @@ impl Svg {
             missing,
             styled,
             fonts,
+            scheme: Rc::clone(scheme),
         })
     }
 
@@ -591,21 +602,50 @@ impl Svg {
     }
 }
 
-pub(crate) fn render(
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Place {
+    pub size: (f32, f32),
+    pub target: (u32, u32),
+    pub limits: Limits,
+    pub work: u64,
+    pub dark: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Outcome {
+    pub missing: BTreeSet<&'static str>,
+    pub spent: u64,
+    pub themed: bool,
+}
+
+pub(crate) fn render(fonts: &Fonts, bytes: &[u8], place: &Place) -> (Option<Bitmap>, Outcome) {
+    let scheme = Rc::new(Scheme::new(place.dark));
+    let mut work = place.work;
+    let mut missing = BTreeSet::new();
+    let bitmap = bitmap(fonts, bytes, place, &scheme, &mut work, &mut missing);
+    let outcome = Outcome {
+        missing,
+        spent: place.work - work,
+        themed: scheme.is_read(),
+    };
+    (bitmap.ok(), outcome)
+}
+
+fn bitmap(
     fonts: &Fonts,
     bytes: &[u8],
-    size: (f32, f32),
-    target: (u32, u32),
-    limits: &Limits,
+    place: &Place,
+    scheme: &Rc<Scheme>,
     work: &mut u64,
     missing: &mut BTreeSet<&'static str>,
 ) -> Result<Bitmap, ImageError> {
+    let limits = &place.limits;
     let parse = bytes.len() as u64 * BYTE_WORK;
     *work = work
         .checked_sub(parse)
         .ok_or(ImageError::Limit(LimitError::SvgWork))?;
-    let svg = Svg::parse(bytes, limits, work, moment::MOMENT)?;
-    let (width, height) = target;
+    let svg = Svg::parse(bytes, limits, work, moment::MOMENT, scheme)?;
+    let (width, height) = place.target;
     limits.image_size(width, height)?;
     let allowance = (*work).min(MAX_WORK);
     let mut budget = canvas::Budget {
@@ -616,10 +656,10 @@ pub(crate) fn render(
     };
     let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?;
     let whole = [0.0, 0.0, width as f32, height as f32];
-    let space = Space::of_image(Transform::identity().into(), whole, size);
+    let space = Space::of_image(Transform::identity().into(), whole, place.size);
     let drawn = draw::Renderer::new(&svg, fonts, limits, &mut budget, missing, 0).document(
         space,
-        size,
+        place.size,
         &mut canvas,
     );
     let looked = allowance / LOOK_SHARE - budget.looks.0;

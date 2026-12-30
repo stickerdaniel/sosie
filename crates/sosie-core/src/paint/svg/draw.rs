@@ -1653,7 +1653,8 @@ impl<'a> Renderer<'a> {
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
-            let Ok(inner) = Svg::parse(bytes, &media, &mut self.budget.work, 0.0) else {
+            let Ok(inner) = Svg::parse(bytes, &media, &mut self.budget.work, 0.0, &self.svg.scheme)
+            else {
                 self.budget.release(weight);
                 return Ok(false);
             };

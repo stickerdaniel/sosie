@@ -1,3 +1,4 @@
+use super::scheme::Scheme;
 use super::style::{self, Decl};
 use crate::github::html::{Node, NodeId, Tree};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -286,40 +287,21 @@ fn attribute(tag: &str, name: &str, value: &str, gaps: bool) -> Option<&'static 
     }
 }
 
-const NEVER: [&str; 7] = [
-    "print",
-    "speech",
-    "(prefers-reduced-motion:reduce)",
-    "(prefers-contrast:more)",
-    "(prefers-contrast:less)",
-    "(forced-colors:active)",
-    "(inverted-colors:inverted)",
-];
-
-const ALWAYS: &str = "(prefers-reduced-motion:no-preference)";
-
 pub(super) enum Condition {
     Always,
     Never,
     Unread(&'static str),
 }
 
-pub(super) fn rule(prelude: &str) -> Condition {
+pub(super) fn rule(prelude: &str, scheme: &Scheme) -> Condition {
     let name = prelude.split(['(', ' ', '\n', '\t', '\r']).next();
     let name = name.unwrap_or_default();
     let unread = match name.to_ascii_lowercase().as_str() {
-        "@media" => {
-            let query = |q: &str| -> String {
-                let kept = q.chars().filter(|c| !c.is_ascii_whitespace());
-                kept.collect::<String>().to_ascii_lowercase()
-            };
-            let never = |q: &str| NEVER.iter().any(|n| query(q).contains(n));
-            let mut queries = prelude[name.len()..].split(',');
-            if queries.clone().any(|q| query(q) == ALWAYS) {
-                return Condition::Always;
-            }
-            (!queries.all(never)).then_some("@media")
-        }
+        "@media" => match scheme.matches(&prelude[name.len()..]) {
+            Some(true) => return Condition::Always,
+            Some(false) => return Condition::Never,
+            None => Some("@media"),
+        },
         "@supports" => Some("@supports"),
         "@layer" => Some("@layer"),
         "@container" => Some("@container"),

@@ -2338,6 +2338,39 @@ fn blocks_in_inline_elements_sit_where_github_draws_them() {
 }
 
 #[test]
+fn math_sits_where_github_draws_it_before_load() {
+    sits_where_github_draws_it("math-places");
+}
+
+#[test]
+fn a_display_formula_in_a_task_has_a_line_of_its_own() {
+    let fixture: PlacedCases = json("tests/fixtures/github/math-places.json");
+    let case = fixture
+        .cases
+        .iter()
+        .find(|c| c.key == "fence-task")
+        .unwrap();
+    let opts = Options::new(324.0, Theme::Light);
+    let out = render_markdown(&all_fonts(), &case.html, &opts).unwrap();
+    let lines = out.geometry.texts.iter().flat_map(|t| &t.lines);
+    let lines: Vec<_> = lines.map(|l| l.text.trim().to_string()).collect();
+    assert_eq!(lines, ["Ag", "$$x^2$$"]);
+    assert_eq!(out.report.height, 50.0);
+}
+
+#[test]
+fn a_formula_has_no_line_from_the_element_around_it() {
+    let fonts = all_fonts();
+    let opts = Options::new(454.0, Theme::Light);
+    let items = |body: &str| render_markdown(&fonts, body, &opts).unwrap().list.items;
+    let math = r#"<math-renderer class="js-inline-math" style="display: inline-block" data-run-id="1">$x$</math-renderer>"#;
+    for tag in ["del", "ins"] {
+        let around = items(&format!("<p><{tag}>{math}</{tag}></p>"));
+        assert_eq!(around, items(&format!("<p>{math}</p>")), "{tag}");
+    }
+}
+
+#[test]
 fn an_element_around_a_heading_looks_like_one_in_it() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);

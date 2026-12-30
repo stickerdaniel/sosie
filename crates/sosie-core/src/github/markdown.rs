@@ -587,6 +587,7 @@ struct PillLook {
 
 struct Key {
     at: usize,
+    framed: bool,
     para: Para,
     ctx: Ctx,
     natural: (TextLayout, f32),
@@ -1232,7 +1233,13 @@ impl<'a> Engine<'a> {
     }
 
     fn is_block(&self, id: NodeId) -> bool {
-        self.tree.name(id).is_some_and(markup::is_block) || self.is_block_link(id)
+        self.tree.name(id).is_some_and(markup::is_block)
+            || self.is_block_link(id)
+            || self.is_display_formula(id)
+    }
+
+    fn is_display_formula(&self, id: NodeId) -> bool {
+        self.marks.key(id) == markup::DISPLAY_FORMULA
     }
 
     fn is_block_link(&self, id: NodeId) -> bool {
@@ -1712,6 +1719,12 @@ impl<'a> Engine<'a> {
                 let first = zero_top && self.tree.parent(id) == Some(Tree::ROOT);
                 let edges = if first { Edges::Top } else { Edges::Plain };
                 return self.children(id, &ctx, x, w, flow, edges);
+            }
+            "math-renderer" => {
+                self.flatten(id, WarningCode::UnsupportedElement);
+                let mut text = Para::default();
+                self.text(&self.tree.text_content(id), &ctx, &mut text);
+                return self.paragraph(text, &ctx, x, w, flow);
             }
             "markdown-accessiblity-table" => {
                 self.record(id, Dispatch::Drawn);
@@ -3952,6 +3965,7 @@ impl<'a> Engine<'a> {
                 return;
             }
             "kbd" if self.key(id, ctx, para) => return,
+            "math-renderer" if self.formula(id, ctx, para) => return,
             "input" if self.surface != Surface::Issue && self.is_checkbox(id) => {
                 self.record(id, Dispatch::Drawn);
                 let side = rules::TASK_NATIVE_CHECKBOX * self.scale;
@@ -4690,6 +4704,7 @@ impl<'a> Engine<'a> {
         self.record(id, Dispatch::Drawn);
         para.keys.push(Key {
             at: para.inlines.len(),
+            framed: true,
             para: label,
             ctx: inside,
             natural: (natural, width),
@@ -4709,6 +4724,52 @@ impl<'a> Engine<'a> {
 
     fn key_inset(&self) -> f32 {
         (KEY_PADDING + KEY_BORDER) * self.scale
+    }
+
+    fn inset(&self, key: &Key) -> f32 {
+        if key.framed {
+            self.key_inset()
+        } else {
+            0.0
+        }
+    }
+
+    fn formula(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> bool {
+        let inside = Ctx {
+            background: None,
+            decorations: Decorations::default(),
+            offset: Offset::default(),
+            ..ctx.clone()
+        };
+        let mut label = Para::default();
+        self.text(&self.tree.text_content(id), &inside, &mut label);
+        let Ok((least, width)) = self.para_widths(&label, &inside) else {
+            return false;
+        };
+        let Ok(natural) = self.lay(&label, &inside, width, OverflowWrap::Normal) else {
+            return false;
+        };
+        if natural.lines.is_empty() {
+            return false;
+        }
+        self.flatten(id, WarningCode::UnsupportedElement);
+        para.keys.push(Key {
+            at: para.inlines.len(),
+            framed: false,
+            para: label,
+            ctx: inside,
+            natural: (natural, width),
+            least,
+        });
+        para.inlines.push(Inline::Box(InlineBox {
+            holds_text: true,
+            ..InlineBox::default()
+        }));
+        para.deco.push(Deco {
+            decorations: Decorations::default(),
+            offset: ctx.offset,
+        });
+        true
     }
 
     fn key_label<'k>(
@@ -4731,6 +4792,12 @@ impl<'a> Engine<'a> {
     }
 
     fn paint_key(&mut self, key: &Key, b: &PlacedBox, x: f32, y: f32) {
+        if !key.framed {
+            if let Ok((label, _)) = self.key_label(key, b.width, OverflowWrap::Anywhere) {
+                self.paint(&label, &key.para, x, y);
+            }
+            return;
+        }
         let frame = self.snapped(Rect {
             x,
             y,
@@ -5389,13 +5456,16 @@ impl<'a> Engine<'a> {
                 inlines.to_mut()[picture.at] = Inline::Box(b);
             }
         }
-        let inset = self.key_inset();
         for key in &para.keys {
             let Inline::Box(mut b) = inlines[key.at] else {
                 continue;
             };
+            let inset = self.inset(key);
             let (label, room) = self.key_label(key, width - 2.0 * inset, wrap)?;
             (b.width, b.height) = (room + 2.0 * inset, label.height + 2.0 * inset);
+            if let Some(last) = label.lines.last().filter(|_| !key.framed) {
+                b.rise = last.baseline - label.height;
+            }
             inlines.to_mut()[key.at] = Inline::Box(b);
         }
         let mut laid =
@@ -5405,7 +5475,7 @@ impl<'a> Engine<'a> {
             let lines = line_boxes(&key.natural.0, 0.0);
             BoxLabel {
                 inline: key.at,
-                inset,
+                inset: self.inset(key),
                 text: lines.into_iter().map(|l| l.text).collect(),
             }
         }));
@@ -6177,6 +6247,7 @@ impl<'a> Engine<'a> {
                         name,
                         "blockquote" | "details" | "hr" | "markdown-accessiblity-table" | "pre"
                     )
+                    || self.is_display_formula(id)
             }
             None => false,
         }

@@ -543,6 +543,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A link with a `pre` directly in it has the whole width.
   In a `sub`, `sup` or `samp`, the size of a heading, the indent of a list and the padding of a quote are in `em` of the smaller letters.
   An underline or a strike of such an element has the thickness and the place for the letters of the block.
+- A formula is its TeX with the `$`, as on github.com before the script of `math-renderer` loads.
+  In a line it is an inline block: it moves to the next line as a whole, breaks inside only when it is wider than the line, and has no underline or strike from the elements around it.
+  A display formula is a block without margins.
+  `math_sits_where_github_draws_it_before_load` checks this for the bodies of `tests/fixtures/github/math-places.json`.
 - Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run.
   It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class.
   Inside a code block every element except `span` and `code` adds the warning.

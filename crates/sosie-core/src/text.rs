@@ -93,6 +93,7 @@ pub struct InlineBox {
     pub glued: bool,
     pub ends_background: bool,
     pub breaks_like_letter: bool,
+    pub holds_text: bool,
 }
 
 impl InlineBox {
@@ -753,6 +754,10 @@ impl Style {
 
     fn breaks_like_letter(&self) -> bool {
         self.atom.is_some_and(|(_, b)| b.breaks_like_letter)
+    }
+
+    fn holds_text(&self) -> bool {
+        self.atom.is_some_and(|(_, b)| b.holds_text)
     }
 }
 
@@ -1484,7 +1489,11 @@ impl<'a> Para<'a> {
             t
         };
         let ink: Vec<usize> = (ls..t)
-            .filter(|&k| !self.g[k].space && !self.g[k].tab && !self.g[k].cr && !self.g[k].atom)
+            .filter(|&k| {
+                let g = &self.g[k];
+                let drawn = !g.atom || self.styles[g.span].holds_text();
+                drawn && !g.space && !g.tab && !g.cr
+            })
             .collect();
         let ink_width = match (ink.first(), ink.last()) {
             (Some(&a), Some(&b)) => pos[b - ls].1 - pos[a - ls].0,

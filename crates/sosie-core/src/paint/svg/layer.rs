@@ -168,7 +168,7 @@ impl Renderer<'_> {
         let veil = match mask {
             Some(mask) => {
                 let bbox = self.bbox(id, style).ok()?;
-                enclosing(self.user_region(mask, "maskUnits", bbox, style.size)?)
+                enclosing(self.mask_region(mask, bbox, style.size).ok()??)
             }
             None => None,
         };

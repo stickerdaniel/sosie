@@ -800,10 +800,9 @@ impl<'a> Renderer<'a> {
             Some(f) => self.at_home(f, |this| this.filter(f, bbox, space, (1.0, 1.0)))?,
             None => None,
         };
-        let idle = filter_ref.is_some_and(|f| self.keeps_colors(f));
         for (prop, drawn) in [
             ("clip-path", clip_ref.is_some()),
-            ("filter", filter.is_some() || idle),
+            ("filter", filter.is_some()),
             ("mask", mask_ref.is_some()),
         ] {
             if !drawn && self.refers(id, prop) {
@@ -902,9 +901,16 @@ impl<'a> Renderer<'a> {
             };
             let alpha = (opacity * 255.0).round() as u32;
             let layered = mask_ref.is_some() || alpha < 255;
-            if let Some(kept) = shade.filter(|_| layered || clip.is_some()) {
+            let turned = filter.as_ref().and_then(|f| f.turned);
+            let cut = clip.is_some() || turned.is_some();
+            if let Some(kept) = shade.filter(|_| layered || cut) {
                 layer.each(|p| kept(p).map(|v| v.round() as u8));
                 shade = (!layered).then_some(levels);
+            }
+            if let Some(turned) = turned {
+                let cut = canvas.window(turned, ctm, None, self.budget)?;
+                layer.multiply(&cut, &at);
+                self.budget.free(cut);
             }
             if let Some((m, region)) = mask_ref.zip(region) {
                 let alpha = self.mask(m, region, space.settled(), bbox, &shown)?;
@@ -2120,19 +2126,6 @@ impl<'a> Renderer<'a> {
         let out = Clip::hold(at, alpha, self.budget)?;
         self.budget.release(layer.bytes());
         Ok(out)
-    }
-
-    fn keeps_colors(&self, filter: NodeId) -> bool {
-        let tree = &self.svg.tree;
-        let primitives = tree.children(filter).iter();
-        let mut primitives = primitives.filter(|&&k| tree.name(k).is_some());
-        primitives.all(|&k| {
-            let values = self.attr(k, "values").and_then(style::numbers);
-            let identity = (0..20).map(|i| f32::from(u8::from(i % 6 == 0)));
-            tree.name(k) == Some("feColorMatrix")
-                && matches!(self.attr(k, "type"), None | Some("matrix"))
-                && values.is_none_or(|v| v.into_iter().eq(identity))
-        })
     }
 
     fn image(

@@ -839,6 +839,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `faint_blurs_round_like_those_of_chromium` compares 5 blurs and a circle on opaque grounds in `faint-blurs.svg`: every pixel is within 1 level, and at most 100 differ at all.
   The layer blur of Figma has two primitives in front of its `feGaussianBlur`: a `feFlood` with a `flood-opacity` of 0 and a `feBlend` of the source over it.
   It is the blur of the source inside the filter region, and `layer_blurs_of_figma_are_those_of_chromium` compares `layer-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
+  A filter of `feColorMatrix` primitives that change no color cuts its shape at the filter region, and a filter without primitives or with a region without an area draws nothing.
+  In a turned space the cut is along the turned sides of the region, and Blink softens those sides more than sosie.
+  `a_filter_that_changes_no_color_cuts_its_shape` compares `idle-filters.svg` in `tests/fixtures/svg` with Chromium's capture in the same way: every pixel is within 2 levels.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.
   Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each letter after the first moves by its index times the length difference over the letter count minus 1, before the anchor applies.

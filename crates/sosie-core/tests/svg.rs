@@ -3877,3 +3877,8 @@ fn a_turned_svg_image_far_beyond_the_page_covers_it() {
 fn nested_clips_are_one_only_with_nothing_drawn_between_as_in_chromium() {
     every_channel_is_within(4, "clips-between");
 }
+
+#[test]
+fn texts_in_an_svg_image_are_those_of_chromium() {
+    every_channel_is_within(4, "image-texts");
+}

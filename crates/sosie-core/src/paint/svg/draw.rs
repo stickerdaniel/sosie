@@ -2463,6 +2463,8 @@ impl<'a> Renderer<'a> {
                 self.depth + 1,
             );
             nested.viewport = (vb[2], vb[3]);
+            nested.space = inside.into();
+            nested.home = (nested.viewport, nested.space);
             nested.level = self.level;
             nested.tiled = self.tiled;
             let filled = nested.ground(inner.root, &shown, canvas, Some(&window))?;

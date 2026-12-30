@@ -148,6 +148,11 @@ fn an_image_on_the_disk_comes_first_and_sends_no_request() {
     let pushed = format!("{REPO}/contents/docs/c.png");
     let mut fetch = answering(html);
     fetch.known.insert(pushed.clone(), ok(b"pushed".to_vec()));
+    fetch.known.get_mut(REPO).unwrap().rate = Rate {
+        remaining: Some(1),
+        reset: Some(NOW + 60),
+        ..Rate::default()
+    };
     let draft = draft("docs/README.md", None, "Hi\n");
     let drawn = resolve_file_draft(&draft, &on_disk, &fetch, &NoCache, &FixedClock).unwrap();
     let loaded = |bytes: &str| Image::Loaded {

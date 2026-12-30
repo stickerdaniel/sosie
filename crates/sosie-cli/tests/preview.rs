@@ -770,39 +770,68 @@ fn a_file_draft_is_838_px_wide_without_a_width() {
     }
 }
 
-fn a_file_draft_draws_the_named_images_of_the_disk() {
+fn a_file_draft_draws_the_images_of_the_disk() {
     let case = Case::new("local");
-    let markdown = |body: &str| {
-        let sent = json!({ "text": BODY, "mode": "markdown", "context": CANARY });
-        let trace = json!({ "now": DEFAULT_NOW, "exchanges": [{
-            "method": "POST",
-            "url": format!("{API}/markdown"),
-            "accept": "application/vnd.github+json",
-            "requestBody": sent.to_string(),
-            "status": 200,
-            "headers": {},
-            "body": { "text": body },
-        }] });
-        case.file("trace.json", trace.to_string().as_bytes())
-    };
-    let trace = markdown("<p><img src=\"img/a.png\"></p>");
+    let sent = json!({ "text": BODY, "mode": "markdown", "context": CANARY });
+    let pushed = format!("{API}/repos/{CANARY}/contents/docs/img/a.png?ref=dev");
+    let trace = json!({ "now": DEFAULT_NOW, "exchanges": [{
+        "method": "POST",
+        "url": format!("{API}/markdown"),
+        "accept": "application/vnd.github+json",
+        "requestBody": sent.to_string(),
+        "status": 200,
+        "headers": {},
+        "body": { "text": "<p><img src=\"img/a.png\"></p>" },
+    }, {
+        "method": "GET",
+        "url": pushed,
+        "accept": "application/vnd.github.raw+json",
+        "status": 404,
+        "headers": {},
+        "body": { "text": "{}" },
+    }] });
+    let trace = case.file("trace.json", trace.to_string().as_bytes());
     let body = case.file("body.md", BODY.as_bytes());
-    let image = case.root.join("in/docs/img/a.png");
+    let tree = case.root.join("in");
+    let image = tree.join("docs/img/a.png");
     fs::create_dir_all(image.parent().unwrap()).unwrap();
     let card = "media/c99f7efe6f3babb7552a6772e514452b678d3f82d9f49230e0940802e92817b5.png";
     fs::write(&image, fixture(card)).unwrap();
-    let image = image.to_str().unwrap();
-    for (input, reference) in [(body.as_str(), &[][..]), ("-", &["--ref", "dev"])] {
-        let args = [
-            &["preview", input, "--repo", CANARY, "--file", "docs/a.md"][..],
-            &["--local-image", image],
-            reference,
-        ];
-        let run = case.run(&args.concat(), BODY.as_bytes(), &[(TRACE, &trace)]);
-        assert_eq!(run.code, Some(0), "{}", run.stderr);
-        assert_eq!(run.stderr, "sosie: local image: docs/img/a.png\n");
-        assert_eq!(run.seen.len(), 2);
+    let remote = format!("https://github.com/{CANARY}.git");
+    for args in [
+        &["init", "-q"][..],
+        &["remote", "add", "origin", &remote],
+        &["add", "docs/img/a.png"],
+    ] {
+        let git = Command::new("git").current_dir(&tree).args(args).status();
+        assert!(git.unwrap().success(), "{args:?}");
     }
+    let image = image.to_str().unwrap();
+    let run = |input: &str, flags: &[&str]| {
+        let base = ["preview", input, "--repo", CANARY, "--file", "docs/a.md"];
+        case.run(
+            &[&base, flags].concat(),
+            BODY.as_bytes(),
+            &[(TRACE, &trace)],
+        )
+    };
+    for (input, flags) in [
+        (body.as_str(), &[][..]),
+        (&body, &["--ref", "dev", "--local-image", image]),
+        ("-", &["--local-image", image]),
+    ] {
+        let run = run(input, flags);
+        assert_eq!(run.code, Some(0), "{flags:?}: {}", run.stderr);
+        assert_eq!(
+            run.stderr, "sosie: local image: docs/img/a.png\n",
+            "{flags:?}"
+        );
+        assert_eq!(run.seen.len(), 2, "{flags:?}");
+    }
+    let run = run(&body, &["--ref", "dev"]);
+    assert!(!run.stderr.contains("local"), "{}", run.stderr);
+    assert_eq!(run.seen.len(), 3);
+    assert_eq!(run.seen[2]["url"], pushed.as_str());
 }
 
 fn defaults_equal_the_stated_values() {
@@ -884,7 +913,7 @@ fn main() -> ExitCode {
         ),
         ("out", out_writes_like_render),
         ("file", a_file_draft_is_838_px_wide_without_a_width),
-        ("local", a_file_draft_draws_the_named_images_of_the_disk),
+        ("local", a_file_draft_draws_the_images_of_the_disk),
         ("defaults", defaults_equal_the_stated_values),
         (
             "tall",

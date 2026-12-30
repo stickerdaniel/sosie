@@ -1236,15 +1236,16 @@ The API also refuses a request body over about 401 KiB, in which each line break
    An image that is not pushed there is `broken`.
    An image that the caller has on the disk comes first and sends no request.
 
-`sosie-cli` reads those images (`local.rs`) and names each one on stderr as `local image`.
+`sosie-cli` reads those images (`local.rs`) and names each one on stderr as `local image`, with control and direction characters escaped.
 The author of a README can be a stranger, so the text alone opens no file:
 
 - **Root:** the first folder above `<input>` with a `.git`. `git rev-parse --show-toplevel` has to name the same folder, because the `core.worktree` of a repository can name any other one.
 - **Repository:** one remote of `git remote -v` is `--repo` on `github.com`.
-- **Index:** `git ls-files -z --cached` lists the path of the image, or a link above it, and also its real path after all links. The real path is below the root.
+- **Index:** `git ls-files -z --cached --sparse` lists the path of the image, or a link above it, and also its real path after all links. The real path is below the root. A folder outside the sparse checkout stays one entry, so a tracked file in it needs `--local-image`.
+- **Git:** version 2.36 or later, because an older one lacks `ls-files --sparse`. Each call ends after 10 seconds or 64 MiB of output, and then no image comes from the disk.
 - **File:** a regular file of at most 10 MiB, the limit for every image. sosie checks this before it opens the file.
 
-`--local-image <path>` allows one more file and needs none of the first three rules.
+`--local-image <path>` allows one more file and needs none of the first four rules.
 In a work tree the file stands for its own path there, elsewhere for each image whose path in the repository is the end of its own path.
 With `--ref` or a draft from stdin, only `--local-image` reads from the disk.
 

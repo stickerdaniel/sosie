@@ -6,10 +6,24 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const GITHUB_HOSTS: [&str; 3] = ["github.com", "ssh.github.com", "www.github.com"];
 
+const GIT: Allowance = Allowance {
+    time: Duration::from_secs(10),
+    bytes: 64 << 20,
+};
+
 type Refusal = &'static str;
+
+#[derive(Clone, Copy)]
+struct Allowance {
+    time: Duration,
+    bytes: u64,
+}
 
 pub struct LocalImages {
     named: Vec<Named>,
@@ -29,6 +43,7 @@ struct Tree {
     real: PathBuf,
     repo: Repo,
     index: OnceCell<Result<HashSet<Vec<u8>>, Refusal>>,
+    allowance: Allowance,
 }
 
 impl LocalImages {
@@ -58,8 +73,8 @@ impl LocalImages {
             None => self.tree.as_ref()?.read(&name)?,
         };
         self.note(match read {
-            Ok(_) => format!("sosie: local image: {name}"),
-            Err(refusal) => format!("sosie: warning: local-image: {name}: {refusal}"),
+            Ok(_) => format!("sosie: local image: {name:?}"),
+            Err(refusal) => format!("sosie: warning: local-image: {name:?}: {refusal}"),
         });
         read.ok()
     }
@@ -114,6 +129,7 @@ impl Tree {
             root,
             repo: repo.clone(),
             index: OnceCell::new(),
+            allowance: GIT,
         })
     }
 
@@ -135,7 +151,7 @@ impl Tree {
             return Some(Err("is a link out of the work tree"));
         };
         if !slashed(inside).is_some_and(|name| index.contains(name.as_bytes())) {
-            return Some(Err("is a link to a file outside the Git index"));
+            return Some(Err("leads to a file that is not in the Git index"));
         }
         Some(contents(&real))
     }
@@ -157,7 +173,9 @@ impl Tree {
         }) {
             return Err("is on the disk, but no remote of its work tree is the --repo");
         }
-        let files = self.git(&["ls-files", "-z", "--cached"]).ok_or(unread)?;
+        let files = self
+            .git(&["ls-files", "-z", "--cached", "--sparse"])
+            .ok_or(unread)?;
         Ok(files.split(|b| *b == 0).map(<[u8]>::to_vec).collect())
     }
 
@@ -168,20 +186,45 @@ impl Tree {
                 command.env_remove(name);
             }
         }
-        let out = command
+        command
             .env("GIT_NO_LAZY_FETCH", "1")
             .env("GIT_ALLOW_PROTOCOL", "none")
             .env("GIT_OPTIONAL_LOCKS", "0")
             .arg("-C")
             .arg(&self.root)
             .args(["-c", "core.fsmonitor=false"])
-            .args(args)
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()?;
-        out.status.success().then_some(out.stdout)
+            .args(["-c", "sparse.expectFilesOutsideOfPatterns=true"])
+            .args(args);
+        output(&mut command, self.allowance)
     }
+}
+
+fn output(command: &mut Command, allowance: Allowance) -> Option<Vec<u8>> {
+    let end = Instant::now() + allowance.time;
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let out = child.stdout.take()?;
+    let (send, receive) = mpsc::channel();
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let read = out.take(allowance.bytes + 1).read_to_end(&mut bytes);
+        let _ = send.send(read.is_ok().then_some(bytes));
+    });
+    let read = receive.recv_timeout(allowance.time).ok().flatten();
+    let bytes = read.filter(|bytes| bytes.len() as u64 <= allowance.bytes);
+    while bytes.is_some() && Instant::now() < end {
+        if let Some(status) = child.try_wait().ok()? {
+            return bytes.filter(|_| status.success());
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    None
 }
 
 fn folder_of(file: &Path) -> Option<PathBuf> {
@@ -294,6 +337,20 @@ mod tests {
             run(&self.0.join("repo"), "git", args);
         }
 
+        fn commit(&self) {
+            self.git(&["add", "."]);
+            let me = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
+            self.git(&[&me[..], &["commit", "--no-gpg-sign", "-qm", "Add"]].concat());
+        }
+
+        fn sparse(&self) {
+            self.write("repo/a/a.png", "a");
+            self.write("repo/b/b.png", "b");
+            self.commit();
+            let set = ["sparse-checkout", "set", "--cone", "--sparse-index"];
+            self.git(&[&set[..], &["a", "docs"]].concat());
+        }
+
         fn images(&self, named: &[&Path]) -> LocalImages {
             let draft = self.0.join("repo/docs/README.md");
             let repo = Repo::parse("octocat/docs").unwrap();
@@ -311,12 +368,12 @@ mod tests {
     }
 
     fn drawn(name: &str, text: &str) -> (Option<String>, Vec<String>) {
-        let note = format!("sosie: local image: {name}");
+        let note = format!("sosie: local image: {name:?}");
         (Some(text.to_string()), vec![note])
     }
 
     fn refused(name: &str, reason: &str) -> (Option<String>, Vec<String>) {
-        let note = format!("sosie: warning: local-image: {name}: {reason}");
+        let note = format!("sosie: warning: local-image: {name:?}: {reason}");
         (None, vec![note])
     }
 
@@ -371,7 +428,7 @@ mod tests {
         disk.git(&["add", "."]);
         symlink("a.png", repo.join("untracked.png")).unwrap();
         let outside = "is a link out of the work tree";
-        let unlisted = "is a link to a file outside the Git index";
+        let unlisted = "leads to a file that is not in the Git index";
         for ignore in ["private/\n", ""] {
             disk.write("repo/.gitignore", ignore);
             assert_eq!(disk.read("good.png"), drawn("good.png", "a"));
@@ -422,19 +479,7 @@ mod tests {
     fn a_missing_object_starts_no_program_of_a_remote() {
         let disk = Disk::new();
         let ran = disk.0.join("ran");
-        disk.write("repo/a/a.png", "a");
-        disk.write("repo/b/b.png", "b");
-        disk.git(&["add", "."]);
-        let me = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
-        disk.git(&[&me[..], &["commit", "--no-gpg-sign", "-qm", "Add"]].concat());
-        disk.git(&[
-            "sparse-checkout",
-            "set",
-            "--cone",
-            "--sparse-index",
-            "a",
-            "docs",
-        ]);
+        disk.sparse();
         let objects = disk.0.join("repo/.git/objects");
         fs::rename(&objects, disk.0.join("objects")).unwrap();
         fs::create_dir(&objects).unwrap();
@@ -448,10 +493,74 @@ mod tests {
         ] {
             disk.git(&["config", name, value]);
         }
-        let read = disk.read("a/a.png");
-        let unread = refused("a/a.png", UNREAD);
-        assert!(read == drawn("a/a.png", "a") || read == unread, "{read:?}");
+        assert_eq!(disk.read("a/a.png"), drawn("a/a.png", "a"));
         assert!(!ran.exists());
+    }
+
+    #[test]
+    fn a_folder_outside_the_sparse_checkout_stays_one_entry() {
+        let disk = Disk::new();
+        disk.sparse();
+        disk.write("repo/b/b.png", "b");
+        assert_eq!(disk.read("a/a.png"), drawn("a/a.png", "a"));
+        assert_eq!(disk.read("b/b.png"), refused("b/b.png", UNTRACKED));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_git_that_does_not_end_is_stopped() {
+        let disk = Disk::new();
+        disk.write("repo/a.png", "a");
+        disk.git(&["add", "a.png"]);
+        fs::remove_file(disk.0.join("repo/.git/index")).unwrap();
+        run(&disk.0, "mkfifo", &["repo/.git/index"]);
+        let mut images = disk.images(&[]);
+        images.tree.as_mut().unwrap().allowance.time = Duration::from_secs(1);
+        let start = Instant::now();
+        assert_eq!(read(images, "a.png"), refused("a.png", UNREAD));
+        assert!(start.elapsed() < Duration::from_secs(8));
+    }
+
+    #[test]
+    fn a_list_over_the_limit_is_not_read_to_its_end() {
+        let disk = Disk::new();
+        disk.write("repo/a.png", "a");
+        for n in 0..50 {
+            disk.write(&format!("repo/{n:0100}"), "");
+        }
+        disk.git(&["add", "."]);
+        for (bytes, read_as) in [
+            (6000, drawn("a.png", "a")),
+            (4000, refused("a.png", UNREAD)),
+        ] {
+            let mut images = disk.images(&[]);
+            images.tree.as_mut().unwrap().allowance.bytes = bytes;
+            assert_eq!(read(images, "a.png"), read_as, "{bytes}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_turns_the_text_of_a_terminal_is_escaped() {
+        let disk = Disk::new();
+        let name = "\u{6838}-\u{202e}gnp.a.png";
+        disk.write(&format!("repo/{name}"), "a");
+        let note = |start: &str| format!("sosie: {start}: \"\u{6838}-\\u{{202e}}gnp.a.png\"");
+        let untracked = format!("{}: {UNTRACKED}", note("warning: local-image"));
+        assert_eq!(disk.read(name), (None, vec![untracked]));
+        disk.git(&["add", "."]);
+        let read = (Some("a".to_string()), vec![note("local image")]);
+        assert_eq!(disk.read(name), read);
+    }
+
+    #[test]
+    fn a_file_of_a_submodule_is_not_in_the_index() {
+        let disk = Disk::new();
+        disk.write("repo/sub/b.png", "b");
+        disk.git(&["init", "-q", "sub"]);
+        let commit = "160000,1111111111111111111111111111111111111111,sub";
+        disk.git(&["update-index", "--add", "--cacheinfo", commit]);
+        let reason = "leads to a file that is not in the Git index";
+        assert_eq!(disk.read("sub/b.png"), refused("sub/b.png", reason));
     }
 
     #[test]
@@ -522,7 +631,7 @@ mod tests {
         assert_eq!(
             notes,
             [
-                "sosie: local image: docs/img/new.png".to_string(),
+                "sosie: local image: \"docs/img/new.png\"".to_string(),
                 unused(&loose)
             ]
         );
@@ -531,7 +640,7 @@ mod tests {
         assert_eq!(
             notes,
             [
-                "sosie: local image: img/loose.png".to_string(),
+                "sosie: local image: \"img/loose.png\"".to_string(),
                 unused(&tree)
             ]
         );

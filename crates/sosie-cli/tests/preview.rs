@@ -823,7 +823,7 @@ fn a_file_draft_draws_the_images_of_the_disk() {
         let run = run(input, flags);
         assert_eq!(run.code, Some(0), "{flags:?}: {}", run.stderr);
         assert_eq!(
-            run.stderr, "sosie: local image: docs/img/a.png\n",
+            run.stderr, "sosie: local image: \"docs/img/a.png\"\n",
             "{flags:?}"
         );
         assert_eq!(run.seen.len(), 2, "{flags:?}");

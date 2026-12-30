@@ -552,12 +552,13 @@ fn jpeg_at(
     let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
     let whole = (width, height);
     let arrived = Arrived::of(bytes, whole);
-    let bytes = arrived
+    let read = arrived
         .as_ref()
         .map_or(bytes, |arrived| arrived.read(bytes));
-    if arrived.is_some() {
-        (decoder, _, _) = jpeg_header(bytes, limits)?;
+    if read.len() < bytes.len() {
+        (decoder, _, _) = jpeg_header(read, limits)?;
     }
+    let bytes = read;
     let smaller = level(whole).and_then(|to| Some((to, jpeg_scale(&mut decoder, whole, to)?)));
     let (width, height) = smaller.map_or(whole, |(level, _)| level);
     let (profile, _) = jpeg_profile(&decoder);

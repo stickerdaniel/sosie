@@ -13,7 +13,7 @@ pub(super) struct Arrived {
 impl Arrived {
     pub fn of(jpeg: &[u8], size: (u32, u32)) -> Option<Arrived> {
         let mut rest = jpeg.get(2..)?;
-        let mut codes: [[Codes; 4]; 2] = Default::default();
+        let mut tables = Tables::default();
         let (mut frame, mut stripes) = (None::<Frame>, None);
         let (mut restart, mut seen) = (0, 0u8);
         let (mut end, mut unread) = (None, 0);
@@ -29,7 +29,7 @@ impl Arrived {
             };
             rest = &after[length..];
             match kind {
-                0xc4 => define(&mut codes, segment)?,
+                0xc4 => define(&mut tables, segment)?,
                 0xc0..=0xc2 if frame.is_none() => {
                     let read = Frame::new(kind == 0xc2, segment)?;
                     frame = Some(read).filter(|frame| (frame.width, frame.height) == size);
@@ -45,7 +45,7 @@ impl Arrived {
                         unread = UNREAD;
                         continue;
                     }
-                    let scan = frame.scan(segment, &codes)?;
+                    let scan = frame.scan(segment, &tables)?;
                     seen |= scan.iter().fold(0, |all, part| all | 1 << part.plane);
                     if !frame.progressive || seen == (1 << frame.planes.len()) - 1 {
                         let known = match marker(rest) {
@@ -96,8 +96,8 @@ struct Plane {
 
 struct Part<'a> {
     plane: usize,
-    first: &'a Codes,
-    others: Option<&'a Codes>,
+    first: &'a [u8],
+    others: Option<&'a [u8]>,
 }
 
 impl Frame {
@@ -126,7 +126,7 @@ impl Frame {
         self.height.div_ceil(BLOCK * self.down)
     }
 
-    fn scan<'a>(&self, segment: &[u8], codes: &'a [[Codes; 4]; 2]) -> Option<Vec<Part<'a>>> {
+    fn scan<'a>(&self, segment: &[u8], tables: &Tables<'a>) -> Option<Vec<Part<'a>>> {
         let (&count @ 1..=4, parts) = segment.split_first()? else {
             return None;
         };
@@ -134,11 +134,11 @@ impl Frame {
         if self.progressive && spectrum.first() != Some(&0) {
             return Some(Vec::new());
         }
-        let parts = parts.as_chunks().0.iter().map(|&[id, tables]| {
+        let parts = parts.as_chunks().0.iter().map(|&[id, places]| {
             Some(Part {
                 plane: self.planes.iter().position(|p| p.id == id)?,
-                first: &codes[0][usize::from(tables >> 4 & 3)],
-                others: (!self.progressive).then_some(&codes[1][usize::from(tables & 3)]),
+                first: tables[0][usize::from(places >> 4 & 3)],
+                others: (!self.progressive).then_some(tables[1][usize::from(places & 3)]),
             })
         });
         parts.collect()
@@ -151,6 +151,10 @@ impl Frame {
             let plane = &self.planes[part.plane];
             blocks.push(plane.across * plane.down);
         }
+        let codes: Vec<_> = scan
+            .iter()
+            .map(|part| (Codes::of(part.first), part.others.map(Codes::of)))
+            .collect();
         let (mut width, mut height) = (self.width, self.height);
         if let [part] = scan {
             let plane = &self.planes[part.plane];
@@ -173,9 +177,9 @@ impl Frame {
                 }
                 left -= 1;
             }
-            for (part, &blocks) in scan.iter().zip(&blocks) {
+            for (codes, &blocks) in codes.iter().zip(&blocks) {
                 for _ in 0..blocks {
-                    bits.skip_block(part)?;
+                    bits.skip_block(codes)?;
                 }
             }
             Some(())
@@ -218,33 +222,17 @@ struct Length {
 }
 
 #[derive(Default)]
-struct Codes {
+struct Codes<'a> {
     lengths: [Length; 16],
-    symbols: Vec<u8>,
+    symbols: &'a [u8],
     short: Vec<(u8, u8)>,
 }
 
-impl Codes {
-    fn symbol(&self, code: u32, bits: u32) -> Option<u8> {
-        let length = self.lengths.get(bits as usize - 1)?;
-        let at = code.wrapping_add(length.skipped) as usize;
-        let known = code < length.end;
-        known.then(|| self.symbols.get(at).copied().unwrap_or(0))
-    }
-
-    fn with_short(mut self) -> Codes {
-        let first = |ahead: u32| {
-            let found = |bits| Some((bits as u8, self.symbol(ahead >> (LOOKAHEAD - bits), bits)?));
-            (1..=LOOKAHEAD).find_map(found).unwrap_or_default()
+impl<'a> Codes<'a> {
+    fn of(table: &'a [u8]) -> Codes<'a> {
+        let Some((counts, symbols)) = table.split_first_chunk::<16>() else {
+            return Codes::default();
         };
-        self.short = (0..1 << LOOKAHEAD).map(first).collect();
-        self
-    }
-}
-
-fn define(codes: &mut [[Codes; 4]; 2], mut segment: &[u8]) -> Option<()> {
-    while let Some((&place, rest)) = segment.split_first() {
-        let (counts, rest) = rest.split_first_chunk::<16>()?;
         let (mut code, mut known) = (0u32, 0u32);
         let lengths = counts.map(|count| {
             code <<= 1;
@@ -253,15 +241,36 @@ fn define(codes: &mut [[Codes; 4]; 2], mut segment: &[u8]) -> Option<()> {
             known += u32::from(count);
             Length { end: code, skipped }
         });
-        let (symbols, rest) = rest.split_at_checked(known as usize)?;
-        let table = Codes {
+        let mut codes = Codes {
             lengths,
-            symbols: symbols.to_vec(),
+            symbols,
             short: Vec::new(),
         };
-        *codes
+        let first = |ahead: u32| {
+            let found = |bits| Some((bits as u8, codes.symbol(ahead >> (LOOKAHEAD - bits), bits)?));
+            (1..=LOOKAHEAD).find_map(found).unwrap_or_default()
+        };
+        codes.short = (0..1 << LOOKAHEAD).map(first).collect();
+        codes
+    }
+
+    fn symbol(&self, code: u32, bits: u32) -> Option<u8> {
+        let length = self.lengths.get(bits as usize - 1)?;
+        let at = code.wrapping_add(length.skipped) as usize;
+        let known = code < length.end;
+        known.then(|| self.symbols.get(at).copied().unwrap_or(0))
+    }
+}
+
+type Tables<'a> = [[&'a [u8]; 4]; 2];
+
+fn define<'a>(tables: &mut Tables<'a>, mut segment: &'a [u8]) -> Option<()> {
+    while let Some((&place, rest)) = segment.split_first() {
+        let known = rest.first_chunk::<16>()?.iter().copied().map(usize::from);
+        let (table, rest) = rest.split_at_checked(16 + known.sum::<usize>())?;
+        *tables
             .get_mut(usize::from(place >> 4))?
-            .get_mut(usize::from(place & 15))? = table.with_short();
+            .get_mut(usize::from(place & 15))? = table;
         segment = rest;
     }
     Some(())
@@ -336,13 +345,13 @@ impl<'a> Bits<'a> {
         Some(0)
     }
 
-    fn skip_block(&mut self, part: &Part) -> Option<()> {
+    fn skip_block(&mut self, (first, others): &(Codes, Option<Codes>)) -> Option<()> {
         if self.dry {
             return Some(());
         }
-        let size = self.symbol(part.first)?;
+        let size = self.symbol(first)?;
         self.take(u32::from(size.min(16)))?;
-        let Some(others) = part.others else {
+        let Some(others) = others else {
             return Some(());
         };
         let mut at = 1;

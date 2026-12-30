@@ -1268,6 +1268,8 @@ fn a_hostile_svg_finishes() {
         r##"<mask id="m"><rect width="20" height="20" fill="#fff" mask="url(#m)"/></mask><rect width="20" height="20" mask="url(#m)"/>"##,
         r##"<clipPath id="c"><rect width="20" height="20"/></clipPath><g id="g" clip-path="url(#c)"><use href="#g"/><rect width="20" height="20"/></g>"##,
         r##"<filter id="f"><feGaussianBlur stdDeviation="3e17"/></filter><rect width="20" height="20" filter="url(#f)"/>"##,
+        r##"<filter id="f"><feOffset dx="1" result="o"/><feComposite in="SourceGraphic" in2="o" operator="arithmetic" k2="3e38" k3="-3e38"/></filter><rect width="20" height="20" filter="url(#f)"/>"##,
+        r##"<filter id="f"><feOffset dx="3e38" dy="-3e38"/><feColorMatrix values="3e38 -3e38 0 0 0 3e38 -3e38 0 0 0 3e38 -3e38 0 0 0 3e38 -3e38 0 0 0"/></filter><rect width="20" height="20" fill="#fff" filter="url(#f)" transform="rotate(45)"/>"##,
         r##"<rect width="20" height="20" fill="#éé"/><rect width="20" height="20" stroke="#éa"/>"##,
         r##"<path d="M-1e30 10L1e30 10M10-1e30V1e30" stroke="#000" stroke-width=".5"/>"##,
     ];

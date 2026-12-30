@@ -156,8 +156,8 @@ impl Mix {
                 k1 * s[k] * d[k] / 255.0 + k2 * s[k] + k3 * d[k] + k4 * 255.0
             }
         });
-        let alpha = mixed[3].clamp(0.0, 255.0);
-        mixed.map(|v| v.clamp(0.0, alpha).round() as u8)
+        let alpha = mixed[3].max(0.0).min(255.0);
+        mixed.map(|v| v.max(0.0).min(alpha).round() as u8)
     }
 }
 

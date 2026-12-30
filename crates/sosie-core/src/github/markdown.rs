@@ -2983,8 +2983,7 @@ impl<'a> Engine<'a> {
         }
         let drop = match row_boxes.first() {
             Some(&(ry, rh, _)) if !self.markers.is_empty() => {
-                let raised = |m: &Marker| m.ascent + self.marker_raise(parent, m.size);
-                let ascent = self.markers.iter().map(raised).fold(0.0, f32::max);
+                let ascent = self.markers.iter().map(|m| m.ascent).fold(0.0, f32::max);
                 top + ascent - (ry + rh - pad_y - border / 2.0)
             }
             _ => 0.0,
@@ -3117,18 +3116,9 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    fn marker_raise(&self, ctx: &Ctx, size: f32) -> f32 {
-        self.fonts
-            .face(self.fonts_primary(Font::Sans, ctx))
-            .map_or(0.0, |f| {
-                f.rounded_metrics(size, false).0 - f.rounded_metrics(size, self.dpr > 1.0).0
-            })
-    }
-
     fn marker_on_baseline(&mut self, ctx: &Ctx, baseline: f32) {
         for m in std::mem::take(&mut self.markers) {
-            let raise = self.marker_raise(ctx, m.size);
-            self.draw_marker(m, baseline, self.snap(baseline) - raise, ctx);
+            self.draw_marker(m, baseline, self.snap(baseline), ctx);
         }
     }
 

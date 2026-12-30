@@ -1128,6 +1128,7 @@ struct MarkerCase {
     dpr: f32,
     #[serde(rename = "markerRows")]
     marker_rows: [u32; 2],
+    columns: Option<[u32; 2]>,
     #[serde(rename = "tableTop")]
     table_top: Option<f32>,
     #[serde(rename = "nextItem")]
@@ -1165,22 +1166,16 @@ fn a_list_marker_sits_on_the_first_table_row_baseline() {
             assert_eq!(top("li", 1), Some(want), "{}: next item top", case.key);
         }
         let pm = rasterize(&fonts, &out.list, case.dpr, &Limits::default()).expect("rasterize");
-        let gutter = (28.0 * case.dpr) as u32 - 2;
-        let end = case.next_item.map_or(pm.height, |y| (y * case.dpr) as u32);
-        let rows: Vec<u32> = (0..end)
-            .filter(|&y| {
-                (0..gutter).any(|x| {
-                    let i = ((y * pm.width + x) * 4) as usize;
-                    pm.rgba[i..i + 3].iter().map(|&c| u32::from(c)).sum::<u32>() < 3 * 128
-                })
+        let [left, right] = case.columns.unwrap_or([0, (28.0 * case.dpr) as u32 - 2]);
+        let marked = |y: &u32| {
+            (left..right).any(|x| {
+                let i = ((y * pm.width + x) * 4) as usize;
+                pm.rgba[i..i + 3].iter().map(|&c| u32::from(c)).sum::<u32>() < 3 * 128
             })
-            .collect();
-        assert_eq!(
-            [rows[0], rows[rows.len() - 1]],
-            case.marker_rows,
-            "{}: marker rows",
-            case.key
-        );
+        };
+        let first = (0..pm.height).find(marked).expect("a marker");
+        let last = (first..pm.height).take_while(marked).last().unwrap();
+        assert_eq!([first, last], case.marker_rows, "{}: marker rows", case.key);
     }
 }
 

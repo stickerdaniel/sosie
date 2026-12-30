@@ -2827,9 +2827,8 @@ fn the_underline_of_linked_code_is_over_its_box() {
     let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
     let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
     let blue = |row: &[u8]| {
-        row.chunks_exact(4)
-            .filter(|px| *px == [9, 105, 218, 255])
-            .count()
+        let pixels = row.as_chunks::<4>().0.iter();
+        pixels.filter(|px| **px == [9, 105, 218, 255]).count()
     };
     let rows = image.rgba.chunks_exact(image.width as usize * 4);
     let longest = rows.map(blue).max().unwrap();

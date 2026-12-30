@@ -370,6 +370,7 @@ PNG, JPEG, WebP, the first frame of a GIF and SVG decode, picked by their first 
 An ICC profile with a matrix and curves converts a PNG, JPEG or WebP to sRGB while it decodes, before it scales, also a gray profile of a gray image.
 `an_image_with_a_profile_has_the_colors_of_chromium` keeps each channel within 1 level of Chromium 141.
 `a_jpeg_has_the_pixels_of_chromium` keeps a JPEG equal to Chromium 141, with halved colors, gray, RGB and print colors.
+A baseline JPEG with the sampling factors 3x1, 1x1 and 1x1 in one scan has the pixels of Chromium 141, also at 1/2 and 1/4, as `a_jpeg_with_three_samples_has_the_pixels_of_chromium` checks.
 A JPEG without its last bytes has its whole decoded rows and is transparent below them, as in Chromium, in an SVG too.
   A row of blocks counts when its last code is at least one refill of libjpeg's bit buffer before the end of the file.
   A 4:2:0 or 4:4:0 image loses one more pair of rows, and the first scan of a progressive image two more rows of blocks.

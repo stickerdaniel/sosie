@@ -13,6 +13,7 @@ mod rows;
 mod sampler;
 mod shapes;
 mod svg;
+mod thirds;
 mod turn;
 mod walk;
 

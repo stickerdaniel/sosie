@@ -2,6 +2,7 @@ use super::arrived::Arrived;
 use super::profile::{Chunks, Pixels, Profile};
 use super::rows::{collect, packed, Cut, Halved, Rows, Scaled, Turned, Whole};
 use super::sampler::{blend, blend_level, level_taps, taps, Upright};
+use super::thirds::{mix_light, Thirds};
 use super::turn::{self, Turn};
 use crate::limits::{LimitError, Limits};
 use std::fmt;
@@ -165,7 +166,8 @@ pub(crate) fn media_info(bytes: &[u8], limits: &Limits) -> Result<MediaInfo, Ima
         profile = plan.profile();
         ((plan.width, plan.height), plan.rgba)
     } else if is_jpeg(bytes) {
-        let (decoder, width, height) = jpeg_header(bytes, &limits)?;
+        let thirds = Thirds::of(bytes);
+        let (decoder, width, height) = jpeg_header(bytes, thirds.as_ref(), &limits)?;
         profile = jpeg_profile(&decoder);
         ((width, height), limits.image_size(width, height)?)
     } else {
@@ -494,7 +496,12 @@ fn jpeg_corrupt(e: zune_jpeg::errors::DecodeErrors) -> ImageError {
     ImageError::Corrupt(format!("{e:?}"))
 }
 
-fn jpeg_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<JpegHeader<'b>, ImageError> {
+fn jpeg_header<'b>(
+    bytes: &'b [u8],
+    thirds: Option<&'b Thirds>,
+    limits: &Limits,
+) -> Result<JpegHeader<'b>, ImageError> {
+    let bytes = thirds.map_or(bytes, |thirds| &thirds.jpeg);
     let options = DecoderOptions::default()
         .set_max_width(usize::from(u16::MAX))
         .set_max_height(usize::from(u16::MAX))
@@ -504,7 +511,11 @@ fn jpeg_header<'b>(bytes: &'b [u8], limits: &Limits) -> Result<JpegHeader<'b>, I
     let info = decoder
         .info()
         .ok_or_else(|| ImageError::Corrupt("JPEG header without a frame".to_string()))?;
-    let (width, height) = (u32::from(info.width), u32::from(info.height));
+    let coded = (u32::from(info.width), u32::from(info.height));
+    if thirds.is_some_and(|thirds| thirds.coded != coded) {
+        return Err(ImageError::Corrupt("JPEG with two frames".to_string()));
+    }
+    let (width, height) = thirds.map_or(coded, |thirds| thirds.size);
     limits.image_size(width, height)?;
     Ok((decoder, width, height))
 }
@@ -549,22 +560,30 @@ fn jpeg_at(
     limits: &Limits,
     level: impl FnOnce((u32, u32)) -> Option<(u32, u32)>,
 ) -> Result<Bitmap, ImageError> {
-    let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
+    let thirds = Thirds::of(bytes);
+    let (mut decoder, width, height) = jpeg_header(bytes, thirds.as_ref(), limits)?;
     let whole = (width, height);
     let arrived = Arrived::of(bytes, whole);
     let read = arrived
         .as_ref()
         .map_or(bytes, |arrived| arrived.read(bytes));
     if read.len() < bytes.len() {
-        (decoder, _, _) = jpeg_header(read, limits)?;
+        (decoder, _, _) = jpeg_header(read, thirds.as_ref(), limits)?;
     }
-    let bytes = read;
-    let smaller = level(whole).and_then(|to| Some((to, jpeg_scale(&mut decoder, whole, to)?)));
+    let bytes = thirds.as_ref().map_or(read, |thirds| &thirds.jpeg);
+    let smaller = level(whole).and_then(|to| {
+        let (whole, level) = match thirds {
+            Some(_) => (Thirds::turned(whole)?, Thirds::turned(to)?),
+            None => (whole, to),
+        };
+        Some((to, jpeg_scale(&mut decoder, whole, level)?))
+    });
     let (width, height) = smaller.map_or(whole, |(level, _)| level);
     let (profile, _) = jpeg_profile(&decoder);
     let colors = match decoder.input_colorspace() {
         Some(ColorSpace::RGB) => ColorSpace::RGB,
         Some(ColorSpace::CMYK | ColorSpace::YCCK) => ColorSpace::CMYK,
+        _ if thirds.is_some() => ColorSpace::YCbCr,
         _ => ColorSpace::RGBA,
     };
     if colors != ColorSpace::RGBA || smaller.is_some() {
@@ -573,8 +592,14 @@ fn jpeg_at(
         decoder = JpegDecoder::new_with_options(Cursor::new(bytes), options);
     }
     let mut rgba = decoder.decode().map_err(jpeg_corrupt)?;
+    let block = 8 / smaller.map_or(1, |(_, scale)| scale.denominator() as u32);
+    if let Some(thirds) = &thirds {
+        let sorted = thirds.sorted(&rgba, (width, height), block);
+        rgba = sorted.ok_or_else(|| ImageError::Corrupt("JPEG without its blocks".to_string()))?;
+    }
     match colors {
-        ColorSpace::RGB => rgba = opaque(&rgba),
+        ColorSpace::YCbCr => mix_light(&mut rgba),
+        ColorSpace::RGB if thirds.is_none() => rgba = opaque(&rgba),
         ColorSpace::CMYK => mix_inks(&mut rgba),
         _ => {}
     }
@@ -586,7 +611,6 @@ fn jpeg_at(
     }
     profile.convert(&mut rgba);
     if let Some(arrived) = arrived {
-        let block = 8 / smaller.map_or(1, |(_, scale)| scale.denominator() as u32);
         let rows = arrived.rows(block).min(height);
         rgba[rows as usize * width as usize * 4..].fill(0);
     }

@@ -1192,6 +1192,34 @@ fn a_cut_jpeg_has_the_rows_of_chromium() {
 }
 
 #[test]
+fn a_jpeg_with_three_samples_has_the_pixels_of_chromium() {
+    let fonts = all_fonts();
+    let chromium = decode_png(&read("tests/fixtures/images/thirds-chromium.png"));
+    let whole = read("tests/fixtures/images/thirds.jpg");
+    let at = whole.windows(2).position(|m| m == [0xff, 0xc0]).unwrap() + 5;
+    let mut broken = whole.clone();
+    broken[at..at + 4].copy_from_slice(&[0, 70, 0, 90]);
+    let cut = whole[..whole.len() * 3 / 5].to_vec();
+    let mut off = Vec::new();
+    for (name, photo, (width, height), place) in [
+        ("whole", &whole, (48, 36), (0, 0)),
+        ("half", &whole, (24, 18), (50, 0)),
+        ("quarter", &whole, (12, 9), (80, 0)),
+        ("half a block", &broken, (45, 35), (0, 40)),
+        ("cut", &cut, (48, 36), (0, 80)),
+        ("half of a cut", &cut, (24, 18), (50, 80)),
+    ] {
+        let size = format!(r#"width="{width}" height="{height}""#);
+        let image = shown(&fonts, &size, photo.clone());
+        let most = levels_off(&fonts, &image, &chromium, (place.0 * 2, place.1 * 2));
+        if most > 0 {
+            off.push((name, most));
+        }
+    }
+    assert_eq!(off, []);
+}
+
+#[test]
 fn a_cut_jpeg_with_a_second_frame_is_decoded() {
     let photo = read("tests/fixtures/images/blocks.jpg");
     let at = photo.windows(2).position(|m| m == [0xff, 0xc0]).unwrap();

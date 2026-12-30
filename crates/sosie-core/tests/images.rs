@@ -1239,25 +1239,35 @@ fn an_svg_with_a_part_of_a_pixel_at_its_end_needs_the_work_of_one_drawing() {
 #[test]
 fn a_shared_drawing_counts_against_the_work_of_each_render() {
     let fonts = all_fonts();
-    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><path d="M0 0h400v300z"/></svg>"#;
-    let other = "https://raw.githubusercontent.com/a/b/c/other.svg";
-    let (both, media) = svg_page(&[(other, svg), (LOGO, svg)]);
-    let (one, _) = svg_page(&[(LOGO, svg)]);
-    let draw = |html: &str, media: &Media, work: u64| {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><path d="M0 0h40v30z"/></svg>"#;
+    let urls: Vec<String> = (0..48).map(|i| format!("{LOGO}?{i}")).collect();
+    let pages: Vec<(&str, &str)> = urls.iter().map(|url| (url.as_str(), svg)).collect();
+    let html = |shown: &[(&str, &str)]| svg_page(shown).0;
+    let fresh = || svg_page(&pages).1;
+    let draw = |media: &Media, html: &str, work: u64| {
         let mut opts = Options {
             media: media.clone(),
             ..Options::new(454.0, Theme::Light)
         };
         opts.limits.max_media_work = work;
-        drawn(&render_markdown(&fonts, html, &opts).unwrap()).len()
+        drawn(&render_markdown(&fonts, html, &opts).unwrap())
     };
-    let (_, fresh) = svg_page(&[(other, svg), (LOGO, svg)]);
-    let work = (10..28)
-        .map(|k| 1 << k)
-        .find(|&w| draw(&one, &fresh, w) == 1);
+    let (all, last) = (html(&pages), html(&pages[47..]));
+    let mut works = (10..28).flat_map(|k| [4, 5, 6, 7].map(|part| part << k));
+    let work = works.find(|&work| draw(&fresh(), &all, work).len() > 24);
     let work = work.expect("a budget");
-    assert_eq!(draw(&one, &media, work), 1);
-    assert_eq!(draw(&both, &media, work), 1);
+
+    let media = fresh();
+    let first = draw(&media, &all, work);
+    assert!(first.len() < 48, "{} drawings", first.len());
+    let again = draw(&media, &all, work);
+    assert_eq!(again.len(), first.len());
+    assert!(Arc::ptr_eq(&again[0], &first[0]));
+
+    let media = fresh();
+    let logo = draw(&media, &last, work);
+    assert_eq!(logo.len(), 1);
+    assert_eq!(draw(&media, &all, work).len(), first.len());
 }
 
 #[test]
@@ -1269,7 +1279,7 @@ fn a_font_loaded_later_changes_the_text_of_an_svg() {
             ..Options::new(454.0, Theme::Light)
         };
         let out = render_markdown(fonts, html, &opts).unwrap();
-        drawn(&out).remove(0).premultiplied.clone()
+        drawn(&out).remove(0)
     };
     let (html, media) = svg_page(&[(LOGO, svg)]);
     let mut fonts = Fonts::new();
@@ -1279,8 +1289,9 @@ fn a_font_loaded_later_changes_the_text_of_an_svg() {
         fonts.register(read(asset)).unwrap();
     }
     let italic = draw(&fonts, &media, &html);
-    assert_ne!(upright, italic);
-    assert_eq!(italic, draw(&fonts, &svg_page(&[(LOGO, svg)]).1, &html));
+    assert!(upright.premultiplied != italic.premultiplied);
+    let alone = draw(&fonts, &svg_page(&[(LOGO, svg)]).1, &html);
+    assert!(alone.premultiplied == italic.premultiplied);
 }
 
 #[test]

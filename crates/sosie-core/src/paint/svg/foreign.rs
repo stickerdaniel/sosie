@@ -1,8 +1,8 @@
 use super::canvas::{Canvas, Clip};
 use super::draw::{Done, Renderer};
 use super::style::{self, Anchor, Baseline, Paint, Style};
+use super::transform::Space;
 use crate::github::html::{Node, NodeId};
-use tiny_skia::Transform;
 
 const READ: [&str; 8] = [
     "color",
@@ -29,7 +29,7 @@ impl Renderer<'_> {
         &mut self,
         id: NodeId,
         style: &Style,
-        ctm: Transform,
+        space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
@@ -41,7 +41,7 @@ impl Renderer<'_> {
             let rest = line.width - laid.width();
             if rest >= 0.0 {
                 laid.shift(line.x + rest * line.place, line.y);
-                return self.glyphs(&laid, ctm, canvas, clip);
+                return self.glyphs(&laid, space, canvas, clip);
             }
         }
         self.missing.insert("foreignObject");

@@ -1,9 +1,9 @@
 use super::canvas::{Canvas, Clip, Cover, Region};
-use super::draw::{premul, Done, Renderer};
+use super::draw::{premul, Done, Item, Renderer};
 use super::outline::Outline;
 use super::style::{self, Anchor, Baseline, Paint, Style};
 use super::track::Track;
-use super::transform::Length;
+use super::transform::{Length, Space};
 use super::{path, pen};
 use crate::fonts::{
     effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
@@ -105,9 +105,28 @@ pub(super) struct Placed {
     turn: Option<Transform>,
 }
 
+struct Span {
+    id: NodeId,
+    end: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Letters<'l> {
+    laid: &'l Laid,
+    groups: &'l [Vec<&'l Placed>],
+    span: usize,
+}
+
+impl Letters<'_> {
+    pub fn bbox(&self) -> Option<Rect> {
+        self.laid.bbox
+    }
+}
+
 pub(super) struct Laid {
     glyphs: Vec<Placed>,
     styles: Vec<Style>,
+    spans: Vec<Span>,
     stretch: f32,
     zoom: f32,
     pub bbox: Option<Rect>,
@@ -160,6 +179,7 @@ struct Level {
 #[derive(Default)]
 struct Gathered {
     styles: Vec<Style>,
+    spans: Vec<Span>,
     paths: Vec<(NodeId, usize)>,
     chars: Vec<Ch>,
 }
@@ -287,6 +307,7 @@ impl<'a> Renderer<'a> {
                 {
                     let style = text.styles[level.style].cascade(|p| svg.value(k, p));
                     text.styles.push(style);
+                    text.spans.push(Span { id: k, end: 0 });
                     let mut inner = Level {
                         style: text.styles.len() - 1,
                         inner: level.path.is_some() && (level.inner || name == "tspan"),
@@ -297,6 +318,7 @@ impl<'a> Renderer<'a> {
                         text.paths.push((k, inner.style));
                     }
                     self.gather(k, inner, text);
+                    text.spans[inner.style].end = text.styles.len();
                 }
                 _ => {}
             }
@@ -373,11 +395,14 @@ impl<'a> Renderer<'a> {
     ) -> Result<Laid, ImageError> {
         let mut text = Gathered {
             styles: vec![style.clone()],
+            spans: vec![Span { id, end: 0 }],
             ..Gathered::default()
         };
         self.gather(id, Level::default(), &mut text);
+        text.spans[0].end = text.styles.len();
         let Gathered {
             styles,
+            spans,
             paths,
             mut chars,
         } = text;
@@ -660,6 +685,7 @@ impl<'a> Renderer<'a> {
         Ok(Laid {
             glyphs,
             styles,
+            spans,
             stretch,
             zoom,
             bbox,
@@ -990,12 +1016,12 @@ impl<'a> Renderer<'a> {
         &mut self,
         id: NodeId,
         style: &Style,
-        ctm: Transform,
+        space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
         let laid = self.layout(id, style, self.zoom(style))?;
-        self.glyphs(&laid, ctm, canvas, clip)
+        self.glyphs(&laid, space, canvas, clip)
     }
 
     fn tint(&self, paint: &Paint, current: Rgba) -> Rgba {
@@ -1052,53 +1078,96 @@ impl<'a> Renderer<'a> {
     pub(super) fn glyphs(
         &mut self,
         laid: &Laid,
+        space: Space,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let letters = Letters {
+            laid,
+            groups: &laid.groups(),
+            span: 0,
+        };
+        self.letters(letters, space, canvas, clip)
+    }
+
+    pub(super) fn letters(
+        &mut self,
+        letters: Letters,
+        space: Space,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let Letters { laid, span, .. } = letters;
+        self.own_letters(letters, space.rounded(), canvas, clip)?;
+        let mut next = span + 1;
+        while next < laid.spans[span].end {
+            let part = Item {
+                id: laid.spans[next].id,
+                tag: "tspan",
+                style: &laid.styles[next],
+                letters: Some(Letters {
+                    span: next,
+                    ..letters
+                }),
+            };
+            self.enter()?;
+            self.effects(part, space, canvas, clip, None)?;
+            self.level -= 1;
+            next = laid.spans[next].end;
+        }
+        Ok(())
+    }
+
+    fn own_letters(
+        &mut self,
+        letters: Letters,
         ctm: Transform,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
+        let Letters { laid, groups, span } = letters;
+        let (st, glyphs) = (&laid.styles[span], &groups[span]);
         let Some(bbox) = laid.bbox else {
             return Ok(());
         };
-        for (st, glyphs) in laid.styles.iter().zip(&laid.groups()) {
-            let (pictures, letters) = self.split(glyphs.iter().copied());
-            let fill = (&st.fill, st.fill_opacity, None);
-            let stroke = (&st.stroke, st.stroke_opacity, Some(st));
-            let order = if st.stroke_first {
-                [stroke, fill]
-            } else {
-                [fill, stroke]
-            };
-            for (paint, opacity, stroke) in order {
-                let empty = stroke.is_some_and(|st| st.stroke_width.of(self.diagonal()) <= 0.0);
-                if !st.visible || empty || *paint == Paint::None || glyphs.is_empty() {
-                    continue;
-                }
-                self.charge_paint(paint)?;
-                let tint = self.tint(paint, st.color);
-                let alpha = u32::from(premul(tint, opacity)[3]);
-                for g in pictures.iter().filter(|_| alpha > 0) {
-                    if let Some(sprite) = self.picture(laid, g, ctm)? {
-                        canvas.stamp(&sprite, alpha, clip);
-                    }
-                }
-                let Some((src, bytes)) = self.painted(paint, opacity, bbox, ctm, st.color)? else {
-                    continue;
-                };
-                let lut = glyph::gamma_table(tint);
-                for g in &letters {
-                    if let Some(letter) = self.letter(laid, g, ctm, stroke, canvas)? {
-                        let shape = |c: u32| {
-                            if letter.masked {
-                                u32::from(lut[c as usize])
-                            } else {
-                                c
-                            }
-                        };
-                        canvas.blend(&letter.region, &letter.alpha.1, shape, clip, src.as_ref());
-                    }
-                }
-                self.budget.release(bytes);
+        let (pictures, letters) = self.split(glyphs.iter().copied());
+        let fill = (&st.fill, st.fill_opacity, None);
+        let stroke = (&st.stroke, st.stroke_opacity, Some(st));
+        let order = if st.stroke_first {
+            [stroke, fill]
+        } else {
+            [fill, stroke]
+        };
+        for (paint, opacity, stroke) in order {
+            let empty = stroke.is_some_and(|st| st.stroke_width.of(self.diagonal()) <= 0.0);
+            if !st.visible || empty || *paint == Paint::None || glyphs.is_empty() {
+                continue;
             }
+            self.charge_paint(paint)?;
+            let tint = self.tint(paint, st.color);
+            let alpha = u32::from(premul(tint, opacity)[3]);
+            for g in pictures.iter().filter(|_| alpha > 0) {
+                if let Some(sprite) = self.picture(laid, g, ctm)? {
+                    canvas.stamp(&sprite, alpha, clip);
+                }
+            }
+            let Some((src, bytes)) = self.painted(paint, opacity, bbox, ctm, st.color)? else {
+                continue;
+            };
+            let lut = glyph::gamma_table(tint);
+            for g in &letters {
+                if let Some(letter) = self.letter(laid, g, ctm, stroke, canvas)? {
+                    let shape = |c: u32| {
+                        if letter.masked {
+                            u32::from(lut[c as usize])
+                        } else {
+                            c
+                        }
+                    };
+                    canvas.blend(&letter.region, &letter.alpha.1, shape, clip, src.as_ref());
+                }
+            }
+            self.budget.release(bytes);
         }
         Ok(())
     }

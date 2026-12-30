@@ -247,6 +247,11 @@ fn bars_in_a_layer_with_soft_edges_are_those_of_chromium() {
 }
 
 #[test]
+fn effects_on_a_part_of_a_text_are_those_of_chromium() {
+    every_channel_is_within(3, "text-parts");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }
@@ -1302,7 +1307,15 @@ fn the_svgs_of_one_body_share_one_budget() {
 #[test]
 fn a_hostile_svg_finishes() {
     let fonts = all_fonts();
+    let masks: String = (0..60)
+        .map(|i| {
+            let (open, close) = ("<tspan>".repeat(120), "</tspan>".repeat(120));
+            format!(r##"<mask id="m{i}" maskUnits="userSpaceOnUse" width="20" height="20"><text y="15">{open}<tspan mask="url(#m{})">a</tspan>{close}</text></mask>"##, i + 1)
+        })
+        .collect();
+    let masks = format!(r##"{masks}<rect width="20" height="20" mask="url(#m0)"/>"##);
     let bodies = [
+        masks.as_str(),
         r##"<mask id="m"><rect width="20" height="20" fill="#fff" mask="url(#m)"/></mask><rect width="20" height="20" mask="url(#m)"/>"##,
         r##"<clipPath id="c"><rect width="20" height="20"/></clipPath><g id="g" clip-path="url(#c)"><use href="#g"/><rect width="20" height="20"/></g>"##,
         r##"<filter id="f"><feGaussianBlur stdDeviation="3e17"/></filter><rect width="20" height="20" filter="url(#f)"/>"##,

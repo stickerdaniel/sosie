@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="192" font-family="sans-serif" font-size="18">
+  <style>@keyframes fade { from, to { opacity: .3 } } .fade { animation: fade 9s -8.5s paused }</style>
+  <defs>
+    <linearGradient id="hues"><stop stop-color="#cf222e"/><stop offset="1" stop-color="#0969da"/></linearGradient>
+    <clipPath id="upper"><path d="M0 0h200v18H0z"/></clipPath>
+    <clipPath id="share" clipPathUnits="objectBoundingBox"><path d="M0 0H.6V1H0z"/></clipPath>
+    <clipPath id="empty"/>
+    <mask id="veil"><path d="M0 0h200v18H0z" fill="#fff"/></mask>
+    <mask id="left" x="0" y="0" width=".5" height="1"><path d="M0 0h200v40H0z" fill="#aaa"/></mask>
+    <filter id="soft" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1.5"/></filter>
+    <filter id="part" x=".4" y="0" width=".3" height="1"><feGaussianBlur stdDeviation="0"/></filter>
+    <path id="wave" d="M4 20L120 24"/>
+  </defs>
+  <g transform="translate(0 0)"><text x="4" y="22">Ab<tspan opacity="0">cd</tspan>ef</text></g>
+  <g transform="translate(128 0)"><text x="4" y="22">Ab<tspan opacity=".5">cd</tspan>ef</text></g>
+  <g transform="translate(256 0)"><text x="4" y="22">Ab<tspan style="opacity:.5" fill="url(#hues)" stroke="#1a7f37">cd</tspan>ef</text></g>
+  <g transform="translate(384 0)"><text x="4" y="22">Ab<tspan opacity=".5">c<tspan opacity=".5" fill="#cf222e">d</tspan>e</tspan>f</text></g>
+  <g transform="translate(0 32)"><text x="4" y="22">Ab<a opacity=".5">cd</a>ef</text></g>
+  <g transform="translate(128 32)"><text><textPath href="#wave" opacity=".5">Abc<tspan opacity=".5">def</tspan></textPath></text></g>
+  <g transform="translate(256 32)"><text x="4" y="22">Ab<tspan opacity=".5" letter-spacing="-6" stroke="#cf222e" stroke-width="2">cd</tspan></text></g>
+  <g transform="translate(384 32)"><text x="4" y="22" opacity=".5">Ab<tspan opacity=".5">cd</tspan>ef</text></g>
+  <g transform="translate(0 64)"><text x="4" y="22">Ab<tspan clip-path="url(#upper)">cd</tspan>ef</text></g>
+  <g transform="translate(128 64)"><text x="4" y="22">Ab<tspan clip-path="url(#share)">cden</tspan></text></g>
+  <g transform="translate(256 64)"><text x="4" y="22">Ab<tspan clip-path="url(#empty)">cd</tspan>ef</text></g>
+  <g transform="translate(384 64)"><text x="4" y="22">Ab<tspan clip-path="url(#upper)" opacity=".5">cd</tspan>ef</text></g>
+  <g transform="translate(0 96)"><text x="4" y="22">Ab<tspan mask="url(#veil)">cd</tspan>ef</text></g>
+  <g transform="translate(128 96)"><text x="4" y="22">Ab<tspan mask="url(#left)">cden</tspan></text></g>
+  <g transform="translate(256 96)"><text x="4" y="22">Ab<tspan filter="url(#soft)">cd</tspan>ef</text></g>
+  <g transform="translate(384 96)"><text x="4" y="22">Ab<tspan filter="url(#part)">cden</tspan></text></g>
+  <g transform="translate(0 128)"><text x="60" y="22" text-anchor="middle">Ab<tspan opacity="0">cd</tspan>ef</text></g>
+  <g transform="translate(128 128)"><text x="4" y="22">Ab<tspan class="fade">cd</tspan>ef</text></g>
+  <g transform="translate(256 128)"><text x="4" y="22" transform="rotate(4 60 16)">Ab<tspan opacity=".5">cd</tspan>ef</text></g>
+  <g transform="translate(384 128)" clip-path="url(#upper)"><text x="4" y="22">Ab<tspan opacity=".5" dy="-4">cd</tspan>ef</text></g>
+  <g transform="translate(0 160)"><text x="4" y="22">Ab<tspan opacity=".5" x="60 74" y="20 26">cd</tspan>ef</text></g>
+  <g transform="translate(128 160)"><text x="4" y="22" textLength="110">Ab<tspan opacity=".5">cd</tspan>ef</text></g>
+  <g transform="translate(256 160)" mask="url(#veil)"><text x="4" y="22">Ab<tspan opacity=".5">cd</tspan>ef</text></g>
+  <g transform="translate(384 160)"><text x="4" y="22">Ab<tspan opacity="1">cd</tspan><tspan opacity=".9">ef</tspan></text></g>
+</svg>

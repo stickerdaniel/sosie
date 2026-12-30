@@ -69,9 +69,7 @@ impl Renderer<'_> {
         bbox: Option<Rect>,
         ctm: Transform,
     ) -> Result<Option<Filter>, ImageError> {
-        let svg = self.svg;
-        let children = svg.tree.children(id).iter().copied();
-        let parts: Vec<NodeId> = children.filter(|&k| svg.tree.name(k).is_some()).collect();
+        let parts: Vec<NodeId> = self.primitives(id).collect();
         if parts.is_empty() || self.is_flat(id, bbox) {
             return Ok(Some(Filter {
                 kind: Kind::Keep,
@@ -96,11 +94,21 @@ impl Renderer<'_> {
         Ok(known.then_some(filter))
     }
 
+    fn primitives(&self, id: NodeId) -> impl Iterator<Item = NodeId> + use<'_> {
+        let tree = &self.svg.tree;
+        let children = tree.children(id).iter().copied();
+        children.filter(|&k| tree.name(k).is_some_and(|name| name.starts_with("fe")))
+    }
+
     fn is_flat(&self, id: NodeId, bbox: Option<Rect>) -> bool {
-        let flat = |r: Rect| r.width() <= 0.0 || r.height() <= 0.0;
+        let flat = |side| {
+            let side = self.attr(id, side);
+            side.and_then(|v| style::length(v, 16.0, 1.0))
+                .is_some_and(|v| v <= 0.0)
+        };
         let of_box = self.attr(id, "filterUnits") != Some("userSpaceOnUse");
-        let region = self.user_region(id, "filterUnits", bbox, 16.0);
-        region.is_some_and(flat) || (of_box && bbox.is_some_and(flat))
+        let flat_box = bbox.is_some_and(|b| b.width() <= 0.0 || b.height() <= 0.0);
+        flat("width") || flat("height") || (of_box && flat_box)
     }
 
     fn linear(&mut self, id: NodeId) -> Result<bool, ImageError> {
@@ -139,11 +147,7 @@ impl Renderer<'_> {
 
     fn kind(&self, id: NodeId, space: Transform) -> Option<Kind> {
         let tree = &self.svg.tree;
-        let elements = |id: NodeId| {
-            let children = tree.children(id).iter().copied();
-            children.filter(|&k| tree.name(k).is_some())
-        };
-        let parts: Vec<NodeId> = elements(id).take(4).collect();
+        let parts: Vec<NodeId> = self.primitives(id).take(4).collect();
         let names: Vec<&str> = parts.iter().filter_map(|&k| tree.name(k)).collect();
         let of_source =
             |k: NodeId, name: &str| matches!(self.attr(k, name), None | Some("SourceGraphic"));
@@ -179,7 +183,7 @@ impl Renderer<'_> {
                 Some(Kind::Layer(x, y))
             }
             (["feGaussianBlur", "feMerge"], &[blur, merge]) if plain && of_source(blur, "in") => {
-                let nodes: Vec<NodeId> = elements(merge).take(3).collect();
+                let nodes: Vec<NodeId> = self.primitives(merge).take(3).collect();
                 let &[below, above] = &nodes[..] else {
                     return None;
                 };
@@ -192,7 +196,12 @@ impl Renderer<'_> {
             {
                 self.shake(noise, map, space).map(Kind::Shake)
             }
-            _ if elements(id).all(|k| whole(k) && self.keeps_colors(k)) => Some(Kind::Keep),
+            _ if self
+                .primitives(id)
+                .all(|k| whole(k) && self.keeps_colors(k)) =>
+            {
+                Some(Kind::Keep)
+            }
             _ => None,
         }
     }

@@ -52,7 +52,12 @@ fn inline_code_uses_the_box_direction_and_the_last_visible_line() {
         assert_eq!(corners("", text), [left, right], "{text}");
     }
     assert_eq!(corners("", "abc&#10;"), [Radii::all(6.0)]);
-    assert_eq!(corners("", "abc&#10;&#10;")[0], left);
+    let (thin_left, thin_right) = (
+        Radii::corners(4.0, 0.0, 0.0, 4.0),
+        Radii::corners(0.0, 4.0, 4.0, 0.0),
+    );
+    assert_eq!(corners("", "abc&#10;&#10;"), [left, thin_right]);
+    assert_eq!(corners("", "&#10;abc"), [thin_left, right]);
     assert_eq!(corners("a", "\u{301}abc"), [Radii::all(6.0)]);
 }
 

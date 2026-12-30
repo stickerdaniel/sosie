@@ -476,7 +476,9 @@ impl Canvas {
     ) -> Result<Option<Cover>, ImageError> {
         budget.spend(path.len() as u64)?;
         let within = clip.map_or(self.whole(), |clip| clip.region.shared(&self.whole()));
-        let r = self.reach(path).shared(&within);
+        let reach = self.reach(path);
+        let beside = u32::from(masked && reach.area() > 0);
+        let r = reach.wider(beside, 0).shared(&within);
         if r.area() == 0 {
             return Ok(None);
         }

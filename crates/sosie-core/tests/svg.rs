@@ -247,6 +247,11 @@ fn bars_in_a_layer_with_soft_edges_are_those_of_chromium() {
 }
 
 #[test]
+fn effects_on_a_part_of_a_text_are_those_of_chromium() {
+    every_channel_is_within(3, "text-parts");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }

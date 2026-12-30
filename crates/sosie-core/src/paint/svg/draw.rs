@@ -4,9 +4,10 @@ use super::color::{self, Color};
 use super::outline::Outline;
 use super::picture::Place;
 use super::style::{self, Overflow, Paint, Style};
+use super::text::{self, Letters};
 use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
-use super::{layer, motion, path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
+use super::{layer, motion, path, pen, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::Fonts;
 use crate::github::html::NodeId;
@@ -124,6 +125,14 @@ pub(super) fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
         ),
         (a, b) => a.or(b),
     }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Item<'i> {
+    pub id: NodeId,
+    pub tag: &'i str,
+    pub style: &'i Style,
+    pub letters: Option<Letters<'i>>,
 }
 
 pub(super) struct Shape<'p> {
@@ -514,7 +523,13 @@ impl<'a> Renderer<'a> {
             self.viewport = viewport;
         }
         let clip = window.as_ref().or(clip);
-        self.effects(id, tag, &style, ctm, canvas, clip, edge)?;
+        let item = Item {
+            id,
+            tag,
+            style: &style,
+            letters: None,
+        };
+        self.effects(item, ctm, canvas, clip, edge)?;
         if let Some(window) = window {
             self.budget.free(window);
         }
@@ -685,17 +700,20 @@ impl<'a> Renderer<'a> {
         Ok(Some((frame.filter(|_| cuts), inside, (view[2], view[3]))))
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn effects(
+    pub fn effects(
         &mut self,
-        id: NodeId,
-        tag: &str,
-        style: &Style,
+        item: Item,
         space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
         edge: Option<Rect>,
     ) -> Done {
+        let Item {
+            id,
+            tag,
+            style,
+            letters,
+        } = item;
         let svg = self.svg;
         let ctm = space.rounded();
         let opacity = svg
@@ -711,7 +729,10 @@ impl<'a> Renderer<'a> {
             self.budget.spend(svg.weight(used))?;
         }
         let bbox = if clip_ref.is_some() || mask_ref.is_some() || filter_ref.is_some() {
-            self.bbox(id, style)?
+            match letters {
+                Some(letters) => letters.bbox(),
+                None => self.bbox(id, style)?,
+            }
         } else {
             None
         };
@@ -746,13 +767,14 @@ impl<'a> Renderer<'a> {
         } else {
             (style, opacity)
         };
+        let item = Item { style, ..item };
         if opacity >= 1.0 && mask_ref.is_none() && filter.is_none() {
             let space = if own.is_some() {
                 space.settled()
             } else {
                 space
             };
-            self.content(id, tag, style, space, canvas, clip)?;
+            self.content(item, space, canvas, clip)?;
             if let Some(own) = own {
                 self.budget.free(own);
             }
@@ -761,7 +783,10 @@ impl<'a> Renderer<'a> {
         let region = mask_ref.and_then(|m| self.user_region(m, "maskUnits", bbox, style.size));
         let whole = canvas.whole();
         let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
-        let extent = self.extent(id, tag, style);
+        let extent = match letters {
+            None => self.extent(id, tag, style),
+            Some(_) => None,
+        };
         let pixels =
             |area: Option<Rect>| area.map_or(Region::default(), |area| layer::pixels(area, ctm));
         let (shown, at) = match (&filter, extent) {
@@ -779,7 +804,7 @@ impl<'a> Renderer<'a> {
         let masked_away = mask_ref.is_some() && region.is_none();
         if masked_away || shown.area() == 0 || at.area() == 0 {
             let nothing = Clip::hold(Region::default(), Vec::new(), self.budget)?;
-            self.content(id, tag, style, space.settled(), canvas, Some(&nothing))?;
+            self.content(item, space.settled(), canvas, Some(&nothing))?;
         } else {
             self.budget.spend(at.area())?;
             let mut layer = Canvas::reserve(at.w, at.h, self.budget)?;
@@ -787,7 +812,7 @@ impl<'a> Renderer<'a> {
             let edge = region.and_then(layer::enclosing).or(edge);
             let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
             layer.within_edge(edge, inside.rounded());
-            self.content(id, tag, style, inside, &mut layer, None)?;
+            self.content(item, inside, &mut layer, None)?;
             let at = match &filter {
                 Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
                 None => at,
@@ -809,16 +834,22 @@ impl<'a> Renderer<'a> {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn content(
         &mut self,
-        id: NodeId,
-        tag: &str,
-        style: &Style,
+        item: Item,
         space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
     ) -> Done {
+        let Item {
+            id,
+            tag,
+            style,
+            letters,
+        } = item;
+        if let Some(letters) = letters {
+            return self.letters(letters, space, canvas, clip);
+        }
         let svg = self.svg;
         let ctm = space.rounded();
         match tag {
@@ -844,8 +875,8 @@ impl<'a> Renderer<'a> {
                 self.uses.pop();
                 done
             }
-            "text" => self.text(id, style, ctm, canvas, clip),
-            "foreignObject" => self.foreign(id, style, ctm, canvas, clip),
+            "text" => self.text(id, style, space, canvas, clip),
+            "foreignObject" => self.foreign(id, style, space, canvas, clip),
             "image" => self.image(id, style, space, canvas, clip),
             _ => {
                 let Some(line) = self.geometry(id, tag, style, false) else {

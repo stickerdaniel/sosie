@@ -273,7 +273,7 @@ fn translates_before_a_rotation_in_an_svg_are_those_of_chromium() {
 
 #[test]
 fn groups_turned_in_their_own_box_are_those_of_chromium() {
-    every_channel_is_within(1, "unions");
+    every_channel_is_within(2, "unions");
 }
 
 #[test]

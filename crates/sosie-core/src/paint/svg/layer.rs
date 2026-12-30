@@ -10,7 +10,6 @@ const EDGE: f32 = 1e-3;
 
 #[derive(Default)]
 pub(super) struct Extent {
-    home: Matrix,
     run: Option<(Matrix, Rect)>,
     whole: Option<Rect>,
     draws: usize,
@@ -28,7 +27,7 @@ impl Extent {
 
     fn draw(&mut self, at: Matrix, area: Rect, draws: usize) {
         self.draws += draws;
-        self.apart |= at != self.home;
+        self.apart |= at != Matrix::default();
         let Some(area) = enclosing(area) else {
             return;
         };
@@ -97,10 +96,6 @@ impl Renderer<'_> {
 
     fn group(&mut self, id: NodeId, tag: &str, style: &Style) -> Option<Extent> {
         let mut extent = Extent::default();
-        if tag == "use" {
-            let (x, y) = self.corner(id, style.size);
-            extent.home = Matrix::translate(x, y);
-        }
         self.inner(id, tag, style, Matrix::default(), &mut extent)?;
         extent.end();
         Some(extent)
@@ -123,7 +118,8 @@ impl Renderer<'_> {
         }
         self.enter().ok()?;
         let style = parent.cascade(|p| svg.value(id, p));
-        let mut own = self.own_transform(id, &style).ok()?.0;
+        let own = self.own_transform(id, &style).ok()?.0;
+        let mut own = own.pre_concat(self.offset(id, &style));
         let saved = (self.viewport, self.space);
         let mut clipped = self.refers(id, "clip-path");
         if tag == "svg" {
@@ -206,9 +202,7 @@ impl Renderer<'_> {
             }
             "use" => {
                 if let Some(target) = self.used(id) {
-                    let (x, y) = self.corner(id, style.size);
                     self.uses.push(target);
-                    let at = at.pre_concat(Matrix::translate(x, y));
                     self.part_of(target, style, at, extent)?;
                     self.uses.pop();
                 }

@@ -484,7 +484,8 @@ impl<'a> Renderer<'a> {
         }
         self.enter()?;
         let style = parent.cascade(|p| svg.value(id, p));
-        let (own, _) = self.own_transform(id, &style)?;
+        let own = self.own_transform(id, &style)?.0;
+        let own = own.pre_concat(self.offset(id, &style));
         let mut ctm = ctm.pre_concat(own);
         let saved = (self.viewport, self.space);
         self.space = self.space.pre_concat(own.into());
@@ -575,6 +576,14 @@ impl<'a> Renderer<'a> {
             },
         };
         Some((operations, origin.ok().flatten()))
+    }
+
+    pub fn offset(&self, id: NodeId, style: &Style) -> Matrix {
+        if self.svg.tree.name(id) != Some("use") {
+            return Matrix::default();
+        }
+        let (x, y) = self.corner(id, style.size);
+        Matrix::translate(x, y)
     }
 
     pub fn corner(&self, id: NodeId, size: f32) -> (f32, f32) {
@@ -753,15 +762,8 @@ impl<'a> Renderer<'a> {
                 if svg.tree.name(target) == Some("symbol") {
                     self.missing.insert("symbol");
                 }
-                let (x, y) = self.corner(id, style.size);
                 self.uses.push(target);
-                let done = self.node(
-                    target,
-                    style,
-                    space.pre_concat(Matrix::translate(x, y)),
-                    canvas,
-                    clip,
-                );
+                let done = self.node(target, style, space, canvas, clip);
                 self.uses.pop();
                 done
             }
@@ -1045,7 +1047,8 @@ impl<'a> Renderer<'a> {
             return Ok(None);
         }
         let style = parent.cascade(|p| svg.value(id, p));
-        let (mut own, known) = self.own_transform(id, &style)?;
+        let (own, known) = self.own_transform(id, &style)?;
+        let mut own = own.pre_concat(self.offset(id, &style));
         let saved = (self.viewport, self.space);
         if tag == "svg" && id != svg.root {
             let Some((_, inside, viewport)) = self.window(id, &style) else {
@@ -1053,9 +1056,6 @@ impl<'a> Renderer<'a> {
             };
             own = own.pre_concat(inside);
             self.viewport = viewport;
-        } else if tag == "use" {
-            let (x, y) = self.corner(id, style.size);
-            own = own.pre_concat(Matrix::translate(x, y));
         }
         self.space = self.space.pre_concat(own.into());
         let b = match known {
@@ -1067,13 +1067,8 @@ impl<'a> Renderer<'a> {
     }
 
     pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
-        let (x, y) = match self.svg.tree.name(id) {
-            Some("use") => self.corner(id, style.size),
-            _ => (0.0, 0.0),
-        };
-        let inner = self.bounds(id, style)?;
-        let moved = inner.and_then(|b| b.mapped(Matrix::translate(x, y)));
-        Ok(moved.and_then(|b| b.rect()))
+        let bounds = self.bounds(id, style)?;
+        Ok(bounds.and_then(|b| b.rect()))
     }
 
     fn bounds(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {

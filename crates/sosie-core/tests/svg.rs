@@ -217,6 +217,11 @@ fn every_channel_is_within(levels: u8, fixture: &str) {
 }
 
 #[test]
+fn effects_on_a_use_come_after_its_x_and_y() {
+    every_channel_is_within(3, "uses");
+}
+
+#[test]
 fn raster_images_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "pictures");
 }

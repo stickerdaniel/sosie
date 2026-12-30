@@ -1,4 +1,5 @@
 use super::outline::{times, Outline, Piece, NEAR};
+use super::sine::sine_cosine;
 use super::tangent::tangent;
 use std::f32::consts::PI;
 use tiny_skia::{Point, Transform};
@@ -270,7 +271,7 @@ pub(super) fn mix(from: &str, to: &str, blend: impl Fn(f32, f32) -> f32) -> Opti
 
 fn direction(angle: f32) -> Point {
     let near = |v: f32| if v.abs() <= 1.0 / 65536.0 { 0.0 } else { v };
-    let (sin, cos) = libm::sincosf(angle);
+    let (sin, cos) = sine_cosine(angle);
     Point::from_xy(near(cos), near(sin))
 }
 
@@ -330,7 +331,7 @@ fn arc(
     if !tangent.is_finite() {
         return;
     }
-    let weight = (0.5 + libm::cosf(step) * 0.5).sqrt();
+    let weight = (0.5 + sine_cosine(step).1 * 0.5).sqrt();
     let quarter = (PI / 2.0 - step.abs()).abs() <= NEAR;
     let on_grid = quarter && [rx, ry, to.x, to.y].iter().all(|v| v.fract() == 0.0);
     let place = turn(rotation).pre_scale(rx, ry);

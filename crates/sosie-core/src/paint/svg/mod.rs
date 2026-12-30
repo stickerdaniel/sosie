@@ -13,6 +13,7 @@ mod path;
 mod pen;
 mod picture;
 mod selector;
+mod sine;
 mod style;
 mod tangent;
 mod text;

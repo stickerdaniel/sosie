@@ -282,6 +282,11 @@ fn boxes_of_svg_texts_are_those_of_chromium() {
 }
 
 #[test]
+fn a_cut_jpeg_in_an_svg_has_the_rows_of_chromium() {
+    every_channel_is_within(1, "arrived");
+}
+
+#[test]
 fn groups_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(4, "groups");
 }

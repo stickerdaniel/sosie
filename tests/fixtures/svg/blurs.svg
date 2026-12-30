@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">
   <defs>
-    <filter id="far" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="far" color-interpolation-filters="sRGB" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="5"/></filter>
     <filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <filter id="share" x="0" y="0" width=".6" height=".7"><feGaussianBlur stdDeviation="3"/></filter>
-    <filter id="units" filterUnits="userSpaceOnUse" x="122" y="52" width="36" height="24"><feGaussianBlur stdDeviation="4 2"/></filter>
+    <filter id="share" color-interpolation-filters="sRGB" x="0" y="0" width=".6" height=".7"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="units" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="122" y="52" width="36" height="24"><feGaussianBlur stdDeviation="4 2"/></filter>
     <filter id="both" x=".2" y=".2" width=".6" height=".6"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
   <path d="M-30-25h60v45h-60z" fill="#0969da" filter="url(#far)"/>
   <path d="M202 8h30v34h-30z" fill="#cf222e" filter="url(#far)"/>
-  <ellipse cx="70" cy="127" rx="34" ry="14" fill="#1a7f37" filter="url(#glow)"/>
+  <path d="M36 113h68v24h-68z" fill="#1a7f37" filter="url(#glow)"/>
   <path d="M60 12h50v35h-50z" fill="#0f766e" filter="url(#share)"/>
   <path d="M108 44h74v50h-74z" fill="#8250df" filter="url(#units)"/>
-  <circle cx="150" cy="22" r="19" fill="#bf8700" stroke="#24292f" stroke-width="4" filter="url(#both)"/>
+  <path d="M131 3h38v38h-38z" fill="#bf8700" stroke="#24292f" stroke-width="4" filter="url(#both)"/>
   <svg x="8" y="52" width="38" height="30"><path d="M-9-7h60v24h-60z" fill="#cf222e" filter="url(#far)"/></svg>
 </svg>

@@ -270,8 +270,8 @@ fn a_filter_that_changes_no_color_cuts_its_shape() {
 fn a_turned_filter_region_cuts_along_its_sides() {
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><filter id="f" x="0" y="0" width=".5" height="1"><feColorMatrix/></filter><path d="M20 20h60v60H20z" filter="url(#f)" transform="rotate(45 50 50)"/></svg>"##;
     let (width, _, pixels) = image(&Fonts::new(), svg.as_bytes()).unwrap();
-    let alpha = |at: u32| pixels[((at * width + at) * 4 + 3) as usize];
-    assert_eq!([alpha(78), alpha(122)], [255, 0]);
+    let red = |at: u32| pixels[((at * width + at) * 4) as usize];
+    assert_eq!([red(78), red(122)], [0, 255]);
 }
 
 #[test]

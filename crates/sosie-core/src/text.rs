@@ -850,8 +850,7 @@ impl<'a> Para<'a> {
             .paragraphs
             .first()
             .map_or(para.direction == Direction::Rtl, |p| p.level.is_rtl());
-        let mut levels = line_levels(&bidi);
-        boundary_neutral_levels(&bidi, &mut levels);
+        let mut levels = resolved_levels(&bidi);
         carriage_return_levels(&text, &span_of, &mut levels);
         let scripts = script::resolve(&text);
         fonts.want(&text, &scripts);
@@ -1974,6 +1973,12 @@ impl<'a> Para<'a> {
     }
 }
 
+pub(crate) fn resolved_levels(bidi: &BidiInfo) -> Vec<Level> {
+    let mut levels = line_levels(bidi);
+    boundary_neutral_levels(bidi, &mut levels);
+    levels
+}
+
 fn line_levels(bidi: &BidiInfo) -> Vec<Level> {
     use BidiClass::{B, BN, FSI, LRE, LRI, LRO, PDF, PDI, RLE, RLI, RLO, S, WS};
     let mut levels = bidi.levels.clone();
@@ -2048,7 +2053,7 @@ fn carriage_return_levels(text: &str, span_of: &[usize], levels: &mut [Level]) {
     }
 }
 
-fn visual_order(levels: &[u8]) -> Vec<usize> {
+pub(crate) fn visual_order(levels: &[u8]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..levels.len()).collect();
     let Some(&max) = levels.iter().max() else {
         return order;

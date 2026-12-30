@@ -1,6 +1,6 @@
 use super::canvas::{Canvas, Clip};
 use super::draw::{Done, Renderer};
-use super::style::{self, Anchor, Baseline, Paint, Style};
+use super::style::{self, Anchor, Baseline, Embedding, Paint, Style};
 use super::transform::Space;
 use crate::github::html::{Node, NodeId};
 
@@ -84,7 +84,12 @@ impl Renderer<'_> {
             fill: Paint::Color(style.color),
             fill_opacity: 1.0,
             stroke: Paint::None,
-            anchor: Anchor::Start,
+            anchor: if style.rtl {
+                Anchor::End
+            } else {
+                Anchor::Start
+            },
+            embedding: Embedding::Normal,
             dominant: Baseline::Auto,
             baseline: Baseline::Auto,
             ..style.clone()
@@ -101,6 +106,8 @@ impl Renderer<'_> {
         let len = |name, axis| self.len(id, name, axis, text.size);
         let (width, tall) = (len("width", 0)?, len("height", 1)?);
         let place = match align {
+            "start" if style.rtl => 1.0,
+            "end" if style.rtl => 0.0,
             "start" | "left" => 0.0,
             "center" => 0.5,
             "end" | "right" => 1.0,

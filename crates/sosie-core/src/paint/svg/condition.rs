@@ -2,11 +2,17 @@ const MAX_DEPTH: usize = 16;
 
 type Leaf<'l> = &'l dyn Fn(&str, &str) -> Option<bool>;
 
+const JOINS: &[&str] = &["and", "or"];
+
 pub(super) fn holds(condition: &str, leaf: Leaf) -> Option<bool> {
-    test(condition, 0, leaf)
+    test(condition, JOINS, 0, leaf)
 }
 
-fn test(condition: &str, depth: usize, leaf: Leaf) -> Option<bool> {
+pub(super) fn holds_after_a_type(condition: &str, leaf: Leaf) -> Option<bool> {
+    test(condition, &JOINS[..1], 0, leaf)
+}
+
+fn test(condition: &str, joins: &[&str], depth: usize, leaf: Leaf) -> Option<bool> {
     if depth > MAX_DEPTH {
         return None;
     }
@@ -21,15 +27,13 @@ fn test(condition: &str, depth: usize, leaf: Leaf) -> Option<bool> {
         return Some(false);
     };
     let mut parts = vec![first];
-    let join = ["and", "or"]
-        .into_iter()
-        .find(|join| after(rest, join).is_some());
+    let join = joins.iter().find(|join| after(rest, join).is_some());
     while let Some((held, next)) = join.and_then(|join| term(after(rest, join)?, depth, leaf)) {
         parts.push(held);
         rest = next;
     }
     match rest {
-        "" => settle(&parts, join == Some("or")),
+        "" => settle(&parts, join == Some(&"or")),
         _ => Some(false),
     }
 }
@@ -70,7 +74,7 @@ fn term<'s>(s: &'s str, depth: usize, leaf: Leaf) -> Option<(Option<bool>, &'s s
     let end = end?;
     let held = &inner[..end];
     let held = match name.is_empty() && is_group(held.trim()) {
-        true => test(held, depth + 1, leaf),
+        true => test(held, JOINS, depth + 1, leaf),
         false => leaf(name, held.trim()),
     };
     Some((held, inner[end + 1..].trim_start()))

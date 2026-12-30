@@ -1,4 +1,4 @@
-use super::condition::{after, holds, settle};
+use super::condition::{after, holds, holds_after_a_type, settle};
 use std::cell::Cell;
 
 #[derive(Default)]
@@ -53,7 +53,9 @@ impl Scheme {
         let held = match (shown, rest.trim()) {
             (false, _) => Some(false),
             (_, "") => Some(true),
-            (_, rest) => after(rest, "and").map_or(Some(false), |rest| holds(rest, &leaf)),
+            (_, rest) => {
+                after(rest, "and").map_or(Some(false), |rest| holds_after_a_type(rest, &leaf))
+            }
         };
         held.map(|held| held != negated)
     }
@@ -71,6 +73,7 @@ impl Scheme {
             ("prefers-reduced-motion" | "prefers-contrast", "no-preference") => Some(true),
             ("prefers-reduced-motion", "" | "reduce") => Some(false),
             ("prefers-contrast", "" | "more" | "less") => Some(false),
+            ("forced-colors", "none") => Some(true),
             ("forced-colors", "" | "active") => Some(false),
             ("inverted-colors", "" | "inverted") => Some(false),
             _ => None,

@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: stickerdaniel/pr-guardrails/.github/workflows/release-pr.yml@d631a1f5a18547e44e2c3afe3e91a03f761733bb
+    uses: stickerdaniel/release-captain/.github/workflows/release-pr.yml@e0618bb69ddb8abf0e18543b12f3a8ccee589d2d # v1.0.0
     with:
       version: ${{ inputs.version }}
       dry-run: ${{ github.event_name == 'pull_request' || inputs.dry-run == true }}

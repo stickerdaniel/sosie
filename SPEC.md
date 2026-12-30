@@ -748,6 +748,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `lengths_of_svg_strokes_are_those_of_chromium` compares `dashes.svg` the same way: every pixel is within 2 levels.
   `strokes_in_an_svg_are_those_of_chromium` compares `strokes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 5 levels.
   A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own edge.
+  The pieces of a curve are in the order left side, inside, right side, and those of a line are in the direction of the path, because two upright edges next to each other are one edge.
+  `curves_cut_at_a_clip_are_those_of_chromium` compares `cut-curves.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 8 levels.
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.
   The box of a `clipPath` is from its first to its last row and column with coverage, as in Skia's `SkAAClip::trimBounds`.
   An inner `svg` is cut at its box when the first word of its `overflow` is `hidden`, `scroll` or `clip`, and also without a valid `overflow`.

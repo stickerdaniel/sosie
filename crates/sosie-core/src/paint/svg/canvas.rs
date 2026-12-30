@@ -319,6 +319,17 @@ impl Region {
         [self.left, self.top, right, bottom].map(|v| v as f32)
     }
 
+    pub fn blurred_in(&self, shown: Region, x: u32, y: u32) -> Region {
+        if self.area() == 0 {
+            return *self;
+        }
+        let shown = self.wider(x, y).shared(&shown);
+        if shown.area() == 0 {
+            return shown;
+        }
+        shown.joined(&shown.wider(x, y).shared(self))
+    }
+
     pub fn wider(&self, x: u32, y: u32) -> Region {
         let (x, y) = (i64::from(x), i64::from(y));
         let (right, bottom) = (self.left + i64::from(self.w), self.top + i64::from(self.h));
@@ -1033,7 +1044,7 @@ fn pixel_snapped(path: &Path) -> Option<Figure> {
     pb.finish().map(Figure::from)
 }
 
-const WIDEST: f32 = 532.0;
+pub(super) const WIDEST: f32 = 532.0;
 
 pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
     let spans: f32 = path

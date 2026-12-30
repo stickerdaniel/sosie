@@ -1,4 +1,4 @@
-use super::canvas::{Canvas, Region};
+use super::canvas::{Canvas, Region, WIDEST};
 use super::draw::{mapped, Renderer};
 use super::{noise, style};
 use crate::github::html::NodeId;
@@ -14,6 +14,7 @@ pub(super) struct Filter {
 #[derive(Clone, Copy)]
 enum Kind {
     Blur(f32, f32),
+    Layer(f32, f32),
     Glow(f32, f32),
     Shake(Shake),
 }
@@ -27,11 +28,19 @@ struct Shake {
 }
 
 impl Filter {
-    pub fn source(&self, shown: Region, whole: Region) -> Region {
+    pub fn source(&self, shown: Region, drawn: Option<Region>) -> Region {
         match self.kind {
-            Kind::Blur(x, y) | Kind::Glow(x, y) => {
-                let [x, y] = [x, y].map(|sigma| (3.0 * sigma).ceil() as u32);
-                shown.wider(x, y).shared(&self.region).shared(&whole)
+            Kind::Blur(x, y) | Kind::Glow(x, y) | Kind::Layer(x, y) => {
+                let [x, y] = [x, y].map(|sigma| (3.0 * sigma.min(WIDEST)).ceil() as u32);
+                let shown = shown.shared(&self.region);
+                let at = match drawn {
+                    Some(drawn) => drawn.blurred_in(shown, x, y),
+                    None => shown.wider(x, y),
+                };
+                match self.kind {
+                    Kind::Layer(..) => at.shared(&self.region),
+                    _ => at,
+                }
             }
             Kind::Shake(shake) => {
                 let [x, y] = shake.margin();
@@ -60,7 +69,7 @@ impl Renderer<'_> {
         let svg = self.svg;
         let children = svg.tree.children(id).iter().copied();
         let parts: Vec<NodeId> = children.filter(|&k| svg.tree.name(k).is_some()).collect();
-        let blurs = matches!(filter.kind, Kind::Blur(..));
+        let blurs = matches!(filter.kind, Kind::Blur(..) | Kind::Layer(..));
         let first = if blurs { parts.len() - 1 } else { 0 };
         for &part in &parts[first..] {
             filter.linear &= self.linear(part)?;
@@ -139,7 +148,7 @@ impl Renderer<'_> {
                     && follows(blur, "in", blend) =>
             {
                 let (x, y) = self.deviation(blur, space)?;
-                Some(Kind::Blur(x, y))
+                Some(Kind::Layer(x, y))
             }
             (["feGaussianBlur", "feMerge"], &[blur, merge]) if plain && of_source(blur, "in") => {
                 let nodes: Vec<NodeId> = elements(merge).take(3).collect();
@@ -208,7 +217,7 @@ impl Renderer<'_> {
             layer.each(noise::linear);
         }
         let at = match filter.kind {
-            Kind::Blur(x, y) => {
+            Kind::Blur(x, y) | Kind::Layer(x, y) => {
                 layer.blur(x, y, self.budget)?;
                 at
             }

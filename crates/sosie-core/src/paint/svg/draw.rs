@@ -671,19 +671,21 @@ impl<'a> Renderer<'a> {
         let region = mask_ref.and_then(|m| self.user_region(m, "maskUnits", bbox, style.size));
         let whole = canvas.whole();
         let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
-        let extent = match filter {
-            None => self.extent(id, tag, style),
-            Some(_) => None,
-        };
-        let shown = match extent.filter(|extent| mask_ref.is_some() || !extent.folds()) {
-            Some(extent) => {
-                let area = extent.joined(region.and_then(layer::enclosing));
-                area.map_or(Region::default(), |area| layer::pixels(area, ctm))
-                    .shared(&shown)
+        let extent = self.extent(id, tag, style);
+        let pixels =
+            |area: Option<Rect>| area.map_or(Region::default(), |area| layer::pixels(area, ctm));
+        let (shown, at) = match (&filter, extent) {
+            (Some(filter), extent) => {
+                let drawn = extent.map(|extent| pixels(extent.joined(None)));
+                (shown, filter.source(shown, drawn))
             }
-            None => shown,
+            (None, Some(extent)) if mask_ref.is_some() || !extent.folds() => {
+                let area = extent.joined(region.and_then(layer::enclosing));
+                let shown = pixels(area).shared(&shown);
+                (shown, shown)
+            }
+            _ => (shown, shown),
         };
-        let at = filter.as_ref().map_or(shown, |f| f.source(shown, whole));
         let masked_away = mask_ref.is_some() && region.is_none();
         if masked_away || shown.area() == 0 || at.area() == 0 {
             let nothing = Clip::hold(Region::default(), Vec::new(), self.budget)?;

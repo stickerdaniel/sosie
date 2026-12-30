@@ -4,7 +4,7 @@ use crate::limits::Limits;
 use crate::paint::{decode_scaled, render_svg, Bitmap, ImageError, SVG_LOOK_SHARE};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fetched {
@@ -18,7 +18,7 @@ pub(crate) type Size = (u32, u32);
 struct Decoded {
     result: Option<Result<(), ImageError>>,
     kept: Vec<(Size, Arc<Bitmap>)>,
-    drawings: Vec<(Arc<()>, Place, Drawing)>,
+    drawings: Vec<Drawn>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -29,24 +29,34 @@ pub(crate) struct Place {
     pub work: u64,
 }
 
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub(crate) struct Drawing {
     pub bitmap: Option<Arc<Bitmap>>,
     pub missing: BTreeSet<&'static str>,
     pub spent: u64,
 }
 
-impl Drawing {
-    fn fits(&self, drawn: &Place, place: &Place) -> bool {
-        let ample = |work: u64| self.bitmap.is_some() && work / SVG_LOOK_SHARE > self.spent;
-        let same_work = drawn.work == place.work || ample(drawn.work) && ample(place.work);
-        let work = drawn.work;
-        same_work && *drawn == Place { work, ..*place }
-    }
+struct Drawn {
+    fonts: Arc<()>,
+    place: Place,
+    bitmap: Weak<Bitmap>,
+    missing: BTreeSet<&'static str>,
+    spent: u64,
+}
 
-    fn is_shown(&self) -> bool {
-        let bitmap = self.bitmap.as_ref();
-        bitmap.is_some_and(|bitmap| Arc::strong_count(bitmap) > 1)
+impl Drawn {
+    fn again(&self, fonts: &Fonts, place: &Place) -> Option<Drawing> {
+        let work = self.place.work;
+        let ample = |work: u64| work / SVG_LOOK_SHARE > self.spent;
+        let same = Arc::ptr_eq(&self.fonts, fonts.state())
+            && self.place == Place { work, ..*place }
+            && (work == place.work || ample(work) && ample(place.work));
+        let bitmap = same.then(|| self.bitmap.upgrade())??;
+        Some(Drawing {
+            bitmap: Some(bitmap),
+            missing: self.missing.clone(),
+            spent: self.spent,
+        })
     }
 }
 
@@ -138,14 +148,12 @@ impl Media {
         };
         let mut pixels = self.pixels();
         let drawings = &mut pixels.entry(key(url).to_string()).or_default().drawings;
-        let known = drawings.iter().find(|(state, drawn, drawing)| {
-            Arc::ptr_eq(state, fonts.state()) && drawing.fits(drawn, &place)
-        });
-        if let Some((.., drawing)) = known {
-            return drawing.clone();
+        if let Some(known) = drawings.iter().find_map(|drawn| drawn.again(fonts, &place)) {
+            return known;
         }
-        let mut drawing = Drawing::default();
+        drawings.retain(|drawn| drawn.bitmap.strong_count() > 0);
         let mut left = place.work;
+        let mut missing = BTreeSet::new();
         let bitmap = render_svg(
             fonts,
             bytes,
@@ -153,13 +161,24 @@ impl Media {
             place.target,
             &place.limits,
             &mut left,
-            &mut drawing.missing,
+            &mut missing,
         );
-        drawing.spent = place.work - left;
-        drawing.bitmap = bitmap.ok().map(Arc::new);
-        drawings.retain(|(.., drawing)| drawing.is_shown());
-        drawings.push((fonts.state().clone(), place, drawing.clone()));
-        drawing
+        let bitmap = bitmap.ok().map(Arc::new);
+        let spent = place.work - left;
+        if let Some(bitmap) = &bitmap {
+            drawings.push(Drawn {
+                fonts: fonts.state().clone(),
+                place,
+                bitmap: Arc::downgrade(bitmap),
+                missing: missing.clone(),
+                spent,
+            });
+        }
+        Drawing {
+            bitmap,
+            missing,
+            spent,
+        }
     }
 }
 

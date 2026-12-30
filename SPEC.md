@@ -363,12 +363,17 @@ Images: an encoded avatar may hold at most 5 MiB, at most 8,192 px per side and 
 For a PNG, sosie walks the chunks without allocating and reserves the frame, its RGBA copy, a bound on png's uncounted unfiltering buffer, one output row, twice the bytes of every chunk other than IDAT for the metadata copies png keeps, and 64 KiB for the decoder setup.
 The decoder gets the rest as its own limit, and a budget below the reservation fails before png runs.
 `tests/decode_budget.rs` measures the peak allocation of each decode with a counting allocator, accepted or refused, and keeps it under the budget.
-PNG and JPEG decode; any other format fails with `image-unsupported`, a truncated or corrupt file with `image-corrupt`.
+PNG and JPEG decode; any other format fails with `image-unsupported`, a truncated PNG, a JPEG without its whole header or a corrupt file with `image-corrupt`.
 A body image may hold at most 10 MiB, 16,384 px per side and 16M pixels.
 PNG, JPEG, WebP, the first frame of a GIF and SVG decode, picked by their first bytes.
 An ICC profile with a matrix and curves converts a PNG, JPEG or WebP to sRGB while it decodes, before it scales, also a gray profile of a gray image.
 `an_image_with_a_profile_has_the_colors_of_chromium` keeps each channel within 1 level of Chromium 141.
 `a_jpeg_has_the_pixels_of_chromium` keeps a JPEG equal to Chromium 141, with halved colors, gray, RGB and print colors.
+A JPEG without its last bytes has its whole decoded rows and is transparent below them, as in Chromium, in an SVG too.
+  A row of blocks counts when its last code is at least one refill of libjpeg's bit buffer before the end of the file.
+  A 4:2:0 or 4:4:0 image loses one more pair of rows, and the first scan of a progressive image two more rows of blocks.
+  A file cut in a later scan has all rows, and up to 3 rows of blocks beside the cut have other colors than in Chromium.
+  `a_cut_jpeg_has_the_rows_of_chromium` keeps cut files, baseline and progressive, at four sizes within 1 level of Chromium 141, and those cut in a later scan within 10 levels.
 A JPEG or PNG is turned by its EXIF orientation in a comment, a review and an SVG, and its box has the turned size; a WebP stays as it is stored, as in Chromium.
 A JPEG has the size of its EXIF resolution, as in Chromium: `PixelXDimension` × `PixelYDimension` counts as its size when the unit is inches and both sides are `round(pixels × 72 / resolution)`.
 The orientation is that of the first `Exif` block before the pixels, from its first directory or the EXIF directory inside, as one short from 1 to 8; any other block leaves the image as it is stored.

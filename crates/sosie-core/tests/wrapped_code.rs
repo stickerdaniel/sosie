@@ -92,7 +92,10 @@ fn inline_code_keeps_its_padding_beside_a_newline_like_on_github() {
                 _ => None,
             })
             .collect();
-        let close = |(a, b): (&[f32; 2], &[f32; 2])| (0..2).all(|k| (a[k] - b[k]).abs() < 0.02);
+        let snap = |x: f32| (x * opts.dpr).round() / opts.dpr;
+        let close = |([x, w], [left, width]): (&[f32; 2], &[f32; 2])| {
+            *x == snap(*left) && x + w == snap(left + width)
+        };
         assert!(
             boxes.len() == github.len() && boxes.iter().zip(github).all(close),
             "{html}: {boxes:?}, on GitHub {github:?}"

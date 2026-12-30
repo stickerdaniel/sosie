@@ -1124,6 +1124,26 @@ mod tests {
     }
 
     #[test]
+    fn a_moved_file_without_a_ref_keeps_the_token_only_without_a_ref() {
+        let asked = Request {
+            method: Method::Get,
+            url: "https://api.github.com/repos/o/r/contents/docs/b.png".to_string(),
+            body: None,
+            accept: Accept::Raw,
+        };
+        for (location, token) in [
+            ("/repositories/211666/contents/docs/b.png", true),
+            ("/repositories/211666/contents/docs/b.png?ref=dev", false),
+            ("/repositories/211666/contents/docs/c.png", false),
+            ("/user", false),
+        ] {
+            let (_, seen) = hops_of(&asked, vec![(302, Some(location)), (200, None)]);
+            let tokens: Vec<bool> = seen.iter().map(|(_, token, _)| token.is_some()).collect();
+            assert_eq!(tokens, [true, token], "{location}");
+        }
+    }
+
+    #[test]
     fn redirects_stop_after_three_and_never_downgrade_to_http() {
         let loop_ = vec![(302, Some("https://api.github.com/x")); 4];
         let (out, seen) = hops(loop_);

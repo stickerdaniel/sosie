@@ -612,6 +612,7 @@ fn code_without_colours_keeps_the_first_answer() {
 fn a_language_github_never_colours_keeps_the_first_answer() {
     for lang in [
         "log",
+        "math",
         "mermaid",
         "none",
         "output",

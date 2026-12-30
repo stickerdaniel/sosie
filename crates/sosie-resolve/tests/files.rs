@@ -4,11 +4,8 @@ use sosie_core::github::{render_markdown, Options, Surface, WarningCode};
 use sosie_core::{Fonts, Pack, Theme};
 use sosie_resolve::model::{BodyPage, Image, MarkdownSurface, Origin};
 use sosie_resolve::{
-    draw, resolve_file, Accept, Fetch, FetchError, FileTarget, Method, NoCache, Rate, Request,
-    ResolveError, Resolved, Response,
+    draw, resolve_file, Accept, FileTarget, Method, NoCache, Rate, ResolveError, Resolved,
 };
-use std::cell::RefCell;
-use std::collections::BTreeMap;
 
 mod common;
 use common::recorded::*;
@@ -17,19 +14,7 @@ const SHA: &str = "c5d51b3c5583dbbae8b5184bd62d7bc6a3cc7240";
 const LFS_POINTER: &[u8] =
     b"version https://git-lfs.github.com/spec/v1\noid sha256:cb54\nsize 1144422\n";
 
-struct Answers {
-    known: BTreeMap<String, Response>,
-    seen: RefCell<Vec<Request>>,
-}
-
 impl Answers {
-    fn new<const N: usize>(known: [(&str, Response); N]) -> Answers {
-        Answers {
-            known: known.map(|(url, r)| (url.to_string(), r)).into(),
-            seen: RefCell::default(),
-        }
-    }
-
     fn file(html: &str) -> Answers {
         Answers::new([(REPO, named(CANARY)), (FILE, ok(answer_with(html)))])
     }
@@ -41,26 +26,9 @@ impl Answers {
     }
 }
 
-impl Fetch for Answers {
-    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
-        self.seen.borrow_mut().push(request.clone());
-        let missing = || answer(404, b"{}".to_vec(), Rate::default());
-        Ok(self
-            .known
-            .get(&request.url)
-            .cloned()
-            .unwrap_or_else(missing))
-    }
-}
-
-const REPO: &str = "https://api.github.com/repos/stickerdaniel/sosie-canary";
 const LINK: &str = "https://github.com/stickerdaniel/sosie-canary/blob/main/docs/guide/a.md";
 const FILE: &str =
     "https://api.github.com/repos/stickerdaniel/sosie-canary/contents/docs/guide/a.md?ref=main";
-
-fn named(repo: &str) -> Response {
-    ok(format!(r#"{{"full_name":"{repo}"}}"#).into_bytes())
-}
 
 fn answer_with(html: &str) -> Vec<u8> {
     format!(

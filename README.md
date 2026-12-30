@@ -107,6 +107,12 @@ To see a comment before you post it, save its Markdown as `body.md`:
 sosie preview body.md --repo owner/name --issue 1 --author-association OWNER
 ```
 
+To see a README before you push it, name its path in the repository:
+
+```sh
+sosie preview README.md --repo owner/name --file README.md
+```
+
 `preview` sends the body to GitHub's Markdown API and posts nothing. It prints the paths of the light and dark image in a new `sosie-preview-N` directory in the system temp directory.
 
 </details>
@@ -115,7 +121,7 @@ sosie preview body.md --repo owner/name --issue 1 --author-association OWNER
 
 | Command | Does |
 | --- | --- |
-| `sosie preview <input>` | Draws a draft, spec.json or link in light and dark in one step |
+| `sosie preview <input>` | Draws a draft, a file, spec.json or link in light and dark in one step |
 | `sosie resolve <link> -` | Prints GitHub's HTML for a link or spec.json as JSON |
 | `sosie render - <out-prefix>` | Draws that JSON as a light and a dark image, offline |
 | `sosie chart <metrics.json> <out-prefix>` | Draws before and after numbers as bars |

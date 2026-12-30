@@ -3,6 +3,7 @@
 pub mod draw;
 mod earlier;
 mod file;
+mod file_draft;
 pub mod media;
 pub mod model;
 mod path;
@@ -11,6 +12,7 @@ mod titles;
 pub mod url;
 
 pub use file::{resolve_file, FileTarget};
+pub use file_draft::{resolve_file_draft, FileDraft, MAX_FILE_BYTES};
 pub use media::{redacted, with_media, MEDIA_HOSTS};
 use model::{object, strict, Author, CommentSurface, Cost, Html, MarkdownSurface, Note, Origin};
 pub use model::{BodyPage, ModelError, PageKind, Resolved};
@@ -32,8 +34,9 @@ pub const AVATARS: &str = "https://avatars.githubusercontent.com/";
 pub const LINK_HOSTS: [&str; 2] = ["https://api.github.com/", AVATARS];
 pub const MAX_SPEC_BYTES: usize = 1 << 20;
 const AVATAR_SIZE: u32 = 48;
-const NEVER_COLOURED: [&str; 11] = [
+const NEVER_COLOURED: [&str; 12] = [
     "log",
+    "math",
     "mermaid",
     "none",
     "output",
@@ -633,7 +636,10 @@ impl<'a> Session<'a> {
         text: &str,
         limits: Limits,
     ) -> Result<String, ResolveError> {
-        let request = markdown_request(repo, text);
+        self.rendered(markdown_request(repo, text), limits)
+    }
+
+    fn rendered(&self, request: Request, limits: Limits) -> Result<String, ResolveError> {
         let url = request.url.clone();
         let bytes = self.send(request)?.body;
         let html = String::from_utf8(bytes).map_err(|e| ResolveError::Answer {
@@ -682,7 +688,16 @@ pub(crate) fn body_html(
     warnings: &mut Vec<Note>,
     floor: u32,
 ) -> Result<String, ResolveError> {
-    let first = session.markdown(repo, text, Limits::default())?;
+    coloured(session, &markdown_request(repo, text), warnings, floor)
+}
+
+pub(crate) fn coloured(
+    session: &Session<'_>,
+    request: &Request,
+    warnings: &mut Vec<Note>,
+    floor: u32,
+) -> Result<String, ResolveError> {
+    let first = session.rendered(request.clone(), Limits::default())?;
     if !lost_highlight(&first) {
         return Ok(first);
     }
@@ -693,7 +708,7 @@ pub(crate) fn body_html(
         });
         return Ok(first);
     }
-    let second = session.markdown(repo, text, Limits::default())?;
+    let second = session.rendered(request.clone(), Limits::default())?;
     if lost_highlight(&second) {
         warnings.push(Note {
             code: WarningCode::HighlightUnavailable,

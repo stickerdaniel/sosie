@@ -56,7 +56,6 @@ struct Edge {
     lower: i64,
     dy: i64,
     winding: i32,
-    owner: u32,
     bend: Bend,
 }
 
@@ -91,7 +90,6 @@ impl Edge {
             lower: 0,
             dy: 0,
             winding,
-            owner: 0,
             bend,
         }
     }
@@ -341,76 +339,6 @@ impl Edge {
     }
 }
 
-pub(super) const EDGE_BYTES: u64 = std::mem::size_of::<Edge>() as u64;
-
-trait Fill {
-    fn start(&mut self);
-    fn cross(&mut self, edge: &Edge) -> bool;
-}
-
-struct Lone {
-    odd: bool,
-    winding: i32,
-}
-
-impl Fill for Lone {
-    fn start(&mut self) {
-        self.winding = 0;
-    }
-
-    fn cross(&mut self, edge: &Edge) -> bool {
-        self.winding += edge.winding;
-        holds(self.odd, self.winding)
-    }
-}
-
-struct Member {
-    group: usize,
-    odd: bool,
-    winding: i32,
-}
-
-struct Shared {
-    members: Vec<Member>,
-    groups: Vec<u32>,
-    open: usize,
-}
-
-impl Fill for Shared {
-    fn start(&mut self) {
-        self.members.iter_mut().for_each(|m| m.winding = 0);
-        self.groups.fill(0);
-        self.open = 0;
-    }
-
-    fn cross(&mut self, edge: &Edge) -> bool {
-        let member = &mut self.members[edge.owner as usize];
-        let was = holds(member.odd, member.winding);
-        member.winding += edge.winding;
-        let group = &mut self.groups[member.group];
-        match (was, holds(member.odd, member.winding)) {
-            (false, true) => {
-                *group += 1;
-                self.open += usize::from(*group == 1);
-            }
-            (true, false) => {
-                *group -= 1;
-                self.open -= usize::from(*group == 0);
-            }
-            _ => {}
-        }
-        self.open == self.groups.len()
-    }
-}
-
-fn holds(odd: bool, winding: i32) -> bool {
-    if odd {
-        winding & 1 != 0
-    } else {
-        winding != 0
-    }
-}
-
 fn add_line(edges: &mut Vec<Edge>, p: [(f32, f32); 2]) {
     let Some(edge) = Edge::line(p) else {
         return;
@@ -469,23 +397,6 @@ struct Sheet {
     used: (usize, usize),
     alphas: Vec<u8>,
     side: Vec<u8>,
-}
-
-impl Sheet {
-    fn new(area: &Area, masked: bool) -> Sheet {
-        Sheet {
-            out: vec![0; area.w as usize * area.h as usize],
-            left: area.left,
-            top: area.top,
-            w: area.w as usize,
-            masked,
-            row: vec![0; area.w as usize],
-            y: area.top,
-            used: (usize::MAX, 0),
-            alphas: Vec::new(),
-            side: Vec::new(),
-        }
-    }
 }
 
 fn over(a: u8, b: u8) -> u8 {
@@ -782,8 +693,24 @@ pub(super) fn cover(
     let [from, top, to, bottom] = round_out(path);
     let masked = !runs && glyph::fits_mask((to - from) as u32, (bottom - top) as u32);
     let convex = path.is_convex();
-    let mut edges = edges(path, clip, !convex);
-    let mut sheet = Sheet::new(area, masked);
+    let mut edges = Vec::new();
+    curve::parts(path, clip, !convex, |part| match part {
+        Part::Line(p) => add_line(&mut edges, p),
+        Part::Quad(p) => edges.extend(Edge::quad(p)),
+        Part::Cubic(p) => edges.extend(Edge::cubic(p)),
+    });
+    let mut sheet = Sheet {
+        out: vec![0; area.w as usize * area.h as usize],
+        left: area.left,
+        top: area.top,
+        w: area.w as usize,
+        masked,
+        row: vec![0; area.w as usize],
+        y: area.top,
+        used: (usize::MAX, 0),
+        alphas: Vec::new(),
+        side: Vec::new(),
+    };
     if edges.is_empty() {
         return sheet.out;
     }
@@ -798,61 +725,11 @@ pub(super) fn cover(
         walk_convex(&mut edges, &mut sheet, rows, sides);
     } else {
         let skip = path.is_dense(rows.1 - rows.0);
-        let mut fill = Lone {
-            odd: rule == FillRule::EvenOdd,
-            winding: 0,
-        };
-        walk(&mut edges, &mut sheet, rows, sides, &mut fill, runs, skip);
+        let odd = rule == FillRule::EvenOdd;
+        walk(&mut edges, &mut sheet, rows, sides, odd, runs, skip);
     }
     sheet.flush();
     sheet.out
-}
-
-pub(super) fn shared(
-    groups: &[Vec<(Figure, FillRule)>],
-    area: &Area,
-    clip: curve::Sides,
-) -> Vec<u8> {
-    let mut sheet = Sheet::new(area, false);
-    let mut members = Vec::new();
-    let mut all = Vec::new();
-    for (group, figures) in groups.iter().enumerate() {
-        for (path, rule) in figures {
-            let mut own = edges(path, clip, true);
-            let owner = members.len() as u32;
-            own.iter_mut().for_each(|edge| edge.owner = owner);
-            all.append(&mut own);
-            members.push(Member {
-                group,
-                odd: *rule == FillRule::EvenOdd,
-                winding: 0,
-            });
-        }
-    }
-    if all.is_empty() {
-        return sheet.out;
-    }
-    all.sort_by_key(|e| (e.upper, e.x, e.dx));
-    let rows = (area.top, area.top + i64::from(area.h));
-    let sides = [clip[0], clip[2]].map(|v| (v as i64) << 16);
-    let mut fill = Shared {
-        members,
-        groups: vec![0; groups.len()],
-        open: 0,
-    };
-    walk(&mut all, &mut sheet, rows, sides, &mut fill, true, false);
-    sheet.flush();
-    sheet.out
-}
-
-fn edges(path: &Figure, clip: curve::Sides, cull: bool) -> Vec<Edge> {
-    let mut edges = Vec::new();
-    curve::parts(path, clip, cull, |part| match part {
-        Part::Line(p) => add_line(&mut edges, p),
-        Part::Quad(p) => edges.extend(Edge::quad(p)),
-        Part::Cubic(p) => edges.extend(Edge::cubic(p)),
-    });
-    edges
 }
 
 fn smooth(edges: &[Edge], left: usize, right: usize, next: usize, stop: i64) -> bool {
@@ -1007,7 +884,7 @@ fn walk(
     sheet: &mut Sheet,
     (start, stop): (i64, i64),
     [from, to]: [i64; 2],
-    fill: &mut impl Fill,
+    odd: bool,
     runs: bool,
     skip: bool,
 ) {
@@ -1036,7 +913,7 @@ fn walk(
             shift = 1;
         }
         let full = height(end - y);
-        fill.start();
+        let mut winding = 0;
         let mut inside = false;
         let mut most = from;
         let mut before = floor(from);
@@ -1045,8 +922,9 @@ fn walk(
         let mut sorted = true;
         for k in 0..active.len() {
             let i = active[k];
+            winding += edges[i].winding;
             let was = inside;
-            inside = fill.cross(&edges[i]);
+            inside = if odd { winding & 1 != 0 } else { winding != 0 };
             if was && !inside {
                 let right = edges[i].x.min(to);
                 edges[i].step(end, shift);

@@ -766,6 +766,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The shapes of both are one path, as in Blink, so an edge in both has one coverage value.
   A `clip-path` on a shape or a `use` in a `clipPath` cuts only that shape.
   On a `use`, it is in the space after `x` and `y`.
+  A `use` of an element with `display="none"` is not part of the clip.
   A cut shape is also in the `clip-path` of its `clipPath` a second time, in the space of that `clipPath` and with the box of its shapes.
   One that leads back to an open `clipPath` has no effect.
   A `clipPath` with a cut shape, a text or more than 42 shapes in it, or in the `clipPath` that cuts it, is a mask in Blink: the content is one layer, and the clip applies to it once.

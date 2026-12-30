@@ -16,6 +16,7 @@ use crate::color::Rgba;
 use crate::fonts::{FaceId, Fonts};
 use crate::github::html::NodeId;
 use crate::limits::{LimitError, Limits};
+use crate::paint::curve::Figure;
 use crate::paint::images;
 use crate::paint::{glyph, ImageError};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -481,7 +482,7 @@ impl<'a> Renderer<'a> {
         let (vb, par) = self.svg.frame(size);
         self.viewport = (vb[2], vb[3]);
         if let Some(whole) = Rect::from_xywh(0.0, 0.0, canvas.w as f32, canvas.h as f32) {
-            self.ground(root, whole, canvas, None)?;
+            self.ground(root, &rect_path(whole), canvas, None)?;
         }
         let inside = view_box(vb, par, size.0, size.1);
         self.space = inside.into();
@@ -528,29 +529,29 @@ impl<'a> Renderer<'a> {
     fn ground(
         &mut self,
         root: NodeId,
-        area: Rect,
+        area: &Figure,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
-    ) -> Done {
+    ) -> Result<bool, ImageError> {
         let svg = self.svg;
         let Some(value) = svg.declared(root, "background-color") else {
-            return Ok(());
+            return Ok(false);
         };
         let current = value.eq_ignore_ascii_case("currentcolor");
         let color = match color::read(value).color() {
             Some(color) => color.into(),
             None if current => Style::default().cascade(|p| svg.value(root, p)).color,
-            None => return Ok(()),
+            None => return Ok(false),
         };
+        if color.a == 0 {
+            return Ok(false);
+        }
         let source = Solid(premul(color, 1.0));
-        canvas.fill(
-            &rect_path(area),
-            FillRule::Winding,
-            false,
-            clip,
-            &source,
-            self.budget,
-        )
+        match glyph::upright_rect(area) {
+            Some(sides) => canvas.frame(&Frame::full(sides), clip, &source, self.budget)?,
+            None => canvas.fill(area, FillRule::Winding, false, clip, &source, self.budget)?,
+        }
+        Ok(true)
     }
 
     pub fn node(
@@ -2463,8 +2464,16 @@ impl<'a> Renderer<'a> {
             nested.viewport = (vb[2], vb[3]);
             nested.level = self.level;
             nested.tiled = self.tiled;
-            nested.ground(inner.root, shown.bounds(), canvas, Some(&window))?;
-            nested.outer(space, size, inside, canvas, Some(&window))?;
+            let filled = nested.ground(inner.root, &shown, canvas, Some(&window))?;
+            let again = match filled {
+                true => Some(canvas.window(frame, ctm, Some(&window), nested.budget)?),
+                false => None,
+            };
+            let within = again.as_ref().unwrap_or(&window);
+            nested.outer(space, size, inside, canvas, Some(within))?;
+            if let Some(again) = again {
+                self.budget.free(again);
+            }
             self.budget.free(window);
             self.budget.release(weight);
             return Ok(Found::Drawn);

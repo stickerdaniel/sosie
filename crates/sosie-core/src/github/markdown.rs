@@ -2,7 +2,7 @@ use super::checkbox;
 use super::code::{self, CodeRow, RowKind, Suggestion};
 use super::grid::{self, Edge, Grid, Span, Spot};
 use super::html::{self, Node, NodeId, Tree};
-use super::markup::{self, Expect, Length, Root};
+use super::markup::{self, Expect, Length, Marks, Root};
 use super::media::{self, Fetched, Media, Size};
 use super::octicon;
 use super::rules::{self, Alert, DiffPalette, Palette};
@@ -307,6 +307,7 @@ pub fn render_markdown_with(
         max_depth: limits.max_nesting,
         fonts,
         tree: &tree,
+        marks: Marks::new(&tree),
         pal,
         width: opts.width,
         scale: opts.font_scale,
@@ -679,6 +680,7 @@ struct Engine<'a> {
     max_depth: usize,
     fonts: &'a Fonts,
     tree: &'a Tree,
+    marks: Marks<'a>,
     pal: &'a Palette,
     width: f32,
     scale: f32,
@@ -1240,7 +1242,7 @@ impl<'a> Engine<'a> {
     }
 
     fn consume(&mut self, id: NodeId, parent: NodeId) {
-        let parent = markup::element_key(self.tree, parent);
+        let parent = self.marks.key(parent).to_string();
         for k in std::iter::once(id).chain(self.descendants(id)) {
             self.record(
                 k,
@@ -1264,13 +1266,12 @@ impl<'a> Engine<'a> {
 
     fn settle(&mut self) -> Vec<Outcome> {
         let tree = self.tree;
-        let rtl = markup::directions(tree);
         let mut out = Vec::new();
         for id in tree.elements() {
             let mut dispatch = match self.outcomes[id].take() {
                 Some(Dispatch::Hidden) => {
                     out.push(Outcome {
-                        element: markup::element_key(tree, id),
+                        element: self.marks.key(id).to_string(),
                         dispatch: Dispatch::Hidden,
                         losses: Vec::new(),
                     });
@@ -1282,7 +1283,7 @@ impl<'a> Engine<'a> {
                     Dispatch::Fallback(WarningCode::UnknownElement)
                 }
             };
-            let decision = markup::decide(&markup::signature(tree, id, Root::Markdown, rtl[id]));
+            let decision = markup::decide(&markup::signature(&self.marks, id, Root::Markdown));
             if let (Some(Expect::Fallback(code)), Dispatch::Drawn) = (decision.expect, &dispatch) {
                 self.warn(id, code);
                 dispatch = Dispatch::Fallback(code);
@@ -1384,7 +1385,7 @@ impl<'a> Engine<'a> {
                 self.consume(k, id);
                 continue;
             }
-            if markup::element_key(self.tree, k) == markup::MAIL_REPLY {
+            if self.marks.key(k) == markup::MAIL_REPLY {
                 for e in std::iter::once(k).chain(self.descendants(k)) {
                     self.record(e, Dispatch::Hidden);
                 }
@@ -1568,7 +1569,7 @@ impl<'a> Engine<'a> {
             }
             "div" if self.tree.has_class(id, "js-suggested-changes-blob") => {
                 self.record(id, Dispatch::Drawn);
-                let parent = markup::element_key(self.tree, id);
+                let parent = self.marks.key(id).to_string();
                 for k in self.descendants(id) {
                     self.record(
                         k,
@@ -3549,7 +3550,7 @@ impl<'a> Engine<'a> {
             color: self.diff.border,
         });
         self.underlay(paint_at, under);
-        let key = markup::element_key(self.tree, id);
+        let key = self.marks.key(id).to_string();
         for k in self.descendants(id) {
             let drawn = ["blob-num", "blob-code-inner"]
                 .iter()
@@ -4023,7 +4024,7 @@ impl<'a> Engine<'a> {
     }
 
     fn video_parts(&self, id: NodeId) -> Option<(NodeId, NodeId)> {
-        if markup::element_key(self.tree, id) != markup::VIDEO {
+        if self.marks.key(id) != markup::VIDEO {
             return None;
         }
         let named = |name| {
@@ -4304,7 +4305,7 @@ impl<'a> Engine<'a> {
     }
 
     fn fold(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> bool {
-        if markup::element_key(self.tree, id) != markup::MAIL_FOLD {
+        if self.marks.key(id) != markup::MAIL_FOLD {
             return false;
         }
         let &[link] = self.elements(id).as_slice() else {
@@ -4361,7 +4362,7 @@ impl<'a> Engine<'a> {
     }
 
     fn pill(&mut self, id: NodeId, ctx: &Ctx, para: &mut Para) -> bool {
-        if markup::element_key(self.tree, id) != markup::LABEL {
+        if self.marks.key(id) != markup::LABEL {
             return false;
         }
         let Some(look) = self.pill_look(id) else {
@@ -4469,7 +4470,7 @@ impl<'a> Engine<'a> {
     }
 
     fn is_dot(&self, id: NodeId) -> bool {
-        markup::element_key(self.tree, id) == markup::DOT
+        self.marks.key(id) == markup::DOT
     }
 
     fn dot_color(&self, id: NodeId) -> Option<Rgba> {

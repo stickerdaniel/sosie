@@ -2926,6 +2926,52 @@ fn many_terms_cost_like_definitions() {
 }
 
 #[test]
+fn elements_in_one_with_many_classes_cost_like_others() {
+    let fonts = all_fonts();
+    let cost = |around: &str, kid: &str, names: &str| {
+        let html = format!(
+            "<{around} class=\"{names}\">{}</{around}>",
+            kid.repeat(20_000)
+        );
+        let opts = Options::new(324.0, Theme::Light);
+        let start = ThreadTime::now();
+        render_markdown(&fonts, &html, &opts).unwrap();
+        start.elapsed()
+    };
+    let names = |prefix: &str, count: usize| {
+        let names = (0..count).map(|n| format!("{prefix}{n} "));
+        names.collect::<String>()
+    };
+    for (around, kid, prefix) in [
+        ("div", "<b></b>", "c"),
+        ("span", r#"<span class="pl-k"></span>"#, "pl-"),
+    ] {
+        for count in [180, 3_000] {
+            assert_linear(
+                &format!("{count} classes of a {around}"),
+                || cost(around, kid, &names(prefix, count)),
+                || cost(around, kid, ""),
+            );
+        }
+    }
+}
+
+#[test]
+fn a_very_long_name_of_an_element_is_left_out_of_its_warning() {
+    let warning = |html: &str| {
+        let opts = Options::new(324.0, Theme::Light);
+        let out = render_markdown(&all_fonts(), html, &opts).unwrap();
+        out.warnings[0].element.clone()
+    };
+    let class = |length: usize| format!("<div class=\"{}\">A</div>", "x".repeat(length));
+    let tag = |length: usize| format!("<{0}>A</{0}>", "x".repeat(length));
+    assert_eq!(warning(&class(1_024)), format!("div.{}", "x".repeat(1_024)));
+    assert_eq!(warning(&class(1_025)), "div.?");
+    assert_eq!(warning(&tag(128)), "x".repeat(128));
+    assert_eq!(warning(&tag(129)), "?");
+}
+
+#[test]
 fn keys_sit_where_github_draws_them() {
     sits_where_github_draws_it("keys");
 }

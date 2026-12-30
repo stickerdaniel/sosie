@@ -5,6 +5,7 @@ use super::rules::{self, Palette};
 use super::warning::WarningCode;
 use crate::limits::LimitError;
 use crate::paint::css_color;
+use std::cell::OnceCell;
 use std::fmt;
 use std::str::FromStr;
 
@@ -1165,6 +1166,7 @@ const UNSTYLED: &[&str] = &["pl-kos", "pl-s1", "pl-pse", "pl-cce"];
 const MARKS: &[&str] = &["x", "x-first", "x-last"];
 const SHAPE_DEPTH: usize = 256;
 const SHAPE_NAME: usize = 128;
+const SYNTAX: usize = 64;
 const LEAVES: &[&str] = &["pre", "th", "td", "td.blob-num", "td.blob-code-inner"];
 
 pub fn entries() -> impl Iterator<Item = (&'static str, Expect)> {
@@ -1191,28 +1193,57 @@ fn is_language(class: &str) -> bool {
     })
 }
 
-fn classes_of(tree: &Tree, id: NodeId) -> (Vec<String>, Vec<String>) {
-    let mut plain = Vec::new();
-    let mut syntax = Vec::new();
-    for c in tree
-        .attr(id, "class")
-        .unwrap_or("")
-        .split_ascii_whitespace()
-    {
-        if c.starts_with("pl-") {
-            syntax.push(c.to_string());
-        } else {
-            plain.push(c.to_string());
-        }
-    }
-    plain.sort();
-    plain.dedup();
-    (plain, syntax)
+struct Names {
+    classes: Vec<String>,
+    syntax: Vec<String>,
+    key: String,
+    label: String,
 }
 
-pub(crate) fn element_key(tree: &Tree, id: NodeId) -> String {
-    let (plain, _) = classes_of(tree, id);
-    key(tree.name(id).unwrap_or_default(), &plain)
+impl Names {
+    fn new(tree: &Tree, id: NodeId) -> Names {
+        let tag = tree.name(id).unwrap_or_default();
+        let list = tree.attr(id, "class").unwrap_or("");
+        let (syntax, mut classes): (Vec<String>, Vec<String>) = list
+            .split_ascii_whitespace()
+            .map(str::to_string)
+            .partition(|c| c.starts_with("pl-"));
+        classes.sort();
+        classes.dedup();
+        Names {
+            key: key(tag, &classes),
+            label: std::iter::once(tag)
+                .chain(classes.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join("."),
+            classes,
+            syntax,
+        }
+    }
+}
+
+pub(crate) struct Marks<'t> {
+    tree: &'t Tree,
+    rtl: Vec<bool>,
+    names: Vec<OnceCell<Names>>,
+}
+
+impl<'t> Marks<'t> {
+    pub fn new(tree: &'t Tree) -> Marks<'t> {
+        Marks {
+            tree,
+            rtl: directions(tree),
+            names: (0..tree.node_count()).map(|_| OnceCell::new()).collect(),
+        }
+    }
+
+    fn names(&self, id: NodeId) -> &Names {
+        self.names[id].get_or_init(|| Names::new(self.tree, id))
+    }
+
+    pub fn key(&self, id: NodeId) -> &str {
+        &self.names(id).key
+    }
 }
 
 pub(crate) fn is_block(tag: &str) -> bool {
@@ -1433,31 +1464,25 @@ fn parent(tree: &Tree, id: NodeId) -> Option<NodeId> {
     }
 }
 
-fn parent_label(tree: &Tree, id: NodeId, root: Root) -> String {
-    match parent(tree, id) {
-        Some(p) => {
-            let (plain, _) = classes_of(tree, p);
-            std::iter::once(tree.name(p).unwrap_or_default().to_string())
-                .chain(plain)
-                .collect::<Vec<_>>()
-                .join(".")
-        }
-        None => match root {
-            Root::Markdown => ROOT.to_string(),
-            Root::Row => ROW.to_string(),
-        },
-    }
+fn parent_label(marks: &Marks, id: NodeId, root: Root) -> String {
+    let label = match (parent(marks.tree, id), root) {
+        (Some(p), _) => &marks.names(p).label,
+        (None, Root::Markdown) => ROOT,
+        (None, Root::Row) => ROW,
+    };
+    label.to_string()
 }
 
 fn ancestors(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
     std::iter::successors(tree.parent(id), |&p| tree.parent(p)).filter(|&p| tree.name(p).is_some())
 }
 
-fn container(tree: &Tree, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
+fn container(marks: &Marks, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
+    let tree = marks.tree;
     let mut chain = Vec::new();
     let in_pre = ancestors(tree, id).any(|b| tree.name(b) == Some("pre"));
     for a in ancestors(tree, id) {
-        match element_key(tree, a).as_str() {
+        match marks.key(a) {
             "pre" => return ("pre".to_string(), chain),
             "td.blob-code-inner" => return ("blob".to_string(), chain),
             "code" if !in_pre => return ("code".to_string(), chain),
@@ -1468,7 +1493,8 @@ fn container(tree: &Tree, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
     (role.to_string(), chain)
 }
 
-fn role(tree: &Tree, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
+fn role(marks: &Marks, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
+    let tree = marks.tree;
     match tree.name(id) {
         Some("th" | "td") => {
             let section = tree
@@ -1479,29 +1505,32 @@ fn role(tree: &Tree, id: NodeId, root: Root) -> (String, Vec<NodeId>) {
             (section.to_string(), Vec::new())
         }
         Some("input") => {
-            let (role, chain) = container(tree, id, root);
+            let (role, chain) = container(marks, id, root);
             let holder = tree
                 .parent(id)
                 .filter(|&p| tree.name(p) == Some("p"))
                 .map(|p| tree.parent(p).filter(|&g| tree.name(g).is_some()));
             match holder {
-                Some(g) => (g.map(|g| element_key(tree, g)).unwrap_or_default(), chain),
+                Some(g) => (
+                    g.map(|g| marks.key(g).to_string()).unwrap_or_default(),
+                    chain,
+                ),
                 None => (role, chain),
             }
         }
-        _ => container(tree, id, root),
+        _ => container(marks, id, root),
     }
 }
 
-fn stack(tree: &Tree, chain: &[NodeId], own: Vec<String>) -> Vec<String> {
+fn stack(marks: &Marks, chain: &[NodeId], own: &[String]) -> Vec<String> {
     if own.is_empty() {
-        return own;
+        return Vec::new();
     }
-    let mut out: Vec<String> = Vec::new();
-    for &a in chain.iter().rev() {
-        out.extend(classes_of(tree, a).1);
+    let around = chain.iter().rev().flat_map(|&a| &marks.names(a).syntax);
+    let mut out: Vec<String> = around.chain(own).take(SYNTAX + 1).cloned().collect();
+    if out.len() > SYNTAX {
+        return vec!["?".to_string()];
     }
-    out.extend(own);
     out.dedup();
     out
 }
@@ -1559,7 +1588,7 @@ fn first_strong(tree: &Tree, id: NodeId) -> Option<bool> {
     None
 }
 
-pub(crate) fn directions(tree: &Tree) -> Vec<bool> {
+fn directions(tree: &Tree) -> Vec<bool> {
     let mut rtl = vec![false; tree.node_count()];
     for id in tree.elements() {
         let inherited = tree.parent(id).is_some_and(|p| rtl[p]);
@@ -1591,7 +1620,8 @@ fn shape_name(key: &str) -> String {
     out
 }
 
-fn shape_print(shape: Shape, tree: &Tree, id: NodeId) -> String {
+fn shape_print(shape: Shape, marks: &Marks, id: NodeId) -> String {
+    let tree = marks.tree;
     match shape {
         Shape::Label(label) => {
             let plain = tree
@@ -1602,24 +1632,25 @@ fn shape_print(shape: Shape, tree: &Tree, id: NodeId) -> String {
             if plain && text.trim_matches(|c: char| c.is_ascii_whitespace()) == label {
                 "=".to_string()
             } else {
-                fingerprint(tree, id)
+                fingerprint(marks, id)
             }
         }
-        _ => fingerprint(tree, id),
+        _ => fingerprint(marks, id),
     }
 }
 
-fn fingerprint(tree: &Tree, id: NodeId) -> String {
+fn fingerprint(marks: &Marks, id: NodeId) -> String {
+    let tree = marks.tree;
     let mut parts = Vec::new();
     for &k in tree.children(id) {
         match tree.node(k) {
             Node::Text(t) if !t.trim().is_empty() => parts.push("T".to_string()),
             Node::Element { .. } => {
-                let key = element_key(tree, k);
-                if LEAVES.contains(&key.as_str()) {
-                    parts.push(key);
+                let key = marks.key(k);
+                if LEAVES.contains(&key) {
+                    parts.push(key.to_string());
                 } else {
-                    parts.push(format!("{}({})", shape_name(&key), fingerprint(tree, k)));
+                    parts.push(format!("{}({})", shape_name(key), fingerprint(marks, k)));
                 }
             }
             _ => {}
@@ -1628,12 +1659,11 @@ fn fingerprint(tree: &Tree, id: NodeId) -> String {
     parts.join(" ")
 }
 
-pub(crate) fn signature(tree: &Tree, id: NodeId, root: Root, rtl: bool) -> Signature {
-    let tag = tree.name(id).unwrap_or_default().to_string();
-    let (classes, own) = classes_of(tree, id);
-    let key = key(&tag, &classes);
-    let found = entry(&key);
-    let (role, chain) = role(tree, id, root);
+pub(crate) fn signature(marks: &Marks, id: NodeId, root: Root) -> Signature {
+    let tree = marks.tree;
+    let own = marks.names(id);
+    let found = entry(&own.key);
+    let (role, chain) = role(marks, id, root);
     let mut attrs: Vec<(String, String)> = match tree.node(id) {
         Node::Element { attrs, .. } => attrs
             .iter()
@@ -1650,14 +1680,14 @@ pub(crate) fn signature(tree: &Tree, id: NodeId, root: Root, rtl: bool) -> Signa
     attrs.sort();
     effective_align(&mut attrs);
     Signature {
-        stack: stack(tree, &chain, own),
+        tag: tree.name(id).unwrap_or_default().to_string(),
+        classes: own.classes.clone(),
+        stack: stack(marks, &chain, &own.syntax),
         shape: found
             .and_then(|e| e.shape)
-            .map(|shape| shape_print(shape, tree, id)),
-        parent: parent_label(tree, id, root),
-        rtl,
-        tag,
-        classes,
+            .map(|shape| shape_print(shape, marks, id)),
+        parent: parent_label(marks, id, root),
+        rtl: marks.rtl[id],
         attrs,
         role,
     }
@@ -2026,37 +2056,38 @@ pub fn decide(sig: &Signature) -> Decision {
 
 pub fn signatures(html: &str, root: Root, max_depth: usize) -> Result<Vec<Signature>, LimitError> {
     let tree = html::parse(html, max_depth)?;
-    let rtl = directions(&tree);
+    let marks = Marks::new(&tree);
     Ok(tree
         .elements()
-        .map(|id| signature(&tree, id, root, rtl[id]))
+        .map(|id| signature(&marks, id, root))
         .collect())
 }
 
 pub fn check(html: &str, root: Root, max_depth: usize) -> Result<Vec<Warning>, LimitError> {
     let tree = html::parse(html, max_depth)?;
-    let rtl = directions(&tree);
+    let marks = Marks::new(&tree);
     let mut found = std::collections::BTreeSet::new();
     for id in tree.elements() {
-        found.extend(decide(&signature(&tree, id, root, rtl[id])).losses);
+        found.extend(decide(&signature(&marks, id, root)).losses);
     }
     Ok(found.into_iter().collect())
 }
 
 pub fn outside_code(html: &str, max_depth: usize) -> Result<Vec<Warning>, LimitError> {
     let tree = html::parse(html, max_depth)?;
+    let marks = Marks::new(&tree);
     let mut out = Vec::new();
     let mut stack = vec![Tree::ROOT];
     while let Some(id) = stack.pop() {
         let parent = if id == Tree::ROOT {
-            ROOT.to_string()
+            ROOT
         } else {
-            element_key(&tree, id)
+            marks.key(id)
         };
         for &k in tree.children(id) {
             let element = match tree.node(k) {
                 Node::Text(t) if !t.trim().is_empty() => format!("text in {parent}"),
-                Node::Element { .. } => match element_key(&tree, k).as_str() {
+                Node::Element { .. } => match marks.key(k) {
                     "pre" => continue,
                     "div.highlight" if id == Tree::ROOT => {
                         stack.push(k);

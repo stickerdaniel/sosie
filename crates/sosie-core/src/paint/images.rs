@@ -520,6 +520,12 @@ fn jpeg_profile(decoder: &JpegDecoder<Cursor<&[u8]>>) -> (Profile, u64) {
     }
 }
 
+pub(crate) fn is_other_format(bytes: &[u8]) -> bool {
+    let brand = bytes.get(4..12).unwrap_or_default();
+    let starts: [&[u8]; 3] = [b"BM", &[0, 0, 1, 0], &[0, 0, 2, 0]];
+    brand == b"ftypavif" || brand == b"ftypavis" || starts.iter().any(|s| bytes.starts_with(s))
+}
+
 fn is_jpeg(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xff, 0xd8, 0xff])
 }

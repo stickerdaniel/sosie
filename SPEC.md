@@ -843,6 +843,12 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Each run, glyph and outline of such a font counts against the work limit of the SVG.
   A rule with other descriptors than `font-family`, `src`, `font-display` and normal values, WOFF 2, a broken font and italic text give `svg[@font-face]`.
   An `image` draws only a `data:` URL, an SVG nested at most 2 deep or a raster format; sosie loads nothing from outside the SVG's bytes.
+  An `image` with damaged data, or with a URL outside the SVG, has Chromium's broken-image icon of 14 by 16 px as its natural size.
+  Damaged data also gives `svg[image]`.
+  With `preserveAspectRatio="none"`, or without a `width` or `height`, there is no icon.
+  A relative URL counts as no URL.
+  `a_broken_image_in_an_svg_has_the_icon_of_chromium` compares `broken-images.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  An AVIF, BMP or ICO image has no icon, because Chromium draws it.
   A nested SVG fills the frame of its `image`: with a `viewBox` by its own `preserveAspectRatio`, without one stretched on each side that has a size and at its own scale on the others, or on both when a size is 0.
   Without a `viewBox`, a size in percent is that part of the frame, so the content of an SVG with `width="50%"` is twice as wide.
   An `image` without a `width` or `height`, or with a negative one, has its natural size there: from the other side and its ratio, or without a ratio its own side or 300 × 150.

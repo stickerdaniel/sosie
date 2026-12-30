@@ -741,6 +741,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A cut shape is also in the `clip-path` of its `clipPath` a second time, in the space of that `clipPath` and with the box of its shapes.
   One that leads back to an open `clipPath` has no effect.
   A `clipPath` with a cut shape in it, or in the `clipPath` that cuts it, is a mask in Blink: the content is one layer, and the clip applies to it once.
+  A mask also cuts the content at the box of its shapes, with its sides at whole units of the clipped element.
   `a_clip_is_cut_by_the_clips_on_it_and_on_its_shapes` compares `nested-clips.svg` the same way: every pixel is within 3 levels.
   A group with `opacity` or a `mask` is a layer with the box of its shapes, their strokes and the region of the `mask`, as in Blink, and with the box of the clip around it as its limit.
   The box of a shape has its sides at whole units of its coordinates, and the layer has its sides at whole pixels around all boxes.

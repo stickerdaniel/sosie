@@ -738,6 +738,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The shapes of both are one path, as in Blink, so an edge in both has one coverage value.
   A `clip-path` on a shape or a `use` in a `clipPath` cuts only that shape.
   On a `use`, it is in the space after `x` and `y`.
+  The content of a `mask`, `clipPath` or `pattern` inherits from the elements around it in the document, and not from the element that has the `mask` or `clip-path`.
+  `masks_and_clips_inherit_where_they_stand` compares `own-place.svg` the same way: at most one of 3,000 pixels is over 8 levels off.
   Only shapes, texts and a `use` of one are part of a clip, without any that `display` or `visibility` hides, and the target of the `use` inherits from the `use`.
   A cut shape is also in the `clip-path` of its `clipPath` a second time, in the space of that `clipPath` and with the box of its shapes.
   One that leads back to an open `clipPath` has no effect.

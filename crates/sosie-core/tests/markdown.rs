@@ -2352,6 +2352,11 @@ fn an_element_around_a_heading_looks_like_one_in_it() {
 }
 
 #[test]
+fn paragraphs_in_a_summary_sit_where_github_draws_them() {
+    sits_where_github_draws_it("summary-paragraphs");
+}
+
+#[test]
 fn images_in_cells_are_as_large_as_on_github() {
     sits_where_github_draws_it("cell-images");
 }

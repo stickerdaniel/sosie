@@ -1,0 +1,55 @@
+{
+ "source": "Paragraphs in a summary, put into an issue comment and a pull request comment on github.com in sosie-ref:verify (Chromium 141.0.7390.37) on 2026-12-30 at a viewport width of 390, light. blocks are boxes in CSS px from the top left of the content box, with the width of that box, its height and the fraction of its page y",
+ "cases": [
+  {"key": "p",
+   "html": "<details><summary><p dir=\"auto\">Only a paragraph</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 95, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 74, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 95, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 74, "w": 324, "h": 21}]}}},
+  {"key": "p-open",
+   "html": "<details open=\"\"><summary><p dir=\"auto\">Only a paragraph</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 116, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 79}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 95, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 116, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 79}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 95, "w": 324, "h": 21}]}}},
+  {"key": "strong-p",
+   "html": "<details><summary><a href=\"https://example.com/a\"><strong>Title</strong></a>\n<p dir=\"auto\">A paragraph with <code class=\"notranslate\">code</code> and a <a href=\"https://example.com/a\">link</a> that is long enough to need a second line on a narrow page.</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 116.859375, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 79.859}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 42.859}, {"tag": "p", "x": 0, "y": 79.859, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 95.859, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 116.859375, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 79.859}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 42.859}, {"tag": "p", "x": 0, "y": 79.859, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 95.859, "w": 324, "h": 21}]}}},
+  {"key": "strong-p-open",
+   "html": "<details open=\"\"><summary><strong>Title</strong>\n<p dir=\"auto\">A paragraph with <code class=\"notranslate\">code</code> and a <a href=\"https://example.com/a\">link</a> that is long enough to need a second line on a narrow page.</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 137.859375, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 100.859}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 42.859}, {"tag": "p", "x": 0, "y": 79.859, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 116.859, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 137.859375, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 100.859}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 42.859}, {"tag": "p", "x": 0, "y": 79.859, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 116.859, "w": 324, "h": 21}]}}},
+  {"key": "p-p",
+   "html": "<details open=\"\"><summary>Title\n<p dir=\"auto\">first</p>\n<p dir=\"auto\">second</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 153, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 116}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 95, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 132, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 153, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 116}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 95, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 132, "w": 324, "h": 21}]}}},
+  {"key": "p-text",
+   "html": "<details open=\"\"><summary>Title\n<p dir=\"auto\">first</p>\nmore text</summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 137, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 100}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 79, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 116, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 137, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 100}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 79, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 116, "w": 324, "h": 21}]}}},
+  {"key": "br-p",
+   "html": "<details><summary>Title<br>\n<p dir=\"auto\">first</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 95, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 74, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 95, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 74, "w": 324, "h": 21}]}}},
+  {"key": "h-p",
+   "html": "<details open=\"\"><summary><h3 dir=\"auto\">Title</h3>\n<p dir=\"auto\">first</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 156.875, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 119.875}, {"tag": "h3", "x": 14.828, "y": 24, "w": 38.75, "h": 21.875}, {"tag": "p", "x": 0, "y": 61.875, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 98.875, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 135.875, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 156.875, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 119.875}, {"tag": "h3", "x": 14.828, "y": 24, "w": 38.75, "h": 21.875}, {"tag": "p", "x": 0, "y": 61.875, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 98.875, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 135.875, "w": 324, "h": 21}]}}},
+  {"key": "two",
+   "html": "<details><summary>Title\n<p dir=\"auto\">first</p></summary>\n<p dir=\"auto\">body</p></details>\n<details><summary>Title\n<p dir=\"auto\">first</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 169, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "details", "x": 0, "y": 74, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 95, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 132, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 148, "w": 324, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 169, "blocks": [{"tag": "details", "x": 0, "y": 0, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 21, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 58, "w": 324, "h": 21}, {"tag": "details", "x": 0, "y": 74, "w": 324, "h": 58}, {"tag": "p", "x": 0, "y": 95, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 132, "w": 324, "h": 21}, {"tag": "p", "x": 0, "y": 148, "w": 324, "h": 21}]}}},
+  {"key": "li",
+   "html": "<ul dir=\"auto\">\n<li><details><summary>Title\n<p dir=\"auto\">first</p></summary>\n<p dir=\"auto\">body</p></details>\n<p dir=\"auto\">after</p></li>\n<li>next</li>\n</ul>",
+   "github": {
+    "issue-light-390": {"width": 324, "pageY": 0, "height": 132, "blocks": [{"tag": "ul", "x": 0, "y": 0, "w": 324, "h": 132}, {"tag": "li", "x": 28, "y": 0, "w": 296, "h": 95}, {"tag": "details", "x": 28, "y": 0, "w": 296, "h": 58}, {"tag": "p", "x": 28, "y": 21, "w": 296, "h": 21}, {"tag": "p", "x": 28, "y": 58, "w": 296, "h": 21}, {"tag": "p", "x": 28, "y": 74, "w": 296, "h": 21}, {"tag": "li", "x": 28, "y": 111, "w": 296, "h": 21}]},
+    "pull-light-390": {"width": 324, "pageY": 0.953125, "height": 132, "blocks": [{"tag": "ul", "x": 0, "y": 0, "w": 324, "h": 132}, {"tag": "li", "x": 28, "y": 0, "w": 296, "h": 95}, {"tag": "details", "x": 28, "y": 0, "w": 296, "h": 58}, {"tag": "p", "x": 28, "y": 21, "w": 296, "h": 21}, {"tag": "p", "x": 28, "y": 58, "w": 296, "h": 21}, {"tag": "p", "x": 28, "y": 74, "w": 296, "h": 21}, {"tag": "li", "x": 28, "y": 111, "w": 296, "h": 21}]}}}
+ ]
+}

@@ -1388,10 +1388,11 @@ impl<'a> Engine<'a> {
             kids.retain(|&k| Some(k) != summary);
             self.summary(id, summary, ctx, x, w, flow)?;
             if self.tree.attr(id, "open").is_none() {
+                self.resolve(flow);
                 if matches!(ctx.cell, Some(CellPass::Measure { .. })) {
                     return Ok(());
                 }
-                return self.hidden(id, &kids, ctx, x, w, flow.y + flow.margin);
+                return self.hidden(id, &kids, ctx, x, w, flow.y);
             }
         }
         self.flow(id, &kids, ctx, x, w, flow, edges)

@@ -517,7 +517,8 @@ fn half_leading(
     subpixel: bool,
 ) -> (f32, f32) {
     let (asc, desc) = fonts.expect(face).rounded_metrics(size, subpixel);
-    let above = asc + ((line_height - (asc + desc)) / 2.0).floor();
+    let half = ((line_height - (asc + desc)) * 32.0).trunc() / 64.0;
+    let above = asc + half.floor();
     (above, line_height - above)
 }
 

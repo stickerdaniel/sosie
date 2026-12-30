@@ -252,6 +252,11 @@ fn effects_on_a_part_of_a_text_are_those_of_chromium() {
 }
 
 #[test]
+fn letters_of_a_text_are_in_the_order_of_chromium() {
+    every_channel_is_within(4, "letter-order");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }

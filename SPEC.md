@@ -769,6 +769,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A layer with one shape and no `mask`, which Chromium draws without a layer, and one with a text, a `foreignObject` or a `filter` has the box of the clip around it.
   The region of a `mask` has hard sides at whole pixels, also a turned one, as in Skia without antialiasing.
   Where a side of a layer with a `mask` is inside a pixel, that pixel has the square of the coverage of the layer once more, as in Chromium.
+  The shapes in such a layer are also cut at the pixels that its box covers, so a turned edge has the same steps of 1/16 px as in Skia.
   `shapes_fade_at_the_edges_of_their_mask` compares `mask-edges.svg` the same way: every pixel is within 4 levels.
   `groups_in_an_svg_are_those_of_chromium` compares `groups.svg` the same way: every pixel is within 4 levels.
   `layers_in_an_svg_are_those_of_chromium` compares `layers.svg` the same way: every pixel is within 6 levels.

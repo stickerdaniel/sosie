@@ -657,6 +657,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Rules in `@media (prefers-color-scheme: dark)` apply in the dark theme and those in `@media (prefers-color-scheme: light)` in the light theme, also in the `media` attribute of a `style` and in an SVG in an `image`, as `rules_for_a_color_scheme_are_those_of_chromium` checks.
   A condition may have the types `all`, `screen` and `print`, with `only`, `not`, `and`, `or` and commas.
   A condition that depends on another feature, such as `min-width`, adds the warning `svg[@media]`, and its rules have no effect.
+  Rules in `@supports` apply when Chromium knows the declarations of the condition, with `not`, `and`, `or` and parentheses.
+  A condition with a property that sosie does not check, or with `selector()`, adds the warning `svg[@supports]`.
+  `rules_with_a_condition_are_those_of_chromium` compares `supports.svg` in `tests/fixtures/svg` with Chromium's capture: every pixel is equal.
   Without a keyframe at 0 % or 100 %, the animation takes the value of the element, else 1 for `opacity` and `fill-opacity`, 0 for `stroke-dashoffset`, `medium` for `font-size`, black for `fill` and `none` for `transform`.
   The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `calc()`, a start value from an element around it, two `transform` lists with different functions, `animation-composition` and `animation-timeline`.
   An `<animate>` changes the `opacity` or the `d` of the element around it, and an `<animateTransform>` of the type `translate` its `transform`.

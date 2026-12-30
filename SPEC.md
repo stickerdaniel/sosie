@@ -686,6 +686,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates.
   A lone round shape, a shape with a stroke and text have no such box.
   `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  A `transform` on a `clipPath` with `clipPathUnits="objectBoundingBox"` has the units around the shape, and the box of the shape comes after it.
+  `clips_in_shares_of_a_shape_move_like_those_of_chromium` compares `shares.svg` the same way: every pixel is within 8 levels.
   A group with `opacity` or a `mask` is a layer with the box of its shapes, their strokes and the region of the `mask`, as in Blink, and with the box of the clip around it as its limit.
   The box of a shape has its sides at whole units of its coordinates, and the layer has its sides at whole pixels around all boxes.
   The shapes of a layer are cut at its box, and their points are 32-bit floats from its corner.

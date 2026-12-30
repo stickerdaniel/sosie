@@ -224,6 +224,11 @@ fn clips_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn clips_in_shares_of_a_shape_move_like_those_of_chromium() {
+    every_channel_is_within(8, "shares");
+}
+
+#[test]
 fn groups_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(4, "groups");
 }

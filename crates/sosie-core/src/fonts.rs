@@ -1015,7 +1015,7 @@ impl Fonts {
         let Around { script, previous } = around;
         if emoji_prefix(cluster).is_some() {
             if let Some(e) = self.matching(Family::NotoColorEmoji, 400, false) {
-                return styled(e, weight, italic);
+                return e;
             }
         } else if cluster.contains('\u{20e3}') {
             return primary;

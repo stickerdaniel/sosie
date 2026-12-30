@@ -928,6 +928,9 @@ pub(super) fn supports(name: &str, value: &str) -> Option<bool> {
     if name.starts_with("--") {
         return Some(true);
     }
+    if value.is_empty() {
+        return Some(false);
+    }
     property(&name).filter(|slot| usize::from(*slot) < PROPERTIES.len())?;
     let (value, _) = importance(value);
     if vars::has(value) {

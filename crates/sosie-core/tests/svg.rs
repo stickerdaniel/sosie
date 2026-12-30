@@ -1098,6 +1098,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>@supports not selector(a > b){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
         (format!("<style>@supports (fill: red) and selector(a > b){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
         (format!("<style>@supports (display: grid) or (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec![]),
+        (format!("<style>@supports not ((fill red) or (nonsense:)){{rect{{fill:red}}}}</style>{rect}"), vec![]),
         (format!("<style>@supports (opacity: calc(.5)){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
         (r#"<rect width="9" height="9" stroke="red" style="stroke-width:env(a, 3px)"/>"#.to_string(), vec!["svg[stroke-width]"]),
         (format!("<style>@supports (display: grid) and (fill: 3){{rect{{fill:red}}}}</style>{rect}"), vec![]),

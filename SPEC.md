@@ -829,6 +829,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   For the anchor, the characters inside such a letter are one gap after its start.
   `letters_of_a_text_with_a_length_are_where_chromium_has_them` compares `lengths.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 4,000 pixels is more than 8 levels away.
   With `lengthAdjust="spacingAndGlyphs"`, the letters and gaps of the text scale to its `textLength`, and text with a second `x` or `y` gives the warning.
+  Such a text scales around its start before the cut to 1/64 px, as in Blink's `BuildSvgTransformForLengthAdjust`.
   Chromium lays text out at its size on the page: the scale is the root of half the sum of the squares of the four factors in the matrix from the text to the CSS px of the `img`, and 1 for `text-rendering="geometricPrecision"`.
   A part of a text starts at each text node and at each `x`, `y`, `dx` or `dy`, and with `textLength` and `lengthAdjust="spacing"` at each letter.
   The width of each part rounds up to 1/64 px at that scale, and its start truncates to 1/64 px at that scale before the transform, as in Blink's `LayoutUnit::FromFloatCeil` and `PhysicalRect::FastAndLossyFromRectF`.

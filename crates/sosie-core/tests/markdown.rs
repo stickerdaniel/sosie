@@ -2794,9 +2794,9 @@ fn an_emoji_covers_the_underline_of_its_link() {
         let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
         rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap()
     };
-    for tag in ["h1", "h3", "p"] {
-        let plain = draw(&format!("<{tag}>\u{1f4dd}</{tag}>"));
-        let link = "<a href=\"https://example.com/\">\u{1f4dd}</a>";
+    for tag in ["h1", "h2"] {
+        let plain = draw(&format!("<{tag}>\u{1f9f1}</{tag}>"));
+        let link = "<a href=\"https://example.com/\">\u{1f9f1}</a>";
         let linked = draw(&format!("<{tag}>{link}</{tag}>"));
         let (w, h) = (plain.width as usize, plain.height as usize);
         let pixel = |of: &[u8], x: usize, y: usize| of[(y * w + x) * 4..][..4].to_vec();
@@ -2811,7 +2811,7 @@ fn an_emoji_covers_the_underline_of_its_link() {
             .flat_map(|y| (1..w - 1).map(move |x| (x, y)))
             .filter(|&(x, y)| inside(x, y))
             .collect();
-        assert!(covered.len() >= 10, "{tag}: the line misses the emoji");
+        assert!(covered.len() >= 80, "{tag}: the line misses the emoji");
         let over: Vec<_> = covered.iter().filter(|&&(x, y)| changed(x, y)).collect();
         assert!(
             over.is_empty(),

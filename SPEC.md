@@ -688,7 +688,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates.
   A lone round shape, a shape with a stroke and text have no such box.
   A path with the shape of an upright rectangle and up to 32 px wide has the exact share of each edge pixel, and under a clip with soft edges it has rows at a multiple of 1/4 px, as in Skia's `AAAFillPath`; `bars_under_a_soft_clip_are_those_of_chromium` compares `bars.svg` within 2 levels.
-  The content of a `mask`, of an element with a `mask` and of an inner `svg` with `opacity` is under such a clip when the region of the `mask`, at whole units, or the box of the `svg` has an edge inside a pixel.
+  The content of an element with a `mask` and of an inner `svg` with `opacity` is under such a clip when the region of the `mask`, at whole units, or the box of the `svg` has an edge inside a pixel.
+  A rectangular clip in the content with the same coordinates is one rectangle with that region, and the content has the exact share when all sides of this rectangle are at whole pixels.
+  Any other clip in the content has soft edges too, also with its sides at whole pixels.
+  The content of a `<mask>` and of an element that also has a `clip-path` has the exact share.
   `bars_in_a_layer_with_soft_edges_are_those_of_chromium` compares `soft-layers.svg` within 2 levels.
   `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A `transform` on a `clipPath` with `clipPathUnits="objectBoundingBox"` has the units around the shape, and the box of the shape comes after it.

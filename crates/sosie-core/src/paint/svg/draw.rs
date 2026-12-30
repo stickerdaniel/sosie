@@ -1553,7 +1553,7 @@ impl<'a> Renderer<'a> {
         };
         self.enter()?;
         self.clips.push(clip);
-        let cut = self.clip_path(clip, style, ctm, bbox, canvas, outer)?;
+        let cut = self.clip_path(clip, id, style, ctm, bbox, canvas, outer)?;
         self.clips.pop();
         self.level -= 1;
         Ok(Some(cut))
@@ -1736,9 +1736,11 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn clip_path<'c>(
         &mut self,
         id: NodeId,
+        user: NodeId,
         parent: &Style,
         ctm: Transform,
         bbox: Option<Rect>,
@@ -1850,7 +1852,7 @@ impl<'a> Renderer<'a> {
             clip = clip.within(Some(&above), self.budget)?;
             self.budget.free(above);
         }
-        if nested {
+        if nested && svg.tree.name(user) == Some("clipPath") {
             return clip.within(outer, self.budget);
         }
         let frames = match lone {

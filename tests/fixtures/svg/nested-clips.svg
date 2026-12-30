@@ -44,7 +44,7 @@
     <clipPath id="a29"><use href="#cut" x="9" y="6" clip-path="url(#wide)"/></clipPath>
     <clipPath id="a30" clip-path="url(#bar)" clipPathUnits="objectBoundingBox"><rect x=".11" y=".11" width=".7" height=".75"/></clipPath>
     <clipPath id="a31" clip-path="url(#slant)" transform="translate(3 6)"><path d="M6 2h30v26H6z" clip-path="url(#gem)"/></clipPath>
-    <clipPath id="a32" clip-path="url(#a25)" transform="translate(3 6)"><path d="M6 2h30v26H6z" clip-path="url(#gem)"/></clipPath>
+    <clipPath id="a32" clip-path="url(#a8)" transform="translate(3 6)"><path d="M6 2h30v26H6z" clip-path="url(#gem)"/></clipPath>
     <clipPath id="a33" clip-path="url(#share)" transform="translate(3 6)"><path d="M6 2h30v26H6z" clip-path="url(#small)"/></clipPath>
     <clipPath id="a34" clip-path="url(#slant)"><path d="M4 9L36 5L34 33L7 30z"/></clipPath>
     <clipPath id="bar" clipPathUnits="objectBoundingBox"><rect x=".11" y=".11" width=".7" height=".75"/></clipPath>
@@ -85,7 +85,7 @@
   <g transform="translate(0 200)"><use href="#in" clip-path="url(#a29)"/></g>
   <g transform="translate(40 200)"><use href="#in" clip-path="url(#a30)"/></g>
   <g transform="translate(80 200)"><use href="#in" clip-path="url(#a31)"/></g>
-  <g transform="translate(120 200)"><use href="#in" clip-path="url(#a32)"/></g>
+  <g transform="translate(120.4 200.3)"><use href="#in" clip-path="url(#a32)"/></g>
   <g transform="translate(160 200)"><use href="#in" clip-path="url(#a33)"/></g>
   <g transform="translate(200 200)"><use href="#in" clip-path="url(#a34)"/></g>
 </svg>

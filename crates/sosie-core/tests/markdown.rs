@@ -2885,16 +2885,44 @@ fn quotes_and_signatures_of_a_mail_have_the_muted_color() {
         (Theme::Dark, [240, 246, 252], [145, 152, 161]),
     ] {
         let out = render_markdown(&fonts, &html, &Options::new(324.0, theme)).unwrap();
-        let colors: Vec<[u8; 3]> = out
-            .list
-            .items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Glyphs { color, .. } => Some([color.r, color.g, color.b]),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(colors, [text, muted, muted], "{theme:?}");
+        assert_eq!(
+            text_colors(&out.list.items),
+            [text, muted, muted],
+            "{theme:?}"
+        );
+    }
+}
+
+fn text_colors(items: &[Item]) -> Vec<[u8; 3]> {
+    let of_glyphs = |item: &Item| match item {
+        Item::Glyphs { color, .. } => Some([color.r, color.g, color.b]),
+        _ => None,
+    };
+    items.iter().filter_map(of_glyphs).collect()
+}
+
+#[test]
+fn a_mention_in_muted_text_has_the_default_color() {
+    let fonts = all_fonts();
+    let mention =
+        r#"<a class="user-mention notranslate" href="https://github.com/octocat">@octocat</a>"#;
+    let muted_text = [
+        format!("<blockquote><p>Thanks {mention}</p></blockquote>"),
+        format!("<h6>Thanks {mention}</h6>"),
+        format!(r#"<div class="email-quoted-reply">Thanks {mention}</div>"#),
+    ];
+    for (theme, text, muted) in [
+        (Theme::Light, [31, 35, 40], [89, 99, 110]),
+        (Theme::Dark, [240, 246, 252], [145, 152, 161]),
+    ] {
+        for html in &muted_text {
+            let out = render_markdown(&fonts, html, &Options::new(324.0, theme)).unwrap();
+            assert_eq!(
+                text_colors(&out.list.items),
+                [muted, text],
+                "{theme:?} {html}"
+            );
+        }
     }
 }
 

@@ -180,6 +180,7 @@ pub fn shape(
     shape_with(
         face,
         text,
+        ["", ""],
         size,
         advances,
         rtl,
@@ -193,6 +194,7 @@ pub fn shape(
 pub fn shape_with(
     face: &Face,
     text: &str,
+    [before, after]: [&str; 2],
     size: f32,
     advances: Advances,
     rtl: bool,
@@ -214,6 +216,8 @@ pub fn shape_with(
     } else {
         buffer.push_str(text);
     }
+    buffer.set_pre_context(before);
+    buffer.set_post_context(after);
     match script {
         Some(s) => buffer.set_script(Some(s)),
         None => buffer.guess_segment_properties(),

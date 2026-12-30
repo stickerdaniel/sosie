@@ -1,7 +1,7 @@
 use super::canvas::{Canvas, Clip, Cover, Region};
 use super::draw::{premul, Done, Held, Item, Renderer};
 use super::outline::Outline;
-use super::style::{self, Anchor, Baseline, Paint, Style};
+use super::style::{self, Anchor, Baseline, Embedding, Paint, Style};
 use super::track::Track;
 use super::transform::{Length, Space};
 use super::{path, pen};
@@ -13,7 +13,7 @@ use crate::paint::curve::Figure;
 use crate::paint::emoji::{self, Sprite};
 use crate::paint::{glyph, ImageError};
 use crate::shape::{shape_with, Ligatures, ShapedGlyph};
-use crate::text::Advances;
+use crate::text::{resolved_levels, visual_order, Advances};
 use crate::Rgba;
 use crate::{linebreak, script};
 use std::cell::OnceCell;
@@ -21,8 +21,10 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use tiny_skia::{FillRule, Path, Rect, Stroke, Transform};
+use unicode_bidi::{BidiInfo, Level as BidiLevel};
 
 const NAME_WORK: u64 = 1 << 3;
+const MARK_WORK: u64 = 1 << 6;
 const RUN_WORK: u64 = 1 << 16;
 const CHAR_WORK: u64 = 1 << 12;
 const RULE_WORK: u64 = 1 << 6;
@@ -38,6 +40,8 @@ const LARGEST_KEPT: f32 = 512.0;
 const MASK_BYTES: u64 = 128;
 const MASKS_KEPT: u64 = 1 << 23;
 const FARTHEST: f32 = 1e6;
+
+const FIRST_RTL: char = '\u{590}';
 
 const GRAY: Rgba = Rgba::rgb(127, 128, 127);
 
@@ -96,6 +100,7 @@ impl Letter {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Placed {
     face: FaceId,
     glyph: u32,
@@ -195,40 +200,26 @@ struct Rise {
     descent: f32,
 }
 
-#[derive(Default)]
-struct Line {
-    pen: f32,
-    shift: f32,
-    ends: Option<(f32, f32)>,
-}
-
-impl Line {
-    fn add(&mut self, width: f32) {
-        if width != 0.0 {
-            let start = self.pen + self.shift;
-            let (min, max) = self.ends.unwrap_or((start, start));
-            self.ends = Some((min.min(start), max.max(start + width)));
-            self.pen += width;
-        }
-    }
-
-    fn width(&self) -> f32 {
-        self.ends.map_or(0.0, |(min, max)| max - min)
-    }
-}
-
-struct Chunk {
-    from: usize,
-    start: f32,
-    gaps: usize,
-    anchor: Anchor,
-}
-
 struct Part {
-    from: usize,
     at: usize,
+    level: u8,
+    glyphs: Range<usize>,
+    css: f32,
+    width: f32,
+    x: f32,
     y: f32,
-    ascent: f32,
+    line: f32,
+    turn: Option<Transform>,
+    hidden: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Spot {
+    part: usize,
+    x: f32,
+    y: f32,
+    stretched: f32,
+    chunk: bool,
 }
 
 struct Ch {
@@ -245,9 +236,27 @@ struct Ch {
 }
 
 impl Ch {
-    fn starts_part(&self, before: &Ch) -> bool {
-        let own = [self.x, self.y, self.dx, self.dy];
-        self.node != before.node || own.iter().any(Option::is_some)
+    fn moves(&self) -> bool {
+        [self.x, self.y, self.dx, self.dy]
+            .iter()
+            .any(Option::is_some)
+    }
+}
+
+impl Embedding {
+    fn marks(self, rtl: bool) -> [&'static str; 2] {
+        let way = |ltr, right| if rtl { right } else { ltr };
+        match self {
+            Embedding::Normal => ["", ""],
+            Embedding::Embed => [way("\u{202a}", "\u{202b}"), "\u{202c}"],
+            Embedding::Override => [way("\u{202d}", "\u{202e}"), "\u{202c}"],
+            Embedding::Isolate => [way("\u{2066}", "\u{2067}"), "\u{2069}"],
+            Embedding::IsolateOverride => [
+                way("\u{2068}\u{202d}", "\u{2068}\u{202e}"),
+                "\u{202c}\u{2069}",
+            ],
+            Embedding::Plaintext => ["\u{2068}", "\u{2069}"],
+        }
     }
 }
 
@@ -408,6 +417,85 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    fn levels(
+        &mut self,
+        chars: &[Ch],
+        spans: &[Span],
+        styles: &[Style],
+    ) -> Result<Vec<u8>, ImageError> {
+        let plain = |s: &Style| !s.rtl && s.embedding == Embedding::Normal;
+        if styles.iter().all(plain) && chars.iter().all(|ch| ch.c < FIRST_RTL) {
+            return Ok(vec![0; chars.len()]);
+        }
+        let marks: Vec<_> = styles.iter().map(|s| s.embedding.marks(s.rtl)).collect();
+        let mut outer = vec![0; styles.len()];
+        for span in 1..styles.len() {
+            let parent = spans[span].parent;
+            let own = parent > 0 && !marks[parent][0].is_empty();
+            outer[span] = if own { parent } else { outer[parent] };
+        }
+        let whole = match styles[0].embedding {
+            Embedding::Override | Embedding::IsolateOverride => Embedding::Override,
+            _ => Embedding::Normal,
+        };
+        let whole = whole.marks(styles[0].rtl);
+        let apart = chars.iter().skip(1).any(|ch| ch.chunk);
+        let isolate = match apart {
+            true => Embedding::Isolate.marks(styles[0].rtl),
+            false => ["", ""],
+        };
+        let mut text = String::new();
+        let mut at = Vec::with_capacity(chars.len());
+        let (mut open, mut path) = (Vec::<usize>::new(), Vec::new());
+        let mut inside = usize::MAX;
+        for ch in chars {
+            if ch.style != inside || ch.chunk {
+                path.clear();
+                let mut span = ch.style;
+                while span > 0 {
+                    if !marks[span][0].is_empty() {
+                        path.push(span);
+                    }
+                    span = outer[span];
+                }
+                path.push(0);
+                path.reverse();
+                let shared = open.iter().zip(&path).take_while(|(a, b)| a == b);
+                let kept = if ch.chunk { 0 } else { shared.count() };
+                self.budget
+                    .spend((open.len() + path.len()) as u64 * MARK_WORK)?;
+                for &span in open[kept..].iter().rev() {
+                    if span == 0 {
+                        text += whole[1];
+                        text += isolate[1];
+                    } else {
+                        text += marks[span][1];
+                    }
+                }
+                for &span in &path[kept..] {
+                    if span == 0 {
+                        text += isolate[0];
+                        text += whole[0];
+                    } else {
+                        text += marks[span][0];
+                    }
+                }
+                std::mem::swap(&mut open, &mut path);
+                inside = ch.style;
+            }
+            at.push(text.len());
+            text.push(ch.c);
+        }
+        let base = match (styles[0].embedding, styles[0].rtl) {
+            (Embedding::Plaintext, _) => None,
+            (_, true) => Some(BidiLevel::rtl()),
+            (_, false) => Some(BidiLevel::ltr()),
+        };
+        self.budget.spend(text.len() as u64 * MARK_WORK)?;
+        let levels = resolved_levels(&BidiInfo::new(&text, base));
+        Ok(at.into_iter().map(|at| levels[at].number()).collect())
+    }
+
     pub(super) fn layout(
         &mut self,
         id: NodeId,
@@ -443,6 +531,7 @@ impl<'a> Renderer<'a> {
             }
             inside = ch.path;
         }
+        let levels = self.levels(&chars, &spans, &styles)?;
         let text: String = chars.iter().map(|ch| ch.c).collect();
         let scripts = script::resolve(&text);
         self.fonts.want(&text, &scripts);
@@ -494,7 +583,7 @@ impl<'a> Renderer<'a> {
                 selected.push((start + offset, face, code));
             }
         }
-        let mut glyphs = Vec::new();
+        let mut letters = Vec::new();
         let mut owner = Vec::new();
         let mut shaped: Vec<ShapedGlyph> = Vec::new();
         let mut i = 0;
@@ -502,11 +591,18 @@ impl<'a> Renderer<'a> {
             let ch = &chars[i];
             let st = &styles[ch.style];
             let (start, face, code) = selected[i];
+            let rtl = levels[i] % 2 == 1;
+            let spacing = if script::is_cursive(code) {
+                0.0
+            } else {
+                st.spacing * zoom
+            };
             let mut j = i + 1;
             while j < chars.len() {
                 let n = &chars[j];
                 let next = &styles[n.style];
                 let same = next.size == st.size && next.spacing == st.spacing;
+                let same = same && levels[j] == levels[i];
                 let apart = n.chunk || (zoom != 1.0 && n.node != ch.node);
                 if !same || apart || (selected[j].1, selected[j].2) != (face, code) {
                     break;
@@ -514,6 +610,9 @@ impl<'a> Renderer<'a> {
                 j += 1;
             }
             let end = selected.get(j).map_or(text.len(), |s| s.0);
+            let joins = |at: usize| chars.get(at).is_some_and(|ch| !ch.chunk);
+            let before = if joins(i) { &text[..start] } else { "" };
+            let after = if joins(j) { &text[end..] } else { "" };
             shaped.clear();
             if face >= EMBEDDED {
                 let rules = u64::from(self.face(face).layout_rules) * RULE_WORK;
@@ -524,9 +623,10 @@ impl<'a> Renderer<'a> {
             shape_with(
                 self.face(face),
                 &text[start..end],
+                [before, after],
                 st.size * zoom,
                 Advances::FreeType,
-                false,
+                rtl,
                 if st.spacing == 0.0 {
                     Ligatures::Common
                 } else {
@@ -538,23 +638,28 @@ impl<'a> Renderer<'a> {
             if face >= EMBEDDED {
                 self.budget.spend(shaped.len() as u64 * PLACE_WORK)?;
             }
+            let from = letters.len();
             for (n, g) in shaped.iter().enumerate() {
                 let next = shaped.get(n + 1).map(|next| next.cluster);
                 let ends = next != Some(g.cluster);
                 let k = selected[i..j]
                     .partition_point(|&(b, _, _)| b <= start + g.cluster as usize)
                     .saturating_sub(1);
-                glyphs.push(Placed {
+                letters.push(Placed {
                     face,
                     glyph: g.id,
                     x: g.dx,
                     y: -g.dy / zoom,
-                    adv: g.adv + if ends { st.spacing * zoom } else { 0.0 },
+                    adv: g.adv + if ends { spacing } else { 0.0 },
                     style: chars[i + k].style,
                     hidden: false,
                     turn: None,
                 });
                 owner.push(i + k);
+            }
+            if rtl {
+                letters[from..].reverse();
+                owner[from..].reverse();
             }
             i = j;
         }
@@ -565,137 +670,170 @@ impl<'a> Renderer<'a> {
             .filter(|&l| l > 0.0);
         let stretches = self.attr(id, "lengthAdjust") == Some("spacingAndGlyphs");
         let spread = length.is_some() && !stretches;
-        let mut letter = vec![0; chars.len()];
+        let mut starts = vec![false; chars.len()];
         for &at in &owner {
-            letter[at] = 1;
+            starts[at] = true;
         }
-        for at in 1..chars.len() {
-            let other = chars[at].node != chars[at - 1].node;
-            letter[at] = letter[at - 1] + letter[at].max(usize::from(other));
-        }
-        let mut chunks = Vec::new();
-        let mut gaps = Vec::with_capacity(glyphs.len());
-        let mut parts = Vec::new();
-        let (mut from, mut width, mut pen_y, mut moved) = (0.0f32, 0.0f32, 0.0f32, 0);
-        let (mut line, mut placed) = (Line::default(), 0);
-        for n in 0..glyphs.len() {
-            for at in moved..=owner[n] {
-                let ch = &chars[at];
-                let split = spread || ch.path.is_some();
-                if at > 0 && !split && !ch.starts_part(&chars[at - 1]) {
-                    continue;
-                }
-                let whole = on_grid(width, f32::ceil);
-                if n > 0 {
-                    glyphs[n - 1].adv += whole - width;
-                }
-                let dx = ch.dx.unwrap_or(0.0) * zoom;
-                from = ch.x.map_or(from + whole, |x| x * zoom) + dx;
-                line.add(whole);
-                if ch.x.is_some() {
-                    line.shift = 0.0;
-                    placed = letter[at];
-                }
-                line.shift += dx;
-                pen_y = ch.y.unwrap_or(pen_y) + ch.dy.unwrap_or(0.0);
-                let after = at > 0 && ch.path.is_none() && chars[at - 1].path.is_some();
-                if ch.chunk || after {
-                    chunks.push(Chunk {
-                        from: n,
-                        start: from,
-                        gaps: letter[at].saturating_sub(placed),
-                        anchor: styles[ch.style].anchor,
-                    });
-                }
+        let mut parts: Vec<Part> = Vec::new();
+        let mut spots = Vec::with_capacity(chars.len());
+        let mut split = false;
+        for (at, ch) in chars.iter().enumerate() {
+            split |= spread || ch.path.is_some() || ch.moves();
+            let other = |last: &Ch| last.node != ch.node || levels[at] != levels[at - 1];
+            let apart = at == 0 || other(&chars[at - 1]);
+            if apart || (starts[at] && split) {
                 parts.push(Part {
-                    from: n,
                     at,
-                    y: pen_y + rises[ch.style].line,
-                    ascent: rises[ch.style].ascent,
+                    level: levels[at],
+                    glyphs: 0..0,
+                    css: 0.0,
+                    width: 0.0,
+                    x: 0.0,
+                    y: 0.0,
+                    line: 0.0,
+                    turn: None,
+                    hidden: false,
                 });
-                width = 0.0;
             }
-            moved = moved.max(owner[n] + 1);
-            gaps.push(letter[owner[n]].saturating_sub(placed));
-            let g = &mut glyphs[n];
-            g.x += from + width;
-            g.y += pen_y + rises[g.style].letters;
-            width += g.adv;
+            split &= !(apart || starts[at]);
+            spots.push(Spot {
+                part: parts.len() - 1,
+                x: 0.0,
+                y: 0.0,
+                stretched: 0.0,
+                chunk: ch.chunk,
+            });
         }
-        if let Some(last) = glyphs.last_mut() {
+        let order = visual_order(&parts.iter().map(|part| part.level).collect::<Vec<_>>());
+        let mut glyphs: Vec<Placed> = Vec::with_capacity(letters.len());
+        let mut css = 0.0;
+        for &n in &order {
+            let next = parts.get(n + 1).map_or(chars.len(), |next| next.at);
+            let part = &mut parts[n];
+            let own = |at: usize| owner.partition_point(|&k| k < at);
+            let own = &letters[own(part.at)..own(next)];
+            let from = glyphs.len();
+            if part.level % 2 == 1 {
+                glyphs.extend(own.iter().rev());
+            } else {
+                glyphs.extend(own);
+            }
+            let mut width = 0.0;
+            for g in &mut glyphs[from..] {
+                g.x += width;
+                width += g.adv;
+            }
             let whole = on_grid(width, f32::ceil);
-            last.adv += whole - width;
-            line.add(whole);
+            if let Some(last) = glyphs[from..].last_mut() {
+                last.adv += whole - width;
+            }
+            (part.css, part.width) = (css, whole);
+            part.glyphs = from..glyphs.len();
+            css += whole;
         }
-        let (mut stretch, mut gap) = (1.0, 0.0);
+        let (mut shift, mut pen) = (0.0, 0.0);
+        for (spot, ch) in spots.iter_mut().zip(&chars) {
+            if ch.x.is_some() {
+                shift = 0.0;
+            }
+            shift += ch.dx.unwrap_or(0.0);
+            pen = ch.y.unwrap_or(pen) + ch.dy.unwrap_or(0.0);
+            spot.x = parts[spot.part].css + shift * zoom;
+            spot.y = pen;
+        }
+        let mut stretch = 1.0;
         if let Some(length) = length.filter(|_| !glyphs.is_empty()) {
+            let (min, max) = reach(&spots, 0, &parts);
             if stretches {
-                let (min, max) = extent(&glyphs);
                 if max > min {
                     stretch = length / (max - min);
-                    if chunks.len() > 1 || !paths.is_empty() {
+                    let chunks = chars.iter().filter(|ch| ch.chunk);
+                    if chunks.count() > 1 || !paths.is_empty() {
                         self.missing.insert("lengthAdjust");
                     }
+                    for spot in &mut spots {
+                        let x = min + (spot.x - min) * stretch;
+                        spot.stretched = x - spot.x;
+                        spot.x = x;
+                    }
+                    for part in &mut parts {
+                        part.width *= stretch;
+                    }
                 }
-                for g in &mut glyphs {
-                    g.x = min + (g.x - min) * stretch;
-                    g.adv *= stretch;
-                }
-            } else if let Some(&n) = letter.last().filter(|&&n| n > 1) {
-                gap = (length - line.width()) / (n - 1) as f32;
-                for (g, own) in glyphs.iter_mut().zip(gaps) {
-                    g.x += own as f32 * gap;
+            } else if parts.len() > 1 {
+                let gap = (length - (max - min)) / (parts.len() - 1) as f32;
+                let mut shift = 0.0;
+                for &n in &order {
+                    let next = parts.get(n + 1).map_or(chars.len(), |next| next.at);
+                    for (k, spot) in spots[parts[n].at..next].iter_mut().enumerate() {
+                        spot.x += shift;
+                        spot.stretched = shift;
+                        if k == 0 {
+                            shift += gap;
+                        }
+                    }
                 }
             }
         }
-        let long = |n: usize| {
-            let at = owner[n];
-            (n == 0 || owner[n - 1] != at) && letter.get(at + 1) == Some(&letter[at])
-        };
-        for (n, chunk) in chunks.iter().enumerate() {
-            let to = chunks.get(n + 1).map_or(glyphs.len(), |next| next.from);
-            let part = &mut glyphs[chunk.from..to];
-            if part.is_empty() {
-                continue;
+        let (mut shift, mut carried) = (0.0, false);
+        for (at, (spot, ch)) in spots.iter_mut().zip(&chars).enumerate() {
+            let part = &parts[spot.part];
+            if let Some(x) = ch.x {
+                shift = x * zoom - part.css - spot.stretched;
             }
-            let inner = part.iter().zip(chunk.from..).filter(|&(_, n)| long(n));
-            let (min, max) = inner.fold(extent(part), |(min, max), (g, _)| {
-                (min.min(g.x + gap), max.max(g.x + gap))
-            });
-            let k = match chunk.anchor {
-                Anchor::Start => 0.0,
-                Anchor::Middle => 0.5,
-                Anchor::End => 1.0,
+            spot.x += shift;
+            let chunk = spot.chunk || carried;
+            spot.chunk = chunk && part.at == at;
+            carried = chunk && !spot.chunk;
+        }
+        let mut from = 0;
+        while from < chars.len() {
+            let path = chars[from].path;
+            let own = chars[from + 1..].iter().zip(&spots[from + 1..]);
+            let own =
+                own.take_while(|(ch, spot)| !spot.chunk && (path.is_none() || ch.path == path));
+            let to = from + 1 + own.count();
+            let own = &mut spots[from..to];
+            let (min, max) = reach(own, from, &parts);
+            let st = &styles[chars[from].style];
+            let origin = match (st.anchor, st.rtl) {
+                (Anchor::Start, false) | (Anchor::End, true) => min,
+                (Anchor::Start, true) | (Anchor::End, false) => max,
+                (Anchor::Middle, _) => (min + max) / 2.0,
             };
-            let start = chunk.start + chunk.gaps as f32 * gap;
-            let origin = start - (max - min) * k;
-            for g in part {
-                g.x += origin - min;
+            let shift = own[0].x - origin;
+            for spot in own {
+                spot.x += shift;
             }
+            from = to;
         }
-        self.follow(&mut glyphs, &parts, &chars, (&paths, &styles), zoom)?;
+        for part in &mut parts {
+            let (spot, rise) = (&spots[part.at], rises[chars[part.at].style]);
+            (part.x, part.y) = (spot.x, spot.y + rise.letters);
+            part.line = spot.y + rise.line;
+        }
+        self.follow(&mut parts, &spots, &chars, (&paths, &styles, &rises), zoom)?;
         let mut pieces = Vec::with_capacity(parts.len());
-        for (n, box_part) in parts.iter().enumerate() {
-            let to = parts.get(n + 1).map_or(glyphs.len(), |next| next.from);
-            let part = &mut glyphs[box_part.from..to];
-            let first = part.first().filter(|g| g.turn.is_none());
-            let cut = |v: f32| on_grid(v, f32::trunc) - v;
-            let (left, up) = first.map_or((0.0, 0.0), |g| {
-                (cut(g.x), cut(g.y * zoom - box_part.ascent) / zoom)
-            });
-            for g in part.iter_mut() {
-                g.x = (g.x + left) / zoom;
-                g.y += up;
-                g.adv /= zoom;
+        for part in order.iter().map(|&n| &parts[n]) {
+            let span = chars[part.at].style;
+            let (mut x, mut y) = (part.x, part.y);
+            if part.turn.is_none() {
+                x += (on_grid(x, f32::trunc) - x) * stretch;
+                let top = y * zoom - rises[span].ascent;
+                y += (on_grid(top, f32::trunc) - top) / zoom;
             }
-            let mut from = box_part.from;
-            for piece in part.chunk_by(|a, b| a.style == b.style) {
-                let to = from + piece.len();
+            for g in &mut glyphs[part.glyphs.clone()] {
+                g.x = (x + g.x * stretch) / zoom;
+                g.y += y;
+                g.adv *= stretch / zoom;
+                g.turn = part.turn;
+                g.hidden = part.hidden;
+            }
+            if !part.glyphs.is_empty() {
                 pieces.push(Piece {
-                    span: piece[0].style,
-                    glyphs: from..to,
+                    span,
+                    glyphs: part.glyphs.clone(),
                 });
-                from = to;
             }
         }
         Ok(Laid {
@@ -741,28 +879,19 @@ impl<'a> Renderer<'a> {
 
     fn follow(
         &mut self,
-        glyphs: &mut [Placed],
-        parts: &[Part],
+        parts: &mut [Part],
+        spots: &[Spot],
         chars: &[Ch],
-        (paths, styles): (&[(NodeId, usize)], &[Style]),
+        (paths, styles, rises): (&[(NodeId, usize)], &[Style], &[Rise]),
         zoom: f32,
     ) -> Done {
         if paths.is_empty() {
             return Ok(());
         }
-        let wide = |part: &[Placed]| part.iter().map(|g| g.adv).sum::<f32>();
-        let last = parts.iter().rfind(|part| part.from < glyphs.len());
-        let last = last.map_or((0.0, 0.0), |part| {
-            let own = &glyphs[part.from..];
-            (own[0].x + wide(own), part.y)
-        });
+        let last = parts.last();
+        let last = last.map_or((0.0, 0.0), |part| (part.x + part.width, part.line));
         let (mut inside, mut track, mut moved) = (None, None, None);
-        for (n, part) in parts.iter().enumerate() {
-            let to = parts.get(n + 1).map_or(glyphs.len(), |next| next.from);
-            let own = &mut glyphs[part.from..to];
-            let Some(x) = own.first().map(|g| g.x) else {
-                continue;
-            };
+        for part in parts {
             let ch = &chars[part.at];
             if let Some(path) = ch.path {
                 if inside != ch.path {
@@ -770,40 +899,36 @@ impl<'a> Renderer<'a> {
                     drop(track.take());
                     track = self.track(id, styles[style].size)?;
                 }
-                let half = wide(own) / 2.0;
+                let half = part.width / 2.0;
                 let place = track.as_ref().map(|(track, start): &(Track, f32)| {
-                    let middle = (x + half) / zoom + start;
+                    let middle = (part.x + half) / zoom + start;
                     track.at(middle)
                 });
-                for g in own {
-                    g.hidden = place.flatten().is_none();
-                    let Some(place) = place else {
-                        continue;
-                    };
+                part.hidden = place.flatten().is_none();
+                if let Some(place) = place {
                     let (point, angle) = place.unwrap_or_default();
                     if angle == 0.0 {
-                        g.x += point.x * zoom - half - x;
-                        g.y += point.y;
+                        part.x = point.x * zoom - half;
+                        part.y += point.y;
                     } else {
                         let turn = Transform::from_translate(point.x, point.y);
-                        g.turn = Some(turn.pre_concat(Transform::from_rotate(angle)));
-                        let (left, top) = (point.x * zoom, point.y * zoom - part.ascent);
-                        g.x += on_grid(left, f32::trunc) - left - x - half;
-                        g.y += (on_grid(top, f32::trunc) - top) / zoom;
+                        part.turn = Some(turn.pre_concat(Transform::from_rotate(angle)));
+                        let ascent = rises[ch.style].ascent;
+                        let (left, top) = (point.x * zoom, point.y * zoom - ascent);
+                        part.x = on_grid(left, f32::trunc) - left - half;
+                        part.y += (on_grid(top, f32::trunc) - top) / zoom;
                     }
                 }
             } else {
                 if inside.is_some() {
                     let end = track.as_ref().map(|(track, _)| track.end());
                     let (end, y) = end.map_or(last, |end| (end.x * zoom, end.y));
-                    moved = Some((end - x, y - part.y));
+                    moved = Some((end - part.x, y - part.line));
                 }
-                moved = moved.filter(|_| !ch.chunk);
+                moved = moved.filter(|_| !spots[part.at].chunk);
                 if let Some((x, y)) = moved {
-                    for g in own {
-                        g.x += x;
-                        g.y += y;
-                    }
+                    part.x += x;
+                    part.y += y;
                 }
             }
             inside = ch.path;
@@ -1312,11 +1437,21 @@ impl<'a> Renderer<'a> {
 }
 
 fn extent(glyphs: &[Placed]) -> (f32, f32) {
-    glyphs
-        .iter()
-        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), g| {
-            (lo.min(g.x), hi.max(g.x + g.adv))
-        })
+    ends(glyphs.iter().map(|g| (g.x, g.adv)))
+}
+
+fn reach(spots: &[Spot], from: usize, parts: &[Part]) -> (f32, f32) {
+    ends(spots.iter().zip(from..).map(|(spot, at)| {
+        let part = &parts[spot.part];
+        (spot.x, if part.at == at { part.width } else { 0.0 })
+    }))
+}
+
+fn ends(boxes: impl Iterator<Item = (f32, f32)>) -> (f32, f32) {
+    boxes.fold(
+        (f32::INFINITY, f32::NEG_INFINITY),
+        |(lo, hi), (x, width)| (lo.min(x), hi.max(x + width)),
+    )
 }
 
 #[cfg(test)]

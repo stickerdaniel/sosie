@@ -141,6 +141,21 @@ pub fn resolve(text: &str) -> Vec<u16> {
 }
 
 #[allow(deprecated)]
+pub fn is_cursive(code: u16) -> bool {
+    [
+        Script::Arabic,
+        Script::HanifiRohingya,
+        Script::Mandaic,
+        Script::Mongolian,
+        Script::Nko,
+        Script::PhagsPa,
+        Script::Syriac,
+    ]
+    .iter()
+    .any(|script| script.to_icu4c_value() == code)
+}
+
+#[allow(deprecated)]
 pub fn hb_script(code: u16) -> Option<harfrust::Script> {
     use icu_properties::PropertyNamesShort;
     if code == 0 {

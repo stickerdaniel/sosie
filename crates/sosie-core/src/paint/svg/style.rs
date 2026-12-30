@@ -407,6 +407,7 @@ pub(super) struct Decl {
     pub value: String,
     pub missing: bool,
     pub open: bool,
+    pub important: bool,
 }
 
 impl Decl {
@@ -416,6 +417,7 @@ impl Decl {
             value,
             missing: false,
             open: false,
+            important: false,
         }
     }
 }
@@ -473,14 +475,22 @@ pub(super) enum Origin {
     Sheet,
 }
 
+pub(super) fn importance(value: &str) -> (&str, bool) {
+    let value = value.trim();
+    let mark = |(_, word): &(&str, &str)| word.trim().eq_ignore_ascii_case("important");
+    match value.rsplit_once('!').filter(mark) {
+        Some((value, _)) => (value.trim(), true),
+        None => (value, false),
+    }
+}
+
 pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
     let start = out.len();
     for d in css.split(';') {
         let Some((prop, value)) = d.split_once(':') else {
             continue;
         };
-        let value = value.trim();
-        let value = value.strip_suffix("!important").unwrap_or(value).trim();
+        let (value, important) = importance(value);
         let prop = prop.trim().to_ascii_lowercase();
         let (prop, value) = match prop.as_str() {
             "background" => background(value),
@@ -501,15 +511,18 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
         };
         if support != Support::Invalid && !longhands(k).is_empty() {
             let later = out.split_off(start).into_iter();
-            out.extend(later.filter(|d| !longhands(k).contains(&d.prop)));
+            let stays = |d: &Decl| d.important && !important || !longhands(k).contains(&d.prop);
+            out.extend(later.filter(stays));
         }
         let decl = Decl {
             missing: support == Support::Missing,
             open,
+            important,
             ..Decl::new(k, value.to_string())
         };
         match out[start..].iter_mut().find(|d| d.prop == k) {
             _ if support == Support::Invalid => {}
+            Some(slot) if slot.important && !important => {}
             Some(slot) if decl.missing => slot.missing = true,
             Some(slot) => *slot = decl,
             None => out.push(decl),
@@ -519,13 +532,15 @@ pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
 
 pub(super) fn font_parts(font: usize, out: &mut Vec<Decl>) -> Range<usize> {
     let start = out.len();
+    let important = out[font].important;
     let value = std::mem::take(&mut out[font].value);
     if let Some(Font::Parts(parts)) = font::read(&value) {
-        out.extend(
-            parts.into_iter().filter_map(|(name, value)| {
-                property(name).map(|k| Decl::new(k, value.to_string()))
-            }),
-        );
+        out.extend(parts.into_iter().filter_map(|(name, value)| {
+            property(name).map(|k| Decl {
+                important,
+                ..Decl::new(k, value.to_string())
+            })
+        }));
     } else {
         out[font].value = value;
     }
@@ -575,7 +590,7 @@ const MAX_RULE_DEPTH: usize = 4;
 pub(super) struct Sheet {
     pub rules: Vec<Rule>,
     pub decls: Vec<Decl>,
-    pub vars: Vec<(String, String)>,
+    pub vars: Vec<(String, String, bool)>,
     pub faces: HashSet<String>,
     pub fonts: Vec<(String, String)>,
     pub keyframes: moment::Rules,
@@ -637,8 +652,9 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, out: &mut Sheet
             let (start, first) = (out.decls.len(), out.vars.len());
             declarations(body, Origin::Sheet, &mut out.decls);
             let own = vars::declared(body);
-            out.vars
-                .extend(own.map(|(name, value)| (name.to_string(), value.to_string())));
+            out.vars.extend(
+                own.map(|(name, value, first)| (name.to_string(), value.to_string(), first)),
+            );
             for mut selector in prelude.split(',').filter_map(Selector::read) {
                 selector.unread = unread.or(selector.unread);
                 out.rules.push(Rule {

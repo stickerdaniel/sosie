@@ -615,6 +615,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `font` in a rule or a `style` sets `font-style`, `font-weight`, `font-size` and `font-family` and resets the other font properties, and a later one of them wins.
   `the_short_form_font_has_the_parts_of_chromium` checks 26 valid values and 22 without an effect.
   A system font such as `caption` adds `svg[font]`.
+  A declaration with `!important` wins over every other rule, over a `style` attribute without it and over an animation, also for a custom property, and it has no effect in a keyframe, as `important_declarations_win_as_in_chromium` checks for 32 shapes of `important.svg` in `tests/fixtures/svg`.
   `bolder` is 400 under 350, 700 under 550 and 900 under 900, and `lighter` is 100 from 100 on, 400 from 550 on and 700 from 750 on, as `bolder_and_lighter_step_to_the_weights_of_chromium` checks.
   `var()` in a rule, a `style`, a presentation attribute or a keyframe has the value of the custom property at that element, else its fallback.
   A custom property in a cycle has no value, and a declaration with a `var()` without a value leaves the inherited or the initial value.

@@ -1,3 +1,4 @@
+use super::style;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -80,12 +81,11 @@ pub(super) fn valid(value: &str) -> bool {
     })
 }
 
-pub(super) fn declared(css: &str) -> impl Iterator<Item = (&str, &str)> {
+pub(super) fn declared(css: &str) -> impl Iterator<Item = (&str, &str, bool)> + Clone {
     let pairs = css.split(';').filter_map(|d| d.split_once(':'));
     pairs.filter_map(|(name, value)| {
-        let (name, value) = (name.trim(), value.trim());
-        let value = value.strip_suffix("!important").unwrap_or(value).trim();
-        is_name(name).then_some((name, value))
+        let (name, (value, important)) = (name.trim(), style::importance(value));
+        is_name(name).then_some((name, value, important))
     })
 }
 

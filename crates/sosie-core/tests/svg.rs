@@ -257,6 +257,11 @@ fn letters_of_a_text_are_in_the_order_of_chromium() {
 }
 
 #[test]
+fn right_to_left_text_is_that_of_chromium() {
+    every_channel_is_within(4, "right-to-left");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }

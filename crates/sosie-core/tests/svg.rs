@@ -277,6 +277,11 @@ fn an_inner_svg_is_cut_only_where_chromium_cuts_it() {
 }
 
 #[test]
+fn boxes_of_svg_texts_are_those_of_chromium() {
+    every_channel_is_within(5, "text-boxes");
+}
+
+#[test]
 fn groups_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(4, "groups");
 }

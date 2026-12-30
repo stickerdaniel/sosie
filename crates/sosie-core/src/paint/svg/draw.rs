@@ -730,7 +730,7 @@ impl<'a> Renderer<'a> {
         }
         let bbox = if clip_ref.is_some() || mask_ref.is_some() || filter_ref.is_some() {
             match letters {
-                Some(letters) => letters.bbox(),
+                Some(letters) => self.frame(letters.laid)?,
                 None => self.bbox(id, style)?,
             }
         } else {
@@ -1211,7 +1211,7 @@ impl<'a> Renderer<'a> {
             },
             "text" => {
                 let laid = self.layout(id, style, self.zoom(style))?;
-                laid.bbox.map(Bounds::from)
+                self.frame(&laid)?.map(Bounds::from)
             }
             "rect" | "image" | "foreignObject" => (|| {
                 let size = (

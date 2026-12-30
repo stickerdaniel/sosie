@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" font-family="sans-serif" fill="#0969da">
+  <clipPath id="w" clipPathUnits="objectBoundingBox"><path d="M0 0h1v1H0z"/></clipPath>
+  <clipPath id="h" clipPathUnits="objectBoundingBox"><path d="M0 0h1v.3H0zM0 .5h.5V1H0z"/></clipPath>
+  <mask id="m" maskContentUnits="objectBoundingBox"><path d="M0 0h.5v1H0z" fill="#fff"/><path d="M.5 0H1v.5H.5z" fill="#999"/></mask>
+  <linearGradient id="g"><stop offset=".25" stop-color="#cf222e"/><stop offset=".25" stop-color="#0969da"/><stop offset=".75" stop-color="#0969da"/><stop offset=".75" stop-color="#1a7f37"/></linearGradient>
+  <linearGradient id="s"><stop stop-color="#cf222e"/><stop offset="1" stop-color="#1a7f37"/></linearGradient>
+  <path id="p" d="M14 32L64 14" fill="none"/>
+  <g transform="translate(0 0)"><text x="14" y="27" font-size="18" stroke="#0969da" stroke-width="70" clip-path="url(#w)">Hf</text></g>
+  <g transform="translate(80 0)"><text x="14" y="27" font-size="18" font-style="italic" stroke="#0969da" stroke-width="70" clip-path="url(#w)">jaf</text></g>
+  <g transform="translate(160 0)"><text x="14" y="27" font-size="20" font-weight="700" stroke="#0969da" stroke-width="70" clip-path="url(#w)">ef</text></g>
+  <g transform="translate(240 0)"><text x="14" y="27" font-size="17" font-family="monospace" font-style="italic" stroke="#0969da" stroke-width="70" clip-path="url(#w)">W_</text></g>
+  <g transform="translate(0 40)"><text x="14" y="27" font-size="16" stroke="#0969da" stroke-width="70" clip-path="url(#w)">你好</text></g>
+  <g transform="translate(80 40)"><text x="14" y="27" font-size="16" stroke="#0969da" stroke-width="70" clip-path="url(#w)">a<tspan stroke="none">😀</tspan></text></g>
+  <g transform="translate(160 40)"><text x="14" y="27" font-size="12" stroke="#0969da" stroke-width="70" clip-path="url(#w)"><tspan font-size="22" font-style="italic">j</tspan>of</text></g>
+  <g transform="translate(240 40)"><text x="14" y="27" font-size="16" textLength="46" lengthAdjust="spacingAndGlyphs" font-style="italic" stroke="#0969da" stroke-width="70" clip-path="url(#w)">jaf</text></g>
+  <g transform="translate(0 80)"><g transform="scale(1.6)"><text x="9" y="16" font-size="11" stroke="#0969da" stroke-width="70" clip-path="url(#w)">fix</text></g></g>
+  <g transform="translate(80 80)"><text font-size="26" fill="url(#s)"><textPath href="#p">jaf</textPath></text></g>
+  <g transform="translate(160 80)"><text x="14" y="20" font-size="16" dominant-baseline="central" stroke="#0969da" stroke-width="70" clip-path="url(#w)">Star</text></g>
+  <g transform="translate(240 80)"><text x="14" y="27" font-size="16" stroke="#0969da" stroke-width="70" clip-path="url(#w)">a<tspan dy="-6">f</tspan></text></g>
+  <g transform="translate(0 120)"><text x="10" y="29" font-size="26" font-style="italic" fill="url(#g)">Wolf</text></g>
+  <g transform="translate(80 120)"><text x="14" y="30" font-size="30" font-weight="700" fill="url(#g)">ef</text></g>
+  <g transform="translate(160 120)"><text x="12" y="29" font-size="24" fill="#24292f"><tspan mask="url(#m)">Star</tspan></text></g>
+  <g transform="translate(240 120)"><text x="16" y="29" font-size="24" font-style="italic" fill="#24292f" clip-path="url(#h)">fjf</text></g>
+  <g transform="translate(0 160)"><text x="14" y="27" font-size="11" stroke="#0969da" stroke-width="70" clip-path="url(#w)">Star</text></g>
+  <g transform="translate(80 160)"><text x="14" y="27" font-size="13" stroke="#0969da" stroke-width="70" clip-path="url(#w)">Star</text></g>
+  <g transform="translate(160 160)"><text x="14" y="27" font-size="16.5" stroke="#0969da" stroke-width="70" clip-path="url(#w)">Star</text></g>
+  <g transform="translate(240 160)"><text x="14" y="27" font-size="23" stroke="#0969da" stroke-width="70" clip-path="url(#w)">Star</text></g>
+</svg>

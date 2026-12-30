@@ -16,6 +16,7 @@ use crate::shape::{shape_with, Ligatures, ShapedGlyph};
 use crate::text::Advances;
 use crate::Rgba;
 use crate::{linebreak, script};
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use tiny_skia::{FillRule, Path, Rect, Stroke, Transform};
@@ -112,15 +113,9 @@ struct Span {
 
 #[derive(Clone, Copy)]
 pub(super) struct Letters<'l> {
-    laid: &'l Laid,
+    pub laid: &'l Laid,
     groups: &'l [Vec<&'l Placed>],
     span: usize,
-}
-
-impl Letters<'_> {
-    pub fn bbox(&self) -> Option<Rect> {
-        self.laid.bbox
-    }
 }
 
 pub(super) struct Laid {
@@ -129,7 +124,8 @@ pub(super) struct Laid {
     spans: Vec<Span>,
     stretch: f32,
     zoom: f32,
-    pub bbox: Option<Rect>,
+    heights: Vec<(f32, f32)>,
+    frame: OnceCell<Option<Rect>>,
 }
 
 impl Laid {
@@ -189,6 +185,7 @@ struct Rise {
     letters: f32,
     line: f32,
     ascent: f32,
+    descent: f32,
 }
 
 #[derive(Default)]
@@ -384,6 +381,7 @@ impl<'a> Renderer<'a> {
             letters: rise / zoom,
             line: (rise - flow) / zoom,
             ascent,
+            descent,
         }
     }
 
@@ -663,32 +661,14 @@ impl<'a> Renderer<'a> {
                 g.adv /= zoom;
             }
         }
-        let bbox = glyphs.iter().fold(None, |acc: Option<Rect>, g| {
-            let f = self.face(g.face);
-            let size = styles[g.style].size;
-            let (a, d) = (f.ascent * size / f.upem, f.descent * size / f.upem);
-            let r = Rect::from_ltrb(g.x, g.y - a, g.x + g.adv.max(0.0), g.y + d);
-            let r = match g.turn {
-                Some(turn) => r.and_then(|r| r.transform(turn)),
-                None => r,
-            };
-            match (acc, r) {
-                (Some(a), Some(r)) => Rect::from_ltrb(
-                    a.left().min(r.left()),
-                    a.top().min(r.top()),
-                    a.right().max(r.right()),
-                    a.bottom().max(r.bottom()),
-                ),
-                (a, r) => a.or(r),
-            }
-        });
         Ok(Laid {
             glyphs,
             styles,
             spans,
             stretch,
             zoom,
-            bbox,
+            heights: rises.iter().map(|r| (r.ascent, r.descent)).collect(),
+            frame: OnceCell::new(),
         })
     }
 
@@ -950,6 +930,74 @@ impl<'a> Renderer<'a> {
         Ok(path.and_then(|p| p.transform(at)).map(Figure::from))
     }
 
+    pub(super) fn frame(&mut self, laid: &Laid) -> Result<Option<Rect>, ImageError> {
+        if let Some(known) = laid.frame.get() {
+            return Ok(*known);
+        }
+        let mut all: Option<Rect> = None;
+        for g in &laid.glyphs {
+            let (ascent, descent) = laid.heights[g.style];
+            let mut sides = [0.0, -ascent, g.adv.max(0.0) * laid.zoom, descent];
+            if let Some(ink) = self.ink(laid, g)? {
+                let [left, top, right, bottom] = ink;
+                sides = [
+                    sides[0].min(left * laid.stretch),
+                    sides[1].min(top),
+                    sides[2].max(right * laid.stretch),
+                    sides[3].max(bottom),
+                ];
+            }
+            let [left, top, right, bottom] = sides.map(|v| v / laid.zoom);
+            let r = Rect::from_ltrb(g.x + left, g.y + top, g.x + right, g.y + bottom);
+            let r = match g.turn {
+                Some(turn) => r.and_then(|r| r.transform(turn)),
+                None => r,
+            };
+            all = match (all, r) {
+                (Some(a), Some(r)) => Rect::from_ltrb(
+                    a.left().min(r.left()),
+                    a.top().min(r.top()),
+                    a.right().max(r.right()),
+                    a.bottom().max(r.bottom()),
+                ),
+                (a, r) => a.or(r),
+            };
+        }
+        Ok(*laid.frame.get_or_init(|| all))
+    }
+
+    fn ink(&mut self, laid: &Laid, g: &Placed) -> Result<Option<[f32; 4]>, ImageError> {
+        let face = self.face(g.face);
+        if face.is_emoji() {
+            return Ok(Some([0.0, 0.0, (g.adv * laid.zoom).ceil(), 0.0]));
+        }
+        let style = &laid.styles[g.style];
+        let size = effective_size(style.size * laid.zoom);
+        let Some(path) = self.drawn(face, g.glyph, CANONICAL)? else {
+            return Ok(None);
+        };
+        let own = (!face.is_embedded()).then(|| Synthetic::of(g.face));
+        let bold = own.map_or(style.weight >= 600, |own| own.is_bold());
+        let slant = own.map_or(0.0, |own| own.slant());
+        let extra = if bold { fake_bold(size) / 2.0 } else { 0.0 };
+        let share = size / CANONICAL;
+        let mut ends = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for p in path.points() {
+            let at = [(p.x - slant * p.y) * share, p.y * share];
+            for k in 0..2 {
+                ends[k] = ends[k].min(at[k] - extra);
+                ends[k + 2] = ends[k + 2].max(at[k] + extra);
+            }
+        }
+        let [left, top, right, bottom] = ends.map(|v| (v * 64.0).round() / 64.0);
+        Ok(Some([
+            left.floor(),
+            top.floor(),
+            right.ceil(),
+            bottom.ceil(),
+        ]))
+    }
+
     fn drawn(
         &mut self,
         face: &Face,
@@ -1127,9 +1175,6 @@ impl<'a> Renderer<'a> {
     ) -> Done {
         let Letters { laid, groups, span } = letters;
         let (st, glyphs) = (&laid.styles[span], &groups[span]);
-        let Some(bbox) = laid.bbox else {
-            return Ok(());
-        };
         let (pictures, letters) = self.split(glyphs.iter().copied());
         let fill = (&st.fill, st.fill_opacity, None);
         let stroke = (&st.stroke, st.stroke_opacity, Some(st));
@@ -1144,6 +1189,13 @@ impl<'a> Renderer<'a> {
                 continue;
             }
             self.charge_paint(paint)?;
+            let bbox = match paint {
+                Paint::Server(..) => self.frame(laid)?,
+                _ => Rect::from_xywh(0.0, 0.0, 1.0, 1.0),
+            };
+            let Some(bbox) = bbox else {
+                continue;
+            };
             let tint = self.tint(paint, st.color);
             let alpha = u32::from(premul(tint, opacity)[3]);
             for g in pictures.iter().filter(|_| alpha > 0) {

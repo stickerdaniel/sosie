@@ -802,6 +802,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The box of a shape for a gradient, a `pattern`, a clip, a mask and a filter is around its curves, without their control points, as in Skia's `computeTightBounds`.
   `the_box_of_a_curve_is_that_of_chromium` compares `boxes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 200 pixels is more than 8 levels away.
   The box of a gradient or `pattern` on text is the box of the whole `text`, also in a `tspan`.
+  That box is around each letter from its start to its advance, with the ascent and the descent of its first font, and around its ink, as in Blink's `FragmentItem::ObjectBoundingBox`.
+  The ascent and the descent round to whole px of the font scale, and the ink rounds out to whole px after its outline rounds to 1/64 px.
+  `boxes_of_svg_texts_are_those_of_chromium` compares `text-boxes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 5 levels.
   An `opacity`, a `clip-path`, a `mask` or a `filter` on a `tspan`, an `a` or a `textPath` changes its letters and the parts in it, as with Blink's `LayoutSVGInline`.
   The box for their units is the box of the whole `text`, as in Blink's `SVGResources::ReferenceBoxForEffects`.
   `effects_on_a_part_of_a_text_are_those_of_chromium` compares `text-parts.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.

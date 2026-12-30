@@ -559,7 +559,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The adapter reads no `dir` attribute, so a right-to-left body keeps its list markers, indents and quote borders on the left.
   A block whose resolved direction is right to left adds `rtl-unsupported`.
   The direction follows HTML: `dir="rtl"` and `dir="ltr"` set it, `dir="auto"` takes the first character of bidi class L, R or AL outside descendants with their own `dir` and is left to right without one, and an element without `dir` takes its parent's direction.
-- Images: an `img` with decoded bytes is an inline box at its natural size, sized by its `width` and `height` attributes and by GitHub's `max-width: 100%` and `max-height` style, capped at its container, with its bottom on the baseline.
+- Images: an `img` with decoded bytes is an inline box at its natural size, sized by its `width` and `height`, as attributes or in `px`, `%` or `em` of its `style`, and by GitHub's `max-width: 100%` and `max-height` style, capped at its container, with its bottom on the baseline.
   In a table cell its container is the column: the image adds its own width to the greatest width of the column and nothing to the least width.
   `tests/fixtures/github/cell-images.json` holds 12 tables with images on github.com, which `images_in_cells_are_as_large_as_on_github` checks.
   sosie reads both attributes as Chromium does: white space, digits with an optional fraction, then `%` for a percentage.
@@ -1270,7 +1270,7 @@ Each `git` starts in that root, without the `GIT_` variables of the caller.
 An image on the disk that a rule refuses gives the warning `local-image` with the reason, and the request goes to GitHub as for any other image.
 Without `git`, only `--local-image` reads from the disk.
 
-The page of a file differs from the answer in six ways, and `from_markdown` applies them:
+The page of a file differs from the answer in seven ways, and `from_markdown` applies them:
 
 - **Alert:** a `blockquote` outside every other element whose first paragraph starts with a line that holds only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`, in any case, becomes a `div.markdown-alert` with its title and icon.
   One with nothing after the marker stays a quote.
@@ -1280,7 +1280,12 @@ The page of a file differs from the answer in six ways, and `from_markdown` appl
   Where the text has a space between `</picture>` and `</a>`, the link gets it back, because GitHub underlines it.
   This needs as many `</picture>` in the text as in the answer; otherwise the space stays outside the link.
 - **Round corners:** an image outside a `picture` whose address is on a host under `githubusercontent.com` or starts with `https://github.com/user-attachments/assets/`, with a `width` and a `height` of digits only, gets their ratio, a muted background and corners of 6 px.
-- **Clean picture:** an image inside a `picture` has no link of its own and no `style`.
+- **Clean picture:** an image inside a `picture` has no link of its own, and only the `style` that its author wrote.
+- **Size of the author:** the answer drops the `width` and `height` in the `style` of an image, and the page keeps them in front of `max-width: 100%`.
+  A height replaces `height: auto; max-height`, a width alone leaves both.
+  GitHub keeps a number from 1 up with a unit or `%`, so `0.5em`, `40` and `calc(…)` have no effect.
+  `pulldown-cmark` finds the images in the raw HTML of the text, outside code and comments, and `from_markdown` matches them to the answer by address and `alt`.
+  Where equal images have two sizes, or an image with a size is missing from the answer, the answer's own style stays and `unsupported-element` names `image size`.
 - **Table:** a `table` outside every other table stands in a `markdown-accessiblity-table`, so the last one of the file keeps its bottom margin.
 
 GitHub draws some parts with a script or before the Markdown, and the answer holds only their source.
@@ -1302,7 +1307,7 @@ Four differences give no warning:
 - text between a linked `picture` and the end of its link, which the answer puts behind the link
 
 A `suggestion` block in a file is a code block like any other.
-`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 57 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings of 48 of them.
+`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 58 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings of 49 of them.
 Of the other 9, 8 differ as listed above, and the page of `attachments.md` has signed addresses.
 
 `sosie-resolve-net` fetches over HTTPS only, follows at most 3 redirects, allows 10 s per request and 30 s in total, connects only to the public address it validated (no loopback, private, link-local or unspecified address, also after a redirect) and sends the token only to `api.github.com`, never with a `.` or `..` in the path, also percent-encoded, and never to a path that is still encoded after 8 rounds of decoding.

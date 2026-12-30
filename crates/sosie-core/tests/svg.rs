@@ -219,6 +219,11 @@ fn raster_images_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn bars_under_a_soft_clip_are_those_of_chromium() {
+    every_channel_is_within(2, "bars");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }

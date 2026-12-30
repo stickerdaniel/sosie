@@ -152,6 +152,22 @@ pub(super) struct Item<'i> {
     pub letters: Option<Letters<'i>>,
 }
 
+#[derive(PartialEq)]
+enum Found {
+    Drawn,
+    Broken,
+    Missing,
+}
+
+impl Found {
+    fn without(error: ImageError) -> Found {
+        match error {
+            ImageError::Limit(_) => Found::Missing,
+            ImageError::Unsupported | ImageError::Corrupt(_) => Found::Broken,
+        }
+    }
+}
+
 pub(super) struct Shape<'p> {
     line: &'p Outline,
     framed: bool,
@@ -179,6 +195,7 @@ pub(super) fn mapped(r: Rect, t: Transform) -> Option<Rect> {
 }
 
 const MOST_JOINED_SHAPES: usize = 42;
+const BROKEN_IMAGE: &[u8] = include_bytes!("../../../../../assets/chromium/broken-svg-image.png");
 const OKLAB_STEPS: usize = 256;
 const OKLAB_WORK: u64 = 200 * OKLAB_STEPS as u64;
 
@@ -2000,27 +2017,31 @@ impl<'a> Renderer<'a> {
         if !style.visible {
             return Ok(());
         }
-        let Some((data, coded)) = self.payload(id) else {
+        let href = self.attr(id, "href").unwrap_or_default().trim();
+        if !is_absolute(href) {
             return Ok(());
-        };
+        }
         let computed = |name| self.attr(id, name).is_some_and(unread::function);
         if ["width", "height"].into_iter().any(computed) {
             self.missing.insert("image");
             return Ok(());
         }
+        let (data, coded) = self.payload(id).unwrap_or_default();
         let (x, y) = self.corner(id, style.size);
         let sides = self.picture_sides(id, style);
         let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
         let capacity = data.len() as u64;
         self.budget.hold(capacity)?;
-        let drawn = match unpacked(data, coded) {
-            Some(bytes) => match self.sized(sides, &bytes) {
-                Some((w, h)) => self.embedded(&bytes, [x, y, w, h], par, space, canvas, clip)?,
-                None => false,
-            },
-            None => false,
-        };
-        if !drawn {
+        let bytes = unpacked(data, coded).unwrap_or_default();
+        let mut found = Found::Missing;
+        if let Some((w, h)) = self.sized(sides, &bytes) {
+            let frame = [x, y, w, h];
+            found = self.embedded(&bytes, frame, par, space, canvas, clip)?;
+            if found == Found::Broken && !par.trim_start().starts_with("none") {
+                self.embedded(BROKEN_IMAGE, frame, par, space, canvas, clip)?;
+            }
+        }
+        if found != Found::Drawn && href.starts_with("data:") {
             self.missing.insert("image");
         }
         self.budget.release(capacity);
@@ -2092,34 +2113,37 @@ impl<'a> Renderer<'a> {
         space: Space,
         canvas: &mut Canvas,
         clip: Option<&Clip>,
-    ) -> Result<bool, ImageError> {
+    ) -> Result<Found, ImageError> {
         let Some(frame) = Rect::from_xywh(x, y, w, h) else {
-            return Ok(true);
+            return Ok(Found::Drawn);
         };
         let ctm = space.rounded();
         let Some(shown) = rect_path(frame).transform(ctm) else {
-            return Ok(true);
+            return Ok(Found::Drawn);
         };
         let media = self.limits.media();
         if super::is_svg(bytes) {
             if self.depth + 1 > MAX_IMAGE_DEPTH {
-                return Ok(false);
+                return Ok(Found::Missing);
             }
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
-            let Ok(inner) = Svg::parse(bytes, &media, &mut self.budget.work, 0.0, &self.svg.scheme)
-            else {
-                self.budget.release(weight);
-                return Ok(false);
-            };
+            let inner =
+                match Svg::parse(bytes, &media, &mut self.budget.work, 0.0, &self.svg.scheme) {
+                    Ok(inner) => inner,
+                    Err(error) => {
+                        self.budget.release(weight);
+                        return Ok(Found::without(error));
+                    }
+                };
             let size = match par.trim_start().starts_with("none") {
                 true => inner.intrinsic().size_in((w, h)),
                 false => (w, h),
             };
             if size.0.round() < 1.0 || size.1.round() < 1.0 {
                 self.budget.release(weight);
-                return Ok(true);
+                return Ok(Found::Drawn);
             }
             let (iw, ih) = transform::laid_out(size);
             let (vb, par) = inner.frame((iw, ih));
@@ -2141,10 +2165,12 @@ impl<'a> Renderer<'a> {
             nested.outer(space, size, inside, canvas, Some(&window))?;
             self.budget.free(window);
             self.budget.release(weight);
-            return Ok(true);
+            return Ok(Found::Drawn);
         }
-        let Ok(info) = images::media_info(bytes, &media) else {
-            return Ok(false);
+        let info = match images::media_info(bytes, &media) {
+            Ok(info) => info,
+            Err(_) if images::is_other_format(bytes) => return Ok(Found::Missing),
+            Err(error) => return Ok(Found::without(error)),
         };
         let cost = info.cost;
         self.budget.spend(cost + info.profile_work)?;
@@ -2152,11 +2178,11 @@ impl<'a> Renderer<'a> {
         let align = Align::read(par);
         let Some(place) = Place::new(align, &info, [x, y, w, h], ctm, self.tiled) else {
             self.budget.release(cost);
-            return Ok(true);
+            return Ok(Found::Drawn);
         };
         let Ok(level) = images::decode_part(bytes, place.part, place.detail, &media) else {
             self.budget.release(cost);
-            return Ok(false);
+            return Ok(Found::Missing);
         };
         if let Some(shown) = rect_path(place.onto).transform(ctm) {
             let frame = glyph::upright_rect(&shown).map(Frame::full);
@@ -2173,8 +2199,15 @@ impl<'a> Renderer<'a> {
             }
         }
         self.budget.release(cost);
-        Ok(true)
+        Ok(Found::Drawn)
     }
+}
+
+fn is_absolute(url: &str) -> bool {
+    let scheme = url.split_once(':').map_or("", |(scheme, _)| scheme);
+    let named = |c: char| c.is_ascii_alphanumeric() || "+-.".contains(c);
+    url.starts_with('#')
+        || scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(named)
 }
 
 fn fraction(s: &str) -> Option<f32> {

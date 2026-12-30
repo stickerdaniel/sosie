@@ -265,6 +265,11 @@ fn letters_of_a_text_are_in_the_order_of_chromium() {
 }
 
 #[test]
+fn a_broken_image_in_an_svg_has_the_icon_of_chromium() {
+    every_channel_is_within(2, "broken-images");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }
@@ -1091,6 +1096,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<rect width="9" height="9" style="filter: blur(2px)"/>"#.to_string(), vec!["svg[filter]"]),
         (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec!["svg[clip-path]"]),
         (r#"<image width="20" height="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
+        (r#"<image width="20" height="20" href="a.png"/>"#.to_string(), vec![]),
         (r#"<text y="15" word-spacing="2">word</text>"#.to_string(), vec!["svg[word-spacing]"]),
         (format!(r#"<g style="letter-spacing: .1rem">{word}</g>"#), vec!["svg[letter-spacing]"]),
         (format!(r#"<style>text{{font: italic 9px serif}}</style>{word}"#), vec![]),
@@ -1228,7 +1234,7 @@ fn svg_fallback_keeps_the_accent_with_its_base() {
 #[test]
 fn an_svg_draws_nothing_from_outside_its_bytes() {
     let fonts = all_fonts();
-    let plain = br##"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20" fill="#4c1"/><text x="4" y="14" fill="#fff" font-size="11">ok</text></svg>"##;
+    let plain = br##"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20" fill="#4c1"/><image href="data:," width="60" height="20"/><image href="data:," width="60" height="20"/><text x="4" y="14" fill="#fff" font-size="11">ok</text></svg>"##;
     let reaching = br##"<?xml version="1.0"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="60" height="20">
 <style>@import url(https://example.com/a.css); rect { fill: url(https://example.com/p.svg#g) #4c1 }</style>

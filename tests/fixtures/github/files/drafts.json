@@ -1,6 +1,6 @@
 {
  "repo": "stickerdaniel/sosie-canary",
- "sha": "ec8302127aae55994dbe8b1125d190e686bed3b1",
+ "sha": "3f983848568fc7d873e64970090a83b154b6f599",
  "folder": "files/draft/",
  "files": {
   "alerts/after-a-paragraph.md": {
@@ -277,6 +277,11 @@
    "source": "<details>text<summary>Late</summary>more</details>\n\n<details>\n\n<div><summary>Inner</summary></div>\n\n</details>\n\n<details></details>\n\n<details>\n\n<details><summary>Inner</summary>a</details>\n\n</details>\n",
    "markdown": "<details>text<summary>Late</summary>more</details>\n<details>\n<div><summary>Inner</summary></div>\n</details>\n<details></details>\n<details>\n<details><summary>Inner</summary>a</details>\n</details>\n",
    "answer": "<div id=\"file\" class=\"md\" data-path=\"files/draft/summary.md\"><article class=\"markdown-body entry-content container-lg\" itemprop=\"text\"><details>text<summary>Late</summary>more</details>\n<details><summary>Details</summary>\n<div dir=\"auto\"><summary>Inner</summary></div>\n</details>\n<details><summary>Details</summary></details>\n<details><summary>Details</summary>\n<details><summary>Inner</summary>a</details>\n</details>\n</article></div>"
+  },
+  "tables.md": {
+   "source": "| A |\n| --- |\n| 1 |\n\n> | B |\n> | --- |\n> | 2 |\n\n- Item\n\n  | C |\n  | --- |\n  | 3 |\n\n<table><tr><td>\n\n| D |\n| --- |\n| 4 |\n\n</td><td><table><tr><td>5</td></tr></table></td></tr></table>\n\n<details><summary>Panel</summary>\n<table><tr><td>6</td></tr></table>\n</details>\n\n<div><table><tr><td>7</td></tr></table></div>\n",
+   "markdown": "<table>\n<thead>\n<tr>\n<th>A</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n</tr>\n</tbody>\n</table>\n<blockquote>\n<table>\n<thead>\n<tr>\n<th>B</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>2</td>\n</tr>\n</tbody>\n</table>\n</blockquote>\n<ul>\n<li>\n<p>Item</p>\n<table>\n<thead>\n<tr>\n<th>C</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>3</td>\n</tr>\n</tbody>\n</table>\n</li>\n</ul>\n<table><tbody><tr>\n<td>\n<table>\n<thead>\n<tr>\n<th>D</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>4</td>\n</tr>\n</tbody>\n</table>\n</td>\n<td><table><tbody><tr><td>5</td></tr></tbody></table></td>\n</tr></tbody></table>\n<details><summary>Panel</summary>\n<table><tbody><tr><td>6</td></tr></tbody></table>\n</details>\n<div><table><tbody><tr><td>7</td></tr></tbody></table></div>\n",
+   "answer": "<div id=\"file\" class=\"md\" data-path=\"files/draft/tables.md\"><article class=\"markdown-body entry-content container-lg\" itemprop=\"text\"><markdown-accessiblity-table><table>\n<thead>\n<tr>\n<th>A</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n<blockquote>\n<markdown-accessiblity-table><table>\n<thead>\n<tr>\n<th>B</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>2</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</blockquote>\n<ul dir=\"auto\">\n<li>\n<p dir=\"auto\">Item</p>\n<markdown-accessiblity-table><table>\n<thead>\n<tr>\n<th>C</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>3</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</li>\n</ul>\n<markdown-accessiblity-table><table><tbody><tr><td>\n<table>\n<thead>\n<tr>\n<th>D</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>4</td>\n</tr>\n</tbody>\n</table>\n</td><td><table><tbody><tr><td>5</td></tr></tbody></table></td></tr></tbody></table></markdown-accessiblity-table>\n<details><summary>Panel</summary>\n<markdown-accessiblity-table><table><tbody><tr><td>6</td></tr></tbody></table></markdown-accessiblity-table>\n</details>\n<div dir=\"auto\"><markdown-accessiblity-table><table><tbody><tr><td>7</td></tr></tbody></table></markdown-accessiblity-table></div>\n</article></div>"
   }
  },
  "math": [

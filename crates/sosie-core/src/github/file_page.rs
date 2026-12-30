@@ -45,6 +45,7 @@ const VOID: [&str; 14] = [
     "track", "wbr",
 ];
 const DEFAULT_SUMMARY: &str = "<summary>Details</summary>";
+const TABLE_PARENT: &str = "markdown-accessiblity-table";
 const PICTURE_END: &str = "</picture>";
 const REMOTE_IMAGES: &str = ".githubusercontent.com";
 const TORN: [(bool, &str); 6] = [
@@ -291,6 +292,11 @@ pub fn from_markdown(answer: &str, source: &str) -> String {
                 "details" if !closed.has_summary => {
                     let end = closed.at.end;
                     edits.push((end..end, DEFAULT_SUMMARY.to_string()));
+                }
+                "table" if open.iter().all(|o| o.name != "table") => {
+                    let start = answer[closed.at.clone()].to_string();
+                    edits.push((closed.at, format!("<{TABLE_PARENT}>{start}")));
+                    edits.push((tag.at.clone(), format!("{}</{TABLE_PARENT}>", tag.text)));
                 }
                 "blockquote" => {
                     let marker = closed.marker;

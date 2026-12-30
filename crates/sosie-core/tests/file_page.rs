@@ -44,9 +44,15 @@ fn skeleton(html: &str) -> Vec<String> {
             }
             "summary" => out.push(format!("summary {text}")),
             "a" | "img" => out.push(format!("{name} {:?}", attributes(tag))),
-            "blockquote" | "/blockquote" | "/a" | "picture" | "/picture" => {
-                out.push(name.to_string());
-            }
+            "blockquote"
+            | "/blockquote"
+            | "/a"
+            | "picture"
+            | "/picture"
+            | "table"
+            | "/table"
+            | "markdown-accessiblity-table"
+            | "/markdown-accessiblity-table" => out.push(name.to_string()),
             _ => {}
         }
     }
@@ -74,7 +80,15 @@ fn the_answer_gets_the_alerts_titles_and_pictures_of_the_page() {
 }
 
 #[test]
-fn an_answer_without_the_five_cases_stays_as_it_is() {
+fn a_panel_without_a_title_gets_one_before_its_table() {
+    assert_eq!(
+        from_markdown("<details><table></table></details>", ""),
+        "<details><summary>Details</summary><markdown-accessiblity-table><table></table></markdown-accessiblity-table></details>"
+    );
+}
+
+#[test]
+fn an_answer_without_the_six_cases_stays_as_it_is() {
     for html in [
         "",
         "<",

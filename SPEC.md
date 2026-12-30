@@ -1234,7 +1234,7 @@ The API also refuses a request body over about 401 KiB, in which each line break
 3. Each image with a relative address follows step 3 above, from the ref, or from the default branch without one.
    An image that is not pushed there is `broken`.
 
-The page of a file differs from the answer in five ways, and `from_markdown` applies them:
+The page of a file differs from the answer in six ways, and `from_markdown` applies them:
 
 - **Alert:** a `blockquote` outside every other element whose first paragraph starts with a line that holds only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`, in any case, becomes a `div.markdown-alert` with its title and icon.
   One with nothing after the marker stays a quote.
@@ -1245,6 +1245,7 @@ The page of a file differs from the answer in five ways, and `from_markdown` app
   This needs as many `</picture>` in the text as in the answer; otherwise the space stays outside the link.
 - **Round corners:** an image outside a `picture` whose address is on a host under `githubusercontent.com`, with a `width` and a `height` of digits only, gets their ratio, a muted background and corners of 6 px.
 - **Clean picture:** an image inside a `picture` has no link of its own and no `style`.
+- **Table:** a `table` outside every other table stands in a `markdown-accessiblity-table`, so the last one of the file keeps its bottom margin.
 
 GitHub draws some parts with a script or before the Markdown, and the answer holds only their source.
 Each gives a loss, read from the text of the draft:
@@ -1265,7 +1266,7 @@ Four differences give no warning:
 - text between a linked `picture` and the end of its link, which the answer puts behind the link
 
 A `suggestion` block in a file is a code block like any other.
-`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 55 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings.
+`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 56 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings.
 
 `sosie-resolve-net` fetches over HTTPS only, follows at most 3 redirects, allows 10 s per request and 30 s in total, connects only to the public address it validated (no loopback, private, link-local or unspecified address, also after a redirect) and sends the token only to `api.github.com`, never with a `.` or `..` in the path, also percent-encoded, and never to a path that is still encoded after 8 rounds of decoding.
 A redirect of a contents request keeps the token only to `/repositories/<number>/contents/` with the same path and ref.

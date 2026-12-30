@@ -2404,6 +2404,11 @@ fn a_cell_is_as_wide_as_the_paragraph_in_its_summary() {
 }
 
 #[test]
+fn headings_in_cells_sit_where_github_draws_them() {
+    sits_where_github_draws_it("cell-headings");
+}
+
+#[test]
 fn images_in_cells_are_as_large_as_on_github() {
     sits_where_github_draws_it("cell-images");
 }
